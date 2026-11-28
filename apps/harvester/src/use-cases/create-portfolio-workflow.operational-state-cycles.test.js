@@ -176,18 +176,23 @@ test("does not reset Portfolio or RecoveryLedger when the completed-cycle fact i
 
 
 function createDustAccountingState({ dustBuyFill, dustSellFill }) {
-  const portfolio = new Portfolio()
-    .applyFill({ fill: dustBuyFill,
-strategyId: StrategyId.COIN_GRABBER }).portfolio
-    .applyFill({ fill: dustSellFill,
-strategyId: StrategyId.COIN_GRABBER }).portfolio
-  const recoveryLedger = RecoveryLedger.empty({ market })
-    .applyFill({ fill: dustBuyFill,
-strategyId: StrategyId.COIN_GRABBER }).ledger
-    .applyFill({ fill: dustSellFill,
-strategyId: StrategyId.COIN_GRABBER }).ledger
-  return { portfolio,
-recoveryLedger }
+  const { portfolio: portfolioAfterBuy } = new Portfolio().applyFill({
+    fill: dustBuyFill,
+    strategyId: StrategyId.COIN_GRABBER,
+  })
+  const { portfolio } = portfolioAfterBuy.applyFill({
+    fill: dustSellFill,
+    strategyId: StrategyId.COIN_GRABBER,
+  })
+  const { ledger: ledgerAfterBuy } = RecoveryLedger.empty({ market }).applyFill({
+    fill: dustBuyFill,
+    strategyId: StrategyId.COIN_GRABBER,
+  })
+  const { ledger: recoveryLedger } = ledgerAfterBuy.applyFill({
+    fill: dustSellFill,
+    strategyId: StrategyId.COIN_GRABBER,
+  })
+  return { portfolio, recoveryLedger }
 }
 
 async function createDustCompletionWorkflowFixture({ t }) {
@@ -245,6 +250,7 @@ force: true }))
   return {
     directory,
     dustBuyFill,
+    dustSellFill,
     inventoryDisposition,
     operationalStateStore,
     workflow,
