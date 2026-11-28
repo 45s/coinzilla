@@ -26,6 +26,7 @@ import { conservativeStrategyPolicy } from "../domain/strategies/conservative/st
 import { addDecimal, compareDecimal, multiplyDecimal, subtractDecimal } from "@coinzilla/utils"
 import { evaluateConservativeStrategy } from "../domain/strategies/conservative/strategy.js"
 import { updateTradingAccounting } from "./update-trading-accounting.js"
+import { MARKET_METADATA_FRESHNESS_MAX_AGE_MS } from "./create-market-metadata-cache.js"
 
 const baseAsset = new Asset({
   id: "doge",
@@ -426,6 +427,7 @@ function createHarnessEngineCoreOptions({ options, brokerState } = {}) {
     onOperationalStateStrategyMarketPaused: options.onOperationalStateStrategyMarketPaused,
     eventPublisher: effectiveEventPublisher,
     appConfig: options.appConfig ?? appConfig,
+    now: options.now,
     getAdditionalTrackedQuoteCashFlow: () => options.additionalTrackedQuoteCashFlow,
     getAdditionalTrackedBaseQuantity: () => options.additionalTrackedBaseQuantity,
   }
@@ -1685,6 +1687,56 @@ test("keeps a pre-existing BUY untouched while planning the recovery SELL for it
   assert.equal(currentPosition.positionId, initialPosition.positionId, "Recovery evaluation must preserve the active Position identity.")
   assert.equal(harness.getCurrentRecoveryLedger().buyCost, seeded.recoveryLedger.buyCost, "Recovery evaluation must not reset or replace the active RecoveryLedger cycle cost.")
   assert.equal(harness.getCurrentRecoveryLedger().netSellProceeds, seeded.recoveryLedger.netSellProceeds, "Recovery evaluation must not release BUY admission by mutating cycle proceeds.")
+})
+
+test("refreshes expired recovery SELL filters while the SELL remains active and reuses fresh filters", async () => {
+  const seeded = makeSeededRecoveryState()
+  let currentTime = 1000
+  let refreshedRuleReads = 0
+  const harness = await createHarness({
+    initialPortfolio: seeded.portfolio,
+    initialRecoveryLedger: seeded.recoveryLedger,
+    seedExistingBuy: true,
+    now: () => currentTime,
+    getSymbolFilters: async () => {
+      refreshedRuleReads += 1
+      return {
+        ok: true,
+        data: marketMetadata,
+      }
+    },
+  })
+  await harness.engine.processMarketPrice({
+    symbol: "DOGEUSDT",
+    priceEvent: {
+      symbol: "DOGEUSDT",
+      price: "100",
+      timestamp: 1,
+    },
+  })
+  assert.equal(
+    harness.engine.getActiveOrders().some((order) => order.side === "SELL"),
+    true,
+    "The fixture must retain an active recovery SELL.",
+  )
+  const readsAfterPlanning = refreshedRuleReads
+
+  currentTime += MARKET_METADATA_FRESHNESS_MAX_AGE_MS
+  const staleEvaluation = await harness.engine.evaluateLatest({ symbol: "DOGEUSDT" })
+  assert.equal(staleEvaluation.ok, true)
+  assert.equal(
+    refreshedRuleReads,
+    readsAfterPlanning + 1,
+    "Expired filters must refresh even while a recovery SELL is active.",
+  )
+
+  const freshEvaluation = await harness.engine.evaluateLatest({ symbol: "DOGEUSDT" })
+  assert.equal(freshEvaluation.ok, true)
+  assert.equal(
+    refreshedRuleReads,
+    readsAfterPlanning + 1,
+    "The refreshed snapshot must be reused inside the 30-second freshness window.",
+  )
 })
 
 test("treats decimal-formatted zero as no execution in recovery SELL cancellation reconciliation", async () => {
