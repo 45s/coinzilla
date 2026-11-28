@@ -255,10 +255,14 @@ describe('AppComponent', () => {
       .expectOne('https://api.github.com/repos/45s/coinzilla/pulls?state=open&per_page=100&page=1');
     expect(root.querySelector('.topbar .breadcrumb')?.textContent).toContain('GitHub');
     expect(root.textContent).toContain('PUBLIC READ ONLY');
-    expect(root.querySelector('.page-content')?.classList.contains('page-content-wide'))
-      .toBe(true, 'The GitHub PR workspace must use the available page width.');
-    expect(root.querySelector('.page-footer')?.textContent)
-      .not.toContain('Coinzilla Dashboard', 'The redundant Dashboard brand footer must be hidden on the GitHub page.');
+    expect(
+      root.querySelector('.page-content')?.classList.contains('page-content-wide'),
+      'The GitHub PR workspace must use the available page width.',
+    ).toBe(true);
+    expect(
+      root.querySelector('.page-footer')?.textContent,
+      'The redundant Dashboard brand footer must be hidden on the GitHub page.',
+    ).not.toContain('Coinzilla Dashboard');
     request.flush([]);
 
     fixture.destroy();
