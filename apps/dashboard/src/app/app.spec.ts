@@ -263,6 +263,10 @@ describe('AppComponent', () => {
       root.querySelector('.page-footer')?.textContent,
       'The redundant Dashboard brand footer must be hidden on the GitHub page.',
     ).not.toContain('Coinzilla Dashboard');
+    expect(
+      root.querySelector('.page-footer')?.classList.contains('page-footer-github'),
+      'The remaining GitHub status note must stay aligned to the right.',
+    ).toBe(true);
     request.flush([]);
 
     fixture.destroy();
