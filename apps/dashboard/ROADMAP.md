@@ -65,4 +65,4 @@ Issue [#1836](https://github.com/45s/coinzilla/issues/1836) / PR [#2009](https:/
 
 ## GitHub PR dashboard layout refinement — 2026-11-28
 
-Issue [#2010](https://github.com/45s/coinzilla/issues/2010) tracks the compact workspace: heading and metadata removed, active PR list prioritized, muted merged history, and a full-height labels panel with refresh anchored bottom-right. PR number links out; title/branch copy text. GitHub remains read-only and custom labels remain local.
+Issue [#2010](https://github.com/45s/coinzilla/issues/2010) tracks the compact workspace: heading and metadata removed, active PR list prioritized, muted merged history, and a full-height labels panel with refresh anchored bottom-right. PR number links out; title/branch copy text. GitHub remains read-only and custom labels remain local. Follow-up visual refinements are tracked in [PR #2016](https://github.com/45s/coinzilla/pull/2016): full-width panels, left-aligned primary navigation, redundant copy removal, theme-safe label swatches, and polished Labels/Reset controls.

@@ -517,3 +517,26 @@ The test mapping is intentionally limited to behaviors asserted by those tests; 
 - Merged rows are subdued; latest five merged PRs are displayed.
 - PR number links out; title and branch clicks copy text.
 - No GitHub write operations are added.
+
+## Scenario 27 — Full-width GitHub workspace and readable label palette
+
+**Purpose:** Keep the PR workspace dense and usable without sacrificing label clarity.
+
+### Given
+
+The user opens GitHub PRs in any supported Dashboard theme and viewport width.
+
+### When
+
+The page renders the PR tables, primary navigation and Labels panel.
+
+### Then
+
+- The PR workspace uses the available content width with compact, balanced side padding.
+- On desktop, the PR list grows into the available space and the Labels panel remains a distinct right-hand column; on narrow screens the panels stack.
+- Primary navigation starts immediately after the brand; breadcrumb and status controls remain on the right.
+- The redundant page note and Dashboard brand footer text are absent while the read-only/local-label status remains visible.
+- All eight new-label swatches display their distinct palette colors in every Dashboard theme.
+- The Labels heading and Reset control have clear hierarchy, hover, focus and disabled states.
+- Existing PR navigation/copy, local label persistence/assignment and panel-anchored Refresh behavior remain unchanged.
+- No GitHub write request is introduced.

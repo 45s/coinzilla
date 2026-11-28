@@ -55,6 +55,23 @@ describe('GitHubPullRequestsComponent', () => {
     expect(loadOpenPullRequests).toHaveBeenCalledTimes(1);
   });
 
+  it('removes redundant page copy while retaining the labels panel controls', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('.page-note'), 'The redundant explanatory note must not consume workspace space.').toBeNull();
+    expect(root.querySelector('.label-manager-heading h2')?.textContent?.trim()).toBe('Labels');
+    expect(root.querySelector('.reset-labels')?.textContent?.trim()).toBe('Reset');
+  });
+
+  it('renders eight distinct visible colors in the new-label palette', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    const swatches = Array.from(root.querySelectorAll('.new-label-colors .color-swatch'));
+    const backgrounds = swatches.map((swatch) => getComputedStyle(swatch).backgroundColor);
+
+    expect(swatches, 'The new-label palette must expose all eight supported colors.').toHaveLength(8);
+    expect(backgrounds.every(Boolean), 'Every palette swatch must have a visible background color.').toBe(true);
+    expect(new Set(backgrounds).size, 'Every palette choice must remain visually distinguishable.').toBe(8);
+  });
+
   it('Scenario 09/10/11/15 — creates, directly assigns and persists local labels without another GitHub request', () => {
     const root = fixture.nativeElement as HTMLElement;
     const name = root.querySelector('.label-create input') as HTMLInputElement;
