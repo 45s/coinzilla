@@ -4466,20 +4466,6 @@ function hasActiveRecoveryPosition({ portfolio, marketId } = {}) {
   }) > 0
 }
 
-function hasActiveRecoverySell({ state, marketId } = {}) {
-  return state.registry.getActiveOrders({ marketId }).some((order) => {
-    if (order.side !== "SELL") {
-      return false
-    }
-    const ownership = state.registry.getOwnership({
-      clientOrderId: order.clientOrderId,
-      brokerOrderId: order.brokerOrderId,
-      marketId,
-    })
-    return ownership?.strategyId === StrategyId.COIN_GRABBER
-  })
-}
-
 async function refreshRecoverySellMarketMetadataForEvaluation({ context, symbol } = {}) {
   const metadata = context.getCurrentMarketMetadata({ symbol })
   const marketId = metadata.market.id
@@ -4488,11 +4474,10 @@ async function refreshRecoverySellMarketMetadataForEvaluation({ context, symbol 
     portfolio,
     marketId,
   })
-  const hasActiveSell = hasActiveRecoverySell({
-    state: context.state,
-    marketId,
-  })
-  if (!hasActivePosition || hasActiveSell) {
+  // An active SELL does not make its exchange filters fresh. Always consult
+  // the metadata cache for an active recovery Position; it refreshes only after
+  // the 30-second freshness window expires.
+  if (!hasActivePosition) {
     return toResult({ data: metadata })
   }
   const result = await context.refreshMarketMetadata({
