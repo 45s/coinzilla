@@ -2785,7 +2785,7 @@ async function createRsExecutionFillFixture({ store }) {
     },
   })
   const context = createHarvesterPortfolioContext({ startup })
-  const market = createMarketMetadata("LINEAUSDT").market
+  const { market } = createMarketMetadata("LINEAUSDT")
   const providerIdentity = resolveBinanceProviderIdentity({
     tradingMode: startup.tradingMode,
     providerInstanceId: startup.env.BINANCE_PROVIDER_INSTANCE_ID,
@@ -2822,17 +2822,20 @@ async function createRsExecutionFillFixture({ store }) {
 }
 
 function createExecutionFillFailingStore({ store }) {
-  return new Proxy(store, {
-    get(target, property) {
-      if (property === "append") {
-        return async (fact) => fact.factType === "EXECUTION_FILL_APPLIED"
-          ? { ok: false, errors: [new Error("execution fill fsync failed")] }
-          : target.append(fact)
+  return {
+    runtimeSessionId: store.runtimeSessionId,
+    verify: store.verify,
+    readAll: store.readAll,
+    append: async (fact) => {
+      if (fact.factType === "EXECUTION_FILL_APPLIED") {
+        return {
+          ok: false,
+          errors: [new Error("execution fill fsync failed")],
+        }
       }
-      const value = Reflect.get(target, property, target)
-      return typeof value === "function" ? value.bind(target) : value
+      return store.append(fact)
     },
-  })
+  }
 }
 
 function assertExactRsExecutionFillFact({

@@ -721,6 +721,7 @@ export function createHarvesterPortfolioContext({ startup } = {}) {
   const accountRuntime = accountRuntimeRegistry.get(providerIdentity.providerInstanceId)
   const recoverySellerWorkflow = createRecoverySellerAccountingWorkflow({
     sharedState: accountRuntime.state,
+    onOperationalStateExecutionFill: startup.onOperationalStateExecutionFill,
     onOperationalStateRecoverySellerMixedSellReconciled: startup.onOperationalStateRecoverySellerMixedSellReconciled,
   })
   const context = {
