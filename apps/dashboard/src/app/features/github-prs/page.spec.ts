@@ -33,6 +33,7 @@ describe('GitHubPullRequestsComponent', () => {
     fixture = TestBed.createComponent(GitHubPullRequestsComponent);
     fixture.detectChanges();
     await fixture.whenStable();
+    await vi.waitFor(() => expect(fixture.componentInstance.refreshing()).toBe(false));
     fixture.detectChanges();
   });
 
@@ -101,7 +102,7 @@ describe('GitHubPullRequestsComponent', () => {
     fixture.detectChanges();
 
     expect(root.querySelector<HTMLInputElement>('.label-name-input')?.value).toBe('Review');
-    expect(root.querySelector<HTMLButtonElement>('[aria-label="Set green color for Review"]')?.getAttribute('aria-pressed')).toBe('true');
+    expect(root.querySelector<HTMLButtonElement>('[aria-label="Set green"]')?.getAttribute('aria-pressed')).toBe('true');
     expect(root.querySelector('.assignment-editor')).toBeNull();
     expect(root.querySelector('.delete-label-button')?.getAttribute('aria-label')).toBe('Delete Review');
   });
