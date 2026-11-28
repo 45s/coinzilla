@@ -233,6 +233,8 @@ force: true }))
     reason: "QUANTITY_INCREMENT",
     quantityStepSize: "0.01",
     evaluatedQuantity: "0",
+    evaluatedPrice: "1.089",
+    evaluatedNotional: "0.005445",
   }
   const workflow = createPortfolioWorkflow({
     evaluateStrategy: () => ({ actions: [] }),
