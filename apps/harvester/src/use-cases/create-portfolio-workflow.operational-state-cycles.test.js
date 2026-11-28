@@ -175,7 +175,7 @@ test("does not reset Portfolio or RecoveryLedger when the completed-cycle fact i
 })
 
 
-test("completes and durably restores a recovery cycle with exchange-constrained dust through the Portfolio workflow", async (t) => {
+async function createDustCompletionWorkflowFixture({ t }) {
   const directory = await mkdtemp(path.join(os.tmpdir(), "harvester-recovery-cycle-dust-workflow-"))
   t.after(() => rm(directory, { recursive: true,
 force: true }))
@@ -233,21 +233,16 @@ strategyId: StrategyId.COIN_GRABBER }).ledger
       }),
   })
 
-  const result = await workflow.completeRecoveryCycle({
-    marketId: market.id,
-    keepQuantity: "1",
-    minProfit: "5",
-    sellOrder,
+  return {
+    directory,
+    dustBuyFill,
     inventoryDisposition,
-  })
+    operationalStateStore,
+    workflow,
+  }
+}
 
-  assert.equal(result.ok, true, result.errors?.map(({ message }) => message).join("; "))
-  assert.equal(result.data.eligible, true, "A fully reconciled profitable SELL with valid dust must complete the cycle.")
-  assert.equal(result.data.freeQuantity, "1.005", "Completion must retain keepQuantity plus the exact exchange-constrained dust bonus.")
-  assert.equal(workflow.getPortfolio().getPosition({ marketId: market.id }).baseQuantity.amount, "0", "The active Position must reset only after the dust-bearing cycle fact is durable.")
-  assert.equal(workflow.getPortfolio().getPosition({ marketId: market.id }).freeBaseQuantity.amount, "1.005", "The retained Portfolio inventory must include keepQuantity and the exact dust bonus.")
-  assert.equal(workflow.getRecoveryLedger({ marketId: market.id }).buyCost, "0", "The RecoveryLedger basis must reset after durable cycle completion.")
-
+async function readCompletedRecoveryCycleAfterRestart({ directory }) {
   const restartedStore = createFileOperationalStateStore({
     directory,
     runtimeSessionId: "recovery-cycle-dust-workflow-test",
@@ -257,9 +252,30 @@ strategyId: StrategyId.COIN_GRABBER }).ledger
   assert.equal(restartResult.ok, true, restartResult.errors?.map(({ message }) => message).join("; "))
   const readback = await restartedStore.readAll()
   assert.equal(readback.ok, true, readback.errors?.map(({ message }) => message).join("; "))
-  const completedFact = readback.data.records.find(({ factType }) => factType === "RECOVERY_CYCLE_COMPLETED")
-  assert.ok(completedFact, "The file-backed Operational State Store must retain the completed dust-bearing cycle after reinitialization.")
-  assert.deepEqual(completedFact.data.inventoryDisposition, inventoryDisposition, "Restart readback must preserve every exact dust field and value.")
-  assert.deepEqual(completedFact.data.appliedFillIds, [dustBuyFill.id, dustSellFill.id], "The durable completion boundary must retain the exact BUY/SELL fill identity set.")
-  assert.equal(completedFact.data.sellOrderBrokerOrderId, sellOrder.brokerOrderId, "The durable completion must retain the canonical terminal SELL broker identity.")
+  return readback.data.records.find(({ factType }) => factType === "RECOVERY_CYCLE_COMPLETED")
+}
+
+test("completes and durably restores a recovery cycle with exchange-constrained dust through the Portfolio workflow", async (t) => {
+  const fixture = await createDustCompletionWorkflowFixture({ t })
+  const result = await fixture.workflow.completeRecoveryCycle({
+    marketId: market.id,
+    keepQuantity: "1",
+    minProfit: "5",
+    sellOrder,
+    inventoryDisposition: fixture.inventoryDisposition,
+  })
+
+  assert.equal(result.ok, true, result.errors?.map(({ message }) => message).join("; "))
+  assert.equal(result.data.eligible, true)
+  assert.equal(result.data.freeQuantity, "1.005")
+  const retainedPosition = fixture.workflow.getPortfolio().getPosition({ marketId: market.id })
+  assert.equal(retainedPosition.baseQuantity.amount, "0")
+  assert.equal(retainedPosition.freeBaseQuantity.amount, "1.005")
+  assert.equal(fixture.workflow.getRecoveryLedger({ marketId: market.id }).buyCost, "0")
+
+  const completedFact = await readCompletedRecoveryCycleAfterRestart({ directory: fixture.directory })
+  assert.ok(completedFact)
+  assert.deepEqual(completedFact.data.inventoryDisposition, fixture.inventoryDisposition)
+  assert.deepEqual(completedFact.data.appliedFillIds, [fixture.dustBuyFill.id, fixture.dustSellFill.id])
+  assert.equal(completedFact.data.sellOrderBrokerOrderId, sellOrder.brokerOrderId)
 })
