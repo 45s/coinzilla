@@ -228,8 +228,6 @@ test("persists exact exchange-constrained dust with property-order-independent c
     reason: "QUANTITY_INCREMENT",
     quantityStepSize: "0.01",
     evaluatedQuantity: "0",
-    evaluatedPrice: "1.089",
-    evaluatedNotional: "0.005445",
   }
   const reorderedInventoryDisposition = Object.fromEntries(
     Object.entries(inventoryDisposition).reverse(),
@@ -241,6 +239,7 @@ test("persists exact exchange-constrained dust with property-order-independent c
     sellOrder,
     completion: {
       ...cycle.completion,
+      keepQuantity: "0.995",
       dust: inventoryDisposition,
     },
     minProfit: "5",
@@ -260,6 +259,7 @@ test("persists exact exchange-constrained dust with property-order-independent c
     sellOrder,
     completion: {
       ...cycle.completion,
+      keepQuantity: "0.995",
       dust: reorderedInventoryDisposition,
     },
     minProfit: "5",
