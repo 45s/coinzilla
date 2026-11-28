@@ -2772,8 +2772,8 @@ function createRsExecutionFill({ market, providerIdentity, clientOrderId, broker
   })
 }
 
-async function createRsExecutionFillFixture({ store }) {
-  const startup = await createHarvesterStartupContext({
+async function createRsExecutionFillStartup({ store }) {
+  return createHarvesterStartupContext({
     options: {
       loadConfig: async () => createRsOnlyStartupConfig(),
       env: binanceEnv,
@@ -2790,6 +2790,10 @@ async function createRsExecutionFillFixture({ store }) {
       },
     },
   })
+}
+
+async function createRsExecutionFillFixture({ store }) {
+  const startup = await createRsExecutionFillStartup({ store })
   const context = createHarvesterPortfolioContext({ startup })
   const { market } = createMarketMetadata("LINEAUSDT")
   const providerIdentity = resolveBinanceProviderIdentity({
