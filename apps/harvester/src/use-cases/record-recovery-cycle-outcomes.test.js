@@ -216,3 +216,58 @@ price: "100" }),
   assert.equal(result.ok, false)
   assert.equal(appendCalls, 0)
 })
+
+
+test("persists exact exchange-constrained dust with property-order-independent cycle identity", async (t) => {
+  const operationalStateStore = await makeStore(t)
+  const cycle = makeCycle()
+  const sellOrder = makeSellOrder()
+  const inventoryDisposition = {
+    status: "EXCHANGE_CONSTRAINED_DUST",
+    quantity: "0.005",
+    reason: "QUANTITY_INCREMENT",
+    quantityStepSize: "0.01",
+    evaluatedQuantity: "0",
+    evaluatedPrice: "1.089",
+    evaluatedNotional: "0.005445",
+  }
+  const reorderedInventoryDisposition = Object.fromEntries(
+    Object.entries(inventoryDisposition).reverse(),
+  )
+
+  const firstResult = await recordRecoveryCycleCompleted({
+    operationalStateStore,
+    ...cycle,
+    sellOrder,
+    completion: { ...cycle.completion, dust: inventoryDisposition },
+    minProfit: "5",
+  })
+
+  assert.equal(firstResult.ok, true, firstResult.errors?.map(({ message }) => message).join("; "))
+  assert.equal(firstResult.data.durable, true)
+  assert.deepEqual(
+    firstResult.data.record.data.inventoryDisposition,
+    inventoryDisposition,
+    "The durable completion fact must preserve every exact dust field and value.",
+  )
+
+  const replayedResult = await recordRecoveryCycleCompleted({
+    operationalStateStore,
+    ...cycle,
+    sellOrder,
+    completion: { ...cycle.completion, dust: reorderedInventoryDisposition },
+    minProfit: "5",
+  })
+
+  assert.equal(replayedResult.ok, true, replayedResult.errors?.map(({ message }) => message).join("; "))
+  assert.equal(
+    replayedResult.data.record.factId,
+    firstResult.data.record.factId,
+    "Equivalent dust evidence must derive the same idempotent recovery-cycle fact identity regardless of property insertion order.",
+  )
+  assert.deepEqual(
+    replayedResult.data.record.data.inventoryDisposition,
+    inventoryDisposition,
+    "Idempotent replay must retain the canonical exact dust evidence.",
+  )
+})
