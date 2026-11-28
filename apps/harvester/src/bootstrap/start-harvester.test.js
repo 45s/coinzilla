@@ -2688,7 +2688,7 @@ function createCgExecutionFillOrder({ market, providerIdentity }) {
     ownership: {
       strategyId: StrategyId.COIN_GRABBER,
       positionId,
-      purpose: "INITIAL_BUY",
+      purpose: null,
       cycleId: "cg-cycle-linea-1",
     },
     clientOrderId,
@@ -3044,7 +3044,7 @@ test("keeps CG and RS Positions independent on the same market through productio
     })
     const cgIntent = await fixture.startup.onOperationalStateSubmissionIntent({
       order: cgOrder.order,
-      purpose: "INITIAL_BUY",
+      purpose: null,
       ownership: cgOrder.ownership,
     })
     assert.equal(cgIntent.ok, true, cgIntent.errors?.[0]?.message)
