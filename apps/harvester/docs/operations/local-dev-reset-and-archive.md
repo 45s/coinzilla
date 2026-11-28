@@ -46,65 +46,31 @@ The snapshot is a raw folder copy, not a transactional SQLite backup. Stop Harve
 
 ## Collect and publish a lightweight debug archive
 
-Debug archive collection and publication are separate commands with different safety boundaries.
+Collection and publication are separate commands. Collection copies available TESTNET/LIVE session evidence and recovery facts into a local timestamped archive. It does not stop Harvester, modify source logs, clear process locks, or contact an exchange.
 
-### 1. Collect a local snapshot while Harvester is running or stopped
-
-Run this directly; do not stop Harvester just to collect debug evidence:
+Collect while Harvester is running or stopped:
 
 ```bash
 pnpm run archive:debug
 ```
 
-Collection does not require `TRADING_MODE`. It reads testnet/live session identities and the Operational State Store, rejects symlinks and unsupported filesystem entries, and writes a uniquely named local archive directory. If Harvester is running, the collector verifies the live PID/host/start-time from the process lock against the session's process identity and durable `PROCESS_STARTED` fact. For legacy session identity records that omit `processId`, the collector may use the durable process-start PID only when the session runtime ID and original `startedAt` exactly match that fact; an explicit invalid or conflicting session PID is never replaced. The lock is read-only: collection never stops the process, reclaims/deletes the lock, or waits for shutdown, and it rechecks both process-lock namespaces, including each lock token, after copying. Append-only files are copied only through the byte length observed at the snapshot boundary; source replacement, truncation, or mutation of the captured prefix fails closed. The copied recovery-facts checkpoint is validated inside the archive. The command does not contact GitHub or publish anything.
+The archive includes available session folders, DEBUG/TRACE log files and rotations, process metadata, recovery facts, a file inventory and SHA-256 checksums. It excludes all of `data/` and `logs/cumulative/`. The collector requires the expected runtime's DEBUG and TRACE files to be present, but it does **not** require process-completion, logger-flush, or duplicated session-ownership proof before preserving the collected evidence.
 
-A publishable collection requires one unique process identity whose immutable runtime ID and exact `startedAt` match the archived committed recovery-facts `PROCESS_STARTED` identity, plus non-empty DEBUG (`harvester.log`) and TRACE (`trace.log`) streams. A normally completed process requires matching process-completion and logger-flush records with both streams marked complete. A running process requires a live same-host paired process lock whose PID and start time match the session identity and durable process identity; the archive records `completionStatus=active` and adds `active-process-snapshot.json`. A stopped process with both legacy completion records absent may be archived as `completionStatus=stopped-unconfirmed` only when its exact durable PID is no longer alive, no Harvester process-lock owner is active, the runtime ID and original start timestamp match, and both matching streams are byte-stable during copying. The `stopped-process-snapshot.json` marker explicitly records that process exit reason and logger flush are unconfirmed; it never labels the session cleanly completed. A malformed, conflicting, or only partially present completion record remains an integrity failure. Every rotated generation is included; already-compressed `.gz` inputs are copied byte-for-byte, and uncompressed inputs are gzip-compressed. Original filenames, source paths, rotation generation, source/archive sizes and SHA-256 values are recorded per stream. Rotated files are ordered oldest-first, with the current file last. If multiple source names normalize to the same `.gz` archive path, collection fails closed instead of overwriting evidence.
+The manifest records runtime correlation honestly. If runtime ownership or completion cannot be established, it retains `matchingTradingLogsAvailable=false`, the relevant `evidenceIntegrity` status, and session warnings. Publishing does not upgrade those records or claim that the logs are proven to belong to the recovery runtime. Older sessions without identity metadata remain separate evidence.
 
-If identity is missing/ambiguous, either stream is missing/empty, completion is absent/incomplete without a verified active or stopped-process snapshot, the active lock changes during copying, or any stream belongs to another runtime, the collector retains a local diagnostic archive with `evidenceIntegrity.validForPublication=false`, prints the expected runtime, discovered owners and paths, and exits non-zero. That directory is not a completed archive and must not be published. A warning is not an acceptable substitute for the non-zero failure.
-
-### 2. Publish an existing verified snapshot
+Publish the latest collected archive:
 
 ```bash
 pnpm run archive:debug:publish
 ```
 
-The publisher selects the latest valid completed archive. To publish a specific archive instead:
+To publish a particular collection:
 
 ```bash
 pnpm run archive:debug:publish -- --archive ./archive-output/<archive-directory>
 ```
 
-Publication validates the version-2 manifest, the latest committed recovery-facts checkpoint and its unique `PROCESS_STARTED` identity, exact runtime, PID, and paired-lock correlation, both non-empty log-stream inventories, matching completion metadata, an active snapshot marker, or a stopped-unconfirmed snapshot marker with exact PID/start-time identity and explicit missing-completion limitations, exact file inventory, sizes, SHA-256 checksums and gzip readability before contacting the configured private destination. It rejects `missing`, `mismatched`, `incomplete`, `unverifiable` and ambiguous evidence. It copies the completed archive into a private temporary snapshot, validates that copy again, and publishes only the verified temporary copy to `https://github.com/45s/coinzilla-archive`. The temporary copy is removed after the attempt; the original archive is never changed. Publication then verifies the remote commit and every published file blob.
-
-**Publication does not inspect the Harvester process, read or remove process locks, require `TRADING_MODE`, stop trading, access live operational directories, collect additional evidence, or modify the source archive.** It can therefore be retried while Harvester is actively trading. A retry of an already-published archive verifies the existing remote contents and does not create a duplicate archive.
-
-Collection and publication flow:
-
-```mermaid
-flowchart TD
-    A[Harvester running or stopped] --> B[archive:debug]
-    B --> C[Copy identified runtime logs and recovery-facts]
-    C --> D[Write manifest and SHA-256 checksums]
-    D --> E{Runtime identity and DEBUG/TRACE snapshot valid?}
-    E -->|No| F[Keep diagnostic evidence; exit non-zero; do not publish]
-    E -->|Yes| G[Completed immutable archive]
-    G --> H[archive:debug:publish]
-    H --> I[Validate manifest and checksums]
-    I --> J{Already published?}
-    J -->|Yes| K[Verify remote inventory and blobs]
-    J -->|No| L[Commit and push archive]
-    L --> M[Verify remote commit and blobs]
-    K --> N[Publication complete]
-    M --> N
-```
-
-The debug archive retains the existing timestamp/ID naming convention with the `_debug` suffix. Version-2 manifests distinguish `matched`, `missing`, `mismatched`, `incomplete` and `unverifiable` evidence. A `stopped-unconfirmed` session is publishable only through its separate post-exit snapshot marker; it does not assert successful shutdown or a completed logger flush. Other identified testnet/live sessions may be retained only as separately identified independent evidence; they are never used to satisfy the trading runtime DEBUG/TRACE streams. Only `matched` evidence is publishable. A live-process snapshot is publishable only when its active lock, process identity, durable runtime identity, and snapshot marker all agree. Older version-1 debug archives do not carry the required per-stream ownership/completeness proof and are rejected by the publisher; do not relabel or hand-edit them to bypass validation. The archive contains only:
-
-- `logs/sessions/`: identified testnet/live session evidence, with DEBUG/TRACE rotation and compression provenance; unrelated runtimes remain in separate session directories.
-- `recovery-facts/`: complete Operational State Store facts and manifest.
-- `data_commit_hash` and `manifest.json`: checkpoint identity, file inventory, sizes, and SHA-256 checksums.
-
-It excludes all of `data/` (databases and backups) and all of `logs/cumulative/`. The regular `archive:push` workflow is unchanged.
+The publisher checks that the archive is a regular directory, that its manifest and paths are safe, that the expected DEBUG and TRACE files are included, and that copied files match their recorded sizes and SHA-256 hashes. It does **not** require runtime ownership, process completion, logger flush, active/stopped snapshot markers, or matching session lifecycle records. It publishes collected evidence as recorded, including explicit uncertainty. Publication does not inspect or modify process locks.
 
 ## Reset only local Operational State history
 
