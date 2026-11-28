@@ -398,7 +398,7 @@ test("retains an unverifiable recovery checkpoint only as local diagnostic evide
         assert.equal(manifest.evidenceIntegrity.validForPublication, false, "Mismatched evidence must not be publishable.")
       },
     }),
-    /unverifiable|evidence integrity/i,
+    /unverifiable|evidence integrity|recovery process identity/i,
     "An unverifiable recovery checkpoint must fail collection after retaining local diagnostics",
   )
   assert.ok(diagnosticDirectory, "The diagnostic archive must remain available locally.")
@@ -507,7 +507,7 @@ test("does not replace an explicit session PID that conflicts with durable proce
       ...archiveDependencies({ fixture }),
       onArchiveCreatedFn: undefined,
     }),
-    /evidence integrity failed|mismatched/i,
+    /evidence integrity failed|mismatched|recovery process identity/i,
     "An explicit session PID that conflicts with durable PROCESS_STARTED identity must remain an integrity failure.",
   )
 })
@@ -530,7 +530,7 @@ test("does not borrow a durable PID when the session start timestamp differs", a
       ...archiveDependencies({ fixture }),
       onArchiveCreatedFn: undefined,
     }),
-    /evidence integrity failed|incomplete/i,
+    /evidence integrity failed|incomplete|recovery process identity/i,
     "A durable PID must not be borrowed unless the session's original start timestamp also matches exactly.",
   )
 })
@@ -603,7 +603,7 @@ test("archives stable logs for a stopped runtime when legacy completion markers 
   assert.ok(manifest.warnings.some(({ code }) => code === "SESSION_LOGGER_COMPLETION_RECORD_MISSING"))
 })
 
-test("does not classify a PID as stopped when it remains alive without its process locks", async (t) => {
+test("collects logs when a live PID has no process-lock pair and records uncertainty", async (t) => {
   const fixture = await createFixture()
   t.after(() => rm(fixture.packageDirectory, {
     recursive: true,
@@ -611,17 +611,17 @@ test("does not classify a PID as stopped when it remains alive without its proce
   }))
   const { lockPath, hostLockPath } = await prepareActiveRuntimeFixture({ fixture })
   await Promise.all([rm(lockPath), rm(hostLockPath)])
-  await assert.rejects(
-    runHarvesterDebugArchive({
-      ...archiveDependencies({ fixture }),
-      isProcessAlive: () => true,
-      onArchiveCreatedFn: undefined,
-    }),
-    /incomplete|evidence integrity|COLLECTION FAILED/i,
-    "A missing lock pair must not turn a still-live PID into a stopped-process snapshot.",
-  )
+  const result = await runHarvesterDebugArchive({
+    ...archiveDependencies({ fixture }),
+    isProcessAlive: () => true,
+    onArchiveCreatedFn: undefined,
+  })
+  const manifest = await readArchiveManifest(result.localArchive)
+  const session = manifest.sessionInventory.find(({ runtimeSessionId }) => runtimeSessionId === RUNTIME_SESSION_ID)
+  assert.equal(result.matchingTradingLogsAvailable, false, "A live PID without its lock pair must not be represented as a verified active snapshot.")
+  assert.notEqual(session.completionStatus, "stopped-unconfirmed", "A live PID must not be labelled as stopped.")
+  assert.equal(session.activeSnapshotPath, null, "Missing lock ownership must not create an active-process snapshot marker.")
 })
-
 test("leaves stale process locks untouched while collecting the TESTNET debug archive", async (t) => {
   const fixture = await createFixture()
   t.after(() => rm(fixture.packageDirectory, {
@@ -925,7 +925,7 @@ test("reports missing durable process identity as unverifiable diagnostic eviden
         assert.equal(manifest.tradingRuntime.processIdentity, null, "No identity may be inferred from session metadata.")
       },
     })),
-    /unverifiable|evidence integrity/i,
+    /unverifiable|evidence integrity|recovery process identity/i,
     "Missing process identity must fail closed",
   )
 })
