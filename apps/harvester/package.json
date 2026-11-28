@@ -130,6 +130,8 @@
       "src/infrastructure/persistence/trading-history-backups/backup-manifest.test.js",
       "src/infrastructure/persistence/trading-history-backups/backup-schema.test.js",
       "src/infrastructure/persistence/trading-history-backups/backup-sqlite.test.js",
+      "src/use-cases/record-recovery-cycle-outcomes.test.js",
+      "src/use-cases/create-portfolio-workflow.operational-state-cycles.test.js",
       "src/use-cases/create-latest-transition-evaluator.test.js",
       "src/use-cases/create-market-metadata-cache.test.js",
       "src/use-cases/conservative-engine-order-event-composition.test.js",

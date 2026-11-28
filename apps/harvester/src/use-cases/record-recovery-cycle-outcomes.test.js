@@ -239,7 +239,10 @@ test("persists exact exchange-constrained dust with property-order-independent c
     operationalStateStore,
     ...cycle,
     sellOrder,
-    completion: { ...cycle.completion, dust: inventoryDisposition },
+    completion: {
+      ...cycle.completion,
+      dust: inventoryDisposition,
+    },
     minProfit: "5",
   })
 
@@ -255,7 +258,10 @@ test("persists exact exchange-constrained dust with property-order-independent c
     operationalStateStore,
     ...cycle,
     sellOrder,
-    completion: { ...cycle.completion, dust: reorderedInventoryDisposition },
+    completion: {
+      ...cycle.completion,
+      dust: reorderedInventoryDisposition,
+    },
     minProfit: "5",
   })
 
