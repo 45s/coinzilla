@@ -1323,7 +1323,10 @@ test("fails when only the TRACE stream is missing", async (t) => {
  
 test("collects matching log files when logger-flush metadata is absent", async (t) => {
   const fixture = await createFixture()
-  t.after(() => rm(fixture.packageDirectory, { recursive: true, force: true }))
+  t.after(() => rm(fixture.packageDirectory, {
+    recursive: true,
+    force: true,
+  }))
   await rm(path.join(fixture.packageDirectory, "logs/sessions/2026-11-24_testnet/log-streams-completed.json"))
   const result = await runHarvesterDebugArchive(archiveWithoutPublishing({
     fixture,
