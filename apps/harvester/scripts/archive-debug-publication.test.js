@@ -611,7 +611,10 @@ test("publishes collected logs when runtime ownership and completion are unprove
   const fixture = await createFixture({ t })
   const manifestPath = path.join(fixture.archiveDirectory, "manifest.json")
   const manifest = JSON.parse(await readFile(manifestPath, "utf8"))
-  manifest.runtimeIdentity = { status: "unverifiable", correlation: "independent-evidence-do-not-correlate" }
+  manifest.runtimeIdentity = {
+    status: "unverifiable",
+    correlation: "independent-evidence-do-not-correlate",
+  }
   manifest.matchingTradingLogsAvailable = false
   manifest.logRuntimeSessionId = null
   manifest.evidenceIntegrity.status = "incomplete"
@@ -625,7 +628,13 @@ test("publishes collected logs when runtime ownership and completion are unprove
   await runHarvesterDebugArchivePublication({
     archiveDirectory: fixture.archiveDirectory,
     env: { HARVESTER_ARCHIVE_REMOTE: REMOTE },
-    publishArchiveFn: async () => { publisherCalled = true; return { commit: "f".repeat(40), fileCount: 1 } },
+    publishArchiveFn: async () => {
+      publisherCalled = true
+      return {
+        commit: "f".repeat(40),
+        fileCount: 1,
+      }
+    },
   })
   assert.equal(publisherCalled, true, "Present DEBUG and TRACE files must publish even when ownership/completion proof is unavailable.")
 })
@@ -651,7 +660,7 @@ test("rejects an archive with a missing required stream before invoking the publ
         }
       },
     }),
-    /TRACE LOG evidence is not complete/i,
+    /missing copied TRACE log files/i,
     "The publisher must independently reject missing TRACE evidence",
   )
   assert.equal(publisherCalled, false, "Missing streams must be rejected before Git publication")
@@ -674,7 +683,13 @@ test("publishes collected logs without requiring duplicated session PID proof", 
   await runHarvesterDebugArchivePublication({
     archiveDirectory: fixture.archiveDirectory,
     env: { HARVESTER_ARCHIVE_REMOTE: REMOTE },
-    publishArchiveFn: async () => { publisherCalled = true; return { commit: "f".repeat(40), fileCount: 1 } },
+    publishArchiveFn: async () => {
+      publisherCalled = true
+      return {
+        commit: "f".repeat(40),
+        fileCount: 1,
+      }
+    },
   })
   assert.equal(publisherCalled, true, "Log publication must not require duplicated session PID proof.")
 })

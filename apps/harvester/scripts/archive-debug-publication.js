@@ -156,7 +156,7 @@ function validateManifestFileEntries(manifest) {
   return seenPaths
 }
 
-async function validateCollectedArchive(directory) {
+async function validateCompletedArchive(directory) {
   const directoryStats = await lstat(directory)
   if (directoryStats.isSymbolicLink() || !directoryStats.isDirectory()) {
     throw new Error(`Debug archive must be a real directory: ${directory}`)
@@ -191,7 +191,7 @@ async function validateCollectedArchive(directory) {
   }
 }
 
-async function selectLatestCollectedArchive({ packageDirectory } = {}) {
+async function selectLatestCompletedArchive({ packageDirectory } = {}) {
   const archiveOutput = path.join(packageDirectory, "archive-output")
   const outputStats = await lstat(archiveOutput)
   if (outputStats.isSymbolicLink() || !outputStats.isDirectory()) {

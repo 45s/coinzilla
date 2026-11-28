@@ -1262,7 +1262,10 @@ test("rejects empty TRACE streams and records the empty source file", async (t) 
 
 test("collects matching log files when process-completion metadata is absent", async (t) => {
   const fixture = await createFixture()
-  t.after(() => rm(fixture.packageDirectory, { recursive: true, force: true }))
+  t.after(() => rm(fixture.packageDirectory, {
+    recursive: true,
+    force: true,
+  }))
   await rm(path.join(fixture.packageDirectory, "logs/sessions/2026-11-24_testnet/process-completed.json"))
   const result = await runHarvesterDebugArchive(archiveWithoutPublishing({
     fixture,
