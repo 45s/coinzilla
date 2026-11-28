@@ -175,6 +175,21 @@ test("does not reset Portfolio or RecoveryLedger when the completed-cycle fact i
 })
 
 
+function createDustAccountingState({ dustBuyFill, dustSellFill }) {
+  const portfolio = new Portfolio()
+    .applyFill({ fill: dustBuyFill,
+strategyId: StrategyId.COIN_GRABBER }).portfolio
+    .applyFill({ fill: dustSellFill,
+strategyId: StrategyId.COIN_GRABBER }).portfolio
+  const recoveryLedger = RecoveryLedger.empty({ market })
+    .applyFill({ fill: dustBuyFill,
+strategyId: StrategyId.COIN_GRABBER }).ledger
+    .applyFill({ fill: dustSellFill,
+strategyId: StrategyId.COIN_GRABBER }).ledger
+  return { portfolio,
+recoveryLedger }
+}
+
 async function createDustCompletionWorkflowFixture({ t }) {
   const directory = await mkdtemp(path.join(os.tmpdir(), "harvester-recovery-cycle-dust-workflow-"))
   t.after(() => rm(directory, { recursive: true,
@@ -200,16 +215,10 @@ force: true }))
     quantity: "1",
     quoteQuantity: "210",
   })
-  const dustPortfolio = new Portfolio()
-    .applyFill({ fill: dustBuyFill,
-strategyId: StrategyId.COIN_GRABBER }).portfolio
-    .applyFill({ fill: dustSellFill,
-strategyId: StrategyId.COIN_GRABBER }).portfolio
-  const dustRecoveryLedger = RecoveryLedger.empty({ market })
-    .applyFill({ fill: dustBuyFill,
-strategyId: StrategyId.COIN_GRABBER }).ledger
-    .applyFill({ fill: dustSellFill,
-strategyId: StrategyId.COIN_GRABBER }).ledger
+  const { portfolio: dustPortfolio, recoveryLedger: dustRecoveryLedger } = createDustAccountingState({
+    dustBuyFill,
+    dustSellFill,
+  })
   const inventoryDisposition = {
     status: "EXCHANGE_CONSTRAINED_DUST",
     quantity: "0.005",
