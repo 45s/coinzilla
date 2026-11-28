@@ -173,3 +173,93 @@ test("does not reset Portfolio or RecoveryLedger when the completed-cycle fact i
   assert.equal(workflow.getPortfolio(), initialPortfolio, "The Portfolio must remain unchanged when the completed-cycle fact is not durable.")
   assert.equal(workflow.getRecoveryLedger({ marketId: market.id }), initialLedger, "The RecoveryLedger must remain unchanged when the completed-cycle fact is not durable.")
 })
+
+
+test("completes and durably restores a recovery cycle with exchange-constrained dust through the Portfolio workflow", async (t) => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "harvester-recovery-cycle-dust-workflow-"))
+  t.after(() => rm(directory, { recursive: true,
+force: true }))
+  const operationalStateStore = createFileOperationalStateStore({
+    directory,
+    runtimeSessionId: "recovery-cycle-dust-workflow-test",
+    now: () => new Date("2026-11-28T00:00:00.000Z"),
+  })
+  await operationalStateStore.initialize()
+
+  const dustBuyFill = makeFill({
+    tradeId: "cycle-dust-buy",
+    side: "BUY",
+    price: "100",
+    quantity: "2.005",
+    quoteQuantity: "200.5",
+  })
+  const dustSellFill = makeFill({
+    tradeId: "cycle-dust-sell",
+    side: "SELL",
+    price: "210",
+    quantity: "1",
+    quoteQuantity: "210",
+  })
+  const dustPortfolio = new Portfolio()
+    .applyFill({ fill: dustBuyFill,
+strategyId: StrategyId.COIN_GRABBER }).portfolio
+    .applyFill({ fill: dustSellFill,
+strategyId: StrategyId.COIN_GRABBER }).portfolio
+  const dustRecoveryLedger = RecoveryLedger.empty({ market })
+    .applyFill({ fill: dustBuyFill,
+strategyId: StrategyId.COIN_GRABBER }).ledger
+    .applyFill({ fill: dustSellFill,
+strategyId: StrategyId.COIN_GRABBER }).ledger
+  const inventoryDisposition = {
+    status: "EXCHANGE_CONSTRAINED_DUST",
+    quantity: "0.005",
+    reason: "QUANTITY_INCREMENT",
+    quantityStepSize: "0.01",
+    evaluatedQuantity: "0",
+  }
+  const workflow = createPortfolioWorkflow({
+    evaluateStrategy: () => ({ actions: [] }),
+    logger: {},
+    initialPortfolio: dustPortfolio,
+    initialRecoveryLedgers: new Map([[market.id, dustRecoveryLedger]]),
+    onOperationalStateRecoveryCycleCompleted: ({ recoveryLedger, position, sellOrder: terminalSellOrder, completion, minProfit }) =>
+      recordRecoveryCycleCompleted({
+        operationalStateStore,
+        recoveryLedger,
+        position,
+        sellOrder: terminalSellOrder,
+        completion,
+        minProfit,
+      }),
+  })
+
+  const result = await workflow.completeRecoveryCycle({
+    marketId: market.id,
+    keepQuantity: "1",
+    minProfit: "5",
+    sellOrder,
+    inventoryDisposition,
+  })
+
+  assert.equal(result.ok, true, result.errors?.map(({ message }) => message).join("; "))
+  assert.equal(result.data.eligible, true, "A fully reconciled profitable SELL with valid dust must complete the cycle.")
+  assert.equal(result.data.freeQuantity, "1.005", "Completion must retain keepQuantity plus the exact exchange-constrained dust bonus.")
+  assert.equal(workflow.getPortfolio().getPosition({ marketId: market.id }).baseQuantity.amount, "0", "The active Position must reset only after the dust-bearing cycle fact is durable.")
+  assert.equal(workflow.getPortfolio().getPosition({ marketId: market.id }).freeBaseQuantity.amount, "1.005", "The retained Portfolio inventory must include keepQuantity and the exact dust bonus.")
+  assert.equal(workflow.getRecoveryLedger({ marketId: market.id }).buyCost, "0", "The RecoveryLedger basis must reset after durable cycle completion.")
+
+  const restartedStore = createFileOperationalStateStore({
+    directory,
+    runtimeSessionId: "recovery-cycle-dust-workflow-test",
+    now: () => new Date("2026-11-28T00:00:01.000Z"),
+  })
+  const restartResult = await restartedStore.initialize()
+  assert.equal(restartResult.ok, true, restartResult.errors?.map(({ message }) => message).join("; "))
+  const readback = await restartedStore.readAll()
+  assert.equal(readback.ok, true, readback.errors?.map(({ message }) => message).join("; "))
+  const completedFact = readback.data.records.find(({ factType }) => factType === "RECOVERY_CYCLE_COMPLETED")
+  assert.ok(completedFact, "The file-backed Operational State Store must retain the completed dust-bearing cycle after reinitialization.")
+  assert.deepEqual(completedFact.data.inventoryDisposition, inventoryDisposition, "Restart readback must preserve every exact dust field and value.")
+  assert.deepEqual(completedFact.data.appliedFillIds, [dustBuyFill.id, dustSellFill.id], "The durable completion boundary must retain the exact BUY/SELL fill identity set.")
+  assert.equal(completedFact.data.sellOrderBrokerOrderId, sellOrder.brokerOrderId, "The durable completion must retain the canonical terminal SELL broker identity.")
+})
