@@ -52,9 +52,7 @@ function createRecoveryCycleIdentity({ market, sellOrder, recoveryLedger, positi
   const canonicalInventoryDisposition = inventoryDisposition === null
     ? null
     : Object.fromEntries(Object.entries(inventoryDisposition).sort((...entries) => {
-      const [leftEntry, rightEntry] = entries
-      const [leftKey] = leftEntry
-      const [rightKey] = rightEntry
+      const [[leftKey], [rightKey]] = entries
       if (leftKey < rightKey) {
         return -1
       }

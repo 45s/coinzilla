@@ -257,8 +257,8 @@ async function readCompletedRecoveryCycleAfterRestart({ directory }) {
     runtimeSessionId: "recovery-cycle-dust-workflow-test",
     now: () => new Date("2026-11-28T00:00:01.000Z"),
   })
-  const restartResult = await restartedStore.initialize()
-  assert.equal(restartResult.ok, true, restartResult.errors?.map(({ message }) => message).join("; "))
+  const verification = await restartedStore.verify()
+  assert.equal(verification.ok, true, verification.errors?.map(({ message }) => message).join("; "))
   const readback = await restartedStore.readAll()
   assert.equal(readback.ok, true, readback.errors?.map(({ message }) => message).join("; "))
   return readback.data.records.find(({ factType }) => factType === "RECOVERY_CYCLE_COMPLETED")
