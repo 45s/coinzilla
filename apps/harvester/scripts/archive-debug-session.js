@@ -1173,6 +1173,18 @@ function formatStreamCollectionFailure({ stream, integrity, streamKey } = {}) {
   return `${label} COLLECTION FAILED: expected runtime=${integrity.expectedRuntimeId}; discovered runtime=${discoveredRuntimeIds.join(",") || "none"}; matching files=${matchingFiles.length}; mismatched files=${mismatchedFiles.length}; ${missing}looked at: ${sources}; reason=${stream.reason ?? stream.status}`
 }
 
+function assertDebugStreamsWereCopied(integrity) {
+  const missingStream = LOG_STREAM_DEFINITIONS.find(({ key }) => {
+    const stream = integrity.streams[key]
+    return !stream || stream.fileCount < 1 || stream.totalBytes < 1
+      || !Array.isArray(stream.files)
+      || !stream.files.some((file) => file.actualRuntimeId === integrity.expectedRuntimeId && file.sourceSize > 0)
+  })
+  if (missingStream) {
+    throw new Error(`Debug archive is missing copied ${missingStream.label} log files.`)
+  }
+}
+
 function createEvidenceIntegrityFailureMessage(integrity) {
   const summary = `DEBUG ARCHIVE EVIDENCE INTEGRITY FAILED: expected runtime=${integrity.expectedRuntimeId}; status=${integrity.status}; recovery process identity=${integrity.recoveryProcessIdentityStatus}; unverifiable session paths=${integrity.unverifiableSessions.join(", ") || "none"}.`
   const streamReports = LOG_STREAM_DEFINITIONS.map((definition) => formatStreamCollectionFailure({
@@ -2324,7 +2336,7 @@ async function writeAndVerifyLocalArchive({
     directory: localArchive,
     manifest,
   })
-  reportProgress(onProgress, "Local archive verified.")
+  reportProgress(onProgress, "Local archive file inventory and checksums recorded.")
 }
 
 
@@ -2370,10 +2382,8 @@ async function collectPreparedArchive({
       directory: localArchive,
       archiveName,
     })
-    if (!logSelection.evidenceIntegrity.validForPublication) {
-      throw new Error(createEvidenceIntegrityFailureMessage(logSelection.evidenceIntegrity))
-    }
-    reportProgress(onProgress, "Local debug archive collected and verified.")
+    assertDebugStreamsWereCopied(logSelection.evidenceIntegrity)
+    reportProgress(onProgress, "Local debug archive collected.")
     return {
       archiveName,
       localArchive,

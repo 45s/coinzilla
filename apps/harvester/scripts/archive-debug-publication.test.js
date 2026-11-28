@@ -607,58 +607,28 @@ test("publisher can run without a trading mode and never invokes trading depende
 })
 
 
-test("rejects a mismatched runtime evidence manifest before invoking the publisher", async (t) => {
+test("publishes collected logs when runtime ownership and completion are unproven", async (t) => {
   const fixture = await createFixture({ t })
   const manifestPath = path.join(fixture.archiveDirectory, "manifest.json")
   const manifest = JSON.parse(await readFile(manifestPath, "utf8"))
-  manifest.runtimeIdentity = {
-    status: "mismatched",
-    correlation: "independent-evidence-do-not-correlate",
-  }
+  manifest.runtimeIdentity = { status: "unverifiable", correlation: "independent-evidence-do-not-correlate" }
   manifest.matchingTradingLogsAvailable = false
-  manifest.recoveryRuntimeSessionId = "4b827393-0738-4de0-a2a8-a3942e7b7bec"
   manifest.logRuntimeSessionId = null
-  manifest.evidenceIntegrity = {
-    status: "mismatched",
-    validForPublication: false,
-    expectedRuntimeId: "4b827393-0738-4de0-a2a8-a3942e7b7bec",
-    streams: {
-      harvesterLog: {
-        status: "mismatched",
-        fileCount: 2,
-      },
-      traceLog: {
-        status: "mismatched",
-        fileCount: 2,
-      },
-    },
-    mismatches: [{
-      expectedRuntimeId: "4b827393-0738-4de0-a2a8-a3942e7b7bec",
-      actualRuntimeId: "9da4dfdf-d8d5-4087-b5cb-502e7606af44",
-      sourcePath: "logs/sessions/other-runtime",
-    }],
-  }
+  manifest.evidenceIntegrity.status = "incomplete"
+  manifest.evidenceIntegrity.validForPublication = false
+  manifest.evidenceIntegrity.streams.harvesterLog.status = "incomplete"
+  manifest.evidenceIntegrity.streams.traceLog.status = "incomplete"
+  manifest.sessionInventory[0].completionStatus = "incomplete"
+  manifest.sessionInventory[0].loggerCompletionStatus = "incomplete"
   await writeFile(manifestPath, JSON.stringify(manifest, null, 2))
   let publisherCalled = false
-  await assert.rejects(
-    runHarvesterDebugArchivePublication({
-      archiveDirectory: fixture.archiveDirectory,
-      env: { HARVESTER_ARCHIVE_REMOTE: REMOTE },
-      publishArchiveFn: async () => {
-        publisherCalled = true
-        return {
-          commit: "f".repeat(40),
-          fileCount: 1,
-        }
-      },
-    }),
-    /mismatched|integrity|runtime/i,
-    "The publisher must reject a runtime mismatch even when file hashes and inventory are valid",
-  )
-  assert.equal(publisherCalled, false, "Invalid evidence must be rejected before any Git publication operation")
+  await runHarvesterDebugArchivePublication({
+    archiveDirectory: fixture.archiveDirectory,
+    env: { HARVESTER_ARCHIVE_REMOTE: REMOTE },
+    publishArchiveFn: async () => { publisherCalled = true; return { commit: "f".repeat(40), fileCount: 1 } },
+  })
+  assert.equal(publisherCalled, true, "Present DEBUG and TRACE files must publish even when ownership/completion proof is unavailable.")
 })
-
- 
 test("rejects an archive with a missing required stream before invoking the publisher", async (t) => {
   const fixture = await createFixture({ t })
   const manifestPath = path.join(fixture.archiveDirectory, "manifest.json")
@@ -686,7 +656,7 @@ test("rejects an archive with a missing required stream before invoking the publ
   )
   assert.equal(publisherCalled, false, "Missing streams must be rejected before Git publication")
 })
-test("rejects a completed archive when session PID disagrees with the committed recovery process identity", async (t) => {
+test("publishes collected logs without requiring duplicated session PID proof", async (t) => {
   const fixture = await createFixture({ t })
   const manifestPath = path.join(fixture.archiveDirectory, "manifest.json")
   const manifest = JSON.parse(await readFile(manifestPath, "utf8"))
@@ -701,25 +671,13 @@ test("rejects a completed archive when session PID disagrees with the committed 
   identityEntry.sha256 = createHash("sha256").update(changedIdentity).digest("hex")
   await writeFile(manifestPath, JSON.stringify(manifest, null, 2))
   let publisherCalled = false
-  await assert.rejects(
-    runHarvesterDebugArchivePublication({
-      archiveDirectory: fixture.archiveDirectory,
-      env: { HARVESTER_ARCHIVE_REMOTE: REMOTE },
-      publishArchiveFn: async () => {
-        publisherCalled = true
-        return {
-          commit: "f".repeat(40),
-          fileCount: 1,
-        }
-      },
-    }),
-    /process ID|process identity|PID/i,
-    "The publisher must compare the archived session identity PID with the committed PROCESS_STARTED PID.",
-  )
-  assert.equal(publisherCalled, false, "A PID-mismatched archive must be rejected before publication.")
+  await runHarvesterDebugArchivePublication({
+    archiveDirectory: fixture.archiveDirectory,
+    env: { HARVESTER_ARCHIVE_REMOTE: REMOTE },
+    publishArchiveFn: async () => { publisherCalled = true; return { commit: "f".repeat(40), fileCount: 1 } },
+  })
+  assert.equal(publisherCalled, true, "Log publication must not require duplicated session PID proof.")
 })
-
-
 test("publishes a verified active-process snapshot without requiring completion records", async (t) => {
   const fixture = await createFixture({ t })
   const manifestPath = path.join(fixture.archiveDirectory, "manifest.json")

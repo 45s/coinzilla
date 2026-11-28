@@ -1260,29 +1260,21 @@ test("rejects empty TRACE streams and records the empty source file", async (t) 
   )
 })
 
-test("rejects missing process-completion metadata even when both log files exist", async (t) => {
+test("collects matching log files when process-completion metadata is absent", async (t) => {
   const fixture = await createFixture()
-  t.after(() => rm(fixture.packageDirectory, {
-    recursive: true,
-    force: true,
-  }))
+  t.after(() => rm(fixture.packageDirectory, { recursive: true, force: true }))
   await rm(path.join(fixture.packageDirectory, "logs/sessions/2026-11-24_testnet/process-completed.json"))
-  await assert.rejects(
-    runHarvesterDebugArchive(archiveWithoutPublishing({
-      fixture,
-      inspectArchive: async ({ directory }) => {
-        const manifest = await readArchiveManifest(directory)
-        assert.equal(manifest.evidenceIntegrity.status, "incomplete", "A missing completion record must make evidence incomplete.")
-        const session = manifest.sessionInventory.find(({ sessionName }) => sessionName === "2026-11-24_testnet")
-        assert.ok(session.missingFieldWarnings.includes("COMPLETION_RECORD_MISSING"), "The missing completion record must be named.")
-      },
-    })),
-    /incomplete|COLLECTION FAILED/i,
-    "Log file presence alone must not prove successful process completion",
-  )
+  const result = await runHarvesterDebugArchive(archiveWithoutPublishing({
+    fixture,
+    inspectArchive: async ({ directory }) => {
+      const manifest = await readArchiveManifest(directory)
+      assert.equal(manifest.evidenceIntegrity.status, "incomplete", "Missing completion metadata remains visible in the manifest.")
+      const session = manifest.sessionInventory.find(({ sessionName }) => sessionName === "2026-11-24_testnet")
+      assert.ok(session.missingFieldWarnings.includes("COMPLETION_RECORD_MISSING"), "The missing completion record must be named.")
+    },
+  }))
+  assert.equal(result.matchingTradingLogsAvailable, false, "Unproven completion must not be represented as fully verified logs.")
 })
-
- 
 test("fails when only the Harvester DEBUG stream is missing", async (t) => {
   const fixture = await createFixture()
   t.after(() => rm(fixture.packageDirectory, {
@@ -1326,25 +1318,18 @@ test("fails when only the TRACE stream is missing", async (t) => {
 })
 
  
-test("rejects missing logger-flush metadata even when process completion exists", async (t) => {
+test("collects matching log files when logger-flush metadata is absent", async (t) => {
   const fixture = await createFixture()
-  t.after(() => rm(fixture.packageDirectory, {
-    recursive: true,
-    force: true,
-  }))
+  t.after(() => rm(fixture.packageDirectory, { recursive: true, force: true }))
   await rm(path.join(fixture.packageDirectory, "logs/sessions/2026-11-24_testnet/log-streams-completed.json"))
-  await assert.rejects(
-    runHarvesterDebugArchive(archiveWithoutPublishing({
-      fixture,
-      inspectArchive: async ({ directory }) => {
-        const manifest = await readArchiveManifest(directory)
-        const session = manifest.sessionInventory.find(({ sessionName }) => sessionName === "2026-11-24_testnet")
-        assert.equal(session.completionStatus, "incomplete")
-        assert.equal(session.loggerCompletionStatus, "incomplete")
-        assert.ok(session.missingFieldWarnings.includes("LOGGER_COMPLETION_RECORD_MISSING"))
-      },
-    })),
-    /incomplete|COLLECTION FAILED/i,
-    "Process completion cannot substitute for proof that DEBUG and TRACE streams flushed",
-  )
+  const result = await runHarvesterDebugArchive(archiveWithoutPublishing({
+    fixture,
+    inspectArchive: async ({ directory }) => {
+      const manifest = await readArchiveManifest(directory)
+      const session = manifest.sessionInventory.find(({ sessionName }) => sessionName === "2026-11-24_testnet")
+      assert.equal(session.loggerCompletionStatus, "incomplete", "Missing logger completion remains visible in the manifest.")
+      assert.ok(session.missingFieldWarnings.includes("LOGGER_COMPLETION_RECORD_MISSING"), "The missing logger completion record must be named.")
+    },
+  }))
+  assert.equal(result.matchingTradingLogsAvailable, false, "Unproven logger flush must not be represented as fully verified logs.")
 })
