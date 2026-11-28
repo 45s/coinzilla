@@ -4,6 +4,7 @@ import * as shared from "../../test/bootstrap/start-harvester-test-support.js"
 import { Commission } from "@coinzilla/entities"
 import { StrategyId } from "../domain/strategies/strategy-ids.js"
 import { createOrderOwnership } from "../domain/orders/order-ownership.js"
+import { createPositionId } from "../domain/portfolio/position.js"
 import { resolveBinanceProviderIdentity } from "../domain/provider-identity.js"
 import { createHarvesterPortfolioContext, createHarvesterStartupContext } from "./start-harvester.js"
 import { recordSafetyBlockerRaised, recordSafetyBlockerResolved } from "../use-cases/record-safety-control-facts.js"
@@ -2677,6 +2678,81 @@ test("skips startup account-history synchronization when the master recovery com
 })
 
 
+function createCgExecutionFillOrder({ market, providerIdentity }) {
+  const clientOrderId = "cg-linea-buy-743879"
+  const positionId = createPositionId({
+    marketId: market.id,
+    strategyId: StrategyId.COIN_GRABBER,
+  })
+  const ownership = createOrderOwnership({
+    ownership: {
+      strategyId: StrategyId.COIN_GRABBER,
+      positionId,
+      purpose: "INITIAL_BUY",
+      cycleId: "cg-cycle-linea-1",
+    },
+    clientOrderId,
+  })
+  const order = new CanonicalOrder({
+    clientOrderId,
+    providerInstanceId: providerIdentity.providerInstanceId,
+    providerType: providerIdentity.providerType,
+    accountId: providerIdentity.accountId,
+    market,
+    side: "BUY",
+    type: "LIMIT_MAKER",
+    limitPrice: new Money({
+      amount: "0.001642",
+      asset: market.quoteAsset,
+    }),
+    originalQuantity: new Quantity({
+      amount: "100",
+      asset: market.baseAsset,
+    }),
+    executedQuantity: new Quantity({
+      amount: "0",
+      asset: market.baseAsset,
+    }),
+    status: "PENDING",
+    createdAt: 1795866525000,
+    updatedAt: 1795866525000,
+  })
+  return {
+    order,
+    ownership,
+    clientOrderId,
+  }
+}
+
+function createCgExecutionFill({ market, providerIdentity, clientOrderId }) {
+  return new Fill({
+    tradeId: "1774",
+    brokerOrderId: "743879",
+    clientOrderId,
+    providerInstanceId: providerIdentity.providerInstanceId,
+    providerType: providerIdentity.providerType,
+    accountId: providerIdentity.accountId,
+    market,
+    side: "BUY",
+    price: new Money({
+      amount: "0.001642",
+      asset: market.quoteAsset,
+    }),
+    quantity: new Quantity({
+      amount: "100",
+      asset: market.baseAsset,
+    }),
+    quoteQuantity: new Money({
+      amount: "0.1642",
+      asset: market.quoteAsset,
+    }),
+    liquidityRole: "TAKER",
+    executedAt: Date.parse("2026-11-28T11:48:45.282Z"),
+    commissions: [],
+    commissionStatus: "COMPLETE",
+  })
+}
+
 function createRsExecutionFillOrder({ market, clientOrderId, brokerOrderId, providerIdentity }) {
   const limitPrice = new Money({
     amount: "0.001642",
@@ -2830,6 +2906,7 @@ async function createRsExecutionFillFixture({ store }) {
     brokerOrderId,
   })
   return {
+    startup,
     context,
     fill,
     market,
@@ -2949,6 +3026,61 @@ test("persists RS BUY fills through production bootstrap and restores exact fact
       fact: fillFacts[0],
       ...fixture,
     })
+  } finally {
+    await rm(directory, {
+      recursive: true,
+      force: true,
+    })
+  }
+})
+
+test("keeps CG and RS Positions independent on the same market through production composition", async () => {
+  const { directory, store } = await createRsOnlyOperationalStateStore()
+  try {
+    const fixture = await createRsExecutionFillFixture({ store })
+    const cgOrder = createCgExecutionFillOrder({
+      market: fixture.market,
+      providerIdentity: fixture.providerIdentity,
+    })
+    const cgIntent = await fixture.startup.onOperationalStateSubmissionIntent({
+      order: cgOrder.order,
+      purpose: "INITIAL_BUY",
+      ownership: cgOrder.ownership,
+    })
+    assert.equal(cgIntent.ok, true, cgIntent.errors?.[0]?.message)
+    const cgFill = createCgExecutionFill({
+      market: fixture.market,
+      providerIdentity: fixture.providerIdentity,
+      clientOrderId: cgOrder.clientOrderId,
+    })
+
+    const cgResult = await fixture.context.portfolioWorkflow.updateTradingAccounting({ fill: cgFill })
+    const rsResult = await fixture.context.recoverySellerWorkflow.applyBuyFill({ fill: fixture.fill })
+    assert.equal(cgResult.ok, true, cgResult.errors?.[0]?.message)
+    assert.equal(rsResult.ok, true, rsResult.errors?.[0]?.message)
+
+    const portfolio = fixture.context.portfolioWorkflow.getPortfolio()
+    assert.equal(portfolio, fixture.context.recoverySellerWorkflow.getPortfolio())
+    const cgPosition = portfolio.getPosition({
+      marketId: fixture.market.id,
+      strategyId: StrategyId.COIN_GRABBER,
+    })
+    const rsPosition = portfolio.getPosition({ positionId: fixture.ownership.positionId })
+    assert.equal(cgPosition.strategyId, StrategyId.COIN_GRABBER)
+    assert.equal(rsPosition.strategyId, StrategyId.RECOVERY_SELLER)
+    assert.equal(cgPosition.positionId, cgOrder.ownership.positionId)
+    assert.notEqual(cgPosition.positionId, rsPosition.positionId)
+    assert.equal(cgPosition.baseQuantity.amount, "100")
+    assert.equal(rsPosition.baseQuantity.amount, "6993")
+
+    const readback = await store.readAll()
+    const intents = readback.data.records.filter(({ factType }) => factType === "ORDER_SUBMISSION_INTENT")
+    const fills = readback.data.records.filter(({ factType }) => factType === "EXECUTION_FILL_APPLIED")
+    assert.deepEqual(intents.map(({ data }) => data.strategyId).sort(), [
+      StrategyId.COIN_GRABBER,
+      StrategyId.RECOVERY_SELLER,
+    ].sort())
+    assert.equal(fills.length, 2)
   } finally {
     await rm(directory, {
       recursive: true,
