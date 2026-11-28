@@ -309,7 +309,7 @@ html[data-theme]:not([data-theme="current"]) .market-label-editor summary {
 html[data-theme]:not([data-theme="current"]) .refresh-button,
 html[data-theme]:not([data-theme="current"]) .details-button,
 html[data-theme]:not([data-theme="current"]) .preset-controls button,
-html[data-theme]:not([data-theme="current"]) .label-create button,
+html[data-theme]:not([data-theme="current"]) .label-create button:not(.color-swatch),
 html[data-theme]:not([data-theme="current"]) .connection-controls button,
 html[data-theme]:not([data-theme="current"]) .apply-button {
   border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
