@@ -518,7 +518,6 @@ The test mapping is intentionally limited to behaviors asserted by those tests; 
 - PR number links out; title and branch clicks copy text.
 - No GitHub write operations are added.
 
-
 ## Scenario 27 — Full-width GitHub workspace and readable label palette
 
 **Purpose:** Keep the PR workspace dense and usable without sacrificing label clarity.

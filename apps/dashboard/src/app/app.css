@@ -276,6 +276,10 @@
   font-size: 9px;
 }
 
+.page-footer-github {
+  justify-content: flex-end;
+}
+
 @media (max-width: 900px) {
   .sidebar {
     width: 72px;

@@ -125,7 +125,7 @@
       } @else {
         <app-trading-history [resource]="historyResource()" />
       }
-      <footer class="page-footer">
+      <footer class="page-footer" [class.page-footer-github]="activePage() === 'github-prs'">
         @if (activePage() !== 'github-prs') { <span>Coinzilla Dashboard</span> }
         @if (activePage() === 'overview') {
           <span>Live runtime, market and Portfolio snapshots · Read only</span>

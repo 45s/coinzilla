@@ -414,7 +414,6 @@ This specification is active. The documentation standard and feature contract we
 
 The page removes the title and metadata summary. Active PRs remain the primary list, with a muted latest-five merged history table. A full-height labels panel renders label controls and its Refresh action bottom-right. PR numbers link to GitHub; title and branch click-copy affordances are provided. GitHub remains read-only; label state is local.
 
-
 ## Workspace refinement — 2026-11-28
 
 The GitHub PR page uses the full available Dashboard content width with compact horizontal padding. The open PR table remains the flexible primary column and the Labels panel remains on the right at desktop widths; the layout stacks responsively on narrow screens. Primary navigation is left-aligned immediately after the brand, while breadcrumb and status controls remain on the right. The page-specific explanatory note and redundant Dashboard brand footer are omitted; the footer retains the read-only GitHub/local-label status. The new-label palette must show its eight distinct colors in every Dashboard theme: shared theme button styling must exclude color swatches. The Labels heading and Reset control use the feature's polished visual hierarchy and accessible focus/disabled states.
