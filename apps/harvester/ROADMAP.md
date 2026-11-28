@@ -141,3 +141,8 @@ The Linux sandbox acceptance workflow is manual-dispatch only (not triggered by 
 - harvester-runtime-setup.js remains a compatibility export facade for the existing bootstrap consumer.
 
 The decomposition is intended to preserve behavior, public exports, strategy/accounting/order contracts, and the existing single bootstrap composition. Exact-head CI is required before this disposition is considered verified. This is one scoped Harvester finding under repository-wide naming/module audit #1582; it does not close the full repository audit.
+
+
+## Harvester reliability follow-ups — 2026-11-28
+
+- [#2018](https://github.com/45s/coinzilla/issues/2018) — RS durable execution-fill callback. Confirmed production composition omission: CG receives `onOperationalStateExecutionFill`; RS does not. Test-first production-bootstrap regressions cover exact LINEA fill/commission facts, restart/readback, replay idempotency, and fail-closed persistence. Fix pending.

@@ -706,7 +706,7 @@ function configureRecoverySellerRuntimeDispatch({
   })
 }
 
-function createHarvesterPortfolioContext({ startup } = {}) {
+export function createHarvesterPortfolioContext({ startup } = {}) {
   const providerIdentity = startup.providerIdentity ?? resolveBinanceProviderIdentity({
     tradingMode: startup.tradingMode,
     providerInstanceId: startup.env.BINANCE_PROVIDER_INSTANCE_ID,
