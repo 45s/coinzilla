@@ -192,7 +192,10 @@ function createDustAccountingState({ dustBuyFill, dustSellFill }) {
     fill: dustSellFill,
     strategyId: StrategyId.COIN_GRABBER,
   })
-  return { portfolio, recoveryLedger }
+  return {
+    portfolio,
+    recoveryLedger,
+  }
 }
 
 async function createDustCompletionWorkflowFixture({ t }) {
