@@ -1174,6 +1174,9 @@ function formatStreamCollectionFailure({ stream, integrity, streamKey } = {}) {
 }
 
 function assertDebugStreamsWereCopied(integrity) {
+  if (integrity.recoveryProcessIdentityStatus !== "matched") {
+    throw new Error("Debug archive recovery process identity is not matched.")
+  }
   const missingStream = LOG_STREAM_DEFINITIONS.find(({ key }) => {
     const stream = integrity.streams[key]
     return !stream || stream.fileCount < 1 || stream.totalBytes < 1

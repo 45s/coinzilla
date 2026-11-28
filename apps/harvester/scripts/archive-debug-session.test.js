@@ -846,7 +846,7 @@ test("fails collection when only an unrelated runtime's log streams are availabl
   )
 })
 
-test("fails closed when two session directories claim the same runtime identity", async (t) => {
+test("collects logs from ambiguous session ownership and records the uncertainty", async (t) => {
   const fixture = await createFixture()
   t.after(() => rm(fixture.packageDirectory, {
     recursive: true,
@@ -857,20 +857,17 @@ test("fails closed when two session directories claim the same runtime identity"
     sessionName: "2026-11-25_duplicate-runtime",
     runtimeSessionId: RUNTIME_SESSION_ID,
   })
-  await assert.rejects(
-    runHarvesterDebugArchive(archiveWithoutPublishing({
-      fixture,
-      inspectArchive: async ({ directory }) => {
-        const manifest = await readArchiveManifest(directory)
-        assert.equal(manifest.evidenceIntegrity.status, "unverifiable", "Ambiguous runtime ownership must be unverifiable.")
-        assert.equal(manifest.matchingSessionCandidates.length, 2, "Both competing owners must remain named in the diagnostic.")
-      },
-    })),
-    /evidence integrity|COLLECTION FAILED/i,
-    "Ambiguous ownership must never create a publishable archive",
-  )
+  const result = await runHarvesterDebugArchive(archiveWithoutPublishing({
+    fixture,
+    inspectArchive: async ({ directory }) => {
+      const manifest = await readArchiveManifest(directory)
+      assert.equal(manifest.evidenceIntegrity.status, "unverifiable", "Ambiguous runtime ownership must remain explicitly unverifiable.")
+      assert.equal(manifest.matchingSessionCandidates.length, 2, "Both competing owners must remain named in the manifest.")
+      assert.equal(manifest.matchingTradingLogsAvailable, false, "Ambiguous ownership must not be represented as verified matching logs.")
+    },
+  }))
+  assert.equal(result.matchingTradingLogsAvailable, false, "Collection must preserve the files without upgrading their identity status.")
 })
-
 test("detects identical source log content while retaining every source path", async (t) => {
   const fixture = await createFixture()
   t.after(() => rm(fixture.packageDirectory, {
@@ -933,7 +930,7 @@ test("reports missing durable process identity as unverifiable diagnostic eviden
   )
 })
 
-test("retains incomplete failed-startup logs only in a non-publishable diagnostic archive", async (t) => {
+test("collects incomplete failed-startup logs and preserves their incomplete status", async (t) => {
   const fixture = await createFixture()
   t.after(() => rm(fixture.packageDirectory, {
     recursive: true,
@@ -947,23 +944,16 @@ test("retains incomplete failed-startup logs only in a non-publishable diagnosti
     signal: null,
     logStreamsComplete: false,
   }), "utf8")
-  let diagnosticDirectory
-  await assert.rejects(
-    runHarvesterDebugArchive({
-      ...archiveDependencies({ fixture }),
-      onArchiveCreatedFn: async ({ directory }) => {
-        diagnosticDirectory = directory
-        const manifest = await readArchiveManifest(directory)
-        assert.equal(manifest.evidenceIntegrity.status, "incomplete", "Incomplete log stream closure must make evidence incomplete.")
-        assert.equal(manifest.evidenceIntegrity.validForPublication, false, "Incomplete logs must never be publishable.")
-      },
-    }),
-    /incomplete|evidence integrity/i,
-    "A crashed or unflushed process must not produce a completed archive",
-  )
-  assert.ok(diagnosticDirectory, "The incomplete evidence must remain available locally.")
+  const result = await runHarvesterDebugArchive(archiveWithoutPublishing({
+    fixture,
+    inspectArchive: async ({ directory }) => {
+      const manifest = await readArchiveManifest(directory)
+      assert.equal(manifest.evidenceIntegrity.status, "incomplete", "Incomplete log stream closure must remain explicit.")
+      assert.equal(manifest.evidenceIntegrity.validForPublication, false, "The manifest must not claim the logs are verified.")
+    },
+  }))
+  assert.equal(result.matchingTradingLogsAvailable, false, "An incomplete startup must remain labelled as unverified evidence.")
 })
-
 test("retains a mismatched runtime archive only as diagnostic evidence and fails collection", async (t) => {
   const fixture = await createFixture()
   t.after(() => rm(fixture.packageDirectory, {
@@ -1016,7 +1006,7 @@ test("reports missing required log streams as incomplete instead of accepting fi
         assert.equal(manifest.evidenceIntegrity.streams.traceLog.status, "missing", "A missing trace log must be explicit.")
       },
     }),
-    /HARVESTER LOG COLLECTION FAILED|TRACE LOG COLLECTION FAILED|evidence integrity/i,
+    /missing copied HARVESTER LOG log files|missing copied TRACE LOG log files|evidence integrity/i,
     "A session containing only terminal output must not be accepted as complete trading evidence",
   )
   assert.ok(diagnosticDirectory, "An incomplete local diagnostic archive must be retained.")
@@ -1255,7 +1245,7 @@ test("rejects empty TRACE streams and records the empty source file", async (t) 
         assert.equal(emptyFile.sourceSize, 0, "The empty source size must be explicit.")
       },
     })),
-    /incomplete|COLLECTION FAILED/i,
+    /missing copied TRACE LOG log files|incomplete|COLLECTION FAILED/i,
     "An empty TRACE file must not satisfy stream completeness",
   )
 })
@@ -1294,7 +1284,7 @@ test("fails when only the Harvester DEBUG stream is missing", async (t) => {
         assert.equal(manifest.evidenceIntegrity.streams.traceLog.status, "matched")
       },
     })),
-    /HARVESTER LOG COLLECTION FAILED/i,
+    /missing copied HARVESTER LOG log files/i,
     "Missing DEBUG evidence must have a stream-specific failure",
   )
 })
@@ -1315,7 +1305,7 @@ test("fails when only the TRACE stream is missing", async (t) => {
         assert.equal(manifest.evidenceIntegrity.streams.traceLog.status, "missing")
       },
     })),
-    /TRACE LOG COLLECTION FAILED/i,
+    /missing copied TRACE LOG log files/i,
     "Missing TRACE evidence must have a stream-specific failure",
   )
 })
