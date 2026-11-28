@@ -2677,7 +2677,7 @@ test("skips startup account-history synchronization when the master recovery com
 })
 
 
-function createRsExecutionFillOrder({ market, clientOrderId, brokerOrderId }) {
+function createRsExecutionFillOrder({ market, clientOrderId, brokerOrderId, providerIdentity }) {
   const limitPrice = new Money({
     amount: "0.001642",
     asset: market.quoteAsset,
@@ -2692,6 +2692,9 @@ function createRsExecutionFillOrder({ market, clientOrderId, brokerOrderId }) {
   })
   const pendingOrder = new CanonicalOrder({
     clientOrderId,
+    providerInstanceId: providerIdentity.providerInstanceId,
+    providerType: providerIdentity.providerType,
+    accountId: providerIdentity.accountId,
     market,
     side: "BUY",
     type: "LIMIT_MAKER",
@@ -2705,6 +2708,9 @@ function createRsExecutionFillOrder({ market, clientOrderId, brokerOrderId }) {
   const acknowledgedOrder = new CanonicalOrder({
     clientOrderId,
     brokerOrderId,
+    providerInstanceId: providerIdentity.providerInstanceId,
+    providerType: providerIdentity.providerType,
+    accountId: providerIdentity.accountId,
     market,
     side: "BUY",
     type: "LIMIT_MAKER",
@@ -2797,7 +2803,14 @@ async function createRsExecutionFillFixture({ store }) {
     market,
     clientOrderId,
     brokerOrderId,
+    providerIdentity,
   })
+  const submissionIntent = await startup.onOperationalStateSubmissionIntent({
+    order: order.pendingOrder,
+    purpose: "RECOVERY_BUY",
+    ownership: order.ownership,
+  })
+  assert.equal(submissionIntent.ok, true, submissionIntent.errors?.[0]?.message)
   const callbacks = context.recoverySellerWorkflow.getExecutionCallbacks()
   callbacks.onPendingOrder({
     order: order.pendingOrder,
@@ -2836,6 +2849,28 @@ function createExecutionFillFailingStore({ store }) {
       return store.append(fact)
     },
   }
+}
+
+function assertExactRsSubmissionIntentFact({ fact, market, providerIdentity, ownership }) {
+  assert.deepEqual(fact.data, {
+    clientOrderId: "rs-linea-buy-743878",
+    providerInstanceId: providerIdentity.providerInstanceId,
+    providerType: providerIdentity.providerType,
+    accountId: providerIdentity.accountId,
+    marketId: market.id,
+    venue: "binance",
+    symbol: "LINEAUSDT",
+    baseAssetId: market.baseAsset.id,
+    quoteAssetId: market.quoteAsset.id,
+    side: "BUY",
+    type: "LIMIT_MAKER",
+    price: "0.001642",
+    quantity: "7000",
+    purpose: "RECOVERY_BUY",
+    strategyId: ownership.strategyId,
+    positionId: ownership.positionId,
+    cycleId: ownership.cycleId,
+  })
 }
 
 function assertExactRsExecutionFillFact({
@@ -2898,10 +2933,16 @@ test("persists RS BUY fills through production bootstrap and restores exact fact
     assert.equal(verification.ok, true, verification.errors?.[0]?.message)
     const readback = await restartedStore.readAll()
     assert.equal(readback.ok, true, readback.errors?.[0]?.message)
-    const facts = readback.data.records.filter(({ factType }) => factType === "EXECUTION_FILL_APPLIED")
-    assert.equal(facts.length, 1)
+    const intentFacts = readback.data.records.filter(({ factType }) => factType === "ORDER_SUBMISSION_INTENT")
+    const fillFacts = readback.data.records.filter(({ factType }) => factType === "EXECUTION_FILL_APPLIED")
+    assert.equal(intentFacts.length, 1)
+    assert.equal(fillFacts.length, 1)
+    assertExactRsSubmissionIntentFact({
+      fact: intentFacts[0],
+      ...fixture,
+    })
     assertExactRsExecutionFillFact({
-      fact: facts[0],
+      fact: fillFacts[0],
       ...fixture,
     })
   } finally {
