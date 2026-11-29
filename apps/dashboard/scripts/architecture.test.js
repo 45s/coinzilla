@@ -182,7 +182,7 @@ describe("Dashboard realtime boundaries", () => {
     const botsPage = readFileSync(resolve(featureRoot, "bots/page.ts"), "utf8");
     const overviewPage = readFileSync(resolve(featureRoot, "overview/overview.ts"), "utf8");
     const scenarioRunnerPage = readFileSync(resolve(featureRoot, "scenario-runner/page.ts"), "utf8");
-    const directBrowserEffects = /new\\s+WebSocket|\\bsetTimeout\\s*\\(|\\bclearTimeout\\s*\\(|\\bnavigator\\.clipboard\\b|\\bURL\\.createObjectURL\\s*\\(|\\bdocument\\.createElement\\s*\\(/;
+    const directBrowserEffects = /new\s+WebSocket|\bsetTimeout\s*\(|\bclearTimeout\s*\(|\bnavigator\.clipboard\b|\bURL\.createObjectURL\s*\(|\bdocument\.createElement\s*\(/;
 
     for (const [name, source] of [
       ["Bots", botsPage],
