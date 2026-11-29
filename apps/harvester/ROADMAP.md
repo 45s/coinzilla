@@ -1,7 +1,7 @@
 # Harvester roadmap
 
 **Scope:** current Harvester priorities only. Issue threads own task details and status; domain specifications and ADRs own behavior.
-**Last reviewed:** 2026-11-28
+**Last reviewed:** 2026-11-29
 
 > Historical delivery notes and the pre-cleanup roadmap are preserved in [the consolidated roadmap archive](../../docs/archive/roadmap-history-2026-11-26.md#harvester-roadmap). Earlier extracted history remains in [the audit roadmap history](docs/audits/ROADMAP_HISTORY.md).
 
@@ -56,6 +56,8 @@ The source-backed [2026-11-26 reliability baseline report](docs/audits/reports/2
 Foundation [PR #1837](https://github.com/45s/coinzilla/pull/1837), the production-flow RS runtime scenarios in [PR #1887](https://github.com/45s/coinzilla/pull/1887), and the infrastructure-failure/sandbox implementation in [PR #1913](https://github.com/45s/coinzilla/pull/1913) are merged. The production catalogue currently contains twelve PARTIAL RS runtime scenarios; simulation coverage is not production acceptance.
 
 [PR #2017](https://github.com/45s/coinzilla/pull/2017) adds three executable `CG-conservative` recovery-dust scenarios with nine `caseId` subcases. The isolated worker applies canonical fills through production Portfolio accounting and recovery-completion use cases with a run-local simulated Operational State Store port. PR #2020 adds executable `CON-FILTER-002`, whose isolated worker invokes the same production Conservative evaluator, market-metadata cache, broker-rejection classifier and rejection-triggered refresh handler used by live trading. The Harvester API exposes 22 CG scenarios: these four have executable simulation adapters; the other eighteen remain BLOCKED pending their own production-flow adapters and schemas. The Windows local API acceptance path exercises the actual catalogue/run/history routes and verifies run status, assertions and trace. Simulation is not production persistence, live broker, exchange-acceptance or live-trading proof.
+
+Exact verification evidence for PR #2020 head `f23cb50250965c2e4dcc4a27075d66c71d4b2d02`: all six required workflows passed; the Windows local Scenario Runner selected 22 Conservative scenarios and passed 22/22 (271 named tests), and the Windows local API acceptance passed 10 checks. This is simulation-only evidence; no LIVE or TESTNET exchange operations were performed. PR #2020 remains open for owner review/merge; issues #1359 and #2007 remain open for their broader acceptance.
 
 The cgroup cleanup lifecycle defect found during acceptance is fixed in [PR #1918](https://github.com/45s/coinzilla/pull/1918): setup failures enter cleanup, cleanup errors are surfaced, scenario success is withheld until cleanup is confirmed, and retained child/run state can retry cleanup during cancellation. Its exact verified head is `32fbdfb90bfde1bdcd265b047f55fa29a1ae5f7b`; all six required workflows passed on that SHA. PR #1918 remains open for review.
 
