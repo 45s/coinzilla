@@ -2,11 +2,9 @@ import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, inject
 import { firstValueFrom } from 'rxjs';
 
 import { OperatorApi } from '../operator/api';
-import { parseBotsWebSocketMessage } from '../bots/realtime';
+import { applyBotsWebSocketMessage, parseBotsWebSocketMessage } from '../bots/realtime';
 import {
   isCompleteBotsRuntimeStatusPayload,
-  readBotsMarketRows,
-  readBotsPortfolioPositions,
   readBotsRuntimeStatus,
   type BotsMarketRow,
   type BotsPortfolioPosition,
@@ -143,22 +141,28 @@ export class OverviewComponent implements OnInit, OnDestroy {
 
   private handleSnapshot(serializedMessage: string): void {
     const message = parseBotsWebSocketMessage(serializedMessage);
-    if (!message || message.revision <= this.lastRevision) return;
-    this.lastRevision = message.revision;
-    if (message.type === 'bots.snapshot.unavailable' || message.type === 'bots.state.updated.unavailable') {
-      this.snapshotState.set(this.runtimeStatus() ? 'stale' : 'unavailable');
-      return;
+    if (!message) return;
+    const transition = applyBotsWebSocketMessage({
+      state: {
+        revision: this.lastRevision,
+        status: this.runtimeStatus(),
+        markets: this.markets(),
+        positions: this.positions(),
+        observedAt: null,
+        freshness: this.snapshotState(),
+        errorMessage: null,
+      },
+      message,
+    });
+    if (!transition.accepted) return;
+    this.lastRevision = transition.state.revision;
+    this.runtimeStatus.set(transition.state.status);
+    this.markets.set(transition.state.markets);
+    this.positions.set(transition.state.positions);
+    this.snapshotState.set(transition.state.freshness);
+    if (transition.snapshotUpdated) {
+      this.reconnectAttempt = 0;
     }
-    const status = readBotsRuntimeStatus(message.data.status.data);
-    if (!status) {
-      this.snapshotState.set(this.runtimeStatus() ? 'stale' : 'unavailable');
-      return;
-    }
-    this.runtimeStatus.set(status);
-    this.markets.set(readBotsMarketRows(message.data.markets.data));
-    this.positions.set(readBotsPortfolioPositions(message.data.portfolio.data));
-    this.snapshotState.set('fresh');
-    this.reconnectAttempt = 0;
   }
 
   private handleSocketClose(socket: WebSocket): void {
