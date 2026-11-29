@@ -12,7 +12,10 @@ import { formatRelativeCommitTime, type GitHubPullRequest } from './model';
 import {
   assignLabel,
   EMPTY_LABEL_STORE,
+  countPullRequestsWithUnavailableCommits,
   createLabel,
+  isLabelAssignedToPullRequest,
+  labelsForPullRequest,
   deleteLabel,
   LABEL_COLORS,
   loadLabelStore,
@@ -63,7 +66,7 @@ export class GitHubPullRequestsComponent implements OnInit, OnDestroy {
   readonly hasSnapshot = computed(() => this.lastSuccessfulRefresh() !== null);
   readonly labelEditingEnabled = computed(() => this.labelStoreStatus() === 'ready');
   readonly unavailableCommitCount = computed(() =>
-    this.pullRequests().filter((pullRequest) => pullRequest.lastCommit.status === 'unavailable').length,
+    countPullRequestsWithUnavailableCommits(this.pullRequests()),
   );
 
   ngOnInit(): void {
@@ -128,18 +131,22 @@ export class GitHubPullRequestsComponent implements OnInit, OnDestroy {
   }
 
   labelsFor(pullRequest: GitHubPullRequest) {
-    const assignedIds = this.labels().assignments['45s/coinzilla#' + pullRequest.number] ?? [];
-    return this.labels().labels.filter((label) => assignedIds.includes(label.id));
+    return labelsForPullRequest(this.labels(), pullRequest.number);
   }
 
   isAssigned(pullRequest: GitHubPullRequest, labelId: string): boolean {
-    return (this.labels().assignments['45s/coinzilla#' + pullRequest.number] ?? []).includes(labelId);
+    return isLabelAssignedToPullRequest(this.labels(), pullRequest.number, labelId);
   }
 
   createNewLabel(): void {
     this.labelError.set(null);
     try {
-      const next = createLabel(this.labels(), this.newLabelName(), this.newLabelColor());
+      const next = createLabel(
+        this.labels(),
+        this.newLabelName(),
+        this.newLabelColor(),
+        () => this.browserActions.createId(),
+      );
       if (this.persistLabels(next)) this.newLabelName.set('');
     } catch (error) {
       this.labelError.set(error instanceof Error ? error.message : 'Label could not be created.');
