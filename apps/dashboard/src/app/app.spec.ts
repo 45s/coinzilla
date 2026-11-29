@@ -255,6 +255,18 @@ describe('AppComponent', () => {
       .expectOne('https://api.github.com/repos/45s/coinzilla/pulls?state=open&per_page=100&page=1');
     expect(root.querySelector('.topbar .breadcrumb')?.textContent).toContain('GitHub');
     expect(root.textContent).toContain('PUBLIC READ ONLY');
+    expect(
+      root.querySelector('.page-content')?.classList.contains('page-content-wide'),
+      'The GitHub PR workspace must use the available page width.',
+    ).toBe(true);
+    expect(
+      root.querySelector('.page-footer')?.textContent,
+      'The redundant Dashboard brand footer must be hidden on the GitHub page.',
+    ).not.toContain('Coinzilla Dashboard');
+    expect(
+      root.querySelector('.page-footer')?.classList.contains('page-footer-github'),
+      'The remaining GitHub status note must stay aligned to the right.',
+    ).toBe(true);
     request.flush([]);
 
     fixture.destroy();
