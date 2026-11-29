@@ -30,9 +30,9 @@ function isCoreModule({ filePath }) {
 function findBoundaryViolations({ filePath, source }) {
   const relativePath = relative(featureRoot, filePath);
   const violations = [];
-  const frameworkImport = /(?:from\s*|import\s*\()\s*["'](?:@angular\/|rxjs(?:\/|["']))/;
-  const infrastructureImport = /(?:from\s*|import\s*\()\s*["'][^"']*(?:\/infrastructure\/|\/adapters\/)/;
-  const browserRuntime = /\b(?:window|document|navigator|localStorage|sessionStorage|WebSocket|HTMLElement|Element|MutationObserver|requestAnimationFrame|cancelAnimationFrame|fetch|setTimeout|clearTimeout)\b/;
+  const frameworkImport = /(?:from\s*|import\s*(?:\(\s*)?)\s*["'](?:@angular\/|rxjs(?:\/|["']))/;
+  const infrastructureImport = /(?:from\s*|import\s*\()\s*["'][^"']*(?:\/(?:infrastructure|adapters|api|realtime|page|component)(?:\/|\.|["']))/;
+  const browserRuntime = /\b(?:window|document|location|navigator|localStorage|sessionStorage|WebSocket|XMLHttpRequest|EventSource|HTMLElement|Element|MutationObserver|requestAnimationFrame|cancelAnimationFrame|fetch|setTimeout|clearTimeout|setInterval|clearInterval)\b/;
 
   if (frameworkImport.test(source)) {
     violations.push(`${relativePath}: imports Angular or RxJS in a framework-independent layer`);
@@ -62,4 +62,35 @@ describe("Dashboard architecture boundaries", () => {
       "Framework-independent modules must not import Angular/RxJS, browser APIs, or outer adapters.",
     );
   });
+  it("keeps operator command eligibility in one shared application use case", () => {
+    const sourceFiles = collectTypeScriptFiles({ directory: featureRoot });
+    const commandUseCases = sourceFiles
+      .filter((filePath) => relative(featureRoot, filePath).split(sep).join("/")
+        .endsWith("operator/application/prepare-operator-command.ts"));
+
+    assert.deepEqual(
+      commandUseCases.map((filePath) => relative(featureRoot, filePath).split(sep).join("/")),
+      ["operator/application/prepare-operator-command.ts"],
+      "Bots and Operator must share one canonical command-preparation use case.",
+    );
+
+    const botsPage = readFileSync(resolve(featureRoot, "bots/page.ts"), "utf8");
+    const operatorPage = readFileSync(resolve(featureRoot, "operator/page.ts"), "utf8");
+    const duplicatedEligibility = /const requiresSymbol|selectedSymbol\\?\\.trim\\(\\)\\.toUpperCase|market\\.symbol === symbol && market\\.enabled/;
+
+    assert.match(botsPage, /prepareOperatorCommand/, "Bots must delegate command eligibility to the application use case.");
+    assert.match(operatorPage, /prepareOperatorCommand/, "Operator must delegate command eligibility to the application use case.");
+    assert.doesNotMatch(botsPage, duplicatedEligibility, "Bots must not duplicate command-specific validation or market eligibility.");
+    assert.doesNotMatch(operatorPage, duplicatedEligibility, "Operator must not duplicate command-specific validation or market eligibility.");
+  });
+
+  it("keeps authoritative runtime payload validation in the shared Bots view model", () => {
+    const botsViewModel = readFileSync(resolve(featureRoot, "bots/view-model.ts"), "utf8");
+    const overview = readFileSync(resolve(featureRoot, "overview/overview.ts"), "utf8");
+
+    assert.match(botsViewModel, /export function isCompleteBotsRuntimeStatusPayload/, "The Bots view model must own the complete runtime payload contract.");
+    assert.match(overview, /isCompleteBotsRuntimeStatusPayload/, "Overview must consume the shared runtime payload contract.");
+    assert.doesNotMatch(overview, /function isRuntimeStatusPayload/, "Overview must not define a duplicate runtime payload validator.");
+  });
+
 });
