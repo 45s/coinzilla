@@ -4,19 +4,11 @@
 
 ## Current status — 2026-11-29
 
-### CG-conservative Dashboard inspection catalogue — 2026-11-28
+Dashboard is a strategy-neutral client of Harvester's Scenario Runner API. Harvester owns strategy registrations, scenario metadata, input schemas, executable readiness, simulation workers, production-function invocation, assertions and trace evidence. Dashboard reads the live catalogue, renders the supplied scenario contract, submits JSON inputs through the API and presents returned run records.
 
-Issue [#2007](https://github.com/45s/coinzilla/issues/2007) / PR [#2008](https://github.com/45s/coinzilla/pull/2008) adds the complete nineteen-entry Conservative domain inventory to the live Harvester catalogue under the strategy ID `CG-conservative`. The Dashboard strategy and scenario selectors can inspect each scenario's source-declared preconditions, initial state, ordered input events, expected state/orders/accounting/side effects, invariants, source links and coverage status. The Dashboard uses a dedicated branched CG strategy graph derived from §9 of the canonical Conservative specification, with an RS-style decision tree rather than a linear chain of metadata events. It shows the recovery-SELL admission, cancellation/reconciliation, exchange-filter/dust, terminal-fill and cycle-completion branches. The selected scenario's source contract and mapped tests remain separately inspectable; the strategy graph is visual-only and is not an execution trace.
+The frontend does not parse Harvester source files, fetch strategy catalogues directly from GitHub, embed strategy IDs, define strategy-specific graphs or implement trading decisions. Generic diagrams are projections of backend-published metadata; actual execution evidence comes only from the Runner response. A scenario is runnable only when the live API marks it executable and the server accepts the submission.
 
-The inventory now includes `CON-FILTER-002`, which describes the startup-filter cache and the definite-broker-rejection-only refresh lifecycle. It is source-declared metadata mapped to the deterministic Harvester cache/engine regressions; it does not make the scenario executable. The current inventory is test-mapped metadata, not a set of executable Runner input scripts. All nineteen entries remain `BLOCKED` / non-executable, including the single `PARTIAL` coverage entry. The Dashboard shows the coverage reason and execution-readiness reason separately and does not permit input editing or Run. No CG worker is registered, so CG cannot fall through to the RS worker. A future CG execution increment must add a fixed isolated adapter that invokes actual Conservative production flow and produces independent assertions/trace evidence. `GC-aggressive` remains reserved for the future aggressive strategy.
-
-## GitHub `develop` catalogue preview
-
-Dashboard issue [#1986](https://github.com/45s/coinzilla/issues/1986) adds an opt-in checkbox that reads the RS declarations and the four static `CG-conservative` metadata parts from one pinned `develop` commit. It displays both strategy catalogues without restarting Harvester. The snapshot is metadata only: downloaded JavaScript is never evaluated, Conservative arrays are parsed as JSON literals, all remote entries are forced non-executable, and scenario submission remains disabled until the operator switches back to the live Harvester catalogue.
-
-## Scenario graph visualization — 2026-11-28
-
-The native SVG viewer uses the framework-independent graph model and projects the currently selected scenario's source-reviewed guide into a read-only vertical flow. Nodes use a wide, centered column, larger typography, wrapped labels/descriptions, clear vertical connectors and a content-sized canvas that grows with the selected guide. The SVG scales to the available panel width and contributes its complete calculated height to normal document flow. Long scenarios use page-level scrolling; the graph itself has no nested scroll viewport. Changing the scenario changes the graph. The guide contract has no branch topology, so the graph does not infer conditional edges. Actual run status and trace evidence remain separate; no progress is painted onto expected nodes without a verified source mapping. Graph editing is out of scope.
+This roadmap covers the generic UI and API-client boundary. Strategy-specific implementation and execution acceptance belong to Harvester's roadmap and tests.
 
 ## Current status — 2026-11-27
 
