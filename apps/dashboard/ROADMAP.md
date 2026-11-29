@@ -14,6 +14,18 @@
 
 Issue [#1992](https://github.com/45s/coinzilla/issues/1992) introduced the framework-independent graph model and native SVG rendering. PR [#1996](https://github.com/45s/coinzilla/pull/1996) keeps the graph representation and replaces its editor UI with a read-only graph generated from the currently selected scenario's reviewed guide. Ordered guide steps are connected; no unsupported branch topology or execution progress is invented. The actual run trace remains separate evidence.
 
+## Framework-independent DDD architecture audit — in progress
+
+Issue [#2022](https://github.com/45s/coinzilla/issues/2022) / draft [PR #2023](https://github.com/45s/coinzilla/pull/2023) audits Dashboard-owned behavior so Angular remains a replaceable presentation adapter. The architecture contract is documented in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+Completed in the current task branch:
+- Shared Operator command selection/validation is owned by a plain TypeScript application module and used by both Bots and Operator.
+- Overview reuses the framework-independent runtime-status payload validator from the Bots view model.
+- Market Screener filtering is a pure TypeScript model with direct unit tests.
+- A package architecture guard is included in the Dashboard test and coverage commands; it checks domain/application/core/model modules for Angular/RxJS, browser-runtime and inward-infrastructure dependencies.
+
+The audit is not complete until the remaining feature components, view models, state transitions, and browser/transport boundaries have been reviewed and justified. Keep backend trading policy and safety gates in Harvester; this Dashboard task must not change them. Required build, unit, coverage, architecture, lint and CI verification remains pending on the final PR head.
+
 ## Recently completed
 
 - **Live Overview workspace:** [#1945](https://github.com/45s/coinzilla/issues/1945) completed in [PR #1947](https://github.com/45s/coinzilla/pull/1947). Overview now shows read-only Harvester API health plus authoritative runtime, configured-market and Portfolio snapshots. Total account valuation and historical equity performance remain unavailable because the current read model does not expose them.
