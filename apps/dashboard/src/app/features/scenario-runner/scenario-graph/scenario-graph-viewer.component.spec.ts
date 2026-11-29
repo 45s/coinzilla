@@ -11,24 +11,24 @@ const guide: ScenarioGuide = {
   availability: 'EXECUTABLE',
   purpose: 'Prove the expected scenario path.',
   startingState: 'A seeded state.',
-  injectedCondition: 'The broker rejects the order.',
+  injectedCondition: 'An external service rejects the request.',
   expectedOutcome: 'The run fails closed.',
   limitations: ['Simulation only.'],
   steps: [
     { id: 'start', kind: 'start', label: 'Seed state', detail: 'Create the isolated state.' },
-    { id: 'failure', kind: 'injected-failure', label: 'Broker rejects SELL', detail: 'The simulated broker returns a rejection.' },
+    { id: 'failure', kind: 'injected-failure', label: 'External service rejects request', detail: 'The simulated dependency returns a rejection.' },
     { id: 'outcome', kind: 'outcome', label: 'Fail closed', detail: 'No accepted order is reported.' },
   ],
 };
 
 describe('scenario guide graph projection', () => {
   it('builds a scenario-specific read-only graph from published guide steps', () => {
-    const graph = createScenarioGuideGraph({ scenarioId: 'RS-EXAMPLE-001', scenarioName: 'Example recovery scenario', guide });
+    const graph = createScenarioGuideGraph({ scenarioId: 'example-scenario', scenarioName: 'Example scenario', guide });
     const view = createScenarioGraphViewModel({ graph });
 
-    expect(graph.id).toBe('scenario-guide-RS-EXAMPLE-001');
-    expect(graph.title).toBe('Example recovery scenario');
-    expect(graph.nodes.map((node) => node.label)).toEqual(['Seed state', 'Broker rejects SELL', 'Fail closed']);
+    expect(graph.id).toBe('scenario-guide-example-scenario');
+    expect(graph.title).toBe('Example scenario');
+    expect(graph.nodes.map((node) => node.label)).toEqual(['Seed state', 'External service rejects request', 'Fail closed']);
     expect(graph.nodes.map((node) => node.type)).toEqual(['start', 'block', 'end']);
     expect(graph.edges).toHaveLength(2);
     expect(validateScenarioGraph(graph)).toEqual([]);
@@ -37,7 +37,7 @@ describe('scenario guide graph projection', () => {
   });
 
   it('renders the complete calculated graph height without an internal scroll viewport', async () => {
-    const graph = createScenarioGuideGraph({ scenarioId: 'RS-EXAMPLE-001', scenarioName: 'Example recovery scenario', guide });
+    const graph = createScenarioGuideGraph({ scenarioId: 'example-scenario', scenarioName: 'Example scenario', guide });
     await TestBed.configureTestingModule({ imports: [ScenarioGraphViewerComponent] }).compileComponents();
     const fixture = TestBed.createComponent(ScenarioGraphViewerComponent);
     fixture.componentRef.setInput('graph', graph);
@@ -51,7 +51,7 @@ describe('scenario guide graph projection', () => {
   });
 
   it('does not invent decision branches when the guide publishes ordered steps only', () => {
-    const graph = createScenarioGuideGraph({ scenarioId: 'RS-EXAMPLE-001', scenarioName: 'Example recovery scenario', guide });
+    const graph = createScenarioGuideGraph({ scenarioId: 'example-scenario', scenarioName: 'Example scenario', guide });
     expect(graph.edges.some((edge) => edge.label === 'YES' || edge.label === 'NO')).toBe(false);
     expect(graph.limitations).toContain('The guide publishes ordered steps, not branch topology. No conditional edges are inferred.');
   });
