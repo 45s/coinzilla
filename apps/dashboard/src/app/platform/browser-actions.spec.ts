@@ -8,7 +8,7 @@ function createDocument(clipboard?: Clipboard) {
     download: '',
     click: vi.fn(),
   } as unknown as HTMLAnchorElement;
-  const createObjectURL = vi.fn(() => 'blob:scenario-run');
+  const createObjectURL = vi.fn((_blob: Blob) => 'blob:scenario-run');
   const revokeObjectURL = vi.fn();
   const view = {
     navigator: { clipboard },
