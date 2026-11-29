@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
 
 import { OperatorApi, type OperatorCommand } from './api';
 import { describeOperatorRequestError } from './application/describe-error';
@@ -44,18 +43,12 @@ export class OperatorComponent {
     this.loading.set(true);
     this.errorMessage.set(null);
     try {
-      const [status, markets, positions, orders, balances] = await Promise.all([
-        firstValueFrom(this.api.getStatus()),
-        firstValueFrom(this.api.getMarkets()),
-        firstValueFrom(this.api.getPortfolio()),
-        firstValueFrom(this.api.getOrders()),
-        firstValueFrom(this.api.getBalances()),
-      ]);
-      this.status.set(status.data);
-      this.markets.set(markets.data);
-      this.positions.set(positions.data);
-      this.orders.set(orders.data);
-      this.balances.set(balances.data);
+      const snapshot = await this.api.loadWorkspace();
+      this.status.set(snapshot.status);
+      this.markets.set(snapshot.markets);
+      this.positions.set(snapshot.positions);
+      this.orders.set(snapshot.orders);
+      this.balances.set(snapshot.balances);
       this.connected.set(true);
     } catch (error) {
       this.connected.set(false);
