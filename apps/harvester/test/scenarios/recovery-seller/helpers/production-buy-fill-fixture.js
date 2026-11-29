@@ -69,7 +69,7 @@ function createRsOnlyStartupConfig() {
   }
 }
 
-async function createDurableStore({ persistenceFailure, fileStore, portfolioRef }) {
+function createDurableStore({ persistenceFailure, fileStore, portfolioRef }) {
   return {
     runtimeSessionId: fileStore.runtimeSessionId,
     verify: fileStore.verify,
@@ -127,25 +127,8 @@ async function createStartup({ store, persistenceFailure }) {
   })
 }
 
-function createOwnedOrders({ market, providerIdentity }) {
-  const ownership = createOrderOwnership({
-    ownership: {
-      strategyId: StrategyId.RECOVERY_SELLER,
-      positionId: POSITION_ID,
-      purpose: "RECOVERY_BUY",
-      cycleId: CYCLE_ID,
-    },
-    clientOrderId: CLIENT_ORDER_ID,
-  })
-  const limitPrice = new Money({
-    amount: "0.001642",
-    asset: market.quoteAsset,
-  })
-  const originalQuantity = new Quantity({
-    amount: "7000",
-    asset: market.baseAsset,
-  })
-  const pendingOrder = new CanonicalOrder({
+function createPendingOrder({ market, providerIdentity, limitPrice, originalQuantity }) {
+  return new CanonicalOrder({
     clientOrderId: CLIENT_ORDER_ID,
     providerInstanceId: providerIdentity.providerInstanceId,
     providerType: providerIdentity.providerType,
@@ -163,7 +146,10 @@ function createOwnedOrders({ market, providerIdentity }) {
     createdAt: 1795866524000,
     updatedAt: 1795866524000,
   })
-  const acknowledgedOrder = new CanonicalOrder({
+}
+
+function createAcknowledgedOrder({ market, providerIdentity, limitPrice, originalQuantity }) {
+  return new CanonicalOrder({
     clientOrderId: CLIENT_ORDER_ID,
     brokerOrderId: BROKER_ORDER_ID,
     providerInstanceId: providerIdentity.providerInstanceId,
@@ -183,12 +169,42 @@ function createOwnedOrders({ market, providerIdentity }) {
     acknowledgedAt: 1795866524100,
     updatedAt: 1795866524100,
   })
+}
+
+function createOwnedOrders({ market, providerIdentity }) {
+  const ownership = createOrderOwnership({
+    ownership: {
+      strategyId: StrategyId.RECOVERY_SELLER,
+      positionId: POSITION_ID,
+      purpose: "RECOVERY_BUY",
+      cycleId: CYCLE_ID,
+    },
+    clientOrderId: CLIENT_ORDER_ID,
+  })
+  const limitPrice = new Money({
+    amount: "0.001642",
+    asset: market.quoteAsset,
+  })
+  const originalQuantity = new Quantity({
+    amount: "7000",
+    asset: market.baseAsset,
+  })
   return {
     ownership,
     limitPrice,
     originalQuantity,
-    pendingOrder,
-    acknowledgedOrder,
+    pendingOrder: createPendingOrder({
+      market,
+      providerIdentity,
+      limitPrice,
+      originalQuantity,
+    }),
+    acknowledgedOrder: createAcknowledgedOrder({
+      market,
+      providerIdentity,
+      limitPrice,
+      originalQuantity,
+    }),
   }
 }
 
@@ -258,7 +274,7 @@ export async function createProductionBuyFillFixture({ persistenceFailure = fals
     context: null,
     positionAtFillAppend: null,
   }
-  const store = await createDurableStore({
+  const store = createDurableStore({
     persistenceFailure,
     fileStore,
     portfolioRef,
