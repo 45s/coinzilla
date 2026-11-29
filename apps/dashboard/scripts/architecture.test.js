@@ -184,18 +184,23 @@ describe("Dashboard realtime boundaries", () => {
     const botsPage = readFileSync(resolve(featureRoot, "bots/page.ts"), "utf8");
     const overviewPage = readFileSync(resolve(featureRoot, "overview/overview.ts"), "utf8");
     const scenarioRunnerPage = readFileSync(resolve(featureRoot, "scenario-runner/page.ts"), "utf8");
+    const tradingHistoryPage = readFileSync(resolve(featureRoot, "trading-history/page.ts"), "utf8");
     const directBrowserEffects = /new\s+WebSocket|\bsetTimeout\s*\(|\bclearTimeout\s*\(|\bnavigator\.clipboard\b|\bURL\.createObjectURL\s*\(|\bdocument\.createElement\s*\(/;
 
     for (const [name, source] of [
       ["Bots", botsPage],
       ["Overview", overviewPage],
       ["Scenario Runner", scenarioRunnerPage],
+      ["Trading History", tradingHistoryPage],
     ]) {
       assert.match(source, /createReconnectingWebSocket/, `${name} must delegate socket lifecycle to the infrastructure adapter.`);
       assert.doesNotMatch(source, directBrowserEffects, `${name} must not own browser socket, timer, clipboard or download effects.`);
     }
     assert.match(scenarioRunnerPage, /createBrowserActions/, "Scenario Runner must delegate clipboard and download behavior to browser actions.");
     assert.doesNotMatch(scenarioRunnerPage, /JSON[.]parse *[(] *String *[(] *message[.]data/, "Scenario Runner transport event parsing must remain in framework-independent core.");
+    assert.match(tradingHistoryPage, /createDebouncedTask/, "Trading History must delegate metadata refresh debouncing to the platform adapter.");
+    assert.match(tradingHistoryPage, /parseTradingHistoryUpdatedEvent/, "Trading History must delegate event parsing to its pure protocol module.");
+    assert.doesNotMatch(tradingHistoryPage, /JSON[.]parse/, "Trading History event JSON parsing must remain outside the Angular component.");
   });
 
 });
