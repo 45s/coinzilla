@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -13,6 +12,7 @@ import {
 } from '@angular/core';
 
 import { TradingHistoryApi } from './api';
+import { describeTradingHistoryRequestError } from './application/describe-error';
 import {
   createTradingHistoryRecordLoader,
   loadTradingHistoryRecordDetail,
@@ -370,12 +370,7 @@ export class TradingHistoryComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   private handleRequestError(error: unknown): void {
-    if (error instanceof HttpErrorResponse && error.status === 0) {
-      this.errorMessage.set('Harvester API is unavailable. Check that Harvester is running and the local API is enabled.');
-      return;
-    }
-    const status = error instanceof HttpErrorResponse ? ` (HTTP ${error.status})` : '';
-    this.errorMessage.set(`Harvester request failed${status}. Retry the request or check the API logs.`);
+    this.errorMessage.set(describeTradingHistoryRequestError(error));
   }
 
   private pageIndexReset(offset = 0): void {
