@@ -545,6 +545,7 @@ export const CG_CONSERVATIVE_SCENARIO_DETAILS_PART_THREE = [
       }
     ],
     "expectedSideEffects": {
+      "startupFilterRequests": "one request per configured symbol during bootstrap",
       "filterRequestOnNormalEvaluation": false,
       "filterRequestOnTrailingBuyReplacement": false,
       "filterRequestOnDefiniteFilterRejection": "one request for the rejected symbol",
@@ -552,6 +553,7 @@ export const CG_CONSERVATIVE_SCENARIO_DETAILS_PART_THREE = [
       "submissionAfterFailedRefresh": false
     },
     "invariants": [
+      "Bootstrap fetches exchange filters once per configured symbol before market subscriptions.",
       "Elapsed time alone never expires or refreshes the process-local exchange-filter snapshot.",
       "A definite broker filter rejection is the only runtime trigger for a forced filter request.",
       "A successful refresh replaces only the rejected symbol's cached metadata.",
@@ -568,12 +570,18 @@ export const CG_CONSERVATIVE_SCENARIO_DETAILS_PART_THREE = [
       "STRATEGY_BUY_SELL_SAFETY_GATES"
     ],
     "relatedSourceFiles": [
+      "src/bootstrap/market/load-market-metadata.js",
       "src/use-cases/create-market-metadata-cache.js",
       "src/use-cases/conservative-trading-engine.js",
       "src/use-cases/create-latest-transition-evaluator.js",
       "docs/exchange-trading-constraints.md"
     ],
     "relatedExistingTests": [
+      {
+        "path": "src/bootstrap/market/load-market-metadata.test.js",
+        "name": "loads every configured market and validates/emits trading rules only for enabled pairs",
+        "kind": "normal"
+      },
       {
         "path": "src/use-cases/create-market-metadata-cache.test.js",
         "name": "reuses startup filters without time-based exchange requests until an explicit rejection refresh",
