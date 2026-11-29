@@ -452,7 +452,6 @@ The current inventory has 18 TEST-MAPPED and one PARTIAL scenario. `CON-FILTER-0
 - Dashboard inspection scenario: `CG-conservative / CON-FILTER-002`; the CG production-flow worker remains unavailable, so the scenario is non-executable.
 - Regression coverage: `load-market-metadata.test.js` (one startup load per configured symbol), `create-market-metadata-cache.test.js` (startup reuse, symbol isolation, concurrent refresh coalescing, refresh failure and identity mismatch), `conservative-trading-engine.test.js` and `conservative-trading-engine.multi-market.test.js` (elapsed-time reuse, no trailing prefetch, refresh only for definite filter rejection, no refresh for post-only/UNKNOWN outcomes, and fail-closed refresh failure), and `create-latest-transition-evaluator.test.js` (no pre-evaluation refresh).
 
-
 ### Conservative recovery metadata freshness
 
 `create-market-metadata-cache.test.js` verifies the 30-second recovery freshness boundary, timestamped successful refresh, reuse of the refreshed capture, missing capture-time refresh, invalid-clock fail-closed behavior, and stale-refresh exchange failure preservation. `create-latest-transition-evaluator.test.js` verifies the production evaluator refreshes before recovery SELL/dust policy and does not run policy when freshness refresh fails. The gate is recovery-inventory-only and skips markets with an active SELL to preserve order identity.
