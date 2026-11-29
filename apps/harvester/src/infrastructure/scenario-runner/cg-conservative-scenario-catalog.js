@@ -62,7 +62,7 @@ export function getCgConservativeScenarioRegistration() {
     executable: details.id === "CON-FILTER-002",
     ...(details.id === "CON-FILTER-002" ? {
       inputSchema: FILTER_SCENARIO_INPUT_SCHEMA,
-      input: Object.freeze({}),
+      defaultInput: Object.freeze({}),
       readinessReasons: [],
     } : {
       readinessReasons: [EXECUTION_BLOCK_REASON],
