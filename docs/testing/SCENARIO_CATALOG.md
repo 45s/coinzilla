@@ -178,6 +178,8 @@ The catalog is a navigation and traceability layer. Domain specifications, accep
 - Mismatched market metadata is rejected without replacing the last validated snapshot.
 - No filter refresh for ambiguous or unrelated broker failures.
 
+**Dashboard Scenario Runner:** `CG-conservative` → `CON-FILTER-002` (inspection-only; the CG production-flow worker remains unavailable).
+
 **Implementation:**
 
 - `apps/harvester/src/use-cases/create-market-metadata-cache.js`
