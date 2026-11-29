@@ -55,3 +55,21 @@ export function prepareOperatorCommand(
     ...(requiresSymbol ? { symbol } : {}),
   };
 }
+
+export interface OperatorCommandRequest {
+  readonly command: OperatorCommandName;
+  readonly symbol?: string;
+  readonly requestId: string;
+}
+
+export function createOperatorCommandRequest(input: {
+  readonly command: OperatorCommandName;
+  readonly symbol?: string;
+  readonly requestId: string;
+}): OperatorCommandRequest {
+  return {
+    command: input.command,
+    ...(input.symbol ? { symbol: input.symbol } : {}),
+    requestId: input.requestId,
+  };
+}
