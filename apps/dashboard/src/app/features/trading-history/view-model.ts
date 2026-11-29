@@ -17,7 +17,7 @@ function labelFor(key: string): string {
 }
 
 export function createTradingHistoryDetailEntries({ record }: {
-  readonly record: TradingHistoryDetail | null;
+  readonly record: TradingHistoryDetail | TradingHistoryRecord | null;
 }): readonly TradingHistoryDetailEntry[] {
   if (!record) return [];
   return Object.entries(record)
