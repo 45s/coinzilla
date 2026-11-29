@@ -437,15 +437,23 @@ describe("Dashboard feature delegation", () => {
   it("keeps Market Screener policy and browser persistence outside its component", () => {
     const model = readFileSync(resolve(featureRoot, "market-screener/model.ts"), "utf8");
     const page = readFileSync(resolve(featureRoot, "market-screener/page.ts"), "utf8");
+    const api = readFileSync(resolve(featureRoot, "market-screener/api.ts"), "utf8");
+    const errorMapper = readFileSync(resolve(featureRoot, "market-screener/application/describe-error.ts"), "utf8");
 
     assert.match(model, /export function filterMarketRows/, "Market filtering must live in the framework-independent model.");
     assert.match(model, /export function prepareMarketLabel/, "Market label validation must live in the framework-independent model.");
     assert.match(model, /export function createScreenerPreset/, "Preset creation must live in the framework-independent model.");
     assert.match(model, /export function countActiveScreenerFilters/, "Active-filter counting must live in the framework-independent model.");
     assert.match(model, /export function reconcileMarketMovementFilter/, "Movement-window state transitions must live in the framework-independent model.");
+    assert.match(model, /export function createMarketLabelId/, "Label identity formatting must live in the framework-independent model.");
+    assert.match(errorMapper, /export function describeMarketScreenerRequestError/, "Market request error interpretation must live outside Angular.");
+    assert.match(api, /loadBitunixFuturesMarkets\(\): Promise/, "The Angular API adapter must expose a Promise-based market gateway.");
     assert.match(page, /filterMarketRows/, "The component must delegate filtering to the model.");
     assert.match(page, /countActiveScreenerFilters/, "The component must delegate active-filter counting to the model.");
     assert.match(page, /reconcileMarketMovementFilter/, "The component must delegate movement-window state transitions to the model.");
+    assert.match(page, /createMarketLabelId/, "The component must delegate label identity formatting.");
+    assert.match(page, /describeMarketScreenerRequestError/, "The component must delegate request error interpretation.");
+    assert.doesNotMatch(page, /firstValueFrom|HttpErrorResponse|requestErrorMessage/, "The component must not own RxJS conversion or HTTP error policy.");
     assert.doesNotMatch(page, /this[.]markets\(\)[.]some\(\(market\) => market\[nextWindow\]/, "The component must not decide whether a movement filter remains valid.");
     assert.match(page, /createBrowserScreenerPreferences/, "The component must delegate browser persistence to its adapter.");
     assert.doesNotMatch(page, /localStorage|document\.cookie/, "The component must not implement browser persistence directly.");
