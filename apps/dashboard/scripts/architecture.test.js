@@ -53,7 +53,7 @@ function isCoreFile(filePath) {
 }
 
 function isContractFile(filePath) {
-  return /(?:^|[\\/])contracts\\.tsx?$/i.test(filePath);
+  return /(?:^|[\\/])contracts\.tsx?$/i.test(filePath);
 }
 
 function findViolationsForFile(filePath) {
