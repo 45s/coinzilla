@@ -138,10 +138,16 @@ function getModuleLayer({ filePath, sourceFile }) {
   if (segments.includes("platform") || segments.includes("infrastructure") || segments.includes("adapters")) {
     return "infrastructure";
   }
-  if (hasDecorator({ sourceFile, decoratorName: "Component" })) {
+  if (hasDecorator({
+    sourceFile,
+    decoratorName: "Component",
+  })) {
     return "presentation";
   }
-  if (hasDecorator({ sourceFile, decoratorName: "Injectable" }) || containsRuntimeEffect({ sourceFile })) {
+  if (hasDecorator({
+    sourceFile,
+    decoratorName: "Injectable",
+  }) || containsRuntimeEffect({ sourceFile })) {
     return "infrastructure";
   }
   if (/(?:^|[\\/])contracts\.tsx?$/i.test(filePath)) {
@@ -200,7 +206,10 @@ function createSourceMap({ sourceFiles }) {
 function createLayerMap({ sourceByPath }) {
   const layers = new Map();
   for (const [filePath, sourceFile] of sourceByPath) {
-    layers.set(filePath, getModuleLayer({ filePath, sourceFile }));
+    layers.set(filePath, getModuleLayer({
+      filePath,
+      sourceFile,
+    }));
   }
   return layers;
 }
@@ -239,7 +248,10 @@ function findModuleImportViolations({ filePath, sourceFile, layers }) {
       violations.push(`${relativePath}: ${layer} imports framework package ${specifier}`);
       continue;
     }
-    const importedPath = resolveImportedSource({ specifier, importerPath: filePath });
+    const importedPath = resolveImportedSource({
+      specifier,
+      importerPath: filePath,
+    });
     if (!importedPath) {
       continue;
     }
@@ -264,7 +276,11 @@ function findModuleViolations({ filePath, sourceFile, layers }) {
   }
   return [
     ...violations,
-    ...findModuleImportViolations({ filePath, sourceFile, layers }),
+    ...findModuleImportViolations({
+      filePath,
+      sourceFile,
+      layers,
+    }),
   ];
 }
 
@@ -273,7 +289,11 @@ function findDependencyDirectionViolations({ sourceFiles }) {
   const layers = createLayerMap({ sourceByPath });
   const violations = [];
   for (const [filePath, sourceFile] of sourceByPath) {
-    violations.push(...findModuleViolations({ filePath, sourceFile, layers }));
+    violations.push(...findModuleViolations({
+      filePath,
+      sourceFile,
+      layers,
+    }));
   }
   return violations;
 }
@@ -328,12 +348,18 @@ describe("Dashboard dependency graph", () => {
       true,
     );
     assert.equal(
-      hasDecorator({ sourceFile: component, decoratorName: "Component" }),
+      hasDecorator({
+        sourceFile: component,
+        decoratorName: "Component",
+      }),
       true,
       "The analyzer must discover presentation modules from Angular component decorators.",
     );
     assert.equal(
-      hasDecorator({ sourceFile: adapter, decoratorName: "Injectable" }),
+      hasDecorator({
+        sourceFile: adapter,
+        decoratorName: "Injectable",
+      }),
       true,
       "The analyzer must discover infrastructure adapters from Angular injectable decorators.",
     );
