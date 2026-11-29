@@ -1,5 +1,3 @@
-export { getBrowserStorage } from '../../platform/browser-storage';
-
 const FAVORITES_STORAGE_KEY = 'coinzilla.dashboard.exchange-favorites';
 
 export function readFavoriteProviderIds(
