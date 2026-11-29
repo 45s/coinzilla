@@ -1,19 +1,16 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { map, type Observable } from 'rxjs';
+import { firstValueFrom, map } from 'rxjs';
 
+import type { TradingHistoryRecordGateway, TradingHistoryRecordQuery } from './application/record-loader';
 import type {
   CommissionRecord,
-  FillCommission,
-  TradingEnvironment,
+  FillDetail,
+  FillRecord,
+  OrderRecord,
   TradingHistoryDetail,
   TradingHistoryMetadata,
   TradingHistoryPage,
-  TradingHistoryRecord,
-  TradingHistoryResource,
-  OrderRecord,
-  FillRecord,
-  FillDetail,
 } from './contracts';
 
 export type {
@@ -25,10 +22,10 @@ export type {
   TradingHistoryPage,
   TradingHistoryRecord,
   TradingHistoryResource,
+  TradingHistoryPagination,
   OrderRecord,
   FillRecord,
   FillDetail,
-  TradingHistoryPagination,
 } from './contracts';
 
 interface ApiEnvelope<T> {
@@ -36,18 +33,14 @@ interface ApiEnvelope<T> {
   readonly data: T;
 }
 
-interface ListQuery {
-  readonly filters?: Readonly<Record<string, string>>;
-  readonly limit: number;
-  readonly offset: number;
-}
+type ListQuery = Pick<TradingHistoryRecordQuery, 'filters' | 'limit' | 'offset'>;
 
 @Injectable({ providedIn: 'root' })
-export class TradingHistoryApi {
+export class TradingHistoryApi implements TradingHistoryRecordGateway {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = 'http://127.0.0.1:4201/api/v1/trading';
 
-  getMetadata(): Observable<TradingHistoryMetadata> {
+  getMetadata(): Promise<TradingHistoryMetadata> {
     return this.get<TradingHistoryMetadata>('/metadata');
   }
 
@@ -56,27 +49,27 @@ export class TradingHistoryApi {
     return new WebSocket(`${websocketUrl}/events`);
   }
 
-  listOrders(query: ListQuery): Observable<TradingHistoryPage<OrderRecord>> {
+  listOrders(query: TradingHistoryRecordQuery): Promise<TradingHistoryPage<OrderRecord>> {
     return this.list<OrderRecord>('/orders', query);
   }
 
-  getOrder(id: string): Observable<OrderRecord> {
+  getOrder(id: string): Promise<OrderRecord> {
     return this.get<OrderRecord>(`/orders/${encodeURIComponent(id)}`);
   }
 
-  listFills(query: ListQuery): Observable<TradingHistoryPage<FillRecord>> {
+  listFills(query: TradingHistoryRecordQuery): Promise<TradingHistoryPage<FillRecord>> {
     return this.list<FillRecord>('/fills', query);
   }
 
-  getFill(id: string): Observable<FillDetail> {
+  getFill(id: string): Promise<FillDetail> {
     return this.get<FillDetail>(`/fills/${encodeURIComponent(id)}`);
   }
 
-  listCommissions(query: ListQuery): Observable<TradingHistoryPage<CommissionRecord>> {
+  listCommissions(query: TradingHistoryRecordQuery): Promise<TradingHistoryPage<CommissionRecord>> {
     return this.list<CommissionRecord>('/commissions', query);
   }
 
-  private list<T>(path: string, query: ListQuery): Observable<TradingHistoryPage<T>> {
+  private list<T>(path: string, query: ListQuery): Promise<TradingHistoryPage<T>> {
     let params = new HttpParams()
       .set('limit', query.limit)
       .set('offset', query.offset);
@@ -88,9 +81,9 @@ export class TradingHistoryApi {
     return this.get<TradingHistoryPage<T>>(path, params);
   }
 
-  private get<T>(path: string, params?: HttpParams): Observable<T> {
-    return this.http.get<ApiEnvelope<T>>(`${this.baseUrl}${path}`, {
+  private get<T>(path: string, params?: HttpParams): Promise<T> {
+    return firstValueFrom(this.http.get<ApiEnvelope<T>>(`${this.baseUrl}${path}`, {
       params,
-    }).pipe(map((response) => response.data));
+    }).pipe(map((response) => response.data)));
   }
 }
