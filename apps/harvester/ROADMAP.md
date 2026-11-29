@@ -148,5 +148,5 @@ The decomposition is intended to preserve behavior, public exports, strategy/acc
 
 ### Recovery Seller scenario coverage — 2026-11-29
 
-- Added RS-002-021/022 APPLICATION scenario definitions for production RS BUY execution-fill durability, exact base-asset commission accounting, duplicate delivery and fail-closed append behavior. The new scenario tests use the real bootstrap composition and file-backed Operational State Store without exchange operations.
+- Added RS-002-022/023 APPLICATION scenario definitions for production RS BUY execution-fill durability, exact base-asset commission accounting, duplicate delivery and fail-closed append behavior. The new scenario tests use the real bootstrap composition and file-backed Operational State Store without exchange operations.
 - Coverage status remains TEST-MAPPED pending exact-head CI; no scenario is marked VERIFIED. Restart/replay restoration and third-asset commission valuation remain deferred/unsupported.
