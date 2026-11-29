@@ -2,12 +2,29 @@ import { describe, expect, it } from 'vitest';
 
 import {
   formatBotsRuntimeDuration,
+  isCompleteBotsRuntimeStatusPayload,
   readBotsMarketRows,
   readBotsPortfolioPositions,
   readBotsRuntimeStatus,
 } from './view-model';
 
 describe('Bots view model', () => {
+  it('validates complete runtime snapshots without Angular or browser dependencies', () => {
+    const completeStatus = {
+      observedAt: 120000,
+      runtimeState: 'RUNNING',
+      tradingEnabled: true,
+      readiness: { state: 'READY', blockers: [] },
+      userData: { ready: true },
+      markets: { configured: 3, enabled: 2, blocked: 1 },
+    };
+
+    expect(isCompleteBotsRuntimeStatusPayload(completeStatus), 'A complete authoritative runtime status must pass the shared framework-independent contract.').toBe(true);
+    expect(isCompleteBotsRuntimeStatusPayload({ ...completeStatus, markets: { configured: 3, enabled: 2, blocked: '1' } }), 'A non-integer market count must invalidate the complete runtime status.').toBe(false);
+    expect(isCompleteBotsRuntimeStatusPayload({ ...completeStatus, readiness: { state: 'READY', blockers: 'none' } }), 'Readiness blockers must remain an array in a complete runtime status.').toBe(false);
+    expect(isCompleteBotsRuntimeStatusPayload(null), 'Null must not be accepted as a runtime status payload.').toBe(false);
+  });
+
   it('maps the effective runtime strategy, readiness and lifecycle timestamps', () => {
     const status = readBotsRuntimeStatus({
       observedAt: 120000,
