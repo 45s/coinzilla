@@ -55,7 +55,7 @@ describe('Bots view model', () => {
       markets: { configured: 3, enabled: 2, blocked: 1 },
     });
 
-    expect(status).toMatchObject({
+    expect(status, 'Runtime status mapping must preserve the authoritative fields and normalized readiness details.').toMatchObject({
       observedAt: 120000,
       startedAt: 60000,
       runtimeState: 'RUNNING',
@@ -70,8 +70,8 @@ describe('Bots view model', () => {
   });
 
   it('returns null for non-object runtime payloads and safe defaults for incomplete snapshots', () => {
-    expect(readBotsRuntimeStatus(null)).toBeNull();
-    expect(readBotsRuntimeStatus([])).toBeNull();
+    expect(readBotsRuntimeStatus(null), 'Null runtime payloads must not produce a status view model.').toBeNull();
+    expect(readBotsRuntimeStatus([]), 'Array runtime payloads must not produce a status view model.').toBeNull();
 
     const status = readBotsRuntimeStatus({
       observedAt: -1,
@@ -86,7 +86,7 @@ describe('Bots view model', () => {
       markets: null,
     });
 
-    expect(status).toMatchObject({
+    expect(status, 'Incomplete snapshots must normalize to safe display defaults without treating invalid timestamps as fresh.').toMatchObject({
       observedAt: null,
       startedAt: null,
       runtimeState: 'UNKNOWN',
@@ -111,8 +111,8 @@ describe('Bots view model', () => {
       ],
     });
 
-    expect(markets).toHaveLength(3);
-    expect(markets[0]).toMatchObject({
+    expect(markets, 'Only valid market rows must be retained.').toHaveLength(3);
+    expect(markets[0], 'The enabled-ready market must preserve its status, pause and price fields.').toMatchObject({
       symbol: 'BTCUSDT',
       enabled: true,
       readiness: 'READY',
@@ -120,19 +120,19 @@ describe('Bots view model', () => {
       latestPrice: '65000.00000000',
       priceFresh: true,
     });
-    expect(markets[1]).toMatchObject({
+    expect(markets[1], 'Malformed optional market fields must normalize without losing the valid symbol.').toMatchObject({
       symbol: 'ADAUSDT',
       readiness: 'UNKNOWN',
       blockers: ['USER_DATA_NOT_READY'],
       latestPrice: null,
       priceFresh: false,
     });
-    expect(markets[2]).toMatchObject({
+    expect(markets[2], 'Disabled markets must retain the disabled readiness projection.').toMatchObject({
       symbol: 'SOLUSDT',
       enabled: false,
       readiness: 'DISABLED',
     });
-    expect(readBotsMarketRows({ markets: 'invalid' })).toEqual([]);
+    expect(readBotsMarketRows({ markets: 'invalid' }), 'A malformed market collection must produce no rows.').toEqual([]);
   });
 
   it('preserves Portfolio decimal strings and keeps optional recovery fields nullable', () => {
@@ -160,8 +160,8 @@ describe('Bots view model', () => {
       ],
     });
 
-    expect(positions).toHaveLength(2);
-    expect(positions[0]).toMatchObject({
+    expect(positions, 'Only portfolio positions with a valid symbol must be retained.').toHaveLength(2);
+    expect(positions[0], 'Portfolio decimal strings and recovery accounting fields must be preserved exactly.').toMatchObject({
       symbol: 'BTCUSDT',
       activeQuantity: '0.12500000',
       freeQuantity: '0.00100000',
@@ -175,14 +175,14 @@ describe('Bots view model', () => {
         realizedNetProfit: '0',
       },
     });
-    expect(positions[1]).toMatchObject({
+    expect(positions[1], 'Missing optional position and recovery values must remain null.').toMatchObject({
       symbol: 'ADAUSDT',
       baseAsset: null,
       quoteAsset: null,
       activeQuantity: null,
       recovery: null,
     });
-    expect(readBotsPortfolioPositions({ positions: null })).toEqual([]);
+    expect(readBotsPortfolioPositions({ positions: null }), 'A malformed portfolio collection must produce no positions.').toEqual([]);
   });
 
   it('formats elapsed process time across seconds, hours and days', () => {
@@ -192,27 +192,27 @@ describe('Bots view model', () => {
       runtimeState: 'RUNNING',
       tradingEnabled: true,
     });
-    expect(formatBotsRuntimeDuration(status)).toBe('1m 0s');
+    expect(formatBotsRuntimeDuration(status), 'Runtime duration must format elapsed seconds and minutes.').toBe('1m 0s');
 
     expect(formatBotsRuntimeDuration({
       ...status!,
       startedAt: 0,
       observedAt: 3660000,
-    })).toBe('1h 1m');
+    }), 'Runtime duration must format elapsed hours and minutes.').toBe('1h 1m');
     expect(formatBotsRuntimeDuration({
       ...status!,
       startedAt: 0,
       observedAt: 93780000,
-    })).toBe('1d 2h 3m');
-    expect(formatBotsRuntimeDuration(null)).toBe('Not reported');
+    }), 'Runtime duration must format elapsed days, hours and minutes.').toBe('1d 2h 3m');
+    expect(formatBotsRuntimeDuration(null), 'A missing runtime status must not report an elapsed duration.').toBe('Not reported');
     expect(formatBotsRuntimeDuration({
       ...status!,
       startedAt: null,
-    })).toBe('Not reported');
+    }), 'A missing process start time must not report an elapsed duration.').toBe('Not reported');
     expect(formatBotsRuntimeDuration({
       ...status!,
       startedAt: 2000,
       observedAt: 1000,
-    })).toBe('Not reported');
+    }), 'An observation before the process start must not report a negative duration.').toBe('Not reported');
   });
 });
