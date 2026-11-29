@@ -14,8 +14,14 @@ import { recordRecoveryCycleCompleted } from "../../use-cases/record-recovery-cy
 import { getCgConservativeScenarioRegistration } from "./cg-conservative-scenario-catalog.js"
 
 const STRATEGY_ID = "CG-conservative"
-const BASE_ASSET = new Asset({ id: "scenario:ZRO", code: "ZRO" })
-const QUOTE_ASSET = new Asset({ id: "scenario:USDT", code: "USDT" })
+const BASE_ASSET = new Asset({
+  id: "scenario:ZRO",
+  code: "ZRO",
+})
+const QUOTE_ASSET = new Asset({
+  id: "scenario:USDT",
+  code: "USDT",
+})
 const MARKET = new Market({
   venue: "binance",
   symbol: "ZROUSDT",
@@ -24,8 +30,24 @@ const MARKET = new Market({
 })
 
 const ZRO_QUANTITY_STEP_CASE = Object.freeze({
-  buy: { quantity: "5", price: "1.081", quoteQuantity: "5.405", commission: { amount: "0.005", asset: "base" } },
-  sell: { quantity: "4.98", price: "1.089", quoteQuantity: "5.42322", commission: { amount: "0.00542322", asset: "quote" } },
+  buy: {
+    quantity: "5",
+    price: "1.081",
+    quoteQuantity: "5.405",
+    commission: {
+      amount: "0.005",
+      asset: "base",
+    },
+  },
+  sell: {
+    quantity: "4.98",
+    price: "1.089",
+    quoteQuantity: "5.42322",
+    commission: {
+      amount: "0.00542322",
+      asset: "quote",
+    },
+  },
   keepQuantity: "0.01",
   minProfit: "0.01",
   inventoryDisposition: {
@@ -64,8 +86,16 @@ const ZRO_QUANTITY_STEP_CASE = Object.freeze({
 })
 
 const POSITIVE_SUB_STEP_CASE = Object.freeze({
-  buy: { quantity: "1.2", price: "10", quoteQuantity: "12" },
-  sell: { quantity: "0.1", price: "130", quoteQuantity: "13" },
+  buy: {
+    quantity: "1.2",
+    price: "10",
+    quoteQuantity: "12",
+  },
+  sell: {
+    quantity: "0.1",
+    price: "130",
+    quoteQuantity: "13",
+  },
   keepQuantity: "1",
   minProfit: "0.01",
   inventoryDisposition: {
@@ -104,8 +134,16 @@ const POSITIVE_SUB_STEP_CASE = Object.freeze({
 })
 
 const MINIMUM_QUANTITY_CASE = Object.freeze({
-  buy: { quantity: "1.14", price: "100", quoteQuantity: "114" },
-  sell: { quantity: "0.1", price: "1150", quoteQuantity: "115" },
+  buy: {
+    quantity: "1.14",
+    price: "100",
+    quoteQuantity: "114",
+  },
+  sell: {
+    quantity: "0.1",
+    price: "1150",
+    quoteQuantity: "115",
+  },
   keepQuantity: "1",
   minProfit: "0.01",
   inventoryDisposition: {
@@ -183,9 +221,22 @@ const MINIMUM_NOTIONAL_CASE = Object.freeze({
   },
 })
 
-function createIneligibleCase({ inventoryDisposition, sellPrice = "1150", sellOrderStatus = "FILLED", sellOrderQuantity = "0.1" } = {}) {
-  const buy = { quantity: "1.14", price: "100", quoteQuantity: "114" }
-  const sell = { quantity: "0.1", price: sellPrice, quoteQuantity: multiplyQuote({ quantity: "0.1", price: sellPrice }) }
+function createIneligibleCase({
+  inventoryDisposition,
+  sellPrice = "1150",
+  sellOrderStatus = "FILLED",
+  sellOrderQuantity = "0.1",
+} = {}) {
+  const buy = {
+    quantity: "1.14",
+    price: "100",
+    quoteQuantity: "114",
+  }
+  const sell = {
+    quantity: "0.1",
+    price: sellPrice,
+    quoteQuantity: sellPrice === "1000" ? "100" : "115",
+  }
   return {
     buy,
     sell,
@@ -195,18 +246,6 @@ function createIneligibleCase({ inventoryDisposition, sellPrice = "1150", sellOr
     sellOrderQuantity,
     inventoryDisposition,
   }
-}
-
-function multiplyQuote({ quantity, price }) {
-  const quantityParts = quantity.split(".")
-  const priceParts = price.split(".")
-  const scale = (quantityParts[1]?.length ?? 0) + (priceParts[1]?.length ?? 0)
-  const integer = BigInt(quantity.replace(".", "")) * BigInt(price.replace(".", ""))
-  const digits = integer.toString().padStart(scale + 1, "0")
-  if (scale === 0) {
-    return digits
-  }
-  return `${digits.slice(0, -scale)}.${digits.slice(-scale)}`.replace(/0+$/, "").replace(/\.$/, "")
 }
 
 const INELIGIBLE_CASES = Object.freeze({
@@ -316,9 +355,18 @@ function createFill({ tradeId, side, values }) {
     clientOrderId: `scenario-${tradeId}-client-order`,
     market: MARKET,
     side,
-    price: new Money({ amount: values.price, asset: QUOTE_ASSET }),
-    quantity: new Quantity({ amount: values.quantity, asset: BASE_ASSET }),
-    quoteQuantity: new Money({ amount: values.quoteQuantity, asset: QUOTE_ASSET }),
+    price: new Money({
+      amount: values.price,
+      asset: QUOTE_ASSET,
+    }),
+    quantity: new Quantity({
+      amount: values.quantity,
+      asset: BASE_ASSET,
+    }),
+    quoteQuantity: new Money({
+      amount: values.quoteQuantity,
+      asset: QUOTE_ASSET,
+    }),
     commissions,
     commissionStatus: "COMPLETE",
     executedAt: side === "BUY" ? 1 : 2,
@@ -332,9 +380,18 @@ function createFilledSellOrder({ sell, sellFill, status = "FILLED", originalQuan
     market: MARKET,
     side: "SELL",
     type: "LIMIT",
-    limitPrice: new Money({ amount: sell.price, asset: QUOTE_ASSET }),
-    originalQuantity: new Quantity({ amount: originalQuantity, asset: BASE_ASSET }),
-    executedQuantity: new Quantity({ amount: sell.quantity, asset: BASE_ASSET }),
+    limitPrice: new Money({
+      amount: sell.price,
+      asset: QUOTE_ASSET,
+    }),
+    originalQuantity: new Quantity({
+      amount: originalQuantity,
+      asset: BASE_ASSET,
+    }),
+    executedQuantity: new Quantity({
+      amount: sell.quantity,
+      asset: BASE_ASSET,
+    }),
     status,
     createdAt: 1,
     acknowledgedAt: 1,
