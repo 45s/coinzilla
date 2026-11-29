@@ -89,6 +89,7 @@ The architecture guard scans feature files in domain/, application/, and core/ f
 - Scenario Runner already has a plain TypeScript application use case and core modules for input validation, run contracts, trace/presentation projection, and debug-package creation.
 - Operator command selection/validation is shared by Bots and Operator through features/operator/application/prepare-operator-command.ts.
 - Overview reuses the Bots view-model's complete runtime-status payload validator instead of defining a second copy in its Angular component.
+- Bots and Overview share a pure realtime state reducer for revision ordering, complete-snapshot application, and unavailable/stale transitions; Angular components only project the reducer result into presentation signals.
 - Market Screener filtering, label assignment/removal, and preset creation/replacement are implemented in the pure features/market-screener/model.ts module and have direct unit tests.
 - Market Screener local preferences, presets, and favorites are handled by a browser-only storage adapter rather than the component.
 - Exchanges account filtering, balance/order mapping, and Open Orders grouping/filtering are pure feature view models with direct unit tests; exchange account DTO contracts are separate from the Angular WebSocket adapter.
