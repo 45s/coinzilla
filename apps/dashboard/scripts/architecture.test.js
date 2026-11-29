@@ -25,6 +25,7 @@ function isCoreModule({ filePath }) {
   const segments = relative(featureRoot, filePath).split(sep);
   const namedModel = /(?:^|[\\/])(?:[a-z0-9-]*model)\.tsx?$/.test(filePath);
   return namedModel || segments.some((segment) => ["domain", "application", "core"].includes(segment));
+}
 
 function findBoundaryViolations({ filePath, source }) {
   const relativePath = relative(featureRoot, filePath);
