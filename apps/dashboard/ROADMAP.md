@@ -14,21 +14,22 @@
 
 Issue [#1992](https://github.com/45s/coinzilla/issues/1992) introduced the framework-independent graph model and native SVG rendering. PR [#1996](https://github.com/45s/coinzilla/pull/1996) keeps the graph representation and replaces its editor UI with a read-only graph generated from the currently selected scenario's reviewed guide. Ordered guide steps are connected; no unsupported branch topology or execution progress is invented. The actual run trace remains separate evidence.
 
-## Framework-independent DDD architecture audit — in progress
+## Framework-independent DDD architecture audit — implementation complete, final CI pending
 
 Issue [#2022](https://github.com/45s/coinzilla/issues/2022) / draft [PR #2023](https://github.com/45s/coinzilla/pull/2023) audits Dashboard-owned behavior so Angular remains a replaceable presentation adapter. The architecture contract is documented in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 Completed in the current task branch:
+
 - Shared Operator command selection/validation is owned by a plain TypeScript application module and used by both Bots and Operator.
 - Overview and the Bots realtime parser/state transition reuse the framework-independent runtime-status payload validator from the Bots view model; malformed negative timestamps/counts are rejected before a snapshot can become fresh.
-- Bots and Overview share a pure realtime state reducer for revision ordering, complete-snapshot application, and unavailable/stale transitions. The Angular components still own socket/reconnect lifecycle; Scenario Runner still owns socket lifecycle and clipboard/download effects, which remain outstanding infrastructure audit items.
+- Bots and Overview share a pure realtime state reducer for revision ordering, complete-snapshot application, and unavailable/stale transitions. Bots, Overview, Scenario Runner and Trading History delegate socket lifecycle to a tested reconnecting-WebSocket adapter.
 - Market Screener filtering, label rules and preset operations are pure TypeScript model functions with direct unit tests; browser preferences/cookies are handled by a browser adapter.
 - Exchanges account filtering and balance/order mapping, plus Open Orders grouping/filtering, are pure view models with direct unit tests.
-- Trading History contracts are separated from the Angular API adapter; resource filters, event parsing and record/detail projections are pure modules.
-- Scenario Runner replay eligibility, raw evidence search and transport-event parsing are pure core policies with direct unit tests.
+- Trading History contracts are separated from the Angular API adapter; resource filters, event parsing and record/detail projections are pure modules. Metadata refresh debouncing is isolated in a platform timer adapter.
+- Scenario Runner replay eligibility, raw evidence search and transport-event parsing are pure core policies with direct unit tests. Clipboard and download effects use a browser-actions adapter.
 - A package architecture guard is included in the Dashboard test and coverage commands; it checks domain/application/core/model modules for Angular/RxJS, browser-runtime and inward-infrastructure dependencies.
 
-The audit is not complete until remaining feature components, view models, state transitions, and browser/transport boundaries have been reviewed and justified. Specifically, extract or justify Bots/Overview/Scenario Runner WebSocket and reconnect lifecycle, Scenario Runner clipboard/download effects, and remaining component-owned API orchestration. Keep the issue open until these boundaries, docs, architecture guard coverage and exact-head CI are complete. Keep backend trading policy and safety gates in Harvester; this Dashboard task must not change them. Required build, unit, coverage, architecture, lint and CI verification remains pending on the final PR head.
+The feature-page audit is complete: business policies and projections are in framework-independent modules, and no direct browser/socket/timer/storage effects remain in Angular page components. Angular remains responsible for rendering, translating user input, and presenting async request state. Dashboard production build, unit tests (including the architecture guard), strict changed-file ESLint, full-workspace ESLint, dependency audit, documentation links, and configured Harvester regression tests have passed on the current checkpoint. Dashboard coverage and the remaining repository/Windows integration checks are still running on the final PR head. Keep backend trading policy and safety gates in Harvester; this Dashboard task does not change them.
 
 ## Recently completed
 
