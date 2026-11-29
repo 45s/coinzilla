@@ -2,29 +2,41 @@
 
 **Tracking:** Dashboard Issue #1836 / PR #1837.
 
-## Conservative strategy inspection catalogue — issue #2007
+## Conservative scenario catalogue and execution readiness — issue #2007
 
-The Harvester catalogue exposes the eighteen existing Conservative domain scenario definitions under the strategy ID `CG-conservative`. The ID is deliberately distinct from the future `GC-aggressive` strategy. The Dashboard receives their declared preconditions, initial states, ordered input-event descriptions, expected states/orders/accounting/side effects, invariants, requirements, source links and current test-mapping status.
+The Harvester catalogue exposes all twenty-two Conservative domain scenario definitions under strategy ID `CG-conservative`. The ID is deliberately distinct from the future `GC-aggressive` strategy. Each entry preserves its declared preconditions, initial state, ordered input-event descriptions, expected states/orders/accounting/side effects, invariants, requirements, source links and current test-mapping status.
 
-These are **inspection records**, not executable Dashboard run scripts. Their existing `TEST-MAPPED` status denotes a linked domain test, not verified coverage or a run performed by the Scenario Runner. Every CG entry is therefore published with `executionStatus: BLOCKED` and `executable: false`; no CG process worker or broker adapter is registered. A scenario can become runnable only after a fixed simulation-only worker reuses the actual Conservative production flow and provides an executable input schema, with isolation and trace/assertion evidence verified independently.
+Only `CON-FILTER-002` is currently executable. Its fixed input schema is published by the Harvester catalogue and its process-worker adapter calls the same production functions used by Conservative trading:
 
-The production Harvester catalogue owns a safe source projection; it does not import the test-only registry or test helpers. The projection applies the same declarative defaults as the test-only scenario factory so omitted optional arrays/objects remain visible as empty values, and preserves every declared `relatedExistingTests` cross-reference (including restart and safety evidence). A regression test compares all eighteen projected scenario IDs, names, metadata, test cross-references and coverage classifications against the normalized test inventory. The local API composition builds separate Recovery Seller and `CG-conservative` registrations. Only RS has a registered worker adapter; CG remains blocked and cannot be dispatched through the RS worker. Strategy registration remains generic so a later `GC-aggressive` integration does not require a second RS/CG-specific host path.
+- `evaluateConservativeStrategy` evaluates the current recovery position and acknowledged SELL;
+- `createMarketMetadataCache` reuses the startup metadata snapshot without time-based refresh;
+- `classifySubmissionFailure` distinguishes a definite known-outcome filter rejection from ambiguous broker outcomes;
+- `refreshFiltersAfterDefiniteBrokerRejection` performs the symbol-scoped forced refresh and pauses the market if refresh fails.
+
+The scenario runs in an isolated worker with a simulated broker boundary. It asserts that a 24-hour normal evaluation makes no additional metadata request, preserves the existing SELL identity, refreshes exactly once after a definite filter rejection, and reuses the refreshed snapshot on the next evaluation. A Windows HTTP API acceptance test exercises the real Harvester API composition and the same REST routes consumed by Dashboard. It does not submit live orders or access live account state.
+
+The remaining twenty-one CG scenarios are deliberately published as `executionStatus: BLOCKED` and `executable: false`. Their mapped domain tests are evidence of test linkage, not Scenario Runner execution. Each scenario must receive its own adapter/schema/assertions before it can become runnable; no generic fallback may execute a different scenario.
+
+Dashboard is a strategy-neutral API client. It renders the Harvester-owned catalogue and declared metadata, submits schema-constrained inputs, and displays returned assertions and traces. It does not parse Harvester source files, define strategy graphs, or implement trading decisions.
 
 ```mermaid
 flowchart TD
-  A[Conservative test scenario inventory] --> B[Reviewed source projection in Harvester]
-  B --> C[CG-conservative strategy registration]
-  C --> D[Harvester /catalog]
-  D --> E[Dashboard strategy and scenario selectors]
-  E --> F[Inspect declared contract and intent diagram]
-  C --> G[No CG simulation adapter registered]
-  G --> H[Run remains BLOCKED]
-  H --> I[Future: isolated production-flow adapter and executable input schema]
+  A[Conservative domain scenario inventory] --> B[Harvester-owned scenario registration]
+  B --> C[Harvester Scenario Runner API]
+  C --> D[Dashboard generic catalogue and input editor]
+  D --> E[REST run submission]
+  E --> F[Isolated CG worker]
+  F --> G[evaluateConservativeStrategy]
+  F --> H[createMarketMetadataCache]
+  F --> I[submission-failure-handling policy]
+  G --> J[Assertions and execution trace]
+  H --> J
+  I --> J
+  B --> K[Other 21 CG scenarios]
+  K --> L[BLOCKED until scenario-specific production adapters exist]
 ```
 
-The diagram distinguishes metadata discovery from execution. Dashboard intent diagrams show only declared event order and expected outcomes; they are not execution traces and do not infer decision branches. RS submission, history, trace, cancellation and replay remain unchanged.
-
-The Runner is strategy-neutral application orchestration. Strategy adapters bind declared scenarios to strategy-owned production operations. The Runner core does not contain strategy rules.
+The diagram distinguishes metadata discovery from execution. Dashboard intent diagrams are projections of declared metadata; they are not execution traces and do not infer decision branches. The Runner core remains strategy-neutral, while each strategy adapter binds its own scenarios to production operations.
 
 ## Architecture and isolation
 
@@ -39,15 +51,15 @@ The Runner is strategy-neutral application orchestration. Strategy adapters bind
 
 ## Current implementation checkpoint
 
-**Current state — 2026-11-27; this checkpoint supersedes older status notes below.**
+**Current state — 2026-11-29; this checkpoint supersedes older status notes below.**
 
-- `RS-004-011` remains a preliminary helper-only mapping. PR #1852 remains a test-coverage registry, not the production registry.
-- The production RS registry is in `src/infrastructure/scenario-runner/rs-scenario-adapter.js` and exposes twelve PARTIAL runtime scenarios: authorized SELL submission, rejected SELL with STOP handling, SELL-intent persistence failure, acknowledged-outcome persistence failure, combined outcome/STOP persistence failure, ambiguous broker-placement exception, sole-SELL reservation callback failure, profitable partial CANCELED SELL reconciliation, under-target fully FILLED SELL reconciliation, terminal-reconciliation persistence failure, STOP-persistence failure, and STOP buy-only admission. PR #1887 added three terminal/STOP cases; PR #1913 added six infrastructure-failure cases. All runtime scenarios use simulated infrastructure.
-- These scenarios reuse production runtime evaluation, authorization, order submission, STOP workflow and accounting. They use a run-local simulated broker and in-memory operational store. They are simulation-executable only when the API explicitly enables the verified Linux Bubblewrap process adapter; they are not production-accepted and do not prove durable production state.
-- The trading-history API registers the RS process adapter only when `HARVESTER_SCENARIO_SANDBOX=linux-bubblewrap` is explicitly enabled. The Linux launcher verifies root-owned Bubblewrap/prlimit/shell/Node binaries, namespace and seccomp capabilities, and delegated cgroup v2 memory/cpu/pids controllers. Each run receives a cgroup hard memory limit (256 MiB), no swap, one-CPU quota and 64 process/thread limit; the trusted shell moves itself into the cgroup before execing the sandbox chain. The worker gets a read-only runtime allowlist, network/PID/user/IPC/UTS namespaces, seccomp network/child-process denial and bounded IPC. The filter allows Bubblewrap's initial `execve` to start Node; `fork`/`vfork` and non-thread `clone` child creation remain denied, and `execveat` is denied. The verified Node installation directory is bound read-only at its canonical host path when outside `/usr`; the executable and parent directories are root-owned and non-writable. Unsupported or unverified hosts remain unavailable. Test-only simulated attestation is not an OS sandbox.
-- Exact replay now checks declared and checked-out commit identity, clean source tree, dependency lock, scenario registry, original input digest and runtime identity. A trusted build-artifact attestation is unavailable, so exact replay is refused with explicit missing-provenance diagnostics.
-- Terminal accounting publishes the canonical cycle state. Profitable partial CANCELED/EXPIRED and adverse under-target FILLED SELL outcomes remain `UNRESOLVED`; the FILLED scenario stages canonical fill evidence exactly once, commits mixed-SELL accounting, and then exercises the account STOP workflow. STOP persistence is verified only against the run-local in-memory operational store, not production durability. Canonical orders prohibit non-zero execution on REJECTED orders; zero-fill REJECTED accounting remains fail-closed.
-- Remaining: runner-specific retry/idempotency behavior beyond existing production duplicate-fill and exact-replay regressions; production operational-state persistence; trusted build-artifact provenance and exact replay; and adversarial real-host isolation acceptance. The production RS adapter/catalogue and Linux launcher are composed, but the sandbox E2E has not yet passed on the required trusted delegated-cgroup runner. Do not promote scenario acceptance from PARTIAL until these gates are independently verified.
+- The production RS registry exposes twelve PARTIAL runtime scenarios. All twelve are executable through the guarded Windows local simulation worker and the local Harvester HTTP API; their results remain simulation evidence, not production acceptance.
+- The CG Conservative registry exposes twenty-two domain scenarios. Only `CON-FILTER-002` has a production-flow adapter and executable schema. Its worker reuses the real Conservative strategy evaluator, metadata cache, broker-rejection classifier and rejection-triggered filter refresh handler. The remaining twenty-one scenarios are blocked and cannot be dispatched through the CG adapter.
+- The local API composes separate RS and CG strategy registrations and adapters. On Windows it uses a guarded Node child-process worker; on Linux the optional Bubblewrap/prlimit/cgroup sandbox remains explicitly configured and fail-closed. The Windows API acceptance test verifies CG catalogue discovery, run submission, production-function trace, assertions and authoritative run history.
+- Exact replay still requires trusted build-artifact provenance bound to source/build/runtime and replay inputs. Missing provenance continues to block exact replay; a local simulation result is not trusted replay evidence.
+- Run-local simulation broker, cache and in-memory state do not prove production operational-state persistence or restart durability. No worker may inherit live exchange credentials or fall back to live broker, account state or production persistence.
+- Remaining: add scenario-specific production-flow adapters and schemas for the other twenty-one CG scenarios; runner-specific retry/idempotency acceptance beyond existing production duplicate-fill and exact-replay regressions; production operational-state persistence; trusted build-artifact provenance and exact replay; and adversarial real-host isolation acceptance. Do not promote scenario acceptance from PARTIAL until these gates are independently verified.
+
 
 ## Cancellation completion invariant
 
