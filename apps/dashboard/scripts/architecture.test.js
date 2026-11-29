@@ -231,4 +231,16 @@ describe("Dashboard realtime boundaries", () => {
 
   });
 
+  it("keeps GitHub PR refresh orchestration and error mapping in the application layer", () => {
+    const githubPrsPage = readFileSync(resolve(featureRoot, "github-prs/page.ts"), "utf8");
+    const githubPrsRefresh = readFileSync(resolve(featureRoot, "github-prs/application/refresh-dashboard.ts"), "utf8");
+    const githubPrsErrorMapper = readFileSync(resolve(featureRoot, "github-prs/application/describe-error.ts"), "utf8");
+
+    assert.match(githubPrsPage, /refreshGitHubPullRequestsDashboard/, "The GitHub PR page must delegate refresh coordination to its application use case.");
+    assert.doesNotMatch(githubPrsPage, /loadOpenPullRequests|loadMergedPullRequests/, "The GitHub PR page must not orchestrate separate API requests.");
+    assert.match(githubPrsRefresh, /GitHubPullRequestsGateway/, "The refresh use case must depend on a feature gateway contract.");
+    assert.doesNotMatch(githubPrsRefresh, /@angular[.]|HttpClient|HttpErrorResponse/, "The refresh use case must remain framework-independent.");
+    assert.match(githubPrsErrorMapper, /describeGitHubPullRequestError/, "GitHub API error policy must be exposed as a pure application function.");
+  });
+
 });
