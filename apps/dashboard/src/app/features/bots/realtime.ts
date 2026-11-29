@@ -1,3 +1,12 @@
+import {
+  readBotsMarketRows,
+  readBotsPortfolioPositions,
+  readBotsRuntimeStatus,
+  type BotsMarketRow,
+  type BotsPortfolioPosition,
+  type BotsRuntimeStatus,
+} from './view-model';
+
 export interface BotsOperatorResource {
   readonly ok: true;
   readonly data: Record<string, unknown>;
@@ -209,4 +218,94 @@ export function parseBotsWebSocketMessage(raw: string): BotsWebSocketMessage | n
     return value as unknown as BotsStateUpdatedUnavailableMessage;
   }
   return null;
+}
+
+export type BotsSnapshotFreshness = 'waiting' | 'fresh' | 'stale' | 'unavailable';
+
+export interface BotsRealtimeState {
+  readonly revision: number;
+  readonly status: BotsRuntimeStatus | null;
+  readonly markets: readonly BotsMarketRow[];
+  readonly positions: readonly BotsPortfolioPosition[];
+  readonly observedAt: string | null;
+  readonly freshness: BotsSnapshotFreshness;
+  readonly errorMessage: string | null;
+}
+
+export interface BotsRealtimeTransition {
+  readonly state: BotsRealtimeState;
+  readonly accepted: boolean;
+  readonly snapshotUpdated: boolean;
+}
+
+export function createEmptyBotsRealtimeState(): BotsRealtimeState {
+  return {
+    revision: 0,
+    status: null,
+    markets: [],
+    positions: [],
+    observedAt: null,
+    freshness: 'waiting',
+    errorMessage: null,
+  };
+}
+
+/**
+ * Applies a versioned authoritative read-model event atomically.
+ * Older revisions are ignored; partial/unavailable updates never erase a
+ * previously complete snapshot.
+ */
+export function applyBotsWebSocketMessage(input: {
+  readonly state: BotsRealtimeState;
+  readonly message: BotsWebSocketMessage;
+}): BotsRealtimeTransition {
+  const { state, message } = input;
+  if (message.revision <= state.revision) {
+    return { state, accepted: false, snapshotUpdated: false };
+  }
+
+  if (message.type === 'bots.snapshot.unavailable' || message.type === 'bots.state.updated.unavailable') {
+    const hasSnapshot = state.status !== null;
+    return {
+      accepted: true,
+      snapshotUpdated: false,
+      state: {
+        ...state,
+        revision: message.revision,
+        freshness: hasSnapshot ? 'stale' : 'unavailable',
+        errorMessage: hasSnapshot
+          ? 'A Harvester operator read model is unavailable. The last complete snapshot is retained.'
+          : 'A Harvester operator read model is unavailable. Waiting for a complete snapshot.',
+      },
+    };
+  }
+
+  const status = readBotsRuntimeStatus(message.data.status.data);
+  if (!status) {
+    const hasSnapshot = state.status !== null;
+    return {
+      accepted: true,
+      snapshotUpdated: false,
+      state: {
+        ...state,
+        revision: message.revision,
+        freshness: hasSnapshot ? 'stale' : 'unavailable',
+        errorMessage: 'Harvester returned an invalid runtime snapshot. The last complete snapshot is retained.',
+      },
+    };
+  }
+
+  return {
+    accepted: true,
+    snapshotUpdated: true,
+    state: {
+      revision: message.revision,
+      status,
+      markets: readBotsMarketRows(message.data.markets.data),
+      positions: readBotsPortfolioPositions(message.data.portfolio.data),
+      observedAt: message.observedAt,
+      freshness: 'fresh',
+      errorMessage: null,
+    },
+  };
 }
