@@ -211,3 +211,51 @@ export function filterMarketRows<TMarket extends FilterableMarketRow>(
     Number(input.favorites.has(right.symbol)) - Number(input.favorites.has(left.symbol)),
   );
 }
+
+export interface CountActiveScreenerFiltersInput {
+  readonly selectedLabelCount: number;
+  readonly searchQuery: string;
+  readonly favoritesOnly: boolean;
+  readonly movementFilter: MarketMovementFilter;
+  readonly minPrice: string;
+  readonly maxPrice: string;
+  readonly minVolume: string;
+  readonly maxVolume: string;
+  readonly minChange: string;
+  readonly maxChange: string;
+}
+
+export function countActiveScreenerFilters(input: CountActiveScreenerFiltersInput): number {
+  let count = Math.max(0, input.selectedLabelCount);
+  if (input.searchQuery.trim()) {
+    count += 1;
+  }
+  if (input.favoritesOnly) {
+    count += 1;
+  }
+  if (input.movementFilter !== 'all') {
+    count += 1;
+  }
+  if (input.minPrice || input.maxPrice) {
+    count += 1;
+  }
+  if (input.minVolume || input.maxVolume) {
+    count += 1;
+  }
+  if (input.minChange || input.maxChange) {
+    count += 1;
+  }
+  return count;
+}
+
+export function reconcileMarketMovementFilter<TMarket extends Partial<Record<MarketMovementWindow, string | null>>>(input: {
+  readonly currentFilter: MarketMovementFilter;
+  readonly movementWindow: MarketMovementWindow;
+  readonly markets: readonly TMarket[];
+}): MarketMovementFilter {
+  const hasMovementValues = input.markets.some((market) => {
+    const value = market[input.movementWindow];
+    return value !== null && value !== undefined;
+  });
+  return hasMovementValues ? input.currentFilter : 'all';
+}
