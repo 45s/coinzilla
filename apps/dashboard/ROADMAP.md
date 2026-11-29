@@ -1,7 +1,7 @@
 # Dashboard application roadmap
 
 **Owner:** Dashboard application
-**Last reviewed:** 2026-11-28
+**Last reviewed:** 2026-11-29
 **Tracking:** [Issue #1623](https://github.com/45s/coinzilla/issues/1623)
 
 ## Active dashboard priorities
@@ -53,7 +53,7 @@ Issue [#2001](https://github.com/45s/coinzilla/issues/2001) / PR [#2002](https:/
 
 ## CG-conservative scenario inspection — 2026-11-28
 
-Issue [#2007](https://github.com/45s/coinzilla/issues/2007) / PR [#2008](https://github.com/45s/coinzilla/pull/2008) exposes all eighteen Conservative domain scenarios under the strategy ID `CG-conservative`. Every selected scenario shows its source-declared contract, coverage status and mapped-test evidence. The diagram is a dedicated branched CG strategy flow derived from §9 of the canonical Conservative specification, rather than a flat chain generated from metadata event labels. It shows recovery-SELL admission, late BUY-fill cancellation/reconciliation, exchange-filter/dust decisions, terminal-fill reconciliation, profit validation and retained-inventory completion. The per-scenario contract remains separately inspectable; the graph is visual-only, not an execution trace. All CG entries remain non-executable until an isolated production-flow adapter exists. `GC-aggressive` is reserved for the future aggressive strategy.
+Issue [#2007](https://github.com/45s/coinzilla/issues/2007) / PR [#2008](https://github.com/45s/coinzilla/pull/2008) exposes the Conservative domain scenarios under the strategy ID `CG-conservative`. Follow-up PR [#2020](https://github.com/45s/coinzilla/pull/2020) adds `CON-FILTER-002`, bringing the inspection inventory to nineteen scenarios. It describes startup exchange-filter reuse, the definite broker filter rejection trigger, symbol-scoped refresh, next-evaluation behavior and fail-closed refresh failure. Every selected scenario shows its source-declared contract, coverage status and mapped-test evidence. The diagram is a dedicated branched CG strategy flow derived from §9 of the canonical Conservative specification, rather than a flat chain generated from metadata event labels. It shows recovery-SELL admission, late BUY-fill cancellation/reconciliation, exchange-filter/dust decisions, terminal-fill reconciliation, profit validation and retained-inventory completion. The per-scenario contract remains separately inspectable; the graph is visual-only, not an execution trace. All nineteen CG entries remain non-executable until an isolated production-flow adapter exists. `GC-aggressive` is reserved for the future aggressive strategy.
 
 ## Dashboard horizontal navigation and Scenario Runner workspace — 2026-11-28
 
