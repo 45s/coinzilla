@@ -20,6 +20,7 @@ export interface ReconnectingWebSocketClient {
   start(): void;
   stop(): void;
   resetBackoff(): void;
+  closeCurrentSocket(): void;
 }
 
 export function createReconnectingWebSocket(
@@ -147,6 +148,9 @@ export function createReconnectingWebSocket(
     },
     resetBackoff(): void {
       reconnectAttempt = 0;
+    },
+    closeCurrentSocket(): void {
+      currentSocket?.close();
     },
   };
 }
