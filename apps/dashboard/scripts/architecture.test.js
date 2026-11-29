@@ -134,10 +134,6 @@ function containsRuntimeEffect({ sourceFile }) {
   return found;
 }
 
-function isFrameworkPackage(specifier) {
-  return specifier.startsWith("@angular/") || specifier === "rxjs" || specifier.startsWith("rxjs/");
-}
-
 function findPresentationViolations({ filePath, sourceFile }) {
   const violations = [];
   const relativePath = relative(featureRoot, filePath);
