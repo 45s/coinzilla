@@ -1432,12 +1432,20 @@ export const mapDuplicateFillData = (input = {}) => {
 /** Preserve decision-time evaluated values; never reconstruct them from newer market data. */
 const mapOptionalRecoveryDustEvidence = ({ dust, mapped }) => {
   for (const field of ["evaluatedPrice", "evaluatedNotional"]) {
-    if (dust[field] !== undefined) {
-      mapped[field] = requireDecimalString({
-        value: dust[field],
-        field: `dust.${field}`,
-      })
+    if (dust[field] === undefined) {
+      continue
     }
+    const value = requireDecimalString({
+      value: dust[field],
+      field: `dust.${field}`,
+    })
+    if (field === "evaluatedPrice" && compareDecimal({ left: value, right: "0" }) <= 0) {
+      throw new RangeError("dust.evaluatedPrice must be positive")
+    }
+    if (field === "evaluatedNotional" && compareDecimal({ left: value, right: "0" }) < 0) {
+      throw new RangeError("dust.evaluatedNotional must be non-negative")
+    }
+    mapped[field] = value
   }
   return mapped
 }
@@ -1460,6 +1468,29 @@ const mapRecoveryDustData = ({ dust }) => {
       value: dust[field],
       field: `dust.${field}`,
     })
+  }
+  if (compareDecimal({ left: mapped.quantity, right: "0" }) <= 0) {
+    throw new RangeError("dust.quantity must be positive")
+  }
+  for (const field of ["minimumQuantity", "minimumNotional", "quantityStepSize"]) {
+    if (mapped[field] !== undefined && compareDecimal({ left: mapped[field], right: "0" }) <= 0) {
+      throw new RangeError(`dust.${field} must be positive`)
+    }
+  }
+  if (mapped.evaluatedQuantity !== undefined && compareDecimal({ left: mapped.evaluatedQuantity, right: "0" }) < 0) {
+    throw new RangeError("dust.evaluatedQuantity must be non-negative")
+  }
+  if (dust.reason === "MIN_QUANTITY" &&
+      compareDecimal({ left: mapped.evaluatedQuantity, right: mapped.minimumQuantity }) >= 0) {
+    throw new RangeError("dust MIN_QUANTITY evidence does not prove the quantity is below the minimum")
+  }
+  if (dust.reason === "MIN_NOTIONAL" &&
+      (compareDecimal({ left: mapped.evaluatedQuantity, right: mapped.minimumQuantity }) < 0 ||
+       compareDecimal({ left: mapped.evaluatedNotional, right: mapped.minimumNotional }) >= 0)) {
+    throw new RangeError("dust MIN_NOTIONAL evidence does not prove the notional is below the minimum")
+  }
+  if (dust.reason === "QUANTITY_INCREMENT" && mapped.evaluatedQuantity !== "0") {
+    throw new RangeError("dust QUANTITY_INCREMENT evidence must record a zero rounded candidate")
   }
   return mapOptionalRecoveryDustEvidence({
     dust,
