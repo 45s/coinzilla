@@ -182,8 +182,8 @@ async function executeScenario({ scenario, handler }) {
   return execution.results[0]
 }
 
-test("RS-002-021: production composition durably records an owned BUY Fill before committing exact net inventory", async () => {
-  const scenario = recoverySellerProductionBuyFillScenarios.find(({ id }) => id === "RS-002-021")
+test("RS-002-023: production composition durably records an owned BUY Fill before committing exact net inventory", async () => {
+  const scenario = recoverySellerProductionBuyFillScenarios.find(({ id }) => id === "RS-002-022")
   const actual = await executeScenario({
     scenario,
     handler: runProductionBuyFill,
@@ -191,8 +191,8 @@ test("RS-002-021: production composition durably records an owned BUY Fill befor
   assert.deepEqual(actual, scenario.then, "The production RS BUY scenario must preserve ownership, commission evidence, exact accounting, and durable-before-projection ordering.")
 })
 
-test("RS-002-022: a failed durable BUY Fill append leaves the RS Portfolio unchanged", async () => {
-  const scenario = recoverySellerProductionBuyFillScenarios.find(({ id }) => id === "RS-002-022")
+test("RS-002-023: a failed durable BUY Fill append leaves the RS Portfolio unchanged", async () => {
+  const scenario = recoverySellerProductionBuyFillScenarios.find(({ id }) => id === "RS-002-023")
   const actual = await executeScenario({
     scenario,
     handler: runProductionBuyFillFailure,
