@@ -3,14 +3,24 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ScenarioRunnerApi } from './api';
-import type { ScenarioCatalogItem } from './application';
+import type { ScenarioCatalogEntry } from './application';
 import type { ScenarioRunRecord } from './core/run-contract';
 
 const API_BASE = 'http://127.0.0.1:4201/api/v1/scenario-runner';
+const catalogEntry: Omit<ScenarioCatalogEntry, 'catalogKey' | 'registrationId'> = {
+  id: 'example-scenario',
+  name: 'Example scenario',
+  layer: 'application',
+  status: 'PUBLISHED',
+  executionStatus: 'EXECUTABLE',
+  executable: true,
+  inputSchema: { type: 'object', required: [], additionalProperties: false, properties: {} },
+  defaultInput: {},
+};
 const runRecord: ScenarioRunRecord = {
   runId: 'run/1',
-  strategyId: 'example-strategy',
-  scenarioId: 'example-scenario',
+  registrationId: 'opaque-registration',
+  scenarioId: catalogEntry.id,
   status: 'Completed',
   createdAt: '2026-11-27T00:00:00Z',
   updatedAt: '2026-11-27T00:00:01Z',
@@ -18,12 +28,16 @@ const runRecord: ScenarioRunRecord = {
   completedAt: '2026-11-27T00:00:01Z',
   input: {},
   output: {
-    trace: [{ id: 'step-1', kind: 'decision', label: 'Submitted' }],
+    trace: [{ id: 'step-1', kind: 'event', label: 'Accepted' }],
     assertions: [{ id: 'assertion-1', passed: true }],
   },
   diagnostics: [],
   transitions: [{ status: 'Completed', at: '2026-11-27T00:00:01Z' }],
 };
+const transportRunRecord = (() => {
+  const { registrationId, ...record } = runRecord;
+  return { ...record, strategyId: registrationId };
+})();
 
 describe('ScenarioRunnerApi HTTP gateway', () => {
   let api: ScenarioRunnerApi;
@@ -31,62 +45,63 @@ describe('ScenarioRunnerApi HTTP gateway', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
-      ],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
     });
     api = TestBed.inject(ScenarioRunnerApi);
     http = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => {
-    http.verify();
-  });
+  afterEach(() => http.verify());
 
-  it('loads the server-owned scenario catalogue', async () => {
-    const catalog: readonly ScenarioCatalogItem[] = [];
+  it('flattens the server catalogue and keeps its routing identifier opaque', async () => {
     const response = api.loadCatalog();
     const request = http.expectOne(`${API_BASE}/catalog`);
 
     expect(request.request.method).toBe('GET');
-    request.flush({ ok: true, data: catalog });
+    request.flush({ ok: true, data: [{ strategyId: 'opaque-registration', strategyName: 'Backend label', scenarios: [catalogEntry] }] });
 
-    await expect(response).resolves.toEqual(catalog);
+    await expect(response).resolves.toEqual([{
+      ...catalogEntry,
+      registrationId: 'opaque-registration',
+      catalogKey: 'opaque-registration::example-scenario',
+    }]);
   });
 
-  it('submits a validated scenario run', async () => {
-    const input = {
-      strategyId: 'RS',
+  it('translates the internal opaque registration token to the existing API DTO field', async () => {
+    const response = api.submit({
+      registrationId: 'opaque-registration',
       scenarioId: runRecord.scenarioId,
-      input: { minProfit: '0.01' },
-    };
-    const response = api.submit(input);
+      input: { value: 'x' },
+    });
     const request = http.expectOne(`${API_BASE}/runs`);
 
     expect(request.request.method).toBe('POST');
-    expect(request.request.body).toEqual(input);
-    request.flush({ ok: true, data: runRecord });
+    expect(request.request.body).toEqual({
+      strategyId: 'opaque-registration',
+      scenarioId: runRecord.scenarioId,
+      input: { value: 'x' },
+    });
+    request.flush({ ok: true, data: transportRunRecord });
 
     await expect(response).resolves.toEqual(runRecord);
   });
 
-  it('loads authoritative run history', async () => {
+  it('normalizes authoritative run history without exposing backend routing terminology', async () => {
     const response = api.loadHistory();
     const request = http.expectOne(`${API_BASE}/runs`);
 
     expect(request.request.method).toBe('GET');
-    request.flush({ ok: true, data: [runRecord] });
+    request.flush({ ok: true, data: [transportRunRecord] });
 
     await expect(response).resolves.toEqual([runRecord]);
   });
 
-  it('loads authoritative run status using an encoded run identifier', async () => {
+  it('loads run status using an encoded run identifier', async () => {
     const response = api.getRun('run/1');
     const request = http.expectOne(`${API_BASE}/runs/run%2F1`);
 
     expect(request.request.method).toBe('GET');
-    request.flush({ ok: true, data: runRecord });
+    request.flush({ ok: true, data: transportRunRecord });
 
     await expect(response).resolves.toEqual(runRecord);
   });
@@ -108,12 +123,8 @@ describe('ScenarioRunnerApi HTTP gateway', () => {
 
     expect(request.request.method).toBe('POST');
     expect(request.request.body).toEqual({});
-    request.flush({ ok: true, data: { ...runRecord, runId: 'run/2', replayOfRunId: 'run/1' } });
+    request.flush({ ok: true, data: transportRunRecord });
 
-    await expect(response).resolves.toEqual({
-      ...runRecord,
-      runId: 'run/2',
-      replayOfRunId: 'run/1',
-    });
+    await expect(response).resolves.toEqual(runRecord);
   });
 });

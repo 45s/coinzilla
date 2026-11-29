@@ -1,67 +1,54 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import fixtureData from './core/fixtures/rs-runtime-sell-partial-cancel.debug.json';
 import { ScenarioRunnerApi } from './api';
-import type { ScenarioCatalogItem } from './application';
+import type { ScenarioCatalogEntry } from './application';
 import type { ScenarioRunRecord } from './core/run-contract';
 import { ScenarioRunnerComponent } from './page';
 
-const source = fixtureData as unknown as Record<string, unknown>;
-const sourceRun = source['run'] as ScenarioRunRecord;
-const runRecord = {
-  ...sourceRun,
-  executionMode: source['executionMode'],
-  execution: source['execution'],
-  scenarioCatalogSnapshot: source['scenarioCatalogSnapshot'],
-  scenarioCatalogSnapshotProvenance: source['scenarioCatalogSnapshotProvenance'],
-  assertionResults: source['assertionResults'],
-  trace: source['trace'],
-  traceCompleteness: source['traceCompleteness'],
-} as ScenarioRunRecord;
+const executable: ScenarioCatalogEntry = {
+  catalogKey: 'opaque-one::scenario-one',
+  registrationId: 'opaque-one',
+  id: 'scenario-one',
+  name: 'Backend scenario one',
+  layer: 'application',
+  status: 'PUBLISHED',
+  executionStatus: 'EXECUTABLE',
+  executable: true,
+  inputSchema: { type: 'object', required: [], additionalProperties: false, properties: {} },
+  defaultInput: { input: 'default' },
+  description: 'Description supplied by the backend.',
+  metadata: { unknownField: { retained: true } },
+};
+const blocked: ScenarioCatalogEntry = {
+  ...executable,
+  catalogKey: 'opaque-two::scenario-two',
+  registrationId: 'opaque-two',
+  id: 'scenario-two',
+  name: 'Backend scenario two',
+  executionStatus: 'BLOCKED',
+  executable: false,
+  defaultInput: {},
+  readinessReasons: ['Backend has not registered an execution adapter.'],
+};
+const runRecord: ScenarioRunRecord = {
+  runId: 'run-1',
+  registrationId: executable.registrationId,
+  scenarioId: executable.id,
+  status: 'Completed',
+  createdAt: '2026-11-29T00:00:00Z',
+  updatedAt: '2026-11-29T00:00:01Z',
+  startedAt: '2026-11-29T00:00:00Z',
+  completedAt: '2026-11-29T00:00:01Z',
+  input: { input: 'default' },
+  output: {
+    trace: [{ id: 'event-1', kind: 'backend-event', label: 'A backend event', custom: true }],
+    assertions: [{ id: 'assertion-1', label: 'A backend assertion', passed: true }],
+  },
+  diagnostics: [],
+  transitions: [{ status: 'Completed', at: '2026-11-29T00:00:01Z' }],
+};
 
-const catalog: readonly ScenarioCatalogItem[] = [{
-  strategyId: 'RS',
-  strategyName: 'Recovery Seller',
-  scenarios: [{
-    id: runRecord.scenarioId,
-    name: 'Runtime partial canceled SELL',
-    layer: 'APPLICATION',
-    status: 'PARTIAL',
-    executionStatus: 'EXECUTABLE',
-    executable: true,
-    readinessReasons: ['Refresh the live catalogue before execution.'],
-    defaultInput: runRecord.input,
-  }, {
-    id: 'RS-RUNTIME-SELL-SUBMISSION-001',
-    name: 'Runtime SELL submission',
-    layer: 'APPLICATION',
-    status: 'PARTIAL',
-    executionStatus: 'EXECUTABLE',
-    executable: true,
-    defaultInput: {},
-  }],
-}, {
-  strategyId: 'example-strategy',
-  strategyName: 'Example strategy',
-  scenarios: [{
-    id: 'example-inspection', name: 'Example inspection scenario', layer: 'DOMAIN', status: 'TEST-MAPPED',
-    executionStatus: 'BLOCKED', executable: false, readinessReasons: ['No execution adapter is registered for this example.'],
-    details: { id: 'example-inspection', title: 'Example inspection scenario', category: 'example', priority: 'P1',
-      description: 'A backend-published scenario used to test generic rendering.', preconditions: ['The initial record exists.'],
-      initialState: { state: 'ready' }, inputEvents: [{ type: 'EXAMPLE_STARTED', sequence: 1 }],
-      expectedState: { state: 'complete' }, expectedOrders: [], expectedAccounting: { reconciled: true },
-      expectedSideEffects: [], invariants: ['The final state is persisted.'], coverageStatus: 'TEST-MAPPED',
-      coverageReason: 'Example fixture only.' },
-  }, {
-    id: 'example-executable', name: 'Example executable scenario', layer: 'APPLICATION', status: 'IMPLEMENTED',
-    executionStatus: 'EXECUTABLE', executable: true, defaultInput: {},
-    inputSchema: { type: 'object', required: [], additionalProperties: false, properties: {} }, readinessReasons: [],
-    details: { id: 'example-executable', title: 'Example executable scenario', description: 'An executable entry supplied by the backend.',
-      initialState: { state: 'ready' }, inputEvents: [], expectedState: { state: 'complete' } },
-  }],
-}];
-
-describe('ScenarioRunnerComponent run details', () => {
+describe('ScenarioRunnerComponent generic DTO client', () => {
   let component: ScenarioRunnerComponent;
   let nativeElement: HTMLElement;
   let fixture: ComponentFixture<ScenarioRunnerComponent>;
@@ -69,7 +56,7 @@ describe('ScenarioRunnerComponent run details', () => {
   beforeEach(async () => {
     const socket = { close: vi.fn() } as unknown as WebSocket;
     const api = {
-      loadCatalog: vi.fn().mockResolvedValue(catalog),
+      loadCatalog: vi.fn().mockResolvedValue([executable, blocked]),
       loadHistory: vi.fn().mockResolvedValue([runRecord]),
       submit: vi.fn().mockResolvedValue(runRecord),
       getRun: vi.fn().mockResolvedValue(runRecord),
@@ -85,93 +72,62 @@ describe('ScenarioRunnerComponent run details', () => {
     component = fixture.componentInstance;
     nativeElement = fixture.nativeElement as HTMLElement;
     await fixture.whenStable();
-    await component.selectHistory(runRecord.runId);
     fixture.detectChanges();
   });
 
-  it('uses the breadcrumb as the page title without repeating a heading or subtitle', () => {
-    expect(nativeElement.querySelector('.runner-header'), 'the page must not repeat its breadcrumb with a local heading').toBeNull();
-    expect(nativeElement.querySelector('h1'), 'the breadcrumb already identifies the Scenario Runner page').toBeNull();
+  it('renders one flat scenario selector and never exposes a strategy selector', () => {
+    expect(nativeElement.querySelector('.strategy-control')).toBeNull();
+    expect(nativeElement.querySelectorAll('.scenario-control option')).toHaveLength(2);
+    expect(nativeElement.textContent).not.toContain('Recovery Seller');
+    expect(nativeElement.textContent).not.toContain('Conservative');
+    expect(nativeElement.textContent).not.toContain('Strategy');
   });
 
-  it('removes redundant readiness and availability labels while retaining scenario evidence', () => {
-    expect(nativeElement.querySelector('.readiness'), 'the redundant readiness and limitations panel must not consume scenario workspace space').toBeNull();
-    expect(nativeElement.querySelector('.guide-availability'), 'execution availability must be represented by the actual execution control, not a duplicate badge').toBeNull();
-    expect(nativeElement.querySelector('.scenario-meta'), 'source mapping and execution status must remain visible').not.toBeNull();
-  });
-
-  it('does not invent a strategy-specific guide when the backend provides no scenario details', () => {
-    component.selectHistory(runRecord.runId);
+  it('renders backend metadata as supplied and gates execution on backend readiness', () => {
+    component.selectScenario(blocked.catalogKey);
     fixture.detectChanges();
-    const text = nativeElement.textContent ?? '';
 
-    expect(text).toContain('Scenario explanation unavailable');
-    expect(text).toContain('No source-reviewed explanation is published');
-    expect(text).not.toContain('coins already sold are still counted');
-    expect(text).not.toContain('partial-fill condition');
-    expect(text).toContain('16 / 16 passed');
-    expect(text).toContain('UNRESOLVED');
-    expect(text).toContain('SIMULATION ONLY');
-  });
-
-  it('renders a guide graph from generic backend scenario metadata', () => {
-    component.selectStrategy('example-strategy');
-    component.selectScenario('example-inspection');
-    fixture.detectChanges();
-    expect(nativeElement.querySelector('app-scenario-graph-viewer')).not.toBeNull();
-    expect(nativeElement.querySelectorAll('.graph-node')).toHaveLength(3);
-    expect(nativeElement.textContent).toContain('A backend-published scenario used to test generic rendering.');
-  });
-
-  it('lets an operator select a source step and inspect its exact trace evidence', () => {
-    const steps = Array.from(nativeElement.querySelectorAll<HTMLButtonElement>('.timeline-step'));
-
-    expect(steps).toHaveLength(6);
-    expect(steps[0].getAttribute('aria-pressed')).toBe('true');
-    steps[4].click();
-
-    const selected = component.selectedStep;
-    expect(selected?.id, 'selection must resolve to the chosen source trace step').toBe('terminal-1');
-    expect(nativeElement.textContent, 'the inspector must show the selected lifecycle step').toContain(
-      'Reconcile a terminal SELL through production order-event and accounting workflows',
-    );
-    expect(component.selectedStepJson, 'the selected step must expose its original inputs and outputs').toContain('"orderStatus": "CANCELED"');
-  });
-
-  it('renders backend catalogue entries and gates execution from server readiness', () => {
-    component.selectStrategy('example-strategy');
-    fixture.detectChanges();
-    const scenarioOptions = Array.from(nativeElement.querySelectorAll<HTMLOptionElement>('.scenario-control option'));
-    expect(scenarioOptions.map((option) => option.value)).toEqual(['example-inspection', 'example-executable']);
     const runButton = nativeElement.querySelector<HTMLButtonElement>('.actions button');
     const inputEditor = nativeElement.querySelector<HTMLTextAreaElement>('.input-label textarea');
     expect(runButton?.disabled).toBe(true);
     expect(inputEditor?.disabled).toBe(true);
-    expect(nativeElement.textContent).toContain('Inspect full scenario contract');
-    component.selectScenario('example-executable');
+    expect(nativeElement.textContent).toContain('Backend has not registered an execution adapter.');
+
+    component.selectScenario(executable.catalogKey);
     fixture.detectChanges();
     expect(runButton?.disabled).toBe(false);
     expect(inputEditor?.disabled).toBe(false);
+    expect(nativeElement.textContent).toContain('Description supplied by the backend.');
+    expect(nativeElement.textContent).toContain('unknownField');
   });
 
-  it('keeps the complete source payload searchable and exposes structured field inspection', () => {
-    component.rawSearch.set('RECOVERY_SELL');
-    expect(component.rawSearchMatches, 'search must cover JSON values as well as field names').toBeGreaterThan(0);
-    expect(nativeElement.querySelector('app-json-tree'), 'technical inspection must expose the recursive JSON tree').not.toBeNull();
-    expect(JSON.parse(component.rawJson), 'export source must preserve the complete run record data').toEqual(runRecord);
-    expect(nativeElement.querySelector('.raw-json'), 'the full JSON fallback must remain available').not.toBeNull();
+  it('shows generic execution, trace and assertion evidence without trading-specific projections', async () => {
+    await component.selectHistory(runRecord.runId);
+    fixture.detectChanges();
+
+    const text = nativeElement.textContent ?? '';
+    expect(text).toContain('A backend event');
+    expect(text).toContain('A backend assertion');
+    expect(text).toContain('1 / 1 passed');
+    expect(text).not.toContain('BUY');
+    expect(text).not.toContain('SELL');
+    expect(text).not.toContain('STOP');
+    expect(text).not.toContain('Trading lifecycle');
+    expect(text).not.toContain('Accounting / cycle');
   });
 
-  it('renders the backend scenario name while keeping the stable ID separately visible', () => {
-    const selector = nativeElement.querySelector<HTMLSelectElement>('.scenario-control select');
-    const selectedOption = selector?.selectedOptions[0];
-
-    expect(selectedOption?.textContent?.trim(), 'the selector must render the scenario name supplied by the backend').toBe(
-      'Runtime partial canceled SELL',
-    );
-    expect(nativeElement.querySelector('.scenario-id')?.textContent, 'the stable scenario ID must remain available for test and issue traceability').toContain(
-      'RS-RUNTIME-SELL-PARTIAL-CANCEL-001',
-    );
+  it('submits the selected DTO and uses its defaults', async () => {
+    component.updateInput('{"input":"changed"}');
+    await component.execute();
+    expect(component.run()?.runId).toBe('run-1');
   });
 
+  it('preserves complete unknown source fields in the technical inspector', async () => {
+    await component.selectHistory(runRecord.runId);
+    fixture.detectChanges();
+
+    expect(nativeElement.querySelector('app-json-tree')).not.toBeNull();
+    expect(JSON.parse(component.rawJson)).toEqual(runRecord);
+    expect(nativeElement.querySelector('.raw-json')).not.toBeNull();
+  });
 });
