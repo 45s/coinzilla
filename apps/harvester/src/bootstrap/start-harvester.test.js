@@ -3384,7 +3384,7 @@ test("production RS runtime dispatch submits and durably acknowledges a profitab
     })
     const evaluated = await prepareProductionLineaRsEvaluation({
       fixture,
-      price: "0.0025",
+      price: "0.25",
     })
     assert.equal(evaluated.result.ok, true, evaluated.result.errors?.[0]?.message ?? "A fresh profitable LINEA price must evaluate successfully.")
     assert.equal(evaluated.result.data.submitted, true, `An eligible RS SELL must reach the production runtime submission boundary: ${JSON.stringify(evaluated.result.data)}`)
