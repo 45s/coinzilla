@@ -100,14 +100,14 @@ export class OverviewComponent implements OnInit, OnDestroy {
     try {
       const response = await firstValueFrom(this.api.getStatus());
       if (this.destroyed) return;
-      if (!isRecord(response) || response['ok'] !== true || !isCompleteBotsRuntimeStatusPayload(response['data'])) {
+      if (response?.ok !== true || !isCompleteBotsRuntimeStatusPayload(response?.data)) {
         this.apiState.set('unavailable');
         this.apiDescription.set('Harvester returned an invalid runtime status response');
         return;
       }
       this.apiState.set('connected');
       this.apiDescription.set('Local Harvester API responding');
-      this.runtimeStatus.set(readBotsRuntimeStatus(response['data']));
+      this.runtimeStatus.set(readBotsRuntimeStatus(response.data));
     } catch {
       if (this.destroyed) return;
       this.apiState.set('offline');
