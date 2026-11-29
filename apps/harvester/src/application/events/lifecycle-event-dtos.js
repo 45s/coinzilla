@@ -1442,9 +1442,11 @@ const mapRecoveryDustData = ({ dust }) => {
     QUANTITY_INCREMENT: ["quantityStepSize", "evaluatedQuantity"] }[dust.reason]
   for (const field of fields) {mapped[field] = requireDecimalString({ value: dust[field],
     field: `dust.${field}` })}
-  if (dust.evaluatedPrice !== undefined) {
-    mapped.evaluatedPrice = requireDecimalString({ value: dust.evaluatedPrice,
-      field: "dust.evaluatedPrice" })
+  for (const field of ["evaluatedPrice", "evaluatedNotional"]) {
+    if (dust[field] !== undefined) {
+      mapped[field] = requireDecimalString({ value: dust[field],
+        field: `dust.${field}` })
+    }
   }
   if (compareDecimal({ left: mapped.quantity,
     right: "0" }) <= 0) {throw new RangeError("dust.quantity must be positive")}
