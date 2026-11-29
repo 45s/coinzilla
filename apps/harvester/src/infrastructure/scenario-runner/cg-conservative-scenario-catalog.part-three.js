@@ -66,7 +66,7 @@ export const CG_CONSERVATIVE_SCENARIO_DETAILS_PART_THREE = [
       "RECOVERY_SELL_MARKET_METADATA_FRESHNESS",
       "RECOVERY_SELL_ECONOMICS"
     ],
-        "relatedExistingTests": [
+    "relatedExistingTests": [
       {
         "path": "src/domain/strategies/conservative/recovery-sell-plan.test.js",
         "name": "plans a recovery SELL that retains keepQuantity and covers cost plus minProfit",
@@ -618,7 +618,7 @@ export const CG_CONSERVATIVE_SCENARIO_DETAILS_PART_THREE = [
         "path": "src/use-cases/create-latest-transition-evaluator.test.js",
         "name": "does not refresh exchange filters before Conservative strategy evaluation",
         "kind": "normal"
-      }
+      },
       {
         "path": "src/use-cases/conservative-trading-engine.multi-market.test.js",
         "name": "reuses startup exchange filters when planning a recovery SELL without a runtime request",
@@ -633,7 +633,7 @@ export const CG_CONSERVATIVE_SCENARIO_DETAILS_PART_THREE = [
         "path": "src/use-cases/conservative-trading-engine.multi-market.test.js",
         "name": "refreshes only after a definite broker filter rejection and pauses if the refresh fails",
         "kind": "failure"
-      },
+      }
     ],
     "coverageStatus": "TEST-MAPPED",
     "coverageReason": "Deterministic cache and engine regressions map startup reuse, symbol-scoped rejection refresh, failure pause, market-identity validation, and no-preflight-request behavior; exact-head CI is pending."
