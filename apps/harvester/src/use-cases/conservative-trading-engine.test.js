@@ -1740,6 +1740,28 @@ test("refreshes expired recovery SELL filters while the SELL remains active and 
   )
 })
 
+async function createActiveRecoverySellRefreshHarness({ now, getSymbolFilters } = {}) {
+  const seeded = makeSeededRecoveryState()
+  const harness = await createHarness({
+    initialPortfolio: seeded.portfolio,
+    initialRecoveryLedger: seeded.recoveryLedger,
+    seedExistingBuy: true,
+    now,
+    getSymbolFilters,
+  })
+  await harness.engine.processMarketPrice({
+    symbol: "DOGEUSDT",
+    priceEvent: {
+      symbol: "DOGEUSDT",
+      price: "100",
+      timestamp: 1,
+    },
+  })
+  const [existingRecoverySell] = harness.engine.getActiveOrders().filter((order) => order.side === "SELL")
+  assert.ok(existingRecoverySell, "The fixture must retain an active recovery SELL before the filters expire.")
+  return { harness, existingRecoverySell }
+}
+
 function createRecoveryFilterRefreshResult({ exchangeFiltersUnavailable, refreshError } = {}) {
   if (exchangeFiltersUnavailable) {
     return {
@@ -1754,15 +1776,11 @@ function createRecoveryFilterRefreshResult({ exchangeFiltersUnavailable, refresh
 }
 
 test("fails closed when recovery SELL filters expire but exchange refresh is unavailable", async () => {
-  const seeded = makeSeededRecoveryState()
   let currentTime = 1000
   let exchangeFiltersUnavailable = false
   let refreshedRuleReads = 0
   const refreshError = new Error("exchangeInfo request unavailable")
-  const harness = await createHarness({
-    initialPortfolio: seeded.portfolio,
-    initialRecoveryLedger: seeded.recoveryLedger,
-    seedExistingBuy: true,
+  const { harness, existingRecoverySell } = await createActiveRecoverySellRefreshHarness({
     now: () => currentTime,
     getSymbolFilters: async () => {
       refreshedRuleReads += 1
@@ -1772,19 +1790,6 @@ test("fails closed when recovery SELL filters expire but exchange refresh is una
       })
     },
   })
-  await harness.engine.processMarketPrice({
-    symbol: "DOGEUSDT",
-    priceEvent: {
-      symbol: "DOGEUSDT",
-      price: "100",
-      timestamp: 1,
-    },
-  })
-  const existingRecoverySell = harness.engine.getActiveOrders().find((order) => order.side === "SELL")
-  assert.ok(
-    existingRecoverySell,
-    "The fixture must retain an active recovery SELL before the filters expire.",
-  )
   const existingRecoverySellIdentity = {
     clientOrderId: existingRecoverySell.clientOrderId,
     brokerOrderId: existingRecoverySell.brokerOrderId,
@@ -1818,7 +1823,10 @@ test("fails closed when recovery SELL filters expire but exchange refresh is una
   )
   const activeRecoverySellsAfterFailure = harness.engine.getActiveOrders()
     .filter((order) => order.side === "SELL")
-    .map(({ clientOrderId, brokerOrderId }) => ({ clientOrderId, brokerOrderId }))
+    .map((order) => ({
+      clientOrderId: order.clientOrderId,
+      brokerOrderId: order.brokerOrderId,
+    }))
   assert.deepEqual(
     activeRecoverySellsAfterFailure,
     [existingRecoverySellIdentity],
