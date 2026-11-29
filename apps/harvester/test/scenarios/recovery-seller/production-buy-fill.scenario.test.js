@@ -1,11 +1,11 @@
 import test from "node:test"
 import assert from "node:assert/strict"
+import { rm } from "node:fs/promises"
 import {
   Fill,
   Money,
   Quantity,
 } from "@coinzilla/entities"
-import { rm } from "node:fs/promises"
 import { createProductionBuyFillFixture } from "./helpers/production-buy-fill-fixture.js"
 import { runRecoverySellerApplicationScenario } from "./runners/run-application-scenario.js"
 import { recoverySellerProductionBuyFillScenarios } from "./scenarios/production-buy-fill.js"
@@ -46,7 +46,7 @@ function assertScenarioInput({ input, fixture }) {
 async function readDurableFillFacts({ store }) {
   const readback = await store.readAll()
   assert.equal(readback.ok, true, readback.errors?.[0]?.message ?? "Durable scenario facts must be readable.")
-  const records = readback.data.records
+  const { records } = readback.data
   return {
     intents: records.filter(({ factType }) => factType === "ORDER_SUBMISSION_INTENT"),
     acknowledgements: records.filter(({ factType }) => factType === "ORDER_SUBMISSION_OUTCOME"),
