@@ -91,7 +91,7 @@ The architecture guard enumerates production TypeScript under src/app (excluding
 ## Current extracted framework-independent behavior
 
 - Scenario Runner already has a plain TypeScript application use case and core modules for input validation, run contracts, trace/presentation projection, and debug-package creation.
-- Operator command selection/validation is shared by Bots and Operator through features/operator/application/prepare-operator-command.ts.
+- Operator command selection/validation, request-error interpretation, and five-resource workspace loading are framework-independent application policies. The Angular API adapter owns RxJS-to-Promise conversion; Bots and Operator components consume Promise-based command/workspace boundaries.
 - Overview and the Bots realtime parser/state transition reuse the Bots view-model's complete runtime-status payload validator; invalid timestamps/counts are rejected before a snapshot can become fresh.
 - Bots and Overview share a pure realtime state reducer for revision ordering, complete-snapshot application, and unavailable/stale transitions. Their Angular components delegate WebSocket connection/reconnect lifecycle to the tested platform adapter.
 - Market Screener filtering, label assignment/removal, and preset creation/replacement are implemented in the pure features/market-screener/model.ts module and have direct unit tests.
