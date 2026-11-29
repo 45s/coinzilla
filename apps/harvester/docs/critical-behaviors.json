@@ -950,8 +950,10 @@
       "id": "RECOVERY_SELL_MARKET_METADATA_FRESHNESS",
       "title": "Startup exchange-filter snapshot and definite-rejection refresh for Conservative trading",
       "sourceModules": [
-        "src/use-cases/conservative-trading-engine.js"
-      ],
+        "src/use-cases/conservative-trading-engine.js",
+        "src/use-cases/create-market-metadata-cache.js",
+        "src/use-cases/create-latest-transition-evaluator.js"
+      ]
       "integrationRequired": true,
       "tests": [
         {
@@ -1026,7 +1028,7 @@
         },
         {
           "path": "src/use-cases/create-latest-transition-evaluator.test.js",
-          "name": "does not refresh exchange filters before Conservative strategy evaluation",
+          "name": "does not refresh startup filters by elapsed time before recovery SELL and dust evaluation",
           "kind": "normal"
         }
       ],

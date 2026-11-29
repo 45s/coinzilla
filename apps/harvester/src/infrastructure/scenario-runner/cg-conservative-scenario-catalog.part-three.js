@@ -101,7 +101,7 @@ export const CG_CONSERVATIVE_SCENARIO_DETAILS_PART_THREE = [
     "title": "Stale or changed market data cannot authorize a stale Conservative order",
     "category": "market-conditions",
     "priority": "P1",
-    "description": "Cover stale market snapshots, changing prices, residual sell-through market reference, and fresh metadata requirements before recovery SELL planning.",
+    "description": "Cover stale market-price snapshots, changing prices, residual sell-through market reference, and reuse of startup-loaded exchange filters until a definite broker rejection.",
     "tags": [
       "market-data",
       "staleness",
@@ -109,7 +109,7 @@ export const CG_CONSERVATIVE_SCENARIO_DETAILS_PART_THREE = [
       "filters"
     ],
     "preconditions": [
-      "Market timestamps and exchange metadata freshness are available to the evaluator.",
+      "Market-price timestamps and startup-loaded exchange metadata are available to the evaluator; filter capture age does not trigger a refresh.",
       "The current market price is distinguished from a prior BUY or recovery reference price."
     ],
     "initialState": {
@@ -133,16 +133,18 @@ export const CG_CONSERVATIVE_SCENARIO_DETAILS_PART_THREE = [
     "expectedState": {
       "staleSnapshot": "does not authorize a new order",
       "residualSellThrough": "uses the current market reference when required recovery proceeds are already secured",
-      "filters": "must remain fresh for the exact market"
+      "filters": "reuse the startup snapshot regardless of elapsed time; refresh only after a definite broker filter rejection"
     },
     "expectedSideEffects": {
       "orderFromStaleSnapshot": false,
-      "staleFilterReuse": false
+      "startupFilterSnapshotReusedAfterElapsedTime": true,
+      "timeBasedFilterRefresh": false
     },
     "invariants": [
       "A stale market snapshot cannot authorize a new order.",
       "A price change is evaluated against the correct strategy reference.",
-      "Residual sell-through does not reuse a stale recovery target price."
+      "Residual sell-through does not reuse a stale recovery target price.",
+      "Elapsed time alone never triggers an exchange-filter request; only a definite broker filter rejection does."
     ],
     "relatedRequirements": [
       "CON-SPEC-4.6",
@@ -153,7 +155,7 @@ export const CG_CONSERVATIVE_SCENARIO_DETAILS_PART_THREE = [
       "STRATEGY_BUY_SELL_SAFETY_GATES"
     ],
     "coverageStatus": "TEST-MAPPED",
-    "coverageReason": "Fresh metadata and strategy gate tests are linked; all stale-market timing and boundary cases remain under review."
+    "coverageReason": "Market-price staleness and startup-filter reuse/rejection-refresh tests are linked; all stale-price timing and boundary cases remain under review."
   },
   {
     "id": "CON-FILL-001",
