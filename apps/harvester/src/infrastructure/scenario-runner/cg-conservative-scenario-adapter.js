@@ -325,10 +325,10 @@ function createFill({ tradeId, side, values }) {
   })
 }
 
-function createFilledSellOrder({ sell, status = "FILLED", originalQuantity = sell.quantity } = {}) {
+function createFilledSellOrder({ sell, sellFill, status = "FILLED", originalQuantity = sell.quantity } = {}) {
   return new CanonicalOrder({
-    clientOrderId: "scenario-recovery-sell-client",
-    brokerOrderId: "scenario-recovery-sell-broker",
+    clientOrderId: sellFill.clientOrderId,
+    brokerOrderId: sellFill.brokerOrderId,
     market: MARKET,
     side: "SELL",
     type: "LIMIT",
@@ -482,6 +482,7 @@ async function executeCase({ runId, scenario, caseId, caseData, signal }) {
   }
   const sellOrder = createFilledSellOrder({
     sell: caseData.sell,
+    sellFill,
     status: caseData.sellOrderStatus ?? "FILLED",
     originalQuantity: caseData.sellOrderQuantity ?? caseData.sell.quantity,
   })
