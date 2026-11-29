@@ -1,5 +1,7 @@
 # Dashboard documentation
 
+- [Dashboard architecture](ARCHITECTURE.md) — framework-independent DDD layers, dependency direction, and test boundaries
+
 - [Dashboard application guide](../README.md)
 - [Bots workspace behavior and operator-control boundaries](../README.md#bots-workspace)
 - [Dashboard feature specifications](features/README.md) — durable AI-readable behavior contracts for Dashboard features
