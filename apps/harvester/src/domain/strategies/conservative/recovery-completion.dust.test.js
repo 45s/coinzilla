@@ -137,10 +137,10 @@ test("preserves decision-time price and notional when normalizing quantity-step 
       evaluatedNotional: "0.04356",
     },
   })
-  assert.equal(result.eligible, true)
-  assert.equal(result.dust.reason, "QUANTITY_INCREMENT")
-  assert.equal(result.dust.evaluatedPrice, "1.089")
-  assert.equal(result.dust.evaluatedNotional, "0.04356")
+  assert.equal(result.eligible, true, "Valid quantity-step dust must not prevent a profitable, fully reconciled recovery cycle from completing.")
+  assert.equal(result.dust.reason, "QUANTITY_INCREMENT", "The normalized disposition must preserve the limiting exchange filter.")
+  assert.equal(result.dust.evaluatedPrice, "1.089", "The exact decision-time evaluated price must survive dust normalization.")
+  assert.equal(result.dust.evaluatedNotional, "0.04356", "The exact decision-time evaluated notional must survive dust normalization.")
 })
 
 test("accepts quantity-step dust when the fee-adjusted candidate is below one step", () => {
