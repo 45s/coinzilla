@@ -1116,8 +1116,8 @@ test("maps quantity-step dust with its rounded candidate", () => {
       evaluatedPrice: "1.089",
       evaluatedNotional: "0.005445" },
   })
-  assert.equal(result.ok, true)
-  assert.equal(result.data.dust.evaluatedQuantity, "0")
+  assert.equal(result.ok, true, "A valid quantity-step dust disposition must map successfully.")
+  assert.equal(result.data.dust.evaluatedQuantity, "0", "The rounded-down candidate quantity must remain exact in the mapped DTO.")
   assert.equal(result.data.dust.evaluatedPrice, "1.089", "The exact price used for dust evaluation must survive lifecycle DTO mapping.")
   assert.equal(result.data.dust.evaluatedNotional, "0.005445", "The exact notional used for dust evaluation must survive lifecycle DTO mapping.")
 })
