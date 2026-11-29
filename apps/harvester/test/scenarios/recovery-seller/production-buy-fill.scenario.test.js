@@ -54,6 +54,39 @@ async function readDurableFillFacts({ store }) {
   }
 }
 
+function assertPersistedFillEvidence({ facts, input }) {
+  const [intentFact] = facts.intents
+  const [fillFact] = facts.fills
+  assert.equal(fillFact.data.quoteQuantity, input.actualQuoteCost, "The durable Fill fact must retain actual executed quote quantity.")
+  assert.equal(intentFact.data.strategyId, input.strategyId, "The durable submission intent must retain RS strategy ownership.")
+  assert.equal(intentFact.data.positionId, input.positionId, "The durable submission intent must retain RS Position ownership.")
+  assert.equal(intentFact.data.cycleId, input.cycleId, "The durable submission intent must retain RS cycle ownership.")
+  return {
+    intentFact,
+    fillFact,
+  }
+}
+
+function createProductionBuyFillResult({ facts, fixture, first, duplicate, conflict, position, portfolioBeforeConflict, intentFact, fillFact }) {
+  return {
+    durableIntentCount: facts.intents.length,
+    durableAcknowledgementCount: facts.acknowledgements.length,
+    durableFillCount: facts.fills.length,
+    fillAppendBeforePortfolioCommit: fixture.positionAtFillAppend() === undefined,
+    applied: first.data.applied,
+    duplicateApplied: duplicate.data.applied,
+    conflictingDeliveryRejected: !conflict.ok,
+    portfolioUnchangedAfterConflict: fixture.context.recoverySellerWorkflow.getPortfolio() === portfolioBeforeConflict,
+    netBase: position.baseQuantity.amount,
+    spentQuote: position.spent.amount,
+    commissionAmount: fillFact.data.commissions[0].amount,
+    commissionAsset: fillFact.data.commissions[0].assetCode,
+    strategyId: intentFact.data.strategyId,
+    positionId: intentFact.data.positionId,
+    cycleId: intentFact.data.cycleId,
+  }
+}
+
 async function runProductionBuyFill({ input }) {
   const fixture = await createProductionBuyFillFixture()
   try {
@@ -85,29 +118,21 @@ async function runProductionBuyFill({ input }) {
     const facts = await readDurableFillFacts({
       store: fixture.store,
     })
-    const [intentFact] = facts.intents
-    const [fillFact] = facts.fills
-    assert.equal(fillFact.data.quoteQuantity, input.actualQuoteCost, "The durable Fill fact must retain actual executed quote quantity.")
-    assert.equal(intentFact.data.strategyId, input.strategyId, "The durable submission intent must retain RS strategy ownership.")
-    assert.equal(intentFact.data.positionId, input.positionId, "The durable submission intent must retain RS Position ownership.")
-    assert.equal(intentFact.data.cycleId, input.cycleId, "The durable submission intent must retain RS cycle ownership.")
-    return {
-      durableIntentCount: facts.intents.length,
-      durableAcknowledgementCount: facts.acknowledgements.length,
-      durableFillCount: facts.fills.length,
-      fillAppendBeforePortfolioCommit: fixture.positionAtFillAppend() === undefined,
-      applied: first.data.applied,
-      duplicateApplied: duplicate.data.applied,
-      conflictingDeliveryRejected: !conflict.ok,
-      portfolioUnchangedAfterConflict: workflow.getPortfolio() === portfolioBeforeConflict,
-      netBase: position.baseQuantity.amount,
-      spentQuote: position.spent.amount,
-      commissionAmount: fillFact.data.commissions[0].amount,
-      commissionAsset: fillFact.data.commissions[0].assetCode,
-      strategyId: intentFact.data.strategyId,
-      positionId: intentFact.data.positionId,
-      cycleId: intentFact.data.cycleId,
-    }
+    const { intentFact, fillFact } = assertPersistedFillEvidence({
+      facts,
+      input,
+    })
+    return createProductionBuyFillResult({
+      facts,
+      fixture,
+      first,
+      duplicate,
+      conflict,
+      position,
+      portfolioBeforeConflict,
+      intentFact,
+      fillFact,
+    })
   } finally {
     await rm(fixture.directory, {
       recursive: true,
