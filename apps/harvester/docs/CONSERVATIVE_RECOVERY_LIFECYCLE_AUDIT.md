@@ -254,6 +254,7 @@ The Nov 28 ZRO archive records the last Journal filter-capture fact at `2026-11-
 The source-level defect was narrower than the original general freshness gap fixed by PR #1670. `refreshRecoverySellMarketMetadataForEvaluation()` returned early when an active recovery SELL was present, even when the recovery Position remained active. During a terminal SELL transition, the order registry can still expose that SELL as active while residual/dust evaluation runs; the early return therefore bypassed the existing cache's 30-second expiry check.
 
 PR #2020 removes only that active-SELL short circuit. The active-Position guard remains, and each evaluation consults the existing metadata cache:
+
 - a validated snapshot younger than 30 seconds is reused;
 - an expired or missing snapshot is refreshed through the injected exchange-filter port and checked against the active market identity;
 - a failed refresh returns the typed error and pauses the affected market with `RECOVERY_SELL_FILTERS_UNAVAILABLE`, preventing strategy evaluation from proceeding on stale filters.
