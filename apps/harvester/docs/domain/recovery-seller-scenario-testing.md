@@ -2133,7 +2133,7 @@ The mapping is intentionally many-to-many where one behavior needs both a domain
 | B.16 | `RS-002-017` |
 | B.17 | `RS-002-018` |
 | B.18 | `RS-002-019` |
-| B.19 | `RS-002-021` |
+| B.19 | `RS-002-023` |
 | C.01 | `RS-006-001` |
 | C.02 | `RS-006-005` |
 | C.03 | `RS-001-005`, `RS-001-013` |
@@ -2797,8 +2797,8 @@ This section is a dated baseline, not a permanent status source. #1780 is the li
 
 The production bootstrap durability path now has independent RS APPLICATION scenario records under RS-002:
 
-- **RS-002-021** — `production-buy-fill.scenario.test.js`: composes `createHarvesterStartupContext()` with the production `createHarvesterPortfolioContext()`, records the owned submission intent and acknowledgement, then applies the canonical BUY Fill. It asserts one durable intent, acknowledgement and `EXECUTION_FILL_APPLIED` fact; the durable append observes no RS Position yet; after append completion the Portfolio contains exactly 6,993 LINEA net base and 11.494 USDT actual quote cost; the 7 LINEA commission and immutable strategy/Position/cycle ownership remain explicit; identical Fill delivery is idempotent; a reused canonical Fill identity with changed execution facts is rejected without changing the accepted Portfolio.
-- **RS-002-022** — the same APPLICATION test file: injects an `EXECUTION_FILL_APPLIED` append failure and asserts no durable Fill fact, no RS Position and an unchanged Portfolio reference.
+- **RS-002-023** — `production-buy-fill.scenario.test.js`: composes `createHarvesterStartupContext()` with the production `createHarvesterPortfolioContext()`, records the owned submission intent and acknowledgement, then applies the canonical BUY Fill. It asserts one durable intent, acknowledgement and `EXECUTION_FILL_APPLIED` fact; the durable append observes no RS Position yet; after append completion the Portfolio contains exactly 6,993 LINEA net base and 11.494 USDT actual quote cost; the 7 LINEA commission and immutable strategy/Position/cycle ownership remain explicit; identical Fill delivery is idempotent; a reused canonical Fill identity with changed execution facts is rejected without changing the accepted Portfolio.
+- **RS-002-023** — the same APPLICATION test file: injects an `EXECUTION_FILL_APPLIED` append failure and asserts no durable Fill fact, no RS Position and an unchanged Portfolio reference.
 
 These scenarios are distinct from the production-bootstrap regression tests in `start-harvester.test.js`; those regressions do not receive scenario coverage credit. The scenarios exercise the real production composition and use the existing file-backed Operational State Store with deterministic TESTNET configuration and no broker/network operation.
 
