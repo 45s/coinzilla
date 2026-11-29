@@ -479,7 +479,7 @@ test("executes the CG filter lifecycle through the local Harvester HTTP API on W
     const scenarios = registration.scenarios.filter((scenario) => scenario.executable === true)
     assert.equal(scenarios.length, 1,
       "Only the Conservative scenario with a registered production-flow adapter may be executable.")
-    const scenario = scenarios[0]
+    const [scenario] = scenarios
     assert.equal(scenario.id, "CON-FILTER-002")
 
     const result = await executeScenarioThroughApi({
