@@ -53,20 +53,22 @@ The source-backed [2026-11-26 reliability baseline report](docs/audits/reports/2
 
 ## Scenario Runner / GC Strategy Lab
 
-Foundation [PR #1837](https://github.com/45s/coinzilla/pull/1837), the production-flow RS runtime scenarios in [PR #1887](https://github.com/45s/coinzilla/pull/1887), and the infrastructure-failure/sandbox implementation in [PR #1913](https://github.com/45s/coinzilla/pull/1913) are merged. The production catalogue currently contains twelve PARTIAL RS runtime scenarios; simulation coverage is not production acceptance.
+Foundation [PR #1837](https://github.com/45s/coinzilla/pull/1837), the twelve production-flow RS runtime scenarios in [PR #1887](https://github.com/45s/coinzilla/pull/1887), and the infrastructure-failure/sandbox implementation in [PR #1913](https://github.com/45s/coinzilla/pull/1913) are merged. RS has twelve simulation-executable PARTIAL runtime scenarios; simulation coverage is not production acceptance.
 
-The cgroup cleanup lifecycle defect found during acceptance is fixed in [PR #1918](https://github.com/45s/coinzilla/pull/1918): setup failures enter cleanup, cleanup errors are surfaced, scenario success is withheld until cleanup is confirmed, and retained child/run state can retry cleanup during cancellation. Its exact verified head is `32fbdfb90bfde1bdcd265b047f55fa29a1ae5f7b`; all six required workflows passed on that SHA. PR #1918 remains open for review.
+The Conservative catalogue now exposes all twenty-two domain scenarios under `CG-conservative`. **Only `CON-FILTER-002` is currently executable** through the isolated CG worker. It invokes the production `evaluateConservativeStrategy`, `createMarketMetadataCache`, `classifySubmissionFailure`, and `refreshFiltersAfterDefiniteBrokerRejection` functions. Its Windows HTTP API acceptance test submits through the same `/api/v1/scenario-runner` endpoints used by Dashboard and verifies assertions, trace and run history. The broker boundary is simulated; no live exchange or account state is used. The remaining twenty-one CG scenarios stay BLOCKED until each has a scenario-specific adapter, schema, production-function execution and independent assertions. A test mapping or metadata record alone never makes a scenario executable.
+
+Dashboard is a strategy-neutral API client: Harvester owns registrations, scenario contracts, input schemas, worker adapters and execution evidence. Do not reintroduce hardcoded strategy IDs, strategy graphs, source-file parsing or trading rules in the frontend.
 
 The current [Runner roadmap](../../apps/dashboard/docs/features/gc-strategy-lab/RUNNER_ROADMAP.md) and [issue #1836](https://github.com/45s/coinzilla/issues/1836) own remaining acceptance:
 
-- local Windows functional acceptance must work by running Dashboard + Harvester together and executing scenarios through the local API with simulation-only adapters; no Linux server or purchased infrastructure is required. The manual Linux sandbox E2E is optional OS-hardening evidence, not a prerequisite for this workflow;
+- local Windows functional acceptance runs Dashboard + Harvester together and executes scenarios through the local API with simulation-only adapters; no Linux server or purchased infrastructure is required. The manual Linux sandbox E2E is optional OS-hardening evidence, not a prerequisite for this workflow;
 - trusted build-artifact attestation must bind source/build/runtime and replay inputs before exact replay can be accepted; missing provenance must continue to block replay;
 - runner-specific retry/idempotency acceptance beyond existing production duplicate-fill and exact-replay regressions remains open;
 - production-flow scenarios use run-local simulation state and a simulated broker; they do not prove restart durability of the production adapter's behavior.
 
 Scenario run history is accepted as in-memory MVP scope, not a blocker. The production operational-state store has its own durable append/manifest and recovery regressions; do not conflate that production store with the scenario worker's in-memory simulation adapter.
 
-All twelve runtime scenarios remain PARTIAL. No real broker/exchange access, credentials, live account state, production persistence, or live execution is authorized.
+All twelve RS scenarios remain PARTIAL. The CG filter lifecycle scenario is simulation-executable but not production-accepted; the other twenty-one CG scenarios remain blocked. No real broker/exchange access, credentials, live account state, production persistence, or live execution is authorized.
 
 ## Recently merged fixes — follow up only through their open acceptance/evidence issues
 
