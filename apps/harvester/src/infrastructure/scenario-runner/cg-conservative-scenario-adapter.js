@@ -206,7 +206,7 @@ function multiplyQuote({ quantity, price }) {
   if (scale === 0) {
     return digits
   }
-  return `${digits.slice(0, -scale)}.${digits.slice(-scale)}`.replace(/\.?0+$/, "")
+  return `${digits.slice(0, -scale)}.${digits.slice(-scale)}`.replace(/0+$/, "").replace(/\.$/, "")
 }
 
 const INELIGIBLE_CASES = Object.freeze({
@@ -301,7 +301,7 @@ function assertNotAborted({ signal }) {
   }
 }
 
-function createFill({ tradeId, side, values, commissionAsset }) {
+function createFill({ tradeId, side, values }) {
   const commissions = values.commission
     ? [new Commission({
       amount: new Money({
