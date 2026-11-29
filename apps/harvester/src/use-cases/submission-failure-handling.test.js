@@ -13,6 +13,19 @@ test("only a known definite exchange-filter rejection authorizes a metadata refr
     classifySubmissionFailure({
       order,
       error: {
+        code: "POST_ONLY_WOULD_TAKE",
+      },
+    }),
+    {
+      definitePostOnlyRejection: true,
+      definiteFilterRejection: false,
+      definiteRejection: true,
+    },
+  )
+  assert.deepEqual(
+    classifySubmissionFailure({
+      order,
+      error: {
         code: "DEFINITE_EXCHANGE_FILTER_REJECTED",
         outcomeUnknown: false,
       },
@@ -126,4 +139,19 @@ test("a failed rejection-triggered refresh pauses the affected market", async ()
   assert.equal(pauses.length, 1)
   assert.equal(pauses[0].symbol, "DOGEUSDT")
   assert.equal(pauses[0].reason, "EXCHANGE_FILTER_REFRESH_AFTER_REJECTION_FAILED")
+})
+
+
+test("rejects an incomplete definite-rejection refresh contract", async () => {
+  await assert.rejects(
+    refreshFiltersAfterDefiniteBrokerRejection({
+      order: {
+        market: {
+          symbol: "DOGEUSDT",
+        },
+      },
+      pairs: {},
+    }),
+    TypeError,
+  )
 })
