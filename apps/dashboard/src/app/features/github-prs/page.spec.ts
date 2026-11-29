@@ -165,7 +165,10 @@ describe('GitHubPullRequestsComponent', () => {
     loadOpenPullRequests.mockRejectedValueOnce(new Error('GitHub unavailable'));
     fixture = TestBed.createComponent(GitHubPullRequestsComponent);
     fixture.detectChanges();
-    await Promise.resolve();
+    await vi.waitFor(() => expect(
+      fixture.componentInstance.loading(),
+      'The initial failed request must finish before its retryable error is asserted.',
+    ).toBe(false));
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent, "Scenario 18 — displays a retryable error when the initial PR request fails: fixture.nativeElement.textContent must satisfy toContain.").toContain('GitHub PRs are unavailable');
