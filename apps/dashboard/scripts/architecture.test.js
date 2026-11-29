@@ -180,7 +180,7 @@ describe("Dashboard realtime boundaries", () => {
     assert.doesNotMatch(overview, /message\.revision <= this\.lastRevision/, "Overview must not duplicate revision policy.");
   });
 
-  it("keeps socket lifecycle, clipboard and download effects behind infrastructure adapters", () => {
+  it("keeps browser effects behind platform adapters", () => {
     const botsPage = readFileSync(resolve(featureRoot, "bots/page.ts"), "utf8");
     const exchangesPage = readFileSync(resolve(featureRoot, "exchanges/page.ts"), "utf8");
     const marketScreenerPage = readFileSync(resolve(featureRoot, "market-screener/page.ts"), "utf8");
@@ -188,9 +188,10 @@ describe("Dashboard realtime boundaries", () => {
     const operatorPage = readFileSync(resolve(featureRoot, "operator/page.ts"), "utf8");
     const overviewPage = readFileSync(resolve(featureRoot, "overview/overview.ts"), "utf8");
     const scenarioRunnerPage = readFileSync(resolve(featureRoot, "scenario-runner/page.ts"), "utf8");
+    const jsonTreeComponent = readFileSync(resolve(featureRoot, "scenario-runner/json-tree.component.ts"), "utf8");
     const tradingHistoryPage = readFileSync(resolve(featureRoot, "trading-history/page.ts"), "utf8");
-    const directBrowserEffects = /new\s+WebSocket|\bsetTimeout\s*\(|\bclearTimeout\s*\(|\blocalStorage\b|document\.cookie|\bnavigator\.clipboard\b|\bURL\.createObjectURL\s*\(|\bdocument\.createElement\s*\(/;
-
+    const githubPrsPage = readFileSync(resolve(featureRoot, "github-prs/page.ts"), "utf8");
+    const directBrowserEffects = /new[ ]+WebSocket|new[ ]+EventSource|XMLHttpRequest|fetch[ ]*[(]|setTimeout[ ]*[(]|clearTimeout[ ]*[(]|setInterval[ ]*[(]|clearInterval[ ]*[(]|localStorage|sessionStorage|document[.]cookie|navigator[.]clipboard|URL[.]createObjectURL[ ]*[(]|document[.]createElement[ ]*[(]/;
     const featurePages = [
       ["Bots", botsPage],
       ["Exchanges", exchangesPage],
@@ -199,10 +200,12 @@ describe("Dashboard realtime boundaries", () => {
       ["Operator", operatorPage],
       ["Overview", overviewPage],
       ["Scenario Runner", scenarioRunnerPage],
+      ["Scenario Runner JSON tree", jsonTreeComponent],
       ["Trading History", tradingHistoryPage],
+      ["GitHub PRs", githubPrsPage],
     ];
     for (const [name, source] of featurePages) {
-      assert.doesNotMatch(source, directBrowserEffects, `${name} must not own browser socket, timer, storage, clipboard or download effects.`);
+      assert.doesNotMatch(source, directBrowserEffects, `${name} must delegate browser storage, clipboard, timer and transport effects to infrastructure adapters.`);
     }
 
     const socketFeaturePages = [
@@ -219,6 +222,13 @@ describe("Dashboard realtime boundaries", () => {
     assert.match(tradingHistoryPage, /createDebouncedTask/, "Trading History must delegate metadata refresh debouncing to the platform adapter.");
     assert.match(tradingHistoryPage, /parseTradingHistoryUpdatedEvent/, "Trading History must delegate event parsing to its pure protocol module.");
     assert.doesNotMatch(tradingHistoryPage, /JSON[.]parse/, "Trading History event JSON parsing must remain outside the Angular component.");
+    assert.match(githubPrsPage, /createBrowserActions/, "GitHub PRs must delegate clipboard writes to browser actions.");
+    assert.match(githubPrsPage, /getBrowserStorage/, "GitHub PRs must obtain local storage through the platform adapter.");
+    assert.match(githubPrsPage, /createIntervalTimer/, "GitHub PRs must delegate relative-time timer lifecycle.");
+    assert.match(jsonTreeComponent, /createBrowserActions/, "The Scenario Runner JSON tree must delegate clipboard writes.");
+    assert.match(exchangesPage, /getBrowserStorage/, "Exchanges must obtain favorites storage through the platform adapter.");
+    assert.match(marketScreenerPage, /createBrowserScreenerPreferences/, "Market Screener must delegate browser persistence to its adapter.");
+  });
   });
 
 });
