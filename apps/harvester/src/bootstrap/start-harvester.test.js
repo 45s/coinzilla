@@ -178,6 +178,7 @@ function createRsOnlyStartupConfig({
     priceStepPercent: 0.5,
     makerPercent: 0.1,
     takerPercent: 0.1,
+    thirdAssetFeeQuoteValue: "0",
   }
   return {
     ...appConfig,
