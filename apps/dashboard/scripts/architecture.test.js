@@ -106,7 +106,10 @@ function containsRuntimeEffect({ sourceFile, forbiddenGlobals = RUNTIME_GLOBALS 
 function findPresentationViolations({ filePath, sourceFile }) {
   const violations = [];
   const relativePath = relative(featureRoot, filePath);
-  if (containsRuntimeEffect({ sourceFile, forbiddenGlobals: PRESENTATION_RUNTIME_GLOBALS })) {
+  if (containsRuntimeEffect({
+    sourceFile,
+    forbiddenGlobals: PRESENTATION_RUNTIME_GLOBALS,
+  })) {
     violations.push(`${relativePath}: Angular presentation must delegate browser/runtime effects to platform adapters`);
   }
   for (const specifier of getModuleSpecifiers({ sourceFile })) {
