@@ -2998,7 +2998,7 @@ test("persists RS BUY fills through production bootstrap and restores exact fact
     assert.equal(first.data.applied, true, "persists RS BUY fills through production bootstrap and restores exact facts after restart and replay: first.data.applied must satisfy the expected durable-fill and ownership invariant.")
     assert.equal(
       workflow.getPortfolio().getPosition({ positionId: fixture.ownership.positionId }).baseQuantity.amount,
-      "6993",( ?? "persists RS BUY fills through production bootstrap and restores exact facts after restart and replay: workflow.getPortfolio().getPosition({ positionId: fixture.ownership.positionId }).baseQuantity.amoun must satisfy the expected durable-fill and ownership invariant."))
+      "6993", "persists RS BUY fills through production bootstrap and restores exact facts after restart and replay: workflow.getPortfolio().getPosition({ positionId: fixture.ownership.positionId }).baseQuantity.amoun must satisfy the expected durable-fill and ownership invariant.")
 
     const duplicate = await workflow.applyBuyFill({ fill: fixture.fill })
     assert.equal(duplicate.ok, true,(duplicate.errors?.[0]?.message ?? "persists RS BUY fills through production bootstrap and restores exact facts after restart and replay: duplicate.ok must satisfy the expected durable-fill and ownership invariant."))
@@ -3068,8 +3068,8 @@ test("keeps CG and RS Positions independent on the same market through productio
     assert.equal(rsPosition.strategyId, StrategyId.RECOVERY_SELLER, "keeps CG and RS Positions independent on the same market through production composition: rsPosition.strategyId must satisfy the expected durable-fill and ownership invariant.")
     assert.equal(cgPosition.positionId, cgOrder.ownership.positionId, "keeps CG and RS Positions independent on the same market through production composition: cgPosition.positionId must satisfy the expected durable-fill and ownership invariant.")
     assert.notEqual(cgPosition.positionId, rsPosition.positionId, "keeps CG and RS Positions independent on the same market through production composition: cgPosition.positionId must satisfy the expected durable-fill and ownership invariant.")
-    assert.equal(cgPosition.baseQuantity.amount, "100")
-    assert.equal(rsPosition.baseQuantity.amount, "6993")
+    assert.equal(cgPosition.baseQuantity.amount, "100", "keeps CG and RS Positions independent on the same market through production composition: CG must retain exactly its independently owned 100 LINEA units.")
+    assert.equal(rsPosition.baseQuantity.amount, "6993", "keeps CG and RS Positions independent on the same market through production composition: RS must retain its independently owned 6,993 net LINEA units after commission.")
 
     const readback = await store.readAll()
     const intents = readback.data.records.filter(({ factType }) => factType === "ORDER_SUBMISSION_INTENT")
@@ -3100,7 +3100,7 @@ test("does not advance RS Portfolio when production durable execution-fill persi
     assert.equal(workflow.getPortfolio(), initialPortfolio, "does not advance RS Portfolio when production durable execution-fill persistence fails: workflow.getPortfolio() must satisfy the expected durable-fill and ownership invariant.")
     assert.equal(
       workflow.getPortfolio().getPosition({ positionId: fixture.ownership.positionId }),
-      undefined,( ?? "does not advance RS Portfolio when production durable execution-fill persistence fails: workflow.getPortfolio().getPosition({ positionId: fixture.ownership.positionId }) must satisfy the expected durable-fill and ownership invariant."))
+      undefined, "does not advance RS Portfolio when production durable execution-fill persistence fails: workflow.getPortfolio().getPosition({ positionId: fixture.ownership.positionId }) must satisfy the expected durable-fill and ownership invariant.")
   } finally {
     await rm(directory, {
       recursive: true,
