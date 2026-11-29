@@ -40,6 +40,17 @@ The current Conservative execution path submits ordinary `LIMIT` or `LIMIT_MAKER
 
 ## Current behavior and limitations
 
+## Harvester filter-request policy
+
+- Bootstrap fetches and validates exchange filters for each enabled market once, then Harvester reuses that process-local snapshot. There is no periodic TTL refresh or background polling.
+- Recovery SELL planning/completion and trailing-BUY replacement use the cached startup snapshot. Elapsed time alone never causes another `exchangeInfo` or `myFilters` request.
+- Only a definite broker rejection normalized as `DEFINITE_EXCHANGE_FILTER_REJECTED` triggers a forced filter refresh for the rejected symbol. A successful refresh replaces that symbol's cached snapshot for the next eligible evaluation.
+- The rejected order is removed as a definite rejection and is not blindly retried. A later strategy evaluation may plan a new order using the refreshed rules.
+- If the rejection-triggered refresh fails or returns metadata for another market, Harvester preserves the typed error/cause, pauses the affected market, and prevents further submission until valid filters are available.
+- Transport failures, ambiguous/UNKNOWN submission outcomes, post-only rejections, and unrelated broker errors do not trigger filter refreshes.
+
+The Binance broker method itself still queries public `exchangeInfo` and authenticated `myFilters` whenever `getSymbolFilters({ symbol })` is explicitly called. The application policy above controls when those potentially expensive requests occur.
+
 - The eight static rule types already represented by `TradingRules` continue to be validated before strategy activation and before order submission.
 - The adapter now preserves dynamic, account-level, exchange-wide, and unknown applicable filters.
 - Enabled-market readiness does not block solely on these unvalidated descriptors. It retains them in the validated market metadata and TRACE diagnostics so the operator can identify filters that Harvester does not yet evaluate.
@@ -47,7 +58,7 @@ The current Conservative execution path submits ordinary `LIMIT` or `LIMIT_MAKER
 - A definite Binance `-1013` response whose message begins `Filter failure:` is normalized by the adapter to the venue-neutral `DEFINITE_EXCHANGE_FILTER_REJECTED` signal. Harvester removes only that definitely rejected `PENDING` order and defers reevaluation; it does not create an `UNKNOWN` order or retain a phantom reservation. An explicitly `outcomeUnknown` error is never normalized this way and remains subject to the existing UNKNOWN reconciliation path.
 - Position, asset-order and order-count constraints are **not evaluated locally**. Binance enforces these limits and may reject an order when an account, asset, symbol, or exchange-wide limit is reached. A definite rejection is surfaced as a rejection; it is not proof that the order was accepted or left in an UNKNOWN state.
 - Account filters are loaded through authenticated Binance `myFilters` with the requested symbol. If that call fails or its required arrays are missing, market metadata loading fails closed. Repeated static filters in its symbol-filter collection are ignored because their canonical static equivalents are already normalized from `exchangeInfo`.
-- Binance documents `myFilters` at IP request weight 40. The broker currently refreshes it with each symbol metadata fetch rather than serving account constraints from an unbounded cache. Monitor request-weight usage if metadata refresh frequency grows; any future cache must define a bounded TTL, invalidation rules, and fail-closed behavior after expiry.
+- Binance documents `myFilters` at IP request weight 40. Each explicit broker `getSymbolFilters` call fetches it; Harvester limits those calls to startup and a definite filter rejection. Keep this request policy synchronized with the rejection classification and regression scenario.
 - This is a Binance implementation of a venue-neutral contract. No other exchange adapter is added by this change.
 
 ## Why unvalidated filters are preserved instead of blocking readiness
