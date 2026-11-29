@@ -632,7 +632,8 @@
       "id": "RECOVERY_SELL_ECONOMICS",
       "title": "Recovery SELL quantity, price, fee reserve and retained inventory",
       "sourceModules": [
-        "src/domain/strategies/conservative/recovery-sell-plan.js"
+        "src/domain/strategies/conservative/recovery-sell-plan.js",
+        "src/domain/strategies/conservative/recovery-completion.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -664,6 +665,21 @@
         {
           "path": "test/replays/ada-conservative-recovery-replay.test.js",
           "name": "replays ADA below-target accounting from a late fill on one pre-existing BUY and preserves fail-closed shutdown",
+          "kind": "integration"
+        },
+        {
+          "path": "src/domain/strategies/conservative/recovery-completion.dust.test.js",
+          "name": "preserves decision-time price and notional when normalizing quantity-step dust",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/strategies/conservative/recovery-completion.test.js",
+          "name": "fails closed when exchange-constrained dust evidence contains non-positive filter values or negative evaluations",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/create-portfolio-workflow.operational-state-cycles.test.js",
+          "name": "completes and durably restores a recovery cycle with exchange-constrained dust through the Portfolio workflow",
           "kind": "integration"
         }
       ],
@@ -826,7 +842,8 @@
         "src/infrastructure/operational-state/fact-validation.js",
         "src/infrastructure/operational-state/record-validation.js",
         "src/infrastructure/operational-state/resolve-directory.js",
-        "src/infrastructure/operational-state/helpers/validate-operational-state-account-facts.js"
+        "src/infrastructure/operational-state/helpers/validate-operational-state-account-facts.js",
+        "src/infrastructure/operational-state/helpers/validate-operational-state-recovery-facts.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -889,6 +906,16 @@
           "path": "test/recovery/operational-state-crash-matrix.test.js",
           "name": "replays a fill that races an uncertain cancellation without losing execution evidence",
           "kind": "integration"
+        },
+        {
+          "path": "src/infrastructure/operational-state/helpers/validate-operational-state-recovery-facts.test.js",
+          "name": "accepts completed recovery facts with no dust and each supported dust evidence reason",
+          "kind": "normal"
+        },
+        {
+          "path": "src/infrastructure/operational-state/helpers/validate-operational-state-recovery-facts.test.js",
+          "name": "rejects completed recovery identity, field allowlist, and applied-fill violations",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "offline-only",
@@ -2993,6 +3020,42 @@
         "lines": 91.56,
         "branches": 80.72,
         "functions": 98.04
+      }
+    },
+    {
+      "path": "src/domain/strategies/conservative/recovery-completion.js",
+      "baseline": {
+        "lines": 99.19,
+        "branches": 97.37,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 99.19,
+        "branches": 97.37,
+        "functions": 100
+      }
+    },
+    {
+      "path": "src/infrastructure/operational-state/helpers/validate-operational-state-recovery-facts.js",
+      "baseline": {
+        "lines": 96.48,
+        "branches": 91.58,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 90,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 96.48,
+        "branches": 91.58,
+        "functions": 100
       }
     }
   ],
