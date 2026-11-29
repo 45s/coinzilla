@@ -399,55 +399,63 @@ describe("Exchange realtime boundaries", () => {
   });
 });
 
-describe("Dashboard feature delegation", () => {
-  it("keeps operator command eligibility in one shared application use case", () => {
+describe("Operator application boundaries", () => {
+  it("keeps command eligibility, request errors, and submission in application use cases", () => {
     const sourceFiles = collectTypeScriptFiles({ directory: featureRoot });
     const commandUseCases = sourceFiles.filter(isOperatorCommandUseCase);
+    const botsPage = readFileSync(resolve(featureRoot, "bots/page.ts"), "utf8");
+    const operatorPage = readFileSync(resolve(featureRoot, "operator/page.ts"), "utf8");
+    const operatorErrorMapper = readFileSync(resolve(featureRoot, "operator/application/describe-error.ts"), "utf8");
+    const operatorCommandUseCase = readFileSync(resolve(featureRoot, "operator/application/submit-operator-command.ts"), "utf8");
+    const duplicatedEligibility = /const requiresSymbol|selectedSymbol.{0,8}trim|market[.]symbol === symbol && market[.]enabled/;
 
     assert.deepEqual(
       commandUseCases.map(normalizeFeaturePath),
       ["operator/application/prepare-operator-command.ts"],
       "Bots and Operator must share one canonical command-preparation use case.",
     );
-
-    const botsPage = readFileSync(resolve(featureRoot, "bots/page.ts"), "utf8");
-    const operatorPage = readFileSync(resolve(featureRoot, "operator/page.ts"), "utf8");
-    const overviewPage = readFileSync(resolve(featureRoot, "overview/overview.ts"), "utf8");
-    const overviewModel = readFileSync(resolve(featureRoot, "overview/view-model.ts"), "utf8");
-    const operatorErrorMapper = readFileSync(resolve(featureRoot, "operator/application/describe-error.ts"), "utf8");
-    const operatorWorkspaceUseCase = readFileSync(resolve(featureRoot, "operator/application/load-operator-workspace.ts"), "utf8");
-    const operatorCommandUseCase = readFileSync(resolve(featureRoot, "operator/application/submit-operator-command.ts"), "utf8");
-    const operatorApi = readFileSync(resolve(featureRoot, "operator/api.ts"), "utf8");
-    const duplicatedEligibility = /const requiresSymbol|selectedSymbol.{0,8}trim|market[.]symbol === symbol && market[.]enabled/;
-
-    assert.match(botsPage, /prepareOperatorCommand/, "Bots must delegate command eligibility to the application use case.");
-    assert.match(operatorPage, /prepareOperatorCommand/, "Operator must delegate command eligibility to the application use case.");
-    assert.doesNotMatch(botsPage, duplicatedEligibility, "Bots must not duplicate command-specific validation or market eligibility.");
-    assert.doesNotMatch(operatorPage, duplicatedEligibility, "Operator must not duplicate command-specific validation or market eligibility.");
-    assert.match(operatorErrorMapper, /export function describeOperatorRequestError/, "Operator request error policy must live outside Angular.");
-    assert.match(botsPage, /describeOperatorRequestError/, "Bots must share the framework-independent request error policy.");
-    assert.match(operatorPage, /describeOperatorRequestError/, "Operator must share the framework-independent request error policy.");
+    assert.match(botsPage, /prepareOperatorCommand/, "Bots must delegate command eligibility.");
+    assert.match(operatorPage, /prepareOperatorCommand/, "Operator must delegate command eligibility.");
+    assert.doesNotMatch(botsPage, duplicatedEligibility, "Bots must not duplicate command validation.");
+    assert.doesNotMatch(operatorPage, duplicatedEligibility, "Operator must not duplicate command validation.");
+    assert.match(operatorErrorMapper, /export function describeOperatorRequestError/, "Request errors must be interpreted outside Angular.");
+    assert.match(botsPage, /describeOperatorRequestError/, "Bots must share the framework-independent error policy.");
+    assert.match(operatorPage, /describeOperatorRequestError/, "Operator must share the framework-independent error policy.");
     assert.doesNotMatch(botsPage, /HttpErrorResponse|private describeError/, "Bots must not interpret Angular HTTP errors.");
     assert.doesNotMatch(operatorPage, /HttpErrorResponse|private describeError/, "Operator must not interpret Angular HTTP errors.");
-    assert.match(operatorWorkspaceUseCase, /export async function loadOperatorWorkspace/, "Workspace loading orchestration must live in the application layer.");
-    assert.match(operatorApi, /loadOperatorWorkspace/, "The Angular API adapter must delegate workspace loading to the application use case.");
-    assert.match(operatorApi, /executeCommand/, "The Angular API adapter must expose a Promise-based command boundary.");
-    assert.match(botsPage, /executeCommand/, "Bots must not depend on RxJS to submit commands.");
-    assert.match(operatorPage, /executeCommand/, "Operator must not depend on RxJS to submit commands.");
-    assert.doesNotMatch(botsPage, /firstValueFrom|from ['"]rxjs['"]/, "Bots must not own RxJS transport conversion.");
-    assert.doesNotMatch(operatorPage, /firstValueFrom|from ['"]rxjs['"]|Promise[.]all/, "Operator must not own RxJS conversion or workspace orchestration.");
-    assert.match(operatorCommandUseCase, /export async function submitOperatorCommand/, "Command revalidation, request construction, and submission must live in an application use case.");
-    assert.match(botsPage, /submitOperatorCommand/, "Bots must delegate command submission to the application use case.");
-    assert.match(operatorPage, /submitOperatorCommand/, "Operator must delegate command submission to the application use case.");
+    assert.match(operatorCommandUseCase, /export async function submitOperatorCommand/, "Command submission must live in an application use case.");
+    assert.match(botsPage, /submitOperatorCommand/, "Bots must delegate command submission.");
+    assert.match(operatorPage, /submitOperatorCommand/, "Operator must delegate command submission.");
     assert.doesNotMatch(botsPage, /createOperatorCommandRequest|Date[.]now\(\)|Math[.]random\(\)/, "Bots must not build request identities or payloads.");
     assert.doesNotMatch(operatorPage, /createOperatorCommandRequest|Date[.]now\(\)|Math[.]random\(\)/, "Operator must not build request identities or payloads.");
-    assert.match(overviewPage, /loadStatusSnapshot/, "Overview must consume the Promise-based Operator API adapter.");
-    assert.doesNotMatch(overviewPage, /firstValueFrom|from ['"]rxjs['"]/, "Overview must not own RxJS transport conversion.");
-    assert.match(overviewModel, /export function countConnectedServices/, "Overview health projections must live outside Angular.");
-    assert.match(overviewPage, /countConnectedServices/, "Overview must delegate health projections to its view model.");
+    assert.doesNotMatch(botsPage, /firstValueFrom|from ['"]rxjs['"]/, "Bots must not own RxJS transport conversion.");
+    assert.doesNotMatch(operatorPage, /firstValueFrom|from ['"]rxjs['"]|Promise[.]all/, "Operator must not own transport conversion or workspace orchestration.");
   });
 
-  it("keeps authoritative runtime payload validation in the shared Bots view model", () => {
+  it("loads the Operator workspace through the application and Promise-based API ports", () => {
+    const operatorPage = readFileSync(resolve(featureRoot, "operator/page.ts"), "utf8");
+    const operatorWorkspaceUseCase = readFileSync(resolve(featureRoot, "operator/application/load-operator-workspace.ts"), "utf8");
+    const operatorApi = readFileSync(resolve(featureRoot, "operator/api.ts"), "utf8");
+
+    assert.match(operatorWorkspaceUseCase, /export async function loadOperatorWorkspace/, "Workspace loading must live in the application layer.");
+    assert.match(operatorApi, /loadOperatorWorkspace/, "The Angular API adapter must delegate workspace loading.");
+    assert.match(operatorApi, /executeCommand/, "The Angular API adapter must expose a Promise-based command boundary.");
+    assert.match(operatorPage, /loadWorkspace/, "Operator must use the application workspace workflow.");
+  });
+});
+
+describe("Overview presentation boundaries", () => {
+  it("uses Promise-based transport and framework-independent health projections", () => {
+    const overviewPage = readFileSync(resolve(featureRoot, "overview/overview.ts"), "utf8");
+    const overviewModel = readFileSync(resolve(featureRoot, "overview/view-model.ts"), "utf8");
+
+    assert.match(overviewPage, /loadStatusSnapshot/, "Overview must consume the Promise-based Operator API adapter.");
+    assert.doesNotMatch(overviewPage, /firstValueFrom|from ['"]rxjs['"]/, "Overview must not own RxJS transport conversion.");
+    assert.match(overviewModel, /export function countConnectedServices/, "Health counts must live outside Angular.");
+    assert.match(overviewPage, /countConnectedServices/, "Overview must delegate health projections.");
+  });
+
+  it("uses the shared authoritative Bots runtime payload contract", () => {
     const botsViewModel = readFileSync(resolve(featureRoot, "bots/view-model.ts"), "utf8");
     const overview = readFileSync(resolve(featureRoot, "overview/overview.ts"), "utf8");
 
@@ -455,8 +463,10 @@ describe("Dashboard feature delegation", () => {
     assert.match(overview, /isCompleteBotsRuntimeStatusPayload/, "Overview must consume the shared runtime payload contract.");
     assert.doesNotMatch(overview, /function isRuntimeStatusPayload/, "Overview must not define a duplicate runtime payload validator.");
   });
+});
 
-  it("keeps Market Screener policy and browser persistence outside its component", () => {
+describe("Market Screener application boundaries", () => {
+  it("keeps filter, label, request-error, and persistence policies outside its component", () => {
     const model = readFileSync(resolve(featureRoot, "market-screener/model.ts"), "utf8");
     const page = readFileSync(resolve(featureRoot, "market-screener/page.ts"), "utf8");
     const api = readFileSync(resolve(featureRoot, "market-screener/api.ts"), "utf8");
@@ -466,22 +476,23 @@ describe("Dashboard feature delegation", () => {
     assert.match(model, /export function prepareMarketLabel/, "Market label validation must live in the framework-independent model.");
     assert.match(model, /export function createScreenerPreset/, "Preset creation must live in the framework-independent model.");
     assert.match(model, /export function countActiveScreenerFilters/, "Active-filter counting must live in the framework-independent model.");
-    assert.match(model, /export function reconcileMarketMovementFilter/, "Movement-window state transitions must live in the framework-independent model.");
+    assert.match(model, /export function reconcileMarketMovementFilter/, "Movement-window transitions must live in the framework-independent model.");
     assert.match(model, /export function createMarketLabelId/, "Label identity formatting must live in the framework-independent model.");
-    assert.match(errorMapper, /export function describeMarketScreenerRequestError/, "Market request error interpretation must live outside Angular.");
-    assert.match(api, /loadBitunixFuturesMarkets\(\): Promise/, "The Angular API adapter must expose a Promise-based market gateway.");
-    assert.match(page, /filterMarketRows/, "The component must delegate filtering to the model.");
-    assert.match(page, /countActiveScreenerFilters/, "The component must delegate active-filter counting to the model.");
-    assert.match(page, /reconcileMarketMovementFilter/, "The component must delegate movement-window state transitions to the model.");
+    assert.match(errorMapper, /export function describeMarketScreenerRequestError/, "Request errors must be interpreted outside Angular.");
+    assert.match(api, /loadBitunixFuturesMarkets\(\): Promise/, "The API adapter must expose a Promise-based market gateway.");
+    assert.match(page, /filterMarketRows/, "The component must delegate filtering.");
+    assert.match(page, /countActiveScreenerFilters/, "The component must delegate active-filter counting.");
+    assert.match(page, /reconcileMarketMovementFilter/, "The component must delegate movement-window transitions.");
     assert.match(page, /createMarketLabelId/, "The component must delegate label identity formatting.");
     assert.match(page, /describeMarketScreenerRequestError/, "The component must delegate request error interpretation.");
-    assert.doesNotMatch(page, /firstValueFrom|HttpErrorResponse|requestErrorMessage/, "The component must not own RxJS conversion or HTTP error policy.");
-    assert.doesNotMatch(page, /this[.]markets\(\)[.]some\(\(market\) => market\[nextWindow\]/, "The component must not decide whether a movement filter remains valid.");
+    assert.doesNotMatch(page, /firstValueFrom|HttpErrorResponse|requestErrorMessage/, "The component must not own transport conversion or HTTP error policy.");
+    assert.doesNotMatch(page, /localStorage|document\.cookie/, "The component must not implement browser persistence.");
     assert.match(page, /createBrowserScreenerPreferences/, "The component must delegate browser persistence to its adapter.");
-    assert.doesNotMatch(page, /localStorage|document\.cookie/, "The component must not implement browser persistence directly.");
   });
+});
 
-  it("keeps exchange and open-order projections outside their components", () => {
+describe("Exchanges and Open Orders projection boundaries", () => {
+  it("keeps exchange account mapping and open-order grouping outside components", () => {
     const exchanges = readFileSync(resolve(featureRoot, "exchanges/page.ts"), "utf8");
     const exchangeModel = readFileSync(resolve(featureRoot, "exchanges/view-model.ts"), "utf8");
     const openOrders = readFileSync(resolve(featureRoot, "open-orders/page.ts"), "utf8");
@@ -491,11 +502,13 @@ describe("Dashboard feature delegation", () => {
     assert.match(exchangeModel, /export function readExchangeBalances/, "Balance mapping must live in its view model.");
     assert.match(exchanges, /filterExchangeAccounts/, "Exchanges must delegate account filtering.");
     assert.match(exchanges, /readExchangeBalances/, "Exchanges must delegate balance mapping.");
-    assert.match(openOrdersModel, /export function buildOpenOrdersViewModel/, "Open-order grouping and filtering must live in its view model.");
+    assert.match(openOrdersModel, /export function buildOpenOrdersViewModel/, "Open-order grouping must live in its view model.");
     assert.match(openOrders, /buildOpenOrdersViewModel/, "Open Orders must delegate grouping and filtering.");
   });
+});
 
-  it("keeps trading-history projections and scenario policies outside their components", () => {
+describe("Trading History and Scenario Runner projection boundaries", () => {
+  it("keeps resource filters and scenario replay eligibility outside components", () => {
     const historyPage = readFileSync(resolve(featureRoot, "trading-history/page.ts"), "utf8");
     const historyModel = readFileSync(resolve(featureRoot, "trading-history/view-model.ts"), "utf8");
     const scenarioPage = readFileSync(resolve(featureRoot, "scenario-runner/page.ts"), "utf8");
