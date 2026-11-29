@@ -1739,6 +1739,73 @@ test("refreshes expired recovery SELL filters while the SELL remains active and 
   )
 })
 
+test("fails closed when recovery SELL filters expire but exchange refresh is unavailable", async () => {
+  const seeded = makeSeededRecoveryState()
+  let currentTime = 1000
+  let exchangeFiltersUnavailable = false
+  let refreshedRuleReads = 0
+  const refreshError = new Error("exchangeInfo request unavailable")
+  const harness = await createHarness({
+    initialPortfolio: seeded.portfolio,
+    initialRecoveryLedger: seeded.recoveryLedger,
+    seedExistingBuy: true,
+    now: () => currentTime,
+    getSymbolFilters: async () => {
+      refreshedRuleReads += 1
+      if (exchangeFiltersUnavailable) {
+        return {
+          ok: false,
+          errors: [refreshError],
+        }
+      }
+      return {
+        ok: true,
+        data: marketMetadata,
+      }
+    },
+  })
+  await harness.engine.processMarketPrice({
+    symbol: "DOGEUSDT",
+    priceEvent: {
+      symbol: "DOGEUSDT",
+      price: "100",
+      timestamp: 1,
+    },
+  })
+  assert.equal(
+    harness.engine.getActiveOrders().some((order) => order.side === "SELL"),
+    true,
+    "The fixture must retain an active recovery SELL before the filters expire.",
+  )
+  const readsAfterPlanning = refreshedRuleReads
+  exchangeFiltersUnavailable = true
+  currentTime += MARKET_METADATA_FRESHNESS_MAX_AGE_MS
+
+  const result = await harness.engine.evaluateLatest({ symbol: "DOGEUSDT" })
+
+  assert.equal(result.ok, false, "Recovery evaluation must fail when expired exchange filters cannot be refreshed.")
+  assert.equal(
+    result.errors[0].cause,
+    refreshError,
+    "The typed refresh failure must preserve the exchange error as its cause.",
+  )
+  assert.equal(
+    refreshedRuleReads,
+    readsAfterPlanning + 1,
+    "An active recovery SELL must not bypass the expired-filter refresh attempt.",
+  )
+  assert.equal(
+    harness.pauses.some(({ reason }) => reason === "RECOVERY_SELL_FILTERS_UNAVAILABLE"),
+    true,
+    "Unavailable current filters must pause the affected recovery market.",
+  )
+  assert.equal(
+    harness.engine.getActiveOrders().filter((order) => order.side === "SELL").length,
+    1,
+    "A failed metadata refresh must not duplicate or replace the existing recovery SELL.",
+  )
+})
+
 test("treats decimal-formatted zero as no execution in recovery SELL cancellation reconciliation", async () => {
   const seeded = makeSeededRecoveryState()
   const harness = await createHarness({
