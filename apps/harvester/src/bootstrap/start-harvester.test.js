@@ -3369,7 +3369,7 @@ test("production RS runtime dispatch submits and durably acknowledges a profitab
       price: "0.0025",
     })
     assert.equal(evaluated.result.ok, true, evaluated.result.errors?.[0]?.message ?? "A fresh profitable LINEA price must evaluate successfully.")
-    assert.equal(evaluated.result.data.submitted, true, "An eligible RS SELL must reach the production runtime submission boundary.")
+    assert.equal(evaluated.result.data.submitted, true, `An eligible RS SELL must reach the production runtime submission boundary: ${JSON.stringify(evaluated.result.data)}`)
     assert.equal(evaluated.submittedActions.length, 1, "One eligible evaluation must create one SELL action.")
     const [action] = evaluated.submittedActions
     assert.equal(action.side, "SELL")
