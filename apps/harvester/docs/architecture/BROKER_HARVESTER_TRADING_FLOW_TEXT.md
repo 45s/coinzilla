@@ -83,6 +83,16 @@ The central submission gate blocks ordinary strategy orders when candle data is 
 
 A successful deferral is not a broker rejection or acknowledgement. `ok: true` means the use case completed without an execution error; inspect `deferred`, `reason`, `deferralDetails`, and `submittedOrders` to determine whether an order reached the broker. See [Submission deferrals and missing-order diagnostics](../operations/submission-deferrals.md) for the complete reason catalogue.
 
+### 3a. Definite exchange-filter rejection and refresh
+
+1. Bootstrap has already loaded and validated the exchange filters for each enabled symbol. Normal recovery SELL evaluation and trailing-BUY replacement reuse that process-local snapshot; elapsed time does not trigger a request.
+2. If Binance rejects an order with a definite filter failure, the adapter normalizes it as `DEFINITE_EXCHANGE_FILTER_REJECTED`.
+3. The engine removes the definitely rejected PENDING order and triggers one forced `getSymbolFilters({ symbol })` request for that order's symbol.
+4. A successful response must identify the exact active market and replaces only that symbol's cached snapshot. The next eligible strategy evaluation may plan a new order using the updated rules; the rejected order is never blindly retried.
+5. A failed or mismatched refresh preserves the typed error/cause, pauses the affected market, and prevents further submission.
+6. Transport/UNKNOWN outcomes, post-only rejections, and unrelated broker errors do not trigger filter refresh; ambiguous outcomes keep their existing reconciliation path.
+
+
 **Important:** an acknowledgement is not a fill. It confirms the submission response; it does not prove that any quantity traded and does not update Portfolio or RecoveryLedger holdings.
 
 ### 4. Actual execution and accounting
