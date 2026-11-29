@@ -67,3 +67,8 @@ export function exchangeReconnectDelayMs(attempt: number): number {
   const index = Math.min(normalizedAttempt, RECONNECT_DELAYS_MS.length - 1);
   return RECONNECT_DELAYS_MS[index] ?? RECONNECT_DELAYS_MS[0] ?? 1_000;
 }
+
+export function exchangeReconnectStatus(attempt: number): 'offline' | 'reconnecting' {
+  const normalizedAttempt = Number.isSafeInteger(attempt) ? Math.max(0, attempt) : 0;
+  return normalizedAttempt + 1 >= RECONNECT_DELAYS_MS.length ? 'offline' : 'reconnecting';
+}
