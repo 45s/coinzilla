@@ -371,7 +371,11 @@ describe("GitHub PR label boundaries", () => {
   it("keeps label persistence contracts and selectors browser-independent", () => {
     const page = readFileSync(resolve(featureRoot, "github-prs/page.ts"), "utf8");
     const labelStore = readFileSync(resolve(featureRoot, "github-prs/label-store.ts"), "utf8");
+    const refreshUseCase = readFileSync(resolve(featureRoot, "github-prs/application/refresh-dashboard.ts"), "utf8");
 
+    assert.match(refreshUseCase, /createGitHubPullRequestsDashboardRefresher/, "Refresh concurrency must live in the application layer.");
+    assert.match(page, /dashboardRefresher[.]refresh/, "The component must delegate refresh concurrency to the application layer.");
+    assert.doesNotMatch(page, /refreshInFlight/, "The component must not own the refresh single-flight policy.");
     assert.match(labelStore, /export function labelsForPullRequest/, "Assigned-label projection must live in the label store.");
     assert.match(labelStore, /export function isLabelAssignedToPullRequest/, "Label membership policy must live in the label store.");
     assert.match(labelStore, /export function countPullRequestsWithUnavailableCommits/, "Unavailable-commit counting must live outside Angular.");
