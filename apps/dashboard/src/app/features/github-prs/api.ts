@@ -2,7 +2,10 @@ import { HttpClient, HttpErrorResponse, type HttpResponse } from '@angular/commo
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
+import type { GitHubMergedPullRequestsSnapshot, GitHubPullRequestsSnapshot } from './contracts';
 import { mapWithConcurrency, normalizePullRequest, type GitHubPullRequest } from './model';
+
+export type { GitHubMergedPullRequestsSnapshot, GitHubPullRequestsSnapshot } from './contracts';
 
 const API_ROOT = 'https://api.github.com';
 const PULLS_URL = API_ROOT + '/repos/45s/coinzilla/pulls?state=open&per_page=100&page=1';
@@ -13,13 +16,6 @@ interface GitHubCommitPayload {
   readonly commit?: {
     readonly committer?: { readonly date?: unknown } | null;
   } | null;
-}
-
-export interface GitHubMergedPullRequestsSnapshot { readonly pullRequests: readonly GitHubPullRequest[]; }
-
-export interface GitHubPullRequestsSnapshot {
-  readonly pullRequests: readonly GitHubPullRequest[];
-  readonly rateLimitReset: string | null;
 }
 
 function getNextPageUrl(response: HttpResponse<unknown[]>): string | null {

@@ -1,6 +1,11 @@
-import { JsonPipe } from '@angular/common';
+import { DOCUMENT, JsonPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ScenarioRunnerApi } from './api';
+import { createBrowserActions } from '../../platform/browser-actions';
+import { createReconnectingWebSocket } from '../../platform/reconnecting-websocket';
+import { canReplayScenarioRun, countRawSearchMatches } from './core/run-policy';
+import { scenarioRunnerReconnectDelayMs } from './core/reconnect-policy';
+import { parseScenarioRunnerUpdateEvent } from './core/scenario-runner-event';
 import { JsonTreeComponent } from './json-tree.component';
 import { createScenarioRunnerApplication, type ScenarioCatalogEntry, type ScenarioRunSnapshot } from './application';
 import { createScenarioRunPresentation, type ScenarioRunPresentation, type ScenarioRunPresentationStep } from './core/create-scenario-run-presentation';
@@ -17,10 +22,23 @@ import type { ScenarioRunRecord, ScenarioTraceStep } from './core/run-contract';
 export class ScenarioRunnerComponent {
   private readonly api = inject(ScenarioRunnerApi);
   private readonly application = createScenarioRunnerApplication({ gateway: this.api });
-  private socket?: WebSocket;
-  private reconnectTimer?: ReturnType<typeof setTimeout>;
-  private reconnectDelayMs = 1000;
-  private destroyed = false;
+  private readonly browserActions = createBrowserActions(inject(DOCUMENT));
+  private readonly socketClient = createReconnectingWebSocket({
+    createSocket: () => this.api.createEventSocket(),
+    reconnectDelayMs: scenarioRunnerReconnectDelayMs,
+    resetBackoffOnOpen: true,
+    onOpen: (_socket, attempt) => {
+      if (attempt > 0) {
+        void this.refreshAfterEvent(this.run()?.runId);
+      }
+    },
+    onMessage: (_socket, event) => {
+      const runId = parseScenarioRunnerUpdateEvent(event.data);
+      if (runId) {
+        void this.refreshAfterEvent(runId);
+      }
+    },
+  });
 
   readonly catalog = signal<readonly ScenarioCatalogEntry[]>([]);
   readonly history = signal<readonly ScenarioRunRecord[]>([]);
@@ -37,59 +55,11 @@ export class ScenarioRunnerComponent {
 
   constructor() {
     void this.loadCatalog();
-    this.connectEventSocket();
+    this.socketClient.start();
   }
 
   ngOnDestroy(): void {
-    this.destroyed = true;
-    if (this.reconnectTimer) {
-      clearTimeout(this.reconnectTimer);
-    }
-    this.socket?.close();
-  }
-
-  private connectEventSocket(): void {
-    if (this.destroyed) {
-      return;
-    }
-    try {
-      const socket = this.api.createEventSocket();
-      this.socket = socket;
-      socket.onopen = () => {
-        this.reconnectDelayMs = 1000;
-      };
-      socket.onmessage = (message) => {
-        try {
-          const event = JSON.parse(String(message.data)) as {
-            type?: string;
-            data?: { runId?: string };
-          };
-          const runId = event.data?.runId;
-          if (event.type === 'scenario-runner.update' && runId) {
-            void this.refreshAfterEvent(runId);
-          }
-        } catch {
-          // REST remains authoritative; ignore unrelated stream data.
-        }
-      };
-      socket.onclose = () => this.scheduleReconnect();
-      socket.onerror = () => socket.close();
-    } catch {
-      this.scheduleReconnect();
-    }
-  }
-
-  private scheduleReconnect(): void {
-    if (this.destroyed || this.reconnectTimer) {
-      return;
-    }
-    const delay = this.reconnectDelayMs;
-    this.reconnectDelayMs = Math.min(this.reconnectDelayMs * 2, 30_000);
-    this.reconnectTimer = setTimeout(() => {
-      this.reconnectTimer = undefined;
-      this.connectEventSocket();
-      void this.refreshAfterEvent(this.run()?.runId);
-    }, delay);
+    this.socketClient.stop();
   }
 
   async loadCatalog(): Promise<void> {
@@ -216,7 +186,7 @@ export class ScenarioRunnerComponent {
   }
 
   get canReplay(): boolean {
-    return ['Completed', 'Failed', 'Cancelled', 'Timed out'].includes(this.run()?.status ?? '');
+    return canReplayScenarioRun({ status: this.run()?.status ?? '' });
   }
 
   get selectedScenario(): ScenarioCatalogEntry | undefined {
@@ -239,22 +209,7 @@ export class ScenarioRunnerComponent {
   }
 
   get rawSearchMatches(): number | null {
-    const query = this.rawSearch().trim().toLocaleLowerCase();
-    if (!query) {
-      return null;
-    }
-    const source = this.rawJson.toLocaleLowerCase();
-    let count = 0;
-    let offset = 0;
-    while (offset < source.length) {
-      const match = source.indexOf(query, offset);
-      if (match < 0) {
-        break;
-      }
-      count += 1;
-      offset = match + query.length;
-    }
-    return count;
+    return countRawSearchMatches({ source: this.rawJson, query: this.rawSearch() });
   }
 
   selectStep(stepId: string): void {
@@ -266,7 +221,7 @@ export class ScenarioRunnerComponent {
       return;
     }
     try {
-      await navigator.clipboard.writeText(this.selectedStepJson);
+      await this.browserActions.copyText(this.selectedStepJson);
       this.copied.set(true);
     } catch (error) {
       this.error.set(error instanceof Error ? error.message : 'Step evidence could not be copied.');
@@ -278,7 +233,7 @@ export class ScenarioRunnerComponent {
       return;
     }
     try {
-      await navigator.clipboard.writeText(this.rawJson);
+      await this.browserActions.copyText(this.rawJson);
       this.copied.set(true);
     } catch (error) {
       this.error.set(error instanceof Error ? error.message : 'Original JSON could not be copied.');
@@ -290,13 +245,7 @@ export class ScenarioRunnerComponent {
       return;
     }
     const runId = this.presentation()?.identity.runId ?? 'unknown';
-    const blob = new Blob([this.rawJson], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = `scenario-run-${runId}.json`;
-    anchor.click();
-    URL.revokeObjectURL(url);
+    this.browserActions.downloadText(`scenario-run-${runId}.json`, this.rawJson);
   }
 
   async copyDebugPackage(): Promise<void> {
@@ -311,7 +260,7 @@ export class ScenarioRunnerComponent {
         trace: this.trace(),
         scenario: this.selectedScenario,
       });
-      await navigator.clipboard.writeText(packageText);
+      await this.browserActions.copyText(packageText);
       this.copied.set(true);
     } catch (error) {
       this.error.set(error instanceof Error ? error.message : 'Debug package could not be generated.');

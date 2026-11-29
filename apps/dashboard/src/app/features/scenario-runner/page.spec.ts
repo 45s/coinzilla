@@ -55,7 +55,13 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
   let fixture: ComponentFixture<ScenarioRunnerComponent>;
 
   beforeEach(async () => {
-    const socket = { close: vi.fn() } as unknown as WebSocket;
+    class MockEventSocket extends EventTarget {
+      readyState = 0;
+      close = vi.fn(() => {
+        this.readyState = 3;
+      });
+    }
+    const socket = new MockEventSocket() as unknown as WebSocket;
     const api = {
       loadCatalog: vi.fn().mockResolvedValue([executable, blocked]),
       loadHistory: vi.fn().mockResolvedValue([runRecord]),

@@ -8,82 +8,20 @@ import {
   signal,
 } from '@angular/core';
 
-import { ExchangesApi, type ExchangeAccountData } from './api';
+import { ExchangesApi } from './api';
+import type { ExchangeAccountData } from './contracts';
+import {
+  filterExchangeAccounts,
+  readExchangeBalances,
+  readExchangeOpenOrders,
+  type ExchangeBalanceRow,
+  type ExchangeOpenOrderRow,
+} from './view-model';
+import { getBrowserStorage } from '../../platform/browser-storage';
 import { readFavoriteProviderIds, writeFavoriteProviderIds } from './favorites-storage';
 
 type ConnectionFilter = 'all' | 'connected' | 'disconnected';
 type EnvironmentFilter = 'all' | 'testnet' | 'live';
-
-interface BalanceRow {
-  readonly code: string;
-  readonly free: string;
-  readonly locked: string;
-  readonly total: string;
-}
-
-interface OpenOrderRow {
-  readonly symbol: string;
-  readonly side: string;
-  readonly type: string;
-  readonly price: string;
-  readonly quantity: string;
-  readonly executed: string;
-  readonly remaining: string;
-  readonly status: string;
-}
-
-function asRecord(value: unknown): Record<string, unknown> {
-  return value !== null && typeof value === 'object' ? value as Record<string, unknown> : {};
-}
-
-function readAmount(value: unknown): string {
-  const record = asRecord(value);
-  const amount = record['amount'] ?? value;
-  return typeof amount === 'string' || typeof amount === 'number' ? String(amount) : '—';
-}
-
-function readBalances(account: ExchangeAccountData): readonly BalanceRow[] {
-  const balances = account.accountSnapshot?.balances;
-  if (!Array.isArray(balances)) return [];
-  return balances.map((value) => {
-    const balance = asRecord(value);
-    const asset = asRecord(balance['asset']);
-    return {
-      code: typeof asset['code'] === 'string' ? asset['code'] : 'Unknown asset',
-      free: readAmount(balance['free']),
-      locked: readAmount(balance['locked']),
-      total: readAmount(balance['total']),
-    };
-  }).filter((balance) => balance.code !== 'Unknown asset'
-    || balance.free !== '—' || balance.locked !== '—' || balance.total !== '—');
-}
-
-function readOpenOrders(account: ExchangeAccountData): readonly OpenOrderRow[] {
-  if (!Array.isArray(account.openOrders)) return [];
-  return account.openOrders.map((value) => {
-    const order = asRecord(value);
-    return {
-      symbol: String(order['symbol'] ?? '—'),
-      side: String(order['side'] ?? '—'),
-      type: String(order['type'] ?? order['orderType'] ?? '—'),
-      price: readAmount(order['price'] ?? order['limitPrice']),
-      quantity: readAmount(order['originalQuantity'] ?? order['quantity'] ?? order['amount']),
-      executed: readAmount(order['executedQuantity'] ?? order['filledQuantity']),
-      remaining: readAmount(order['remainingQuantity']),
-      status: String(order['status'] ?? '—'),
-    };
-  });
-}
-
-/** Return browser storage when available without making restricted environments fatal. */
-function getBrowserStorage(): Storage | undefined {
-  if (typeof window === 'undefined') return undefined;
-  try {
-    return window.localStorage;
-  } catch {
-    return undefined;
-  }
-}
 
 @Component({
   selector: 'app-exchanges',
@@ -107,32 +45,14 @@ export class ExchangesComponent implements OnInit, OnDestroy {
   readonly errorMessage = this.api.errorMessage;
   readonly lastUpdated = this.api.lastUpdated;
   readonly favoriteCount = computed(() => this.favoriteProviderIds().size);
-  readonly visibleAccounts = computed(() => {
-    const query = this.searchQuery().trim().toLowerCase();
-    const connection = this.connectionFilter();
-    const environment = this.environmentFilter();
-    const favorites = this.favoriteProviderIds();
-    return this.accounts().filter((account) => {
-      const searchable = [
-        account.providerType,
-        account.providerInstanceId,
-        account.accountId,
-        account.environment,
-      ].join(' ').toLowerCase();
-      if (query && !searchable.includes(query)) return false;
-      if (connection === 'connected' && !account.connected) return false;
-      if (connection === 'disconnected' && account.connected) return false;
-      if (environment !== 'all' && account.environment !== environment) return false;
-      if (this.favoritesOnly() && !favorites.has(account.providerInstanceId)) return false;
-      return true;
-    }).sort((left, right) => {
-      const favoriteOrder = Number(favorites.has(right.providerInstanceId))
-        - Number(favorites.has(left.providerInstanceId));
-      return favoriteOrder
-        || left.providerType.localeCompare(right.providerType)
-        || left.accountId.localeCompare(right.accountId);
-    });
-  });
+  readonly visibleAccounts = computed(() => filterExchangeAccounts({
+    accounts: this.accounts(),
+    searchQuery: this.searchQuery(),
+    connectionFilter: this.connectionFilter(),
+    environmentFilter: this.environmentFilter(),
+    favoritesOnly: this.favoritesOnly(),
+    favorites: this.favoriteProviderIds(),
+  }));
 
   ngOnInit(): void {
     this.releaseConnection = this.api.connect();
@@ -178,12 +98,12 @@ export class ExchangesComponent implements OnInit, OnDestroy {
     this.api.refresh();
   }
 
-  balances(account: ExchangeAccountData): readonly BalanceRow[] {
-    return readBalances(account);
+  balances(account: ExchangeAccountData): readonly ExchangeBalanceRow[] {
+    return readExchangeBalances(account);
   }
 
-  orders(account: ExchangeAccountData): readonly OpenOrderRow[] {
-    return readOpenOrders(account);
+  orders(account: ExchangeAccountData): readonly ExchangeOpenOrderRow[] {
+    return readExchangeOpenOrders(account);
   }
 
   updatedAt(): string {

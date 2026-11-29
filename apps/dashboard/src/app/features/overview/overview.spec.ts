@@ -10,6 +10,7 @@ const STATUS_URL = 'http://127.0.0.1:4201/api/v1/trading/operator/status';
 class MockWebSocket extends EventTarget {
   static instances: MockWebSocket[] = [];
   closed = false;
+  readyState = 0;
 
   constructor(readonly url: string) {
     super();
@@ -17,6 +18,7 @@ class MockWebSocket extends EventTarget {
   }
 
   open(): void {
+    this.readyState = 1;
     this.dispatchEvent(new Event('open'));
   }
 
@@ -26,6 +28,7 @@ class MockWebSocket extends EventTarget {
 
   close(): void {
     this.closed = true;
+    this.readyState = 3;
     this.dispatchEvent(new Event('close'));
   }
 }

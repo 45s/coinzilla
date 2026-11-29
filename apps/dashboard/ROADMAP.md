@@ -6,6 +6,8 @@
 
 ## Active priorities
 
+- **Framework-independent architecture audit:** [#2022](https://github.com/45s/coinzilla/issues/2022) / [PR #2025](https://github.com/45s/coinzilla/pull/2025) is in final verification. Keep Angular as a replaceable presentation adapter, isolate browser/runtime effects behind tested platform adapters, and preserve Harvester as the owner of trading behavior.
+
 - **Live Harvester API connectivity:** [#1953](https://github.com/45s/coinzilla/issues/1953) / [PR #1961](https://github.com/45s/coinzilla/pull/1961) keeps runtime/operator/market/provider snapshots live when relational history persistence is unavailable. Persisted-history pages remain explicitly unavailable (HTTP 503) until the database is healthy; the database root cause remains in [#1854](https://github.com/45s/coinzilla/issues/1854).
 - **Dashboard Scenario Runner (DSR):** a generic API client. Harvester owns registrations, scenario DTOs, schemas, readiness, simulation, assertions and run evidence. Dashboard consumes the flat catalogue, validates and submits schema-constrained inputs, and renders generic run results. No strategy identifiers/names, strategy-specific UI, domain rules, graphs or trading projections belong in Dashboard. See the [DSR specification](./docs/features/scenario-runner/SPEC.md) and [roadmap](./docs/features/scenario-runner/RUNNER_ROADMAP.md).
 - Keep backend/API integration authoritative. Do not add UI-only pause state or call exchange APIs from the browser.

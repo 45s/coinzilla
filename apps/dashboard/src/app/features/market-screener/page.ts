@@ -1,5 +1,4 @@
 import { DOCUMENT } from '@angular/common';
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -8,72 +7,31 @@ import {
   signal,
   type OnInit,
 } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
 
 import {
   MarketScreenerApi,
   type MarketSource,
   type MarketScreenerRow,
 } from './api';
-import { createMarketFavoritesCookie, readMarketFavorites } from './favorites-cookie';
-
-type MarketMovementFilter = 'all' | 'positive' | 'negative';
-type MarketMovementWindow = 'change5m' | 'change1h' | 'change4h' | 'change24h';
-interface MarketLabel {
-  readonly id: string;
-  readonly name: string;
-  readonly color: string;
-}
-interface ScreenerPreferences {
-  readonly labels: readonly MarketLabel[];
-  readonly marketLabels: Readonly<Record<string, readonly string[]>>;
-}
-interface ScreenerPreset {
-  readonly name: string;
-  readonly searchQuery: string;
-  readonly favoritesOnly: boolean;
-  readonly movementFilter: MarketMovementFilter;
-  readonly movementWindow: MarketMovementWindow;
-  readonly selectedLabels: readonly string[];
-  readonly minPrice: string;
-  readonly maxPrice: string;
-  readonly minVolume: string;
-  readonly maxVolume: string;
-  readonly minChange: string;
-  readonly maxChange: string;
-}
-const PREFERENCES_KEY = 'coinzilla_market_screener_preferences_v1';
-const PRESETS_KEY = 'coinzilla_market_screener_presets_v1';
-
-function readStorage<T>(document: Document, key: string, fallback: T): T {
-  try {
-    const raw = document.defaultView?.localStorage.getItem(key);
-    return raw ? JSON.parse(raw) as T : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-function writeStorage(document: Document, key: string, value: unknown): void {
-  try {
-    document.defaultView?.localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Keep the current session usable when browser storage is unavailable.
-  }
-}
-
-function numericValue(value: string | null): number | null {
-  if (value === null || value.trim() === '') return null;
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : null;
-}
-
-function withinRange(value: string | null, minimum: string, maximum: string): boolean {
-  if (!minimum && !maximum) return true;
-  const numeric = numericValue(value);
-  if (numeric === null) return false;
-  return (!minimum || numeric >= Number(minimum)) && (!maximum || numeric <= Number(maximum));
-}
+import { describeMarketScreenerRequestError } from './application/describe-error';
+import { createBrowserScreenerPreferences } from './preferences-storage';
+import {
+  applyScreenerPreset,
+  countActiveScreenerFilters,
+  createMarketLabelId,
+  reconcileMarketMovementFilter,
+  createScreenerPreset,
+  filterMarketRows,
+  labelsForMarket,
+  prepareMarketLabel,
+  removeMarketLabel,
+  toggleMarketLabelAssignment,
+  upsertScreenerPreset,
+  type MarketLabel,
+  type MarketMovementFilter,
+  type MarketMovementWindow,
+  type ScreenerPreset,
+} from './model';
 
 @Component({
   selector: 'app-market-screener',
@@ -85,9 +43,8 @@ function withinRange(value: string | null, minimum: string, maximum: string): bo
 export class MarketScreenerComponent implements OnInit {
   private readonly api = inject(MarketScreenerApi);
   private readonly document = inject(DOCUMENT);
-  private readonly savedPreferences = readStorage<ScreenerPreferences>(
-    this.document, PREFERENCES_KEY, { labels: [], marketLabels: {} },
-  );
+  private readonly preferences = createBrowserScreenerPreferences({ document: this.document });
+  private readonly savedPreferences = this.preferences.readPreferences();
 
   readonly selectedSource = signal<MarketSource>('bitunix-futures');
   readonly snapshot = this.api.bitunixFuturesSnapshot;
@@ -98,7 +55,7 @@ export class MarketScreenerComponent implements OnInit {
   readonly movementFilter = signal<MarketMovementFilter>('all');
   readonly movementWindow = signal<MarketMovementWindow>('change24h');
   readonly favoriteSymbols = signal<ReadonlySet<string>>(
-    new Set(readMarketFavorites(this.document.cookie, 'bitunix-futures')),
+    new Set(this.preferences.readFavorites('bitunix-futures')),
   );
   readonly labels = signal<readonly MarketLabel[]>(this.savedPreferences.labels);
   readonly marketLabels = signal<Readonly<Record<string, readonly string[]>>>(this.savedPreferences.marketLabels);
@@ -112,7 +69,7 @@ export class MarketScreenerComponent implements OnInit {
   readonly minChange = signal('');
   readonly maxChange = signal('');
   readonly presetName = signal('');
-  readonly presets = signal<readonly ScreenerPreset[]>(readStorage(this.document, PRESETS_KEY, []));
+  readonly presets = signal<readonly ScreenerPreset[]>(this.preferences.readPresets());
   readonly markets = computed(() => this.snapshot()?.markets ?? []);
   readonly hasAnyNativeMovement = computed(() => this.markets().some((market) =>
     market.change5m !== null || market.change1h !== null
@@ -121,46 +78,34 @@ export class MarketScreenerComponent implements OnInit {
   readonly hasNativeMovementForSelectedWindow = computed(() => this.markets().some(
     (market) => market[this.movementWindow()] !== null,
   ));
-  readonly visibleMarkets = computed(() => {
-    const query = this.searchQuery().trim().toUpperCase();
-    const favorites = this.favoriteSymbols();
-    const selectedLabels = this.selectedLabels();
-    const labelsByMarket = this.marketLabels();
-    const movementFilter = this.movementFilter();
-    const movementWindow = this.movementWindow();
-    const minChange = this.minChange();
-    const maxChange = this.maxChange();
-    const filtered = this.markets().filter((market) => {
-      const matchesQuery = !query || market.symbol.includes(query)
-        || (market.base ?? '').includes(query)
-        || (market.quote ?? '').includes(query);
-      const matchesFavorites = !this.favoritesOnly() || favorites.has(market.symbol);
-      const assigned = labelsByMarket[market.symbol] ?? [];
-      const matchesLabels = selectedLabels.size === 0
-        || [...selectedLabels].every((labelId) => assigned.includes(labelId));
-      const movement = market[movementWindow];
-      const matchesMovement = movementFilter === 'all' || (movement !== null
-        && (movementFilter === 'negative' ? movement.startsWith('-') : !movement.startsWith('-')));
-      const matchesChangeRange = withinRange(movement, minChange, maxChange);
-      return matchesQuery && matchesFavorites && matchesLabels && matchesMovement
-        && matchesChangeRange
-        && withinRange(market.lastPrice, this.minPrice(), this.maxPrice())
-        && withinRange(market.quoteVol, this.minVolume(), this.maxVolume());
-    });
-    return filtered.sort((left, right) =>
-      Number(favorites.has(right.symbol)) - Number(favorites.has(left.symbol)),
-    );
-  });
-  readonly activeFilterCount = computed(() => {
-    let count = this.selectedLabels().size;
-    if (this.searchQuery().trim()) count += 1;
-    if (this.favoritesOnly()) count += 1;
-    if (this.movementFilter() !== 'all') count += 1;
-    if (this.minPrice() || this.maxPrice()) count += 1;
-    if (this.minVolume() || this.maxVolume()) count += 1;
-    if (this.minChange() || this.maxChange()) count += 1;
-    return count;
-  });
+  readonly visibleMarkets = computed(() => filterMarketRows({
+    markets: this.markets(),
+    searchQuery: this.searchQuery(),
+    favorites: this.favoriteSymbols(),
+    favoritesOnly: this.favoritesOnly(),
+    selectedLabels: this.selectedLabels(),
+    marketLabels: this.marketLabels(),
+    movementFilter: this.movementFilter(),
+    movementWindow: this.movementWindow(),
+    minChange: this.minChange(),
+    maxChange: this.maxChange(),
+    minPrice: this.minPrice(),
+    maxPrice: this.maxPrice(),
+    minVolume: this.minVolume(),
+    maxVolume: this.maxVolume(),
+  }));
+  readonly activeFilterCount = computed(() => countActiveScreenerFilters({
+    selectedLabelCount: this.selectedLabels().size,
+    searchQuery: this.searchQuery(),
+    favoritesOnly: this.favoritesOnly(),
+    movementFilter: this.movementFilter(),
+    minPrice: this.minPrice(),
+    maxPrice: this.maxPrice(),
+    minVolume: this.minVolume(),
+    maxVolume: this.maxVolume(),
+    minChange: this.minChange(),
+    maxChange: this.maxChange(),
+  }));
   readonly updatedAt = computed(() => {
     const value = this.snapshot()?.observedAt;
     if (!value) return 'Not yet loaded';
@@ -180,9 +125,9 @@ export class MarketScreenerComponent implements OnInit {
     this.loading.set(true);
     this.errorMessage.set(null);
     try {
-      this.api.bitunixFuturesSnapshot.set(await firstValueFrom(this.api.getBitunixFuturesMarkets()));
+      this.api.bitunixFuturesSnapshot.set(await this.api.loadBitunixFuturesMarkets());
     } catch (error) {
-      this.errorMessage.set(this.requestErrorMessage(error));
+      this.errorMessage.set(describeMarketScreenerRequestError(error));
     } finally {
       this.loading.set(false);
     }
@@ -203,7 +148,11 @@ export class MarketScreenerComponent implements OnInit {
   updateMovementWindow(event: Event): void {
     const nextWindow = (event.target as HTMLSelectElement).value as MarketMovementWindow;
     this.movementWindow.set(nextWindow);
-    if (!this.markets().some((market) => market[nextWindow] !== null)) this.movementFilter.set('all');
+    this.movementFilter.set(reconcileMarketMovementFilter({
+      currentFilter: this.movementFilter(),
+      movementWindow: nextWindow,
+      markets: this.markets(),
+    }));
   }
 
   toggleFilterLabel(labelId: string): void {
@@ -250,9 +199,16 @@ export class MarketScreenerComponent implements OnInit {
   }
 
   addLabel(): void {
-    const name = this.newLabelName().trim().slice(0, 24);
-    if (!name || this.labels().some((label) => label.name.toLowerCase() === name.toLowerCase())) return;
-    const label = { id: `label-${Date.now()}-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`, name, color: this.newLabelColor() };
+    const prepared = prepareMarketLabel({
+      name: this.newLabelName(),
+      color: this.newLabelColor(),
+      existingLabels: this.labels(),
+    });
+    if (!prepared) return;
+    const label = {
+      id: createMarketLabelId({ name: prepared.name, timestamp: Date.now() }),
+      ...prepared,
+    };
     this.labels.update((labels) => [...labels, label]);
     this.newLabelName.set('');
     this.persistPreferences();
@@ -267,29 +223,25 @@ export class MarketScreenerComponent implements OnInit {
   }
 
   removeLabel(labelId: string): void {
-    this.labels.update((labels) => labels.filter((label) => label.id !== labelId));
-    const next: Record<string, readonly string[]> = {};
-    for (const [symbol, ids] of Object.entries(this.marketLabels())) {
-      const filtered = ids.filter((id) => id !== labelId);
-      if (filtered.length) next[symbol] = filtered;
-    }
-    this.marketLabels.set(next);
-    this.selectedLabels.update((selected) => {
-      const result = new Set(selected);
-      result.delete(labelId);
-      return result;
+    const next = removeMarketLabel({
+      labelId,
+      labels: this.labels(),
+      marketLabels: this.marketLabels(),
+      selectedLabels: this.selectedLabels(),
     });
+    this.labels.set(next.labels);
+    this.marketLabels.set(next.marketLabels);
+    this.selectedLabels.set(next.selectedLabels);
     this.persistPreferences();
   }
 
   toggleMarketLabel(symbol: string, labelId: string, event: Event): void {
-    const checked = (event.target as HTMLInputElement).checked;
-    const current = this.marketLabels()[symbol] ?? [];
-    const nextIds = checked ? [...new Set([...current, labelId])] : current.filter((id) => id !== labelId);
-    const next = { ...this.marketLabels() };
-    if (nextIds.length) next[symbol] = nextIds;
-    else delete next[symbol];
-    this.marketLabels.set(next);
+    this.marketLabels.set(toggleMarketLabelAssignment({
+      symbol,
+      labelId,
+      checked: (event.target as HTMLInputElement).checked,
+      marketLabels: this.marketLabels(),
+    }));
     this.persistPreferences();
   }
 
@@ -298,26 +250,33 @@ export class MarketScreenerComponent implements OnInit {
   }
 
   labelsForMarket(symbol: string): readonly MarketLabel[] {
-    const assigned = new Set(this.marketLabels()[symbol] ?? []);
-    return this.labels().filter((label) => assigned.has(label.id));
+    return labelsForMarket({
+      symbol,
+      labels: this.labels(),
+      marketLabels: this.marketLabels(),
+    });
   }
 
   savePreset(): void {
-    const name = this.presetName().trim().slice(0, 32);
-    if (!name) return;
-    const preset: ScreenerPreset = {
-      name,
-      searchQuery: this.searchQuery(),
-      favoritesOnly: this.favoritesOnly(),
-      movementFilter: this.movementFilter(),
-      movementWindow: this.movementWindow(),
-      selectedLabels: [...this.selectedLabels()],
-      minPrice: this.minPrice(), maxPrice: this.maxPrice(),
-      minVolume: this.minVolume(), maxVolume: this.maxVolume(),
-      minChange: this.minChange(), maxChange: this.maxChange(),
-    };
-    this.presets.update((presets) => [...presets.filter((item) => item.name !== name), preset]);
-    writeStorage(this.document, PRESETS_KEY, this.presets());
+    const preset = createScreenerPreset({
+      name: this.presetName(),
+      filters: {
+        searchQuery: this.searchQuery(),
+        favoritesOnly: this.favoritesOnly(),
+        movementFilter: this.movementFilter(),
+        movementWindow: this.movementWindow(),
+        selectedLabels: [...this.selectedLabels()],
+        minPrice: this.minPrice(),
+        maxPrice: this.maxPrice(),
+        minVolume: this.minVolume(),
+        maxVolume: this.maxVolume(),
+        minChange: this.minChange(),
+        maxChange: this.maxChange(),
+      },
+    });
+    if (!preset) return;
+    this.presets.update((presets) => upsertScreenerPreset({ presets, preset }));
+    this.preferences.writePresets(this.presets());
     this.presetName.set('');
   }
 
@@ -325,14 +284,18 @@ export class MarketScreenerComponent implements OnInit {
     const name = (event.target as HTMLSelectElement).value;
     const preset = this.presets().find((item) => item.name === name);
     if (!preset) return;
-    this.searchQuery.set(preset.searchQuery);
-    this.favoritesOnly.set(preset.favoritesOnly);
-    this.movementFilter.set(preset.movementFilter);
-    this.movementWindow.set(preset.movementWindow);
-    this.selectedLabels.set(new Set(preset.selectedLabels));
-    this.minPrice.set(preset.minPrice); this.maxPrice.set(preset.maxPrice);
-    this.minVolume.set(preset.minVolume); this.maxVolume.set(preset.maxVolume);
-    this.minChange.set(preset.minChange); this.maxChange.set(preset.maxChange);
+    const filters = applyScreenerPreset({ preset });
+    this.searchQuery.set(filters.searchQuery);
+    this.favoritesOnly.set(filters.favoritesOnly);
+    this.movementFilter.set(filters.movementFilter);
+    this.movementWindow.set(filters.movementWindow);
+    this.selectedLabels.set(new Set(filters.selectedLabels));
+    this.minPrice.set(filters.minPrice);
+    this.maxPrice.set(filters.maxPrice);
+    this.minVolume.set(filters.minVolume);
+    this.maxVolume.set(filters.maxVolume);
+    this.minChange.set(filters.minChange);
+    this.maxChange.set(filters.maxChange);
   }
 
   toggleFavorite(symbol: string): void {
@@ -340,8 +303,7 @@ export class MarketScreenerComponent implements OnInit {
     if (next.has(symbol)) next.delete(symbol);
     else next.add(symbol);
     this.favoriteSymbols.set(next);
-    const secure = this.document.location?.protocol === 'https:';
-    this.document.cookie = createMarketFavoritesCookie(this.selectedSource(), [...next], secure);
+    this.preferences.writeFavorites(this.selectedSource(), [...next]);
   }
 
   isFavorite(symbol: string): boolean {
@@ -361,19 +323,10 @@ export class MarketScreenerComponent implements OnInit {
   }
 
   private persistPreferences(): void {
-    writeStorage(this.document, PREFERENCES_KEY, {
+    this.preferences.writePreferences({
       labels: this.labels(),
       marketLabels: this.marketLabels(),
-    } satisfies ScreenerPreferences);
+    });
   }
 
-  private requestErrorMessage(error: unknown): string {
-    if (error instanceof HttpErrorResponse && error.status === 0) {
-      return 'Harvester API is unavailable. Start Harvester and keep its local API enabled.';
-    }
-    if (error instanceof HttpErrorResponse) {
-      return `Market data request failed (HTTP ${error.status}). Try refreshing.`;
-    }
-    return 'Market data could not be loaded. Check the Harvester API logs.';
-  }
 }
