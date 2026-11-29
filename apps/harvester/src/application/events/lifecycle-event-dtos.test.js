@@ -1159,16 +1159,16 @@ test("rejects completion events when retained quantity or profit proof is incons
     minProfit: "0.009" }).ok, false)
 })
 
-test("rejects malformed recovery dust evidence at the lifecycle DTO boundary", () => {
+function mapRecoveryDustDtoForTest({ dust, freeQuantity = "1.04" }) {
   const base = {
     symbol: "DOGEUSDT",
     marketId: "market:binance:DOGEUSDT",
-    freeQuantity: "1.04",
+    freeQuantity,
     keepQuantity: "1",
     minProfit: "0.01",
     realizedNetProfit: "0.01",
   }
-  const mapDust = (dust) => mapRecoveryCycleCompletedData({
+  return mapRecoveryCycleCompletedData({
     ...base,
     dust: {
       status: "EXCHANGE_CONSTRAINED_DUST",
@@ -1179,62 +1179,68 @@ test("rejects malformed recovery dust evidence at the lifecycle DTO boundary", (
       ...dust,
     },
   })
+}
 
-  assert.equal(
-    mapDust({ quantity: "0", freeQuantity: "1" }).ok,
-    false,
-    "A dust disposition must never claim zero or negative retained inventory.",
-  )
-  assert.equal(
-    mapDust({
-      reason: "MIN_QUANTITY",
-      minimumQuantity: "0.1",
-      evaluatedQuantity: "0.1",
-    }).ok,
-    false,
-    "MIN_QUANTITY evidence must prove the evaluated candidate is below the exchange minimum.",
-  )
-  assert.equal(
-    mapDust({
-      reason: "MIN_NOTIONAL",
-      minimumQuantity: "0.01",
-      minimumNotional: "5",
-      evaluatedQuantity: "0.009",
-      evaluatedNotional: "0.004",
-    }).ok,
-    false,
-    "MIN_NOTIONAL evidence must first prove the evaluated quantity satisfies minimum quantity.",
-  )
-  assert.equal(
-    mapDust({
-      reason: "MIN_NOTIONAL",
-      minimumQuantity: "0.01",
-      minimumNotional: "5",
-      evaluatedQuantity: "0.04",
-      evaluatedNotional: "5",
-    }).ok,
-    false,
-    "MIN_NOTIONAL evidence must prove the evaluated notional is below the exchange minimum.",
-  )
-  assert.equal(
-    mapDust({
-      reason: "QUANTITY_INCREMENT",
-      quantityStepSize: "0.1",
-      evaluatedQuantity: "0.01",
-    }).ok,
-    false,
-    "QUANTITY_INCREMENT evidence must record a zero rounded candidate.",
-  )
-  assert.equal(
-    mapDust({ evaluatedPrice: "0" }).ok,
-    false,
-    "An optional decision-time evaluated price must remain strictly positive.",
-  )
-  assert.equal(
-    mapDust({ evaluatedNotional: "-0.1" }).ok,
-    false,
-    "An optional decision-time evaluated notional must not be negative.",
-  )
+test("rejects malformed recovery dust evidence at the lifecycle DTO boundary", () => {
+  const invalidCases = [
+    {
+      dust: { quantity: "0" },
+      freeQuantity: "1",
+      message: "A dust disposition must never claim zero or negative retained inventory.",
+    },
+    {
+      dust: {
+        reason: "MIN_QUANTITY",
+        minimumQuantity: "0.1",
+        evaluatedQuantity: "0.1",
+      },
+      message: "MIN_QUANTITY evidence must prove the evaluated candidate is below the exchange minimum.",
+    },
+    {
+      dust: {
+        reason: "MIN_NOTIONAL",
+        minimumQuantity: "0.01",
+        minimumNotional: "5",
+        evaluatedQuantity: "0.009",
+        evaluatedNotional: "0.004",
+      },
+      message: "MIN_NOTIONAL evidence must first prove the evaluated quantity satisfies minimum quantity.",
+    },
+    {
+      dust: {
+        reason: "MIN_NOTIONAL",
+        minimumQuantity: "0.01",
+        minimumNotional: "5",
+        evaluatedQuantity: "0.04",
+        evaluatedNotional: "5",
+      },
+      message: "MIN_NOTIONAL evidence must prove the evaluated notional is below the exchange minimum.",
+    },
+    {
+      dust: {
+        reason: "QUANTITY_INCREMENT",
+        quantityStepSize: "0.1",
+        evaluatedQuantity: "0.01",
+      },
+      message: "QUANTITY_INCREMENT evidence must record a zero rounded candidate.",
+    },
+    {
+      dust: { evaluatedPrice: "0" },
+      message: "An optional decision-time evaluated price must remain strictly positive.",
+    },
+    {
+      dust: { evaluatedNotional: "-0.1" },
+      message: "An optional decision-time evaluated notional must not be negative.",
+    },
+  ]
+
+  for (const invalidCase of invalidCases) {
+    assert.equal(
+      mapRecoveryDustDtoForTest(invalidCase).ok,
+      false,
+      invalidCase.message,
+    )
+  }
 })
 
 test("maps duplicate Fill and recovery-cycle completion DTOs", () => {
