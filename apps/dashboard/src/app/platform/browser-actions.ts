@@ -1,10 +1,19 @@
 export interface BrowserActions {
   copyText(text: string): Promise<void>;
+  createId(): string;
   downloadText(fileName: string, content: string, mimeType?: string): void;
 }
 
 export function createBrowserActions(document: Document): BrowserActions {
   return {
+    createId(): string {
+      const randomUUID = document.defaultView?.crypto.randomUUID;
+      if (!randomUUID) {
+        throw new Error('Secure browser ID generation unavailable.');
+      }
+      return randomUUID.call(document.defaultView?.crypto);
+    },
+
     async copyText(text: string): Promise<void> {
       const clipboard = document.defaultView?.navigator.clipboard;
       if (!clipboard) {
