@@ -15,6 +15,8 @@ import {
   botsReconnectDelayMs,
   botsReconnectStatus,
   parseBotsWebSocketMessage,
+  planBotsCommandAcceptance,
+  planBotsCommandSnapshotUpdate,
 } from './realtime';
 import { describeOperatorRequestError } from '../operator/application/describe-error';
 import { prepareOperatorCommand, type OperatorCommandName } from '../operator/application/prepare-operator-command';
@@ -141,11 +143,15 @@ export class BotsComponent implements OnInit, OnDestroy {
     this.snapshotFreshness.set(transition.state.freshness);
     this.loading.set(false);
     this.errorMessage.set(transition.state.errorMessage);
+    const snapshotPlan = planBotsCommandSnapshotUpdate({
+      pendingSnapshotLabel: this.pendingCommandSnapshotLabel,
+      snapshotUpdated: transition.snapshotUpdated,
+    });
+    this.pendingCommandSnapshotLabel = snapshotPlan.pendingSnapshotLabel;
+    if (snapshotPlan.successMessage !== null) {
+      this.successMessage.set(snapshotPlan.successMessage);
+    }
     if (transition.snapshotUpdated) {
-      if (this.pendingCommandSnapshotLabel) {
-        this.successMessage.set(`${this.pendingCommandSnapshotLabel} state synchronized.`);
-        this.pendingCommandSnapshotLabel = null;
-      }
       this.socketClient?.resetBackoff();
     }
   }
@@ -198,13 +204,14 @@ export class BotsComponent implements OnInit, OnDestroy {
         return;
       }
       this.pendingCommand.set(null);
-      if (this.lastRevision === revisionBeforeCommand) {
-        this.snapshotFreshness.set('stale');
-        this.pendingCommandSnapshotLabel = pending.label;
-        this.successMessage.set(`${pending.label} accepted; waiting for the live snapshot.`);
-      } else {
-        this.successMessage.set(`${pending.label} accepted by Harvester.`);
-      }
+      const acceptancePlan = planBotsCommandAcceptance({
+        commandLabel: pending.label,
+        revisionBeforeCommand,
+        currentRevision: this.lastRevision,
+      });
+      this.snapshotFreshness.set(acceptancePlan.snapshotFreshness);
+      this.pendingCommandSnapshotLabel = acceptancePlan.pendingSnapshotLabel;
+      this.successMessage.set(acceptancePlan.successMessage);
     } catch (error) {
       this.errorMessage.set(describeOperatorRequestError({
         error,
