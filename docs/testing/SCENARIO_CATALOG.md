@@ -191,6 +191,7 @@ The catalog is a navigation and traceability layer. Domain specifications, accep
 - `apps/harvester/src/use-cases/create-market-metadata-cache.test.js`
   - `reuses startup filters without time-based exchange requests until an explicit rejection refresh`
   - `refreshes only the rejected symbol and leaves other startup snapshots untouched`
+  - `coalesces concurrent rejection-triggered refreshes for the same symbol`
   - `retains the last validated snapshot and reports failure when rejection-triggered refresh is unavailable`
   - `rejects a rejection-triggered filter snapshot for a different market`
 - `apps/harvester/src/use-cases/conservative-trading-engine.test.js`
