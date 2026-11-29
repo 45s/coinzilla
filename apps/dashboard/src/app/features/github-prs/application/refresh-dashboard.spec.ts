@@ -75,7 +75,7 @@ describe('GitHub PR dashboard refresh concurrency policy', () => {
   it('shares one in-flight refresh and allows a new refresh after completion', async () => {
     let resolveOpen: ((snapshot: GitHubPullRequestsSnapshot) => void) | undefined;
     const gateway: GitHubPullRequestsGateway = {
-      loadOpenPullRequests: vi.fn(() => new Promise((resolve) => {
+      loadOpenPullRequests: vi.fn(() => new Promise<GitHubPullRequestsSnapshot>((resolve) => {
         resolveOpen = resolve;
       })),
       loadMergedPullRequests: vi.fn().mockResolvedValue({ pullRequests: [] }),
