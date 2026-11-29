@@ -109,6 +109,49 @@ test("refreshes only the rejected symbol and leaves other startup snapshots unto
   assert.equal(refreshCount, 1, "Refreshing one rejected market must not fetch filters for another market.")
 })
 
+test("coalesces concurrent rejection-triggered refreshes for the same symbol", async () => {
+  let resolveFilters
+  let exchangeFilterReads = 0
+  const cache = makeCache({
+    getSymbolFilters: async () => {
+      exchangeFilterReads += 1
+      return new Promise((resolve) => {
+        resolveFilters = resolve
+      })
+    },
+  })
+  const symbol = "DOGEUSDT"
+  const startupMetadata = cache.getCurrentMarketMetadata({ symbol })
+  const firstRefresh = cache.refreshMarketMetadata({
+    symbol,
+    pairConfig: {},
+    metadata: startupMetadata,
+    force: true,
+  })
+  const concurrentRefresh = cache.refreshMarketMetadata({
+    symbol,
+    pairConfig: {},
+    metadata: startupMetadata,
+    force: true,
+  })
+
+  assert.equal(exchangeFilterReads, 1, "Concurrent rejection signals for one symbol must share one broker filter request.")
+  resolveFilters({
+    ok: true,
+    data: makeMetadata({
+      symbol,
+      version: 1,
+    }),
+  })
+  const [firstResult, concurrentResult] = await Promise.all([firstRefresh, concurrentRefresh])
+
+  assert.equal(firstResult.ok, true, "The first rejection-triggered refresh must complete with validated metadata.")
+  assert.equal(concurrentResult.ok, true, "A concurrent rejection signal must receive the shared refresh result.")
+  assert.equal(firstResult.data.version, 1, "The shared refresh must publish the current filter version.")
+  assert.equal(concurrentResult.data.version, 1, "All concurrent callers must observe the same validated filter version.")
+  assert.equal(exchangeFilterReads, 1, "A concurrent refresh must not cause an extra exchange API call.")
+})
+
 test("retains the last validated snapshot and reports failure when rejection-triggered refresh is unavailable", async () => {
   let unavailable = false
   const refreshError = new Error("exchange filters unavailable")
