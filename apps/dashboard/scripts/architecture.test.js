@@ -81,7 +81,9 @@ describe("Dashboard architecture boundaries", () => {
     const coreFileSet = new Set(coreFiles);
     const missingContracts = [];
     for (const filePath of contractFiles) {
-      if (!coreFileSet.has(filePath)) missingContracts.push(filePath);
+      if (!coreFileSet.has(filePath)) {
+        missingContracts.push(filePath);
+      }
     }
 
     assert.ok(coreFiles.length > 0, "The architecture check must discover Dashboard core modules.");
@@ -189,8 +191,8 @@ describe("Dashboard realtime boundaries", () => {
       ["Overview", overviewPage],
       ["Scenario Runner", scenarioRunnerPage],
     ]) {
-      assert.match(source, /createReconnectingWebSocket/, name + " must delegate socket lifecycle to the infrastructure adapter.");
-      assert.doesNotMatch(source, directBrowserEffects, name + " must not own browser socket, timer, clipboard or download effects.");
+      assert.match(source, /createReconnectingWebSocket/, `${name} must delegate socket lifecycle to the infrastructure adapter.`);
+      assert.doesNotMatch(source, directBrowserEffects, `${name} must not own browser socket, timer, clipboard or download effects.`);
     }
     assert.match(scenarioRunnerPage, /createBrowserActions/, "Scenario Runner must delegate clipboard and download behavior to browser actions.");
     assert.doesNotMatch(scenarioRunnerPage, /JSON[.]parse *[(] *String *[(] *message[.]data/, "Scenario Runner transport event parsing must remain in framework-independent core.");
