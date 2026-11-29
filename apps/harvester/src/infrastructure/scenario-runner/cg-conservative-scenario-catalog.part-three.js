@@ -17,7 +17,7 @@ export const CG_CONSERVATIVE_SCENARIO_DETAILS_PART_THREE = [
       "A forced filter refresh is allowed only after a definite broker filter rejection for this market."
     ],
     "initialState": {
-      "marketFilters": "fresh and complete",
+      "marketFilters": "validated startup snapshot, complete and exact market identity",
       "recoveryPosition": "may contain a residual near exchange minimums"
     },
     "inputEvents": [
@@ -66,7 +66,34 @@ export const CG_CONSERVATIVE_SCENARIO_DETAILS_PART_THREE = [
       "RECOVERY_SELL_MARKET_METADATA_FRESHNESS",
       "RECOVERY_SELL_ECONOMICS"
     ],
-    "coverageStatus": "TEST-MAPPED",
+        "relatedExistingTests": [
+      {
+        "path": "src/domain/strategies/conservative/recovery-sell-plan.test.js",
+        "name": "plans a recovery SELL that retains keepQuantity and covers cost plus minProfit",
+        "kind": "normal"
+      },
+      {
+        "path": "src/domain/strategies/conservative/recovery-sell-plan.test.js",
+        "name": "rounds the minimum SELL price up only when the exact fee-adjusted price exceeds a tick",
+        "kind": "normal"
+      },
+      {
+        "path": "src/domain/strategies/conservative/recovery-completion.dust.test.js",
+        "name": "validates exact MIN_NOTIONAL evidence before retaining dust",
+        "kind": "normal"
+      },
+      {
+        "path": "src/domain/strategies/conservative/recovery-completion.dust.test.js",
+        "name": "rejects dust when its claimed MIN_NOTIONAL filter is not limiting",
+        "kind": "failure"
+      },
+      {
+        "path": "src/domain/strategies/conservative/recovery-completion.dust.test.js",
+        "name": "validates quantity-step dust using the rounded-down candidate quantity",
+        "kind": "normal"
+      }
+    ],
+"coverageStatus": "TEST-MAPPED",
     "coverageReason": "Recovery SELL precision and startup-filter reuse tests are linked; all exchange filter combinations remain a broader matrix."
   },
   {
