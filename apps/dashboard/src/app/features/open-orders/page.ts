@@ -10,6 +10,7 @@ import {
 
 import { ExchangesApi } from '../exchanges/api';
 import { buildOpenOrdersViewModel, createOrderDetailsJson, type OpenOrderRow } from './view-model';
+type SideFilter = 'all' | 'BUY' | 'SELL';
 
 @Component({
   selector: 'app-open-orders',
