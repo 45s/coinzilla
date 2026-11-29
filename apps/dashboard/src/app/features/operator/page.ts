@@ -1,8 +1,8 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
 import { OperatorApi, type OperatorCommand } from './api';
+import { describeOperatorRequestError } from './application/describe-error';
 import { createOperatorCommandRequest, prepareOperatorCommand } from './application/prepare-operator-command';
 import { readOperatorMarkets } from './view-model';
 
@@ -59,7 +59,11 @@ export class OperatorComponent {
       this.connected.set(true);
     } catch (error) {
       this.connected.set(false);
-      this.errorMessage.set(this.describeError(error));
+      this.errorMessage.set(describeOperatorRequestError({
+        error,
+        operation: 'request',
+        fallbackMessage: 'Operator request failed.',
+      }));
     } finally {
       this.loading.set(false);
     }
@@ -121,13 +125,4 @@ export class OperatorComponent {
     return value === null ? 'Waiting for Harvester…' : JSON.stringify(value, null, 2) ?? String(value);
   }
 
-  private describeError(error: unknown): string {
-    if (error instanceof HttpErrorResponse) {
-      const message = error.error?.error?.message;
-      if (typeof message === 'string') return message;
-      if (error.status === 0) return 'Cannot reach local Harvester at 127.0.0.1:4201.';
-      return `Harvester request failed (${error.status}).`;
-    }
-    return error instanceof Error ? error.message : 'Operator request failed.';
-  }
 }
