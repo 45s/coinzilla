@@ -2,8 +2,10 @@
 
 - [Dashboard application guide](../README.md)
 - [Bots workspace behavior and operator-control boundaries](../README.md#bots-workspace)
-- [Dashboard feature specifications](features/README.md) — durable AI-readable behavior contracts for Dashboard features
-- [GitHub PR Dashboard specification](features/github-pr-dashboard/SPEC.md) — open PR list, latest head-commit time and local work labels; includes [domain scenarios](features/github-pr-dashboard/DOMAIN_SCENARIOS.md) and [schemas](features/github-pr-dashboard/schemas/)
+- [Dashboard feature specifications](features/README.md) — durable behavior contracts for Dashboard features
+- [Scenario Runner specification](features/scenario-runner/SPEC.md) — generic API-client boundary and DTO responsibilities
+- [Scenario Runner implementation roadmap](features/scenario-runner/RUNNER_ROADMAP.md)
+- [GitHub PR Dashboard specification](features/github-pr-dashboard/SPEC.md) — open PR list, latest head-commit time and local work labels; includes domain scenarios and schemas
 - [Harvester local HTTP and WebSocket API contract](../../harvester/docs/api/trading-history-api.md)
 - [Dashboard roadmap](../ROADMAP.md)
 - [Dashboard agent instructions](../AGENTS.md)

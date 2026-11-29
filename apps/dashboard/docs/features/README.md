@@ -4,12 +4,12 @@ This index lists durable feature behavior contracts owned by the Dashboard appli
 
 ## Architecture rule
 
-Dashboard feature business logic and domain/application modules MUST be framework-independent. DDD/clean architecture is mandatory; UI frameworks are presentation adapters only. See [Dashboard AGENTS.md](../../AGENTS.md) for the enforceable rule.
+Dashboard feature business logic and domain/application modules MUST be framework-independent. DDD/clean architecture is mandatory; UI frameworks are presentation adapters only. See [Dashboard AGENTS.md](../AGENTS.md) for the enforceable rule.
 
 ## Features
 
-- [GitHub PR Dashboard](github-pr-dashboard/SPEC.md) — read-only overview of open `45s/coinzilla` pull requests, current head-commit timestamps and Dashboard-local work labels. [Domain scenarios](github-pr-dashboard/DOMAIN_SCENARIOS.md) and [schemas](github-pr-dashboard/schemas/).
-- [GC Strategy Lab](gc-strategy-lab/SPEC.md) — strategy-neutral production-flow Scenario Runner, beginning with Recovery Seller; includes original-version replay, temporary validated Playground overrides and AI-agent JSON debug packages. [RS explorer design](gc-strategy-lab/RS_REGISTRY_EXPLORER.md). [Domain scenarios](gc-strategy-lab/DOMAIN_SCENARIOS.md).
+- [Scenario Runner](scenario-runner/SPEC.md) — generic Harvester API client for scenario DTO discovery, schema-driven input, run submission and evidence presentation. See its [implementation roadmap](scenario-runner/RUNNER_ROADMAP.md).
+- [GitHub PR Dashboard](github-pr-dashboard/SPEC.md) — read-only overview of open coinzilla pull requests, current head-commit timestamps and Dashboard-local work labels. Includes domain scenarios and schemas.
 
 ## Creating a feature specification
 

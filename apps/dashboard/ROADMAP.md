@@ -4,57 +4,28 @@
 **Last reviewed:** 2026-11-29
 **Tracking:** [Issue #1623](https://github.com/45s/coinzilla/issues/1623)
 
-## Active dashboard priorities
+## Active priorities
 
-- **Live Harvester API connectivity:** [#1953](https://github.com/45s/coinzilla/issues/1953) / [PR #1961](https://github.com/45s/coinzilla/pull/1961) addresses dynamic local Dashboard origins and keeps runtime/operator/market/provider snapshots live when relational history persistence is unavailable. Persisted-history pages remain explicitly unavailable (HTTP 503) until the database is healthy; the database root cause remains in [#1854](https://github.com/45s/coinzilla/issues/1854).
-- **Scenario Runner:** Dashboard is a generic API client. Harvester owns strategy catalogues, scenario schemas, executable readiness, simulation adapters and run evidence. Dashboard renders the live catalogue, submits inputs through the API and presents returned results; do not add strategy IDs, strategy-specific graphs, source-file parsing or trading rules to the frontend.
+- **Live Harvester API connectivity:** [#1953](https://github.com/45s/coinzilla/issues/1953) / [PR #1961](https://github.com/45s/coinzilla/pull/1961) keeps runtime/operator/market/provider snapshots live when relational history persistence is unavailable. Persisted-history pages remain explicitly unavailable (HTTP 503) until the database is healthy; the database root cause remains in [#1854](https://github.com/45s/coinzilla/issues/1854).
+- **Dashboard Scenario Runner (DSR):** a generic API client. Harvester owns registrations, scenario DTOs, schemas, readiness, simulation, assertions and run evidence. Dashboard consumes the flat catalogue, validates and submits schema-constrained inputs, and renders generic run results. No strategy identifiers/names, strategy-specific UI, domain rules, graphs or trading projections belong in Dashboard. See the [DSR specification](./docs/features/scenario-runner/SPEC.md) and [roadmap](./docs/features/scenario-runner/RUNNER_ROADMAP.md).
 - Keep backend/API integration authoritative. Do not add UI-only pause state or call exchange APIs from the browser.
-
-## Scenario graph visualization — 2026-11-28
-
-Issue [#1992](https://github.com/45s/coinzilla/issues/1992) introduced the framework-independent graph model and native SVG rendering. PR [#1996](https://github.com/45s/coinzilla/pull/1996) keeps the graph representation and replaces its editor UI with a read-only graph generated from the currently selected scenario's reviewed guide. Ordered guide steps are connected; no unsupported branch topology or execution progress is invented. The actual run trace remains separate evidence.
 
 ## Recently completed
 
-- **Live Overview workspace:** [#1945](https://github.com/45s/coinzilla/issues/1945) completed in [PR #1947](https://github.com/45s/coinzilla/pull/1947). Overview now shows read-only Harvester API health plus authoritative runtime, configured-market and Portfolio snapshots. Total account valuation and historical equity performance remain unavailable because the current read model does not expose them.
+- **Live Overview workspace:** [#1945](https://github.com/45s/coinzilla/issues/1945) completed in [PR #1947](https://github.com/45s/coinzilla/pull/1947). Overview shows read-only Harvester API health plus authoritative runtime, configured-market and Portfolio snapshots. Total account valuation and historical equity performance remain unavailable because the current read model does not expose them.
+- **Scenario Runner foundation and evidence inspection:** [#1836](https://github.com/45s/coinzilla/issues/1836), [PR #1837](https://github.com/45s/coinzilla/pull/1837), [PR #1983](https://github.com/45s/coinzilla/pull/1983). DSR provides schema-driven scenario selection, isolated API execution controls, run history, trace/assertion inspection and complete raw DTO export. All execution and domain semantics remain backend-owned.
+- **Compact workspace and navigation:** [PR #2002](https://github.com/45s/coinzilla/pull/2002) refined the DSR layout; [PR #2006](https://github.com/45s/coinzilla/pull/2006) moved primary navigation into the horizontal top bar.
+- **GitHub PR dashboard:** [#2010](https://github.com/45s/coinzilla/issues/2010) tracks the compact workspace; [PR #2016](https://github.com/45s/coinzilla/pull/2016) delivered full-width panels, theme-safe labels and refined controls. GitHub remains read-only and custom labels remain local.
 
 ## Deferred / not currently tracked
 
-- **Operator-console/full-record inspection:** Dashboard foundation issue [#1623](https://github.com/45s/coinzilla/issues/1623) is closed by [PR #1627](https://github.com/45s/coinzilla/pull/1627) and does not track a persisted Orders/Fills/Commissions inspection feature. No matching open Dashboard issue was found. Do not present this as active work until it has a dedicated issue; when scoped, render persisted fields from the authoritative backend/API rather than demo-only view models.
+- **Operator-console/full-record inspection:** Dashboard foundation issue [#1623](https://github.com/45s/coinzilla/issues/1623) does not track a persisted Orders/Fills/Commissions inspection feature. Do not present this as active work until it has a dedicated issue; when scoped, render persisted fields from the authoritative backend/API rather than demo-only view models.
 
 ## Canonical sources
 
 - Dashboard behavior and setup: [README](./README.md)
-- **Scenario Runner implementation progress:** PR #1887 adds under-target FILLED SELL reconciliation, STOP-persistence failure handling, and BUY-only STOP admission coverage. The full production RS adapter and trusted OS-level sandbox launcher remain incomplete; execution stays fail-closed.
-- Feature-specific Scenario Runner implementation and decisions: [Scenario Runner roadmap](./docs/features/gc-strategy-lab/RUNNER_ROADMAP.md)
+- DSR behavior and API boundary: [Scenario Runner specification](./docs/features/scenario-runner/SPEC.md)
+- DSR implementation progress: [Scenario Runner roadmap](./docs/features/scenario-runner/RUNNER_ROADMAP.md)
 - Current task state: linked GitHub issues and PRs
 
-Detailed prior roadmap, including completed design decisions and historical runner notes, is preserved in [ROADMAP_HISTORY_2026-11-26.md](../../docs/archive/roadmap-history-2026-11-26.md#dashboard-roadmap).
-
-## Scenario Runner run-detail presentation — 2026-11-28
-
-The Dashboard Scenario Runner now has an evidence-linked visual run story in PR [#1983](https://github.com/45s/coinzilla/pull/1983), tracked by [issue #1982](https://github.com/45s/coinzilla/issues/1982). The implementation extends the existing framework-independent Scenario Runner application and Angular presentation rather than adding a second runner.
-
-The view keeps execution, assertions, trading lifecycle, accounting/cycle, safety and provenance separate. It exposes individual assertion expected/actual values, source-linked order/decision/cycle evidence, multiple order lifecycles and repeated cycle states. It provides a selectable ordered trace, explicit source-declared branches, per-step source evidence, a recursive JSON tree, search, copy and export. The supplied RS partial-CANCELED fixture is a regression test; the view must not imply a completed cycle, blocked SELL admission, real exchange execution or verified provenance.
-
-PR #1983 was merged into develop (merge commit `719260822dbde2a3be88fc7a264ad945c6b0fba7`). See the feature [Scenario Runner roadmap](./docs/features/gc-strategy-lab/RUNNER_ROADMAP.md) for implementation decisions and exact-head verification evidence.
-
-## Scenario Runner pre-run intent diagrams — 2026-11-28
-
-Issue [#1984](https://github.com/45s/coinzilla/issues/1984) / PR [#1988](https://github.com/45s/coinzilla/pull/1988) adds a source-reviewed explanation for every currently published RS runtime scenario and the preliminary RS-004-011 candidate. The selected scenario now shows its purpose, seeded starting state, deliberate condition/failure, expected flow, expected outcome and limitations before the user runs it. Unknown scenarios remain explicitly unmapped. These intent diagrams are separate from the post-run evidence-linked Run Story and do not change Harvester execution behavior.
-
-## Scenario Runner compact workspace — 2026-11-28
-
-Issue [#2001](https://github.com/45s/coinzilla/issues/2001) / PR [#2002](https://github.com/45s/coinzilla/pull/2002) refines the Scenario Runner presentation after the vertical graph readability work. The page-level title and subtitle are removed because the topbar breadcrumb already identifies the active page. Scenario Runner uses the full Dashboard content width, a compact two-column guide layout on desktop, and smaller graph typography/node geometry. Readiness, source mapping, execution status, intent-vs-evidence labeling, limitations and actual run evidence remain visible. Narrow viewports fall back to a single column. This is a presentation-only change; no execution or trading behavior changes.
-
-## Dashboard horizontal navigation and Scenario Runner workspace — 2026-11-28
-
-Issue [#2005](https://github.com/45s/coinzilla/issues/2005) / PR [#2006](https://github.com/45s/coinzilla/pull/2006) moves the primary workspace navigation into a horizontal top bar while preserving the breadcrumb and existing section/secondary tabs. The fixed sidebar is removed so all pages reclaim its width. Scenario Runner uses a compact Strategy selector, a flexible Scenario selector, and an inline GitHub snapshot revision row. Redundant availability/readiness UI is removed without hiding source mapping, execution status, scenario-specific limitations or actual run evidence. The SVG graph contributes its full calculated height to the document; long scenarios use normal page scrolling rather than a nested graph scrollbar.
-
-## Recovery Seller scenario readability — 2026-11-28
-
-Issue [#1836](https://github.com/45s/coinzilla/issues/1836) / PR [#2009](https://github.com/45s/coinzilla/pull/2009) replaces technical catalogue labels in the Scenario Runner selector with concise business titles. Stable scenario IDs remain visible separately for test/issue traceability. Every currently published RS scenario has a source-reviewed title; unknown scenarios keep their original catalogue name and receive no invented guide. The selected guide continues to distinguish the documented scenario intent from actual run evidence and preserves simulation-only/readiness limitations. No Harvester trading behavior or scenario execution contract changes.
-
-## GitHub PR dashboard layout refinement — 2026-11-28
-
-Issue [#2010](https://github.com/45s/coinzilla/issues/2010) tracks the compact workspace: heading and metadata removed, active PR list prioritized, muted merged history, and a full-height labels panel with refresh anchored bottom-right. PR number links out; title/branch copy text. GitHub remains read-only and custom labels remain local. Follow-up visual refinements are tracked in [PR #2016](https://github.com/45s/coinzilla/pull/2016): full-width panels, left-aligned primary navigation, redundant copy removal, theme-safe label swatches, and polished Labels/Reset controls.
+Detailed prior roadmap history is preserved in [ROADMAP_HISTORY_2026-11-26.md](../../docs/archive/roadmap-history-2026-11-26.md#dashboard-roadmap).

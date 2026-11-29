@@ -48,9 +48,14 @@ Before dashboard changes, read this roadmap, root [AGENTS.md](../../AGENTS.md), 
 - **Framework swap invariant:** replacing Angular with React, Vue, another UI framework or non-framework UI must require replacing/reworking presentation and framework adapters only. It MUST NOT require changing business/domain/application logic, scenario contracts, core tests or business behavior. Record and resolve any blocker to this invariant before implementation.
 - Explicitly review dependency direction and framework leakage, and test core independently. Enforce the boundary with architecture tests/static checks where practical.
 
-## Scenario Runner approved trading-service refactoring
+## Scenario Runner DTO boundary — mandatory
 
-For Strategy Scenario Runner implementation, trading logic and trading services may be refactored on its task branch as required to faithfully reuse the production flow. Preserve trading behavior and safety invariants; add regression tests, document changed paths, and verify all affected consumers. This does not authorize real trading actions.
+- The Dashboard Scenario Runner (DSR) is a generic client of Harvester's versioned Scenario Runner API. Harvester owns registrations, scenario definitions, business metadata, input schemas, execution readiness, simulation workers, assertions, trace semantics and run evidence.
+- Dashboard may model and render only the published transport DTO contract. It must not contain strategy names/IDs, strategy-specific selectors, scenario definitions, domain classifications, trading-field projections, business rules, strategy-specific graphs, source-file parsing or strategy-specific tests/fixtures.
+- The current HTTP contract calls its opaque routing token strategyId. Translate that field to an opaque registrationId only inside the HTTP adapter; application/domain/presentation code must not read, display, branch on or interpret it.
+- Present a flat scenario catalogue from backend DTOs. Use the supplied input schema and executable readiness; submit the selected DTO through the API. Treat unknown metadata and result fields as data and preserve them in raw JSON inspection.
+- Run presentation is generic: status, backend-provided assertions, trace entries, diagnostics and complete source payload. Do not infer trading lifecycle, accounting, safety or strategy decisions from arbitrary result fields.
+- Do not add GitHub as a second scenario source. The API is authoritative for discovery and execution.
 
 ## Repository workflow
 
