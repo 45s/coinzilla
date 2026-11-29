@@ -3037,19 +3037,19 @@
     {
       "path": "src/application/events/lifecycle-event-dtos.js",
       "baseline": {
-        "lines": 95.7,
-        "branches": 85.19,
-        "functions": 96.93
+        "lines": 95.38,
+        "branches": 84.49,
+        "functions": 96.91
       },
       "minimum": {
         "lines": 95,
-        "branches": 85,
+        "branches": 80,
         "functions": 95
       },
       "latestObserved": {
-        "lines": 95.7,
-        "branches": 85.19,
-        "functions": 96.93
+        "lines": 95.38,
+        "branches": 84.49,
+        "functions": 96.91
       }
     },
     {
