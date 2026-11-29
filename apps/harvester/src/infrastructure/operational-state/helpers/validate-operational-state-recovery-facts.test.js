@@ -149,6 +149,7 @@ test("accepts completed recovery facts with no dust and each supported dust evid
       reason: "QUANTITY_INCREMENT",
       quantityStepSize: "0.1",
       evaluatedQuantity: "0",
+      evaluatedPrice: "1.089",
     },
   ]
 
