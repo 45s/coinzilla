@@ -42,6 +42,10 @@ test("CON-FILTER-002 executes the production Conservative strategy and metadata 
     "The execution trace must prove that the same production Conservative strategy function was invoked.")
   assert.ok(result.trace.some((step) => step.source === "createMarketMetadataCache"),
     "The execution trace must prove that the same production metadata-cache function was invoked.")
+  assert.ok(result.trace.some((step) => step.source === "classifySubmissionFailure"),
+    "The execution trace must prove that broker rejection classification uses the production trading policy.")
+  assert.ok(result.trace.some((step) => step.source === "refreshFiltersAfterDefiniteBrokerRejection"),
+    "The execution trace must prove that the production trading rejection handler triggered the refresh.")
   assert.ok(result.trace.some((step) => step.kind === "assertion"),
     "The run must expose independently evaluated assertions, not only a narrated trace.")
 })
