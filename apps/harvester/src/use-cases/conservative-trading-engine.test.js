@@ -10509,7 +10509,10 @@ test("does not refresh exchange filters for post-only rejection or an ambiguous 
     placeOrderFailureError: ambiguousError,
     getSymbolFilters: async () => {
       ambiguousFilterReads += 1
-      return { ok: true, data: marketMetadata }
+      return {
+        ok: true,
+        data: marketMetadata,
+      }
     },
   })
   await ambiguousHarness.engine.processMarketPrice({
