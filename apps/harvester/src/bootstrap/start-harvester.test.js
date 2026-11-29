@@ -9,6 +9,7 @@ import { resolveBinanceProviderIdentity } from "../domain/provider-identity.js"
 import { createHarvesterPortfolioContext, createHarvesterStartupContext } from "./start-harvester.js"
 import { recordSafetyBlockerRaised, recordSafetyBlockerResolved } from "../use-cases/record-safety-control-facts.js"
 import { authenticateLocalOperator } from "../infrastructure/security/local-operator-identity.js"
+import { projectHarvesterOperationalState } from "../infrastructure/operational-state/project-harvester.js"
 
 const { Balance, CanonicalOrder, Fill, Money, Quantity, TradingRules, multiplyDecimal, waitForTestSignal, appConfig, createMarketMetadata, createOpenOrderSnapshot, createBinanceCapabilities, createBroker, createRecoverySellerStopWorkflow, recordConfigurationBaseline, recordProcessStarted, recordProcessStopped, makeVolatilityReadyBroker, createTwoMarketStartupConfig, binanceEnv, startHarvesterForTest, createFill } = shared
 const { mkdtemp, rm, os, path, createFileOperationalStateStore } = shared
@@ -2890,6 +2891,14 @@ async function createRsExecutionFillFixture({ store }) {
     ownership: order.ownership,
   })
   assert.equal(submissionIntent.ok, true,(submissionIntent.errors?.[0]?.message ?? "RS production-composition fixture: submissionIntent.ok must satisfy the expected durable-fill and ownership invariant."))
+  const submissionOutcome = await startup.onOperationalStateSubmissionOutcome({
+    order: order.acknowledgedOrder,
+    outcome: "ACKNOWLEDGED",
+    purpose: "RECOVERY_BUY",
+    ownership: order.ownership,
+  })
+  assert.equal(submissionOutcome.ok, true, submissionOutcome.errors?.[0]?.message ?? "RS broker acknowledgement must be durably recorded before its execution fill.")
+
   const callbacks = context.recoverySellerWorkflow.getExecutionCallbacks()
   callbacks.onPendingOrder({
     order: order.pendingOrder,
@@ -3024,6 +3033,28 @@ test("persists RS BUY fills through production bootstrap and restores exact fact
       fact: fillFacts[0],
       ...fixture,
     })
+
+    const projected = projectHarvesterOperationalState({
+      records: readback.data.records,
+    })
+    assert.equal(projected.ok, true, projected.errors?.[0]?.message ?? "Restarted durable facts must produce a valid Recovery Seller candidate projection.")
+    const projectedCycle = projected.data.recoverySellerLifecycle.appliedFillsByCycle.find(({ cycleId }) =>
+      cycleId === fixture.ownership.cycleId
+    )
+    assert.ok(projectedCycle, "Restarted durable facts must restore the RS cycle that owns the BUY fill.")
+    assert.equal(projectedCycle.fills.length, 1, "Restarted durable facts must restore exactly one RS BUY fill.")
+    assert.equal(projectedCycle.fills[0].fillId, fixture.fill.id, "Restarted durable facts must restore the exact canonical fill identity.")
+    assert.equal(projectedCycle.fills[0].strategyId, StrategyId.RECOVERY_SELLER, "Restarted durable facts must preserve RS strategy ownership.")
+    assert.equal(projectedCycle.fills[0].positionId, fixture.ownership.positionId, "Restarted durable facts must preserve RS Position ownership.")
+    assert.equal(projectedCycle.fills[0].cycleId, fixture.ownership.cycleId, "Restarted durable facts must preserve RS cycle ownership.")
+    assert.equal(projectedCycle.fills[0].purpose, "RECOVERY_BUY", "Restarted durable facts must preserve the BUY purpose.")
+    assert.equal(projectedCycle.fills[0].quantity, "7000", "Restarted durable facts must preserve the gross executed quantity.")
+    assert.deepEqual(projectedCycle.fills[0].commissions, [{
+      amount: "7",
+      assetId: fixture.market.baseAsset.id,
+      assetCode: "LINEA",
+      quoteValue: null,
+    }], "Restarted durable facts must preserve the exact LINEA commission.")
   } finally {
     await rm(directory, {
       recursive: true,
