@@ -1,10 +1,10 @@
 export const CG_CONSERVATIVE_SCENARIO_DETAILS_PART_THREE = [
   {
     "id": "CON-FILTER-001",
-    "title": "Recovery SELL planning uses fresh filters and exact exchange precision boundaries",
+    "title": "Recovery SELL planning enforces exact exchange precision with validated filters",
     "category": "precision-exchange-filters",
     "priority": "P1",
-    "description": "Cover tick/step precision, minimum quantity/notional, maximum quantity/notional, filter freshness, and rejection of non-executable residuals.",
+    "description": "Cover tick/step precision, minimum quantity/notional, maximum quantity/notional, and rejection of non-executable residuals using the validated market-filter snapshot.",
     "tags": [
       "precision",
       "filters",
@@ -14,7 +14,7 @@ export const CG_CONSERVATIVE_SCENARIO_DETAILS_PART_THREE = [
     ],
     "preconditions": [
       "The latest exchange filters belong to the exact market being evaluated.",
-      "Filter metadata is refreshed within the active freshness window."
+      "A forced filter refresh is allowed only after a definite broker filter rejection for this market."
     ],
     "initialState": {
       "marketFilters": "fresh and complete",
@@ -22,7 +22,7 @@ export const CG_CONSERVATIVE_SCENARIO_DETAILS_PART_THREE = [
     },
     "inputEvents": [
       {
-        "type": "REFRESH_MARKET_FILTERS",
+        "type": "LOAD_STARTUP_MARKET_FILTERS",
         "sequence": 1
       },
       {
@@ -39,7 +39,7 @@ export const CG_CONSERVATIVE_SCENARIO_DETAILS_PART_THREE = [
       "price": "rounded up to valid tick size",
       "residual": "not submitted when minimum quantity or notional is not met",
       "maximumFilters": "MAX_QUANTITY and MAX_NOTIONAL cap each order and leave remaining inventory for later sell-through",
-      "refreshPolicy": "refreshes stale/missing filters before recovery evaluation, skips refresh while a recovery SELL is active, and forces a fresh preflight before trailing BUY replacement"
+      "refreshPolicy": "reuses validated startup filters for normal evaluation; refreshes only after a definite broker filter rejection"
     },
     "expectedOrders": [
       {
@@ -54,7 +54,7 @@ export const CG_CONSERVATIVE_SCENARIO_DETAILS_PART_THREE = [
     },
     "invariants": [
       "Decimal quantities and prices are not converted through binary floating point.",
-      "Recovery SELL filters are checked against current market metadata.",
+      "Recovery SELL filters are checked against the validated cached market metadata; only a definite broker filter rejection triggers a refresh.",
       "An untradeable residual is retained rather than rounded into an invalid order.",
       "A quantity or notional maximum does not silently discard the remaining sellable inventory."
     ],
@@ -67,7 +67,7 @@ export const CG_CONSERVATIVE_SCENARIO_DETAILS_PART_THREE = [
       "RECOVERY_SELL_ECONOMICS"
     ],
     "coverageStatus": "TEST-MAPPED",
-    "coverageReason": "Recovery SELL precision and fresh-filter tests are linked; all exchange filter combinations remain a broader matrix."
+    "coverageReason": "Recovery SELL precision and startup-filter reuse tests are linked; all exchange filter combinations remain a broader matrix."
   },
   {
     "id": "CON-MARKET-001",
@@ -452,6 +452,149 @@ export const CG_CONSERVATIVE_SCENARIO_DETAILS_PART_THREE = [
         "kind": "normal"
       }
     ]
+  }
+,
+  {
+    "id": "CON-FILTER-002",
+    "title": "Startup exchange filters refresh only after a definite broker filter rejection",
+    "category": "precision-exchange-filters",
+    "priority": "P1",
+    "description": "Prove that validated startup filters are reused for normal Conservative trading and a definite broker filter rejection is the only runtime trigger for a symbol-scoped refresh.",
+    "tags": [
+      "filters",
+      "startup-cache",
+      "broker-rejection",
+      "recovery-sell",
+      "api-usage"
+    ],
+    "preconditions": [
+      "Bootstrap has fetched and validated exchange filters for each enabled market.",
+      "The process-local cache contains the startup market identity and supported static trading rules.",
+      "A definite Binance filter rejection is normalized as DEFINITE_EXCHANGE_FILTER_REJECTED; ambiguous submission outcomes remain UNKNOWN."
+    ],
+    "initialState": {
+      "marketFilters": "validated startup snapshot cached for the process lifetime",
+      "recoveryPosition": "active and may have an acknowledged recovery SELL",
+      "brokerFilterRequests": "startup requests completed; no runtime refresh requested"
+    },
+    "inputEvents": [
+      {
+        "type": "RECOVERY_SELL_EVALUATION_AFTER_LONG_DELAY",
+        "sequence": 1
+      },
+      {
+        "type": "TRAILING_BUY_REPLACEMENT_EVALUATION",
+        "sequence": 2
+      },
+      {
+        "type": "BROKER_DEFINITE_FILTER_REJECTION",
+        "sequence": 3
+      },
+      {
+        "type": "REFRESH_REJECTED_SYMBOL_FILTERS",
+        "sequence": 4
+      },
+      {
+        "type": "REEVALUATE_WITH_REFRESHED_FILTERS",
+        "sequence": 5
+      },
+      {
+        "type": "FILTER_REFRESH_FAILURE",
+        "sequence": 6
+      }
+    ],
+    "expectedState": {
+      "normalEvaluation": "uses the startup snapshot regardless of elapsed time and does not call getSymbolFilters",
+      "rejection": "removes the definitely rejected PENDING order and triggers one forced refresh for that symbol",
+      "refreshSuccess": "validates exact market identity and replaces the cached snapshot for the next eligible evaluation",
+      "refreshFailure": "preserves the typed error and cause, pauses only the affected market, and blocks further submission",
+      "ambiguousOutcome": "retains the existing UNKNOWN reconciliation path without refreshing filters"
+    },
+    "expectedOrders": [
+      {
+        "side": "SELL",
+        "purpose": "RECOVERY_SELL",
+        "condition": "planned from the cached or rejection-refreshed validated filters"
+      }
+    ],
+    "expectedSideEffects": {
+      "filterRequestOnNormalEvaluation": false,
+      "filterRequestOnTrailingBuyReplacement": false,
+      "filterRequestOnDefiniteFilterRejection": "one request for the rejected symbol",
+      "blindRetryOfRejectedOrder": false,
+      "submissionAfterFailedRefresh": false
+    },
+    "invariants": [
+      "Elapsed time alone never expires or refreshes the process-local exchange-filter snapshot.",
+      "A definite broker filter rejection is the only runtime trigger for a forced filter request.",
+      "A successful refresh replaces only the rejected symbol's cached metadata.",
+      "The rejected clientOrderId is never blindly resubmitted.",
+      "A failed or mismatched refresh pauses the affected market before another order can be submitted.",
+      "Unknown submission outcomes and transport failures do not trigger filter refresh."
+    ],
+    "relatedRequirements": [
+      "CON-SPEC-4.5",
+      "CON-SPEC-4.8"
+    ],
+    "relatedCriticalBehaviors": [
+      "RECOVERY_SELL_MARKET_METADATA_FRESHNESS",
+      "STRATEGY_BUY_SELL_SAFETY_GATES"
+    ],
+    "relatedSourceFiles": [
+      "src/use-cases/create-market-metadata-cache.js",
+      "src/use-cases/conservative-trading-engine.js",
+      "src/use-cases/create-latest-transition-evaluator.js",
+      "docs/exchange-trading-constraints.md"
+    ],
+    "relatedExistingTests": [
+      {
+        "path": "src/use-cases/create-market-metadata-cache.test.js",
+        "name": "reuses startup filters without time-based exchange requests until an explicit rejection refresh",
+        "kind": "normal"
+      },
+      {
+        "path": "src/use-cases/create-market-metadata-cache.test.js",
+        "name": "refreshes only the rejected symbol and leaves other startup snapshots untouched",
+        "kind": "normal"
+      },
+      {
+        "path": "src/use-cases/create-market-metadata-cache.test.js",
+        "name": "retains the last validated snapshot and reports failure when rejection-triggered refresh is unavailable",
+        "kind": "failure"
+      },
+      {
+        "path": "src/use-cases/create-market-metadata-cache.test.js",
+        "name": "rejects a rejection-triggered filter snapshot for a different market",
+        "kind": "failure"
+      },
+      {
+        "path": "src/use-cases/conservative-trading-engine.test.js",
+        "name": "reuses startup exchange filters for recovery SELL evaluations regardless of elapsed time",
+        "kind": "normal"
+      },
+      {
+        "path": "src/use-cases/conservative-trading-engine.test.js",
+        "name": "does not fetch exchange filters before a trailing BUY replacement",
+        "kind": "normal"
+      },
+      {
+        "path": "src/use-cases/conservative-trading-engine.test.js",
+        "name": "definite Binance filter rejection refreshes filters once and removes PENDING without marking UNKNOWN",
+        "kind": "normal"
+      },
+      {
+        "path": "src/use-cases/conservative-trading-engine.test.js",
+        "name": "pauses the market when filters cannot be refreshed after a definite broker filter rejection",
+        "kind": "failure"
+      },
+      {
+        "path": "src/use-cases/create-latest-transition-evaluator.test.js",
+        "name": "does not refresh exchange filters before Conservative strategy evaluation",
+        "kind": "normal"
+      }
+    ],
+    "coverageStatus": "TEST-MAPPED",
+    "coverageReason": "Deterministic cache and engine regressions map startup reuse, symbol-scoped rejection refresh, failure pause, market-identity validation, and no-preflight-request behavior; exact-head CI is pending."
   }
 ]
 
