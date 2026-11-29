@@ -99,6 +99,8 @@ The architecture guard scans feature files in domain/, application/, and core/ f
 - Exchanges account filtering, balance/order mapping, and Open Orders grouping/filtering are pure feature view models with direct unit tests; exchange account DTO contracts are separate from the Angular WebSocket adapter, and browser storage is isolated in a platform adapter.
 - Trading History DTOs live in framework-independent contracts, while resource-specific filter mapping, event parsing, and record/detail projections live in pure modules. WebSocket reconnection and metadata refresh debouncing are platform adapters.
 - Scenario Runner replay eligibility, raw evidence search, and transport-event parsing are pure core policies with direct unit tests. WebSocket reconnection and clipboard/download behavior are delegated to tested platform adapters.
+- GitHub PR dashboard refresh coordination (open/merged requests and partial merged-history failure) and GitHub API error/rate-limit mapping are framework-independent application use cases with fake-gateway tests; snapshot DTOs live in feature contracts.
+- GitHub PRs and the Scenario Runner JSON tree delegate clipboard effects to browser-actions; GitHub PR labels use the shared browser-storage adapter, and relative-time refresh uses the platform interval-timer adapter.
 
 ## Migration rule
 
