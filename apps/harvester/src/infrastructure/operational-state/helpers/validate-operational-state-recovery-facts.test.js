@@ -152,6 +152,11 @@ test("accepts completed recovery facts with no dust and each supported dust evid
       evaluatedPrice: "1.089",
       evaluatedNotional: "0.005445",
     },
+    {
+      reason: "QUANTITY_INCREMENT",
+      quantityStepSize: "0.2",
+      evaluatedQuantity: "0.1",
+    },
   ]
 
   for (const evidence of dustCases) {
