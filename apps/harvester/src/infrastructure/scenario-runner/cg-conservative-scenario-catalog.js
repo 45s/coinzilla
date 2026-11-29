@@ -3,7 +3,13 @@ import { CG_CONSERVATIVE_SCENARIO_DETAILS_PART_TWO } from "./cg-conservative-sce
 import { CG_CONSERVATIVE_SCENARIO_DETAILS_PART_THREE } from "./cg-conservative-scenario-catalog.part-three.js"
 import { CG_CONSERVATIVE_SCENARIO_DETAILS_PART_FOUR } from "./cg-conservative-scenario-catalog.part-four.js"
 
-const EXECUTION_BLOCK_REASON = "The Conservative domain inventory is inspection-only. No isolated CG production-flow worker or executable input schema is registered."
+const EXECUTION_BLOCK_REASON = "No scenario-specific Conservative production-flow adapter and executable input schema are registered."
+const FILTER_SCENARIO_INPUT_SCHEMA = Object.freeze({
+  type: "object",
+  required: [],
+  additionalProperties: false,
+  properties: Object.freeze({}),
+})
 
 function deepFreeze(value) {
   if (!value || typeof value !== "object" || Object.isFrozen(value)) {
@@ -52,9 +58,15 @@ export function getCgConservativeScenarioRegistration() {
     name: details.title,
     layer: "DOMAIN",
     status: details.coverageStatus,
-    executionStatus: "BLOCKED",
-    executable: false,
-    readinessReasons: [EXECUTION_BLOCK_REASON],
+    executionStatus: details.id === "CON-FILTER-002" ? "EXECUTABLE" : "BLOCKED",
+    executable: details.id === "CON-FILTER-002",
+    ...(details.id === "CON-FILTER-002" ? {
+      inputSchema: FILTER_SCENARIO_INPUT_SCHEMA,
+      input: Object.freeze({}),
+      readinessReasons: [],
+    } : {
+      readinessReasons: [EXECUTION_BLOCK_REASON],
+    }),
     details,
   }))
   return deepFreeze({

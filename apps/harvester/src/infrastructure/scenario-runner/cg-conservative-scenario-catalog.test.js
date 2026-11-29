@@ -49,12 +49,22 @@ test("publishes every existing Conservative domain scenario under the CG-conserv
       `Conservative scenario ${sourceScenario.id} must keep its source registry title.`)
     assert.equal(publicScenario.status, sourceScenario.coverageStatus,
       `Conservative scenario ${sourceScenario.id} must retain its real domain coverage status.`)
-    assert.equal(publicScenario.executable, false,
-      `Conservative scenario ${sourceScenario.id} must remain non-executable until a production-flow simulation adapter exists.`)
-    assert.equal(publicScenario.executionStatus, "BLOCKED",
-      `Conservative scenario ${sourceScenario.id} must not confuse a mapped test with an isolated Dashboard run.`)
-    assert.ok(publicScenario.readinessReasons.length > 0,
-      `Conservative scenario ${sourceScenario.id} must explain why Dashboard execution is unavailable.`)
+    const executable = sourceScenario.id === "CON-FILTER-002"
+    assert.equal(publicScenario.executable, executable,
+      `Conservative scenario ${sourceScenario.id} must be executable only when its own production-flow adapter exists.`)
+    assert.equal(publicScenario.executionStatus, executable ? "EXECUTABLE" : "BLOCKED",
+      `Conservative scenario ${sourceScenario.id} must expose readiness from its registered production-flow adapter.`)
+    if (executable) {
+      assert.ok(publicScenario.inputSchema,
+        "The filter lifecycle scenario must publish the exact input schema used by the Runner.")
+      assert.deepEqual(publicScenario.input, {},
+        "The filter lifecycle scenario must provide deterministic defaults for its fixed simulation fixture.")
+      assert.deepEqual(publicScenario.readinessReasons, [],
+        "A registered executable scenario must not retain stale inspection-only readiness reasons.")
+    } else {
+      assert.ok(publicScenario.readinessReasons.length > 0,
+        `Conservative scenario ${sourceScenario.id} must explain why Dashboard execution is unavailable.`)
+    }
 
     const expectedDetails = Object.fromEntries(INSPECTED_SCENARIO_FIELDS
       .filter((field) => Object.hasOwn(sourceScenario, field))
