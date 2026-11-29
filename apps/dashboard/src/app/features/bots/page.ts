@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
@@ -13,6 +12,7 @@ import {
   type BotsRuntimeStatus,
 } from './view-model';
 import { applyBotsWebSocketMessage, parseBotsWebSocketMessage } from './realtime';
+import { describeOperatorRequestError } from '../operator/application/describe-error';
 import { createOperatorCommandRequest, prepareOperatorCommand } from '../operator/application/prepare-operator-command';
 
 interface PendingCommand {
@@ -200,7 +200,11 @@ export class BotsComponent implements OnInit, OnDestroy {
         this.successMessage.set(`${pending.label} accepted by Harvester.`);
       }
     } catch (error) {
-      this.errorMessage.set(this.describeError(error));
+      this.errorMessage.set(describeOperatorRequestError({
+        error,
+        operation: 'command',
+        fallbackMessage: 'Bots workspace command failed.',
+      }));
     } finally {
       this.commandRunning.set(false);
     }
@@ -214,13 +218,4 @@ export class BotsComponent implements OnInit, OnDestroy {
     return timestamp === null ? 'No authoritative snapshot yet' : new Date(timestamp).toLocaleString();
   }
 
-  private describeError(error: unknown): string {
-    if (error instanceof HttpErrorResponse) {
-      const message = error.error?.error?.message;
-      if (typeof message === 'string') return message;
-      if (error.status === 0) return 'Cannot reach local Harvester at 127.0.0.1:4201.';
-      return `Harvester command failed (${error.status}).`;
-    }
-    return error instanceof Error ? error.message : 'Bots workspace command failed.';
-  }
 }
