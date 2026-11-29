@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { firstValueFrom } from 'rxjs';
 
 import { OperatorApi, type OperatorCommand } from './api';
-import { prepareOperatorCommand } from './application/prepare-operator-command';
+import { createOperatorCommandRequest, prepareOperatorCommand } from './application/prepare-operator-command';
 import { readOperatorMarkets } from './view-model';
 
 type OperatorCommandName = OperatorCommand['command'];
@@ -100,11 +100,11 @@ export class OperatorComponent {
     this.commandRunning.set(true);
     this.errorMessage.set(null);
     this.successMessage.set(null);
-    const request: OperatorCommand = {
+    const request = createOperatorCommandRequest({
       command: pending.command,
+      symbol: pending.symbol,
       requestId: `dashboard-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
-      ...(pending.symbol ? { symbol: pending.symbol } : {}),
-    };
+    });
     try {
       await firstValueFrom(this.api.execute(request));
       this.pendingCommand.set(null);
