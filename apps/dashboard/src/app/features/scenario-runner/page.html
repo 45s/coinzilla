@@ -118,7 +118,7 @@
           <h3>Assertions</h3>
           @for (assertion of view.assertions; track assertion.key) {
             <article class="assertion-card">
-              <div class="order-heading">
+              <div class="assertion-heading">
                 <strong>{{ assertion.label ?? 'Assertion ' + (assertion.sourceIndex + 1) }}</strong>
                 <span>{{ assertion.passed === true ? 'PASSED' : assertion.passed === false ? 'FAILED' : 'RESULT UNKNOWN' }}</span>
               </div>
