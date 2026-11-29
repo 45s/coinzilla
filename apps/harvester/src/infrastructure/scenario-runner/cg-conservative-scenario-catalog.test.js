@@ -42,7 +42,7 @@ test("publishes every existing Conservative domain scenario under the CG-conserv
   assert.equal(registration.scenarios.length, 22,
     "All twenty-one registry-backed scenarios plus the reviewed filter-lifecycle scenario must be exposed for inspection.")
   assert.deepEqual(
-    registration.scenarios.filter((scenario) => scenario.id !== "CON-FILTER-002").map((scenario) => scenario.id).sort(),
+    registration.scenarios.map((scenario) => scenario.id).sort(),
     conservativeScenarioRegistry.map((scenario) => scenario.id).sort(),
     "The public Dashboard catalogue must not omit, duplicate, rename or invent a Conservative scenario ID.",
   )
@@ -55,7 +55,7 @@ test("publishes every existing Conservative domain scenario under the CG-conserv
       `Conservative scenario ${sourceScenario.id} must keep its source registry title.`)
     assert.equal(publicScenario.status, sourceScenario.coverageStatus,
       `Conservative scenario ${sourceScenario.id} must retain its real domain coverage status.`)
-    const shouldExecute = EXECUTABLE_RECOVERY_DUST_SCENARIO_IDS.has(sourceScenario.id)
+    const shouldExecute = EXECUTABLE_RECOVERY_DUST_SCENARIO_IDS.has(sourceScenario.id) || sourceScenario.id === "CON-FILTER-002"
     assert.equal(publicScenario.executable, shouldExecute,
       `Conservative scenario ${sourceScenario.id} must expose only the recovery-dust application scenarios backed by the isolated production-flow adapter.`)
     assert.equal(publicScenario.executionStatus, shouldExecute ? "EXECUTABLE" : "BLOCKED",
@@ -63,8 +63,13 @@ test("publishes every existing Conservative domain scenario under the CG-conserv
     if (shouldExecute) {
       assert.equal(publicScenario.inputSchema?.type, "object",
         `Executable Conservative scenario ${sourceScenario.id} must publish a validated JSON input schema.`)
-      assert.equal(typeof publicScenario.input?.caseId, "string",
-        `Executable Conservative scenario ${sourceScenario.id} must publish a default subcase for Dashboard execution.`)
+      if (sourceScenario.id === "CON-FILTER-002") {
+        assert.deepEqual(publicScenario.input, {},
+          "The filter lifecycle scenario must publish deterministic empty input for its fixed production-function fixture.")
+      } else {
+        assert.equal(typeof publicScenario.input?.caseId, "string",
+          `Executable Conservative scenario ${sourceScenario.id} must publish a default subcase for Dashboard execution.`)
+      }
       assert.deepEqual(publicScenario.readinessReasons, [],
         `Executable Conservative scenario ${sourceScenario.id} must not retain stale inspection-only blockers.`)
     } else {
@@ -78,13 +83,4 @@ test("publishes every existing Conservative domain scenario under the CG-conserv
     assert.deepEqual(publicScenario.details, expectedDetails,
       `Conservative scenario ${sourceScenario.id} must preserve its declared domain inputs, expected outcomes, invariants and coverage notes.`)
   }
-  const filterScenario = registration.scenarios.find((scenario) => scenario.id === "CON-FILTER-002")
-  assert.equal(filterScenario?.executable, true,
-    "CON-FILTER-002 must be executable only because its dedicated production-function adapter and input schema are registered.")
-  assert.equal(filterScenario?.executionStatus, "EXECUTABLE",
-    "The filter lifecycle scenario must expose executable readiness independently from domain test mapping.")
-  assert.deepEqual(filterScenario?.input, {},
-    "The filter lifecycle scenario must publish deterministic empty input for its fixed production-function fixture.")
-  assert.deepEqual(filterScenario?.readinessReasons, [],
-    "The executable filter lifecycle scenario must not retain inspection-only readiness blockers.")
 })
