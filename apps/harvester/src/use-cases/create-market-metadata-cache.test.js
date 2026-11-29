@@ -92,7 +92,6 @@ test("refreshes only the rejected symbol and leaves other startup snapshots unto
     }),
   })
   const dogeMetadata = cache.getCurrentMarketMetadata({ symbol: "DOGEUSDT" })
-  const zroMetadata = cache.getCurrentMarketMetadata({ symbol: "ZROUSDT" })
 
   const refreshed = await cache.refreshMarketMetadata({
     symbol: "DOGEUSDT",
