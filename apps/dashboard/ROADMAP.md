@@ -1,7 +1,7 @@
 # Dashboard application roadmap
 
 **Owner:** Dashboard application
-**Last reviewed:** 2026-11-28
+**Last reviewed:** 2026-11-29
 **Tracking:** [Issue #1623](https://github.com/45s/coinzilla/issues/1623)
 
 ## Active dashboard priorities
@@ -20,14 +20,15 @@ Issue [#2022](https://github.com/45s/coinzilla/issues/2022) / draft [PR #2023](h
 
 Completed in the current task branch:
 - Shared Operator command selection/validation is owned by a plain TypeScript application module and used by both Bots and Operator.
-- Overview reuses the framework-independent runtime-status payload validator from the Bots view model.
+- Overview and the Bots realtime parser/state transition reuse the framework-independent runtime-status payload validator from the Bots view model; malformed negative timestamps/counts are rejected before a snapshot can become fresh.
+- Bots and Overview share a pure realtime state reducer for revision ordering, complete-snapshot application, and unavailable/stale transitions. The Angular components still own socket/reconnect lifecycle; Scenario Runner still owns socket lifecycle and clipboard/download effects, which remain outstanding infrastructure audit items.
 - Market Screener filtering, label rules and preset operations are pure TypeScript model functions with direct unit tests; browser preferences/cookies are handled by a browser adapter.
 - Exchanges account filtering and balance/order mapping, plus Open Orders grouping/filtering, are pure view models with direct unit tests.
 - Trading History contracts are separated from the Angular API adapter; resource-specific filters and record/detail projections are pure view-model functions.
 - Scenario Runner replay eligibility and raw evidence search are pure core policies with direct unit tests.
 - A package architecture guard is included in the Dashboard test and coverage commands; it checks domain/application/core/model modules for Angular/RxJS, browser-runtime and inward-infrastructure dependencies.
 
-The audit is not complete until the remaining feature components, view models, state transitions, and browser/transport boundaries have been reviewed and justified. Keep backend trading policy and safety gates in Harvester; this Dashboard task must not change them. Required build, unit, coverage, architecture, lint and CI verification remains pending on the final PR head.
+The audit is not complete until remaining feature components, view models, state transitions, and browser/transport boundaries have been reviewed and justified. Specifically, extract or justify Bots/Overview/Scenario Runner WebSocket and reconnect lifecycle, Scenario Runner clipboard/download effects, and remaining component-owned API orchestration. Keep the issue open until these boundaries, docs, architecture guard coverage and exact-head CI are complete. Keep backend trading policy and safety gates in Harvester; this Dashboard task must not change them. Required build, unit, coverage, architecture, lint and CI verification remains pending on the final PR head.
 
 ## Recently completed
 
