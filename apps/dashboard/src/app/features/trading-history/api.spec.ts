@@ -1,7 +1,6 @@
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { firstValueFrom } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { TradingHistoryApi } from './api';
@@ -36,7 +35,8 @@ describe('TradingHistoryApi', () => {
         hasMore: false,
       },
     };
-    const resultPromise = firstValueFrom(api.listOrders({
+    const resultPromise = api.listOrders({
+      resource: 'orders',
       filters: {
         symbol: 'BTCUSDT',
         side: 'BUY',
@@ -44,7 +44,7 @@ describe('TradingHistoryApi', () => {
       },
       limit: 25,
       offset: 50,
-    }));
+    });
 
     const request = http.expectOne((candidate) =>
       candidate.url.endsWith('/api/v1/trading/orders')
@@ -83,7 +83,7 @@ describe('TradingHistoryApi', () => {
         },
       ],
     };
-    const resultPromise = firstValueFrom(api.getFill(detail.id));
+    const resultPromise = api.getFill(detail.id);
     const request = http.expectOne((candidate) =>
       candidate.url.endsWith('/api/v1/trading/fills/fill%2Fwith%20reserved%20chars'),
     );
@@ -97,7 +97,7 @@ describe('TradingHistoryApi', () => {
   });
 
   it('surfaces API failures without converting them into successful empty pages', async () => {
-    const resultPromise = firstValueFrom(api.getMetadata());
+    const resultPromise = api.getMetadata();
     const request = http.expectOne((candidate) =>
       candidate.url.endsWith('/api/v1/trading/metadata'),
     );
