@@ -60,6 +60,20 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * Validates the required fields of the authoritative runtime-status API payload.
  * Optional display fields are normalized separately by readBotsRuntimeStatus.
  */
+export interface BotsMarketGroups {
+  readonly active: readonly BotsMarketRow[];
+  readonly blocked: readonly BotsMarketRow[];
+  readonly disabled: readonly BotsMarketRow[];
+}
+
+export function groupBotsMarkets(markets: readonly BotsMarketRow[]): BotsMarketGroups {
+  return {
+    active: markets.filter((market) => market.enabled && market.readiness === 'READY'),
+    blocked: markets.filter((market) => market.enabled && market.readiness !== 'READY'),
+    disabled: markets.filter((market) => !market.enabled),
+  };
+}
+
 export function isCompleteBotsRuntimeStatusPayload(value: unknown): boolean {
   return isRecord(value)
     && Number.isSafeInteger(value['observedAt'])
