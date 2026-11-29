@@ -124,7 +124,7 @@ evaluatedNotional: "5",
   assert.equal(result.reason, "INVALID_EXCHANGE_CONSTRAINED_DUST_EVIDENCE")
 })
 
-test("validates quantity-step dust using the rounded-down candidate quantity", () => {
+test("preserves decision-time price and notional when normalizing quantity-step dust", () => {
   const result = evaluateRecoveryCompletion({
     ...baseInput,
     inventoryDisposition: {
@@ -133,10 +133,14 @@ test("validates quantity-step dust using the rounded-down candidate quantity", (
       reason: "QUANTITY_INCREMENT",
       quantityStepSize: "0.1",
       evaluatedQuantity: "0",
+      evaluatedPrice: "1.089",
+      evaluatedNotional: "0.04356",
     },
   })
-  assert.equal(result.eligible, true)
-  assert.equal(result.dust.reason, "QUANTITY_INCREMENT")
+  assert.equal(result.eligible, true, "Valid quantity-step dust must not prevent a profitable, fully reconciled recovery cycle from completing.")
+  assert.equal(result.dust.reason, "QUANTITY_INCREMENT", "The normalized disposition must preserve the limiting exchange filter.")
+  assert.equal(result.dust.evaluatedPrice, "1.089", "The exact decision-time evaluated price must survive dust normalization.")
+  assert.equal(result.dust.evaluatedNotional, "0.04356", "The exact decision-time evaluated notional must survive dust normalization.")
 })
 
 test("accepts quantity-step dust when the fee-adjusted candidate is below one step", () => {
@@ -155,5 +159,29 @@ test("accepts quantity-step dust when the fee-adjusted candidate is below one st
   assert.equal(result.eligible, true, "A 0.1 residual may be retained when the fee-adjusted candidate rounds below the 0.1 exchange step.")
   assert.equal(result.dust.quantity, "0.1", "The full residual inventory must be preserved as a keepQuantity bonus.")
   assert.equal(result.freeQuantity, "1.1", "Completion must allocate keepQuantity plus the validated residual.")
+})
+
+test("accepts a positive fee-adjusted quantity below one exchange step", () => {
+  const result = evaluateRecoveryCompletion({
+    ...baseInput,
+    inventoryDisposition: {
+      status: "EXCHANGE_CONSTRAINED_DUST",
+      quantity: "0.04",
+      reason: "QUANTITY_INCREMENT",
+      quantityStepSize: "0.1",
+      evaluatedQuantity: "0.05",
+    },
+  })
+
+  assert.equal(
+    result.eligible,
+    true,
+    "A positive fee-adjusted candidate below one quantity step must remain valid quantity-increment dust.",
+  )
+  assert.equal(
+    result.dust.evaluatedQuantity,
+    "0.05",
+    "The exact positive sub-step candidate must survive domain normalization.",
+  )
 })
 

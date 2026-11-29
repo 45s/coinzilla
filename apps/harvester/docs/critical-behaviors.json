@@ -1,6 +1,7 @@
 {
   "schemaVersion": 1,
   "criticalPathPrefixes": [
+    "src/application/events/lifecycle-event-dtos.js",
     "src/bootstrap/account/",
     "src/bootstrap/providers/",
     "src/bootstrap/providers/start-provider-accounts.js",
@@ -632,7 +633,8 @@
       "id": "RECOVERY_SELL_ECONOMICS",
       "title": "Recovery SELL quantity, price, fee reserve and retained inventory",
       "sourceModules": [
-        "src/domain/strategies/conservative/recovery-sell-plan.js"
+        "src/domain/strategies/conservative/recovery-sell-plan.js",
+        "src/domain/strategies/conservative/recovery-completion.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -665,12 +667,33 @@
           "path": "test/replays/ada-conservative-recovery-replay.test.js",
           "name": "replays ADA below-target accounting from a late fill on one pre-existing BUY and preserves fail-closed shutdown",
           "kind": "integration"
+        },
+        {
+          "path": "src/domain/strategies/conservative/recovery-completion.dust.test.js",
+          "name": "preserves decision-time price and notional when normalizing quantity-step dust",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/strategies/conservative/recovery-completion.dust.test.js",
+          "name": "accepts a positive fee-adjusted quantity below one exchange step",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/strategies/conservative/recovery-completion.test.js",
+          "name": "fails closed when exchange-constrained dust evidence contains non-positive filter values or negative evaluations",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/create-portfolio-workflow.operational-state-cycles.test.js",
+          "name": "completes and durably restores a recovery cycle with exchange-constrained dust through the Portfolio workflow",
+          "kind": "integration"
         }
       ],
       "runtimeStatus": "active",
       "invariants": [
         "Exclude permanently retained keepQuantity, respect exchange increments/filters, and cover outstanding quote basis plus minimum profit and fee reserve.",
-        "Confirm SELL quantity and net proceeds from actual fills, not submission acknowledgements."
+        "Confirm SELL quantity and net proceeds from actual fills, not submission acknowledgements.",
+        "A QUANTITY_INCREMENT disposition is valid when its non-negative fee-adjusted candidate is strictly below the exchange quantity step; MIN_NOTIONAL evidence requires positive evaluated quantity and notional below the positive minimum."
       ]
     },
     {
@@ -818,6 +841,7 @@
       "id": "PERSISTENCE_RESTART_SAFETY_BOUNDARY",
       "title": "Operational State Store integrity and offline crash/restart projection",
       "sourceModules": [
+        "src/application/events/lifecycle-event-dtos.js",
         "src/infrastructure/operational-state/create-file-store.js",
         "src/use-cases/restore-harvester-operational-state.js",
         "src/infrastructure/operational-state/project-harvester.js",
@@ -826,7 +850,8 @@
         "src/infrastructure/operational-state/fact-validation.js",
         "src/infrastructure/operational-state/record-validation.js",
         "src/infrastructure/operational-state/resolve-directory.js",
-        "src/infrastructure/operational-state/helpers/validate-operational-state-account-facts.js"
+        "src/infrastructure/operational-state/helpers/validate-operational-state-account-facts.js",
+        "src/infrastructure/operational-state/helpers/validate-operational-state-recovery-facts.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -889,12 +914,33 @@
           "path": "test/recovery/operational-state-crash-matrix.test.js",
           "name": "replays a fill that races an uncertain cancellation without losing execution evidence",
           "kind": "integration"
+        },
+        {
+          "path": "src/infrastructure/operational-state/helpers/validate-operational-state-recovery-facts.test.js",
+          "name": "accepts completed recovery facts with no dust and each supported dust evidence reason",
+          "kind": "normal"
+        },
+        {
+          "path": "src/infrastructure/operational-state/helpers/validate-operational-state-recovery-facts.test.js",
+          "name": "rejects completed recovery identity, field allowlist, and applied-fill violations",
+          "kind": "failure"
+        },
+        {
+          "path": "src/infrastructure/operational-state/helpers/validate-operational-state-recovery-facts.test.js",
+          "name": "rejects recovery dust evidence that does not prove its limiting exchange filter",
+          "kind": "failure"
+        },
+        {
+          "path": "src/application/events/lifecycle-event-dtos.test.js",
+          "name": "rejects malformed recovery dust evidence at the lifecycle DTO boundary",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "offline-only",
       "limitation": "The durable-fact store and crash matrix are verified offline; default runtime restoration and Journal replay remain disabled pending the separate #654 acceptance gates. This inventory does not authorize or claim runtime state restoration.",
       "invariants": [
         "Verify append-only fact sequence, committed-head and digest integrity; corruption or incomplete history is a blocker.",
+        "Completed recovery facts must validate dust quantity, reason-specific exchange-filter evidence, and exact evaluated values before durable acceptance.",
         "The offline candidate remains candidateOnly with restorationEnabled=false and requires exchange reconciliation; runtime restoration and Journal replay are disabled."
       ]
     },
@@ -1948,7 +1994,7 @@
       "branches": 83.22,
       "functions": 96
     },
-    "note": "The original 30 critical-module floors retain their measured baseline provenance. The seven additional critical modules introduced by release PR #1662 were measured from its develop source head and then re-measured with all 37 modules enforced in workflow run 44966859719; their per-module baseline and minimum values are recorded in moduleCoverage. The start-provider-accounts.js module was separately measured from develop 6405aafa1824e61de7fee420f54b436eed30cb5e in workflow run 45934755515 (Harvester job 140295275348); its measured baseline is lines 92.78%, branches 76.83%, functions 97.87%, with policy floors 90%, 75%, and 95%. The Recovery Seller STOP workflow and resolver were measured from develop source SHA 2a030b960ba43a6911a98b2f5b2662b04eef5453 in workflow run 46041844024 (Harvester job 140651244165), before their implementation changes; measured baselines and non-weakened minimum floors are recorded in moduleCoverage. Exact implementation-head coverage from run 46045551059 (Harvester job 140663786408): STOP workflow 96.53% lines / 93.22% branches / 100% functions; STOP resolver 98.78% lines / 92.45% branches / 100% functions. The three offline Recovery Seller BUY replay/account-audit modules were baselined from test-only PR #1938 head 40b63d6af69703ba896cb844a1eea6a5cf0faac4 (coverage workflow run 46040222360, Harvester job 140645766306), with source base develop d9330f58c2238afa8d2b0a7ff20734faaec93032. A source comparison to develop 21f32ad24719875a20cc7ef38c76dfc16beed085 found no changes in these three modules, so the measured values remain the exact develop-source baseline. Exact PR #1939 head dc6665d961570d4b3513486fbeef9313808c39d8 coverage run 46056521344 (Harvester job 140700245057) enforced the expanded 53-module inventory; all critical module floors passed."
+    "note": "The original 30 critical-module floors retain their measured baseline provenance. The seven additional critical modules introduced by release PR #1662 were measured from its develop source head and then re-measured with all 37 modules enforced in workflow run 44966859719; their per-module baseline and minimum values are recorded in moduleCoverage. The start-provider-accounts.js module was separately measured from develop 6405aafa1824e61de7fee420f54b436eed30cb5e in workflow run 45934755515 (Harvester job 140295275348); its measured baseline is lines 92.78%, branches 76.83%, functions 97.87%, with policy floors 90%, 75%, and 95%. The Recovery Seller STOP workflow and resolver were measured from develop source SHA 2a030b960ba43a6911a98b2f5b2662b04eef5453 in workflow run 46041844024 (Harvester job 140651244165), before their implementation changes; measured baselines and non-weakened minimum floors are recorded in moduleCoverage. Exact implementation-head coverage from run 46045551059 (Harvester job 140663786408): STOP workflow 96.53% lines / 93.22% branches / 100% functions; STOP resolver 98.78% lines / 92.45% branches / 100% functions. The three offline Recovery Seller BUY replay/account-audit modules were baselined from test-only PR #1938 head 40b63d6af69703ba896cb844a1eea6a5cf0faac4 (coverage workflow run 46040222360, Harvester job 140645766306), with source base develop d9330f58c2238afa8d2b0a7ff20734faaec93032. A source comparison to develop 21f32ad24719875a20cc7ef38c76dfc16beed085 found no changes in these three modules, so the measured values remain the exact develop-source baseline. Exact PR #1939 head dc6665d961570d4b3513486fbeef9313808c39d8 coverage run 46056521344 (Harvester job 140700245057) enforced the expanded 53-module inventory; all critical module floors passed. The lifecycle-event-dtos.js module was separately measured against the current develop source: PR #2016 head 3095ff3139f725c4a951a6b2133b62644902b44b contains the same file blob as develop base 13c3b66a4aa0c48ec37714ff016a2477789fddab. Coverage workflow run 46189582044 (Harvester job 141117081941) measured 95.38% lines, 84.49% branches, and 96.91% functions; policy floors are 95%, 80%, and 95%. Exact PR #2017 implementation head bdeda2692c4b4994cb649cdb4fb7e55e8015f299 coverage workflow run 46242593246 (Harvester job 141282535055): lifecycle-event-dtos.js 95.48% lines / 85.59% branches / 97.06% functions; validate-operational-state-recovery-facts.js 97.10% lines / 93.40% branches / 100% functions. All critical-module floors passed. Exact PR #2017 head e5db3e9233655b1ac7ef371ba39970a1b0da8c8a coverage workflow run 46244922006 (Harvester job 141289792729): lifecycle-event-dtos.js 95.49% lines / 85.61% branches / 97.06% functions; recovery-completion.js 99.19% lines / 97.37% branches / 100% functions; validate-operational-state-recovery-facts.js 96.84% lines / 92.73% branches / 100% functions. All critical-module floors passed."
   },
   "moduleCoverage": [
     {
@@ -2993,6 +3039,60 @@
         "lines": 91.56,
         "branches": 80.72,
         "functions": 98.04
+      }
+    },
+    {
+      "path": "src/application/events/lifecycle-event-dtos.js",
+      "baseline": {
+        "lines": 95.38,
+        "branches": 84.49,
+        "functions": 96.91
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 80,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 95.49,
+        "branches": 85.61,
+        "functions": 97.06
+      }
+    },
+    {
+      "path": "src/domain/strategies/conservative/recovery-completion.js",
+      "baseline": {
+        "lines": 99.19,
+        "branches": 97.37,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 99.19,
+        "branches": 97.37,
+        "functions": 100
+      }
+    },
+    {
+      "path": "src/infrastructure/operational-state/helpers/validate-operational-state-recovery-facts.js",
+      "baseline": {
+        "lines": 96.48,
+        "branches": 91.58,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 90,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 96.84,
+        "branches": 92.73,
+        "functions": 100
       }
     }
   ],

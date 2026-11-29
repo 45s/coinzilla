@@ -137,12 +137,12 @@ test("persists a completed recovery cycle with its exact terminal SELL identity"
     minProfit: "5",
   })
 
-  assert.equal(result.ok, true, result.errors?.map(({ message }) => message).join("; "))
-  assert.equal(result.data.durable, true)
-  assert.equal(result.data.record.factType, "RECOVERY_CYCLE_COMPLETED")
-  assert.equal(result.data.record.data.sellOrderClientId, sellOrder.clientOrderId)
-  assert.equal(result.data.record.data.sellOrderBrokerOrderId, sellOrder.brokerOrderId)
-  assert.deepEqual(result.data.record.data.appliedFillIds, cycle.recoveryLedger.appliedFillIds)
+  assert.equal(result.ok, true, result.errors?.map(({ message }) => message).join("; ") || "A valid fully filled recovery SELL must produce a durable completion fact.")
+  assert.equal(result.data.durable, true, "The completed recovery fact must be confirmed durable.")
+  assert.equal(result.data.record.factType, "RECOVERY_CYCLE_COMPLETED", "A successful completion must persist the completed-cycle fact type.")
+  assert.equal(result.data.record.data.sellOrderClientId, sellOrder.clientOrderId, "The durable fact must retain the terminal SELL client identity.")
+  assert.equal(result.data.record.data.sellOrderBrokerOrderId, sellOrder.brokerOrderId, "The durable fact must retain the terminal SELL broker identity.")
+  assert.deepEqual(result.data.record.data.appliedFillIds, cycle.recoveryLedger.appliedFillIds, "The durable fact must bind every fill applied to the recovery cycle.")
 })
 
 test("requires a canonical fully filled SELL before recording a completed cycle", async (t) => {
@@ -156,8 +156,8 @@ executedQuantity: "0" }),
     minProfit: "5",
   })
 
-  assert.equal(result.ok, false)
-  assert.match(result.errors[0].message, /fully filled.*SELL|terminal SELL/i)
+  assert.equal(result.ok, false, "An unfilled recovery SELL must not produce a completed-cycle fact.")
+  assert.match(result.errors[0].message, /fully filled.*SELL|terminal SELL/i, "The rejection must explain that completion requires a terminal fully filled SELL.")
 })
 
 test("persists an explicit CONTINUE_SELL_THROUGH outcome tied to the full SELL and current cycle evidence", async (t) => {
@@ -181,12 +181,12 @@ price: "100" })
     minProfit: "0.01",
   })
 
-  assert.equal(result.ok, true, result.errors?.map(({ message }) => message).join("; "))
-  assert.equal(result.data.record.factType, "RECOVERY_CYCLE_NOT_COMPLETED")
-  assert.equal(result.data.record.data.outcome, "CONTINUE_SELL_THROUGH")
-  assert.equal(result.data.record.data.sellOrderClientId, sellOrder.clientOrderId)
-  assert.equal(result.data.record.data.sellOrderBrokerOrderId, sellOrder.brokerOrderId)
-  assert.deepEqual(result.data.record.data.appliedFillIds, cycle.recoveryLedger.appliedFillIds)
+  assert.equal(result.ok, true, result.errors?.map(({ message }) => message).join("; ") || "A reconciled but incomplete recovery cycle must persist its sell-through outcome.")
+  assert.equal(result.data.record.factType, "RECOVERY_CYCLE_NOT_COMPLETED", "A non-completion must persist the non-completed-cycle fact type.")
+  assert.equal(result.data.record.data.outcome, "CONTINUE_SELL_THROUGH", "Residual sellable inventory must remain an explicit sell-through outcome.")
+  assert.equal(result.data.record.data.sellOrderClientId, sellOrder.clientOrderId, "The non-completion fact must retain the terminal SELL client identity.")
+  assert.equal(result.data.record.data.sellOrderBrokerOrderId, sellOrder.brokerOrderId, "The non-completion fact must retain the terminal SELL broker identity.")
+  assert.deepEqual(result.data.record.data.appliedFillIds, cycle.recoveryLedger.appliedFillIds, "The non-completion fact must bind every fill applied to the current cycle.")
 })
 
 test("does not persist a non-completion outcome for an unfilled or non-SELL order", async () => {
@@ -213,6 +213,69 @@ price: "100" }),
     minProfit: "0.01",
   })
 
-  assert.equal(result.ok, false)
-  assert.equal(appendCalls, 0)
+  assert.equal(result.ok, false, "An unfilled or non-SELL order must be rejected as a non-completion outcome.")
+  assert.equal(appendCalls, 0, "Invalid terminal-order evidence must be rejected before the durable store is called.")
+})
+
+
+test("persists exact exchange-constrained dust with property-order-independent cycle identity", async (t) => {
+  const operationalStateStore = await makeStore(t)
+  const cycle = makeCycle()
+  const sellOrder = makeSellOrder()
+  const inventoryDisposition = {
+    status: "EXCHANGE_CONSTRAINED_DUST",
+    quantity: "0.005",
+    reason: "QUANTITY_INCREMENT",
+    quantityStepSize: "0.01",
+    evaluatedQuantity: "0",
+    evaluatedPrice: "1.089",
+    evaluatedNotional: "0.005445",
+  }
+  const reorderedInventoryDisposition = Object.fromEntries(
+    Object.entries(inventoryDisposition).reverse(),
+  )
+
+  const firstResult = await recordRecoveryCycleCompleted({
+    operationalStateStore,
+    ...cycle,
+    sellOrder,
+    completion: {
+      ...cycle.completion,
+      keepQuantity: "0.995",
+      dust: inventoryDisposition,
+    },
+    minProfit: "5",
+  })
+
+  assert.equal(firstResult.ok, true, firstResult.errors?.map(({ message }) => message).join("; ") || "A valid completed recovery cycle must be recorded successfully.")
+  assert.equal(firstResult.data.durable, true, "The first completed-cycle fact must be acknowledged as durable before the cycle can advance.")
+  assert.deepEqual(
+    firstResult.data.record.data.inventoryDisposition,
+    inventoryDisposition,
+    "The durable completion fact must preserve every exact dust field and value.",
+  )
+
+  const replayedResult = await recordRecoveryCycleCompleted({
+    operationalStateStore,
+    ...cycle,
+    sellOrder,
+    completion: {
+      ...cycle.completion,
+      keepQuantity: "0.995",
+      dust: reorderedInventoryDisposition,
+    },
+    minProfit: "5",
+  })
+
+  assert.equal(replayedResult.ok, true, replayedResult.errors?.map(({ message }) => message).join("; ") || "An equivalent replay must resolve idempotently without creating a conflicting durable fact.")
+  assert.equal(
+    replayedResult.data.record.factId,
+    firstResult.data.record.factId,
+    "Equivalent dust evidence must derive the same idempotent recovery-cycle fact identity regardless of property insertion order.",
+  )
+  assert.deepEqual(
+    replayedResult.data.record.data.inventoryDisposition,
+    inventoryDisposition,
+    "Idempotent replay must retain the canonical exact dust evidence.",
+  )
 })
