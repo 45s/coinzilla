@@ -6,7 +6,7 @@ import {
   Money,
   Quantity,
 } from "@coinzilla/entities"
-import { createProductionBuyFillFixture } from "./helpers/production-buy-fill-fixture.js"
+import { createProductionBuyFillFixture } from "./production-buy-fill-fixture.js"
 import { runRecoverySellerApplicationScenario } from "./runners/run-application-scenario.js"
 import { recoverySellerProductionBuyFillScenarios } from "./scenarios/production-buy-fill.js"
 
