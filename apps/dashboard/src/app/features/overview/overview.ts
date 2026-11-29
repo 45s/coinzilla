@@ -4,6 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import { OperatorApi } from '../operator/api';
 import { parseBotsWebSocketMessage } from '../bots/realtime';
 import {
+  isCompleteBotsRuntimeStatusPayload,
   readBotsMarketRows,
   readBotsPortfolioPositions,
   readBotsRuntimeStatus,
@@ -17,26 +18,6 @@ type SocketState = 'connecting' | 'connected' | 'reconnecting' | 'offline';
 type SnapshotState = 'waiting' | 'fresh' | 'stale' | 'unavailable';
 
 const RECONNECT_DELAYS_MS = [1_000, 2_000, 4_000, 8_000, 16_000, 30_000];
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
-
-function isRuntimeStatusPayload(value: unknown): boolean {
-  return isRecord(value)
-    && Number.isSafeInteger(value['observedAt'])
-    && typeof value['runtimeState'] === 'string'
-    && typeof value['tradingEnabled'] === 'boolean'
-    && isRecord(value['readiness'])
-    && typeof value['readiness']['state'] === 'string'
-    && Array.isArray(value['readiness']['blockers'])
-    && isRecord(value['userData'])
-    && typeof value['userData']['ready'] === 'boolean'
-    && isRecord(value['markets'])
-    && Number.isSafeInteger(value['markets']['configured'])
-    && Number.isSafeInteger(value['markets']['enabled'])
-    && Number.isSafeInteger(value['markets']['blocked']);
-}
 
 @Component({
   selector: 'app-overview',
@@ -119,7 +100,7 @@ export class OverviewComponent implements OnInit, OnDestroy {
     try {
       const response = await firstValueFrom(this.api.getStatus());
       if (this.destroyed) return;
-      if (!isRecord(response) || response['ok'] !== true || !isRuntimeStatusPayload(response['data'])) {
+      if (!isRecord(response) || response['ok'] !== true || !isCompleteBotsRuntimeStatusPayload(response['data'])) {
         this.apiState.set('unavailable');
         this.apiDescription.set('Harvester returned an invalid runtime status response');
         return;
