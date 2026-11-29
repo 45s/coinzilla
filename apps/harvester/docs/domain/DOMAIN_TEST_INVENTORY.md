@@ -426,10 +426,20 @@ The scenario-definition and reporting workstream is tracked in [#1797](https://g
 - Reports: `reports/conservative-scenarios/` (inventory, results and coverage JSON).
 - CI: the existing Harvester Targeted Tests workflow conditionally runs the scenario suite when related paths change and uploads the generated reports.
 
-The current inventory has 17 TEST-MAPPED and one PARTIAL scenario. CON-PERSIST-002 keeps runtime restoration explicitly unsupported while remaining test-mapped as a boundary; CON-PERSIST-003 covers fresh current-session trading after prior process history when recovery is disabled, plus the strict recovery-enabled gate. TEST-MAPPED and PARTIAL are not VERIFIED. Unmapped-test reporting is scoped to the named test set in the critical behavior registry, not every Harvester test file.
+The current inventory has 18 TEST-MAPPED and one PARTIAL scenario. `CON-FILTER-002` maps the startup-filter cache and definite-broker-rejection-only refresh lifecycle to the cache/evaluator/engine regressions; it remains inspection metadata, not a production-flow execution proof. CON-PERSIST-002 keeps runtime restoration explicitly unsupported while remaining test-mapped as a boundary; CON-PERSIST-003 covers fresh current-session trading after prior process history when recovery is disabled, plus the strict recovery-enabled gate. TEST-MAPPED and PARTIAL are not VERIFIED. Unmapped-test reporting is scoped to the named test set in the critical behavior registry, not every Harvester test file.
 
 ### Recovery Seller non-FILLED terminal SELL STOP regression
 
 - Profitable partial CANCELED and EXPIRED SELLs reconcile canonical fills first, then fail the terminal transition, durably latch account-wide STOP with `RS_TERMINAL_SELL_NOT_FILLED_STOP`, and pause the affected market.
 - Zero-fill REJECTED SELLs follow the same fail-closed path without fabricating a fill. Fully FILLED profitable SELL remains the success path.
 - Runtime scenario coverage asserts durable account STOP and unresolved cycle. Canonical terminal accounting releases the terminal order reservation only after all fills are reconciled. This does not replace the independent scenario suite tracked by #1780.
+
+
+### Conservative exchange-filter request policy — PR #2020
+
+- Bootstrap loads and validates exchange filters once per enabled symbol; the process-local snapshot is reused without TTL expiry or background polling.
+- Recovery SELL evaluation and trailing-BUY replacement do not make pre-emptive filter requests.
+- Only `DEFINITE_EXCHANGE_FILTER_REJECTED` triggers one forced refresh for the rejected symbol. A successful refresh updates the cache for the next eligible evaluation; a failed or mismatched refresh pauses the affected market and prevents another submission.
+- Unknown/transport outcomes and post-only rejections do not trigger filter refresh. A rejected order is never blindly retried.
+- Dashboard inspection scenario: `CG-conservative / CON-FILTER-002`; the CG production-flow worker remains unavailable, so the scenario is non-executable.
+- Regression coverage: `create-market-metadata-cache.test.js` (startup reuse, symbol isolation, refresh failure and identity mismatch), `conservative-trading-engine.test.js` (elapsed-time reuse, no trailing prefetch, rejection-triggered refresh and fail-closed refresh failure), and `create-latest-transition-evaluator.test.js` (no pre-evaluation refresh).
