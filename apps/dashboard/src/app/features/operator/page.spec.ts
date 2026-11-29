@@ -8,22 +8,29 @@ import { OperatorComponent } from './page';
 const BASE_URL = 'http://127.0.0.1:4201/api/v1/trading/operator';
 
 function flushReadSnapshots({ http, paused = false }: { http: HttpTestingController; paused?: boolean }): void {
-  http.expectOne((request) => request.url.endsWith('/operator/status')).flush({ ok: true, data: { tradingEnabled: true } });
-  http.expectOne((request) => request.url.endsWith('/operator/markets')).flush({
-    ok: true,
-    data: {
-      markets: [{
-        symbol: 'BTCUSDT',
-        enabled: true,
-        operatorBuysPaused: paused,
-        readiness: 'READY',
-        blockers: [],
-      }],
-    },
+  const requests = http.match(() => true);
+  const flush = (path: string, data: unknown): void => {
+    const request = requests.find((candidate) => candidate.request.url.includes(path));
+    if (!request) {
+      throw new Error(`Missing Operator snapshot request: ${path}`);
+    }
+    request.flush({ ok: true, data });
+  };
+
+  expect(requests).toHaveLength(5);
+  flush('/operator/status', { tradingEnabled: true });
+  flush('/operator/markets', {
+    markets: [{
+      symbol: 'BTCUSDT',
+      enabled: true,
+      operatorBuysPaused: paused,
+      readiness: 'READY',
+      blockers: [],
+    }],
   });
-  http.expectOne((request) => request.url.endsWith('/operator/portfolio')).flush({ ok: true, data: { positions: [] } });
-  http.expectOne((request) => request.url.endsWith('/operator/orders')).flush({ ok: true, data: { orders: [] } });
-  http.expectOne((request) => request.url.endsWith('/operator/balances')).flush({ ok: true, data: { balances: [] } });
+  flush('/operator/portfolio', { positions: [] });
+  flush('/operator/orders', { orders: [] });
+  flush('/operator/balances', { balances: [] });
 }
 
 describe('OperatorComponent', () => {
