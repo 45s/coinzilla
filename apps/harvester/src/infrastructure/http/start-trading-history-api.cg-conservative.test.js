@@ -32,8 +32,8 @@ test("serves all CG-conservative domain scenarios through the local Dashboard ca
       strategy.strategyId === "CG-conservative")
     assert.ok(conservativeRegistration,
       "The Harvester API must publish CG-conservative beside Recovery Seller for the Dashboard strategy selector.")
-    assert.equal(conservativeRegistration.scenarios.length, 18,
-      "The local Dashboard catalogue must expose all eighteen Conservative domain scenarios.")
+    assert.equal(conservativeRegistration.scenarios.length, 19,
+      "The local Dashboard catalogue must expose all nineteen Conservative domain scenarios.")
     assert.ok(serverInput.scenarioRunnerCatalog.some((strategy) => strategy.strategyId === "RS"),
       "Adding Conservative must preserve the existing Recovery Seller registration.")
 
