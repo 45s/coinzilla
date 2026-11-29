@@ -1814,6 +1814,29 @@ async function handleUnknownSubmissionFailure({
   })
 }
 
+async function refreshFiltersAfterDefiniteBrokerRejection({
+  order,
+  pairs,
+  getCurrentMarketMetadata,
+  refreshMarketMetadata,
+  pause,
+} = {}) {
+  const { symbol } = order.market
+  const refreshed = await refreshMarketMetadata({
+    symbol,
+    pairConfig: pairs[symbol],
+    metadata: getCurrentMarketMetadata({ symbol }),
+    force: true,
+  })
+  if (!refreshed.ok) {
+    await pause({
+      symbol,
+      reason: "EXCHANGE_FILTER_REFRESH_AFTER_REJECTION_FAILED",
+      error: refreshed.errors?.[0],
+    })
+  }
+}
+
 function createSubmissionFailureCallbacks({
   state,
   pause,
@@ -1846,20 +1869,13 @@ function createSubmissionFailureCallbacks({
           definitePostOnlyRejection: classification.definitePostOnlyRejection,
         })
         if (classification.definiteFilterRejection) {
-          const symbol = order.market.symbol
-          const refreshed = await refreshMarketMetadata({
-            symbol,
-            pairConfig: pairs[symbol],
-            metadata: getCurrentMarketMetadata({ symbol }),
-            force: true,
+          await refreshFiltersAfterDefiniteBrokerRejection({
+            order,
+            pairs,
+            getCurrentMarketMetadata,
+            refreshMarketMetadata,
+            pause,
           })
-          if (!refreshed.ok) {
-            await pause({
-              symbol,
-              reason: "EXCHANGE_FILTER_REFRESH_AFTER_REJECTION_FAILED",
-              error: refreshed.errors?.[0],
-            })
-          }
         }
         return
       }
@@ -2708,6 +2724,18 @@ function createRecoverySellerStopAdmissionCallbacks({ dependencies } = {}) {
   }
 }
 
+function createConservativeEngineSubmissionFailureCallbacks({ context, dependencies } = {}) {
+  return createSubmissionFailureCallbacks({
+    state: context.state,
+    pause: context.pause,
+    eventPublisher: dependencies.eventPublisher,
+    logger: dependencies.logger,
+    pairs: context.pairs,
+    getCurrentMarketMetadata: context.getCurrentMarketMetadata,
+    refreshMarketMetadata: context.refreshMarketMetadata,
+  })
+}
+
 function createConservativeEngineSubmissionContext({ context } = {}) {
   const { dependencies } = context
   context.shutdownRecoverySubmission = { allowed: false }
@@ -2758,14 +2786,9 @@ function createConservativeEngineSubmissionContext({ context } = {}) {
       reconcileFilledAcknowledgement: context.reconcileFilledAcknowledgement,
       logger: dependencies.logger,
     }),
-    ...createSubmissionFailureCallbacks({
-      state: context.state,
-      pause: context.pause,
-      eventPublisher: dependencies.eventPublisher,
-      logger: dependencies.logger,
-      pairs: context.pairs,
-      getCurrentMarketMetadata: context.getCurrentMarketMetadata,
-      refreshMarketMetadata: context.refreshMarketMetadata,
+    ...createConservativeEngineSubmissionFailureCallbacks({
+      context,
+      dependencies,
     }),
   })
 }
