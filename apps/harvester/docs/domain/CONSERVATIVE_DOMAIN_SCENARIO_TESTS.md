@@ -40,6 +40,28 @@ Use actual canonical SELL Fill facts, not an assumed requested quantity. Verify 
 
 For a completed recovery cycle, require the canonical terminal order evidence at the application boundary. Assert completion exactly once, retained inventory and constrained dust treatment, recovery-basis reset, and eligibility for the next initial BUY. A replay/duplicate terminal event must not complete or reset the cycle twice.
 
+### Exchange-constrained residual inventory and recovery completion
+
+Use a completed, reconciled recovery SELL with exact cost basis and net proceeds. The incident-shaped quantity-step case is:
+
+- Active quantity: `0.015`
+- Configured `keepQuantity`: `0.01`
+- Exact physical residual: `0.005`
+- Exchange quantity step: `0.01`
+- Evaluated fee-adjusted candidate: `0`
+- BUY cost basis: `5.405`; actual net SELL proceeds: `5.41779678`
+- Realized net profit: `0.01279678`, meeting the `0.01` minimum
+
+After all terminal-order, fill-reconciliation, and profit gates pass, the domain may complete the cycle and retain `0.015` total: the configured `0.01` keep quantity plus the validated `0.005` dust bonus. It must not submit a futile SELL or discard the residual, and the retained dust is excluded from future recovery-sellable inventory.
+
+Keep the filter reasons distinct:
+
+- `QUANTITY_INCREMENT`: the exact residual is below one quantity step; a positive evaluated candidate below that step is also valid evidence.
+- `MIN_QUANTITY`: evaluated quantity is below the positive minimum quantity.
+- `MIN_NOTIONAL`: evaluated quantity meets minimum quantity and evaluated notional is positive but below the positive minimum notional.
+
+Negative scenarios must prove that a sellable residual is not dust, zero evaluated notional is invalid evidence, dust cannot bypass a terminal FILLED SELL or minimum realized-profit gate, and a price-filter block is never reclassified as dust. These cases are registered as CON-RECOVERY-002 through CON-RECOVERY-004. They do not change the canonical trading rules or enable Dashboard execution.
+
 ## Conservative state model
 
 Follow the shared methodology's [state-machine and lifecycle proof](../../../../docs/testing/DOMAIN_SCENARIO_TESTING.md#state-machine-and-lifecycle-proof) requirements. The following conceptual model is Conservative-specific and does not add states or redefine transitions in the canonical specification.
@@ -125,4 +147,4 @@ pnpm --filter @coinzilla/harvester scenarios:conservative -- --list
 
 Reports are generated under `reports/conservative-scenarios/`: inventory, execution results, and coverage gaps. The existing `Harvester Targeted Tests` workflow runs this suite only when Conservative scenario-related paths change and uploads these reports. The suite executes existing named Node tests; it does not perform broker or exchange operations.
 
-The current inventory contains 18 scenarios across all 16 categories: 17 TEST-MAPPED and one PARTIAL configuration scenario. CON-PERSIST-002 remains TEST-MAPPED: offline crash/restart regressions prove runtime restoration remains explicitly UNSUPPORTED, while startup tests prove a fresh process derives readiness only from its own PREFLIGHT and current-process user-data; prior-session orders/fills remain external and are not reconstructed into Portfolio, RecoveryLedger, OrderRegistry, or active orders. CON-PERSIST-003 is TEST-MAPPED for recovery-disabled fresh-session startup after prior process history, recovery-enabled rejection of unclean history, clean recovery-enabled observation-only restart, and strategy-scoped RS STOP/account safety behavior. TEST-MAPPED means only that named tests are linked; it is not equivalent to VERIFIED or permission to enable restoration. The coverage report's unmapped-test universe is the named test set in `docs/critical-behaviors.json`, not every Harvester test file.
+The current inventory contains 21 scenarios across all 16 categories: 20 TEST-MAPPED and one PARTIAL configuration scenario. The P0 recovery-dust family is represented by CON-RECOVERY-002 through CON-RECOVERY-004 and maps nine named tests in `test/scenarios/conservative/recovery/recovery-dust.scenario.test.js`. CON-PERSIST-002 remains TEST-MAPPED: offline crash/restart regressions prove runtime restoration remains explicitly UNSUPPORTED, while startup tests prove a fresh process derives readiness only from its own PREFLIGHT and current-process user-data; prior-session orders/fills remain external and are not reconstructed into Portfolio, RecoveryLedger, OrderRegistry, or active orders. CON-PERSIST-003 is TEST-MAPPED for recovery-disabled fresh-session startup after prior process history, recovery-enabled rejection of unclean history, clean recovery-enabled observation-only restart, and strategy-scoped RS STOP/account safety behavior. TEST-MAPPED means only that named tests are linked; it is not equivalent to VERIFIED or permission to enable restoration. The coverage report's unmapped-test universe is the named test set in `docs/critical-behaviors.json`, not every Harvester test file.
