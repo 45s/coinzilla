@@ -3370,7 +3370,12 @@ async function prepareProductionLineaRsEvaluation({ fixture, price } = {}) {
 test("production RS runtime dispatch submits and durably acknowledges a profitable LINEA SELL after its BUY fill", async () => {
   const { directory, store } = await createRsOnlyOperationalStateStore()
   try {
-    const fixture = await createRsExecutionFillFixture({ store })
+    const fixture = await createRsExecutionFillFixture({
+      store,
+      configOverrides: {
+        sellQuantity: 0,
+      },
+    })
     const evaluated = await prepareProductionLineaRsEvaluation({
       fixture,
       price: "0.0025",
@@ -3403,7 +3408,12 @@ test("production RS runtime dispatch submits and durably acknowledges a profitab
 test("production RS runtime dispatch does not create a SELL intent below LINEA profitability eligibility", async () => {
   const { directory, store } = await createRsOnlyOperationalStateStore()
   try {
-    const fixture = await createRsExecutionFillFixture({ store })
+    const fixture = await createRsExecutionFillFixture({
+      store,
+      configOverrides: {
+        sellQuantity: 0,
+      },
+    })
     const evaluated = await prepareProductionLineaRsEvaluation({
       fixture,
       price: "0.001642",
@@ -3415,6 +3425,33 @@ test("production RS runtime dispatch does not create a SELL intent below LINEA p
     assert.equal(readback.data.records.filter(({ factType, data }) =>
       factType === "ORDER_SUBMISSION_INTENT" && data.side === "SELL" && data.symbol === "LINEAUSDT").length, 0,
     "An ineligible SELL must not create a durable SELL intent.")
+  } finally {
+    await rm(directory, {
+      recursive: true,
+      force: true,
+    })
+  }
+})
+
+
+test("production RS quantity eligibility blocks an unrepresentable mixed LINEA SELL without an intent", async () => {
+  const { directory, store } = await createRsOnlyOperationalStateStore()
+  try {
+    const fixture = await createRsExecutionFillFixture({ store })
+    const evaluated = await prepareProductionLineaRsEvaluation({
+      fixture,
+      price: "0.0025",
+    })
+    assert.equal(evaluated.result.ok, true)
+    assert.equal(evaluated.submittedActions.length, 0,
+      "A mixed SELL whose recovery plus authorized legacy quantity cannot be represented after base-fee gross-up must fail closed.")
+    assert.equal(evaluated.result.data.decision.outcome, "BLOCK")
+    assert.equal(evaluated.result.data.decision.reasonCode, "UNEXPECTED_OR_UNMODELED_CONDITION")
+    const readback = await store.readAll()
+    assert.equal(readback.ok, true)
+    assert.equal(readback.data.records.filter(({ factType, data }) =>
+      factType === "ORDER_SUBMISSION_INTENT" && data.side === "SELL" && data.symbol === "LINEAUSDT").length, 0,
+    "An unrepresentable mixed SELL must not create a broker submission intent.")
   } finally {
     await rm(directory, {
       recursive: true,
