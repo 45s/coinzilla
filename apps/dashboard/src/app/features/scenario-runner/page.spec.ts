@@ -59,7 +59,6 @@ const catalog: readonly ScenarioCatalogItem[] = [{
     details: { id: 'example-executable', title: 'Example executable scenario', description: 'An executable entry supplied by the backend.',
       initialState: { state: 'ready' }, inputEvents: [], expectedState: { state: 'complete' } },
   }],
-}
 }];
 
 describe('ScenarioRunnerComponent run details', () => {
