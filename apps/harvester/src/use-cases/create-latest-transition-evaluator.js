@@ -343,7 +343,7 @@ async function executeConservativeLatestTransition({ dependencies, options, gate
   })
 }
 
-function hasRecoverySellInventory({ dependencies, symbol, metadata } = {}) {
+function hasRecoverySellInventory({ dependencies, metadata } = {}) {
   const marketId = metadata?.market?.id
   if (!marketId) {
     return false
@@ -368,7 +368,6 @@ async function ensureFreshRecoveryMarketMetadata({ dependencies, symbol } = {}) 
   const metadata = dependencies.getCurrentMarketMetadata({ symbol })
   if (!hasRecoverySellInventory({
     dependencies,
-    symbol,
     metadata,
   })) {
     return
