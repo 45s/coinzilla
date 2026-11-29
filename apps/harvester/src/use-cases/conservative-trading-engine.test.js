@@ -10491,7 +10491,10 @@ test("does not refresh exchange filters for post-only rejection or an ambiguous 
     placeOrderFailureError: postOnlyRejection,
     getSymbolFilters: async () => {
       postOnlyFilterReads += 1
-      return { ok: true, data: marketMetadata }
+      return {
+        ok: true,
+        data: marketMetadata,
+      }
     },
   })
   await postOnlyHarness.engine.processMarketPrice({
