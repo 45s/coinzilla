@@ -98,7 +98,7 @@ describe('createTradingHistoryRecordLoader', () => {
   });
 
   it('coalesces concurrent requests and reloads the latest query after an in-flight change', async () => {
-    let resolveFirst: ((page: TradingHistoryPage<TradingHistoryRecord>) => void) | undefined;
+    let resolveFirst: ((page: TradingHistoryPage<OrderRecord>) => void) | undefined;
     const gateway = createGateway();
     vi.mocked(gateway.listOrders).mockImplementationOnce(() => new Promise((resolve) => {
       resolveFirst = resolve;
@@ -108,7 +108,7 @@ describe('createTradingHistoryRecordLoader', () => {
     result.query.offset = 25;
     const second = result.loader.load();
     expect(second).toBe(first);
-    resolveFirst?.(createPage<OrderRecord>('first') as TradingHistoryPage<TradingHistoryRecord>);
+    resolveFirst?.(createPage<OrderRecord>('first'));
     await first;
 
     expect(gateway.listOrders).toHaveBeenCalledTimes(2);
