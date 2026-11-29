@@ -26,7 +26,6 @@ import { conservativeStrategyPolicy } from "../domain/strategies/conservative/st
 import { addDecimal, compareDecimal, multiplyDecimal, subtractDecimal } from "@coinzilla/utils"
 import { evaluateConservativeStrategy } from "../domain/strategies/conservative/strategy.js"
 import { updateTradingAccounting } from "./update-trading-accounting.js"
-import { MARKET_METADATA_FRESHNESS_MAX_AGE_MS } from "./create-market-metadata-cache.js"
 import { MARKET_METADATA_REFRESH_ERROR_CODES } from "./market-metadata-refresh-error.js"
 
 const baseAsset = new Asset({
@@ -1690,17 +1689,17 @@ test("keeps a pre-existing BUY untouched while planning the recovery SELL for it
   assert.equal(harness.getCurrentRecoveryLedger().netSellProceeds, seeded.recoveryLedger.netSellProceeds, "Recovery evaluation must not release BUY admission by mutating cycle proceeds.")
 })
 
-test("refreshes expired recovery SELL filters while the SELL remains active and reuses fresh filters", async () => {
+test("reuses startup exchange filters for recovery SELL evaluations regardless of elapsed time", async () => {
   const seeded = makeSeededRecoveryState()
   let currentTime = 1000
-  let refreshedRuleReads = 0
+  let exchangeFilterReads = 0
   const harness = await createHarness({
     initialPortfolio: seeded.portfolio,
     initialRecoveryLedger: seeded.recoveryLedger,
     seedExistingBuy: true,
     now: () => currentTime,
     getSymbolFilters: async () => {
-      refreshedRuleReads += 1
+      exchangeFilterReads += 1
       return {
         ok: true,
         data: marketMetadata,
@@ -1715,125 +1714,27 @@ test("refreshes expired recovery SELL filters while the SELL remains active and 
       timestamp: 1,
     },
   })
-  assert.equal(
-    harness.engine.getActiveOrders().some((order) => order.side === "SELL"),
-    true,
-    "The fixture must retain an active recovery SELL.",
-  )
-  const readsAfterPlanning = refreshedRuleReads
-
-  currentTime += MARKET_METADATA_FRESHNESS_MAX_AGE_MS
-  const staleEvaluation = await harness.engine.evaluateLatest({ symbol: "DOGEUSDT" })
-  assert.equal(staleEvaluation.ok, true, "Recovery evaluation must complete after the expired filters are refreshed successfully.")
-  assert.equal(
-    refreshedRuleReads,
-    readsAfterPlanning + 1,
-    "Expired filters must refresh even while a recovery SELL is active.",
-  )
-
-  const freshEvaluation = await harness.engine.evaluateLatest({ symbol: "DOGEUSDT" })
-  assert.equal(freshEvaluation.ok, true, "Recovery evaluation must continue while the refreshed filter snapshot remains fresh.")
-  assert.equal(
-    refreshedRuleReads,
-    readsAfterPlanning + 1,
-    "The refreshed snapshot must be reused inside the 30-second freshness window.",
-  )
-})
-
-async function createActiveRecoverySellRefreshHarness({ now, getSymbolFilters } = {}) {
-  const seeded = makeSeededRecoveryState()
-  const harness = await createHarness({
-    initialPortfolio: seeded.portfolio,
-    initialRecoveryLedger: seeded.recoveryLedger,
-    seedExistingBuy: true,
-    now,
-    getSymbolFilters,
-  })
-  await harness.engine.processMarketPrice({
-    symbol: "DOGEUSDT",
-    priceEvent: {
-      symbol: "DOGEUSDT",
-      price: "100",
-      timestamp: 1,
-    },
-  })
   const [existingRecoverySell] = harness.engine.getActiveOrders().filter((order) => order.side === "SELL")
-  assert.ok(existingRecoverySell, "The fixture must retain an active recovery SELL before the filters expire.")
-  return {
-    harness,
-    existingRecoverySell,
-  }
-}
-
-function createRecoveryFilterRefreshResult({ exchangeFiltersUnavailable, refreshError } = {}) {
-  if (exchangeFiltersUnavailable) {
-    return {
-      ok: false,
-      errors: [refreshError],
-    }
-  }
-  return {
-    ok: true,
-    data: marketMetadata,
-  }
-}
-
-test("fails closed when recovery SELL filters expire but exchange refresh is unavailable", async () => {
-  let currentTime = 1000
-  let exchangeFiltersUnavailable = false
-  let refreshedRuleReads = 0
-  const refreshError = new Error("exchangeInfo request unavailable")
-  const { harness, existingRecoverySell } = await createActiveRecoverySellRefreshHarness({
-    now: () => currentTime,
-    getSymbolFilters: async () => {
-      refreshedRuleReads += 1
-      return createRecoveryFilterRefreshResult({
-        exchangeFiltersUnavailable,
-        refreshError,
-      })
-    },
-  })
+  assert.ok(existingRecoverySell, "The fixture must retain an active recovery SELL.")
   const existingRecoverySellIdentity = {
     clientOrderId: existingRecoverySell.clientOrderId,
     brokerOrderId: existingRecoverySell.brokerOrderId,
   }
-  const readsAfterPlanning = refreshedRuleReads
-  exchangeFiltersUnavailable = true
-  currentTime += MARKET_METADATA_FRESHNESS_MAX_AGE_MS
 
-  const result = await harness.engine.evaluateLatest({ symbol: "DOGEUSDT" })
+  currentTime += 24 * 60 * 60 * 1000
+  const firstEvaluation = await harness.engine.evaluateLatest({ symbol: "DOGEUSDT" })
+  const secondEvaluation = await harness.engine.evaluateLatest({ symbol: "DOGEUSDT" })
 
-  assert.equal(result.ok, false, "Recovery evaluation must fail when expired exchange filters cannot be refreshed.")
-  assert.equal(
-    result.errors[0].code,
-    MARKET_METADATA_REFRESH_ERROR_CODES.EXCHANGE_FILTERS_UNAVAILABLE,
-    "Unavailable exchange filters must return the stable typed metadata-refresh error code.",
-  )
-  assert.equal(
-    result.errors[0].cause,
-    refreshError,
-    "The typed refresh failure must preserve the exchange error as its cause.",
-  )
-  assert.equal(
-    refreshedRuleReads,
-    readsAfterPlanning + 1,
-    "An active recovery SELL must not bypass the expired-filter refresh attempt.",
-  )
-  assert.equal(
-    harness.pauses.includes("RECOVERY_SELL_FILTERS_UNAVAILABLE"),
-    true,
-    "Unavailable current filters must pause the affected recovery market.",
-  )
-  const activeRecoverySellsAfterFailure = harness.engine.getActiveOrders()
-    .filter((order) => order.side === "SELL")
-    .map((order) => ({
+  assert.equal(firstEvaluation.ok, true, "Recovery evaluation must continue using validated startup filters after elapsed time.")
+  assert.equal(secondEvaluation.ok, true, "Repeated recovery evaluation must continue using the same validated startup filters.")
+  assert.equal(exchangeFilterReads, 0, "Elapsed time and active recovery SELL state must not trigger an exchange-filter request.")
+  assert.deepEqual(
+    harness.engine.getActiveOrders().filter((order) => order.side === "SELL").map((order) => ({
       clientOrderId: order.clientOrderId,
       brokerOrderId: order.brokerOrderId,
-    }))
-  assert.deepEqual(
-    activeRecoverySellsAfterFailure,
+    })),
     [existingRecoverySellIdentity],
-    "A failed metadata refresh must preserve the exact existing recovery SELL without replacement or duplication.",
+    "Reusing startup filters must preserve the exact active recovery SELL identity.",
   )
 })
 
@@ -10374,36 +10275,19 @@ test("keeps the standing BUY open when a required exchange trading rule is missi
 })
 
 
-test("uses freshly fetched exchange trading rules instead of the startup snapshot", async () => {
-  const refreshedMetadata = {
-    ...marketMetadata,
-    tradingRules: new TradingRules({
-      market,
-      constraints: marketMetadata.tradingRules.constraints.map((constraint) =>
-        constraint.type === "MIN_NOTIONAL"
-          ? {
-            ...constraint,
-            value: new Money({
-            amount: "10",
-            asset: quoteAsset
-          })
-          }
-          : constraint,
-      ),
-    }),
-  }
-  let refreshedRuleReads = 0
+test("does not fetch exchange filters before a trailing BUY replacement", async () => {
+  let exchangeFilterReads = 0
   const harness = await createHarness({
     strategyPolicy: makeTrailingReplacementPolicy({
       replacementPrice: "60",
-      replacementQuantity: "0.1"
+      replacementQuantity: "0.1",
     }),
     getMarketMetadata: () => marketMetadata,
     getSymbolFilters: async () => {
-      refreshedRuleReads += 1
+      exchangeFilterReads += 1
       return {
         ok: true,
-        data: refreshedMetadata
+        data: marketMetadata,
       }
     },
   })
@@ -10412,7 +10296,7 @@ test("uses freshly fetched exchange trading rules instead of the startup snapsho
     priceEvent: {
       symbol: "DOGEUSDT",
       price: "100",
-      timestamp: 1
+      timestamp: 1,
     },
   })
   const result = await harness.engine.processMarketPrice({
@@ -10420,51 +10304,17 @@ test("uses freshly fetched exchange trading rules instead of the startup snapsho
     priceEvent: {
       symbol: "DOGEUSDT",
       price: "100.06",
-      timestamp: 2
+      timestamp: 2,
     },
   })
 
-  assert.equal(result.ok, false, "A candidate valid under startup rules must be rejected under the refreshed exchange rules")
-  assert.match(result.errors[0].message, /MIN_NOTIONAL/, "The refreshed minimum-notional constraint must govern preflight")
-  assert.equal(refreshedRuleReads, 1, "The engine must fetch current exchange rules before replacement preflight")
-  assert.deepEqual(harness.cancellationIds, [], "A replacement rejected by refreshed rules must not cancel the standing BUY")
-  assert.equal(harness.orders.length, 1, "A replacement rejected by refreshed rules must not be submitted")
-  assert.equal(harness.engine.getOrders()[0].status, "OPEN", "The standing BUY must remain open under refreshed-rule rejection")
+  assert.equal(result.ok, true, "A valid trailing BUY replacement must use the validated startup filter snapshot.")
+  assert.equal(result.data.trailingBuyReplaced, true, "The normal trailing replacement must continue.")
+  assert.equal(exchangeFilterReads, 0, "A trailing BUY replacement must not fetch filters unless the broker rejects an order for a filter violation.")
+  assert.equal(harness.cancellationIds.length, 1, "The existing owned BUY must be cancelled before its replacement is submitted.")
+  assert.equal(harness.orders.length, 2, "Exactly one replacement order must be submitted.")
+  assert.equal(harness.engine.getOrders().at(-1).status, "OPEN", "The replacement order must remain tracked as OPEN.")
 })
-
-test("keeps the standing BUY open when fetching current exchange trading rules fails", async () => {
-  const harness = await createHarness({
-    strategyPolicy: makeTrailingReplacementPolicy(),
-    getSymbolFilters: async () => ({
-      ok: false,
-      errors: [new Error("exchangeInfo request unavailable")],
-    }),
-  })
-  await harness.engine.processMarketPrice({
-    symbol: "DOGEUSDT",
-    priceEvent: {
-      symbol: "DOGEUSDT",
-      price: "100",
-      timestamp: 1
-    },
-  })
-  const result = await harness.engine.processMarketPrice({
-    symbol: "DOGEUSDT",
-    priceEvent: {
-      symbol: "DOGEUSDT",
-      price: "100.06",
-      timestamp: 2
-    },
-  })
-
-  assert.equal(result.ok, false, "A failed current-rule request must block replacement")
-  assert.match(result.errors[0].message, /exchangeInfo request unavailable/, "The refresh failure must remain visible to the caller")
-  assert.deepEqual(harness.cancellationIds, [], "Unavailable current rules must not cancel the standing BUY")
-  assert.equal(harness.orders.length, 1, "Unavailable current rules must not submit a replacement")
-  assert.equal(harness.engine.getOrders()[0].status, "OPEN", "The previously valid order must remain open when rules cannot be refreshed")
-  assert.ok(harness.pauses.includes("TRAILING_BUY_REPLACEMENT_RULES_UNAVAILABLE"), "A failed exchange-rule refresh must pause the pair")
-})
-
 
 test("preserves an OPEN recovery SELL after a locally blocked NOT_SENT cancellation", async () => {
   const events = []
@@ -10632,65 +10482,24 @@ test("does not trust NOT_SENT metadata on a successful noncanonical cancellation
 })
 
 
-test("allows trailing BUY replacement when refreshed metadata contains unsupported exchange filters", async () => {
-  const refreshedMetadata = {
-    ...marketMetadata,
-    unvalidatedConstraints: [
-      {
-        type: "DYNAMIC_PRICE_BAND",
-        scope: "SYMBOL",
-        sourceFilterType: "PERCENT_PRICE_BY_SIDE"
-      },
-    ],
-  }
-  let refreshedRuleReads = 0
-  const harness = await createHarness({
-    strategyPolicy: makeTrailingReplacementPolicy(),
-    getMarketMetadata: () => marketMetadata,
-    getSymbolFilters: async () => {
-      refreshedRuleReads += 1
-      return {
-        ok: true,
-        data: refreshedMetadata
-      }
-    },
-  })
-  await harness.engine.processMarketPrice({
-    symbol: "DOGEUSDT",
-    priceEvent: {
-      symbol: "DOGEUSDT",
-      price: "100",
-      timestamp: 1
-    },
-  })
-  const result = await harness.engine.processMarketPrice({
-    symbol: "DOGEUSDT",
-    priceEvent: {
-      symbol: "DOGEUSDT",
-      price: "100.06",
-      timestamp: 2
-    },
-  })
-
-  assert.equal(result.ok, true, "A refreshed unsupported filter must not block a replacement that passes all supported static checks.")
-  assert.equal(result.data.trailingBuyReplaced, true, "The engine must continue the normal trailing replacement after supported rules pass.")
-  assert.equal(refreshedRuleReads, 1, "The engine must still refresh exchange metadata before replacing the standing BUY.")
-  assert.equal(harness.cancellationIds.length, 1, "The engine must cancel the prior owned BUY before submitting its replacement.")
-  assert.equal(harness.orders.length, 2, "The engine must submit exactly one replacement order after the old BUY is canceled.")
-  assert.equal(harness.engine.getOrders().at(-1).status, "OPEN", "The replacement order must remain tracked as OPEN after acknowledgement.")
-});
-
-
-test("definite Binance filter rejection removes PENDING without marking the order UNKNOWN", async () => {
+test("definite Binance filter rejection refreshes filters once and removes PENDING without marking UNKNOWN", async () => {
   const events = []
   const rejection = Object.assign(new Error("Filter failure: PERCENT_PRICE_BY_SIDE"), { code: "DEFINITE_EXCHANGE_FILTER_REJECTED" })
+  let exchangeFilterReads = 0
   const {
     engine,
     orders,
-    pauses
+    pauses,
   } = await createHarness({
     placeOrderFailureCount: 1,
     placeOrderFailureError: rejection,
+    getSymbolFilters: async () => {
+      exchangeFilterReads += 1
+      return {
+        ok: true,
+        data: marketMetadata,
+      }
+    },
     eventPublisher: { publish: (event) => { events.push(event); return { ok: true } } },
   })
 
@@ -10699,16 +10508,49 @@ test("definite Binance filter rejection removes PENDING without marking the orde
     priceEvent: {
       symbol: "DOGEUSDT",
       price: "100",
-      timestamp: 1
+      timestamp: 1,
     },
   })
 
   assert.equal(result.ok, false, "A definite exchange filter rejection must be reported to the caller.")
   assert.equal(orders.length, 1, "The rejected order must have exactly one broker submission attempt.")
-  assert.deepEqual(pauses, [], "A definite filter rejection must not be treated as an ambiguous transport outcome.")
+  assert.equal(exchangeFilterReads, 1, "A definite exchange filter rejection must trigger exactly one current-filter request.")
+  assert.deepEqual(pauses, [], "A successful filter refresh must not be treated as an ambiguous transport outcome.")
   assert.equal(engine.getOrders().length, 0, "The definitely rejected PENDING order must be removed instead of becoming a phantom active order.")
   assert.equal(events.find((event) => event.name === "order.submission_failed").data.outcome, "REJECTED", "The Journal must record a definite rejection, not UNKNOWN.")
-});
+})
+
+test("pauses the market when filters cannot be refreshed after a definite broker filter rejection", async () => {
+  const rejection = Object.assign(new Error("Filter failure: LOT_SIZE"), { code: "DEFINITE_EXCHANGE_FILTER_REJECTED" })
+  const refreshError = new Error("exchangeInfo request unavailable")
+  let exchangeFilterReads = 0
+  const { engine, orders, pauses } = await createHarness({
+    placeOrderFailureCount: 1,
+    placeOrderFailureError: rejection,
+    getSymbolFilters: async () => {
+      exchangeFilterReads += 1
+      return {
+        ok: false,
+        errors: [refreshError],
+      }
+    },
+  })
+
+  const result = await engine.processMarketPrice({
+    symbol: "DOGEUSDT",
+    priceEvent: {
+      symbol: "DOGEUSDT",
+      price: "100",
+      timestamp: 1,
+    },
+  })
+
+  assert.equal(result.ok, false, "The original broker filter rejection must remain visible.")
+  assert.equal(exchangeFilterReads, 1, "The failed rejection-triggered refresh must make exactly one exchange request.")
+  assert.ok(pauses.includes("EXCHANGE_FILTER_REFRESH_AFTER_REJECTION_FAILED"), "The affected market must pause when current filters cannot be established.")
+  assert.equal(orders.length, 1, "A rejected order must never be blindly resubmitted after refresh failure.")
+  assert.equal(engine.getOrders().length, 0, "A definitely rejected pending order must not remain as a phantom active order.")
+})
 
 test("publishes a CONTINUE_SELL_THROUGH outcome for a fully filled SELL below the profit target", async () => {
   const events = []
