@@ -109,10 +109,20 @@ function hasDecorator({ sourceFile, decoratorName }) {
   return found;
 }
 
+function isPropertyNameIdentifier(node) {
+  const parent = node.parent;
+  return (ts.isPropertyAccessExpression(parent) && parent.name === node)
+    || (ts.isPropertyAssignment(parent) && parent.name === node)
+    || (ts.isMethodDeclaration(parent) && parent.name === node)
+    || (ts.isPropertyDeclaration(parent) && parent.name === node)
+    || (ts.isPropertySignature(parent) && parent.name === node)
+    || (ts.isQualifiedName(parent) && parent.right === node);
+}
+
 function containsRuntimeEffect({ sourceFile }) {
   let found = false;
   function visit(node) {
-    if (ts.isIdentifier(node) && RUNTIME_GLOBALS.has(node.text)) {
+    if (ts.isIdentifier(node) && RUNTIME_GLOBALS.has(node.text) && !isPropertyNameIdentifier(node)) {
       found = true;
       return;
     }
@@ -122,6 +132,24 @@ function containsRuntimeEffect({ sourceFile }) {
   }
   visit(sourceFile);
   return found;
+}
+
+function isFrameworkPackage(specifier) {
+  return specifier.startsWith("@angular/") || specifier === "rxjs" || specifier.startsWith("rxjs/");
+}
+
+function findPresentationViolations({ filePath, sourceFile }) {
+  const violations = [];
+  const relativePath = relative(featureRoot, filePath);
+  if (containsRuntimeEffect({ sourceFile })) {
+    violations.push(`${relativePath}: Angular presentation must delegate browser/runtime effects to platform adapters`);
+  }
+  for (const specifier of getModuleSpecifiers({ sourceFile })) {
+    if (specifier === "rxjs" || specifier.startsWith("rxjs/") || specifier === "@angular/common/http") {
+      violations.push(`${relativePath}: Angular presentation must not own HTTP or RxJS transport`);
+    }
+  }
+  return violations;
 }
 
 function getModuleLayer({ filePath, sourceFile }) {
@@ -274,6 +302,9 @@ function findModuleViolations({ filePath, sourceFile, layers }) {
   const violations = [];
   if (isFrameworkIndependentLayer(layer) && containsRuntimeEffect({ sourceFile })) {
     violations.push(`${relative(featureRoot, filePath)}: framework-independent core contains a browser/runtime dependency`);
+  }
+  if (layer === "presentation") {
+    violations.push(...findPresentationViolations({ filePath, sourceFile }));
   }
   return [
     ...violations,
