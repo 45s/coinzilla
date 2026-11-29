@@ -3,14 +3,14 @@ import { createScenarioDefinition } from "../../shared/factories.js"
 export const scenarios = [
   createScenarioDefinition({
     id: "CON-FILTER-001",
-    title: "Recovery SELL planning uses fresh filters and exact exchange precision boundaries",
+    title: "Recovery SELL planning enforces exact exchange precision with validated filters",
     category: "precision-exchange-filters",
     priority: "P1",
-    description: "Cover tick/step precision, minimum quantity/notional, maximum quantity/notional, filter freshness, and rejection of non-executable residuals.",
+    description: "Cover tick/step precision, minimum quantity/notional, maximum quantity/notional, and rejection of non-executable residuals using the validated market-filter snapshot.",
     tags: ["precision", "filters", "min-notional", "tick-size", "step-size"],
     preconditions: [
       "The latest exchange filters belong to the exact market being evaluated.",
-      "Filter metadata is refreshed within the active freshness window.",
+      "A forced filter refresh is allowed only after a definite broker filter rejection for this market.",
     ],
     initialState: {
       marketFilters: "fresh and complete",
@@ -18,7 +18,7 @@ export const scenarios = [
     },
     inputEvents: [
       {
-        type: "REFRESH_MARKET_FILTERS",
+        type: "LOAD_STARTUP_MARKET_FILTERS",
         sequence: 1,
       },
       {
@@ -35,7 +35,7 @@ export const scenarios = [
       price: "rounded up to valid tick size",
       residual: "not submitted when minimum quantity or notional is not met",
       maximumFilters: "MAX_QUANTITY and MAX_NOTIONAL cap each order and leave remaining inventory for later sell-through",
-      refreshPolicy: "refreshes stale/missing filters before recovery evaluation, skips refresh while a recovery SELL is active, and forces a fresh preflight before trailing BUY replacement",
+      refreshPolicy: "reuses validated startup filters for normal evaluation; refreshes only after a definite broker filter rejection",
     },
     expectedOrders: [
       {
@@ -50,14 +50,14 @@ export const scenarios = [
     },
     invariants: [
       "Decimal quantities and prices are not converted through binary floating point.",
-      "Recovery SELL filters are checked against current market metadata.",
+      "Recovery SELL filters are checked against the validated cached market metadata; only a definite broker filter rejection triggers a refresh.",
       "An untradeable residual is retained rather than rounded into an invalid order.",
       "A quantity or notional maximum does not silently discard the remaining sellable inventory.",
     ],
     relatedRequirements: ["CON-SPEC-4.5", "CON-SPEC-4.8"],
     relatedCriticalBehaviors: ["RECOVERY_SELL_MARKET_METADATA_FRESHNESS", "RECOVERY_SELL_ECONOMICS"],
     coverageStatus: "TEST-MAPPED",
-    coverageReason: "Recovery SELL precision and fresh-filter tests are linked; all exchange filter combinations remain a broader matrix.",
+    coverageReason: "Recovery SELL precision and startup-filter reuse tests are linked; all exchange filter combinations remain a broader matrix.",
   }),
   createScenarioDefinition({
     id: "CON-FILTER-002",
