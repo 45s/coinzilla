@@ -20,7 +20,6 @@
     "src/infrastructure/security/local-operator-identity.js",
     "src/use-cases/collect-owned-order-snapshots.js",
     "src/use-cases/conservative-trading-engine.js",
-    "src/use-cases/submission-failure-handling.js",
     "src/use-cases/create-conservative-shutdown-safety.js",
     "src/use-cases/create-recovery-seller-stop-workflow.js",
     "src/use-cases/create-submission-gate.js",
@@ -43,7 +42,6 @@
       "title": "Order submission intent, acknowledgement and unknown outcomes",
       "sourceModules": [
         "src/use-cases/conservative-trading-engine.js",
-        "src/use-cases/submission-failure-handling.js",
         "src/infrastructure/brokers/binance-broker-adapter.js",
         "src/domain/orders/recovery-seller-submission-ownership.js",
         "src/infrastructure/operational-state/helpers/validate-operational-state-order-facts.js"
