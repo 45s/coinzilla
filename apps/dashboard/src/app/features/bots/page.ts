@@ -2,6 +2,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
+import { createReconnectingWebSocket, type ReconnectingWebSocketClient } from '../../platform/reconnecting-websocket';
+
 import { OperatorApi, type OperatorCommand } from '../operator/api';
 import {
   formatBotsRuntimeDuration,
@@ -34,8 +36,7 @@ const RECONNECT_DELAYS_MS = [1_000, 2_000, 4_000, 8_000, 16_000, 30_000];
 export class BotsComponent implements OnInit, OnDestroy {
   private readonly api = inject(OperatorApi);
   private socket: WebSocket | null = null;
-  private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
-  private reconnectAttempt = 0;
+  private socketClient: ReconnectingWebSocketClient | null = null;
   private lastRevision = 0;
   private pendingCommandSnapshotLabel: string | null = null;
   private destroyed = false;
@@ -65,63 +66,52 @@ export class BotsComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.destroyed = true;
-    if (this.reconnectTimer !== null) {
-      clearTimeout(this.reconnectTimer);
-      this.reconnectTimer = null;
-    }
-    const socket = this.socket;
+    this.socketClient?.stop();
+    this.socketClient = null;
     this.socket = null;
-    socket?.close(1000, 'Bots page destroyed');
   }
 
   private connectToStream(): void {
     if (this.destroyed) return;
-    this.socketState.set(this.reconnectAttempt === 0 ? 'connecting' : 'reconnecting');
+    this.socketState.set('connecting');
     this.loading.set(this.status() === null);
-    try {
-      const socket = this.api.createEventSocket();
-      this.socket = socket;
-      socket.addEventListener('open', () => {
-        if (this.socket === socket && !this.destroyed) {
-          this.socketState.set('live');
+    const client = createReconnectingWebSocket({
+      createSocket: () => this.api.createEventSocket(),
+      reconnectDelayMs: (attempt) => RECONNECT_DELAYS_MS[Math.min(attempt, RECONNECT_DELAYS_MS.length - 1)],
+      closeCode: 1000,
+      closeReason: 'Bots page destroyed',
+      onOpen: (socket) => {
+        if (this.destroyed) return;
+        this.socket = socket;
+        this.socketState.set('live');
+      },
+      onMessage: (socket, event) => this.handleSocketMessage(socket, event),
+      onClose: (socket) => {
+        if (this.socket !== socket || this.destroyed) return;
+        this.socket = null;
+        const hadSnapshot = this.status() !== null;
+        this.lastRevision = 0;
+        this.socketState.set('reconnecting');
+        this.loading.set(false);
+        this.snapshotFreshness.set(hadSnapshot ? 'stale' : 'waiting');
+      },
+      onReconnectScheduled: (attempt) => {
+        if (attempt + 1 >= RECONNECT_DELAYS_MS.length) {
+          this.socketState.set('offline');
         }
-      });
-      socket.addEventListener('message', (event: MessageEvent) => this.handleSocketMessage(socket, event));
-      socket.addEventListener('error', () => {
-        if (this.socket === socket) socket.close();
-      });
-      socket.addEventListener('close', () => this.handleSocketClose(socket));
-    } catch {
-      this.socketState.set('offline');
-      this.loading.set(false);
-      if (this.lastRevision > 0) this.snapshotFreshness.set('stale');
-      this.scheduleReconnect();
-    }
-  }
-
-  private handleSocketClose(socket: WebSocket): void {
-    if (this.socket !== socket || this.destroyed) return;
-    this.socket = null;
-    const hadSnapshot = this.status() !== null;
-    this.lastRevision = 0;
-    this.socketState.set('reconnecting');
-    this.loading.set(false);
-    this.snapshotFreshness.set(hadSnapshot ? 'stale' : 'waiting');
-    this.scheduleReconnect();
-  }
-
-  private scheduleReconnect(): void {
-    if (this.destroyed || this.reconnectTimer !== null) return;
-    const delayIndex = Math.min(this.reconnectAttempt, RECONNECT_DELAYS_MS.length - 1);
-    const delay = RECONNECT_DELAYS_MS[delayIndex];
-    this.reconnectAttempt += 1;
-    if (this.reconnectAttempt >= RECONNECT_DELAYS_MS.length) {
-      this.socketState.set('offline');
-    }
-    this.reconnectTimer = setTimeout(() => {
-      this.reconnectTimer = null;
-      this.connectToStream();
-    }, delay);
+      },
+      onReconnectAttempt: () => {
+        if (!this.destroyed) this.socketState.set('reconnecting');
+      },
+      onConnectError: () => {
+        if (this.destroyed) return;
+        this.socketState.set('offline');
+        this.loading.set(false);
+        if (this.lastRevision > 0) this.snapshotFreshness.set('stale');
+      },
+    });
+    this.socketClient = client;
+    client.start();
   }
 
   private handleSocketMessage(socket: WebSocket, event: MessageEvent): void {
@@ -154,7 +144,7 @@ export class BotsComponent implements OnInit, OnDestroy {
         this.successMessage.set(`${this.pendingCommandSnapshotLabel} state synchronized.`);
         this.pendingCommandSnapshotLabel = null;
       }
-      this.reconnectAttempt = 0;
+      this.socketClient?.resetBackoff();
     }
   }
 
