@@ -53,6 +53,7 @@ const catalog: readonly ScenarioCatalogItem[] = [{
     ['CON-EVENT-001', 'TEST-MAPPED'],
     ['CON-FEE-001', 'TEST-MAPPED'],
     ['CON-FILTER-001', 'TEST-MAPPED'],
+    ['CON-FILTER-002', 'TEST-MAPPED'],
     ['CON-MARKET-001', 'TEST-MAPPED'],
     ['CON-FILL-001', 'TEST-MAPPED'],
     ['CON-PERSIST-001', 'TEST-MAPPED'],
@@ -207,12 +208,12 @@ describe('ScenarioRunnerComponent run details', () => {
     expect(component.selectedStepJson, 'the selected step must expose its original inputs and outputs').toContain('"orderStatus": "CANCELED"');
   });
 
-  it('shows all eighteen CG-conservative scenarios for inspection and keeps execution blocked', () => {
+  it('shows all nineteen CG-conservative scenarios for inspection and keeps execution blocked', () => {
     component.selectStrategy('CG-conservative');
     fixture.detectChanges();
 
     const scenarioOptions = Array.from(nativeElement.querySelectorAll<HTMLOptionElement>('.scenario-control option'));
-    expect(scenarioOptions, 'the Conservative strategy selector must expose all eighteen domain scenarios').toHaveLength(18);
+    expect(scenarioOptions, 'the Conservative strategy selector must expose all nineteen domain scenarios').toHaveLength(19);
     expect(scenarioOptions.map((option) => option.value), 'the Dashboard must preserve all Conservative domain scenario IDs').toEqual([
       'CON-ACCOUNTING-001',
       'CON-BALANCE-001',
@@ -223,6 +224,7 @@ describe('ScenarioRunnerComponent run details', () => {
       'CON-EVENT-001',
       'CON-FEE-001',
       'CON-FILTER-001',
+      'CON-FILTER-002',
       'CON-MARKET-001',
       'CON-FILL-001',
       'CON-PERSIST-001',
