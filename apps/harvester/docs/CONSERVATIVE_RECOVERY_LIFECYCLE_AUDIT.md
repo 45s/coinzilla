@@ -263,7 +263,7 @@ The implemented request policy is:
 
 **Test-first and scenario evidence:**
 
-- Test-only commits `18d6c815ff2b0616870ebede488332c67c6db11d`, `9228e1d73acb969a10beafe9a64a59c36c1068eb`, and `1abe401e281c53ccc0be77974bb898734afbb99e` encode the no-TTL and rejection-only requirements before the production change.
+- The no-TTL, no-preflight, and rejection-triggered refresh regressions were committed before their corresponding production changes. The audit does not claim a separate exact-SHA RED result; final GREEN verification is determined by the required exact-head CI workflows.
 - Named regressions cover normal recovery evaluation after 24 hours with zero filter requests, trailing-BUY replacement with zero filter requests, one refresh after a definite filter rejection, no blind retry and market pause when refresh fails, cache replacement on successful refresh, symbol isolation, and market-identity mismatch.
 - Scenario `CG-004` describes the complete business flow and its failure variants in the [repository scenario catalog](../../../docs/testing/SCENARIO_CATALOG.md#cg-004--startup-exchange-filters-are-refreshed-only-after-a-definite-broker-filter-rejection).
 - No LIVE or TESTNET exchange operations were performed. The historical ZRO filter state at dust evaluation remains unknown.
