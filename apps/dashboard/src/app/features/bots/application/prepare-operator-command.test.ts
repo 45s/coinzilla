@@ -13,7 +13,7 @@ describe('prepareOperatorCommand', () => {
       command: 'pause',
       selectedSymbol: ' btcusdt ',
       markets: enabledMarkets,
-    })).toEqual({
+    }), 'A configured enabled market command must be normalized and represented as a pending confirmation.').toEqual({
       ok: true,
       command: 'pause',
       symbol: 'BTCUSDT',
@@ -26,7 +26,7 @@ describe('prepareOperatorCommand', () => {
       command: 'pause',
       selectedSymbol: '  ',
       markets: enabledMarkets,
-    })).toEqual({
+    }), 'A market-specific BUY command must require a selected symbol.').toEqual({
       ok: false,
       reason: 'symbol-required',
       message: 'Choose a configured market before requesting Pause or Unpause.',
@@ -50,7 +50,7 @@ describe('prepareOperatorCommand', () => {
     expect(prepareOperatorCommand({
       command: 'pauseallbuys',
       markets: enabledMarkets,
-    })).toEqual({
+    }), 'A global pause command must not require a market selection.').toEqual({
       ok: true,
       command: 'pauseallbuys',
       label: 'Pause BUYs across all markets',
@@ -59,7 +59,7 @@ describe('prepareOperatorCommand', () => {
       command: 'resumeallbuys',
       selectedSymbol: 'BTCUSDT',
       markets: enabledMarkets,
-    })).toEqual({
+    }), 'A global resume command must not require a market selection.').toEqual({
       ok: true,
       command: 'resumeallbuys',
       label: 'Resume BUYs across all markets',
