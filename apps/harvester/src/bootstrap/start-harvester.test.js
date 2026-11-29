@@ -3148,11 +3148,8 @@ test("does not advance RS Portfolio when production durable execution-fill persi
 })
 
 
-async function initializeProductionLineaRsBuy({ fixture } = {}) {
-  const { startup, context, market } = fixture
-  const workflow = context.recoverySellerWorkflow
-  context.recoverySellerMarketMetadata.set(market.symbol, createMarketMetadata(market.symbol))
-  const legacy = await workflow.initializeLegacyPositions({
+async function initializeProductionLineaRsLegacyPosition({ workflow, market } = {}) {
+  const result = await workflow.initializeLegacyPositions({
     records: [{
       market,
       position: createLegacyPosition({
@@ -3162,7 +3159,17 @@ async function initializeProductionLineaRsBuy({ fixture } = {}) {
       accounting: createLegacyPositionAccounting(),
     }],
   })
-  assert.equal(legacy.ok, true, legacy.errors?.[0]?.message ?? "The production RS legacy Position must be initialized.")
+  assert.equal(result.ok, true, result.errors?.[0]?.message ?? "The production RS legacy Position must be initialized.")
+}
+
+async function initializeProductionLineaRsBuy({ fixture } = {}) {
+  const { startup, context, market } = fixture
+  const workflow = context.recoverySellerWorkflow
+  context.recoverySellerMarketMetadata.set(market.symbol, createMarketMetadata(market.symbol))
+  await initializeProductionLineaRsLegacyPosition({
+    workflow,
+    market,
+  })
 
   const acknowledgedBuy = workflow.getOrderRegistry().getOrder({
     clientOrderId: "rs-linea-buy-743878",
@@ -3191,8 +3198,8 @@ async function initializeProductionLineaRsBuy({ fixture } = {}) {
   const orderUpdate = workflow.getOrderRegistry().applyUpdate({
     order: filledBuy,
   })
-  assert.equal(orderUpdate.ok, true, orderUpdate.errors?.[0]?.message ?? "The canonical BUY must be terminal before sell evaluation.")
-  context.accountRuntime.state.orderRegistry = orderUpdate.data.registry
+  assert.equal(orderUpdate.applied, true, "The canonical BUY must transition to FILLED before sell evaluation.")
+  context.accountRuntime.state.orderRegistry = orderUpdate.registry
 
   const fill = await workflow.applyBuyFill({
     fill: fixture.fill,
@@ -3402,6 +3409,9 @@ test("production RS runtime dispatch does not create a SELL intent below LINEA p
       factType === "ORDER_SUBMISSION_INTENT" && data.side === "SELL" && data.symbol === "LINEAUSDT").length, 0,
     "An ineligible SELL must not create a durable SELL intent.")
   } finally {
-    await rm(directory, { recursive: true, force: true })
+    await rm(directory, {
+      recursive: true,
+      force: true,
+    })
   }
 })
