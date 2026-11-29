@@ -27,6 +27,7 @@ import { addDecimal, compareDecimal, multiplyDecimal, subtractDecimal } from "@c
 import { evaluateConservativeStrategy } from "../domain/strategies/conservative/strategy.js"
 import { updateTradingAccounting } from "./update-trading-accounting.js"
 import { MARKET_METADATA_FRESHNESS_MAX_AGE_MS } from "./create-market-metadata-cache.js"
+import { MARKET_METADATA_REFRESH_ERROR_CODES } from "./market-metadata-refresh-error.js"
 
 const baseAsset = new Asset({
   id: "doge",
@@ -1779,11 +1780,15 @@ test("fails closed when recovery SELL filters expire but exchange refresh is una
       timestamp: 1,
     },
   })
-  assert.equal(
-    harness.engine.getActiveOrders().some((order) => order.side === "SELL"),
-    true,
+  const existingRecoverySell = harness.engine.getActiveOrders().find((order) => order.side === "SELL")
+  assert.ok(
+    existingRecoverySell,
     "The fixture must retain an active recovery SELL before the filters expire.",
   )
+  const existingRecoverySellIdentity = {
+    clientOrderId: existingRecoverySell.clientOrderId,
+    brokerOrderId: existingRecoverySell.brokerOrderId,
+  }
   const readsAfterPlanning = refreshedRuleReads
   exchangeFiltersUnavailable = true
   currentTime += MARKET_METADATA_FRESHNESS_MAX_AGE_MS
@@ -1791,6 +1796,11 @@ test("fails closed when recovery SELL filters expire but exchange refresh is una
   const result = await harness.engine.evaluateLatest({ symbol: "DOGEUSDT" })
 
   assert.equal(result.ok, false, "Recovery evaluation must fail when expired exchange filters cannot be refreshed.")
+  assert.equal(
+    result.errors[0].code,
+    MARKET_METADATA_REFRESH_ERROR_CODES.EXCHANGE_FILTERS_UNAVAILABLE,
+    "Unavailable exchange filters must return the stable typed metadata-refresh error code.",
+  )
   assert.equal(
     result.errors[0].cause,
     refreshError,
@@ -1806,10 +1816,13 @@ test("fails closed when recovery SELL filters expire but exchange refresh is una
     true,
     "Unavailable current filters must pause the affected recovery market.",
   )
-  assert.equal(
-    harness.engine.getActiveOrders().filter((order) => order.side === "SELL").length,
-    1,
-    "A failed metadata refresh must not duplicate or replace the existing recovery SELL.",
+  const activeRecoverySellsAfterFailure = harness.engine.getActiveOrders()
+    .filter((order) => order.side === "SELL")
+    .map(({ clientOrderId, brokerOrderId }) => ({ clientOrderId, brokerOrderId }))
+  assert.deepEqual(
+    activeRecoverySellsAfterFailure,
+    [existingRecoverySellIdentity],
+    "A failed metadata refresh must preserve the exact existing recovery SELL without replacement or duplication.",
   )
 })
 
