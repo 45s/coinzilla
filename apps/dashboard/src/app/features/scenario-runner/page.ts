@@ -1,5 +1,7 @@
-import { JsonPipe } from '@angular/common';
+import { DOCUMENT, JsonPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { createBrowserActions } from '../../platform/browser-actions';
+import { createReconnectingWebSocket, type ReconnectingWebSocketClient } from '../../platform/reconnecting-websocket';
 import { ScenarioRunnerApi } from './api';
 import { JsonTreeComponent } from './json-tree.component';
 import { createScenarioGuideGraph } from './scenario-graph/adapters/scenario-guide-graph';
@@ -22,9 +24,8 @@ import type { ScenarioRunRecord, ScenarioTraceStep } from './core/run-contract';
 export class ScenarioRunnerComponent {
   private readonly api = inject(ScenarioRunnerApi);
   private readonly application = createScenarioRunnerApplication({ gateway: this.api });
-  private socket?: WebSocket;
-  private reconnectTimer?: ReturnType<typeof setTimeout>;
-  private reconnectDelayMs = 1000;
+  private readonly browserActions = createBrowserActions(inject(DOCUMENT));
+  private socketClient: ReconnectingWebSocketClient | null = null;
   private destroyed = false;
 
   readonly catalog = signal<readonly ScenarioCatalogItem[]>([]);
@@ -50,55 +51,40 @@ export class ScenarioRunnerComponent {
 
   ngOnDestroy(): void {
     this.destroyed = true;
-    if (this.reconnectTimer) {
-      clearTimeout(this.reconnectTimer);
-    }
-    this.socket?.close();
+    this.socketClient?.stop();
+    this.socketClient = null;
   }
 
   private connectEventSocket(): void {
     if (this.destroyed) {
       return;
     }
-    try {
-      const socket = this.api.createEventSocket();
-      this.socket = socket;
-      socket.onopen = () => {
-        this.reconnectDelayMs = 1000;
-      };
-      socket.onmessage = (message) => {
-        try {
-          const event = JSON.parse(String(message.data)) as {
-            type?: string;
-            data?: { runId?: string };
-          };
-          const runId = event.data?.runId;
-          if (event.type === 'scenario-runner.update' && runId) {
-            void this.refreshAfterEvent(runId);
-          }
-        } catch {
-          // REST remains authoritative; ignore unrelated stream data.
-        }
-      };
-
-      socket.onclose = () => this.scheduleReconnect();
-      socket.onerror = () => socket.close();
-    } catch {
-      this.scheduleReconnect();
-    }
+    const client = createReconnectingWebSocket({
+      createSocket: () => this.api.createEventSocket(),
+      reconnectDelayMs: (attempt) => Math.min(1_000 * 2 ** attempt, 30_000),
+      resetBackoffOnOpen: true,
+      onMessage: (_socket, message) => this.handleEventMessage(message),
+      onReconnectAttempt: () => {
+        void this.refreshAfterEvent(this.run()?.runId);
+      },
+    });
+    this.socketClient = client;
+    client.start();
   }
 
-  private scheduleReconnect(): void {
-    if (this.destroyed || this.reconnectTimer) {
-      return;
+  private handleEventMessage(message: MessageEvent): void {
+    try {
+      const event = JSON.parse(String(message.data)) as {
+        type?: string;
+        data?: { runId?: string };
+      };
+      const runId = event.data?.runId;
+      if (event.type === 'scenario-runner.update' && runId) {
+        void this.refreshAfterEvent(runId);
+      }
+    } catch {
+      // REST remains authoritative; ignore unrelated stream data.
     }
-    const delay = this.reconnectDelayMs;
-    this.reconnectDelayMs = Math.min(this.reconnectDelayMs * 2, 30_000);
-    this.reconnectTimer = setTimeout(() => {
-      this.reconnectTimer = undefined;
-      this.connectEventSocket();
-      void this.refreshAfterEvent(this.run()?.runId);
-    }, delay);
   }
 
   async loadCatalog(): Promise<void> {
@@ -302,7 +288,7 @@ export class ScenarioRunnerComponent {
       return;
     }
     try {
-      await navigator.clipboard.writeText(this.selectedStepJson);
+      await this.browserActions.copyText(this.selectedStepJson);
       this.copied.set(true);
     } catch (error) {
       this.error.set(error instanceof Error ? error.message : 'Step evidence could not be copied.');
@@ -314,7 +300,7 @@ export class ScenarioRunnerComponent {
       return;
     }
     try {
-      await navigator.clipboard.writeText(this.rawJson);
+      await this.browserActions.copyText(this.rawJson);
       this.copied.set(true);
     } catch (error) {
       this.error.set(error instanceof Error ? error.message : 'Original JSON could not be copied.');
@@ -326,13 +312,11 @@ export class ScenarioRunnerComponent {
       return;
     }
     const runId = this.presentation()?.identity.runId ?? 'unknown';
-    const blob = new Blob([this.rawJson], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = `scenario-run-${runId}.json`;
-    anchor.click();
-    URL.revokeObjectURL(url);
+    try {
+      this.browserActions.downloadText(`scenario-run-${runId}.json`, this.rawJson, 'application/json');
+    } catch (error) {
+      this.error.set(error instanceof Error ? error.message : 'Original JSON could not be downloaded.');
+    }
   }
 
   async copyDebugPackage(): Promise<void> {
@@ -347,7 +331,7 @@ export class ScenarioRunnerComponent {
         trace: this.trace(),
         scenario: this.selectedScenario,
       });
-      await navigator.clipboard.writeText(packageText);
+      await this.browserActions.copyText(packageText);
       this.copied.set(true);
     } catch (error) {
       this.error.set(error instanceof Error ? error.message : 'Debug package could not be generated.');
