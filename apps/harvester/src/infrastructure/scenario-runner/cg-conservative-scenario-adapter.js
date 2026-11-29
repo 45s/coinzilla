@@ -5,6 +5,7 @@ import { Portfolio } from "../../domain/portfolio/portfolio.js"
 import { RecoveryLedger } from "../../domain/strategies/conservative/recovery-ledger.js"
 import { evaluateConservativeStrategy } from "../../domain/strategies/conservative/strategy.js"
 import { createMarketMetadataCache } from "../../use-cases/create-market-metadata-cache.js"
+import { classifySubmissionFailure, refreshFiltersAfterDefiniteBrokerRejection } from "../../use-cases/submission-failure-handling.js"
 import { getCgConservativeScenarioRegistration } from "./cg-conservative-scenario-catalog.js"
 
 const SCENARIO_ID = "CON-FILTER-002"
@@ -188,15 +189,58 @@ export async function executeConservativeRunnerScenario({ runId, scenarioId, inp
       brokerOrderId: "broker-sell-42",
     }),
   }))
-  const rejectionRefresh = await cache.refreshMarketMetadata({
-    symbol: SYMBOL,
-    pairConfig: {},
-    metadata: delayedResult.data,
-    force: true,
+  const brokerRejection = Object.freeze({
+    code: "DEFINITE_EXCHANGE_FILTER_REJECTED",
+    outcomeUnknown: false,
+  })
+  const rejectionClassification = classifySubmissionFailure({
+    order: activeSell,
+    error: brokerRejection,
+  })
+  const ambiguousClassification = classifySubmissionFailure({
+    order: activeSell,
+    error: Object.freeze({
+      code: "DEFINITE_EXCHANGE_FILTER_REJECTED",
+      outcomeUnknown: true,
+    }),
+  })
+  const pauses = []
+  trace.push(Object.freeze({
+    id: "broker-rejection-classification",
+    kind: "production-use-case",
+    source: "classifySubmissionFailure",
+    label: "Classify the broker response using the production submission-failure policy",
+    inputs: Object.freeze({ symbol: SYMBOL, error: brokerRejection }),
+    outputs: rejectionClassification,
+  }))
+  assertions.push(createAssertion({
+    name: "only a definite filter rejection with a known outcome authorizes metadata refresh",
+    actual: Object.freeze({
+      definiteFilterRejection: rejectionClassification.definiteFilterRejection,
+      ambiguousOutcomeRejected: ambiguousClassification.definiteFilterRejection,
+      refreshRequestsBeforeDefiniteRejection: refreshRequests,
+    }),
+    expected: Object.freeze({
+      definiteFilterRejection: true,
+      ambiguousOutcomeRejected: false,
+      refreshRequestsBeforeDefiniteRejection: 0,
+    }),
+  }))
+  if (!rejectionClassification.definiteFilterRejection) {
+    throw new Error("Production submission-failure policy did not classify the scenario rejection as definite.")
+  }
+  await refreshFiltersAfterDefiniteBrokerRejection({
+    order: activeSell,
+    pairs: { [SYMBOL]: {} },
+    getCurrentMarketMetadata: cache.getCurrentMarketMetadata,
+    refreshMarketMetadata: cache.refreshMarketMetadata,
+    pause: async (input) => pauses.push(input),
   })
   assertNotAborted({ signal })
+  const rejectionMetadata = cache.getCurrentMarketMetadata({ symbol: SYMBOL })
+  const rejectionRefresh = Object.freeze({ ok: pauses.length === 0, data: rejectionMetadata })
   const refreshedDecision = evaluateProductionStrategy({
-    metadata: rejectionRefresh.data,
+    metadata: rejectionMetadata,
     recoveryState,
     activeSell,
   })
@@ -204,30 +248,39 @@ export async function executeConservativeRunnerScenario({ runId, scenarioId, inp
     id: "broker-rejection",
     kind: "simulated-broker",
     label: "Inject a definite exchange-filter rejection for the active market",
-    inputs: Object.freeze({ symbol: SYMBOL, rejection: "DEFINITE_EXCHANGE_FILTER_REJECTED" }),
+    inputs: Object.freeze({ symbol: SYMBOL, rejection: brokerRejection.code }),
     outputs: Object.freeze({ refreshRequests, requestedSymbols: [...requestedSymbols] }),
   }))
   trace.push(Object.freeze({
     id: "rejection-refresh",
     kind: "production-use-case",
+    source: "refreshFiltersAfterDefiniteBrokerRejection",
+    label: "Use the production rejection handler to refresh only the rejected symbol",
+    inputs: Object.freeze({ symbol: SYMBOL }),
+    outputs: Object.freeze({ metadata: rejectionMetadata, pauses }),
+  }))
+  trace.push(Object.freeze({
+    id: "rejection-cache",
+    kind: "production-use-case",
     source: "createMarketMetadataCache",
-    label: "Refresh only the rejected symbol after the definite broker rejection",
-    inputs: Object.freeze({ symbol: SYMBOL, force: true }),
-    outputs: rejectionRefresh.data,
+    label: "Store the validated refreshed metadata in the production cache",
+    inputs: Object.freeze({ symbol: SYMBOL }),
+    outputs: rejectionMetadata,
   }))
   assertions.push(createAssertion({
     name: "definite broker filter rejection refreshes only the rejected symbol once",
     actual: Object.freeze({
       refreshRequests,
       requestedSymbols: [...requestedSymbols],
-      metadataVersion: rejectionRefresh.data.metadataVersion,
+      metadataVersion: rejectionMetadata.metadataVersion,
+      pauses: pauses.length,
     }),
-    expected: Object.freeze({ refreshRequests: 1, requestedSymbols: [SYMBOL], metadataVersion: 1 }),
+    expected: Object.freeze({ refreshRequests: 1, requestedSymbols: [SYMBOL], metadataVersion: 1, pauses: 0 }),
   }))
   const subsequentResult = await cache.refreshMarketMetadata({
     symbol: SYMBOL,
     pairConfig: {},
-    metadata: rejectionRefresh.data,
+    metadata: rejectionMetadata,
   })
   trace.push(Object.freeze({
     id: "subsequent-evaluation",
