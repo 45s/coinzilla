@@ -1,7 +1,7 @@
 import { Injectable, signal } from '@angular/core';
 
 import { createReconnectingWebSocket, type ReconnectingWebSocketClient } from '../../platform/reconnecting-websocket';
-import { exchangeReconnectDelayMs, parseExchangeAccountsMessage } from './realtime';
+import { exchangeReconnectDelayMs, exchangeReconnectStatus, parseExchangeAccountsMessage } from './realtime';
 
 import type { ExchangeAccountData } from './contracts';
 
@@ -76,7 +76,7 @@ export class ExchangesApi {
         this.errorMessage.set('The local Harvester WebSocket is unavailable.');
       },
       onReconnectScheduled: (attempt) => {
-        this.liveStatus.set(attempt + 1 >= 6 ? 'offline' : 'reconnecting');
+        this.liveStatus.set(exchangeReconnectStatus(attempt));
       },
       onReconnectAttempt: () => {
         this.liveStatus.set('reconnecting');
