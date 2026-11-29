@@ -134,6 +134,7 @@ function getModuleLayer({ filePath, sourceFile }) {
   if (hasDecorator({ sourceFile, decoratorName: "Injectable" })) return "infrastructure";
   if (containsRuntimeEffect({ sourceFile })) return "infrastructure";
   if (/(?:^|[\\/])contracts\.tsx?$/i.test(filePath)) return "contracts";
+  if (segments.length === 1) return "composition";
   return "core";
 }
 
