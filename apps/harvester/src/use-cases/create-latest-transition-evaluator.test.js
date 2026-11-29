@@ -950,3 +950,91 @@ test("preserves unknown, rejected, and blocked residual SELL outcomes without co
     })
   }
 })
+
+
+function enableRecoveryMetadataEvaluation(dependencies) {
+  const symbol = "DOGEUSDT"
+  dependencies.state.shutdownBuyGate = false
+  dependencies.state.paused.delete(symbol)
+  dependencies.state.recoveryManagedPausedMarkets.delete(symbol)
+  dependencies.isStopping = () => false
+  dependencies.canTrade = () => true
+  dependencies.getPortfolio = () => ({
+    value: {},
+    positions: [{
+      market: { id: "DOGEUSDT" },
+      strategyId: StrategyId.COIN_GRABBER,
+      totalBaseQuantity: { amount: "0.5" },
+    }],
+  })
+  dependencies.getRecoveryLedger = () => ({
+    value: {},
+    outstandingRecoveryAmount: "10",
+  })
+  dependencies.pause = async () => ({ ok: true })
+}
+
+test("refreshes exchange metadata before Conservative recovery SELL and dust evaluation", async () => {
+  const dependencies = createDependencies()
+  enableRecoveryMetadataEvaluation(dependencies)
+  let currentMetadata = {
+    market: { id: "DOGEUSDT", symbol: "DOGEUSDT" },
+    metadataCapturedAt: 1,
+  }
+  const refreshCalls = []
+  dependencies.getCurrentMarketMetadata = () => currentMetadata
+  dependencies.ensureFreshMarketMetadata = async (input) => {
+    refreshCalls.push(input)
+    currentMetadata = {
+      ...currentMetadata,
+      metadataCapturedAt: 30_001,
+      version: 2,
+    }
+    return { ok: true, data: currentMetadata }
+  }
+  let policyEvaluated = false
+  dependencies.strategyPolicy.evaluate = () => {
+    policyEvaluated = true
+    return { actions: [], reason: "NO_ACTION" }
+  }
+
+  const evaluate = createLatestTransitionEvaluator(dependencies)
+  const result = await evaluate({ symbol: "DOGEUSDT" })
+
+  assert.equal(result.ok, true)
+  assert.equal(refreshCalls.length, 1, "An active Conservative Position must verify filter freshness before recovery SELL/dust planning.")
+  assert.equal(refreshCalls[0].symbol, "DOGEUSDT")
+  assert.equal(policyEvaluated, true, "Policy must run only after the metadata freshness check succeeds.")
+})
+
+test("fails closed and pauses recovery evaluation when stale exchange metadata refresh fails", async () => {
+  const dependencies = createDependencies()
+  enableRecoveryMetadataEvaluation(dependencies)
+  const exchangeError = new Error("exchange filters unavailable")
+  dependencies.getCurrentMarketMetadata = () => ({
+    market: { id: "DOGEUSDT", symbol: "DOGEUSDT" },
+    metadataCapturedAt: 1,
+  })
+  let policyEvaluated = false
+  let pauseReason
+  dependencies.ensureFreshMarketMetadata = async () => ({
+    ok: false,
+    errors: [exchangeError],
+  })
+  dependencies.pause = async ({ reason } = {}) => {
+    pauseReason = reason
+    return { ok: true }
+  }
+  dependencies.strategyPolicy.evaluate = () => {
+    policyEvaluated = true
+    return { actions: [], reason: "NO_ACTION" }
+  }
+
+  const evaluate = createLatestTransitionEvaluator(dependencies)
+  const result = await evaluate({ symbol: "DOGEUSDT" })
+
+  assert.equal(result.ok, false, "A stale filter refresh failure must not permit SELL planning or dust classification.")
+  assert.equal(result.errors[0], exchangeError)
+  assert.equal(policyEvaluated, false, "Conservative policy must not run with unverified exchange filters.")
+  assert.equal(pauseReason, "STRATEGY_EVALUATION_FAILED", "The affected market must fail closed through the existing safety pause.")
+})
