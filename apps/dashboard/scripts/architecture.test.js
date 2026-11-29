@@ -34,13 +34,13 @@ function findBoundaryViolations({ filePath, source }) {
   const browserRuntime = /\b(?:window|document|navigator|localStorage|sessionStorage|WebSocket|HTMLElement|Element|MutationObserver|requestAnimationFrame|cancelAnimationFrame|fetch|setTimeout|clearTimeout)\b/;
 
   if (frameworkImport.test(source)) {
-    violations.push(relativePath + ": imports Angular or RxJS in a framework-independent layer");
+    violations.push(`${relativePath}: imports Angular or RxJS in a framework-independent layer`);
   }
   if (infrastructureImport.test(source)) {
-    violations.push(relativePath + ": imports an infrastructure or adapter implementation inward");
+    violations.push(`${relativePath}: imports an infrastructure or adapter implementation inward`);
   }
   if (browserRuntime.test(source)) {
-    violations.push(relativePath + ": accesses browser/runtime APIs in a framework-independent layer");
+    violations.push(`${relativePath}: accesses browser/runtime APIs in a framework-independent layer`);
   }
   return violations;
 }
