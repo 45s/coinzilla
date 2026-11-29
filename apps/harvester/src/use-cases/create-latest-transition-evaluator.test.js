@@ -1021,7 +1021,10 @@ test("fails closed and pauses recovery evaluation when stale exchange metadata r
   enableRecoveryMetadataEvaluation(dependencies)
   const exchangeError = new Error("exchange filters unavailable")
   dependencies.getCurrentMarketMetadata = () => ({
-    market: { id: "DOGEUSDT", symbol: "DOGEUSDT" },
+    market: {
+      id: "DOGEUSDT",
+      symbol: "DOGEUSDT",
+    },
     metadataCapturedAt: 1,
   })
   let policyEvaluated = false
@@ -1036,7 +1039,10 @@ test("fails closed and pauses recovery evaluation when stale exchange metadata r
   }
   dependencies.strategyPolicy.evaluate = () => {
     policyEvaluated = true
-    return { actions: [], reason: "NO_ACTION" }
+    return {
+      actions: [],
+      reason: "NO_ACTION",
+    }
   }
 
   const evaluate = createLatestTransitionEvaluator(dependencies)
