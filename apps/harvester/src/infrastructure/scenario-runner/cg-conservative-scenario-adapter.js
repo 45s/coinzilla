@@ -295,16 +295,16 @@ async function runStartupEvaluation({ context, trace, assertions, signal }) {
   })
 }
 
-async function runDefiniteRejectionRefresh({ context, delayedResult, trace, assertions, signal }) {
+function classifyBrokerRejection({ context, trace, assertions }) {
   const brokerRejection = Object.freeze({
     code: "DEFINITE_EXCHANGE_FILTER_REJECTED",
     outcomeUnknown: false,
   })
-  const rejectionClassification = classifySubmissionFailure({
+  const classification = classifySubmissionFailure({
     order: context.activeSell,
     error: brokerRejection,
   })
-  const ambiguousClassification = classifySubmissionFailure({
+  const ambiguous = classifySubmissionFailure({
     order: context.activeSell,
     error: {
       code: "DEFINITE_EXCHANGE_FILTER_REJECTED",
@@ -320,13 +320,13 @@ async function runDefiniteRejectionRefresh({ context, delayedResult, trace, asse
       symbol: SYMBOL,
       error: brokerRejection,
     },
-    outputs: rejectionClassification,
+    outputs: classification,
   }))
   assertions.push(createAssertion({
     name: "only a definite filter rejection with a known outcome authorizes metadata refresh",
     actual: {
-      definiteFilterRejection: rejectionClassification.definiteFilterRejection,
-      ambiguousOutcomeRejected: ambiguousClassification.definiteFilterRejection,
+      definiteFilterRejection: classification.definiteFilterRejection,
+      ambiguousOutcomeRejected: ambiguous.definiteFilterRejection,
       refreshRequestsBeforeDefiniteRejection: context.getRefreshRequests(),
     },
     expected: {
@@ -335,9 +335,13 @@ async function runDefiniteRejectionRefresh({ context, delayedResult, trace, asse
       refreshRequestsBeforeDefiniteRejection: 0,
     },
   }))
-  if (!rejectionClassification.definiteFilterRejection) {
+  if (!classification.definiteFilterRejection) {
     throw new Error("Production submission-failure policy did not classify the scenario rejection as definite.")
   }
+  return brokerRejection
+}
+
+async function refreshRejectedMarket({ context, brokerRejection, trace, signal }) {
   const pauses = []
   const refresh = await refreshFiltersAfterDefiniteBrokerRejection({
     order: context.activeSell,
@@ -352,11 +356,6 @@ async function runDefiniteRejectionRefresh({ context, delayedResult, trace, asse
   if (!refresh?.ok || pauses.length > 0) {
     throw new Error("The production rejection handler did not refresh the rejected market successfully.")
   }
-  const decision = evaluateProductionStrategy({
-    metadata: refresh.data,
-    recoveryState: context.recoveryState,
-    activeSell: context.activeSell,
-  })
   trace.push(createTraceStep({
     id: "broker-rejection",
     kind: "simulated-broker",
@@ -393,6 +392,13 @@ async function runDefiniteRejectionRefresh({ context, delayedResult, trace, asse
     },
     outputs: refresh.data,
   }))
+  return Object.freeze({
+    refresh,
+    pauses,
+  })
+}
+
+function recordRejectionRefreshAssertion({ context, assertions, refresh, pauses }) {
   assertions.push(createAssertion({
     name: "definite broker filter rejection refreshes only the rejected symbol once",
     actual: {
@@ -408,8 +414,33 @@ async function runDefiniteRejectionRefresh({ context, delayedResult, trace, asse
       pauses: 0,
     },
   }))
+}
+
+async function runDefiniteRejectionRefresh({ context, trace, assertions, signal }) {
+  const brokerRejection = classifyBrokerRejection({
+    context,
+    trace,
+    assertions,
+  })
+  const refreshed = await refreshRejectedMarket({
+    context,
+    brokerRejection,
+    trace,
+    signal,
+  })
+  const decision = evaluateProductionStrategy({
+    metadata: refreshed.refresh.data,
+    recoveryState: context.recoveryState,
+    activeSell: context.activeSell,
+  })
+  recordRejectionRefreshAssertion({
+    context,
+    assertions,
+    refresh: refreshed.refresh,
+    pauses: refreshed.pauses,
+  })
   return Object.freeze({
-    refresh,
+    refresh: refreshed.refresh,
     decision,
   })
 }
@@ -515,7 +546,6 @@ export async function executeConservativeRunnerScenario({ runId, scenarioId, inp
   })
   const rejection = await runDefiniteRejectionRefresh({
     context,
-    delayedResult: startup.delayedResult,
     trace,
     assertions,
     signal,
