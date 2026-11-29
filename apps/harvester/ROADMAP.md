@@ -144,4 +144,4 @@ The decomposition is intended to preserve behavior, public exports, strategy/acc
 
 ## Harvester reliability follow-ups — 2026-11-28
 
-- [#2018](https://github.com/45s/coinzilla/issues/2018) — RS durable execution-fill callback. Confirmed production composition omission: CG receives `onOperationalStateExecutionFill`; RS does not. Test-first production-bootstrap regressions cover exact LINEA fill/commission facts, restart/readback, replay idempotency, and fail-closed persistence. Fix implemented in [PR #2019](https://github.com/45s/coinzilla/pull/2019); exact-head CI pending.
+- [#2018](https://github.com/45s/coinzilla/issues/2018) — RS durable execution-fill callback. Confirmed production composition omission: CG receives `onOperationalStateExecutionFill`; RS does not. Test-first production-bootstrap regressions cover exact LINEA fill/commission facts, restart/readback, replay idempotency, and fail-closed persistence. Fix implemented in [PR #2019](https://github.com/45s/coinzilla/pull/2019); all six configured exact-head workflows passed on `2f4d10de4a0e0299e0ce4bb503c2a76a3b55e7a5`.
