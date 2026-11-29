@@ -384,13 +384,19 @@ function getHarnessBrokerBalanceOptions({ options } = {}) {
 }
 
 function createHarnessBrokerState({ options } = {}) {
+  const clock = options.now ?? Date.now
+  const metadataCaptureTime = clock()
+  const suppliedMarketMetadata = {
+    ...(options.marketMetadata ?? marketMetadata),
+    metadataCapturedAt: options.marketMetadata?.metadataCapturedAt ?? metadataCaptureTime,
+  }
   return createHarnessBroker({
     market,
     baseAsset,
     quoteAsset,
     getSymbolFiltersOverride: options.getSymbolFilters,
     getMarketMetadataOverride: options.getMarketMetadata,
-    suppliedMarketMetadata: options.marketMetadata,
+    suppliedMarketMetadata,
     marketMetadata,
     providerIdentity: options.providerIdentity,
     ...getHarnessBrokerFailureOptions({ options }),
