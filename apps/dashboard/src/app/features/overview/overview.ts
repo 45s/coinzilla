@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
 
 import { createReconnectingWebSocket, type ReconnectingWebSocketClient } from '../../platform/reconnecting-websocket';
 
@@ -93,7 +92,7 @@ export class OverviewComponent implements OnInit, OnDestroy {
 
   private async checkApiStatus(): Promise<void> {
     try {
-      const response = await firstValueFrom(this.api.getStatus());
+      const response = await this.api.loadStatusSnapshot();
       if (this.destroyed) return;
       if (response?.ok !== true || !isCompleteBotsRuntimeStatusPayload(response?.data)) {
         this.apiState.set('unavailable');
