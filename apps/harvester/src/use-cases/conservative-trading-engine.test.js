@@ -10516,7 +10516,7 @@ test("does not refresh exchange filters for post-only rejection or an ambiguous 
 
   assert.equal(postOnlyFilterReads, 0, "A definite post-only rejection is unrelated to exchange-filter freshness and must not fetch filters.")
   assert.equal(ambiguousFilterReads, 0, "An ambiguous broker outcome must keep its reconciliation path without fetching exchange filters.")
-  assert.ok(ambiguousHarness.pauses.includes("ORDER_SUBMISSION_UNKNOWN"), "An ambiguous broker outcome must still pause the market for authoritative reconciliation.")
+  assert.ok(ambiguousHarness.pauses.includes("ORDER_SUBMISSION_REJECTED_OR_UNKNOWN"), "An ambiguous broker outcome must still pause the market for authoritative reconciliation.")
 })
 
 test("definite Binance filter rejection refreshes filters once and removes PENDING without marking UNKNOWN", async () => {
