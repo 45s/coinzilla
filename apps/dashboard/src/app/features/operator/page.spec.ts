@@ -1,60 +1,39 @@
-import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
+import { OperatorApi } from './api';
 import { OperatorComponent } from './page';
 
-const BASE_URL = 'http://127.0.0.1:4201/api/v1/trading/operator';
-
-function flushReadSnapshots({ http, paused = false }: { http: HttpTestingController; paused?: boolean }): void {
-  const requests = http.match(() => true);
-  const flush = (path: string, data: unknown): void => {
-    const request = requests.find((candidate) => candidate.request.url.includes(path));
-    if (!request) {
-      throw new Error(`Missing Operator snapshot request: ${path}`);
-    }
-    request.flush({ ok: true, data });
-  };
-
-  expect(requests).toHaveLength(5);
-  flush('/operator/status', { tradingEnabled: true });
-  flush('/operator/markets', {
-    markets: [{
-      symbol: 'BTCUSDT',
-      enabled: true,
-      operatorBuysPaused: paused,
-      readiness: 'READY',
-      blockers: [],
-    }],
-  });
-  flush('/operator/portfolio', { positions: [] });
-  flush('/operator/orders', { orders: [] });
-  flush('/operator/balances', { balances: [] });
-}
-
 describe('OperatorComponent', () => {
-  let http: HttpTestingController;
-
-  afterEach(() => {
-    http.verify();
-  });
-
   it('shows per-market Pause and sends the confirmed action for that market', async () => {
+    let paused = false;
+    const api = {
+      loadWorkspace: vi.fn(async () => ({
+        status: { tradingEnabled: true },
+        markets: {
+          markets: [{
+            symbol: 'BTCUSDT',
+            enabled: true,
+            operatorBuysPaused: paused,
+            readiness: 'READY',
+            blockers: [],
+          }],
+        },
+        positions: { positions: [] },
+        orders: { orders: [] },
+        balances: { balances: [] },
+      })),
+      executeCommand: vi.fn(async () => {
+        paused = true;
+        return { ok: true, data: { accepted: true } };
+      }),
+    };
     await TestBed.configureTestingModule({
       imports: [OperatorComponent],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [{ provide: OperatorApi, useValue: api }],
     }).compileComponents();
-    http = TestBed.inject(HttpTestingController);
 
     const fixture = TestBed.createComponent(OperatorComponent);
-    fixture.detectChanges();
-    await Promise.resolve();
-    flushReadSnapshots({ http });
-    await fixture.whenStable();
-    fixture.detectChanges();
-
-    // Keep the command UI test independent of the asynchronous initial refresh lifecycle.
     fixture.componentInstance.markets.set({
       markets: [{
         symbol: 'BTCUSDT',
@@ -67,28 +46,29 @@ describe('OperatorComponent', () => {
     fixture.componentInstance.connected.set(true);
     fixture.detectChanges();
 
-    const pauseButton = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'))
-      .find((button) => button.textContent?.trim() === 'Pause') as HTMLButtonElement;
+    const buttons = (): HTMLButtonElement[] =>
+      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'));
+    const pauseButton = buttons().find((button) => button.textContent?.trim() === 'Pause');
     expect(pauseButton).toBeDefined();
-    pauseButton.click();
+    pauseButton?.click();
     fixture.detectChanges();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Confirm: Pause BUYs for BTCUSDT');
 
-    const confirmButton = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'))
-      .find((button) => button.textContent?.includes('Confirm command')) as HTMLButtonElement;
-    confirmButton.click();
-    const command = http.expectOne(`${BASE_URL}/commands`);
-    expect(command.request.method).toBe('POST');
-    expect(command.request.body).toMatchObject({ command: 'pause', symbol: 'BTCUSDT' });
-    expect(command.request.body.requestId).toEqual(expect.any(String));
-    command.flush({ ok: true, data: { accepted: true } });
-    await Promise.resolve();
-    flushReadSnapshots({ http, paused: true });
-    await fixture.whenStable();
+    const confirmButton = buttons().find((button) => button.textContent?.includes('Confirm command'));
+    expect(confirmButton).toBeDefined();
+    const confirmSpy = vi.spyOn(fixture.componentInstance, 'confirmCommand');
+    confirmButton?.click();
+    const confirmation = confirmSpy.mock.results[0]?.value as Promise<void>;
+    await confirmation;
     fixture.detectChanges();
 
+    expect(api.executeCommand).toHaveBeenCalledOnce();
+    expect(api.executeCommand).toHaveBeenCalledWith(expect.objectContaining({
+      command: 'pause',
+      symbol: 'BTCUSDT',
+      requestId: expect.any(String),
+    }));
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('BUYs paused');
-    expect(Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'))
-      .some((button) => button.textContent?.trim() === 'Unpause')).toBe(true);
+    expect(buttons().some((button) => button.textContent?.trim() === 'Unpause')).toBe(true);
   });
 });
