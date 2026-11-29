@@ -487,6 +487,8 @@ Startup readiness also checks configured pair values against the exchange-report
 
 Immediately before submission, `validateOrderAgainstTradingRules` independently checks each actual order's price and quantity increments and all supported minimum/maximum price, quantity, and notional bounds using exact decimal arithmetic. Account-wide available balances, quote/base reservations, and authoritative post-only crossing validation remain separate execution-safety requirements.
 
+The Conservative engine owns one process-local market-metadata cache. Its `getCurrentMarketMetadata` accessor must be injected into every strategy evaluation context, as well as execution and operator workflows; omitting that dependency breaks the live evaluation path before the strategy policy runs. The accessor returns the startup-validated snapshot for the process lifetime and only observes a replacement after the explicit definite-filter-rejection refresh succeeds. Ordinary market evaluations must not fetch exchange filters.
+
 ## Account balance snapshot
 
 The broker account read returns the exchange's full raw balance response, but `create-account-snapshot-manager.js` constructs the runtime `AccountSnapshot` and durable audit from a deliberately bounded asset set:

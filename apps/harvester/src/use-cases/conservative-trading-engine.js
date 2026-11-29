@@ -2839,6 +2839,7 @@ function createEngineRecoverySellerActionAuthorizer({ context, dependencies } = 
 function createLatestTransitionEvaluatorDependencies({ context, dependencies, authorizeRecoverySellerAction } = {}) {
   return {
     state: context.state,
+    getCurrentMarketMetadata: context.getCurrentMarketMetadata,
     hasBlockingOpenOrdersForSymbol: context.hasBlockingOpenOrdersForSymbol,
     isStopping: dependencies.isStopping,
     canTrade: dependencies.canTrade,
