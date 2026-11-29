@@ -200,6 +200,10 @@ The catalog is a navigation and traceability layer. Domain specifications, accep
   - `pauses the market when filters cannot be refreshed after a definite broker filter rejection`
 - `apps/harvester/src/use-cases/create-latest-transition-evaluator.test.js`
   - `does not refresh exchange filters before Conservative strategy evaluation`
+- `apps/harvester/src/use-cases/conservative-trading-engine.multi-market.test.js`
+  - `reuses startup exchange filters when planning a recovery SELL without a runtime request`
+  - `does not let an unavailable filter endpoint block normal recovery SELL planning`
+  - `refreshes only after a definite broker filter rejection and pauses if the refresh fails`
 
 ---
 
