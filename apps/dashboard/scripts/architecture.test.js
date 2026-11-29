@@ -193,7 +193,7 @@ describe("Dashboard realtime boundaries", () => {
       assert.doesNotMatch(source, directBrowserEffects, name + " must not own browser socket, timer, clipboard or download effects.");
     }
     assert.match(scenarioRunnerPage, /createBrowserActions/, "Scenario Runner must delegate clipboard and download behavior to browser actions.");
-    assert.doesNotMatch(scenarioRunnerPage, /JSON\\.parse\\s*\\(\\s*String\\s*\\(\\s*message\\.data/, "Scenario Runner transport event parsing must remain in framework-independent core.");
+    assert.doesNotMatch(scenarioRunnerPage, /JSON[.]parse *[(] *String *[(] *message[.]data/, "Scenario Runner transport event parsing must remain in framework-independent core.");
   });
 
 });
