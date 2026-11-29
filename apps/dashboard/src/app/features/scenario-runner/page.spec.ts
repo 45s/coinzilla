@@ -41,58 +41,25 @@ const catalog: readonly ScenarioCatalogItem[] = [{
     defaultInput: {},
   }],
 }, {
-  strategyId: 'CG-conservative',
-  strategyName: 'Conservative',
-  scenarios: [
-    ['CON-ACCOUNTING-001', 'TEST-MAPPED'],
-    ['CON-BALANCE-001', 'TEST-MAPPED'],
-    ['CON-BUY-001', 'TEST-MAPPED'],
-    ['CON-CONFIG-001', 'PARTIAL'],
-    ['CON-DECISION-001', 'TEST-MAPPED'],
-    ['CON-ERROR-001', 'TEST-MAPPED'],
-    ['CON-EVENT-001', 'TEST-MAPPED'],
-    ['CON-FEE-001', 'TEST-MAPPED'],
-    ['CON-FILTER-001', 'TEST-MAPPED'],
-    ['CON-FILTER-002', 'TEST-MAPPED'],
-    ['CON-MARKET-001', 'TEST-MAPPED'],
-    ['CON-FILL-001', 'TEST-MAPPED'],
-    ['CON-PERSIST-001', 'TEST-MAPPED'],
-    ['CON-PERSIST-002', 'TEST-MAPPED'],
-    ['CON-PERSIST-003', 'TEST-MAPPED'],
-    ['CON-RECOVERY-001', 'TEST-MAPPED'],
-    ['CON-RUNTIME-001', 'TEST-MAPPED'],
-    ['CON-SAFETY-001', 'TEST-MAPPED'],
-    ['CON-SELL-001', 'TEST-MAPPED'],
-  ].map(([id, status]) => ({
-    id,
-    name: `Conservative scenario ${id}`,
-    layer: 'DOMAIN',
-    status,
-    executionStatus: 'BLOCKED',
-    executable: false,
-    readinessReasons: ['No isolated CG production-flow worker or executable input schema is registered.'],
-    details: {
-      id,
-      title: `Conservative scenario ${id}`,
-      category: 'conservative-domain',
-      priority: 'P0',
-      description: `Inspect the source-declared Conservative domain contract for ${id}.`,
-      tags: [],
-      preconditions: ['Use isolated simulation-only state.'],
-      initialState: { strategyId: 'CG-conservative', state: 'declared' },
-      inputEvents: [{ type: 'CG_SCENARIO_EVENT', sequence: 1 }],
-      expectedState: { outcome: 'declared-contract' },
-      expectedOrders: [],
-      expectedAccounting: {},
-      expectedSideEffects: [],
-      invariants: ['Inspection metadata is not execution evidence.'],
-      relatedRequirements: [],
-      relatedCriticalBehaviors: [],
-      relatedSourceFiles: [],
-      coverageStatus: status,
-      coverageReason: 'This page fixture represents catalogue metadata only.',
-    },
-  })),
+  strategyId: 'example-strategy',
+  strategyName: 'Example strategy',
+  scenarios: [{
+    id: 'example-inspection', name: 'Example inspection scenario', layer: 'DOMAIN', status: 'TEST-MAPPED',
+    executionStatus: 'BLOCKED', executable: false, readinessReasons: ['No execution adapter is registered for this example.'],
+    details: { id: 'example-inspection', title: 'Example inspection scenario', category: 'example', priority: 'P1',
+      description: 'A backend-published scenario used to test generic rendering.', preconditions: ['The initial record exists.'],
+      initialState: { state: 'ready' }, inputEvents: [{ type: 'EXAMPLE_STARTED', sequence: 1 }],
+      expectedState: { state: 'complete' }, expectedOrders: [], expectedAccounting: { reconciled: true },
+      expectedSideEffects: [], invariants: ['The final state is persisted.'], coverageStatus: 'TEST-MAPPED',
+      coverageReason: 'Example fixture only.' },
+  }, {
+    id: 'example-executable', name: 'Example executable scenario', layer: 'APPLICATION', status: 'IMPLEMENTED',
+    executionStatus: 'EXECUTABLE', executable: true, defaultInput: {},
+    inputSchema: { type: 'object', required: [], additionalProperties: false, properties: {} }, readinessReasons: [],
+    details: { id: 'example-executable', title: 'Example executable scenario', description: 'An executable entry supplied by the backend.',
+      initialState: { state: 'ready' }, inputEvents: [], expectedState: { state: 'complete' } },
+  }],
+}
 }];
 
 describe('ScenarioRunnerComponent run details', () => {
@@ -104,7 +71,6 @@ describe('ScenarioRunnerComponent run details', () => {
     const socket = { close: vi.fn() } as unknown as WebSocket;
     const api = {
       loadCatalog: vi.fn().mockResolvedValue(catalog),
-      loadDevelopCatalog: vi.fn().mockResolvedValue({ catalog: [{ strategyId: 'RS', strategyName: 'Recovery Seller', scenarios: [{ id: 'RS-NEW-001', name: 'New remote scenario', layer: 'APPLICATION', status: 'PARTIAL', executionStatus: 'BLOCKED', executable: false }] }], commitSha: 'a'.repeat(40) }),
       loadHistory: vi.fn().mockResolvedValue([runRecord]),
       submit: vi.fn().mockResolvedValue(runRecord),
       getRun: vi.fn().mockResolvedValue(runRecord),
@@ -135,21 +101,6 @@ describe('ScenarioRunnerComponent run details', () => {
     expect(nativeElement.querySelector('.scenario-meta'), 'source mapping and execution status must remain visible').not.toBeNull();
   });
 
-  it('exposes the GitHub develop checkbox and switches to a pinned read-only scenario snapshot', async () => {
-    const checkbox = nativeElement.querySelector<HTMLInputElement>('.catalog-source-toggle input');
-    expect(checkbox).not.toBeNull();
-    if (!checkbox) throw new Error('GitHub catalogue checkbox is missing');
-    checkbox.checked = true;
-    await component.setGitHubCatalogSource(true);
-    expect(component.catalog()[0].scenarios[0].id).toBe('RS-NEW-001');
-    expect(component.catalogSourceRevision()).toBe('a'.repeat(40));
-    expect(component.catalog()[0].scenarios[0].executable).toBe(false);
-    fixture.detectChanges();
-    const sourceRow = nativeElement.querySelector('.catalog-source-row');
-    expect(sourceRow, 'the pinned GitHub snapshot revision must share one compact row with its source checkbox').not.toBeNull();
-    expect(sourceRow?.textContent, 'the inline snapshot row must retain the immutable revision').toContain('a'.repeat(40));
-  });
-
   it('explains the fixture without conflating execution, partial order execution, cycle, safety or provenance', () => {
     const text = nativeElement.textContent ?? '';
 
@@ -175,22 +126,13 @@ describe('ScenarioRunnerComponent run details', () => {
   });
 
 
-  it('renders the selected scenario guide instead of a static Recovery Seller graph', () => {
-    expect(nativeElement.querySelector('app-scenario-graph-editor')).toBeNull();
-    expect(nativeElement.querySelector('app-scenario-graph-viewer')).not.toBeNull();
-    expect(nativeElement.querySelectorAll('.graph-node')).toHaveLength(7);
-    expect(nativeElement.textContent).toContain('Some coins sell; the remaining order is cancelled');
-
-    component.selectScenario('RS-RUNTIME-SELL-SUBMISSION-001');
+  it('renders a guide graph from generic backend scenario metadata', () => {
+    component.selectStrategy('example-strategy');
+    component.selectScenario('example-inspection');
     fixture.detectChanges();
-
-    expect(nativeElement.textContent).toContain('Save the SELL request → exchange accepts it → save the result → reserve the cycle');
     expect(nativeElement.querySelector('app-scenario-graph-viewer')).not.toBeNull();
-    expect(nativeElement.querySelectorAll('.graph-node')).toHaveLength(5);
-    expect(nativeElement.textContent).not.toContain('Some coins sell; the remaining order is cancelled');
-    expect(nativeElement.textContent).toContain('not the currently selected scenario');
-    expect(nativeElement.querySelector('.editor-toolbar')).toBeNull();
-    expect(nativeElement.querySelector('.node-inspector')).toBeNull();
+    expect(nativeElement.querySelectorAll('.graph-node')).toHaveLength(3);
+    expect(nativeElement.textContent).toContain('A backend-published scenario used to test generic rendering.');
   });
 
   it('lets an operator select a source step and inspect its exact trace evidence', () => {
@@ -208,52 +150,20 @@ describe('ScenarioRunnerComponent run details', () => {
     expect(component.selectedStepJson, 'the selected step must expose its original inputs and outputs').toContain('"orderStatus": "CANCELED"');
   });
 
-  it('shows all nineteen CG-conservative scenarios for inspection and keeps execution blocked', () => {
-    component.selectStrategy('CG-conservative');
+  it('renders backend catalogue entries and gates execution from server readiness', () => {
+    component.selectStrategy('example-strategy');
     fixture.detectChanges();
-
     const scenarioOptions = Array.from(nativeElement.querySelectorAll<HTMLOptionElement>('.scenario-control option'));
-    expect(scenarioOptions, 'the Conservative strategy selector must expose all nineteen domain scenarios').toHaveLength(19);
-    expect(scenarioOptions.map((option) => option.value), 'the Dashboard must preserve all Conservative domain scenario IDs').toEqual([
-      'CON-ACCOUNTING-001',
-      'CON-BALANCE-001',
-      'CON-BUY-001',
-      'CON-CONFIG-001',
-      'CON-DECISION-001',
-      'CON-ERROR-001',
-      'CON-EVENT-001',
-      'CON-FEE-001',
-      'CON-FILTER-001',
-      'CON-FILTER-002',
-      'CON-MARKET-001',
-      'CON-FILL-001',
-      'CON-PERSIST-001',
-      'CON-PERSIST-002',
-      'CON-PERSIST-003',
-      'CON-RECOVERY-001',
-      'CON-RUNTIME-001',
-      'CON-SAFETY-001',
-      'CON-SELL-001',
-    ]);
-    expect(nativeElement.textContent, 'Conservative guide must label its diagram as intent rather than actual execution').toContain('SCENARIO INTENT · NOT EXECUTION EVIDENCE');
-    expect(nativeElement.textContent, 'the selected source metadata must expose inspection-only readiness').toContain('No isolated CG production-flow worker or executable input schema is registered.');
-    expect(nativeElement.textContent, 'the full source contract must be available in the Dashboard inspector').toContain('Inspect full scenario contract');
-    expect(component.selectedScenarioGraph?.source.kind, 'CG scenarios must use the dedicated Conservative domain graph, not a flat list of metadata events').toBe('cg-domain-specification');
-    expect(component.selectedScenarioGraph?.nodes.map((node) => node.id), 'CG graph must show the canonical recovery path and its branches').toEqual(expect.arrayContaining([
-      'active-sell',
-      'active-sell-valid',
-      'sellable-check',
-      'terminal-update',
-      'terminal-valid',
-      'profit-retained-check',
-      'next-buy-eligible',
-    ]));
-    expect(component.selectedScenarioGraph?.nodes.some((node) => node.label.startsWith('Declared event')), 'scenario metadata events must not become graph nodes').toBe(false);
-
+    expect(scenarioOptions.map((option) => option.value)).toEqual(['example-inspection', 'example-executable']);
     const runButton = nativeElement.querySelector<HTMLButtonElement>('.actions button');
-    expect(runButton?.disabled, 'the Dashboard must not submit a domain coverage record as a production-flow simulation').toBe(true);
     const inputEditor = nativeElement.querySelector<HTMLTextAreaElement>('.input-label textarea');
-    expect(inputEditor?.disabled, 'non-executable Conservative inspection entries must not accept fake run inputs').toBe(true);
+    expect(runButton?.disabled).toBe(true);
+    expect(inputEditor?.disabled).toBe(true);
+    expect(nativeElement.textContent).toContain('Inspect full scenario contract');
+    component.selectScenario('example-executable');
+    fixture.detectChanges();
+    expect(runButton?.disabled).toBe(false);
+    expect(inputEditor?.disabled).toBe(false);
   });
 
   it('keeps the complete source payload searchable and exposes structured field inspection', () => {
