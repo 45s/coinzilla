@@ -8,6 +8,8 @@ import {
   createScreenerPreset,
   upsertScreenerPreset,
   applyScreenerPreset,
+  countActiveScreenerFilters,
+  reconcileMarketMovementFilter,
 } from './model';
 
 const markets = [
@@ -185,5 +187,58 @@ describe('market labels and screener presets', () => {
       minChange: '1',
       maxChange: '',
     });
+  });
+});
+
+describe('Market Screener filter policies', () => {
+  it('counts each active filter category once and includes each selected label', () => {
+    expect(countActiveScreenerFilters({
+      selectedLabelCount: 2,
+      searchQuery: ' BTC ',
+      favoritesOnly: true,
+      movementFilter: 'negative',
+      minPrice: '',
+      maxPrice: '10',
+      minVolume: '1',
+      maxVolume: '',
+      minChange: '',
+      maxChange: '',
+    })).toBe(7);
+
+    expect(countActiveScreenerFilters({
+      selectedLabelCount: 0,
+      searchQuery: '   ',
+      favoritesOnly: false,
+      movementFilter: 'all',
+      minPrice: '',
+      maxPrice: '',
+      minVolume: '',
+      maxVolume: '',
+      minChange: '',
+      maxChange: '',
+    })).toBe(0);
+  });
+
+  it('resets a movement direction only when the selected window has no observations', () => {
+    const markets = [
+      { change5m: '0.5', change1h: null, change4h: null, change24h: null },
+      { change5m: null, change1h: null, change4h: null, change24h: null },
+    ];
+
+    expect(reconcileMarketMovementFilter({
+      currentFilter: 'positive',
+      movementWindow: 'change1h',
+      markets,
+    })).toBe('all');
+    expect(reconcileMarketMovementFilter({
+      currentFilter: 'negative',
+      movementWindow: 'change5m',
+      markets,
+    })).toBe('negative');
+    expect(reconcileMarketMovementFilter({
+      currentFilter: 'all',
+      movementWindow: 'change24h',
+      markets: [],
+    })).toBe('all');
   });
 });
