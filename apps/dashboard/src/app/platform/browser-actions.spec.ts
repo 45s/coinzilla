@@ -19,7 +19,7 @@ function createDocument(clipboard?: Clipboard) {
     defaultView: view,
     createElement: vi.fn(() => anchor),
   } as unknown as Document;
-  return { document, anchor, createObjectURL, revokeObjectURL, clipboard, getCreatedBlob: () => createdBlob };
+  return { document, anchor, createObjectURL, revokeObjectURL, clipboard, getCreatedBlob: () => createObjectURL.mock.calls[0]?.[0] ?? null };
 }
 
 describe('browser actions infrastructure adapter', () => {
