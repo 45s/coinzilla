@@ -684,3 +684,4 @@ describe("GitHub PR refresh application boundaries", () => {
     assert.doesNotMatch(githubPrsRefresh, /@angular[.]|HttpClient|HttpErrorResponse/, "The refresh use case must remain framework-independent.");
     assert.match(githubPrsErrorMapper, /describeGitHubPullRequestError/, "GitHub API error policy must be exposed as a pure application function.");
   });
+});
