@@ -116,7 +116,7 @@ describe('createTradingHistoryRecordLoader', () => {
   });
 
   it('forces a second read for realtime updates even when the query key is unchanged', async () => {
-    let resolveFirst: ((page: TradingHistoryPage<TradingHistoryRecord>) => void) | undefined;
+    let resolveFirst: ((page: TradingHistoryPage<OrderRecord>) => void) | undefined;
     const gateway = createGateway();
     vi.mocked(gateway.listOrders).mockImplementationOnce(() => new Promise((resolve) => {
       resolveFirst = resolve;
@@ -124,7 +124,7 @@ describe('createTradingHistoryRecordLoader', () => {
     const result = createLoader({ gateway });
     const first = result.loader.load();
     result.loader.load({ force: true });
-    resolveFirst?.(createPage<OrderRecord>('first') as TradingHistoryPage<TradingHistoryRecord>);
+    resolveFirst?.(createPage<OrderRecord>('first'));
     await first;
     expect(gateway.listOrders).toHaveBeenCalledTimes(2);
   });
