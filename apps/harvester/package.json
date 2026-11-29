@@ -184,6 +184,7 @@
       "src/bootstrap/harvester-runtime-setup.test.js",
       "src/bootstrap/user-data/create-user-data-status-handler.test.js",
       "src/use-cases/create-candle-history-service.test.js",
+      "src/domain/strategies/conservative/recovery-completion.dust.test.js",
       "src/domain/strategies/conservative/strategy.test.js",
       "src/bootstrap/create-harvester-stop.test.js",
       "src/bootstrap/shutdown/create-strategy-shutdown-coordinator.test.js",
