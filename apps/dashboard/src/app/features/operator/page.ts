@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { firstValueFrom } from 'rxjs';
 
 import { OperatorApi, type OperatorCommand } from './api';
+import { prepareOperatorCommand } from './application/prepare-operator-command';
 
 type OperatorCommandName = OperatorCommand['command'];
 
@@ -88,24 +89,27 @@ export class OperatorComponent {
   }
 
   requestCommand(command: OperatorCommandName, selectedSymbol?: string): void {
-    const requiresSymbol = command === 'pause' || command === 'unpause';
-    const symbol = selectedSymbol?.trim().toUpperCase() ?? '';
-    if (requiresSymbol && !symbol) {
-      this.errorMessage.set('Choose a configured market before requesting Pause or Unpause.');
+    const prepared = prepareOperatorCommand({
+      command,
+      selectedSymbol,
+      markets: this.marketRows(),
+    });
+    if (!prepared.ok) {
+      this.errorMessage.set(prepared.message);
       return;
     }
     const labels: Record<OperatorCommandName, string> = {
-      pause: `Pause BUYs for ${symbol}`,
-      unpause: `Unpause BUYs for ${symbol}`,
+      pause: `Pause BUYs for ${prepared.symbol ?? ''}`,
+      unpause: `Unpause BUYs for ${prepared.symbol ?? ''}`,
       pauseallbuys: 'Pause BUYs across all markets',
       resumeallbuys: 'Resume BUYs across all markets',
     };
     this.errorMessage.set(null);
     this.successMessage.set(null);
     this.pendingCommand.set({
-      command,
-      ...(requiresSymbol ? { symbol } : {}),
-      label: labels[command],
+      command: prepared.command,
+      ...(prepared.symbol ? { symbol: prepared.symbol } : {}),
+      label: labels[prepared.command],
     });
   }
 
