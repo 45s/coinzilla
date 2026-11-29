@@ -451,6 +451,30 @@ async function executeConservativeRecoveryDustCases({ apiBase, scenarios }) {
   return completedRuns
 }
 
+async function executeAndAssertConservativeFilterScenario({ apiBase, scenario }) {
+  const result = await executeScenarioThroughApi({
+    apiBase,
+    scenario,
+    strategyId: "CG-conservative",
+  })
+  assertScenarioRunSucceeded({
+    scenario,
+    result,
+  })
+  assert.equal(result.output.source, "production-domain-functions",
+    "The filter lifecycle run must identify its production domain-function execution source.")
+  assert.equal(result.output.scenarioId, "CON-FILTER-002")
+  for (const source of [
+    "evaluateConservativeStrategy",
+    "createMarketMetadataCache",
+    "refreshFiltersAfterDefiniteBrokerRejection",
+  ]) {
+    assert.ok(result.output.trace.some((step) => step.source === source),
+      `The Windows API run must execute the production ${source} function used by trading.`)
+  }
+  return result
+}
+
 test("executes Conservative recovery-dust subcases and filter lifecycle through the local Dashboard API on Windows", { skip: process.platform !== "win32" }, async () => {
   const eventBus = new EventBus()
   const service = await startTradingHistoryApi({
@@ -488,21 +512,10 @@ test("executes Conservative recovery-dust subcases and filter lifecycle through 
     const filterScenario = registration.scenarios.find((scenario) => scenario.id === "CON-FILTER-002")
     assert.ok(filterScenario?.executable,
       "The filter lifecycle scenario must be marked executable by the Harvester catalogue.")
-    const filterRun = await executeScenarioThroughApi({
+    const filterRun = await executeAndAssertConservativeFilterScenario({
       apiBase,
       scenario: filterScenario,
-      strategyId: "CG-conservative",
     })
-    assertScenarioRunSucceeded({ scenario: filterScenario, result: filterRun })
-    assert.equal(filterRun.output.source, "production-domain-functions",
-      "The filter lifecycle run must identify its production domain-function execution source.")
-    assert.equal(filterRun.output.scenarioId, "CON-FILTER-002")
-    assert.ok(filterRun.output.trace.some((step) => step.source === "evaluateConservativeStrategy"),
-      "The Windows API run must execute the same production Conservative evaluator used by trading.")
-    assert.ok(filterRun.output.trace.some((step) => step.source === "createMarketMetadataCache"),
-      "The Windows API run must execute the production exchange-filter cache.")
-    assert.ok(filterRun.output.trace.some((step) => step.source === "refreshFiltersAfterDefiniteBrokerRejection"),
-      "The Windows API run must execute the production rejection-triggered refresh handler.")
     const allCompletedRuns = [...completedRuns, filterRun]
 
     const historyResponse = await fetch(`${apiBase}/runs`)
