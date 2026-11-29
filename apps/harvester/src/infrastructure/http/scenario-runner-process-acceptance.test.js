@@ -4,6 +4,7 @@ import { fork } from "node:child_process"
 import { createScenarioRunnerHost } from "./create-scenario-runner-host.js"
 import { createProcessScenarioAdapter } from "../scenario-runner/create-process-scenario-adapter.js"
 import { getRecoverySellerRunnerCatalog } from "../scenario-runner/rs-scenario-adapter.js"
+import { getCgConservativeScenarioRegistration } from "../scenario-runner/cg-conservative-scenario-catalog.js"
 
 function createTestSandboxLauncher() {
   // Test-only attestation exercises the host gate; it does not apply an OS sandbox.
@@ -88,6 +89,43 @@ test("host executes the registered production RS runtime scenario in a child pro
       .map((event) => event.data.status)
     assert.ok(statuses.indexOf("Running") > statuses.indexOf("Starting"))
     assert.equal(statuses.at(-1), "Completed")
+  } finally {
+    await host.runner.close()
+  }
+})
+
+
+test("host executes the Conservative filter lifecycle through the production worker adapter", async () => {
+  const registration = getCgConservativeScenarioRegistration()
+  const scenario = registration.scenarios.find((item) => item.id === "CON-FILTER-002")
+  const adapter = createProcessScenarioAdapter({
+    strategyId: "CG-conservative",
+    spawnSandboxedWorker: createTestSandboxLauncher(),
+  })
+  const host = createScenarioRunnerHost({
+    adapters: [adapter],
+    strategyRegistrations: [registration],
+  })
+
+  try {
+    const catalogScenario = host.catalog[0].scenarios.find((item) => item.id === scenario.id)
+    assert.equal(catalogScenario.executable, true,
+      "The isolated CG adapter and declared input schema must make the filter lifecycle scenario executable.")
+    const accepted = host.runner.submit({
+      strategyId: "CG-conservative",
+      scenarioId: scenario.id,
+      input: scenario.input,
+    })
+    const result = await host.runner.waitForRun(accepted.runId)
+
+    assert.equal(result.status, "Completed", JSON.stringify(result))
+    assert.equal(result.output.source, "production-domain-functions")
+    assert.equal(result.output.scenarioId, "CON-FILTER-002")
+    assert.equal(result.output.passed, true, JSON.stringify(result.output.assertions))
+    assert.ok(result.output.trace.some((step) => step.source === "evaluateConservativeStrategy"),
+      "The isolated worker must execute the same Conservative decision function used by trading.")
+    assert.ok(result.output.trace.some((step) => step.source === "createMarketMetadataCache"),
+      "The isolated worker must execute the same exchange-filter cache used by trading.")
   } finally {
     await host.runner.close()
   }
