@@ -43,6 +43,8 @@ describe('browser actions infrastructure adapter', () => {
     expect(anchor.click, 'The download adapter must activate the anchor.').toHaveBeenCalledTimes(1);
     expect(revokeObjectURL, 'The temporary object URL must be revoked after the download click.').toHaveBeenCalledWith('blob:scenario-run');
     const blob = getCreatedBlob();
+    expect(blob, 'The browser download must create a Blob from the supplied text.').not.toBeNull();
+    if (blob === null) return;
     expect(blob.type, 'The download adapter must preserve the requested MIME type.').toBe('application/json');
     await expect(blob.text(), 'The download blob must contain the exact supplied text.').resolves.toBe('{"runId":"run-1"}');
   });
