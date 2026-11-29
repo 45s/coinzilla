@@ -27,6 +27,101 @@ export interface ScreenerPreset {
   readonly maxChange: string;
 }
 
+export type ScreenerFilters = Omit<ScreenerPreset, 'name'>;
+
+export interface RemovedMarketLabelState {
+  readonly labels: readonly MarketLabel[];
+  readonly marketLabels: Readonly<Record<string, readonly string[]>>;
+  readonly selectedLabels: ReadonlySet<string>;
+}
+
+export function prepareMarketLabel(input: {
+  readonly name: string;
+  readonly color: string;
+  readonly existingLabels: readonly MarketLabel[];
+}): { readonly name: string; readonly color: string } | null {
+  const name = input.name.trim().slice(0, 24);
+  if (!name || input.existingLabels.some((label) => label.name.toLowerCase() === name.toLowerCase())) {
+    return null;
+  }
+  return { name, color: input.color };
+}
+
+export function removeMarketLabel(input: {
+  readonly labelId: string;
+  readonly labels: readonly MarketLabel[];
+  readonly marketLabels: Readonly<Record<string, readonly string[]>>;
+  readonly selectedLabels: ReadonlySet<string>;
+}): RemovedMarketLabelState {
+  const marketLabels: Record<string, readonly string[]> = {};
+  for (const [symbol, ids] of Object.entries(input.marketLabels)) {
+    const remaining = ids.filter((id) => id !== input.labelId);
+    if (remaining.length > 0) {
+      marketLabels[symbol] = remaining;
+    }
+  }
+  const selectedLabels = new Set(input.selectedLabels);
+  selectedLabels.delete(input.labelId);
+  return {
+    labels: input.labels.filter((label) => label.id !== input.labelId),
+    marketLabels,
+    selectedLabels,
+  };
+}
+
+export function toggleMarketLabelAssignment(input: {
+  readonly symbol: string;
+  readonly labelId: string;
+  readonly checked: boolean;
+  readonly marketLabels: Readonly<Record<string, readonly string[]>>;
+}): Readonly<Record<string, readonly string[]>> {
+  const current = input.marketLabels[input.symbol] ?? [];
+  const nextIds = input.checked
+    ? [...new Set([...current, input.labelId])]
+    : current.filter((id) => id !== input.labelId);
+  const next = { ...input.marketLabels };
+  if (nextIds.length > 0) {
+    next[input.symbol] = nextIds;
+  } else {
+    delete next[input.symbol];
+  }
+  return next;
+}
+
+export function labelsForMarket(input: {
+  readonly symbol: string;
+  readonly labels: readonly MarketLabel[];
+  readonly marketLabels: Readonly<Record<string, readonly string[]>>;
+}): readonly MarketLabel[] {
+  const assigned = new Set(input.marketLabels[input.symbol] ?? []);
+  return input.labels.filter((label) => assigned.has(label.id));
+}
+
+export function createScreenerPreset(input: {
+  readonly name: string;
+  readonly filters: ScreenerFilters;
+}): ScreenerPreset | null {
+  const name = input.name.trim().slice(0, 32);
+  return name ? { name, ...input.filters } : null;
+}
+
+export function upsertScreenerPreset(input: {
+  readonly presets: readonly ScreenerPreset[];
+  readonly preset: ScreenerPreset;
+}): readonly ScreenerPreset[] {
+  return [
+    ...input.presets.filter((preset) => preset.name !== input.preset.name),
+    input.preset,
+  ];
+}
+
+export function applyScreenerPreset(input: {
+  readonly preset: ScreenerPreset;
+}): ScreenerFilters {
+  const { name: _name, ...filters } = input.preset;
+  return filters;
+}
+
 export interface FilterableMarketRow {
   readonly symbol: string;
   readonly base: string | null;
