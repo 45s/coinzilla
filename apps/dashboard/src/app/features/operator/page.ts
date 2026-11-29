@@ -111,7 +111,11 @@ export class OperatorComponent {
       this.successMessage.set(`${pending.label} completed. Harvester accepted the command.`);
       await this.refresh();
     } catch (error) {
-      this.errorMessage.set(this.describeError(error));
+      this.errorMessage.set(describeOperatorRequestError({
+        error,
+        operation: 'request',
+        fallbackMessage: 'Operator request failed.',
+      }));
     } finally {
       this.commandRunning.set(false);
     }
