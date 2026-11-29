@@ -129,7 +129,27 @@ describe('reconnecting WebSocket infrastructure adapter', () => {
     expect(scheduler.tasks[0]?.delay, 'An explicit successful-snapshot reset must return backoff to its first delay.').toBe(100);
   });
 
-  it('cancels reconnect work and closes the active socket when stopped', () => {
+  it('cancels pending reconnect work when stopped after a socket closes', () => {
+    const socket = new FakeSocket();
+    const scheduler = createScheduler();
+    const client = createReconnectingWebSocket({
+      createSocket: () => socket as unknown as WebSocket,
+      reconnectDelayMs: () => 500,
+      scheduleTimeout: scheduler.scheduleTimeout,
+      cancelTimeout: scheduler.cancelTimeout,
+    });
+
+    client.start();
+    socket.close();
+    const pending = scheduler.tasks[0];
+    client.stop();
+    expect(scheduler.cancelTimeout, 'Stopping the adapter must cancel its pending reconnect timer.').toHaveBeenCalledWith(pending?.id);
+    scheduler.runNext();
+    expect(client.currentSocket, 'A stopped adapter must not create another socket.').toBeNull();
+    expect(socket.closeCalls, 'Stopping after a socket has already closed must not close that socket again.').toHaveLength(1);
+  });
+
+  it('closes an active socket with the configured reason when stopped', () => {
     const socket = new FakeSocket();
     const scheduler = createScheduler();
     const client = createReconnectingWebSocket({
@@ -142,15 +162,10 @@ describe('reconnecting WebSocket infrastructure adapter', () => {
     });
 
     client.start();
-    socket.close();
-    const pending = scheduler.tasks[0];
     client.stop();
-    expect(scheduler.cancelTimeout, 'Stopping the adapter must cancel its pending reconnect timer.').toHaveBeenCalledWith(pending?.id);
     expect(socket.closeCalls, 'Stopping the adapter must close the active socket with the configured reason.').toEqual([
       { code: 1000, reason: 'page destroyed' },
     ]);
-    scheduler.runNext();
-    expect(client.currentSocket, 'A stopped adapter must not create another socket.').toBeNull();
   });
 
   it('reports socket-construction failures and schedules a retry', () => {
