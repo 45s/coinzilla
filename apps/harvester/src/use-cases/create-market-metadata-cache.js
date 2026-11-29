@@ -160,10 +160,15 @@ function createEnsureFreshMarketMetadata({
 } = {}) {
   return async ({ symbol, pairConfig, metadata, maxAgeMs = MARKET_METADATA_FRESHNESS_MAX_AGE_MS } = {}) => {
     const currentMetadata = metadata ?? getCurrentMarketMetadata({ symbol })
-    const currentTime = readMetadataClock({
-      now,
-      symbol,
-    })
+    let currentTime
+    try {
+      currentTime = readMetadataClock({
+        now,
+        symbol,
+      })
+    } catch (error) {
+      return toResult({ error })
+    }
     const capturedAt = currentMetadata?.metadataCapturedAt
     if (Number.isSafeInteger(capturedAt) && capturedAt >= 0) {
       if (currentTime < capturedAt) {
