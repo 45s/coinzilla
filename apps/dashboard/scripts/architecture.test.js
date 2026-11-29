@@ -76,7 +76,7 @@ describe("Dashboard architecture boundaries", () => {
 
     const botsPage = readFileSync(resolve(featureRoot, "bots/page.ts"), "utf8");
     const operatorPage = readFileSync(resolve(featureRoot, "operator/page.ts"), "utf8");
-    const duplicatedEligibility = /const requiresSymbol|selectedSymbol\\?\\.trim\\(\\)\\.toUpperCase|market\\.symbol === symbol && market\\.enabled/;
+    const duplicatedEligibility = /const requiresSymbol|selectedSymbol.{0,8}trim|market[.]symbol === symbol && market[.]enabled/;
 
     assert.match(botsPage, /prepareOperatorCommand/, "Bots must delegate command eligibility to the application use case.");
     assert.match(operatorPage, /prepareOperatorCommand/, "Operator must delegate command eligibility to the application use case.");
