@@ -11,7 +11,7 @@ import {
 import { ExchangesApi } from './api';
 import type { ExchangeAccountData } from './contracts';
 import { filterExchangeAccounts, readExchangeBalances, readExchangeOpenOrders } from './view-model';
-import { readFavoriteProviderIds, writeFavoriteProviderIds } from './favorites-storage';
+import { getBrowserStorage, readFavoriteProviderIds, writeFavoriteProviderIds } from './favorites-storage';
 
 type ConnectionFilter = 'all' | 'connected' | 'disconnected';
 type EnvironmentFilter = 'all' | 'testnet' | 'live';
