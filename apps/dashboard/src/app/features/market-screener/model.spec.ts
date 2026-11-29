@@ -11,9 +11,9 @@ import {
 } from './model';
 
 const markets = [
-  { symbol: 'BTCUSDT', base: 'BTC', quote: 'USDT', change24h: '2.5', lastPrice: '65000', quoteVol: '1000' },
-  { symbol: 'ETHUSDT', base: 'ETH', quote: 'USDT', change24h: '-1.5', lastPrice: '3000', quoteVol: '500' },
-  { symbol: 'ADAUSDT', base: 'ADA', quote: 'USDT', change24h: null, lastPrice: null, quoteVol: '100' },
+  { symbol: 'BTCUSDT', base: 'BTC', quote: 'USDT', change5m: null, change1h: null, change4h: null, change24h: '2.5', lastPrice: '65000', quoteVol: '1000' },
+  { symbol: 'ETHUSDT', base: 'ETH', quote: 'USDT', change5m: null, change1h: null, change4h: null, change24h: '-1.5', lastPrice: '3000', quoteVol: '500' },
+  { symbol: 'ADAUSDT', base: 'ADA', quote: 'USDT', change5m: null, change1h: null, change4h: null, change24h: null, lastPrice: null, quoteVol: '100' },
 ];
 
 const defaults = {
