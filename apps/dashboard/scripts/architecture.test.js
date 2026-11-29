@@ -397,6 +397,8 @@ describe("Dashboard feature delegation", () => {
     const botsPage = readFileSync(resolve(featureRoot, "bots/page.ts"), "utf8");
     const operatorPage = readFileSync(resolve(featureRoot, "operator/page.ts"), "utf8");
     const operatorErrorMapper = readFileSync(resolve(featureRoot, "operator/application/describe-error.ts"), "utf8");
+    const operatorWorkspaceUseCase = readFileSync(resolve(featureRoot, "operator/application/load-operator-workspace.ts"), "utf8");
+    const operatorApi = readFileSync(resolve(featureRoot, "operator/api.ts"), "utf8");
     const duplicatedEligibility = /const requiresSymbol|selectedSymbol.{0,8}trim|market[.]symbol === symbol && market[.]enabled/;
 
     assert.match(botsPage, /prepareOperatorCommand/, "Bots must delegate command eligibility to the application use case.");
@@ -408,6 +410,13 @@ describe("Dashboard feature delegation", () => {
     assert.match(operatorPage, /describeOperatorRequestError/, "Operator must share the framework-independent request error policy.");
     assert.doesNotMatch(botsPage, /HttpErrorResponse|private describeError/, "Bots must not interpret Angular HTTP errors.");
     assert.doesNotMatch(operatorPage, /HttpErrorResponse|private describeError/, "Operator must not interpret Angular HTTP errors.");
+    assert.match(operatorWorkspaceUseCase, /export async function loadOperatorWorkspace/, "Workspace loading orchestration must live in the application layer.");
+    assert.match(operatorApi, /loadOperatorWorkspace/, "The Angular API adapter must delegate workspace loading to the application use case.");
+    assert.match(operatorApi, /executeCommand/, "The Angular API adapter must expose a Promise-based command boundary.");
+    assert.match(botsPage, /executeCommand/, "Bots must not depend on RxJS to submit commands.");
+    assert.match(operatorPage, /executeCommand/, "Operator must not depend on RxJS to submit commands.");
+    assert.doesNotMatch(botsPage, /firstValueFrom|from ['"]rxjs['"]/, "Bots must not own RxJS transport conversion.");
+    assert.doesNotMatch(operatorPage, /firstValueFrom|from ['"]rxjs['"]|Promise[.]all/, "Operator must not own RxJS conversion or workspace orchestration.");
   });
 
   it("keeps authoritative runtime payload validation in the shared Bots view model", () => {
