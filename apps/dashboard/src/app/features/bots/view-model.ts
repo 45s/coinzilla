@@ -79,7 +79,9 @@ export function groupBotsMarkets<TMarket extends Pick<BotsMarketRow, 'enabled' |
  */
 export function isCompleteBotsRuntimeStatusPayload(value: unknown): boolean {
   return isRecord(value)
+    && typeof value['observedAt'] === 'number'
     && Number.isSafeInteger(value['observedAt'])
+    && value['observedAt'] >= 0
     && typeof value['runtimeState'] === 'string'
     && typeof value['tradingEnabled'] === 'boolean'
     && isRecord(value['readiness'])
@@ -88,9 +90,15 @@ export function isCompleteBotsRuntimeStatusPayload(value: unknown): boolean {
     && isRecord(value['userData'])
     && typeof value['userData']['ready'] === 'boolean'
     && isRecord(value['markets'])
+    && typeof value['markets']['configured'] === 'number'
     && Number.isSafeInteger(value['markets']['configured'])
+    && value['markets']['configured'] >= 0
+    && typeof value['markets']['enabled'] === 'number'
     && Number.isSafeInteger(value['markets']['enabled'])
-    && Number.isSafeInteger(value['markets']['blocked']);
+    && value['markets']['enabled'] >= 0
+    && typeof value['markets']['blocked'] === 'number'
+    && Number.isSafeInteger(value['markets']['blocked'])
+    && value['markets']['blocked'] >= 0;
 }
 
 function readString(value: unknown, fallback = 'Not reported'): string {
@@ -99,6 +107,10 @@ function readString(value: unknown, fallback = 'Not reported'): string {
 
 function readTimestamp(value: unknown): number | null {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null;
+}
+
+function readCount(value: unknown): number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : 0;
 }
 
 function readDecimal(value: unknown): string | null {
@@ -143,9 +155,9 @@ export function readBotsRuntimeStatus(value: unknown): BotsRuntimeStatus | null 
         : null,
     },
     marketCounts: {
-      configured: typeof marketCounts['configured'] === 'number' ? marketCounts['configured'] : 0,
-      enabled: typeof marketCounts['enabled'] === 'number' ? marketCounts['enabled'] : 0,
-      blocked: typeof marketCounts['blocked'] === 'number' ? marketCounts['blocked'] : 0,
+      configured: readCount(marketCounts['configured']),
+      enabled: readCount(marketCounts['enabled']),
+      blocked: readCount(marketCounts['blocked']),
     },
   };
 }
