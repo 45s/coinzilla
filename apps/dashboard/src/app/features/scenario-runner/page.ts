@@ -73,17 +73,9 @@ export class ScenarioRunnerComponent {
   }
 
   private handleEventMessage(message: MessageEvent): void {
-    try {
-      const event = JSON.parse(String(message.data)) as {
-        type?: string;
-        data?: { runId?: string };
-      };
-      const runId = event.data?.runId;
-      if (event.type === 'scenario-runner.update' && runId) {
-        void this.refreshAfterEvent(runId);
-      }
-    } catch {
-      // REST remains authoritative; ignore unrelated stream data.
+    const runId = parseScenarioRunnerUpdateEvent(message.data);
+    if (runId) {
+      void this.refreshAfterEvent(runId);
     }
   }
 
