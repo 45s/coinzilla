@@ -232,6 +232,29 @@ async function runProductionBuyFill({ input }) {
       fill: fixture.fill,
     })
     assert.equal(duplicate.ok, true, duplicate.errors?.[0]?.message ?? "An identical canonical Fill delivery must be accepted idempotently.")
+    const portfolioBeforeConflict = fixture.context.recoverySellerWorkflow.getPortfolio()
+    const conflictingFill = new Fill({
+      tradeId: fixture.fill.tradeId,
+      brokerOrderId: fixture.fill.brokerOrderId,
+      clientOrderId: fixture.fill.clientOrderId,
+      providerInstanceId: fixture.fill.providerInstanceId,
+      providerType: fixture.fill.providerType,
+      accountId: fixture.fill.accountId,
+      market: fixture.market,
+      side: "BUY",
+      price: fixture.fill.price,
+      quantity: new Quantity({ amount: "6999", asset: fixture.market.baseAsset }),
+      quoteQuantity: new Money({ amount: "11.492358", asset: fixture.market.quoteAsset }),
+      liquidityRole: fixture.fill.liquidityRole,
+      executedAt: fixture.fill.executedAt,
+      commissions: fixture.fill.commissions,
+      commissionStatus: "COMPLETE",
+    })
+    const conflict = await fixture.context.recoverySellerWorkflow.applyBuyFill({
+      fill: conflictingFill,
+    })
+    assert.equal(conflict.ok, false, "A reused canonical Fill identity with conflicting execution facts must be rejected.")
+    assert.equal(fixture.context.recoverySellerWorkflow.getPortfolio(), portfolioBeforeConflict, "A conflicting Fill must not mutate the accepted Portfolio projection.")
     const position = fixture.context.recoverySellerWorkflow.getPortfolio().getPosition({
       positionId: fixture.ownership.positionId,
     })
@@ -254,6 +277,8 @@ async function runProductionBuyFill({ input }) {
       fillAppendBeforePortfolioCommit: fixture.getPositionAtFillAppend() === undefined,
       applied: result.data.applied,
       duplicateApplied: duplicate.data.applied,
+      conflictingDeliveryRejected: !conflict.ok,
+      portfolioUnchangedAfterConflict: fixture.context.recoverySellerWorkflow.getPortfolio() === portfolioBeforeConflict,
       netBase: position.baseQuantity.amount,
       spentQuote: position.spent.amount,
       commissionAmount: fillFact.data.commissions[0].amount,
