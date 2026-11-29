@@ -182,12 +182,15 @@ The catalog is a navigation and traceability layer. Domain specifications, accep
 
 **Implementation:**
 
+- `apps/harvester/src/bootstrap/market/load-market-metadata.js`
 - `apps/harvester/src/use-cases/create-market-metadata-cache.js`
 - `apps/harvester/src/use-cases/conservative-trading-engine.js`
 - `apps/harvester/src/use-cases/create-latest-transition-evaluator.js`
 
 **Automated tests:**
 
+- `apps/harvester/src/bootstrap/market/load-market-metadata.test.js`
+  - `loads every configured market and validates/emits trading rules only for enabled pairs`
 - `apps/harvester/src/use-cases/create-market-metadata-cache.test.js`
   - `reuses startup filters without time-based exchange requests until an explicit rejection refresh`
   - `refreshes only the rejected symbol and leaves other startup snapshots untouched`
