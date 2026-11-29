@@ -3173,7 +3173,10 @@ async function initializeProductionLineaRsLegacyPosition({ workflow, market } = 
 async function initializeProductionLineaRsBuy({ fixture } = {}) {
   const { startup, context, market } = fixture
   const workflow = context.recoverySellerWorkflow
-  context.recoverySellerMarketMetadata.set(market.symbol, createMarketMetadata(market.symbol))
+  context.recoverySellerMarketMetadata.set(market.symbol, {
+    ...createMarketMetadata(market.symbol),
+    orderType: "LIMIT_MAKER",
+  })
   await initializeProductionLineaRsLegacyPosition({
     workflow,
     market,
