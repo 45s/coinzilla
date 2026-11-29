@@ -3,12 +3,27 @@ import { describe, expect, it } from 'vitest';
 import {
   formatBotsRuntimeDuration,
   isCompleteBotsRuntimeStatusPayload,
+  groupBotsMarkets,
   readBotsMarketRows,
   readBotsPortfolioPositions,
   readBotsRuntimeStatus,
 } from './view-model';
 
 describe('Bots view model', () => {
+  it('classifies enabled ready, enabled blocked and disabled markets in the shared view model', () => {
+    const markets = [
+      { symbol: 'BTCUSDT', enabled: true, readiness: 'READY' },
+      { symbol: 'ETHUSDT', enabled: true, readiness: 'BLOCKED' },
+      { symbol: 'ADAUSDT', enabled: false, readiness: 'READY' },
+    ] as const;
+
+    expect(groupBotsMarkets(markets), 'Market classification must distinguish enabled-ready, enabled-blocked and disabled markets.').toEqual({
+      active: [markets[0]],
+      blocked: [markets[1]],
+      disabled: [markets[2]],
+    });
+  });
+
   it('validates complete runtime snapshots without Angular or browser dependencies', () => {
     const completeStatus = {
       observedAt: 120000,
