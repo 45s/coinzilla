@@ -149,6 +149,7 @@
       "src/infrastructure/http/market-data-api.test.js",
       "src/infrastructure/http/bitunix-futures-market-data.test.js",
       "test/use-cases/conservative-trading-engine.test.js",
+      "test/scenarios/conservative/recovery/recovery-dust.scenario.test.js",
       "test/scenarios/recovery-seller-profitability.scenario.test.js",
       "test/scenarios/recovery-seller-profitability-boundaries.scenario.test.js",
       "test/scenarios/recovery-seller-profitability-input-boundaries.scenario.test.js",
