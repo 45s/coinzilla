@@ -52,6 +52,15 @@ const RUNTIME_GLOBALS = new Set([
   "setTimeout", "clearTimeout", "setInterval", "clearInterval",
 ]);
 
+const PRESENTATION_RUNTIME_GLOBALS = new Set([
+  "window", "document", "navigator", "localStorage", "sessionStorage",
+  "Storage", "crypto", "Crypto", "Clipboard", "Blob", "File", "FileReader",
+  "FormData", "Request", "Response", "Headers", "URL",
+  "WebSocket", "MessageEvent", "CloseEvent", "EventSource", "XMLHttpRequest",
+  "MutationObserver", "requestAnimationFrame", "cancelAnimationFrame",
+  "fetch", "setTimeout", "clearTimeout", "setInterval", "clearInterval",
+]);
+
 function hasDecorator({ sourceFile, decoratorName }) {
   let found = false;
   function visit(node) {
@@ -79,10 +88,10 @@ function isPropertyNameIdentifier(node) {
     || (ts.isQualifiedName(parent) && parent.right === node);
 }
 
-function containsRuntimeEffect({ sourceFile }) {
+function containsRuntimeEffect({ sourceFile, forbiddenGlobals = RUNTIME_GLOBALS }) {
   let found = false;
   function visit(node) {
-    if (ts.isIdentifier(node) && RUNTIME_GLOBALS.has(node.text) && !isPropertyNameIdentifier(node)) {
+    if (ts.isIdentifier(node) && forbiddenGlobals.has(node.text) && !isPropertyNameIdentifier(node)) {
       found = true;
       return;
     }
@@ -97,7 +106,7 @@ function containsRuntimeEffect({ sourceFile }) {
 function findPresentationViolations({ filePath, sourceFile }) {
   const violations = [];
   const relativePath = relative(featureRoot, filePath);
-  if (containsRuntimeEffect({ sourceFile })) {
+  if (containsRuntimeEffect({ sourceFile, forbiddenGlobals: PRESENTATION_RUNTIME_GLOBALS })) {
     violations.push(`${relativePath}: Angular presentation must delegate browser/runtime effects to platform adapters`);
   }
   for (const specifier of getModuleSpecifiers({ sourceFile })) {
