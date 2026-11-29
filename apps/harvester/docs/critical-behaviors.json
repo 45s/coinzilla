@@ -953,7 +953,7 @@
         "src/use-cases/conservative-trading-engine.js",
         "src/use-cases/create-market-metadata-cache.js",
         "src/use-cases/create-latest-transition-evaluator.js"
-      ]
+      ],
       "integrationRequired": true,
       "tests": [
         {
