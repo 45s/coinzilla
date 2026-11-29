@@ -6,18 +6,50 @@ import {
 } from "./submission-failure-handling.js"
 
 test("only a known definite exchange-filter rejection authorizes a metadata refresh", () => {
-  const order = { type: "LIMIT_MAKER" }
+  const order = {
+    type: "LIMIT_MAKER",
+  }
   assert.deepEqual(
-    classifySubmissionFailure({ order, error: { code: "DEFINITE_EXCHANGE_FILTER_REJECTED", outcomeUnknown: false } }),
-    { definitePostOnlyRejection: false, definiteFilterRejection: true, definiteRejection: true },
+    classifySubmissionFailure({
+      order,
+      error: {
+        code: "DEFINITE_EXCHANGE_FILTER_REJECTED",
+        outcomeUnknown: false,
+      },
+    }),
+    {
+      definitePostOnlyRejection: false,
+      definiteFilterRejection: true,
+      definiteRejection: true,
+    },
   )
   assert.deepEqual(
-    classifySubmissionFailure({ order, error: { code: "DEFINITE_EXCHANGE_FILTER_REJECTED", outcomeUnknown: true } }),
-    { definitePostOnlyRejection: false, definiteFilterRejection: false, definiteRejection: false },
+    classifySubmissionFailure({
+      order,
+      error: {
+        code: "DEFINITE_EXCHANGE_FILTER_REJECTED",
+        outcomeUnknown: true,
+      },
+    }),
+    {
+      definitePostOnlyRejection: false,
+      definiteFilterRejection: false,
+      definiteRejection: false,
+    },
   )
   assert.deepEqual(
-    classifySubmissionFailure({ order, error: { code: "NETWORK_TIMEOUT", outcomeUnknown: true } }),
-    { definitePostOnlyRejection: false, definiteFilterRejection: false, definiteRejection: false },
+    classifySubmissionFailure({
+      order,
+      error: {
+        code: "NETWORK_TIMEOUT",
+        outcomeUnknown: true,
+      },
+    }),
+    {
+      definitePostOnlyRejection: false,
+      definiteFilterRejection: false,
+      definiteRejection: false,
+    },
   )
 })
 
@@ -25,19 +57,45 @@ test("refreshes only the rejected market through the injected production cache",
   const calls = []
   const pauses = []
   await refreshFiltersAfterDefiniteBrokerRejection({
-    order: { market: { symbol: "DOGEUSDT" } },
-    pairs: { DOGEUSDT: { minProfit: 0.01 } },
-    getCurrentMarketMetadata: ({ symbol }) => ({ market: { symbol } }),
+    order: {
+      market: {
+        symbol: "DOGEUSDT",
+      },
+    },
+    pairs: {
+      DOGEUSDT: {
+        minProfit: 0.01,
+      },
+    },
+    getCurrentMarketMetadata: ({ symbol }) => ({
+      market: {
+        symbol,
+      },
+    }),
     refreshMarketMetadata: async (input) => {
       calls.push(input)
-      return { ok: true, data: { market: { symbol: input.symbol }, metadataVersion: 1 } }
+      return {
+        ok: true,
+        data: {
+          market: {
+            symbol: input.symbol,
+          },
+          metadataVersion: 1,
+        },
+      }
     },
     pause: async (input) => pauses.push(input),
   })
   assert.deepEqual(calls, [{
     symbol: "DOGEUSDT",
-    pairConfig: { minProfit: 0.01 },
-    metadata: { market: { symbol: "DOGEUSDT" } },
+    pairConfig: {
+      minProfit: 0.01,
+    },
+    metadata: {
+      market: {
+        symbol: "DOGEUSDT",
+      },
+    },
     force: true,
   }])
   assert.deepEqual(pauses, [])
@@ -46,10 +104,23 @@ test("refreshes only the rejected market through the injected production cache",
 test("a failed rejection-triggered refresh pauses the affected market", async () => {
   const pauses = []
   await refreshFiltersAfterDefiniteBrokerRejection({
-    order: { market: { symbol: "DOGEUSDT" } },
-    pairs: { DOGEUSDT: {} },
-    getCurrentMarketMetadata: () => ({ market: { symbol: "DOGEUSDT" } }),
-    refreshMarketMetadata: async () => ({ ok: false, errors: [new Error("metadata unavailable")] }),
+    order: {
+      market: {
+        symbol: "DOGEUSDT",
+      },
+    },
+    pairs: {
+      DOGEUSDT: {},
+    },
+    getCurrentMarketMetadata: () => ({
+      market: {
+        symbol: "DOGEUSDT",
+      },
+    }),
+    refreshMarketMetadata: async () => ({
+      ok: false,
+      errors: [new Error("metadata unavailable")],
+    }),
     pause: async (input) => pauses.push(input),
   })
   assert.equal(pauses.length, 1)
