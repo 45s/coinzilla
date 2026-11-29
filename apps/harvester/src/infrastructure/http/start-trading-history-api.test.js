@@ -326,7 +326,7 @@ async function waitForScenarioRun({ apiBase, runId }) {
   return null
 }
 
-async function executeScenarioThroughApi({ apiBase, scenario, strategyId = "RS", input = scenario.defaultInput }) {
+async function executeScenarioThroughApi({ apiBase, scenario, strategyId = "RS", input = scenario.defaultInput ?? {} }) {
   const response = await fetch(`${apiBase}/runs`, {
     method: "POST",
     headers: {

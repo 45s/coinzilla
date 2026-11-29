@@ -47,7 +47,7 @@ export function createScenarioGuideGraph({ scenarioId, scenarioName, guide }: {
     description: guide.purpose,
     source: {
       kind: 'scenario-guide',
-      reference: `apps/dashboard/src/app/features/scenario-runner/core/scenario-guides.ts#${scenarioId}`,
+      reference: `Harvester Scenario Runner API catalog · ${scenarioId}`,
     },
     limitations: [
       'Expected scenario intent only; this graph is not an execution trace.',

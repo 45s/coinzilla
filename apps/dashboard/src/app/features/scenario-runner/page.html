@@ -2,12 +2,6 @@
   @if (error()) {
     <p class="error" role="alert">{{ error() }}</p>
   }
-  <div class="catalog-source-row">
-    <label class="catalog-source-toggle"><input type="checkbox" [checked]="useGitHubDevelopCatalog()" [disabled]="loading()" (change)="setGitHubCatalogSource($any($event.target).checked)" /> Load scenarios from GitHub develop (read-only)</label>
-    @if (catalogSourceRevision(); as revision) {
-      <p class="scenario-status catalog-source-revision" role="status">GitHub develop snapshot · <code>{{ revision }}</code> · metadata only</p>
-    }
-  </div>
   <div class="controls">
     <label class="strategy-control">Strategy
       <select [value]="strategyId()" (change)="selectStrategy($any($event.target).value)">
@@ -50,7 +44,7 @@
       </div>
       @if (selectedScenario?.details; as details) {
         <section class="guide-domain-classification">
-          <h3>Domain scenario classification</h3>
+          <h3>Scenario classification</h3>
           <p>Category: {{ details['category'] ?? 'Not declared' }} · Priority: {{ details['priority'] ?? 'Not declared' }}</p>
           <p>Coverage: {{ selectedScenario?.status ?? 'UNAVAILABLE' }}</p>
           <p>{{ details['coverageReason'] ?? 'No coverage explanation was declared.' }}</p>
@@ -104,10 +98,10 @@
     </section>
   }
   <label class="input-label">Run input (JSON)
-    <textarea rows="8" [disabled]="useGitHubDevelopCatalog() || selectedScenario?.executable !== true" [value]="inputJson()" (input)="updateInput($any($event.target).value)"></textarea>
+    <textarea rows="8" [disabled]="selectedScenario?.executable !== true" [value]="inputJson()" (input)="updateInput($any($event.target).value)"></textarea>
   </label>
   <div class="actions">
-    <button type="button" [disabled]="loading() || useGitHubDevelopCatalog() || selectedScenario?.executable !== true" (click)="execute()">Run scenario</button>
+    <button type="button" [disabled]="loading() || selectedScenario?.executable !== true" (click)="execute()">Run scenario</button>
     @if (run()) {
       <button type="button" (click)="refresh()">Refresh</button>
       <button type="button" (click)="cancel()">Cancel</button>

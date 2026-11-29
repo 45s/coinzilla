@@ -60,5 +60,5 @@ A Journal readiness failure remains visible to callers and does not become a suc
 - High-frequency market ticks are intentionally not journaled; the decision record captures the price used for an actionable decision.
 - The current evidence path preserves executionReport broker facts, not unrestricted WebSocket frames or signed RPC traffic.
 - Broker acknowledgements are recorded as canonical order facts; arbitrary raw RPC response objects are not retained.
-- Trading-rule snapshots are captured after validation and before engine activation. Later exchange filter changes are not currently streamed or refreshed as Journal events.
+- Trading-rule snapshots are captured after validation and before engine activation. A definite broker filter rejection may trigger a symbol-scoped in-memory filter refresh; that refreshed snapshot is not currently emitted as a separate Journal event. Later exchange filter changes are not streamed, so the Journal does not provide a complete history of filter refreshes or prove when Binance changed a rule.
 - Journal write failure for optional evidence is an observable evidence gap, not a trading-state failure. Existing required durability barriers retain their current fail-closed semantics.

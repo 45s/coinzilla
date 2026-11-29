@@ -312,17 +312,18 @@ test("passes the complete account-scoped RS runtime dependencies to its producti
 })
 
 
-test("refreshes recovery filters before Conservative strategy evaluation", async () => {
+test("does not refresh exchange filters before Conservative strategy evaluation", async () => {
   const dependencies = createDependencies()
   const symbol = "DOGEUSDT"
+  let refreshCalls = 0
   const calls = []
   dependencies.state.shutdownBuyGate = false
   dependencies.state.paused.delete(symbol)
   dependencies.state.recoveryManagedPausedMarkets.delete(symbol)
   dependencies.isStopping = () => false
   dependencies.canTrade = () => true
-  dependencies.refreshRecoverySellMarketMetadata = async ({ symbol: refreshedSymbol }) => {
-    calls.push(`refresh:${refreshedSymbol}`)
+  dependencies.refreshRecoverySellMarketMetadata = async () => {
+    refreshCalls += 1
     return { ok: true }
   }
   dependencies.strategyPolicy.evaluate = () => {
@@ -336,41 +337,10 @@ test("refreshes recovery filters before Conservative strategy evaluation", async
 
   const result = await evaluate({ symbol })
 
-  assert.equal(result.ok, true, "A successful recovery filter refresh must allow Conservative evaluation.")
-  assert.deepEqual(calls, [`refresh:${symbol}`, "evaluate"], "Recovery filters must refresh before the strategy policy is evaluated.")
+  assert.equal(result.ok, true, "Conservative evaluation must proceed using its validated startup market filters.")
+  assert.deepEqual(calls, ["evaluate"], "The strategy must evaluate without a preliminary exchange-filter refresh.")
+  assert.equal(refreshCalls, 0, "Normal strategy evaluation must not call the broker for exchange filters.")
 })
-
-
-test("stops Conservative evaluation when recovery filter refresh fails", async () => {
-  const dependencies = createDependencies()
-  const symbol = "DOGEUSDT"
-  const refreshError = new Error("exchange filters unavailable")
-  let strategyEvaluated = false
-  dependencies.state.shutdownBuyGate = false
-  dependencies.state.paused.delete(symbol)
-  dependencies.state.recoveryManagedPausedMarkets.delete(symbol)
-  dependencies.isStopping = () => false
-  dependencies.canTrade = () => true
-  dependencies.refreshRecoverySellMarketMetadata = async () => ({
-    ok: false,
-    errors: [refreshError],
-  })
-  dependencies.strategyPolicy.evaluate = () => {
-    strategyEvaluated = true
-    return {
-      actions: [],
-      reason: "NO_ACTION",
-    }
-  }
-  const evaluate = createLatestTransitionEvaluator(dependencies)
-
-  const result = await evaluate({ symbol })
-
-  assert.equal(result.ok, false, "A failed recovery filter refresh must fail the evaluation.")
-  assert.equal(result.errors[0], refreshError, "The evaluator must preserve the original refresh failure.")
-  assert.equal(strategyEvaluated, false, "The strategy policy must not run after a failed filter refresh.")
-})
-
 
 function createDustCompletionFailureMarketMetadata({ symbol } = {}) {
   return {
@@ -979,4 +949,59 @@ test("preserves unknown, rejected, and blocked residual SELL outcomes without co
       ...outcome,
     })
   }
+})
+
+
+function enableRecoveryMetadataEvaluation(dependencies) {
+  const symbol = "DOGEUSDT"
+  dependencies.state.shutdownBuyGate = false
+  dependencies.state.paused.delete(symbol)
+  dependencies.state.recoveryManagedPausedMarkets.delete(symbol)
+  dependencies.isStopping = () => false
+  dependencies.canTrade = () => true
+  dependencies.getPortfolio = () => ({
+    value: {},
+    positions: [{
+      market: { id: "DOGEUSDT" },
+      strategyId: StrategyId.COIN_GRABBER,
+      totalBaseQuantity: { amount: "0.5" },
+    }],
+  })
+  dependencies.getRecoveryLedger = () => ({
+    value: {},
+    outstandingRecoveryAmount: "10",
+  })
+  dependencies.pause = async () => ({ ok: true })
+}
+
+test("does not refresh startup filters by elapsed time before recovery SELL and dust evaluation", async () => {
+  const dependencies = createDependencies()
+  enableRecoveryMetadataEvaluation(dependencies)
+  dependencies.getCurrentMarketMetadata = () => ({
+    market: {
+      id: "DOGEUSDT",
+      symbol: "DOGEUSDT",
+    },
+    metadataCapturedAt: 1,
+  })
+  let refreshCalls = 0
+  dependencies.ensureFreshMarketMetadata = async () => {
+    refreshCalls += 1
+    throw new Error("time-based metadata refresh must not run")
+  }
+  let policyEvaluated = false
+  dependencies.strategyPolicy.evaluate = () => {
+    policyEvaluated = true
+    return {
+      actions: [],
+      reason: "NO_ACTION",
+    }
+  }
+
+  const evaluate = createLatestTransitionEvaluator(dependencies)
+  const result = await evaluate({ symbol: "DOGEUSDT" })
+
+  assert.equal(result.ok, true)
+  assert.equal(refreshCalls, 0, "An old metadata capture must not cause a broker request before recovery SELL/dust planning.")
+  assert.equal(policyEvaluated, true, "Recovery policy must use the startup snapshot without an elapsed-time freshness gate.")
 })

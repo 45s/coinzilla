@@ -39,10 +39,10 @@ test("publishes every existing Conservative domain scenario under the CG-conserv
     "The public Conservative scenario strategy ID must be CG-conservative, reserving GC for the future aggressive strategy.")
   assert.equal(registration.strategyName, "Conservative",
     "The Dashboard catalogue must display the Conservative strategy name.")
-  assert.equal(registration.scenarios.length, 21,
-    "All twenty-one currently registered Conservative domain scenarios must be exposed for inspection.")
+  assert.equal(registration.scenarios.length, 22,
+    "All twenty-one registry-backed scenarios plus the reviewed filter-lifecycle scenario must be exposed for inspection.")
   assert.deepEqual(
-    registration.scenarios.map((scenario) => scenario.id).sort(),
+    registration.scenarios.filter((scenario) => scenario.id !== "CON-FILTER-002").map((scenario) => scenario.id).sort(),
     conservativeScenarioRegistry.map((scenario) => scenario.id).sort(),
     "The public Dashboard catalogue must not omit, duplicate, rename or invent a Conservative scenario ID.",
   )
@@ -78,4 +78,13 @@ test("publishes every existing Conservative domain scenario under the CG-conserv
     assert.deepEqual(publicScenario.details, expectedDetails,
       `Conservative scenario ${sourceScenario.id} must preserve its declared domain inputs, expected outcomes, invariants and coverage notes.`)
   }
+  const filterScenario = registration.scenarios.find((scenario) => scenario.id === "CON-FILTER-002")
+  assert.equal(filterScenario?.executable, true,
+    "CON-FILTER-002 must be executable only because its dedicated production-function adapter and input schema are registered.")
+  assert.equal(filterScenario?.executionStatus, "EXECUTABLE",
+    "The filter lifecycle scenario must expose executable readiness independently from domain test mapping.")
+  assert.deepEqual(filterScenario?.input, {},
+    "The filter lifecycle scenario must publish deterministic empty input for its fixed production-function fixture.")
+  assert.deepEqual(filterScenario?.readinessReasons, [],
+    "The executable filter lifecycle scenario must not retain inspection-only readiness blockers.")
 })

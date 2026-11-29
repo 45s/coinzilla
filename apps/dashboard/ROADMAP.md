@@ -1,13 +1,13 @@
 # Dashboard application roadmap
 
 **Owner:** Dashboard application
-**Last reviewed:** 2026-11-28
+**Last reviewed:** 2026-11-29
 **Tracking:** [Issue #1623](https://github.com/45s/coinzilla/issues/1623)
 
 ## Active dashboard priorities
 
 - **Live Harvester API connectivity:** [#1953](https://github.com/45s/coinzilla/issues/1953) / [PR #1961](https://github.com/45s/coinzilla/pull/1961) addresses dynamic local Dashboard origins and keeps runtime/operator/market/provider snapshots live when relational history persistence is unavailable. Persisted-history pages remain explicitly unavailable (HTTP 503) until the database is healthy; the database root cause remains in [#1854](https://github.com/45s/coinzilla/issues/1854).
-- **Scenario Runner / GC Strategy Lab:** active production-flow work is tracked in [#1836](https://github.com/45s/coinzilla/issues/1836) and the [dedicated feature roadmap](./docs/features/gc-strategy-lab/RUNNER_ROADMAP.md). Foundation [PR #1837](https://github.com/45s/coinzilla/pull/1837) is merged into `develop`; the full production adapter/catalogue and trusted OS-level sandbox launcher remain incomplete. Keep execution fail-closed.
+- **Scenario Runner:** Dashboard is a generic API client. Harvester owns strategy catalogues, scenario schemas, executable readiness, simulation adapters and run evidence. Dashboard renders the live catalogue, submits inputs through the API and presents returned results; do not add strategy IDs, strategy-specific graphs, source-file parsing or trading rules to the frontend.
 - Keep backend/API integration authoritative. Do not add UI-only pause state or call exchange APIs from the browser.
 
 ## Scenario graph visualization — 2026-11-28
@@ -31,10 +31,6 @@ Issue [#1992](https://github.com/45s/coinzilla/issues/1992) introduced the frame
 
 Detailed prior roadmap, including completed design decisions and historical runner notes, is preserved in [ROADMAP_HISTORY_2026-11-26.md](../../docs/archive/roadmap-history-2026-11-26.md#dashboard-roadmap).
 
-## Scenario Runner GitHub catalogue refresh — 2026-11-28
-
-Issue [#1986](https://github.com/45s/coinzilla/issues/1986) adds an explicit checkbox to load a read-only Recovery Seller scenario metadata snapshot from the current `develop` commit without restarting Harvester. The snapshot is pinned to one immutable commit SHA and cannot authorize execution; unchecking restores the live Harvester catalogue. GitHub source text is parsed as metadata only and is never evaluated. See the Scenario Runner roadmap for the trust boundary.
-
 ## Scenario Runner run-detail presentation — 2026-11-28
 
 The Dashboard Scenario Runner now has an evidence-linked visual run story in PR [#1983](https://github.com/45s/coinzilla/pull/1983), tracked by [issue #1982](https://github.com/45s/coinzilla/issues/1982). The implementation extends the existing framework-independent Scenario Runner application and Angular presentation rather than adding a second runner.
@@ -50,10 +46,6 @@ Issue [#1984](https://github.com/45s/coinzilla/issues/1984) / PR [#1988](https:/
 ## Scenario Runner compact workspace — 2026-11-28
 
 Issue [#2001](https://github.com/45s/coinzilla/issues/2001) / PR [#2002](https://github.com/45s/coinzilla/pull/2002) refines the Scenario Runner presentation after the vertical graph readability work. The page-level title and subtitle are removed because the topbar breadcrumb already identifies the active page. Scenario Runner uses the full Dashboard content width, a compact two-column guide layout on desktop, and smaller graph typography/node geometry. Readiness, source mapping, execution status, intent-vs-evidence labeling, limitations and actual run evidence remain visible. Narrow viewports fall back to a single column. This is a presentation-only change; no execution or trading behavior changes.
-
-## CG-conservative scenario inspection — 2026-11-28
-
-Issue [#2007](https://github.com/45s/coinzilla/issues/2007) / PR [#2008](https://github.com/45s/coinzilla/pull/2008) exposes all eighteen Conservative domain scenarios under the strategy ID `CG-conservative`. Every selected scenario shows its source-declared contract, coverage status and mapped-test evidence. The diagram is a dedicated branched CG strategy flow derived from §9 of the canonical Conservative specification, rather than a flat chain generated from metadata event labels. It shows recovery-SELL admission, late BUY-fill cancellation/reconciliation, exchange-filter/dust decisions, terminal-fill reconciliation, profit validation and retained-inventory completion. The per-scenario contract remains separately inspectable; the graph is visual-only, not an execution trace. All CG entries remain non-executable until an isolated production-flow adapter exists. `GC-aggressive` is reserved for the future aggressive strategy.
 
 ## Dashboard horizontal navigation and Scenario Runner workspace — 2026-11-28
 

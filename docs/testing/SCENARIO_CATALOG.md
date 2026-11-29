@@ -126,8 +126,94 @@ The catalog is a navigation and traceability layer. Domain specifications, accep
 - [CG-001 — No new BUY until recovery cycle completion and basis reset](#cg-001--no-new-buy-is-admitted-until-recovery-cycle-completion-and-basis-reset)
 - [CG-002 — Recovery completion and constrained dust](#cg-002--recovery-completion-preserves-required-inventory-and-does-not-misclassify-dust)
 - [CG-003 — Pre-existing BUY lifecycle remains safe during recovery](#cg-003--pre-existing-buys-continue-their-lifecycle-without-reopening-buy-admission)
+- [CG-004 — Startup exchange filters are refreshed only after a definite broker filter rejection](#cg-004--startup-exchange-filters-are-refreshed-only-after-a-definite-broker-filter-rejection)
 
-### Harvester — Recovery Seller (RS)
+#### CG-004 — Startup exchange filters are refreshed only after a definite broker filter rejection
+
+**Status:** TEST-MAPPED — deterministic cache, evaluator and engine regressions are mapped; exact-head CI verification is pending.
+
+**Behavior:** Harvester fetches and validates each enabled market's exchange filters during startup, then reuses that process-local snapshot. It must not poll or refresh filters merely because time passes or a recovery SELL / trailing BUY is evaluated. A definite broker filter rejection is the only runtime signal that triggers a fresh filter request for the rejected symbol.
+
+**Given / preconditions:**
+
+- Harvester has completed startup metadata loading for a configured Conservative market.
+- The process-local cache contains validated market identity and supported static trading rules.
+- The market may have an active recovery Position, an active recovery SELL, or a standing trailing BUY.
+- The broker can return a definite `DEFINITE_EXCHANGE_FILTER_REJECTED` result for an order.
+
+**Input / example:**
+
+- Evaluate recovery SELL planning repeatedly, including after a long elapsed interval.
+- Evaluate a trailing-BUY replacement using the startup snapshot.
+- Submit an order and receive a definite broker filter rejection.
+- Fetch and validate current filters for only the rejected symbol.
+- Evaluate the market again using the refreshed snapshot.
+- Repeat the rejection path with the filter endpoint unavailable or returning metadata for another market.
+- Deliver an ambiguous submission/transport failure or a non-filter rejection.
+
+**Expected output:**
+
+- Normal recovery evaluations and trailing-BUY replacements make zero additional filter requests, regardless of elapsed time.
+- An already acknowledged recovery SELL remains OPEN with the exact `clientOrderId` and `brokerOrderId`; filter age alone never cancels or replaces it.
+- A definite filter rejection removes only the definitely rejected PENDING order and triggers exactly one forced filter request for its symbol.
+- A successful refresh validates market identity, replaces that symbol's cached snapshot, and makes the new rules available to the next eligible strategy evaluation.
+- The rejected order is never blindly resubmitted with the same clientOrderId; any later order is a new strategy decision using refreshed rules.
+- A failed or mismatched refresh preserves the typed error and original cause, pauses only the affected market, and prevents another order submission.
+- Other markets continue using their own startup snapshots.
+
+**Must not happen:**
+
+- Do not use a TTL, periodic poll, or elapsed time as a filter-refresh trigger.
+- Do not fetch filters before each recovery SELL evaluation or trailing-BUY replacement.
+- Do not refresh after an ambiguous/UNKNOWN submission, transport failure, post-only rejection, or unrelated broker error.
+- Do not retry a definitely rejected order blindly or retain a phantom PENDING reservation.
+- Do not continue submitting orders after a rejection-triggered refresh fails.
+
+**Subcases represented by the mapped tests:**
+
+- Startup snapshot reuse over elapsed time and across repeated recovery evaluations.
+- No pre-emptive filter request during trailing-BUY replacement.
+- One symbol-scoped refresh after a definite broker filter rejection.
+- Successful refresh updates the cached snapshot for later evaluation.
+- Failed refresh preserves typed error/cause and pauses the market.
+- Mismatched market metadata is rejected without replacing the last validated snapshot.
+- No filter refresh for ambiguous or unrelated broker failures.
+
+**Dashboard Scenario Runner:** `CG-conservative` → `CON-FILTER-002` (inspection-only; the CG production-flow worker remains unavailable).
+
+**Implementation:**
+
+- `apps/harvester/src/bootstrap/market/load-market-metadata.js`
+- `apps/harvester/src/use-cases/create-market-metadata-cache.js`
+- `apps/harvester/src/use-cases/conservative-trading-engine.js`
+- `apps/harvester/src/use-cases/create-latest-transition-evaluator.js`
+
+**Automated tests:**
+
+- `apps/harvester/src/bootstrap/market/load-market-metadata.test.js`
+  - `loads every configured market and validates/emits trading rules only for enabled pairs`
+- `apps/harvester/src/use-cases/create-market-metadata-cache.test.js`
+  - `reuses startup filters without time-based exchange requests until an explicit rejection refresh`
+  - `refreshes only the rejected symbol and leaves other startup snapshots untouched`
+  - `coalesces concurrent rejection-triggered refreshes for the same symbol`
+  - `retains the last validated snapshot and reports failure when rejection-triggered refresh is unavailable`
+  - `rejects a rejection-triggered filter snapshot for a different market`
+- `apps/harvester/src/use-cases/conservative-trading-engine.test.js`
+  - `reuses startup exchange filters for recovery SELL evaluations regardless of elapsed time`
+  - `does not fetch exchange filters before a trailing BUY replacement`
+  - `definite Binance filter rejection refreshes filters once and removes PENDING without marking UNKNOWN`
+  - `does not refresh exchange filters for post-only rejection or an ambiguous broker outcome`
+  - `pauses the market when filters cannot be refreshed after a definite broker filter rejection`
+- `apps/harvester/src/use-cases/create-latest-transition-evaluator.test.js`
+  - `does not refresh exchange filters before Conservative strategy evaluation`
+- `apps/harvester/src/use-cases/conservative-trading-engine.multi-market.test.js`
+  - `reuses startup exchange filters when planning a recovery SELL without a runtime request`
+  - `does not let an unavailable filter endpoint block normal recovery SELL planning`
+  - `refreshes only after a definite broker filter rejection and pauses if the refresh fails`
+
+---
+
+## Harvester — Recovery Seller (RS)
 
 - [RS-001 — Legacy basis versus Spot custody](#rs-001--legacy-basis-is-not-proof-of-current-spot-custody)
 - [RS-002 — Recovery BUY accounting](#rs-002--recovery-buy-accounting-uses-confirmed-net-fills-and-actual-commissions)

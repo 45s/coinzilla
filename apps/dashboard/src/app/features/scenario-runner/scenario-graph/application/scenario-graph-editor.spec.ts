@@ -114,7 +114,7 @@ describe('scenario graph editor application', () => {
     const graph = createScenarioGraph({
       id: 'tree-layout',
       title: 'Tree layout',
-      source: { kind: 'cg-domain-specification', reference: 'canonical-specification#9' },
+      source: { kind: 'scenario-guide', reference: 'backend-catalogue#example' },
       nodes: [
         { id: 'start', type: 'start', label: 'Start', position: { x: 1, y: 24 }, properties: {} },
         { id: 'decision', type: 'decision', label: 'Eligible?', position: { x: 1, y: 260 }, properties: {} },

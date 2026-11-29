@@ -3,9 +3,8 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { ScenarioRunnerApi } from './api';
 import { JsonTreeComponent } from './json-tree.component';
 import { createScenarioGuideGraph } from './scenario-graph/adapters/scenario-guide-graph';
-import { createConservativeStrategyGraph } from './scenario-graph/adapters/conservative-strategy-graph';
 import { ScenarioGraphViewerComponent } from './scenario-graph/scenario-graph-viewer.component';
-import { getScenarioGuide, getScenarioGuideTitle, type ScenarioGuide } from './core/scenario-guides';
+import { getScenarioGuide, type ScenarioGuide } from './core/scenario-guides';
 import { createScenarioRunnerApplication, type ScenarioCatalogItem, type ScenarioRunSnapshot } from './application';
 import { createScenarioRunPresentation, type ScenarioRunPresentation, type ScenarioRunPresentationStep } from './core/create-scenario-run-presentation';
 import type { ScenarioRunRecord, ScenarioTraceStep } from './core/run-contract';
@@ -28,7 +27,7 @@ export class ScenarioRunnerComponent {
 
   readonly catalog = signal<readonly ScenarioCatalogItem[]>([]);
   readonly history = signal<readonly ScenarioRunRecord[]>([]);
-  readonly strategyId = signal('RS');
+  readonly strategyId = signal('');
   readonly scenarioId = signal('');
   readonly run = signal<ScenarioRunRecord | null>(null);
   readonly trace = signal<readonly ScenarioTraceStep[]>([]);
@@ -39,8 +38,6 @@ export class ScenarioRunnerComponent {
   readonly error = signal<string | null>(null);
   readonly loading = signal(false);
   readonly copied = signal(false);
-  readonly useGitHubDevelopCatalog = signal(false);
-  readonly catalogSourceRevision = signal<string | null>(null);
 
   constructor() {
     void this.loadCatalog();
@@ -108,39 +105,15 @@ export class ScenarioRunnerComponent {
       this.catalog.set(workspace.catalog);
       this.history.set(workspace.history);
       this.error.set(workspace.historyError);
-      const selection = this.application.selectStrategy({ strategyId: this.strategyId() });
+      const selectedStrategyId = workspace.catalog.some((item) => item.strategyId === this.strategyId())
+        ? this.strategyId()
+        : workspace.catalog[0]?.strategyId ?? '';
+      this.strategyId.set(selectedStrategyId);
+      const selection = this.application.selectStrategy({ strategyId: selectedStrategyId });
       this.scenarioId.set(selection.scenarioId);
       this.inputJson.set(selection.inputJson);
     } catch (error) {
       this.error.set(error instanceof Error ? error.message : 'Scenario catalog unavailable.');
-    } finally {
-      this.loading.set(false);
-    }
-  }
-
-  async setGitHubCatalogSource(enabled: boolean): Promise<void> {
-    const previousSource = this.useGitHubDevelopCatalog();
-    this.loading.set(true);
-    this.error.set(null);
-    try {
-      if (enabled) {
-        const remote = await this.application.loadDevelopCatalog();
-        this.catalog.set(remote.catalog);
-        this.catalogSourceRevision.set(remote.commitSha);
-      } else {
-        const workspace = await this.application.loadWorkspace();
-        this.catalog.set(workspace.catalog);
-        this.history.set(workspace.history);
-        this.catalogSourceRevision.set(null);
-        this.error.set(workspace.historyError);
-      }
-      this.useGitHubDevelopCatalog.set(enabled);
-      const selection = this.application.selectStrategy({ strategyId: this.strategyId() });
-      this.scenarioId.set(selection.scenarioId);
-      this.inputJson.set(selection.inputJson);
-    } catch (error) {
-      this.useGitHubDevelopCatalog.set(previousSource);
-      this.error.set(error instanceof Error ? error.message : 'Scenario catalogue refresh failed.');
     } finally {
       this.loading.set(false);
     }
@@ -161,8 +134,8 @@ export class ScenarioRunnerComponent {
     this.inputJson.set(selection.inputJson);
   }
 
-  scenarioTitle(scenarioId: string, fallbackName: string): string {
-    return getScenarioGuideTitle(scenarioId) ?? fallbackName;
+  scenarioTitle(_scenarioId: string, fallbackName: string): string {
+    return fallbackName;
   }
 
   selectScenario(value: string): void {
@@ -179,10 +152,6 @@ export class ScenarioRunnerComponent {
   }
 
   async execute(): Promise<void> {
-    if (this.useGitHubDevelopCatalog()) {
-      this.error.set('Switch back to the live Harvester catalogue before executing scenarios.');
-      return;
-    }
     this.error.set(null);
     this.loading.set(true);
     try {
@@ -386,16 +355,14 @@ export class ScenarioRunnerComponent {
   }
 
   get selectedScenarioGuide(): ScenarioGuide | null {
-    return this.selectedScenario
-      ? getScenarioGuide(this.selectedScenario.id, this.selectedScenario.details)
+    const scenario = this.selectedScenario;
+    return scenario
+      ? getScenarioGuide({ scenarioName: scenario.name, executable: scenario.executable, details: scenario.details })
       : null;
   }
 
   get selectedScenarioGraph() {
     const scenario = this.selectedScenario;
-    if (this.strategyId() === 'CG-conservative') {
-      return createConservativeStrategyGraph();
-    }
     const guide = this.selectedScenarioGuide;
     return guide && scenario
       ? createScenarioGuideGraph({ scenarioId: scenario.id, scenarioName: scenario.name, guide })
