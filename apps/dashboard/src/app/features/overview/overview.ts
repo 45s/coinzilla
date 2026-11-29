@@ -28,7 +28,7 @@ const RECONNECT_DELAYS_MS = [1_000, 2_000, 4_000, 8_000, 16_000, 30_000];
 })
 export class OverviewComponent implements OnInit, OnDestroy {
   private readonly api = inject(OperatorApi);
-  private socket: WebSocket | null = null;
+  private connectionId = 0;
   private socketClient: ReconnectingWebSocketClient | null = null;
   private lastRevision = 0;
   private destroyed = false;
@@ -86,9 +86,9 @@ export class OverviewComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.destroyed = true;
+    this.connectionId += 1;
     this.socketClient?.stop();
     this.socketClient = null;
-    this.socket = null;
   }
 
   private async checkApiStatus(): Promise<void> {
@@ -112,6 +112,7 @@ export class OverviewComponent implements OnInit, OnDestroy {
 
   private connectToStream(): void {
     if (this.destroyed) return;
+    const connectionId = ++this.connectionId;
     this.socketState.set('connecting');
     const client = createReconnectingWebSocket({
       createSocket: () => this.api.createEventSocket(),
@@ -119,33 +120,31 @@ export class OverviewComponent implements OnInit, OnDestroy {
       resetBackoffOnOpen: false,
       closeCode: 1000,
       closeReason: 'Overview page destroyed',
-      onOpen: (socket, attempt) => {
-        if (this.destroyed) return;
-        this.socket = socket;
+      onOpen: (_socket, attempt) => {
+        if (connectionId !== this.connectionId || this.destroyed) return;
         this.socketState.set('connected');
         if (attempt > 0) void this.checkApiStatus();
       },
-      onMessage: (socket, event) => {
-        if (this.socket !== socket || this.destroyed || typeof event.data !== 'string') return;
+      onMessage: (_socket, event) => {
+        if (connectionId !== this.connectionId || this.destroyed || typeof event.data !== 'string') return;
         this.handleSnapshot(event.data);
       },
-      onClose: (socket) => {
-        if (this.socket !== socket || this.destroyed) return;
-        this.socket = null;
+      onClose: () => {
+        if (connectionId !== this.connectionId || this.destroyed) return;
         this.lastRevision = 0;
         this.socketState.set('reconnecting');
         this.snapshotState.set(this.runtimeStatus() ? 'stale' : 'waiting');
       },
       onReconnectScheduled: (attempt) => {
-        if (attempt + 1 >= RECONNECT_DELAYS_MS.length) {
+        if (connectionId === this.connectionId && attempt + 1 >= RECONNECT_DELAYS_MS.length) {
           this.socketState.set('offline');
         }
       },
       onReconnectAttempt: () => {
-        if (!this.destroyed) this.socketState.set('reconnecting');
+        if (connectionId === this.connectionId && !this.destroyed) this.socketState.set('reconnecting');
       },
       onConnectError: () => {
-        if (this.destroyed) return;
+        if (connectionId !== this.connectionId || this.destroyed) return;
         this.socketState.set('offline');
         this.snapshotState.set(this.runtimeStatus() ? 'stale' : 'waiting');
       },
