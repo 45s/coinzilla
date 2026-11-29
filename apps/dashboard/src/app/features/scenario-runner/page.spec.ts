@@ -100,7 +100,13 @@ describe('ScenarioRunnerComponent run details', () => {
   let fixture: ComponentFixture<ScenarioRunnerComponent>;
 
   beforeEach(async () => {
-    const socket = { close: vi.fn() } as unknown as WebSocket;
+    class MockEventSocket extends EventTarget {
+      readyState = 0;
+      close = vi.fn(() => {
+        this.readyState = 3;
+      });
+    }
+    const socket = new MockEventSocket() as unknown as WebSocket;
     const api = {
       loadCatalog: vi.fn().mockResolvedValue(catalog),
       loadDevelopCatalog: vi.fn().mockResolvedValue({ catalog: [{ strategyId: 'RS', strategyName: 'Recovery Seller', scenarios: [{ id: 'RS-NEW-001', name: 'New remote scenario', layer: 'APPLICATION', status: 'PARTIAL', executionStatus: 'BLOCKED', executable: false }] }], commitSha: 'a'.repeat(40) }),
