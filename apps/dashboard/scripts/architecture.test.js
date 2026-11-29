@@ -23,8 +23,9 @@ function collectTypeScriptFiles({ directory }) {
 
 function isCoreModule({ filePath }) {
   const segments = relative(featureRoot, filePath).split(sep);
-  const namedModel = /(?:^|[\\/])(?:[a-z0-9-]*model)\.tsx?$/.test(filePath);
-  return namedModel || segments.some((segment) => ["domain", "application", "core"].includes(segment));
+  const namedModel = /(?:^|[\\/])(?:[a-z0-9-]*model)\.tsx?$/i.test(filePath);
+  const namedContract = /(?:^|[\\/])contracts\.tsx?$/i.test(filePath);
+  return namedModel || namedContract || segments.some((segment) => ["domain", "application", "core"].includes(segment));
 }
 
 function findBoundaryViolations({ filePath, source }) {
@@ -50,12 +51,15 @@ describe("Dashboard architecture boundaries", () => {
   it("keeps domain, application and core modules independent from Angular and infrastructure", () => {
     const sourceFiles = collectTypeScriptFiles({ directory: featureRoot });
     const coreFiles = sourceFiles.filter((filePath) => isCoreModule({ filePath }));
+    const contractFiles = sourceFiles.filter((filePath) => /(?:^|[\\/])contracts\\.tsx?$/i.test(filePath));
     const violations = coreFiles.flatMap((filePath) => findBoundaryViolations({
       filePath,
       source: readFileSync(filePath, "utf8"),
     }));
 
     assert.ok(coreFiles.length > 0, "The architecture check must discover Dashboard core modules.");
+    assert.ok(contractFiles.length > 0, "The architecture check must discover framework-independent contracts.");
+    assert.ok(contractFiles.every((filePath) => coreFiles.includes(filePath)), "Contract modules must be included in the boundary scan.");
     assert.deepEqual(
       violations,
       [],
