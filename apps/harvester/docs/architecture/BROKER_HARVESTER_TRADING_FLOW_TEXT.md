@@ -92,7 +92,6 @@ A successful deferral is not a broker rejection or acknowledgement. `ok: true` m
 5. A failed or mismatched refresh preserves the typed error/cause, pauses the affected market, and prevents further submission.
 6. Transport/UNKNOWN outcomes, post-only rejections, and unrelated broker errors do not trigger filter refresh; ambiguous outcomes keep their existing reconciliation path.
 
-
 **Important:** an acknowledgement is not a fill. It confirms the submission response; it does not prove that any quantity traded and does not update Portfolio or RecoveryLedger holdings.
 
 ### 4. Actual execution and accounting
