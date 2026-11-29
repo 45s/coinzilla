@@ -3,6 +3,12 @@ import test from "node:test"
 import { getCgConservativeScenarioRegistration } from "./cg-conservative-scenario-catalog.js"
 import { conservativeScenarioRegistry } from "../../../test/scenarios/conservative/registry/index.js"
 
+const EXECUTABLE_RECOVERY_DUST_SCENARIO_IDS = new Set([
+  "CON-RECOVERY-002",
+  "CON-RECOVERY-003",
+  "CON-RECOVERY-004",
+])
+
 const INSPECTED_SCENARIO_FIELDS = [
   "id",
   "title",
@@ -49,12 +55,22 @@ test("publishes every existing Conservative domain scenario under the CG-conserv
       `Conservative scenario ${sourceScenario.id} must keep its source registry title.`)
     assert.equal(publicScenario.status, sourceScenario.coverageStatus,
       `Conservative scenario ${sourceScenario.id} must retain its real domain coverage status.`)
-    assert.equal(publicScenario.executable, false,
-      `Conservative scenario ${sourceScenario.id} must remain non-executable until a production-flow simulation adapter exists.`)
-    assert.equal(publicScenario.executionStatus, "BLOCKED",
-      `Conservative scenario ${sourceScenario.id} must not confuse a mapped test with an isolated Dashboard run.`)
-    assert.ok(publicScenario.readinessReasons.length > 0,
-      `Conservative scenario ${sourceScenario.id} must explain why Dashboard execution is unavailable.`)
+    const shouldExecute = EXECUTABLE_RECOVERY_DUST_SCENARIO_IDS.has(sourceScenario.id)
+    assert.equal(publicScenario.executable, shouldExecute,
+      `Conservative scenario ${sourceScenario.id} must expose only the recovery-dust application scenarios backed by the isolated production-flow adapter.`)
+    assert.equal(publicScenario.executionStatus, shouldExecute ? "EXECUTABLE" : "BLOCKED",
+      `Conservative scenario ${sourceScenario.id} must report execution readiness independently from test-mapping status.`)
+    if (shouldExecute) {
+      assert.equal(publicScenario.inputSchema?.type, "object",
+        `Executable Conservative scenario ${sourceScenario.id} must publish a validated JSON input schema.`)
+      assert.equal(typeof publicScenario.defaultInput?.caseId, "string",
+        `Executable Conservative scenario ${sourceScenario.id} must publish a default subcase for Dashboard execution.`)
+      assert.deepEqual(publicScenario.readinessReasons, [],
+        `Executable Conservative scenario ${sourceScenario.id} must not retain stale inspection-only blockers.`)
+    } else {
+      assert.ok(publicScenario.readinessReasons.length > 0,
+        `Non-executable Conservative scenario ${sourceScenario.id} must explain its execution blocker.`)
+    }
 
     const expectedDetails = Object.fromEntries(INSPECTED_SCENARIO_FIELDS
       .filter((field) => Object.hasOwn(sourceScenario, field))
