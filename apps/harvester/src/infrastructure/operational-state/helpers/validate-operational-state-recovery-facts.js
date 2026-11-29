@@ -141,6 +141,7 @@ function validateRecoveryCycleDustMetadata({ dust }) {
     "minimumNotional",
     "evaluatedQuantity",
     "evaluatedNotional",
+    "evaluatedPrice",
     "quantityStepSize",
   ])
   if (
@@ -157,7 +158,7 @@ function validateRecoveryCycleDustMetadata({ dust }) {
 }
 
 function validateRecoveryCycleDustDecimalEvidence({ dust }) {
-  for (const field of ["minimumQuantity", "minimumNotional", "evaluatedQuantity", "evaluatedNotional", "quantityStepSize"]) {
+  for (const field of ["minimumQuantity", "minimumNotional", "evaluatedQuantity", "evaluatedNotional", "evaluatedPrice", "quantityStepSize"]) {
     if (dust[field] !== undefined && !isCanonicalDecimalString({ value: dust[field] })) {
       throw new TypeError(`Recovery-cycle dust ${field} must be an exact decimal string`)
     }
