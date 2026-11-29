@@ -20,6 +20,7 @@
     "src/infrastructure/security/local-operator-identity.js",
     "src/use-cases/collect-owned-order-snapshots.js",
     "src/use-cases/conservative-trading-engine.js",
+    "src/use-cases/submission-failure-handling.js",
     "src/use-cases/create-conservative-shutdown-safety.js",
     "src/use-cases/create-recovery-seller-stop-workflow.js",
     "src/use-cases/create-submission-gate.js",
@@ -42,6 +43,7 @@
       "title": "Order submission intent, acknowledgement and unknown outcomes",
       "sourceModules": [
         "src/use-cases/conservative-trading-engine.js",
+        "src/use-cases/submission-failure-handling.js",
         "src/infrastructure/brokers/binance-broker-adapter.js",
         "src/domain/orders/recovery-seller-submission-ownership.js",
         "src/infrastructure/operational-state/helpers/validate-operational-state-order-facts.js"
@@ -76,6 +78,21 @@
         {
           "path": "src/use-cases/conservative-trading-engine.test.js",
           "name": "publishes unknown submission outcome after a transport exception",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/submission-failure-handling.test.js",
+          "name": "only a known definite exchange-filter rejection authorizes a metadata refresh",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/submission-failure-handling.test.js",
+          "name": "refreshes only the rejected market through the injected production cache",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/submission-failure-handling.test.js",
+          "name": "a failed rejection-triggered refresh pauses the affected market",
           "kind": "failure"
         },
         {
@@ -136,7 +153,8 @@
       ],
       "runtimeStatus": "active",
       "invariants": [
-        "Persist submission intent before broker I/O; a transport-ambiguous submission becomes UNKNOWN and must be reconciled by canonical identity before retry."
+        "Persist submission intent before broker I/O; a transport-ambiguous submission becomes UNKNOWN and must be reconciled by canonical identity before retry.",
+        "Refresh exchange filters only after a definite, known-outcome exchange-filter rejection; scope refresh to the rejected symbol and pause that market if refresh fails. Startup filters are reused without TTL polling."
       ]
     },
     {
