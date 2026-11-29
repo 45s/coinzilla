@@ -13,7 +13,7 @@ export class ScenarioGraphViewerComponent {
   readonly graph = input.required<ScenarioGraph>();
   readonly viewModel = computed(() => {
     const graph = this.graph();
-    const orientation = graph.source.kind === 'cg-domain-specification' ? 'tree' : 'vertical';
+    const orientation = 'vertical';
     return createScenarioGraphViewModel({ graph, orientation });
   });
 
