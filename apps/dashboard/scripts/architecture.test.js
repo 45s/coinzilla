@@ -75,12 +75,14 @@ function normalizeFeaturePath(filePath) {
 describe("Dashboard architecture boundaries", () => {
   it("keeps domain, application and core modules independent from Angular and infrastructure", () => {
     const sourceFiles = collectTypeScriptFiles({ directory: featureRoot });
-    const coreFiles = sourceFiles.filter((filePath) => isCoreModule({ filePath }));
-    const contractFiles = sourceFiles.filter((filePath) => /(?:^|[\\/])contracts\.tsx?$/i.test(filePath));
-    const violations = coreFiles.flatMap((filePath) => findBoundaryViolations({
-      filePath,
-      source: readFileSync(filePath, "utf8"),
-    }));
+    const coreFiles = sourceFiles.filter(isCoreFile);
+    const contractFiles = sourceFiles.filter(isContractFile);
+    const violations = coreFiles.flatMap(findViolationsForFile);
+    const coreFileSet = new Set(coreFiles);
+    const missingContracts = [];
+    for (const filePath of contractFiles) {
+      if (!coreFileSet.has(filePath)) missingContracts.push(filePath);
+    }
 
     assert.ok(coreFiles.length > 0, "The architecture check must discover Dashboard core modules.");
     assert.ok(contractFiles.length > 0, "The architecture check must discover framework-independent contracts.");
