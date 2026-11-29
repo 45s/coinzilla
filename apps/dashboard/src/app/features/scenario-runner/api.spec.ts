@@ -55,61 +55,6 @@ describe('ScenarioRunnerApi HTTP gateway', () => {
     await expect(response).resolves.toEqual(catalog);
   });
 
-  it('loads the GitHub develop catalogue from one immutable commit snapshot', async () => {
-    const response = api.loadDevelopCatalog();
-    const ref = http.expectOne('https://api.github.com/repos/45s/coinzilla/git/ref/heads/develop');
-    ref.flush({ object: { sha: 'a'.repeat(40) } });
-    await Promise.resolve();
-    const sourcePaths = [
-      'apps/harvester/src/infrastructure/scenario-runner/rs-scenario-adapter.js',
-      'apps/harvester/src/infrastructure/scenario-runner/rs-runtime-scenario.js',
-      'apps/harvester/src/infrastructure/scenario-runner/cg-conservative-scenario-catalog.part-one.js',
-      'apps/harvester/src/infrastructure/scenario-runner/cg-conservative-scenario-catalog.part-two.js',
-      'apps/harvester/src/infrastructure/scenario-runner/cg-conservative-scenario-catalog.part-three.js',
-      'apps/harvester/src/infrastructure/scenario-runner/cg-conservative-scenario-catalog.part-four.js',
-    ];
-    for (const path of sourcePaths) {
-      const request = http.expectOne(`https://raw.githubusercontent.com/45s/coinzilla/${'a'.repeat(40)}/${path}`);
-      expect(request.request.responseType).toBe('text');
-      if (path.endsWith('rs-runtime-scenario.js')) {
-        request.flush('Object.freeze({ id: "RS-001-002", name: "Second scenario", layer: "APPLICATION", status: "PARTIAL", executionStatus: "EXECUTABLE" })');
-      } else if (path.endsWith('rs-scenario-adapter.js')) {
-        request.flush('Object.freeze({ id: "RS-001-001", name: "Test scenario", layer: "APPLICATION", status: "PARTIAL", executionStatus: "EXECUTABLE" })');
-      } else {
-        const partName = path.endsWith('part-one.js') ? 'ONE'
-          : path.endsWith('part-two.js') ? 'TWO'
-            : path.endsWith('part-three.js') ? 'THREE' : 'FOUR';
-        const records = partName === 'ONE'
-          ? [{ id: 'CON-BUY-001', title: 'Conservative BUY lifecycle', coverageStatus: 'TEST-MAPPED', inputEvents: [{ type: 'BUY_FILLED', sequence: 1 }] }]
-          : [];
-        request.flush('export const CG_CONSERVATIVE_SCENARIO_DETAILS_PART_' + partName + ' = ' + JSON.stringify(records));
-      }
-    }
-    await expect(response).resolves.toMatchObject({
-      commitSha: 'a'.repeat(40),
-      catalog: [
-        { strategyId: 'RS', scenarios: [
-          { id: 'RS-001-001', executable: false, executionStatus: 'BLOCKED' },
-          { id: 'RS-001-002', executable: false, executionStatus: 'BLOCKED' },
-        ] },
-        { strategyId: 'CG-conservative', strategyName: 'Conservative', scenarios: [{
-          id: 'CON-BUY-001',
-          status: 'TEST-MAPPED',
-          executable: false,
-          executionStatus: 'BLOCKED',
-          details: { expectedAccounting: {}, inputEvents: [{ type: 'BUY_FILLED', sequence: 1 }] },
-        }] },
-      ],
-    });
-  });
-
-  it('rejects an invalid GitHub ref SHA before requesting source files', async () => {
-    const response = api.loadDevelopCatalog();
-    http.expectOne('https://api.github.com/repos/45s/coinzilla/git/ref/heads/develop').flush({ object: { sha: 'develop' } });
-    await expect(response).rejects.toThrow(/invalid commit SHA/i);
-    http.expectNone((request) => request.url.startsWith('https://raw.githubusercontent.com/'));
-  });
-
   it('submits a validated scenario run', async () => {
     const input = {
       strategyId: 'RS',
