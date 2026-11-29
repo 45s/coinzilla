@@ -326,14 +326,14 @@ async function waitForScenarioRun({ apiBase, runId }) {
   return null
 }
 
-async function executeScenarioThroughApi({ apiBase, scenario }) {
+async function executeScenarioThroughApi({ apiBase, scenario, strategyId = "RS" }) {
   const response = await fetch(`${apiBase}/runs`, {
     method: "POST",
     headers: {
       "content-type": "application/json",
     },
     body: JSON.stringify({
-      strategyId: "RS",
+      strategyId,
       scenarioId: scenario.id,
       input: scenario.defaultInput,
     }),
@@ -452,4 +452,61 @@ test("starts the runtime API without relational history persistence and marks hi
 
   await service.close()
   await eventBus.close()
+})
+
+
+test("executes the CG filter lifecycle through the local Harvester HTTP API on Windows", { skip: process.platform !== "win32" }, async () => {
+  const eventBus = new EventBus()
+  const service = await startTradingHistoryApi({
+    database: createDatabase(),
+    eventBus,
+    env: {
+      TRADING_MODE: "testnet",
+      HARVESTER_API_PORT: "0",
+      COINZILLA_SOURCE_REVISION: "e".repeat(40),
+    },
+  })
+  const apiBase = `http://127.0.0.1:${service.address.port}/api/v1/scenario-runner`
+
+  try {
+    const catalogResponse = await fetch(`${apiBase}/catalog`)
+    assert.equal(catalogResponse.status, 200,
+      "The local Harvester API must expose the Conservative catalogue.")
+    const catalogEnvelope = await catalogResponse.json()
+    const registration = catalogEnvelope.data.find((strategy) => strategy.strategyId === "CG-conservative")
+    assert.ok(registration, "The production API must publish the Harvester-owned Conservative registration.")
+    const scenarios = registration.scenarios.filter((scenario) => scenario.executable === true)
+    assert.equal(scenarios.length, 1,
+      "Only the Conservative scenario with a registered production-flow adapter may be executable.")
+    const scenario = scenarios[0]
+    assert.equal(scenario.id, "CON-FILTER-002")
+
+    const result = await executeScenarioThroughApi({
+      apiBase,
+      scenario,
+      strategyId: "CG-conservative",
+    })
+    assertScenarioRunSucceeded({
+      scenario,
+      result,
+    })
+    assert.ok(result.output.trace.some((step) => step.source === "classifySubmissionFailure"),
+      "The API run must use the production broker-rejection classifier.")
+    assert.ok(result.output.trace.some((step) => step.source === "refreshFiltersAfterDefiniteBrokerRejection"),
+      "The API run must use the same filter-refresh handler called by live trading.")
+    assert.equal(result.output.output.rejectionRefresh.refreshRequests, 1,
+      "The scenario must issue exactly one rejection-triggered metadata refresh.")
+    assert.equal(result.output.output.subsequentEvaluation.metadataVersion, 1,
+      "The next strategy evaluation must use the refreshed metadata snapshot.")
+
+    const historyResponse = await fetch(`${apiBase}/runs`)
+    assert.equal(historyResponse.status, 200)
+    const historyEnvelope = await historyResponse.json()
+    assert.equal(historyEnvelope.data.length, 1,
+      "The executed scenario must appear in the API's authoritative run history.")
+    assert.equal(historyEnvelope.data[0].runId, result.runId)
+  } finally {
+    await service.close()
+    await eventBus.close()
+  }
 })
