@@ -1,11 +1,4 @@
-export function getBrowserStorage(): Storage | undefined {
-  if (typeof window === 'undefined') return undefined;
-  try {
-    return window.localStorage;
-  } catch {
-    return undefined;
-  }
-}
+export { getBrowserStorage } from '../../platform/browser-storage';
 
 const FAVORITES_STORAGE_KEY = 'coinzilla.dashboard.exchange-favorites';
 
