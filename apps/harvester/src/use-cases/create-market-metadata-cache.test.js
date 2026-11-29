@@ -14,7 +14,7 @@ const test = (...args) => {
   return nodeTest(`[create-market-metadata-cache.test.js] ${name}`, ...testArgs)
 }
 
-function makeMetadata({ symbol = "DOGEUSDT", version = 0, metadataCapturedAt = 0 } = {}) {
+function makeMetadata({ symbol = "DOGEUSDT", version = 0, metadataCapturedAt = null } = {}) {
   return {
     market: {
       id: `binance:${symbol}`,
