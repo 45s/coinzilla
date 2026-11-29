@@ -49,6 +49,7 @@ describe('OperatorComponent', () => {
 
     const fixture = TestBed.createComponent(OperatorComponent);
     fixture.detectChanges();
+    await Promise.resolve();
     flushReadSnapshots({ http });
     await fixture.whenStable();
     fixture.detectChanges();
