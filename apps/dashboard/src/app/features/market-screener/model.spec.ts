@@ -9,6 +9,7 @@ import {
   upsertScreenerPreset,
   applyScreenerPreset,
   countActiveScreenerFilters,
+  createMarketLabelId,
   reconcileMarketMovementFilter,
 } from './model';
 
@@ -240,5 +241,14 @@ describe('Market Screener filter policies', () => {
       movementWindow: 'change24h',
       markets: [],
     })).toBe('all');
+  });
+});
+
+describe('createMarketLabelId', () => {
+  it('creates a stable slugged label identity from the supplied timestamp and name', () => {
+    expect(createMarketLabelId({
+      name: 'Watch List / Recovery',
+      timestamp: 1234,
+    })).toBe('label-1234-watch-list-recovery');
   });
 });
