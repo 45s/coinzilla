@@ -63,7 +63,7 @@ describe('ScenarioRunnerApi HTTP gateway', () => {
     await expect(response).resolves.toEqual([{
       ...catalogEntry,
       registrationId: 'opaque-registration',
-      catalogKey: 'opaque-registration::example-scenario',
+      catalogKey: '["opaque-registration","example-scenario"]',
     }]);
   });
 

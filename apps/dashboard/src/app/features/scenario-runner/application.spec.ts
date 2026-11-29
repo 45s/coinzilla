@@ -159,6 +159,7 @@ describe('framework-independent Scenario Runner application', () => {
 
   it('loads historical inputs and replays a run through the gateway', async () => {
     const historical = await application.loadHistoryRun({ runId: 'run-1' });
+    gateway.getRun = vi.fn().mockImplementation((runId: string) => Promise.resolve(run({ runId })));
     const replay = await application.replayRun({ runId: 'run-1' });
 
     expect(historical.inputJson).toBe(JSON.stringify({ value: 'ready' }, null, 2));
