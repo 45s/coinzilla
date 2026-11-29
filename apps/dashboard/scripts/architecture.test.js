@@ -68,7 +68,7 @@ function hasDecorator({ sourceFile, decoratorName }) {
 }
 
 function isPropertyNameIdentifier(node) {
-  const parent = node.parent;
+  const { parent } = node;
   return (ts.isPropertyAccessExpression(parent) && parent.name === node)
     || (ts.isPropertyAssignment(parent) && parent.name === node)
     || (ts.isMethodDeclaration(parent) && parent.name === node)
@@ -258,7 +258,10 @@ function findModuleViolations({ filePath, sourceFile, layers }) {
     violations.push(`${relative(featureRoot, filePath)}: framework-independent core contains a browser/runtime dependency`);
   }
   if (layer === "presentation") {
-    violations.push(...findPresentationViolations({ filePath, sourceFile }));
+    violations.push(...findPresentationViolations({
+      filePath,
+      sourceFile,
+    }));
   }
   return [
     ...violations,
