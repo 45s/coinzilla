@@ -212,7 +212,7 @@ test("composes the default market-price error handler with resolved RS ownership
   try {
     const startup = await createHarvesterStartupContext({
       options: {
-        loadConfig: async () => createRsOnlyStartupConfig(configOverrides),
+        loadConfig: async () => createRsOnlyStartupConfig(),
         env: binanceEnv,
         operationalStateStore: store,
         executionSymbols: ["LINEAUSDT"],
@@ -2856,7 +2856,7 @@ function createRsExecutionFill({ market, providerIdentity, clientOrderId, broker
 async function createRsExecutionFillStartup({ store, configOverrides = {} }) {
   return createHarvesterStartupContext({
     options: {
-      loadConfig: async () => createRsOnlyStartupConfig(),
+      loadConfig: async () => createRsOnlyStartupConfig(configOverrides),
       env: binanceEnv,
       operationalStateStore: store,
       executionSymbols: ["LINEAUSDT"],
