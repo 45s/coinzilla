@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { ExchangeAccountData } from './contracts';
-import { exchangeReconnectDelayMs, parseExchangeAccountsMessage } from './realtime';
+import { exchangeReconnectDelayMs, exchangeReconnectStatus, parseExchangeAccountsMessage } from './realtime';
 
 const account: ExchangeAccountData = {
   providerInstanceId: 'binance-live',
@@ -61,5 +61,9 @@ describe('exchange realtime protocol', () => {
     expect(exchangeReconnectDelayMs(100)).toBe(30_000);
     expect(exchangeReconnectDelayMs(-1)).toBe(1_000);
     expect(exchangeReconnectDelayMs(Number.NaN)).toBe(1_000);
+    expect(exchangeReconnectStatus(0)).toBe('reconnecting');
+    expect(exchangeReconnectStatus(4)).toBe('reconnecting');
+    expect(exchangeReconnectStatus(5)).toBe('offline');
+    expect(exchangeReconnectStatus(100)).toBe('offline');
   });
 });
