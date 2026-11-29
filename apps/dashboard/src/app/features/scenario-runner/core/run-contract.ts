@@ -4,8 +4,10 @@ export type ScenarioRunStatus =
 
 export interface ScenarioRunRecord {
   readonly runId: string;
-  readonly strategyId: string;
+  /** Opaque backend routing token; never interpreted or presented as a strategy. */
+  readonly registrationId: string;
   readonly scenarioId: string;
+  readonly executionMode?: string | null;
   readonly sourceRevision?: string | null;
   readonly replayOfRunId?: string | null;
   readonly status: ScenarioRunStatus;
@@ -29,21 +31,4 @@ export interface ScenarioTraceStep {
   readonly decision?: unknown;
   readonly reason?: string;
   readonly source?: string;
-}
-
-export interface ScenarioGraphNode {
-  readonly id: string;
-  readonly label: string;
-  readonly kind: string;
-  readonly step: ScenarioTraceStep;
-}
-
-export interface ScenarioGraphEdge {
-  readonly from: string;
-  readonly to: string;
-}
-
-export interface ScenarioGraphModel {
-  readonly nodes: readonly ScenarioGraphNode[];
-  readonly edges: readonly ScenarioGraphEdge[];
 }

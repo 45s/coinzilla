@@ -3,7 +3,13 @@ import { CG_CONSERVATIVE_SCENARIO_DETAILS_PART_TWO } from "./cg-conservative-sce
 import { CG_CONSERVATIVE_SCENARIO_DETAILS_PART_THREE } from "./cg-conservative-scenario-catalog.part-three.js"
 import { CG_CONSERVATIVE_SCENARIO_DETAILS_PART_FOUR } from "./cg-conservative-scenario-catalog.part-four.js"
 
-const EXECUTION_BLOCK_REASON = "The Conservative domain inventory is inspection-only. No isolated CG production-flow worker or executable input schema is registered."
+const EXECUTION_BLOCK_REASON = "No scenario-specific Conservative production-flow adapter and executable input schema are registered."
+const FILTER_SCENARIO_INPUT_SCHEMA = Object.freeze({
+  type: "object",
+  required: [],
+  additionalProperties: false,
+  properties: Object.freeze({}),
+})
 
 function deepFreeze(value) {
   if (!value || typeof value !== "object" || Object.isFrozen(value)) {
@@ -53,7 +59,10 @@ export function getCgConservativeScenarioRegistration() {
       input,
       ...domainDetails
     } = details
-    const executable = inputSchema !== undefined && input !== undefined
+    const filterLifecycleScenario = details.id === "CON-FILTER-002"
+    const resolvedInputSchema = filterLifecycleScenario ? FILTER_SCENARIO_INPUT_SCHEMA : inputSchema
+    const resolvedInput = filterLifecycleScenario ? {} : input
+    const executable = resolvedInputSchema !== undefined && resolvedInput !== undefined
     return {
       id: details.id,
       name: details.title,
@@ -61,8 +70,8 @@ export function getCgConservativeScenarioRegistration() {
       status: details.coverageStatus,
       executionStatus: executable ? "EXECUTABLE" : "BLOCKED",
       executable,
-      ...(inputSchema === undefined ? {} : { inputSchema }),
-      ...(input === undefined ? {} : { input }),
+      ...(resolvedInputSchema === undefined ? {} : { inputSchema: resolvedInputSchema }),
+      ...(resolvedInput === undefined ? {} : { input: resolvedInput }),
       readinessReasons: executable ? [] : [EXECUTION_BLOCK_REASON],
       details: domainDetails,
     }

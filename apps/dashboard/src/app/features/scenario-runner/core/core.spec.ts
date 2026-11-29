@@ -1,40 +1,32 @@
 import { describe, expect, it } from 'vitest';
-import { createTraceGraph } from './create-trace-graph';
 import { createAiDebugPackage } from './create-ai-debug-package';
 import type { ScenarioRunRecord } from './run-contract';
 
 const run: ScenarioRunRecord = {
-  runId: 'run-1', strategyId: 'RS', scenarioId: 'RS-001-001', status: 'Completed',
-  createdAt: '2026-11-25T00:00:00Z', updatedAt: '2026-11-25T00:00:01Z',
-  startedAt: '2026-11-25T00:00:00Z', completedAt: '2026-11-25T00:00:01Z',
-  input: { secret: 'hidden' }, output: { ok: true }, diagnostics: [],
+  runId: 'run-1',
+  registrationId: 'opaque-registration',
+  scenarioId: 'example-scenario',
+  status: 'Completed',
+  createdAt: '2026-11-25T00:00:00Z',
+  updatedAt: '2026-11-25T00:00:01Z',
+  startedAt: '2026-11-25T00:00:00Z',
+  completedAt: '2026-11-25T00:00:01Z',
+  input: { secret: 'hidden' },
+  output: { result: 'recorded' },
+  diagnostics: [],
   transitions: [{ status: 'Completed', at: '2026-11-25T00:00:01Z' }],
 };
 
-describe('scenario-runner framework-independent core', () => {
-  it('builds a sequential graph from execution-produced trace records', () => {
-    const graph = createTraceGraph([
-      { id: 'a', kind: 'input', label: 'Given' },
-      { id: 'b', kind: 'decision', label: 'Decision' },
-    ]);
-    expect(graph.nodes).toHaveLength(2);
-    expect(graph.edges).toEqual([{ from: 'a', to: 'b' }]);
-  });
-
-  it('rejects malformed or duplicate trace step identities', () => {
-    expect(() => createTraceGraph([{ id: 'x', kind: 'step', label: 'One' }, { id: 'x', kind: 'step', label: 'Two' }])).toThrow(/duplicate/);
-    expect(() => createTraceGraph([{ id: '', kind: 'step', label: 'Empty ID' }])).toThrow(/malformed/);
-  });
-
-  it('produces versioned JSON and redacts secret-like keys recursively', () => {
+describe('Scenario Runner generic core', () => {
+  it('produces a versioned debug package and redacts secret-like keys recursively', () => {
     const scenario = {
-      id: 'RS-001-001',
-      name: 'Original recovery SELL scenario',
-      defaultInput: { market: 'DOGEUSDT' },
+      id: 'example-scenario',
+      name: 'Backend supplied scenario',
+      defaultInput: { value: 'source data' },
     };
     const report = JSON.parse(createAiDebugPackage({
       run,
-      trace: [{ id: 's1', kind: 'step', label: 'Step', outputs: { apiKey: 'secret', value: 1 } }],
+      trace: [{ id: 'step-1', kind: 'event', label: 'Backend event', outputs: { apiKey: 'secret', value: 1 } }],
       scenario,
     }));
     expect(report.schemaVersion).toBe(2);
@@ -54,16 +46,13 @@ describe('scenario-runner framework-independent core', () => {
     const sensitiveEvidence = {
       privateKey: 'private-key-value',
       sessionCookie: 'session-cookie-value',
-      nested: {
-        signature: 'signature-value',
-        accessToken: 'access-token-value',
-      },
+      nested: { signature: 'signature-value', accessToken: 'access-token-value' },
     };
     const report = JSON.parse(createAiDebugPackage({
       run: { ...run, output: sensitiveEvidence },
       trace: [{
         id: 'sensitive-step',
-        kind: 'step',
+        kind: 'event',
         label: 'Sensitive evidence',
         outputs: sensitiveEvidence,
       }],
@@ -73,10 +62,7 @@ describe('scenario-runner framework-independent core', () => {
     expect(report.run.output).toEqual({
       privateKey: '[REDACTED]',
       sessionCookie: '[REDACTED]',
-      nested: {
-        signature: '[REDACTED]',
-        accessToken: '[REDACTED]',
-      },
+      nested: { signature: '[REDACTED]', accessToken: '[REDACTED]' },
     });
     expect(report.trace[0].outputs.nested.accessToken).toBe('[REDACTED]');
     expect(report.metadata.sessionId).toBe('[REDACTED]');
@@ -84,7 +70,7 @@ describe('scenario-runner framework-independent core', () => {
     expect(sensitiveEvidence.nested.signature).toBe('signature-value');
   });
 
-  it('labels blocked runs as not executed and preserves unavailable worker isolation evidence', () => {
+  it('labels blocked runs as not executed and preserves unavailable worker-isolation evidence', () => {
     const blockedRun: ScenarioRunRecord = {
       ...run,
       status: 'Blocked',
@@ -100,11 +86,11 @@ describe('scenario-runner framework-independent core', () => {
     });
   });
 
-  it('requires run record and ordered trace', () => {
+  it('requires a run record and an ordered trace', () => {
     expect(() => createAiDebugPackage({ run: null as never, trace: [] })).toThrow(/required/);
   });
 
-  it('redacts credential material embedded in diagnostic strings and nested arrays', () => {
+  it('redacts credential material embedded in diagnostics and nested arrays', () => {
     const evidence = [
       'Authorization: Bearer bearer-secret-123',
       'api_key=api-key-secret-456',
@@ -121,16 +107,9 @@ describe('scenario-runner framework-independent core', () => {
       }],
     }));
     const serialized = JSON.stringify(report);
-    for (const secret of [
-      'bearer-secret-123',
-      'api-key-secret-456',
-      'browser-session-secret',
-      'refresh-secret',
-      'private-key-secret',
-    ]) {
+    for (const secret of ['bearer-secret-123', 'api-key-secret-456', 'browser-session-secret', 'refresh-secret', 'private-key-secret']) {
       expect(serialized).not.toContain(secret);
     }
     expect(serialized).toContain('[REDACTED]');
   });
-
 });

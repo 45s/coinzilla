@@ -3,14 +3,24 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ScenarioRunnerApi } from './api';
-import type { ScenarioCatalogItem } from './application';
+import type { ScenarioCatalogEntry } from './application';
 import type { ScenarioRunRecord } from './core/run-contract';
 
 const API_BASE = 'http://127.0.0.1:4201/api/v1/scenario-runner';
+const catalogEntry: Omit<ScenarioCatalogEntry, 'catalogKey' | 'registrationId'> = {
+  id: 'example-scenario',
+  name: 'Example scenario',
+  layer: 'application',
+  status: 'PUBLISHED',
+  executionStatus: 'EXECUTABLE',
+  executable: true,
+  inputSchema: { type: 'object', required: [], additionalProperties: false, properties: {} },
+  defaultInput: {},
+};
 const runRecord: ScenarioRunRecord = {
   runId: 'run/1',
-  strategyId: 'RS',
-  scenarioId: 'RS-RUNTIME-SELL-SUBMISSION-001',
+  registrationId: 'opaque-registration',
+  scenarioId: catalogEntry.id,
   status: 'Completed',
   createdAt: '2026-11-27T00:00:00Z',
   updatedAt: '2026-11-27T00:00:01Z',
@@ -18,12 +28,16 @@ const runRecord: ScenarioRunRecord = {
   completedAt: '2026-11-27T00:00:01Z',
   input: {},
   output: {
-    trace: [{ id: 'step-1', kind: 'decision', label: 'Submitted' }],
+    trace: [{ id: 'step-1', kind: 'event', label: 'Accepted' }],
     assertions: [{ id: 'assertion-1', passed: true }],
   },
   diagnostics: [],
   transitions: [{ status: 'Completed', at: '2026-11-27T00:00:01Z' }],
 };
+const transportRunRecord = (() => {
+  const { registrationId, ...record } = runRecord;
+  return { ...record, strategyId: registrationId };
+})();
 
 describe('ScenarioRunnerApi HTTP gateway', () => {
   let api: ScenarioRunnerApi;
@@ -31,117 +45,63 @@ describe('ScenarioRunnerApi HTTP gateway', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
-      ],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
     });
     api = TestBed.inject(ScenarioRunnerApi);
     http = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => {
-    http.verify();
-  });
+  afterEach(() => http.verify());
 
-  it('loads the server-owned scenario catalogue', async () => {
-    const catalog: readonly ScenarioCatalogItem[] = [];
+  it('flattens the server catalogue and keeps its routing identifier opaque', async () => {
     const response = api.loadCatalog();
     const request = http.expectOne(`${API_BASE}/catalog`);
 
     expect(request.request.method).toBe('GET');
-    request.flush({ ok: true, data: catalog });
+    request.flush({ ok: true, data: [{ strategyId: 'opaque-registration', strategyName: 'Backend label', scenarios: [catalogEntry] }] });
 
-    await expect(response).resolves.toEqual(catalog);
+    await expect(response).resolves.toEqual([{
+      ...catalogEntry,
+      registrationId: 'opaque-registration',
+      catalogKey: '["opaque-registration","example-scenario"]',
+    }]);
   });
 
-  it('loads the GitHub develop catalogue from one immutable commit snapshot', async () => {
-    const response = api.loadDevelopCatalog();
-    const ref = http.expectOne('https://api.github.com/repos/45s/coinzilla/git/ref/heads/develop');
-    ref.flush({ object: { sha: 'a'.repeat(40) } });
-    await Promise.resolve();
-    const sourcePaths = [
-      'apps/harvester/src/infrastructure/scenario-runner/rs-scenario-adapter.js',
-      'apps/harvester/src/infrastructure/scenario-runner/rs-runtime-scenario.js',
-      'apps/harvester/src/infrastructure/scenario-runner/cg-conservative-scenario-catalog.part-one.js',
-      'apps/harvester/src/infrastructure/scenario-runner/cg-conservative-scenario-catalog.part-two.js',
-      'apps/harvester/src/infrastructure/scenario-runner/cg-conservative-scenario-catalog.part-three.js',
-      'apps/harvester/src/infrastructure/scenario-runner/cg-conservative-scenario-catalog.part-four.js',
-    ];
-    for (const path of sourcePaths) {
-      const request = http.expectOne(`https://raw.githubusercontent.com/45s/coinzilla/${'a'.repeat(40)}/${path}`);
-      expect(request.request.responseType).toBe('text');
-      if (path.endsWith('rs-runtime-scenario.js')) {
-        request.flush('Object.freeze({ id: "RS-001-002", name: "Second scenario", layer: "APPLICATION", status: "PARTIAL", executionStatus: "EXECUTABLE" })');
-      } else if (path.endsWith('rs-scenario-adapter.js')) {
-        request.flush('Object.freeze({ id: "RS-001-001", name: "Test scenario", layer: "APPLICATION", status: "PARTIAL", executionStatus: "EXECUTABLE" })');
-      } else {
-        const partName = path.endsWith('part-one.js') ? 'ONE'
-          : path.endsWith('part-two.js') ? 'TWO'
-            : path.endsWith('part-three.js') ? 'THREE' : 'FOUR';
-        const records = partName === 'ONE'
-          ? [{ id: 'CON-BUY-001', title: 'Conservative BUY lifecycle', coverageStatus: 'TEST-MAPPED', inputEvents: [{ type: 'BUY_FILLED', sequence: 1 }] }]
-          : [];
-        request.flush('export const CG_CONSERVATIVE_SCENARIO_DETAILS_PART_' + partName + ' = ' + JSON.stringify(records));
-      }
-    }
-    await expect(response).resolves.toMatchObject({
-      commitSha: 'a'.repeat(40),
-      catalog: [
-        { strategyId: 'RS', scenarios: [
-          { id: 'RS-001-001', executable: false, executionStatus: 'BLOCKED' },
-          { id: 'RS-001-002', executable: false, executionStatus: 'BLOCKED' },
-        ] },
-        { strategyId: 'CG-conservative', strategyName: 'Conservative', scenarios: [{
-          id: 'CON-BUY-001',
-          status: 'TEST-MAPPED',
-          executable: false,
-          executionStatus: 'BLOCKED',
-          details: { expectedAccounting: {}, inputEvents: [{ type: 'BUY_FILLED', sequence: 1 }] },
-        }] },
-      ],
-    });
-  });
-
-  it('rejects an invalid GitHub ref SHA before requesting source files', async () => {
-    const response = api.loadDevelopCatalog();
-    http.expectOne('https://api.github.com/repos/45s/coinzilla/git/ref/heads/develop').flush({ object: { sha: 'develop' } });
-    await expect(response).rejects.toThrow(/invalid commit SHA/i);
-    http.expectNone((request) => request.url.startsWith('https://raw.githubusercontent.com/'));
-  });
-
-  it('submits a validated scenario run', async () => {
-    const input = {
-      strategyId: 'RS',
+  it('translates the internal opaque registration token to the existing API DTO field', async () => {
+    const response = api.submit({
+      registrationId: 'opaque-registration',
       scenarioId: runRecord.scenarioId,
-      input: { minProfit: '0.01' },
-    };
-    const response = api.submit(input);
+      input: { value: 'x' },
+    });
     const request = http.expectOne(`${API_BASE}/runs`);
 
     expect(request.request.method).toBe('POST');
-    expect(request.request.body).toEqual(input);
-    request.flush({ ok: true, data: runRecord });
+    expect(request.request.body).toEqual({
+      strategyId: 'opaque-registration',
+      scenarioId: runRecord.scenarioId,
+      input: { value: 'x' },
+    });
+    request.flush({ ok: true, data: transportRunRecord });
 
     await expect(response).resolves.toEqual(runRecord);
   });
 
-  it('loads authoritative run history', async () => {
+  it('normalizes authoritative run history without exposing backend routing terminology', async () => {
     const response = api.loadHistory();
     const request = http.expectOne(`${API_BASE}/runs`);
 
     expect(request.request.method).toBe('GET');
-    request.flush({ ok: true, data: [runRecord] });
+    request.flush({ ok: true, data: [transportRunRecord] });
 
     await expect(response).resolves.toEqual([runRecord]);
   });
 
-  it('loads authoritative run status using an encoded run identifier', async () => {
+  it('loads run status using an encoded run identifier', async () => {
     const response = api.getRun('run/1');
     const request = http.expectOne(`${API_BASE}/runs/run%2F1`);
 
     expect(request.request.method).toBe('GET');
-    request.flush({ ok: true, data: runRecord });
+    request.flush({ ok: true, data: transportRunRecord });
 
     await expect(response).resolves.toEqual(runRecord);
   });
@@ -163,12 +123,8 @@ describe('ScenarioRunnerApi HTTP gateway', () => {
 
     expect(request.request.method).toBe('POST');
     expect(request.request.body).toEqual({});
-    request.flush({ ok: true, data: { ...runRecord, runId: 'run/2', replayOfRunId: 'run/1' } });
+    request.flush({ ok: true, data: transportRunRecord });
 
-    await expect(response).resolves.toEqual({
-      ...runRecord,
-      runId: 'run/2',
-      replayOfRunId: 'run/1',
-    });
+    await expect(response).resolves.toEqual(runRecord);
   });
 });

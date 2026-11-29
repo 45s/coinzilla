@@ -1,35 +1,30 @@
 :host{display:block}
 .runner{display:grid;gap:18px;min-width:0}
-.runner-header,.run-summary,.run-story,.readiness,.configuration-summary,.decision-summary,.orders-summary,.timeline-section,.technical-inspection{min-width:0}
-.controls{display:grid;grid-template-columns:repeat(2,minmax(180px,1fr));gap:12px}
+.controls{display:grid;grid-template-columns:minmax(220px,1fr);gap:12px}
 .controls label,.input-label,.technical-inspection label{display:grid;gap:6px;color:var(--muted)}
 select,textarea,input{min-width:0;border:1px solid var(--line);border-radius:8px;background:var(--control-bg,#151e2b);color:var(--text,#e7edf5);padding:10px;font:inherit}
 .actions{display:flex;gap:10px;flex-wrap:wrap}
-.actions button,.order-card button,.inspector-heading button{padding:9px 13px;border:1px solid var(--line);border-radius:8px;background:var(--control-bg,#151e2b);color:var(--text,#e7edf5);cursor:pointer}
+.actions button,.inspector-heading button{padding:9px 13px;border:1px solid var(--line);border-radius:8px;background:var(--control-bg,#151e2b);color:var(--text,#e7edf5);cursor:pointer}
 .actions button:disabled{opacity:.5}
-.error,.trust-warning{color:#f88}
+.error{color:#f88}
 .copy-status{color:var(--accent,#65d6ad)}
-.run-summary,.run-story{border:1px solid var(--line);border-radius:12px;padding:16px;display:grid;gap:16px}
-.run-story{background:var(--surface,#101925)}
-.story-heading,.order-heading,.inspector-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.scenario-meta,.run-summary,.run-story{border:1px solid var(--line);border-radius:12px;padding:16px;display:grid;gap:10px;min-width:0}
+.scenario-meta{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+.scenario-status{margin:0;color:var(--muted);overflow-wrap:anywhere}
+.scenario-contract-details,.technical-inspection details{display:grid;gap:10px}
+.scenario-contract-json,pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:520px;overflow:auto}
+.run-story{background:var(--surface,#101925);gap:16px}
 .story-heading h2,.run-summary h2{margin:0}
 .story-heading p{margin:5px 0;color:var(--muted)}
-.mode-note{font-size:11px;font-weight:700;letter-spacing:.04em;border:1px solid var(--line);border-radius:999px;padding:7px 10px;white-space:normal}
 .outcome-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .outcome-card{min-width:0;border:1px solid var(--line);border-radius:10px;padding:12px;display:grid;align-content:start;gap:7px;background:var(--control-bg,#151e2b)}
-.outcome-card h3,.configuration-summary h3,.decision-summary h3,.orders-summary h3,.timeline-section h3{margin:0}
+.outcome-card h3,.assertion-evidence h3,.timeline-section h3{margin:0}
 .outcome-card strong{overflow-wrap:anywhere}
-.outcome-card small,.order-card small,.timeline-step small,.step-inspector small{color:var(--muted);overflow-wrap:anywhere}
-.configuration-summary,.decision-summary,.orders-summary,.timeline-section,.technical-inspection{display:grid;gap:10px}
-.config-pills{display:flex;flex-wrap:wrap;gap:8px}
-.config-pills span{display:grid;gap:3px;border:1px solid var(--line);border-radius:8px;padding:8px 10px}
-.config-pills small{color:var(--muted)}
-.decision-summary,.order-card,.step-inspector{border:1px solid var(--line);border-radius:10px;padding:12px}
-.decision-summary p,.order-card p{margin:6px 0;overflow-wrap:anywhere}
-.orders-summary{grid-template-columns:repeat(2,minmax(0,1fr))}
-.orders-summary h3{grid-column:1/-1}
-.order-card{min-width:0;display:grid;gap:5px}
-.order-heading span{font-size:12px;color:var(--muted);font-weight:700}
+.outcome-card small,.timeline-step small,.step-inspector small{color:var(--muted);overflow-wrap:anywhere}
+.assertion-evidence,.timeline-section,.technical-inspection{display:grid;gap:10px}
+.assertion-card,.step-inspector{border:1px solid var(--line);border-radius:10px;padding:12px;min-width:0}
+.assertion-heading,.inspector-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.assertion-heading span{font-size:12px;color:var(--muted);font-weight:700}
 .timeline-list{list-style:none;padding:0;margin:0;display:grid;gap:0}
 .timeline-list li{position:relative;padding:0 0 14px 22px;border-left:2px solid var(--line);margin-left:10px}
 .timeline-list li:last-child{border-left-color:transparent;padding-bottom:0}
@@ -37,10 +32,7 @@ select,textarea,input{min-width:0;border:1px solid var(--line);border-radius:8px
 .timeline-step{width:100%;text-align:left;display:grid;gap:5px;border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--control-bg,#151e2b);color:var(--text,#e7edf5);cursor:pointer}
 .timeline-step.selected{border-color:var(--accent,#65d6ad);box-shadow:inset 3px 0 0 var(--accent,#65d6ad)}
 .step-kind{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
-.branch-list{display:grid;gap:6px;border-left:2px solid var(--accent,#65d6ad);padding-left:12px}
-.branch-list button{justify-self:start;text-align:left;border:1px solid var(--line);border-radius:7px;padding:7px 10px;background:var(--control-bg,#151e2b);color:var(--text,#e7edf5);cursor:pointer}
 .inspector-heading button{white-space:nowrap}
-pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:520px;overflow:auto}
 .raw-json{width:100%;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px;tab-size:2}
 .technical-inspection details{display:grid;gap:10px}
 .empty-evidence{color:var(--muted);border:1px dashed var(--line);padding:14px;border-radius:8px}
@@ -48,253 +40,5 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:520px;overflow:auto}
 .history button{display:grid;grid-template-columns:1fr auto;gap:5px;text-align:left;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--control-bg,#151e2b);color:var(--text,#e7edf5);cursor:pointer}
 .history small{grid-column:1/-1;color:var(--muted)}
 .history strong{font-size:11px}
-@media(max-width:800px){.outcome-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.orders-summary{grid-template-columns:1fr}}
-@media(max-width:600px){.controls,.outcome-grid{grid-template-columns:1fr}.story-heading,.order-heading,.inspector-heading{flex-direction:column}.mode-note{white-space:normal}.run-story{padding:12px}}
-
-.cycle-history{display:grid;gap:8px;border:1px solid var(--line);border-radius:10px;padding:12px}
-.cycle-history h3{margin:0}
-.cycle-history ol{display:grid;gap:6px;margin:0;padding-left:22px}
-.cycle-history li{overflow-wrap:anywhere}
-
-.assertion-evidence{display:grid;gap:8px}
-.assertion-evidence>details{display:grid;gap:8px}
-.assertion-card{border:1px solid var(--line);border-radius:9px;padding:10px;display:grid;gap:5px}
-.assertion-card p,.provenance-details p{margin:3px 0;overflow-wrap:anywhere}
-.provenance-details{margin-top:6px}
-
-.order-card details,.decision-summary details,.outcome-card details,.cycle-history details{margin-top:6px;min-width:0}
-.order-card details pre,.decision-summary details pre,.cycle-history details pre{max-height:260px}
-
-.catalog-source-toggle{display:flex;align-items:center;gap:9px;color:var(--text);font-weight:600}.catalog-source-toggle input{width:18px;height:18px;accent-color:var(--accent)}
-
-.scenario-guide{display:grid;gap:14px;min-width:0;border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--surface,#101925)}
-.scenario-guide-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
-.scenario-guide-heading h2,.guide-context h3,.guide-diagram h3,.guide-result h3,.guide-limitations h3{margin:0}
-.guide-eyebrow{margin:0 0 5px;color:var(--muted);font-size:11px;font-weight:700;letter-spacing:.06em}
-.guide-availability{border:1px solid var(--line);border-radius:999px;padding:5px 9px;font-size:11px;font-weight:700;white-space:nowrap}
-.guide-availability[data-status="PRELIMINARY"]{color:#f0b66d}
-.guide-purpose{margin:0;font-size:16px;font-weight:600;line-height:1.45}
-.guide-context{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.guide-context section,.guide-result,.guide-limitations{display:grid;gap:6px;border:1px solid var(--line);border-radius:9px;padding:12px}
-.guide-context p,.guide-result p{margin:0;line-height:1.5}
-.guide-diagram{display:grid;gap:10px}
-.guide-flow-item p{margin:0;color:var(--muted);line-height:1.45}
-.guide-result{border-left:4px solid var(--accent,#65d6ad)}
-.guide-limitations ul{margin:0;padding-left:20px;display:grid;gap:5px}
-.guide-limitations li{line-height:1.45}
-.scenario-guide-unavailable{border-style:dashed}
-@media(max-width:600px){.scenario-guide{padding:12px}.scenario-guide-heading{flex-direction:column}.guide-context{grid-template-columns:1fr}}
-
-.guide-flow-caption{margin:0;color:var(--muted);font-size:13px;line-height:1.45}
-.scenario-flow-evidence{margin:0;padding:10px 12px;border:1px solid var(--line);border-radius:8px;color:var(--muted);font-size:13px;line-height:1.45}
-
-
-/* Scenario Runner uses a compact two-column workspace on desktop. */
-.runner {
-  gap: 12px;
-}
-
-.controls {
-  gap: 8px;
-}
-
-.scenario-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 18px;
-}
-
-.scenario-status {
-  margin: 0;
-  font-size: 13px;
-}
-
-.scenario-guide {
-  grid-template-columns: minmax(260px, 0.8fr) minmax(0, 1.4fr);
-  gap: 10px 16px;
-  padding: 12px;
-}
-
-.scenario-guide-heading,
-.guide-purpose {
-  grid-column: 1 / -1;
-}
-
-.guide-context {
-  grid-column: 1;
-  grid-row: 3;
-  grid-template-columns: 1fr;
-  gap: 8px;
-  align-content: start;
-}
-
-.guide-diagram {
-  grid-column: 2;
-  grid-row: 3 / span 4;
-  min-width: 0;
-}
-
-.scenario-flow-evidence,
-.guide-result,
-.guide-limitations {
-  grid-column: 1;
-}
-
-.guide-context section,
-.guide-result,
-.guide-limitations {
-  padding: 9px;
-}
-
-.guide-purpose {
-  font-size: 14px;
-}
-
-.readiness {
-  padding: 10px 12px;
-}
-
-.readiness h2 {
-  margin: 0 0 6px;
-  font-size: 15px;
-}
-
-.readiness ul {
-  margin: 0;
-  padding-left: 18px;
-}
-
-@media (max-width: 900px) {
-  .scenario-guide {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .scenario-guide-heading,
-  .guide-purpose,
-  .guide-context,
-  .guide-diagram,
-  .scenario-flow-evidence,
-  .guide-result,
-  .guide-limitations {
-    grid-column: 1;
-    grid-row: auto;
-  }
-
-  .guide-context {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 600px) {
-  .guide-context {
-    grid-template-columns: 1fr;
-  }
-}
-
-
-/* Compact catalogue selection and keep the scenario identifier prominent. */
-.catalog-source-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 18px;
-  min-width: 0;
-}
-
-.catalog-source-toggle {
-  flex: 0 0 auto;
-  font-size: 13px;
-}
-
-.catalog-source-revision {
-  min-width: 0;
-  overflow-wrap: anywhere;
-  line-height: 1.35;
-}
-
-.controls {
-  grid-template-columns: minmax(160px, 220px) minmax(0, 1fr);
-  gap: 10px;
-}
-
-.controls label {
-  min-width: 0;
-  font-size: 13px;
-}
-
-.controls select {
-  width: 100%;
-  min-height: 38px;
-  padding: 8px 10px;
-}
-
-.scenario-control {
-  min-width: 0;
-}
-
-@media (max-width: 600px) {
-  .controls {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-
-.scenario-id {
-  color: var(--muted);
-}
-
-.scenario-id code {
-  overflow-wrap: anywhere;
-}
-
-
-
-/* Conservative scenario contracts remain readable beside the shared strategy tree. */
-.guide-domain-classification,
-.scenario-contract-details {
-  grid-column: 1;
-  min-width: 0;
-  padding: 9px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--panel-bg, transparent);
-}
-
-.guide-domain-classification h3 {
-  margin: 0 0 6px;
-  font-size: 14px;
-}
-
-.guide-domain-classification p {
-  margin: 4px 0;
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 1.45;
-  overflow-wrap: anywhere;
-}
-
-.scenario-contract-details summary {
-  cursor: pointer;
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.scenario-contract-json {
-  max-height: 460px;
-  overflow: auto;
-  margin: 10px 0 0;
-  padding: 10px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  font-size: 12px;
-  line-height: 1.45;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-@media (max-width: 900px) {
-  .guide-domain-classification,
-  .scenario-contract-details {
-    grid-column: 1;
-  }
-}
+@media(max-width:800px){.outcome-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.controls,.outcome-grid{grid-template-columns:1fr}.assertion-heading,.inspector-heading{flex-direction:column}.run-story{padding:12px}}

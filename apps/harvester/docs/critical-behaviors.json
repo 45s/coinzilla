@@ -80,6 +80,26 @@
           "kind": "failure"
         },
         {
+          "path": "src/use-cases/submission-failure-handling.test.js",
+          "name": "does not classify an exchange-filter rejection with unknown outcome as definite",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/submission-failure-handling.test.js",
+          "name": "refreshes only the rejected market through the injected production cache",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/submission-failure-handling.test.js",
+          "name": "a failed rejection-triggered refresh pauses the affected market",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/submission-failure-handling.test.js",
+          "name": "rejects an incomplete definite-rejection refresh contract",
+          "kind": "failure"
+        },
+        {
           "path": "src/infrastructure/operational-state/helpers/validate-operational-state-order-facts.test.js",
           "name": "requires complete Position and cycle identity for an RS-owned durable SELL intent",
           "kind": "normal"
@@ -137,7 +157,8 @@
       ],
       "runtimeStatus": "active",
       "invariants": [
-        "Persist submission intent before broker I/O; a transport-ambiguous submission becomes UNKNOWN and must be reconciled by canonical identity before retry."
+        "Persist submission intent before broker I/O; a transport-ambiguous submission becomes UNKNOWN and must be reconciled by canonical identity before retry.",
+        "Refresh exchange filters only after a definite, known-outcome exchange-filter rejection; scope refresh to the rejected symbol and pause that market if refresh fails. Startup filters are reused without TTL polling."
       ]
     },
     {
@@ -994,47 +1015,101 @@
     },
     {
       "id": "RECOVERY_SELL_MARKET_METADATA_FRESHNESS",
-      "title": "Fresh exchange trading rules before Conservative recovery SELL planning",
+      "title": "Startup exchange-filter snapshot and definite-rejection refresh for Conservative trading",
       "sourceModules": [
         "src/use-cases/conservative-trading-engine.js"
       ],
       "integrationRequired": true,
       "tests": [
         {
-          "path": "src/use-cases/conservative-trading-engine.multi-market.test.js",
-          "name": "uses refreshed exchange filters when planning a recovery SELL",
-          "kind": "integration"
-        },
-        {
-          "path": "src/use-cases/conservative-trading-engine.multi-market.test.js",
-          "name": "blocks recovery SELL planning when current exchange filters cannot be retrieved",
-          "kind": "failure"
-        },
-        {
-          "path": "src/use-cases/conservative-trading-engine.multi-market.test.js",
-          "name": "submits a valid recovery SELL when refreshed exchange filters remain valid",
+          "path": "src/bootstrap/market/load-market-metadata.test.js",
+          "name": "loads every configured market and validates/emits trading rules only for enabled pairs",
           "kind": "normal"
         },
         {
           "path": "src/use-cases/create-market-metadata-cache.test.js",
-          "name": "rejects a refreshed filter snapshot for a different market",
-          "kind": "failure"
-        },
-        {
-          "path": "src/use-cases/create-latest-transition-evaluator.test.js",
-          "name": "refreshes recovery filters before Conservative strategy evaluation",
+          "name": "reuses startup filters without time-based exchange requests until an explicit rejection refresh",
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/create-latest-transition-evaluator.test.js",
-          "name": "stops Conservative evaluation when recovery filter refresh fails",
+          "path": "src/use-cases/submission-failure-handling.test.js",
+          "name": "classifies a known-outcome exchange-filter rejection as refreshable",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/create-market-metadata-cache.test.js",
+          "name": "refreshes only the rejected symbol and leaves other startup snapshots untouched",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/create-market-metadata-cache.test.js",
+          "name": "coalesces concurrent rejection-triggered refreshes for the same symbol",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/create-market-metadata-cache.test.js",
+          "name": "retains the last validated snapshot and reports failure when rejection-triggered refresh is unavailable",
           "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/create-market-metadata-cache.test.js",
+          "name": "rejects a rejection-triggered filter snapshot for a different market",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/conservative-trading-engine.test.js",
+          "name": "reuses startup exchange filters for recovery SELL evaluations regardless of elapsed time",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/conservative-trading-engine.test.js",
+          "name": "does not fetch exchange filters before a trailing BUY replacement",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/conservative-trading-engine.test.js",
+          "name": "does not refresh exchange filters for post-only rejection or an ambiguous broker outcome",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/conservative-trading-engine.test.js",
+          "name": "definite Binance filter rejection refreshes filters once and removes PENDING without marking UNKNOWN",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/conservative-trading-engine.test.js",
+          "name": "pauses the market when filters cannot be refreshed after a definite broker filter rejection",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/conservative-trading-engine.multi-market.test.js",
+          "name": "reuses startup exchange filters when planning a recovery SELL without a runtime request",
+          "kind": "integration"
+        },
+        {
+          "path": "src/use-cases/conservative-trading-engine.multi-market.test.js",
+          "name": "does not let an unavailable filter endpoint block normal recovery SELL planning",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/conservative-trading-engine.multi-market.test.js",
+          "name": "refreshes only after a definite broker filter rejection and pauses if the refresh fails",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/create-latest-transition-evaluator.test.js",
+          "name": "does not refresh startup filters by elapsed time before recovery SELL and dust evaluation",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "active",
       "invariants": [
-        "Before an evaluation can plan a new recovery SELL or classify recovery dust for an active Conservative Position, require a validated same-market filter snapshot no older than 30,000 milliseconds. An owned active recovery SELL suppresses duplicate intents and remains untouched, so no refresh is required until it becomes terminal or is reconciled.",
-        "If current filters are unavailable, invalid, stale, or belong to another market, pause the affected market and do not submit a recovery SELL."
+        "Bootstrap fetches exchange metadata once for every configured symbol before market subscriptions and validates order-readiness constraints for enabled markets; normal evaluation reuses that process-local snapshot without a TTL or periodic request.",
+        "Only a definite broker exchange-filter rejection triggers one symbol-scoped forced refresh; concurrent rejection signals for the same symbol share one in-flight request.",
+        "A successful refresh must identify the active market and updates only that symbol's cached snapshot for the next eligible strategy evaluation.",
+        "A failed or mismatched rejection-triggered refresh preserves the typed error and cause, pauses the affected market, and blocks further submission.",
+        "An already acknowledged recovery SELL remains OPEN with the exact clientOrderId and brokerOrderId during normal evaluation; filter age alone never cancels or replaces it.",
+        "Post-only rejections, transport failures, ambiguous or UNKNOWN submission outcomes, and unrelated broker errors never trigger filter refresh; rejected orders are never blindly resubmitted."
       ]
     },
     {

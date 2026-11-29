@@ -429,14 +429,14 @@ Both named tests are included in `config.targetedTestFiles`. They passed Harvest
 
 The scenario-definition and reporting workstream is tracked in [#1797](https://github.com/45s/coinzilla/issues/1797), under parent audit [#1763](https://github.com/45s/coinzilla/issues/1763).
 
-- Definitions: `test/scenarios/conservative/` (21 stable `CON-*` scenarios across 16 categories).
+- Definitions: `test/scenarios/conservative/` (22 stable `CON-*` scenarios across 16 categories).
 - Shared tooling: `test/scenarios/shared/` (schema, loader, mapped-test runner, assertions and reporter).
 - Critical behavior ownership: `docs/critical-behaviors.json` (reused, not duplicated).
 - Runner: `pnpm --filter @coinzilla/harvester scenarios:conservative`.
 - Reports: `reports/conservative-scenarios/` (inventory, results and coverage JSON).
 - CI: the existing Harvester Targeted Tests workflow conditionally runs the scenario suite when related paths change and uploads the generated reports.
 
-The current inventory has 20 TEST-MAPPED and one PARTIAL scenario. Three recovery-dust scenarios (`CON-RECOVERY-002` through `CON-RECOVERY-004`) are also executable through the isolated Dashboard worker; the other eighteen remain inspection-only. Runner `EXECUTABLE` status is not a coverage status and does not promote TEST-MAPPED scenarios to VERIFIED. The Conservative worker uses production Portfolio accounting/completion operations with run-local simulated state; it does not access a broker, exchange credentials, or production persistence. CON-PERSIST-002 keeps runtime restoration explicitly unsupported while remaining test-mapped as a boundary; CON-PERSIST-003 covers fresh current-session trading after prior process history when recovery is disabled, plus the strict recovery-enabled gate. TEST-MAPPED and PARTIAL are not VERIFIED. Unmapped-test reporting is scoped to the named test set in the critical behavior registry, not every Harvester test file.
+The current inventory has 21 TEST-MAPPED and one PARTIAL scenario. Three recovery-dust scenarios (`CON-RECOVERY-002` through `CON-RECOVERY-004`) and `CON-FILTER-002` are executable through isolated Dashboard workers; the other eighteen Conservative catalogue entries remain inspection-only. Runner `EXECUTABLE` status is not a coverage status and does not promote TEST-MAPPED scenarios to VERIFIED. The recovery-dust worker uses production Portfolio accounting/completion operations; the filter worker uses the production Conservative evaluator, market-metadata cache and definite-rejection refresh policy. Both use run-local simulated dependencies and do not access a broker, exchange credentials, or production persistence. CON-PERSIST-002 keeps runtime restoration explicitly unsupported while remaining test-mapped as a boundary; CON-PERSIST-003 covers fresh current-session trading after prior process history when recovery is disabled, plus the strict recovery-enabled gate. TEST-MAPPED and PARTIAL are not VERIFIED. Unmapped-test reporting is scoped to the named test set in the critical behavior registry, not every Harvester test file.
 
 ### Recovery Seller non-FILLED terminal SELL STOP regression
 

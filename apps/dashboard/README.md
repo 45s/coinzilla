@@ -35,9 +35,9 @@ pnpm --filter @coinzilla/dashboard test
 pnpm --filter @coinzilla/dashboard test:coverage
 ```
 
-## Scenario graph visualization
+## Scenario Runner
 
-The Scenario Runner renders a dependency-free, native SVG graph for the currently selected scenario. Its nodes and ordered connections are projected from that scenario's source-reviewed guide; selecting another scenario rebuilds the graph from the new guide. The framework-independent graph schema, validation and geometry remain plain TypeScript, with Angular limited to the read-only SVG presentation adapter. The guide publishes ordered steps rather than branch topology, so the viewer does not invent YES/NO branches. Actual run status and source trace remain separate evidence; they are not projected onto expected nodes without an explicit verified mapping. Scenarios without a reviewed guide show an unavailable explanation rather than a generic graph. See the [Scenario Graph Schema](docs/features/gc-strategy-lab/SCENARIO_GRAPH_SCHEMA.md).
+The Dashboard Scenario Runner (DSR) is a generic client of Harvester's Scenario Runner API. It discovers a flat catalogue of backend-published scenario DTOs, renders their metadata and input schemas, submits inputs for scenarios marked executable, and presents returned run status, assertions, trace, diagnostics and complete raw payloads. The HTTP adapter translates the API's legacy routing field into an opaque registration token; no strategy names, identifiers, definitions, trading rules or strategy-specific result projections enter the application or presentation layers. Harvester is the sole authority for scenario discovery, execution readiness, simulation and business semantics. See the [Scenario Runner specification](docs/features/scenario-runner/SPEC.md) and [implementation roadmap](docs/features/scenario-runner/RUNNER_ROADMAP.md).
 
 ## Bots workspace
 
