@@ -60,7 +60,6 @@ The diagram distinguishes metadata discovery from execution. Dashboard intent di
 - Run-local simulation broker, cache and in-memory state do not prove production operational-state persistence or restart durability. No worker may inherit live exchange credentials or fall back to live broker, account state or production persistence.
 - Remaining: add scenario-specific production-flow adapters and schemas for the other twenty-one CG scenarios; runner-specific retry/idempotency acceptance beyond existing production duplicate-fill and exact-replay regressions; production operational-state persistence; trusted build-artifact provenance and exact replay; and adversarial real-host isolation acceptance. Do not promote scenario acceptance from PARTIAL until these gates are independently verified.
 
-
 ## Cancellation completion invariant
 
 On the first active-run cancellation request, the runner immediately sends the adapter's AbortSignal and moves the run to `Cancelling`. It remains non-terminal until the adapter's execution promise settles; the runner must not release its concurrency slot or resolve run waiters merely because the abort signal was sent. The adapter owns cooperative stop and bounded worker termination; its `cancel` operation is mandatory so timeout handling can await cleanup before recording `Timed out`. Repeated cancellation requests are idempotent.
