@@ -103,7 +103,7 @@ test("records a deterministic completed-cycle fact with its fill boundary and ex
     inventoryDisposition: null,
   })
 
-  assert.equal(result.ok, true, result.errors?.map(({ message }) => message).join("; "))
+  assert.equal(result.ok, true, result.errors?.map(({ message }) => message).join("; ") || "The production Portfolio workflow must complete and durably record the profitable recovery cycle with validated dust.")
   assert.equal(result.data.durable, true)
   assert.match(result.data.record.data.cycleId, /^[0-9a-f]{64}$/)
   assert.equal(result.data.record.factId, `recovery-cycle-completed:${  market.id  }:${  result.data.record.data.cycleId}`)
@@ -275,9 +275,9 @@ async function readCompletedRecoveryCycleAfterRestart({ directory }) {
     now: () => new Date("2026-11-28T00:00:01.000Z"),
   })
   const verification = await restartedStore.verify()
-  assert.equal(verification.ok, true, verification.errors?.map(({ message }) => message).join("; "))
+  assert.equal(verification.ok, true, verification.errors?.map(({ message }) => message).join("; ") || "The reopened Operational State Store must verify its durable ledger before readback.")
   const readback = await restartedStore.readAll()
-  assert.equal(readback.ok, true, readback.errors?.map(({ message }) => message).join("; "))
+  assert.equal(readback.ok, true, readback.errors?.map(({ message }) => message).join("; ") || "The completed recovery fact must be readable after reopening the file-backed store.")
   return readback.data.records.find(({ factType }) => factType === "RECOVERY_CYCLE_COMPLETED")
 }
 
@@ -292,16 +292,16 @@ test("completes and durably restores a recovery cycle with exchange-constrained 
   })
 
   assert.equal(result.ok, true, result.errors?.map(({ message }) => message).join("; "))
-  assert.equal(result.data.eligible, true)
-  assert.equal(result.data.freeQuantity, "1.005")
+  assert.equal(result.data.eligible, true, "The validated exchange-constrained dust must make the otherwise profitable recovery cycle eligible for completion.")
+  assert.equal(result.data.freeQuantity, "1.005", "The completed cycle must retain the configured 1.00 quantity plus the exact 0.005 dust bonus.")
   const retainedPosition = fixture.workflow.getPortfolio().getPosition({ marketId: market.id })
-  assert.equal(retainedPosition.baseQuantity.amount, "0")
-  assert.equal(retainedPosition.freeBaseQuantity.amount, "1.005")
-  assert.equal(fixture.workflow.getRecoveryLedger({ marketId: market.id }).buyCost, "0")
+  assert.equal(retainedPosition.baseQuantity.amount, "0", "A completed cycle must move all retained inventory out of active strategy quantity.")
+  assert.equal(retainedPosition.freeBaseQuantity.amount, "1.005", "Portfolio free inventory must preserve keepQuantity plus exchange-constrained dust.")
+  assert.equal(fixture.workflow.getRecoveryLedger({ marketId: market.id }).buyCost, "0", "The RecoveryLedger cost basis must reset only after durable completion succeeds.")
 
   const completedFact = await readCompletedRecoveryCycleAfterRestart({ directory: fixture.directory })
-  assert.ok(completedFact)
-  assert.deepEqual(completedFact.data.inventoryDisposition, fixture.inventoryDisposition)
-  assert.deepEqual(completedFact.data.appliedFillIds, [fixture.dustBuyFill.id, fixture.dustSellFill.id])
-  assert.equal(completedFact.data.sellOrderBrokerOrderId, sellOrder.brokerOrderId)
+  assert.ok(completedFact, "The reopened Operational State Store must contain the completed recovery-cycle fact.")
+  assert.deepEqual(completedFact.data.inventoryDisposition, fixture.inventoryDisposition, "Restart readback must preserve every exact decision-time dust field.")
+  assert.deepEqual(completedFact.data.appliedFillIds, [fixture.dustBuyFill.id, fixture.dustSellFill.id], "The durable completion fact must bind the exact BUY and SELL fills already applied to accounting.")
+  assert.equal(completedFact.data.sellOrderBrokerOrderId, sellOrder.brokerOrderId, "The durable completion fact must retain the terminal SELL broker identity.")
 })
