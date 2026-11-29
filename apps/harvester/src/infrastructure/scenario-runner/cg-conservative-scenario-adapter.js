@@ -394,7 +394,12 @@ function createFill({ tradeId, side, values }) {
   })
 }
 
-function createFilledSellOrder({ sell, sellFill, status = "FILLED", originalQuantity = sell.quantity } = {}) {
+function createFilledSellOrder({
+  sell,
+  sellFill,
+  status = "FILLED",
+  originalQuantity = sell.quantity,
+} = {}) {
   return new CanonicalOrder({
     clientOrderId: sellFill.clientOrderId,
     brokerOrderId: sellFill.brokerOrderId,
@@ -511,23 +516,28 @@ function createScenarioTrace({ scenario, caseId, caseData, actual, assertions })
   ]
 }
 
-async function executeCase({ runId, scenario, caseId, caseData, signal }) {
-  assertNotAborted({ signal })
-  const operationalStateStore = createRunLocalOperationalStateStore()
-  const workflow = createPortfolioWorkflow({
+function createScenarioWorkflow({ operationalStateStore }) {
+  return createPortfolioWorkflow({
     evaluateStrategy: () => ({ actions: [] }),
     logger: {},
-    onOperationalStateRecoveryCycleCompleted: ({ recoveryLedger, position, sellOrder, completion, minProfit }) =>
-      recordRecoveryCycleCompleted({
-        operationalStateStore,
-        recoveryLedger,
-        position,
-        sellOrder,
-        completion,
-        minProfit,
-      }),
+    onOperationalStateRecoveryCycleCompleted: ({
+      recoveryLedger,
+      position,
+      sellOrder,
+      completion,
+      minProfit,
+    }) => recordRecoveryCycleCompleted({
+      operationalStateStore,
+      recoveryLedger,
+      position,
+      sellOrder,
+      completion,
+      minProfit,
+    }),
   })
+}
 
+async function applyCanonicalScenarioFills({ workflow, scenario, caseId, caseData, signal }) {
   const buyFill = createFill({
     tradeId: `${scenario.id}-${caseId}-buy`,
     side: "BUY",
@@ -538,33 +548,40 @@ async function executeCase({ runId, scenario, caseId, caseData, signal }) {
     side: "SELL",
     values: caseData.sell,
   })
-  const buyAccounting = await workflow.updateTradingAccounting({ fill: buyFill })
-  assertNotAborted({ signal })
-  if (buyAccounting.ok !== true) {
-    throw buyAccounting.errors?.[0] ?? new Error("Production BUY accounting workflow rejected the canonical scenario fill")
+  for (const fill of [buyFill, sellFill]) {
+    const result = await workflow.updateTradingAccounting({ fill })
+    assertNotAborted({ signal })
+    if (result.ok !== true) {
+      throw result.errors?.[0] ?? new Error("Production trading accounting rejected a canonical scenario fill")
+    }
   }
-  const sellAccounting = await workflow.updateTradingAccounting({ fill: sellFill })
-  assertNotAborted({ signal })
-  if (sellAccounting.ok !== true) {
-    throw sellAccounting.errors?.[0] ?? new Error("Production SELL accounting workflow rejected the canonical scenario fill")
-  }
+  return sellFill
+}
 
-  const positionBeforeCompletion = workflow.getPortfolio().getPosition({ marketId: MARKET.id })
-  const ledgerBeforeCompletion = workflow.getRecoveryLedger({ marketId: MARKET.id })
-  const accountingBeforeCompletion = {
-    activeQuantity: positionBeforeCompletion.baseQuantity.amount,
-    spent: positionBeforeCompletion.spent.amount,
-    buyCost: ledgerBeforeCompletion.buyCost,
-    netSellProceeds: ledgerBeforeCompletion.netSellProceeds,
-    realizedNetProfit: ledgerBeforeCompletion.realizedNetProfit,
+function readAccountingSnapshot({ workflow }) {
+  const position = workflow.getPortfolio().getPosition({ marketId: MARKET.id })
+  const ledger = workflow.getRecoveryLedger({ marketId: MARKET.id })
+  return {
+    position,
+    ledger,
+    accounting: {
+      activeQuantity: position.baseQuantity.amount,
+      spent: position.spent.amount,
+      buyCost: ledger.buyCost,
+      netSellProceeds: ledger.netSellProceeds,
+      realizedNetProfit: ledger.realizedNetProfit,
+    },
   }
+}
+
+async function runRecoveryCompletion({ workflow, caseData, sellFill, signal }) {
   const sellOrder = createFilledSellOrder({
     sell: caseData.sell,
     sellFill,
     status: caseData.sellOrderStatus ?? "FILLED",
     originalQuantity: caseData.sellOrderQuantity ?? caseData.sell.quantity,
   })
-  const completionResult = await workflow.completeRecoveryCycle({
+  const result = await workflow.completeRecoveryCycle({
     marketId: MARKET.id,
     keepQuantity: caseData.keepQuantity,
     minProfit: caseData.minProfit,
@@ -572,34 +589,41 @@ async function executeCase({ runId, scenario, caseId, caseData, signal }) {
     inventoryDisposition: caseData.inventoryDisposition,
   })
   assertNotAborted({ signal })
+  return result
+}
 
+function createScenarioActual({ completionResult, workflow, operationalStateStore, before }) {
   const completion = completionResult.ok === true ? completionResult.data : null
-  const positionAfterCompletion = workflow.getPortfolio().getPosition({ marketId: MARKET.id })
-  const ledgerAfterCompletion = workflow.getRecoveryLedger({ marketId: MARKET.id })
-  const actual = {
+  const after = readAccountingSnapshot({ workflow })
+  return {
     completionAccepted: completionResult.ok === true,
     eligible: completion?.eligible ?? false,
     reason: completion?.reason ?? (completionResult.ok ? null : "TERMINAL_SELL_REJECTED"),
     pause: completion?.pause ?? false,
-    realizedNetProfit: completion?.realizedNetProfit ?? ledgerBeforeCompletion.realizedNetProfit,
+    realizedNetProfit: completion?.realizedNetProfit ?? before.ledger.realizedNetProfit,
     freeQuantity: completion?.freeQuantity ?? "0",
-    activeQuantity: accountingBeforeCompletion.activeQuantity,
-    activeAfterCompletion: positionAfterCompletion.baseQuantity.amount,
-    freeAfterCompletion: positionAfterCompletion.freeBaseQuantity.amount,
-    spentAfterCompletion: positionAfterCompletion.spent.amount,
-    buyCostAfterCompletion: ledgerAfterCompletion.buyCost,
-    netSellProceedsAfterCompletion: ledgerAfterCompletion.netSellProceeds,
+    activeQuantity: before.accounting.activeQuantity,
+    activeAfterCompletion: after.position.baseQuantity.amount,
+    freeAfterCompletion: after.position.freeBaseQuantity.amount,
+    spentAfterCompletion: after.position.spent.amount,
+    buyCostAfterCompletion: after.ledger.buyCost,
+    netSellProceedsAfterCompletion: after.ledger.netSellProceeds,
     completionFactCount: operationalStateStore.records.length,
     inventoryDisposition: operationalStateStore.records[0]?.data.inventoryDisposition ?? null,
-    accountingBeforeCompletion,
+    accountingBeforeCompletion: before.accounting,
   }
-  const expected = caseData.expected ?? EXPECTED_INELIGIBLE[caseId]
-  const assertions = Object.freeze(Object.entries(expected).map(([key, expectedValue]) =>
+}
+
+function createScenarioAssertions({ expected, actual, scenario, caseId }) {
+  return Object.freeze(Object.entries(expected).map(([key, expectedValue]) =>
     createAssertion({
       name: `production application workflow preserves ${key} for ${scenario.id}/${caseId}`,
       actual: actual[key],
       expected: expectedValue,
     })))
+}
+
+function createScenarioResult({ runId, scenario, caseId, caseData, actual, expected, assertions, completionResult }) {
   return Object.freeze({
     runId,
     strategyId: STRATEGY_ID,
@@ -617,8 +641,53 @@ async function executeCase({ runId, scenario, caseId, caseData, signal }) {
       actual,
       assertions,
     }).map((step) => Object.freeze(step))),
-    diagnostics: Object.freeze(completionResult.ok ? [] : (completionResult.errors ?? []).map((error) => error.message)),
+    diagnostics: Object.freeze(completionResult.ok
+      ? []
+      : (completionResult.errors ?? []).map((error) => error.message)),
     source: "production-application-workflow",
+  })
+}
+
+async function executeCase({ runId, scenario, caseId, caseData, signal }) {
+  assertNotAborted({ signal })
+  const operationalStateStore = createRunLocalOperationalStateStore()
+  const workflow = createScenarioWorkflow({ operationalStateStore })
+  const sellFill = await applyCanonicalScenarioFills({
+    workflow,
+    scenario,
+    caseId,
+    caseData,
+    signal,
+  })
+  const before = readAccountingSnapshot({ workflow })
+  const completionResult = await runRecoveryCompletion({
+    workflow,
+    caseData,
+    sellFill,
+    signal,
+  })
+  const actual = createScenarioActual({
+    completionResult,
+    workflow,
+    operationalStateStore,
+    before,
+  })
+  const expected = caseData.expected ?? EXPECTED_INELIGIBLE[caseId]
+  const assertions = createScenarioAssertions({
+    expected,
+    actual,
+    scenario,
+    caseId,
+  })
+  return createScenarioResult({
+    runId,
+    scenario,
+    caseId,
+    caseData,
+    actual,
+    expected,
+    assertions,
+    completionResult,
   })
 }
 
