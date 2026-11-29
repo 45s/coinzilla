@@ -162,6 +162,9 @@ function assertFreshCurrentSessionTrading({ result, calls, startupLogs, initialP
 function createRsOnlyStartupConfig({
   enableVolatilityProtection = false,
   processRecoveryEnabled = true,
+  sellQuantity = 10,
+  makerPercent = 0.1,
+  takerPercent = 0.1,
 } = {}) {
   const recoverySellerPair = {
     enabled: true,
@@ -171,13 +174,13 @@ function createRsOnlyStartupConfig({
       invested: 400,
       quantity: 25000,
     },
-    sellQuantity: 10,
+    sellQuantity,
     investment: 100,
     orderQuantity: 7000,
     minProfit: 0.01,
     priceStepPercent: 0.5,
-    makerPercent: 0.1,
-    takerPercent: 0.1,
+    makerPercent,
+    takerPercent,
     thirdAssetFeeQuoteValue: "0",
   }
   return {
@@ -209,7 +212,7 @@ test("composes the default market-price error handler with resolved RS ownership
   try {
     const startup = await createHarvesterStartupContext({
       options: {
-        loadConfig: async () => createRsOnlyStartupConfig(),
+        loadConfig: async () => createRsOnlyStartupConfig(configOverrides),
         env: binanceEnv,
         operationalStateStore: store,
         executionSymbols: ["LINEAUSDT"],
@@ -2850,7 +2853,7 @@ function createRsExecutionFill({ market, providerIdentity, clientOrderId, broker
   })
 }
 
-async function createRsExecutionFillStartup({ store }) {
+async function createRsExecutionFillStartup({ store, configOverrides = {} }) {
   return createHarvesterStartupContext({
     options: {
       loadConfig: async () => createRsOnlyStartupConfig(),
@@ -2870,8 +2873,11 @@ async function createRsExecutionFillStartup({ store }) {
   })
 }
 
-async function createRsExecutionFillFixture({ store }) {
-  const startup = await createRsExecutionFillStartup({ store })
+async function createRsExecutionFillFixture({ store, configOverrides = {} }) {
+  const startup = await createRsExecutionFillStartup({
+    store,
+    configOverrides,
+  })
   const context = createHarvesterPortfolioContext({ startup })
   const { market } = createMarketMetadata("LINEAUSDT")
   const providerIdentity = resolveBinanceProviderIdentity({
