@@ -4,6 +4,8 @@ import {
   MarketMetadataRefreshError,
 } from "./market-metadata-refresh-error.js"
 
+export const MARKET_METADATA_FRESHNESS_MAX_AGE_MS = 30_000
+
 function matchesActiveMarketIdentity({ refreshed, metadata, symbol } = {}) {
   return refreshed?.market?.id === metadata?.market?.id &&
     refreshed?.market?.symbol === symbol
@@ -69,11 +71,24 @@ async function retrieveValidatedMarketMetadata({
   })
 }
 
+function readMetadataClock({ now, symbol } = {}) {
+  const timestamp = now()
+  if (!Number.isSafeInteger(timestamp) || timestamp < 0) {
+    throw new MarketMetadataRefreshError({
+      code: MARKET_METADATA_REFRESH_ERROR_CODES.CLOCK_MOVED_BACKWARDS,
+      message: "Market metadata freshness cannot be established from the local clock",
+      context: { symbol },
+    })
+  }
+  return timestamp
+}
+
 function createRefreshMarketMetadata({
   refreshedMarketMetadata,
   pendingRefreshBySymbol,
   getSymbolFilters,
   validateMarketMetadata,
+  now,
 } = {}) {
   return async function refreshMarketMetadata({
     symbol,
@@ -102,8 +117,13 @@ function createRefreshMarketMetadata({
           getSymbolFilters,
           validateMarketMetadata,
         })
+        const metadataCapturedAt = readMetadataClock({
+          now,
+          symbol,
+        })
         const metadataSnapshot = Object.freeze({
           ...refreshed,
+          metadataCapturedAt,
           metadataVersion: refreshed.metadataVersion ?? null,
         })
         refreshedMarketMetadata.set(symbol, metadataSnapshot)
@@ -133,10 +153,46 @@ function createRefreshMarketMetadata({
  * @param {Function} options.validateMarketMetadata Market-readiness validator.
  * @returns {object} Cached metadata access and explicit refresh operations.
  */
+function createEnsureFreshMarketMetadata({
+  getCurrentMarketMetadata,
+  refreshMarketMetadata,
+  now,
+} = {}) {
+  return async ({ symbol, pairConfig, metadata, maxAgeMs = MARKET_METADATA_FRESHNESS_MAX_AGE_MS } = {}) => {
+    const currentMetadata = metadata ?? getCurrentMarketMetadata({ symbol })
+    const currentTime = readMetadataClock({
+      now,
+      symbol,
+    })
+    const capturedAt = currentMetadata?.metadataCapturedAt
+    if (Number.isSafeInteger(capturedAt) && capturedAt >= 0) {
+      if (currentTime < capturedAt) {
+        return toResult({
+          error: new MarketMetadataRefreshError({
+            code: MARKET_METADATA_REFRESH_ERROR_CODES.CLOCK_MOVED_BACKWARDS,
+            message: "Market metadata capture time is ahead of the local clock",
+            context: { symbol },
+          }),
+        })
+      }
+      if (Number.isSafeInteger(maxAgeMs) && maxAgeMs >= 0 && currentTime - capturedAt <= maxAgeMs) {
+        return toResult({ data: currentMetadata })
+      }
+    }
+    return refreshMarketMetadata({
+      symbol,
+      pairConfig,
+      metadata: currentMetadata,
+      force: true,
+    })
+  }
+}
+
 export function createMarketMetadataCache({
   getMarketMetadata,
   getSymbolFilters,
   validateMarketMetadata,
+  now = Date.now,
 } = {}) {
   for (const [name, callback] of Object.entries({
     getMarketMetadata,
@@ -157,11 +213,18 @@ export function createMarketMetadataCache({
     pendingRefreshBySymbol,
     getSymbolFilters,
     validateMarketMetadata,
+    now,
+  })
+  const ensureFreshMarketMetadata = createEnsureFreshMarketMetadata({
+    getCurrentMarketMetadata,
+    refreshMarketMetadata,
+    now,
   })
 
   return {
     refreshedMarketMetadata,
     getCurrentMarketMetadata,
     refreshMarketMetadata,
+    ensureFreshMarketMetadata,
   }
 }
