@@ -495,7 +495,7 @@ export const CG_CONSERVATIVE_SCENARIO_DETAILS_PART_THREE = [
       "api-usage"
     ],
     "preconditions": [
-      "Bootstrap has fetched and validated exchange filters for each enabled market.",
+      "Bootstrap has fetched exchange metadata for every configured symbol and validated order-readiness filters for enabled markets.",
       "The process-local cache contains the startup market identity and supported static trading rules.",
       "A definite Binance filter rejection is normalized as DEFINITE_EXCHANGE_FILTER_REJECTED; ambiguous submission outcomes remain UNKNOWN."
     ],
