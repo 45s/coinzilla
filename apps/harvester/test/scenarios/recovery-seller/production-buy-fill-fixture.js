@@ -9,10 +9,10 @@ import {
 import {
   createHarvesterPortfolioContext,
   createHarvesterStartupContext,
-} from "../../../../src/bootstrap/start-harvester.js"
-import { StrategyId } from "../../../../src/domain/strategies/strategy-ids.js"
-import { createOrderOwnership } from "../../../../src/domain/orders/order-ownership.js"
-import { resolveBinanceProviderIdentity } from "../../../../src/domain/provider-identity.js"
+} from "../../../src/bootstrap/start-harvester.js"
+import { StrategyId } from "../../../src/domain/strategies/strategy-ids.js"
+import { createOrderOwnership } from "../../../src/domain/orders/order-ownership.js"
+import { resolveBinanceProviderIdentity } from "../../../src/domain/provider-identity.js"
 import {
   appConfig,
   binanceEnv,
@@ -21,7 +21,7 @@ import {
   mkdtemp,
   os,
   path,
-} from "../../../bootstrap/start-harvester-test-support.js"
+} from "../../bootstrap/start-harvester-test-support.js"
 
 const POSITION_ID = "rs-position-linea-1"
 const CYCLE_ID = "rs-cycle-linea-1"
