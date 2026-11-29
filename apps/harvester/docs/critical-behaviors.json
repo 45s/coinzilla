@@ -81,7 +81,7 @@
         },
         {
           "path": "src/use-cases/submission-failure-handling.test.js",
-          "name": "only a known definite exchange-filter rejection authorizes a metadata refresh",
+          "name": "does not classify an exchange-filter rejection with unknown outcome as definite",
           "kind": "normal"
         },
         {
@@ -1029,6 +1029,11 @@
         {
           "path": "src/use-cases/create-market-metadata-cache.test.js",
           "name": "reuses startup filters without time-based exchange requests until an explicit rejection refresh",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/submission-failure-handling.test.js",
+          "name": "classifies a known-outcome exchange-filter rejection as refreshable",
           "kind": "normal"
         },
         {
