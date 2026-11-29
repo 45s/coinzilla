@@ -1,6 +1,7 @@
 {
   "schemaVersion": 1,
   "criticalPathPrefixes": [
+    "src/application/events/lifecycle-event-dtos.js",
     "src/bootstrap/account/",
     "src/bootstrap/providers/",
     "src/bootstrap/providers/start-provider-accounts.js",
