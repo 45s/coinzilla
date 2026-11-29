@@ -674,6 +674,11 @@
           "kind": "normal"
         },
         {
+          "path": "src/domain/strategies/conservative/recovery-completion.dust.test.js",
+          "name": "accepts a positive fee-adjusted quantity below one exchange step",
+          "kind": "normal"
+        },
+        {
           "path": "src/domain/strategies/conservative/recovery-completion.test.js",
           "name": "fails closed when exchange-constrained dust evidence contains non-positive filter values or negative evaluations",
           "kind": "failure"
@@ -687,7 +692,8 @@
       "runtimeStatus": "active",
       "invariants": [
         "Exclude permanently retained keepQuantity, respect exchange increments/filters, and cover outstanding quote basis plus minimum profit and fee reserve.",
-        "Confirm SELL quantity and net proceeds from actual fills, not submission acknowledgements."
+        "Confirm SELL quantity and net proceeds from actual fills, not submission acknowledgements.",
+        "A QUANTITY_INCREMENT disposition is valid when its non-negative fee-adjusted candidate is strictly below the exchange quantity step; MIN_NOTIONAL evidence requires positive evaluated quantity and notional below the positive minimum."
       ]
     },
     {
