@@ -280,42 +280,63 @@ const INELIGIBLE_CASES = Object.freeze({
   }),
 })
 
+function createIneligibleExpected({
+  completionAccepted = true,
+  reason,
+  pause,
+  realizedNetProfit,
+  netSellProceeds,
+}) {
+  return {
+    completionAccepted,
+    eligible: false,
+    reason,
+    pause,
+    realizedNetProfit,
+    freeQuantity: "0",
+    activeQuantity: "1.04",
+    activeAfterCompletion: "1.04",
+    freeAfterCompletion: "0",
+    spentAfterCompletion: "114",
+    buyCostAfterCompletion: "114",
+    netSellProceedsAfterCompletion: netSellProceeds,
+    completionFactCount: 0,
+    inventoryDisposition: null,
+  }
+}
+
 const EXPECTED_INELIGIBLE = Object.freeze({
-  "sellable-residual": {
-    completionAccepted: true, eligible: false, reason: "RESIDUAL_INVENTORY_REQUIRES_SELL_THROUGH",
-    pause: false, realizedNetProfit: "1", freeQuantity: "0", activeQuantity: "1.04",
-    activeAfterCompletion: "1.04", freeAfterCompletion: "0", spentAfterCompletion: "114",
-    buyCostAfterCompletion: "114", netSellProceedsAfterCompletion: "115", completionFactCount: 0,
-    inventoryDisposition: null,
-  },
-  "zero-notional": {
-    completionAccepted: true, eligible: false, reason: "INVALID_EXCHANGE_CONSTRAINED_DUST_EVIDENCE",
-    pause: true, realizedNetProfit: "1", freeQuantity: "0", activeQuantity: "1.04",
-    activeAfterCompletion: "1.04", freeAfterCompletion: "0", spentAfterCompletion: "114",
-    buyCostAfterCompletion: "114", netSellProceedsAfterCompletion: "115", completionFactCount: 0,
-    inventoryDisposition: null,
-  },
-  "non-terminal-sell": {
-    completionAccepted: false, eligible: false, reason: "TERMINAL_SELL_REJECTED",
-    pause: false, realizedNetProfit: "1", freeQuantity: "0", activeQuantity: "1.04",
-    activeAfterCompletion: "1.04", freeAfterCompletion: "0", spentAfterCompletion: "114",
-    buyCostAfterCompletion: "114", netSellProceedsAfterCompletion: "115", completionFactCount: 0,
-    inventoryDisposition: null,
-  },
-  "below-minimum-profit": {
-    completionAccepted: true, eligible: false, reason: "RECOVERY_SELL_FAILED_MIN_PROFIT",
-    pause: true, realizedNetProfit: "-14", freeQuantity: "0", activeQuantity: "1.04",
-    activeAfterCompletion: "1.04", freeAfterCompletion: "0", spentAfterCompletion: "114",
-    buyCostAfterCompletion: "114", netSellProceedsAfterCompletion: "100", completionFactCount: 0,
-    inventoryDisposition: null,
-  },
-  "price-filter-blocked": {
-    completionAccepted: true, eligible: false, reason: "RESIDUAL_INVENTORY_REQUIRES_SELL_THROUGH",
-    pause: false, realizedNetProfit: "1", freeQuantity: "0", activeQuantity: "1.04",
-    activeAfterCompletion: "1.04", freeAfterCompletion: "0", spentAfterCompletion: "114",
-    buyCostAfterCompletion: "114", netSellProceedsAfterCompletion: "115", completionFactCount: 0,
-    inventoryDisposition: null,
-  },
+  "sellable-residual": createIneligibleExpected({
+    reason: "RESIDUAL_INVENTORY_REQUIRES_SELL_THROUGH",
+    pause: false,
+    realizedNetProfit: "1",
+    netSellProceeds: "115",
+  }),
+  "zero-notional": createIneligibleExpected({
+    reason: "INVALID_EXCHANGE_CONSTRAINED_DUST_EVIDENCE",
+    pause: true,
+    realizedNetProfit: "1",
+    netSellProceeds: "115",
+  }),
+  "non-terminal-sell": createIneligibleExpected({
+    completionAccepted: false,
+    reason: "TERMINAL_SELL_REJECTED",
+    pause: false,
+    realizedNetProfit: "1",
+    netSellProceeds: "115",
+  }),
+  "below-minimum-profit": createIneligibleExpected({
+    reason: "RECOVERY_SELL_FAILED_MIN_PROFIT",
+    pause: true,
+    realizedNetProfit: "-14",
+    netSellProceeds: "100",
+  }),
+  "price-filter-blocked": createIneligibleExpected({
+    reason: "RESIDUAL_INVENTORY_REQUIRES_SELL_THROUGH",
+    pause: false,
+    realizedNetProfit: "1",
+    netSellProceeds: "115",
+  }),
 })
 
 const CASES_BY_SCENARIO = Object.freeze({
