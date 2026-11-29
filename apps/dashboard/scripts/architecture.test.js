@@ -25,7 +25,7 @@ function isCoreModule({ filePath }) {
   const segments = relative(featureRoot, filePath).split(sep);
   const namedModel = /(?:^|[\\/])(?:[a-z0-9-]*model)\.tsx?$/i.test(filePath);
   const namedContract = /(?:^|[\\/])contracts\.tsx?$/i.test(filePath);
-  const namedRealtime = /(?:^|[\\/])realtime\\.tsx?$/i.test(filePath);
+  const namedRealtime = /(?:^|[\\/])realtime\.tsx?$/i.test(filePath);
   return namedModel || namedContract || namedRealtime || segments.some((segment) => ["domain", "application", "core"].includes(segment));
 }
 
