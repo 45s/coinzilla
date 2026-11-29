@@ -12,8 +12,13 @@ export interface LabelStore {
   readonly assignments: Readonly<Record<string, readonly string[]>>;
 }
 
-type StorageReader = Pick<Storage, 'getItem'>;
-type StorageWriter = Pick<Storage, 'setItem'>;
+export interface LabelStoreReader {
+  getItem(key: string): string | null;
+}
+
+export interface LabelStoreWriter {
+  setItem(key: string, value: string): void;
+}
 export type LabelStoreStatus = 'ready' | 'unavailable' | 'invalid' | 'save-failed';
 
 export const LABEL_STORAGE_KEY = 'coinzilla.dashboard.github-pr-labels.v1';
@@ -69,7 +74,7 @@ function isValidLabelStore(value: unknown): value is LabelStore {
   return true;
 }
 
-export function loadLabelStore(storage: StorageReader | null | undefined): {
+export function loadLabelStore(storage: LabelStoreReader | null | undefined): {
   readonly status: LabelStoreStatus;
   readonly store: LabelStore;
 } {
@@ -91,7 +96,7 @@ export function loadLabelStore(storage: StorageReader | null | undefined): {
   }
 }
 
-export function saveLabelStore(storage: StorageWriter | null | undefined, store: LabelStore): boolean {
+export function saveLabelStore(storage: LabelStoreWriter | null | undefined, store: LabelStore): boolean {
   if (!storage || !isValidLabelStore(store)) return false;
   try {
     storage.setItem(LABEL_STORAGE_KEY, JSON.stringify(store));
@@ -105,7 +110,7 @@ export function createLabel(
   store: LabelStore,
   name: string,
   color: LabelColor,
-  createId: () => string = () => crypto.randomUUID(),
+  createId: () => string,
 ): LabelStore {
   const normalizedName = name.trim();
   if (!normalizedName) throw new Error('Label name cannot be empty.');
@@ -164,4 +169,27 @@ export function deleteLabel(store: LabelStore, id: string): LabelStore {
     labels: store.labels.filter((label) => label.id !== id),
     assignments,
   };
+}
+
+export function labelAssignmentKey(pullRequestNumber: number): string {
+  return `45s/coinzilla#${pullRequestNumber}`;
+}
+
+export function labelsForPullRequest(store: LabelStore, pullRequestNumber: number): readonly DashboardLabel[] {
+  const assignedIds = new Set(store.assignments[labelAssignmentKey(pullRequestNumber)] ?? []);
+  return store.labels.filter((label) => assignedIds.has(label.id));
+}
+
+export function isLabelAssignedToPullRequest(
+  store: LabelStore,
+  pullRequestNumber: number,
+  labelId: string,
+): boolean {
+  return (store.assignments[labelAssignmentKey(pullRequestNumber)] ?? []).includes(labelId);
+}
+
+export function countPullRequestsWithUnavailableCommits<
+  TPullRequest extends { readonly lastCommit: { readonly status: string } },
+>(pullRequests: readonly TPullRequest[]): number {
+  return pullRequests.filter((pullRequest) => pullRequest.lastCommit.status === 'unavailable').length;
 }

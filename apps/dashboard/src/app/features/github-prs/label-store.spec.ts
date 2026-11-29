@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import {
   assignLabel,
+  countPullRequestsWithUnavailableCommits,
   createLabel,
+  isLabelAssignedToPullRequest,
+  labelAssignmentKey,
+  labelsForPullRequest,
   deleteLabel,
   loadLabelStore,
   renameLabel,
@@ -74,6 +78,20 @@ describe('GitHub PR local label store', () => {
     }).status).toBe('invalid');
     expect(saveLabelStore({ setItem: () => { throw new Error('quota'); } }, assigned)).toBe(false);
   });
+  it('projects assigned labels and unavailable-commit counts without component filtering', () => {
+    const label = createLabel(emptyStore, 'Review', 'blue', () => 'label-1');
+    const assigned = assignLabel(label, labelAssignmentKey(2024), 'label-1');
+
+    expect(labelsForPullRequest(assigned, 2024)).toEqual(assigned.labels);
+    expect(isLabelAssignedToPullRequest(assigned, 2024, 'label-1')).toBe(true);
+    expect(isLabelAssignedToPullRequest(assigned, 2024, 'missing')).toBe(false);
+    expect(countPullRequestsWithUnavailableCommits([
+      { lastCommit: { status: 'unavailable' } },
+      { lastCommit: { status: 'available' } },
+      { lastCommit: { status: 'unavailable' } },
+    ])).toBe(2);
+  });
+
   it('rejects additional properties forbidden by the persisted-store schema', () => {
     const extraStoreProperty = { ...emptyStore, unexpected: true };
     const extraLabelProperty = {

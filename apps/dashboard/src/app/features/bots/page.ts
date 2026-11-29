@@ -1,22 +1,26 @@
-import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
 
-import { OperatorApi, type OperatorCommand } from '../operator/api';
+import { createReconnectingWebSocket, type ReconnectingWebSocketClient } from '../../platform/reconnecting-websocket';
+
+import { OperatorApi } from '../operator/api';
 import {
   formatBotsRuntimeDuration,
-  readBotsMarketRows,
-  readBotsPortfolioPositions,
-  readBotsRuntimeStatus,
+  groupBotsMarkets,
   type BotsMarketRow,
   type BotsPortfolioPosition,
   type BotsRuntimeStatus,
 } from './view-model';
-import { parseBotsWebSocketMessage } from './realtime';
-
-type OperatorCommandName = OperatorCommand['command'];
-type SocketState = 'connecting' | 'live' | 'reconnecting' | 'offline';
-type SnapshotFreshness = 'waiting' | 'fresh' | 'stale' | 'unavailable';
+import {
+  applyBotsWebSocketMessage,
+  botsReconnectDelayMs,
+  botsReconnectStatus,
+  parseBotsWebSocketMessage,
+  planBotsCommandAcceptance,
+  planBotsCommandSnapshotUpdate,
+} from './realtime';
+import { describeOperatorRequestError } from '../operator/application/describe-error';
+import { prepareOperatorCommand, type OperatorCommandName } from '../operator/application/prepare-operator-command';
+import { submitOperatorCommand } from '../operator/application/submit-operator-command';
 
 interface PendingCommand {
   readonly command: OperatorCommandName;
@@ -24,7 +28,8 @@ interface PendingCommand {
   readonly label: string;
 }
 
-const RECONNECT_DELAYS_MS = [1_000, 2_000, 4_000, 8_000, 16_000, 30_000];
+type SocketState = 'connecting' | 'live' | 'reconnecting' | 'offline';
+type SnapshotFreshness = 'waiting' | 'fresh' | 'stale' | 'unavailable';
 
 @Component({
   selector: 'app-bots',
@@ -35,9 +40,8 @@ const RECONNECT_DELAYS_MS = [1_000, 2_000, 4_000, 8_000, 16_000, 30_000];
 })
 export class BotsComponent implements OnInit, OnDestroy {
   private readonly api = inject(OperatorApi);
-  private socket: WebSocket | null = null;
-  private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
-  private reconnectAttempt = 0;
+  private connectionId = 0;
+  private socketClient: ReconnectingWebSocketClient | null = null;
   private lastRevision = 0;
   private pendingCommandSnapshotLabel: string | null = null;
   private destroyed = false;
@@ -56,13 +60,10 @@ export class BotsComponent implements OnInit, OnDestroy {
   readonly pendingCommand = signal<PendingCommand | null>(null);
 
   readonly runtimeDuration = computed(() => formatBotsRuntimeDuration(this.status()));
-  readonly activeMarkets = computed(() =>
-    this.markets().filter((market) => market.enabled && market.readiness === 'READY'),
-  );
-  readonly blockedMarkets = computed(() =>
-    this.markets().filter((market) => market.enabled && market.readiness !== 'READY'),
-  );
-  readonly disabledMarkets = computed(() => this.markets().filter((market) => !market.enabled));
+  readonly marketGroups = computed(() => groupBotsMarkets(this.markets()));
+  readonly activeMarkets = computed(() => this.marketGroups().active);
+  readonly blockedMarkets = computed(() => this.marketGroups().blocked);
+  readonly disabledMarkets = computed(() => this.marketGroups().disabled);
 
   ngOnInit(): void {
     this.connectToStream();
@@ -70,118 +71,113 @@ export class BotsComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.destroyed = true;
-    if (this.reconnectTimer !== null) {
-      clearTimeout(this.reconnectTimer);
-      this.reconnectTimer = null;
-    }
-    const socket = this.socket;
-    this.socket = null;
-    socket?.close(1000, 'Bots page destroyed');
+    this.connectionId += 1;
+    this.socketClient?.stop();
+    this.socketClient = null;
   }
 
   private connectToStream(): void {
     if (this.destroyed) return;
-    this.socketState.set(this.reconnectAttempt === 0 ? 'connecting' : 'reconnecting');
+    const connectionId = ++this.connectionId;
+    this.socketState.set('connecting');
     this.loading.set(this.status() === null);
-    try {
-      const socket = this.api.createEventSocket();
-      this.socket = socket;
-      socket.addEventListener('open', () => {
-        if (this.socket === socket && !this.destroyed) {
-          this.socketState.set('live');
+    const client = createReconnectingWebSocket({
+      createSocket: () => this.api.createEventSocket(),
+      reconnectDelayMs: botsReconnectDelayMs,
+      closeCode: 1000,
+      closeReason: 'Bots page destroyed',
+      onOpen: () => {
+        if (connectionId !== this.connectionId || this.destroyed) return;
+        this.socketState.set('live');
+      },
+      onMessage: (_socket, event) => this.handleSocketMessage(connectionId, event.data),
+      onClose: () => {
+        if (connectionId !== this.connectionId || this.destroyed) return;
+        const hadSnapshot = this.status() !== null;
+        this.lastRevision = 0;
+        this.socketState.set('reconnecting');
+        this.loading.set(false);
+        this.snapshotFreshness.set(hadSnapshot ? 'stale' : 'waiting');
+      },
+      onReconnectScheduled: (attempt) => {
+        if (connectionId === this.connectionId) {
+          this.socketState.set(botsReconnectStatus(attempt));
         }
-      });
-      socket.addEventListener('message', (event: MessageEvent) => this.handleSocketMessage(socket, event));
-      socket.addEventListener('error', () => {
-        if (this.socket === socket) socket.close();
-      });
-      socket.addEventListener('close', () => this.handleSocketClose(socket));
-    } catch {
-      this.socketState.set('offline');
-      this.loading.set(false);
-      if (this.lastRevision > 0) this.snapshotFreshness.set('stale');
-      this.scheduleReconnect();
-    }
+      },
+      onReconnectAttempt: () => {
+        if (connectionId === this.connectionId && !this.destroyed) this.socketState.set('reconnecting');
+      },
+      onConnectError: () => {
+        if (connectionId !== this.connectionId || this.destroyed) return;
+        this.socketState.set('offline');
+        this.loading.set(false);
+        if (this.lastRevision > 0) this.snapshotFreshness.set('stale');
+      },
+    });
+    this.socketClient = client;
+    client.start();
   }
 
-  private handleSocketClose(socket: WebSocket): void {
-    if (this.socket !== socket || this.destroyed) return;
-    this.socket = null;
-    const hadSnapshot = this.status() !== null;
-    this.lastRevision = 0;
-    this.socketState.set('reconnecting');
+  private handleSocketMessage(connectionId: number, data: unknown): void {
+    if (connectionId !== this.connectionId || typeof data !== 'string') return;
+    const message = parseBotsWebSocketMessage(data);
+    if (!message) return;
+    const transition = applyBotsWebSocketMessage({
+      state: {
+        revision: this.lastRevision,
+        status: this.status(),
+        markets: this.markets(),
+        positions: this.positions(),
+        observedAt: this.lastObservedAt(),
+        freshness: this.snapshotFreshness(),
+        errorMessage: this.errorMessage(),
+      },
+      message,
+    });
+    if (!transition.accepted) return;
+    this.lastRevision = transition.state.revision;
+    this.status.set(transition.state.status);
+    this.markets.set(transition.state.markets);
+    this.positions.set(transition.state.positions);
+    this.lastObservedAt.set(transition.state.observedAt);
+    this.snapshotFreshness.set(transition.state.freshness);
     this.loading.set(false);
-    this.snapshotFreshness.set(hadSnapshot ? 'stale' : 'waiting');
-    this.scheduleReconnect();
-  }
-
-  private scheduleReconnect(): void {
-    if (this.destroyed || this.reconnectTimer !== null) return;
-    const delayIndex = Math.min(this.reconnectAttempt, RECONNECT_DELAYS_MS.length - 1);
-    const delay = RECONNECT_DELAYS_MS[delayIndex];
-    this.reconnectAttempt += 1;
-    if (this.reconnectAttempt >= RECONNECT_DELAYS_MS.length) {
-      this.socketState.set('offline');
+    this.errorMessage.set(transition.state.errorMessage);
+    const snapshotPlan = planBotsCommandSnapshotUpdate({
+      pendingSnapshotLabel: this.pendingCommandSnapshotLabel,
+      snapshotUpdated: transition.snapshotUpdated,
+    });
+    this.pendingCommandSnapshotLabel = snapshotPlan.pendingSnapshotLabel;
+    if (snapshotPlan.successMessage !== null) {
+      this.successMessage.set(snapshotPlan.successMessage);
     }
-    this.reconnectTimer = setTimeout(() => {
-      this.reconnectTimer = null;
-      this.connectToStream();
-    }, delay);
-  }
-
-  private handleSocketMessage(socket: WebSocket, event: MessageEvent): void {
-    if (this.socket !== socket || typeof event.data !== 'string') return;
-    const message = parseBotsWebSocketMessage(event.data);
-    if (!message || message.revision <= this.lastRevision) return;
-    const hadSnapshot = this.status() !== null;
-    this.lastRevision = message.revision;
-    const unavailable = message.type === 'bots.snapshot.unavailable'
-      || message.type === 'bots.state.updated.unavailable';
-    if (unavailable) {
-      this.loading.set(false);
-      this.snapshotFreshness.set(hadSnapshot ? 'stale' : 'unavailable');
-      this.errorMessage.set(hadSnapshot
-        ? 'A Harvester operator read model is unavailable. The last complete snapshot is retained.'
-        : 'A Harvester operator read model is unavailable. Waiting for a complete snapshot.');
-      return;
+    if (transition.snapshotUpdated) {
+      this.socketClient?.resetBackoff();
     }
-    this.status.set(readBotsRuntimeStatus(message.data.status.data));
-    this.markets.set(readBotsMarketRows(message.data.markets.data));
-    this.positions.set(readBotsPortfolioPositions(message.data.portfolio.data));
-    this.lastObservedAt.set(message.observedAt);
-    this.snapshotFreshness.set('fresh');
-    this.loading.set(false);
-    this.errorMessage.set(null);
-    if (this.pendingCommandSnapshotLabel) {
-      this.successMessage.set(`${this.pendingCommandSnapshotLabel} state synchronized.`);
-      this.pendingCommandSnapshotLabel = null;
-    }
-    this.reconnectAttempt = 0;
   }
 
   requestCommand(command: OperatorCommandName, selectedSymbol?: string): void {
-    const requiresSymbol = command === 'pause' || command === 'unpause';
-    const symbol = selectedSymbol?.trim().toUpperCase() ?? '';
-    if (requiresSymbol && !symbol) {
-      this.errorMessage.set('Choose a configured market before requesting Pause or Unpause.');
+    const prepared = prepareOperatorCommand({
+      command,
+      selectedSymbol,
+      markets: this.markets(),
+    });
+    if (!prepared.ok) {
+      this.errorMessage.set(prepared.message);
       return;
     }
-    if (requiresSymbol && !this.markets().some((market) => market.symbol === symbol && market.enabled)) {
-      this.errorMessage.set('Only an enabled configured market can receive a market BUY command.');
-      return;
-    }
+    this.errorMessage.set(null);
+    this.successMessage.set(null);
     const labels: Record<OperatorCommandName, string> = {
-      pause: `Pause BUYs for ${symbol}`,
-      unpause: `Resume BUYs for ${symbol}`,
+      pause: `Pause BUYs for ${prepared.symbol ?? ''}`,
+      unpause: `Resume BUYs for ${prepared.symbol ?? ''}`,
       pauseallbuys: 'Pause BUYs across all markets',
       resumeallbuys: 'Resume BUYs across all markets',
     };
-    this.errorMessage.set(null);
-    this.successMessage.set(null);
     this.pendingCommand.set({
-      command,
-      ...(requiresSymbol ? { symbol } : {}),
-      label: labels[command],
+      command: prepared.command,
+      ...(prepared.symbol ? { symbol: prepared.symbol } : {}),
+      label: labels[prepared.command],
     });
   }
 
@@ -196,23 +192,32 @@ export class BotsComponent implements OnInit, OnDestroy {
     this.commandRunning.set(true);
     this.errorMessage.set(null);
     this.successMessage.set(null);
-    const request: OperatorCommand = {
-      command: pending.command,
-      requestId: `dashboard-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
-      ...(pending.symbol ? { symbol: pending.symbol } : {}),
-    };
     try {
-      await firstValueFrom(this.api.execute(request));
-      this.pendingCommand.set(null);
-      if (this.lastRevision === revisionBeforeCommand) {
-        this.snapshotFreshness.set('stale');
-        this.pendingCommandSnapshotLabel = pending.label;
-        this.successMessage.set(`${pending.label} accepted; waiting for the live snapshot.`);
-      } else {
-        this.successMessage.set(`${pending.label} accepted by Harvester.`);
+      const result = await submitOperatorCommand({
+        gateway: this.api,
+        command: pending.command,
+        selectedSymbol: pending.symbol,
+        markets: this.markets(),
+      });
+      if (!result.ok) {
+        this.errorMessage.set(result.message);
+        return;
       }
+      this.pendingCommand.set(null);
+      const acceptancePlan = planBotsCommandAcceptance({
+        commandLabel: pending.label,
+        revisionBeforeCommand,
+        currentRevision: this.lastRevision,
+      });
+      this.snapshotFreshness.set(acceptancePlan.snapshotFreshness);
+      this.pendingCommandSnapshotLabel = acceptancePlan.pendingSnapshotLabel;
+      this.successMessage.set(acceptancePlan.successMessage);
     } catch (error) {
-      this.errorMessage.set(this.describeError(error));
+      this.errorMessage.set(describeOperatorRequestError({
+        error,
+        operation: 'command',
+        fallbackMessage: 'Bots workspace command failed.',
+      }));
     } finally {
       this.commandRunning.set(false);
     }
@@ -226,13 +231,4 @@ export class BotsComponent implements OnInit, OnDestroy {
     return timestamp === null ? 'No authoritative snapshot yet' : new Date(timestamp).toLocaleString();
   }
 
-  private describeError(error: unknown): string {
-    if (error instanceof HttpErrorResponse) {
-      const message = error.error?.error?.message;
-      if (typeof message === 'string') return message;
-      if (error.status === 0) return 'Cannot reach local Harvester at 127.0.0.1:4201.';
-      return `Harvester command failed (${error.status}).`;
-    }
-    return error instanceof Error ? error.message : 'Bots workspace command failed.';
-  }
 }

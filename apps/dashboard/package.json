@@ -26,7 +26,8 @@
   "scripts": {
     "start": "ng serve --host 127.0.0.1",
     "build": "ng build",
-    "test": "ng test --no-watch",
-    "test:coverage": "ng test --no-watch --coverage"
+    "test": "ng test --no-watch && pnpm run test:architecture",
+    "test:coverage": "ng test --no-watch --coverage && pnpm run test:architecture",
+    "test:architecture": "node --test scripts/architecture.test.js"
   }
 }

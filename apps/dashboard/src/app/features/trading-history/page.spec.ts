@@ -269,12 +269,16 @@ describe('TradingHistoryComponent', () => {
     fixture.detectChanges();
 
     const detailsButton = fixture.nativeElement.querySelector('[data-testid="record-details"]') as HTMLButtonElement;
+    const selectSpy = vi.spyOn(fixture.componentInstance, 'selectRecord');
     detailsButton.click();
     fixture.detectChanges();
+    expect(selectSpy).toHaveBeenCalledOnce();
+    const selectionPromise = selectSpy.mock.results[0]?.value as Promise<void>;
     http.expectOne((candidate) => candidate.url.endsWith('/api/v1/trading/orders/order-1')).flush({
       ok: true,
       data: createOrder('order-1'),
     });
+    await selectionPromise;
     await fixture.whenStable();
     fixture.detectChanges();
 
@@ -333,8 +337,11 @@ describe('TradingHistoryComponent', () => {
     expect(row.textContent).not.toContain(compositeId);
 
     const detailsButton = fixture.nativeElement.querySelector('[data-testid="record-details"]') as HTMLButtonElement;
+    const selectSpy = vi.spyOn(fixture.componentInstance, 'selectRecord');
     detailsButton.click();
     fixture.detectChanges();
+    expect(selectSpy).toHaveBeenCalledOnce();
+    const selectionPromise = selectSpy.mock.results[0]?.value as Promise<void>;
     http.expectOne((candidate) => candidate.url.endsWith(`/api/v1/trading/fills/${encodeURIComponent(compositeId)}`)).flush({
       ok: true,
       data: {
@@ -342,6 +349,7 @@ describe('TradingHistoryComponent', () => {
         commissions: [],
       },
     });
+    await selectionPromise;
     await fixture.whenStable();
     fixture.detectChanges();
 
@@ -360,8 +368,11 @@ describe('TradingHistoryComponent', () => {
     fixture.detectChanges();
 
     const detailsButton = fixture.nativeElement.querySelector('[data-testid="record-details"]') as HTMLButtonElement;
+    const selectSpy = vi.spyOn(fixture.componentInstance, 'selectRecord');
     detailsButton.click();
     fixture.detectChanges();
+    expect(selectSpy).toHaveBeenCalledOnce();
+    const selectionPromise = selectSpy.mock.results[0]?.value as Promise<void>;
     http.expectOne((candidate) => candidate.url.endsWith('/api/v1/trading/fills/fill-1')).flush({
       ok: true,
       data: {
@@ -379,6 +390,7 @@ describe('TradingHistoryComponent', () => {
         }],
       },
     });
+    await selectionPromise;
     await fixture.whenStable();
     fixture.detectChanges();
 

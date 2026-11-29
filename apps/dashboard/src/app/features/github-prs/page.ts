@@ -1,13 +1,21 @@
-import { DatePipe } from '@angular/common';
-import { HttpErrorResponse } from '@angular/common/http';
+import { DOCUMENT, DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 
+import { createBrowserActions } from '../../platform/browser-actions';
+import { getBrowserStorage } from '../../platform/browser-storage';
+import { createIntervalTimer, type IntervalTimer } from '../../platform/interval-timer';
+
+import { describeGitHubPullRequestError } from './application/describe-error';
+import { createGitHubPullRequestsDashboardRefresher } from './application/refresh-dashboard';
 import { GitHubPullRequestsApi } from './api';
 import { formatRelativeCommitTime, type GitHubPullRequest } from './model';
 import {
   assignLabel,
   EMPTY_LABEL_STORE,
+  countPullRequestsWithUnavailableCommits,
   createLabel,
+  isLabelAssignedToPullRequest,
+  labelsForPullRequest,
   deleteLabel,
   LABEL_COLORS,
   loadLabelStore,
@@ -30,9 +38,9 @@ import {
 })
 export class GitHubPullRequestsComponent implements OnInit, OnDestroy {
   private readonly api = inject(GitHubPullRequestsApi);
-  private refreshInFlight = false;
-  private relativeTimeTimer: ReturnType<typeof setInterval> | null = null;
-  private readonly storage = this.getBrowserStorage();
+  private readonly dashboardRefresher = createGitHubPullRequestsDashboardRefresher({ gateway: this.api });
+  private readonly browserActions = createBrowserActions(inject(DOCUMENT));
+  private readonly storage = getBrowserStorage() ?? null;
   private readonly initialLabelState = loadLabelStore(this.storage);
 
   readonly pullRequests = signal<readonly GitHubPullRequest[]>([]);
@@ -45,6 +53,10 @@ export class GitHubPullRequestsComponent implements OnInit, OnDestroy {
   readonly rateLimitReset = signal<string | null>(null);
   readonly lastSuccessfulRefresh = signal<number | null>(null);
   readonly clock = signal(Date.now());
+  private readonly relativeTimeTimer: IntervalTimer = createIntervalTimer({
+    callback: () => this.clock.set(Date.now()),
+    intervalMs: 60_000,
+  });
   readonly labels = signal<LabelStore>(this.initialLabelState.store);
   readonly labelStoreStatus = signal<LabelStoreStatus>(this.initialLabelState.status);
   readonly labelColors = LABEL_COLORS;
@@ -54,33 +66,30 @@ export class GitHubPullRequestsComponent implements OnInit, OnDestroy {
   readonly hasSnapshot = computed(() => this.lastSuccessfulRefresh() !== null);
   readonly labelEditingEnabled = computed(() => this.labelStoreStatus() === 'ready');
   readonly unavailableCommitCount = computed(() =>
-    this.pullRequests().filter((pullRequest) => pullRequest.lastCommit.status === 'unavailable').length,
+    countPullRequestsWithUnavailableCommits(this.pullRequests()),
   );
 
   ngOnInit(): void {
     void this.refresh();
-    this.relativeTimeTimer = setInterval(() => this.clock.set(Date.now()), 60_000);
+    this.relativeTimeTimer.start();
   }
 
   ngOnDestroy(): void {
-    if (this.relativeTimeTimer !== null) clearInterval(this.relativeTimeTimer);
+    this.relativeTimeTimer.stop();
   }
 
   async refresh(): Promise<void> {
-    if (this.refreshInFlight) return;
-    this.refreshInFlight = true;
     this.refreshing.set(true);
     this.loading.set(!this.hasSnapshot());
     this.errorMessage.set(null);
     try {
-      const snapshot = await this.api.loadOpenPullRequests();
-      try {
-        const merged = await this.api.loadMergedPullRequests();
-        this.mergedPullRequests.set(merged.pullRequests.slice(0, 5));
-        this.mergedError.set(null);
-      } catch (mergedError) {
-        this.mergedError.set(mergedError instanceof Error ? mergedError.message : 'Merged PR history unavailable.');
+      const result = await this.dashboardRefresher.refresh();
+      const snapshot = result.openSnapshot;
+      if (result.mergedPullRequests !== null) {
+        this.mergedPullRequests.set(result.mergedPullRequests);
       }
+      this.mergedError.set(result.mergedError);
+
       if (snapshot.rateLimitReset && this.hasSnapshot()) {
         this.rateLimitReset.set(snapshot.rateLimitReset);
         this.stale.set(true);
@@ -93,11 +102,14 @@ export class GitHubPullRequestsComponent implements OnInit, OnDestroy {
       }
     } catch (error) {
       this.stale.set(this.hasSnapshot());
-      this.errorMessage.set(this.describeError(error));
+      const description = describeGitHubPullRequestError(error);
+      if (description.rateLimitReset !== null) {
+        this.rateLimitReset.set(description.rateLimitReset);
+      }
+      this.errorMessage.set(description.message);
     } finally {
       this.loading.set(false);
       this.refreshing.set(false);
-      this.refreshInFlight = false;
     }
   }
 
@@ -107,7 +119,7 @@ export class GitHubPullRequestsComponent implements OnInit, OnDestroy {
   async copyBranch(branch: string): Promise<void> { await this.copyText(branch); }
 
   private async copyText(value: string): Promise<void> {
-    try { await navigator.clipboard.writeText(value); }
+    try { await this.browserActions.copyText(value); }
     catch { this.errorMessage.set('Clipboard access failed. Select and copy the text manually.'); }
   }
 
@@ -116,18 +128,22 @@ export class GitHubPullRequestsComponent implements OnInit, OnDestroy {
   }
 
   labelsFor(pullRequest: GitHubPullRequest) {
-    const assignedIds = this.labels().assignments['45s/coinzilla#' + pullRequest.number] ?? [];
-    return this.labels().labels.filter((label) => assignedIds.includes(label.id));
+    return labelsForPullRequest(this.labels(), pullRequest.number);
   }
 
   isAssigned(pullRequest: GitHubPullRequest, labelId: string): boolean {
-    return (this.labels().assignments['45s/coinzilla#' + pullRequest.number] ?? []).includes(labelId);
+    return isLabelAssignedToPullRequest(this.labels(), pullRequest.number, labelId);
   }
 
   createNewLabel(): void {
     this.labelError.set(null);
     try {
-      const next = createLabel(this.labels(), this.newLabelName(), this.newLabelColor());
+      const next = createLabel(
+        this.labels(),
+        this.newLabelName(),
+        this.newLabelColor(),
+        () => this.browserActions.createId(),
+      );
       if (this.persistLabels(next)) this.newLabelName.set('');
     } catch (error) {
       this.labelError.set(error instanceof Error ? error.message : 'Label could not be created.');
@@ -176,31 +192,4 @@ export class GitHubPullRequestsComponent implements OnInit, OnDestroy {
     return true;
   }
 
-  private getBrowserStorage(): Storage | null {
-    if (typeof window === 'undefined') return null;
-    try {
-      return window.localStorage;
-    } catch {
-      return null;
-    }
-  }
-
-  private describeError(error: unknown): string {
-    if (error instanceof HttpErrorResponse) {
-      const retryAfter = error.headers.get('Retry-After');
-      const isRateLimited = error.status === 429 || retryAfter !== null
-        || (error.status === 403 && error.headers.get('X-RateLimit-Remaining') === '0');
-      if (isRateLimited) {
-        const reset = error.headers.get('X-RateLimit-Reset');
-        if (reset && /^\d+$/.test(reset)) {
-          const timestamp = Number(reset) * 1000;
-          if (Number.isFinite(new Date(timestamp).getTime())) {
-            this.rateLimitReset.set(new Date(timestamp).toISOString());
-          }
-        }
-        return 'GitHub rate limit reached. Wait for the reset time before refreshing.';
-      }
-    }
-    return error instanceof Error ? error.message : 'GitHub data could not be loaded.';
-  }
 }

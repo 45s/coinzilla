@@ -1,3 +1,13 @@
+import {
+  isCompleteBotsRuntimeStatusPayload,
+  readBotsMarketRows,
+  readBotsPortfolioPositions,
+  readBotsRuntimeStatus,
+  type BotsMarketRow,
+  type BotsPortfolioPosition,
+  type BotsRuntimeStatus,
+} from './view-model';
+
 export interface BotsOperatorResource {
   readonly ok: true;
   readonly data: Record<string, unknown>;
@@ -76,25 +86,14 @@ function isUnavailableResource(value: unknown): value is BotsUnavailableResource
 }
 
 function isStatusData(value: unknown): boolean {
-  if (!isRecord(value) || !Number.isSafeInteger(value['observedAt'])
-    || typeof value['runtimeState'] !== 'string'
-    || typeof value['tradingEnabled'] !== 'boolean'
-    || !isRecord(value['userData'])
-    || typeof value['userData']['ready'] !== 'boolean'
-    || !isRecord(value['readiness'])
-    || typeof value['readiness']['state'] !== 'string'
-    || !Array.isArray(value['readiness']['blockers'])
-    || !isRecord(value['markets'])) {
-    return false;
-  }
-  const marketCounts = value['markets'];
-  return Number.isSafeInteger(marketCounts['configured'])
-    && Number.isSafeInteger(marketCounts['enabled'])
-    && Number.isSafeInteger(marketCounts['blocked']);
+  return isCompleteBotsRuntimeStatusPayload(value);
 }
 
 function isMarketsData(value: unknown): boolean {
-  if (!isRecord(value) || !Number.isSafeInteger(value['observedAt'])
+  if (!isRecord(value)
+    || typeof value['observedAt'] !== 'number'
+    || !Number.isSafeInteger(value['observedAt'])
+    || value['observedAt'] < 0
     || typeof value['tradingEnabled'] !== 'boolean'
     || typeof value['userDataReady'] !== 'boolean'
     || typeof value['userDataStatus'] !== 'string'
@@ -135,7 +134,10 @@ function isPositionData(value: unknown): boolean {
 }
 
 function isPortfolioData(value: unknown): boolean {
-  if (!isRecord(value) || !Number.isSafeInteger(value['observedAt'])
+  if (!isRecord(value)
+    || typeof value['observedAt'] !== 'number'
+    || !Number.isSafeInteger(value['observedAt'])
+    || value['observedAt'] < 0
     || !Array.isArray(value['positions'])) {
     return false;
   }
@@ -165,13 +167,14 @@ function isSnapshotData(value: unknown): value is BotsSnapshotUnavailableData {
 }
 
 function isSnapshotEnvelope(value: unknown): value is Record<string, unknown> {
-  if (!isRecord(value) || value['version'] !== 1) {
+  if (!isRecord(value) || value['version'] !== 1 || typeof value['observedAt'] !== 'string') {
     return false;
   }
+  const observedAt = Date.parse(value['observedAt']);
   return Number.isSafeInteger(value['revision'])
     && Number(value['revision']) > 0
-    && typeof value['observedAt'] === 'string'
-    && Number.isFinite(Date.parse(value['observedAt']))
+    && Number.isFinite(observedAt)
+    && observedAt >= 0
     && isSnapshotData(value['data']);
 }
 
@@ -209,4 +212,159 @@ export function parseBotsWebSocketMessage(raw: string): BotsWebSocketMessage | n
     return value as unknown as BotsStateUpdatedUnavailableMessage;
   }
   return null;
+}
+
+export type BotsSnapshotFreshness = 'waiting' | 'fresh' | 'stale' | 'unavailable';
+
+export interface BotsRealtimeState {
+  readonly revision: number;
+  readonly status: BotsRuntimeStatus | null;
+  readonly markets: readonly BotsMarketRow[];
+  readonly positions: readonly BotsPortfolioPosition[];
+  readonly observedAt: string | null;
+  readonly freshness: BotsSnapshotFreshness;
+  readonly errorMessage: string | null;
+}
+
+export interface BotsRealtimeTransition {
+  readonly state: BotsRealtimeState;
+  readonly accepted: boolean;
+  readonly snapshotUpdated: boolean;
+}
+
+export function createEmptyBotsRealtimeState(): BotsRealtimeState {
+  return {
+    revision: 0,
+    status: null,
+    markets: [],
+    positions: [],
+    observedAt: null,
+    freshness: 'waiting',
+    errorMessage: null,
+  };
+}
+
+/**
+ * Applies a versioned authoritative read-model event atomically.
+ * Older revisions are ignored; partial/unavailable updates never erase a
+ * previously complete snapshot.
+ */
+export function applyBotsWebSocketMessage(input: {
+  readonly state: BotsRealtimeState;
+  readonly message: BotsWebSocketMessage;
+}): BotsRealtimeTransition {
+  const { state, message } = input;
+  if (message.revision <= state.revision) {
+    return { state, accepted: false, snapshotUpdated: false };
+  }
+
+  if (message.type === 'bots.snapshot.unavailable' || message.type === 'bots.state.updated.unavailable') {
+    const hasSnapshot = state.status !== null;
+    return {
+      accepted: true,
+      snapshotUpdated: false,
+      state: {
+        ...state,
+        revision: message.revision,
+        freshness: hasSnapshot ? 'stale' : 'unavailable',
+        errorMessage: hasSnapshot
+          ? 'A Harvester operator read model is unavailable. The last complete snapshot is retained.'
+          : 'A Harvester operator read model is unavailable. Waiting for a complete snapshot.',
+      },
+    };
+  }
+
+  if (!isStatusData(message.data.status.data)
+    || !isMarketsData(message.data.markets.data)
+    || !isPortfolioData(message.data.portfolio.data)) {
+    return { state, accepted: false, snapshotUpdated: false };
+  }
+
+  const status = readBotsRuntimeStatus(message.data.status.data);
+  if (!status) {
+    const hasSnapshot = state.status !== null;
+    return {
+      accepted: true,
+      snapshotUpdated: false,
+      state: {
+        ...state,
+        revision: message.revision,
+        freshness: hasSnapshot ? 'stale' : 'unavailable',
+        errorMessage: 'Harvester returned an invalid runtime snapshot. The last complete snapshot is retained.',
+      },
+    };
+  }
+
+  return {
+    accepted: true,
+    snapshotUpdated: true,
+    state: {
+      revision: message.revision,
+      status,
+      markets: readBotsMarketRows(message.data.markets.data),
+      positions: readBotsPortfolioPositions(message.data.portfolio.data),
+      observedAt: message.observedAt,
+      freshness: 'fresh',
+      errorMessage: null,
+    },
+  };
+}
+
+const BOTS_RECONNECT_DELAYS_MS = [1_000, 2_000, 4_000, 8_000, 16_000, 30_000];
+
+export function botsReconnectDelayMs(attempt: number): number {
+  const normalizedAttempt = Number.isSafeInteger(attempt) ? Math.max(0, attempt) : 0;
+  const index = Math.min(normalizedAttempt, BOTS_RECONNECT_DELAYS_MS.length - 1);
+  return BOTS_RECONNECT_DELAYS_MS[index] ?? BOTS_RECONNECT_DELAYS_MS[0] ?? 1_000;
+}
+
+export function botsReconnectStatus(attempt: number): 'offline' | 'reconnecting' {
+  const normalizedAttempt = Number.isSafeInteger(attempt) ? Math.max(0, attempt) : 0;
+  return normalizedAttempt + 1 >= BOTS_RECONNECT_DELAYS_MS.length ? 'offline' : 'reconnecting';
+}
+
+export interface BotsCommandAcceptancePlan {
+  readonly snapshotFreshness: 'fresh' | 'stale';
+  readonly pendingSnapshotLabel: string | null;
+  readonly successMessage: string;
+}
+
+export function planBotsCommandAcceptance(input: {
+  readonly commandLabel: string;
+  readonly revisionBeforeCommand: number;
+  readonly currentRevision: number;
+}): BotsCommandAcceptancePlan {
+  if (input.currentRevision === input.revisionBeforeCommand) {
+    return {
+      snapshotFreshness: 'stale',
+      pendingSnapshotLabel: input.commandLabel,
+      successMessage: `${input.commandLabel} accepted; waiting for the live snapshot.`,
+    };
+  }
+  return {
+    snapshotFreshness: 'fresh',
+    pendingSnapshotLabel: null,
+    successMessage: `${input.commandLabel} accepted by Harvester.`,
+  };
+}
+
+export interface BotsCommandSnapshotPlan {
+  readonly pendingSnapshotLabel: string | null;
+  readonly successMessage: string | null;
+}
+
+export function planBotsCommandSnapshotUpdate(input: {
+  readonly pendingSnapshotLabel: string | null;
+  readonly snapshotUpdated: boolean;
+}): BotsCommandSnapshotPlan {
+  if (!input.snapshotUpdated || input.pendingSnapshotLabel === null) {
+    return {
+      pendingSnapshotLabel: input.pendingSnapshotLabel,
+      successMessage: null,
+    };
+  }
+  return {
+    pendingSnapshotLabel: null,
+    successMessage: `${input.pendingSnapshotLabel} state synchronized.`,
+  };
 }

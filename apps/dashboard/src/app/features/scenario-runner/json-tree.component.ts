@@ -1,4 +1,7 @@
-import { Component, Input, forwardRef, signal } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import { Component, Input, forwardRef, inject, signal } from '@angular/core';
+
+import { createBrowserActions } from '../../platform/browser-actions';
 
 interface JsonTreeEntry {
   readonly key: string;
@@ -51,6 +54,7 @@ interface JsonTreeEntry {
   `],
 })
 export class JsonTreeComponent {
+  private readonly browserActions = createBrowserActions(inject(DOCUMENT));
   @Input({ required: true }) value!: unknown;
   @Input() label = 'root';
   @Input() depth = 0;
@@ -104,15 +108,11 @@ export class JsonTreeComponent {
     event.stopPropagation();
     this.copied.set(false);
     this.copyUnavailable.set(false);
-    if (!navigator.clipboard?.writeText) {
-      this.copyUnavailable.set(true);
-      return;
-    }
     const text = typeof this.value === 'string'
       ? this.value
       : JSON.stringify(this.value, null, 2) ?? String(this.value);
     try {
-      await navigator.clipboard.writeText(text);
+      await this.browserActions.copyText(text);
       this.copied.set(true);
     } catch {
       this.copyUnavailable.set(true);

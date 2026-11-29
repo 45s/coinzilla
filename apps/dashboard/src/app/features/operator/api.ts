@@ -1,20 +1,20 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import type { Observable } from 'rxjs';
+import { firstValueFrom, type Observable } from 'rxjs';
 
-export interface OperatorEnvelope<T> {
-  readonly ok: true;
-  readonly data: T;
-}
+import { loadOperatorWorkspace, type OperatorWorkspaceSnapshot } from './application/load-operator-workspace';
+import type { OperatorCommandGateway } from './application/submit-operator-command';
+import type { OperatorCommandRequest } from './application/prepare-operator-command';
+import type { OperatorEnvelope } from './contracts';
 
-export interface OperatorCommand {
-  readonly command: 'pause' | 'unpause' | 'pauseallbuys' | 'resumeallbuys';
-  readonly symbol?: string;
-  readonly requestId: string;
-}
+export type { OperatorCommandRequest } from './application/prepare-operator-command';
+
+export type { OperatorEnvelope } from './contracts';
+
+export type OperatorCommand = OperatorCommandRequest;
 
 @Injectable({ providedIn: 'root' })
-export class OperatorApi {
+export class OperatorApi implements OperatorCommandGateway {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = 'http://127.0.0.1:4201/api/v1/trading/operator';
   private readonly eventsUrl = 'ws://127.0.0.1:4201/api/v1/trading/events';
@@ -43,7 +43,27 @@ export class OperatorApi {
     return this.http.get<OperatorEnvelope<unknown>>(`${this.baseUrl}/balances`);
   }
 
-  execute(command: OperatorCommand): Observable<OperatorEnvelope<unknown>> {
+  loadStatusSnapshot(): Promise<OperatorEnvelope<unknown>> {
+    return firstValueFrom(this.getStatus());
+  }
+
+  loadWorkspace(): Promise<OperatorWorkspaceSnapshot> {
+    return loadOperatorWorkspace({
+      gateway: {
+        loadStatus: () => this.loadStatusSnapshot(),
+        loadMarkets: () => firstValueFrom(this.getMarkets()),
+        loadPortfolio: () => firstValueFrom(this.getPortfolio()),
+        loadOrders: () => firstValueFrom(this.getOrders()),
+        loadBalances: () => firstValueFrom(this.getBalances()),
+      },
+    });
+  }
+
+  executeCommand(command: OperatorCommandRequest): Promise<OperatorEnvelope<unknown>> {
+    return firstValueFrom(this.execute(command));
+  }
+
+  execute(command: OperatorCommandRequest): Observable<OperatorEnvelope<unknown>> {
     return this.http.post<OperatorEnvelope<unknown>>(`${this.baseUrl}/commands`, command);
   }
 }
