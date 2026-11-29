@@ -11,6 +11,7 @@ import { getScenarioGuide, getScenarioGuideTitle, type ScenarioGuide } from './c
 import { createScenarioRunnerApplication, type ScenarioCatalogItem, type ScenarioRunSnapshot } from './application';
 import { createScenarioRunPresentation, type ScenarioRunPresentation, type ScenarioRunPresentationStep } from './core/create-scenario-run-presentation';
 import { canReplayScenarioRun, countRawSearchMatches } from './core/run-policy';
+import { scenarioRunnerReconnectDelayMs } from './core/reconnect-policy';
 import { parseScenarioRunnerUpdateEvent } from './core/scenario-runner-event';
 import type { ScenarioRunRecord, ScenarioTraceStep } from './core/run-contract';
 
@@ -62,9 +63,9 @@ export class ScenarioRunnerComponent {
     }
     const client = createReconnectingWebSocket({
       createSocket: () => this.api.createEventSocket(),
-      reconnectDelayMs: (attempt) => Math.min(1_000 * 2 ** attempt, 30_000),
+      reconnectDelayMs: scenarioRunnerReconnectDelayMs,
       resetBackoffOnOpen: true,
-      onMessage: (_socket, message) => this.handleEventMessage(message),
+      onMessage: (_socket, message) => this.handleEventMessage(message.data),
       onReconnectAttempt: () => {
         void this.refreshAfterEvent(this.run()?.runId);
       },
@@ -73,8 +74,9 @@ export class ScenarioRunnerComponent {
     client.start();
   }
 
-  private handleEventMessage(message: MessageEvent): void {
-    const runId = parseScenarioRunnerUpdateEvent(message.data);
+  private handleEventMessage(data: unknown): void {
+    if (typeof data !== 'string') return;
+    const runId = parseScenarioRunnerUpdateEvent(data);
     if (runId) {
       void this.refreshAfterEvent(runId);
     }
