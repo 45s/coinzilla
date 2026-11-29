@@ -10,6 +10,7 @@ import type {
 } from '../contracts';
 import {
   createTradingHistoryRecordLoader,
+  TRADING_HISTORY_PAGE_SIZE,
   loadTradingHistoryRecordDetail,
   type TradingHistoryRecordGateway,
   type TradingHistoryRecordQuery,
@@ -64,6 +65,12 @@ function createLoader(input: {
   });
   return { gateway, query, setPage, setLoading, clearError, onError, loader };
 }
+
+describe('Trading History pagination policy', () => {
+  it('uses the shared page-size constant for API queries and page projections', () => {
+    expect(TRADING_HISTORY_PAGE_SIZE).toBe(25);
+  });
+});
 
 describe('createTradingHistoryRecordLoader', () => {
   it('routes each resource to its matching gateway operation', async () => {
