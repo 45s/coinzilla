@@ -1181,6 +1181,26 @@ function mapRecoveryDustDtoForTest({ dust, freeQuantity = "1.04" }) {
   })
 }
 
+test("maps a positive fee-adjusted candidate below one step as quantity-increment dust", () => {
+  const result = mapRecoveryDustDtoForTest({
+    dust: {
+      quantityStepSize: "0.1",
+      evaluatedQuantity: "0.05",
+    },
+  })
+
+  assert.equal(
+    result.ok,
+    true,
+    "A positive fee-adjusted candidate below the exchange quantity step must be accepted by the lifecycle DTO.",
+  )
+  assert.equal(
+    result.data.dust.evaluatedQuantity,
+    "0.05",
+    "The lifecycle DTO must preserve the exact positive sub-step candidate.",
+  )
+})
+
 test("rejects malformed recovery dust evidence at the lifecycle DTO boundary", () => {
   const invalidCases = [
     {
