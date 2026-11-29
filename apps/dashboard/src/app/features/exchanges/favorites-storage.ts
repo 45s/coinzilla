@@ -1,3 +1,12 @@
+export function getBrowserStorage(): Storage | undefined {
+  if (typeof window === 'undefined') return undefined;
+  try {
+    return window.localStorage;
+  } catch {
+    return undefined;
+  }
+}
+
 const FAVORITES_STORAGE_KEY = 'coinzilla.dashboard.exchange-favorites';
 
 export function readFavoriteProviderIds(
