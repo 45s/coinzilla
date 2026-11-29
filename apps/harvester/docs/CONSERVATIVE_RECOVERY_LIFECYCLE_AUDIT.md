@@ -104,9 +104,9 @@ The audit is intentionally evidence-led. If a later reviewer finds a criterion n
 - Exact-head targeted CI confirmed RED on commit `6f8718f4a204f7eff8a1a62cedf7f70ae471f53e`: the fresh-rule assertion observed `5` instead of `1000`, and the unavailable-filter assertion observed `ok: true` instead of `false`. The GREEN implementation merged in PR #1670 at exact head `bfc0fe6df389827c42d9e5d1a8fcb91c87d7dafe`; all six configured workflow runs succeeded on that exact head.
 - No TESTNET/LIVE API calls, order placement/cancellation, or account mutations were performed.
 
-## 2026-11-21 — Recovery filter freshness implementation
+## 2026-11-21 — Recovery filter freshness implementation (historical; superseded 2026-11-29)
 
-- The Conservative engine now refreshes validated exchange filters on demand before evaluating an active recovery Position whenever the per-symbol snapshot is older than 30 seconds.
+- Historical PR #1670 behavior refreshed validated exchange filters before active recovery evaluation when the per-symbol snapshot exceeded 30 seconds. This age-based request was superseded by the 2026-11-29 owner decision: reuse startup metadata for the process lifetime and refresh only after a definite broker filter rejection.
 - The refresh validates the configured pair and exact market identity, shares the same cache with forced trailing-BUY refresh, and fails closed with `RECOVERY_SELL_FILTERS_UNAVAILABLE` when current evidence cannot be obtained.
 - No background polling was introduced. Existing acknowledged exchange orders are not canceled or replaced by this filter-read path.
 - Exact-head GREEN verification passed on PR #1670 head `bfc0fe6df389827c42d9e5d1a8fcb91c87d7dafe`; this closes the filter-freshness item only. Submission durability and strategy-pause BUY cancellation were subsequently fixed by PRs #1750 and #1755.

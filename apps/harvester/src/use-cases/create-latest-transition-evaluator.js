@@ -1,4 +1,4 @@
-import { compareDecimal, toResult } from "@coinzilla/utils"
+import { toResult } from "@coinzilla/utils"
 import { StrategyId } from "../domain/strategies/strategy-ids.js"
 import { getPortfolioBalanceContext } from "./strategy-account-balance-context.js"
 import { completeDustRecoveryIfNeeded } from "./complete-conservative-dust-recovery.js"
@@ -343,54 +343,6 @@ async function executeConservativeLatestTransition({ dependencies, options, gate
   })
 }
 
-function isPositiveMetadataGateAmount(amount) {
-  return compareDecimal({
-    left: amount ?? "0",
-    right: "0",
-  }) > 0
-}
-
-function hasRecoverySellInventory({ dependencies, metadata } = {}) {
-  const marketId = metadata?.market?.id
-  if (!marketId) {
-    return false
-  }
-  const position = dependencies.getPortfolio()?.positions?.find((item) =>
-    item.market.id === marketId && item.strategyId === StrategyId.COIN_GRABBER)
-  const recoveryLedger = dependencies.getRecoveryLedger({ marketId })
-  return isPositiveMetadataGateAmount(position?.totalBaseQuantity?.amount ??
-    position?.baseQuantity?.amount) || isPositiveMetadataGateAmount(
-    recoveryLedger?.outstandingRecoveryAmount)
-}
-
-async function ensureFreshRecoveryMarketMetadata({ dependencies, symbol } = {}) {
-  const metadata = dependencies.getCurrentMarketMetadata({ symbol })
-  if (!hasRecoverySellInventory({
-    dependencies,
-    metadata,
-  })) {
-    return
-  }
-  const marketId = metadata.market.id
-  const activeSell = dependencies.state.registry.getActiveOrders({ marketId })
-    .some((order) => order.side === "SELL")
-  if (activeSell) {
-    return
-  }
-  if (typeof dependencies.ensureFreshMarketMetadata !== "function") {
-    throw new Error("Recovery SELL/dust evaluation requires an exchange metadata freshness provider")
-  }
-  const refreshed = await dependencies.ensureFreshMarketMetadata({
-    symbol,
-    pairConfig: dependencies.pairs[symbol],
-    metadata,
-  })
-  if (refreshed?.ok !== true) {
-    throw refreshed?.errors?.[0] ??
-      new Error(`Unable to establish fresh exchange metadata for recovery market ${symbol}`)
-  }
-}
-
 function createConservativeLatestTransitionEvaluator(dependencies = {}) {
   return async function evaluateConservativeLatestTransition(options = {}) {
     const { symbol, shutdownRecoveryOnly = false } = options
@@ -411,10 +363,6 @@ function createConservativeLatestTransitionEvaluator(dependencies = {}) {
       return gate
     }
     try {
-      await ensureFreshRecoveryMarketMetadata({
-        dependencies,
-        symbol,
-      })
       return await executeConservativeLatestTransition({
         dependencies,
         options,

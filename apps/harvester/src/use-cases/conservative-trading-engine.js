@@ -2878,8 +2878,6 @@ function createLatestTransitionEvaluatorDependencies({ context, dependencies, au
     canTrade: dependencies.canTrade,
     isMarketPriceFresh: dependencies.isMarketPriceFresh,
     isMarketBookFresh: dependencies.isMarketBookFresh,
-    getCurrentMarketMetadata: context.getCurrentMarketMetadata,
-    ensureFreshMarketMetadata: context.ensureFreshMarketMetadata,
     getVolatilityData: dependencies.getVolatilityData,
     isVolatilityProtectionEnabledForSymbol: context.isVolatilityProtectionEnabledForSymbol,
     nextEvaluationId: context.nextEvaluationId,

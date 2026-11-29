@@ -4,8 +4,6 @@ import {
   MarketMetadataRefreshError,
 } from "./market-metadata-refresh-error.js"
 
-export const MARKET_METADATA_FRESHNESS_MAX_AGE_MS = 30_000
-
 function matchesActiveMarketIdentity({ refreshed, metadata, symbol } = {}) {
   return refreshed?.market?.id === metadata?.market?.id &&
     refreshed?.market?.symbol === symbol
@@ -140,51 +138,6 @@ function createRefreshMarketMetadata({
 }
 
 /**
- * Return a validated exchange metadata snapshot only when its capture age is within the requested freshness bound.
- * Otherwise refresh the active symbol and return the refresh result.
- */
-
-function createEnsureFreshMarketMetadata({
-  getCurrentMarketMetadata,
-  refreshMarketMetadata,
-  now,
-} = {}) {
-  return async ({ symbol, pairConfig, metadata, maxAgeMs = MARKET_METADATA_FRESHNESS_MAX_AGE_MS } = {}) => {
-    const currentMetadata = metadata ?? getCurrentMarketMetadata({ symbol })
-    let currentTime
-    try {
-      currentTime = readMetadataClock({
-        now,
-        symbol,
-      })
-    } catch (error) {
-      return toResult({ error })
-    }
-    const capturedAt = currentMetadata?.metadataCapturedAt
-    if (Number.isSafeInteger(capturedAt) && capturedAt >= 0) {
-      if (currentTime < capturedAt) {
-        return toResult({
-          error: new MarketMetadataRefreshError({
-            code: MARKET_METADATA_REFRESH_ERROR_CODES.CLOCK_MOVED_BACKWARDS,
-            message: "Market metadata capture time is ahead of the local clock",
-            context: { symbol },
-          }),
-        })
-      }
-      if (Number.isSafeInteger(maxAgeMs) && maxAgeMs >= 0 && currentTime - capturedAt <= maxAgeMs) {
-        return toResult({ data: currentMetadata })
-      }
-    }
-    return refreshMarketMetadata({
-      symbol,
-      pairConfig,
-      metadata: currentMetadata,
-      force: true,
-    })
-  }
-}
-
-/**
  * Creates a process-local cache for validated exchange market filters.
  *
  * Startup metadata remains authoritative for the process lifetime. The broker
@@ -225,16 +178,9 @@ export function createMarketMetadataCache({
     validateMarketMetadata,
     now,
   })
-  const ensureFreshMarketMetadata = createEnsureFreshMarketMetadata({
-    getCurrentMarketMetadata,
-    refreshMarketMetadata,
-    now,
-  })
-
   return {
     refreshedMarketMetadata,
     getCurrentMarketMetadata,
     refreshMarketMetadata,
-    ensureFreshMarketMetadata,
   }
 }
