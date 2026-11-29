@@ -67,6 +67,9 @@ describe("Dashboard architecture boundaries", () => {
       "Framework-independent modules must not import Angular/RxJS, browser APIs, or outer adapters.",
     );
   });
+});
+
+describe("Dashboard feature delegation", () => {
   it("keeps operator command eligibility in one shared application use case", () => {
     const sourceFiles = collectTypeScriptFiles({ directory: featureRoot });
     const commandUseCases = sourceFiles
@@ -136,7 +139,9 @@ describe("Dashboard architecture boundaries", () => {
     assert.match(scenarioPolicy, /export function canReplayScenarioRun/, "Replay eligibility must live in Scenario Runner core.");
     assert.match(scenarioPage, /canReplayScenarioRun/, "Scenario Runner must delegate replay eligibility.");
   });
+});
 
+describe("Dashboard realtime boundaries", () => {
   it("keeps authoritative Bots snapshot transitions in a shared framework-independent reducer", () => {
     const realtime = readFileSync(resolve(featureRoot, "bots/realtime.ts"), "utf8");
     const botsPage = readFileSync(resolve(featureRoot, "bots/page.ts"), "utf8");
