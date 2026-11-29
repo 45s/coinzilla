@@ -15,7 +15,7 @@ import {
   type MarketSource,
   type MarketScreenerRow,
 } from './api';
-import { createMarketFavoritesCookie, readMarketFavorites } from './favorites-cookie';
+import { createBrowserScreenerPreferences } from './preferences-storage';
 import {
   applyScreenerPreset,
   createScreenerPreset,
@@ -32,26 +32,6 @@ import {
   type ScreenerPreset,
 } from './model';
 
-const PREFERENCES_KEY = 'coinzilla_market_screener_preferences_v1';
-const PRESETS_KEY = 'coinzilla_market_screener_presets_v1';
-
-function readStorage<T>(document: Document, key: string, fallback: T): T {
-  try {
-    const raw = document.defaultView?.localStorage.getItem(key);
-    return raw ? JSON.parse(raw) as T : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-function writeStorage(document: Document, key: string, value: unknown): void {
-  try {
-    document.defaultView?.localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Keep the current session usable when browser storage is unavailable.
-  }
-}
-
 @Component({
   selector: 'app-market-screener',
   standalone: true,
@@ -62,9 +42,8 @@ function writeStorage(document: Document, key: string, value: unknown): void {
 export class MarketScreenerComponent implements OnInit {
   private readonly api = inject(MarketScreenerApi);
   private readonly document = inject(DOCUMENT);
-  private readonly savedPreferences = readStorage<ScreenerPreferences>(
-    this.document, PREFERENCES_KEY, { labels: [], marketLabels: {} },
-  );
+  private readonly preferences = createBrowserScreenerPreferences({ document: this.document });
+  private readonly savedPreferences = this.preferences.readPreferences();
 
   readonly selectedSource = signal<MarketSource>('bitunix-futures');
   readonly snapshot = this.api.bitunixFuturesSnapshot;
@@ -75,7 +54,7 @@ export class MarketScreenerComponent implements OnInit {
   readonly movementFilter = signal<MarketMovementFilter>('all');
   readonly movementWindow = signal<MarketMovementWindow>('change24h');
   readonly favoriteSymbols = signal<ReadonlySet<string>>(
-    new Set(readMarketFavorites(this.document.cookie, 'bitunix-futures')),
+    new Set(this.preferences.readFavorites('bitunix-futures')),
   );
   readonly labels = signal<readonly MarketLabel[]>(this.savedPreferences.labels);
   readonly marketLabels = signal<Readonly<Record<string, readonly string[]>>>(this.savedPreferences.marketLabels);
@@ -89,7 +68,7 @@ export class MarketScreenerComponent implements OnInit {
   readonly minChange = signal('');
   readonly maxChange = signal('');
   readonly presetName = signal('');
-  readonly presets = signal<readonly ScreenerPreset[]>(readStorage(this.document, PRESETS_KEY, []));
+  readonly presets = signal<readonly ScreenerPreset[]>(this.preferences.readPresets());
   readonly markets = computed(() => this.snapshot()?.markets ?? []);
   readonly hasAnyNativeMovement = computed(() => this.markets().some((market) =>
     market.change5m !== null || market.change1h !== null
@@ -290,7 +269,7 @@ export class MarketScreenerComponent implements OnInit {
     });
     if (!preset) return;
     this.presets.update((presets) => upsertScreenerPreset({ presets, preset }));
-    writeStorage(this.document, PRESETS_KEY, this.presets());
+    this.preferences.writePresets(this.presets());
     this.presetName.set('');
   }
 
@@ -317,8 +296,7 @@ export class MarketScreenerComponent implements OnInit {
     if (next.has(symbol)) next.delete(symbol);
     else next.add(symbol);
     this.favoriteSymbols.set(next);
-    const secure = this.document.location?.protocol === 'https:';
-    this.document.cookie = createMarketFavoritesCookie(this.selectedSource(), [...next], secure);
+    this.preferences.writeFavorites(this.selectedSource(), [...next]);
   }
 
   isFavorite(symbol: string): boolean {
@@ -338,10 +316,10 @@ export class MarketScreenerComponent implements OnInit {
   }
 
   private persistPreferences(): void {
-    writeStorage(this.document, PREFERENCES_KEY, {
+    this.preferences.writePreferences({
       labels: this.labels(),
       marketLabels: this.marketLabels(),
-    } satisfies ScreenerPreferences);
+    });
   }
 
   private requestErrorMessage(error: unknown): string {
