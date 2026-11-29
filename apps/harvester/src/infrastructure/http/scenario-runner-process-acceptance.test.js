@@ -63,7 +63,7 @@ test("host executes the registered production RS runtime scenario in a child pro
     const accepted = host.runner.submit({
       strategyId: "RS",
       scenarioId: scenario.id,
-      input: scenario.defaultInput,
+      input: scenario.input,
     })
     const result = await host.runner.waitForRun(accepted.runId)
 
