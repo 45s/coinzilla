@@ -141,8 +141,19 @@ When a Conservative Position has active inventory above zero and no owned active
 
 Sell all quantity that can legally be sold above K. A remainder is EXCHANGE_CONSTRAINED_DUST only when the exact amount cannot currently satisfy the applicable quantity-step, minimum-quantity, or minimum-notional rules. Record its exact quantity, limiting filter, and evaluated values. When the fee-adjusted SELL quantity rounds to zero, classify the raw remainder against the exchange filters in this order: below quantity step is QUANTITY_INCREMENT; otherwise below minimum quantity is MIN_QUANTITY; otherwise a quantity-valid remainder whose value at the validated market reference (rounded up to the price tick and minimum price) is below minimum notional is MIN_NOTIONAL. Only classify the remainder as QUANTITY_INCREMENT when the fee-adjusted candidate itself is below one quantity step. Completion normalization must preserve the decision-time `evaluatedPrice` and `evaluatedNotional` when supplied; it must not strip or reconstruct these values from newer market data. Because the configured fee reserve is strictly below 100%, a zero-step candidate is only plausible when the physical remainder is less than twice the quantity step; completion validation enforces this bound as well as the evaluated candidate. The physical remainder may equal one step because the fee reserve can make that order unsafe. Do not label a quantity-valid, below-minimum-notional remainder as quantity-increment dust. **Unsellable dust is retained as a bonus on top of configured keepQuantity.** If configured K is 1.00 and 0.04 is exchange-constrained dust, retain 1.04 total; do not discard it, force an invalid SELL, or treat it as sold. Dust is not a reason to keep submitting futile SELLs or to block completion once all other completion conditions pass. Preserve its quantity and accounting provenance when transferring the completed retained inventory.
 
- 
-The durable dust evidence must prove the claimed limiting filter at every mapping and persistence boundary. The dust quantity and any supplied exchange threshold (`minimumQuantity`, `minimumNotional`, or `quantityStepSize`) must be positive. Evaluated quantity and notional must be non-negative, and a supplied decision-time evaluated price must be positive. `MIN_QUANTITY` requires the evaluated candidate to be below `minimumQuantity`; `MIN_NOTIONAL` requires the evaluated quantity to meet `minimumQuantity` while its evaluated notional remains below `minimumNotional`; `QUANTITY_INCREMENT` requires the rounded evaluated candidate to be exactly zero. Required evidence fields remain specific to the claimed filter. Reject contradictory or incomplete evidence rather than persisting or replaying it as exchange-constrained dust.
+
+The durable dust evidence must prove the claimed limiting filter at every mapping and persistence boundary.
+The dust quantity and any supplied exchange threshold (`minimumQuantity`, `minimumNotional`, or
+`quantityStepSize`) must be positive. Evaluated quantity and notional must be non-negative, and a
+supplied decision-time evaluated price must be positive.
+
+- `MIN_QUANTITY` requires the evaluated candidate to be below `minimumQuantity`.
+- `MIN_NOTIONAL` requires the evaluated quantity to meet `minimumQuantity` while its evaluated
+  notional remains below `minimumNotional`.
+- `QUANTITY_INCREMENT` requires the rounded evaluated candidate to be exactly zero.
+
+Required evidence fields remain specific to the claimed filter. Reject contradictory or incomplete
+evidence rather than persisting or replaying it as exchange-constrained dust.
 
 A price-filter or fee-valuation failure is not dust; it is a blocked/unsafe decision and must fail closed.
 
