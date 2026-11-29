@@ -1433,8 +1433,10 @@ export const mapDuplicateFillData = (input = {}) => {
 const mapOptionalRecoveryDustEvidence = ({ dust, mapped }) => {
   for (const field of ["evaluatedPrice", "evaluatedNotional"]) {
     if (dust[field] !== undefined) {
-      mapped[field] = requireDecimalString({ value: dust[field],
-        field: `dust.${field}` })
+      mapped[field] = requireDecimalString({
+        value: dust[field],
+        field: `dust.${field}`,
+      })
     }
   }
   return mapped
