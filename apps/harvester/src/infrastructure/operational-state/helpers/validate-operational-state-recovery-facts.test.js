@@ -136,19 +136,26 @@ test("accepts completed recovery facts with no dust and each supported dust evid
     {
       reason: "MIN_QUANTITY",
       minimumQuantity: "0.1",
-      evaluatedQuantity: "0.2",
+      evaluatedQuantity: "0.05",
     },
     {
       reason: "MIN_NOTIONAL",
       minimumQuantity: "0.1",
       minimumNotional: "10",
       evaluatedQuantity: "0.2",
-      evaluatedNotional: "20",
+      evaluatedNotional: "5",
     },
     {
       reason: "QUANTITY_INCREMENT",
       quantityStepSize: "0.1",
       evaluatedQuantity: "0",
+      evaluatedPrice: "1.089",
+      evaluatedNotional: "0.005445",
+    },
+    {
+      reason: "QUANTITY_INCREMENT",
+      quantityStepSize: "0.2",
+      evaluatedQuantity: "0.1",
     },
   ]
 
@@ -161,6 +168,67 @@ test("accepts completed recovery facts with no dust and each supported dust evid
     assert.doesNotThrow(
       () => validateCompleted(makeCompletedFact({ inventoryDisposition })),
       `A ${evidence.reason} dust disposition with its required exact exchange evidence must validate.`,
+    )
+  }
+})
+
+test("rejects recovery dust evidence that does not prove its limiting exchange filter", () => {
+  const invalidCases = [
+    {
+      reason: "MIN_QUANTITY",
+      minimumQuantity: "0.1",
+      evaluatedQuantity: "0.1",
+    },
+    {
+      reason: "MIN_NOTIONAL",
+      minimumQuantity: "0.1",
+      minimumNotional: "10",
+      evaluatedQuantity: "0.05",
+      evaluatedNotional: "5",
+    },
+    {
+      reason: "MIN_NOTIONAL",
+      minimumQuantity: "0.1",
+      minimumNotional: "10",
+      evaluatedQuantity: "0.2",
+      evaluatedNotional: "10",
+    },
+    {
+      reason: "MIN_NOTIONAL",
+      minimumQuantity: "0.1",
+      minimumNotional: "10",
+      evaluatedQuantity: "0.2",
+      evaluatedNotional: "0",
+    },
+    {
+      reason: "QUANTITY_INCREMENT",
+      quantityStepSize: "0.1",
+      evaluatedQuantity: "0.1",
+    },
+    {
+      reason: "QUANTITY_INCREMENT",
+      quantityStepSize: "0.1",
+      evaluatedQuantity: "0",
+      evaluatedPrice: "0",
+    },
+    {
+      reason: "QUANTITY_INCREMENT",
+      quantityStepSize: "0.1",
+      evaluatedQuantity: "0",
+      evaluatedNotional: "-0.1",
+    },
+  ]
+
+  for (const evidence of invalidCases) {
+    assert.throws(
+      () => validateCompleted(makeCompletedFact({
+        inventoryDisposition: {
+          status: "EXCHANGE_CONSTRAINED_DUST",
+          quantity: "0.2",
+          ...evidence,
+        },
+      })),
+      "Durable recovery facts must reject dust evidence that contradicts its limiting exchange filter or evaluated values.",
     )
   }
 })
@@ -288,7 +356,7 @@ function assertDustQuantityReconcilesExactly() {
       quantity: "0.3",
       reason: "MIN_QUANTITY",
       minimumQuantity: "0.1",
-      evaluatedQuantity: "0.2",
+      evaluatedQuantity: "0.05",
     },
   })
   assert.throws(
@@ -305,7 +373,7 @@ test("rejects invalid exchange dust metadata, missing evidence, and unreconciled
       quantity: "0.2",
       reason: "MIN_QUANTITY",
       minimumQuantity: "0.1",
-      evaluatedQuantity: "0.2",
+      evaluatedQuantity: "0.05",
     },
   })
   const invalidDispositions = createInvalidDustDispositions({ valid })

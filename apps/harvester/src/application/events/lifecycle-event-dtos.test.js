@@ -1112,10 +1112,14 @@ test("maps quantity-step dust with its rounded candidate", () => {
       quantity: "0.04",
       reason: "QUANTITY_INCREMENT",
       quantityStepSize: "0.1",
-      evaluatedQuantity: "0" },
+      evaluatedQuantity: "0",
+      evaluatedPrice: "1.089",
+      evaluatedNotional: "0.005445" },
   })
-  assert.equal(result.ok, true)
-  assert.equal(result.data.dust.evaluatedQuantity, "0")
+  assert.equal(result.ok, true, "A valid quantity-step dust disposition must map successfully.")
+  assert.equal(result.data.dust.evaluatedQuantity, "0", "The rounded-down candidate quantity must remain exact in the mapped DTO.")
+  assert.equal(result.data.dust.evaluatedPrice, "1.089", "The exact price used for dust evaluation must survive lifecycle DTO mapping.")
+  assert.equal(result.data.dust.evaluatedNotional, "0.005445", "The exact notional used for dust evaluation must survive lifecycle DTO mapping.")
 })
 
 test("rejects a durable dust record without limiting-filter values", () => {
@@ -1153,6 +1157,131 @@ test("rejects completion events when retained quantity or profit proof is incons
     realizedNetProfit: "0.019" }).ok, false)
   assert.equal(mapRecoveryCycleCompletedData({ ...base,
     minProfit: "0.009" }).ok, false)
+})
+
+function mapRecoveryDustDtoForTest({ dust, freeQuantity = "1.04" }) {
+  const base = {
+    symbol: "DOGEUSDT",
+    marketId: "market:binance:DOGEUSDT",
+    freeQuantity,
+    keepQuantity: "1",
+    minProfit: "0.01",
+    realizedNetProfit: "0.01",
+  }
+  return mapRecoveryCycleCompletedData({
+    ...base,
+    dust: {
+      status: "EXCHANGE_CONSTRAINED_DUST",
+      quantity: "0.04",
+      reason: "QUANTITY_INCREMENT",
+      quantityStepSize: "0.1",
+      evaluatedQuantity: "0",
+      ...dust,
+    },
+  })
+}
+
+test("maps a positive fee-adjusted candidate below one step as quantity-increment dust", () => {
+  const result = mapRecoveryDustDtoForTest({
+    dust: {
+      quantityStepSize: "0.1",
+      evaluatedQuantity: "0.05",
+    },
+  })
+
+  assert.equal(
+    result.ok,
+    true,
+    "A positive fee-adjusted candidate below the exchange quantity step must be accepted by the lifecycle DTO.",
+  )
+  assert.equal(
+    result.data.dust.evaluatedQuantity,
+    "0.05",
+    "The lifecycle DTO must preserve the exact positive sub-step candidate.",
+  )
+})
+
+function createInvalidRecoveryDustBoundaryCases() {
+  return [
+    {
+      dust: { quantity: "0" },
+      freeQuantity: "1",
+      message: "A dust disposition must never claim zero or negative retained inventory.",
+    },
+    {
+      dust: { evaluatedPrice: "0" },
+      message: "An optional decision-time evaluated price must remain strictly positive.",
+    },
+    {
+      dust: { evaluatedNotional: "-0.1" },
+      message: "An optional decision-time evaluated notional must not be negative.",
+    },
+  ]
+}
+
+function createInvalidRecoveryDustReasonCases() {
+  return [
+    {
+      dust: {
+        reason: "MIN_QUANTITY",
+        minimumQuantity: "0.1",
+        evaluatedQuantity: "0.1",
+      },
+      message: "MIN_QUANTITY evidence must prove the evaluated candidate is below the exchange minimum.",
+    },
+    {
+      dust: {
+        reason: "MIN_NOTIONAL",
+        minimumQuantity: "0.01",
+        minimumNotional: "5",
+        evaluatedQuantity: "0.009",
+        evaluatedNotional: "0.004",
+      },
+      message: "MIN_NOTIONAL evidence must first prove the evaluated quantity satisfies minimum quantity.",
+    },
+    {
+      dust: {
+        reason: "MIN_NOTIONAL",
+        minimumQuantity: "0.01",
+        minimumNotional: "5",
+        evaluatedQuantity: "0.04",
+        evaluatedNotional: "5",
+      },
+      message: "MIN_NOTIONAL evidence must prove the evaluated notional is below the exchange minimum.",
+    },
+    {
+      dust: {
+        reason: "MIN_NOTIONAL",
+        minimumQuantity: "0.01",
+        minimumNotional: "5",
+        evaluatedQuantity: "0.04",
+        evaluatedNotional: "0",
+      },
+      message: "MIN_NOTIONAL evidence must record a positive evaluated notional when its evaluated quantity meets the positive minimum quantity.",
+    },
+    {
+      dust: {
+        reason: "QUANTITY_INCREMENT",
+        quantityStepSize: "0.1",
+        evaluatedQuantity: "0.1",
+      },
+      message: "QUANTITY_INCREMENT evidence must remain strictly below the exchange quantity step.",
+    },
+  ]
+}
+
+test("rejects malformed recovery dust evidence at the lifecycle DTO boundary", () => {
+  const invalidCases = [
+    ...createInvalidRecoveryDustBoundaryCases(),
+    ...createInvalidRecoveryDustReasonCases(),
+  ]
+  for (const invalidCase of invalidCases) {
+    assert.equal(
+      mapRecoveryDustDtoForTest(invalidCase).ok,
+      false,
+      invalidCase.message,
+    )
+  }
 })
 
 test("maps duplicate Fill and recovery-cycle completion DTOs", () => {
