@@ -149,6 +149,23 @@ describe('reconnecting WebSocket infrastructure adapter', () => {
     expect(socket.closeCalls, 'Stopping after a socket has already closed must not close that socket again.').toHaveLength(1);
   });
 
+  it('closes the current socket on request and lets the adapter schedule its normal reconnect', () => {
+    const socket = new FakeSocket();
+    const scheduler = createScheduler();
+    const client = createReconnectingWebSocket({
+      createSocket: () => socket as unknown as WebSocket,
+      reconnectDelayMs: () => 350,
+      scheduleTimeout: scheduler.scheduleTimeout,
+      cancelTimeout: scheduler.cancelTimeout,
+    });
+
+    client.start();
+    client.closeCurrentSocket();
+
+    expect(socket.closeCalls).toEqual([{ code: undefined, reason: undefined }]);
+    expect(scheduler.tasks[0]?.delay).toBe(350);
+  });
+
   it('closes an active socket with the configured reason when stopped', () => {
     const socket = new FakeSocket();
     const scheduler = createScheduler();
