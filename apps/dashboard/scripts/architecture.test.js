@@ -622,6 +622,14 @@ describe("Dashboard platform boundaries", () => {
       assert.doesNotMatch(source, directBrowserEffects, `${name} must delegate browser storage, clipboard, timer and transport effects to infrastructure adapters.`);
     }
 
+  });
+
+  it("keeps socket lifecycle and realtime transport effects behind platform adapters", () => {
+    const botsPage = readFileSync(resolve(featureRoot, "bots/page.ts"), "utf8");
+    const overviewPage = readFileSync(resolve(featureRoot, "overview/overview.ts"), "utf8");
+    const scenarioRunnerPage = readFileSync(resolve(featureRoot, "scenario-runner/page.ts"), "utf8");
+    const tradingHistoryPage = readFileSync(resolve(featureRoot, "trading-history/page.ts"), "utf8");
+
     const socketFeaturePages = [
       ["Bots", botsPage],
       ["Overview", overviewPage],
@@ -631,11 +639,21 @@ describe("Dashboard platform boundaries", () => {
     for (const [name, source] of socketFeaturePages) {
       assert.match(source, /createReconnectingWebSocket/, `${name} must delegate socket lifecycle to the infrastructure adapter.`);
     }
-    assert.match(scenarioRunnerPage, /createBrowserActions/, "Scenario Runner must delegate clipboard and download behavior to browser actions.");
     assert.doesNotMatch(scenarioRunnerPage, /JSON[.]parse *[(] *String *[(] *message[.]data/, "Scenario Runner transport event parsing must remain in framework-independent core.");
-    assert.match(tradingHistoryPage, /createDebouncedTask/, "Trading History must delegate metadata refresh debouncing to the platform adapter.");
     assert.match(tradingHistoryPage, /parseTradingHistoryUpdatedEvent/, "Trading History must delegate event parsing to its pure protocol module.");
     assert.doesNotMatch(tradingHistoryPage, /JSON[.]parse/, "Trading History event JSON parsing must remain outside the Angular component.");
+  });
+
+  it("keeps clipboard, storage, and timer effects behind platform adapters", () => {
+    const exchangesPage = readFileSync(resolve(featureRoot, "exchanges/page.ts"), "utf8");
+    const marketScreenerPage = readFileSync(resolve(featureRoot, "market-screener/page.ts"), "utf8");
+    const scenarioRunnerPage = readFileSync(resolve(featureRoot, "scenario-runner/page.ts"), "utf8");
+    const jsonTreeComponent = readFileSync(resolve(featureRoot, "scenario-runner/json-tree.component.ts"), "utf8");
+    const tradingHistoryPage = readFileSync(resolve(featureRoot, "trading-history/page.ts"), "utf8");
+    const githubPrsPage = readFileSync(resolve(featureRoot, "github-prs/page.ts"), "utf8");
+
+    assert.match(scenarioRunnerPage, /createBrowserActions/, "Scenario Runner must delegate clipboard and download behavior to browser actions.");
+    assert.match(tradingHistoryPage, /createDebouncedTask/, "Trading History must delegate metadata refresh debouncing to the platform adapter.");
     assert.match(githubPrsPage, /createBrowserActions/, "GitHub PRs must delegate clipboard writes to browser actions.");
     assert.match(githubPrsPage, /getBrowserStorage/, "GitHub PRs must obtain local storage through the platform adapter.");
     assert.match(githubPrsPage, /createIntervalTimer/, "GitHub PRs must delegate relative-time timer lifecycle.");
