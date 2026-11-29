@@ -177,6 +177,7 @@ function createRsOnlyStartupConfig({
     sellQuantity,
     investment: 100,
     orderQuantity: 7000,
+    orderType: "LIMIT_MAKER",
     minProfit: 0.01,
     priceStepPercent: 0.5,
     makerPercent,
