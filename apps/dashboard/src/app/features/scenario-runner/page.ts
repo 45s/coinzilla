@@ -11,6 +11,7 @@ import { getScenarioGuide, getScenarioGuideTitle, type ScenarioGuide } from './c
 import { createScenarioRunnerApplication, type ScenarioCatalogItem, type ScenarioRunSnapshot } from './application';
 import { createScenarioRunPresentation, type ScenarioRunPresentation, type ScenarioRunPresentationStep } from './core/create-scenario-run-presentation';
 import { canReplayScenarioRun, countRawSearchMatches } from './core/run-policy';
+import { parseScenarioRunnerUpdateEvent } from './core/scenario-runner-event';
 import type { ScenarioRunRecord, ScenarioTraceStep } from './core/run-contract';
 
 @Component({
