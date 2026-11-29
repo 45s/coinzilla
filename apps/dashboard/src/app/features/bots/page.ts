@@ -13,7 +13,7 @@ import {
   type BotsPortfolioPosition,
   type BotsRuntimeStatus,
 } from './view-model';
-import { parseBotsWebSocketMessage } from './realtime';
+import { applyBotsWebSocketMessage, parseBotsWebSocketMessage } from './realtime';
 import { createOperatorCommandRequest, prepareOperatorCommand } from '../operator/application/prepare-operator-command';
 
 interface PendingCommand {
@@ -130,31 +130,35 @@ export class BotsComponent implements OnInit, OnDestroy {
   private handleSocketMessage(socket: WebSocket, event: MessageEvent): void {
     if (this.socket !== socket || typeof event.data !== 'string') return;
     const message = parseBotsWebSocketMessage(event.data);
-    if (!message || message.revision <= this.lastRevision) return;
-    const hadSnapshot = this.status() !== null;
-    this.lastRevision = message.revision;
-    const unavailable = message.type === 'bots.snapshot.unavailable'
-      || message.type === 'bots.state.updated.unavailable';
-    if (unavailable) {
-      this.loading.set(false);
-      this.snapshotFreshness.set(hadSnapshot ? 'stale' : 'unavailable');
-      this.errorMessage.set(hadSnapshot
-        ? 'A Harvester operator read model is unavailable. The last complete snapshot is retained.'
-        : 'A Harvester operator read model is unavailable. Waiting for a complete snapshot.');
-      return;
-    }
-    this.status.set(readBotsRuntimeStatus(message.data.status.data));
-    this.markets.set(readBotsMarketRows(message.data.markets.data));
-    this.positions.set(readBotsPortfolioPositions(message.data.portfolio.data));
-    this.lastObservedAt.set(message.observedAt);
-    this.snapshotFreshness.set('fresh');
+    if (!message) return;
+    const transition = applyBotsWebSocketMessage({
+      state: {
+        revision: this.lastRevision,
+        status: this.status(),
+        markets: this.markets(),
+        positions: this.positions(),
+        observedAt: this.lastObservedAt(),
+        freshness: this.snapshotFreshness(),
+        errorMessage: this.errorMessage(),
+      },
+      message,
+    });
+    if (!transition.accepted) return;
+    this.lastRevision = transition.state.revision;
+    this.status.set(transition.state.status);
+    this.markets.set(transition.state.markets);
+    this.positions.set(transition.state.positions);
+    this.lastObservedAt.set(transition.state.observedAt);
+    this.snapshotFreshness.set(transition.state.freshness);
     this.loading.set(false);
-    this.errorMessage.set(null);
-    if (this.pendingCommandSnapshotLabel) {
-      this.successMessage.set(`${this.pendingCommandSnapshotLabel} state synchronized.`);
-      this.pendingCommandSnapshotLabel = null;
+    this.errorMessage.set(transition.state.errorMessage);
+    if (transition.snapshotUpdated) {
+      if (this.pendingCommandSnapshotLabel) {
+        this.successMessage.set(`${this.pendingCommandSnapshotLabel} state synchronized.`);
+        this.pendingCommandSnapshotLabel = null;
+      }
+      this.reconnectAttempt = 0;
     }
-    this.reconnectAttempt = 0;
   }
 
   requestCommand(command: OperatorCommand['command'], selectedSymbol?: string): void {
