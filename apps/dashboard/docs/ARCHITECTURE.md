@@ -92,6 +92,8 @@ The architecture guard scans feature files in domain/, application/, and core/ f
 - Market Screener filtering, label assignment/removal, and preset creation/replacement are implemented in the pure features/market-screener/model.ts module and have direct unit tests.
 - Market Screener local preferences, presets, and favorites are handled by a browser-only storage adapter rather than the component.
 - Exchanges account filtering, balance/order mapping, and Open Orders grouping/filtering are pure feature view models with direct unit tests; exchange account DTO contracts are separate from the Angular WebSocket adapter.
+- Trading History DTOs live in framework-independent contracts, while resource-specific filter mapping and record/detail projections live in a pure view model.
+- Scenario Runner replay eligibility and raw evidence search are pure core policies with direct unit tests.
 
 ## Migration rule
 
