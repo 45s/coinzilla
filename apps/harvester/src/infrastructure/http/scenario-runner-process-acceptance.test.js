@@ -126,6 +126,10 @@ test("host executes the Conservative filter lifecycle through the production wor
       "The isolated worker must execute the same Conservative decision function used by trading.")
     assert.ok(result.output.trace.some((step) => step.source === "createMarketMetadataCache"),
       "The isolated worker must execute the same exchange-filter cache used by trading.")
+    assert.ok(result.output.trace.some((step) => step.source === "classifySubmissionFailure"),
+      "The isolated worker must use the production broker-rejection classifier.")
+    assert.ok(result.output.trace.some((step) => step.source === "refreshFiltersAfterDefiniteBrokerRejection"),
+      "The isolated worker must use the production rejection-triggered filter refresh handler.")
   } finally {
     await host.runner.close()
   }
