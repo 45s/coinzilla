@@ -54,6 +54,10 @@ export class OperatorApi {
     });
   }
 
+  executeCommand(command: OperatorCommandRequest): Promise<OperatorEnvelope<unknown>> {
+    return firstValueFrom(this.execute(command));
+  }
+
   execute(command: OperatorCommandRequest): Observable<OperatorEnvelope<unknown>> {
     return this.http.post<OperatorEnvelope<unknown>>(`${this.baseUrl}/commands`, command);
   }
