@@ -442,3 +442,8 @@ Two new from-scratch APPLICATION scenarios are registered in the RS registry and
 - **RS-002-023 — TEST-MAPPED:** the same scenario file — injected durable execution-fill append failure leaves no Fill fact, no RS Position and an unchanged Portfolio.
 
 These cases are independent of the production bootstrap regressions in `src/bootstrap/start-harvester.test.js`; those regressions are not credited as from-scratch scenario evidence. Exact PR head `cbc6ff1b99726745ae349e63b87423cc86b82bb2` passed all six required GitHub Actions workflows. Both scenarios remain TEST-MAPPED pending owner merge and merged-head evidence; neither is VERIFIED yet. No exchange operations are used. Restart/replay restoration and third-asset commission quote valuation remain deferred/unsupported.
+
+
+### LINEA RS BUY-to-SELL production dispatch regression
+
+`apps/harvester/src/bootstrap/start-harvester.test.js` adds deterministic production-bootstrap/runtime-dispatch coverage for a durably attributed LINEA BUY fill: an eligible fresh price must produce an owned SELL action plus durable intent/ack facts; an ineligible price must produce no SELL intent. This proves the evaluator/dispatch decision and submission boundary only. It does not prove that a post-fill market-price event was present in the Nov 28 session, and it does not enable process-restart trading restoration.
