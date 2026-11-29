@@ -13,7 +13,11 @@ import {
 } from '@angular/core';
 
 import { TradingHistoryApi } from './api';
-import { createTradingHistoryRecordLoader, TRADING_HISTORY_PAGE_SIZE } from './application/record-loader';
+import {
+  createTradingHistoryRecordLoader,
+  loadTradingHistoryRecordDetail,
+  TRADING_HISTORY_PAGE_SIZE,
+} from './application/record-loader';
 import { createReconnectingWebSocket, type ReconnectingWebSocketClient } from '../../platform/reconnecting-websocket';
 import { createDebouncedTask } from '../../platform/debounced-task';
 import {
@@ -24,7 +28,6 @@ import {
   TRADING_HISTORY_METADATA_REFRESH_DELAY_MS,
 } from './realtime';
 import type {
-  CommissionRecord,
   FillCommission,
   TradingEnvironment,
   TradingHistoryDetail,
@@ -234,12 +237,11 @@ export class TradingHistoryComponent implements OnInit, OnChanges, OnDestroy {
     this.selectedRecord.set(null);
     this.detailsLoading.set(true);
     try {
-      let detail: TradingHistoryDetail = record as CommissionRecord;
-      if (this.currentResource() === 'orders') {
-        detail = await this.api.getOrder(String(record.id));
-      } else if (this.currentResource() === 'fills') {
-        detail = await this.api.getFill(String(record.id));
-      }
+      const detail = await loadTradingHistoryRecordDetail({
+        gateway: this.api,
+        resource: this.currentResource(),
+        record,
+      });
       this.selectedRecord.set(detail);
     } catch (error) {
       this.handleRequestError(error);
