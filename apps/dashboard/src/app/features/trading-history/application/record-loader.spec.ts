@@ -1,15 +1,21 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import type { TradingHistoryPage, TradingHistoryRecord } from '../contracts';
+import type {
+  CommissionRecord,
+  FillRecord,
+  OrderRecord,
+  TradingHistoryPage,
+  TradingHistoryRecord,
+} from '../contracts';
 import {
   createTradingHistoryRecordLoader,
   type TradingHistoryRecordGateway,
   type TradingHistoryRecordQuery,
 } from './record-loader';
 
-function createPage(id: string): TradingHistoryPage<TradingHistoryRecord> {
+function createPage<T extends TradingHistoryRecord>(id: string): TradingHistoryPage<T> {
   return {
-    items: [{ id } as TradingHistoryRecord],
+    items: [{ id } as unknown as T],
     pagination: {
       limit: 25,
       offset: 0,
@@ -21,9 +27,9 @@ function createPage(id: string): TradingHistoryPage<TradingHistoryRecord> {
 
 function createGateway(): TradingHistoryRecordGateway {
   return {
-    listOrders: vi.fn().mockResolvedValue(createPage('order-1')),
-    listFills: vi.fn().mockResolvedValue(createPage('fill-1')),
-    listCommissions: vi.fn().mockResolvedValue(createPage('commission-1')),
+    listOrders: vi.fn().mockResolvedValue(createPage<OrderRecord>('order-1')),
+    listFills: vi.fn().mockResolvedValue(createPage<FillRecord>('fill-1')),
+    listCommissions: vi.fn().mockResolvedValue(createPage<CommissionRecord>('commission-1')),
   };
 }
 
@@ -102,7 +108,7 @@ describe('createTradingHistoryRecordLoader', () => {
     result.query.offset = 25;
     const second = result.loader.load();
     expect(second).toBe(first);
-    resolveFirst?.(createPage('first'));
+    resolveFirst?.(createPage<OrderRecord>('first') as TradingHistoryPage<TradingHistoryRecord>);
     await first;
 
     expect(gateway.listOrders).toHaveBeenCalledTimes(2);
