@@ -438,7 +438,7 @@ The current inventory has 17 TEST-MAPPED and one PARTIAL scenario. CON-PERSIST-0
 
 Two new from-scratch APPLICATION scenarios are registered in the RS registry and included in `config.targetedTestFiles`:
 
-- **RS-002-021 — TEST-MAPPED:** `test/scenarios/recovery-seller/production-buy-fill.scenario.test.js` — real production startup/Portfolio composition, durable submission intent and acknowledgement, durable canonical BUY Fill append before Portfolio projection, exact 7 LINEA base commission, 6,993 LINEA net inventory, 11.494 USDT actual quote cost, immutable RS strategy/Position/cycle ownership, duplicate-fill idempotency, and rejection of conflicting facts under the same canonical Fill identity.
-- **RS-002-022 — TEST-MAPPED:** the same scenario file — injected durable execution-fill append failure leaves no Fill fact, no RS Position and an unchanged Portfolio.
+- **RS-002-023 — TEST-MAPPED:** `test/scenarios/recovery-seller/production-buy-fill.scenario.test.js` — real production startup/Portfolio composition, durable submission intent and acknowledgement, durable canonical BUY Fill append before Portfolio projection, exact 7 LINEA base commission, 6,993 LINEA net inventory, 11.494 USDT actual quote cost, immutable RS strategy/Position/cycle ownership, duplicate-fill idempotency, and rejection of conflicting facts under the same canonical Fill identity.
+- **RS-002-023 — TEST-MAPPED:** the same scenario file — injected durable execution-fill append failure leaves no Fill fact, no RS Position and an unchanged Portfolio.
 
 These cases are independent of the production bootstrap regressions in `src/bootstrap/start-harvester.test.js`; those regressions are not credited as from-scratch scenario evidence. Exact-head CI is pending, so neither scenario is VERIFIED. No exchange operations are used. Restart/replay restoration and third-asset commission quote valuation remain deferred/unsupported.
