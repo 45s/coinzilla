@@ -136,4 +136,4 @@ Historical reports are snapshots, not current implementation authority. Use thei
 - Current behavior belongs in the canonical specification, architecture or runbook; task status belongs in the roadmap and GitHub Issues/PRs.
 - Preserve historical evidence, timestamps, source commit SHAs and uncertainty during migrations.
 
-**Scenario Runner:** [Architecture](features/scenario-runner-architecture.md) documents the Harvester-side process worker, simulation boundary, replay provenance and fail-closed isolation contract. The production RS adapter and trusted OS sandbox remain incomplete; this is not authorization for exchange execution.
+**Scenario Runner:** [Architecture](features/scenario-runner-architecture.md) documents the Harvester-owned catalogue, process worker, simulation boundary, replay provenance and fail-closed isolation contract. Twelve RS scenarios and the CG filter lifecycle scenario are locally simulation-executable through the guarded Windows worker; twenty-one other CG scenarios remain blocked. Linux OS hardening and trusted replay provenance are separate gates. No scenario authorizes live exchange execution.
