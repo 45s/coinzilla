@@ -31,20 +31,3 @@ export interface ScenarioTraceStep {
   readonly reason?: string;
   readonly source?: string;
 }
-
-export interface ScenarioGraphNode {
-  readonly id: string;
-  readonly label: string;
-  readonly kind: string;
-  readonly step: ScenarioTraceStep;
-}
-
-export interface ScenarioGraphEdge {
-  readonly from: string;
-  readonly to: string;
-}
-
-export interface ScenarioGraphModel {
-  readonly nodes: readonly ScenarioGraphNode[];
-  readonly edges: readonly ScenarioGraphEdge[];
-}

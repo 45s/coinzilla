@@ -14,7 +14,7 @@ const executable: ScenarioCatalogEntry = {
   status: 'PUBLISHED',
   executionStatus: 'EXECUTABLE',
   executable: true,
-  inputSchema: { type: 'object', required: [], additionalProperties: false, properties: {} },
+  inputSchema: { type: 'object', required: ['input'], additionalProperties: false, properties: { input: { type: 'string' } } },
   defaultInput: { input: 'default' },
   description: 'Description supplied by the backend.',
   metadata: { unknownField: { retained: true } },
