@@ -71,6 +71,7 @@ const assetsById = new Map([
 function makeMarketMetadata(market) {
   return {
     market,
+    metadataCapturedAt: Date.now(),
     orderType: "LIMIT_MAKER",
     supportedOrderTypes: ["LIMIT_MAKER", "LIMIT"],
     unvalidatedConstraints: [],
