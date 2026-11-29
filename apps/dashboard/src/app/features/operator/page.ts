@@ -103,7 +103,7 @@ export class OperatorComponent {
       requestId: `dashboard-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
     });
     try {
-      await firstValueFrom(this.api.execute(request));
+      await this.api.executeCommand(request);
       this.pendingCommand.set(null);
       this.successMessage.set(`${pending.label} completed. Harvester accepted the command.`);
       await this.refresh();
