@@ -142,13 +142,13 @@ describe('ScenarioRunnerComponent run details', () => {
 
   it('exposes the GitHub develop checkbox and switches to a pinned read-only scenario snapshot', async () => {
     const checkbox = nativeElement.querySelector<HTMLInputElement>('.catalog-source-toggle input');
-    expect(checkbox).not.toBeNull();
+    expect(checkbox, "exposes the GitHub develop checkbox and switches to a pinned read-only scenario snapshot: checkbox must satisfy toBeNull.").not.toBeNull();
     if (!checkbox) throw new Error('GitHub catalogue checkbox is missing');
     checkbox.checked = true;
     await component.setGitHubCatalogSource(true);
-    expect(component.catalog()[0].scenarios[0].id).toBe('RS-NEW-001');
-    expect(component.catalogSourceRevision()).toBe('a'.repeat(40));
-    expect(component.catalog()[0].scenarios[0].executable).toBe(false);
+    expect(component.catalog()[0].scenarios[0].id, "exposes the GitHub develop checkbox and switches to a pinned read-only scenario snapshot: component.catalog()[0].scenarios[0].id must satisfy toBe.").toBe('RS-NEW-001');
+    expect(component.catalogSourceRevision(), "exposes the GitHub develop checkbox and switches to a pinned read-only scenario snapshot: component.catalogSourceRevision() must satisfy toBe.").toBe('a'.repeat(40));
+    expect(component.catalog()[0].scenarios[0].executable, "exposes the GitHub develop checkbox and switches to a pinned read-only scenario snapshot: component.catalog()[0].scenarios[0].executable must satisfy toBe.").toBe(false);
     fixture.detectChanges();
     const sourceRow = nativeElement.querySelector('.catalog-source-row');
     expect(sourceRow, 'the pinned GitHub snapshot revision must share one compact row with its source checkbox').not.toBeNull();
@@ -181,28 +181,28 @@ describe('ScenarioRunnerComponent run details', () => {
 
 
   it('renders the selected scenario guide instead of a static Recovery Seller graph', () => {
-    expect(nativeElement.querySelector('app-scenario-graph-editor')).toBeNull();
-    expect(nativeElement.querySelector('app-scenario-graph-viewer')).not.toBeNull();
-    expect(nativeElement.querySelectorAll('.graph-node')).toHaveLength(7);
-    expect(nativeElement.textContent).toContain('Some coins sell; the remaining order is cancelled');
+    expect(nativeElement.querySelector('app-scenario-graph-editor'), "renders the selected scenario guide instead of a static Recovery Seller graph: nativeElement.querySelector('app-scenario-graph-editor') must satisfy toBeNull.").toBeNull();
+    expect(nativeElement.querySelector('app-scenario-graph-viewer'), "renders the selected scenario guide instead of a static Recovery Seller graph: nativeElement.querySelector('app-scenario-graph-viewer') must satisfy toBeNull.").not.toBeNull();
+    expect(nativeElement.querySelectorAll('.graph-node'), "renders the selected scenario guide instead of a static Recovery Seller graph: nativeElement.querySelectorAll('.graph-node') must satisfy toHaveLength.").toHaveLength(7);
+    expect(nativeElement.textContent, "renders the selected scenario guide instead of a static Recovery Seller graph: nativeElement.textContent must satisfy toContain.").toContain('Some coins sell; the remaining order is cancelled');
 
     component.selectScenario('RS-RUNTIME-SELL-SUBMISSION-001');
     fixture.detectChanges();
 
-    expect(nativeElement.textContent).toContain('Save the SELL request → exchange accepts it → save the result → reserve the cycle');
-    expect(nativeElement.querySelector('app-scenario-graph-viewer')).not.toBeNull();
-    expect(nativeElement.querySelectorAll('.graph-node')).toHaveLength(5);
-    expect(nativeElement.textContent).not.toContain('Some coins sell; the remaining order is cancelled');
-    expect(nativeElement.textContent).toContain('not the currently selected scenario');
-    expect(nativeElement.querySelector('.editor-toolbar')).toBeNull();
-    expect(nativeElement.querySelector('.node-inspector')).toBeNull();
+    expect(nativeElement.textContent, "renders the selected scenario guide instead of a static Recovery Seller graph: nativeElement.textContent must satisfy toContain.").toContain('Save the SELL request → exchange accepts it → save the result → reserve the cycle');
+    expect(nativeElement.querySelector('app-scenario-graph-viewer'), "renders the selected scenario guide instead of a static Recovery Seller graph: nativeElement.querySelector('app-scenario-graph-viewer') must satisfy toBeNull.").not.toBeNull();
+    expect(nativeElement.querySelectorAll('.graph-node'), "renders the selected scenario guide instead of a static Recovery Seller graph: nativeElement.querySelectorAll('.graph-node') must satisfy toHaveLength.").toHaveLength(5);
+    expect(nativeElement.textContent, "renders the selected scenario guide instead of a static Recovery Seller graph: nativeElement.textContent must satisfy toContain.").not.toContain('Some coins sell; the remaining order is cancelled');
+    expect(nativeElement.textContent, "renders the selected scenario guide instead of a static Recovery Seller graph: nativeElement.textContent must satisfy toContain.").toContain('not the currently selected scenario');
+    expect(nativeElement.querySelector('.editor-toolbar'), "renders the selected scenario guide instead of a static Recovery Seller graph: nativeElement.querySelector('.editor-toolbar') must satisfy toBeNull.").toBeNull();
+    expect(nativeElement.querySelector('.node-inspector'), "renders the selected scenario guide instead of a static Recovery Seller graph: nativeElement.querySelector('.node-inspector') must satisfy toBeNull.").toBeNull();
   });
 
   it('lets an operator select a source step and inspect its exact trace evidence', () => {
     const steps = Array.from(nativeElement.querySelectorAll<HTMLButtonElement>('.timeline-step'));
 
-    expect(steps).toHaveLength(6);
-    expect(steps[0].getAttribute('aria-pressed')).toBe('true');
+    expect(steps, "lets an operator select a source step and inspect its exact trace evidence: steps must satisfy toHaveLength.").toHaveLength(6);
+    expect(steps[0].getAttribute('aria-pressed'), "lets an operator select a source step and inspect its exact trace evidence: steps[0].getAttribute('aria-pressed') must satisfy toBe.").toBe('true');
     steps[4].click();
 
     const selected = component.selectedStep;
