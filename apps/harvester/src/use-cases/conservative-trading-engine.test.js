@@ -10481,6 +10481,44 @@ test("does not trust NOT_SENT metadata on a successful noncanonical cancellation
 })
 
 
+test("does not refresh exchange filters for post-only rejection or an ambiguous broker outcome", async () => {
+  const postOnlyRejection = Object.assign(new Error("Post-only order would immediately match"), {
+    code: "POST_ONLY_WOULD_TAKE",
+  })
+  let postOnlyFilterReads = 0
+  const postOnlyHarness = await createHarness({
+    placeOrderFailureCount: 1,
+    placeOrderFailureError: postOnlyRejection,
+    getSymbolFilters: async () => {
+      postOnlyFilterReads += 1
+      return { ok: true, data: marketMetadata }
+    },
+  })
+  await postOnlyHarness.engine.processMarketPrice({
+    symbol: "DOGEUSDT",
+    priceEvent: { symbol: "DOGEUSDT", price: "100", timestamp: 1 },
+  })
+
+  const ambiguousError = new Error("broker acknowledgement timed out")
+  let ambiguousFilterReads = 0
+  const ambiguousHarness = await createHarness({
+    placeOrderFailureCount: 1,
+    placeOrderFailureError: ambiguousError,
+    getSymbolFilters: async () => {
+      ambiguousFilterReads += 1
+      return { ok: true, data: marketMetadata }
+    },
+  })
+  await ambiguousHarness.engine.processMarketPrice({
+    symbol: "DOGEUSDT",
+    priceEvent: { symbol: "DOGEUSDT", price: "100", timestamp: 1 },
+  })
+
+  assert.equal(postOnlyFilterReads, 0, "A definite post-only rejection is unrelated to exchange-filter freshness and must not fetch filters.")
+  assert.equal(ambiguousFilterReads, 0, "An ambiguous broker outcome must keep its reconciliation path without fetching exchange filters.")
+  assert.ok(ambiguousHarness.pauses.includes("ORDER_SUBMISSION_UNKNOWN"), "An ambiguous broker outcome must still pause the market for authoritative reconciliation.")
+})
+
 test("definite Binance filter rejection refreshes filters once and removes PENDING without marking UNKNOWN", async () => {
   const events = []
   const rejection = Object.assign(new Error("Filter failure: PERCENT_PRICE_BY_SIDE"), { code: "DEFINITE_EXCHANGE_FILTER_REJECTED" })
