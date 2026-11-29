@@ -544,8 +544,23 @@ describe("Dashboard realtime boundaries", () => {
     const realtime = readFileSync(resolve(featureRoot, "bots/realtime.ts"), "utf8");
     const botsPage = readFileSync(resolve(featureRoot, "bots/page.ts"), "utf8");
     const overview = readFileSync(resolve(featureRoot, "overview/overview.ts"), "utf8");
+    const scenarioRunner = readFileSync(resolve(featureRoot, "scenario-runner/page.ts"), "utf8");
+    const tradingHistory = readFileSync(resolve(featureRoot, "trading-history/page.ts"), "utf8");
+    const exchangesApi = readFileSync(resolve(featureRoot, "exchanges/api.ts"), "utf8");
 
     assert.match(realtime, /export function applyBotsWebSocketMessage/, "The shared realtime module must own revision and snapshot transitions.");
+    assert.match(realtime, /export function botsReconnectDelayMs/, "Bots reconnect timing must live outside Angular.");
+    assert.match(realtime, /export function botsReconnectStatus/, "Bots retry exhaustion must live outside Angular.");
+    assert.match(botsPage, /botsReconnectDelayMs/, "Bots must delegate reconnect timing.");
+    assert.match(overview, /botsReconnectDelayMs/, "Overview must share the Bots reconnect policy.");
+    assert.match(scenarioRunner, /scenarioRunnerReconnectDelayMs/, "Scenario Runner must delegate retry timing.");
+    assert.match(tradingHistory, /tradingHistoryReconnectDelayMs/, "Trading History must delegate retry timing.");
+    assert.match(exchangesApi, /exchangeReconnectDelayMs/, "Exchanges must delegate retry timing.");
+    assert.doesNotMatch(botsPage, /RECONNECT_DELAYS_MS|Math[.]min\(1_000/, "Bots must not implement reconnect scheduling.");
+    assert.doesNotMatch(overview, /RECONNECT_DELAYS_MS|Math[.]min\(1_000/, "Overview must not implement reconnect scheduling.");
+    assert.doesNotMatch(scenarioRunner, /Math[.]min\(1_000/, "Scenario Runner must not implement reconnect scheduling.");
+    assert.doesNotMatch(tradingHistory, /reconnectDelays|Math[.]min\(1_000/, "Trading History must not implement reconnect scheduling.");
+    assert.doesNotMatch(exchangesApi, /RECONNECT_DELAYS_MS|Math[.]min\(1_000/, "Exchanges must not implement reconnect scheduling.");
     assert.match(botsPage, /applyBotsWebSocketMessage/, "Bots must delegate snapshot transitions.");
     assert.match(overview, /applyBotsWebSocketMessage/, "Overview must use the same snapshot transition policy.");
     assert.doesNotMatch(botsPage, /message\.revision <= this\.lastRevision/, "Bots must not duplicate revision policy.");
