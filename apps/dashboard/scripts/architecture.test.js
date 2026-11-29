@@ -367,6 +367,21 @@ describe("Dashboard dependency graph", () => {
   });
 });
 
+describe("GitHub PR label boundaries", () => {
+  it("keeps label persistence contracts and selectors browser-independent", () => {
+    const page = readFileSync(resolve(featureRoot, "github-prs/page.ts"), "utf8");
+    const labelStore = readFileSync(resolve(featureRoot, "github-prs/label-store.ts"), "utf8");
+
+    assert.match(labelStore, /export function labelsForPullRequest/, "Assigned-label projection must live in the label store.");
+    assert.match(labelStore, /export function isLabelAssignedToPullRequest/, "Label membership policy must live in the label store.");
+    assert.match(labelStore, /export function countPullRequestsWithUnavailableCommits/, "Unavailable-commit counting must live outside Angular.");
+    assert.doesNotMatch(labelStore, /\bStorage\b|\bcrypto\b|localStorage/, "The label store must not depend on browser APIs.");
+    assert.match(page, /browserActions[.]createId\(\)/, "Label identity generation must use the browser infrastructure adapter.");
+    assert.match(page, /labelsForPullRequest|isLabelAssignedToPullRequest/, "The component must delegate label selectors.");
+    assert.match(page, /countPullRequestsWithUnavailableCommits/, "The component must delegate unavailable-commit counting.");
+  });
+});
+
 describe("Exchange realtime boundaries", () => {
   it("delegates socket lifecycle and event interpretation to tested framework-independent modules", () => {
     const exchangeApi = readFileSync(resolve(featureRoot, "exchanges/api.ts"), "utf8");
