@@ -185,6 +185,21 @@ export const scenarios = [
         name: "does not refresh exchange filters before Conservative strategy evaluation",
         kind: "normal",
       },
+      {
+        path: "src/use-cases/conservative-trading-engine.multi-market.test.js",
+        name: "reuses startup exchange filters when planning a recovery SELL without a runtime request",
+        kind: "normal",
+      },
+      {
+        path: "src/use-cases/conservative-trading-engine.multi-market.test.js",
+        name: "does not let an unavailable filter endpoint block normal recovery SELL planning",
+        kind: "normal",
+      },
+      {
+        path: "src/use-cases/conservative-trading-engine.multi-market.test.js",
+        name: "refreshes only after a definite broker filter rejection and pauses if the refresh fails",
+        kind: "failure",
+      },
     ],
     coverageStatus: "TEST-MAPPED",
     coverageReason: "Deterministic cache and engine regressions map startup reuse, symbol-scoped rejection refresh, failure pause, market-identity validation, and no-preflight-request behavior; exact-head CI is pending.",
