@@ -4,6 +4,7 @@ import { fork } from "node:child_process"
 import { createScenarioRunnerHost } from "./create-scenario-runner-host.js"
 import { createProcessScenarioAdapter } from "../scenario-runner/create-process-scenario-adapter.js"
 import { getRecoverySellerRunnerCatalog } from "../scenario-runner/rs-scenario-adapter.js"
+import { getCgConservativeScenarioRegistration } from "../scenario-runner/cg-conservative-scenario-catalog.js"
 
 function createTestSandboxLauncher() {
   // Test-only attestation exercises the host gate; it does not apply an OS sandbox.
@@ -88,6 +89,46 @@ test("host executes the registered production RS runtime scenario in a child pro
       .map((event) => event.data.status)
     assert.ok(statuses.indexOf("Running") > statuses.indexOf("Starting"))
     assert.equal(statuses.at(-1), "Completed")
+  } finally {
+    await host.runner.close()
+  }
+})
+
+
+test("host executes a Conservative recovery-dust application scenario through the isolated worker", async () => {
+  const registration = getCgConservativeScenarioRegistration()
+  const scenario = registration.scenarios.find((item) => item.id === "CON-RECOVERY-002")
+  const adapter = createProcessScenarioAdapter({
+    strategyId: "CG-conservative",
+    spawnSandboxedWorker: createTestSandboxLauncher(),
+  })
+  const host = createScenarioRunnerHost({
+    adapters: [adapter],
+    strategyRegistrations: [registration],
+  })
+
+  try {
+    const catalogScenario = host.catalog[0].scenarios.find((item) => item.id === scenario.id)
+    assert.equal(catalogScenario.executable, true,
+      "The Conservative recovery-dust scenario must be executable through its registered isolated application adapter.")
+    const accepted = host.runner.submit({
+      strategyId: "CG-conservative",
+      scenarioId: scenario.id,
+      input: catalogScenario.defaultInput,
+    })
+    const result = await host.runner.waitForRun(accepted.runId)
+
+    assert.equal(result.status, "Completed", JSON.stringify(result))
+    assert.equal(result.output.passed, true,
+      "The production Portfolio workflow must complete the valid dust recovery cycle.")
+    assert.equal(result.output.source, "production-application-workflow",
+      "The Dashboard result must identify the real application workflow as its execution source.")
+    assert.ok(result.output.trace.some((step) => step.source === "createPortfolioWorkflow.updateTradingAccounting"),
+      "The trace must show canonical fills applied through the production accounting use case.")
+    assert.ok(result.output.trace.some((step) => step.source === "createPortfolioWorkflow.completeRecoveryCycle"),
+      "The trace must show the production recovery-cycle completion workflow.")
+    assert.ok(result.output.trace.some((step) => step.source === "recordRecoveryCycleCompleted"),
+      "The trace must show the production durable completion recorder behind a run-local store port.")
   } finally {
     await host.runner.close()
   }
