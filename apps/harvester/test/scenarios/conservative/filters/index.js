@@ -9,7 +9,7 @@ export const scenarios = [
     description: "Cover tick/step precision, minimum quantity/notional, maximum quantity/notional, and rejection of non-executable residuals using the validated market-filter snapshot.",
     tags: ["precision", "filters", "min-notional", "tick-size", "step-size"],
     preconditions: [
-      "The latest exchange filters belong to the exact market being evaluated.",
+      "The validated startup or rejection-refreshed filter snapshot belongs to the exact market being evaluated.",
       "A forced filter refresh is allowed only after a definite broker filter rejection for this market.",
     ],
     initialState: {
@@ -41,7 +41,7 @@ export const scenarios = [
       {
         side: "SELL",
         purpose: "RECOVERY_SELL",
-        condition: "all current exchange filters pass",
+        condition: "all supported constraints in the validated filter snapshot pass",
       },
     ],
     expectedSideEffects: {
