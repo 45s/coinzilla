@@ -825,6 +825,12 @@ test("proves shutdown safety independently for every enabled market in the compo
     publishedEvents,
   })
   const broker = makeVolatilityReadyBroker(createBroker(calls), ["BTCUSDT", "ETHUSDT"])
+  const shutdownOrderReconciliationReads = []
+  const getOpenOrders = broker.getOpenOrders.bind(broker)
+  broker.getOpenOrders = async (options = {}) => {
+    shutdownOrderReconciliationReads.push(options.symbol ?? "ACCOUNT")
+    return getOpenOrders(options)
+  }
 
   try {
     const runtime = await startHarvesterForTest({
@@ -838,8 +844,15 @@ test("proves shutdown safety independently for every enabled market in the compo
         infoRecords,
       }),
     })
+    shutdownOrderReconciliationReads.length = 0
     const stopResult = await runtime.stop()
     const processHistory = await operationalStateStore.readAll()
+    for (const symbol of ["BTCUSDT", "ETHUSDT"]) {
+      assert.ok(
+        shutdownOrderReconciliationReads.includes(symbol),
+        `Shutdown must independently fetch authoritative open-order state for enabled market ${symbol}.`,
+      )
+    }
     assertTwoMarketShutdownAcceptance({
       calls,
       infoRecords,
