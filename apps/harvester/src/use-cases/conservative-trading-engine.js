@@ -4532,16 +4532,7 @@ async function replaceTrailingBuy({ context, symbol, activeBuy, marketPrice, tri
   })
 }
 
-async function prepareTrailingBuyReplacement({ context, symbol, pairConfig, metadata, activeBuy, marketPrice } = {}) {
-  const refreshed = await refreshTrailingBuyMarketMetadata({
-    context,
-    symbol,
-    pairConfig,
-    metadata,
-  })
-  if (!refreshed.ok) {
-    return refreshed
-  }
+async function prepareTrailingBuyReplacement({ context, symbol, activeBuy, marketPrice } = {}) {
   const preflight = await preflightTrailingBuyReplacement({
     context,
     symbol,
