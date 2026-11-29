@@ -1461,7 +1461,10 @@ const mapRecoveryDustData = ({ dust }) => {
       field: `dust.${field}`,
     })
   }
-  return mapOptionalRecoveryDustEvidence({ dust, mapped })
+  return mapOptionalRecoveryDustEvidence({
+    dust,
+    mapped,
+  })
 }
 
 /** Map a completed recovery cycle with its profit threshold and exact retained-inventory evidence. */
