@@ -26,7 +26,6 @@ import { conservativeStrategyPolicy } from "../domain/strategies/conservative/st
 import { addDecimal, compareDecimal, multiplyDecimal, subtractDecimal } from "@coinzilla/utils"
 import { evaluateConservativeStrategy } from "../domain/strategies/conservative/strategy.js"
 import { updateTradingAccounting } from "./update-trading-accounting.js"
-import { MARKET_METADATA_REFRESH_ERROR_CODES } from "./market-metadata-refresh-error.js"
 
 const baseAsset = new Asset({
   id: "doge",
