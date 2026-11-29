@@ -9,9 +9,11 @@ function createDocument(clipboard?: Clipboard) {
     click: vi.fn(),
   } as unknown as HTMLAnchorElement;
   const createObjectURL = vi.fn((_blob: Blob) => 'blob:scenario-run');
+  const crypto = { randomUUID: vi.fn(() => 'browser-id') };
   const revokeObjectURL = vi.fn();
   const view = {
     navigator: { clipboard },
+    crypto,
     Blob,
     URL: { createObjectURL, revokeObjectURL },
   } as unknown as Window;
@@ -19,10 +21,18 @@ function createDocument(clipboard?: Clipboard) {
     defaultView: view,
     createElement: vi.fn(() => anchor),
   } as unknown as Document;
-  return { document, anchor, createObjectURL, revokeObjectURL, clipboard, getCreatedBlob: () => createObjectURL.mock.calls[0]?.[0] ?? null };
+  return { document, anchor, createObjectURL, revokeObjectURL, clipboard, crypto, getCreatedBlob: () => createObjectURL.mock.calls[0]?.[0] ?? null };
 }
 
 describe('browser actions infrastructure adapter', () => {
+  it('creates unique identifiers through the browser crypto adapter', () => {
+    const { document, crypto } = createDocument();
+    const actions = createBrowserActions(document);
+
+    expect(actions.createId()).toBe('browser-id');
+    expect(crypto.randomUUID).toHaveBeenCalledOnce();
+  });
+
   it('copies text through the browser clipboard port', async () => {
     const clipboard = { writeText: vi.fn().mockResolvedValue(undefined) } as unknown as Clipboard;
     const { document } = createDocument(clipboard);
