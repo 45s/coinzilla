@@ -45,6 +45,8 @@ function readTypeScriptSource({ filePath }) {
 const RUNTIME_GLOBALS = new Set([
   "window", "document", "navigator", "localStorage", "sessionStorage",
   "Window", "Document", "Storage", "Crypto", "crypto", "Clipboard", "HTMLElement",
+  "MessageEvent", "CloseEvent", "Event", "EventTarget", "AbortController", "Blob", "File", "FileReader",
+  "FormData", "Request", "Response", "Headers", "URL",
   "WebSocket", "EventSource", "XMLHttpRequest", "MutationObserver",
   "requestAnimationFrame", "cancelAnimationFrame", "fetch",
   "setTimeout", "clearTimeout", "setInterval", "clearInterval",
