@@ -47,16 +47,26 @@ const CG_CONSERVATIVE_SCENARIO_DETAILS = Object.freeze([
  * @returns {{strategyId: string, strategyName: string, scenarios: object[]}}
  */
 export function getCgConservativeScenarioRegistration() {
-  const scenarios = CG_CONSERVATIVE_SCENARIO_DETAILS.map((details) => ({
-    id: details.id,
-    name: details.title,
-    layer: "DOMAIN",
-    status: details.coverageStatus,
-    executionStatus: "BLOCKED",
-    executable: false,
-    readinessReasons: [EXECUTION_BLOCK_REASON],
-    details,
-  }))
+  const scenarios = CG_CONSERVATIVE_SCENARIO_DETAILS.map((details) => {
+    const {
+      inputSchema,
+      input,
+      ...domainDetails
+    } = details
+    const executable = inputSchema !== undefined && input !== undefined
+    return {
+      id: details.id,
+      name: details.title,
+      layer: executable ? "APPLICATION" : "DOMAIN",
+      status: details.coverageStatus,
+      executionStatus: executable ? "EXECUTABLE" : "BLOCKED",
+      executable,
+      ...(inputSchema === undefined ? {} : { inputSchema }),
+      ...(input === undefined ? {} : { input }),
+      readinessReasons: executable ? [] : [EXECUTION_BLOCK_REASON],
+      details: domainDetails,
+    }
+  })
   return deepFreeze({
     strategyId: "CG-conservative",
     strategyName: "Conservative",

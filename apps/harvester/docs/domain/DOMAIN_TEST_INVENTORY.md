@@ -61,14 +61,15 @@ Planned scenario behaviors include initial BUY fill → standing BUY and recover
 - Existing pre-cycle BUY orders remain under their canonical lifecycle; late fills must be reconciled and included in recovery SELL recalculation. The rule prohibits new/replacement BUY submissions; it does not authorize blind cancellation of an already-active BUY.
 - RED-first test commit: `293f7722098b2a8e9035a67112b467f815f139cc`. Implementation and exact-head workflow evidence are recorded in the linked PR once available.
 
-### 2026-11-29 — Phase 8 exchange-constrained recovery dust scenarios (PR #2021)
+### 2026-11-29 — Phase 8 exchange-constrained recovery dust application scenarios (PR #2017)
 
-- `test/scenarios/conservative/recovery/recovery-dust.scenario.test.js` adds nine named exact-decimal domain cases against the real `evaluateRecoveryCompletion` policy.
+- `test/scenarios/conservative/recovery/recovery-dust.scenario.test.js` runs nine named exact-decimal cases through the production `createPortfolioWorkflow.updateTradingAccounting` and `completeRecoveryCycle` application operations. Canonical BUY/SELL fills and actual commissions build the Portfolio and RecoveryLedger state; the production `recordRecoveryCycleCompleted` use case is exercised through a run-local simulated Operational State Store port.
 - `CON-RECOVERY-002` covers the incident-shaped 0.005 quantity-step residual retained above 0.01 keepQuantity, plus a positive fee-adjusted sub-step candidate.
 - `CON-RECOVERY-003` distinguishes reason-specific `MIN_QUANTITY` and `MIN_NOTIONAL` evidence.
 - `CON-RECOVERY-004` rejects sellable residuals, malformed zero-notional evidence, non-terminal SELLs, insufficient realized profit, and price-filter blocks as dust completion.
-- The three scenario definitions are registered in the Conservative scenario matrix and mirrored in the static Dashboard inspection catalogue. The Dashboard execution gate remains BLOCKED/non-executable.
-- Status is TEST-MAPPED; exact-head CI and merge evidence are tracked by PR #2021. No production trading behavior or exchange operations changed.
+- All three parent scenarios are registered as APPLICATION-layer entries in the Dashboard Scenario Runner. Their validated `caseId` inputs select the nine subcases; the isolated `CG-conservative` worker reuses production application operations and run-local simulation state.
+- Windows local API acceptance executes all nine subcases and verifies completed run status, trace/assertions, and run history. This is simulation evidence only: it does not prove production persistence, live broker behavior, or exchange acceptance. Separate file-backed integration tests continue to own durable-fact and restart-readback proof.
+- Coverage remains TEST-MAPPED, not VERIFIED. Dashboard execution readiness is separate from domain coverage status and does not promote these scenarios to production acceptance.
 
 ## Existing behavior-to-test inventory
 
@@ -428,14 +429,14 @@ Both named tests are included in `config.targetedTestFiles`. They passed Harvest
 
 The scenario-definition and reporting workstream is tracked in [#1797](https://github.com/45s/coinzilla/issues/1797), under parent audit [#1763](https://github.com/45s/coinzilla/issues/1763).
 
-- Definitions: `test/scenarios/conservative/` (18 stable `CON-*` scenarios across 16 categories).
+- Definitions: `test/scenarios/conservative/` (21 stable `CON-*` scenarios across 16 categories).
 - Shared tooling: `test/scenarios/shared/` (schema, loader, mapped-test runner, assertions and reporter).
 - Critical behavior ownership: `docs/critical-behaviors.json` (reused, not duplicated).
 - Runner: `pnpm --filter @coinzilla/harvester scenarios:conservative`.
 - Reports: `reports/conservative-scenarios/` (inventory, results and coverage JSON).
 - CI: the existing Harvester Targeted Tests workflow conditionally runs the scenario suite when related paths change and uploads the generated reports.
 
-The current inventory has 17 TEST-MAPPED and one PARTIAL scenario. CON-PERSIST-002 keeps runtime restoration explicitly unsupported while remaining test-mapped as a boundary; CON-PERSIST-003 covers fresh current-session trading after prior process history when recovery is disabled, plus the strict recovery-enabled gate. TEST-MAPPED and PARTIAL are not VERIFIED. Unmapped-test reporting is scoped to the named test set in the critical behavior registry, not every Harvester test file.
+The current inventory has 20 TEST-MAPPED and one PARTIAL scenario. Three recovery-dust scenarios (`CON-RECOVERY-002` through `CON-RECOVERY-004`) are also executable through the isolated Dashboard worker; the other eighteen remain inspection-only. Runner `EXECUTABLE` status is not a coverage status and does not promote TEST-MAPPED scenarios to VERIFIED. The Conservative worker uses production Portfolio accounting/completion operations with run-local simulated state; it does not access a broker, exchange credentials, or production persistence. CON-PERSIST-002 keeps runtime restoration explicitly unsupported while remaining test-mapped as a boundary; CON-PERSIST-003 covers fresh current-session trading after prior process history when recovery is disabled, plus the strict recovery-enabled gate. TEST-MAPPED and PARTIAL are not VERIFIED. Unmapped-test reporting is scoped to the named test set in the critical behavior registry, not every Harvester test file.
 
 ### Recovery Seller non-FILLED terminal SELL STOP regression
 

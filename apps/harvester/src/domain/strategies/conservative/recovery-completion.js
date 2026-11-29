@@ -1,5 +1,16 @@
 import { addDecimal, assertDecimalString, compareDecimal, subtractDecimal } from "@coinzilla/utils"
 
+function createEvaluatedDustValues({ inventoryDisposition }) {
+  return {
+    ...(inventoryDisposition.evaluatedPrice === undefined
+      ? {}
+      : { evaluatedPrice: inventoryDisposition.evaluatedPrice }),
+    ...(inventoryDisposition.evaluatedNotional === undefined
+      ? {}
+      : { evaluatedNotional: inventoryDisposition.evaluatedNotional }),
+  }
+}
+
 function validateDustDispositionEvidence({ inventoryDisposition, activeQuantity, keepQuantity }) {
   if (inventoryDisposition === undefined) {
     return undefined
@@ -19,7 +30,7 @@ right: expectedQuantity }) !== 0) {
     return undefined
   }
 
-  const positiveFields = ["minimumQuantity", "minimumNotional", "quantityStepSize"]
+  const positiveFields = ["minimumQuantity", "minimumNotional", "quantityStepSize", "evaluatedPrice"]
   const nonNegativeFields = ["evaluatedQuantity", "evaluatedNotional"]
   for (const field of [...positiveFields, ...nonNegativeFields]) {
     const value = inventoryDisposition[field]
@@ -58,6 +69,7 @@ right: "0" }) < 0 ||
     reason,
     minimumQuantity: inventoryDisposition.minimumQuantity,
     evaluatedQuantity: inventoryDisposition.evaluatedQuantity,
+    ...createEvaluatedDustValues({ inventoryDisposition }),
   })
 }
 
@@ -87,7 +99,7 @@ right: "0" }) <= 0 ||
     minimumQuantity: inventoryDisposition.minimumQuantity,
     minimumNotional: inventoryDisposition.minimumNotional,
     evaluatedQuantity: inventoryDisposition.evaluatedQuantity,
-    evaluatedNotional: inventoryDisposition.evaluatedNotional,
+    ...createEvaluatedDustValues({ inventoryDisposition }),
   })
 }
 
@@ -113,6 +125,7 @@ function normalizeQuantityIncrementDust({ inventoryDisposition, quantity, reason
     reason,
     quantityStepSize: inventoryDisposition.quantityStepSize,
     evaluatedQuantity: inventoryDisposition.evaluatedQuantity,
+    ...createEvaluatedDustValues({ inventoryDisposition }),
   })
 }
 
@@ -154,6 +167,8 @@ function normalizeDustDisposition({ inventoryDisposition, activeQuantity, keepQu
  * @param {object} [input.inventoryDisposition] Fresh strategy evidence for exchange-constrained dust.
  * @param {string} [input.inventoryDisposition.quantity] Exact active quantity above keepQuantity.
  * @param {"MIN_QUANTITY"|"MIN_NOTIONAL"|"QUANTITY_INCREMENT"} [input.inventoryDisposition.reason] Limiting exchange filter.
+ * @param {string} [input.inventoryDisposition.evaluatedPrice] Decision-time price used to evaluate the residual.
+ * @param {string} [input.inventoryDisposition.evaluatedNotional] Decision-time notional used to evaluate the residual.
  */
 function validateRecoveryCompletionInput({
   sellOrderFullyFilled,

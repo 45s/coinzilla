@@ -52,8 +52,14 @@ function createRecoveryCycleIdentity({ market, sellOrder, recoveryLedger, positi
   const canonicalInventoryDisposition = inventoryDisposition === null
     ? null
     : Object.fromEntries(Object.entries(inventoryDisposition).sort((...entries) => {
-      const [left, right] = entries
-      return left.localeCompare(right)
+      const [[leftKey], [rightKey]] = entries
+      if (leftKey < rightKey) {
+        return -1
+      }
+      if (leftKey > rightKey) {
+        return 1
+      }
+      return 0
     }))
   const cycleIdentity = JSON.stringify([
     market.id,
@@ -71,9 +77,11 @@ function createRecoveryCycleIdentity({ market, sellOrder, recoveryLedger, positi
     canonicalInventoryDisposition,
   ])
   const cycleId = createHash("sha256").update(cycleIdentity).digest("hex")
-  return { appliedFillIds, 
-    inventoryDisposition, 
-    cycleId }
+  return {
+    appliedFillIds,
+    inventoryDisposition: canonicalInventoryDisposition,
+    cycleId,
+  }
 }
 
 /** Persist an eligible recovery-cycle boundary before Portfolio/RecoveryLedger reset is committed. */

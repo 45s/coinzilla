@@ -103,7 +103,7 @@ test("records a deterministic completed-cycle fact with its fill boundary and ex
     inventoryDisposition: null,
   })
 
-  assert.equal(result.ok, true, result.errors?.map(({ message }) => message).join("; "))
+  assert.equal(result.ok, true, result.errors?.map(({ message }) => message).join("; ") || "The production Portfolio workflow must complete and durably record the profitable recovery cycle with validated dust.")
   assert.equal(result.data.durable, true)
   assert.match(result.data.record.data.cycleId, /^[0-9a-f]{64}$/)
   assert.equal(result.data.record.factId, `recovery-cycle-completed:${  market.id  }:${  result.data.record.data.cycleId}`)
@@ -172,4 +172,136 @@ test("does not reset Portfolio or RecoveryLedger when the completed-cycle fact i
   assert.match(result.errors[0].message, /cycle fact fsync failed/, "The durable write failure must remain visible to the caller.")
   assert.equal(workflow.getPortfolio(), initialPortfolio, "The Portfolio must remain unchanged when the completed-cycle fact is not durable.")
   assert.equal(workflow.getRecoveryLedger({ marketId: market.id }), initialLedger, "The RecoveryLedger must remain unchanged when the completed-cycle fact is not durable.")
+})
+
+
+function createDustAccountingState({ dustBuyFill, dustSellFill }) {
+  const { portfolio: portfolioAfterBuy } = new Portfolio().applyFill({
+    fill: dustBuyFill,
+    strategyId: StrategyId.COIN_GRABBER,
+  })
+  const { portfolio } = portfolioAfterBuy.applyFill({
+    fill: dustSellFill,
+    strategyId: StrategyId.COIN_GRABBER,
+  })
+  const { ledger: ledgerAfterBuy } = RecoveryLedger.empty({ market }).applyFill({
+    fill: dustBuyFill,
+    strategyId: StrategyId.COIN_GRABBER,
+  })
+  const { ledger: recoveryLedger } = ledgerAfterBuy.applyFill({
+    fill: dustSellFill,
+    strategyId: StrategyId.COIN_GRABBER,
+  })
+  return {
+    portfolio,
+    recoveryLedger,
+  }
+}
+
+function createDustCompletionFills() {
+  return {
+    dustBuyFill: makeFill({
+      tradeId: "cycle-dust-buy",
+      side: "BUY",
+      price: "100",
+      quantity: "2.005",
+      quoteQuantity: "200.5",
+    }),
+    dustSellFill: makeFill({
+      tradeId: "cycle-dust-sell",
+      side: "SELL",
+      price: "210",
+      quantity: "1",
+      quoteQuantity: "210",
+    }),
+  }
+}
+
+async function createDustCompletionWorkflowFixture({ t }) {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "harvester-recovery-cycle-dust-workflow-"))
+  t.after(() => rm(directory, { recursive: true,
+force: true }))
+  const operationalStateStore = createFileOperationalStateStore({
+    directory,
+    runtimeSessionId: "recovery-cycle-dust-workflow-test",
+    now: () => new Date("2026-11-28T00:00:00.000Z"),
+  })
+  await operationalStateStore.initialize()
+
+  const { dustBuyFill, dustSellFill } = createDustCompletionFills()
+  const { portfolio: dustPortfolio, recoveryLedger: dustRecoveryLedger } = createDustAccountingState({
+    dustBuyFill,
+    dustSellFill,
+  })
+  const inventoryDisposition = {
+    status: "EXCHANGE_CONSTRAINED_DUST",
+    quantity: "0.005",
+    reason: "QUANTITY_INCREMENT",
+    quantityStepSize: "0.01",
+    evaluatedQuantity: "0",
+    evaluatedPrice: "1.089",
+    evaluatedNotional: "0.005445",
+  }
+  const workflow = createPortfolioWorkflow({
+    evaluateStrategy: () => ({ actions: [] }),
+    logger: {},
+    initialPortfolio: dustPortfolio,
+    initialRecoveryLedgers: new Map([[market.id, dustRecoveryLedger]]),
+    onOperationalStateRecoveryCycleCompleted: ({ recoveryLedger, position, sellOrder: terminalSellOrder, completion, minProfit }) =>
+      recordRecoveryCycleCompleted({
+        operationalStateStore,
+        recoveryLedger,
+        position,
+        sellOrder: terminalSellOrder,
+        completion,
+        minProfit,
+      }),
+  })
+
+  return {
+    directory,
+    dustBuyFill,
+    dustSellFill,
+    inventoryDisposition,
+    operationalStateStore,
+    workflow,
+  }
+}
+
+async function readCompletedRecoveryCycleAfterRestart({ directory }) {
+  const restartedStore = createFileOperationalStateStore({
+    directory,
+    runtimeSessionId: "recovery-cycle-dust-workflow-test",
+    now: () => new Date("2026-11-28T00:00:01.000Z"),
+  })
+  const verification = await restartedStore.verify()
+  assert.equal(verification.ok, true, verification.errors?.map(({ message }) => message).join("; ") || "The reopened Operational State Store must verify its durable ledger before readback.")
+  const readback = await restartedStore.readAll()
+  assert.equal(readback.ok, true, readback.errors?.map(({ message }) => message).join("; ") || "The completed recovery fact must be readable after reopening the file-backed store.")
+  return readback.data.records.find(({ factType }) => factType === "RECOVERY_CYCLE_COMPLETED")
+}
+
+test("completes and durably restores a recovery cycle with exchange-constrained dust through the Portfolio workflow", async (t) => {
+  const fixture = await createDustCompletionWorkflowFixture({ t })
+  const result = await fixture.workflow.completeRecoveryCycle({
+    marketId: market.id,
+    keepQuantity: "1",
+    minProfit: "5",
+    sellOrder,
+    inventoryDisposition: fixture.inventoryDisposition,
+  })
+
+  assert.equal(result.ok, true, result.errors?.map(({ message }) => message).join("; ") || "The Portfolio workflow must complete and durably persist valid exchange-constrained dust.")
+  assert.equal(result.data.eligible, true, "The validated exchange-constrained dust must make the otherwise profitable recovery cycle eligible for completion.")
+  assert.equal(result.data.freeQuantity, "1.005", "The completed cycle must retain the configured 1.00 quantity plus the exact 0.005 dust bonus.")
+  const retainedPosition = fixture.workflow.getPortfolio().getPosition({ marketId: market.id })
+  assert.equal(retainedPosition.baseQuantity.amount, "0", "A completed cycle must move all retained inventory out of active strategy quantity.")
+  assert.equal(retainedPosition.freeBaseQuantity.amount, "1.005", "Portfolio free inventory must preserve keepQuantity plus exchange-constrained dust.")
+  assert.equal(fixture.workflow.getRecoveryLedger({ marketId: market.id }).buyCost, "0", "The RecoveryLedger cost basis must reset only after durable completion succeeds.")
+
+  const completedFact = await readCompletedRecoveryCycleAfterRestart({ directory: fixture.directory })
+  assert.ok(completedFact, "The reopened Operational State Store must contain the completed recovery-cycle fact.")
+  assert.deepEqual(completedFact.data.inventoryDisposition, fixture.inventoryDisposition, "Restart readback must preserve every exact decision-time dust field.")
+  assert.deepEqual(completedFact.data.appliedFillIds, [fixture.dustBuyFill.id, fixture.dustSellFill.id], "The durable completion fact must bind the exact BUY and SELL fills already applied to accounting.")
+  assert.equal(completedFact.data.sellOrderBrokerOrderId, sellOrder.brokerOrderId, "The durable completion fact must retain the terminal SELL broker identity.")
 })
