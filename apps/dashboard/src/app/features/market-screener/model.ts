@@ -118,8 +118,7 @@ export function upsertScreenerPreset(input: {
 export function applyScreenerPreset(input: {
   readonly preset: ScreenerPreset;
 }): ScreenerFilters {
-  const { name: _name, ...filters } = input.preset;
-  return filters;
+  return input.preset;
 }
 
 export interface FilterableMarketRow {
