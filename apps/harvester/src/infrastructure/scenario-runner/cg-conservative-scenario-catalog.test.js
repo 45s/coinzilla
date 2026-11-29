@@ -57,7 +57,7 @@ test("publishes every existing Conservative domain scenario under the CG-conserv
     if (executable) {
       assert.ok(publicScenario.inputSchema,
         "The filter lifecycle scenario must publish the exact input schema used by the Runner.")
-      assert.deepEqual(publicScenario.defaultInput, {},
+      assert.deepEqual(publicScenario.input, {},
         "The filter lifecycle scenario must provide deterministic defaults for its fixed simulation fixture.")
       assert.deepEqual(publicScenario.readinessReasons, [],
         "A registered executable scenario must not retain stale inspection-only readiness reasons.")
