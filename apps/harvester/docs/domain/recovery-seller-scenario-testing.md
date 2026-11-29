@@ -2133,7 +2133,7 @@ The mapping is intentionally many-to-many where one behavior needs both a domain
 | B.16 | `RS-002-017` |
 | B.17 | `RS-002-018` |
 | B.18 | `RS-002-019` |
-| B.19 | `RS-002-023` |
+| B.19 | `RS-002-022` |
 | C.01 | `RS-006-001` |
 | C.02 | `RS-006-005` |
 | C.03 | `RS-001-005`, `RS-001-013` |
