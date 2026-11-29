@@ -14,7 +14,7 @@ import {
   type BotsRuntimeStatus,
 } from './view-model';
 import { parseBotsWebSocketMessage } from './realtime';
-import { prepareOperatorCommand } from '../operator/application/prepare-operator-command';
+import { createOperatorCommandRequest, prepareOperatorCommand } from '../operator/application/prepare-operator-command';
 
 interface PendingCommand {
   readonly command: OperatorCommand['command'];
@@ -193,11 +193,11 @@ export class BotsComponent implements OnInit, OnDestroy {
     this.commandRunning.set(true);
     this.errorMessage.set(null);
     this.successMessage.set(null);
-    const request: OperatorCommand = {
+    const request = createOperatorCommandRequest({
       command: pending.command,
+      symbol: pending.symbol,
       requestId: `dashboard-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
-      ...(pending.symbol ? { symbol: pending.symbol } : {}),
-    };
+    });
     try {
       await firstValueFrom(this.api.execute(request));
       this.pendingCommand.set(null);
