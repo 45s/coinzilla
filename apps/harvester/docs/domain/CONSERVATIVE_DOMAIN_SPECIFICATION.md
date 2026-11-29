@@ -275,7 +275,7 @@ flowchart TD
 
 ### Exchange-filter refresh after a definite broker rejection
 
-Bootstrap fetches and validates the exchange filters for each enabled symbol and keeps the validated snapshot in the process-local metadata cache for the lifetime of that process. Recovery SELL evaluation, dust/completion evaluation, and trailing-BUY replacement reuse this snapshot. Elapsed time does not expire it, and there is no periodic filter polling.
+Bootstrap fetches exchange metadata once for every configured symbol, validates order-readiness constraints for enabled markets, and keeps the resulting per-symbol snapshot in the process-local metadata cache for the lifetime of that process. Disabled markets retain canonical asset metadata but are not order-readiness validated. Recovery SELL evaluation, dust/completion evaluation, and trailing-BUY replacement reuse this snapshot. Elapsed time does not expire it, and there is no periodic filter polling.
 
 The only runtime refresh trigger is a definite broker response normalized as `DEFINITE_EXCHANGE_FILTER_REJECTED`. Harvester requests filters once for the rejected symbol, validates the response against the active market identity, and replaces that symbol's cached snapshot. A later eligible strategy evaluation may then create a new order using the updated constraints. The rejected order itself is removed as a definite rejection and is never retried blindly.
 
