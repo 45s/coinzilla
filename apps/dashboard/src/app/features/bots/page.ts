@@ -12,7 +12,8 @@ import {
 } from './view-model';
 import { applyBotsWebSocketMessage, parseBotsWebSocketMessage } from './realtime';
 import { describeOperatorRequestError } from '../operator/application/describe-error';
-import { createOperatorCommandRequest, prepareOperatorCommand } from '../operator/application/prepare-operator-command';
+import { prepareOperatorCommand } from '../operator/application/prepare-operator-command';
+import { submitOperatorCommand } from '../operator/application/submit-operator-command';
 
 interface PendingCommand {
   readonly command: OperatorCommand['command'];
@@ -183,13 +184,17 @@ export class BotsComponent implements OnInit, OnDestroy {
     this.commandRunning.set(true);
     this.errorMessage.set(null);
     this.successMessage.set(null);
-    const request = createOperatorCommandRequest({
-      command: pending.command,
-      symbol: pending.symbol,
-      requestId: `dashboard-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
-    });
     try {
-      await this.api.executeCommand(request);
+      const result = await submitOperatorCommand({
+        gateway: this.api,
+        command: pending.command,
+        selectedSymbol: pending.symbol,
+        markets: this.markets(),
+      });
+      if (!result.ok) {
+        this.errorMessage.set(result.message);
+        return;
+      }
       this.pendingCommand.set(null);
       if (this.lastRevision === revisionBeforeCommand) {
         this.snapshotFreshness.set('stale');
