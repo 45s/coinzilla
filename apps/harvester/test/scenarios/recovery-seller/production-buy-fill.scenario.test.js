@@ -212,9 +212,13 @@ async function createProductionBuyFill({ persistenceFailure = false } = {}) {
   }
 }
 
-async function runProductionBuyFill() {
+async function runProductionBuyFill({ input }) {
   const fixture = await createProductionBuyFill()
   try {
+    assert.equal(input.market, fixture.market.symbol, "The scenario input must select the production fixture market.")
+    assert.equal(input.grossBase, fixture.fill.quantity.amount, "The scenario gross quantity must match the canonical Fill.")
+    assert.equal(input.baseCommission, fixture.fill.commissions[0].amount.amount, "The scenario commission must match the canonical Fill.")
+    assert.equal(input.actualQuoteCost, fixture.fill.quoteQuantity.amount, "The scenario quote cost must match actual executed quote quantity.")
     const result = await fixture.context.recoverySellerWorkflow.applyBuyFill({
       fill: fixture.fill,
     })
@@ -232,7 +236,12 @@ async function runProductionBuyFill() {
     const intents = records.filter(({ factType }) => factType === "ORDER_SUBMISSION_INTENT")
     const acknowledgements = records.filter(({ factType }) => factType === "ORDER_SUBMISSION_OUTCOME")
     const fills = records.filter(({ factType }) => factType === "EXECUTION_FILL_APPLIED")
+    const [intentFact] = intents
     const [fillFact] = fills
+    assert.equal(fillFact.data.quoteQuantity, input.actualQuoteCost, "The durable Fill fact must retain actual executed quote quantity.")
+    assert.equal(intentFact.data.strategyId, input.strategyId, "The durable submission intent must retain RS strategy ownership.")
+    assert.equal(intentFact.data.positionId, input.positionId, "The durable submission intent must retain RS Position ownership.")
+    assert.equal(intentFact.data.cycleId, input.cycleId, "The durable submission intent must retain RS cycle ownership.")
     return {
       durableIntentCount: intents.length,
       durableAcknowledgementCount: acknowledgements.length,
@@ -244,9 +253,9 @@ async function runProductionBuyFill() {
       spentQuote: position.spent.amount,
       commissionAmount: fillFact.data.commissions[0].amount,
       commissionAsset: fillFact.data.commissions[0].assetCode,
-      strategyId: fixture.ownership.strategyId,
-      positionId: fixture.ownership.positionId,
-      cycleId: fixture.ownership.cycleId,
+      strategyId: intentFact.data.strategyId,
+      positionId: intentFact.data.positionId,
+      cycleId: intentFact.data.cycleId,
     }
   } finally {
     await rm(fixture.directory, { recursive: true, force: true })
@@ -260,7 +269,10 @@ async function runProductionBuyFillFailure() {
     const result = await fixture.context.recoverySellerWorkflow.applyBuyFill({
       fill: fixture.fill,
     })
+    assert.equal(result.ok, false, result.errors?.[0]?.message ?? "A failed durable Fill append must fail the accounting workflow.")
+    assert.match(result.errors?.[0]?.message ?? "", /scenario execution-fill durable append failed/, "The durable append failure must remain observable.")
     const readback = await fixture.store.readAll()
+    assert.equal(readback.ok, true, readback.errors?.[0]?.message ?? "The failure scenario must read back durable facts.")
     const fills = readback.data.records.filter(({ factType }) => factType === "EXECUTION_FILL_APPLIED")
     return {
       durableFillCount: fills.length,
