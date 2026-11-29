@@ -1,0 +1,80 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  DASHBOARD_NAVIGATION_ITEMS,
+  DASHBOARD_THEMES,
+  getDashboardActiveLabel,
+  getDashboardHistoryResource,
+  getDashboardSecondaryNavigationItems,
+  getDashboardSectionNavigationItems,
+  isDashboardPrimaryTabActive,
+  isDashboardTheme,
+  selectDashboardSection,
+} from './app-model';
+
+describe('Dashboard navigation policies', () => {
+  it('provides the expected section navigation and context-specific secondary tabs', () => {
+    expect(DASHBOARD_NAVIGATION_ITEMS.map((item) => item.page)).toEqual([
+      'overview',
+      'bots',
+      'markets',
+      'github-prs',
+      'scenario-runner',
+    ]);
+    expect(getDashboardSectionNavigationItems('brokers').map((item) => item.label)).toEqual([
+      'Markets',
+      'Orders',
+      'History',
+    ]);
+    expect(getDashboardSectionNavigationItems('bots').find((item) => item.label === 'Positions')).toMatchObject({
+      page: null,
+      enabled: false,
+    });
+    expect(getDashboardSecondaryNavigationItems({
+      section: 'brokers',
+      page: 'orders',
+    }).map((item) => item.page)).toEqual(['orders', 'open-orders', 'exchanges']);
+    expect(getDashboardSecondaryNavigationItems({
+      section: 'brokers',
+      page: 'fills',
+    }).map((item) => item.page)).toEqual(['fills', 'commissions']);
+    expect(getDashboardSecondaryNavigationItems({
+      section: 'bots',
+      page: 'bots',
+    })).toEqual([]);
+  });
+
+  it('resolves active labels and trading-history resource routing', () => {
+    expect(getDashboardActiveLabel({ section: 'brokers', page: 'commissions' })).toBe('Commissions');
+    expect(getDashboardActiveLabel({ section: 'bots', page: 'operator' })).toBe('Operators');
+    expect(getDashboardActiveLabel({ section: 'overview', page: 'overview' })).toBe('Overview');
+    expect(getDashboardHistoryResource('scenario-runner')).toBe('orders');
+    expect(getDashboardHistoryResource('fills')).toBe('fills');
+    expect(getDashboardHistoryResource('commissions')).toBe('commissions');
+  });
+
+  it('maps selected sections to their landing page and preserves grouped tab activation', () => {
+    expect(selectDashboardSection('brokers')).toEqual({ section: 'brokers', page: 'markets' });
+    expect(selectDashboardSection('scenario-runner')).toEqual({
+      section: 'scenario-runner',
+      page: 'scenario-runner',
+    });
+    const ordersTab = getDashboardSectionNavigationItems('brokers')
+      .find((item) => item.label === 'Orders');
+    expect(ordersTab).toBeDefined();
+    expect(isDashboardPrimaryTabActive({
+      section: 'brokers',
+      page: 'open-orders',
+      item: ordersTab!,
+    })).toBe(true);
+  });
+});
+
+describe('Dashboard theme policy', () => {
+  it('validates only declared theme values', () => {
+    expect(DASHBOARD_THEMES).toHaveLength(9);
+    expect(isDashboardTheme('staradmin')).toBe(true);
+    expect(isDashboardTheme('system')).toBe(true);
+    expect(isDashboardTheme('unknown')).toBe(false);
+  });
+});
