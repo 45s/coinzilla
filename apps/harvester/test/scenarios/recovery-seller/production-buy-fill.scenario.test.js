@@ -96,7 +96,12 @@ async function createProductionBuyFill({ persistenceFailure = false } = {}) {
   const startup = await createHarvesterStartupContext({
     options: {
       loadConfig: async () => createRsOnlyStartupConfig(),
-      env: binanceEnv,
+      env: {
+        ...binanceEnv,
+        BINANCE_PROVIDER_INSTANCE_ID: persistenceFailure
+          ? "rs-scenario-append-failure"
+          : "rs-scenario-success",
+      },
       operationalStateStore: store,
       executionSymbols: ["LINEAUSDT"],
       executionRoutes: [{
