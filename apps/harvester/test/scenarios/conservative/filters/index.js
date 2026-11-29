@@ -79,7 +79,12 @@ export const scenarios = [
       },
       {
         path: "src/domain/strategies/conservative/recovery-completion.dust.test.js",
-        name: "validates quantity-step dust using the rounded-down candidate quantity",
+        name: "preserves decision-time price and notional when normalizing quantity-step dust",
+        kind: "normal",
+      },
+      {
+        path: "src/domain/strategies/conservative/recovery-completion.dust.test.js",
+        name: "accepts a positive fee-adjusted quantity below one exchange step",
         kind: "normal",
       },
     ],
