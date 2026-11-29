@@ -198,6 +198,25 @@ function createDustAccountingState({ dustBuyFill, dustSellFill }) {
   }
 }
 
+function createDustCompletionFills() {
+  return {
+    dustBuyFill: makeFill({
+      tradeId: "cycle-dust-buy",
+      side: "BUY",
+      price: "100",
+      quantity: "2.005",
+      quoteQuantity: "200.5",
+    }),
+    dustSellFill: makeFill({
+      tradeId: "cycle-dust-sell",
+      side: "SELL",
+      price: "210",
+      quantity: "1",
+      quoteQuantity: "210",
+    }),
+  }
+}
+
 async function createDustCompletionWorkflowFixture({ t }) {
   const directory = await mkdtemp(path.join(os.tmpdir(), "harvester-recovery-cycle-dust-workflow-"))
   t.after(() => rm(directory, { recursive: true,
@@ -209,20 +228,7 @@ force: true }))
   })
   await operationalStateStore.initialize()
 
-  const dustBuyFill = makeFill({
-    tradeId: "cycle-dust-buy",
-    side: "BUY",
-    price: "100",
-    quantity: "2.005",
-    quoteQuantity: "200.5",
-  })
-  const dustSellFill = makeFill({
-    tradeId: "cycle-dust-sell",
-    side: "SELL",
-    price: "210",
-    quantity: "1",
-    quoteQuantity: "210",
-  })
+  const { dustBuyFill, dustSellFill } = createDustCompletionFills()
   const { portfolio: dustPortfolio, recoveryLedger: dustRecoveryLedger } = createDustAccountingState({
     dustBuyFill,
     dustSellFill,
