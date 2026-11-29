@@ -21,6 +21,7 @@ import { createShutdownRecoveryWorkflow } from "./create-shutdown-recovery-workf
 import { createConservativeShutdownSafety } from "./create-conservative-shutdown-safety.js"
 import { createLatestTransitionEvaluator } from "./create-latest-transition-evaluator.js"
 import { createMarketMetadataCache } from "./create-market-metadata-cache.js"
+import { classifySubmissionFailure, refreshFiltersAfterDefiniteBrokerRejection } from "./submission-failure-handling.js"
 import { createFreshMarketPriceWaiter, createMarketPriceTransitionHandler } from "./create-market-price-transition-handler.js"
 import { validateConservativeTradingEngineOptions } from "./validate-conservative-trading-engine-options.js"
 import { failureResult, recoveryFailureError, withFailure } from "./recovery-failure.js"
@@ -1737,18 +1738,6 @@ function createSubmissionLifecycleCallbacks({
   }
 }
 
-function classifySubmissionFailure({ order, error }) {
-  const definitePostOnlyRejection = order.type === "LIMIT_MAKER" &&
-    error?.code === "POST_ONLY_WOULD_TAKE"
-  const definiteFilterRejection = error?.code === "DEFINITE_EXCHANGE_FILTER_REJECTED" &&
-    error?.outcomeUnknown !== true
-  return {
-    definitePostOnlyRejection,
-    definiteFilterRejection,
-    definiteRejection: definitePostOnlyRejection || definiteFilterRejection,
-  }
-}
-
 function publishSubmissionFailure({ eventPublisher, order, outcome, error }) {
   publishLifecycleEvent({
     eventPublisher,
@@ -1812,29 +1801,6 @@ async function handleUnknownSubmissionFailure({
     reason: `ORDER_SUBMISSION_${outcome}`,
     error: submissionError,
   })
-}
-
-async function refreshFiltersAfterDefiniteBrokerRejection({
-  order,
-  pairs,
-  getCurrentMarketMetadata,
-  refreshMarketMetadata,
-  pause,
-} = {}) {
-  const { symbol } = order.market
-  const refreshed = await refreshMarketMetadata({
-    symbol,
-    pairConfig: pairs[symbol],
-    metadata: getCurrentMarketMetadata({ symbol }),
-    force: true,
-  })
-  if (!refreshed.ok) {
-    await pause({
-      symbol,
-      reason: "EXCHANGE_FILTER_REFRESH_AFTER_REJECTION_FAILED",
-      error: refreshed.errors?.[0],
-    })
-  }
 }
 
 function createSubmissionFailureCallbacks({
