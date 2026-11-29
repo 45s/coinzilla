@@ -1,7 +1,9 @@
 import type {
   CommissionRecord,
+  FillDetail,
   FillRecord,
   OrderRecord,
+  TradingHistoryDetail,
   TradingHistoryPage,
   TradingHistoryRecord,
   TradingHistoryResource,
@@ -20,6 +22,8 @@ export interface TradingHistoryRecordGateway {
   listOrders(query: TradingHistoryRecordQuery): Promise<TradingHistoryPage<OrderRecord>>;
   listFills(query: TradingHistoryRecordQuery): Promise<TradingHistoryPage<FillRecord>>;
   listCommissions(query: TradingHistoryRecordQuery): Promise<TradingHistoryPage<CommissionRecord>>;
+  getOrder(id: string): Promise<OrderRecord>;
+  getFill(id: string): Promise<FillDetail>;
 }
 
 export interface TradingHistoryRecordLoaderOptions {
@@ -107,4 +111,18 @@ export function createTradingHistoryRecordLoader(
   }
 
   return { load };
+}
+
+export async function loadTradingHistoryRecordDetail(input: {
+  readonly gateway: TradingHistoryRecordGateway;
+  readonly resource: TradingHistoryResource;
+  readonly record: TradingHistoryRecord;
+}): Promise<TradingHistoryDetail> {
+  if (input.resource === 'orders') {
+    return input.gateway.getOrder(String(input.record.id));
+  }
+  if (input.resource === 'fills') {
+    return input.gateway.getFill(String(input.record.id));
+  }
+  return input.record as CommissionRecord;
 }
