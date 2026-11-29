@@ -150,6 +150,7 @@ test("accepts completed recovery facts with no dust and each supported dust evid
       quantityStepSize: "0.1",
       evaluatedQuantity: "0",
       evaluatedPrice: "1.089",
+      evaluatedNotional: "0.005445",
     },
   ]
 
