@@ -1,11 +1,12 @@
 import { DOCUMENT, DatePipe } from '@angular/common';
-import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 
 import { createBrowserActions } from '../../platform/browser-actions';
 import { getBrowserStorage } from '../../platform/browser-storage';
 import { createIntervalTimer, type IntervalTimer } from '../../platform/interval-timer';
 
+import { describeGitHubPullRequestError } from './application/describe-error';
+import { refreshGitHubPullRequestsDashboard } from './application/refresh-dashboard';
 import { GitHubPullRequestsApi } from './api';
 import { formatRelativeCommitTime, type GitHubPullRequest } from './model';
 import {
@@ -81,14 +82,13 @@ export class GitHubPullRequestsComponent implements OnInit, OnDestroy {
     this.loading.set(!this.hasSnapshot());
     this.errorMessage.set(null);
     try {
-      const snapshot = await this.api.loadOpenPullRequests();
-      try {
-        const merged = await this.api.loadMergedPullRequests();
-        this.mergedPullRequests.set(merged.pullRequests.slice(0, 5));
-        this.mergedError.set(null);
-      } catch (mergedError) {
-        this.mergedError.set(mergedError instanceof Error ? mergedError.message : 'Merged PR history unavailable.');
+      const result = await refreshGitHubPullRequestsDashboard({ gateway: this.api });
+      const snapshot = result.openSnapshot;
+      if (result.mergedPullRequests !== null) {
+        this.mergedPullRequests.set(result.mergedPullRequests);
       }
+      this.mergedError.set(result.mergedError);
+
       if (snapshot.rateLimitReset && this.hasSnapshot()) {
         this.rateLimitReset.set(snapshot.rateLimitReset);
         this.stale.set(true);
@@ -101,7 +101,11 @@ export class GitHubPullRequestsComponent implements OnInit, OnDestroy {
       }
     } catch (error) {
       this.stale.set(this.hasSnapshot());
-      this.errorMessage.set(this.describeError(error));
+      const description = describeGitHubPullRequestError(error);
+      if (description.rateLimitReset !== null) {
+        this.rateLimitReset.set(description.rateLimitReset);
+      }
+      this.errorMessage.set(description.message);
     } finally {
       this.loading.set(false);
       this.refreshing.set(false);
@@ -184,22 +188,4 @@ export class GitHubPullRequestsComponent implements OnInit, OnDestroy {
     return true;
   }
 
-  private describeError(error: unknown): string {
-    if (error instanceof HttpErrorResponse) {
-      const retryAfter = error.headers.get('Retry-After');
-      const isRateLimited = error.status === 429 || retryAfter !== null
-        || (error.status === 403 && error.headers.get('X-RateLimit-Remaining') === '0');
-      if (isRateLimited) {
-        const reset = error.headers.get('X-RateLimit-Reset');
-        if (reset && /^\d+$/.test(reset)) {
-          const timestamp = Number(reset) * 1000;
-          if (Number.isFinite(new Date(timestamp).getTime())) {
-            this.rateLimitReset.set(new Date(timestamp).toISOString());
-          }
-        }
-        return 'GitHub rate limit reached. Wait for the reset time before refreshing.';
-      }
-    }
-    return error instanceof Error ? error.message : 'GitHub data could not be loaded.';
-  }
 }
