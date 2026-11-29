@@ -149,9 +149,18 @@ export const scenarios = [
       },
     },
     inputEvents: [
-      { type: "RECOVERY_SELL_FILLED_AND_RECONCILED", sequence: 1 },
-      { type: "CLASSIFY_EXACT_RESIDUAL_AS_QUANTITY_INCREMENT_DUST", sequence: 2 },
-      { type: "EVALUATE_RECOVERY_COMPLETION", sequence: 3 },
+      {
+        type: "RECOVERY_SELL_FILLED_AND_RECONCILED",
+        sequence: 1,
+      },
+      {
+        type: "CLASSIFY_EXACT_RESIDUAL_AS_QUANTITY_INCREMENT_DUST",
+        sequence: 2,
+      },
+      {
+        type: "EVALUATE_RECOVERY_COMPLETION",
+        sequence: 3,
+      },
     ],
     expectedState: {
       completion: "eligible exactly once after the FILLED and profit gates pass",
@@ -224,8 +233,14 @@ export const scenarios = [
       },
     },
     inputEvents: [
-      { type: "EVALUATE_MIN_QUANTITY_RESIDUAL", sequence: 1 },
-      { type: "EVALUATE_MIN_NOTIONAL_RESIDUAL", sequence: 2 },
+      {
+        type: "EVALUATE_MIN_QUANTITY_RESIDUAL",
+        sequence: 1,
+      },
+      {
+        type: "EVALUATE_MIN_NOTIONAL_RESIDUAL",
+        sequence: 2,
+      },
     ],
     expectedState: {
       minQuantity: "eligible only when evaluatedQuantity is below the positive minimumQuantity",
@@ -283,11 +298,26 @@ export const scenarios = [
       residualQuantity: "0.04",
     },
     inputEvents: [
-      { type: "EVALUATE_WITHOUT_DUST_EVIDENCE", sequence: 1 },
-      { type: "EVALUATE_WITH_INVALID_MIN_NOTIONAL_EVIDENCE", sequence: 2 },
-      { type: "EVALUATE_WITH_NON_TERMINAL_SELL", sequence: 3 },
-      { type: "EVALUATE_BELOW_MINIMUM_PROFIT", sequence: 4 },
-      { type: "EVALUATE_WITH_PRICE_FILTER_BLOCK", sequence: 5 },
+      {
+        type: "EVALUATE_WITHOUT_DUST_EVIDENCE",
+        sequence: 1,
+      },
+      {
+        type: "EVALUATE_WITH_INVALID_MIN_NOTIONAL_EVIDENCE",
+        sequence: 2,
+      },
+      {
+        type: "EVALUATE_WITH_NON_TERMINAL_SELL",
+        sequence: 3,
+      },
+      {
+        type: "EVALUATE_BELOW_MINIMUM_PROFIT",
+        sequence: 4,
+      },
+      {
+        type: "EVALUATE_WITH_PRICE_FILTER_BLOCK",
+        sequence: 5,
+      },
     ],
     expectedState: {
       sellableResidual: "cycle remains unresolved and requires sell-through",
