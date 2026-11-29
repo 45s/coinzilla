@@ -82,7 +82,7 @@ Components must not contain business validation, calculations, filtering policie
 - Use Angular component tests for rendering, input wiring, and presentation behavior—not as the only proof of business rules.
 - Run pnpm --filter @coinzilla/dashboard test:architecture to enforce the framework-independent import/runtime boundary. The normal Dashboard test and coverage commands include this guard.
 
-The architecture guard scans feature files in domain/, application/, and core/ folders and standalone *model.ts / *view-model.ts modules. It rejects Angular/RxJS imports, browser/runtime APIs, and inward imports from infrastructure, adapters, API/transport, or presentation modules. It also asserts that Bots and Operator use one canonical command-preparation use case and that Overview consumes the shared runtime-status validator rather than defining a duplicate. It is a guardrail, not a substitute for reviewing dependency direction and component responsibilities.
+The architecture guard scans feature files in domain/, application/, and core/ folders, standalone *model.ts / *view-model.ts modules, and feature contracts.ts modules. It rejects Angular/RxJS imports, browser/runtime APIs, and inward imports from infrastructure, adapters, API/transport, or presentation modules. It also asserts that Bots and Operator use one canonical command-preparation use case and that Overview consumes the shared runtime-status validator rather than defining a duplicate. It is a guardrail, not a substitute for reviewing dependency direction and component responsibilities.
 
 ## Current extracted framework-independent behavior
 
