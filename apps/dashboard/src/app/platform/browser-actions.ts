@@ -7,11 +7,11 @@ export interface BrowserActions {
 export function createBrowserActions(document: Document): BrowserActions {
   return {
     createId(): string {
-      const randomUUID = document.defaultView?.crypto.randomUUID;
-      if (!randomUUID) {
+      const view = document.defaultView;
+      if (!view || typeof view.crypto?.randomUUID !== 'function') {
         throw new Error('Secure browser ID generation unavailable.');
       }
-      return randomUUID.call(document.defaultView?.crypto);
+      return view.crypto.randomUUID();
     },
 
     async copyText(text: string): Promise<void> {
