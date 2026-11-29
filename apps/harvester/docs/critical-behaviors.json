@@ -916,6 +916,11 @@
           "path": "src/infrastructure/operational-state/helpers/validate-operational-state-recovery-facts.test.js",
           "name": "rejects completed recovery identity, field allowlist, and applied-fill violations",
           "kind": "failure"
+        },
+        {
+          "path": "src/infrastructure/operational-state/helpers/validate-operational-state-recovery-facts.test.js",
+          "name": "rejects recovery dust evidence that does not prove its limiting exchange filter",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "offline-only",
