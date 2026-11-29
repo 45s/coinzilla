@@ -420,7 +420,12 @@ describe("Dashboard feature delegation", () => {
     assert.match(model, /export function filterMarketRows/, "Market filtering must live in the framework-independent model.");
     assert.match(model, /export function prepareMarketLabel/, "Market label validation must live in the framework-independent model.");
     assert.match(model, /export function createScreenerPreset/, "Preset creation must live in the framework-independent model.");
+    assert.match(model, /export function countActiveScreenerFilters/, "Active-filter counting must live in the framework-independent model.");
+    assert.match(model, /export function reconcileMarketMovementFilter/, "Movement-window state transitions must live in the framework-independent model.");
     assert.match(page, /filterMarketRows/, "The component must delegate filtering to the model.");
+    assert.match(page, /countActiveScreenerFilters/, "The component must delegate active-filter counting to the model.");
+    assert.match(page, /reconcileMarketMovementFilter/, "The component must delegate movement-window state transitions to the model.");
+    assert.doesNotMatch(page, /this[.]markets\(\)[.]some\(\(market\) => market\[nextWindow\]/, "The component must not decide whether a movement filter remains valid.");
     assert.match(page, /createBrowserScreenerPreferences/, "The component must delegate browser persistence to its adapter.");
     assert.doesNotMatch(page, /localStorage|document\.cookie/, "The component must not implement browser persistence directly.");
   });
