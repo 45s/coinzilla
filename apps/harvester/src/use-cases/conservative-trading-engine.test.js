@@ -1723,7 +1723,7 @@ test("refreshes expired recovery SELL filters while the SELL remains active and 
 
   currentTime += MARKET_METADATA_FRESHNESS_MAX_AGE_MS
   const staleEvaluation = await harness.engine.evaluateLatest({ symbol: "DOGEUSDT" })
-  assert.equal(staleEvaluation.ok, true)
+  assert.equal(staleEvaluation.ok, true, "Recovery evaluation must complete after the expired filters are refreshed successfully.")
   assert.equal(
     refreshedRuleReads,
     readsAfterPlanning + 1,
@@ -1731,7 +1731,7 @@ test("refreshes expired recovery SELL filters while the SELL remains active and 
   )
 
   const freshEvaluation = await harness.engine.evaluateLatest({ symbol: "DOGEUSDT" })
-  assert.equal(freshEvaluation.ok, true)
+  assert.equal(freshEvaluation.ok, true, "Recovery evaluation must continue while the refreshed filter snapshot remains fresh.")
   assert.equal(
     refreshedRuleReads,
     readsAfterPlanning + 1,
