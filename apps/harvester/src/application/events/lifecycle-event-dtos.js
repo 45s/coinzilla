@@ -1439,10 +1439,16 @@ const mapOptionalRecoveryDustEvidence = ({ dust, mapped }) => {
       value: dust[field],
       field: `dust.${field}`,
     })
-    if (field === "evaluatedPrice" && compareDecimal({ left: value, right: "0" }) <= 0) {
+    if (field === "evaluatedPrice" && compareDecimal({
+      left: value,
+      right: "0",
+    }) <= 0) {
       throw new RangeError("dust.evaluatedPrice must be positive")
     }
-    if (field === "evaluatedNotional" && compareDecimal({ left: value, right: "0" }) < 0) {
+    if (field === "evaluatedNotional" && compareDecimal({
+      left: value,
+      right: "0",
+    }) < 0) {
       throw new RangeError("dust.evaluatedNotional must be non-negative")
     }
     mapped[field] = value
@@ -1450,48 +1456,119 @@ const mapOptionalRecoveryDustEvidence = ({ dust, mapped }) => {
   return mapped
 }
 
-const mapRecoveryDustData = ({ dust }) => {
-  if (dust === undefined) {return undefined}
-  if (!dust || dust.status !== "EXCHANGE_CONSTRAINED_DUST") {throw new TypeError("dust.status must be EXCHANGE_CONSTRAINED_DUST")}
-  if (!["MIN_QUANTITY", "MIN_NOTIONAL", "QUANTITY_INCREMENT"].includes(dust.reason)) {throw new TypeError("dust.reason must identify the limiting exchange filter")}
+const recoveryDustFieldsByReason = {
+  MIN_QUANTITY: ["minimumQuantity", "evaluatedQuantity"],
+  MIN_NOTIONAL: ["minimumQuantity", "minimumNotional", "evaluatedQuantity", "evaluatedNotional"],
+  QUANTITY_INCREMENT: ["quantityStepSize", "evaluatedQuantity"],
+}
+
+const validateRecoveryDustPositiveValues = ({ mapped }) => {
+  if (compareDecimal({
+    left: mapped.quantity,
+    right: "0",
+  }) <= 0) {
+    throw new RangeError("dust.quantity must be positive")
+  }
+  for (const field of ["minimumQuantity", "minimumNotional", "quantityStepSize"]) {
+    if (mapped[field] !== undefined && compareDecimal({
+      left: mapped[field],
+      right: "0",
+    }) <= 0) {
+      throw new RangeError(`dust.${field} must be positive`)
+    }
+  }
+}
+
+const validateRecoveryDustEvaluatedQuantity = ({ mapped }) => {
+  if (mapped.evaluatedQuantity !== undefined && compareDecimal({
+    left: mapped.evaluatedQuantity,
+    right: "0",
+  }) < 0) {
+    throw new RangeError("dust.evaluatedQuantity must be non-negative")
+  }
+}
+
+const validateMinimumQuantityDustEvidence = ({ mapped }) => {
+  if (compareDecimal({
+    left: mapped.evaluatedQuantity,
+    right: mapped.minimumQuantity,
+  }) >= 0) {
+    throw new RangeError("dust MIN_QUANTITY evidence does not prove the quantity is below the minimum")
+  }
+}
+
+const validateMinimumNotionalDustEvidence = ({ mapped }) => {
+  const quantityBelowMinimum = compareDecimal({
+    left: mapped.evaluatedQuantity,
+    right: mapped.minimumQuantity,
+  }) < 0
+  const notionalMeetsMinimum = compareDecimal({
+    left: mapped.evaluatedNotional,
+    right: mapped.minimumNotional,
+  }) >= 0
+  if (quantityBelowMinimum || notionalMeetsMinimum) {
+    throw new RangeError("dust MIN_NOTIONAL evidence does not prove the notional is below the minimum")
+  }
+}
+
+const validateQuantityIncrementDustEvidence = ({ mapped }) => {
+  if (mapped.evaluatedQuantity !== "0") {
+    throw new RangeError("dust QUANTITY_INCREMENT evidence must record a zero rounded candidate")
+  }
+}
+
+const validateRecoveryDustReasonEvidence = ({ dust, mapped }) => {
+  if (dust.reason === "MIN_QUANTITY") {
+    validateMinimumQuantityDustEvidence({ mapped })
+    return
+  }
+  if (dust.reason === "MIN_NOTIONAL") {
+    validateMinimumNotionalDustEvidence({ mapped })
+    return
+  }
+  validateQuantityIncrementDustEvidence({ mapped })
+}
+
+const mapRequiredRecoveryDustEvidence = ({ dust, fields }) => {
   const mapped = {
     status: "EXCHANGE_CONSTRAINED_DUST",
-    quantity: requireDecimalString({ value: dust.quantity,
-      field: "dust.quantity" }),
+    quantity: requireDecimalString({
+      value: dust.quantity,
+      field: "dust.quantity",
+    }),
     reason: dust.reason,
   }
-  const fields = { MIN_QUANTITY: ["minimumQuantity", "evaluatedQuantity"],
-    MIN_NOTIONAL: ["minimumQuantity", "minimumNotional", "evaluatedQuantity", "evaluatedNotional"],
-    QUANTITY_INCREMENT: ["quantityStepSize", "evaluatedQuantity"] }[dust.reason]
   for (const field of fields) {
     mapped[field] = requireDecimalString({
       value: dust[field],
       field: `dust.${field}`,
     })
   }
-  if (compareDecimal({ left: mapped.quantity, right: "0" }) <= 0) {
-    throw new RangeError("dust.quantity must be positive")
+  return mapped
+}
+
+const mapRecoveryDustData = ({ dust }) => {
+  if (dust === undefined) {
+    return undefined
   }
-  for (const field of ["minimumQuantity", "minimumNotional", "quantityStepSize"]) {
-    if (mapped[field] !== undefined && compareDecimal({ left: mapped[field], right: "0" }) <= 0) {
-      throw new RangeError(`dust.${field} must be positive`)
-    }
+  if (!dust || typeof dust !== "object" || Array.isArray(dust) ||
+      dust.status !== "EXCHANGE_CONSTRAINED_DUST") {
+    throw new TypeError("dust.status must be EXCHANGE_CONSTRAINED_DUST")
   }
-  if (mapped.evaluatedQuantity !== undefined && compareDecimal({ left: mapped.evaluatedQuantity, right: "0" }) < 0) {
-    throw new RangeError("dust.evaluatedQuantity must be non-negative")
+  const fields = recoveryDustFieldsByReason[dust.reason]
+  if (!fields) {
+    throw new TypeError("dust.reason must identify the limiting exchange filter")
   }
-  if (dust.reason === "MIN_QUANTITY" &&
-      compareDecimal({ left: mapped.evaluatedQuantity, right: mapped.minimumQuantity }) >= 0) {
-    throw new RangeError("dust MIN_QUANTITY evidence does not prove the quantity is below the minimum")
-  }
-  if (dust.reason === "MIN_NOTIONAL" &&
-      (compareDecimal({ left: mapped.evaluatedQuantity, right: mapped.minimumQuantity }) < 0 ||
-       compareDecimal({ left: mapped.evaluatedNotional, right: mapped.minimumNotional }) >= 0)) {
-    throw new RangeError("dust MIN_NOTIONAL evidence does not prove the notional is below the minimum")
-  }
-  if (dust.reason === "QUANTITY_INCREMENT" && mapped.evaluatedQuantity !== "0") {
-    throw new RangeError("dust QUANTITY_INCREMENT evidence must record a zero rounded candidate")
-  }
+  const mapped = mapRequiredRecoveryDustEvidence({
+    dust,
+    fields,
+  })
+  validateRecoveryDustPositiveValues({ mapped })
+  validateRecoveryDustEvaluatedQuantity({ mapped })
+  validateRecoveryDustReasonEvidence({
+    dust,
+    mapped,
+  })
   return mapOptionalRecoveryDustEvidence({
     dust,
     mapped,
