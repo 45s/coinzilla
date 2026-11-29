@@ -1429,6 +1429,7 @@ export const mapDuplicateFillData = (input = {}) => {
     duplicate: true } })
 }
 
+/** Preserve decision-time evaluated values; never reconstruct them from newer market data. */
 const mapOptionalRecoveryDustEvidence = ({ dust, mapped }) => {
   for (const field of ["evaluatedPrice", "evaluatedNotional"]) {
     if (dust[field] !== undefined) {
