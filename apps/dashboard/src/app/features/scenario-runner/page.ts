@@ -8,6 +8,7 @@ import { ScenarioGraphViewerComponent } from './scenario-graph/scenario-graph-vi
 import { getScenarioGuide, getScenarioGuideTitle, type ScenarioGuide } from './core/scenario-guides';
 import { createScenarioRunnerApplication, type ScenarioCatalogItem, type ScenarioRunSnapshot } from './application';
 import { createScenarioRunPresentation, type ScenarioRunPresentation, type ScenarioRunPresentationStep } from './core/create-scenario-run-presentation';
+import { canReplayScenarioRun, countRawSearchMatches } from './core/run-policy';
 import type { ScenarioRunRecord, ScenarioTraceStep } from './core/run-contract';
 
 @Component({
@@ -267,7 +268,7 @@ export class ScenarioRunnerComponent {
   }
 
   get canReplay(): boolean {
-    return ['Completed', 'Failed', 'Cancelled', 'Timed out'].includes(this.run()?.status ?? '');
+    return canReplayScenarioRun({ status: this.run()?.status ?? '' });
   }
 
   get selectedStep(): ScenarioRunPresentationStep | null {
@@ -286,22 +287,10 @@ export class ScenarioRunnerComponent {
   }
 
   get rawSearchMatches(): number | null {
-    const query = this.rawSearch().trim().toLocaleLowerCase();
-    if (!query) {
-      return null;
-    }
-    const source = this.rawJson.toLocaleLowerCase();
-    let count = 0;
-    let offset = 0;
-    while (offset < source.length) {
-      const match = source.indexOf(query, offset);
-      if (match < 0) {
-        break;
-      }
-      count += 1;
-      offset = match + query.length;
-    }
-    return count;
+    return countRawSearchMatches({
+      source: this.rawJson,
+      query: this.rawSearch(),
+    });
   }
 
   selectStep(stepId: string): void {
