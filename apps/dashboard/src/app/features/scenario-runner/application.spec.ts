@@ -3,7 +3,7 @@ import { createScenarioRunnerApplication, type ScenarioRunnerGateway } from './a
 import type { ScenarioRunRecord } from './core/run-contract';
 
 const scenario = {
-  id: 'RS-001-001',
+  id: 'example-scenario',
   name: 'Executable scenario',
   layer: 'domain',
   status: 'TEST-MAPPED',
@@ -22,14 +22,14 @@ const scenario = {
 
 const preliminaryScenario = {
   ...scenario,
-  id: 'RS-004-011',
+  id: 'example-preliminary',
   executionStatus: 'PRELIMINARY' as const,
   executable: false,
 };
 
 const run = (overrides: Partial<ScenarioRunRecord> = {}): ScenarioRunRecord => ({
   runId: 'run-1',
-  strategyId: 'RS',
+  strategyId: 'example-strategy',
   scenarioId: scenario.id,
   status: 'Completed',
   createdAt: '2026-11-25T00:00:00Z',
@@ -47,10 +47,9 @@ const run = (overrides: Partial<ScenarioRunRecord> = {}): ScenarioRunRecord => (
 
 function createGateway() {
   const gateway: ScenarioRunnerGateway = {
-    loadDevelopCatalog: vi.fn().mockResolvedValue({ commitSha: 'a'.repeat(40), catalog: [{ strategyId: 'RS', strategyName: 'Recovery Seller', scenarios: [{ ...scenario, id: 'RS-REMOTE-001', executionStatus: 'BLOCKED' as const, executable: false }] }] }),
     loadCatalog: vi.fn().mockResolvedValue([{
-      strategyId: 'RS',
-      strategyName: 'Recovery Seller',
+      strategyId: 'example-strategy',
+      strategyName: 'Example strategy',
       scenarios: [scenario, preliminaryScenario],
     }]),
     loadHistory: vi.fn().mockResolvedValue([run()]),
@@ -76,17 +75,8 @@ describe('framework-independent Scenario Runner application', () => {
 
     expect(gateway.loadCatalog).toHaveBeenCalledOnce();
     expect(gateway.loadHistory).toHaveBeenCalledOnce();
-    expect(workspace.catalog[0].strategyId).toBe('RS');
+    expect(workspace.catalog[0].strategyId).toBe('example-strategy');
     expect(workspace.history[0].runId).toBe('run-1');
-  });
-
-  it('loads and selects the read-only GitHub develop catalogue through the application port', async () => {
-    const remote = await application.loadDevelopCatalog();
-    expect(remote.commitSha).toBe('a'.repeat(40));
-    expect(remote.catalog[0].strategyId).toBe('RS');
-    expect(gateway.loadDevelopCatalog).toHaveBeenCalledOnce();
-    await expect(application.submitRun({ strategyId: 'RS', scenarioId: 'RS-REMOTE-001', inputJson: '{}' })).rejects.toThrow(/not executable/i);
-    expect(gateway.submit).not.toHaveBeenCalled();
   });
 
   it('keeps the scenario catalogue available when run history is temporarily unavailable', async () => {
@@ -94,7 +84,7 @@ describe('framework-independent Scenario Runner application', () => {
 
     const workspace = await application.loadWorkspace();
 
-    expect(workspace.catalog[0].strategyId).toBe('RS');
+    expect(workspace.catalog[0].strategyId).toBe('example-strategy');
     expect(workspace.history).toEqual([]);
     expect(workspace.historyError).toBe('History service unavailable');
   });
@@ -113,7 +103,7 @@ describe('framework-independent Scenario Runner application', () => {
   it('selects the first scenario and its defaults without framework state', async () => {
     await application.loadWorkspace();
 
-    expect(application.selectStrategy({ strategyId: 'RS' })).toEqual({
+    expect(application.selectStrategy({ strategyId: 'example-strategy' })).toEqual({
       scenarioId: scenario.id,
       inputJson: JSON.stringify(scenario.defaultInput, null, 2),
     });
@@ -123,7 +113,7 @@ describe('framework-independent Scenario Runner application', () => {
     await application.loadWorkspace();
 
     expect(application.selectScenario({
-      strategyId: 'RS',
+      strategyId: 'example-strategy',
       scenarioId: preliminaryScenario.id,
     })).toEqual({
       inputJson: JSON.stringify(preliminaryScenario.defaultInput, null, 2),
@@ -132,7 +122,7 @@ describe('framework-independent Scenario Runner application', () => {
 
   it('fails closed for preliminary scenarios without submitting a run', async () => {
     await expect(application.submitRun({
-      strategyId: 'RS',
+      strategyId: 'example-strategy',
       scenarioId: preliminaryScenario.id,
       inputJson: JSON.stringify(preliminaryScenario.defaultInput),
     })).rejects.toThrow(/not executable/i);
@@ -142,7 +132,7 @@ describe('framework-independent Scenario Runner application', () => {
 
   it('validates parsed input before submitting and reports schema violations', async () => {
     await expect(application.submitRun({
-      strategyId: 'RS',
+      strategyId: 'example-strategy',
       scenarioId: scenario.id,
       inputJson: JSON.stringify({ minProfit: '-1', unexpected: true }),
     })).rejects.toThrow(/Unknown input field: unexpected/);
@@ -152,13 +142,13 @@ describe('framework-independent Scenario Runner application', () => {
 
   it('submits validated input then retrieves authoritative run, trace, graph and history', async () => {
     const snapshot = await application.submitRun({
-      strategyId: 'RS',
+      strategyId: 'example-strategy',
       scenarioId: scenario.id,
       inputJson: JSON.stringify({ minProfit: '0.02' }),
     });
 
     expect(gateway.submit).toHaveBeenCalledWith({
-      strategyId: 'RS',
+      strategyId: 'example-strategy',
       scenarioId: scenario.id,
       input: { minProfit: '0.02' },
     });
@@ -214,7 +204,7 @@ describe('framework-independent Scenario Runner application', () => {
 
   it('rejects malformed JSON before making an API request', async () => {
     await expect(application.submitRun({
-      strategyId: 'RS',
+      strategyId: 'example-strategy',
       scenarioId: scenario.id,
       inputJson: '{invalid',
     })).rejects.toThrow();
