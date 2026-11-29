@@ -13,7 +13,7 @@ export const CG_CONSERVATIVE_SCENARIO_DETAILS_PART_THREE = [
       "step-size"
     ],
     "preconditions": [
-      "The latest exchange filters belong to the exact market being evaluated.",
+      "The validated startup or rejection-refreshed filter snapshot belongs to the exact market being evaluated.",
       "A forced filter refresh is allowed only after a definite broker filter rejection for this market."
     ],
     "initialState": {
@@ -45,7 +45,7 @@ export const CG_CONSERVATIVE_SCENARIO_DETAILS_PART_THREE = [
       {
         "side": "SELL",
         "purpose": "RECOVERY_SELL",
-        "condition": "all current exchange filters pass"
+        "condition": "all supported constraints in the validated filter snapshot pass"
       }
     ],
     "expectedSideEffects": {
