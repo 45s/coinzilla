@@ -1,6 +1,7 @@
 # Dashboard documentation
 
 - [Dashboard application guide](../README.md)
+- [Dashboard architecture contract](ARCHITECTURE.md) — framework-independent ownership, dependency direction and testing boundaries
 - [Bots workspace behavior and operator-control boundaries](../README.md#bots-workspace)
 - [Dashboard feature specifications](features/README.md) — durable behavior contracts for Dashboard features
 - [Scenario Runner specification](features/scenario-runner/SPEC.md) — generic API-client boundary and DTO responsibilities
