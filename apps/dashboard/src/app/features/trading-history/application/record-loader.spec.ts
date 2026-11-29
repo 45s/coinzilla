@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type {
   CommissionRecord,
+  FillDetail,
   FillRecord,
   OrderRecord,
   TradingHistoryPage,
@@ -9,6 +10,7 @@ import type {
 } from '../contracts';
 import {
   createTradingHistoryRecordLoader,
+  loadTradingHistoryRecordDetail,
   type TradingHistoryRecordGateway,
   type TradingHistoryRecordQuery,
 } from './record-loader';
@@ -30,6 +32,8 @@ function createGateway(): TradingHistoryRecordGateway {
     listOrders: vi.fn().mockResolvedValue(createPage<OrderRecord>('order-1')),
     listFills: vi.fn().mockResolvedValue(createPage<FillRecord>('fill-1')),
     listCommissions: vi.fn().mockResolvedValue(createPage<CommissionRecord>('commission-1')),
+    getOrder: vi.fn().mockResolvedValue({ id: 'order-detail' } as unknown as OrderRecord),
+    getFill: vi.fn().mockResolvedValue({ id: 'fill-detail', commissions: [] } as unknown as FillDetail),
   };
 }
 
@@ -138,5 +142,41 @@ describe('createTradingHistoryRecordLoader', () => {
     expect(result.onError).toHaveBeenCalledWith(expect.objectContaining({ message: 'Orders unavailable.' }));
     expect(result.setLoading).toHaveBeenNthCalledWith(1, true);
     expect(result.setLoading).toHaveBeenLastCalledWith(false);
+  });
+});
+
+describe('loadTradingHistoryRecordDetail', () => {
+  it('loads order and fill details through the matching gateway operation', async () => {
+    const gateway = createGateway();
+
+    await expect(loadTradingHistoryRecordDetail({
+      gateway,
+      resource: 'orders',
+      record: { id: 'order-1' } as TradingHistoryRecord,
+    })).resolves.toEqual({ id: 'order-detail' });
+    await expect(loadTradingHistoryRecordDetail({
+      gateway,
+      resource: 'fills',
+      record: { id: 'fill-1' } as TradingHistoryRecord,
+    })).resolves.toEqual({
+      id: 'fill-detail',
+      commissions: [],
+    });
+
+    expect(gateway.getOrder).toHaveBeenCalledWith('order-1');
+    expect(gateway.getFill).toHaveBeenCalledWith('fill-1');
+  });
+
+  it('uses the commission list record as its complete detail without an unnecessary request', async () => {
+    const gateway = createGateway();
+    const record = { id: 42 } as TradingHistoryRecord;
+
+    await expect(loadTradingHistoryRecordDetail({
+      gateway,
+      resource: 'commissions',
+      record,
+    })).resolves.toBe(record);
+    expect(gateway.getOrder).not.toHaveBeenCalled();
+    expect(gateway.getFill).not.toHaveBeenCalled();
   });
 });
