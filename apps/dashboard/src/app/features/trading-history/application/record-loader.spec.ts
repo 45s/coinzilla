@@ -42,7 +42,7 @@ function createLoader(input: {
   gateway?: TradingHistoryRecordGateway;
   query?: TradingHistoryRecordQuery;
   isConnected?: () => boolean;
-}) {
+} = {}) {
   const gateway = input.gateway ?? createGateway();
   const query = { ...input.query ?? {
     resource: 'orders' as const,
