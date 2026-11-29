@@ -593,7 +593,7 @@ describe("Dashboard realtime boundaries", () => {
   });
 });
 
-describe("Dashboard platform boundaries", () => {
+describe("Dashboard browser effect boundaries", () => {
   it("keeps browser effects behind platform adapters", () => {
     const botsPage = readFileSync(resolve(featureRoot, "bots/page.ts"), "utf8");
     const exchangesPage = readFileSync(resolve(featureRoot, "exchanges/page.ts"), "utf8");
@@ -624,6 +624,9 @@ describe("Dashboard platform boundaries", () => {
 
   });
 
+});
+
+describe("Dashboard socket lifecycle boundaries", () => {
   it("keeps socket lifecycle and realtime transport effects behind platform adapters", () => {
     const botsPage = readFileSync(resolve(featureRoot, "bots/page.ts"), "utf8");
     const overviewPage = readFileSync(resolve(featureRoot, "overview/overview.ts"), "utf8");
@@ -644,6 +647,9 @@ describe("Dashboard platform boundaries", () => {
     assert.doesNotMatch(tradingHistoryPage, /JSON[.]parse/, "Trading History event JSON parsing must remain outside the Angular component.");
   });
 
+});
+
+describe("Dashboard clipboard, storage, and timer boundaries", () => {
   it("keeps clipboard, storage, and timer effects behind platform adapters", () => {
     const exchangesPage = readFileSync(resolve(featureRoot, "exchanges/page.ts"), "utf8");
     const marketScreenerPage = readFileSync(resolve(featureRoot, "market-screener/page.ts"), "utf8");
@@ -663,6 +669,9 @@ describe("Dashboard platform boundaries", () => {
 
   });
 
+});
+
+describe("GitHub PR refresh application boundaries", () => {
   it("keeps GitHub PR refresh orchestration and error mapping in the application layer", () => {
     const githubPrsPage = readFileSync(resolve(featureRoot, "github-prs/page.ts"), "utf8");
     const githubPrsRefresh = readFileSync(resolve(featureRoot, "github-prs/application/refresh-dashboard.ts"), "utf8");
@@ -675,5 +684,3 @@ describe("Dashboard platform boundaries", () => {
     assert.doesNotMatch(githubPrsRefresh, /@angular[.]|HttpClient|HttpErrorResponse/, "The refresh use case must remain framework-independent.");
     assert.match(githubPrsErrorMapper, /describeGitHubPullRequestError/, "GitHub API error policy must be exposed as a pure application function.");
   });
-
-});
