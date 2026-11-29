@@ -322,3 +322,49 @@ export function botsReconnectStatus(attempt: number): 'offline' | 'reconnecting'
   const normalizedAttempt = Number.isSafeInteger(attempt) ? Math.max(0, attempt) : 0;
   return normalizedAttempt + 1 >= BOTS_RECONNECT_DELAYS_MS.length ? 'offline' : 'reconnecting';
 }
+
+export interface BotsCommandAcceptancePlan {
+  readonly snapshotFreshness: 'fresh' | 'stale';
+  readonly pendingSnapshotLabel: string | null;
+  readonly successMessage: string;
+}
+
+export function planBotsCommandAcceptance(input: {
+  readonly commandLabel: string;
+  readonly revisionBeforeCommand: number;
+  readonly currentRevision: number;
+}): BotsCommandAcceptancePlan {
+  if (input.currentRevision === input.revisionBeforeCommand) {
+    return {
+      snapshotFreshness: 'stale',
+      pendingSnapshotLabel: input.commandLabel,
+      successMessage: `${input.commandLabel} accepted; waiting for the live snapshot.`,
+    };
+  }
+  return {
+    snapshotFreshness: 'fresh',
+    pendingSnapshotLabel: null,
+    successMessage: `${input.commandLabel} accepted by Harvester.`,
+  };
+}
+
+export interface BotsCommandSnapshotPlan {
+  readonly pendingSnapshotLabel: string | null;
+  readonly successMessage: string | null;
+}
+
+export function planBotsCommandSnapshotUpdate(input: {
+  readonly pendingSnapshotLabel: string | null;
+  readonly snapshotUpdated: boolean;
+}): BotsCommandSnapshotPlan {
+  if (!input.snapshotUpdated || input.pendingSnapshotLabel === null) {
+    return {
+      pendingSnapshotLabel: input.pendingSnapshotLabel,
+      successMessage: null,
+    };
+  }
+  return {
+    pendingSnapshotLabel: null,
+    successMessage: `${input.pendingSnapshotLabel} state synchronized.`,
+  };
+}
