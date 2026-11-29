@@ -3035,6 +3035,24 @@
       }
     },
     {
+      "path": "src/application/events/lifecycle-event-dtos.js",
+      "baseline": {
+        "lines": 95.7,
+        "branches": 85.19,
+        "functions": 96.93
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 85,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 95.7,
+        "branches": 85.19,
+        "functions": 96.93
+      }
+    },
+    {
       "path": "src/domain/strategies/conservative/recovery-completion.js",
       "baseline": {
         "lines": 99.19,
