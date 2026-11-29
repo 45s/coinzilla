@@ -362,6 +362,22 @@ describe("Dashboard dependency graph", () => {
   });
 });
 
+describe("Dashboard shell boundaries", () => {
+  it("keeps navigation and theme policies pure and browser effects in the platform adapter", () => {
+    const app = readFileSync(resolve(appRoot, "app.ts"), "utf8");
+    const model = readFileSync(resolve(appRoot, "app-model.ts"), "utf8");
+    const themeAdapter = readFileSync(resolve(appRoot, "platform/dashboard-theme.ts"), "utf8");
+
+    assert.match(app, /getDashboardActiveLabel/, "The shell must delegate navigation projections.");
+    assert.match(app, /selectDashboardSection/, "The shell must delegate section transitions.");
+    assert.match(app, /createBrowserDashboardThemePort/, "The shell must delegate browser theme effects.");
+    assert.match(model, /export function getDashboardHistoryResource/, "History resource routing must live outside Angular.");
+    assert.match(model, /export function isDashboardPrimaryTabActive/, "Navigation tab activation must live outside Angular.");
+    assert.doesNotMatch(app, /window|document|localStorage|Storage/, "The root Angular component must not access browser APIs directly.");
+    assert.match(themeAdapter, /export function createBrowserDashboardThemePort/, "Theme persistence and DOM updates must live in infrastructure.");
+  });
+});
+
 describe("GitHub PR label boundaries", () => {
   it("keeps label persistence contracts and selectors browser-independent", () => {
     const page = readFileSync(resolve(featureRoot, "github-prs/page.ts"), "utf8");
@@ -633,7 +649,8 @@ describe("Dashboard platform boundaries", () => {
     const githubPrsRefresh = readFileSync(resolve(featureRoot, "github-prs/application/refresh-dashboard.ts"), "utf8");
     const githubPrsErrorMapper = readFileSync(resolve(featureRoot, "github-prs/application/describe-error.ts"), "utf8");
 
-    assert.match(githubPrsPage, /refreshGitHubPullRequestsDashboard/, "The GitHub PR page must delegate refresh coordination to its application use case.");
+    assert.match(githubPrsPage, /createGitHubPullRequestsDashboardRefresher/, "The GitHub PR page must compose its application refresh workflow.");
+    assert.match(githubPrsPage, /dashboardRefresher[.]refresh/, "The GitHub PR page must delegate refresh coordination to its application use case.");
     assert.doesNotMatch(githubPrsPage, /loadOpenPullRequests|loadMergedPullRequests/, "The GitHub PR page must not orchestrate separate API requests.");
     assert.match(githubPrsRefresh, /GitHubPullRequestsGateway/, "The refresh use case must depend on a feature gateway contract.");
     assert.doesNotMatch(githubPrsRefresh, /@angular[.]|HttpClient|HttpErrorResponse/, "The refresh use case must remain framework-independent.");
