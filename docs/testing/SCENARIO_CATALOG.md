@@ -201,6 +201,7 @@ The catalog is a navigation and traceability layer. Domain specifications, accep
   - `reuses startup exchange filters for recovery SELL evaluations regardless of elapsed time`
   - `does not fetch exchange filters before a trailing BUY replacement`
   - `definite Binance filter rejection refreshes filters once and removes PENDING without marking UNKNOWN`
+  - `does not refresh exchange filters for post-only rejection or an ambiguous broker outcome`
   - `pauses the market when filters cannot be refreshed after a definite broker filter rejection`
 - `apps/harvester/src/use-cases/create-latest-transition-evaluator.test.js`
   - `does not refresh exchange filters before Conservative strategy evaluation`
