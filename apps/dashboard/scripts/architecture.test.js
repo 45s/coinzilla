@@ -396,12 +396,18 @@ describe("Dashboard feature delegation", () => {
 
     const botsPage = readFileSync(resolve(featureRoot, "bots/page.ts"), "utf8");
     const operatorPage = readFileSync(resolve(featureRoot, "operator/page.ts"), "utf8");
+    const operatorErrorMapper = readFileSync(resolve(featureRoot, "operator/application/describe-error.ts"), "utf8");
     const duplicatedEligibility = /const requiresSymbol|selectedSymbol.{0,8}trim|market[.]symbol === symbol && market[.]enabled/;
 
     assert.match(botsPage, /prepareOperatorCommand/, "Bots must delegate command eligibility to the application use case.");
     assert.match(operatorPage, /prepareOperatorCommand/, "Operator must delegate command eligibility to the application use case.");
     assert.doesNotMatch(botsPage, duplicatedEligibility, "Bots must not duplicate command-specific validation or market eligibility.");
     assert.doesNotMatch(operatorPage, duplicatedEligibility, "Operator must not duplicate command-specific validation or market eligibility.");
+    assert.match(operatorErrorMapper, /export function describeOperatorRequestError/, "Operator request error policy must live outside Angular.");
+    assert.match(botsPage, /describeOperatorRequestError/, "Bots must share the framework-independent request error policy.");
+    assert.match(operatorPage, /describeOperatorRequestError/, "Operator must share the framework-independent request error policy.");
+    assert.doesNotMatch(botsPage, /HttpErrorResponse|private describeError/, "Bots must not interpret Angular HTTP errors.");
+    assert.doesNotMatch(operatorPage, /HttpErrorResponse|private describeError/, "Operator must not interpret Angular HTTP errors.");
   });
 
   it("keeps authoritative runtime payload validation in the shared Bots view model", () => {
