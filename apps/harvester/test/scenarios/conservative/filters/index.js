@@ -217,6 +217,11 @@ export const scenarios = [
       },
       {
         path: "src/use-cases/conservative-trading-engine.test.js",
+        name: "does not refresh exchange filters for post-only rejection or an ambiguous broker outcome",
+        kind: "failure",
+      },
+      {
+        path: "src/use-cases/conservative-trading-engine.test.js",
         name: "pauses the market when filters cannot be refreshed after a definite broker filter rejection",
         kind: "failure",
       },
