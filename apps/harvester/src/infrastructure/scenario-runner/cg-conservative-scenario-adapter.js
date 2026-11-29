@@ -218,7 +218,7 @@ function assertNotAborted({ signal }) {
   }
 }
 
-async function runStartupEvaluation({ context, trace, assertions, signal }) {
+async function evaluateStartupMetadata({ context, signal }) {
   const normalResult = await context.cache.refreshMarketMetadata({
     symbol: SYMBOL,
     pairConfig,
@@ -236,6 +236,13 @@ async function runStartupEvaluation({ context, trace, assertions, signal }) {
     recoveryState: context.recoveryState,
     activeSell: context.activeSell,
   })
+  return Object.freeze({
+    delayedResult,
+    decision,
+  })
+}
+
+function recordStartupEvaluation({ context, startup, trace, assertions }) {
   const refreshRequests = context.getRefreshRequests()
   trace.push(createTraceStep({
     id: "normal-evaluation",
@@ -244,12 +251,12 @@ async function runStartupEvaluation({ context, trace, assertions, signal }) {
     label: "Evaluate the production Conservative strategy with the existing acknowledged recovery SELL",
     inputs: {
       symbol: SYMBOL,
-      metadataVersion: delayedResult.data.metadataVersion,
+      metadataVersion: startup.delayedResult.data.metadataVersion,
       elapsedSinceStartupMs: 24 * 60 * 60 * 1000,
       activeSellClientOrderId: context.activeSell.clientOrderId,
       activeSellBrokerOrderId: context.activeSell.brokerOrderId,
     },
-    outputs: decision,
+    outputs: startup.decision,
   }))
   trace.push(createTraceStep({
     id: "startup-cache-reuse",
@@ -261,14 +268,14 @@ async function runStartupEvaluation({ context, trace, assertions, signal }) {
       force: false,
     },
     outputs: {
-      metadataVersion: delayedResult.data.metadataVersion,
+      metadataVersion: startup.delayedResult.data.metadataVersion,
       refreshRequests,
     },
   }))
   assertions.push(createAssertion({
     name: "24-hour normal evaluation reuses startup filters without a broker request",
     actual: {
-      metadataVersion: delayedResult.data.metadataVersion,
+      metadataVersion: startup.delayedResult.data.metadataVersion,
       refreshRequests,
     },
     expected: {
@@ -279,7 +286,7 @@ async function runStartupEvaluation({ context, trace, assertions, signal }) {
   assertions.push(createAssertion({
     name: "the production Conservative strategy preserves the exact active recovery SELL and emits no replacement",
     actual: {
-      action: decision.action,
+      action: startup.decision.action,
       clientOrderId: context.activeSell.clientOrderId,
       brokerOrderId: context.activeSell.brokerOrderId,
     },
@@ -289,10 +296,20 @@ async function runStartupEvaluation({ context, trace, assertions, signal }) {
       brokerOrderId: "broker-sell-42",
     },
   }))
-  return Object.freeze({
-    delayedResult,
-    decision,
+}
+
+async function runStartupEvaluation({ context, trace, assertions, signal }) {
+  const startup = await evaluateStartupMetadata({
+    context,
+    signal,
   })
+  recordStartupEvaluation({
+    context,
+    startup,
+    trace,
+    assertions,
+  })
+  return startup
 }
 
 function classifyBrokerRejection({ context, trace, assertions }) {
