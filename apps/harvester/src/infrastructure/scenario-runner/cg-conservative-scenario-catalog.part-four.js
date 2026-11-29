@@ -378,6 +378,293 @@ export const CG_CONSERVATIVE_SCENARIO_DETAILS_PART_FOUR = [
     ],
     "coverageStatus": "TEST-MAPPED",
     "coverageReason": "The recovery SELL planner and fresh-filter tests are mapped; the complete exchange rejection and terminal-order matrix remains a separate application concern."
+  },
+  {
+    "id": "CON-RECOVERY-002",
+    "title": "A profitable recovery cycle retains validated quantity-step dust as bonus inventory",
+    "category": "recovery-lifecycle",
+    "priority": "P0",
+    "description": "Prove the incident-shaped ZRO residual and a positive fee-adjusted sub-step candidate are retained only after a profitable, fully reconciled recovery SELL.",
+    "tags": [
+      "recovery",
+      "completion",
+      "dust",
+      "quantity-increment",
+      "retained-inventory"
+    ],
+    "preconditions": [
+      "The recovery SELL is terminal FILLED and its complete canonical execution history is reconciled.",
+      "The full accumulated BUY cost and actual net SELL proceeds satisfy the configured minimum realized profit.",
+      "A validated same-market exchange-filter evaluation proves the exact residual above keepQuantity cannot produce one executable quantity step."
+    ],
+    "initialState": {
+      "position": {
+        "activeQuantity": "0.015",
+        "keepQuantity": "0.01",
+        "spent": "5.405"
+      },
+      "recoveryLedger": {
+        "netSellProceeds": "5.41779678",
+        "realizedNetProfit": "0.01279678"
+      },
+      "exchangeFilters": {
+        "quantityStepSize": "0.01",
+        "evaluatedQuantity": "0",
+        "evaluatedPrice": "1.089",
+        "evaluatedNotional": "0.005445"
+      }
+    },
+    "inputEvents": [
+      {
+        "type": "RECOVERY_SELL_FILLED_AND_RECONCILED",
+        "sequence": 1
+      },
+      {
+        "type": "CLASSIFY_EXACT_RESIDUAL_AS_QUANTITY_INCREMENT_DUST",
+        "sequence": 2
+      },
+      {
+        "type": "EVALUATE_RECOVERY_COMPLETION",
+        "sequence": 3
+      }
+    ],
+    "expectedState": {
+      "completion": "eligible exactly once after the FILLED and profit gates pass",
+      "retainedInventory": "0.015 total: 0.01 configured keepQuantity plus 0.005 validated dust bonus",
+      "nextCycle": "the retained 0.015 is excluded from future recovery-sellable inventory"
+    },
+    "expectedOrders": [],
+    "expectedAccounting": {
+      "realizedNetProfit": "0.01279678",
+      "configuredKeepQuantity": "0.01",
+      "retainedDustQuantity": "0.005",
+      "totalFreeQuantity": "0.015",
+      "residualDisposition": "EXCHANGE_CONSTRAINED_DUST / QUANTITY_INCREMENT"
+    },
+    "expectedSideEffects": {
+      "futileResidualSell": false,
+      "dustDiscarded": false,
+      "dustReusedAsFutureRecoveryInventory": false,
+      "marketPausedAfterValidCompletion": false
+    },
+    "invariants": [
+      "Only the exact active quantity above keepQuantity may be classified as dust.",
+      "A positive fee-adjusted candidate below one quantity step is valid quantity-increment dust.",
+      "Validated dust is retained as a bonus; it is neither sold nor discarded.",
+      "Retained dust is excluded from later recovery inventory and SELL targets.",
+      "Dust classification cannot bypass terminal SELL reconciliation or minimum realized profit."
+    ],
+    "relatedRequirements": [
+      "CON-SPEC-4.2",
+      "CON-SPEC-4.8",
+      "CON-SPEC-6.1"
+    ],
+    "relatedCriticalBehaviors": [],
+    "relatedSourceFiles": [
+      "src/domain/strategies/conservative/recovery-completion.js"
+    ],
+    "relatedExistingTests": [
+      {
+        "path": "test/scenarios/conservative/recovery/recovery-dust.scenario.test.js",
+        "name": "CON-RECOVERY-002-A: the actual ZRO 0.005 remainder is retained above 0.01 keepQuantity when a 0.01 step makes it unsellable"
+      },
+      {
+        "path": "test/scenarios/conservative/recovery/recovery-dust.scenario.test.js",
+        "name": "CON-RECOVERY-002-B: a positive fee-adjusted candidate below one quantity step is valid QUANTITY_INCREMENT dust"
+      }
+    ],
+    "coverageStatus": "TEST-MAPPED",
+    "coverageReason": "Dedicated exact-decimal domain scenarios map the production recovery-completion policy; assertion review and exact-head execution are pending."
+  },
+  {
+    "id": "CON-RECOVERY-003",
+    "title": "Minimum-quantity and minimum-notional dust require distinct matching filter evidence",
+    "category": "precision-exchange-filters",
+    "priority": "P0",
+    "description": "Prove that MIN_QUANTITY and MIN_NOTIONAL are distinct residual classifications with their own positive, reason-specific evaluated evidence.",
+    "tags": [
+      "recovery",
+      "dust",
+      "minimum-quantity",
+      "minimum-notional",
+      "exchange-filters"
+    ],
+    "preconditions": [
+      "The recovery SELL is terminal FILLED and fully reconciled.",
+      "The full accumulated cost basis is recovered with at least the configured minimum realized profit.",
+      "The residual amount exactly equals activeQuantity minus keepQuantity.",
+      "The current market filter evidence is validated before completion evaluation."
+    ],
+    "initialState": {
+      "activeQuantity": "1.04",
+      "keepQuantity": "1",
+      "residualQuantity": "0.04",
+      "minimumQuantityCase": {
+        "minimumQuantity": "0.05",
+        "evaluatedQuantity": "0.04"
+      },
+      "minimumNotionalCase": {
+        "minimumQuantity": "0.01",
+        "minimumNotional": "5",
+        "evaluatedQuantity": "0.04",
+        "evaluatedNotional": "0.004"
+      }
+    },
+    "inputEvents": [
+      {
+        "type": "EVALUATE_MIN_QUANTITY_RESIDUAL",
+        "sequence": 1
+      },
+      {
+        "type": "EVALUATE_MIN_NOTIONAL_RESIDUAL",
+        "sequence": 2
+      }
+    ],
+    "expectedState": {
+      "minQuantity": "eligible only when evaluatedQuantity is below the positive minimumQuantity",
+      "minNotional": "eligible only when quantity meets minimumQuantity and positive evaluatedNotional is below positive minimumNotional",
+      "retainedInventory": "1.04 in either valid case"
+    },
+    "expectedOrders": [],
+    "expectedAccounting": {
+      "residualQuantity": "0.04",
+      "configuredKeepQuantity": "1",
+      "totalFreeQuantity": "1.04"
+    },
+    "expectedSideEffects": {
+      "filterReasonsInterchanged": false,
+      "residualDiscarded": false,
+      "invalidFilterEvidenceAccepted": false
+    },
+    "invariants": [
+      "MIN_QUANTITY evidence must prove the evaluated candidate is below the positive minimum quantity.",
+      "MIN_NOTIONAL evidence must prove the evaluated quantity meets its minimum and evaluated notional is positive but below its minimum.",
+      "The exact physical residual is retained above keepQuantity only after matching reason-specific evidence.",
+      "A residual cannot be relabeled with a different filter reason to make completion eligible."
+    ],
+    "relatedRequirements": [
+      "CON-SPEC-4.2",
+      "CON-SPEC-4.8",
+      "CON-SPEC-6.1"
+    ],
+    "relatedCriticalBehaviors": [],
+    "relatedSourceFiles": [
+      "src/domain/strategies/conservative/recovery-completion.js"
+    ],
+    "relatedExistingTests": [
+      {
+        "path": "test/scenarios/conservative/recovery/recovery-dust.scenario.test.js",
+        "name": "CON-RECOVERY-003-A: a residual below minimum quantity is retained only with matching MIN_QUANTITY evidence"
+      },
+      {
+        "path": "test/scenarios/conservative/recovery/recovery-dust.scenario.test.js",
+        "name": "CON-RECOVERY-003-B: a quantity-valid residual below minimum notional is retained only with positive evaluated notional"
+      }
+    ],
+    "coverageStatus": "TEST-MAPPED",
+    "coverageReason": "Dedicated domain cases map both reason-specific evidence contracts; assertion review and exact-head execution are pending."
+  },
+  {
+    "id": "CON-RECOVERY-004",
+    "title": "Residual dust never bypasses recovery completion gates or hides sellable inventory",
+    "category": "recovery-lifecycle",
+    "priority": "P0",
+    "description": "Prove that sellable residuals, malformed dust evidence, non-terminal SELLs, insufficient profit and price-filter blocks cannot be accepted as completed dust.",
+    "tags": [
+      "recovery",
+      "completion-gates",
+      "dust",
+      "fail-closed",
+      "sell-through"
+    ],
+    "preconditions": [
+      "The domain evaluator receives the exact active quantity, keepQuantity, full cost basis and confirmed net proceeds.",
+      "Any supplied inventory disposition is explicit evidence from the validated same-market filter evaluation."
+    ],
+    "initialState": {
+      "activeQuantity": "1.04",
+      "keepQuantity": "1",
+      "realizedNetProfit": "0.01",
+      "residualQuantity": "0.04"
+    },
+    "inputEvents": [
+      {
+        "type": "EVALUATE_WITHOUT_DUST_EVIDENCE",
+        "sequence": 1
+      },
+      {
+        "type": "EVALUATE_WITH_INVALID_MIN_NOTIONAL_EVIDENCE",
+        "sequence": 2
+      },
+      {
+        "type": "EVALUATE_WITH_NON_TERMINAL_SELL",
+        "sequence": 3
+      },
+      {
+        "type": "EVALUATE_BELOW_MINIMUM_PROFIT",
+        "sequence": 4
+      },
+      {
+        "type": "EVALUATE_WITH_PRICE_FILTER_BLOCK",
+        "sequence": 5
+      }
+    ],
+    "expectedState": {
+      "sellableResidual": "cycle remains unresolved and requires sell-through",
+      "invalidDustEvidence": "completion rejected with INVALID_EXCHANGE_CONSTRAINED_DUST_EVIDENCE and pause",
+      "nonTerminalSell": "completion rejected with RECOVERY_SELL_NOT_FULLY_FILLED",
+      "insufficientProfit": "completion rejected with RECOVERY_SELL_FAILED_MIN_PROFIT and pause",
+      "priceFilterBlock": "not normalized as dust and cannot authorize completion"
+    },
+    "expectedOrders": [],
+    "expectedAccounting": {
+      "freeQuantityOnRejectedCompletion": "0",
+      "retainedInventoryTransfer": "none"
+    },
+    "expectedSideEffects": {
+      "prematureCycleCompletion": false,
+      "invalidDustTransfer": false,
+      "priceFilterFailureReclassifiedAsDust": false
+    },
+    "invariants": [
+      "An ordinary sellable residual above keepQuantity must continue sell-through.",
+      "Zero evaluated notional is not valid MIN_NOTIONAL evidence.",
+      "Dust cannot bypass a terminal FILLED recovery SELL requirement.",
+      "Dust cannot bypass the configured minimum realized-profit requirement.",
+      "A price-filter block is not one of the supported dust reasons.",
+      "Rejected completion never transfers keepQuantity or residual inventory into free retained quantity."
+    ],
+    "relatedRequirements": [
+      "CON-SPEC-4.8",
+      "CON-SPEC-6.1"
+    ],
+    "relatedCriticalBehaviors": [],
+    "relatedSourceFiles": [
+      "src/domain/strategies/conservative/recovery-completion.js"
+    ],
+    "relatedExistingTests": [
+      {
+        "path": "test/scenarios/conservative/recovery/recovery-dust.scenario.test.js",
+        "name": "CON-RECOVERY-004-A: sellable residual above keepQuantity is not classified as dust"
+      },
+      {
+        "path": "test/scenarios/conservative/recovery/recovery-dust.scenario.test.js",
+        "name": "CON-RECOVERY-004-B: zero evaluated notional fails closed instead of authorizing MIN_NOTIONAL dust"
+      },
+      {
+        "path": "test/scenarios/conservative/recovery/recovery-dust.scenario.test.js",
+        "name": "CON-RECOVERY-004-C: dust cannot bypass the terminal FILLED recovery SELL requirement"
+      },
+      {
+        "path": "test/scenarios/conservative/recovery/recovery-dust.scenario.test.js",
+        "name": "CON-RECOVERY-004-D: dust cannot bypass the configured minimum realized-profit requirement"
+      },
+      {
+        "path": "test/scenarios/conservative/recovery/recovery-dust.scenario.test.js",
+        "name": "CON-RECOVERY-004-E: a price-filter block is never reclassified as exchange-constrained dust"
+      }
+    ],
+    "coverageStatus": "TEST-MAPPED",
+    "coverageReason": "Named negative-path scenarios cover the principal completion gates and non-dust outcomes; assertion review and exact-head execution are pending."
   }
 ]
-

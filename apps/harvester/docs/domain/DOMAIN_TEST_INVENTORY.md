@@ -4,7 +4,7 @@ status: active
 type: testing
 owner: harvester
 created: 2026-11-10
-last_verified: 2026-11-27
+last_verified: 2026-11-29
 ---
 
 # Harvester domain logic test inventory
@@ -23,7 +23,7 @@ All test improvements in this initiative must remain deterministic and offline. 
 
 The [scenario-test guide](CONSERVATIVE_DOMAIN_SCENARIO_TESTS.md) explains behavior-oriented tests that compose real domain components. The exhaustive coverage checklist and implementation status are maintained in [#1763](https://github.com/45s/coinzilla/issues/1763).
 
-Phase 1 audits existing assertions only. The source-to-test matrix below records current evidence and explicit gaps; it does not claim a new scenario suite exists or that every possible event permutation is covered. Phase 2 is the separate test-oracle integrity audit (exact financial expectations and coherent fixtures); dedicated scenario-suite implementation remains in the later scenario phases.
+Phase 1 audits existing assertions only. The source-to-test matrix below records current evidence and explicit gaps; it does not claim that every possible event permutation is covered. Phase 2 is the separate test-oracle integrity audit (exact financial expectations and coherent fixtures). The executable Conservative scenario suite is maintained separately under `test/scenarios/conservative/`, with its canonical coverage inventory in issue #1763 and `CONSERVATIVE_DOMAIN_SCENARIO_TESTS.md`.
 
 Planned scenario behaviors include initial BUY fill → standing BUY and recovery SELL; second BUY fill → recovery SELL replacement/recalculation; partial recovery SELL accounting; terminal recovery completion → next cycle; retained inventory and constrained dust; commission assets and exact-decimal/filter boundaries; and invalid, duplicate, conflicting, reordered, or incomplete evidence. This initiative adds coverage without redefining the canonical Conservative specification or authorizing exchange operations.
 
@@ -60,6 +60,15 @@ Planned scenario behaviors include initial BUY fill → standing BUY and recover
 - `test/use-cases/conservative-trading-engine.test.js` drives one partially filled BUY order through a delayed recovery SELL acknowledgement, two late BUY fills, a SELL fill during cancellation, exact SELL cancel/replacement ordering, and duplicate-fill idempotency. It proves that the existing BUY lifecycle is reconciled without creating a second BUY.
 - Existing pre-cycle BUY orders remain under their canonical lifecycle; late fills must be reconciled and included in recovery SELL recalculation. The rule prohibits new/replacement BUY submissions; it does not authorize blind cancellation of an already-active BUY.
 - RED-first test commit: `293f7722098b2a8e9035a67112b467f815f139cc`. Implementation and exact-head workflow evidence are recorded in the linked PR once available.
+
+### 2026-11-29 — Phase 8 exchange-constrained recovery dust scenarios (PR #2021)
+
+- `test/scenarios/conservative/recovery/recovery-dust.scenario.test.js` adds nine named exact-decimal domain cases against the real `evaluateRecoveryCompletion` policy.
+- `CON-RECOVERY-002` covers the incident-shaped 0.005 quantity-step residual retained above 0.01 keepQuantity, plus a positive fee-adjusted sub-step candidate.
+- `CON-RECOVERY-003` distinguishes reason-specific `MIN_QUANTITY` and `MIN_NOTIONAL` evidence.
+- `CON-RECOVERY-004` rejects sellable residuals, malformed zero-notional evidence, non-terminal SELLs, insufficient realized profit, and price-filter blocks as dust completion.
+- The three scenario definitions are registered in the Conservative scenario matrix and mirrored in the static Dashboard inspection catalogue. The Dashboard execution gate remains BLOCKED/non-executable.
+- Status is TEST-MAPPED; exact-head CI and merge evidence are tracked by PR #2021. No production trading behavior or exchange operations changed.
 
 ## Existing behavior-to-test inventory
 
