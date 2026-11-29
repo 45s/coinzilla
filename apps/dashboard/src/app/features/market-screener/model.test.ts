@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { filterMarketRows } from './model';
+import {
+  filterMarketRows,
+  prepareMarketLabel,
+  removeMarketLabel,
+  toggleMarketLabelAssignment,
+  createScreenerPreset,
+  upsertScreenerPreset,
+  applyScreenerPreset,
+} from './model';
 
 const markets = [
   { symbol: 'BTCUSDT', base: 'BTC', quote: 'USDT', change24h: '2.5', lastPrice: '65000', quoteVol: '1000' },
@@ -67,5 +75,115 @@ describe('filterMarketRows', () => {
       ...defaults,
       movementFilter: 'positive',
     }), 'Missing movement values must not be classified as positive.').toEqual([markets[0]]);
+  });
+});
+
+describe('market labels and screener presets', () => {
+  it('normalizes label names and rejects empty or duplicate names', () => {
+    expect(prepareMarketLabel({
+      name: '  Momentum  ',
+      color: '#4f9de8',
+      existingLabels: [],
+    }), 'A non-empty label name must be trimmed and limited to the feature label contract.').toEqual({
+      name: 'Momentum',
+      color: '#4f9de8',
+    });
+    expect(prepareMarketLabel({
+      name: 'momentum',
+      color: '#ffffff',
+      existingLabels: [{ id: 'label-1', name: 'Momentum', color: '#4f9de8' }],
+    }), 'Label names must be unique without case sensitivity.').toBeNull();
+    expect(prepareMarketLabel({
+      name: '   ',
+      color: '#ffffff',
+      existingLabels: [],
+    }), 'An empty label name must not create a label.').toBeNull();
+  });
+
+  it('removes a label from definitions, market assignments and active filters together', () => {
+    expect(removeMarketLabel({
+      labelId: 'watch',
+      labels: [
+        { id: 'watch', name: 'Watch', color: '#fff' },
+        { id: 'momentum', name: 'Momentum', color: '#000' },
+      ],
+      marketLabels: {
+        BTCUSDT: ['watch', 'momentum'],
+        ETHUSDT: ['watch'],
+      },
+      selectedLabels: new Set(['watch', 'momentum']),
+    }), 'Removing a label must remove every reference while preserving unrelated labels.').toEqual({
+      labels: [{ id: 'momentum', name: 'Momentum', color: '#000' }],
+      marketLabels: { BTCUSDT: ['momentum'] },
+      selectedLabels: new Set(['momentum']),
+    });
+  });
+
+  it('adds market label assignments idempotently and removes empty assignment entries', () => {
+    const assigned = toggleMarketLabelAssignment({
+      symbol: 'BTCUSDT',
+      labelId: 'watch',
+      checked: true,
+      marketLabels: { BTCUSDT: ['watch'] },
+    });
+    expect(assigned, 'Checking an existing assignment must not create duplicates.').toEqual({ BTCUSDT: ['watch'] });
+    expect(toggleMarketLabelAssignment({
+      symbol: 'BTCUSDT',
+      labelId: 'watch',
+      checked: false,
+      marketLabels: assigned,
+    }), 'Unchecking the final assignment must remove its empty market key.').toEqual({});
+  });
+
+  it('creates, replaces and reapplies named filter presets', () => {
+    const preset = createScreenerPreset({
+      name: '  Momentum  ',
+      filters: {
+        searchQuery: 'BTC',
+        favoritesOnly: true,
+        movementFilter: 'positive',
+        movementWindow: 'change1h',
+        selectedLabels: ['watch'],
+        minPrice: '10',
+        maxPrice: '',
+        minVolume: '',
+        maxVolume: '500',
+        minChange: '1',
+        maxChange: '',
+      },
+    });
+    expect(preset, 'A valid named preset must retain the complete filter selection.').toMatchObject({
+      name: 'Momentum',
+      searchQuery: 'BTC',
+      favoritesOnly: true,
+      movementFilter: 'positive',
+      movementWindow: 'change1h',
+      selectedLabels: ['watch'],
+      minPrice: '10',
+      maxVolume: '500',
+    });
+    expect(createScreenerPreset({
+      name: ' ',
+      filters: preset!,
+    }), 'An unnamed filter preset must not be saved.').toBeNull();
+    const updated = upsertScreenerPreset({
+      presets: [preset!, { ...preset!, name: 'Other' }],
+      preset: { ...preset!, searchQuery: 'ETH' },
+    });
+    expect(updated, 'Saving an existing preset name must replace rather than duplicate it.').toHaveLength(2);
+    expect(updated[0]?.searchQuery, 'Preset replacement must retain the newly saved filters.').toBe('ETH');
+    expect(applyScreenerPreset({ preset: updated[0]! }), 'Loading a preset must restore all of its filter values.').toEqual({
+      searchQuery: 'ETH',
+      favoritesOnly: true,
+      movementFilter: 'positive',
+      movementWindow: 'change1h',
+      selectedLabels: ['watch'],
+      minPrice: '10',
+      maxPrice: '',
+      minVolume: '',
+      maxVolume: '500',
+      minChange: '1',
+      maxChange: '',
+    });
   });
 });
