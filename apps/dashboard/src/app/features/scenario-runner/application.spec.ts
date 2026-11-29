@@ -95,6 +95,22 @@ describe('framework-independent Scenario Runner application', () => {
     });
   });
 
+  it('keeps equal scenario IDs distinct across opaque registrations', async () => {
+    const secondRegistration = {
+      ...scenario,
+      catalogKey: '["second-registration","example-scenario"]',
+      registrationId: 'second-registration',
+      name: 'Same ID from another registration',
+      defaultInput: { value: 'other' },
+    };
+    gateway.loadCatalog = vi.fn().mockResolvedValue([scenario, secondRegistration]);
+    await application.loadWorkspace();
+
+    expect(application.selectScenario({ catalogKey: secondRegistration.catalogKey })).toEqual({
+      inputJson: JSON.stringify({ value: 'other' }, null, 2),
+    });
+  });
+
   it('fails closed for a backend-blocked scenario', async () => {
     await expect(application.submitRun({
       catalogKey: blockedScenario.catalogKey,
