@@ -479,6 +479,27 @@ describe("Dashboard feature delegation", () => {
   });
 });
 
+describe("Trading History application boundaries", () => {
+  it("keeps record loading, detail routing, error mapping, and realtime policies outside Angular", () => {
+    const page = readFileSync(resolve(featureRoot, "trading-history/page.ts"), "utf8");
+    const api = readFileSync(resolve(featureRoot, "trading-history/api.ts"), "utf8");
+    const loader = readFileSync(resolve(featureRoot, "trading-history/application/record-loader.ts"), "utf8");
+    const errorMapper = readFileSync(resolve(featureRoot, "trading-history/application/describe-error.ts"), "utf8");
+    const realtime = readFileSync(resolve(featureRoot, "trading-history/realtime.ts"), "utf8");
+
+    assert.match(page, /createTradingHistoryRecordLoader/, "The page must delegate record refresh orchestration.");
+    assert.match(page, /loadTradingHistoryRecordDetail/, "The page must delegate resource-specific detail loading.");
+    assert.match(page, /planTradingHistoryRefresh/, "The page must delegate realtime event interpretation.");
+    assert.match(page, /tradingHistoryReconnectDelayMs/, "The page must delegate reconnect scheduling policy.");
+    assert.match(api, /implements TradingHistoryRecordGateway/, "The HTTP adapter must implement the application gateway.");
+    assert.match(loader, /export function createTradingHistoryRecordLoader/, "Record loading coordination must live in the application layer.");
+    assert.match(loader, /export async function loadTradingHistoryRecordDetail/, "Detail loading must live in the application layer.");
+    assert.match(errorMapper, /export function describeTradingHistoryRequestError/, "Request error interpretation must live outside Angular.");
+    assert.match(realtime, /export function tradingHistoryReconnectStatus/, "Reconnect exhaustion policy must remain framework-independent.");
+    assert.doesNotMatch(page, /firstValueFrom|HttpErrorResponse|refreshPromise|refreshPending|activeQueryKey|reconnectDelays/, "The page must not own RxJS conversion, HTTP interpretation, request coalescing, or retry policy.");
+  });
+});
+
 describe("Dashboard realtime boundaries", () => {
   it("keeps authoritative Bots snapshot transitions in a shared framework-independent reducer", () => {
     const realtime = readFileSync(resolve(featureRoot, "bots/realtime.ts"), "utf8");
