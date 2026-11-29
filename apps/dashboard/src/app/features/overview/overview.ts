@@ -4,6 +4,7 @@ import { createReconnectingWebSocket, type ReconnectingWebSocketClient } from '.
 
 import { OperatorApi } from '../operator/api';
 import { applyBotsWebSocketMessage, parseBotsWebSocketMessage } from '../bots/realtime';
+import { countConnectedServices } from './view-model';
 import {
   isCompleteBotsRuntimeStatusPayload,
   readBotsRuntimeStatus,
@@ -76,7 +77,7 @@ export class OverviewComponent implements OnInit, OnDestroy {
     ];
   });
 
-  readonly connectedCount = computed(() => this.services().filter((service) => service.state === 'connected').length);
+  readonly connectedCount = computed(() => countConnectedServices(this.services()));
 
   ngOnInit(): void {
     void this.checkApiStatus();
