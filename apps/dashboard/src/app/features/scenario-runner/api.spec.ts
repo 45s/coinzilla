@@ -9,8 +9,8 @@ import type { ScenarioRunRecord } from './core/run-contract';
 const API_BASE = 'http://127.0.0.1:4201/api/v1/scenario-runner';
 const runRecord: ScenarioRunRecord = {
   runId: 'run/1',
-  strategyId: 'RS',
-  scenarioId: 'RS-RUNTIME-SELL-SUBMISSION-001',
+  strategyId: 'example-strategy',
+  scenarioId: 'example-scenario',
   status: 'Completed',
   createdAt: '2026-11-27T00:00:00Z',
   updatedAt: '2026-11-27T00:00:01Z',
