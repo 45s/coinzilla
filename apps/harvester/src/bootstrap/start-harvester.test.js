@@ -3373,7 +3373,9 @@ test("production RS runtime dispatch submits and durably acknowledges a profitab
     const fixture = await createRsExecutionFillFixture({
       store,
       configOverrides: {
-        sellQuantity: 0,
+        sellQuantity: 1,
+        makerPercent: 0,
+        takerPercent: 0,
       },
     })
     const evaluated = await prepareProductionLineaRsEvaluation({
