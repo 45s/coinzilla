@@ -28,7 +28,6 @@ import {
   type MarketLabel,
   type MarketMovementFilter,
   type MarketMovementWindow,
-  type ScreenerPreferences,
   type ScreenerPreset,
 } from './model';
 
