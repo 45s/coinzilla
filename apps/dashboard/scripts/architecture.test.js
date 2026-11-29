@@ -397,6 +397,7 @@ describe("Dashboard feature delegation", () => {
     const botsPage = readFileSync(resolve(featureRoot, "bots/page.ts"), "utf8");
     const operatorPage = readFileSync(resolve(featureRoot, "operator/page.ts"), "utf8");
     const overviewPage = readFileSync(resolve(featureRoot, "overview/overview.ts"), "utf8");
+    const overviewModel = readFileSync(resolve(featureRoot, "overview/view-model.ts"), "utf8");
     const operatorErrorMapper = readFileSync(resolve(featureRoot, "operator/application/describe-error.ts"), "utf8");
     const operatorWorkspaceUseCase = readFileSync(resolve(featureRoot, "operator/application/load-operator-workspace.ts"), "utf8");
     const operatorCommandUseCase = readFileSync(resolve(featureRoot, "operator/application/submit-operator-command.ts"), "utf8");
@@ -426,6 +427,8 @@ describe("Dashboard feature delegation", () => {
     assert.doesNotMatch(operatorPage, /createOperatorCommandRequest|Date[.]now\(\)|Math[.]random\(\)/, "Operator must not build request identities or payloads.");
     assert.match(overviewPage, /loadStatusSnapshot/, "Overview must consume the Promise-based Operator API adapter.");
     assert.doesNotMatch(overviewPage, /firstValueFrom|from ['"]rxjs['"]/, "Overview must not own RxJS transport conversion.");
+    assert.match(overviewModel, /export function countConnectedServices/, "Overview health projections must live outside Angular.");
+    assert.match(overviewPage, /countConnectedServices/, "Overview must delegate health projections to its view model.");
   });
 
   it("keeps authoritative runtime payload validation in the shared Bots view model", () => {
