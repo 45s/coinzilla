@@ -326,16 +326,16 @@ async function waitForScenarioRun({ apiBase, runId }) {
   return null
 }
 
-async function executeScenarioThroughApi({ apiBase, scenario }) {
+async function executeScenarioThroughApi({ apiBase, scenario, strategyId = "RS", input = scenario.defaultInput }) {
   const response = await fetch(`${apiBase}/runs`, {
     method: "POST",
     headers: {
       "content-type": "application/json",
     },
     body: JSON.stringify({
-      strategyId: "RS",
+      strategyId,
       scenarioId: scenario.id,
-      input: scenario.defaultInput,
+      input,
     }),
   })
   assert.equal(response.status, 202,
@@ -407,6 +407,82 @@ test("executes every executable RS production-flow scenario through the local Ha
       historyEnvelope.data.map((run) => run.runId).sort(),
       completedRuns.map((run) => run.runId).sort(),
       "Run history must contain the exact completed scenario run identities.",
+    )
+  } finally {
+    await service.close()
+    await eventBus.close()
+  }
+})
+
+
+const CONSERVATIVE_RECOVERY_DUST_CASE_IDS = Object.freeze({
+  "CON-RECOVERY-002": ["zro-quantity-step", "positive-sub-step"],
+  "CON-RECOVERY-003": ["minimum-quantity", "minimum-notional"],
+  "CON-RECOVERY-004": [
+    "sellable-residual",
+    "zero-notional",
+    "non-terminal-sell",
+    "below-minimum-profit",
+    "price-filter-blocked",
+  ],
+})
+
+test("executes all Conservative recovery-dust subcases through the local Dashboard API on Windows", { skip: process.platform !== "win32" }, async () => {
+  const eventBus = new EventBus()
+  const service = await startTradingHistoryApi({
+    database: createDatabase(),
+    eventBus,
+    env: {
+      TRADING_MODE: "testnet",
+      HARVESTER_API_PORT: "0",
+      COINZILLA_SOURCE_REVISION: "e".repeat(40),
+    },
+    logger: { info() {} },
+  })
+  const apiBase = `http://127.0.0.1:${service.address.port}/api/v1/scenario-runner`
+
+  try {
+    const catalogResponse = await fetch(`${apiBase}/catalog`)
+    assert.equal(catalogResponse.status, 200,
+      "The local Harvester API must expose the Conservative scenario catalogue on Windows.")
+    const catalogEnvelope = await catalogResponse.json()
+    const registration = catalogEnvelope.data.find((strategy) => strategy.strategyId === "CG-conservative")
+    assert.ok(registration,
+      "The Dashboard API must publish the Conservative scenario registration.")
+    const scenarios = registration.scenarios.filter((scenario) => scenario.executable === true)
+    assert.equal(scenarios.length, 3,
+      "The three recovery-dust application scenarios must be executable through the local Windows runner.")
+
+    const completedRuns = []
+    for (const scenario of scenarios) {
+      for (const caseId of CONSERVATIVE_RECOVERY_DUST_CASE_IDS[scenario.id]) {
+        const result = await executeScenarioThroughApi({
+          apiBase,
+          scenario,
+          strategyId: "CG-conservative",
+          input: { caseId },
+        })
+        assertScenarioRunSucceeded({ scenario, result })
+        assert.equal(result.output.source, "production-application-workflow",
+          `Conservative scenario ${scenario.id}/${caseId} must report production application-workflow execution.`)
+        assert.ok(result.output.trace.some((step) => step.source === "recordRecoveryCycleCompleted"),
+          `Conservative scenario ${scenario.id}/${caseId} must expose the production recovery completion recorder in its trace.`)
+        completedRuns.push(result)
+      }
+    }
+
+    assert.equal(completedRuns.length, 9,
+      "The local Dashboard runner must execute all nine recovery-dust subcases, not only each catalogue parent.")
+    const historyResponse = await fetch(`${apiBase}/runs`)
+    assert.equal(historyResponse.status, 200,
+      "The Dashboard history endpoint must expose completed Conservative scenario runs.")
+    const historyEnvelope = await historyResponse.json()
+    assert.equal(historyEnvelope.data.length, completedRuns.length,
+      "Every Conservative dust subcase must appear in local Scenario Runner history.")
+    assert.deepEqual(
+      historyEnvelope.data.map((run) => run.runId).sort(),
+      completedRuns.map((run) => run.runId).sort(),
+      "Local run history must preserve the exact identities of all nine completed dust subcases.",
     )
   } finally {
     await service.close()
