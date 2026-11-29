@@ -291,7 +291,7 @@ test("completes and durably restores a recovery cycle with exchange-constrained 
     inventoryDisposition: fixture.inventoryDisposition,
   })
 
-  assert.equal(result.ok, true, result.errors?.map(({ message }) => message).join("; "))
+  assert.equal(result.ok, true, result.errors?.map(({ message }) => message).join("; ") || "The Portfolio workflow must complete and durably persist valid exchange-constrained dust.")
   assert.equal(result.data.eligible, true, "The validated exchange-constrained dust must make the otherwise profitable recovery cycle eligible for completion.")
   assert.equal(result.data.freeQuantity, "1.005", "The completed cycle must retain the configured 1.00 quantity plus the exact 0.005 dust bonus.")
   const retainedPosition = fixture.workflow.getPortfolio().getPosition({ marketId: market.id })
