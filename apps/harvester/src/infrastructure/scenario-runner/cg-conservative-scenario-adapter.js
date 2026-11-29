@@ -229,7 +229,7 @@ export async function executeConservativeRunnerScenario({ runId, scenarioId, inp
   if (!rejectionClassification.definiteFilterRejection) {
     throw new Error("Production submission-failure policy did not classify the scenario rejection as definite.")
   }
-  await refreshFiltersAfterDefiniteBrokerRejection({
+  const rejectionRefresh = await refreshFiltersAfterDefiniteBrokerRejection({
     order: activeSell,
     pairs: { [SYMBOL]: {} },
     getCurrentMarketMetadata: cache.getCurrentMarketMetadata,
@@ -237,8 +237,10 @@ export async function executeConservativeRunnerScenario({ runId, scenarioId, inp
     pause: async (input) => pauses.push(input),
   })
   assertNotAborted({ signal })
-  const rejectionMetadata = cache.getCurrentMarketMetadata({ symbol: SYMBOL })
-  const rejectionRefresh = Object.freeze({ ok: pauses.length === 0, data: rejectionMetadata })
+  if (!rejectionRefresh?.ok || pauses.length > 0) {
+    throw new Error("The production rejection handler did not refresh the rejected market successfully.")
+  }
+  const rejectionMetadata = rejectionRefresh.data
   const refreshedDecision = evaluateProductionStrategy({
     metadata: rejectionMetadata,
     recoveryState,
