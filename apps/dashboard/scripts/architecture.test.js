@@ -84,38 +84,40 @@ function readTypeScriptSource({ filePath }) {
   );
 }
 
+const RUNTIME_GLOBALS = new Set([
+  "window", "document", "navigator", "localStorage", "sessionStorage",
+  "WebSocket", "EventSource", "XMLHttpRequest", "MutationObserver",
+  "requestAnimationFrame", "cancelAnimationFrame", "fetch",
+  "setTimeout", "clearTimeout", "setInterval", "clearInterval",
+]);
+
 function hasDecorator({ sourceFile, decoratorName }) {
   let found = false;
   function visit(node) {
     if (ts.canHaveDecorators(node)) {
       const decorators = ts.getDecorators(node) ?? [];
-      found = decorators.some((decorator) => {
-        const expression = decorator.expression;
-        return ts.isCallExpression(expression)
-          && ts.isIdentifier(expression.expression)
-          && expression.expression.text === decoratorName;
-      });
+      found = decorators.some(({ expression }) => ts.isCallExpression(expression)
+        && ts.isIdentifier(expression.expression)
+        && expression.expression.text === decoratorName);
     }
-    if (!found) ts.forEachChild(node, visit);
+    if (!found) {
+      ts.forEachChild(node, visit);
+    }
   }
   visit(sourceFile);
   return found;
 }
 
 function containsRuntimeEffect({ sourceFile }) {
-  const forbidden = new Set([
-    "window", "document", "navigator", "localStorage", "sessionStorage",
-    "WebSocket", "EventSource", "XMLHttpRequest", "MutationObserver",
-    "requestAnimationFrame", "cancelAnimationFrame", "fetch",
-    "setTimeout", "clearTimeout", "setInterval", "clearInterval",
-  ]);
   let found = false;
   function visit(node) {
-    if (ts.isIdentifier(node) && forbidden.has(node.text)) {
+    if (ts.isIdentifier(node) && RUNTIME_GLOBALS.has(node.text)) {
       found = true;
       return;
     }
-    if (!found) ts.forEachChild(node, visit);
+    if (!found) {
+      ts.forEachChild(node, visit);
+    }
   }
   visit(sourceFile);
   return found;
@@ -124,31 +126,44 @@ function containsRuntimeEffect({ sourceFile }) {
 function getModuleLayer({ filePath, sourceFile }) {
   const relativePath = relative(resolve(scriptDirectory, "../src/app"), filePath);
   const segments = relativePath.split(sep);
-  if (segments.includes("domain")) return "domain";
-  if (segments.includes("application")) return "application";
-  if (segments.includes("core")) return "core";
+  if (segments.includes("domain")) {
+    return "domain";
+  }
+  if (segments.includes("application")) {
+    return "application";
+  }
+  if (segments.includes("core")) {
+    return "core";
+  }
   if (segments.includes("platform") || segments.includes("infrastructure") || segments.includes("adapters")) {
     return "infrastructure";
   }
-  if (hasDecorator({ sourceFile, decoratorName: "Component" })) return "presentation";
-  if (hasDecorator({ sourceFile, decoratorName: "Injectable" })) return "infrastructure";
-  if (containsRuntimeEffect({ sourceFile })) return "infrastructure";
-  if (/(?:^|[\\/])contracts\.tsx?$/i.test(filePath)) return "contracts";
-  if (segments.length === 1) return "composition";
-  return "core";
+  if (hasDecorator({ sourceFile, decoratorName: "Component" })) {
+    return "presentation";
+  }
+  if (hasDecorator({ sourceFile, decoratorName: "Injectable" }) || containsRuntimeEffect({ sourceFile })) {
+    return "infrastructure";
+  }
+  if (/(?:^|[\\/])contracts\.tsx?$/i.test(filePath)) {
+    return "contracts";
+  }
+  return segments.length === 1 ? "composition" : "core";
 }
 
 function getModuleSpecifiers({ sourceFile }) {
   const specifiers = [];
   for (const statement of sourceFile.statements) {
-    if ((ts.isImportDeclaration(statement) || ts.isExportDeclaration(statement))
-      && statement.moduleSpecifier && ts.isStringLiteral(statement.moduleSpecifier)) {
+    const isModuleDeclaration = ts.isImportDeclaration(statement) || ts.isExportDeclaration(statement);
+    if (isModuleDeclaration && statement.moduleSpecifier && ts.isStringLiteral(statement.moduleSpecifier)) {
       specifiers.push(statement.moduleSpecifier.text);
     }
   }
   function visit(node) {
-    if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword
-      && node.arguments.length === 1 && ts.isStringLiteral(node.arguments[0])) {
+    const isDynamicImport = ts.isCallExpression(node)
+      && node.expression.kind === ts.SyntaxKind.ImportKeyword
+      && node.arguments.length === 1
+      && ts.isStringLiteral(node.arguments[0]);
+    if (isDynamicImport) {
       specifiers.push(node.arguments[0].text);
     }
     ts.forEachChild(node, visit);
@@ -158,61 +173,107 @@ function getModuleSpecifiers({ sourceFile }) {
 }
 
 function resolveImportedSource({ specifier, importerPath }) {
-  if (!specifier.startsWith(".")) return null;
-  const resolution = ts.resolveModuleName(specifier, importerPath, {
-    module: ts.ModuleKind.Preserve,
-    moduleResolution: ts.ModuleResolutionKind.Bundler,
-    allowImportingTsExtensions: true,
-  }, ts.sys).resolvedModule;
+  if (!specifier.startsWith(".")) {
+    return null;
+  }
+  const resolution = ts.resolveModuleName(
+    specifier,
+    importerPath,
+    {
+      module: ts.ModuleKind.Preserve,
+      moduleResolution: ts.ModuleResolutionKind.Bundler,
+      allowImportingTsExtensions: true,
+    },
+    ts.sys,
+  ).resolvedModule;
   return resolution?.resolvedFileName ?? null;
 }
 
-function findDependencyDirectionViolations({ sourceFiles }) {
+function createSourceMap({ sourceFiles }) {
   const sourceByPath = new Map();
   for (const filePath of sourceFiles) {
     sourceByPath.set(resolve(filePath), readTypeScriptSource({ filePath }));
   }
+  return sourceByPath;
+}
 
+function createLayerMap({ sourceByPath }) {
   const layers = new Map();
   for (const [filePath, sourceFile] of sourceByPath) {
     layers.set(filePath, getModuleLayer({ filePath, sourceFile }));
   }
+  return layers;
+}
 
+function isFrameworkIndependentLayer(layer) {
+  return ["domain", "application", "core", "contracts"].includes(layer);
+}
+
+function isFrameworkSpecifier(specifier) {
+  return specifier.startsWith("@angular/") || specifier === "rxjs" || specifier.startsWith("rxjs/");
+}
+
+function getForbiddenDependencyLayers(layer) {
+  switch (layer) {
+    case "domain":
+      return ["application", "infrastructure", "presentation"];
+    case "application":
+      return ["infrastructure", "presentation"];
+    case "core":
+      return ["application", "infrastructure", "presentation"];
+    case "contracts":
+      return ["infrastructure", "presentation"];
+    case "infrastructure":
+      return ["presentation"];
+    default:
+      return [];
+  }
+}
+
+function findModuleImportViolations({ filePath, sourceFile, layers }) {
+  const layer = layers.get(filePath);
+  const relativePath = relative(featureRoot, filePath);
+  const violations = [];
+  for (const specifier of getModuleSpecifiers({ sourceFile })) {
+    if (isFrameworkIndependentLayer(layer) && isFrameworkSpecifier(specifier)) {
+      violations.push(`${relativePath}: ${layer} imports framework package ${specifier}`);
+      continue;
+    }
+    const importedPath = resolveImportedSource({ specifier, importerPath: filePath });
+    if (!importedPath) {
+      continue;
+    }
+    const resolvedPath = resolve(importedPath);
+    if (!layers.has(resolvedPath)) {
+      continue;
+    }
+    const dependencyLayer = layers.get(resolvedPath);
+    const forbidden = getForbiddenDependencyLayers(layer);
+    if (forbidden.includes(dependencyLayer)) {
+      violations.push(`${relativePath}: ${layer} depends on ${dependencyLayer} module ${relative(featureRoot, resolvedPath)}`);
+    }
+  }
+  return violations;
+}
+
+function findModuleViolations({ filePath, sourceFile, layers }) {
+  const layer = layers.get(filePath);
+  const violations = [];
+  if (isFrameworkIndependentLayer(layer) && containsRuntimeEffect({ sourceFile })) {
+    violations.push(`${relative(featureRoot, filePath)}: framework-independent core contains a browser/runtime dependency`);
+  }
+  return [
+    ...violations,
+    ...findModuleImportViolations({ filePath, sourceFile, layers }),
+  ];
+}
+
+function findDependencyDirectionViolations({ sourceFiles }) {
+  const sourceByPath = createSourceMap({ sourceFiles });
+  const layers = createLayerMap({ sourceByPath });
   const violations = [];
   for (const [filePath, sourceFile] of sourceByPath) {
-    const layer = layers.get(filePath);
-    const relativePath = relative(featureRoot, filePath);
-    if (["domain", "application", "core", "contracts"].includes(layer)
-      && containsRuntimeEffect({ sourceFile })) {
-      violations.push(`${relativePath}: framework-independent core contains a browser/runtime dependency`);
-    }
-
-    for (const specifier of getModuleSpecifiers({ sourceFile })) {
-      if (["domain", "application", "core", "contracts"].includes(layer)
-        && (specifier.startsWith("@angular/") || specifier === "rxjs" || specifier.startsWith("rxjs/"))) {
-        violations.push(`${relativePath}: ${layer} imports framework package ${specifier}`);
-        continue;
-      }
-
-      const importedPath = resolveImportedSource({ specifier, importerPath: filePath });
-      if (!importedPath || !sourceByPath.has(resolve(importedPath))) continue;
-      const dependencyLayer = layers.get(resolve(importedPath));
-      const forbidden = layer === "domain"
-        ? ["application", "infrastructure", "presentation"]
-        : layer === "application"
-          ? ["infrastructure", "presentation"]
-          : layer === "core"
-            ? ["application", "infrastructure", "presentation"]
-            : layer === "contracts"
-              ? ["infrastructure", "presentation"]
-              : layer === "infrastructure"
-                ? ["presentation"]
-                : [];
-
-      if (forbidden.includes(dependencyLayer)) {
-        violations.push(`${relativePath}: ${layer} depends on ${dependencyLayer} module ${relative(featureRoot, importedPath)}`);
-      }
-    }
+    violations.push(...findModuleViolations({ filePath, sourceFile, layers }));
   }
   return violations;
 }
@@ -266,10 +327,16 @@ describe("Dashboard dependency graph", () => {
       ts.ScriptTarget.Latest,
       true,
     );
-    assert.equal(hasDecorator({ sourceFile: component, decoratorName: "Component" }), true,
-      "The analyzer must discover presentation modules from Angular component decorators.");
-    assert.equal(hasDecorator({ sourceFile: adapter, decoratorName: "Injectable" }), true,
-      "The analyzer must discover infrastructure adapters from Angular injectable decorators.");
+    assert.equal(
+      hasDecorator({ sourceFile: component, decoratorName: "Component" }),
+      true,
+      "The analyzer must discover presentation modules from Angular component decorators.",
+    );
+    assert.equal(
+      hasDecorator({ sourceFile: adapter, decoratorName: "Injectable" }),
+      true,
+      "The analyzer must discover infrastructure adapters from Angular injectable decorators.",
+    );
   });
 });
 
