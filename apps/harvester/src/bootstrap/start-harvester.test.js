@@ -2889,7 +2889,7 @@ async function createRsExecutionFillFixture({ store }) {
     purpose: "RECOVERY_BUY",
     ownership: order.ownership,
   })
-  assert.equal(submissionIntent.ok, true, submissionIntent.errors?.[0]?.message)
+  assert.equal(submissionIntent.ok, true, submissionIntent.errors?.[0]?.message, "RS production-composition fixture: submissionIntent.ok must satisfy the expected durable-fill and ownership invariant.")
   const callbacks = context.recoverySellerWorkflow.getExecutionCallbacks()
   callbacks.onPendingOrder({
     order: order.pendingOrder,
@@ -2950,7 +2950,7 @@ function assertExactRsSubmissionIntentFact({ fact, market, providerIdentity, own
     strategyId: ownership.strategyId,
     positionId: ownership.positionId,
     cycleId: ownership.cycleId,
-  })
+  }, "RS production-composition fixture: fact.data must satisfy the expected durable-fill and ownership invariant.")
 }
 
 function assertExactRsExecutionFillFact({
@@ -2985,7 +2985,7 @@ function assertExactRsExecutionFillFact({
       assetCode: "LINEA",
       quoteValue: null,
     }],
-  })
+  }, "RS production-composition fixture: fact.data must satisfy the expected durable-fill and ownership invariant.")
 }
 
 test("persists RS BUY fills through production bootstrap and restores exact facts after restart and replay", async () => {
@@ -2994,29 +2994,29 @@ test("persists RS BUY fills through production bootstrap and restores exact fact
     const fixture = await createRsExecutionFillFixture({ store })
     const workflow = fixture.context.recoverySellerWorkflow
     const first = await workflow.applyBuyFill({ fill: fixture.fill })
-    assert.equal(first.ok, true, first.errors?.[0]?.message)
-    assert.equal(first.data.applied, true)
+    assert.equal(first.ok, true, first.errors?.[0]?.message, "persists RS BUY fills through production bootstrap and restores exact facts after restart and replay: first.ok must satisfy the expected durable-fill and ownership invariant.")
+    assert.equal(first.data.applied, true, "persists RS BUY fills through production bootstrap and restores exact facts after restart and replay: first.data.applied must satisfy the expected durable-fill and ownership invariant.")
     assert.equal(
       workflow.getPortfolio().getPosition({ positionId: fixture.ownership.positionId }).baseQuantity.amount,
       "6993",
-    )
+    , "persists RS BUY fills through production bootstrap and restores exact facts after restart and replay: workflow.getPortfolio().getPosition({ positionId: fixture.ownership.positionId }).baseQuantity.amoun must satisfy the expected durable-fill and ownership invariant.")
 
     const duplicate = await workflow.applyBuyFill({ fill: fixture.fill })
-    assert.equal(duplicate.ok, true, duplicate.errors?.[0]?.message)
-    assert.equal(duplicate.data.applied, false)
+    assert.equal(duplicate.ok, true, duplicate.errors?.[0]?.message, "persists RS BUY fills through production bootstrap and restores exact facts after restart and replay: duplicate.ok must satisfy the expected durable-fill and ownership invariant.")
+    assert.equal(duplicate.data.applied, false, "persists RS BUY fills through production bootstrap and restores exact facts after restart and replay: duplicate.data.applied must satisfy the expected durable-fill and ownership invariant.")
 
     const restartedStore = createFileOperationalStateStore({
       directory,
       runtimeSessionId: store.runtimeSessionId,
     })
     const verification = await restartedStore.verify()
-    assert.equal(verification.ok, true, verification.errors?.[0]?.message)
+    assert.equal(verification.ok, true, verification.errors?.[0]?.message, "persists RS BUY fills through production bootstrap and restores exact facts after restart and replay: verification.ok must satisfy the expected durable-fill and ownership invariant.")
     const readback = await restartedStore.readAll()
-    assert.equal(readback.ok, true, readback.errors?.[0]?.message)
+    assert.equal(readback.ok, true, readback.errors?.[0]?.message, "persists RS BUY fills through production bootstrap and restores exact facts after restart and replay: readback.ok must satisfy the expected durable-fill and ownership invariant.")
     const intentFacts = readback.data.records.filter(({ factType }) => factType === "ORDER_SUBMISSION_INTENT")
     const fillFacts = readback.data.records.filter(({ factType }) => factType === "EXECUTION_FILL_APPLIED")
-    assert.equal(intentFacts.length, 1)
-    assert.equal(fillFacts.length, 1)
+    assert.equal(intentFacts.length, 1, "persists RS BUY fills through production bootstrap and restores exact facts after restart and replay: intentFacts.length must satisfy the expected durable-fill and ownership invariant.")
+    assert.equal(fillFacts.length, 1, "persists RS BUY fills through production bootstrap and restores exact facts after restart and replay: fillFacts.length must satisfy the expected durable-fill and ownership invariant.")
     assertExactRsSubmissionIntentFact({
       fact: intentFacts[0],
       ...fixture,
@@ -3046,7 +3046,7 @@ test("keeps CG and RS Positions independent on the same market through productio
       purpose: "CONSERVATIVE_BUY",
       ownership: cgOrder.ownership,
     })
-    assert.equal(cgIntent.ok, true, cgIntent.errors?.[0]?.message)
+    assert.equal(cgIntent.ok, true, cgIntent.errors?.[0]?.message, "keeps CG and RS Positions independent on the same market through production composition: cgIntent.ok must satisfy the expected durable-fill and ownership invariant.")
     const cgFill = createCgExecutionFill({
       market: fixture.market,
       providerIdentity: fixture.providerIdentity,
@@ -3055,20 +3055,20 @@ test("keeps CG and RS Positions independent on the same market through productio
 
     const cgResult = await fixture.context.portfolioWorkflow.updateTradingAccounting({ fill: cgFill })
     const rsResult = await fixture.context.recoverySellerWorkflow.applyBuyFill({ fill: fixture.fill })
-    assert.equal(cgResult.ok, true, cgResult.errors?.[0]?.message)
-    assert.equal(rsResult.ok, true, rsResult.errors?.[0]?.message)
+    assert.equal(cgResult.ok, true, cgResult.errors?.[0]?.message, "keeps CG and RS Positions independent on the same market through production composition: cgResult.ok must satisfy the expected durable-fill and ownership invariant.")
+    assert.equal(rsResult.ok, true, rsResult.errors?.[0]?.message, "keeps CG and RS Positions independent on the same market through production composition: rsResult.ok must satisfy the expected durable-fill and ownership invariant.")
 
     const portfolio = fixture.context.portfolioWorkflow.getPortfolio()
-    assert.equal(portfolio, fixture.context.recoverySellerWorkflow.getPortfolio())
+    assert.equal(portfolio, fixture.context.recoverySellerWorkflow.getPortfolio(), "keeps CG and RS Positions independent on the same market through production composition: portfolio must satisfy the expected durable-fill and ownership invariant.")
     const cgPosition = portfolio.getPosition({
       marketId: fixture.market.id,
       strategyId: StrategyId.COIN_GRABBER,
     })
     const rsPosition = portfolio.getPosition({ positionId: fixture.ownership.positionId })
-    assert.equal(cgPosition.strategyId, StrategyId.COIN_GRABBER)
-    assert.equal(rsPosition.strategyId, StrategyId.RECOVERY_SELLER)
-    assert.equal(cgPosition.positionId, cgOrder.ownership.positionId)
-    assert.notEqual(cgPosition.positionId, rsPosition.positionId)
+    assert.equal(cgPosition.strategyId, StrategyId.COIN_GRABBER, "keeps CG and RS Positions independent on the same market through production composition: cgPosition.strategyId must satisfy the expected durable-fill and ownership invariant.")
+    assert.equal(rsPosition.strategyId, StrategyId.RECOVERY_SELLER, "keeps CG and RS Positions independent on the same market through production composition: rsPosition.strategyId must satisfy the expected durable-fill and ownership invariant.")
+    assert.equal(cgPosition.positionId, cgOrder.ownership.positionId, "keeps CG and RS Positions independent on the same market through production composition: cgPosition.positionId must satisfy the expected durable-fill and ownership invariant.")
+    assert.notEqual(cgPosition.positionId, rsPosition.positionId, "keeps CG and RS Positions independent on the same market through production composition: cgPosition.positionId must satisfy the expected durable-fill and ownership invariant.")
     assert.equal(cgPosition.baseQuantity.amount, "100")
     assert.equal(rsPosition.baseQuantity.amount, "6993")
 
@@ -3078,8 +3078,8 @@ test("keeps CG and RS Positions independent on the same market through productio
     assert.deepEqual(intents.map(({ data }) => data.strategyId).sort(), [
       StrategyId.COIN_GRABBER,
       StrategyId.RECOVERY_SELLER,
-    ].sort())
-    assert.equal(fills.length, 2)
+    ].sort(), "keeps CG and RS Positions independent on the same market through production composition: intents.map(({ data }) => data.strategyId).sort() must satisfy the expected durable-fill and ownership invariant.")
+    assert.equal(fills.length, 2, "keeps CG and RS Positions independent on the same market through production composition: fills.length must satisfy the expected durable-fill and ownership invariant.")
   } finally {
     await rm(directory, {
       recursive: true,
@@ -3096,13 +3096,13 @@ test("does not advance RS Portfolio when production durable execution-fill persi
     const workflow = fixture.context.recoverySellerWorkflow
     const initialPortfolio = workflow.getPortfolio()
     const result = await workflow.applyBuyFill({ fill: fixture.fill })
-    assert.equal(result.ok, false)
-    assert.match(result.errors[0].message, /execution fill fsync failed/)
-    assert.equal(workflow.getPortfolio(), initialPortfolio)
+    assert.equal(result.ok, false, "does not advance RS Portfolio when production durable execution-fill persistence fails: result.ok must satisfy the expected durable-fill and ownership invariant.")
+    assert.match(result.errors[0].message, /execution fill fsync failed/, "does not advance RS Portfolio when production durable execution-fill persistence fails: result.errors[0].message must satisfy the expected durable-fill and ownership invariant.")
+    assert.equal(workflow.getPortfolio(), initialPortfolio, "does not advance RS Portfolio when production durable execution-fill persistence fails: workflow.getPortfolio() must satisfy the expected durable-fill and ownership invariant.")
     assert.equal(
       workflow.getPortfolio().getPosition({ positionId: fixture.ownership.positionId }),
       undefined,
-    )
+    , "does not advance RS Portfolio when production durable execution-fill persistence fails: workflow.getPortfolio().getPosition({ positionId: fixture.ownership.positionId }) must satisfy the expected durable-fill and ownership invariant.")
   } finally {
     await rm(directory, {
       recursive: true,
