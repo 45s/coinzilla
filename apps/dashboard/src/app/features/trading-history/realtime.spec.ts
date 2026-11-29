@@ -7,6 +7,7 @@ describe('Trading History event parser', () => {
     expect(parseTradingHistoryUpdatedEvent({
       serializedMessage: '{"type":"trading-history.updated","resources":["orders","fills"]}',
     }), 'Supported events must expose their affected resource names.').toEqual({
+      kind: 'updated',
       resources: ['orders', 'fills'],
     });
   });
@@ -14,7 +15,7 @@ describe('Trading History event parser', () => {
   it('keeps metadata refreshes valid when resources are omitted', () => {
     expect(parseTradingHistoryUpdatedEvent({
       serializedMessage: '{"type":"trading-history.updated"}',
-    }), 'A valid update without resource names must still trigger metadata refresh.').toEqual({ resources: [] });
+    }), 'A valid update without resource names must still trigger metadata refresh.').toEqual({ kind: 'updated', resources: [] });
   });
 
   it('distinguishes unrelated events from malformed transport messages', () => {
