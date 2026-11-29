@@ -1,15 +1,14 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import type { Observable } from 'rxjs';
+import { firstValueFrom, type Observable } from 'rxjs';
 
+import { loadOperatorWorkspace, type OperatorWorkspaceSnapshot } from './application/load-operator-workspace';
 import type { OperatorCommandRequest } from './application/prepare-operator-command';
+import type { OperatorEnvelope } from './contracts';
 
 export type { OperatorCommandRequest } from './application/prepare-operator-command';
 
-export interface OperatorEnvelope<T> {
-  readonly ok: true;
-  readonly data: T;
-}
+export type { OperatorEnvelope } from './contracts';
 
 export type OperatorCommand = OperatorCommandRequest;
 
@@ -41,6 +40,18 @@ export class OperatorApi {
 
   getBalances(): Observable<OperatorEnvelope<unknown>> {
     return this.http.get<OperatorEnvelope<unknown>>(`${this.baseUrl}/balances`);
+  }
+
+  loadWorkspace(): Promise<OperatorWorkspaceSnapshot> {
+    return loadOperatorWorkspace({
+      gateway: {
+        loadStatus: () => firstValueFrom(this.getStatus()),
+        loadMarkets: () => firstValueFrom(this.getMarkets()),
+        loadPortfolio: () => firstValueFrom(this.getPortfolio()),
+        loadOrders: () => firstValueFrom(this.getOrders()),
+        loadBalances: () => firstValueFrom(this.getBalances()),
+      },
+    });
   }
 
   execute(command: OperatorCommandRequest): Observable<OperatorEnvelope<unknown>> {
