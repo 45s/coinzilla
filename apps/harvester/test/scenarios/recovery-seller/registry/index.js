@@ -1,5 +1,6 @@
 import { authorizationCustodyScenarios } from "../scenarios/authorization-custody.js"
 import { recoverySellerBuyAccountingScenarios } from "../scenarios/buy-accounting.js"
+import { recoverySellerProductionBuyFillScenarios } from "../scenarios/production-buy-fill.js"
 import { recoverySellerProfitabilityAllGatesScenario } from "../scenarios/profitability.js"
 import { recoverySellerMixedSellPlanningScenarios } from "../scenarios/mixed-sell-planning.js"
 import { recoverySellerSharedMarketVolatilityScenario } from "../scenarios/shared-market-volatility-gate.js"
@@ -26,6 +27,7 @@ export { validateRecoverySellerScenarioRegistry } from "./validate-registry.js"
 export {
   authorizationCustodyScenarios,
   recoverySellerBuyAccountingScenarios,
+  recoverySellerProductionBuyFillScenarios,
   recoverySellerProfitabilityAllGatesScenario,
   recoverySellerMixedSellPlanningScenarios,
   recoverySellerSharedMarketVolatilityScenario,
@@ -36,6 +38,7 @@ export {
 export const recoverySellerScenarioRegistry = Object.freeze([
   ...authorizationCustodyScenarios,
   ...recoverySellerBuyAccountingScenarios,
+  ...recoverySellerProductionBuyFillScenarios,
   ...recoverySellerMixedSellPlanningScenarios,
   recoverySellerSharedMarketVolatilityScenario,
   recoverySellerSharedQuoteReservationScenario,

@@ -706,7 +706,7 @@ function configureRecoverySellerRuntimeDispatch({
   })
 }
 
-function createHarvesterPortfolioContext({ startup } = {}) {
+export function createHarvesterPortfolioContext({ startup } = {}) {
   const providerIdentity = startup.providerIdentity ?? resolveBinanceProviderIdentity({
     tradingMode: startup.tradingMode,
     providerInstanceId: startup.env.BINANCE_PROVIDER_INSTANCE_ID,
@@ -721,6 +721,7 @@ function createHarvesterPortfolioContext({ startup } = {}) {
   const accountRuntime = accountRuntimeRegistry.get(providerIdentity.providerInstanceId)
   const recoverySellerWorkflow = createRecoverySellerAccountingWorkflow({
     sharedState: accountRuntime.state,
+    onOperationalStateExecutionFill: startup.onOperationalStateExecutionFill,
     onOperationalStateRecoverySellerMixedSellReconciled: startup.onOperationalStateRecoverySellerMixedSellReconciled,
   })
   const context = {

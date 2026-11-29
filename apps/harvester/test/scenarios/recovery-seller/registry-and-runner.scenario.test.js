@@ -395,9 +395,9 @@ test("the shared registry includes every mapped RS-001 and RS-002 family record"
     buyCases.map((scenario) => scenario.id).sort(),
     expectedScenarioIds({
       family: "RS-002",
-      count: 21,
+      count: 23,
     }),
-    "The RS-002 registry must contain all twenty reserved business IDs and the cross-cutting J.01 ID without gaps or substitutions.",
+    "The RS-002 registry must contain all reserved business IDs, the cross-cutting J.01 ID, and explicitly added scenario IDs without gaps or substitutions.",
   )
 })
 
