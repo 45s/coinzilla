@@ -4,7 +4,7 @@ This index lists durable feature behavior contracts owned by the Dashboard appli
 
 ## Architecture rule
 
-Dashboard feature business logic and domain/application modules MUST be framework-independent. DDD/clean architecture is mandatory; UI frameworks are presentation adapters only. See [Dashboard AGENTS.md](../AGENTS.md) for the enforceable rule.
+Dashboard feature business logic and domain/application modules MUST be framework-independent. DDD/clean architecture is mandatory; UI frameworks are presentation adapters only. See [Dashboard AGENTS.md](../../AGENTS.md) for the enforceable rule.
 
 ## Features
 
