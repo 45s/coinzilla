@@ -234,15 +234,15 @@ flowchart TD
     Z2 --> Z[Run normal Conservative evaluation]
     C -- No --> D{Trailing trigger reached and engine not stopping?}
     D -- No --> Z
-    D -- Yes --> E[Fetch current Binance exchange filters]
-    E --> F{Refresh complete, valid, and same market?}
+    D -- Yes --> E[Reuse validated startup filters from process cache]
+    E --> F{Startup snapshot available and same market?}
     F -- No --> G[Pause pair; keep existing BUY untouched]
     F -- Yes --> H[Evaluate at current price; exclude old BUY from commitments]
     H --> I[Allocate commitments and build executable actions]
     I --> J{Executable replacement BUY exists?}
     J -- No --> K[Keep existing BUY; skip or defer]
     J -- Yes --> L[Build canonical preflight order candidates]
-    L --> M[Validate exchange filters and submission readiness]
+    L --> M[Validate cached exchange filters and submission readiness]
     M --> N{Preflight admissible?}
     N -- Validation error --> G
     N -- Not ready --> K
@@ -258,7 +258,7 @@ flowchart TD
     U -- No --> V[Pause; do not replace after fill race or reconciliation failure]
     U -- Yes --> W{Still trading-ready and not stopping?}
     W -- No --> X[Old BUY remains canceled; defer until readiness]
-    W -- Yes --> Y[Re-evaluate with refreshed rules and current-price reference]
+    W -- Yes --> Y[Re-evaluate with cached rules and current-price reference]
     Y --> AA[Build and validate actual canonical order]
     AA --> AB{Actual order validation succeeds?}
     AB -- No --> AC[Pause; old BUY remains canceled; do not submit]
@@ -268,15 +268,27 @@ flowchart TD
     AE -- Yes --> AG[Submit replacement to Binance]
     AG --> AH{Submission outcome?}
     AH -- Acknowledged --> AI[Register acknowledgement; continue trading]
-    AH -- Definite POST_ONLY would-take --> AJ[Remove PENDING; clear book; defer until fresh book]
-    AH -- Other rejection or unknown --> AK[Mark replacement UNKNOWN; pause; reconcile by clientOrderId before retry]
+    AH -- Definite exchange filter rejection --> AJ[Remove PENDING; refresh filters once]
+    AJ --> AM{Refresh valid for the same market?}
+    AM -- Yes --> AN[Update cached filters; defer next strategy decision]
+    AM -- No --> AO[Pause affected market; preserve typed error and cause]
+    AH -- Definite POST_ONLY would-take --> AK[Remove PENDING; clear book; defer until fresh book]
+    AH -- Other rejection or unknown --> AL[Mark replacement UNKNOWN; pause; reconcile by clientOrderId before retry]
 ```
+
+### Exchange-filter refresh after a definite broker rejection
+
+Bootstrap fetches exchange metadata once for every configured symbol, validates order-readiness constraints for enabled markets, and keeps the resulting per-symbol snapshot in the process-local metadata cache for the lifetime of that process. Disabled markets retain canonical asset metadata but are not order-readiness validated. Recovery SELL evaluation, dust/completion evaluation, and trailing-BUY replacement reuse this snapshot. Elapsed time does not expire it, and there is no periodic filter polling.
+
+The only runtime refresh trigger is a definite broker response normalized as `DEFINITE_EXCHANGE_FILTER_REJECTED`. Harvester requests filters once for the rejected symbol, validates the response against the active market identity, and replaces that symbol's cached snapshot. A later eligible strategy evaluation may then create a new order using the updated constraints. The rejected order itself is removed as a definite rejection and is never retried blindly.
+
+If the rejection-triggered refresh fails or returns metadata for another market, Harvester preserves the typed error/cause, pauses the affected market, and blocks further submissions. Transport failures, UNKNOWN submission outcomes, post-only rejections, and unrelated broker errors do not trigger filter refresh.
 
 ### Why preflight happens before cancellation
 
-The engine runs this work inside its serialized market-price transition. It first requires an acknowledged active BUY, trailing enabled, no active strategy position, a reached repricing trigger, and a process that is not stopping. If an active strategy Position exists, only trailing-BUY replacement is skipped: the engine must continue normal Conservative evaluation so required recovery SELL coverage can be established or maintained. This is not an early return from strategy evaluation. The no-new-BUY rule in §3 and the final application submission gate remain authoritative throughout that evaluation. When trailing replacement is eligible, the engine then fetches current Binance symbol filters and validates that the refreshed market metadata is complete and still identifies the active symbol and market. The Conservative policy is evaluated using the current market price as the replacement reference. Commitment allocation excludes only the existing BUY that would be canceled, modeling the quote commitment that cancellation will release; it does **not** cancel the order or remove it from the live registry.
+The engine runs this work inside its serialized market-price transition. It first requires an acknowledged active BUY, trailing enabled, no active strategy position, a reached repricing trigger, and a process that is not stopping. If an active strategy Position exists, only trailing-BUY replacement is skipped: the engine must continue normal Conservative evaluation so required recovery SELL coverage can be established or maintained. This is not an early return from strategy evaluation. The no-new-BUY rule in §3 and the final application submission gate remain authoritative throughout that evaluation. When trailing replacement is eligible, the engine reuses the validated process-start exchange-filter snapshot; it does not make another exchange metadata request merely because a replacement is being evaluated. The cached metadata must still identify the active symbol and market. The Conservative policy is evaluated using the current market price as the replacement reference. The Conservative policy is evaluated using the current market price as the replacement reference. Commitment allocation excludes only the existing BUY that would be canceled, modeling the quote commitment that cancellation will release; it does **not** cancel the order or remove it from the live registry.
 
-The executable replacement candidate is converted into canonical preflight order(s) and checked against the refreshed exchange rules, including quantity and price increments and minimum notional. The same submission-readiness gate checks current market-price freshness and, for `LIMIT_MAKER`, a fresh same-symbol book and a price that does not cross the opposite best quote. A validation error pauses the pair; unavailable readiness or the absence of an executable replacement BUY defers/skips the replacement. In every preflight failure or deferral case, the existing BUY remains open and untouched. This is essential: canceling first would remove the existing standing order even though the replacement might be rejected by exchange filters or could not safely be submitted, leaving the pair without its intended BUY.
+The executable replacement candidate is converted into canonical preflight order(s) and checked against the cached exchange rules, including quantity and price increments and minimum notional. The same submission-readiness gate checks current market-price freshness and, for `LIMIT_MAKER`, a fresh same-symbol book and a price that does not cross the opposite best quote. A validation error pauses the pair; unavailable readiness or the absence of an executable replacement BUY defers/skips the replacement. In every preflight failure or deferral case, the existing BUY remains open and untouched. This is essential: canceling first would remove the existing standing order even though the replacement might be rejected by exchange filters or could not safely be submitted, leaving the pair without its intended BUY.
 
 ### Cancellation and post-cancellation failure handling
 
@@ -284,7 +296,7 @@ Only an admissible preflight proceeds to cancellation. Harvester verifies cancel
 
 After a canonical cancellation response, the engine updates the order registry, retrieves canonical fills, validates each fill's order identity, applies actual fills, and checks that the reconciled quantity equals the broker's cumulative executed quantity. Replacement proceeds only when the canonical order status is CANCELED and the reconciled fill quantity is zero. A fill racing with cancellation, a non-CANCELED terminal status, unavailable or incomplete fill history, or any identity/quantity mismatch pauses the pair; no replacement is submitted.
 
-After confirmed cancellation with zero fills, the engine stores the current market price as the new reference and re-evaluates the Conservative policy using the refreshed filters. The actual order is rebuilt and validated again. Harvester registers it as PENDING and durably records the submission intent before broker I/O. If that intent cannot be persisted, the pending record is removed, the pair is paused, and the broker is not called. A generic broker rejection, transport error, or uncertain acknowledgement leaves the replacement explicitly UNKNOWN and pauses the pair; reconcile it by canonical `clientOrderId` before any retry. Binance's definite `POST_ONLY_WOULD_TAKE` rejection is a known rejection rather than an unknown outcome: the pending record is removed, the cached book is discarded, and evaluation is deferred until fresh book data arrives. An acknowledgement is not itself a fill; an immediately FILLED acknowledgement is reconciled against canonical execution history before the serialized transition completes.
+After confirmed cancellation with zero fills, the engine stores the current market price as the new reference and re-evaluates the Conservative policy using the same cached startup filters. If Binance later returns a definite exchange-filter rejection, the submission-failure path fetches current filters once for that rejected symbol and updates the cache for the next eligible evaluation. The actual order is rebuilt and validated again. Harvester registers it as PENDING and durably records the submission intent before broker I/O. If that intent cannot be persisted, the pending record is removed, the pair is paused, and the broker is not called. A definite `DEFINITE_EXCHANGE_FILTER_REJECTED` removes the rejected PENDING order, triggers the rejection-only filter refresh, and defers a new strategy decision; the rejected order is never blindly retried. Other generic broker rejections, transport errors, or uncertain acknowledgements retain the existing UNKNOWN/reconciliation path and do not trigger filter refresh. Reconcile ambiguous outcomes by canonical `clientOrderId` before any retry. Binance's definite `POST_ONLY_WOULD_TAKE` rejection is a known rejection rather than an unknown outcome: the pending record is removed, the cached book is discarded, and evaluation is deferred until fresh book data arrives. An acknowledgement is not itself a fill; an immediately FILLED acknowledgement is reconciled against canonical execution history before the serialized transition completes.
 
 ### Strategy-originated safety pause and owned-BUY cancellation
 

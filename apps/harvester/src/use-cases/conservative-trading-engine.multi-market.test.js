@@ -2148,16 +2148,17 @@ test("unfiltered REST reconciliation retains global registry race detection", as
 })
 
 
-test("uses refreshed exchange filters when planning a recovery SELL", async () => {
+test("reuses startup exchange filters when planning a recovery SELL without a runtime request", async () => {
   const market = marketsBySymbol.get("DOGEUSDT")
   const seeded = createOperatorPauseRecoveryPosition({ market })
   const recoveryLedgersByMarket = new Map([[market.id, seeded.recoveryLedger]])
-  const refreshedMetadata = makeMarketMetadataWithMinimumNotional({
+  const startupMetadata = makeMarketMetadata(market)
+  const laterMetadata = makeMarketMetadataWithMinimumNotional({
     market,
     minimumNotional: "200",
   })
   let evaluatedMetadata
-  let refreshedRuleReads = 0
+  let runtimeFilterReads = 0
   const harness = await createHarness({
     symbols: ["DOGEUSDT"],
     portfolio: seeded.portfolio,
@@ -2170,49 +2171,13 @@ test("uses refreshed exchange filters when planning a recovery SELL", async () =
     }),
     brokerOverrides: {
       getSymbolFilters: async ({ symbol }) => {
-        refreshedRuleReads += 1
-        assert.equal(symbol, market.symbol, "Recovery planning must refresh the exact active market's filters")
+        runtimeFilterReads += 1
+        assert.equal(symbol, market.symbol, "An explicit refresh must be scoped to the active recovery market.")
         return {
           ok: true,
-          data: refreshedMetadata,
+          data: laterMetadata,
         }
       },
-    },
-  })
-
-  await harness.engine.processMarketPrice({
-    symbol: market.symbol,
-    priceEvent: {
-      symbol: market.symbol,
-      price: "101",
-      timestamp: 1,
-    },
-  })
-
-  const refreshedMinimumNotional = evaluatedMetadata?.tradingRules?.constraints?.find((constraint) => constraint.type === "MIN_NOTIONAL")?.value?.amount
-  assert.equal(refreshedRuleReads, 1, "An active recovery position must trigger a current exchange-filter read")
-  assert.equal(refreshedMinimumNotional, "200", "Strategy evaluation must receive the refreshed minimum-notional filter")
-  assert.equal(
-    harness.orders.some((order) => order.side === "SELL"),
-    false,
-    "A recovery SELL below the refreshed minimum notional must not be submitted",
-  )
-})
-
-test("blocks recovery SELL planning when current exchange filters cannot be retrieved", async () => {
-  const market = marketsBySymbol.get("DOGEUSDT")
-  const seeded = createOperatorPauseRecoveryPosition({ market })
-  const recoveryLedgersByMarket = new Map([[market.id, seeded.recoveryLedger]])
-  const refreshError = new Error("exchangeInfo request unavailable")
-  const harness = await createHarness({
-    symbols: ["DOGEUSDT"],
-    portfolio: seeded.portfolio,
-    recoveryLedgersByMarket,
-    brokerOverrides: {
-      getSymbolFilters: async () => ({
-        ok: false,
-        errors: [refreshError],
-      }),
     },
   })
 
@@ -2225,36 +2190,31 @@ test("blocks recovery SELL planning when current exchange filters cannot be retr
     },
   })
 
-  assert.equal(result.ok, false, "A failed exchange-filter refresh must stop recovery SELL evaluation")
-  assert.equal(
-    harness.orders.some((order) => order.side === "SELL"),
-    false,
-    "No recovery SELL may be submitted with unavailable current exchange filters",
-  )
-  assert.ok(
-    harness.pauses.some(({ symbol, reason }) =>
-      symbol === market.symbol && reason === "RECOVERY_SELL_FILTERS_UNAVAILABLE"),
-    "The affected market must be paused when recovery SELL filters are unavailable",
-  )
+  const evaluatedMinimumNotional = evaluatedMetadata?.tradingRules?.constraints?.find((constraint) => constraint.type === "MIN_NOTIONAL")?.value?.amount
+  assert.equal(result.ok, true, "Recovery SELL planning must proceed from the validated startup filter snapshot.")
+  assert.equal(runtimeFilterReads, 0, "Normal recovery SELL planning must not make a second exchange-filter request.")
+  assert.equal(evaluatedMinimumNotional, startupMetadata.tradingRules.constraints.find((constraint) => constraint.type === "MIN_NOTIONAL").value.amount, "Strategy evaluation must receive the startup minimum-notional rule, not an unrequested later snapshot.")
+  assert.ok(harness.orders.some((order) => order.side === "SELL"), "A recovery SELL satisfying startup exchange filters must be submitted.")
+  assert.deepEqual(harness.pauses, [], "Normal recovery SELL planning must not pause the market because an unused refresh endpoint would be unavailable.")
 })
 
-test("submits a valid recovery SELL when refreshed exchange filters remain valid", async () => {
+test("does not let an unavailable filter endpoint block normal recovery SELL planning", async () => {
   const market = marketsBySymbol.get("DOGEUSDT")
   const seeded = createOperatorPauseRecoveryPosition({ market })
   const recoveryLedgersByMarket = new Map([[market.id, seeded.recoveryLedger]])
-  let refreshedRuleReads = 0
+  const refreshError = new Error("exchangeInfo request unavailable")
+  let runtimeFilterReads = 0
   const harness = await createHarness({
     symbols: ["DOGEUSDT"],
     portfolio: seeded.portfolio,
     recoveryLedgersByMarket,
     strategyPolicy: createRecoverySellTestStrategyPolicy({ lastBuyPrice: "100" }),
     brokerOverrides: {
-      getSymbolFilters: async ({ symbol }) => {
-        refreshedRuleReads += 1
-        assert.equal(symbol, market.symbol, "Recovery planning must refresh the exact active market's filters")
+      getSymbolFilters: async () => {
+        runtimeFilterReads += 1
         return {
-          ok: true,
-          data: makeMarketMetadata(market),
+          ok: false,
+          errors: [refreshError],
         }
       },
     },
@@ -2269,14 +2229,62 @@ test("submits a valid recovery SELL when refreshed exchange filters remain valid
     },
   })
 
-  assert.equal(result.ok, true, result.errors?.[0]?.message ?? "A valid refreshed recovery SELL must succeed")
-  assert.equal(refreshedRuleReads, 1, "Recovery SELL sizing must use a current filter snapshot")
-  assert.ok(
-    harness.orders.some((order) => order.side === "SELL"),
-    "A recovery SELL satisfying refreshed exchange filters must be submitted",
-  )
+  assert.equal(result.ok, true, "Normal recovery planning must use the startup snapshot without depending on a runtime filter request.")
+  assert.equal(runtimeFilterReads, 0, "An unavailable exchange-filter endpoint must remain unused until a definite broker filter rejection occurs.")
+  assert.ok(harness.orders.some((order) => order.side === "SELL"), "A valid recovery SELL must still be submitted using the startup snapshot.")
+  assert.deepEqual(harness.pauses, [], "An unused filter endpoint failure must not pause a market.")
 })
 
+test("refreshes only after a definite broker filter rejection and pauses if the refresh fails", async () => {
+  const market = marketsBySymbol.get("DOGEUSDT")
+  const seeded = createOperatorPauseRecoveryPosition({ market })
+  const recoveryLedgersByMarket = new Map([[market.id, seeded.recoveryLedger]])
+  const rejection = Object.assign(new Error("Filter failure: LOT_SIZE"), {
+    code: "DEFINITE_EXCHANGE_FILTER_REJECTED",
+  })
+  const refreshError = new Error("exchangeInfo request unavailable")
+  let submissions = 0
+  let runtimeFilterReads = 0
+  const harness = await createHarness({
+    symbols: ["DOGEUSDT"],
+    portfolio: seeded.portfolio,
+    recoveryLedgersByMarket,
+    strategyPolicy: createRecoverySellTestStrategyPolicy({ lastBuyPrice: "100" }),
+    brokerOverrides: {
+      placeOrder: async () => {
+        submissions += 1
+        return {
+          ok: false,
+          errors: [rejection],
+          outcome: "REJECTED",
+        }
+      },
+      getSymbolFilters: async ({ symbol }) => {
+        runtimeFilterReads += 1
+        assert.equal(symbol, market.symbol, "A broker filter rejection must refresh only the rejected market.")
+        return {
+          ok: false,
+          errors: [refreshError],
+        }
+      },
+    },
+  })
+
+  const result = await harness.engine.processMarketPrice({
+    symbol: market.symbol,
+    priceEvent: {
+      symbol: market.symbol,
+      price: "101",
+      timestamp: 1,
+    },
+  })
+
+  assert.equal(result.ok, false, "A definite broker filter rejection must remain visible to the strategy caller.")
+  assert.equal(submissions, 1, "The rejected order must have one broker submission attempt and must not be blindly retried.")
+  assert.equal(runtimeFilterReads, 1, "Only the definite broker filter rejection may trigger one current-filter request.")
+  assert.equal(harness.engine.getOrders().length, 0, "A definitely rejected order must not remain as a phantom PENDING order.")
+  assert.ok(harness.pauses.some(({ symbol, reason }) => symbol === market.symbol && reason === "EXCHANGE_FILTER_REFRESH_AFTER_REJECTION_FAILED"), "A failed rejection-triggered refresh must pause only the affected market.")
+})
 
 function createVolatilityCancellationOrder({ market, clientOrderId, brokerOrderId, side } = {}) {
   return new CanonicalOrder({
