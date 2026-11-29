@@ -451,7 +451,7 @@ async function executeConservativeRecoveryDustCases({ apiBase, scenarios }) {
   return completedRuns
 }
 
-test("executes all Conservative recovery-dust subcases through the local Dashboard API on Windows", { skip: process.platform !== "win32" }, async () => {
+test("executes Conservative recovery-dust subcases and filter lifecycle through the local Dashboard API on Windows", { skip: process.platform !== "win32" }, async () => {
   const eventBus = new EventBus()
   const service = await startTradingHistoryApi({
     database: createDatabase(),
@@ -473,7 +473,7 @@ test("executes all Conservative recovery-dust subcases through the local Dashboa
     const registration = catalogEnvelope.data.find((strategy) => strategy.strategyId === "CG-conservative")
     assert.ok(registration,
       "The Dashboard API must publish the Conservative scenario registration.")
-    const scenarios = registration.scenarios.filter((scenario) => scenario.executable === true)
+    const scenarios = registration.scenarios.filter((scenario) => scenario.executable === true && scenario.id.startsWith("CON-RECOVERY-"))
     assert.equal(scenarios.length, 3,
       "The three recovery-dust application scenarios must be executable through the local Windows runner.")
 
@@ -484,16 +484,37 @@ test("executes all Conservative recovery-dust subcases through the local Dashboa
 
     assert.equal(completedRuns.length, 9,
       "The local Dashboard runner must execute all nine recovery-dust subcases, not only each catalogue parent.")
+
+    const filterScenario = registration.scenarios.find((scenario) => scenario.id === "CON-FILTER-002")
+    assert.ok(filterScenario?.executable,
+      "The filter lifecycle scenario must be marked executable by the Harvester catalogue.")
+    const filterRun = await executeScenarioThroughApi({
+      apiBase,
+      scenario: filterScenario,
+      strategyId: "CG-conservative",
+    })
+    assertScenarioRunSucceeded({ scenario: filterScenario, result: filterRun })
+    assert.equal(filterRun.output.source, "production-domain-functions",
+      "The filter lifecycle run must identify its production domain-function execution source.")
+    assert.equal(filterRun.output.scenarioId, "CON-FILTER-002")
+    assert.ok(filterRun.output.trace.some((step) => step.source === "evaluateConservativeStrategy"),
+      "The Windows API run must execute the same production Conservative evaluator used by trading.")
+    assert.ok(filterRun.output.trace.some((step) => step.source === "createMarketMetadataCache"),
+      "The Windows API run must execute the production exchange-filter cache.")
+    assert.ok(filterRun.output.trace.some((step) => step.source === "refreshFiltersAfterDefiniteBrokerRejection"),
+      "The Windows API run must execute the production rejection-triggered refresh handler.")
+    const allCompletedRuns = [...completedRuns, filterRun]
+
     const historyResponse = await fetch(`${apiBase}/runs`)
     assert.equal(historyResponse.status, 200,
       "The Dashboard history endpoint must expose completed Conservative scenario runs.")
     const historyEnvelope = await historyResponse.json()
-    assert.equal(historyEnvelope.data.length, completedRuns.length,
-      "Every Conservative dust subcase must appear in local Scenario Runner history.")
+    assert.equal(historyEnvelope.data.length, allCompletedRuns.length,
+      "All nine recovery-dust subcases and the filter lifecycle run must appear in local Scenario Runner history.")
     assert.deepEqual(
       historyEnvelope.data.map((run) => run.runId).sort(),
-      completedRuns.map((run) => run.runId).sort(),
-      "Local run history must preserve the exact identities of all nine completed dust subcases.",
+      allCompletedRuns.map((run) => run.runId).sort(),
+      "Local run history must preserve the exact identities of all ten completed Conservative scenario runs.",
     )
   } finally {
     await service.close()
