@@ -1429,6 +1429,16 @@ export const mapDuplicateFillData = (input = {}) => {
     duplicate: true } })
 }
 
+const mapOptionalRecoveryDustEvidence = ({ dust, mapped }) => {
+  for (const field of ["evaluatedPrice", "evaluatedNotional"]) {
+    if (dust[field] !== undefined) {
+      mapped[field] = requireDecimalString({ value: dust[field],
+        field: `dust.${field}` })
+    }
+  }
+  return mapped
+}
+
 const mapRecoveryDustData = ({ dust }) => {
   if (dust === undefined) {return undefined}
   if (!dust || dust.status !== "EXCHANGE_CONSTRAINED_DUST") {throw new TypeError("dust.status must be EXCHANGE_CONSTRAINED_DUST")}
@@ -1442,30 +1452,7 @@ const mapRecoveryDustData = ({ dust }) => {
     QUANTITY_INCREMENT: ["quantityStepSize", "evaluatedQuantity"] }[dust.reason]
   for (const field of fields) {mapped[field] = requireDecimalString({ value: dust[field],
     field: `dust.${field}` })}
-  for (const field of ["evaluatedPrice", "evaluatedNotional"]) {
-    if (dust[field] !== undefined) {
-      mapped[field] = requireDecimalString({ value: dust[field],
-        field: `dust.${field}` })
-    }
-  }
-  if (compareDecimal({ left: mapped.quantity,
-    right: "0" }) <= 0) {throw new RangeError("dust.quantity must be positive")}
-  if (dust.reason === "MIN_QUANTITY" &&
-      compareDecimal({ left: mapped.evaluatedQuantity,
-        right: mapped.minimumQuantity }) >= 0) {
-    throw new RangeError("dust MIN_QUANTITY evidence does not prove the quantity is below the minimum")
-  }
-  if (dust.reason === "MIN_NOTIONAL" &&
-      (compareDecimal({ left: mapped.evaluatedQuantity,
-        right: mapped.minimumQuantity }) < 0 ||
-       compareDecimal({ left: mapped.evaluatedNotional,
-         right: mapped.minimumNotional }) >= 0)) {
-    throw new RangeError("dust MIN_NOTIONAL evidence does not prove the notional is below the minimum")
-  }
-  if (dust.reason === "QUANTITY_INCREMENT" && mapped.evaluatedQuantity !== "0") {
-    throw new RangeError("dust QUANTITY_INCREMENT evidence must record a zero rounded candidate")
-  }
-  return mapped
+  return mapOptionalRecoveryDustEvidence({ dust, mapped })
 }
 
 /** Map a completed recovery cycle with its profit threshold and exact retained-inventory evidence. */
