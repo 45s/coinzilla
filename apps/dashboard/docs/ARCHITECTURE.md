@@ -1,0 +1,103 @@
+# Dashboard architecture
+
+**Owner:** Dashboard application  
+**Status:** Architecture contract for current and future Dashboard features  
+**Scope:** apps/dashboard/ only
+
+## Goal
+
+Angular is a replaceable presentation technology, not the owner of Dashboard business behavior. Replacing Angular with React, Vue, or a non-framework client must not require rewriting domain rules, application use cases, framework-independent contracts, or their tests.
+
+The Dashboard is a client of Harvester and public GitHub read APIs. It does not own trading decisions, exchange integration, or persistence. Backend-owned trading behavior remains behind Harvester's existing application/API boundaries.
+
+## Dependency direction
+
+The required direction is inward: presentation and infrastructure depend on application/domain contracts; the core does not depend on Angular, browser APIs, HTTP, WebSocket, or concrete adapters.
+
+~~~mermaid
+flowchart TD
+    View[Angular components and templates] --> Presentation[Angular presentation adapters]
+    Presentation --> Application[Framework-independent application use cases]
+    Application --> Domain[Framework-independent domain and core]
+    Application --> Ports[Application-owned ports and contracts]
+    Http[Harvester HTTP adapter] --> Ports
+    Socket[Harvester WebSocket adapter] --> Ports
+    Browser[Browser storage and clipboard adapters] --> Ports
+    GitHub[Public GitHub REST adapter] --> Ports
+    Composition[Angular composition root] --> Presentation
+    Composition --> Application
+    Composition --> Http
+    Composition --> Socket
+    Composition --> Browser
+    Composition --> GitHub
+~~~
+
+The diagram describes dependency direction, not a requirement to create every layer for every feature. A small feature may use a cohesive pure model and a thin Angular adapter without introducing artificial entities, repositories, or interfaces.
+
+## Layer responsibilities
+
+### Domain and core
+
+Own framework-independent concepts and deterministic rules, including:
+- Domain-specific value semantics and invariants owned by the Dashboard feature.
+- Pure parsing, validation, normalization, filtering, calculations, graph transformations, and state-transition rules.
+- Framework-independent data contracts where they are part of the feature's business/application boundary.
+
+Core modules must not import Angular, RxJS, DOM types, browser globals, or concrete infrastructure/adapters. They must not call fetch, create WebSockets, access local/session storage, manipulate the DOM, schedule browser timers, or depend on framework signals.
+
+### Application
+
+Own use cases and orchestration that express what the Dashboard feature does:
+- Validate and prepare a user-requested action before it reaches a transport adapter.
+- Coordinate work through injected ports rather than importing HTTP clients or browser services.
+- Define observable outcomes and failure contracts independently of Angular.
+
+Application modules must be directly testable with plain TypeScript inputs and fake ports. They must not import Angular decorators, DI, signals, RxJS, or concrete infrastructure.
+
+### Infrastructure
+
+Own external and environment-specific mechanisms:
+- Harvester HTTP and WebSocket clients.
+- Public GitHub REST reads.
+- Browser local storage, cookies, clipboard and file-download behavior.
+- Timers, socket lifecycle, reconnect behavior, and transport error mapping.
+
+Infrastructure adapters implement framework-independent ports or expose narrow contracts to the composition boundary. They do not own feature policy or trading decisions.
+
+### Angular presentation and composition
+
+Components, templates, directives and Angular-specific services are outer adapters:
+- Render state and presentation models.
+- Capture user interaction and translate it into application commands.
+- Subscribe to presentation state and display loading, error and success feedback.
+- Compose concrete adapters and framework-independent use cases.
+
+Components must not contain business validation, calculations, filtering policies, scenario parsing/normalization, graph semantics, state-machine decisions, or workflow orchestration. Angular signals are suitable for presentation state; they are not a substitute for application/domain modules. UI-only state (for example, which tab is selected or whether a dialog is open) may remain in the presentation layer.
+
+## Testing
+
+- Test domain/core/model rules with colocated unit tests and no Angular TestBed.
+- Test application use cases with injected fake ports; assert outcomes, side effects and failure behavior.
+- Test infrastructure adapters at their boundaries with deterministic fake transports/storage.
+- Use Angular component tests for rendering, input wiring, and presentation behavior—not as the only proof of business rules.
+- Run pnpm --filter @coinzilla/dashboard test:architecture to enforce the framework-independent import/runtime boundary. The normal Dashboard test and coverage commands include this guard.
+
+The architecture guard scans feature files in domain/, application/, and core/ folders and standalone *model.ts / *view-model.ts modules. It rejects Angular/RxJS imports, browser/runtime APIs, and imports from outer infrastructure/adapters. It is a guardrail, not a substitute for reviewing dependency direction and component responsibilities.
+
+## Current extracted framework-independent behavior
+
+- Scenario Runner already has a plain TypeScript application use case and core modules for input validation, run contracts, trace/presentation projection, and debug-package creation.
+- Operator command selection/validation is shared by Bots and Operator through features/operator/application/prepare-operator-command.ts.
+- Overview reuses the Bots view-model's complete runtime-status payload validator instead of defining a second copy in its Angular component.
+- Market Screener market filtering is implemented in the pure features/market-screener/model.ts module and has direct unit tests.
+
+## Migration rule
+
+When a task changes a feature:
+1. Identify any rule, transformation, validation, calculation, or orchestration currently embedded in an Angular component or framework-bound service.
+2. Move it to the owning feature's domain/core/application module when it is feature behavior, or to an infrastructure adapter when it is an environment mechanism.
+3. Write or update a framework-independent test before changing behavior.
+4. Keep Angular responsible for presentation and delegation.
+5. Update this document and the Dashboard roadmap when a meaningful boundary or contract changes.
+
+Do not create layers, interfaces, classes, or files solely to match a template. Keep modules cohesive and follow the repository Modularity Standard.
