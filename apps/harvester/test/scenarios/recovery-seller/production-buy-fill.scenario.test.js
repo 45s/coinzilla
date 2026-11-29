@@ -182,7 +182,7 @@ async function executeScenario({ scenario, handler }) {
   return execution.results[0]
 }
 
-test("RS-002-023: production composition durably records an owned BUY Fill before committing exact net inventory", async () => {
+test("RS-002-022: production composition durably records an owned BUY Fill before committing exact net inventory", async () => {
   const scenario = recoverySellerProductionBuyFillScenarios.find(({ id }) => id === "RS-002-022")
   const actual = await executeScenario({
     scenario,
