@@ -1753,15 +1753,9 @@ test("fails closed when recovery SELL filters expire but exchange refresh is una
     getSymbolFilters: async () => {
       refreshedRuleReads += 1
       if (exchangeFiltersUnavailable) {
-        return {
-          ok: false,
-          errors: [refreshError],
-        }
+        return { ok: false, errors: [refreshError] }
       }
-      return {
-        ok: true,
-        data: marketMetadata,
-      }
+      return { ok: true, data: marketMetadata }
     },
   })
   await harness.engine.processMarketPrice({
