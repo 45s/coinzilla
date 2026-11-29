@@ -50,11 +50,17 @@ function makeScenario({ id, name, input, expected, mustNot }) {
       id: `${id}-A`,
       description: name,
       status: "TEST-MAPPED",
-      test: { file: testFile, title },
+      test: {
+        file: testFile,
+        title,
+      },
       evidence: null,
     }],
     implementation,
-    test: { file: testFile, title },
+    test: {
+      file: testFile,
+      title,
+    },
     status: "TEST-MAPPED",
     evidence: null,
   })
