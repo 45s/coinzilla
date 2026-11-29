@@ -344,7 +344,7 @@ function assertDustQuantityReconcilesExactly() {
       quantity: "0.3",
       reason: "MIN_QUANTITY",
       minimumQuantity: "0.1",
-      evaluatedQuantity: "0.2",
+      evaluatedQuantity: "0.05",
     },
   })
   assert.throws(
@@ -361,7 +361,7 @@ test("rejects invalid exchange dust metadata, missing evidence, and unreconciled
       quantity: "0.2",
       reason: "MIN_QUANTITY",
       minimumQuantity: "0.1",
-      evaluatedQuantity: "0.2",
+      evaluatedQuantity: "0.05",
     },
   })
   const invalidDispositions = createInvalidDustDispositions({ valid })
