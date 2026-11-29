@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { botsReconnectDelayMs, botsReconnectStatus, parseBotsWebSocketMessage } from './realtime';
+import {
+  botsReconnectDelayMs,
+  botsReconnectStatus,
+  parseBotsWebSocketMessage,
+  planBotsCommandAcceptance,
+  planBotsCommandSnapshotUpdate,
+} from './realtime';
 
 const validSnapshot = {
   type: 'bots.snapshot',
@@ -194,5 +200,48 @@ describe('Bots reconnect policy', () => {
     expect(botsReconnectDelayMs(Number.NaN)).toBe(1_000);
     expect(botsReconnectStatus(4)).toBe('reconnecting');
     expect(botsReconnectStatus(5)).toBe('offline');
+  });
+});
+
+describe('Bots command snapshot policy', () => {
+  it('waits for a newer authoritative snapshot when the command response arrives first', () => {
+    expect(planBotsCommandAcceptance({
+      commandLabel: 'Pause BUYs for BTCUSDT',
+      revisionBeforeCommand: 10,
+      currentRevision: 10,
+    })).toEqual({
+      snapshotFreshness: 'stale',
+      pendingSnapshotLabel: 'Pause BUYs for BTCUSDT',
+      successMessage: 'Pause BUYs for BTCUSDT accepted; waiting for the live snapshot.',
+    });
+  });
+
+  it('marks the workspace fresh when a newer snapshot already arrived', () => {
+    expect(planBotsCommandAcceptance({
+      commandLabel: 'Resume BUYs for BTCUSDT',
+      revisionBeforeCommand: 10,
+      currentRevision: 11,
+    })).toEqual({
+      snapshotFreshness: 'fresh',
+      pendingSnapshotLabel: null,
+      successMessage: 'Resume BUYs for BTCUSDT accepted by Harvester.',
+    });
+  });
+
+  it('clears pending command feedback only after an authoritative snapshot update', () => {
+    expect(planBotsCommandSnapshotUpdate({
+      pendingSnapshotLabel: 'Pause BUYs',
+      snapshotUpdated: false,
+    })).toEqual({
+      pendingSnapshotLabel: 'Pause BUYs',
+      successMessage: null,
+    });
+    expect(planBotsCommandSnapshotUpdate({
+      pendingSnapshotLabel: 'Pause BUYs',
+      snapshotUpdated: true,
+    })).toEqual({
+      pendingSnapshotLabel: null,
+      successMessage: 'Pause BUYs state synchronized.',
+    });
   });
 });
