@@ -203,7 +203,7 @@ test("rejects recovery dust evidence that does not prove its limiting exchange f
     {
       reason: "QUANTITY_INCREMENT",
       quantityStepSize: "0.1",
-      evaluatedQuantity: "0.01",
+      evaluatedQuantity: "0.1",
     },
     {
       reason: "QUANTITY_INCREMENT",
