@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
-import { map, type Observable } from 'rxjs';
+import { firstValueFrom, map, type Observable } from 'rxjs';
 
 import type { MarketSource } from './market-source';
 
@@ -45,6 +45,10 @@ export class MarketScreenerApi {
   private readonly http = inject(HttpClient);
 
   readonly bitunixFuturesSnapshot = signal<MarketScreenerSnapshot | null>(null);
+
+  loadBitunixFuturesMarkets(): Promise<MarketScreenerSnapshot> {
+    return firstValueFrom(this.getBitunixFuturesMarkets());
+  }
 
   getBitunixFuturesMarkets(): Observable<MarketScreenerSnapshot> {
     return this.http.get<MarketScreenerResponse>(MARKET_SCREENER_URL).pipe(
