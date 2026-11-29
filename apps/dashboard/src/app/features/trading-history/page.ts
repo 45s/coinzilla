@@ -364,10 +364,11 @@ export class TradingHistoryComponent implements OnInit, OnChanges, OnDestroy {
   private handleEventSocketMessage(socket: WebSocket, event: MessageEvent): void {
     if (this.eventSocket !== socket || typeof event.data !== 'string') return;
     const message = parseTradingHistoryUpdatedEvent({ serializedMessage: event.data });
-    if (!message) {
+    if (message.kind === 'invalid') {
       socket.close();
       return;
     }
+    if (message.kind === 'ignored') return;
     this.scheduleMetadataRefresh();
     if (message.resources.includes(this.currentResource())) {
       this.selectedRecord.set(null);
