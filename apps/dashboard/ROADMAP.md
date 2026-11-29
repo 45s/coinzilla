@@ -24,7 +24,7 @@ Completed in the current task branch:
 - Bots and Overview share a pure realtime state reducer for revision ordering, complete-snapshot application, and unavailable/stale transitions. The Angular components still own socket/reconnect lifecycle; Scenario Runner still owns socket lifecycle and clipboard/download effects, which remain outstanding infrastructure audit items.
 - Market Screener filtering, label rules and preset operations are pure TypeScript model functions with direct unit tests; browser preferences/cookies are handled by a browser adapter.
 - Exchanges account filtering and balance/order mapping, plus Open Orders grouping/filtering, are pure view models with direct unit tests.
-- Trading History contracts are separated from the Angular API adapter; resource-specific filters and record/detail projections are pure view-model functions.
+- Trading History contracts are separated from the Angular API adapter; resource filters, event parsing and record/detail projections are pure modules.
 - Scenario Runner replay eligibility, raw evidence search and transport-event parsing are pure core policies with direct unit tests.
 - A package architecture guard is included in the Dashboard test and coverage commands; it checks domain/application/core/model modules for Angular/RxJS, browser-runtime and inward-infrastructure dependencies.
 
