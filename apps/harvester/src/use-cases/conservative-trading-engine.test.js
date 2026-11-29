@@ -1759,7 +1759,10 @@ async function createActiveRecoverySellRefreshHarness({ now, getSymbolFilters } 
   })
   const [existingRecoverySell] = harness.engine.getActiveOrders().filter((order) => order.side === "SELL")
   assert.ok(existingRecoverySell, "The fixture must retain an active recovery SELL before the filters expire.")
-  return { harness, existingRecoverySell }
+  return {
+    harness,
+    existingRecoverySell,
+  }
 }
 
 function createRecoveryFilterRefreshResult({ exchangeFiltersUnavailable, refreshError } = {}) {
