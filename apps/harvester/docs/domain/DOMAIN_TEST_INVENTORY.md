@@ -443,3 +443,15 @@ The current inventory has 20 TEST-MAPPED and one PARTIAL scenario. Three recover
 - Profitable partial CANCELED and EXPIRED SELLs reconcile canonical fills first, then fail the terminal transition, durably latch account-wide STOP with `RS_TERMINAL_SELL_NOT_FILLED_STOP`, and pause the affected market.
 - Zero-fill REJECTED SELLs follow the same fail-closed path without fabricating a fill. Fully FILLED profitable SELL remains the success path.
 - Runtime scenario coverage asserts durable account STOP and unresolved cycle. Canonical terminal accounting releases the terminal order reservation only after all fills are reconciled. This does not replace the independent scenario suite tracked by #1780.
+
+## RS-002 production BUY-fill application scenarios — 2026-11-29
+
+Two new from-scratch APPLICATION scenarios are registered in the RS registry and included in `config.targetedTestFiles`:
+
+- **RS-002-022 — TEST-MAPPED:** `test/scenarios/recovery-seller/production-buy-fill.scenario.test.js` — real production startup/Portfolio composition, durable submission intent and acknowledgement, durable canonical BUY Fill append before Portfolio projection, exact 7 LINEA base commission, 6,993 LINEA net inventory, 11.494 USDT actual quote cost, immutable RS strategy/Position/cycle ownership, duplicate-fill idempotency, and rejection of conflicting facts under the same canonical Fill identity.
+- **RS-002-023 — TEST-MAPPED:** the same scenario file — injected durable execution-fill append failure leaves no Fill fact, no RS Position and an unchanged Portfolio.
+
+These cases are independent of the production bootstrap regressions in `src/bootstrap/start-harvester.test.js`; those regressions are not credited as from-scratch scenario evidence. Exact PR head `cbc6ff1b99726745ae349e63b87423cc86b82bb2` passed all six required GitHub Actions workflows. Both scenarios remain TEST-MAPPED pending owner merge and merged-head evidence; neither is VERIFIED yet. No exchange operations are used. Restart/replay restoration and third-asset commission quote valuation remain deferred/unsupported.
+### LINEA RS BUY-to-SELL production dispatch regression
+
+`apps/harvester/src/bootstrap/start-harvester.test.js` adds deterministic production-bootstrap/runtime-dispatch coverage for a durably attributed LINEA BUY fill: an eligible fresh price must produce an owned SELL action plus durable intent/ack facts; an ineligible price must produce no SELL intent. This proves the evaluator/dispatch decision and submission boundary only. It does not prove that a post-fill market-price event was present in the Nov 28 session, and it does not enable process-restart trading restoration.

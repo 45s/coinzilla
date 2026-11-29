@@ -1,10 +1,16 @@
 import nodeTest from "node:test"
 import assert from "node:assert/strict"
 import * as shared from "../../test/bootstrap/start-harvester-test-support.js"
+import { Commission } from "@coinzilla/entities"
 import { StrategyId } from "../domain/strategies/strategy-ids.js"
-import { createHarvesterStartupContext } from "./start-harvester.js"
+import { createOrderOwnership } from "../domain/orders/order-ownership.js"
+import { createLegacyPosition, createLegacyPositionAccounting } from "../domain/strategies/recovery-seller/legacy-position.js"
+import { createPositionId } from "../domain/portfolio/position.js"
+import { resolveBinanceProviderIdentity } from "../domain/provider-identity.js"
+import { createHarvesterPortfolioContext, createHarvesterStartupContext } from "./start-harvester.js"
 import { recordSafetyBlockerRaised, recordSafetyBlockerResolved } from "../use-cases/record-safety-control-facts.js"
 import { authenticateLocalOperator } from "../infrastructure/security/local-operator-identity.js"
+import { projectHarvesterOperationalState } from "../infrastructure/operational-state/project-harvester.js"
 
 const { Balance, CanonicalOrder, Fill, Money, Quantity, TradingRules, multiplyDecimal, waitForTestSignal, appConfig, createMarketMetadata, createOpenOrderSnapshot, createBinanceCapabilities, createBroker, createRecoverySellerStopWorkflow, recordConfigurationBaseline, recordProcessStarted, recordProcessStopped, makeVolatilityReadyBroker, createTwoMarketStartupConfig, binanceEnv, startHarvesterForTest, createFill } = shared
 const { mkdtemp, rm, os, path, createFileOperationalStateStore } = shared
@@ -156,6 +162,9 @@ function assertFreshCurrentSessionTrading({ result, calls, startupLogs, initialP
 function createRsOnlyStartupConfig({
   enableVolatilityProtection = false,
   processRecoveryEnabled = true,
+  sellQuantity = 10,
+  makerPercent = 0.1,
+  takerPercent = 0.1,
 } = {}) {
   const recoverySellerPair = {
     enabled: true,
@@ -165,13 +174,15 @@ function createRsOnlyStartupConfig({
       invested: 400,
       quantity: 25000,
     },
-    sellQuantity: 10,
+    sellQuantity,
     investment: 100,
     orderQuantity: 7000,
+    orderType: "LIMIT_MAKER",
     minProfit: 0.01,
     priceStepPercent: 0.5,
-    makerPercent: 0.1,
-    takerPercent: 0.1,
+    makerPercent,
+    takerPercent,
+    thirdAssetFeeQuoteValue: "0",
   }
   return {
     ...appConfig,
@@ -2670,5 +2681,787 @@ test("skips startup account-history synchronization when the master recovery com
     assert.equal(fixture.persistedFills.length, 0, "Disabled recovery must not backfill historical fills into relational persistence.")
   } finally {
     await runtime.stop()
+  }
+})
+
+
+function createCgExecutionFillOrder({ market, providerIdentity }) {
+  const clientOrderId = "cg-linea-buy-743879"
+  const positionId = createPositionId({
+    marketId: market.id,
+    strategyId: StrategyId.COIN_GRABBER,
+  })
+  const ownership = createOrderOwnership({
+    ownership: {
+      strategyId: StrategyId.COIN_GRABBER,
+      positionId,
+      purpose: "CONSERVATIVE_BUY",
+    },
+    clientOrderId,
+  })
+  const order = new CanonicalOrder({
+    clientOrderId,
+    providerInstanceId: providerIdentity.providerInstanceId,
+    providerType: providerIdentity.providerType,
+    accountId: providerIdentity.accountId,
+    market,
+    side: "BUY",
+    type: "LIMIT_MAKER",
+    limitPrice: new Money({
+      amount: "0.001642",
+      asset: market.quoteAsset,
+    }),
+    originalQuantity: new Quantity({
+      amount: "100",
+      asset: market.baseAsset,
+    }),
+    executedQuantity: new Quantity({
+      amount: "0",
+      asset: market.baseAsset,
+    }),
+    status: "PENDING",
+    createdAt: 1795866525000,
+    updatedAt: 1795866525000,
+  })
+  return {
+    order,
+    ownership,
+    clientOrderId,
+  }
+}
+
+function createCgExecutionFill({ market, providerIdentity, clientOrderId }) {
+  return new Fill({
+    tradeId: "1774",
+    brokerOrderId: "743879",
+    clientOrderId,
+    providerInstanceId: providerIdentity.providerInstanceId,
+    providerType: providerIdentity.providerType,
+    accountId: providerIdentity.accountId,
+    market,
+    side: "BUY",
+    price: new Money({
+      amount: "0.001642",
+      asset: market.quoteAsset,
+    }),
+    quantity: new Quantity({
+      amount: "100",
+      asset: market.baseAsset,
+    }),
+    quoteQuantity: new Money({
+      amount: "0.1642",
+      asset: market.quoteAsset,
+    }),
+    liquidityRole: "TAKER",
+    executedAt: Date.parse("2026-11-28T11:48:45.282Z"),
+    commissions: [],
+    commissionStatus: "COMPLETE",
+  })
+}
+
+function createRsExecutionFillOrder({ market, clientOrderId, brokerOrderId, providerIdentity }) {
+  const limitPrice = new Money({
+    amount: "0.001642",
+    asset: market.quoteAsset,
+  })
+  const originalQuantity = new Quantity({
+    amount: "7000",
+    asset: market.baseAsset,
+  })
+  const executedQuantity = new Quantity({
+    amount: "0",
+    asset: market.baseAsset,
+  })
+  const pendingOrder = new CanonicalOrder({
+    clientOrderId,
+    providerInstanceId: providerIdentity.providerInstanceId,
+    providerType: providerIdentity.providerType,
+    accountId: providerIdentity.accountId,
+    market,
+    side: "BUY",
+    type: "LIMIT_MAKER",
+    limitPrice,
+    originalQuantity,
+    executedQuantity,
+    status: "PENDING",
+    createdAt: 1795866524000,
+    updatedAt: 1795866524000,
+  })
+  const acknowledgedOrder = new CanonicalOrder({
+    clientOrderId,
+    brokerOrderId,
+    providerInstanceId: providerIdentity.providerInstanceId,
+    providerType: providerIdentity.providerType,
+    accountId: providerIdentity.accountId,
+    market,
+    side: "BUY",
+    type: "LIMIT_MAKER",
+    limitPrice,
+    originalQuantity,
+    executedQuantity,
+    status: "OPEN",
+    createdAt: 1795866524000,
+    acknowledgedAt: 1795866524100,
+    updatedAt: 1795866524100,
+  })
+  const ownership = createOrderOwnership({
+    ownership: {
+      strategyId: StrategyId.RECOVERY_SELLER,
+      positionId: "rs-position-linea-1",
+      purpose: "RECOVERY_BUY",
+      cycleId: "rs-cycle-linea-1",
+    },
+    clientOrderId,
+  })
+  return {
+    pendingOrder,
+    acknowledgedOrder,
+    ownership,
+  }
+}
+
+function createRsExecutionFill({ market, providerIdentity, clientOrderId, brokerOrderId }) {
+  return new Fill({
+    tradeId: "1773",
+    brokerOrderId,
+    clientOrderId,
+    providerInstanceId: providerIdentity.providerInstanceId,
+    providerType: providerIdentity.providerType,
+    accountId: providerIdentity.accountId,
+    market,
+    side: "BUY",
+    price: new Money({
+      amount: "0.001642",
+      asset: market.quoteAsset,
+    }),
+    quantity: new Quantity({
+      amount: "7000",
+      asset: market.baseAsset,
+    }),
+    quoteQuantity: new Money({
+      amount: "11.494",
+      asset: market.quoteAsset,
+    }),
+    liquidityRole: "TAKER",
+    executedAt: Date.parse("2026-11-28T11:48:44.282Z"),
+    commissions: [new Commission({
+      amount: new Money({
+        amount: "7",
+        asset: market.baseAsset,
+      }),
+    })],
+    commissionStatus: "COMPLETE",
+  })
+}
+
+async function createRsExecutionFillStartup({ store, configOverrides = {} }) {
+  return createHarvesterStartupContext({
+    options: {
+      loadConfig: async () => createRsOnlyStartupConfig(configOverrides),
+      env: binanceEnv,
+      operationalStateStore: store,
+      executionSymbols: ["LINEAUSDT"],
+      executionRoutes: [{
+        strategyId: StrategyId.RECOVERY_SELLER,
+        symbol: "LINEAUSDT",
+      }],
+      eventPublisher: shared.testEventPublisher,
+      logger: {
+        info() {},
+        error() {},
+      },
+    },
+  })
+}
+
+async function createRsExecutionFillFixture({ store, configOverrides = {} }) {
+  const startup = await createRsExecutionFillStartup({
+    store,
+    configOverrides,
+  })
+  const context = createHarvesterPortfolioContext({ startup })
+  const { market } = createMarketMetadata("LINEAUSDT")
+  const providerIdentity = resolveBinanceProviderIdentity({
+    tradingMode: startup.tradingMode,
+    providerInstanceId: startup.env.BINANCE_PROVIDER_INSTANCE_ID,
+    accountId: startup.env.BINANCE_ACCOUNT_ID,
+  })
+  const clientOrderId = "rs-linea-buy-743878"
+  const brokerOrderId = "743878"
+  const order = createRsExecutionFillOrder({
+    market,
+    clientOrderId,
+    brokerOrderId,
+    providerIdentity,
+  })
+  const submissionIntent = await startup.onOperationalStateSubmissionIntent({
+    order: order.pendingOrder,
+    purpose: "RECOVERY_BUY",
+    ownership: order.ownership,
+  })
+  assert.equal(submissionIntent.ok, true,(submissionIntent.errors?.[0]?.message ?? "RS production-composition fixture: submissionIntent.ok must satisfy the expected durable-fill and ownership invariant."))
+  const submissionOutcome = await startup.onOperationalStateSubmissionOutcome({
+    order: order.acknowledgedOrder,
+    outcome: "ACKNOWLEDGED",
+    purpose: "RECOVERY_BUY",
+    ownership: order.ownership,
+  })
+  assert.equal(submissionOutcome.ok, true, submissionOutcome.errors?.[0]?.message ?? "RS broker acknowledgement must be durably recorded before its execution fill.")
+
+  const callbacks = context.recoverySellerWorkflow.getExecutionCallbacks()
+  callbacks.onPendingOrder({
+    order: order.pendingOrder,
+    ownership: order.ownership,
+  })
+  callbacks.onAcknowledgedOrder({
+    order: order.acknowledgedOrder,
+  })
+  const fill = createRsExecutionFill({
+    market,
+    providerIdentity,
+    clientOrderId,
+    brokerOrderId,
+  })
+  return {
+    startup,
+    context,
+    fill,
+    market,
+    providerIdentity,
+    ownership: order.ownership,
+  }
+}
+
+function createExecutionFillFailingStore({ store }) {
+  return {
+    runtimeSessionId: store.runtimeSessionId,
+    verify: store.verify,
+    readAll: store.readAll,
+    append: async (fact) => {
+      if (fact.factType === "EXECUTION_FILL_APPLIED") {
+        return {
+          ok: false,
+          errors: [new Error("execution fill fsync failed")],
+        }
+      }
+      return store.append(fact)
+    },
+  }
+}
+
+function assertExactRsSubmissionIntentFact({ fact, market, providerIdentity, ownership }) {
+  assert.deepEqual(fact.data, {
+    clientOrderId: "rs-linea-buy-743878",
+    providerInstanceId: providerIdentity.providerInstanceId,
+    providerType: providerIdentity.providerType,
+    accountId: providerIdentity.accountId,
+    marketId: market.id,
+    venue: "binance",
+    symbol: "LINEAUSDT",
+    baseAssetId: market.baseAsset.id,
+    quoteAssetId: market.quoteAsset.id,
+    side: "BUY",
+    type: "LIMIT_MAKER",
+    price: "0.001642",
+    quantity: "7000",
+    purpose: "RECOVERY_BUY",
+    strategyId: ownership.strategyId,
+    positionId: ownership.positionId,
+    cycleId: ownership.cycleId,
+  }, "RS production-composition fixture: fact.data must satisfy the expected durable-fill and ownership invariant.")
+}
+
+function assertExactRsExecutionFillFact({
+  fact,
+  fill,
+  market,
+  providerIdentity,
+}) {
+  assert.deepEqual(fact.data, {
+    fillId: fill.id,
+    tradeId: "1773",
+    brokerOrderId: "743878",
+    clientOrderId: "rs-linea-buy-743878",
+    providerInstanceId: providerIdentity.providerInstanceId,
+    providerType: providerIdentity.providerType,
+    accountId: providerIdentity.accountId,
+    marketId: market.id,
+    venue: "binance",
+    symbol: "LINEAUSDT",
+    baseAssetId: market.baseAsset.id,
+    quoteAssetId: market.quoteAsset.id,
+    side: "BUY",
+    price: "0.001642",
+    quantity: "7000",
+    quoteQuantity: "11.494",
+    liquidityRole: "TAKER",
+    executedAt: Date.parse("2026-11-28T11:48:44.282Z"),
+    commissionStatus: "COMPLETE",
+    commissions: [{
+      amount: "7",
+      assetId: market.baseAsset.id,
+      assetCode: "LINEA",
+      quoteValue: null,
+    }],
+  }, "RS production-composition fixture: fact.data must satisfy the expected durable-fill and ownership invariant.")
+}
+
+function assertProjectedRecoverySellerFill({ records, fixture }) {
+  const projected = projectHarvesterOperationalState({ records })
+  assert.equal(projected.ok, true, projected.errors?.[0]?.message ?? "Restarted durable facts must produce a valid Recovery Seller candidate projection.")
+  const projectedCycle = projected.data.recoverySellerLifecycle.appliedFillsByCycle.find(({ cycleId }) =>
+    cycleId === fixture.ownership.cycleId
+  )
+  assert.ok(projectedCycle, "Restarted durable facts must restore the RS cycle that owns the BUY fill.")
+  const [projectedFill] = projectedCycle.fills
+  assert.equal(projectedCycle.fills.length, 1, "Restarted durable facts must restore exactly one RS BUY fill.")
+  assert.equal(projectedFill.fillId, fixture.fill.id, "Restarted durable facts must restore the exact canonical fill identity.")
+  assert.equal(projectedFill.strategyId, StrategyId.RECOVERY_SELLER, "Restarted durable facts must preserve RS strategy ownership.")
+  assert.equal(projectedFill.positionId, fixture.ownership.positionId, "Restarted durable facts must preserve RS Position ownership.")
+  assert.equal(projectedFill.cycleId, fixture.ownership.cycleId, "Restarted durable facts must preserve RS cycle ownership.")
+  assert.equal(projectedFill.purpose, "RECOVERY_BUY", "Restarted durable facts must preserve the BUY purpose.")
+  assert.equal(projectedFill.quantity, "7000", "Restarted durable facts must preserve the gross executed quantity.")
+  assert.deepEqual(projectedFill.commissions, [{
+    amount: "7",
+    assetId: fixture.market.baseAsset.id,
+    assetCode: "LINEA",
+    quoteValue: null,
+  }], "Restarted durable facts must preserve the exact LINEA commission.")
+}
+
+test("persists RS BUY fills through production bootstrap and restores exact facts after restart and replay", async () => {
+  const { directory, store } = await createRsOnlyOperationalStateStore()
+  try {
+    const fixture = await createRsExecutionFillFixture({ store })
+    const workflow = fixture.context.recoverySellerWorkflow
+    const first = await workflow.applyBuyFill({ fill: fixture.fill })
+    assert.equal(first.ok, true,(first.errors?.[0]?.message ?? "persists RS BUY fills through production bootstrap and restores exact facts after restart and replay: first.ok must satisfy the expected durable-fill and ownership invariant."))
+    assert.equal(first.data.applied, true, "persists RS BUY fills through production bootstrap and restores exact facts after restart and replay: first.data.applied must satisfy the expected durable-fill and ownership invariant.")
+    assert.equal(
+      workflow.getPortfolio().getPosition({ positionId: fixture.ownership.positionId }).baseQuantity.amount,
+      "6993", "persists RS BUY fills through production bootstrap and restores exact facts after restart and replay: workflow.getPortfolio().getPosition({ positionId: fixture.ownership.positionId }).baseQuantity.amoun must satisfy the expected durable-fill and ownership invariant.")
+
+    const duplicate = await workflow.applyBuyFill({ fill: fixture.fill })
+    assert.equal(duplicate.ok, true,(duplicate.errors?.[0]?.message ?? "persists RS BUY fills through production bootstrap and restores exact facts after restart and replay: duplicate.ok must satisfy the expected durable-fill and ownership invariant."))
+    assert.equal(duplicate.data.applied, false, "persists RS BUY fills through production bootstrap and restores exact facts after restart and replay: duplicate.data.applied must satisfy the expected durable-fill and ownership invariant.")
+
+    const restartedStore = createFileOperationalStateStore({
+      directory,
+      runtimeSessionId: store.runtimeSessionId,
+    })
+    const verification = await restartedStore.verify()
+    assert.equal(verification.ok, true,(verification.errors?.[0]?.message ?? "persists RS BUY fills through production bootstrap and restores exact facts after restart and replay: verification.ok must satisfy the expected durable-fill and ownership invariant."))
+    const readback = await restartedStore.readAll()
+    assert.equal(readback.ok, true,(readback.errors?.[0]?.message ?? "persists RS BUY fills through production bootstrap and restores exact facts after restart and replay: readback.ok must satisfy the expected durable-fill and ownership invariant."))
+    const intentFacts = readback.data.records.filter(({ factType }) => factType === "ORDER_SUBMISSION_INTENT")
+    const fillFacts = readback.data.records.filter(({ factType }) => factType === "EXECUTION_FILL_APPLIED")
+    assert.equal(intentFacts.length, 1, "persists RS BUY fills through production bootstrap and restores exact facts after restart and replay: intentFacts.length must satisfy the expected durable-fill and ownership invariant.")
+    assert.equal(fillFacts.length, 1, "persists RS BUY fills through production bootstrap and restores exact facts after restart and replay: fillFacts.length must satisfy the expected durable-fill and ownership invariant.")
+    assertExactRsSubmissionIntentFact({
+      fact: intentFacts[0],
+      ...fixture,
+    })
+    assertExactRsExecutionFillFact({
+      fact: fillFacts[0],
+      ...fixture,
+    })
+
+    assertProjectedRecoverySellerFill({
+      records: readback.data.records,
+      fixture,
+    })
+  } finally {
+    await rm(directory, {
+      recursive: true,
+      force: true,
+    })
+  }
+})
+
+test("keeps CG and RS Positions independent on the same market through production composition", async () => {
+  const { directory, store } = await createRsOnlyOperationalStateStore()
+  try {
+    const fixture = await createRsExecutionFillFixture({ store })
+    const cgOrder = createCgExecutionFillOrder({
+      market: fixture.market,
+      providerIdentity: fixture.providerIdentity,
+    })
+    const cgIntent = await fixture.startup.onOperationalStateSubmissionIntent({
+      order: cgOrder.order,
+      purpose: "CONSERVATIVE_BUY",
+      ownership: cgOrder.ownership,
+    })
+    assert.equal(cgIntent.ok, true,(cgIntent.errors?.[0]?.message ?? "keeps CG and RS Positions independent on the same market through production composition: cgIntent.ok must satisfy the expected durable-fill and ownership invariant."))
+    const cgFill = createCgExecutionFill({
+      market: fixture.market,
+      providerIdentity: fixture.providerIdentity,
+      clientOrderId: cgOrder.clientOrderId,
+    })
+
+    const cgResult = await fixture.context.portfolioWorkflow.updateTradingAccounting({ fill: cgFill })
+    const rsResult = await fixture.context.recoverySellerWorkflow.applyBuyFill({ fill: fixture.fill })
+    assert.equal(cgResult.ok, true,(cgResult.errors?.[0]?.message ?? "keeps CG and RS Positions independent on the same market through production composition: cgResult.ok must satisfy the expected durable-fill and ownership invariant."))
+    assert.equal(rsResult.ok, true,(rsResult.errors?.[0]?.message ?? "keeps CG and RS Positions independent on the same market through production composition: rsResult.ok must satisfy the expected durable-fill and ownership invariant."))
+
+    const portfolio = fixture.context.portfolioWorkflow.getPortfolio()
+    assert.equal(portfolio, fixture.context.recoverySellerWorkflow.getPortfolio(), "keeps CG and RS Positions independent on the same market through production composition: portfolio must satisfy the expected durable-fill and ownership invariant.")
+    const cgPosition = portfolio.getPosition({
+      marketId: fixture.market.id,
+      strategyId: StrategyId.COIN_GRABBER,
+    })
+    const rsPosition = portfolio.getPosition({ positionId: fixture.ownership.positionId })
+    assert.equal(cgPosition.strategyId, StrategyId.COIN_GRABBER, "keeps CG and RS Positions independent on the same market through production composition: cgPosition.strategyId must satisfy the expected durable-fill and ownership invariant.")
+    assert.equal(rsPosition.strategyId, StrategyId.RECOVERY_SELLER, "keeps CG and RS Positions independent on the same market through production composition: rsPosition.strategyId must satisfy the expected durable-fill and ownership invariant.")
+    assert.equal(cgPosition.positionId, cgOrder.ownership.positionId, "keeps CG and RS Positions independent on the same market through production composition: cgPosition.positionId must satisfy the expected durable-fill and ownership invariant.")
+    assert.notEqual(cgPosition.positionId, rsPosition.positionId, "keeps CG and RS Positions independent on the same market through production composition: cgPosition.positionId must satisfy the expected durable-fill and ownership invariant.")
+    assert.equal(cgPosition.baseQuantity.amount, "100", "keeps CG and RS Positions independent on the same market through production composition: CG must retain exactly its independently owned 100 LINEA units.")
+    assert.equal(rsPosition.baseQuantity.amount, "6993", "keeps CG and RS Positions independent on the same market through production composition: RS must retain its independently owned 6,993 net LINEA units after commission.")
+
+    const readback = await store.readAll()
+    const intents = readback.data.records.filter(({ factType }) => factType === "ORDER_SUBMISSION_INTENT")
+    const fills = readback.data.records.filter(({ factType }) => factType === "EXECUTION_FILL_APPLIED")
+    assert.deepEqual(intents.map(({ data }) => data.strategyId).sort(), [
+      StrategyId.COIN_GRABBER,
+      StrategyId.RECOVERY_SELLER,
+    ].sort(), "keeps CG and RS Positions independent on the same market through production composition: intents.map(({ data }) => data.strategyId).sort() must satisfy the expected durable-fill and ownership invariant.")
+    assert.equal(fills.length, 2, "keeps CG and RS Positions independent on the same market through production composition: fills.length must satisfy the expected durable-fill and ownership invariant.")
+  } finally {
+    await rm(directory, {
+      recursive: true,
+      force: true,
+    })
+  }
+})
+
+test("does not advance RS Portfolio when production durable execution-fill persistence fails", async () => {
+  const { directory, store } = await createRsOnlyOperationalStateStore()
+  try {
+    const failingStore = createExecutionFillFailingStore({ store })
+    const fixture = await createRsExecutionFillFixture({ store: failingStore })
+    const workflow = fixture.context.recoverySellerWorkflow
+    const initialPortfolio = workflow.getPortfolio()
+    const result = await workflow.applyBuyFill({ fill: fixture.fill })
+    assert.equal(result.ok, false, "does not advance RS Portfolio when production durable execution-fill persistence fails: result.ok must satisfy the expected durable-fill and ownership invariant.")
+    assert.match(result.errors[0].message, /execution fill fsync failed/, "does not advance RS Portfolio when production durable execution-fill persistence fails: result.errors[0].message must satisfy the expected durable-fill and ownership invariant.")
+    assert.equal(workflow.getPortfolio(), initialPortfolio, "does not advance RS Portfolio when production durable execution-fill persistence fails: workflow.getPortfolio() must satisfy the expected durable-fill and ownership invariant.")
+    assert.equal(
+      workflow.getPortfolio().getPosition({ positionId: fixture.ownership.positionId }),
+      undefined, "does not advance RS Portfolio when production durable execution-fill persistence fails: workflow.getPortfolio().getPosition({ positionId: fixture.ownership.positionId }) must satisfy the expected durable-fill and ownership invariant.")
+  } finally {
+    await rm(directory, {
+      recursive: true,
+      force: true,
+    })
+  }
+})
+
+
+async function initializeProductionLineaRsLegacyPosition({ workflow, market } = {}) {
+  const result = await workflow.initializeLegacyPositions({
+    records: [{
+      market,
+      position: createLegacyPosition({
+        invested: "400",
+        quantity: "25000",
+      }),
+      accounting: createLegacyPositionAccounting(),
+    }],
+  })
+  assert.equal(result.ok, true, result.errors?.[0]?.message ?? "The production RS legacy Position must be initialized.")
+}
+
+async function initializeProductionLineaRsBuy({ fixture } = {}) {
+  const { startup, context, market } = fixture
+  const workflow = context.recoverySellerWorkflow
+  context.recoverySellerMarketMetadata.set(market.symbol, {
+    ...createMarketMetadata(market.symbol),
+    orderType: "LIMIT_MAKER",
+  })
+  await initializeProductionLineaRsLegacyPosition({
+    workflow,
+    market,
+  })
+
+  const acknowledgedBuy = workflow.getOrderRegistry().getOrder({
+    clientOrderId: "rs-linea-buy-743878",
+  })
+  const filledBuy = new CanonicalOrder({
+    clientOrderId: acknowledgedBuy.clientOrderId,
+    providerInstanceId: acknowledgedBuy.providerInstanceId,
+    providerType: acknowledgedBuy.providerType,
+    accountId: acknowledgedBuy.accountId,
+    brokerOrderId: acknowledgedBuy.brokerOrderId,
+    market: acknowledgedBuy.market,
+    side: acknowledgedBuy.side,
+    type: acknowledgedBuy.type,
+    limitPrice: acknowledgedBuy.limitPrice,
+    originalQuantity: acknowledgedBuy.originalQuantity,
+    executedQuantity: new Quantity({
+      amount: "7000",
+      asset: market.baseAsset,
+    }),
+    status: "FILLED",
+    createdAt: acknowledgedBuy.createdAt,
+    acknowledgedAt: acknowledgedBuy.acknowledgedAt,
+    updatedAt: acknowledgedBuy.updatedAt + 1,
+    completedAt: acknowledgedBuy.updatedAt + 1,
+  })
+  const orderUpdate = workflow.getOrderRegistry().applyUpdate({
+    order: filledBuy,
+  })
+  assert.equal(orderUpdate.applied, true, "The canonical BUY must transition to FILLED before sell evaluation.")
+  context.accountRuntime.state.orderRegistry = orderUpdate.registry
+
+  const fill = await workflow.applyBuyFill({
+    fill: fixture.fill,
+  })
+  assert.equal(fill.ok, true, fill.errors?.[0]?.message ?? "The RS BUY fill must be attributed after durable persistence.")
+  startup.accountSnapshotManagerRef.current = {
+    getAccountSnapshot: () => ({
+      balances: [new shared.Balance({
+        free: new Quantity({
+          amount: "31993",
+          asset: market.baseAsset,
+        }),
+        locked: new Quantity({
+          amount: "0",
+          asset: market.baseAsset,
+        }),
+      })],
+    }),
+  }
+}
+
+function createProductionLineaRsSellOrders({ fixture, action } = {}) {
+  const { market, providerIdentity } = fixture
+  const clientOrderId = "rs-linea-sell-after-buy"
+  const pendingOrder = new CanonicalOrder({
+    clientOrderId,
+    providerInstanceId: providerIdentity.providerInstanceId,
+    providerType: providerIdentity.providerType,
+    accountId: providerIdentity.accountId,
+    market,
+    side: "SELL",
+    type: action.type,
+    limitPrice: new Money({
+      amount: action.price,
+      asset: market.quoteAsset,
+    }),
+    originalQuantity: new Quantity({
+      amount: action.quantity,
+      asset: market.baseAsset,
+    }),
+    executedQuantity: new Quantity({
+      amount: "0",
+      asset: market.baseAsset,
+    }),
+    status: "PENDING",
+    createdAt: 1795866525000,
+    updatedAt: 1795866525000,
+  })
+  const ownership = createOrderOwnership({
+    ownership: {
+      strategyId: action.strategyId,
+      positionId: action.positionId,
+      purpose: action.purpose,
+      cycleId: action.cycleId,
+    },
+    clientOrderId,
+  })
+  const acknowledgedOrder = new CanonicalOrder({
+    clientOrderId,
+    providerInstanceId: providerIdentity.providerInstanceId,
+    providerType: providerIdentity.providerType,
+    accountId: providerIdentity.accountId,
+    brokerOrderId: "linea-sell-broker-ack",
+    market,
+    side: "SELL",
+    type: action.type,
+    limitPrice: pendingOrder.limitPrice,
+    originalQuantity: pendingOrder.originalQuantity,
+    executedQuantity: pendingOrder.executedQuantity,
+    status: "OPEN",
+    createdAt: pendingOrder.createdAt,
+    acknowledgedAt: pendingOrder.createdAt + 1,
+    updatedAt: pendingOrder.createdAt + 1,
+  })
+  return {
+    pendingOrder,
+    ownership,
+    acknowledgedOrder,
+  }
+}
+
+async function persistProductionLineaRsSellSubmission({
+  fixture,
+  pendingOrder,
+  ownership,
+  acknowledgedOrder,
+} = {}) {
+  const { startup } = fixture
+  const intent = await startup.onOperationalStateSubmissionIntent({
+    order: pendingOrder,
+    purpose: "RECOVERY_SELL",
+    ownership,
+  })
+  assert.equal(intent.ok, true, intent.errors?.[0]?.message ?? "The SELL intent must be durable before simulated broker submission.")
+  const outcome = await startup.onOperationalStateSubmissionOutcome({
+    order: acknowledgedOrder,
+    outcome: "ACKNOWLEDGED",
+    purpose: "RECOVERY_SELL",
+    ownership,
+  })
+  assert.equal(outcome.ok, true, outcome.errors?.[0]?.message ?? "The simulated broker acknowledgement must be durably recorded.")
+}
+
+function createProductionLineaRsSubmitter({ fixture, submittedActions } = {}) {
+  return async ({ action } = {}) => {
+    submittedActions.push(action)
+    const orders = createProductionLineaRsSellOrders({
+      fixture,
+      action,
+    })
+    await persistProductionLineaRsSellSubmission({
+      fixture,
+      ...orders,
+    })
+    return {
+      ok: true,
+      data: {
+        submitted: true,
+        submittedOrders: [orders.acknowledgedOrder],
+      },
+    }
+  }
+}
+
+async function prepareProductionLineaRsEvaluation({ fixture, price } = {}) {
+  await initializeProductionLineaRsBuy({
+    fixture,
+  })
+  const submittedActions = []
+  const result = await fixture.startup.evaluateRecoverySellerTransition({
+    symbol: fixture.market.symbol,
+    state: {
+      prices: new Map([[fixture.market.symbol, {
+        symbol: fixture.market.symbol,
+        price,
+      }]]),
+      paused: new Set(),
+      durablePausedMarkets: new Set(),
+      operatorPausedMarkets: new Set(),
+    },
+    isMarketPriceFresh: () => true,
+    isStopping: () => false,
+    hasBlockingOpenOrdersForSymbol: () => false,
+    authorizeRecoverySellerAction: async () => ({
+      ok: true,
+      data: {
+        allowed: true,
+      },
+    }),
+    submitRecoverySellerOrder: createProductionLineaRsSubmitter({
+      fixture,
+      submittedActions,
+    }),
+  })
+  return {
+    result,
+    submittedActions,
+  }
+}
+
+test("production RS runtime dispatch submits and durably acknowledges a profitable LINEA SELL after its BUY fill", async () => {
+  const { directory, store } = await createRsOnlyOperationalStateStore()
+  try {
+    const fixture = await createRsExecutionFillFixture({
+      store,
+      configOverrides: {
+        sellQuantity: 1,
+        makerPercent: 0,
+        takerPercent: 0,
+      },
+    })
+    const evaluated = await prepareProductionLineaRsEvaluation({
+      fixture,
+      price: "0.25",
+    })
+    assert.equal(evaluated.result.ok, true, evaluated.result.errors?.[0]?.message ?? "A fresh profitable LINEA price must evaluate successfully.")
+    assert.equal(evaluated.result.data.submitted, true, `An eligible RS SELL must reach the production runtime submission boundary: ${JSON.stringify(evaluated.result.data)}`)
+    assert.equal(evaluated.submittedActions.length, 1, "One eligible evaluation must create one SELL action.")
+    const [action] = evaluated.submittedActions
+    assert.equal(action.side, "SELL")
+    assert.equal(action.strategyId, StrategyId.RECOVERY_SELLER)
+    assert.equal(action.positionId, fixture.ownership.positionId)
+    assert.equal(action.cycleId, fixture.ownership.cycleId)
+
+    const readback = await store.readAll()
+    assert.equal(readback.ok, true, readback.errors?.[0]?.message ?? "The SELL intent and acknowledgement must be readable.")
+    assert.equal(readback.data.records.filter(({ factType, data }) =>
+      factType === "ORDER_SUBMISSION_INTENT" && data.side === "SELL" && data.symbol === "LINEAUSDT").length, 1,
+    "The profitable SELL must have exactly one durable owned intent.")
+    assert.equal(readback.data.records.filter(({ factType, data }) =>
+      factType === "ORDER_SUBMISSION_OUTCOME" && data.side === "SELL" && data.outcome === "ACKNOWLEDGED").length, 1,
+    "The profitable SELL must have exactly one durable acknowledgement.")
+  } finally {
+    await rm(directory, {
+      recursive: true,
+      force: true,
+    })
+  }
+})
+
+test("production RS runtime dispatch does not create a SELL intent below LINEA profitability eligibility", async () => {
+  const { directory, store } = await createRsOnlyOperationalStateStore()
+  try {
+    const fixture = await createRsExecutionFillFixture({
+      store,
+      configOverrides: {
+        sellQuantity: 0,
+      },
+    })
+    const evaluated = await prepareProductionLineaRsEvaluation({
+      fixture,
+      price: "0.001642",
+    })
+    assert.equal(evaluated.result.ok, true, evaluated.result.errors?.[0]?.message ?? "An ineligible LINEA price must be a normal evaluation.")
+    assert.equal(evaluated.submittedActions.length, 0, "A below-target LINEA price must not reach SELL submission.")
+    const readback = await store.readAll()
+    assert.equal(readback.ok, true, readback.errors?.[0]?.message ?? "The ineligible evaluation facts must remain readable.")
+    assert.equal(readback.data.records.filter(({ factType, data }) =>
+      factType === "ORDER_SUBMISSION_INTENT" && data.side === "SELL" && data.symbol === "LINEAUSDT").length, 0,
+    "An ineligible SELL must not create a durable SELL intent.")
+  } finally {
+    await rm(directory, {
+      recursive: true,
+      force: true,
+    })
+  }
+})
+
+
+test("production RS quantity eligibility blocks an unrepresentable mixed LINEA SELL without an intent", async () => {
+  const { directory, store } = await createRsOnlyOperationalStateStore()
+  try {
+    const fixture = await createRsExecutionFillFixture({ store })
+    const evaluated = await prepareProductionLineaRsEvaluation({
+      fixture,
+      price: "0.0025",
+    })
+    assert.equal(evaluated.result.ok, true)
+    assert.equal(evaluated.submittedActions.length, 0,
+      "A mixed SELL whose recovery plus authorized legacy quantity cannot be represented after base-fee gross-up must fail closed.")
+    assert.equal(evaluated.result.data.decision.outcome, "BLOCK")
+    assert.equal(evaluated.result.data.decision.reasonCode, "UNEXPECTED_OR_UNMODELED_CONDITION")
+    const readback = await store.readAll()
+    assert.equal(readback.ok, true)
+    assert.equal(readback.data.records.filter(({ factType, data }) =>
+      factType === "ORDER_SUBMISSION_INTENT" && data.side === "SELL" && data.symbol === "LINEAUSDT").length, 0,
+    "An unrepresentable mixed SELL must not create a broker submission intent.")
+  } finally {
+    await rm(directory, {
+      recursive: true,
+      force: true,
+    })
   }
 })
