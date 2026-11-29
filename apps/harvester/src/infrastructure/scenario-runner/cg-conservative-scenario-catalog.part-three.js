@@ -542,7 +542,7 @@ export const CG_CONSERVATIVE_SCENARIO_DETAILS_PART_THREE = [
       {
         "side": "SELL",
         "purpose": "RECOVERY_SELL",
-        "condition": "planned from the cached or rejection-refreshed validated filters"
+        "condition": "an existing owned recovery SELL keeps its exact identity during normal evaluation; any later new order is planned from cached or rejection-refreshed validated filters"
       }
     ],
     "expectedSideEffects": {
