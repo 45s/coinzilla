@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { prepareOperatorCommand } from './prepare-operator-command';
+import { createOperatorCommandRequest, prepareOperatorCommand } from './prepare-operator-command';
 
 const configuredMarkets = [
   { symbol: 'BTCUSDT', enabled: true },
@@ -8,6 +8,25 @@ const configuredMarkets = [
 ];
 
 describe('prepareOperatorCommand', () => {
+  it('creates a transport-independent request with only the selected market context', () => {
+    expect(createOperatorCommandRequest({
+      command: 'pause',
+      symbol: 'BTCUSDT',
+      requestId: 'request-1',
+    }), 'A market command request must preserve its normalized symbol and caller-supplied request identity.').toEqual({
+      command: 'pause',
+      symbol: 'BTCUSDT',
+      requestId: 'request-1',
+    });
+    expect(createOperatorCommandRequest({
+      command: 'pauseallbuys',
+      requestId: 'request-2',
+    }), 'A global command request must not include a market symbol.').toEqual({
+      command: 'pauseallbuys',
+      requestId: 'request-2',
+    });
+  });
+
   it('normalizes a selected symbol for an enabled market command', () => {
     expect(prepareOperatorCommand({
       command: 'pause',
