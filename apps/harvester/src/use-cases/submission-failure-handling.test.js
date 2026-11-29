@@ -5,16 +5,12 @@ import {
   refreshFiltersAfterDefiniteBrokerRejection,
 } from "./submission-failure-handling.js"
 
-test("only a known definite exchange-filter rejection authorizes a metadata refresh", () => {
-  const order = {
-    type: "LIMIT_MAKER",
-  }
+test("classifies a definite post-only rejection without authorizing a filter refresh", () => {
+  const order = { type: "LIMIT_MAKER" }
   assert.deepEqual(
     classifySubmissionFailure({
       order,
-      error: {
-        code: "POST_ONLY_WOULD_TAKE",
-      },
+      error: { code: "POST_ONLY_WOULD_TAKE" },
     }),
     {
       definitePostOnlyRejection: true,
@@ -23,9 +19,12 @@ test("only a known definite exchange-filter rejection authorizes a metadata refr
     },
     "A LIMIT_MAKER post-only rejection is definite but must not be classified as an exchange-filter refresh signal.",
   )
+})
+
+test("classifies a known-outcome exchange-filter rejection as refreshable", () => {
   assert.deepEqual(
     classifySubmissionFailure({
-      order,
+      order: { type: "LIMIT_MAKER" },
       error: {
         code: "DEFINITE_EXCHANGE_FILTER_REJECTED",
         outcomeUnknown: false,
@@ -38,9 +37,12 @@ test("only a known definite exchange-filter rejection authorizes a metadata refr
     },
     "A known-outcome exchange-filter rejection must be classified as definite and authorize one refresh.",
   )
+})
+
+test("does not classify an exchange-filter rejection with unknown outcome as definite", () => {
   assert.deepEqual(
     classifySubmissionFailure({
-      order,
+      order: { type: "LIMIT_MAKER" },
       error: {
         code: "DEFINITE_EXCHANGE_FILTER_REJECTED",
         outcomeUnknown: true,
@@ -53,9 +55,12 @@ test("only a known definite exchange-filter rejection authorizes a metadata refr
     },
     "An exchange-filter error with an unknown outcome must not authorize refresh or order replacement.",
   )
+})
+
+test("does not classify a transport timeout as a definite filter rejection", () => {
   assert.deepEqual(
     classifySubmissionFailure({
-      order,
+      order: { type: "LIMIT_MAKER" },
       error: {
         code: "NETWORK_TIMEOUT",
         outcomeUnknown: true,
