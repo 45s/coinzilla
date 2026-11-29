@@ -17,7 +17,8 @@ import {
   type ExchangeBalanceRow,
   type ExchangeOpenOrderRow,
 } from './view-model';
-import { getBrowserStorage, readFavoriteProviderIds, writeFavoriteProviderIds } from './favorites-storage';
+import { getBrowserStorage } from '../../platform/browser-storage';
+import { readFavoriteProviderIds, writeFavoriteProviderIds } from './favorites-storage';
 
 type ConnectionFilter = 'all' | 'connected' | 'disconnected';
 type EnvironmentFilter = 'all' | 'testnet' | 'live';
