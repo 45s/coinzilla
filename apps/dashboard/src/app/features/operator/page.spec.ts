@@ -8,8 +8,8 @@ import { OperatorComponent } from './page';
 const BASE_URL = 'http://127.0.0.1:4201/api/v1/trading/operator';
 
 function flushReadSnapshots({ http, paused = false }: { http: HttpTestingController; paused?: boolean }): void {
-  http.expectOne(`${BASE_URL}/status`).flush({ ok: true, data: { tradingEnabled: true } });
-  http.expectOne(`${BASE_URL}/markets`).flush({
+  http.expectOne((request) => request.url.endsWith('/operator/status')).flush({ ok: true, data: { tradingEnabled: true } });
+  http.expectOne((request) => request.url.endsWith('/operator/markets')).flush({
     ok: true,
     data: {
       markets: [{
@@ -21,9 +21,9 @@ function flushReadSnapshots({ http, paused = false }: { http: HttpTestingControl
       }],
     },
   });
-  http.expectOne(`${BASE_URL}/portfolio`).flush({ ok: true, data: { positions: [] } });
-  http.expectOne(`${BASE_URL}/orders`).flush({ ok: true, data: { orders: [] } });
-  http.expectOne(`${BASE_URL}/balances`).flush({ ok: true, data: { balances: [] } });
+  http.expectOne((request) => request.url.endsWith('/operator/portfolio')).flush({ ok: true, data: { positions: [] } });
+  http.expectOne((request) => request.url.endsWith('/operator/orders')).flush({ ok: true, data: { orders: [] } });
+  http.expectOne((request) => request.url.endsWith('/operator/balances')).flush({ ok: true, data: { balances: [] } });
 }
 
 describe('OperatorComponent', () => {
