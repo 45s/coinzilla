@@ -180,8 +180,16 @@ const MINIMUM_QUANTITY_CASE = Object.freeze({
 })
 
 const MINIMUM_NOTIONAL_CASE = Object.freeze({
-  buy: { quantity: "1.14", price: "100", quoteQuantity: "114" },
-  sell: { quantity: "0.1", price: "1150", quoteQuantity: "115" },
+  buy: {
+    quantity: "1.14",
+    price: "100",
+    quoteQuantity: "114",
+  },
+  sell: {
+    quantity: "0.1",
+    price: "1150",
+    quoteQuantity: "115",
+  },
   keepQuantity: "1",
   minProfit: "0.01",
   inventoryDisposition: {
