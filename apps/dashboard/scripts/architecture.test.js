@@ -366,6 +366,23 @@ describe("Dashboard dependency graph", () => {
   });
 });
 
+describe("Exchange realtime boundaries", () => {
+  it("delegates socket lifecycle and event interpretation to tested framework-independent modules", () => {
+    const exchangeApi = readFileSync(resolve(featureRoot, "exchanges/api.ts"), "utf8");
+    const exchangeRealtime = readFileSync(resolve(featureRoot, "exchanges/realtime.ts"), "utf8");
+
+    assert.match(exchangeApi, /createReconnectingWebSocket/, "Exchanges must use the shared socket lifecycle adapter.");
+    assert.match(exchangeApi, /parseExchangeAccountsMessage/, "Exchanges must delegate protocol parsing.");
+    assert.doesNotMatch(
+      exchangeApi,
+      /addEventListener|setTimeout|setInterval|JSON\.parse|RECONNECT_DELAYS_MS/,
+      "The exchange adapter must not own transport listeners, timers, or payload parsing.",
+    );
+    assert.match(exchangeRealtime, /export function exchangeReconnectDelayMs/, "Retry delay policy must be framework-independent.");
+    assert.match(exchangeRealtime, /export function exchangeReconnectStatus/, "Reconnect exhaustion policy must be framework-independent.");
+  });
+});
+
 describe("Dashboard feature delegation", () => {
   it("keeps operator command eligibility in one shared application use case", () => {
     const sourceFiles = collectTypeScriptFiles({ directory: featureRoot });
