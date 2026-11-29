@@ -118,7 +118,19 @@ export function upsertScreenerPreset(input: {
 export function applyScreenerPreset(input: {
   readonly preset: ScreenerPreset;
 }): ScreenerFilters {
-  return input.preset;
+  return {
+    searchQuery: input.preset.searchQuery,
+    favoritesOnly: input.preset.favoritesOnly,
+    movementFilter: input.preset.movementFilter,
+    movementWindow: input.preset.movementWindow,
+    selectedLabels: input.preset.selectedLabels,
+    minPrice: input.preset.minPrice,
+    maxPrice: input.preset.maxPrice,
+    minVolume: input.preset.minVolume,
+    maxVolume: input.preset.maxVolume,
+    minChange: input.preset.minChange,
+    maxChange: input.preset.maxChange,
+  };
 }
 
 export interface FilterableMarketRow {
