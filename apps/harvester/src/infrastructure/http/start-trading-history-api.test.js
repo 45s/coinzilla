@@ -427,6 +427,30 @@ const CONSERVATIVE_RECOVERY_DUST_CASE_IDS = Object.freeze({
   ],
 })
 
+async function executeConservativeRecoveryDustCases({ apiBase, scenarios }) {
+  const completedRuns = []
+  for (const scenario of scenarios) {
+    for (const caseId of CONSERVATIVE_RECOVERY_DUST_CASE_IDS[scenario.id]) {
+      const result = await executeScenarioThroughApi({
+        apiBase,
+        scenario,
+        strategyId: "CG-conservative",
+        input: { caseId },
+      })
+      assertScenarioRunSucceeded({
+        scenario,
+        result,
+      })
+      assert.equal(result.output.source, "production-application-workflow",
+        `Conservative scenario ${scenario.id}/${caseId} must report production application-workflow execution.`)
+      assert.ok(result.output.trace.some((step) => step.source === "recordRecoveryCycleCompleted"),
+        `Conservative scenario ${scenario.id}/${caseId} must expose the production recovery completion recorder in its trace.`)
+      completedRuns.push(result)
+    }
+  }
+  return completedRuns
+}
+
 test("executes all Conservative recovery-dust subcases through the local Dashboard API on Windows", { skip: process.platform !== "win32" }, async () => {
   const eventBus = new EventBus()
   const service = await startTradingHistoryApi({
@@ -453,23 +477,10 @@ test("executes all Conservative recovery-dust subcases through the local Dashboa
     assert.equal(scenarios.length, 3,
       "The three recovery-dust application scenarios must be executable through the local Windows runner.")
 
-    const completedRuns = []
-    for (const scenario of scenarios) {
-      for (const caseId of CONSERVATIVE_RECOVERY_DUST_CASE_IDS[scenario.id]) {
-        const result = await executeScenarioThroughApi({
-          apiBase,
-          scenario,
-          strategyId: "CG-conservative",
-          input: { caseId },
-        })
-        assertScenarioRunSucceeded({ scenario, result })
-        assert.equal(result.output.source, "production-application-workflow",
-          `Conservative scenario ${scenario.id}/${caseId} must report production application-workflow execution.`)
-        assert.ok(result.output.trace.some((step) => step.source === "recordRecoveryCycleCompleted"),
-          `Conservative scenario ${scenario.id}/${caseId} must expose the production recovery completion recorder in its trace.`)
-        completedRuns.push(result)
-      }
-    }
+    const completedRuns = await executeConservativeRecoveryDustCases({
+      apiBase,
+      scenarios,
+    })
 
     assert.equal(completedRuns.length, 9,
       "The local Dashboard runner must execute all nine recovery-dust subcases, not only each catalogue parent.")
