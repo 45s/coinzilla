@@ -141,7 +141,7 @@ export const scenarios = [
       {
         side: "SELL",
         purpose: "RECOVERY_SELL",
-        condition: "planned from the cached or rejection-refreshed validated filters",
+        condition: "an existing owned recovery SELL keeps its exact identity during normal evaluation; any later new order is planned from cached or rejection-refreshed validated filters",
       },
     ],
     expectedSideEffects: {
