@@ -21,6 +21,7 @@ test("only a known definite exchange-filter rejection authorizes a metadata refr
       definiteFilterRejection: false,
       definiteRejection: true,
     },
+    "A LIMIT_MAKER post-only rejection is definite but must not be classified as an exchange-filter refresh signal.",
   )
   assert.deepEqual(
     classifySubmissionFailure({
@@ -35,6 +36,7 @@ test("only a known definite exchange-filter rejection authorizes a metadata refr
       definiteFilterRejection: true,
       definiteRejection: true,
     },
+    "A known-outcome exchange-filter rejection must be classified as definite and authorize one refresh.",
   )
   assert.deepEqual(
     classifySubmissionFailure({
@@ -49,6 +51,7 @@ test("only a known definite exchange-filter rejection authorizes a metadata refr
       definiteFilterRejection: false,
       definiteRejection: false,
     },
+    "An exchange-filter error with an unknown outcome must not authorize refresh or order replacement.",
   )
   assert.deepEqual(
     classifySubmissionFailure({
@@ -63,6 +66,7 @@ test("only a known definite exchange-filter rejection authorizes a metadata refr
       definiteFilterRejection: false,
       definiteRejection: false,
     },
+    "A transport timeout with an unknown outcome must remain on the reconciliation path.",
   )
 })
 
@@ -110,8 +114,8 @@ test("refreshes only the rejected market through the injected production cache",
       },
     },
     force: true,
-  }])
-  assert.deepEqual(pauses, [])
+  }], "The rejection handler must force one metadata refresh scoped to the rejected symbol with its current config and metadata.")
+  assert.deepEqual(pauses, [], "A successful validated filter refresh must not pause the market.")
 })
 
 test("a failed rejection-triggered refresh pauses the affected market", async () => {
@@ -136,9 +140,9 @@ test("a failed rejection-triggered refresh pauses the affected market", async ()
     }),
     pause: async (input) => pauses.push(input),
   })
-  assert.equal(pauses.length, 1)
-  assert.equal(pauses[0].symbol, "DOGEUSDT")
-  assert.equal(pauses[0].reason, "EXCHANGE_FILTER_REFRESH_AFTER_REJECTION_FAILED")
+  assert.equal(pauses.length, 1, "A failed rejection-triggered refresh must pause exactly the affected market once.")
+  assert.equal(pauses[0].symbol, "DOGEUSDT", "The refresh failure pause must be scoped to the rejected DOGEUSDT market.")
+  assert.equal(pauses[0].reason, "EXCHANGE_FILTER_REFRESH_AFTER_REJECTION_FAILED", "The pause reason must identify the failed rejection-triggered filter refresh.")
 })
 
 
@@ -153,5 +157,6 @@ test("rejects an incomplete definite-rejection refresh contract", async () => {
       pairs: {},
     }),
     TypeError,
+    "The refresh policy must reject a missing cache and pause-handler dependency before attempting broker work.",
   )
 })
