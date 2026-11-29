@@ -362,6 +362,24 @@ describe("Dashboard dependency graph", () => {
     );
   });
 
+  it("detects direct browser globals without treating property names as runtime access", () => {
+    const directAccess = ts.createSourceFile(
+      "component.ts",
+      "const value = window.localStorage;",
+      ts.ScriptTarget.Latest,
+      true,
+    );
+    const propertyNamesOnly = ts.createSourceFile(
+      "component.ts",
+      "const view = { document: 'label' }; class Example { readonly document = view; }",
+      ts.ScriptTarget.Latest,
+      true,
+    );
+
+    assert.equal(containsRuntimeEffect({ sourceFile: directAccess }), true);
+    assert.equal(containsRuntimeEffect({ sourceFile: propertyNamesOnly }), false);
+  });
+
   it("recognizes Angular presentation and infrastructure decorators from TypeScript syntax", () => {
     const component = ts.createSourceFile(
       "component.ts",
