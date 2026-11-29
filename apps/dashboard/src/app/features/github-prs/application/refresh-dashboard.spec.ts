@@ -73,11 +73,15 @@ describe('GitHub PR dashboard refresh application', () => {
 
 describe('GitHub PR dashboard refresh concurrency policy', () => {
   it('shares one in-flight refresh and allows a new refresh after completion', async () => {
-    let resolveOpen: ((snapshot: GitHubPullRequestsSnapshot) => void) | undefined;
+    let releaseGate: (() => void) | undefined;
+    const gate = new Promise<void>((resolve) => {
+      releaseGate = resolve;
+    });
     const gateway: GitHubPullRequestsGateway = {
-      loadOpenPullRequests: vi.fn(() => new Promise<GitHubPullRequestsSnapshot>((resolve) => {
-        resolveOpen = resolve;
-      })),
+      loadOpenPullRequests: vi.fn(async () => {
+        await gate;
+        return openSnapshot;
+      }),
       loadMergedPullRequests: vi.fn().mockResolvedValue({ pullRequests: [] }),
     };
     const refresher = createGitHubPullRequestsDashboardRefresher({ gateway });
@@ -86,7 +90,7 @@ describe('GitHub PR dashboard refresh concurrency policy', () => {
     const second = refresher.refresh();
     expect(second).toBe(first);
     expect(gateway.loadOpenPullRequests).toHaveBeenCalledOnce();
-    resolveOpen?.(openSnapshot);
+    releaseGate?.();
     await first;
 
     await refresher.refresh();
