@@ -6882,36 +6882,36 @@ async function runResidualRecoverySellScenario() {
 }
 
 function assertResidualRecoverySellAccounting({ scenario }) {
-  assert.equal(scenario.result.ok, true, scenario.result.errors?.[0]?.message)
-  assert.equal(scenario.result.data.residualSellThrough, true)
-  assert.equal(scenario.result.data.reevaluate, true)
-  assert.equal(scenario.currentRecoveryLedger.outstandingRecoveryAmount, "0")
-  assert.equal(scenario.currentRecoveryLedger.buyCost, "105")
+  assert.equal(scenario.result.ok, true, scenario.result.errors?.[0]?.message || "The profitable residual recovery SELL evaluation must complete successfully.")
+  assert.equal(scenario.result.data.residualSellThrough, true, "A sellable residual above keepQuantity must remain in sell-through instead of completing early.")
+  assert.equal(scenario.result.data.reevaluate, true, "The engine must request another evaluation while sellable recovery inventory remains.")
+  assert.equal(scenario.currentRecoveryLedger.outstandingRecoveryAmount, "0", "The confirmed SELL must reduce the outstanding recovery amount to zero.")
+  assert.equal(scenario.currentRecoveryLedger.buyCost, "105", "The recovery ledger must retain the full BUY cost basis until cycle completion.")
   assert.ok(compareDecimal({
     left: scenario.currentRecoveryLedger.netSellProceeds,
     right: "105.01",
-  }) > 0)
+  }) > 0, "Confirmed net SELL proceeds must exceed the full cost basis plus the configured minimum profit.")
   const position = scenario.currentPortfolio.getPosition({ strategyId: StrategyId.COIN_GRABBER,
     marketId: market.id,
   })
-  assert.equal(position.freeBaseQuantity.amount, "0")
+  assert.equal(position.freeBaseQuantity.amount, "0", "No inventory may be allocated as retained free quantity before the completion boundary.")
   assert.ok(compareDecimal({
     left: position.baseQuantity.amount,
     right: "0.1",
-  }) > 0)
+  }) > 0, "The sell-through path must retain a positive sellable active residual above keepQuantity.")
   const sellOrders = scenario.harness.engine.getOrders().filter((order) => order.side === "SELL")
-  assert.equal(sellOrders.length, 1)
-  assert.equal(sellOrders[0].status, "FILLED")
+  assert.equal(sellOrders.length, 1, "The recovery cycle must have exactly one terminal SELL order in this scenario.")
+  assert.equal(sellOrders[0].status, "FILLED", "The recovery SELL must be fully filled before completion is evaluated.")
 }
 
 async function assertResidualRecoverySellDust({ scenario }) {
   const nextEvaluation = await scenario.harness.engine.evaluateLatest({
     symbol: "DOGEUSDT",
   })
-  assert.equal(nextEvaluation.ok, true, nextEvaluation.errors?.[0]?.message)
+  assert.equal(nextEvaluation.ok, true, nextEvaluation.errors?.[0]?.message || "The next market evaluation must classify the unsellable remainder without failing.")
   const dust = nextEvaluation.data.decision.inventoryDisposition
-  assert.equal(dust.status, "EXCHANGE_CONSTRAINED_DUST")
-  assert.equal(dust.reason, "QUANTITY_INCREMENT")
+  assert.equal(dust.status, "EXCHANGE_CONSTRAINED_DUST", "The remaining inventory must be classified as exchange-constrained dust.")
+  assert.equal(dust.reason, "QUANTITY_INCREMENT", "The residual must identify the quantity-step filter as its limiting exchange rule.")
   const completedPosition = scenario.currentPortfolio.getPosition({ strategyId: StrategyId.COIN_GRABBER,
     marketId: market.id,
   })
@@ -6920,20 +6920,20 @@ async function assertResidualRecoverySellDust({ scenario }) {
     "0",
     "A completed recovery cycle must move the retained quantity and verified dust out of active strategy inventory.",
   )
-  assert.equal(dust.quantity, "0.05")
-  assert.equal(completedPosition.freeBaseQuantity.amount, "0.15")
-  assert.equal(scenario.currentRecoveryLedger.buyCost, "0")
-  assert.equal(scenario.currentRecoveryLedger.netSellProceeds, "0")
+  assert.equal(dust.quantity, "0.05", "The exact 0.05 residual must be classified as dust.")
+  assert.equal(completedPosition.freeBaseQuantity.amount, "0.15", "The completed position must retain keepQuantity plus the exact dust bonus.")
+  assert.equal(scenario.currentRecoveryLedger.buyCost, "0", "Successful completion must reset the recovery cost basis.")
+  assert.equal(scenario.currentRecoveryLedger.netSellProceeds, "0", "Successful completion must reset cycle proceeds after the retained allocation.")
 }
 
 function assertResidualRecoverySellEvents({ scenario }) {
   const continuedEvent = scenario.events.find((event) => event.name === "recovery.cycle_not_completed")
-  assert.ok(continuedEvent)
-  assert.equal(continuedEvent.data.outcome, "CONTINUE_SELL_THROUGH")
-  assert.equal(continuedEvent.data.sellOrderClientId, scenario.recoverySell.clientOrderId)
+  assert.ok(continuedEvent, "The sell-through decision must publish a recovery.cycle_not_completed event.")
+  assert.equal(continuedEvent.data.outcome, "CONTINUE_SELL_THROUGH", "A sellable residual must publish the explicit CONTINUE_SELL_THROUGH outcome.")
+  assert.equal(continuedEvent.data.sellOrderClientId, scenario.recoverySell.clientOrderId, "The non-completion event must bind the exact recovery SELL.")
   const completedEvent = scenario.events.find((event) => event.name === "recovery.cycle_completed")
-  assert.ok(completedEvent)
-  assert.ok(scenario.events.indexOf(continuedEvent) < scenario.events.indexOf(completedEvent))
+  assert.ok(completedEvent, "After the residual is proven unsellable, the workflow must publish a completed-cycle event.")
+  assert.ok(scenario.events.indexOf(continuedEvent) < scenario.events.indexOf(completedEvent), "The non-completion decision must precede the later completed-cycle event.")
   assert.deepEqual(
     completedEvent.data.dust,
     {
@@ -6952,11 +6952,11 @@ function assertResidualRecoverySellEvents({ scenario }) {
 function assertResidualRecoverySellCompletionIdentity({ scenario }) {
   const completionInput = scenario.completionInputs.find(({ inventoryDisposition }) =>
     inventoryDisposition !== undefined)
-  assert.ok(completionInput)
-  assert.equal(completionInput.sellOrder.clientOrderId, scenario.recoverySell.clientOrderId)
-  assert.equal(completionInput.sellOrder.brokerOrderId, scenario.recoverySell.brokerOrderId)
-  assert.equal(completionInput.sellOrder.status, "FILLED")
-  assert.deepEqual(scenario.harness.pauses, [])
+  assert.ok(completionInput, "The workflow must invoke the durable completion boundary with the terminal SELL evidence.")
+  assert.equal(completionInput.sellOrder.clientOrderId, scenario.recoverySell.clientOrderId, "The completion boundary must receive the exact SELL client identity.")
+  assert.equal(completionInput.sellOrder.brokerOrderId, scenario.recoverySell.brokerOrderId, "The completion boundary must receive the exact SELL broker identity.")
+  assert.equal(completionInput.sellOrder.status, "FILLED", "The completion boundary must receive a fully filled terminal SELL.")
+  assert.deepEqual(scenario.harness.pauses, [], "A valid recovery completion must not leave a market safety pause active.")
 }
 
 
