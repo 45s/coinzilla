@@ -2792,3 +2792,16 @@ This section is a dated baseline, not a permanent status source. #1780 is the li
 - Added six independently named deterministic domain cases in `test/scenarios/recovery-seller-profitability-input-boundaries.scenario.test.js`: exact legacy break-even, sub-cent legacy loss, exhausted legacy allocation, legacy proceeds with no legacy debit rejected, non-positive recovery basis rejected, and non-positive minimum profit rejected.
 - Registered the file in Harvester targeted tests. These are test mappings, not verified scenario evidence; exact-head execution and oracle review remain outstanding.
 - No production trading logic or behavior was changed.
+
+## Production RS BUY execution-fill scenarios — 2026-11-29
+
+The production bootstrap durability path now has independent RS APPLICATION scenario records under RS-002:
+
+- **RS-002-021** — `production-buy-fill.scenario.test.js`: composes `createHarvesterStartupContext()` with the production `createHarvesterPortfolioContext()`, records the owned submission intent and acknowledgement, then applies the canonical BUY Fill. It asserts one durable intent, acknowledgement and `EXECUTION_FILL_APPLIED` fact; the durable append observes no RS Position yet; after append completion the Portfolio contains exactly 6,993 LINEA net base and 11.494 USDT actual quote cost; the 7 LINEA commission and immutable strategy/Position/cycle ownership remain explicit; identical Fill delivery is idempotent.
+- **RS-002-022** — the same APPLICATION test file: injects an `EXECUTION_FILL_APPLIED` append failure and asserts no durable Fill fact, no RS Position and an unchanged Portfolio reference.
+
+These scenarios are distinct from the production-bootstrap regression tests in `start-harvester.test.js`; those regressions do not receive scenario coverage credit. The scenarios exercise the real production composition and use the existing file-backed Operational State Store with deterministic TESTNET configuration and no broker/network operation.
+
+`start-harvester.js` remains a composition boundary: it passes the execution-fill persistence callback into the RS accounting workflow. Commission calculation, conversion and accounting policy remain outside bootstrap. Third-asset quote valuation remains unsupported; these scenarios use an actual base-asset commission only.
+
+The scenarios are **TEST-MAPPED**, not VERIFIED, until the exact PR head passes the Harvester targeted suite, registry/catalog validation and all required CI workflows. They do not claim process restart/replay restoration; that remains deferred by the RS contract.
