@@ -1240,9 +1240,9 @@ test("rejects malformed recovery dust evidence at the lifecycle DTO boundary", (
       dust: {
         reason: "QUANTITY_INCREMENT",
         quantityStepSize: "0.1",
-        evaluatedQuantity: "0.01",
+        evaluatedQuantity: "0.1",
       },
-      message: "QUANTITY_INCREMENT evidence must record a zero rounded candidate.",
+      message: "QUANTITY_INCREMENT evidence must remain strictly below the exchange quantity step.",
     },
     {
       dust: { evaluatedPrice: "0" },
