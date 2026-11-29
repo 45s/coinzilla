@@ -25,7 +25,7 @@ Completed in the current task branch:
 - Market Screener filtering, label rules and preset operations are pure TypeScript model functions with direct unit tests; browser preferences/cookies are handled by a browser adapter.
 - Exchanges account filtering and balance/order mapping, plus Open Orders grouping/filtering, are pure view models with direct unit tests.
 - Trading History contracts are separated from the Angular API adapter; resource-specific filters and record/detail projections are pure view-model functions.
-- Scenario Runner replay eligibility and raw evidence search are pure core policies with direct unit tests.
+- Scenario Runner replay eligibility, raw evidence search and transport-event parsing are pure core policies with direct unit tests.
 - A package architecture guard is included in the Dashboard test and coverage commands; it checks domain/application/core/model modules for Angular/RxJS, browser-runtime and inward-infrastructure dependencies.
 
 The audit is not complete until remaining feature components, view models, state transitions, and browser/transport boundaries have been reviewed and justified. Specifically, extract or justify Bots/Overview/Scenario Runner WebSocket and reconnect lifecycle, Scenario Runner clipboard/download effects, and remaining component-owned API orchestration. Keep the issue open until these boundaries, docs, architecture guard coverage and exact-head CI are complete. Keep backend trading policy and safety gates in Harvester; this Dashboard task must not change them. Required build, unit, coverage, architecture, lint and CI verification remains pending on the final PR head.
