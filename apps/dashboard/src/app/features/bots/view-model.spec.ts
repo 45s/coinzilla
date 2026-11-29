@@ -38,6 +38,10 @@ describe('Bots view model', () => {
     expect(isCompleteBotsRuntimeStatusPayload({ ...completeStatus, markets: { configured: 3, enabled: 2, blocked: '1' } }), 'A non-integer market count must invalidate the complete runtime status.').toBe(false);
     expect(isCompleteBotsRuntimeStatusPayload({ ...completeStatus, readiness: { state: 'READY', blockers: 'none' } }), 'Readiness blockers must remain an array in a complete runtime status.').toBe(false);
     expect(isCompleteBotsRuntimeStatusPayload(null), 'Null must not be accepted as a runtime status payload.').toBe(false);
+    expect(isCompleteBotsRuntimeStatusPayload({ ...completeStatus, observedAt: -1 }), 'A negative observation timestamp must not be accepted as fresh runtime evidence.').toBe(false);
+    expect(isCompleteBotsRuntimeStatusPayload({ ...completeStatus, markets: { configured: -1, enabled: 2, blocked: 1 } }), 'Configured market counts must be non-negative.').toBe(false);
+    expect(isCompleteBotsRuntimeStatusPayload({ ...completeStatus, markets: { configured: 3, enabled: -1, blocked: 1 } }), 'Enabled market counts must be non-negative.').toBe(false);
+    expect(isCompleteBotsRuntimeStatusPayload({ ...completeStatus, markets: { configured: 3, enabled: 2, blocked: -1 } }), 'Blocked market counts must be non-negative.').toBe(false);
   });
 
   it('maps the effective runtime strategy, readiness and lifecycle timestamps', () => {
@@ -97,6 +101,19 @@ describe('Bots view model', () => {
       readiness: { state: 'UNKNOWN', blockers: [] },
       userData: { ready: false, status: 'UNKNOWN', ageMs: null },
       marketCounts: { configured: 0, enabled: 0, blocked: 0 },
+    });
+  });
+
+  it('normalizes invalid and negative runtime market counts to zero', () => {
+    const status = readBotsRuntimeStatus({
+      observedAt: 1,
+      markets: { configured: -1, enabled: 1.5, blocked: 0 },
+    });
+
+    expect(status?.marketCounts, 'Negative or fractional market counts must not be exposed as runtime totals.').toEqual({
+      configured: 0,
+      enabled: 0,
+      blocked: 0,
     });
   });
 
