@@ -17,7 +17,14 @@ import {
 } from './api';
 import { createMarketFavoritesCookie, readMarketFavorites } from './favorites-cookie';
 import {
+  applyScreenerPreset,
+  createScreenerPreset,
   filterMarketRows,
+  labelsForMarket,
+  prepareMarketLabel,
+  removeMarketLabel,
+  toggleMarketLabelAssignment,
+  upsertScreenerPreset,
   type MarketLabel,
   type MarketMovementFilter,
   type MarketMovementWindow,
@@ -206,9 +213,16 @@ export class MarketScreenerComponent implements OnInit {
   }
 
   addLabel(): void {
-    const name = this.newLabelName().trim().slice(0, 24);
-    if (!name || this.labels().some((label) => label.name.toLowerCase() === name.toLowerCase())) return;
-    const label = { id: `label-${Date.now()}-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`, name, color: this.newLabelColor() };
+    const prepared = prepareMarketLabel({
+      name: this.newLabelName(),
+      color: this.newLabelColor(),
+      existingLabels: this.labels(),
+    });
+    if (!prepared) return;
+    const label = {
+      id: `label-${Date.now()}-${prepared.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+      ...prepared,
+    };
     this.labels.update((labels) => [...labels, label]);
     this.newLabelName.set('');
     this.persistPreferences();
@@ -223,29 +237,25 @@ export class MarketScreenerComponent implements OnInit {
   }
 
   removeLabel(labelId: string): void {
-    this.labels.update((labels) => labels.filter((label) => label.id !== labelId));
-    const next: Record<string, readonly string[]> = {};
-    for (const [symbol, ids] of Object.entries(this.marketLabels())) {
-      const filtered = ids.filter((id) => id !== labelId);
-      if (filtered.length) next[symbol] = filtered;
-    }
-    this.marketLabels.set(next);
-    this.selectedLabels.update((selected) => {
-      const result = new Set(selected);
-      result.delete(labelId);
-      return result;
+    const next = removeMarketLabel({
+      labelId,
+      labels: this.labels(),
+      marketLabels: this.marketLabels(),
+      selectedLabels: this.selectedLabels(),
     });
+    this.labels.set(next.labels);
+    this.marketLabels.set(next.marketLabels);
+    this.selectedLabels.set(next.selectedLabels);
     this.persistPreferences();
   }
 
   toggleMarketLabel(symbol: string, labelId: string, event: Event): void {
-    const checked = (event.target as HTMLInputElement).checked;
-    const current = this.marketLabels()[symbol] ?? [];
-    const nextIds = checked ? [...new Set([...current, labelId])] : current.filter((id) => id !== labelId);
-    const next = { ...this.marketLabels() };
-    if (nextIds.length) next[symbol] = nextIds;
-    else delete next[symbol];
-    this.marketLabels.set(next);
+    this.marketLabels.set(toggleMarketLabelAssignment({
+      symbol,
+      labelId,
+      checked: (event.target as HTMLInputElement).checked,
+      marketLabels: this.marketLabels(),
+    }));
     this.persistPreferences();
   }
 
@@ -254,25 +264,32 @@ export class MarketScreenerComponent implements OnInit {
   }
 
   labelsForMarket(symbol: string): readonly MarketLabel[] {
-    const assigned = new Set(this.marketLabels()[symbol] ?? []);
-    return this.labels().filter((label) => assigned.has(label.id));
+    return labelsForMarket({
+      symbol,
+      labels: this.labels(),
+      marketLabels: this.marketLabels(),
+    });
   }
 
   savePreset(): void {
-    const name = this.presetName().trim().slice(0, 32);
-    if (!name) return;
-    const preset: ScreenerPreset = {
-      name,
-      searchQuery: this.searchQuery(),
-      favoritesOnly: this.favoritesOnly(),
-      movementFilter: this.movementFilter(),
-      movementWindow: this.movementWindow(),
-      selectedLabels: [...this.selectedLabels()],
-      minPrice: this.minPrice(), maxPrice: this.maxPrice(),
-      minVolume: this.minVolume(), maxVolume: this.maxVolume(),
-      minChange: this.minChange(), maxChange: this.maxChange(),
-    };
-    this.presets.update((presets) => [...presets.filter((item) => item.name !== name), preset]);
+    const preset = createScreenerPreset({
+      name: this.presetName(),
+      filters: {
+        searchQuery: this.searchQuery(),
+        favoritesOnly: this.favoritesOnly(),
+        movementFilter: this.movementFilter(),
+        movementWindow: this.movementWindow(),
+        selectedLabels: [...this.selectedLabels()],
+        minPrice: this.minPrice(),
+        maxPrice: this.maxPrice(),
+        minVolume: this.minVolume(),
+        maxVolume: this.maxVolume(),
+        minChange: this.minChange(),
+        maxChange: this.maxChange(),
+      },
+    });
+    if (!preset) return;
+    this.presets.update((presets) => upsertScreenerPreset({ presets, preset }));
     writeStorage(this.document, PRESETS_KEY, this.presets());
     this.presetName.set('');
   }
@@ -281,14 +298,18 @@ export class MarketScreenerComponent implements OnInit {
     const name = (event.target as HTMLSelectElement).value;
     const preset = this.presets().find((item) => item.name === name);
     if (!preset) return;
-    this.searchQuery.set(preset.searchQuery);
-    this.favoritesOnly.set(preset.favoritesOnly);
-    this.movementFilter.set(preset.movementFilter);
-    this.movementWindow.set(preset.movementWindow);
-    this.selectedLabels.set(new Set(preset.selectedLabels));
-    this.minPrice.set(preset.minPrice); this.maxPrice.set(preset.maxPrice);
-    this.minVolume.set(preset.minVolume); this.maxVolume.set(preset.maxVolume);
-    this.minChange.set(preset.minChange); this.maxChange.set(preset.maxChange);
+    const filters = applyScreenerPreset({ preset });
+    this.searchQuery.set(filters.searchQuery);
+    this.favoritesOnly.set(filters.favoritesOnly);
+    this.movementFilter.set(filters.movementFilter);
+    this.movementWindow.set(filters.movementWindow);
+    this.selectedLabels.set(new Set(filters.selectedLabels));
+    this.minPrice.set(filters.minPrice);
+    this.maxPrice.set(filters.maxPrice);
+    this.minVolume.set(filters.minVolume);
+    this.maxVolume.set(filters.maxVolume);
+    this.minChange.set(filters.minChange);
+    this.maxChange.set(filters.maxChange);
   }
 
   toggleFavorite(symbol: string): void {
