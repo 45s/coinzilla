@@ -161,3 +161,27 @@ test("accepts quantity-step dust when the fee-adjusted candidate is below one st
   assert.equal(result.freeQuantity, "1.1", "Completion must allocate keepQuantity plus the validated residual.")
 })
 
+test("rejects a non-zero rounded quantity-step candidate before cycle completion", () => {
+  const result = evaluateRecoveryCompletion({
+    ...baseInput,
+    inventoryDisposition: {
+      status: "EXCHANGE_CONSTRAINED_DUST",
+      quantity: "0.04",
+      reason: "QUANTITY_INCREMENT",
+      quantityStepSize: "0.1",
+      evaluatedQuantity: "0.05",
+    },
+  })
+
+  assert.equal(
+    result.eligible,
+    false,
+    "A quantity-step disposition with a non-zero rounded candidate must not be eligible for durable recovery-cycle completion.",
+  )
+  assert.equal(
+    result.reason,
+    "INVALID_EXCHANGE_CONSTRAINED_DUST_EVIDENCE",
+    "A non-zero rounded candidate must be classified as invalid exchange-filter evidence.",
+  )
+})
+
