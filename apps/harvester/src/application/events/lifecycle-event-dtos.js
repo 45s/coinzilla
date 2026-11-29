@@ -1506,14 +1506,21 @@ const validateMinimumNotionalDustEvidence = ({ mapped }) => {
     left: mapped.evaluatedNotional,
     right: mapped.minimumNotional,
   }) >= 0
-  if (quantityBelowMinimum || notionalMeetsMinimum) {
+  const notionalIsNonPositive = compareDecimal({
+    left: mapped.evaluatedNotional,
+    right: "0",
+  }) <= 0
+  if (quantityBelowMinimum || notionalIsNonPositive || notionalMeetsMinimum) {
     throw new RangeError("dust MIN_NOTIONAL evidence does not prove the notional is below the minimum")
   }
 }
 
 const validateQuantityIncrementDustEvidence = ({ mapped }) => {
-  if (mapped.evaluatedQuantity !== "0") {
-    throw new RangeError("dust QUANTITY_INCREMENT evidence must record a zero rounded candidate")
+  if (compareDecimal({
+    left: mapped.evaluatedQuantity,
+    right: mapped.quantityStepSize,
+  }) >= 0) {
+    throw new RangeError("dust QUANTITY_INCREMENT evidence must record a fee-adjusted candidate below the quantity step")
   }
 }
 
