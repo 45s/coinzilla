@@ -6942,8 +6942,10 @@ function assertResidualRecoverySellEvents({ scenario }) {
       reason: "QUANTITY_INCREMENT",
       quantityStepSize: "0.1",
       evaluatedQuantity: "0",
+      evaluatedPrice: "100",
+      evaluatedNotional: "5",
     },
-    "The 0.05 residual must be classified as dust below the market's actual 0.1 quantity increment.",
+    "The 0.05 residual must preserve its exact decision-time price and notional below the market's actual 0.1 quantity increment.",
   )
 }
 
