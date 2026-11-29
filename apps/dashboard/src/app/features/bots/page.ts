@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
 
 import { createReconnectingWebSocket, type ReconnectingWebSocketClient } from '../../platform/reconnecting-websocket';
 
@@ -190,7 +189,7 @@ export class BotsComponent implements OnInit, OnDestroy {
       requestId: `dashboard-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
     });
     try {
-      await firstValueFrom(this.api.execute(request));
+      await this.api.executeCommand(request);
       this.pendingCommand.set(null);
       if (this.lastRevision === revisionBeforeCommand) {
         this.snapshotFreshness.set('stale');
