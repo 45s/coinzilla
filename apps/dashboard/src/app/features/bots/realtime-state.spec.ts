@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   applyBotsWebSocketMessage,
   createEmptyBotsRealtimeState,
+  parseBotsWebSocketMessage,
   type BotsWebSocketMessage,
 } from './realtime';
 
@@ -79,6 +80,65 @@ describe('Bots realtime state transition', () => {
     const transition = applyBotsWebSocketMessage({ state, message: availableMessage });
     expect(transition.accepted, 'A duplicate revision must be ignored.').toBe(false);
     expect(transition.state, 'Ignoring a duplicate revision must preserve the exact prior state.').toBe(state);
+  });
+
+
+  it('rejects snapshots with negative timestamps or market counts before they can become fresh', () => {
+    const statusData = availableMessage.data.status.data;
+    const negativeStatusTimestamp = {
+      ...availableMessage,
+      data: {
+        ...availableMessage.data,
+        status: { ok: true, data: { ...statusData, observedAt: -1 } },
+      },
+    };
+    const negativeStatusCount = {
+      ...availableMessage,
+      data: {
+        ...availableMessage.data,
+        status: {
+          ok: true,
+          data: { ...statusData, markets: { configured: -1, enabled: 1, blocked: 0 } },
+        },
+      },
+    };
+    const negativeMarketsTimestamp = {
+      ...availableMessage,
+      data: {
+        ...availableMessage.data,
+        markets: { ok: true, data: { ...availableMessage.data.markets.data, observedAt: -1 } },
+      },
+    };
+    const negativePortfolioTimestamp = {
+      ...availableMessage,
+      data: {
+        ...availableMessage.data,
+        portfolio: { ok: true, data: { ...availableMessage.data.portfolio.data, observedAt: -1 } },
+      },
+    };
+    const preEpochEnvelope = { ...availableMessage, observedAt: '1969-12-31T23:59:59.999Z' };
+
+    expect(parseBotsWebSocketMessage(JSON.stringify(negativeStatusTimestamp)), 'A negative runtime timestamp must be rejected at the WebSocket boundary.').toBeNull();
+    expect(parseBotsWebSocketMessage(JSON.stringify(negativeStatusCount)), 'A negative runtime market count must be rejected at the WebSocket boundary.').toBeNull();
+    expect(parseBotsWebSocketMessage(JSON.stringify(negativeMarketsTimestamp)), 'A negative market resource timestamp must be rejected.').toBeNull();
+    expect(parseBotsWebSocketMessage(JSON.stringify(negativePortfolioTimestamp)), 'A negative portfolio resource timestamp must be rejected.').toBeNull();
+    expect(parseBotsWebSocketMessage(JSON.stringify(preEpochEnvelope)), 'A pre-epoch envelope timestamp must not be treated as an authoritative snapshot.').toBeNull();
+  });
+
+  it('does not apply a malformed status as a fresh snapshot when called directly', () => {
+    const state = createEmptyBotsRealtimeState();
+    const malformedMessage = {
+      ...availableMessage,
+      data: {
+        ...availableMessage.data,
+        status: { ok: true, data: { ...availableMessage.data.status.data, observedAt: -1 } },
+      },
+    };
+
+    const transition = applyBotsWebSocketMessage({ state, message: malformedMessage });
+    expect(transition.accepted, 'Malformed status data must not advance the accepted snapshot revision.').toBe(false);
+    expect(transition.snapshotUpdated, 'Malformed status data must never be marked as fresh.').toBe(false);
+    expect(transition.state, 'Rejecting a malformed status must preserve the previous realtime state.').toBe(state);
   });
 
   it('retains the last complete snapshot when a newer read model becomes unavailable', () => {
