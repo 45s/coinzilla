@@ -1453,8 +1453,12 @@ const mapRecoveryDustData = ({ dust }) => {
   const fields = { MIN_QUANTITY: ["minimumQuantity", "evaluatedQuantity"],
     MIN_NOTIONAL: ["minimumQuantity", "minimumNotional", "evaluatedQuantity", "evaluatedNotional"],
     QUANTITY_INCREMENT: ["quantityStepSize", "evaluatedQuantity"] }[dust.reason]
-  for (const field of fields) {mapped[field] = requireDecimalString({ value: dust[field],
-    field: `dust.${field}` })}
+  for (const field of fields) {
+    mapped[field] = requireDecimalString({
+      value: dust[field],
+      field: `dust.${field}`,
+    })
+  }
   return mapOptionalRecoveryDustEvidence({ dust, mapped })
 }
 
