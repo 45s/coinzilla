@@ -40,6 +40,7 @@
       "src/index.order-history.test.js",
       "src/index.trading-history-api.test.js",
       "src/application/events/lifecycle-event-dtos.order-history.test.js",
+      "src/application/events/lifecycle-event-dtos.test.js",
       "src/domain/trading-session/trading-session.test.js",
       "src/infrastructure/persistence/trading-session-repository.test.js",
       "src/infrastructure/persistence/trading-session-history-observer.test.js",
