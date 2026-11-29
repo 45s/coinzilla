@@ -124,7 +124,7 @@ describe('createTradingHistoryRecordLoader', () => {
     const result = createLoader({ gateway });
     const first = result.loader.load();
     result.loader.load({ force: true });
-    resolveFirst?.(createPage('first'));
+    resolveFirst?.(createPage<OrderRecord>('first') as TradingHistoryPage<TradingHistoryRecord>);
     await first;
     expect(gateway.listOrders).toHaveBeenCalledTimes(2);
   });
