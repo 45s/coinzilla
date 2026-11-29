@@ -247,7 +247,7 @@ test("persists exact exchange-constrained dust with property-order-independent c
     minProfit: "5",
   })
 
-  assert.equal(firstResult.ok, true, firstResult.errors?.map(({ message }) => message).join("; "))
+  assert.equal(firstResult.ok, true, firstResult.errors?.map(({ message }) => message).join("; ") || "A valid completed recovery cycle must be recorded successfully.")
   assert.equal(firstResult.data.durable, true, "The first completed-cycle fact must be acknowledged as durable before the cycle can advance.")
   assert.deepEqual(
     firstResult.data.record.data.inventoryDisposition,
