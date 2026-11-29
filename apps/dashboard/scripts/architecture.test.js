@@ -51,7 +51,7 @@ describe("Dashboard architecture boundaries", () => {
   it("keeps domain, application and core modules independent from Angular and infrastructure", () => {
     const sourceFiles = collectTypeScriptFiles({ directory: featureRoot });
     const coreFiles = sourceFiles.filter((filePath) => isCoreModule({ filePath }));
-    const contractFiles = sourceFiles.filter((filePath) => /(?:^|[\\/])contracts\\.tsx?$/i.test(filePath));
+    const contractFiles = sourceFiles.filter((filePath) => /(?:^|[\\/])contracts\.tsx?$/i.test(filePath));
     const violations = coreFiles.flatMap((filePath) => findBoundaryViolations({
       filePath,
       source: readFileSync(filePath, "utf8"),
