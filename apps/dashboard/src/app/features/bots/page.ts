@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, inject
 
 import { createReconnectingWebSocket, type ReconnectingWebSocketClient } from '../../platform/reconnecting-websocket';
 
-import { OperatorApi, type OperatorCommand } from '../operator/api';
+import { OperatorApi } from '../operator/api';
 import {
   formatBotsRuntimeDuration,
   groupBotsMarkets,
@@ -12,11 +12,11 @@ import {
 } from './view-model';
 import { applyBotsWebSocketMessage, parseBotsWebSocketMessage } from './realtime';
 import { describeOperatorRequestError } from '../operator/application/describe-error';
-import { prepareOperatorCommand } from '../operator/application/prepare-operator-command';
+import { prepareOperatorCommand, type OperatorCommandName } from '../operator/application/prepare-operator-command';
 import { submitOperatorCommand } from '../operator/application/submit-operator-command';
 
 interface PendingCommand {
-  readonly command: OperatorCommand['command'];
+  readonly command: OperatorCommandName;
   readonly symbol?: string;
   readonly label: string;
 }
