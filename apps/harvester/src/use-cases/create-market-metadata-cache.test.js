@@ -14,21 +14,26 @@ const test = (...args) => {
   return nodeTest(`[create-market-metadata-cache.test.js] ${name}`, ...testArgs)
 }
 
-function makeMetadata({ symbol = "DOGEUSDT", version = 0 } = {}) {
+function makeMetadata({ symbol = "DOGEUSDT", version = 0, metadataCapturedAt = 0 } = {}) {
   return {
     market: {
       id: `binance:${symbol}`,
       symbol,
     },
     version,
+    metadataCapturedAt,
   }
 }
 
-function makeCache({ getSymbolFilters } = {}) {
+function makeCache({ getSymbolFilters, now = () => 1_000 } = {}) {
   return createMarketMetadataCache({
-    getMarketMetadata: ({ symbol } = {}) => makeMetadata({ symbol }),
+    getMarketMetadata: ({ symbol } = {}) => makeMetadata({
+      symbol,
+      metadataCapturedAt: now(),
+    }),
     getSymbolFilters,
     validateMarketMetadata: ({ marketMetadata }) => marketMetadata,
+    now,
   })
 }
 
@@ -221,4 +226,107 @@ test("rejects a rejection-triggered filter snapshot for a different market", asy
   assert.match(result.errors[0].message, /does not match the active market/, "The error must identify the market identity mismatch.")
   assert.equal(result.errors[0].code, MARKET_METADATA_REFRESH_ERROR_CODES.MARKET_IDENTITY_MISMATCH, "A wrong-market response must expose its stable diagnostic code.")
   assert.equal(cache.getCurrentMarketMetadata({ symbol }).version, 0, "A wrong-market response must not replace the startup metadata fallback.")
+})
+
+
+test("refreshes stale recovery metadata at the freshness boundary and reuses the refreshed capture", async () => {
+  let now = 1_000
+  let exchangeFilterReads = 0
+  const symbol = "DOGEUSDT"
+  const cache = makeCache({
+    now: () => now,
+    getSymbolFilters: async ({ symbol: requestedSymbol }) => ({
+      ok: true,
+      data: makeMetadata({
+        symbol: requestedSymbol,
+        version: ++exchangeFilterReads,
+      }),
+    }),
+  })
+  const startupMetadata = cache.getCurrentMarketMetadata({ symbol })
+  const initiallyFresh = await cache.ensureFreshMarketMetadata({
+    symbol,
+    pairConfig: {},
+    metadata: startupMetadata,
+  })
+  assert.equal(initiallyFresh.ok, true)
+  assert.equal(exchangeFilterReads, 0, "A startup capture inside the 30-second recovery freshness window must be reused.")
+
+  now += 30_001
+  const refreshed = await cache.ensureFreshMarketMetadata({
+    symbol,
+    pairConfig: {},
+    metadata: startupMetadata,
+  })
+  assert.equal(refreshed.ok, true, "Expired exchange filters must be refreshed before recovery SELL/dust evaluation.")
+  assert.equal(refreshed.data.version, 1)
+  assert.equal(refreshed.data.metadataCapturedAt, now, "The refreshed snapshot must record its verified capture time.")
+  const reused = await cache.ensureFreshMarketMetadata({
+    symbol,
+    pairConfig: {},
+  })
+  assert.equal(reused.ok, true)
+  assert.equal(reused.data.version, 1)
+  assert.equal(exchangeFilterReads, 1, "Fresh metadata must be reused without a second exchange request.")
+})
+
+test("refreshes metadata when its capture timestamp is missing and fails closed on an unprovable clock", async () => {
+  let now = 5_000
+  let exchangeFilterReads = 0
+  const symbol = "DOGEUSDT"
+  const cache = createMarketMetadataCache({
+    getMarketMetadata: ({ symbol: requestedSymbol } = {}) => makeMetadata({
+      symbol: requestedSymbol,
+      metadataCapturedAt: undefined,
+    }),
+    getSymbolFilters: async ({ symbol: requestedSymbol }) => ({
+      ok: true,
+      data: makeMetadata({
+        symbol: requestedSymbol,
+        version: ++exchangeFilterReads,
+      }),
+    }),
+    validateMarketMetadata: ({ marketMetadata }) => marketMetadata,
+    now: () => now,
+  })
+  const missingCapture = cache.getCurrentMarketMetadata({ symbol })
+  const refreshed = await cache.ensureFreshMarketMetadata({
+    symbol,
+    pairConfig: {},
+    metadata: missingCapture,
+  })
+  assert.equal(refreshed.ok, true, "Missing capture time must force a fresh exchange metadata read.")
+  assert.equal(exchangeFilterReads, 1)
+
+  now = Number.NaN
+  const unknownClock = await cache.ensureFreshMarketMetadata({
+    symbol,
+    pairConfig: {},
+  })
+  assert.equal(unknownClock.ok, false, "An invalid local clock must not establish metadata freshness.")
+  assert.equal(unknownClock.errors[0].code, MARKET_METADATA_REFRESH_ERROR_CODES.CLOCK_MOVED_BACKWARDS)
+})
+
+test("fails closed when stale recovery metadata cannot be refreshed and retains the old snapshot only for diagnostics", async () => {
+  let now = 1_000
+  const exchangeError = new Error("exchange metadata unavailable")
+  const symbol = "DOGEUSDT"
+  const cache = makeCache({
+    now: () => now,
+    getSymbolFilters: async () => ({
+      ok: false,
+      errors: [exchangeError],
+    }),
+  })
+  const startupMetadata = cache.getCurrentMarketMetadata({ symbol })
+  now += 30_001
+  const failed = await cache.ensureFreshMarketMetadata({
+    symbol,
+    pairConfig: {},
+    metadata: startupMetadata,
+  })
+  assert.equal(failed.ok, false, "Stale metadata must not be treated as usable after refresh failure.")
+  assert.equal(failed.errors[0].code, MARKET_METADATA_REFRESH_ERROR_CODES.EXCHANGE_FILTERS_UNAVAILABLE)
+  assert.equal(failed.errors[0].cause, exchangeError)
+  assert.equal(cache.getCurrentMarketMetadata({ symbol }).version, 0, "The last validated snapshot remains available for diagnostics, not as a successful freshness result.")
 })
