@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import {
+  createGitHubPullRequestsDashboardRefresher,
   refreshGitHubPullRequestsDashboard,
   type GitHubPullRequestsGateway,
 } from './refresh-dashboard';
@@ -67,5 +68,42 @@ describe('GitHub PR dashboard refresh application', () => {
       'An open PR request failure must reject the refresh application.',
     ).rejects.toThrow('Open PR request failed');
     expect(loadMergedPullRequests, 'Merged history must not be requested after the primary open PR request fails.').not.toHaveBeenCalled();
+  });
+});
+
+describe('GitHub PR dashboard refresh concurrency policy', () => {
+  it('shares one in-flight refresh and allows a new refresh after completion', async () => {
+    let resolveOpen: ((snapshot: GitHubPullRequestsSnapshot) => void) | undefined;
+    const gateway: GitHubPullRequestsGateway = {
+      loadOpenPullRequests: vi.fn(() => new Promise((resolve) => {
+        resolveOpen = resolve;
+      })),
+      loadMergedPullRequests: vi.fn().mockResolvedValue({ pullRequests: [] }),
+    };
+    const refresher = createGitHubPullRequestsDashboardRefresher({ gateway });
+
+    const first = refresher.refresh();
+    const second = refresher.refresh();
+    expect(second).toBe(first);
+    expect(gateway.loadOpenPullRequests).toHaveBeenCalledOnce();
+    resolveOpen?.(openSnapshot);
+    await first;
+
+    await refresher.refresh();
+    expect(gateway.loadOpenPullRequests).toHaveBeenCalledTimes(2);
+  });
+
+  it('releases the in-flight lock after failure so the user can retry', async () => {
+    const gateway: GitHubPullRequestsGateway = {
+      loadOpenPullRequests: vi.fn()
+        .mockRejectedValueOnce(new Error('Temporary failure'))
+        .mockResolvedValue(openSnapshot),
+      loadMergedPullRequests: vi.fn().mockResolvedValue({ pullRequests: [] }),
+    };
+    const refresher = createGitHubPullRequestsDashboardRefresher({ gateway });
+
+    await expect(refresher.refresh()).rejects.toThrow('Temporary failure');
+    await expect(refresher.refresh()).resolves.toMatchObject({ openSnapshot });
+    expect(gateway.loadOpenPullRequests).toHaveBeenCalledTimes(2);
   });
 });
