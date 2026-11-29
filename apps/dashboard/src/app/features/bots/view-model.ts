@@ -76,20 +76,6 @@ export function groupBotsMarkets<TMarket extends Pick<BotsMarketRow, 'enabled' |
   };
 }
 
-export interface BotsMarketGroups {
-  readonly active: readonly BotsMarketRow[];
-  readonly blocked: readonly BotsMarketRow[];
-  readonly disabled: readonly BotsMarketRow[];
-}
-
-export function groupBotsMarkets(markets: readonly BotsMarketRow[]): BotsMarketGroups {
-  return {
-    active: markets.filter((market) => market.enabled && market.readiness === 'READY'),
-    blocked: markets.filter((market) => market.enabled && market.readiness !== 'READY'),
-    disabled: markets.filter((market) => !market.enabled),
-  };
-}
-
 export function isCompleteBotsRuntimeStatusPayload(value: unknown): boolean {
   return isRecord(value)
     && Number.isSafeInteger(value['observedAt'])
