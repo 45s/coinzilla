@@ -33,3 +33,26 @@ export async function refreshGitHubPullRequestsDashboard({
     };
   }
 }
+
+export interface GitHubPullRequestsDashboardRefresher {
+  refresh(): Promise<GitHubPullRequestsDashboardRefresh>;
+}
+
+export function createGitHubPullRequestsDashboardRefresher(input: {
+  readonly gateway: GitHubPullRequestsGateway;
+}): GitHubPullRequestsDashboardRefresher {
+  let inFlight: Promise<GitHubPullRequestsDashboardRefresh> | null = null;
+
+  function refresh(): Promise<GitHubPullRequestsDashboardRefresh> {
+    if (inFlight !== null) {
+      return inFlight;
+    }
+    inFlight = refreshGitHubPullRequestsDashboard({ gateway: input.gateway })
+      .finally(() => {
+        inFlight = null;
+      });
+    return inFlight;
+  }
+
+  return { refresh };
+}
