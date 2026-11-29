@@ -1112,10 +1112,12 @@ test("maps quantity-step dust with its rounded candidate", () => {
       quantity: "0.04",
       reason: "QUANTITY_INCREMENT",
       quantityStepSize: "0.1",
-      evaluatedQuantity: "0" },
+      evaluatedQuantity: "0",
+      evaluatedPrice: "1.089" },
   })
   assert.equal(result.ok, true)
   assert.equal(result.data.dust.evaluatedQuantity, "0")
+  assert.equal(result.data.dust.evaluatedPrice, "1.089", "The exact price used for dust evaluation must survive lifecycle DTO mapping.")
 })
 
 test("rejects a durable dust record without limiting-filter values", () => {
