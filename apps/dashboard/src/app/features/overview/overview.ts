@@ -3,7 +3,12 @@ import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, inject
 import { createReconnectingWebSocket, type ReconnectingWebSocketClient } from '../../platform/reconnecting-websocket';
 
 import { OperatorApi } from '../operator/api';
-import { applyBotsWebSocketMessage, parseBotsWebSocketMessage } from '../bots/realtime';
+import {
+  applyBotsWebSocketMessage,
+  botsReconnectDelayMs,
+  botsReconnectStatus,
+  parseBotsWebSocketMessage,
+} from '../bots/realtime';
 import { countConnectedServices } from './view-model';
 import {
   isCompleteBotsRuntimeStatusPayload,
@@ -16,8 +21,6 @@ import {
 type ConnectionState = 'checking' | 'connected' | 'offline' | 'unavailable';
 type SocketState = 'connecting' | 'connected' | 'reconnecting' | 'offline';
 type SnapshotState = 'waiting' | 'fresh' | 'stale' | 'unavailable';
-
-const RECONNECT_DELAYS_MS = [1_000, 2_000, 4_000, 8_000, 16_000, 30_000];
 
 @Component({
   selector: 'app-overview',
@@ -116,7 +119,7 @@ export class OverviewComponent implements OnInit, OnDestroy {
     this.socketState.set('connecting');
     const client = createReconnectingWebSocket({
       createSocket: () => this.api.createEventSocket(),
-      reconnectDelayMs: (attempt) => RECONNECT_DELAYS_MS[Math.min(attempt, RECONNECT_DELAYS_MS.length - 1)],
+      reconnectDelayMs: botsReconnectDelayMs,
       resetBackoffOnOpen: false,
       closeCode: 1000,
       closeReason: 'Overview page destroyed',
@@ -136,8 +139,8 @@ export class OverviewComponent implements OnInit, OnDestroy {
         this.snapshotState.set(this.runtimeStatus() ? 'stale' : 'waiting');
       },
       onReconnectScheduled: (attempt) => {
-        if (connectionId === this.connectionId && attempt + 1 >= RECONNECT_DELAYS_MS.length) {
-          this.socketState.set('offline');
+        if (connectionId === this.connectionId) {
+          this.socketState.set(botsReconnectStatus(attempt));
         }
       },
       onReconnectAttempt: () => {
