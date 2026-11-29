@@ -16,32 +16,15 @@ import {
   type MarketScreenerRow,
 } from './api';
 import { createMarketFavoritesCookie, readMarketFavorites } from './favorites-cookie';
+import {
+  filterMarketRows,
+  type MarketLabel,
+  type MarketMovementFilter,
+  type MarketMovementWindow,
+  type ScreenerPreferences,
+  type ScreenerPreset,
+} from './model';
 
-type MarketMovementFilter = 'all' | 'positive' | 'negative';
-type MarketMovementWindow = 'change5m' | 'change1h' | 'change4h' | 'change24h';
-interface MarketLabel {
-  readonly id: string;
-  readonly name: string;
-  readonly color: string;
-}
-interface ScreenerPreferences {
-  readonly labels: readonly MarketLabel[];
-  readonly marketLabels: Readonly<Record<string, readonly string[]>>;
-}
-interface ScreenerPreset {
-  readonly name: string;
-  readonly searchQuery: string;
-  readonly favoritesOnly: boolean;
-  readonly movementFilter: MarketMovementFilter;
-  readonly movementWindow: MarketMovementWindow;
-  readonly selectedLabels: readonly string[];
-  readonly minPrice: string;
-  readonly maxPrice: string;
-  readonly minVolume: string;
-  readonly maxVolume: string;
-  readonly minChange: string;
-  readonly maxChange: string;
-}
 const PREFERENCES_KEY = 'coinzilla_market_screener_preferences_v1';
 const PRESETS_KEY = 'coinzilla_market_screener_presets_v1';
 
@@ -60,19 +43,6 @@ function writeStorage(document: Document, key: string, value: unknown): void {
   } catch {
     // Keep the current session usable when browser storage is unavailable.
   }
-}
-
-function numericValue(value: string | null): number | null {
-  if (value === null || value.trim() === '') return null;
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? parsed : null;
-}
-
-function withinRange(value: string | null, minimum: string, maximum: string): boolean {
-  if (!minimum && !maximum) return true;
-  const numeric = numericValue(value);
-  if (numeric === null) return false;
-  return (!minimum || numeric >= Number(minimum)) && (!maximum || numeric <= Number(maximum));
 }
 
 @Component({
@@ -121,36 +91,22 @@ export class MarketScreenerComponent implements OnInit {
   readonly hasNativeMovementForSelectedWindow = computed(() => this.markets().some(
     (market) => market[this.movementWindow()] !== null,
   ));
-  readonly visibleMarkets = computed(() => {
-    const query = this.searchQuery().trim().toUpperCase();
-    const favorites = this.favoriteSymbols();
-    const selectedLabels = this.selectedLabels();
-    const labelsByMarket = this.marketLabels();
-    const movementFilter = this.movementFilter();
-    const movementWindow = this.movementWindow();
-    const minChange = this.minChange();
-    const maxChange = this.maxChange();
-    const filtered = this.markets().filter((market) => {
-      const matchesQuery = !query || market.symbol.includes(query)
-        || (market.base ?? '').includes(query)
-        || (market.quote ?? '').includes(query);
-      const matchesFavorites = !this.favoritesOnly() || favorites.has(market.symbol);
-      const assigned = labelsByMarket[market.symbol] ?? [];
-      const matchesLabels = selectedLabels.size === 0
-        || [...selectedLabels].every((labelId) => assigned.includes(labelId));
-      const movement = market[movementWindow];
-      const matchesMovement = movementFilter === 'all' || (movement !== null
-        && (movementFilter === 'negative' ? movement.startsWith('-') : !movement.startsWith('-')));
-      const matchesChangeRange = withinRange(movement, minChange, maxChange);
-      return matchesQuery && matchesFavorites && matchesLabels && matchesMovement
-        && matchesChangeRange
-        && withinRange(market.lastPrice, this.minPrice(), this.maxPrice())
-        && withinRange(market.quoteVol, this.minVolume(), this.maxVolume());
-    });
-    return filtered.sort((left, right) =>
-      Number(favorites.has(right.symbol)) - Number(favorites.has(left.symbol)),
-    );
-  });
+  readonly visibleMarkets = computed(() => filterMarketRows({
+    markets: this.markets(),
+    searchQuery: this.searchQuery(),
+    favorites: this.favoriteSymbols(),
+    favoritesOnly: this.favoritesOnly(),
+    selectedLabels: this.selectedLabels(),
+    marketLabels: this.marketLabels(),
+    movementFilter: this.movementFilter(),
+    movementWindow: this.movementWindow(),
+    minChange: this.minChange(),
+    maxChange: this.maxChange(),
+    minPrice: this.minPrice(),
+    maxPrice: this.maxPrice(),
+    minVolume: this.minVolume(),
+    maxVolume: this.maxVolume(),
+  }));
   readonly activeFilterCount = computed(() => {
     let count = this.selectedLabels().size;
     if (this.searchQuery().trim()) count += 1;
