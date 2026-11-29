@@ -433,3 +433,12 @@ The current inventory has 17 TEST-MAPPED and one PARTIAL scenario. CON-PERSIST-0
 - Profitable partial CANCELED and EXPIRED SELLs reconcile canonical fills first, then fail the terminal transition, durably latch account-wide STOP with `RS_TERMINAL_SELL_NOT_FILLED_STOP`, and pause the affected market.
 - Zero-fill REJECTED SELLs follow the same fail-closed path without fabricating a fill. Fully FILLED profitable SELL remains the success path.
 - Runtime scenario coverage asserts durable account STOP and unresolved cycle. Canonical terminal accounting releases the terminal order reservation only after all fills are reconciled. This does not replace the independent scenario suite tracked by #1780.
+
+## RS-002 production BUY-fill application scenarios — 2026-11-29
+
+Two new from-scratch APPLICATION scenarios are registered in the RS registry and included in `config.targetedTestFiles`:
+
+- **RS-002-021 — TEST-MAPPED:** `test/scenarios/recovery-seller/production-buy-fill.scenario.test.js` — real production startup/Portfolio composition, durable submission intent and acknowledgement, durable canonical BUY Fill append before Portfolio projection, exact 7 LINEA base commission, 6,993 LINEA net inventory, 11.494 USDT actual quote cost, immutable RS strategy/Position/cycle ownership, and duplicate-fill idempotency.
+- **RS-002-022 — TEST-MAPPED:** the same scenario file — injected durable execution-fill append failure leaves no Fill fact, no RS Position and an unchanged Portfolio.
+
+These cases are independent of the production bootstrap regressions in `src/bootstrap/start-harvester.test.js`; those regressions are not credited as from-scratch scenario evidence. Exact-head CI is pending, so neither scenario is VERIFIED. No exchange operations are used. Restart/replay restoration and third-asset commission quote valuation remain deferred/unsupported.
