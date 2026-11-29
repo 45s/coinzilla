@@ -978,7 +978,10 @@ test("refreshes exchange metadata before Conservative recovery SELL and dust eva
   const dependencies = createDependencies()
   enableRecoveryMetadataEvaluation(dependencies)
   let currentMetadata = {
-    market: { id: "DOGEUSDT", symbol: "DOGEUSDT" },
+    market: {
+      id: "DOGEUSDT",
+      symbol: "DOGEUSDT",
+    },
     metadataCapturedAt: 1,
   }
   const refreshCalls = []
@@ -990,12 +993,18 @@ test("refreshes exchange metadata before Conservative recovery SELL and dust eva
       metadataCapturedAt: 30_001,
       version: 2,
     }
-    return { ok: true, data: currentMetadata }
+    return {
+      ok: true,
+      data: currentMetadata,
+    }
   }
   let policyEvaluated = false
   dependencies.strategyPolicy.evaluate = () => {
     policyEvaluated = true
-    return { actions: [], reason: "NO_ACTION" }
+    return {
+      actions: [],
+      reason: "NO_ACTION",
+    }
   }
 
   const evaluate = createLatestTransitionEvaluator(dependencies)
