@@ -2,7 +2,7 @@
 
 **Tracking:** Issue #1836 · [PR #1837](https://github.com/45s/coinzilla/pull/1837) (merged foundation) · Initial adapter: RS · Strategy-neutral core
 
-## Current status — 2026-11-28
+## Current status — 2026-11-29
 
 ### CG-conservative Dashboard inspection catalogue — 2026-11-28
 
