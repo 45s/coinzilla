@@ -63,7 +63,7 @@ test("publishes every existing Conservative domain scenario under the CG-conserv
     if (shouldExecute) {
       assert.equal(publicScenario.inputSchema?.type, "object",
         `Executable Conservative scenario ${sourceScenario.id} must publish a validated JSON input schema.`)
-      assert.equal(typeof publicScenario.defaultInput?.caseId, "string",
+      assert.equal(typeof publicScenario.input?.caseId, "string",
         `Executable Conservative scenario ${sourceScenario.id} must publish a default subcase for Dashboard execution.`)
       assert.deepEqual(publicScenario.readinessReasons, [],
         `Executable Conservative scenario ${sourceScenario.id} must not retain stale inspection-only blockers.`)
