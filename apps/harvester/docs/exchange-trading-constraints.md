@@ -42,7 +42,7 @@ The current Conservative execution path submits ordinary `LIMIT` or `LIMIT_MAKER
 
 ## Harvester filter-request policy
 
-- Bootstrap fetches and validates exchange filters for each enabled market once, then Harvester reuses that process-local snapshot. There is no periodic TTL refresh or background polling.
+- Bootstrap fetches exchange metadata once for every configured symbol and validates order-readiness constraints for enabled markets; disabled markets retain canonical metadata without order-readiness validation. Harvester reuses each process-local snapshot. There is no periodic TTL refresh or background polling.
 - Recovery SELL planning/completion and trailing-BUY replacement use the cached startup snapshot. Elapsed time alone never causes another `exchangeInfo` or `myFilters` request.
 - Only a definite broker rejection normalized as `DEFINITE_EXCHANGE_FILTER_REJECTED` triggers a forced filter refresh for the rejected symbol. A successful refresh replaces that symbol's cached snapshot for the next eligible evaluation.
 - The rejected order is removed as a definite rejection and is not blindly retried. A later strategy evaluation may plan a new order using the refreshed rules.
