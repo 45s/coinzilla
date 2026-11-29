@@ -109,23 +109,23 @@ describe('reconnecting WebSocket infrastructure adapter', () => {
         sockets.push(socket);
         return socket as unknown as WebSocket;
       },
-      reconnectDelayMs: (attempt) => [100, 200, 300][Math.min(attempt, 2)],
+      reconnectDelayMs: (attempt) => [100, 200, 300][Math.min(attempt, 2)] ?? 300,
       resetBackoffOnOpen: false,
       scheduleTimeout: scheduler.scheduleTimeout,
       cancelTimeout: scheduler.cancelTimeout,
     });
 
     client.start();
-    sockets[0].close();
+    sockets[0]!.close();
     expect(scheduler.tasks[0]?.delay, 'The first reconnect must use the first configured delay.').toBe(100);
     scheduler.runNext();
-    sockets[1].open();
-    sockets[1].close();
+    sockets[1]!.open();
+    sockets[1]!.close();
     expect(scheduler.tasks[0]?.delay, 'A reconnect without a snapshot reset must advance the backoff.').toBe(200);
     client.resetBackoff();
     scheduler.runNext();
-    sockets[2].open();
-    sockets[2].close();
+    sockets[2]!.open();
+    sockets[2]!.close();
     expect(scheduler.tasks[0]?.delay, 'An explicit successful-snapshot reset must return backoff to its first delay.').toBe(100);
   });
 
