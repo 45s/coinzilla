@@ -147,9 +147,10 @@ The dust quantity and any supplied exchange threshold (`minimumQuantity`, `minim
 supplied decision-time evaluated price must be positive.
 
 - `MIN_QUANTITY` requires the evaluated candidate to be below `minimumQuantity`.
-- `MIN_NOTIONAL` requires the evaluated quantity to meet `minimumQuantity` while its evaluated
-  notional remains below `minimumNotional`.
-- `QUANTITY_INCREMENT` requires the rounded evaluated candidate to be exactly zero.
+- `MIN_NOTIONAL` requires the evaluated quantity to meet `minimumQuantity`, the evaluated
+  notional to be positive, and that notional to remain below `minimumNotional`.
+- `QUANTITY_INCREMENT` requires the fee-adjusted evaluated candidate to be non-negative and
+  strictly below `quantityStepSize`; it may be positive before exchange-step rounding.
 
 Required evidence fields remain specific to the claimed filter. Reject contradictory or incomplete
 evidence rather than persisting or replaying it as exchange-constrained dust.
