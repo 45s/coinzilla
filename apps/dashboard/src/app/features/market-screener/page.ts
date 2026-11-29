@@ -1,5 +1,4 @@
 import { DOCUMENT } from '@angular/common';
-import { HttpErrorResponse } from '@angular/common/http';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -8,17 +7,18 @@ import {
   signal,
   type OnInit,
 } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
 
 import {
   MarketScreenerApi,
   type MarketSource,
   type MarketScreenerRow,
 } from './api';
+import { describeMarketScreenerRequestError } from './application/describe-error';
 import { createBrowserScreenerPreferences } from './preferences-storage';
 import {
   applyScreenerPreset,
   countActiveScreenerFilters,
+  createMarketLabelId,
   reconcileMarketMovementFilter,
   createScreenerPreset,
   filterMarketRows,
@@ -125,9 +125,9 @@ export class MarketScreenerComponent implements OnInit {
     this.loading.set(true);
     this.errorMessage.set(null);
     try {
-      this.api.bitunixFuturesSnapshot.set(await firstValueFrom(this.api.getBitunixFuturesMarkets()));
+      this.api.bitunixFuturesSnapshot.set(await this.api.loadBitunixFuturesMarkets());
     } catch (error) {
-      this.errorMessage.set(this.requestErrorMessage(error));
+      this.errorMessage.set(describeMarketScreenerRequestError(error));
     } finally {
       this.loading.set(false);
     }
@@ -206,7 +206,7 @@ export class MarketScreenerComponent implements OnInit {
     });
     if (!prepared) return;
     const label = {
-      id: `label-${Date.now()}-${prepared.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+      id: createMarketLabelId({ name: prepared.name, timestamp: Date.now() }),
       ...prepared,
     };
     this.labels.update((labels) => [...labels, label]);
@@ -329,13 +329,4 @@ export class MarketScreenerComponent implements OnInit {
     });
   }
 
-  private requestErrorMessage(error: unknown): string {
-    if (error instanceof HttpErrorResponse && error.status === 0) {
-      return 'Harvester API is unavailable. Start Harvester and keep its local API enabled.';
-    }
-    if (error instanceof HttpErrorResponse) {
-      return `Market data request failed (HTTP ${error.status}). Try refreshing.`;
-    }
-    return 'Market data could not be loaded. Check the Harvester API logs.';
-  }
 }
