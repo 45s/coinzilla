@@ -1,4 +1,5 @@
 import {
+  isCompleteBotsRuntimeStatusPayload,
   readBotsMarketRows,
   readBotsPortfolioPositions,
   readBotsRuntimeStatus,
@@ -85,25 +86,14 @@ function isUnavailableResource(value: unknown): value is BotsUnavailableResource
 }
 
 function isStatusData(value: unknown): boolean {
-  if (!isRecord(value) || !Number.isSafeInteger(value['observedAt'])
-    || typeof value['runtimeState'] !== 'string'
-    || typeof value['tradingEnabled'] !== 'boolean'
-    || !isRecord(value['userData'])
-    || typeof value['userData']['ready'] !== 'boolean'
-    || !isRecord(value['readiness'])
-    || typeof value['readiness']['state'] !== 'string'
-    || !Array.isArray(value['readiness']['blockers'])
-    || !isRecord(value['markets'])) {
-    return false;
-  }
-  const marketCounts = value['markets'];
-  return Number.isSafeInteger(marketCounts['configured'])
-    && Number.isSafeInteger(marketCounts['enabled'])
-    && Number.isSafeInteger(marketCounts['blocked']);
+  return isCompleteBotsRuntimeStatusPayload(value);
 }
 
 function isMarketsData(value: unknown): boolean {
-  if (!isRecord(value) || !Number.isSafeInteger(value['observedAt'])
+  if (!isRecord(value)
+    || typeof value['observedAt'] !== 'number'
+    || !Number.isSafeInteger(value['observedAt'])
+    || value['observedAt'] < 0
     || typeof value['tradingEnabled'] !== 'boolean'
     || typeof value['userDataReady'] !== 'boolean'
     || typeof value['userDataStatus'] !== 'string'
@@ -144,7 +134,10 @@ function isPositionData(value: unknown): boolean {
 }
 
 function isPortfolioData(value: unknown): boolean {
-  if (!isRecord(value) || !Number.isSafeInteger(value['observedAt'])
+  if (!isRecord(value)
+    || typeof value['observedAt'] !== 'number'
+    || !Number.isSafeInteger(value['observedAt'])
+    || value['observedAt'] < 0
     || !Array.isArray(value['positions'])) {
     return false;
   }
@@ -174,13 +167,14 @@ function isSnapshotData(value: unknown): value is BotsSnapshotUnavailableData {
 }
 
 function isSnapshotEnvelope(value: unknown): value is Record<string, unknown> {
-  if (!isRecord(value) || value['version'] !== 1) {
+  if (!isRecord(value) || value['version'] !== 1 || typeof value['observedAt'] !== 'string') {
     return false;
   }
+  const observedAt = Date.parse(value['observedAt']);
   return Number.isSafeInteger(value['revision'])
     && Number(value['revision']) > 0
-    && typeof value['observedAt'] === 'string'
-    && Number.isFinite(Date.parse(value['observedAt']))
+    && Number.isFinite(observedAt)
+    && observedAt >= 0
     && isSnapshotData(value['data']);
 }
 
@@ -278,6 +272,12 @@ export function applyBotsWebSocketMessage(input: {
           : 'A Harvester operator read model is unavailable. Waiting for a complete snapshot.',
       },
     };
+  }
+
+  if (!isStatusData(message.data.status.data)
+    || !isMarketsData(message.data.markets.data)
+    || !isPortfolioData(message.data.portfolio.data)) {
+    return { state, accepted: false, snapshotUpdated: false };
   }
 
   const status = readBotsRuntimeStatus(message.data.status.data);
