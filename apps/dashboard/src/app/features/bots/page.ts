@@ -148,7 +148,7 @@ export class BotsComponent implements OnInit, OnDestroy {
     }
   }
 
-  requestCommand(command: OperatorCommand['command'], selectedSymbol?: string): void {
+  requestCommand(command: OperatorCommandName, selectedSymbol?: string): void {
     const prepared = prepareOperatorCommand({
       command,
       selectedSymbol,
@@ -160,7 +160,7 @@ export class BotsComponent implements OnInit, OnDestroy {
     }
     this.errorMessage.set(null);
     this.successMessage.set(null);
-    const labels: Record<OperatorCommand['command'], string> = {
+    const labels: Record<OperatorCommandName, string> = {
       pause: `Pause BUYs for ${prepared.symbol ?? ''}`,
       unpause: `Resume BUYs for ${prepared.symbol ?? ''}`,
       pauseallbuys: 'Pause BUYs across all markets',
