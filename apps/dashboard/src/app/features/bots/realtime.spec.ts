@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { parseBotsWebSocketMessage } from './realtime';
+import { botsReconnectDelayMs, botsReconnectStatus, parseBotsWebSocketMessage } from './realtime';
 
 const validSnapshot = {
   type: 'bots.snapshot',
@@ -181,5 +181,18 @@ describe('Bots WebSocket protocol', () => {
       type: 'bots.snapshot.unavailable',
     };
     expect(parseBotsWebSocketMessage(JSON.stringify(mislabeled))).toBeNull();
+  });
+});
+
+describe('Bots reconnect policy', () => {
+  it('uses bounded retry delays and marks the exhausted retry schedule offline', () => {
+    expect(botsReconnectDelayMs(0)).toBe(1_000);
+    expect(botsReconnectDelayMs(1)).toBe(2_000);
+    expect(botsReconnectDelayMs(5)).toBe(30_000);
+    expect(botsReconnectDelayMs(100)).toBe(30_000);
+    expect(botsReconnectDelayMs(-1)).toBe(1_000);
+    expect(botsReconnectDelayMs(Number.NaN)).toBe(1_000);
+    expect(botsReconnectStatus(4)).toBe('reconnecting');
+    expect(botsReconnectStatus(5)).toBe('offline');
   });
 });
