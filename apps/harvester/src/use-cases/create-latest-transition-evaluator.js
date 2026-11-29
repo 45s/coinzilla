@@ -343,25 +343,24 @@ async function executeConservativeLatestTransition({ dependencies, options, gate
   })
 }
 
+function isPositiveMetadataGateAmount(amount) {
+  return compareDecimal({
+    left: amount ?? "0",
+    right: "0",
+  }) > 0
+}
+
 function hasRecoverySellInventory({ dependencies, metadata } = {}) {
   const marketId = metadata?.market?.id
   if (!marketId) {
     return false
   }
-  const portfolio = dependencies.getPortfolio()
-  const position = portfolio?.positions?.find((item) =>
+  const position = dependencies.getPortfolio()?.positions?.find((item) =>
     item.market.id === marketId && item.strategyId === StrategyId.COIN_GRABBER)
-  const positionQuantity = position?.totalBaseQuantity?.amount ??
-    position?.baseQuantity?.amount ?? "0"
   const recoveryLedger = dependencies.getRecoveryLedger({ marketId })
-  const outstandingRecovery = recoveryLedger?.outstandingRecoveryAmount ?? "0"
-  return compareDecimal({
-    left: positionQuantity,
-    right: "0",
-  }) > 0 || compareDecimal({
-    left: outstandingRecovery,
-    right: "0",
-  }) > 0
+  return isPositiveMetadataGateAmount(position?.totalBaseQuantity?.amount ??
+    position?.baseQuantity?.amount) || isPositiveMetadataGateAmount(
+    recoveryLedger?.outstandingRecoveryAmount)
 }
 
 async function ensureFreshRecoveryMarketMetadata({ dependencies, symbol } = {}) {
@@ -388,7 +387,7 @@ async function ensureFreshRecoveryMarketMetadata({ dependencies, symbol } = {}) 
   })
   if (refreshed?.ok !== true) {
     throw refreshed?.errors?.[0] ??
-      new Error("Unable to establish fresh exchange metadata for recovery market " + symbol)
+      new Error(`Unable to establish fresh exchange metadata for recovery market ${symbol}`)
   }
 }
 
