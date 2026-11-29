@@ -1739,6 +1739,19 @@ test("refreshes expired recovery SELL filters while the SELL remains active and 
   )
 })
 
+function createRecoveryFilterRefreshResult({ exchangeFiltersUnavailable, refreshError } = {}) {
+  if (exchangeFiltersUnavailable) {
+    return {
+      ok: false,
+      errors: [refreshError],
+    }
+  }
+  return {
+    ok: true,
+    data: marketMetadata,
+  }
+}
+
 test("fails closed when recovery SELL filters expire but exchange refresh is unavailable", async () => {
   const seeded = makeSeededRecoveryState()
   let currentTime = 1000
@@ -1752,10 +1765,10 @@ test("fails closed when recovery SELL filters expire but exchange refresh is una
     now: () => currentTime,
     getSymbolFilters: async () => {
       refreshedRuleReads += 1
-      if (exchangeFiltersUnavailable) {
-        return { ok: false, errors: [refreshError] }
-      }
-      return { ok: true, data: marketMetadata }
+      return createRecoveryFilterRefreshResult({
+        exchangeFiltersUnavailable,
+        refreshError,
+      })
     },
   })
   await harness.engine.processMarketPrice({
