@@ -439,13 +439,19 @@ function createHarnessEngineCoreOptions({ options, brokerState } = {}) {
 }
 
 function createHarnessEngineWorkflowOptions({ options, brokerState, state } = {}) {
+  const clock = options.now ?? Date.now
+  const metadataCaptureTime = clock()
+  const suppliedMarketMetadata = {
+    ...(options.marketMetadata ?? marketMetadata),
+    metadataCapturedAt: options.marketMetadata?.metadataCapturedAt ?? metadataCaptureTime,
+  }
   return {
     ...createHarnessEngineCallbacks({
       getPortfolioOverride: options.getPortfolio,
       getRecoveryLedgerOverride: options.getRecoveryLedger,
       getMarketMetadataOverride: options.getMarketMetadata,
-      suppliedMarketMetadata: options.marketMetadata,
-      marketMetadataFallback: options.marketMetadata ?? marketMetadata,
+      suppliedMarketMetadata,
+      marketMetadataFallback: suppliedMarketMetadata,
       accountSnapshot: brokerState.accountSnapshot,
       state,
       pauses: brokerState.pauses,
