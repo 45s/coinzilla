@@ -2,13 +2,15 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import type { Observable } from 'rxjs';
 
+import type { OperatorCommandName } from './application/prepare-operator-command';
+
 export interface OperatorEnvelope<T> {
   readonly ok: true;
   readonly data: T;
 }
 
 export interface OperatorCommand {
-  readonly command: 'pause' | 'unpause' | 'pauseallbuys' | 'resumeallbuys';
+  readonly command: OperatorCommandName;
   readonly symbol?: string;
   readonly requestId: string;
 }
