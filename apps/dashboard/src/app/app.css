@@ -276,6 +276,10 @@
   font-size: 9px;
 }
 
+.page-footer-github {
+  justify-content: flex-end;
+}
+
 @media (max-width: 900px) {
   .sidebar {
     width: 72px;
@@ -560,6 +564,7 @@
 
 .topbar {
   min-height: 66px;
+  justify-content: flex-start;
   gap: 12px;
   padding: 8px 22px;
 }
@@ -586,10 +591,11 @@
 
 .primary-nav {
   display: flex;
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   min-width: 0;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
+  margin-left: 18px;
   gap: 4px;
   overflow-x: auto;
   scrollbar-width: thin;
@@ -612,6 +618,7 @@
 
 .breadcrumb {
   flex: 0 0 auto;
+  margin-left: auto;
   white-space: nowrap;
 }
 

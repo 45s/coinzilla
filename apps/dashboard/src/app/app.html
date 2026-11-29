@@ -105,7 +105,7 @@
         }
       </nav>
     }
-    <section class="page-content" [class.page-content-wide]="activePage() === 'scenario-runner'">
+    <section class="page-content" [class.page-content-wide]="activePage() === 'scenario-runner' || activePage() === 'github-prs'">
       @if (activePage() === 'overview') {
         <app-overview />
       } @else if (activePage() === 'operator') {
@@ -125,8 +125,8 @@
       } @else {
         <app-trading-history [resource]="historyResource()" />
       }
-      <footer class="page-footer">
-        <span>Coinzilla Dashboard</span>
+      <footer class="page-footer" [class.page-footer-github]="activePage() === 'github-prs'">
+        @if (activePage() !== 'github-prs') { <span>Coinzilla Dashboard</span> }
         @if (activePage() === 'overview') {
           <span>Live runtime, market and Portfolio snapshots · Read only</span>
         } @else if (activePage() === 'operator') {
