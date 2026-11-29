@@ -5,6 +5,7 @@ import { firstValueFrom } from 'rxjs';
 import { OperatorApi, type OperatorCommand } from '../operator/api';
 import {
   formatBotsRuntimeDuration,
+  groupBotsMarkets,
   readBotsMarketRows,
   readBotsPortfolioPositions,
   readBotsRuntimeStatus,
@@ -56,13 +57,10 @@ export class BotsComponent implements OnInit, OnDestroy {
   readonly pendingCommand = signal<PendingCommand | null>(null);
 
   readonly runtimeDuration = computed(() => formatBotsRuntimeDuration(this.status()));
-  readonly activeMarkets = computed(() =>
-    this.markets().filter((market) => market.enabled && market.readiness === 'READY'),
-  );
-  readonly blockedMarkets = computed(() =>
-    this.markets().filter((market) => market.enabled && market.readiness !== 'READY'),
-  );
-  readonly disabledMarkets = computed(() => this.markets().filter((market) => !market.enabled));
+  readonly marketGroups = computed(() => groupBotsMarkets(this.markets()));
+  readonly activeMarkets = computed(() => this.marketGroups().active);
+  readonly blockedMarkets = computed(() => this.marketGroups().blocked);
+  readonly disabledMarkets = computed(() => this.marketGroups().disabled);
 
   ngOnInit(): void {
     this.connectToStream();
