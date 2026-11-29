@@ -11,9 +11,9 @@ import {
   type OnInit,
   type SimpleChanges,
 } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
 
 import { TradingHistoryApi } from './api';
+import { createTradingHistoryRecordLoader, TRADING_HISTORY_PAGE_SIZE } from './application/record-loader';
 import { createReconnectingWebSocket, type ReconnectingWebSocketClient } from '../../platform/reconnecting-websocket';
 import { createDebouncedTask } from '../../platform/debounced-task';
 import { parseTradingHistoryUpdatedEvent } from './realtime';
@@ -51,7 +51,6 @@ export class TradingHistoryComponent implements OnInit, OnChanges, OnDestroy {
   @Input() resource: TradingHistoryResource = 'orders';
 
   private readonly api = inject(TradingHistoryApi);
-  private readonly pageSize = 25;
   private readonly reconnectDelays = [1000, 2000, 4000, 8000, 16000, 30000];
   private eventSocket: WebSocket | null = null;
   private eventSocketClient: ReconnectingWebSocketClient | null = null;
@@ -60,9 +59,6 @@ export class TradingHistoryComponent implements OnInit, OnChanges, OnDestroy {
     task: () => void this.refreshMetadata(),
   });
   private manuallyDisconnected = false;
-  private refreshPromise: Promise<void> | null = null;
-  private refreshPending = false;
-  private activeQueryKey: string | null = null;
 
   readonly currentResource = signal<TradingHistoryResource>('orders');
   readonly connected = signal(false);
@@ -97,9 +93,9 @@ export class TradingHistoryComponent implements OnInit, OnChanges, OnDestroy {
   readonly records = computed(() => this.page()?.items ?? []);
   readonly pageCount = computed(() => {
     const total = this.page()?.pagination.total ?? 0;
-    return Math.max(1, Math.ceil(total / this.pageSize));
+    return Math.max(1, Math.ceil(total / TRADING_HISTORY_PAGE_SIZE));
   });
-  readonly currentPage = computed(() => Math.floor((this.page()?.pagination.offset ?? 0) / this.pageSize) + 1);
+  readonly currentPage = computed(() => Math.floor((this.page()?.pagination.offset ?? 0) / TRADING_HISTORY_PAGE_SIZE) + 1);
   readonly hasPreviousPage = computed(() => (this.page()?.pagination.offset ?? 0) > 0);
   readonly hasNextPage = computed(() => this.page()?.pagination.hasMore ?? false);
   readonly resourceTitle = computed(() => {
@@ -117,6 +113,20 @@ export class TradingHistoryComponent implements OnInit, OnChanges, OnDestroy {
   readonly detailCommissions = computed<readonly FillCommission[]>(() => {
     const record = this.selectedRecord();
     return record && 'commissions' in record ? record.commissions : [];
+  });
+  private readonly recordLoader = createTradingHistoryRecordLoader({
+    gateway: this.api,
+    getQuery: () => ({
+      resource: this.currentResource(),
+      filters: this.filters(),
+      limit: TRADING_HISTORY_PAGE_SIZE,
+      offset: this.page()?.pagination.offset ?? 0,
+    }),
+    isConnected: () => this.connected(),
+    setPage: (page) => this.page.set(page),
+    setLoading: (loading) => this.loading.set(loading),
+    clearError: () => this.errorMessage.set(null),
+    onError: (error) => this.handleRequestError(error),
   });
 
   ngOnInit(): void {
@@ -159,7 +169,7 @@ export class TradingHistoryComponent implements OnInit, OnChanges, OnDestroy {
     this.connecting.set(true);
     this.errorMessage.set(null);
     try {
-      const metadata = await firstValueFrom(this.api.getMetadata());
+      const metadata = await this.api.getMetadata();
       this.metadata.set(metadata);
       this.connected.set(true);
       this.pageIndexReset();
@@ -203,7 +213,7 @@ export class TradingHistoryComponent implements OnInit, OnChanges, OnDestroy {
     if (!this.hasPreviousPage()) {
       return;
     }
-    this.pageIndexReset(Math.max(0, (this.page()?.pagination.offset ?? 0) - this.pageSize));
+    this.pageIndexReset(Math.max(0, (this.page()?.pagination.offset ?? 0) - TRADING_HISTORY_PAGE_SIZE));
     await this.loadRecords();
   }
 
@@ -211,7 +221,7 @@ export class TradingHistoryComponent implements OnInit, OnChanges, OnDestroy {
     if (!this.hasNextPage()) {
       return;
     }
-    this.pageIndexReset((this.page()?.pagination.offset ?? 0) + this.pageSize);
+    this.pageIndexReset((this.page()?.pagination.offset ?? 0) + TRADING_HISTORY_PAGE_SIZE);
     await this.loadRecords();
   }
 
@@ -221,9 +231,9 @@ export class TradingHistoryComponent implements OnInit, OnChanges, OnDestroy {
     try {
       let detail: TradingHistoryDetail = record as CommissionRecord;
       if (this.currentResource() === 'orders') {
-        detail = await firstValueFrom(this.api.getOrder(String(record.id)));
+        detail = await this.api.getOrder(String(record.id));
       } else if (this.currentResource() === 'fills') {
-        detail = await firstValueFrom(this.api.getFill(String(record.id)));
+        detail = await this.api.getFill(String(record.id));
       }
       this.selectedRecord.set(detail);
     } catch (error) {
@@ -266,67 +276,7 @@ export class TradingHistoryComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   private loadRecords({ force = false }: { readonly force?: boolean } = {}): Promise<void> {
-    if (!this.connected()) {
-      return Promise.resolve();
-    }
-    const queryKey = this.currentQueryKey();
-    if (this.refreshPromise) {
-      if (force || queryKey !== this.activeQueryKey) {
-        this.refreshPending = true;
-      }
-      return this.refreshPromise;
-    }
-    this.activeQueryKey = queryKey;
-    this.refreshPromise = this.drainRecordRefreshes();
-    return this.refreshPromise;
-  }
-
-  private currentQueryKey(): string {
-    return JSON.stringify({
-      resource: this.currentResource(),
-      filters: this.filters(),
-      offset: this.page()?.pagination.offset ?? 0,
-    });
-  }
-
-  private async drainRecordRefreshes(): Promise<void> {
-    this.loading.set(true);
-    try {
-      do {
-        this.refreshPending = false;
-        this.activeQueryKey = this.currentQueryKey();
-        await this.loadCurrentRecords();
-      } while (
-        this.connected()
-        && (this.refreshPending || this.currentQueryKey() !== this.activeQueryKey)
-      );
-    } finally {
-      this.loading.set(false);
-      this.refreshPromise = null;
-      this.activeQueryKey = null;
-    }
-  }
-
-  private async loadCurrentRecords(): Promise<void> {
-    this.errorMessage.set(null);
-    try {
-      const query = {
-        filters: this.filters(),
-        limit: this.pageSize,
-        offset: this.page()?.pagination.offset ?? 0,
-      };
-      let result: TradingHistoryPage<TradingHistoryRecord>;
-      if (this.currentResource() === 'orders') {
-        result = await firstValueFrom(this.api.listOrders(query));
-      } else if (this.currentResource() === 'fills') {
-        result = await firstValueFrom(this.api.listFills(query));
-      } else {
-        result = await firstValueFrom(this.api.listCommissions(query));
-      }
-      this.page.set(result);
-    } catch (error) {
-      this.handleRequestError(error);
-    }
+    return this.recordLoader.load({ force });
   }
 
   private openEventSocket(): void {
@@ -384,7 +334,7 @@ export class TradingHistoryComponent implements OnInit, OnChanges, OnDestroy {
     this.metadataRefresh.cancel();
     if (!this.connected()) return;
     try {
-      this.metadata.set(await firstValueFrom(this.api.getMetadata()));
+      this.metadata.set(await this.api.getMetadata());
     } catch (error) {
       this.handleRequestError(error);
     }
