@@ -136,4 +136,16 @@ describe("Dashboard architecture boundaries", () => {
     assert.match(scenarioPage, /canReplayScenarioRun/, "Scenario Runner must delegate replay eligibility.");
   });
 
+  it("keeps authoritative Bots snapshot transitions in a shared framework-independent reducer", () => {
+    const realtime = readFileSync(resolve(featureRoot, "bots/realtime.ts"), "utf8");
+    const botsPage = readFileSync(resolve(featureRoot, "bots/page.ts"), "utf8");
+    const overview = readFileSync(resolve(featureRoot, "overview/overview.ts"), "utf8");
+
+    assert.match(realtime, /export function applyBotsWebSocketMessage/, "The shared realtime module must own revision and snapshot transitions.");
+    assert.match(botsPage, /applyBotsWebSocketMessage/, "Bots must delegate snapshot transitions.");
+    assert.match(overview, /applyBotsWebSocketMessage/, "Overview must use the same snapshot transition policy.");
+    assert.doesNotMatch(botsPage, /message\.revision <= this\.lastRevision/, "Bots must not duplicate revision policy.");
+    assert.doesNotMatch(overview, /message\.revision <= this\.lastRevision/, "Overview must not duplicate revision policy.");
+  });
+
 });
