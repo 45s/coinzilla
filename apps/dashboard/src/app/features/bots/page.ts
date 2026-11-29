@@ -13,16 +13,10 @@ import {
   type BotsRuntimeStatus,
 } from './view-model';
 import { parseBotsWebSocketMessage } from './realtime';
+import { prepareOperatorCommand, type PendingOperatorCommand } from './application/prepare-operator-command';
 
-type OperatorCommandName = OperatorCommand['command'];
 type SocketState = 'connecting' | 'live' | 'reconnecting' | 'offline';
 type SnapshotFreshness = 'waiting' | 'fresh' | 'stale' | 'unavailable';
-
-interface PendingCommand {
-  readonly command: OperatorCommandName;
-  readonly symbol?: string;
-  readonly label: string;
-}
 
 const RECONNECT_DELAYS_MS = [1_000, 2_000, 4_000, 8_000, 16_000, 30_000];
 
@@ -53,7 +47,7 @@ export class BotsComponent implements OnInit, OnDestroy {
   readonly status = signal<BotsRuntimeStatus | null>(null);
   readonly markets = signal<readonly BotsMarketRow[]>([]);
   readonly positions = signal<readonly BotsPortfolioPosition[]>([]);
-  readonly pendingCommand = signal<PendingCommand | null>(null);
+  readonly pendingCommand = signal<PendingOperatorCommand | null>(null);
 
   readonly runtimeDuration = computed(() => formatBotsRuntimeDuration(this.status()));
   readonly activeMarkets = computed(() =>
@@ -160,29 +154,18 @@ export class BotsComponent implements OnInit, OnDestroy {
   }
 
   requestCommand(command: OperatorCommandName, selectedSymbol?: string): void {
-    const requiresSymbol = command === 'pause' || command === 'unpause';
-    const symbol = selectedSymbol?.trim().toUpperCase() ?? '';
-    if (requiresSymbol && !symbol) {
-      this.errorMessage.set('Choose a configured market before requesting Pause or Unpause.');
+    const prepared = prepareOperatorCommand({
+      command,
+      selectedSymbol,
+      markets: this.markets(),
+    });
+    if (!prepared.ok) {
+      this.errorMessage.set(prepared.message);
       return;
     }
-    if (requiresSymbol && !this.markets().some((market) => market.symbol === symbol && market.enabled)) {
-      this.errorMessage.set('Only an enabled configured market can receive a market BUY command.');
-      return;
-    }
-    const labels: Record<OperatorCommandName, string> = {
-      pause: `Pause BUYs for ${symbol}`,
-      unpause: `Resume BUYs for ${symbol}`,
-      pauseallbuys: 'Pause BUYs across all markets',
-      resumeallbuys: 'Resume BUYs across all markets',
-    };
     this.errorMessage.set(null);
     this.successMessage.set(null);
-    this.pendingCommand.set({
-      command,
-      ...(requiresSymbol ? { symbol } : {}),
-      label: labels[command],
-    });
+    this.pendingCommand.set(prepared);
   }
 
   cancelCommand(): void {
