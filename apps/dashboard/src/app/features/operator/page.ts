@@ -1,12 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 
-import { OperatorApi, type OperatorCommand } from './api';
+import { OperatorApi } from './api';
 import { describeOperatorRequestError } from './application/describe-error';
-import { prepareOperatorCommand } from './application/prepare-operator-command';
+import { prepareOperatorCommand, type OperatorCommandName } from './application/prepare-operator-command';
 import { submitOperatorCommand } from './application/submit-operator-command';
 import { readOperatorMarkets } from './view-model';
-
-type OperatorCommandName = OperatorCommand['command'];
 
 interface PendingCommand {
   readonly command: OperatorCommandName;
