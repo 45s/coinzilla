@@ -103,7 +103,7 @@ describe('ScenarioRunnerComponent run details', () => {
   it('explains the fixture without conflating execution, partial order execution, cycle, safety or provenance', () => {
     const text = nativeElement.textContent ?? '';
 
-    expect(text, 'scenario intent must be explained before the run trace').toContain('SELL partly fills, then is cancelled');
+    expect(text, 'scenario intent must be explained before the run trace').toContain('Runtime partial canceled SELL');
     expect(text, 'the selected partial-cancel scenario purpose must be readable').toContain('coins already sold are still counted when the remaining SELL order is later cancelled');
     expect(text, 'the deliberate partial-fill condition must be visible in the diagram').toContain('Some coins sell; the remaining order is cancelled');
     expect(text, 'scenario intent must be distinguished from observed execution evidence').toContain('NOT EXECUTION EVIDENCE');
@@ -173,11 +173,11 @@ describe('ScenarioRunnerComponent run details', () => {
     expect(nativeElement.querySelector('.raw-json'), 'the full JSON fallback must remain available').not.toBeNull();
   });
 
-  it('shows a plain-language scenario title while keeping the stable ID separately visible', () => {
+  it('renders the backend scenario name while keeping the stable ID separately visible', () => {
     const selector = nativeElement.querySelector<HTMLSelectElement>('.scenario-control select');
     const selectedOption = selector?.selectedOptions[0];
 
-    expect(selectedOption?.textContent?.trim(), 'the selector must explain the business behavior instead of exposing an opaque ID and implementation-heavy registry name').toBe(
+    expect(selectedOption?.textContent?.trim(), 'the selector must render the scenario name supplied by the backend').toBe(
       'SELL partly fills, then is cancelled',
     );
     expect(nativeElement.querySelector('.scenario-id')?.textContent, 'the stable scenario ID must remain available for test and issue traceability').toContain(
