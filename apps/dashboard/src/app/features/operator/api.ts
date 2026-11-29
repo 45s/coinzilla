@@ -2,18 +2,16 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import type { Observable } from 'rxjs';
 
-import type { OperatorCommandName } from './application/prepare-operator-command';
+import type { OperatorCommandName, OperatorCommandRequest } from './application/prepare-operator-command';
+
+export type { OperatorCommandRequest } from './application/prepare-operator-command';
 
 export interface OperatorEnvelope<T> {
   readonly ok: true;
   readonly data: T;
 }
 
-export interface OperatorCommand {
-  readonly command: OperatorCommandName;
-  readonly symbol?: string;
-  readonly requestId: string;
-}
+export type OperatorCommand = OperatorCommandRequest;
 
 @Injectable({ providedIn: 'root' })
 export class OperatorApi {
@@ -45,7 +43,7 @@ export class OperatorApi {
     return this.http.get<OperatorEnvelope<unknown>>(`${this.baseUrl}/balances`);
   }
 
-  execute(command: OperatorCommand): Observable<OperatorEnvelope<unknown>> {
+  execute(command: OperatorCommandRequest): Observable<OperatorEnvelope<unknown>> {
     return this.http.post<OperatorEnvelope<unknown>>(`${this.baseUrl}/commands`, command);
   }
 }
