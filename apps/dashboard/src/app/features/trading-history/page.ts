@@ -13,21 +13,29 @@ import {
 } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
+import { TradingHistoryApi } from './api';
+import type {
+  CommissionRecord,
+  FillCommission,
+  TradingEnvironment,
+  TradingHistoryDetail,
+  TradingHistoryPage,
+  TradingHistoryRecord,
+  TradingHistoryResource,
+} from './contracts';
 import {
-  TradingHistoryApi,
-  type CommissionRecord,
-  type FillCommission,
-  type TradingEnvironment,
-  type TradingHistoryDetail,
-  type TradingHistoryPage,
-  type TradingHistoryRecord,
-  type TradingHistoryResource,
-} from './api';
-
-interface DetailEntry {
-  readonly label: string;
-  readonly value: string;
-}
+  createTradingHistoryDetailEntries,
+  createTradingHistoryFilters,
+  formatTradingHistoryAmount,
+  formatTradingHistoryAsset,
+  formatTradingHistoryPrice,
+  formatTradingHistoryPriceLabel,
+  formatTradingHistoryReference,
+  formatTradingHistoryStatus,
+  formatTradingHistoryStatusLabel,
+  formatTradingHistoryTimestamp,
+  type TradingHistoryDetailEntry,
+} from './view-model';
 
 @Component({
   selector: 'app-trading-history',
@@ -94,18 +102,9 @@ export class TradingHistoryComponent implements OnInit, OnChanges, OnDestroy {
     return resource[0].toUpperCase() + resource.slice(1);
   });
   readonly emptyMessage = computed(() => `No persisted ${this.currentResource()} found for these filters.`);
-  readonly detailEntries = computed<readonly DetailEntry[]>(() => {
-    const record = this.selectedRecord();
-    if (!record) {
-      return [];
-    }
-    return Object.entries(record)
-      .filter(([key, value]) => key !== 'id' && key !== 'commissions' && (value === null || typeof value !== 'object'))
-      .map(([key, value]) => ({
-        label: this.labelFor(key),
-        value: value === null ? 'Not recorded' : String(value),
-      }));
-  });
+  readonly detailEntries = computed<readonly TradingHistoryDetailEntry[]>(() =>
+    createTradingHistoryDetailEntries({ record: this.selectedRecord() }),
+  );
   readonly detailJson = computed(() => {
     const record = this.selectedRecord();
     return record ? JSON.stringify(record, null, 2) : '';
@@ -230,84 +229,35 @@ export class TradingHistoryComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   recordReference(record: TradingHistoryRecord): string {
-    if ('exchangeTradeId' in record && record.exchangeTradeId) {
-      return `Trade ${record.exchangeTradeId}`;
-    }
-    if ('exchangeOrderId' in record && record.exchangeOrderId) {
-      return `Order ${record.exchangeOrderId}`;
-    }
-    if ('clientOrderId' in record && record.clientOrderId) {
-      return `Client ${record.clientOrderId}`;
-    }
-    const id = String(record.id);
-    const shortenedId = id.length > 18 ? `${id.slice(0, 10)}…${id.slice(-6)}` : id;
-    return `Record ${shortenedId}`;
+    return formatTradingHistoryReference({ record });
   }
 
   recordPriceLabel(): string {
-    if (this.currentResource() === 'orders') {
-      return 'Limit price';
-    }
-    if (this.currentResource() === 'fills') {
-      return 'Execution price';
-    }
-    return 'Quote valuation';
+    return formatTradingHistoryPriceLabel({ resource: this.currentResource() });
   }
 
   recordStatusLabel(): string {
-    if (this.currentResource() === 'orders') {
-      return 'Order status';
-    }
-    if (this.currentResource() === 'fills') {
-      return 'Commission status';
-    }
-    return 'Asset';
+    return formatTradingHistoryStatusLabel({ resource: this.currentResource() });
   }
 
   recordStatus(record: TradingHistoryRecord): string {
-    if ('status' in record) {
-      return record.status;
-    }
-    if ('commissionStatus' in record) {
-      return record.commissionStatus;
-    }
-    return '—';
+    return formatTradingHistoryStatus({ record });
   }
 
   recordAmount(record: TradingHistoryRecord): string {
-    if ('amount' in record) {
-      return record.amount;
-    }
-    if ('executedBaseQuantity' in record) {
-      return record.executedBaseQuantity;
-    }
-    const executed = record.executedQuantity ?? 'Not recorded';
-    const original = record.originalQuantity ?? 'Not recorded';
-    return `${executed} / ${original}`;
+    return formatTradingHistoryAmount({ record });
   }
 
   recordPrice(record: TradingHistoryRecord): string {
-    if ('executionPrice' in record) {
-      return record.executionPrice;
-    }
-    if ('limitPrice' in record) {
-      return record.limitPrice ?? 'Not recorded';
-    }
-    return record.quoteValueAmount ?? 'Not recorded';
+    return formatTradingHistoryPrice({ record });
   }
 
   recordAsset(record: TradingHistoryRecord): string {
-    return 'assetCode' in record ? record.assetCode ?? 'Not recorded' : 'Not recorded';
+    return formatTradingHistoryAsset({ record });
   }
 
   recordTimestamp(record: TradingHistoryRecord): string {
-    if ('exchangeCreatedAt' in record) {
-      return record.exchangeCreatedAt ?? record.localFirstObservedAt ?? 'Not recorded';
-    }
-    if ('exchangeExecutedAt' in record) {
-      return record.exchangeExecutedAt ?? ('localObservedAt' in record ? record.localObservedAt : null) ?? 'Not recorded';
-    }
-    return 'Not recorded';
+    return formatTradingHistoryTimestamp({ record });
   }
 
   private loadRecords({ force = false }: { readonly force?: boolean } = {}): Promise<void> {
@@ -492,25 +442,13 @@ export class TradingHistoryComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   private filters(): Readonly<Record<string, string>> {
-    const filters: Record<string, string> = {};
-    const symbol = this.symbolFilter().trim();
-    const side = this.sideFilter();
-    if (symbol) {
-      filters['symbol'] = symbol;
-    }
-    if (side) {
-      filters['side'] = side;
-    }
-    if (this.currentResource() === 'orders' && this.statusFilter().trim()) {
-      filters['status'] = this.statusFilter().trim();
-    }
-    if (this.currentResource() === 'fills' && this.statusFilter().trim()) {
-      filters['commissionStatus'] = this.statusFilter().trim();
-    }
-    if (this.currentResource() === 'commissions' && this.assetFilter().trim()) {
-      filters['assetCode'] = this.assetFilter().trim();
-    }
-    return filters;
+    return createTradingHistoryFilters({
+      resource: this.currentResource(),
+      symbol: this.symbolFilter(),
+      side: this.sideFilter(),
+      status: this.statusFilter(),
+      asset: this.assetFilter(),
+    });
   }
 
   private handleRequestError(error: unknown): void {
@@ -534,9 +472,4 @@ export class TradingHistoryComponent implements OnInit, OnChanges, OnDestroy {
       : null);
   }
 
-  private labelFor(key: string): string {
-    return key
-      .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
-      .replace(/^./, (first) => first.toUpperCase());
-  }
 }
