@@ -163,31 +163,47 @@ function validateRecoveryCycleDustDecimalEvidence({ dust }) {
       throw new TypeError(`Recovery-cycle dust ${field} must be an exact decimal string`)
     }
   }
+  for (const field of ["minimumQuantity", "minimumNotional", "evaluatedPrice", "quantityStepSize"]) {
+    if (dust[field] !== undefined && !isPositiveCanonicalDecimalString({ value: dust[field] })) {
+      throw new TypeError(`Recovery-cycle dust ${field} must be positive`)
+    }
+  }
+  for (const field of ["evaluatedQuantity", "evaluatedNotional"]) {
+    if (dust[field] !== undefined && compareDecimal({ left: dust[field], right: "0" }) < 0) {
+      throw new TypeError(`Recovery-cycle dust ${field} must be non-negative`)
+    }
+  }
 }
 
 function validateRecoveryCycleDustReasonEvidence({ dust }) {
-  if (
-    dust.reason === "MIN_QUANTITY" &&
-    (dust.minimumQuantity === undefined || dust.evaluatedQuantity === undefined)
-  ) {
-    throw new TypeError("MIN_QUANTITY dust requires its exchange minimum and evaluated quantity")
+  if (dust.reason === "MIN_QUANTITY") {
+    if (dust.minimumQuantity === undefined || dust.evaluatedQuantity === undefined) {
+      throw new TypeError("MIN_QUANTITY dust requires its exchange minimum and evaluated quantity")
+    }
+    if (compareDecimal({ left: dust.evaluatedQuantity, right: dust.minimumQuantity }) >= 0) {
+      throw new TypeError("MIN_QUANTITY dust must prove the evaluated quantity is below the exchange minimum")
+    }
   }
-  if (
-    dust.reason === "MIN_NOTIONAL" &&
-    (
+  if (dust.reason === "MIN_NOTIONAL") {
+    if (
       dust.minimumQuantity === undefined ||
       dust.minimumNotional === undefined ||
       dust.evaluatedQuantity === undefined ||
       dust.evaluatedNotional === undefined
-    )
-  ) {
-    throw new TypeError("MIN_NOTIONAL dust requires exact quantity and notional evidence")
+    ) {
+      throw new TypeError("MIN_NOTIONAL dust requires exact quantity and notional evidence")
+    }
+    if (
+      compareDecimal({ left: dust.evaluatedQuantity, right: dust.minimumQuantity }) < 0 ||
+      compareDecimal({ left: dust.evaluatedNotional, right: dust.minimumNotional }) >= 0
+    ) {
+      throw new TypeError("MIN_NOTIONAL dust must prove the quantity meets its minimum and the evaluated notional is below its minimum")
+    }
   }
-  if (
-    dust.reason === "QUANTITY_INCREMENT" &&
-    (dust.quantityStepSize === undefined || dust.evaluatedQuantity !== "0")
-  ) {
-    throw new TypeError("QUANTITY_INCREMENT dust requires exact step-size evidence and zero evaluated quantity")
+  if (dust.reason === "QUANTITY_INCREMENT") {
+    if (dust.quantityStepSize === undefined || dust.evaluatedQuantity !== "0") {
+      throw new TypeError("QUANTITY_INCREMENT dust requires exact step-size evidence and zero evaluated quantity")
+    }
   }
 }
 
