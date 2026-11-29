@@ -259,3 +259,8 @@ export function reconcileMarketMovementFilter<TMarket extends Partial<Record<Mar
   });
   return hasMovementValues ? input.currentFilter : 'all';
 }
+
+export function createMarketLabelId(input: { readonly name: string; readonly timestamp: number }): string {
+  const slug = input.name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  return `label-${input.timestamp}-${slug}`;
+}
