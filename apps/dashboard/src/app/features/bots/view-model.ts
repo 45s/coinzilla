@@ -56,10 +56,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-/**
- * Validates the required fields of the authoritative runtime-status API payload.
- * Optional display fields are normalized separately by readBotsRuntimeStatus.
- */
+/** Groups configured markets by their current readiness and enablement state. */
 export interface BotsMarketGroups<TMarket extends Pick<BotsMarketRow, 'enabled' | 'readiness'> = BotsMarketRow> {
   readonly active: readonly TMarket[];
   readonly blocked: readonly TMarket[];
@@ -76,6 +73,10 @@ export function groupBotsMarkets<TMarket extends Pick<BotsMarketRow, 'enabled' |
   };
 }
 
+/**
+ * Validates the required fields of the authoritative runtime-status API payload.
+ * Optional display fields are normalized separately by readBotsRuntimeStatus.
+ */
 export function isCompleteBotsRuntimeStatusPayload(value: unknown): boolean {
   return isRecord(value)
     && Number.isSafeInteger(value['observedAt'])
