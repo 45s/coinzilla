@@ -13,7 +13,13 @@ import {
   type BotsRuntimeStatus,
 } from './view-model';
 import { parseBotsWebSocketMessage } from './realtime';
-import { prepareOperatorCommand, type PendingOperatorCommand } from './application/prepare-operator-command';
+import { prepareOperatorCommand } from '../operator/application/prepare-operator-command';
+
+interface PendingCommand {
+  readonly command: OperatorCommand['command'];
+  readonly symbol?: string;
+  readonly label: string;
+}
 
 type SocketState = 'connecting' | 'live' | 'reconnecting' | 'offline';
 type SnapshotFreshness = 'waiting' | 'fresh' | 'stale' | 'unavailable';
@@ -47,7 +53,7 @@ export class BotsComponent implements OnInit, OnDestroy {
   readonly status = signal<BotsRuntimeStatus | null>(null);
   readonly markets = signal<readonly BotsMarketRow[]>([]);
   readonly positions = signal<readonly BotsPortfolioPosition[]>([]);
-  readonly pendingCommand = signal<PendingOperatorCommand | null>(null);
+  readonly pendingCommand = signal<PendingCommand | null>(null);
 
   readonly runtimeDuration = computed(() => formatBotsRuntimeDuration(this.status()));
   readonly activeMarkets = computed(() =>
@@ -165,7 +171,17 @@ export class BotsComponent implements OnInit, OnDestroy {
     }
     this.errorMessage.set(null);
     this.successMessage.set(null);
-    this.pendingCommand.set(prepared);
+    const labels: Record<OperatorCommand['command'], string> = {
+      pause: `Pause BUYs for ${prepared.symbol ?? ''}`,
+      unpause: `Resume BUYs for ${prepared.symbol ?? ''}`,
+      pauseallbuys: 'Pause BUYs across all markets',
+      resumeallbuys: 'Resume BUYs across all markets',
+    };
+    this.pendingCommand.set({
+      command: prepared.command,
+      ...(prepared.symbol ? { symbol: prepared.symbol } : {}),
+      label: labels[prepared.command],
+    });
   }
 
   cancelCommand(): void {
