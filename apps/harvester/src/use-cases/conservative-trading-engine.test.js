@@ -1802,7 +1802,7 @@ test("fails closed when recovery SELL filters expire but exchange refresh is una
     "An active recovery SELL must not bypass the expired-filter refresh attempt.",
   )
   assert.equal(
-    harness.pauses.some(({ reason }) => reason === "RECOVERY_SELL_FILTERS_UNAVAILABLE"),
+    harness.pauses.includes("RECOVERY_SELL_FILTERS_UNAVAILABLE"),
     true,
     "Unavailable current filters must pause the affected recovery market.",
   )
