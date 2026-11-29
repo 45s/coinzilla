@@ -8,6 +8,7 @@ describe('createScenarioRunPresentation', () => {
       registrationId: 'opaque-registration',
       scenarioId: 'scenario-1',
       status: 'Completed',
+      executionMode: 'simulation-only',
       input: { arbitraryInput: ['a', 'b'] },
       output: {
         trace: [{ id: 'step-1', kind: 'backend-event', label: 'Backend supplied label', timestamp: '2026-11-29T00:00:00Z', custom: { value: 1 } }],
@@ -22,7 +23,7 @@ describe('createScenarioRunPresentation', () => {
 
     expect(presentation.rawPayload).toBe(payload);
     expect(JSON.parse(presentation.rawJson)).toEqual(payload);
-    expect(presentation.identity).toEqual({ runId: 'run-1', scenarioId: 'scenario-1' });
+    expect(presentation.identity).toEqual({ runId: 'run-1', scenarioId: 'scenario-1', executionMode: 'simulation-only' });
     expect(presentation.steps).toEqual([expect.objectContaining({
       key: 'step-1',
       id: 'step-1',

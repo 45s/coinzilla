@@ -26,6 +26,7 @@ export interface ScenarioRunPresentation {
   readonly identity: {
     readonly runId: string | null;
     readonly scenarioId: string | null;
+    readonly executionMode: string | null;
   };
   readonly steps: readonly ScenarioRunPresentationStep[];
   readonly assertions: readonly ScenarioRunPresentationAssertion[];
@@ -162,6 +163,7 @@ export function createScenarioRunPresentation(rawPayload: unknown): ScenarioRunP
     identity: Object.freeze({
       runId: readString(run, 'runId'),
       scenarioId: readString(run, 'scenarioId'),
+      executionMode: readString(root, 'executionMode') ?? readString(run, 'executionMode') ?? readString(output, 'executionMode'),
     }),
     steps: Object.freeze(readSteps(traceSource)),
     assertions: Object.freeze(assertions),

@@ -35,6 +35,7 @@ const runRecord: ScenarioRunRecord = {
   registrationId: executable.registrationId,
   scenarioId: executable.id,
   status: 'Completed',
+  executionMode: 'simulation-only',
   createdAt: '2026-11-29T00:00:00Z',
   updatedAt: '2026-11-29T00:00:01Z',
   startedAt: '2026-11-29T00:00:00Z',
@@ -109,6 +110,7 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
     expect(text).toContain('A backend event');
     expect(text).toContain('A backend assertion');
     expect(text).toContain('1 / 1 passed');
+    expect(text).toContain('Execution mode: simulation-only');
     expect(text).not.toContain('BUY');
     expect(text).not.toContain('SELL');
     expect(text).not.toContain('STOP');

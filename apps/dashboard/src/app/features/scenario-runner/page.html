@@ -101,6 +101,9 @@
         <h2>Run evidence</h2>
         <p>Run: <code>{{ view.identity.runId ?? 'Unavailable' }}</code></p>
         <p>Scenario: <code>{{ view.identity.scenarioId ?? 'Unavailable' }}</code></p>
+        @if (view.identity.executionMode) {
+          <p>Execution mode: <strong>{{ view.identity.executionMode }}</strong></p>
+        }
       </header>
 
       @if (view.assertionSummary; as summary) {
