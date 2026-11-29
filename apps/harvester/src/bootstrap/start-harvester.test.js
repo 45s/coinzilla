@@ -2997,6 +2997,29 @@ function assertExactRsExecutionFillFact({
   }, "RS production-composition fixture: fact.data must satisfy the expected durable-fill and ownership invariant.")
 }
 
+function assertProjectedRecoverySellerFill({ records, fixture }) {
+  const projected = projectHarvesterOperationalState({ records })
+  assert.equal(projected.ok, true, projected.errors?.[0]?.message ?? "Restarted durable facts must produce a valid Recovery Seller candidate projection.")
+  const projectedCycle = projected.data.recoverySellerLifecycle.appliedFillsByCycle.find(({ cycleId }) =>
+    cycleId === fixture.ownership.cycleId
+  )
+  assert.ok(projectedCycle, "Restarted durable facts must restore the RS cycle that owns the BUY fill.")
+  const [projectedFill] = projectedCycle.fills
+  assert.equal(projectedCycle.fills.length, 1, "Restarted durable facts must restore exactly one RS BUY fill.")
+  assert.equal(projectedFill.fillId, fixture.fill.id, "Restarted durable facts must restore the exact canonical fill identity.")
+  assert.equal(projectedFill.strategyId, StrategyId.RECOVERY_SELLER, "Restarted durable facts must preserve RS strategy ownership.")
+  assert.equal(projectedFill.positionId, fixture.ownership.positionId, "Restarted durable facts must preserve RS Position ownership.")
+  assert.equal(projectedFill.cycleId, fixture.ownership.cycleId, "Restarted durable facts must preserve RS cycle ownership.")
+  assert.equal(projectedFill.purpose, "RECOVERY_BUY", "Restarted durable facts must preserve the BUY purpose.")
+  assert.equal(projectedFill.quantity, "7000", "Restarted durable facts must preserve the gross executed quantity.")
+  assert.deepEqual(projectedFill.commissions, [{
+    amount: "7",
+    assetId: fixture.market.baseAsset.id,
+    assetCode: "LINEA",
+    quoteValue: null,
+  }], "Restarted durable facts must preserve the exact LINEA commission.")
+}
+
 test("persists RS BUY fills through production bootstrap and restores exact facts after restart and replay", async () => {
   const { directory, store } = await createRsOnlyOperationalStateStore()
   try {
@@ -3034,27 +3057,10 @@ test("persists RS BUY fills through production bootstrap and restores exact fact
       ...fixture,
     })
 
-    const projected = projectHarvesterOperationalState({
+    assertProjectedRecoverySellerFill({
       records: readback.data.records,
+      fixture,
     })
-    assert.equal(projected.ok, true, projected.errors?.[0]?.message ?? "Restarted durable facts must produce a valid Recovery Seller candidate projection.")
-    const projectedCycle = projected.data.recoverySellerLifecycle.appliedFillsByCycle.find(({ cycleId }) =>
-      cycleId === fixture.ownership.cycleId
-    )
-    assert.ok(projectedCycle, "Restarted durable facts must restore the RS cycle that owns the BUY fill.")
-    assert.equal(projectedCycle.fills.length, 1, "Restarted durable facts must restore exactly one RS BUY fill.")
-    assert.equal(projectedCycle.fills[0].fillId, fixture.fill.id, "Restarted durable facts must restore the exact canonical fill identity.")
-    assert.equal(projectedCycle.fills[0].strategyId, StrategyId.RECOVERY_SELLER, "Restarted durable facts must preserve RS strategy ownership.")
-    assert.equal(projectedCycle.fills[0].positionId, fixture.ownership.positionId, "Restarted durable facts must preserve RS Position ownership.")
-    assert.equal(projectedCycle.fills[0].cycleId, fixture.ownership.cycleId, "Restarted durable facts must preserve RS cycle ownership.")
-    assert.equal(projectedCycle.fills[0].purpose, "RECOVERY_BUY", "Restarted durable facts must preserve the BUY purpose.")
-    assert.equal(projectedCycle.fills[0].quantity, "7000", "Restarted durable facts must preserve the gross executed quantity.")
-    assert.deepEqual(projectedCycle.fills[0].commissions, [{
-      amount: "7",
-      assetId: fixture.market.baseAsset.id,
-      assetCode: "LINEA",
-      quoteValue: null,
-    }], "Restarted durable facts must preserve the exact LINEA commission.")
   } finally {
     await rm(directory, {
       recursive: true,
