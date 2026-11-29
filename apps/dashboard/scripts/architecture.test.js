@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import ts from "typescript";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -72,6 +73,149 @@ function normalizeFeaturePath(filePath) {
   return relative(featureRoot, filePath).split(sep).join("/");
 }
 
+
+function readTypeScriptSource({ filePath }) {
+  return ts.createSourceFile(
+    filePath,
+    readFileSync(filePath, "utf8"),
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TS,
+  );
+}
+
+function hasDecorator({ sourceFile, decoratorName }) {
+  let found = false;
+  function visit(node) {
+    if (ts.canHaveDecorators(node)) {
+      const decorators = ts.getDecorators(node) ?? [];
+      found = decorators.some((decorator) => {
+        const expression = decorator.expression;
+        return ts.isCallExpression(expression)
+          && ts.isIdentifier(expression.expression)
+          && expression.expression.text === decoratorName;
+      });
+    }
+    if (!found) ts.forEachChild(node, visit);
+  }
+  visit(sourceFile);
+  return found;
+}
+
+function containsRuntimeEffect({ sourceFile }) {
+  const forbidden = new Set([
+    "window", "document", "navigator", "localStorage", "sessionStorage",
+    "WebSocket", "EventSource", "XMLHttpRequest", "MutationObserver",
+    "requestAnimationFrame", "cancelAnimationFrame", "fetch",
+    "setTimeout", "clearTimeout", "setInterval", "clearInterval",
+  ]);
+  let found = false;
+  function visit(node) {
+    if (ts.isIdentifier(node) && forbidden.has(node.text)) {
+      found = true;
+      return;
+    }
+    if (!found) ts.forEachChild(node, visit);
+  }
+  visit(sourceFile);
+  return found;
+}
+
+function getModuleLayer({ filePath, sourceFile }) {
+  const relativePath = relative(resolve(scriptDirectory, "../src/app"), filePath);
+  const segments = relativePath.split(sep);
+  if (segments.includes("domain")) return "domain";
+  if (segments.includes("application")) return "application";
+  if (segments.includes("core")) return "core";
+  if (segments.includes("platform") || segments.includes("infrastructure") || segments.includes("adapters")) {
+    return "infrastructure";
+  }
+  if (hasDecorator({ sourceFile, decoratorName: "Component" })) return "presentation";
+  if (hasDecorator({ sourceFile, decoratorName: "Injectable" })) return "infrastructure";
+  if (containsRuntimeEffect({ sourceFile })) return "infrastructure";
+  if (/(?:^|[\\/])contracts\.tsx?$/i.test(filePath)) return "contracts";
+  return "core";
+}
+
+function getModuleSpecifiers({ sourceFile }) {
+  const specifiers = [];
+  for (const statement of sourceFile.statements) {
+    if ((ts.isImportDeclaration(statement) || ts.isExportDeclaration(statement))
+      && statement.moduleSpecifier && ts.isStringLiteral(statement.moduleSpecifier)) {
+      specifiers.push(statement.moduleSpecifier.text);
+    }
+  }
+  function visit(node) {
+    if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword
+      && node.arguments.length === 1 && ts.isStringLiteral(node.arguments[0])) {
+      specifiers.push(node.arguments[0].text);
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(sourceFile);
+  return specifiers;
+}
+
+function resolveImportedSource({ specifier, importerPath }) {
+  if (!specifier.startsWith(".")) return null;
+  const resolution = ts.resolveModuleName(specifier, importerPath, {
+    module: ts.ModuleKind.Preserve,
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
+    allowImportingTsExtensions: true,
+  }, ts.sys).resolvedModule;
+  return resolution?.resolvedFileName ?? null;
+}
+
+function findDependencyDirectionViolations({ sourceFiles }) {
+  const sourceByPath = new Map();
+  for (const filePath of sourceFiles) {
+    sourceByPath.set(resolve(filePath), readTypeScriptSource({ filePath }));
+  }
+
+  const layers = new Map();
+  for (const [filePath, sourceFile] of sourceByPath) {
+    layers.set(filePath, getModuleLayer({ filePath, sourceFile }));
+  }
+
+  const violations = [];
+  for (const [filePath, sourceFile] of sourceByPath) {
+    const layer = layers.get(filePath);
+    const relativePath = relative(featureRoot, filePath);
+    if (["domain", "application", "core", "contracts"].includes(layer)
+      && containsRuntimeEffect({ sourceFile })) {
+      violations.push(`${relativePath}: framework-independent core contains a browser/runtime dependency`);
+    }
+
+    for (const specifier of getModuleSpecifiers({ sourceFile })) {
+      if (["domain", "application", "core", "contracts"].includes(layer)
+        && (specifier.startsWith("@angular/") || specifier === "rxjs" || specifier.startsWith("rxjs/"))) {
+        violations.push(`${relativePath}: ${layer} imports framework package ${specifier}`);
+        continue;
+      }
+
+      const importedPath = resolveImportedSource({ specifier, importerPath: filePath });
+      if (!importedPath || !sourceByPath.has(resolve(importedPath))) continue;
+      const dependencyLayer = layers.get(resolve(importedPath));
+      const forbidden = layer === "domain"
+        ? ["application", "infrastructure", "presentation"]
+        : layer === "application"
+          ? ["infrastructure", "presentation"]
+          : layer === "core"
+            ? ["application", "infrastructure", "presentation"]
+            : layer === "contracts"
+              ? ["infrastructure", "presentation"]
+              : layer === "infrastructure"
+                ? ["presentation"]
+                : [];
+
+      if (forbidden.includes(dependencyLayer)) {
+        violations.push(`${relativePath}: ${layer} depends on ${dependencyLayer} module ${relative(featureRoot, importedPath)}`);
+      }
+    }
+  }
+  return violations;
+}
+
 describe("Dashboard architecture boundaries", () => {
   it("keeps domain, application and core modules independent from Angular and infrastructure", () => {
     const sourceFiles = collectTypeScriptFiles({ directory: featureRoot });
@@ -94,6 +238,37 @@ describe("Dashboard architecture boundaries", () => {
       [],
       "Framework-independent modules must not import Angular/RxJS, browser APIs, or outer adapters.",
     );
+  });
+});
+
+describe("Dashboard dependency graph", () => {
+  it("enforces dependency direction using resolved TypeScript imports across every feature", () => {
+    const sourceFiles = collectTypeScriptFiles({ directory: resolve(scriptDirectory, "../src/app") });
+    const violations = findDependencyDirectionViolations({ sourceFiles });
+    assert.deepEqual(
+      violations,
+      [],
+      "Domain and application modules must depend inward; infrastructure must not depend on Angular presentation modules.",
+    );
+  });
+
+  it("recognizes Angular presentation and infrastructure decorators from TypeScript syntax", () => {
+    const component = ts.createSourceFile(
+      "component.ts",
+      "@Component({ standalone: true }) export class ExampleComponent {}",
+      ts.ScriptTarget.Latest,
+      true,
+    );
+    const adapter = ts.createSourceFile(
+      "adapter.ts",
+      "@Injectable({ providedIn: 'root' }) export class ExampleAdapter {}",
+      ts.ScriptTarget.Latest,
+      true,
+    );
+    assert.equal(hasDecorator({ sourceFile: component, decoratorName: "Component" }), true,
+      "The analyzer must discover presentation modules from Angular component decorators.");
+    assert.equal(hasDecorator({ sourceFile: adapter, decoratorName: "Injectable" }), true,
+      "The analyzer must discover infrastructure adapters from Angular injectable decorators.");
   });
 });
 
@@ -179,7 +354,9 @@ describe("Dashboard realtime boundaries", () => {
     assert.doesNotMatch(botsPage, /message\.revision <= this\.lastRevision/, "Bots must not duplicate revision policy.");
     assert.doesNotMatch(overview, /message\.revision <= this\.lastRevision/, "Overview must not duplicate revision policy.");
   });
+});
 
+describe("Dashboard platform boundaries", () => {
   it("keeps browser effects behind platform adapters", () => {
     const botsPage = readFileSync(resolve(featureRoot, "bots/page.ts"), "utf8");
     const exchangesPage = readFileSync(resolve(featureRoot, "exchanges/page.ts"), "utf8");
