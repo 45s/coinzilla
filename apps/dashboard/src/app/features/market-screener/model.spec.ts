@@ -171,7 +171,7 @@ describe('market labels and screener presets', () => {
       preset: { ...preset!, searchQuery: 'ETH' },
     });
     expect(updated, 'Saving an existing preset name must replace rather than duplicate it.').toHaveLength(2);
-    expect(updated[0]?.searchQuery, 'Preset replacement must retain the newly saved filters.').toBe('ETH');
+    expect(updated.find((item) => item.name === 'Momentum')?.searchQuery, 'Preset replacement must retain the newly saved filters.').toBe('ETH');
     expect(applyScreenerPreset({ preset: updated[0]! }), 'Loading a preset must restore all of its filter values.').toEqual({
       searchQuery: 'ETH',
       favoritesOnly: true,
