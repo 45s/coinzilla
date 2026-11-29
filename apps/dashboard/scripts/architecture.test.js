@@ -182,19 +182,37 @@ describe("Dashboard realtime boundaries", () => {
 
   it("keeps socket lifecycle, clipboard and download effects behind infrastructure adapters", () => {
     const botsPage = readFileSync(resolve(featureRoot, "bots/page.ts"), "utf8");
+    const exchangesPage = readFileSync(resolve(featureRoot, "exchanges/page.ts"), "utf8");
+    const marketScreenerPage = readFileSync(resolve(featureRoot, "market-screener/page.ts"), "utf8");
+    const openOrdersPage = readFileSync(resolve(featureRoot, "open-orders/page.ts"), "utf8");
+    const operatorPage = readFileSync(resolve(featureRoot, "operator/page.ts"), "utf8");
     const overviewPage = readFileSync(resolve(featureRoot, "overview/overview.ts"), "utf8");
     const scenarioRunnerPage = readFileSync(resolve(featureRoot, "scenario-runner/page.ts"), "utf8");
     const tradingHistoryPage = readFileSync(resolve(featureRoot, "trading-history/page.ts"), "utf8");
-    const directBrowserEffects = /new\s+WebSocket|\bsetTimeout\s*\(|\bclearTimeout\s*\(|\bnavigator\.clipboard\b|\bURL\.createObjectURL\s*\(|\bdocument\.createElement\s*\(/;
+    const directBrowserEffects = /new\s+WebSocket|\bsetTimeout\s*\(|\bclearTimeout\s*\(|\blocalStorage\b|document\.cookie|\bnavigator\.clipboard\b|\bURL\.createObjectURL\s*\(|\bdocument\.createElement\s*\(/;
 
-    for (const [name, source] of [
+    const featurePages = [
+      ["Bots", botsPage],
+      ["Exchanges", exchangesPage],
+      ["Market Screener", marketScreenerPage],
+      ["Open Orders", openOrdersPage],
+      ["Operator", operatorPage],
+      ["Overview", overviewPage],
+      ["Scenario Runner", scenarioRunnerPage],
+      ["Trading History", tradingHistoryPage],
+    ];
+    for (const [name, source] of featurePages) {
+      assert.doesNotMatch(source, directBrowserEffects, `${name} must not own browser socket, timer, storage, clipboard or download effects.`);
+    }
+
+    const socketFeaturePages = [
       ["Bots", botsPage],
       ["Overview", overviewPage],
       ["Scenario Runner", scenarioRunnerPage],
       ["Trading History", tradingHistoryPage],
-    ]) {
+    ];
+    for (const [name, source] of socketFeaturePages) {
       assert.match(source, /createReconnectingWebSocket/, `${name} must delegate socket lifecycle to the infrastructure adapter.`);
-      assert.doesNotMatch(source, directBrowserEffects, `${name} must not own browser socket, timer, clipboard or download effects.`);
     }
     assert.match(scenarioRunnerPage, /createBrowserActions/, "Scenario Runner must delegate clipboard and download behavior to browser actions.");
     assert.doesNotMatch(scenarioRunnerPage, /JSON[.]parse *[(] *String *[(] *message[.]data/, "Scenario Runner transport event parsing must remain in framework-independent core.");
