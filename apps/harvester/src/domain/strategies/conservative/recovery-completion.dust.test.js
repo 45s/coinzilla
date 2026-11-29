@@ -124,7 +124,7 @@ evaluatedNotional: "5",
   assert.equal(result.reason, "INVALID_EXCHANGE_CONSTRAINED_DUST_EVIDENCE")
 })
 
-test("validates quantity-step dust using the rounded-down candidate quantity", () => {
+test("preserves decision-time price and notional when normalizing quantity-step dust", () => {
   const result = evaluateRecoveryCompletion({
     ...baseInput,
     inventoryDisposition: {
@@ -133,10 +133,14 @@ test("validates quantity-step dust using the rounded-down candidate quantity", (
       reason: "QUANTITY_INCREMENT",
       quantityStepSize: "0.1",
       evaluatedQuantity: "0",
+      evaluatedPrice: "1.089",
+      evaluatedNotional: "0.04356",
     },
   })
   assert.equal(result.eligible, true)
   assert.equal(result.dust.reason, "QUANTITY_INCREMENT")
+  assert.equal(result.dust.evaluatedPrice, "1.089")
+  assert.equal(result.dust.evaluatedNotional, "0.04356")
 })
 
 test("accepts quantity-step dust when the fee-adjusted candidate is below one step", () => {
