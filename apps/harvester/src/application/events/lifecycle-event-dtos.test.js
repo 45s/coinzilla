@@ -1229,6 +1229,16 @@ test("rejects malformed recovery dust evidence at the lifecycle DTO boundary", (
       message: "An optional decision-time evaluated price must remain strictly positive.",
     },
     {
+      dust: {
+        reason: "MIN_NOTIONAL",
+        minimumQuantity: "0.01",
+        minimumNotional: "5",
+        evaluatedQuantity: "0.04",
+        evaluatedNotional: "0",
+      },
+      message: "MIN_NOTIONAL evidence must record a positive evaluated notional when its evaluated quantity meets the positive minimum quantity.",
+    },
+    {
       dust: { evaluatedNotional: "-0.1" },
       message: "An optional decision-time evaluated notional must not be negative.",
     },
