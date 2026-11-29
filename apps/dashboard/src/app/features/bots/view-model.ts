@@ -56,6 +56,26 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
+/**
+ * Validates the required fields of the authoritative runtime-status API payload.
+ * Optional display fields are normalized separately by readBotsRuntimeStatus.
+ */
+export function isCompleteBotsRuntimeStatusPayload(value: unknown): boolean {
+  return isRecord(value)
+    && Number.isSafeInteger(value['observedAt'])
+    && typeof value['runtimeState'] === 'string'
+    && typeof value['tradingEnabled'] === 'boolean'
+    && isRecord(value['readiness'])
+    && typeof value['readiness']['state'] === 'string'
+    && Array.isArray(value['readiness']['blockers'])
+    && isRecord(value['userData'])
+    && typeof value['userData']['ready'] === 'boolean'
+    && isRecord(value['markets'])
+    && Number.isSafeInteger(value['markets']['configured'])
+    && Number.isSafeInteger(value['markets']['enabled'])
+    && Number.isSafeInteger(value['markets']['blocked']);
+}
+
 function readString(value: unknown, fallback = 'Not reported'): string {
   return typeof value === 'string' && value.trim().length > 0 ? value : fallback;
 }
