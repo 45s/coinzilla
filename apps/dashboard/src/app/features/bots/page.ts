@@ -10,7 +10,12 @@ import {
   type BotsPortfolioPosition,
   type BotsRuntimeStatus,
 } from './view-model';
-import { applyBotsWebSocketMessage, parseBotsWebSocketMessage } from './realtime';
+import {
+  applyBotsWebSocketMessage,
+  botsReconnectDelayMs,
+  botsReconnectStatus,
+  parseBotsWebSocketMessage,
+} from './realtime';
 import { describeOperatorRequestError } from '../operator/application/describe-error';
 import { prepareOperatorCommand, type OperatorCommandName } from '../operator/application/prepare-operator-command';
 import { submitOperatorCommand } from '../operator/application/submit-operator-command';
@@ -23,8 +28,6 @@ interface PendingCommand {
 
 type SocketState = 'connecting' | 'live' | 'reconnecting' | 'offline';
 type SnapshotFreshness = 'waiting' | 'fresh' | 'stale' | 'unavailable';
-
-const RECONNECT_DELAYS_MS = [1_000, 2_000, 4_000, 8_000, 16_000, 30_000];
 
 @Component({
   selector: 'app-bots',
@@ -78,7 +81,7 @@ export class BotsComponent implements OnInit, OnDestroy {
     this.loading.set(this.status() === null);
     const client = createReconnectingWebSocket({
       createSocket: () => this.api.createEventSocket(),
-      reconnectDelayMs: (attempt) => RECONNECT_DELAYS_MS[Math.min(attempt, RECONNECT_DELAYS_MS.length - 1)],
+      reconnectDelayMs: botsReconnectDelayMs,
       closeCode: 1000,
       closeReason: 'Bots page destroyed',
       onOpen: () => {
@@ -95,8 +98,8 @@ export class BotsComponent implements OnInit, OnDestroy {
         this.snapshotFreshness.set(hadSnapshot ? 'stale' : 'waiting');
       },
       onReconnectScheduled: (attempt) => {
-        if (connectionId === this.connectionId && attempt + 1 >= RECONNECT_DELAYS_MS.length) {
-          this.socketState.set('offline');
+        if (connectionId === this.connectionId) {
+          this.socketState.set(botsReconnectStatus(attempt));
         }
       },
       onReconnectAttempt: () => {
