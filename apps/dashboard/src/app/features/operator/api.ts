@@ -43,10 +43,14 @@ export class OperatorApi implements OperatorCommandGateway {
     return this.http.get<OperatorEnvelope<unknown>>(`${this.baseUrl}/balances`);
   }
 
+  loadStatusSnapshot(): Promise<OperatorEnvelope<unknown>> {
+    return firstValueFrom(this.getStatus());
+  }
+
   loadWorkspace(): Promise<OperatorWorkspaceSnapshot> {
     return loadOperatorWorkspace({
       gateway: {
-        loadStatus: () => firstValueFrom(this.getStatus()),
+        loadStatus: () => this.loadStatusSnapshot(),
         loadMarkets: () => firstValueFrom(this.getMarkets()),
         loadPortfolio: () => firstValueFrom(this.getPortfolio()),
         loadOrders: () => firstValueFrom(this.getOrders()),
