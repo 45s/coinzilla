@@ -4,7 +4,7 @@ status: active
 type: testing
 owner: harvester
 created: 2026-11-10
-last_verified: 2026-11-27
+last_verified: 2026-11-29
 ---
 
 # Harvester domain logic test inventory
