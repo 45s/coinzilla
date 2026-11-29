@@ -2,13 +2,15 @@
 
 **Tracking:** Dashboard Issue #1836 / PR #1837.
 
-## Conservative strategy inspection catalogue — issue #2007
+## Conservative scenario catalogue and application execution — issue #2007
 
-The Harvester catalogue exposes the eighteen existing Conservative domain scenario definitions under the strategy ID `CG-conservative`. The ID is deliberately distinct from the future `GC-aggressive` strategy. The Dashboard receives their declared preconditions, initial states, ordered input-event descriptions, expected states/orders/accounting/side effects, invariants, requirements, source links and current test-mapping status.
+The Harvester catalogue exposes 21 Conservative scenario definitions under the strategy ID `CG-conservative`. The ID is deliberately distinct from the future `GC-aggressive` strategy. The Dashboard receives declared preconditions, initial states, ordered input-event descriptions, expected states/orders/accounting/side effects, invariants, requirements, source links and current test-mapping status.
 
-These are **inspection records**, not executable Dashboard run scripts. Their existing `TEST-MAPPED` status denotes a linked domain test, not verified coverage or a run performed by the Scenario Runner. Every CG entry is therefore published with `executionStatus: BLOCKED` and `executable: false`; no CG process worker or broker adapter is registered. A scenario can become runnable only after a fixed simulation-only worker reuses the actual Conservative production flow and provides an executable input schema, with isolation and trace/assertion evidence verified independently.
+The catalogue separates **domain coverage** from **execution readiness**. Three recovery-dust scenarios (`CON-RECOVERY-002` through `CON-RECOVERY-004`) are registered as APPLICATION-layer scenarios with validated `caseId` inputs and an isolated Conservative worker adapter. Their nine subcases execute the real `createPortfolioWorkflow.updateTradingAccounting`, `createPortfolioWorkflow.completeRecoveryCycle`, and `recordRecoveryCycleCompleted` operations. The worker uses canonical Fill/Order entities and a run-local simulated Operational State Store port. It does not submit orders, connect to a broker, read credentials/account state, or write production persistence. The other eighteen Conservative entries remain inspection-only and BLOCKED until their own application-flow adapters and schemas exist.
 
-The production Harvester catalogue owns a safe source projection; it does not import the test-only registry or test helpers. The projection applies the same declarative defaults as the test-only scenario factory so omitted optional arrays/objects remain visible as empty values, and preserves every declared `relatedExistingTests` cross-reference (including restart and safety evidence). A regression test compares all eighteen projected scenario IDs, names, metadata, test cross-references and coverage classifications against the normalized test inventory. The local API composition builds separate Recovery Seller and `CG-conservative` registrations. Only RS has a registered worker adapter; CG remains blocked and cannot be dispatched through the RS worker. Strategy registration remains generic so a later `GC-aggressive` integration does not require a second RS/CG-specific host path.
+A scenario's `TEST-MAPPED` status denotes linked named tests; it is not a VERIFIED result. Conversely, `EXECUTABLE` means only that the local simulation worker can run the declared application scenario. Simulation execution does not promote domain coverage or establish production persistence/exchange acceptance. File-backed durable-fact and restart-readback proof remains in separate integration tests.
+
+The production Harvester catalogue owns a safe source projection; it does not import the test-only registry or test helpers. The projection applies the same declarative defaults as the test-only scenario factory so omitted optional arrays/objects remain visible as empty values, and preserves every declared `relatedExistingTests` cross-reference (including restart and safety evidence). A regression test compares all 21 projected scenario IDs, names, metadata, test cross-references and coverage classifications against the normalized test inventory. The local API composition builds separate Recovery Seller and `CG-conservative` registrations and separate strategy-bound process adapters. Strategy registration remains generic so a later `GC-aggressive` integration does not require another strategy-specific host path.
 
 ```mermaid
 flowchart TD
@@ -17,12 +19,14 @@ flowchart TD
   C --> D[Harvester /catalog]
   D --> E[Dashboard strategy and scenario selectors]
   E --> F[Inspect declared contract and intent diagram]
-  C --> G[No CG simulation adapter registered]
-  G --> H[Run remains BLOCKED]
-  H --> I[Future: isolated production-flow adapter and executable input schema]
+  E --> G[Run registered recovery-dust application scenarios]
+  G --> H[Isolated CG worker and run-local simulation ports]
+  H --> I[Production Portfolio accounting and completion operations]
+  I --> J[Assertions, trace, results and run history]
+  C --> K[Other 18 scenarios remain BLOCKED]
 ```
 
-The diagram distinguishes metadata discovery from execution. Dashboard intent diagrams show only declared event order and expected outcomes; they are not execution traces and do not infer decision branches. RS submission, history, trace, cancellation and replay remain unchanged.
+The diagram distinguishes metadata discovery from execution. Dashboard intent diagrams show only declared event order and expected outcomes; they are not execution traces and do not infer decision branches. The executable recovery-dust scenarios return actual application-operation traces. RS submission, history, trace, cancellation and replay remain unchanged.
 
 The Runner is strategy-neutral application orchestration. Strategy adapters bind declared scenarios to strategy-owned production operations. The Runner core does not contain strategy rules.
 
