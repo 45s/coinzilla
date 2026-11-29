@@ -152,12 +152,12 @@ describe('loadTradingHistoryRecordDetail', () => {
     await expect(loadTradingHistoryRecordDetail({
       gateway,
       resource: 'orders',
-      record: { id: 'order-1' } as TradingHistoryRecord,
+      record: { id: 'order-1' } as unknown as TradingHistoryRecord,
     })).resolves.toEqual({ id: 'order-detail' });
     await expect(loadTradingHistoryRecordDetail({
       gateway,
       resource: 'fills',
-      record: { id: 'fill-1' } as TradingHistoryRecord,
+      record: { id: 'fill-1' } as unknown as TradingHistoryRecord,
     })).resolves.toEqual({
       id: 'fill-detail',
       commissions: [],
@@ -169,7 +169,7 @@ describe('loadTradingHistoryRecordDetail', () => {
 
   it('uses the commission list record as its complete detail without an unnecessary request', async () => {
     const gateway = createGateway();
-    const record = { id: 42 } as TradingHistoryRecord;
+    const record = { id: 42 } as unknown as TradingHistoryRecord;
 
     await expect(loadTradingHistoryRecordDetail({
       gateway,
