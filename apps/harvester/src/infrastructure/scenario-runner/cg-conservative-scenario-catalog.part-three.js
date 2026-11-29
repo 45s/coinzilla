@@ -586,6 +586,11 @@ export const CG_CONSERVATIVE_SCENARIO_DETAILS_PART_THREE = [
       },
       {
         "path": "src/use-cases/create-market-metadata-cache.test.js",
+        "name": "coalesces concurrent rejection-triggered refreshes for the same symbol",
+        "kind": "normal"
+      },
+      {
+        "path": "src/use-cases/create-market-metadata-cache.test.js",
         "name": "retains the last validated snapshot and reports failure when rejection-triggered refresh is unavailable",
         "kind": "failure"
       },
@@ -636,7 +641,7 @@ export const CG_CONSERVATIVE_SCENARIO_DETAILS_PART_THREE = [
       }
     ],
     "coverageStatus": "TEST-MAPPED",
-    "coverageReason": "Deterministic cache and engine regressions map startup reuse, symbol-scoped rejection refresh, failure pause, market-identity validation, and no-preflight-request behavior; exact-head CI is pending."
+    "coverageReason": "Deterministic cache and engine regressions map startup reuse, symbol-scoped rejection refresh, concurrent request coalescing, failure pause, market-identity validation, and no-preflight-request behavior; exact-head CI is pending."
   }
 ]
 
