@@ -6,9 +6,6 @@ import { OperatorApi, type OperatorCommand } from '../operator/api';
 import {
   formatBotsRuntimeDuration,
   groupBotsMarkets,
-  readBotsMarketRows,
-  readBotsPortfolioPositions,
-  readBotsRuntimeStatus,
   type BotsMarketRow,
   type BotsPortfolioPosition,
   type BotsRuntimeStatus,
