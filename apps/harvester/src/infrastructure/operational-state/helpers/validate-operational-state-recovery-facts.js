@@ -206,6 +206,10 @@ function validateRecoveryCycleDustReasonEvidence({ dust }) {
       }) < 0 ||
       compareDecimal({
         left: dust.evaluatedNotional,
+        right: "0",
+      }) <= 0 ||
+      compareDecimal({
+        left: dust.evaluatedNotional,
         right: dust.minimumNotional,
       }) >= 0
     ) {
@@ -213,8 +217,15 @@ function validateRecoveryCycleDustReasonEvidence({ dust }) {
     }
   }
   if (dust.reason === "QUANTITY_INCREMENT") {
-    if (dust.quantityStepSize === undefined || dust.evaluatedQuantity !== "0") {
-      throw new TypeError("QUANTITY_INCREMENT dust requires exact step-size evidence and zero evaluated quantity")
+    if (
+      dust.quantityStepSize === undefined ||
+      dust.evaluatedQuantity === undefined ||
+      compareDecimal({
+        left: dust.evaluatedQuantity,
+        right: dust.quantityStepSize,
+      }) >= 0
+    ) {
+      throw new TypeError("QUANTITY_INCREMENT dust requires a fee-adjusted candidate below the exact quantity step")
     }
   }
 }
