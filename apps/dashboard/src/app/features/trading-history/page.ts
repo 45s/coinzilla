@@ -60,7 +60,7 @@ export class TradingHistoryComponent implements OnInit, OnChanges, OnDestroy {
   @Input() resource: TradingHistoryResource = 'orders';
 
   private readonly api = inject(TradingHistoryApi);
-  private eventSocket: WebSocket | null = null;
+  private connectionId = 0;
   private eventSocketClient: ReconnectingWebSocketClient | null = null;
   private readonly metadataRefresh = createDebouncedTask({
     delayMs: TRADING_HISTORY_METADATA_REFRESH_DELAY_MS,
@@ -288,39 +288,50 @@ export class TradingHistoryComponent implements OnInit, OnChanges, OnDestroy {
 
   private openEventSocket(): void {
     if (!this.connected() || this.manuallyDisconnected) return;
+    const connectionId = ++this.connectionId;
     this.liveStatus.set('connecting');
     const client = createReconnectingWebSocket({
       createSocket: () => this.api.createEventSocket(),
       reconnectDelayMs: tradingHistoryReconnectDelayMs,
       resetBackoffOnOpen: true,
-      onOpen: (socket) => {
-        this.eventSocket = socket;
+      onOpen: () => {
+        if (connectionId !== this.connectionId || this.manuallyDisconnected) return;
         this.liveStatus.set('live');
         this.selectedRecord.set(null);
         void this.refreshMetadata();
         void this.loadRecords();
       },
-      onMessage: (socket, event) => this.handleEventSocketMessage(socket, event),
-      onClose: (socket) => {
-        if (this.eventSocket !== socket) return;
-        this.eventSocket = null;
-        if (!this.manuallyDisconnected) this.liveStatus.set('reconnecting');
+      onMessage: (_socket, event) => this.handleEventSocketMessage(connectionId, event.data),
+      onClose: () => {
+        if (connectionId === this.connectionId && !this.manuallyDisconnected) {
+          this.liveStatus.set('reconnecting');
+        }
       },
       onReconnectScheduled: (attempt) => {
-        this.liveStatus.set(tradingHistoryReconnectStatus(attempt));
+        if (connectionId === this.connectionId && !this.manuallyDisconnected) {
+          this.liveStatus.set(tradingHistoryReconnectStatus(attempt));
+        }
       },
-      onReconnectAttempt: () => this.liveStatus.set('reconnecting'),
-      onConnectError: () => this.liveStatus.set('offline'),
+      onReconnectAttempt: () => {
+        if (connectionId === this.connectionId && !this.manuallyDisconnected) {
+          this.liveStatus.set('reconnecting');
+        }
+      },
+      onConnectError: () => {
+        if (connectionId === this.connectionId && !this.manuallyDisconnected) {
+          this.liveStatus.set('offline');
+        }
+      },
     });
     this.eventSocketClient = client;
     client.start();
   }
 
-  private handleEventSocketMessage(socket: WebSocket, event: MessageEvent): void {
-    if (this.eventSocket !== socket || typeof event.data !== 'string') return;
-    const message = parseTradingHistoryUpdatedEvent({ serializedMessage: event.data });
+  private handleEventSocketMessage(connectionId: number, data: unknown): void {
+    if (connectionId !== this.connectionId || typeof data !== 'string') return;
+    const message = parseTradingHistoryUpdatedEvent({ serializedMessage: data });
     if (message.kind === 'invalid') {
-      socket.close();
+      this.eventSocketClient?.closeCurrentSocket();
       return;
     }
     const refreshPlan = planTradingHistoryRefresh({
@@ -352,9 +363,9 @@ export class TradingHistoryComponent implements OnInit, OnChanges, OnDestroy {
 
   private stopLiveUpdates(): void {
     this.manuallyDisconnected = true;
+    this.connectionId += 1;
     this.eventSocketClient?.stop();
     this.eventSocketClient = null;
-    this.eventSocket = null;
     this.metadataRefresh.cancel();
     this.liveStatus.set('offline');
   }
