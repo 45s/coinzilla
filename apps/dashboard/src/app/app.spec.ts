@@ -3,7 +3,8 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { AppComponent, readSavedDashboardTheme } from './app';
+import { AppComponent } from './app';
+import { readSavedDashboardTheme } from './app-model';
 
 class BotsTestWebSocket extends EventTarget {
   static instances: BotsTestWebSocket[] = [];
