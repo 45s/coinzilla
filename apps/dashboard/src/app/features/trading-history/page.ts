@@ -381,6 +381,7 @@ export class TradingHistoryComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   private async refreshMetadata(): Promise<void> {
+    this.metadataRefresh.cancel();
     if (!this.connected()) return;
     try {
       this.metadata.set(await firstValueFrom(this.api.getMetadata()));
