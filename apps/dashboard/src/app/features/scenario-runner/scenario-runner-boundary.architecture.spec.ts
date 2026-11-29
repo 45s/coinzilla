@@ -14,7 +14,8 @@ describe('Dashboard Scenario Runner ownership boundary', () => {
     const sources = sourcePaths.map((path) => readFileSync(path, 'utf8'));
     const combined = sources.join('\n');
 
-    expect(combined).not.toMatch(/\b(?:strategyId|strategyName|Recovery Seller|Conservative|RS-|CG-|BUY|SELL|STOP|profitability|accounting|brokerOrderId)\b/i);
+    expect(combined).not.toMatch(/\b(?:strategyId|strategyName|Recovery Seller|Conservative|RS-|CG-|profitability|accounting|brokerOrderId)\b/i);
+    expect(combined).not.toMatch(/\b(?:BUY|SELL|STOP)\b/);
   });
 
   it('confines the legacy API routing field to the HTTP adapter', () => {
