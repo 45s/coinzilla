@@ -4,6 +4,7 @@ import { firstValueFrom } from 'rxjs';
 
 import { OperatorApi, type OperatorCommand } from './api';
 import { prepareOperatorCommand } from './application/prepare-operator-command';
+import { readOperatorMarkets } from './view-model';
 
 type OperatorCommandName = OperatorCommand['command'];
 
@@ -12,30 +13,6 @@ interface PendingCommand {
   readonly symbol?: string;
   readonly label: string;
 }
-interface OperatorMarketRow {
-  readonly symbol: string;
-  readonly enabled: boolean;
-  readonly operatorBuysPaused: boolean;
-  readonly readiness: string;
-  readonly blockers: readonly string[];
-}
-
-function readOperatorMarkets(value: unknown): readonly OperatorMarketRow[] {
-  if (!value || typeof value !== 'object' || !Array.isArray((value as { markets?: unknown }).markets)) return [];
-  return (value as { markets: unknown[] }).markets.flatMap((item) => {
-    if (!item || typeof item !== 'object') return [];
-    const market = item as Record<string, unknown>;
-    if (typeof market['symbol'] !== 'string' || typeof market['enabled'] !== 'boolean') return [];
-    return [{
-      symbol: market['symbol'],
-      enabled: market['enabled'],
-      operatorBuysPaused: market['operatorBuysPaused'] === true,
-      readiness: typeof market['readiness'] === 'string' ? market['readiness'] : 'UNKNOWN',
-      blockers: Array.isArray(market['blockers']) ? market['blockers'].filter((blocker): blocker is string => typeof blocker === 'string') : [],
-    }];
-  });
-}
-
 @Component({
   selector: 'app-operator',
   standalone: true,
