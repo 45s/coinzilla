@@ -154,4 +154,21 @@ describe("Dashboard realtime boundaries", () => {
     assert.doesNotMatch(overview, /message\.revision <= this\.lastRevision/, "Overview must not duplicate revision policy.");
   });
 
+  it("keeps socket lifecycle, clipboard and download effects behind infrastructure adapters", () => {
+    const botsPage = readFileSync(resolve(featureRoot, "bots/page.ts"), "utf8");
+    const overviewPage = readFileSync(resolve(featureRoot, "overview/overview.ts"), "utf8");
+    const scenarioRunnerPage = readFileSync(resolve(featureRoot, "scenario-runner/page.ts"), "utf8");
+    const directBrowserEffects = /new\\s+WebSocket|\\bsetTimeout\\s*\\(|\\bclearTimeout\\s*\\(|\\bnavigator\\.clipboard\\b|\\bURL\\.createObjectURL\\s*\\(|\\bdocument\\.createElement\\s*\\(/;
+
+    for (const [name, source] of [
+      ["Bots", botsPage],
+      ["Overview", overviewPage],
+      ["Scenario Runner", scenarioRunnerPage],
+    ]) {
+      assert.match(source, /createReconnectingWebSocket/, name + " must delegate socket lifecycle to the infrastructure adapter.");
+      assert.doesNotMatch(source, directBrowserEffects, name + " must not own browser socket, timer, clipboard or download effects.");
+    }
+    assert.match(scenarioRunnerPage, /createBrowserActions/, "Scenario Runner must delegate clipboard and download behavior to browser actions.");
+  });
+
 });
