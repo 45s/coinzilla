@@ -136,6 +136,11 @@ export class OverviewComponent implements OnInit, OnDestroy {
         this.socketState.set('reconnecting');
         this.snapshotState.set(this.runtimeStatus() ? 'stale' : 'waiting');
       },
+      onReconnectScheduled: (attempt) => {
+        if (attempt + 1 >= RECONNECT_DELAYS_MS.length) {
+          this.socketState.set('offline');
+        }
+      },
       onReconnectAttempt: () => {
         if (!this.destroyed) this.socketState.set('reconnecting');
       },
