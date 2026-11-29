@@ -169,7 +169,10 @@ function validateRecoveryCycleDustDecimalEvidence({ dust }) {
     }
   }
   for (const field of ["evaluatedQuantity", "evaluatedNotional"]) {
-    if (dust[field] !== undefined && compareDecimal({ left: dust[field], right: "0" }) < 0) {
+    if (dust[field] !== undefined && compareDecimal({
+      left: dust[field],
+      right: "0",
+    }) < 0) {
       throw new TypeError(`Recovery-cycle dust ${field} must be non-negative`)
     }
   }
@@ -180,7 +183,10 @@ function validateRecoveryCycleDustReasonEvidence({ dust }) {
     if (dust.minimumQuantity === undefined || dust.evaluatedQuantity === undefined) {
       throw new TypeError("MIN_QUANTITY dust requires its exchange minimum and evaluated quantity")
     }
-    if (compareDecimal({ left: dust.evaluatedQuantity, right: dust.minimumQuantity }) >= 0) {
+    if (compareDecimal({
+      left: dust.evaluatedQuantity,
+      right: dust.minimumQuantity,
+    }) >= 0) {
       throw new TypeError("MIN_QUANTITY dust must prove the evaluated quantity is below the exchange minimum")
     }
   }
@@ -194,8 +200,14 @@ function validateRecoveryCycleDustReasonEvidence({ dust }) {
       throw new TypeError("MIN_NOTIONAL dust requires exact quantity and notional evidence")
     }
     if (
-      compareDecimal({ left: dust.evaluatedQuantity, right: dust.minimumQuantity }) < 0 ||
-      compareDecimal({ left: dust.evaluatedNotional, right: dust.minimumNotional }) >= 0
+      compareDecimal({
+        left: dust.evaluatedQuantity,
+        right: dust.minimumQuantity,
+      }) < 0 ||
+      compareDecimal({
+        left: dust.evaluatedNotional,
+        right: dust.minimumNotional,
+      }) >= 0
     ) {
       throw new TypeError("MIN_NOTIONAL dust must prove the quantity meets its minimum and the evaluated notional is below its minimum")
     }
