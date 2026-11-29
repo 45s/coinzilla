@@ -189,6 +189,13 @@ test("rejects recovery dust evidence that does not prove its limiting exchange f
       evaluatedNotional: "10",
     },
     {
+      reason: "MIN_NOTIONAL",
+      minimumQuantity: "0.1",
+      minimumNotional: "10",
+      evaluatedQuantity: "0.2",
+      evaluatedNotional: "0",
+    },
+    {
       reason: "QUANTITY_INCREMENT",
       quantityStepSize: "0.1",
       evaluatedQuantity: "0.01",
