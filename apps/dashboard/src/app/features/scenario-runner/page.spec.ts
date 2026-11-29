@@ -101,6 +101,8 @@ describe('ScenarioRunnerComponent run details', () => {
   });
 
   it('does not invent a strategy-specific guide when the backend provides no scenario details', () => {
+    component.selectHistory(runRecord.runId);
+    fixture.detectChanges();
     const text = nativeElement.textContent ?? '';
 
     expect(text).toContain('Scenario explanation unavailable');
