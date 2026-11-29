@@ -18,6 +18,8 @@ import {
 import { createBrowserScreenerPreferences } from './preferences-storage';
 import {
   applyScreenerPreset,
+  countActiveScreenerFilters,
+  reconcileMarketMovementFilter,
   createScreenerPreset,
   filterMarketRows,
   labelsForMarket,
@@ -92,16 +94,18 @@ export class MarketScreenerComponent implements OnInit {
     minVolume: this.minVolume(),
     maxVolume: this.maxVolume(),
   }));
-  readonly activeFilterCount = computed(() => {
-    let count = this.selectedLabels().size;
-    if (this.searchQuery().trim()) count += 1;
-    if (this.favoritesOnly()) count += 1;
-    if (this.movementFilter() !== 'all') count += 1;
-    if (this.minPrice() || this.maxPrice()) count += 1;
-    if (this.minVolume() || this.maxVolume()) count += 1;
-    if (this.minChange() || this.maxChange()) count += 1;
-    return count;
-  });
+  readonly activeFilterCount = computed(() => countActiveScreenerFilters({
+    selectedLabelCount: this.selectedLabels().size,
+    searchQuery: this.searchQuery(),
+    favoritesOnly: this.favoritesOnly(),
+    movementFilter: this.movementFilter(),
+    minPrice: this.minPrice(),
+    maxPrice: this.maxPrice(),
+    minVolume: this.minVolume(),
+    maxVolume: this.maxVolume(),
+    minChange: this.minChange(),
+    maxChange: this.maxChange(),
+  }));
   readonly updatedAt = computed(() => {
     const value = this.snapshot()?.observedAt;
     if (!value) return 'Not yet loaded';
@@ -144,7 +148,11 @@ export class MarketScreenerComponent implements OnInit {
   updateMovementWindow(event: Event): void {
     const nextWindow = (event.target as HTMLSelectElement).value as MarketMovementWindow;
     this.movementWindow.set(nextWindow);
-    if (!this.markets().some((market) => market[nextWindow] !== null)) this.movementFilter.set('all');
+    this.movementFilter.set(reconcileMarketMovementFilter({
+      currentFilter: this.movementFilter(),
+      movementWindow: nextWindow,
+      markets: this.markets(),
+    }));
   }
 
   toggleFilterLabel(labelId: string): void {
