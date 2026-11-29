@@ -532,6 +532,7 @@ export const CG_CONSERVATIVE_SCENARIO_DETAILS_PART_THREE = [
     ],
     "expectedState": {
       "normalEvaluation": "uses the startup snapshot regardless of elapsed time and does not call getSymbolFilters",
+      "existingRecoverySell": "remains OPEN with the exact clientOrderId and brokerOrderId; elapsed time alone never cancels or replaces it",
       "rejection": "removes the definitely rejected PENDING order and triggers one forced refresh for that symbol",
       "refreshSuccess": "validates exact market identity and replaces the cached snapshot for the next eligible evaluation",
       "refreshFailure": "preserves the typed error and cause, pauses only the affected market, and blocks further submission",
@@ -555,6 +556,7 @@ export const CG_CONSERVATIVE_SCENARIO_DETAILS_PART_THREE = [
     "invariants": [
       "Bootstrap fetches exchange filters once per configured symbol before market subscriptions.",
       "Elapsed time alone never expires or refreshes the process-local exchange-filter snapshot.",
+      "An already acknowledged recovery SELL keeps its exact clientOrderId and brokerOrderId during normal evaluation; filter age alone never cancels or replaces it.",
       "A definite broker filter rejection is the only runtime trigger for a forced filter request.",
       "A successful refresh replaces only the rejected symbol's cached metadata.",
       "The rejected clientOrderId is never blindly resubmitted.",
