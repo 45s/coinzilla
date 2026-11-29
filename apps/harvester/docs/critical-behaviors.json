@@ -927,6 +927,7 @@
       "limitation": "The durable-fact store and crash matrix are verified offline; default runtime restoration and Journal replay remain disabled pending the separate #654 acceptance gates. This inventory does not authorize or claim runtime state restoration.",
       "invariants": [
         "Verify append-only fact sequence, committed-head and digest integrity; corruption or incomplete history is a blocker.",
+        "Completed recovery facts must validate dust quantity, reason-specific exchange-filter evidence, and exact evaluated values before durable acceptance.",
         "The offline candidate remains candidateOnly with restorationEnabled=false and requires exchange reconciliation; runtime restoration and Journal replay are disabled."
       ]
     },
