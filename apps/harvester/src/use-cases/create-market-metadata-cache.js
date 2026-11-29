@@ -140,19 +140,10 @@ function createRefreshMarketMetadata({
 }
 
 /**
- * Creates a process-local cache for validated exchange market filters.
- *
- * Startup metadata remains authoritative for the process lifetime. The broker
- * is queried again only after a definite exchange filter rejection explicitly
- * requests a forced refresh. Concurrent rejection signals for one symbol share
- * the same in-flight refresh.
- *
- * @param {object} options Cache dependencies.
- * @param {Function} options.getMarketMetadata Startup metadata lookup.
- * @param {Function} options.getSymbolFilters Current exchange-filter lookup.
- * @param {Function} options.validateMarketMetadata Market-readiness validator.
- * @returns {object} Cached metadata access and explicit refresh operations.
+ * Return a validated exchange metadata snapshot only when its capture age is within the requested freshness bound.
+ * Otherwise refresh the active symbol and return the refresh result.
  */
+
 function createEnsureFreshMarketMetadata({
   getCurrentMarketMetadata,
   refreshMarketMetadata,
@@ -193,6 +184,20 @@ function createEnsureFreshMarketMetadata({
   }
 }
 
+/**
+ * Creates a process-local cache for validated exchange market filters.
+ *
+ * Startup metadata remains authoritative for the process lifetime. The broker
+ * is queried again only after a definite exchange filter rejection explicitly
+ * requests a forced refresh. Concurrent rejection signals for one symbol share
+ * the same in-flight refresh.
+ *
+ * @param {object} options Cache dependencies.
+ * @param {Function} options.getMarketMetadata Startup metadata lookup.
+ * @param {Function} options.getSymbolFilters Current exchange-filter lookup.
+ * @param {Function} options.validateMarketMetadata Market-readiness validator.
+ * @returns {object} Cached metadata access and explicit refresh operations.
+ */
 export function createMarketMetadataCache({
   getMarketMetadata,
   getSymbolFilters,
