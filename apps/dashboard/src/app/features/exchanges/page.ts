@@ -10,7 +10,13 @@ import {
 
 import { ExchangesApi } from './api';
 import type { ExchangeAccountData } from './contracts';
-import { filterExchangeAccounts, readExchangeBalances, readExchangeOpenOrders } from './view-model';
+import {
+  filterExchangeAccounts,
+  readExchangeBalances,
+  readExchangeOpenOrders,
+  type ExchangeBalanceRow,
+  type ExchangeOpenOrderRow,
+} from './view-model';
 import { getBrowserStorage, readFavoriteProviderIds, writeFavoriteProviderIds } from './favorites-storage';
 
 type ConnectionFilter = 'all' | 'connected' | 'disconnected';
@@ -91,11 +97,11 @@ export class ExchangesComponent implements OnInit, OnDestroy {
     this.api.refresh();
   }
 
-  balances(account: ExchangeAccountData): readonly BalanceRow[] {
+  balances(account: ExchangeAccountData): readonly ExchangeBalanceRow[] {
     return readExchangeBalances(account);
   }
 
-  orders(account: ExchangeAccountData): readonly OpenOrderRow[] {
+  orders(account: ExchangeAccountData): readonly ExchangeOpenOrderRow[] {
     return readExchangeOpenOrders(account);
   }
 
