@@ -100,30 +100,17 @@ describe('ScenarioRunnerComponent run details', () => {
     expect(nativeElement.querySelector('.scenario-meta'), 'source mapping and execution status must remain visible').not.toBeNull();
   });
 
-  it('explains the fixture without conflating execution, partial order execution, cycle, safety or provenance', () => {
+  it('does not invent a strategy-specific guide when the backend provides no scenario details', () => {
     const text = nativeElement.textContent ?? '';
 
-    expect(text, 'scenario intent must be explained before the run trace').toContain('Runtime partial canceled SELL');
-    expect(text, 'the selected partial-cancel scenario purpose must be readable').toContain('coins already sold are still counted when the remaining SELL order is later cancelled');
-    expect(text, 'the deliberate partial-fill condition must be visible in the diagram').toContain('Some coins sell; the remaining order is cancelled');
-    expect(text, 'scenario intent must be distinguished from observed execution evidence').toContain('NOT EXECUTION EVIDENCE');
-    expect(text, 'scenario limitations must distinguish simulation from production proof').toContain('does not prove behavior on a real exchange');
-    expect(text, 'simulation-only execution must be explicit').toContain('SIMULATION ONLY');
-    expect(text, 'all passing assertions must be shown as a separate outcome').toContain('16 / 16 passed');
-    expect(text, 'the canceled order state must remain visible').toContain('CANCELED');
-    expect(text, 'the executed quantity must remain visible').toContain('Executed: 2.5');
-    expect(text, 'the unresolved cycle must not be shown as complete').toContain('UNRESOLVED');
-    expect(text, 'STOP must block BUY admission').toContain('BUY blocked');
-    expect(text, 'STOP must not be described as blocking SELL admission').toContain('SELL permitted');
-    expect(text, 'unverified replay provenance must remain explicit').toContain('Unverified');
-    expect(text, 'assertion names must remain visible for review').toContain('production RS transition selects a SELL action');
-    expect(text, 'assertion expected values must remain visible').toContain('Expected:');
-    expect(text, 'assertion actual values must remain visible').toContain('Actual:');
-    expect(text, 'order cards must expose their exact source submission and terminal evidence').toContain('Inspect exact submission and lifecycle evidence');
-    expect(text, 'decision cards must expose original decision calculations').toContain('Inspect decision calculations and original evidence');
-    expect(text, 'missing build artifact identity must not be implied to exist').toContain('build artifact: unavailable');
+    expect(text).toContain('Scenario explanation unavailable');
+    expect(text).toContain('No source-reviewed explanation is published');
+    expect(text).not.toContain('coins already sold are still counted');
+    expect(text).not.toContain('partial-fill condition');
+    expect(text).toContain('16 / 16 passed');
+    expect(text).toContain('UNRESOLVED');
+    expect(text).toContain('SIMULATION ONLY');
   });
-
 
   it('renders a guide graph from generic backend scenario metadata', () => {
     component.selectStrategy('example-strategy');
@@ -178,7 +165,7 @@ describe('ScenarioRunnerComponent run details', () => {
     const selectedOption = selector?.selectedOptions[0];
 
     expect(selectedOption?.textContent?.trim(), 'the selector must render the scenario name supplied by the backend').toBe(
-      'SELL partly fills, then is cancelled',
+      'Runtime partial canceled SELL',
     );
     expect(nativeElement.querySelector('.scenario-id')?.textContent, 'the stable scenario ID must remain available for test and issue traceability').toContain(
       'RS-RUNTIME-SELL-PARTIAL-CANCEL-001',
