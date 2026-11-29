@@ -91,12 +91,12 @@ export const CG_CONSERVATIVE_SCENARIO_DETAILS_PART_THREE = [
         "path": "src/domain/strategies/conservative/recovery-completion.dust.test.js",
         "name": "preserves decision-time price and notional when normalizing quantity-step dust",
         "kind": "normal"
-      }
-        {
-          path: "src/domain/strategies/conservative/recovery-completion.dust.test.js",
-          name: "accepts a positive fee-adjusted quantity below one exchange step",
-          kind: "normal",
-        },
+      },
+      {
+        "path": "src/domain/strategies/conservative/recovery-completion.dust.test.js",
+        "name": "accepts a positive fee-adjusted quantity below one exchange step",
+        "kind": "normal"
+      },
     ],
 "coverageStatus": "TEST-MAPPED",
     "coverageReason": "Recovery SELL precision and startup-filter reuse tests are linked; all exchange filter combinations remain a broader matrix."
