@@ -4,7 +4,8 @@ export type ScenarioRunStatus =
 
 export interface ScenarioRunRecord {
   readonly runId: string;
-  readonly strategyId: string;
+  /** Opaque backend routing token; never interpreted or presented as a strategy. */
+  readonly registrationId: string;
   readonly scenarioId: string;
   readonly sourceRevision?: string | null;
   readonly replayOfRunId?: string | null;

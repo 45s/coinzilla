@@ -1,7 +1,6 @@
 import { createAiDebugPackage } from './core/create-ai-debug-package';
-import { createTraceGraph } from './core/create-trace-graph';
 import { validateScenarioInput } from './core/validate-scenario-input';
-import type { ScenarioGraphModel, ScenarioRunRecord, ScenarioTraceStep } from './core/run-contract';
+import type { ScenarioRunRecord, ScenarioTraceStep } from './core/run-contract';
 
 export interface ScenarioInputSchema {
   readonly type: 'object';
@@ -16,29 +15,28 @@ export interface ScenarioInputSchema {
 }
 
 export interface ScenarioCatalogEntry {
+  readonly catalogKey: string;
+  /** Opaque routing token supplied by the API adapter. */
+  readonly registrationId: string;
   readonly id: string;
   readonly name: string;
   readonly layer: string;
   readonly status: string;
-  readonly executionStatus: 'PRELIMINARY' | 'EXECUTABLE' | 'BLOCKED';
+  readonly executionStatus: string;
   readonly executable: boolean;
+  readonly description?: string;
   readonly inputSchema?: ScenarioInputSchema;
   readonly defaultInput?: unknown;
-  readonly details?: Readonly<Record<string, unknown>>;
+  readonly metadata?: unknown;
+  readonly details?: unknown;
   readonly readinessReasons?: readonly string[];
 }
 
-export interface ScenarioCatalogItem {
-  readonly strategyId: string;
-  readonly strategyName: string;
-  readonly scenarios: readonly ScenarioCatalogEntry[];
-}
-
 export interface ScenarioRunnerGateway {
-  loadCatalog(): Promise<readonly ScenarioCatalogItem[]>;
+  loadCatalog(): Promise<readonly ScenarioCatalogEntry[]>;
   loadHistory(): Promise<readonly ScenarioRunRecord[]>;
   submit(input: {
-    readonly strategyId: string;
+    readonly registrationId: string;
     readonly scenarioId: string;
     readonly input: unknown;
   }): Promise<ScenarioRunRecord>;
@@ -50,7 +48,6 @@ export interface ScenarioRunnerGateway {
 export interface ScenarioRunSnapshot {
   readonly run: ScenarioRunRecord;
   readonly trace: readonly ScenarioTraceStep[];
-  readonly graph: ScenarioGraphModel;
   readonly history: readonly ScenarioRunRecord[];
   readonly historyError: string | null;
 }
@@ -63,46 +60,38 @@ interface RunOutputEvidence {
   readonly trace?: readonly ScenarioTraceStep[];
   readonly expected?: unknown;
   readonly assertions?: unknown;
+  readonly assertionResults?: unknown;
   readonly source?: unknown;
 }
 
-function extractRunTrace({ run }: { run: ScenarioRunRecord }): readonly ScenarioTraceStep[] {
+function extractRunTrace({ run }: { readonly run: ScenarioRunRecord }): readonly ScenarioTraceStep[] {
   const output = run.output as RunOutputEvidence | null;
-  return output?.trace ?? [];
+  return Array.isArray(output?.trace) ? output.trace : [];
 }
 
 function createRunSnapshot({ run, history, historyError }: {
-  run: ScenarioRunRecord;
-  history: readonly ScenarioRunRecord[];
-  historyError: string | null;
+  readonly run: ScenarioRunRecord;
+  readonly history: readonly ScenarioRunRecord[];
+  readonly historyError: string | null;
 }): ScenarioRunSnapshot {
-  const trace = extractRunTrace({ run });
-  return {
-    run,
-    trace,
-    graph: createTraceGraph(trace),
-    history,
-    historyError,
-  };
+  return { run, trace: extractRunTrace({ run }), history, historyError };
 }
 
-function findScenario({ catalog, strategyId, scenarioId }: {
-  catalog: readonly ScenarioCatalogItem[];
-  strategyId: string;
-  scenarioId: string;
+function findScenario({ catalog, catalogKey }: {
+  readonly catalog: readonly ScenarioCatalogEntry[];
+  readonly catalogKey: string;
 }): ScenarioCatalogEntry | undefined {
-  const strategy = catalog.find((item) => item.strategyId === strategyId);
-  return strategy?.scenarios.find((item) => item.id === scenarioId);
+  return catalog.find((item) => item.catalogKey === catalogKey);
 }
 
 export function createScenarioRunnerApplication({ gateway }: {
-  gateway: ScenarioRunnerGateway;
+  readonly gateway: ScenarioRunnerGateway;
 }) {
-  let catalog: readonly ScenarioCatalogItem[] = [];
+  let catalog: readonly ScenarioCatalogEntry[] = [];
   let catalogLoaded = false;
   let historyCache: readonly ScenarioRunRecord[] = [];
 
-  async function loadCatalog(): Promise<readonly ScenarioCatalogItem[]> {
+  async function loadCatalog(): Promise<readonly ScenarioCatalogEntry[]> {
     catalog = await gateway.loadCatalog();
     catalogLoaded = true;
     return catalog;
@@ -114,14 +103,11 @@ export function createScenarioRunnerApplication({ gateway }: {
   }
 
   async function loadHistorySafely(): Promise<{
-    history: readonly ScenarioRunRecord[];
-    historyError: string | null;
+    readonly history: readonly ScenarioRunRecord[];
+    readonly historyError: string | null;
   }> {
     try {
-      return {
-        history: await loadHistory(),
-        historyError: null,
-      };
+      return { history: await loadHistory(), historyError: null };
     } catch (error) {
       return {
         history: historyCache,
@@ -130,36 +116,20 @@ export function createScenarioRunnerApplication({ gateway }: {
     }
   }
 
-  async function refreshRun({ runId }: { runId: string }): Promise<ScenarioRunSnapshot> {
+  async function refreshRun({ runId }: { readonly runId: string }): Promise<ScenarioRunSnapshot> {
     const run = await gateway.getRun(runId);
-    const history = await loadHistorySafely();
-    return createRunSnapshot({ run, ...history });
+    return createRunSnapshot({ run, ...(await loadHistorySafely()) });
   }
 
   return Object.freeze({
-    selectStrategy({ strategyId }: { strategyId: string }) {
-      const selectedStrategy = catalog.find((item) => item.strategyId === strategyId);
-      const selectedScenario = selectedStrategy?.scenarios[0];
-      return {
-        scenarioId: selectedScenario?.id ?? '',
-        inputJson: JSON.stringify(selectedScenario?.defaultInput ?? {}, null, 2),
-      };
-    },
-
-    selectScenario({ strategyId, scenarioId }: {
-      strategyId: string;
-      scenarioId: string;
-    }) {
-      const selectedScenario = findScenario({ catalog, strategyId, scenarioId });
-      return {
-        inputJson: JSON.stringify(selectedScenario?.defaultInput ?? {}, null, 2),
-      };
+    selectScenario({ catalogKey }: { readonly catalogKey: string }) {
+      const selectedScenario = findScenario({ catalog, catalogKey });
+      return { inputJson: JSON.stringify(selectedScenario?.defaultInput ?? {}, null, 2) };
     },
 
     async loadWorkspace() {
       const loadedCatalog = await loadCatalog();
-      const history = await loadHistorySafely();
-      return { catalog: loadedCatalog, ...history };
+      return { catalog: loadedCatalog, ...(await loadHistorySafely()) };
     },
 
     async loadHistory() {
@@ -167,32 +137,25 @@ export function createScenarioRunnerApplication({ gateway }: {
     },
 
     async refreshAfterEvent({ runId, activeRunId }: {
-      runId?: string;
-      activeRunId?: string;
+      readonly runId?: string;
+      readonly activeRunId?: string;
     }) {
       if (runId && runId === activeRunId) {
-        return {
-          kind: 'run' as const,
-          snapshot: await refreshRun({ runId }),
-        };
+        return { kind: 'run' as const, snapshot: await refreshRun({ runId }) };
       }
-      return {
-        kind: 'history' as const,
-        history: await loadHistory(),
-      };
+      return { kind: 'history' as const, history: await loadHistory() };
     },
 
-    async submitRun({ strategyId, scenarioId, inputJson }: {
-      strategyId: string;
-      scenarioId: string;
-      inputJson: string;
+    async submitRun({ catalogKey, inputJson }: {
+      readonly catalogKey: string;
+      readonly inputJson: string;
     }): Promise<ScenarioRunSnapshot> {
       if (!catalogLoaded) {
         await loadCatalog();
       }
-      const selectedScenario = findScenario({ catalog, strategyId, scenarioId });
+      const selectedScenario = findScenario({ catalog, catalogKey });
       if (!selectedScenario) {
-        throw new Error('The selected scenario is not present in the current strategy catalog.');
+        throw new Error('The selected scenario is not present in the current backend catalogue.');
       }
       if (selectedScenario.executable !== true || selectedScenario.executionStatus !== 'EXECUTABLE') {
         throw new Error('The selected scenario is not executable.');
@@ -200,45 +163,43 @@ export function createScenarioRunnerApplication({ gateway }: {
 
       const input: unknown = JSON.parse(inputJson);
       if (selectedScenario.inputSchema) {
-        const validation = validateScenarioInput({
-          schema: selectedScenario.inputSchema,
-          input,
-        });
+        const validation = validateScenarioInput({ schema: selectedScenario.inputSchema, input });
         if (!validation.valid) {
           throw new Error(validation.errors.join('\n'));
         }
       }
 
-      const acceptedRun = await gateway.submit({ strategyId, scenarioId, input });
+      const acceptedRun = await gateway.submit({
+        registrationId: selectedScenario.registrationId,
+        scenarioId: selectedScenario.id,
+        input,
+      });
       return refreshRun({ runId: acceptedRun.runId });
     },
 
-    async refreshRun({ runId }: { runId: string }) {
+    async refreshRun({ runId }: { readonly runId: string }) {
       return refreshRun({ runId });
     },
 
-    async cancelRun({ runId }: { runId: string }) {
+    async cancelRun({ runId }: { readonly runId: string }) {
       await gateway.cancel(runId);
       return refreshRun({ runId });
     },
 
-    async replayRun({ runId }: { runId: string }) {
+    async replayRun({ runId }: { readonly runId: string }) {
       const replay = await gateway.replay(runId);
       return refreshRun({ runId: replay.runId });
     },
 
-    async loadHistoryRun({ runId }: { runId: string }): Promise<ScenarioHistorySnapshot> {
+    async loadHistoryRun({ runId }: { readonly runId: string }): Promise<ScenarioHistorySnapshot> {
       const snapshot = await refreshRun({ runId });
-      return {
-        ...snapshot,
-        inputJson: JSON.stringify(snapshot.run.input ?? {}, null, 2),
-      };
+      return { ...snapshot, inputJson: JSON.stringify(snapshot.run.input ?? {}, null, 2) };
     },
 
     createDebugPackage({ run, trace, scenario }: {
-      run: ScenarioRunRecord;
-      trace: readonly ScenarioTraceStep[];
-      scenario?: ScenarioCatalogEntry;
+      readonly run: ScenarioRunRecord;
+      readonly trace: readonly ScenarioTraceStep[];
+      readonly scenario?: ScenarioCatalogEntry;
     }): string {
       const output = run.output as RunOutputEvidence | null;
       return createAiDebugPackage({
@@ -246,12 +207,12 @@ export function createScenarioRunnerApplication({ gateway }: {
         trace,
         scenario,
         expected: output?.expected,
-        assertionResults: output?.assertions,
+        assertionResults: output?.assertionResults ?? output?.assertions,
         metadata: {
           executionSource: output?.source,
           codeRevision: run.sourceRevision ?? 'unavailable',
           scenarioSchema: scenario?.inputSchema,
-          scenarioCatalogSnapshotProvenance: scenario
+          catalogSnapshotProvenance: scenario
             ? 'current-catalog-at-export-time-not-verified-as-run-time'
             : 'unavailable',
         },

@@ -2,17 +2,14 @@ import { JsonPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ScenarioRunnerApi } from './api';
 import { JsonTreeComponent } from './json-tree.component';
-import { createScenarioGuideGraph } from './scenario-graph/adapters/scenario-guide-graph';
-import { ScenarioGraphViewerComponent } from './scenario-graph/scenario-graph-viewer.component';
-import { getScenarioGuide, type ScenarioGuide } from './core/scenario-guides';
-import { createScenarioRunnerApplication, type ScenarioCatalogItem, type ScenarioRunSnapshot } from './application';
+import { createScenarioRunnerApplication, type ScenarioCatalogEntry, type ScenarioRunSnapshot } from './application';
 import { createScenarioRunPresentation, type ScenarioRunPresentation, type ScenarioRunPresentationStep } from './core/create-scenario-run-presentation';
 import type { ScenarioRunRecord, ScenarioTraceStep } from './core/run-contract';
 
 @Component({
   selector: 'app-scenario-runner',
   standalone: true,
-  imports: [JsonPipe, JsonTreeComponent, ScenarioGraphViewerComponent],
+  imports: [JsonPipe, JsonTreeComponent],
   templateUrl: './page.html',
   styleUrl: './page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -25,10 +22,9 @@ export class ScenarioRunnerComponent {
   private reconnectDelayMs = 1000;
   private destroyed = false;
 
-  readonly catalog = signal<readonly ScenarioCatalogItem[]>([]);
+  readonly catalog = signal<readonly ScenarioCatalogEntry[]>([]);
   readonly history = signal<readonly ScenarioRunRecord[]>([]);
-  readonly strategyId = signal('');
-  readonly scenarioId = signal('');
+  readonly catalogKey = signal('');
   readonly run = signal<ScenarioRunRecord | null>(null);
   readonly trace = signal<readonly ScenarioTraceStep[]>([]);
   readonly presentation = signal<ScenarioRunPresentation | null>(null);
@@ -76,7 +72,6 @@ export class ScenarioRunnerComponent {
           // REST remains authoritative; ignore unrelated stream data.
         }
       };
-
       socket.onclose = () => this.scheduleReconnect();
       socket.onerror = () => socket.close();
     } catch {
@@ -105,15 +100,13 @@ export class ScenarioRunnerComponent {
       this.catalog.set(workspace.catalog);
       this.history.set(workspace.history);
       this.error.set(workspace.historyError);
-      const selectedStrategyId = workspace.catalog.some((item) => item.strategyId === this.strategyId())
-        ? this.strategyId()
-        : workspace.catalog[0]?.strategyId ?? '';
-      this.strategyId.set(selectedStrategyId);
-      const selection = this.application.selectStrategy({ strategyId: selectedStrategyId });
-      this.scenarioId.set(selection.scenarioId);
-      this.inputJson.set(selection.inputJson);
+      const selectedKey = workspace.catalog.some((item) => item.catalogKey === this.catalogKey())
+        ? this.catalogKey()
+        : workspace.catalog[0]?.catalogKey ?? '';
+      this.catalogKey.set(selectedKey);
+      this.inputJson.set(this.application.selectScenario({ catalogKey: selectedKey }).inputJson);
     } catch (error) {
-      this.error.set(error instanceof Error ? error.message : 'Scenario catalog unavailable.');
+      this.error.set(error instanceof Error ? error.message : 'Scenario catalogue unavailable.');
     } finally {
       this.loading.set(false);
     }
@@ -127,24 +120,9 @@ export class ScenarioRunnerComponent {
     }
   }
 
-  selectStrategy(value: string): void {
-    this.strategyId.set(value);
-    const selection = this.application.selectStrategy({ strategyId: value });
-    this.scenarioId.set(selection.scenarioId);
-    this.inputJson.set(selection.inputJson);
-  }
-
-  scenarioTitle(_scenarioId: string, fallbackName: string): string {
-    return fallbackName;
-  }
-
   selectScenario(value: string): void {
-    this.scenarioId.set(value);
-    const selection = this.application.selectScenario({
-      strategyId: this.strategyId(),
-      scenarioId: value,
-    });
-    this.inputJson.set(selection.inputJson);
+    this.catalogKey.set(value);
+    this.inputJson.set(this.application.selectScenario({ catalogKey: value }).inputJson);
   }
 
   updateInput(value: string): void {
@@ -156,8 +134,7 @@ export class ScenarioRunnerComponent {
     this.loading.set(true);
     try {
       const snapshot = await this.application.submitRun({
-        strategyId: this.strategyId(),
-        scenarioId: this.scenarioId(),
+        catalogKey: this.catalogKey(),
         inputJson: this.inputJson(),
       });
       this.applyRunSnapshot(snapshot);
@@ -198,8 +175,11 @@ export class ScenarioRunnerComponent {
   async selectHistory(runId: string): Promise<void> {
     try {
       const snapshot = await this.application.loadHistoryRun({ runId });
-      this.strategyId.set(snapshot.run.strategyId);
-      this.scenarioId.set(snapshot.run.scenarioId);
+      const selected = this.catalog().find((item) =>
+        item.registrationId === snapshot.run.registrationId && item.id === snapshot.run.scenarioId);
+      if (selected) {
+        this.catalogKey.set(selected.catalogKey);
+      }
       this.inputJson.set(snapshot.inputJson);
       this.applyRunSnapshot(snapshot);
     } catch (error) {
@@ -237,6 +217,10 @@ export class ScenarioRunnerComponent {
 
   get canReplay(): boolean {
     return ['Completed', 'Failed', 'Cancelled', 'Timed out'].includes(this.run()?.status ?? '');
+  }
+
+  get selectedScenario(): ScenarioCatalogEntry | undefined {
+    return this.catalog().find((item) => item.catalogKey === this.catalogKey());
   }
 
   get selectedStep(): ScenarioRunPresentationStep | null {
@@ -344,33 +328,6 @@ export class ScenarioRunnerComponent {
     this.copied.set(false);
     this.history.set(snapshot.history);
     this.error.set(snapshot.historyError);
-  }
-
-  get strategy(): ScenarioCatalogItem | undefined {
-    return this.catalog().find((item) => item.strategyId === this.strategyId());
-  }
-
-  get selectedScenario(): ScenarioCatalogItem['scenarios'][number] | undefined {
-    return this.scenarios.find((item) => item.id === this.scenarioId());
-  }
-
-  get selectedScenarioGuide(): ScenarioGuide | null {
-    const scenario = this.selectedScenario;
-    return scenario
-      ? getScenarioGuide({ scenarioName: scenario.name, executable: scenario.executable, details: scenario.details })
-      : null;
-  }
-
-  get selectedScenarioGraph() {
-    const scenario = this.selectedScenario;
-    const guide = this.selectedScenarioGuide;
-    return guide && scenario
-      ? createScenarioGuideGraph({ scenarioId: scenario.id, scenarioName: scenario.name, guide })
-      : null;
-  }
-
-  get scenarios(): ScenarioCatalogItem['scenarios'] {
-    return this.strategy?.scenarios ?? [];
   }
 
   get debugText(): string {
