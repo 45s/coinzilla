@@ -159,7 +159,7 @@ export class BotsComponent implements OnInit, OnDestroy {
     this.reconnectAttempt = 0;
   }
 
-  requestCommand(command: OperatorCommandName, selectedSymbol?: string): void {
+  requestCommand(command: OperatorCommand['command'], selectedSymbol?: string): void {
     const prepared = prepareOperatorCommand({
       command,
       selectedSymbol,
