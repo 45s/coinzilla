@@ -14,7 +14,7 @@ const availableMessage = {
   observedAt: '2026-11-29T12:00:00.000Z',
   data: {
     status: {
-      ok: true,
+      ok: true as const,
       data: {
         observedAt: 120000,
         runtimeState: 'RUNNING',
@@ -25,7 +25,7 @@ const availableMessage = {
       },
     },
     markets: {
-      ok: true,
+      ok: true as const,
       data: {
         observedAt: 120000,
         tradingEnabled: true,
@@ -35,7 +35,7 @@ const availableMessage = {
       },
     },
     portfolio: {
-      ok: true,
+      ok: true as const,
       data: { observedAt: 120000, positions: [] },
     },
   },
@@ -47,9 +47,9 @@ const unavailableMessage = {
   revision: 3,
   observedAt: '2026-11-29T12:01:00.000Z',
   data: {
-    status: { ok: false, error: { code: 'UNAVAILABLE', message: 'Status unavailable' } },
-    markets: { ok: false, error: { code: 'UNAVAILABLE', message: 'Markets unavailable' } },
-    portfolio: { ok: false, error: { code: 'UNAVAILABLE', message: 'Portfolio unavailable' } },
+    status: { ok: false as const, error: { code: 'UNAVAILABLE', message: 'Status unavailable' } },
+    markets: { ok: false as const, error: { code: 'UNAVAILABLE', message: 'Markets unavailable' } },
+    portfolio: { ok: false as const, error: { code: 'UNAVAILABLE', message: 'Portfolio unavailable' } },
   },
 } satisfies BotsWebSocketMessage;
 
@@ -89,7 +89,7 @@ describe('Bots realtime state transition', () => {
       ...availableMessage,
       data: {
         ...availableMessage.data,
-        status: { ok: true, data: { ...statusData, observedAt: -1 } },
+        status: { ok: true as const, data: { ...statusData, observedAt: -1 } },
       },
     };
     const negativeStatusCount = {
@@ -97,7 +97,7 @@ describe('Bots realtime state transition', () => {
       data: {
         ...availableMessage.data,
         status: {
-          ok: true,
+          ok: true as const,
           data: { ...statusData, markets: { configured: -1, enabled: 1, blocked: 0 } },
         },
       },
@@ -106,14 +106,14 @@ describe('Bots realtime state transition', () => {
       ...availableMessage,
       data: {
         ...availableMessage.data,
-        markets: { ok: true, data: { ...availableMessage.data.markets.data, observedAt: -1 } },
+        markets: { ok: true as const, data: { ...availableMessage.data.markets.data, observedAt: -1 } },
       },
     };
     const negativePortfolioTimestamp = {
       ...availableMessage,
       data: {
         ...availableMessage.data,
-        portfolio: { ok: true, data: { ...availableMessage.data.portfolio.data, observedAt: -1 } },
+        portfolio: { ok: true as const, data: { ...availableMessage.data.portfolio.data, observedAt: -1 } },
       },
     };
     const preEpochEnvelope = { ...availableMessage, observedAt: '1969-12-31T23:59:59.999Z' };
@@ -131,7 +131,7 @@ describe('Bots realtime state transition', () => {
       ...availableMessage,
       data: {
         ...availableMessage.data,
-        status: { ok: true, data: { ...availableMessage.data.status.data, observedAt: -1 } },
+        status: { ok: true as const, data: { ...availableMessage.data.status.data, observedAt: -1 } },
       },
     };
 
