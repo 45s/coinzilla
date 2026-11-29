@@ -4,6 +4,7 @@ import * as shared from "../../test/bootstrap/start-harvester-test-support.js"
 import { Commission } from "@coinzilla/entities"
 import { StrategyId } from "../domain/strategies/strategy-ids.js"
 import { createOrderOwnership } from "../domain/orders/order-ownership.js"
+import { createLegacyPosition, createLegacyPositionAccounting } from "../domain/strategies/recovery-seller/legacy-position.js"
 import { createPositionId } from "../domain/portfolio/position.js"
 import { resolveBinanceProviderIdentity } from "../domain/provider-identity.js"
 import { createHarvesterPortfolioContext, createHarvesterStartupContext } from "./start-harvester.js"
@@ -3143,5 +3144,180 @@ test("does not advance RS Portfolio when production durable execution-fill persi
       recursive: true,
       force: true,
     })
+  }
+})
+
+
+async function prepareProductionLineaRsEvaluation({ fixture, price } = {}) {
+  const { startup, context, market, providerIdentity, ownership } = fixture
+  const workflow = context.recoverySellerWorkflow
+  context.recoverySellerMarketMetadata.set(market.symbol, createMarketMetadata(market.symbol))
+
+  const legacy = await workflow.initializeLegacyPositions({
+    records: [{
+      market,
+      position: createLegacyPosition({ invested: "400", quantity: "25000" }),
+      accounting: createLegacyPositionAccounting(),
+    }],
+  })
+  assert.equal(legacy.ok, true, legacy.errors?.[0]?.message ?? "The production RS legacy Position must be initialized.")
+
+  const acknowledgedBuy = workflow.getOrderRegistry().getOrder({
+    clientOrderId: "rs-linea-buy-743878",
+  })
+  const filledBuy = new CanonicalOrder({
+    clientOrderId: acknowledgedBuy.clientOrderId,
+    providerInstanceId: acknowledgedBuy.providerInstanceId,
+    providerType: acknowledgedBuy.providerType,
+    accountId: acknowledgedBuy.accountId,
+    brokerOrderId: acknowledgedBuy.brokerOrderId,
+    market: acknowledgedBuy.market,
+    side: acknowledgedBuy.side,
+    type: acknowledgedBuy.type,
+    limitPrice: acknowledgedBuy.limitPrice,
+    originalQuantity: acknowledgedBuy.originalQuantity,
+    executedQuantity: new Quantity({ amount: "7000", asset: market.baseAsset }),
+    status: "FILLED",
+    createdAt: acknowledgedBuy.createdAt,
+    acknowledgedAt: acknowledgedBuy.acknowledgedAt,
+    updatedAt: acknowledgedBuy.updatedAt + 1,
+    completedAt: acknowledgedBuy.updatedAt + 1,
+  })
+  const orderUpdate = workflow.getOrderRegistry().applyUpdate({ order: filledBuy })
+  assert.equal(orderUpdate.ok, true, orderUpdate.errors?.[0]?.message ?? "The canonical BUY must be terminal before sell evaluation.")
+  context.accountRuntime.state.orderRegistry = orderUpdate.data.registry
+
+  const fill = await workflow.applyBuyFill({ fill: fixture.fill })
+  assert.equal(fill.ok, true, fill.errors?.[0]?.message ?? "The RS BUY fill must be attributed after durable persistence.")
+
+  startup.accountSnapshotManagerRef.current = {
+    getAccountSnapshot: () => ({
+      balances: [new shared.Balance({
+        free: new Quantity({ amount: "31993", asset: market.baseAsset }),
+        locked: new Quantity({ amount: "0", asset: market.baseAsset }),
+      })],
+    }),
+  }
+
+  const submittedActions = []
+  const submitRecoverySellerOrder = async ({ action } = {}) => {
+    submittedActions.push(action)
+    const clientOrderId = "rs-linea-sell-after-buy"
+    const pendingOrder = new CanonicalOrder({
+      clientOrderId,
+      providerInstanceId: providerIdentity.providerInstanceId,
+      providerType: providerIdentity.providerType,
+      accountId: providerIdentity.accountId,
+      market,
+      side: "SELL",
+      type: action.type,
+      limitPrice: new Money({ amount: action.price, asset: market.quoteAsset }),
+      originalQuantity: new Quantity({ amount: action.quantity, asset: market.baseAsset }),
+      executedQuantity: new Quantity({ amount: "0", asset: market.baseAsset }),
+      status: "PENDING",
+      createdAt: 1795866525000,
+      updatedAt: 1795866525000,
+    })
+    const sellOwnership = createOrderOwnership({
+      ownership: {
+        strategyId: action.strategyId,
+        positionId: action.positionId,
+        purpose: action.purpose,
+        cycleId: action.cycleId,
+      },
+      clientOrderId,
+    })
+    const intent = await startup.onOperationalStateSubmissionIntent({
+      order: pendingOrder,
+      purpose: "RECOVERY_SELL",
+      ownership: sellOwnership,
+    })
+    assert.equal(intent.ok, true, intent.errors?.[0]?.message ?? "The SELL intent must be durable before simulated broker submission.")
+
+    const acknowledgedOrder = new CanonicalOrder({
+      clientOrderId,
+      providerInstanceId: providerIdentity.providerInstanceId,
+      providerType: providerIdentity.providerType,
+      accountId: providerIdentity.accountId,
+      brokerOrderId: "linea-sell-broker-ack",
+      market,
+      side: "SELL",
+      type: action.type,
+      limitPrice: pendingOrder.limitPrice,
+      originalQuantity: pendingOrder.originalQuantity,
+      executedQuantity: pendingOrder.executedQuantity,
+      status: "OPEN",
+      createdAt: pendingOrder.createdAt,
+      acknowledgedAt: pendingOrder.createdAt + 1,
+      updatedAt: pendingOrder.createdAt + 1,
+    })
+    const outcome = await startup.onOperationalStateSubmissionOutcome({
+      order: acknowledgedOrder,
+      outcome: "ACKNOWLEDGED",
+      purpose: "RECOVERY_SELL",
+      ownership: sellOwnership,
+    })
+    assert.equal(outcome.ok, true, outcome.errors?.[0]?.message ?? "The simulated broker acknowledgement must be durably recorded.")
+    return { ok: true, data: { submitted: true, submittedOrders: [acknowledgedOrder] } }
+  }
+
+  const result = await startup.evaluateRecoverySellerTransition({
+    symbol: market.symbol,
+    state: {
+      prices: new Map([[market.symbol, { symbol: market.symbol, price }]]),
+      paused: new Set(),
+      durablePausedMarkets: new Set(),
+      operatorPausedMarkets: new Set(),
+    },
+    isMarketPriceFresh: () => true,
+    isStopping: () => false,
+    hasBlockingOpenOrdersForSymbol: () => false,
+    authorizeRecoverySellerAction: async () => ({ ok: true, data: { allowed: true } }),
+    submitRecoverySellerOrder,
+  })
+  return { result, submittedActions }
+}
+
+test("production RS runtime dispatch submits and durably acknowledges a profitable LINEA SELL after its BUY fill", async () => {
+  const { directory, store } = await createRsOnlyOperationalStateStore()
+  try {
+    const fixture = await createRsExecutionFillFixture({ store })
+    const evaluated = await prepareProductionLineaRsEvaluation({ fixture, price: "0.0025" })
+    assert.equal(evaluated.result.ok, true, evaluated.result.errors?.[0]?.message ?? "A fresh profitable LINEA price must evaluate successfully.")
+    assert.equal(evaluated.result.data.submitted, true, "An eligible RS SELL must reach the production runtime submission boundary.")
+    assert.equal(evaluated.submittedActions.length, 1, "One eligible evaluation must create one SELL action.")
+    const [action] = evaluated.submittedActions
+    assert.equal(action.side, "SELL")
+    assert.equal(action.strategyId, StrategyId.RECOVERY_SELLER)
+    assert.equal(action.positionId, fixture.ownership.positionId)
+    assert.equal(action.cycleId, fixture.ownership.cycleId)
+
+    const readback = await store.readAll()
+    assert.equal(readback.ok, true, readback.errors?.[0]?.message ?? "The SELL intent and acknowledgement must be readable.")
+    assert.equal(readback.data.records.filter(({ factType, data }) =>
+      factType === "ORDER_SUBMISSION_INTENT" && data.side === "SELL" && data.symbol === "LINEAUSDT").length, 1,
+    "The profitable SELL must have exactly one durable owned intent.")
+    assert.equal(readback.data.records.filter(({ factType, data }) =>
+      factType === "ORDER_SUBMISSION_OUTCOME" && data.side === "SELL" && data.outcome === "ACKNOWLEDGED").length, 1,
+    "The profitable SELL must have exactly one durable acknowledgement.")
+  } finally {
+    await rm(directory, { recursive: true, force: true })
+  }
+})
+
+test("production RS runtime dispatch does not create a SELL intent below LINEA profitability eligibility", async () => {
+  const { directory, store } = await createRsOnlyOperationalStateStore()
+  try {
+    const fixture = await createRsExecutionFillFixture({ store })
+    const evaluated = await prepareProductionLineaRsEvaluation({ fixture, price: "0.001642" })
+    assert.equal(evaluated.result.ok, true, evaluated.result.errors?.[0]?.message ?? "An ineligible LINEA price must be a normal evaluation.")
+    assert.equal(evaluated.submittedActions.length, 0, "A below-target LINEA price must not reach SELL submission.")
+    const readback = await store.readAll()
+    assert.equal(readback.ok, true, readback.errors?.[0]?.message ?? "The ineligible evaluation facts must remain readable.")
+    assert.equal(readback.data.records.filter(({ factType, data }) =>
+      factType === "ORDER_SUBMISSION_INTENT" && data.side === "SELL" && data.symbol === "LINEAUSDT").length, 0,
+    "An ineligible SELL must not create a durable SELL intent.")
+  } finally {
+    await rm(directory, { recursive: true, force: true })
   }
 })
