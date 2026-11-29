@@ -14,6 +14,9 @@ import {
 import { firstValueFrom } from 'rxjs';
 
 import { TradingHistoryApi } from './api';
+import { createReconnectingWebSocket, type ReconnectingWebSocketClient } from '../../platform/reconnecting-websocket';
+import { createDebouncedTask } from '../../platform/debounced-task';
+import { parseTradingHistoryUpdatedEvent } from './realtime';
 import type {
   CommissionRecord,
   FillCommission,
@@ -51,9 +54,11 @@ export class TradingHistoryComponent implements OnInit, OnChanges, OnDestroy {
   private readonly pageSize = 25;
   private readonly reconnectDelays = [1000, 2000, 4000, 8000, 16000, 30000];
   private eventSocket: WebSocket | null = null;
-  private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
-  private metadataRefreshTimer: ReturnType<typeof setTimeout> | null = null;
-  private reconnectAttempt = 0;
+  private eventSocketClient: ReconnectingWebSocketClient | null = null;
+  private readonly metadataRefresh = createDebouncedTask({
+    delayMs: 250,
+    task: () => void this.refreshMetadata(),
+  });
   private manuallyDisconnected = false;
   private refreshPromise: Promise<void> | null = null;
   private refreshPending = false;
@@ -160,7 +165,7 @@ export class TradingHistoryComponent implements OnInit, OnChanges, OnDestroy {
       this.pageIndexReset();
       await this.loadRecords();
       this.manuallyDisconnected = false;
-      this.openEventSocket(false);
+      this.openEventSocket();
     } catch (error) {
       this.connected.set(false);
       this.handleRequestError(error);
@@ -324,81 +329,58 @@ export class TradingHistoryComponent implements OnInit, OnChanges, OnDestroy {
     }
   }
 
-  private openEventSocket(reconnecting: boolean): void {
-    if (!this.connected() || this.manuallyDisconnected) {
-      return;
-    }
-    this.liveStatus.set(reconnecting ? 'reconnecting' : 'connecting');
-    let socket: WebSocket;
-    try {
-      socket = this.api.createEventSocket();
-    } catch {
-      this.scheduleReconnect();
-      return;
-    }
-    this.eventSocket = socket;
-    socket.addEventListener('open', () => {
-      if (this.eventSocket !== socket) {
-        return;
-      }
-      this.reconnectAttempt = 0;
-      this.liveStatus.set('live');
-      this.selectedRecord.set(null);
-      void this.refreshMetadata();
-      void this.loadRecords();
+  private openEventSocket(): void {
+    if (!this.connected() || this.manuallyDisconnected) return;
+    this.liveStatus.set('connecting');
+    const client = createReconnectingWebSocket({
+      createSocket: () => this.api.createEventSocket(),
+      reconnectDelayMs: (attempt) => this.reconnectDelays[
+        Math.min(attempt, this.reconnectDelays.length - 1)
+      ] ?? 30_000,
+      resetBackoffOnOpen: true,
+      onOpen: (socket) => {
+        this.eventSocket = socket;
+        this.liveStatus.set('live');
+        this.selectedRecord.set(null);
+        void this.refreshMetadata();
+        void this.loadRecords();
+      },
+      onMessage: (socket, event) => this.handleEventSocketMessage(socket, event),
+      onClose: (socket) => {
+        if (this.eventSocket !== socket) return;
+        this.eventSocket = null;
+        if (!this.manuallyDisconnected) this.liveStatus.set('reconnecting');
+      },
+      onReconnectScheduled: (attempt) => {
+        this.liveStatus.set(attempt + 1 >= this.reconnectDelays.length ? 'offline' : 'reconnecting');
+      },
+      onReconnectAttempt: () => this.liveStatus.set('reconnecting'),
+      onConnectError: () => this.liveStatus.set('offline'),
     });
-    socket.addEventListener('message', (event) => this.handleEventSocketMessage(socket, event));
-    socket.addEventListener('close', () => {
-      if (this.eventSocket !== socket) {
-        return;
-      }
-      this.eventSocket = null;
-      this.scheduleReconnect();
-    });
-    socket.addEventListener('error', () => socket.close());
+    this.eventSocketClient = client;
+    client.start();
   }
 
   private handleEventSocketMessage(socket: WebSocket, event: MessageEvent): void {
-    if (this.eventSocket !== socket || typeof event.data !== 'string') {
-      return;
-    }
-    let message: {
-      readonly type?: string;
-      readonly resources?: readonly string[];
-    };
-    try {
-      message = JSON.parse(event.data);
-    } catch {
+    if (this.eventSocket !== socket || typeof event.data !== 'string') return;
+    const message = parseTradingHistoryUpdatedEvent({ serializedMessage: event.data });
+    if (!message) {
       socket.close();
       return;
     }
-    if (message.type === 'trading-history.updated') {
-      this.scheduleMetadataRefresh();
-      if (message.resources?.includes(this.currentResource())) {
-        this.selectedRecord.set(null);
-        void this.loadRecords({ force: true });
-      }
+    this.scheduleMetadataRefresh();
+    if (message.resources.includes(this.currentResource())) {
+      this.selectedRecord.set(null);
+      void this.loadRecords({ force: true });
     }
   }
 
   private scheduleMetadataRefresh(): void {
-    if (this.metadataRefreshTimer) {
-      clearTimeout(this.metadataRefreshTimer);
-    }
-    this.metadataRefreshTimer = setTimeout(() => {
-      this.metadataRefreshTimer = null;
-      void this.refreshMetadata();
-    }, 250);
+    this.metadataRefresh.schedule();
   }
 
   private async refreshMetadata(): Promise<void> {
-    if (this.metadataRefreshTimer) {
-      clearTimeout(this.metadataRefreshTimer);
-      this.metadataRefreshTimer = null;
-    }
-    if (!this.connected()) {
-      return;
-    }
+    if (!this.connected()) return;
     try {
       this.metadata.set(await firstValueFrom(this.api.getMetadata()));
     } catch (error) {
@@ -406,38 +388,12 @@ export class TradingHistoryComponent implements OnInit, OnChanges, OnDestroy {
     }
   }
 
-  private scheduleReconnect(): void {
-    if (!this.connected() || this.manuallyDisconnected || this.reconnectTimer) {
-      return;
-    }
-    this.liveStatus.set(
-      this.reconnectAttempt >= this.reconnectDelays.length ? 'offline' : 'reconnecting',
-    );
-    const delayIndex = Math.min(this.reconnectAttempt, this.reconnectDelays.length - 1);
-    const delay = this.reconnectDelays[delayIndex];
-    this.reconnectAttempt += 1;
-    this.reconnectTimer = setTimeout(() => {
-      this.reconnectTimer = null;
-      this.openEventSocket(true);
-    }, delay);
-  }
-
   private stopLiveUpdates(): void {
     this.manuallyDisconnected = true;
-    this.reconnectAttempt = 0;
-    if (this.reconnectTimer) {
-      clearTimeout(this.reconnectTimer);
-      this.reconnectTimer = null;
-    }
-    if (this.metadataRefreshTimer) {
-      clearTimeout(this.metadataRefreshTimer);
-      this.metadataRefreshTimer = null;
-    }
-    const socket = this.eventSocket;
+    this.eventSocketClient?.stop();
+    this.eventSocketClient = null;
     this.eventSocket = null;
-    if (socket && socket.readyState < 2) {
-      socket.close();
-    }
+    this.metadataRefresh.cancel();
     this.liveStatus.set('offline');
   }
 
