@@ -1555,10 +1555,10 @@ const mapRecoveryDustData = ({ dust }) => {
       dust.status !== "EXCHANGE_CONSTRAINED_DUST") {
     throw new TypeError("dust.status must be EXCHANGE_CONSTRAINED_DUST")
   }
-  const fields = recoveryDustFieldsByReason[dust.reason]
-  if (!fields) {
+  if (!Object.hasOwn(recoveryDustFieldsByReason, dust.reason)) {
     throw new TypeError("dust.reason must identify the limiting exchange filter")
   }
+  const fields = recoveryDustFieldsByReason[dust.reason]
   const mapped = mapRequiredRecoveryDustEvidence({
     dust,
     fields,
