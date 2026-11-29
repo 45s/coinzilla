@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import type { Observable } from 'rxjs';
 
-import type { OperatorCommandName, OperatorCommandRequest } from './application/prepare-operator-command';
+import type { OperatorCommandRequest } from './application/prepare-operator-command';
 
 export type { OperatorCommandRequest } from './application/prepare-operator-command';
 
