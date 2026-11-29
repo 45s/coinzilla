@@ -118,48 +118,45 @@ function resolveScenarioRunnerSourceRevision({ env } = {}) {
   }
 }
 
-function createScenarioRunnerAdapters({ env, platform }) {
-  const strategyIds = ["RS", "CG-conservative"]
-  const createAdapters = (createAdapter) => strategyIds.map((strategyId) => createAdapter(strategyId))
+function createScenarioRunnerAdapter({ env, platform }) {
   if (platform === "win32") {
     try {
-      const launcher = createNodeGuardedSimulationLauncher()
-      return createAdapters((strategyId) => createProcessScenarioAdapter({
-        strategyId,
-        spawnSandboxedWorker: launcher,
-      }))
+      return createProcessScenarioAdapter({
+        strategyId: "RS",
+        spawnSandboxedWorker: createNodeGuardedSimulationLauncher(),
+      })
     } catch {
-      return createAdapters((strategyId) => createUnavailableScenarioAdapter({
-        strategyId,
+      return createUnavailableScenarioAdapter({
+        strategyId: "RS",
         reason: "The Windows guarded-simulation worker could not be initialized; scenario execution remains blocked.",
-      }))
+      })
     }
   }
   if (env.HARVESTER_SCENARIO_SANDBOX !== "linux-bubblewrap") {
-    return createAdapters((strategyId) => createUnavailableScenarioAdapter({
-      strategyId,
+    return createUnavailableScenarioAdapter({
+      strategyId: "RS",
       reason: "No local simulation worker is configured for this host platform; Linux OS hardening remains optional.",
-    }))
+    })
   }
   let launcher
   try {
     launcher = createLinuxBubblewrapSandboxLauncher()
   } catch {
-    return createAdapters((strategyId) => createUnavailableScenarioAdapter({
-      strategyId,
-      reason: "The configured Linux Bubblewrap/prlimit sandbox failed verification; scenario execution remains blocked.",
-    }))
+    return createUnavailableScenarioAdapter({
+      strategyId: "RS",
+      reason: "The configured Linux Bubblewrap/prlimit sandbox failed verification; Recovery Seller scenario execution remains blocked.",
+    })
   }
   try {
-    return createAdapters((strategyId) => createProcessScenarioAdapter({
-      strategyId,
+    return createProcessScenarioAdapter({
+      strategyId: "RS",
       spawnSandboxedWorker: launcher,
-    }))
+    })
   } catch {
-    return createAdapters((strategyId) => createUnavailableScenarioAdapter({
-      strategyId,
-      reason: "Scenario execution requires a verified OS sandbox launcher.",
-    }))
+    return createUnavailableScenarioAdapter({
+      strategyId: "RS",
+      reason: "Recovery Seller scenario execution requires a verified OS sandbox launcher.",
+    })
   }
 }
 
@@ -258,10 +255,10 @@ export async function startTradingHistoryApi({
   const queries = createQueryFacade({ database })
   const runnerHost = createScenarioRunnerHost({
     eventBus,
-    adapters: createScenarioRunnerAdapters({
+    adapters: [createScenarioRunnerAdapter({
       env,
       platform,
-    }),
+    })],
     strategyRegistrations: createScenarioRunnerStrategyRegistrations(),
     sourceRevision: resolveScenarioRunnerSourceRevision({ env }),
   })
