@@ -434,10 +434,9 @@ The current inventory has 18 TEST-MAPPED and one PARTIAL scenario. `CON-FILTER-0
 - Zero-fill REJECTED SELLs follow the same fail-closed path without fabricating a fill. Fully FILLED profitable SELL remains the success path.
 - Runtime scenario coverage asserts durable account STOP and unresolved cycle. Canonical terminal accounting releases the terminal order reservation only after all fills are reconciled. This does not replace the independent scenario suite tracked by #1780.
 
-
 ### Conservative exchange-filter request policy — PR #2020
 
-- Bootstrap loads and validates exchange filters once per enabled symbol; the process-local snapshot is reused without TTL expiry or background polling.
+- Bootstrap fetches exchange metadata once for every configured symbol and validates order-readiness constraints for enabled markets; the process-local snapshot is reused without TTL expiry or background polling.
 - Recovery SELL evaluation and trailing-BUY replacement do not make pre-emptive filter requests.
 - Only `DEFINITE_EXCHANGE_FILTER_REJECTED` triggers one forced refresh for the rejected symbol. A successful refresh updates the cache for the next eligible evaluation; a failed or mismatched refresh pauses the affected market and prevents another submission.
 - Unknown/transport outcomes and post-only rejections do not trigger filter refresh. A rejected order is never blindly retried.
