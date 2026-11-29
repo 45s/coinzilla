@@ -93,4 +93,43 @@ describe("Dashboard architecture boundaries", () => {
     assert.doesNotMatch(overview, /function isRuntimeStatusPayload/, "Overview must not define a duplicate runtime payload validator.");
   });
 
+  it("keeps Market Screener policy and browser persistence outside its component", () => {
+    const model = readFileSync(resolve(featureRoot, "market-screener/model.ts"), "utf8");
+    const page = readFileSync(resolve(featureRoot, "market-screener/page.ts"), "utf8");
+
+    assert.match(model, /export function filterMarketRows/, "Market filtering must live in the framework-independent model.");
+    assert.match(model, /export function prepareMarketLabel/, "Market label validation must live in the framework-independent model.");
+    assert.match(model, /export function createScreenerPreset/, "Preset creation must live in the framework-independent model.");
+    assert.match(page, /filterMarketRows/, "The component must delegate filtering to the model.");
+    assert.match(page, /createBrowserScreenerPreferences/, "The component must delegate browser persistence to its adapter.");
+    assert.doesNotMatch(page, /localStorage|document\.cookie/, "The component must not implement browser persistence directly.");
+  });
+
+  it("keeps exchange and open-order projections outside their components", () => {
+    const exchanges = readFileSync(resolve(featureRoot, "exchanges/page.ts"), "utf8");
+    const exchangeModel = readFileSync(resolve(featureRoot, "exchanges/view-model.ts"), "utf8");
+    const openOrders = readFileSync(resolve(featureRoot, "open-orders/page.ts"), "utf8");
+    const openOrdersModel = readFileSync(resolve(featureRoot, "open-orders/view-model.ts"), "utf8");
+
+    assert.match(exchangeModel, /export function filterExchangeAccounts/, "Exchange filtering must live in its view model.");
+    assert.match(exchangeModel, /export function readExchangeBalances/, "Balance mapping must live in its view model.");
+    assert.match(exchanges, /filterExchangeAccounts/, "Exchanges must delegate account filtering.");
+    assert.match(exchanges, /readExchangeBalances/, "Exchanges must delegate balance mapping.");
+    assert.match(openOrdersModel, /export function buildOpenOrdersViewModel/, "Open-order grouping and filtering must live in its view model.");
+    assert.match(openOrders, /buildOpenOrdersViewModel/, "Open Orders must delegate grouping and filtering.");
+  });
+
+  it("keeps trading-history projections and scenario policies outside their components", () => {
+    const historyPage = readFileSync(resolve(featureRoot, "trading-history/page.ts"), "utf8");
+    const historyModel = readFileSync(resolve(featureRoot, "trading-history/view-model.ts"), "utf8");
+    const scenarioPage = readFileSync(resolve(featureRoot, "scenario-runner/page.ts"), "utf8");
+    const scenarioPolicy = readFileSync(resolve(featureRoot, "scenario-runner/core/run-policy.ts"), "utf8");
+
+    assert.match(historyModel, /export function createTradingHistoryFilters/, "History query mapping must live in a framework-independent view model.");
+    assert.match(historyModel, /export function formatTradingHistoryAmount/, "History amount projection must live outside Angular.");
+    assert.match(historyPage, /createTradingHistoryFilters/, "Trading History must delegate API filter mapping.");
+    assert.match(scenarioPolicy, /export function canReplayScenarioRun/, "Replay eligibility must live in Scenario Runner core.");
+    assert.match(scenarioPage, /canReplayScenarioRun/, "Scenario Runner must delegate replay eligibility.");
+  });
+
 });
