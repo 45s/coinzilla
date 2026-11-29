@@ -134,7 +134,7 @@ function getModuleLayer({ filePath, sourceFile }) {
   if (hasDecorator({ sourceFile, decoratorName: "Component" })) return "presentation";
   if (hasDecorator({ sourceFile, decoratorName: "Injectable" })) return "infrastructure";
   if (containsRuntimeEffect({ sourceFile })) return "infrastructure";
-  if (/(?:^|[\\/])contracts\\.tsx?$/i.test(filePath)) return "contracts";
+  if (/(?:^|[\\/])contracts\.tsx?$/i.test(filePath)) return "contracts";
   return "core";
 }
 
@@ -190,7 +190,7 @@ function findDependencyDirectionViolations({ sourceFiles }) {
 
     for (const specifier of specifiers) {
       if (["domain", "application", "core", "contracts"].includes(layer)
-        && /^(?:@angular\\/|rxjs(?:\\/|$))/.test(specifier)) {
+        && (specifier.startsWith("@angular/") || specifier === "rxjs" || specifier.startsWith("rxjs/"))) {
         violations.push(`${relativePath}: ${layer} imports framework package ${specifier}`);
         continue;
       }
@@ -202,8 +202,10 @@ function findDependencyDirectionViolations({ sourceFiles }) {
         ? ["application", "infrastructure", "presentation"]
         : layer === "application"
           ? ["infrastructure", "presentation"]
-          : layer === "core" || layer === "contracts"
-            ? ["infrastructure", "presentation"]
+          : layer === "core"
+            ? ["application", "infrastructure", "presentation"]
+            : layer === "contracts"
+              ? ["infrastructure", "presentation"]
             : layer === "infrastructure"
               ? ["presentation"]
               : [];
