@@ -268,8 +268,9 @@ flowchart TD
     AE -- Yes --> AG[Submit replacement to Binance]
     AG --> AH{Submission outcome?}
     AH -- Acknowledged --> AI[Register acknowledgement; continue trading]
-    AH -- Definite POST_ONLY would-take --> AJ[Remove PENDING; clear book; defer until fresh book]
-    AH -- Other rejection or unknown --> AK[Mark replacement UNKNOWN; pause; reconcile by clientOrderId before retry]
+    AH -- Definite exchange filter rejection --> AJ[Remove PENDING; refresh filters once; defer new decision]
+    AH -- Definite POST_ONLY would-take --> AK[Remove PENDING; clear book; defer until fresh book]
+    AH -- Other rejection or unknown --> AL[Mark replacement UNKNOWN; pause; reconcile by clientOrderId before retry]
 ```
 
 ### Exchange-filter refresh after a definite broker rejection
