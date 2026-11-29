@@ -70,7 +70,7 @@ describe('filterMarketRows', () => {
     expect(filterMarketRows({
       ...defaults,
       minPrice: '1',
-    }), 'A market with no price cannot satisfy an active price range.').toEqual([markets[0], markets[1]]);
+    }).map((market) => market.symbol), 'A market with no price cannot satisfy an active price range.').toEqual(['ETHUSDT', 'BTCUSDT']);
     expect(filterMarketRows({
       ...defaults,
       movementFilter: 'positive',
@@ -172,7 +172,7 @@ describe('market labels and screener presets', () => {
     });
     expect(updated, 'Saving an existing preset name must replace rather than duplicate it.').toHaveLength(2);
     expect(updated.find((item) => item.name === 'Momentum')?.searchQuery, 'Preset replacement must retain the newly saved filters.').toBe('ETH');
-    expect(applyScreenerPreset({ preset: updated[0]! }), 'Loading a preset must restore all of its filter values.').toEqual({
+    expect(applyScreenerPreset({ preset: updated.find((item) => item.name === 'Momentum')! }), 'Loading a preset must restore all of its filter values.').toEqual({
       searchQuery: 'ETH',
       favoritesOnly: true,
       movementFilter: 'positive',
