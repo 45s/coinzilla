@@ -10499,7 +10499,11 @@ test("does not refresh exchange filters for post-only rejection or an ambiguous 
   })
   await postOnlyHarness.engine.processMarketPrice({
     symbol: "DOGEUSDT",
-    priceEvent: { symbol: "DOGEUSDT", price: "100", timestamp: 1 },
+    priceEvent: {
+        symbol: "DOGEUSDT",
+        price: "100",
+        timestamp: 1,
+      },
   })
 
   const ambiguousError = new Error("broker acknowledgement timed out")
@@ -10517,7 +10521,11 @@ test("does not refresh exchange filters for post-only rejection or an ambiguous 
   })
   await ambiguousHarness.engine.processMarketPrice({
     symbol: "DOGEUSDT",
-    priceEvent: { symbol: "DOGEUSDT", price: "100", timestamp: 1 },
+    priceEvent: {
+        symbol: "DOGEUSDT",
+        price: "100",
+        timestamp: 1,
+      },
   })
 
   assert.equal(postOnlyFilterReads, 0, "A definite post-only rejection is unrelated to exchange-filter freshness and must not fetch filters.")
