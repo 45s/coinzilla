@@ -298,6 +298,17 @@ test("refreshes metadata when its capture timestamp is missing and fails closed 
   assert.equal(refreshed.ok, true, "Missing capture time must force a fresh exchange metadata read.")
   assert.equal(exchangeFilterReads, 1)
 
+  const futureCapture = await cache.ensureFreshMarketMetadata({
+    symbol,
+    pairConfig: {},
+    metadata: {
+      ...refreshed.data,
+      metadataCapturedAt: now + 1,
+    },
+  })
+  assert.equal(futureCapture.ok, false, "A future capture timestamp must not be accepted as fresh.")
+  assert.equal(futureCapture.errors[0].code, MARKET_METADATA_REFRESH_ERROR_CODES.CLOCK_MOVED_BACKWARDS)
+
   now = Number.NaN
   const unknownClock = await cache.ensureFreshMarketMetadata({
     symbol,
