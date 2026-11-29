@@ -108,8 +108,8 @@ function normalizeQuantityIncrementDust({ inventoryDisposition, quantity, reason
       inventoryDisposition.evaluatedQuantity === undefined ||
       compareDecimal({
         left: inventoryDisposition.evaluatedQuantity,
-        right: inventoryDisposition.quantityStepSize,
-      }) >= 0 ||
+        right: "0",
+      }) !== 0 ||
       compareDecimal({
         left: quantity,
         right: addDecimal({
