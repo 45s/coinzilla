@@ -97,10 +97,10 @@ function createRecoveryState() {
     commissions: [],
     commissionStatus: "COMPLETE",
   })
-  const portfolio = new Portfolio().applyFill({
+  const { portfolio } = new Portfolio().applyFill({
     fill,
     strategyId: StrategyId.COIN_GRABBER,
-  }).portfolio
+  })
   const recoveryLedger = RecoveryLedger.empty({ market }).applyFill({ fill }).ledger
   return Object.freeze({
     portfolio,
@@ -205,7 +205,7 @@ function validateInput({ input }) {
   if (!input || typeof input !== "object" || Array.isArray(input)) {
     throw new TypeError("Conservative scenario input must be a JSON object")
   }
-  const unknownKey = Object.keys(input)[0]
+  const [unknownKey] = Object.keys(input)
   if (unknownKey !== undefined) {
     throw new TypeError(`Unknown scenario input field: ${unknownKey}`)
   }
