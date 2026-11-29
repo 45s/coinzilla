@@ -228,7 +228,12 @@ describe("Dashboard realtime boundaries", () => {
     assert.match(jsonTreeComponent, /createBrowserActions/, "The Scenario Runner JSON tree must delegate clipboard writes.");
     assert.match(exchangesPage, /getBrowserStorage/, "Exchanges must obtain favorites storage through the platform adapter.");
     assert.match(marketScreenerPage, /createBrowserScreenerPreferences/, "Market Screener must delegate browser persistence to its adapter.");
-  });
+    assert.match(githubPrsPage, /createBrowserActions/, "GitHub PRs must delegate clipboard writes to browser actions.");
+    assert.match(githubPrsPage, /getBrowserStorage/, "GitHub PRs must obtain local storage through the platform adapter.");
+    assert.match(githubPrsPage, /createIntervalTimer/, "GitHub PRs must delegate relative-time timer lifecycle.");
+    assert.match(jsonTreeComponent, /createBrowserActions/, "The Scenario Runner JSON tree must delegate clipboard writes.");
+    assert.match(exchangesPage, /getBrowserStorage/, "Exchanges must obtain favorites storage through the platform adapter.");
+    assert.match(marketScreenerPage, /createBrowserScreenerPreferences/, "Market Screener must delegate browser persistence to its adapter.");
   });
 
 });
