@@ -61,7 +61,7 @@ Exact verification evidence for PR #2020 head `f23cb50250965c2e4dcc4a27075d66c71
 
 The cgroup cleanup lifecycle defect found during acceptance is fixed in [PR #1918](https://github.com/45s/coinzilla/pull/1918): setup failures enter cleanup, cleanup errors are surfaced, scenario success is withheld until cleanup is confirmed, and retained child/run state can retry cleanup during cancellation. Its exact verified head is `32fbdfb90bfde1bdcd265b047f55fa29a1ae5f7b`; all six required workflows passed on that SHA. PR #1918 remains open for review.
 
-The current [Runner roadmap](../../apps/dashboard/docs/features/gc-strategy-lab/RUNNER_ROADMAP.md) and [issue #1836](https://github.com/45s/coinzilla/issues/1836) own remaining acceptance:
+The current [Runner roadmap](../../apps/dashboard/docs/features/scenario-runner/RUNNER_ROADMAP.md) and [issue #1836](https://github.com/45s/coinzilla/issues/1836) own remaining acceptance:
 
 - local Windows functional acceptance must work by running Dashboard + Harvester together and executing scenarios through the local API with simulation-only adapters; no Linux server or purchased infrastructure is required. The manual Linux sandbox E2E is optional OS-hardening evidence, not a prerequisite for this workflow;
 - trusted build-artifact attestation must bind source/build/runtime and replay inputs before exact replay can be accepted; missing provenance must continue to block replay;
