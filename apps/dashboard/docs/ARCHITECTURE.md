@@ -100,7 +100,7 @@ The architecture guard enumerates production TypeScript under src/app (excluding
 - Trading History DTOs live in framework-independent contracts. Resource-specific query mapping, record-load coalescing, detail routing, request-error interpretation, realtime invalidation planning, and reconnect/debounce timing policies live in framework-independent modules; the Angular API adapter exposes Promise-based gateway methods.
 - Scenario Runner replay eligibility, raw evidence search, and transport-event parsing are pure core policies with direct unit tests. WebSocket reconnection and clipboard/download behavior are delegated to tested platform adapters.
 - GitHub PR dashboard refresh coordination (open/merged requests and partial merged-history failure) and GitHub API error/rate-limit mapping are framework-independent application use cases with fake-gateway tests; snapshot DTOs live in feature contracts.
-- GitHub PRs and the Scenario Runner JSON tree delegate clipboard effects to browser-actions; GitHub PR labels use the shared browser-storage adapter, and relative-time refresh uses the platform interval-timer adapter.
+- GitHub PR labels are managed by a browser-independent label store with structural persistence and ID-generation ports; browser storage and secure UUID generation are implemented by platform adapters. Label selectors and unavailable-commit counts are pure projections. GitHub PRs and the Scenario Runner JSON tree delegate clipboard effects to browser-actions, and relative-time refresh uses the platform interval-timer adapter.
 
 ## Migration rule
 
