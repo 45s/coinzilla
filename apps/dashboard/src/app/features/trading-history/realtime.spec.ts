@@ -17,9 +17,12 @@ describe('Trading History event parser', () => {
     }), 'A valid update without resource names must still trigger metadata refresh.').toEqual({ resources: [] });
   });
 
-  it('ignores unrelated or malformed transport messages', () => {
-    for (const serializedMessage of ['{"type":"other"}', 'not-json', 'null', '[]']) {
-      expect(parseTradingHistoryUpdatedEvent({ serializedMessage }), 'Unrelated and malformed events must be ignored.').toBeNull();
+  it('distinguishes unrelated events from malformed transport messages', () => {
+    expect(parseTradingHistoryUpdatedEvent({
+      serializedMessage: '{"type":"other"}',
+    }), 'A valid event for another feature must be ignored without closing the stream.').toEqual({ kind: 'ignored' });
+    for (const serializedMessage of ['not-json', 'null', '[]']) {
+      expect(parseTradingHistoryUpdatedEvent({ serializedMessage }), 'Malformed transport messages must be identified for connection recovery.').toEqual({ kind: 'invalid' });
     }
   });
 });
