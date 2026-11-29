@@ -68,7 +68,7 @@ function makeScenario({ id, name, input, expected, mustNot }) {
 
 export const recoverySellerProductionBuyFillScenarios = Object.freeze([
   makeScenario({
-    id: "RS-002-021",
+    id: "RS-002-022",
     name: "production composition durably records an owned BUY Fill before committing exact net inventory",
     input: {
       market: "LINEAUSDT",
@@ -107,7 +107,7 @@ export const recoverySellerProductionBuyFillScenarios = Object.freeze([
     ],
   }),
   makeScenario({
-    id: "RS-002-022",
+    id: "RS-002-023",
     name: "a failed durable BUY Fill append leaves the RS Portfolio unchanged",
     input: {
       market: "LINEAUSDT",
