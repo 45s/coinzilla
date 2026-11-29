@@ -6,7 +6,7 @@ import { getBrowserStorage } from '../../platform/browser-storage';
 import { createIntervalTimer, type IntervalTimer } from '../../platform/interval-timer';
 
 import { describeGitHubPullRequestError } from './application/describe-error';
-import { refreshGitHubPullRequestsDashboard } from './application/refresh-dashboard';
+import { createGitHubPullRequestsDashboardRefresher } from './application/refresh-dashboard';
 import { GitHubPullRequestsApi } from './api';
 import { formatRelativeCommitTime, type GitHubPullRequest } from './model';
 import {
@@ -38,8 +38,8 @@ import {
 })
 export class GitHubPullRequestsComponent implements OnInit, OnDestroy {
   private readonly api = inject(GitHubPullRequestsApi);
+  private readonly dashboardRefresher = createGitHubPullRequestsDashboardRefresher({ gateway: this.api });
   private readonly browserActions = createBrowserActions(inject(DOCUMENT));
-  private refreshInFlight = false;
   private readonly storage = getBrowserStorage() ?? null;
   private readonly initialLabelState = loadLabelStore(this.storage);
 
@@ -79,13 +79,11 @@ export class GitHubPullRequestsComponent implements OnInit, OnDestroy {
   }
 
   async refresh(): Promise<void> {
-    if (this.refreshInFlight) return;
-    this.refreshInFlight = true;
     this.refreshing.set(true);
     this.loading.set(!this.hasSnapshot());
     this.errorMessage.set(null);
     try {
-      const result = await refreshGitHubPullRequestsDashboard({ gateway: this.api });
+      const result = await this.dashboardRefresher.refresh();
       const snapshot = result.openSnapshot;
       if (result.mergedPullRequests !== null) {
         this.mergedPullRequests.set(result.mergedPullRequests);
@@ -112,7 +110,6 @@ export class GitHubPullRequestsComponent implements OnInit, OnDestroy {
     } finally {
       this.loading.set(false);
       this.refreshing.set(false);
-      this.refreshInFlight = false;
     }
   }
 
