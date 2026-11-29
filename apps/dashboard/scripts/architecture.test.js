@@ -6,7 +6,8 @@ import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
-const featureRoot = resolve(scriptDirectory, "../src/app/features");
+const appRoot = resolve(scriptDirectory, "../src/app");
+const featureRoot = resolve(appRoot, "features");
 
 function collectTypeScriptFiles({ directory }) {
   const entries = readdirSync(directory, { withFileTypes: true });
