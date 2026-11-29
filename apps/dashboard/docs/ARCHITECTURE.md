@@ -1,7 +1,7 @@
 # Dashboard architecture
 
-**Owner:** Dashboard application  
-**Status:** Architecture contract for current and future Dashboard features  
+**Owner:** Dashboard application
+**Status:** Architecture contract for current and future Dashboard features
 **Scope:** apps/dashboard/ only
 
 ## Goal
@@ -39,6 +39,7 @@ The diagram describes dependency direction, not a requirement to create every la
 ### Domain and core
 
 Own framework-independent concepts and deterministic rules, including:
+
 - Domain-specific value semantics and invariants owned by the Dashboard feature.
 - Pure parsing, validation, normalization, filtering, calculations, graph transformations, and state-transition rules.
 - Framework-independent data contracts where they are part of the feature's business/application boundary.
@@ -48,6 +49,7 @@ Core modules must not import Angular, RxJS, DOM types, browser globals, or concr
 ### Application
 
 Own use cases and orchestration that express what the Dashboard feature does:
+
 - Validate and prepare a user-requested action before it reaches a transport adapter.
 - Coordinate work through injected ports rather than importing HTTP clients or browser services.
 - Define observable outcomes and failure contracts independently of Angular.
@@ -57,6 +59,7 @@ Application modules must be directly testable with plain TypeScript inputs and f
 ### Infrastructure
 
 Own external and environment-specific mechanisms:
+
 - Harvester HTTP and WebSocket clients.
 - Public GitHub REST reads.
 - Browser local storage, cookies, clipboard and file-download behavior.
@@ -67,6 +70,7 @@ Infrastructure adapters implement framework-independent ports or expose narrow c
 ### Angular presentation and composition
 
 Components, templates, directives and Angular-specific services are outer adapters:
+
 - Render state and presentation models.
 - Capture user interaction and translate it into application commands.
 - Subscribe to presentation state and display loading, error and success feedback.
@@ -82,23 +86,24 @@ Components must not contain business validation, calculations, filtering policie
 - Use Angular component tests for rendering, input wiring, and presentation behavior—not as the only proof of business rules.
 - Run pnpm --filter @coinzilla/dashboard test:architecture to enforce the framework-independent import/runtime boundary. The normal Dashboard test and coverage commands include this guard.
 
-The architecture guard scans feature files in domain/, application/, and core/ folders, standalone *model.ts / *view-model.ts modules, and feature contracts.ts modules. It rejects Angular/RxJS imports, browser/runtime APIs, and inward imports from infrastructure, adapters, API/transport, or presentation modules. It also asserts that Bots and Operator use one canonical command-preparation use case and that Overview consumes the shared runtime-status validator rather than defining a duplicate. It is a guardrail, not a substitute for reviewing dependency direction and component responsibilities.
+The architecture guard scans feature files in domain/, application/, and core/ folders, standalone *model.ts / *view-model.ts modules, feature contracts.ts modules, and realtime.ts protocol/state modules. It rejects Angular/RxJS imports, browser/runtime APIs, and inward imports from infrastructure, adapters, API/transport, or presentation modules. It also asserts that feature pages delegate business policies and browser/socket/timer/storage effects to shared modules and platform adapters. It is a guardrail, not a substitute for reviewing dependency direction and component responsibilities.
 
 ## Current extracted framework-independent behavior
 
 - Scenario Runner already has a plain TypeScript application use case and core modules for input validation, run contracts, trace/presentation projection, and debug-package creation.
 - Operator command selection/validation is shared by Bots and Operator through features/operator/application/prepare-operator-command.ts.
 - Overview and the Bots realtime parser/state transition reuse the Bots view-model's complete runtime-status payload validator; invalid timestamps/counts are rejected before a snapshot can become fresh.
-- Bots and Overview share a pure realtime state reducer for revision ordering, complete-snapshot application, and unavailable/stale transitions. Their Angular components still own WebSocket connection/reconnect lifecycle; that infrastructure extraction remains open in issue #2022.
+- Bots and Overview share a pure realtime state reducer for revision ordering, complete-snapshot application, and unavailable/stale transitions. Their Angular components delegate WebSocket connection/reconnect lifecycle to the tested platform adapter.
 - Market Screener filtering, label assignment/removal, and preset creation/replacement are implemented in the pure features/market-screener/model.ts module and have direct unit tests.
 - Market Screener local preferences, presets, and favorites are handled by a browser-only storage adapter rather than the component.
-- Exchanges account filtering, balance/order mapping, and Open Orders grouping/filtering are pure feature view models with direct unit tests; exchange account DTO contracts are separate from the Angular WebSocket adapter.
-- Trading History DTOs live in framework-independent contracts, while resource-specific filter mapping, event parsing, and record/detail projections live in pure modules.
-- Scenario Runner replay eligibility, raw evidence search, and transport-event parsing are pure core policies with direct unit tests. The page still owns WebSocket/reconnect lifecycle and direct clipboard/download effects; these remain outstanding infrastructure extraction in issue #2022.
+- Exchanges account filtering, balance/order mapping, and Open Orders grouping/filtering are pure feature view models with direct unit tests; exchange account DTO contracts are separate from the Angular WebSocket adapter, and browser storage is isolated in a platform adapter.
+- Trading History DTOs live in framework-independent contracts, while resource-specific filter mapping, event parsing, and record/detail projections live in pure modules. WebSocket reconnection and metadata refresh debouncing are platform adapters.
+- Scenario Runner replay eligibility, raw evidence search, and transport-event parsing are pure core policies with direct unit tests. WebSocket reconnection and clipboard/download behavior are delegated to tested platform adapters.
 
 ## Migration rule
 
 When a task changes a feature:
+
 1. Identify any rule, transformation, validation, calculation, or orchestration currently embedded in an Angular component or framework-bound service.
 2. Move it to the owning feature's domain/core/application module when it is feature behavior, or to an infrastructure adapter when it is an environment mechanism.
 3. Write or update a framework-independent test before changing behavior.
