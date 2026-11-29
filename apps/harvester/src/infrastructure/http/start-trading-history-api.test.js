@@ -335,12 +335,13 @@ async function executeScenarioThroughApi({ apiBase, scenario, strategyId = "RS" 
     body: JSON.stringify({
       strategyId,
       scenarioId: scenario.id,
-      input: scenario.defaultInput,
+      input: scenario.defaultInput ?? {},
     }),
   })
+  const responseBody = await response.text()
   assert.equal(response.status, 202,
-    `The local HTTP API must accept scenario ${scenario.id}.`)
-  const envelope = await response.json()
+    `The local HTTP API must accept scenario ${scenario.id}. Response: ${responseBody}`)
+  const envelope = JSON.parse(responseBody)
   return waitForScenarioRun({
     apiBase,
     runId: envelope.data.runId,
