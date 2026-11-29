@@ -48,6 +48,30 @@ function findBoundaryViolations({ filePath, source }) {
   return violations;
 }
 
+function isCoreFile(filePath) {
+  return isCoreModule({ filePath });
+}
+
+function isContractFile(filePath) {
+  return /(?:^|[\\/])contracts\\.tsx?$/i.test(filePath);
+}
+
+function findViolationsForFile(filePath) {
+  return findBoundaryViolations({
+    filePath,
+    source: readFileSync(filePath, "utf8"),
+  });
+}
+
+function isOperatorCommandUseCase(filePath) {
+  return relative(featureRoot, filePath).split(sep).join("/")
+    .endsWith("operator/application/prepare-operator-command.ts");
+}
+
+function normalizeFeaturePath(filePath) {
+  return relative(featureRoot, filePath).split(sep).join("/");
+}
+
 describe("Dashboard architecture boundaries", () => {
   it("keeps domain, application and core modules independent from Angular and infrastructure", () => {
     const sourceFiles = collectTypeScriptFiles({ directory: featureRoot });
@@ -60,7 +84,7 @@ describe("Dashboard architecture boundaries", () => {
 
     assert.ok(coreFiles.length > 0, "The architecture check must discover Dashboard core modules.");
     assert.ok(contractFiles.length > 0, "The architecture check must discover framework-independent contracts.");
-    assert.ok(contractFiles.every((filePath) => coreFiles.includes(filePath)), "Contract modules must be included in the boundary scan.");
+    assert.deepEqual(missingContracts, [], "Contract modules must be included in the boundary scan.");
     assert.deepEqual(
       violations,
       [],
@@ -72,12 +96,10 @@ describe("Dashboard architecture boundaries", () => {
 describe("Dashboard feature delegation", () => {
   it("keeps operator command eligibility in one shared application use case", () => {
     const sourceFiles = collectTypeScriptFiles({ directory: featureRoot });
-    const commandUseCases = sourceFiles
-      .filter((filePath) => relative(featureRoot, filePath).split(sep).join("/")
-        .endsWith("operator/application/prepare-operator-command.ts"));
+    const commandUseCases = sourceFiles.filter(isOperatorCommandUseCase);
 
     assert.deepEqual(
-      commandUseCases.map((filePath) => relative(featureRoot, filePath).split(sep).join("/")),
+      commandUseCases.map(normalizeFeaturePath),
       ["operator/application/prepare-operator-command.ts"],
       "Bots and Operator must share one canonical command-preparation use case.",
     );
