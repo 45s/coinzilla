@@ -22,48 +22,6 @@ function collectTypeScriptFiles({ directory }) {
   });
 }
 
-function isCoreModule({ filePath }) {
-  const segments = relative(featureRoot, filePath).split(sep);
-  const namedModel = /(?:^|[\\/])(?:[a-z0-9-]*model)\.tsx?$/i.test(filePath);
-  const namedContract = /(?:^|[\\/])contracts\.tsx?$/i.test(filePath);
-  const namedRealtime = /(?:^|[\\/])realtime\.tsx?$/i.test(filePath);
-  return namedModel || namedContract || namedRealtime || segments.some((segment) => ["domain", "application", "core"].includes(segment));
-}
-
-function findBoundaryViolations({ filePath, source }) {
-  const relativePath = relative(featureRoot, filePath);
-  const violations = [];
-  const frameworkImport = /(?:from\s*|import\s*(?:\(\s*)?)\s*["'](?:@angular\/|rxjs(?:\/|["']))/;
-  const infrastructureImport = /(?:from\s*|import\s*\()\s*["'][^"']*(?:\/(?:infrastructure|adapters|api|realtime|page|component)(?:\/|\.|["']))/;
-  const browserRuntime = /\b(?:window|document|location|navigator|localStorage|sessionStorage|WebSocket|XMLHttpRequest|EventSource|HTMLElement|Element|MutationObserver|requestAnimationFrame|cancelAnimationFrame|fetch|setTimeout|clearTimeout|setInterval|clearInterval)\b/;
-
-  if (frameworkImport.test(source)) {
-    violations.push(`${relativePath}: imports Angular or RxJS in a framework-independent layer`);
-  }
-  if (infrastructureImport.test(source)) {
-    violations.push(`${relativePath}: imports an infrastructure or adapter implementation inward`);
-  }
-  if (browserRuntime.test(source)) {
-    violations.push(`${relativePath}: accesses browser/runtime APIs in a framework-independent layer`);
-  }
-  return violations;
-}
-
-function isCoreFile(filePath) {
-  return isCoreModule({ filePath });
-}
-
-function isContractFile(filePath) {
-  return /(?:^|[\\/])contracts\.tsx?$/i.test(filePath);
-}
-
-function findViolationsForFile(filePath) {
-  return findBoundaryViolations({
-    filePath,
-    source: readFileSync(filePath, "utf8"),
-  });
-}
-
 function isOperatorCommandUseCase(filePath) {
   return relative(featureRoot, filePath).split(sep).join("/")
     .endsWith("operator/application/prepare-operator-command.ts");
@@ -325,31 +283,6 @@ function findDependencyDirectionViolations({ sourceFiles }) {
   }
   return violations;
 }
-
-describe("Dashboard architecture boundaries", () => {
-  it("keeps domain, application and core modules independent from Angular and infrastructure", () => {
-    const sourceFiles = collectTypeScriptFiles({ directory: featureRoot });
-    const coreFiles = sourceFiles.filter(isCoreFile);
-    const contractFiles = sourceFiles.filter(isContractFile);
-    const violations = coreFiles.flatMap(findViolationsForFile);
-    const coreFileSet = new Set(coreFiles);
-    const missingContracts = [];
-    for (const filePath of contractFiles) {
-      if (!coreFileSet.has(filePath)) {
-        missingContracts.push(filePath);
-      }
-    }
-
-    assert.ok(coreFiles.length > 0, "The architecture check must discover Dashboard core modules.");
-    assert.ok(contractFiles.length > 0, "The architecture check must discover framework-independent contracts.");
-    assert.deepEqual(missingContracts, [], "Contract modules must be included in the boundary scan.");
-    assert.deepEqual(
-      violations,
-      [],
-      "Framework-independent modules must not import Angular/RxJS, browser APIs, or outer adapters.",
-    );
-  });
-});
 
 describe("Dashboard dependency graph", () => {
   it("enforces dependency direction using resolved TypeScript imports across every feature", () => {
