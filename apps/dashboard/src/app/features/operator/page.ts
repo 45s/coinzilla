@@ -2,7 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 
 import { OperatorApi, type OperatorCommand } from './api';
 import { describeOperatorRequestError } from './application/describe-error';
-import { createOperatorCommandRequest, prepareOperatorCommand } from './application/prepare-operator-command';
+import { prepareOperatorCommand } from './application/prepare-operator-command';
+import { submitOperatorCommand } from './application/submit-operator-command';
 import { readOperatorMarkets } from './view-model';
 
 type OperatorCommandName = OperatorCommand['command'];
@@ -97,13 +98,17 @@ export class OperatorComponent {
     this.commandRunning.set(true);
     this.errorMessage.set(null);
     this.successMessage.set(null);
-    const request = createOperatorCommandRequest({
-      command: pending.command,
-      symbol: pending.symbol,
-      requestId: `dashboard-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
-    });
     try {
-      await this.api.executeCommand(request);
+      const result = await submitOperatorCommand({
+        gateway: this.api,
+        command: pending.command,
+        selectedSymbol: pending.symbol,
+        markets: this.marketRows(),
+      });
+      if (!result.ok) {
+        this.errorMessage.set(result.message);
+        return;
+      }
       this.pendingCommand.set(null);
       this.successMessage.set(`${pending.label} completed. Harvester accepted the command.`);
       await this.refresh();
