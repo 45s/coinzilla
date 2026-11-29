@@ -62,10 +62,11 @@ describe('Dashboard navigation policies', () => {
     const ordersTab = getDashboardSectionNavigationItems('brokers')
       .find((item) => item.label === 'Orders');
     expect(ordersTab).toBeDefined();
+    if (!ordersTab) throw new Error('Expected the Brokers Orders tab to exist.');
     expect(isDashboardPrimaryTabActive({
       section: 'brokers',
       page: 'open-orders',
-      item: ordersTab!,
+      item: ordersTab,
     })).toBe(true);
   });
 });
