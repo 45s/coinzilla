@@ -262,6 +262,7 @@ PR #2020 removes only that active-SELL short circuit. The active-Position guard 
 This does not force a refresh on every terminal SELL, add background polling, change filter values, cancel/replace the acknowledged SELL, or alter Conservative strategy policy, minimum-profit calculations, fill accounting, or recovery completion rules.
 
 **Test-first and exact-head evidence:**
+
 - Test-only head `0ccab27942432cb9c7b06c3057b57bed4f6adc80` produced the expected RED result in Harvester Targeted Tests and Harvester coverage: the active-SELL expiry assertion expected 2 filter reads but observed 1.
 - The success regression proves one refresh after the 30-second boundary and reuse within the refreshed window. Every assertion includes an invariant-specific failure message.
 - The failure regression proves an expired-filter refresh is attempted despite the active SELL, the original exchange error is preserved as the typed error cause, the market is paused, and the existing SELL is not replaced or duplicated.
