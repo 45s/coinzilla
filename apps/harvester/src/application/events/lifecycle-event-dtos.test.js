@@ -1201,13 +1201,26 @@ test("maps a positive fee-adjusted candidate below one step as quantity-incremen
   )
 })
 
-test("rejects malformed recovery dust evidence at the lifecycle DTO boundary", () => {
-  const invalidCases = [
+function createInvalidRecoveryDustBoundaryCases() {
+  return [
     {
       dust: { quantity: "0" },
       freeQuantity: "1",
       message: "A dust disposition must never claim zero or negative retained inventory.",
     },
+    {
+      dust: { evaluatedPrice: "0" },
+      message: "An optional decision-time evaluated price must remain strictly positive.",
+    },
+    {
+      dust: { evaluatedNotional: "-0.1" },
+      message: "An optional decision-time evaluated notional must not be negative.",
+    },
+  ]
+}
+
+function createInvalidRecoveryDustReasonCases() {
+  return [
     {
       dust: {
         reason: "MIN_QUANTITY",
@@ -1238,18 +1251,6 @@ test("rejects malformed recovery dust evidence at the lifecycle DTO boundary", (
     },
     {
       dust: {
-        reason: "QUANTITY_INCREMENT",
-        quantityStepSize: "0.1",
-        evaluatedQuantity: "0.1",
-      },
-      message: "QUANTITY_INCREMENT evidence must remain strictly below the exchange quantity step.",
-    },
-    {
-      dust: { evaluatedPrice: "0" },
-      message: "An optional decision-time evaluated price must remain strictly positive.",
-    },
-    {
-      dust: {
         reason: "MIN_NOTIONAL",
         minimumQuantity: "0.01",
         minimumNotional: "5",
@@ -1259,11 +1260,21 @@ test("rejects malformed recovery dust evidence at the lifecycle DTO boundary", (
       message: "MIN_NOTIONAL evidence must record a positive evaluated notional when its evaluated quantity meets the positive minimum quantity.",
     },
     {
-      dust: { evaluatedNotional: "-0.1" },
-      message: "An optional decision-time evaluated notional must not be negative.",
+      dust: {
+        reason: "QUANTITY_INCREMENT",
+        quantityStepSize: "0.1",
+        evaluatedQuantity: "0.1",
+      },
+      message: "QUANTITY_INCREMENT evidence must remain strictly below the exchange quantity step.",
     },
   ]
+}
 
+test("rejects malformed recovery dust evidence at the lifecycle DTO boundary", () => {
+  const invalidCases = [
+    ...createInvalidRecoveryDustBoundaryCases(),
+    ...createInvalidRecoveryDustReasonCases(),
+  ]
   for (const invalidCase of invalidCases) {
     assert.equal(
       mapRecoveryDustDtoForTest(invalidCase).ok,
