@@ -154,6 +154,7 @@ The catalog is a navigation and traceability layer. Domain specifications, accep
 **Expected output:**
 
 - Normal recovery evaluations and trailing-BUY replacements make zero additional filter requests, regardless of elapsed time.
+- An already acknowledged recovery SELL remains OPEN with the exact `clientOrderId` and `brokerOrderId`; filter age alone never cancels or replaces it.
 - A definite filter rejection removes only the definitely rejected PENDING order and triggers exactly one forced filter request for its symbol.
 - A successful refresh validates market identity, replaces that symbol's cached snapshot, and makes the new rules available to the next eligible strategy evaluation.
 - The rejected order is never blindly resubmitted with the same clientOrderId; any later order is a new strategy decision using refreshed rules.
