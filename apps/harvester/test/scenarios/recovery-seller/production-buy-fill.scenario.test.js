@@ -212,7 +212,7 @@ async function createProductionBuyFill({ persistenceFailure = false } = {}) {
   }
 }
 
-async function runProductionBuyFill({ input }) {
+async function runProductionBuyFill() {
   const fixture = await createProductionBuyFill()
   try {
     const result = await fixture.context.recoverySellerWorkflow.applyBuyFill({
