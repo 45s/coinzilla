@@ -33,8 +33,8 @@ test("publishes every existing Conservative domain scenario under the CG-conserv
     "The public Conservative scenario strategy ID must be CG-conservative, reserving GC for the future aggressive strategy.")
   assert.equal(registration.strategyName, "Conservative",
     "The Dashboard catalogue must display the Conservative strategy name.")
-  assert.equal(registration.scenarios.length, 21,
-    "All twenty-one currently registered Conservative domain scenarios must be exposed for inspection.")
+  assert.equal(registration.scenarios.length, 22,
+    "All twenty-two currently registered Conservative domain scenarios must be exposed for inspection.")
   assert.deepEqual(
     registration.scenarios.map((scenario) => scenario.id).sort(),
     conservativeScenarioRegistry.map((scenario) => scenario.id).sort(),
