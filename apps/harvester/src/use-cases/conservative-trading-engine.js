@@ -2530,6 +2530,7 @@ function bindSharedAccountOrderRegistry({ state, sharedAccountState } = {}) {
 function createConservativeMarketMetadataCache({ dependencies, getMarketMetadata } = {}) {
   return createMarketMetadataCache({
     getMarketMetadata,
+    now: dependencies.now,
     getSymbolFilters: ({ symbol }) => dependencies.broker.getSymbolFilters({ symbol }),
     validateMarketMetadata: validateMarketTradingReadiness,
   })
@@ -2878,6 +2879,7 @@ function createLatestTransitionEvaluatorDependencies({ context, dependencies, au
     isMarketPriceFresh: dependencies.isMarketPriceFresh,
     isMarketBookFresh: dependencies.isMarketBookFresh,
     getCurrentMarketMetadata: context.getCurrentMarketMetadata,
+    ensureFreshMarketMetadata: context.ensureFreshMarketMetadata,
     getVolatilityData: dependencies.getVolatilityData,
     isVolatilityProtectionEnabledForSymbol: context.isVolatilityProtectionEnabledForSymbol,
     nextEvaluationId: context.nextEvaluationId,
