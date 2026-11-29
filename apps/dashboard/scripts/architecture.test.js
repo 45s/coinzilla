@@ -23,7 +23,7 @@ function collectTypeScriptFiles({ directory }) {
 
 function isCoreModule({ filePath }) {
   const segments = relative(featureRoot, filePath).split(sep);
-  return segments.some((segment) => ["domain", "application", "core"].includes(segment));
+  return segments.some((segment) => ["domain", "application", "core", "model"].includes(segment));
 }
 
 function findBoundaryViolations({ filePath, source }) {
