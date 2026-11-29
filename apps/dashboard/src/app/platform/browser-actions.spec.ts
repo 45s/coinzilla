@@ -19,7 +19,7 @@ function createDocument(clipboard?: Clipboard) {
     defaultView: view,
     createElement: vi.fn(() => anchor),
   } as unknown as Document;
-  return { document, anchor, createObjectURL, revokeObjectURL, clipboard };
+  return { document, anchor, createObjectURL, revokeObjectURL, clipboard, getCreatedBlob: () => createdBlob };
 }
 
 describe('browser actions infrastructure adapter', () => {
@@ -33,7 +33,7 @@ describe('browser actions infrastructure adapter', () => {
   });
 
   it('downloads text through a temporary object URL and revokes it', async () => {
-    const { document, anchor, createObjectURL, revokeObjectURL } = createDocument();
+    const { document, anchor, createObjectURL, revokeObjectURL, getCreatedBlob } = createDocument();
     const actions = createBrowserActions(document);
 
     actions.downloadText('scenario-run.json', '{"runId":"run-1"}', 'application/json');
@@ -42,7 +42,7 @@ describe('browser actions infrastructure adapter', () => {
     expect(anchor.download, 'The download anchor must preserve the requested file name.').toBe('scenario-run.json');
     expect(anchor.click, 'The download adapter must activate the anchor.').toHaveBeenCalledTimes(1);
     expect(revokeObjectURL, 'The temporary object URL must be revoked after the download click.').toHaveBeenCalledWith('blob:scenario-run');
-    const blob = createObjectURL.mock.calls[0]?.[0] as Blob;
+    const blob = getCreatedBlob();
     expect(blob.type, 'The download adapter must preserve the requested MIME type.').toBe('application/json');
     await expect(blob.text(), 'The download blob must contain the exact supplied text.').resolves.toBe('{"runId":"run-1"}');
   });
