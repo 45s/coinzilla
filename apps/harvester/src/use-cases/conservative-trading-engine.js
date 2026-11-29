@@ -21,7 +21,6 @@ import { createShutdownRecoveryWorkflow } from "./create-shutdown-recovery-workf
 import { createConservativeShutdownSafety } from "./create-conservative-shutdown-safety.js"
 import { createLatestTransitionEvaluator } from "./create-latest-transition-evaluator.js"
 import { createMarketMetadataCache } from "./create-market-metadata-cache.js"
-import { MarketMetadataRefreshError } from "./market-metadata-refresh-error.js"
 import { createFreshMarketPriceWaiter, createMarketPriceTransitionHandler } from "./create-market-price-transition-handler.js"
 import { validateConservativeTradingEngineOptions } from "./validate-conservative-trading-engine-options.js"
 import { failureResult, recoveryFailureError, withFailure } from "./recovery-failure.js"
@@ -1745,6 +1744,7 @@ function classifySubmissionFailure({ order, error }) {
     error?.outcomeUnknown !== true
   return {
     definitePostOnlyRejection,
+    definiteFilterRejection,
     definiteRejection: definitePostOnlyRejection || definiteFilterRejection,
   }
 }
@@ -1814,7 +1814,15 @@ async function handleUnknownSubmissionFailure({
   })
 }
 
-function createSubmissionFailureCallbacks({ state, pause, eventPublisher, logger } = {}) {
+function createSubmissionFailureCallbacks({
+  state,
+  pause,
+  eventPublisher,
+  logger,
+  pairs,
+  getCurrentMarketMetadata,
+  refreshMarketMetadata,
+} = {}) {
   return {
     onSubmissionFailure: async ({ order, error, errors, outcome }) => {
       const submissionError = error ?? errors?.[0]
@@ -1837,6 +1845,22 @@ function createSubmissionFailureCallbacks({ state, pause, eventPublisher, logger
           logger,
           definitePostOnlyRejection: classification.definitePostOnlyRejection,
         })
+        if (classification.definiteFilterRejection) {
+          const symbol = order.market.symbol
+          const refreshed = await refreshMarketMetadata({
+            symbol,
+            pairConfig: pairs[symbol],
+            metadata: getCurrentMarketMetadata({ symbol }),
+            force: true,
+          })
+          if (!refreshed.ok) {
+            await pause({
+              symbol,
+              reason: "EXCHANGE_FILTER_REFRESH_AFTER_REJECTION_FAILED",
+              error: refreshed.errors?.[0],
+            })
+          }
+        }
         return
       }
       await handleUnknownSubmissionFailure({
@@ -2492,7 +2516,6 @@ function createConservativeMarketMetadataCache({ dependencies, getMarketMetadata
     getMarketMetadata,
     getSymbolFilters: ({ symbol }) => dependencies.broker.getSymbolFilters({ symbol }),
     validateMarketMetadata: validateMarketTradingReadiness,
-    now: dependencies.now,
   })
 }
 
@@ -2740,6 +2763,9 @@ function createConservativeEngineSubmissionContext({ context } = {}) {
       pause: context.pause,
       eventPublisher: dependencies.eventPublisher,
       logger: dependencies.logger,
+      pairs: context.pairs,
+      getCurrentMarketMetadata: context.getCurrentMarketMetadata,
+      refreshMarketMetadata: context.refreshMarketMetadata,
     }),
   })
 }
@@ -2831,7 +2857,6 @@ function createLatestTransitionEvaluatorDependencies({ context, dependencies, au
     getCurrentMarketMetadata: context.getCurrentMarketMetadata,
     getVolatilityData: dependencies.getVolatilityData,
     isVolatilityProtectionEnabledForSymbol: context.isVolatilityProtectionEnabledForSymbol,
-    refreshRecoverySellMarketMetadata: createRecoverySellMetadataRefreshOperation({ context }),
     nextEvaluationId: context.nextEvaluationId,
     getPortfolio: dependencies.getPortfolio,
     getRecoveryLedger: dependencies.getRecoveryLedger,
@@ -4453,75 +4478,6 @@ function evaluateTrailingBuyTrigger({ context, symbol, marketPrice, pairConfig, 
     trigger,
   })
   return trigger
-}
-
-function hasActiveRecoveryPosition({ portfolio, marketId } = {}) {
-  const position = portfolio.getPosition({
-    marketId,
-    strategyId: StrategyId.COIN_GRABBER,
-  })
-  return position && compareDecimal({
-    left: position.baseQuantity.amount,
-    right: "0",
-  }) > 0
-}
-
-async function refreshRecoverySellMarketMetadataForEvaluation({ context, symbol } = {}) {
-  const metadata = context.getCurrentMarketMetadata({ symbol })
-  const marketId = metadata.market.id
-  const portfolio = context.dependencies.getPortfolio()
-  const hasActivePosition = hasActiveRecoveryPosition({
-    portfolio,
-    marketId,
-  })
-  // An active SELL does not make its exchange filters fresh. Always consult
-  // the metadata cache for an active recovery Position; it refreshes only after
-  // the 30-second freshness window expires.
-  if (!hasActivePosition) {
-    return toResult({ data: metadata })
-  }
-  const result = await context.refreshMarketMetadata({
-    symbol,
-    pairConfig: context.pairs[symbol],
-    metadata,
-  })
-  if (!result.ok) {
-    await context.pause({
-      symbol,
-      reason: "RECOVERY_SELL_FILTERS_UNAVAILABLE",
-      error: result.errors?.[0],
-    })
-  }
-  return result
-}
-
-function createRecoverySellMetadataRefreshOperation({ context } = {}) {
-  return (options = {}) => refreshRecoverySellMarketMetadataForEvaluation({
-    context,
-    ...options,
-  })
-}
-
-async function refreshTrailingBuyMarketMetadata({ context, symbol, pairConfig, metadata }) {
-  const result = await context.refreshMarketMetadata({
-    symbol,
-    pairConfig,
-    metadata,
-    force: true,
-  })
-  if (!result.ok) {
-    const refreshError = result.errors?.[0]
-    const error = refreshError instanceof MarketMetadataRefreshError && refreshError.cause !== undefined
-      ? refreshError.cause
-      : refreshError
-    await context.pause({
-      symbol,
-      reason: "TRAILING_BUY_REPLACEMENT_RULES_UNAVAILABLE",
-      error,
-    })
-    return toResult({ error })
-  }
-  return result
 }
 
 async function preflightTrailingBuyReplacement({ context, symbol, activeBuy, marketPrice }) {
