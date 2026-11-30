@@ -97,9 +97,9 @@ export const recoverySellerSimpleCycleScenario = defineScenario({
     description: "the real runtime BUY policy, SELL policy, durable submitter, mixed SELL accounting and next-cycle BUY compose into one offline simple cycle",
     status: "BLOCKED",
     test: {
-    file: testFile,
-    title: testTitle,
-  },
+      file: testFile,
+      title: testTitle,
+    },
     evidence: null,
   }],
   implementation: [
@@ -110,7 +110,10 @@ export const recoverySellerSimpleCycleScenario = defineScenario({
     "apps/harvester/src/use-cases/create-recovery-seller-order-submitter.js",
     "apps/harvester/src/use-cases/create-recovery-seller-accounting-workflow.js",
   ],
-  test: {\n    file: testFile,\n    title: testTitle,\n  },
+  test: {
+    file: testFile,
+    title: testTitle,
+  },
   status: "BLOCKED",
   evidence: null,
   executable: false,
