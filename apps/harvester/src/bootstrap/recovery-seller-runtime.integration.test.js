@@ -564,10 +564,10 @@ async function reconcileRecoverySellFill({
   const terminalRegistry = fixture.sharedState.orderRegistry.applyUpdate({
     order: terminalOrder,
   })
-  assert.equal(terminalRegistry.ok, true, terminalRegistry.errors?.[0]?.message)
+  assert.equal(terminalRegistry.applied, true)
   const allocation = createMixedSellFillAllocation({
     fill,
-    orderRegistry: terminalRegistry.data.registry,
+    orderRegistry: terminalRegistry.registry,
     recoveryQuantity: "5",
     legacyQuantity: "50",
   })
@@ -655,8 +655,8 @@ async function completeInitialBuy({ fixture }) {
   const update = fixture.sharedState.orderRegistry.applyUpdate({
     order: terminalBuy,
   })
-  assert.equal(update.ok, true, update.errors?.[0]?.message)
-  fixture.sharedState.orderRegistry = update.data.registry
+  assert.equal(update.applied, true)
+  fixture.sharedState.orderRegistry = update.registry
   assert.equal(fixture.accounting.getActiveOrders().length, 0)
   return {
     ownership,
