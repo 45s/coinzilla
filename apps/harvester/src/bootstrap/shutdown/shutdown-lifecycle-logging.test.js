@@ -87,6 +87,11 @@ test("logs correlated start and terminal outcome for every lifecycle step", asyn
       ["STARTED", "COMPLETED"],
       `Lifecycle step ${shutdownStep} must have an ordered start and completion record.`,
     )
+    assert.deepEqual(
+      stepRecords.map((record) => record.level),
+      ["debug", "system"],
+      `Lifecycle step ${shutdownStep} must log its start at DEBUG and completion at INFO.`,
+    )
     assert.ok(
       stepRecords.every((record) =>
         record.operation === "harvester-shutdown-step"
@@ -109,6 +114,8 @@ test("logs the owning lifecycle step as failed and preserves the original error"
   const failedStep = records.find((record) =>
     record.shutdownStep === "STOP_MARKET_INTAKE" && record.stepStatus === "FAILED")
   assert.ok(failedStep, "A failed market-intake shutdown step must emit one FAILED lifecycle record.")
+  assert.equal(failedStep.level, "error", "A failed lifecycle step must be visible at ERROR severity.")
+  assert.equal(failedStep.error, failure, "The failed lifecycle transition must retain the original error object.")
   assert.equal(failedStep.failureCode, failure.code ?? failure.name, "The failure record must retain a stable failure identity.")
   assert.equal(failedStep.shutdownCorrelationId, "shutdown-log-failure-session", "The failure record must retain shutdown correlation.")
   assert.equal(state.status, "SHUTDOWN_INCOMPLETE", "A logged failure must remain fail-closed.")
