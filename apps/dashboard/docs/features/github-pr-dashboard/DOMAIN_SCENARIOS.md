@@ -585,7 +585,6 @@ The GitHub PR component is entered again.
 - Browser-local label definitions, assignments, colors and order remain intact.
 - No GitHub write request is made.
 
-
 ## Scenario 30 — Create a label with the default color
 
 **Purpose:** Keep label creation fast and move color choice to later label maintenance.
