@@ -170,12 +170,20 @@ test("defineScenario validates execution declarations and readiness consistency"
     execution: extraExecutorField,
   })), /only a valid executorId/)
   assert.throws(() => defineScenario(validScenario({ executable: false })), /readinessReasons/)
-  assert.throws(() => defineScenario(validScenario({
+  const executableWithCaveats = defineScenario(validScenario({
     executable: true,
     execution: {
       executorId: "example.executor",
     },
-    readinessReasons: ["still blocked"],
+    readinessReasons: ["the offline fixture does not prove durable production persistence"],
+  }))
+  assert.equal(executableWithCaveats.executable, true)
+  assert.throws(() => defineScenario(validScenario({
+    executable: true,
+    status: "BLOCKED",
+    execution: {
+      executorId: "example.executor",
+    },
   })), /non-blocked readiness/)
   const blocked = defineScenario(validScenario({
     executable: false,
@@ -223,7 +231,12 @@ test("defineScenario validates JSON Schema and default input", () => {
     defaultInput: {
       quantity: "x",
     },
-  })), /defaultInput is invalid/)
+  })), /input\/defaultInput is invalid/)
+  assert.throws(() => defineScenario(validScenario({
+    input: {
+      quantity: "x",
+    },
+  })), /require inputSchema/)
   assert.throws(() => defineScenario(validScenario({
     defaultInput: {
       quantity: "1",
@@ -231,12 +244,18 @@ test("defineScenario validates JSON Schema and default input", () => {
   })), /requires inputSchema/)
   const valid = defineScenario(validScenario({
     inputSchema: schema,
-    defaultInput: {
+    input: {
       quantity: "10",
     },
+    defaultInput: {
+      quantity: "20",
+    },
   }))
-  assert.deepEqual(valid.defaultInput, {
+  assert.deepEqual(valid.input, {
     quantity: "10",
+  })
+  assert.deepEqual(valid.defaultInput, {
+    quantity: "20",
   })
 })
 

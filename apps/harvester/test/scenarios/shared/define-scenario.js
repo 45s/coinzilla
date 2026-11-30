@@ -277,7 +277,7 @@ function validateSubcases({ definition }) {
   }
 }
 
-function validateExecution({ definition }) {
+function validateExecutionDeclaration({ definition }) {
   if (definition.execution !== undefined &&
       (!isPlainRecord(definition.execution) ||
        typeof definition.execution.executorId !== "string" ||
@@ -285,33 +285,62 @@ function validateExecution({ definition }) {
        Object.keys(definition.execution).some((key) => key !== "executorId"))) {
     throw new TypeError("Scenario definition execution must contain only a valid executorId")
   }
-  if (definition.executable === true &&
-      (!definition.execution || definition.status === "BLOCKED" ||
-       (definition.readinessReasons !== undefined && definition.readinessReasons.length > 0))) {
-    throw new TypeError("Executable scenario requires a resolved executor and non-blocked readiness")
+  if (definition.executable !== undefined && typeof definition.executable !== "boolean") {
+    throw new TypeError("Scenario definition executable must be a boolean")
   }
-  if (definition.executable === false &&
-      (!Array.isArray(definition.readinessReasons) || definition.readinessReasons.length === 0)) {
-    throw new TypeError("Non-executable scenario requires explicit readinessReasons")
+  if (definition.executionStatus !== undefined &&
+      !["EXECUTABLE", "BLOCKED"].includes(definition.executionStatus)) {
+    throw new TypeError("Scenario definition executionStatus must be EXECUTABLE or BLOCKED")
   }
 }
 
+function validateExecutionReadiness({ definition }) {
+  if (definition.executable === true &&
+      (!definition.execution || definition.status === "BLOCKED" ||
+       definition.executionStatus === "BLOCKED")) {
+    throw new TypeError("Executable scenario requires a resolved executor and non-blocked readiness")
+  }
+  if (definition.executable === false &&
+      (!Array.isArray(definition.readinessReasons) || definition.readinessReasons.length === 0 ||
+       definition.executionStatus === "EXECUTABLE")) {
+    throw new TypeError("Non-executable scenario requires blocked readinessReasons")
+  }
+  if (definition.executable === true && definition.executionStatus === "BLOCKED") {
+    throw new TypeError("Executable scenario cannot declare BLOCKED executionStatus")
+  }
+  if (definition.executable === false && definition.executionStatus === "EXECUTABLE") {
+    throw new TypeError("Non-executable scenario cannot declare EXECUTABLE executionStatus")
+  }
+}
+
+function validateExecution({ definition }) {
+  validateExecutionDeclaration({ definition })
+  validateExecutionReadiness({ definition })
+}
+
 function validateInputContract({ definition }) {
-  if (definition.inputSchema !== undefined) {
-    if (!isValidScenarioInputSchema({ schema: definition.inputSchema })) {
-      throw new TypeError("Scenario definition inputSchema is invalid")
+  const hasInput = definition.input !== undefined
+  const hasDefaultInput = definition.defaultInput !== undefined
+  if (definition.inputSchema === undefined) {
+    if (hasInput || hasDefaultInput) {
+      throw new TypeError("Scenario input and defaultInput require inputSchema")
     }
-    if (definition.defaultInput !== undefined) {
-      const result = validateScenarioInput({
-        schema: definition.inputSchema,
-        input: definition.defaultInput,
-      })
-      if (!result.valid) {
-        throw new TypeError(`Scenario definition defaultInput is invalid: ${result.errors.join("; ")}`)
-      }
+    return
+  }
+  if (!isValidScenarioInputSchema({ schema: definition.inputSchema })) {
+    throw new TypeError("Scenario definition inputSchema is invalid")
+  }
+  for (const input of [definition.input, definition.defaultInput]) {
+    if (input === undefined) {
+      continue
     }
-  } else if (definition.defaultInput !== undefined) {
-    throw new TypeError("Scenario definition defaultInput requires inputSchema")
+    const result = validateScenarioInput({
+      schema: definition.inputSchema,
+      input,
+    })
+    if (!result.valid) {
+      throw new TypeError(`Scenario definition input/defaultInput is invalid: ${result.errors.join("; ")}`)
+    }
   }
 }
 
