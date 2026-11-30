@@ -182,21 +182,22 @@ test("MongoDB URI parser reads credentials, database, authentication source, and
       password: "p@ss",
       databaseName: "app",
       authSource: "admin",
+      userSpecifiedAuthSource: true,
       authMechanism: undefined,
       tls: true,
       replicaSet: undefined,
+      userSpecifiedReplicaSet: false,
       directConnection: false,
       connectTimeoutMS: 4000,
       socketTimeoutMS: 30000,
+      srv: false,
+      srvHost: undefined,
+      srvServiceName: "mongodb",
     },
   )
 })
 
-test("MongoDB URI parser rejects unsupported SRV and multi-host discovery instead of silently degrading", () => {
-  assert.throws(
-    () => parseMongoConnectionString("mongodb+srv://cluster.example/app"),
-    /mongodb\+srv/i,
-  )
+test("MongoDB standard URI parser rejects multi-host seed lists", () => {
   assert.throws(
     () => parseMongoConnectionString("mongodb://one:27017,two:27017/app"),
     /single seed host/i,
