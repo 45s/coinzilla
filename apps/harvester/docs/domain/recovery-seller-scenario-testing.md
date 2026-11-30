@@ -12,19 +12,9 @@ created: 2026-11-24
 
 **Scope:** scenario design, executable scenario architecture, fixtures, domain/application boundaries, financial oracles, coverage evidence, documentation synchronization, issue maintenance, and phased delivery.
 
-## Scenario definitions and scenario-runner infrastructure — mandatory for every AI agent
+## Scenario ownership and runner boundary
 
-**The scenario-runner is infrastructure only. Its sole responsibility is to discover/load and execute every individual scenario. It is not a home for scenarios.**
-
-- Never place a scenario, scenario definition, scenario case, scenario-specific fixture, expected result, business rule, financial oracle, or scenario assertion inside the scenario-runner implementation or its infrastructure directory.
-- Store each scenario with its owning domain's scenario/test suite, following that domain's canonical scenario playbook and directory structure. The owning domain owns the scenario content and meaning.
-- Keep the scenario-runner generic: it may provide discovery, loading, scheduling/selection, execution, isolation, reporting, and shared execution adapters needed to run scenarios. It must not become the owner or source of truth for any scenario.
-- The runner must be capable of executing every registered/discovered scenario; adding a scenario means adding it to the owning domain suite and making it discoverable by the runner—not moving or copying it into the runner.
-- Do not put domain scenarios in `src/infrastructure/scenario-runner/`, `src/bootstrap/`, or another infrastructure/composition folder. In particular, do not add scenario tests to bootstrap merely because the production runtime is composed there. Put the scenario in the domain scenario suite and exercise production components through that scenario.
-- Bootstrap tests remain appropriate only for testing bootstrap/composition behavior itself; they are not a substitute location for domain scenario cases.
-- Before changing runner code, establish that the change is genuinely generic execution infrastructure and verify it works across the scenario suite. Do not add one-off scenario-specific branches or hard-code individual scenario behavior into the runner.
-
-This boundary applies repository-wide to every AI agent, coding assistant, human contributor, and automation. The owning domain's scenario playbook may define where its scenarios live, but it may not move scenario content into runner infrastructure.
+Follow the repository-wide [scenario ownership and scenario-runner contract](../../../../AGENTS.md#scenario-definitions-and-scenario-runner-infrastructure--mandatory-for-every-ai-agent). This playbook defines the RS-specific scenario suite, directory layout, fixtures, executors, and evidence requirements; it does not redefine the repository-wide runner boundary.
 
 **This document does not change RS trading behavior.** The draft [Recovery Seller Domain Specification](recovery-seller-domain-specification.md), its accepted decisions, and the owning issue remain the authority for business behavior. This playbook explains how to prove that behavior. It must never invent retry, replacement, automatic STOP clearing, liquidation, dust, restart, or recovery policy.
 
@@ -1793,7 +1783,7 @@ Owner-approved contract, recorded in [#1780](https://github.com/45s/coinzilla/is
 
 **Forbidden while STOP is active:** new BUYs, additional investment, blind retries, duplicate/second/replacement SELLs, automatic clearing, and implicit resume.
 
-**Tests:** add the RS-009 scenario suite and application composition tests. Existing STOP unit/use-case tests are regression evidence only and do not receive #1780 scenario credit.
+**Tests:** the first from-scratch DOMAIN scenario is `RS-009-001`, registered in `test/scenarios/recovery-seller/scenarios/stop-admission.js` and executed by `test/scenarios/recovery-seller/stop-admission.scenario.test.js`. It proves, in one shared sticky-STOP sequence, that a new BUY is blocked, an owned UNKNOWN BUY remains eligible for identity-preserving reconciliation, and an otherwise-eligible first SELL is submitted with the STOP latch unchanged. Its exact SELL oracle is 1 DOGE at 10.01 USDT, zero reserved maker/base fee, and 1 DOGE recovery debit. This is DOMAIN evidence only: it does not prove runtime dispatch, broker call counts, durable STOP persistence, terminal-fill reconciliation, or administrator resolution. Existing STOP unit/use-case tests remain regression evidence only and do not receive #1780 scenario credit.
 
 **Remaining implementation/evidence:** prove the BUY block and SELL allowance at the real runtime boundary; prove authorized durable administrator resolution and unauthorized rejection; cover partial/terminal/unknown order histories, exact-once fills, persistence failure, reconciliation failure, accounting failure, duplicate/out-of-order events and restart boundaries. Full process restart/replay remains unsupported under RS-010.
 
@@ -2819,3 +2809,16 @@ These scenarios are distinct from the production-bootstrap regression tests in `
 `start-harvester.js` remains a composition boundary: it passes the execution-fill persistence callback into the RS accounting workflow. Commission calculation, conversion and accounting policy remain outside bootstrap. Third-asset quote valuation remains unsupported; these scenarios use an actual base-asset commission only.
 
 PR #2019 merged into `develop` at `f679eceda59942c1aede96341c09ca14c60e8083` from final PR head `a481ec848e50e4ec12d3d82b96e5a149b4ecfbd9`; all six required GitHub Actions workflow groups passed on that exact head. The scenarios remain **TEST-MAPPED**, not VERIFIED, pending assertion-level review against the broader RS-002 source-to-test matrix. They do not claim process restart/replay restoration; that remains deferred by the RS contract.
+
+## 2026-11-30 — RS-005-016 full simple-cycle application scenario
+
+- Registered **RS-005-016** in `test/scenarios/recovery-seller/scenarios/production-simple-cycle.js` and the Recovery Seller scenario registry.
+- The exact test lives in `test/scenarios/recovery-seller/production-simple-cycle.scenario.test.js` and runs through `runRecoverySellerApplicationScenario()`; scenario definitions and executable scenario tests stay in the Recovery Seller scenario suite, never in bootstrap or scenario-runner infrastructure. It does not replace the production BUY/SELL evaluators with synthetic decisions.
+- Deterministic offline sequence: initial BUY decision/submission and canonical BUY Fill; market at the planned profitability threshold produces one mixed recovery/legacy SELL; a canonical SELL Fill is allocated and reconciled through the production accounting workflow; the durable mixed-SELL fact commits, the sole-SELL reservation releases, the cycle closes, and a distinct next cycle submits its initial BUY.
+- This is an APPLICATION scenario and remains **TEST-MAPPED** until the exact PR head passes CI and owner review. It does not make RS-005 or any broader RS family VERIFIED.
+- Explicit boundaries: terminal order snapshots are applied directly to the shared OrderRegistry rather than exercising production user-data stream/REST delivery; restart/replay remains unsupported; third-asset commission quote valuation remains blocked; the historical 7,000 LINEA incident is not reconstructed without authoritative historical market/filter/order facts.
+- Tracking: [issue #1780](https://github.com/45s/coinzilla/issues/1780).
+
+### Zero-balance Position after a profitable closed cycle
+
+When a mixed SELL closes a profitable cycle, the accounting workflow resets that Position's recovery cost basis while preserving its quantity and fill history. A fully sold Position remains in Portfolio with zero quantity and zero spend. The next cycle's runtime transition snapshot treats that zero-quantity, zero-spend Position as **no active recovery Position**. If quantity is zero but spent basis is non-zero, preserve the Position snapshot and fail closed until the inconsistency is resolved.

@@ -206,6 +206,29 @@ function createInvalidDustDispositions() {
   ]
 }
 
+test("fails closed when MIN_NOTIONAL evidence does not prove a below-minimum residual", () => {
+  const result = evaluateRecoveryCompletion({
+    ...baseInput,
+    activeQuantity: "1.1",
+    inventoryDisposition: {
+      status: "EXCHANGE_CONSTRAINED_DUST",
+      quantity: "0.1",
+      reason: "MIN_NOTIONAL",
+      minimumQuantity: "0.05",
+      minimumNotional: "10",
+      evaluatedQuantity: "0.1",
+      evaluatedNotional: "10",
+    },
+  })
+
+  assert.equal(result.eligible, false,
+    "MIN_NOTIONAL evidence at the minimum threshold is not dust and must not authorize completion.")
+  assert.equal(result.pause, true,
+    "Unverifiable MIN_NOTIONAL dust evidence must fail closed with a pause.")
+  assert.equal(result.reason, "INVALID_EXCHANGE_CONSTRAINED_DUST_EVIDENCE",
+    "The rejection must identify invalid or unproven exchange-constrained dust evidence.")
+})
+
 test("fails closed when exchange-constrained dust evidence contains non-positive filter values or negative evaluations", () => {
   const invalidDispositions = createInvalidDustDispositions()
   for (const inventoryDisposition of invalidDispositions) {

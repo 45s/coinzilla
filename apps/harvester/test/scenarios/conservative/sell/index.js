@@ -1,8 +1,14 @@
 import { createScenarioDefinition } from "../../shared/factories.js"
+import {
+  ADA_RECOVERY_SCENARIO_INPUT_SCHEMA,
+  ADA_RECOVERY_SCENARIO_DEFAULT_INPUT,
+} from "../../../../src/application/scenarios/conservative/index.js"
 
 export const scenarios = [
   createScenarioDefinition({
     id: "CON-SELL-001",
+    inputSchema: ADA_RECOVERY_SCENARIO_INPUT_SCHEMA,
+    input: ADA_RECOVERY_SCENARIO_DEFAULT_INPUT,
     title: "Recovery SELL quantity and price preserve profit, fees, inventory, and exchange constraints",
     category: "sell-lifecycle",
     priority: "P0",

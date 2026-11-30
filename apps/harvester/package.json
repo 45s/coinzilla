@@ -183,8 +183,8 @@
       "src/infrastructure/scenario-runner/create-process-scenario-adapter.test.js",
       "src/infrastructure/scenario-runner/scenario-worker-message-handler.test.js",
       "src/infrastructure/scenario-runner/scenario-worker-dispatch.test.js",
-      "src/infrastructure/scenario-runner/rs-scenario-adapter.test.js",
-      "src/infrastructure/scenario-runner/cg-conservative-scenario-catalog.test.js",
+      "test/scenarios/recovery-seller/runner-adapter.scenario.test.js",
+      "test/scenarios/conservative/catalog-projection.scenario.test.js",
       "src/infrastructure/http/scenario-runner-api.test.js",
       "src/infrastructure/http/scenario-runner-process-acceptance.test.js",
       "src/application/operator/create-harvester-readiness-report.test.js",
@@ -213,7 +213,11 @@
       "src/bootstrap/harvester-trading-engine-composition.test.js",
       "src/bootstrap/harvester-user-data-runtime.test.js",
       "src/use-cases/submission-failure-handling.test.js",
-      "src/infrastructure/scenario-runner/cg-conservative-filter-scenario-adapter.test.js"
+      "test/scenarios/conservative/filter-lifecycle.scenario.test.js",
+      "test/scenarios/recovery-seller/stop-admission.scenario.test.js",
+      "test/scenarios/recovery-seller/production-simple-cycle.scenario.test.js",
+      "test/scenarios/conservative/sell/ada-recovery.scenario.test.js",
+      "test/scenarios/conservative/sell/ada-recovery-dsr.scenario.test.js"
     ]
   },
   "scripts": {

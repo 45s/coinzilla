@@ -1,5 +1,6 @@
 # Harvester domain documentation
 
+- [Scenario Runner architecture](feature/scenario-runner-architecture.md) — implemented Harvester scenario execution architecture, application-owned scenario registrations/executors, generic infrastructure runner boundary and Dashboard integration.
 - [Repository test scenario catalog](../../../../docs/testing/SCENARIO_CATALOG.md) — cross-workspace human-readable behavior scenarios, inputs/outputs, subcases, implementation links, and named test mappings.
 - [Domain Scenario Testing Methodology](../../../../docs/testing/DOMAIN_SCENARIO_TESTING.md) — canonical strategy-neutral method for scenario design, lifecycle/accounting proof, fixtures, adversarial cases and evidence.
 
