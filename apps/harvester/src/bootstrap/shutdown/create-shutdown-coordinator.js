@@ -15,7 +15,6 @@ import {
 import { reportShutdownFailure } from "./diagnostics/shutdown-diagnostics.js"
 import {
   beginStrategyShutdown,
-  createShutdownRequestContext,
   createShutdownRuntime,
 } from "./lifecycle/begin-shutdown.js"
 async function runLifecycleStep({ context, step, operation } = {}) {
