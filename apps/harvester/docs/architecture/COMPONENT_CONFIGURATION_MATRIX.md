@@ -31,7 +31,7 @@ The first newly explicit component selector is `components.tradingHistoryApi.ena
 2. Unknown component names, unknown component fields, and non-boolean `enabled` values fail with a path-specific `ConfigValidationError`.
 3. Missing `components` remains backward-compatible for injected/legacy configurations; the shipped config explicitly sets the API default to `true`.
 4. A disabled optional component is not constructed or started. Its shared dependencies are not disabled unless they have their own independently audited lifecycle and safety contract.
-5. Trading, order/fill accounting, authoritative reconciliation, readiness gates, account STOPs, durable blockers, required Journal barriers, Operational State Store integrity, and mandatory logs are not controlled by this optional-component namespace.
+5. Trading, current-session order/fill accounting, authoritative startup PREFLIGHT reconciliation, readiness gates, account STOPs, durable Journal barriers, and mandatory logs remain enforced independently. Operational State Store integrity applies only when the recovery master switch is enabled.
 6. Never infer safety from a disabled UI/observer/API, a missing provider, an unavailable history database, or an empty in-memory strategy registry.
 
 ## Source contracts

@@ -120,8 +120,13 @@ function hasEnabledRecoverySellerMarket({ recoverySellerConfig } = {}) {
 }
 
 function requiresOperationalStateStore({ appConfig } = {}) {
+  // The application-wide recovery switch owns every recovery capability,
+  // including RS durable STOP facts. Do not let the strategy's static
+  // enabled flag bypass the operator-selected master OFF state.
+  if (appConfig?.components?.recovery?.enabled === false) {
+    return false
+  }
   const processRecoveryEnabled =
-    appConfig?.components?.recovery?.enabled !== false &&
     appConfig?.strategies?.[StrategyId.COIN_GRABBER]?.settings?.recovery?.enabled === true
   const recoverySellerEnabled = hasEnabledRecoverySellerMarket({
     recoverySellerConfig: appConfig?.strategies?.[StrategyId.RECOVERY_SELLER],

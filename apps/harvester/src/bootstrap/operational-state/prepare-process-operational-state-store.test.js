@@ -149,21 +149,23 @@ test("does not prepare the store for globally disabled RS or RS without enabled 
   assert.equal(calls, 0, "inactive RS configuration must not construct the store")
 })
 
-test("prepares the RS STOP store when CG process recovery is disabled", async () => {
-  let options
-  const expected = store()
+test("does not prepare the Operational State Store for RS when the recovery master switch is disabled", async () => {
+  let calls = 0
   const actual = await prepareProcessOperationalStateStore({
     appConfig: {
       ...config({ recoverySeller: true }),
       components: { recovery: { enabled: false } },
     },
     env: {},
-    runtimeSessionId: "rs-without-process-recovery",
-    createOperationalStateStore: (value) => { options = value; return expected },
+    runtimeSessionId: "recovery-master-disabled",
+    createOperationalStateStore: () => {
+      calls += 1
+      return store()
+    },
   })
 
-  assert.strictEqual(actual, expected, "RS still requires its verified durable STOP store.")
-  assert.equal(options.runtimeSessionId, "rs-without-process-recovery")
+  assert.equal(actual, undefined, "the recovery master switch must disable RS recovery facts as well as CG process recovery")
+  assert.equal(calls, 0, "the Operational State Store factory must not run while recovery is disabled")
 })
 
 test("does not create RS-only dependencies when both RS and CG process recovery are disabled", async () => {
