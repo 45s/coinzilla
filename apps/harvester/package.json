@@ -57,6 +57,7 @@
       "test/replays/doge-zro-conservative-replay.test.js",
       "test/replays/2026-11-22-conservative-recovery-runtime-replay.test.js",
       "src/bootstrap/start-harvester.test.js",
+      "src/bootstrap/providers/create-broker-history-reader.test.js",
       "src/bootstrap/start-harvester.lifecycle-events.test.js",
       "test/bootstrap/trading-safety.test.js",
       "test/bootstrap/operator-control.test.js",
