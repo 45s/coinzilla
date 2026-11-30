@@ -127,6 +127,28 @@ function createFailedStatus({ runId, startedAt, completedAt, counters, errorCode
   })
 }
 
+function describeSynchronizationErrorChain(error) {
+  const pending = [error]
+  const chain = []
+  while (pending.length > 0 && chain.length < 8) {
+    const current = pending.shift()
+    if (!current) {
+      continue
+    }
+    chain.push({
+      name: current.name ?? "Error",
+      code: current.code ?? null,
+    })
+    if (current.cause) {
+      pending.push(current.cause)
+    }
+    if (Array.isArray(current.errors)) {
+      pending.push(...current.errors)
+    }
+  }
+  return chain
+}
+
 function createSynchronizationLogEntry({ message, input, scope, status, startedAt, now, error } = {}) {
   const entry = {
     message,
@@ -149,7 +171,7 @@ function createSynchronizationLogEntry({ message, input, scope, status, startedA
   }
   if (error !== undefined) {
     entry.errorName = error?.name ?? "Error"
-    entry.error = error
+    entry.causeChain = describeSynchronizationErrorChain(error)
   }
   return entry
 }
