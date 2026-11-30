@@ -112,13 +112,15 @@ test("shared execution fails closed for missing executors and invalid declaratio
   )
 })
 
-test("shared execution observes cancellation and rejects invalid executor results", async () => {
+test("shared execution observes cancellation before and after executor invocation", async () => {
   const controller = new AbortController()
   controller.abort()
   const executorRegistry = createScenarioExecutorRegistry({
     bindings: [{
       executorId: "recovery-seller.test-executor",
-      execute: () => ({ accepted: true }),
+      execute: () => ({
+        accepted: true,
+      }),
     }],
   })
   await assert.rejects(
@@ -130,6 +132,31 @@ test("shared execution observes cancellation and rejects invalid executor result
     }),
     /cancelled before executor invocation/,
   )
+
+  const duringExecution = new AbortController()
+  const cancellingRegistry = createScenarioExecutorRegistry({
+    bindings: [{
+      executorId: "recovery-seller.test-executor",
+      execute: () => {
+        duringExecution.abort()
+        return {
+          accepted: true,
+        }
+      },
+    }],
+  })
+  await assert.rejects(
+    executeScenario({
+      definition: definition(),
+      executorRegistry: cancellingRegistry,
+      runId: "run-3-during",
+      signal: duringExecution.signal,
+    }),
+    /cancelled during executor invocation/,
+  )
+})
+
+test("shared execution rejects invalid executor results", async () => {
   const invalidRegistry = createScenarioExecutorRegistry({
     bindings: [{
       executorId: "recovery-seller.test-executor",
