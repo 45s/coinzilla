@@ -1045,7 +1045,7 @@ function createRetryableWriteServerError({ response }) {
 }
 
 function isRetryableWriteTransportError({ error }) {
-  return typeof error?.outcomeUnknown === "boolean"
+  return error?.outcomeUnknown === true
 }
 
 async function executeRetryableWrite({
@@ -1123,6 +1123,9 @@ async function executeMongoProviderCommand({
   handshake,
   randomBytes,
 }) {
+  if (state.reconnectPromise) {
+    await state.reconnectPromise
+  }
   const isSingleDocumentWrite = ["create", "update", "delete"].includes(commandInput.operation)
   const canRetry = isSingleDocumentWrite
     && state.options.retryWrites
