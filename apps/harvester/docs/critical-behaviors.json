@@ -1118,7 +1118,10 @@
       "sourceModules": [
         "src/bootstrap/account/create-account-snapshot-manager.js",
         "src/bootstrap/shutdown/create-shutdown-handler.js",
-        "src/bootstrap/start-harvester.js"
+        "src/bootstrap/start-harvester.js",
+        "src/bootstrap/shutdown/create-shutdown-coordinator.js",
+        "src/bootstrap/shutdown/lifecycle/publish-closing-audit.js",
+        "src/bootstrap/shutdown/lifecycle/quiesce-market-intake.js"
       ],
       "tests": [
         {
@@ -1697,7 +1700,24 @@
         "src/bootstrap/providers/start-provider-accounts.js",
         "src/bootstrap/shutdown/create-shutdown-phase-runner.js",
         "src/bootstrap/shutdown/shutdown-phase-errors.js",
-        "src/bootstrap/shutdown/shutdown-diagnostics.js"
+        "src/bootstrap/shutdown/shutdown-diagnostics.js",
+        "src/bootstrap/shutdown/create-shutdown-coordinator.js",
+        "src/bootstrap/shutdown/diagnostics/shutdown-diagnostics.js",
+        "src/bootstrap/shutdown/diagnostics/shutdown-error-summary.js",
+        "src/bootstrap/shutdown/diagnostics/shutdown-errors.js",
+        "src/bootstrap/shutdown/diagnostics/shutdown-phase-logger.js",
+        "src/bootstrap/shutdown/lifecycle/begin-shutdown.js",
+        "src/bootstrap/shutdown/lifecycle/drain-market-work.js",
+        "src/bootstrap/shutdown/lifecycle/drain-user-data.js",
+        "src/bootstrap/shutdown/lifecycle/finalize-shutdown.js",
+        "src/bootstrap/shutdown/lifecycle/flush-journal.js",
+        "src/bootstrap/shutdown/lifecycle/prove-strategy-safety.js",
+        "src/bootstrap/shutdown/lifecycle/publish-closing-audit.js",
+        "src/bootstrap/shutdown/lifecycle/quiesce-market-intake.js",
+        "src/bootstrap/shutdown/phases/create-phase-runner.js",
+        "src/bootstrap/shutdown/phases/execute-phase.js",
+        "src/bootstrap/shutdown/phases/phase-timeout.js",
+        "src/bootstrap/shutdown/phases/track-pending-operation.js"
       ],
       "tests": [
         {
@@ -3275,6 +3295,227 @@
         "lines": 100,
         "branches": 100,
         "functions": 100
+      }
+    },
+    {
+      "path": "src/bootstrap/shutdown/create-shutdown-coordinator.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/bootstrap/shutdown/diagnostics/shutdown-diagnostics.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/bootstrap/shutdown/diagnostics/shutdown-error-summary.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/bootstrap/shutdown/diagnostics/shutdown-errors.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/bootstrap/shutdown/diagnostics/shutdown-phase-logger.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/bootstrap/shutdown/lifecycle/begin-shutdown.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/bootstrap/shutdown/lifecycle/drain-market-work.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/bootstrap/shutdown/lifecycle/drain-user-data.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/bootstrap/shutdown/lifecycle/finalize-shutdown.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/bootstrap/shutdown/lifecycle/flush-journal.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/bootstrap/shutdown/lifecycle/prove-strategy-safety.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/bootstrap/shutdown/lifecycle/publish-closing-audit.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/bootstrap/shutdown/lifecycle/quiesce-market-intake.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/bootstrap/shutdown/phases/create-phase-runner.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/bootstrap/shutdown/phases/execute-phase.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/bootstrap/shutdown/phases/phase-timeout.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/bootstrap/shutdown/phases/track-pending-operation.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
       }
     }
   ],
