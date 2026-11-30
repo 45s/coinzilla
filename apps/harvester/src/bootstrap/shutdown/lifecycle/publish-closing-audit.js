@@ -1,5 +1,3 @@
-import { reproveStrategySafety } from "./prove-strategy-safety.js"
-
 async function publishClosingAudit(context) {
   if (!context.tradingEnabled) {
     return
@@ -33,6 +31,17 @@ async function publishClosingAudit(context) {
   })
   if (result?.ok === false) {
     context.snapshotError ??= result?.errors?.[0] ?? new Error("Closing account snapshot durability was not proven")
+  }
+}
+async function reproveStrategySafety(context) {
+  try {
+    await proveStrategySafety(context)
+  } catch (error) {
+    await publishClosingAudit(context)
+    if (context.snapshotError) {
+      throw context.snapshotError
+    }
+    throw error
   }
 }
 async function publishClosingAuditOrThrow(context) {
