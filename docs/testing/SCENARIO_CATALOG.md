@@ -1717,7 +1717,7 @@ The package entries below make the repository-wide scope visible, but their exac
 
 ## HARVESTER-ACC-005 — Graceful shutdown is fail-closed and durably acknowledged
 
-**Status:** PARTIAL — the deterministic offline acceptance matrix is mapped to production-composition and process-boundary tests; historical operator/process/exchange outcomes remain unverified.
+**Status:** PARTIAL — every deterministic offline acceptance row below is covered by production-composition or process-boundary tests and passed CI; historical operator/process/exchange outcomes remain unverified.
 
 **Given:** a trading-enabled Harvester runtime with multiple configured markets, strategy-owned orders, market callbacks and user-data work that may still be in flight.
 
@@ -1727,30 +1727,32 @@ The package entries below make the repository-wide scope visible, but their exac
 
 **Must not happen:** an unresolved operation is hidden by a timeout; a failed safety proof, drain, CLOSING audit, Journal flush, process-stop acknowledgement or cleanup phase is treated as success; shared services are torn down after a required phase fails; or a process lock is released while state may still be mutated or required durability is uncertain.
 
+**Verification:** the complete offline CI suite passed on PR source head `7bfdfd40e24bcff3ef269d125b4efad7ed076925` (Harvester targeted tests, full workspace unit tests, coverage, repository quality, dependency audit, and documentation links). The optional read-only TESTNET integration was skipped; no live or TESTNET mutations were performed.
+
 **Offline acceptance matrix:**
 
 | Acceptance case | Source-level regression evidence | Status |
 | --- | --- | --- |
-| Normal shutdown and durable process stop | [harvester-process-shutdown.test.js](../../apps/harvester/src/infrastructure/process/harvester-process-shutdown.test.js): exits the child process only after Journal shutdown and real process-lock release | Exact-head CI pending |
-| Repeated/concurrent shutdown | [create-shutdown-handler.test.js](../../apps/harvester/src/bootstrap/shutdown/create-shutdown-handler.test.js): shares one in-flight shutdown promise between concurrent callers; process test: durably closes accepted Journal writes before child exit and makes repeated shutdown idempotent | Exact-head CI pending |
-| Active market work | [create-shutdown-handler.test.js](../../apps/harvester/src/bootstrap/shutdown/create-shutdown-handler.test.js): drains market work after safety is proven and before Binance disconnects; drains accepted market work and re-proves safety before stopping user-data intake | Exact-head CI pending |
-| Active user-data work | keeps market and user-data intake alive while accepted user-data work blocks safety | Exact-head CI pending |
-| Pending operation completion and pending retry identity | [track-pending-operation.test.js](../../apps/harvester/src/bootstrap/shutdown/phases/track-pending-operation.test.js): settling an older operation cannot clear a newer operation for the same phase; [execute-phase.test.js](../../apps/harvester/src/bootstrap/shutdown/phases/execute-phase.test.js): reports an existing phase operation as pending with its original timeout and identity; logs a timed-out operation when its underlying promise eventually settles; preserves the original rejection when timed-out work later fails | Exact-head CI pending |
-| Pending timeout and never-settling operation | [execute-phase.test.js](../../apps/harvester/src/bootstrap/shutdown/phases/execute-phase.test.js): keeps a timed-out operation tracked when its promise never settles; handler: bounds a pending CLOSING audit phase and retains shared services | Exact-head CI pending |
-| Strategy safety proof failure | handler: fails closed when trading is enabled without a strategy shutdown participant; retains shared services when four-market shutdown proof is blocked | Exact-head CI pending |
-| Market intake quiescence failure | handler: keeps user-data and broker services alive when market subscriptions cannot be stopped | Exact-head CI pending |
-| Market work drain failure | handler: keeps user-data and broker services alive when accepted market work fails to drain | Exact-head CI pending |
-| Final user-data drain failure | handler: retains broker services when the final accepted user-data drain fails | Exact-head CI pending |
-| CLOSING open-orders audit failure | handler: fails closed and marks the CLOSING balance audit incomplete when open-order capture fails; bootstrap: fails closed and durably records blocked CLOSING open orders when account-wide reconciliation fails | Exact-head CI pending |
-| CLOSING balance audit failure | handler: keeps every shared connection alive when the CLOSING balance audit fails | Exact-head CI pending |
-| Final Journal flush failure | handler: keeps shared services alive when the final shutdown Journal flush fails | Exact-head CI pending |
-| Uncertain PROCESS_STOPPED append/durability acknowledgement | process test: retains the real process lock when durable PROCESS_STOPPED acknowledgement fails; index test: retains the process lock when Journal writer shutdown is not confirmed | Exact-head CI pending |
-| Runtime/process-stop failure | process test: retains Journal, notifications and process lock when runtime stop has no explicit STOPPED outcome; index test: retains the process lock when runtime shutdown throws | Exact-head CI pending |
-| Process-lock release failure | process test: retains the process lock when release acknowledgement is ambiguous | Exact-head CI pending |
-| Restart after successful shutdown | child-process test: exits the child process only after Journal shutdown and real process-lock release | Exact-head CI pending |
-| Restart after incomplete/blocked shutdown | index test: blocks a second trading process before Journal startup when the process lock is held | Exact-head CI pending |
-| Child-process shutdown integration | [harvester-process-shutdown.test.js](../../apps/harvester/src/infrastructure/process/harvester-process-shutdown.test.js) uses a child process, real Journal and real process lock | Exact-head CI pending |
-| Real-filesystem persistence boundary | child-process test: durably closes accepted Journal writes before child exit and makes repeated shutdown idempotent; index test: writes and durably closes a JSONL session in the injected Journal directory | Exact-head CI pending |
+| Normal shutdown and durable process stop | [harvester-process-shutdown.test.js](../../apps/harvester/src/infrastructure/process/harvester-process-shutdown.test.js): exits the child process only after Journal shutdown and real process-lock release | PASS — offline CI |
+| Repeated/concurrent shutdown | [create-shutdown-handler.test.js](../../apps/harvester/src/bootstrap/shutdown/create-shutdown-handler.test.js): shares one in-flight shutdown promise between concurrent callers; process test: durably closes accepted Journal writes before child exit and makes repeated shutdown idempotent | PASS — offline CI |
+| Active market work | [create-shutdown-handler.test.js](../../apps/harvester/src/bootstrap/shutdown/create-shutdown-handler.test.js): drains market work after safety is proven and before Binance disconnects; drains accepted market work and re-proves safety before stopping user-data intake | PASS — offline CI |
+| Active user-data work | keeps market and user-data intake alive while accepted user-data work blocks safety | PASS — offline CI |
+| Pending operation completion and pending retry identity | [track-pending-operation.test.js](../../apps/harvester/src/bootstrap/shutdown/phases/track-pending-operation.test.js): settling an older operation cannot clear a newer operation for the same phase; [execute-phase.test.js](../../apps/harvester/src/bootstrap/shutdown/phases/execute-phase.test.js): reports an existing phase operation as pending with its original timeout and identity; logs a timed-out operation when its underlying promise eventually settles; preserves the original rejection when timed-out work later fails | PASS — offline CI |
+| Pending timeout and never-settling operation | [execute-phase.test.js](../../apps/harvester/src/bootstrap/shutdown/phases/execute-phase.test.js): keeps a timed-out operation tracked when its promise never settles; handler: bounds a pending CLOSING audit phase and retains shared services | PASS — offline CI |
+| Strategy safety proof failure | handler: fails closed when trading is enabled without a strategy shutdown participant; retains shared services when four-market shutdown proof is blocked | PASS — offline CI |
+| Market intake quiescence failure | handler: keeps user-data and broker services alive when market subscriptions cannot be stopped | PASS — offline CI |
+| Market work drain failure | handler: keeps user-data and broker services alive when accepted market work fails to drain | PASS — offline CI |
+| Final user-data drain failure | handler: retains broker services when the final accepted user-data drain fails | PASS — offline CI |
+| CLOSING open-orders audit failure | handler: fails closed and marks the CLOSING balance audit incomplete when open-order capture fails; bootstrap: fails closed and durably records blocked CLOSING open orders when account-wide reconciliation fails | PASS — offline CI |
+| CLOSING balance audit failure | handler: keeps every shared connection alive when the CLOSING balance audit fails | PASS — offline CI |
+| Final Journal flush failure | handler: keeps shared services alive when the final shutdown Journal flush fails | PASS — offline CI |
+| Uncertain PROCESS_STOPPED append/durability acknowledgement | process test: retains the real process lock when durable PROCESS_STOPPED acknowledgement fails; index test: retains the process lock when Journal writer shutdown is not confirmed | PASS — offline CI |
+| Runtime/process-stop failure | process test: retains Journal, notifications and process lock when runtime stop has no explicit STOPPED outcome; index test: retains the process lock when runtime shutdown throws | PASS — offline CI |
+| Process-lock release failure | process test: retains the process lock when release acknowledgement is ambiguous | PASS — offline CI |
+| Restart after successful shutdown | child-process test: exits the child process only after Journal shutdown and real process-lock release | PASS — offline CI |
+| Restart after incomplete/blocked shutdown | index test: blocks a second trading process before Journal startup when the process lock is held | PASS — offline CI |
+| Child-process shutdown integration | [harvester-process-shutdown.test.js](../../apps/harvester/src/infrastructure/process/harvester-process-shutdown.test.js) uses a child process, real Journal and real process lock | PASS — offline CI |
+| Real-filesystem persistence boundary | child-process test: durably closes accepted Journal writes before child exit and makes repeated shutdown idempotent; index test: writes and durably closes a JSONL session in the injected Journal directory | PASS — offline CI |
 
 **Implementation:** Harvester [shutdown modules](../../apps/harvester/src/bootstrap/shutdown/); outer process boundary in [harvester-process-shutdown.js](../../apps/harvester/src/infrastructure/process/harvester-process-shutdown.js) and [index.js](../../apps/harvester/src/index.js).
 
