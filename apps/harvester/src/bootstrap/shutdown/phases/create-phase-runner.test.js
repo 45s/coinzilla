@@ -13,7 +13,9 @@ test("records correlated start and completion for a shutdown phase", async () =>
   const records = []
   const phaseRunner = createPhaseRunner({
     logger: {
-      system: (record) => records.push(record),
+      debug: (record) => records.push({ level: "debug", ...record }),
+      system: (record) => records.push({ level: "system", ...record }),
+      error: (record) => records.push({ level: "error", ...record }),
     },
     now: () => currentTime,
     shutdownRequestedAt: 5,
@@ -34,6 +36,11 @@ test("records correlated start and completion for a shutdown phase", async () =>
     ["STARTED", "COMPLETED"],
     "The phase runner must log the start and successful completion exactly once.",
   )
+  assert.deepEqual(
+    records.map(({ level }) => level),
+    ["debug", "system"],
+    "A phase start must be diagnostic DEBUG and completion must be operational INFO.",
+  )
   assert.equal(records[1].durationMs, 7, "The completion record must report the measured phase duration.")
   assert.equal(
     records[1].shutdownCorrelationId,
@@ -49,7 +56,9 @@ test("records the failure reason and preserves the original shutdown phase error
   })
   const phaseRunner = createPhaseRunner({
     logger: {
-      system: (record) => records.push(record),
+      debug: (record) => records.push({ level: "debug", ...record }),
+      system: (record) => records.push({ level: "system", ...record }),
+      error: (record) => records.push({ level: "error", ...record }),
     },
     now: () => 20,
     shutdownRequestedAt: 10,
@@ -68,6 +77,7 @@ test("records the failure reason and preserves the original shutdown phase error
   )
 
   assert.equal(records.at(-1).phaseStatus, "FAILED", "A rejected phase must be logged as failed.")
+  assert.equal(records.at(-1).level, "error", "A failed bounded phase must be visible at ERROR severity.")
   assert.equal(
     records.at(-1).failureReason,
     "JOURNAL_NOT_DURABLE",
