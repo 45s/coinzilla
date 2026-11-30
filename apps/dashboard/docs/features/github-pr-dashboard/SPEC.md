@@ -151,13 +151,14 @@ Each label has:
 
 - Stable unique ID.
 - User-visible name.
-- Color selected from a predefined palette.
+- A deterministic default color (`blue`) is assigned on creation; users can change it later from the label definition's color controls.
 
 The user can:
 
-- Create a reusable label.
+- Create a reusable label by entering its name and activating Add (or pressing Enter); the name input and Add button share one compact row.
+- New labels start with the default blue color; color is not selected during creation.
 - Rename a label without breaking assignments.
-- Change its color.
+- Change its color later from the label definition's palette controls.
 - Assign multiple labels to one PR.
 - Assign one label to multiple PRs.
 - Remove an assignment from one PR without affecting other PRs.
