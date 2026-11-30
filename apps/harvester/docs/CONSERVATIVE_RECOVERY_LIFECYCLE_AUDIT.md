@@ -268,7 +268,6 @@ The implemented request policy is:
 - Scenario `CG-004` describes the complete business flow and its failure variants in the [repository scenario catalog](../../../docs/testing/SCENARIO_CATALOG.md#cg-004--startup-exchange-filters-are-refreshed-only-after-a-definite-broker-filter-rejection).
 - No LIVE or TESTNET exchange operations were performed. The historical ZRO filter state at dust evaluation remains unknown.
 
-
 ## 2026-11-30 source and policy synchronization
 
 - PR #2017 is merged at `1b5a1c7076d4cb19ad5c1d2b84557db77fd0db40`; its exact head `b3aac4feb0b5c7d7a88cb069763bd835f93d126b` passed the seven required workflows and the Windows Dashboard acceptance for all nine recovery-dust subcases.
