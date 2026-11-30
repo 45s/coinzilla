@@ -63,14 +63,26 @@ function parseWriteConcernW({ value }) {
 
 function parseWriteConcernOptions({ url }) {
   const w = parseWriteConcernW({
-    value: getMongoUriOption({ url, name: "w" }),
+    value: getMongoUriOption({
+      url,
+      name: "w",
+    }),
   })
-  const journalValue = getMongoUriOption({ url, name: "journal" })
+  const journalValue = getMongoUriOption({
+    url,
+    name: "journal",
+  })
   const journal = journalValue === null
     ? undefined
-    : parseBooleanOption({ value: journalValue, name: "journal" })
+    : parseBooleanOption({
+      value: journalValue,
+      name: "journal",
+    })
   const wtimeoutMS = parseNonNegativeInteger({
-    value: getMongoUriOption({ url, name: "wtimeoutMS" }),
+    value: getMongoUriOption({
+      url,
+      name: "wtimeoutMS",
+    }),
     name: "wtimeoutMS",
   })
   if (w === undefined && journal === undefined && wtimeoutMS === undefined) {
@@ -228,9 +240,15 @@ function validateMongoUriFeatureSupport({ url, srv }) {
     }) !== "primary") {
     throw new TypeError("MongoDB provider supports primary read preference only")
   }
-  const retryWrites = getMongoUriOption({ url, name: "retryWrites" })
+  const retryWrites = getMongoUriOption({
+    url,
+    name: "retryWrites",
+  })
   if (retryWrites !== null) {
-    parseBooleanOption({ value: retryWrites, name: "retryWrites" })
+    parseBooleanOption({
+      value: retryWrites,
+      name: "retryWrites",
+    })
   }
   if (srv && parseBooleanOption({
     value: getMongoUriOption({
@@ -397,10 +415,16 @@ export function parseMongoConnectionString(connectionString) {
       srv,
       host,
     }),
-    retryWrites: getMongoUriOption({ url, name: "retryWrites" }) === null
+    retryWrites: getMongoUriOption({
+      url,
+      name: "retryWrites",
+    }) === null
       ? true
       : parseBooleanOption({
-        value: getMongoUriOption({ url, name: "retryWrites" }),
+        value: getMongoUriOption({
+          url,
+          name: "retryWrites",
+        }),
         name: "retryWrites",
       }),
     writeConcern: parseWriteConcernOptions({ url }),
