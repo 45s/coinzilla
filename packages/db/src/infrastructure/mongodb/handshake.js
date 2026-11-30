@@ -30,6 +30,59 @@ function parsePositiveInteger({ value, name, fallback }) {
   return parsed
 }
 
+function parseNonNegativeInteger({ value, name }) {
+  if (value === null) {
+    return undefined
+  }
+  const parsed = Number(value)
+  if (!Number.isSafeInteger(parsed) || parsed < 0) {
+    throw new TypeError(`MongoDB URI option ${name} must be a non-negative safe integer`)
+  }
+  return parsed
+}
+
+function parseWriteConcernW({ value }) {
+  if (value === null) {
+    return undefined
+  }
+  if (value.trim() === "") {
+    throw new TypeError("MongoDB URI option w must be a non-empty integer or string mode")
+  }
+  const numeric = Number(value)
+  if (Number.isSafeInteger(numeric) && numeric >= 0) {
+    if (numeric === 0) {
+      throw new TypeError("MongoDB unacknowledged write concern w=0 is not supported")
+    }
+    return numeric
+  }
+  if (/^[+-]?\\d+(?:\\.\\d+)?$/u.test(value)) {
+    throw new TypeError("MongoDB URI option w must be a non-negative integer or string mode")
+  }
+  return value
+}
+
+function parseWriteConcernOptions({ url }) {
+  const w = parseWriteConcernW({
+    value: getMongoUriOption({ url, name: "w" }),
+  })
+  const journalValue = getMongoUriOption({ url, name: "journal" })
+  const journal = journalValue === null
+    ? undefined
+    : parseBooleanOption({ value: journalValue, name: "journal" })
+  const wtimeoutMS = parseNonNegativeInteger({
+    value: getMongoUriOption({ url, name: "wtimeoutMS" }),
+    name: "wtimeoutMS",
+  })
+  if (w === undefined && journal === undefined && wtimeoutMS === undefined) {
+    return undefined
+  }
+  return {
+    ...(w === undefined ? {} : { w }),
+    ...(journal === undefined ? {} : { journal }),
+    ...(wtimeoutMS === undefined ? {} : { wtimeoutMS }),
+  }
+}
+
 function assertMongoConnectionString({ connectionString }) {
   if (typeof connectionString !== "string" || connectionString.trim() === "") {
     throw new TypeError("MongoDB connection string must be a non-empty string")
@@ -100,6 +153,10 @@ function validateSupportedMongoUriOptions({ url }) {
     "retrywrites",
     "directconnection",
     "srvservicename",
+    "retrywrites",
+    "w",
+    "journal",
+    "wtimeoutms",
   ])
   const seenOptions = new Set()
   for (const key of url.searchParams.keys()) {
@@ -171,14 +228,9 @@ function validateMongoUriFeatureSupport({ url, srv }) {
     }) !== "primary") {
     throw new TypeError("MongoDB provider supports primary read preference only")
   }
-  if (parseBooleanOption({
-    value: getMongoUriOption({
-      url,
-      name: "retryWrites",
-    }),
-    name: "retryWrites",
-  })) {
-    throw new TypeError("MongoDB retryable writes are not supported")
+  const retryWrites = getMongoUriOption({ url, name: "retryWrites" })
+  if (retryWrites !== null) {
+    parseBooleanOption({ value: retryWrites, name: "retryWrites" })
   }
   if (srv && parseBooleanOption({
     value: getMongoUriOption({
@@ -345,6 +397,13 @@ export function parseMongoConnectionString(connectionString) {
       srv,
       host,
     }),
+    retryWrites: getMongoUriOption({ url, name: "retryWrites" }) === null
+      ? true
+      : parseBooleanOption({
+        value: getMongoUriOption({ url, name: "retryWrites" }),
+        name: "retryWrites",
+      }),
+    writeConcern: parseWriteConcernOptions({ url }),
   }
 }
 
