@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto"
 import { createDatabase, createMongoProvider } from "@coinzilla/db"
-import { defaultLogger } from "@coinzilla/utils"
+import { defaultLogger, SystemCustomError } from "@coinzilla/utils"
 import { createLedgerExecutionRepository } from "./ledger-execution-repository.js"
 import { createLedgerHistoryRepositories } from "./ledger-history-repositories.js"
 
@@ -11,6 +11,20 @@ const LEDGER_COLLECTIONS = Object.freeze([
   ["syncCursors", "ledger_history_sync_cursors"],
   ["syncStatuses", "ledger_sync_status"],
 ])
+
+class LedgerMongoHealthProbeError extends SystemCustomError {
+  constructor({ operation, cause } = {}) {
+    super(`Ledger MongoDB health probe ${operation} operation failed.`, {
+      code: "LEDGER_MONGODB_HEALTH_PROBE_FAILED",
+      context: {
+        operation,
+        collection: HEALTH_COLLECTION,
+      },
+      cause,
+    })
+    this.operation = operation
+  }
+}
 
 function unavailable({ code, state, databaseName = null, cause } = {}) {
   return Object.freeze({
@@ -37,15 +51,24 @@ function redactDiagnosticText(value) {
 }
 
 function describeErrorChain(error) {
+  const pending = [error]
   const chain = []
-  let current = error
-  while (current && chain.length < 5) {
+  while (pending.length > 0 && chain.length < 10) {
+    const current = pending.shift()
+    if (!current) {
+      continue
+    }
     chain.push(Object.freeze({
       name: typeof current.name === "string" ? current.name : "Error",
       code: typeof current.code === "string" ? current.code : null,
       message: redactDiagnosticText(current.message ?? current),
     }))
-    current = current.cause
+    if (current.cause) {
+      pending.push(current.cause)
+    }
+    if (Array.isArray(current.errors)) {
+      pending.push(...current.errors)
+    }
   }
   return Object.freeze(chain)
 }
@@ -55,7 +78,7 @@ function logHealthFailure({ logger, error, operation, databaseName, latencyMs } 
     logger?.error?.({
       message: "Ledger MongoDB CRUD health probe failed",
       component: "ledger-mongodb-health",
-      operation,
+      operation: error?.operation ?? operation,
       databaseName,
       latencyMs,
       errorName: error?.name ?? "Error",
@@ -83,86 +106,137 @@ function logHealthSuccess({ logger, databaseName, latencyMs, collections } = {})
   }
 }
 
-async function runCrudProbe({ database } = {}) {
+function createHealthProbeRecord({ id } = {}) {
+  return {
+    id,
+    kind: "ledger-mongodb-health-probe",
+    status: "created",
+    createdAt: new Date().toISOString(),
+  }
+}
+
+async function createHealthProbeRecordInDatabase({ database, record } = {}) {
+  const stored = await database.create({
+    collection: HEALTH_COLLECTION,
+    record,
+  })
+  if (stored?.id !== record.id || stored.status !== "created") {
+    throw new TypeError("MongoDB health probe create returned an invalid record")
+  }
+}
+
+async function verifyCreatedHealthProbeRecord({ database, id } = {}) {
+  const stored = await database.readOne({
+    collection: HEALTH_COLLECTION,
+    id,
+  })
+  if (stored?.id !== id || stored.status !== "created") {
+    throw new TypeError("MongoDB health probe could not read its created record")
+  }
+}
+
+async function updateHealthProbeRecord({ database, id } = {}) {
+  const updated = await database.update({
+    collection: HEALTH_COLLECTION,
+    id,
+    changes: {
+      status: "updated",
+      updatedAt: new Date().toISOString(),
+    },
+  })
+  if (updated?.id !== id || updated.status !== "updated") {
+    throw new TypeError("MongoDB health probe update returned an invalid record")
+  }
+}
+
+async function verifyUpdatedHealthProbeRecord({ database, id } = {}) {
+  const stored = await database.readOne({
+    collection: HEALTH_COLLECTION,
+    id,
+  })
+  if (stored?.id !== id || stored.status !== "updated") {
+    throw new TypeError("MongoDB health probe could not verify its updated record")
+  }
+}
+
+async function deleteHealthProbeRecord({ database, id, created } = {}) {
+  const deleted = await database.delete({
+    collection: HEALTH_COLLECTION,
+    id,
+  })
+  if (created && deleted !== true) {
+    throw new Error("MongoDB health probe record was not removed during cleanup")
+  }
+}
+
+function createCleanupFailure({ probeError, cleanupError } = {}) {
+  if (!probeError) {
+    return cleanupError
+  }
+  if (!cleanupError) {
+    return probeError
+  }
+  const error = new AggregateError(
+    [probeError, cleanupError],
+    "MongoDB health probe and disposable record cleanup both failed",
+    { cause: probeError },
+  )
+  error.code = "LEDGER_MONGODB_HEALTH_PROBE_CLEANUP_FAILED"
+  error.operation = "delete"
+  return error
+}
+
+async function runCrudProbe({ database, onOperation } = {}) {
   const id = `ledger-health-${randomUUID()}`
-  const createdAt = new Date().toISOString()
   let operation = "create"
   let created = false
   let probeError
   let cleanupError
   try {
-    const record = await database.create({
-      collection: HEALTH_COLLECTION,
-      record: {
-        id,
-        kind: "ledger-mongodb-health-probe",
-        status: "created",
-        createdAt,
-      },
+    onOperation(operation)
+    await createHealthProbeRecordInDatabase({
+      database,
+      record: createHealthProbeRecord({ id }),
     })
     created = true
-    if (record?.id !== id || record.status !== "created") {
-      throw new TypeError("MongoDB health probe create returned an invalid record")
-    }
 
     operation = "read"
-    const stored = await database.readOne({
-      collection: HEALTH_COLLECTION,
-      id,
-    })
-    if (stored?.id !== id || stored.status !== "created") {
-      throw new TypeError("MongoDB health probe could not read its created record")
-    }
+    onOperation(operation)
+    await verifyCreatedHealthProbeRecord({ database, id })
 
     operation = "update"
-    const updated = await database.update({
-      collection: HEALTH_COLLECTION,
-      id,
-      changes: {
-        status: "updated",
-        updatedAt: new Date().toISOString(),
-      },
-    })
-    if (updated?.id !== id || updated.status !== "updated") {
-      throw new TypeError("MongoDB health probe update returned an invalid record")
-    }
+    onOperation(operation)
+    await updateHealthProbeRecord({ database, id })
 
     operation = "read-after-update"
-    const reread = await database.readOne({
-      collection: HEALTH_COLLECTION,
-      id,
+    onOperation(operation)
+    await verifyUpdatedHealthProbeRecord({ database, id })
+  } catch (cause) {
+    probeError = new LedgerMongoHealthProbeError({
+      operation,
+      cause,
     })
-    if (reread?.id !== id || reread.status !== "updated") {
-      throw new TypeError("MongoDB health probe could not verify its updated record")
-    }
-  } catch (error) {
-    probeError = error
   } finally {
-    operation = "delete"
     try {
-      const deleted = await database.delete({
-        collection: HEALTH_COLLECTION,
+      onOperation("delete")
+      await deleteHealthProbeRecord({
+        database,
         id,
+        created,
       })
-      if (created && deleted !== true) {
-        throw new Error("MongoDB health probe record was not removed during cleanup")
-      }
-    } catch (error) {
-      cleanupError = error
+    } catch (cause) {
+      cleanupError = new LedgerMongoHealthProbeError({
+        operation: "delete",
+        cause,
+      })
     }
   }
-
-  if (probeError && cleanupError) {
-    throw new AggregateError(
-      [probeError, cleanupError],
-      "MongoDB health probe failed and its disposable record cleanup also failed",
-    )
-  }
-  if (probeError) {
-    throw probeError
-  }
-  if (cleanupError) {
-    throw cleanupError
+  const error = createCleanupFailure({
+    probeError,
+    cleanupError,
+  })
+  if (error) {
+    throw error
   }
 }
 
@@ -185,10 +259,15 @@ function createStorageStatusReader({ database, databaseName, timeoutMs, logger }
   return async function getStorageStatus() {
     const checkedAt = new Date().toISOString()
     const startedAt = Date.now()
-    let operation = "crud-probe"
+    let operation = "create"
     try {
       const probe = (async () => {
-        await runCrudProbe({ database })
+        await runCrudProbe({
+          database,
+          onOperation: (nextOperation) => {
+            operation = nextOperation
+          },
+        })
         operation = "ledger-collection-reads"
         return readLedgerCollectionPresence({ database })
       })()
