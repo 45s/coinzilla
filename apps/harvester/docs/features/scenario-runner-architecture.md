@@ -1,5 +1,3 @@
-# Harvester Strategy Scenario Runner
-
 > **Architecture correction — 2026-11-30:** The historical implementation below contains a split source of truth and is not the target architecture. Scenario metadata is currently duplicated between `test/scenarios` and `src/infrastructure/scenario-runner`, and some scenario-specific execution code is in runner infrastructure. This is a defect being corrected under [#2043](https://github.com/45s/coinzilla/issues/2043), not an approved separation.
 
 ## Canonical target
@@ -12,6 +10,7 @@
 
 The current split inventory, source projections, and scenario-specific adapters must be migrated and removed. The ADA case in PR #2034 exposed this issue; the correction covers all existing Harvester scenarios, including CG Conservative and Recovery Seller, not only ADA.
 
+# Harvester Strategy Scenario Runner
 
 **Tracking:** Dashboard Issue #1836 / PR #1837.
 

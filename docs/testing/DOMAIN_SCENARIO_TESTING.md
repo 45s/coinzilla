@@ -26,7 +26,7 @@ The authority boundary is:
 
 When a specification, decision, implementation, or existing test appears inconsistent, record the discrepancy and resolve it with the owning domain. Do not silently choose the easiest interpretation or copy an existing test's assumptions.
 
-## Canonical scenario source and DSR contract
+## Harvester canonical scenario source and DSR contract
 
 For Harvester, the canonical scenario definition lives under `apps/harvester/test/scenarios` and is the only source for its scenario ID, metadata, inputs, setup/event sequence, expected outcomes, assertions and scenario-specific execution entry. See the [scenario source contract](../../apps/harvester/test/scenarios/README.md).
 
