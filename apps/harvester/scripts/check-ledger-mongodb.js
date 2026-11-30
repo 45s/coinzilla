@@ -4,6 +4,12 @@ import { createDatabase, createMongoProvider } from "@coinzilla/db"
 
 const uri = process.env.HARVESTER_LEDGER_MONGODB_URI
 const databaseName = process.env.HARVESTER_LEDGER_MONGODB_DATABASE ?? "coinzilla_ledger"
+const collections = [
+  "ledger_executions",
+  "ledger_orders",
+  "ledger_history_sync_cursors",
+  "ledger_sync_status",
+]
 
 function redact(value) {
   return String(value)
@@ -30,6 +36,19 @@ function describeError(error, depth = 0) {
   }
 }
 
+async function checkCollections({ database }) {
+  for (const collection of collections) {
+    const records = await database.readMany({
+      collection,
+      query: { limit: 1 },
+    })
+    if (!Array.isArray(records)) {
+      throw new TypeError(`MongoDB read probe returned an invalid result for ${collection}`)
+    }
+    process.stdout.write(`  OK  ${collection} (readable; ${records.length === 0 ? "empty" : "contains data"})\n`)
+  }
+}
+
 async function main() {
   if (typeof uri !== "string" || uri.trim() === "") {
     process.stderr.write("MongoDB check failed: HARVESTER_LEDGER_MONGODB_URI is not set.\n")
@@ -43,9 +62,11 @@ async function main() {
     database = createDatabase({ provider })
     process.stdout.write(`Connecting to MongoDB database "${databaseName}" using @coinzilla/db...\n`)
     await database.connect()
-    process.stdout.write("MongoDB connection successful. Provider handshake and authentication completed.\n")
+    process.stdout.write("Connection successful. Checking read access to Ledger collections...\n")
+    await checkCollections({ database })
+    process.stdout.write("MongoDB Ledger database check passed. No data was written.\n")
   } catch (error) {
-    process.stderr.write("MongoDB connection failed. Cause chain:\n")
+    process.stderr.write("MongoDB Ledger database check failed. Cause chain:\n")
     describeError(error)
     process.exitCode = 1
   } finally {
