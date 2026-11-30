@@ -49,7 +49,7 @@ For `mongodb+srv://` URIs, the provider performs initial DNS seed-list discovery
 1. Resolve `_{srvServiceName}._tcp.{hostname}`; the service name defaults to `mongodb`.
 2. Resolve TXT records for the original URI hostname in parallel with SRV discovery.
 3. Normalize every SRV target by removing its trailing dot, converting it to an ASCII/Punycode hostname and lowercasing it. Reject IP addresses, malformed names, invalid ports and targets outside the URI hostname's parent domain.
-4. Accept zero or one TXT record. TXT options are limited to `authSource` and `replicaSet`; URI query options and explicit provider options take precedence over TXT defaults. Unknown, duplicate or empty TXT options fail connection setup.
+4. Accept zero or one TXT record. TXT options are limited to `authSource`, `replicaSet` and `loadBalanced=false`; `loadBalanced=true` is rejected because this provider does not support load-balanced topology. URI query options and explicit provider options take precedence over TXT defaults. Unknown, duplicate or empty TXT options fail connection setup.
 5. Enable TLS by default for SRV URIs. An explicit URI `tls=false` (or `ssl=false`) disables it; TLS is never disabled by a TXT record.
 6. Attempt the discovered seed hosts in DNS response order. If a seed cannot connect or complete handshake, close its transport and try the next seed. The existing bounded replica-set primary redirect remains in effect.
 
