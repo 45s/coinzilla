@@ -73,7 +73,7 @@ Executor registration maps stable executor IDs to executor functions. A definiti
 - A registry/catalogue is derived from those definitions. No hand-maintained parallel catalogue may live in application source, infrastructure source, Dashboard, or a strategy adapter.
 - DSR, test runners, and other consumers use the same discovered definition and shared execution contract. A scenario test must invoke the canonical executor or verify a distinct layer contract; supplying a one-off handler does not prove DSR launchability.
 - Strategy-specific executors and their fixtures/oracles/assertions remain under `test/scenarios`.
-- `src/infrastructure/scenario-runner` is generic infrastructure only: worker lifecycle, scheduling, isolation, cancellation, timeout, transport, and result serialization. It contains no strategy-specific adapters, catalogue fragments, dispatch branches, scenario definitions, or business behavior.
+- `src/infrastructure/scenario-runner` is generic infrastructure only: worker lifecycle, scheduling, isolation, cancellation, timeout, transport, and result serialization. Strategy-specific worker bindings, adapters, catalogues, dispatch and business behavior live under `test/scenarios`; an architecture test prevents their return to infrastructure.
 - New strategies extend the shared contract through strategy-owned validators and executors. They do not create another factory, registry architecture, or runner implementation.
 
 ### Required architecture regression tests

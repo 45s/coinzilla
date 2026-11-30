@@ -7,6 +7,7 @@ import test from "node:test"
 const harvesterRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..")
 const legacyScenarioSourceRoot = join(harvesterRoot, "src/application/scenarios")
 const canonicalScenarioRoot = join(harvesterRoot, "test/scenarios")
+const genericScenarioRunnerRoot = join(harvesterRoot, "src/infrastructure/scenario-runner")
 
 const LEGACY_SOURCE_FILES = new Set([
   "conservative/catalog/cg-conservative-scenario-catalog.part-four.js",
@@ -64,5 +65,30 @@ test("canonical scenario files do not hide source-owned scenario implementations
     misplacedReExports,
     [],
     "A test/scenarios re-export is not a canonical scenario implementation. Move the implementation into the owning scenario directory and import production modules from src.",
+  )
+})
+
+test("generic scenario-runner infrastructure owns no strategy-specific adapters or catalogues", () => {
+  const sourceFiles = collectJavaScriptFiles(genericScenarioRunnerRoot)
+    .filter((filePath) => !filePath.endsWith(".test.js"))
+  const strategyOwnedFiles = sourceFiles.filter((filePath) =>
+    /(?:^|\\/)(?:rs|cg-conservative)-.*(?:adapter|catalog)/i.test(filePath) ||
+    filePath.endsWith("scenario-worker-adapters.js"))
+  const strategyOwnedImports = sourceFiles.flatMap((filePath) => {
+    const source = readFileSync(filePath, "utf8")
+    return /src\\/application\\/scenarios\\/|(?:recovery-seller|conservative)\\/(?:scenario-adapter|runtime-scenario|scenario-executor)/i.test(source)
+      ? [relative(genericScenarioRunnerRoot, filePath).split("\\\\").join("/")]
+      : []
+  })
+
+  assert.deepEqual(
+    strategyOwnedFiles,
+    [],
+    "Scenario-specific adapters and catalogues belong under test/scenarios, never src/infrastructure/scenario-runner.",
+  )
+  assert.deepEqual(
+    strategyOwnedImports,
+    [],
+    "Generic scenario-runner infrastructure must not import strategy-owned scenario implementations.",
   )
 })
