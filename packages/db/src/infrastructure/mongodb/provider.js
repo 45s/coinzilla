@@ -84,6 +84,14 @@ function resolveConnectionOptions({ options }) {
   return connectionString ? parseMongoConnectionString(connectionString) : {}
 }
 
+function resolveWriteConcern({ options, parsed }) {
+  const configured = {
+    ...parsed.writeConcern,
+    ...options.writeConcern,
+  }
+  return Object.keys(configured).length === 0 ? undefined : configured
+}
+
 function resolveTlsOptions({ options, parsed }) {
   const value = firstDefined({ primary: options.tls,
 secondary: parsed.tls })
@@ -123,6 +131,12 @@ secondary: parsed.replicaSet }),
     directConnection: firstDefined({ primary: options.directConnection,
 secondary: parsed.directConnection,
 fallback: false }),
+    retryWrites: firstDefined({
+      primary: options.retryWrites,
+      secondary: parsed.retryWrites,
+      fallback: true,
+    }),
+    writeConcern: resolveWriteConcern({ options, parsed }),
     tlsOptions: resolveTlsOptions({ options,
 parsed }),
     connectTimeoutMS: firstDefined({ primary: options.connectTimeoutMS,
@@ -226,12 +240,43 @@ function assertProviderFunctions({ options }) {
   }
 }
 
+function assertWriteConcern({ options }) {
+  const { writeConcern } = options
+  if (writeConcern === undefined) {
+    return
+  }
+  if (!isPlainDocument(writeConcern)) {
+    throw new TypeError("MongoDB provider writeConcern must be a plain object")
+  }
+  const supportedKeys = new Set(["w", "journal", "wtimeoutMS"])
+  for (const key of Object.keys(writeConcern)) {
+    if (!supportedKeys.has(key)) {
+      throw new TypeError(`MongoDB provider writeConcern option ${key} is not supported`)
+    }
+  }
+  if (writeConcern.w !== undefined) {
+    const validNumber = Number.isSafeInteger(writeConcern.w) && writeConcern.w > 0
+    const validMode = typeof writeConcern.w === "string" && writeConcern.w.trim() !== ""
+    if (!validNumber && !validMode) {
+      throw new TypeError("MongoDB provider writeConcern.w must be a positive safe integer or non-empty string mode")
+    }
+  }
+  if (writeConcern.journal !== undefined && typeof writeConcern.journal !== "boolean") {
+    throw new TypeError("MongoDB provider writeConcern.journal must be a boolean")
+  }
+  if (writeConcern.wtimeoutMS !== undefined
+    && (!Number.isSafeInteger(writeConcern.wtimeoutMS) || writeConcern.wtimeoutMS < 0)) {
+    throw new TypeError("MongoDB provider writeConcern.wtimeoutMS must be a non-negative safe integer")
+  }
+}
+
 function assertProviderOptions(options) {
   assertHostAndPort({ options })
   assertDatabaseName({ value: options.databaseName,
 label: "databaseName" })
   assertCredentials({ options })
   assertConnectionPolicy({ options })
+  assertWriteConcern({ options })
   assertTimeouts({ options })
   assertTlsOptions({ options })
   assertProviderFunctions({ options })
@@ -384,14 +429,35 @@ function createServerCommandError(response) {
   return error
 }
 
-function createCommitCommand({ session }) {
+function toMongoWriteConcern({ writeConcern }) {
+  if (!writeConcern) {
+    return undefined
+  }
+  const concern = {}
+  if (writeConcern.w !== undefined) {
+    concern.w = writeConcern.w
+  }
+  if (writeConcern.journal !== undefined) {
+    concern.j = writeConcern.journal
+  }
+  if (writeConcern.wtimeoutMS !== undefined) {
+    concern.wtimeout = writeConcern.wtimeoutMS
+  }
+  return Object.keys(concern).length === 0 ? undefined : concern
+}
+
+function createCommitCommand({ session, writeConcern }) {
+  const configuredConcern = toMongoWriteConcern({ writeConcern })
   return {
     commitTransaction: 1,
     lsid: session.lsid,
     txnNumber: session.txnNumber,
     autocommit: false,
-    writeConcern: { w: "majority",
-wtimeout: 10000 },
+    writeConcern: {
+      w: "majority",
+      wtimeout: 10000,
+      ...configuredConcern,
+    },
     $db: "admin",
   }
 }
@@ -440,8 +506,8 @@ error }
 cause: error })
 }
 
-async function commitMongoTransaction({ transport, session }) {
-  const body = createCommitCommand({ session })
+async function commitMongoTransaction({ transport, session, writeConcern }) {
+  const body = createCommitCommand({ session, writeConcern })
   let ambiguous = false
   let lastError
   for (let attempt = 0; attempt < MAX_COMMIT_ATTEMPTS; attempt += 1) {
@@ -474,12 +540,14 @@ cause: error })
   throw new DatabaseTransactionOutcomeUnknownError({ cause: lastError })
 }
 
-function createAbortCommand({ session }) {
+function createAbortCommand({ session, writeConcern }) {
+  const configuredConcern = toMongoWriteConcern({ writeConcern })
   return {
     abortTransaction: 1,
     lsid: session.lsid,
     txnNumber: session.txnNumber,
     autocommit: false,
+    ...(configuredConcern ? { writeConcern: configuredConcern } : {}),
     $db: "admin",
   }
 }
@@ -492,8 +560,8 @@ function shouldRetryAbort({ error, attempt }) {
   return attempt + 1 < MAX_ABORT_ATTEMPTS && isRetryableTransactionError(error)
 }
 
-async function abortMongoTransaction({ transport, session }) {
-  const body = createAbortCommand({ session })
+async function abortMongoTransaction({ transport, session, writeConcern }) {
+  const body = createAbortCommand({ session, writeConcern })
   for (let attempt = 0; attempt < MAX_ABORT_ATTEMPTS; attempt += 1) {
     try {
       if (session.recoveryToken !== undefined) {
@@ -599,7 +667,8 @@ cause: transactionError })
   }
   if (session.started) {
     await abortMongoTransaction({ transport: state.transport,
-session })
+session,
+writeConcern: state.options.writeConcern })
   }
   throw transactionError
 }
@@ -640,7 +709,8 @@ async function commitStartedTransaction({ session, state }) {
   }
   try {
     await commitMongoTransaction({ transport: state.transport,
-session })
+session,
+writeConcern: state.options.writeConcern })
   } catch (error) {
     if (error instanceof DatabaseTransactionOutcomeUnknownError) {
       throw error
@@ -698,6 +768,7 @@ function createProviderState(options) {
     nextTransactionNumber: 0n,
     activeOperations: new Set(),
     closePromise: null,
+    reconnectPromise: null,
   }
 }
 
