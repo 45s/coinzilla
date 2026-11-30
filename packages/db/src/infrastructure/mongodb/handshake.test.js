@@ -664,6 +664,25 @@ test("MongoDB URI parser supports the Atlas retryable-write and write-concern op
     journal: true,
     wtimeoutMS: 5000,
   }, "Atlas write-concern URI options must be parsed into the provider-neutral option shape")
+  assert.equal(
+    parseMongoConnectionString("mongodb://localhost/app").retryWrites,
+    true,
+    "retryWrites must default to true as required by the MongoDB retryable writes specification",
+  )
+  assert.deepEqual(
+    parseMongoConnectionString("mongodb://localhost/app?w=2&journal=false&wtimeoutMS=0").writeConcern,
+    {
+      w: 2,
+      journal: false,
+      wtimeoutMS: 0,
+    },
+    "Numeric write concern and zero timeout values must be preserved",
+  )
+  assert.deepEqual(
+    parseMongoConnectionString("mongodb://localhost/app?w=dc-east").writeConcern,
+    { w: "dc-east" },
+    "Custom write concern tag modes must remain strings",
+  )
 })
 
 test("MongoDB URI parser validates write-concern URI option values", () => {
@@ -671,6 +690,10 @@ test("MongoDB URI parser validates write-concern URI option values", () => {
     {
       value: "mongodb://localhost/app?w=-1",
       expected: /w.*non-negative/i,
+    },
+    {
+      value: "mongodb://localhost/app?w=0",
+      expected: /unacknowledged.*not supported/i,
     },
     {
       value: "mongodb://localhost/app?w=1.5",
