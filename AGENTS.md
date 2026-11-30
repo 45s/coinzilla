@@ -15,6 +15,7 @@ Every AI agent and automated contributor must follow the canonical documents bel
 | Binance exchange environment selection | [ADR-0002: Explicit Binance trading environment](docs/architecture/decisions/ADR-0002-explicit-binance-trading-environment.md) |
 | Task checklists | [docs/engineering/TASK_WORKFLOWS.md](docs/engineering/TASK_WORKFLOWS.md) |
 | Human-readable behavior scenarios and test traceability | [Repository Test Scenario Catalog](docs/testing/SCENARIO_CATALOG.md) |
+| Canonical Harvester scenario definitions and DSR execution contract | [Harvester scenario source contract](apps/harvester/test/scenarios/README.md) and [#2043](https://github.com/45s/coinzilla/issues/2043) |
 | Recovery Seller scenario authoring and evidence | [RS Scenario Testing Playbook](apps/harvester/docs/domain/recovery-seller-scenario-testing.md) and [issue #1780](https://github.com/45s/coinzilla/issues/1780) |
 | Task standards discovery and verification | [AI Task Compliance Standard](docs/engineering/AI_TASK_COMPLIANCE_STANDARD.md) |
 | Domain/path ownership | [docs/engineering/DOMAIN_OWNERSHIP.md](docs/engineering/DOMAIN_OWNERSHIP.md) |
