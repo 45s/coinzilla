@@ -302,7 +302,7 @@ async function runCrudProbe({ database, deadline, onOperation } = {}) {
     })
   } catch (cause) {
     probeError = new LedgerMongoHealthProbeError({
-      operation: cause?.operation ?? "crud",
+      operation: cause?.operation ?? operation,
       cause,
     })
   } finally {
