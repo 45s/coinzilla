@@ -49,7 +49,6 @@ This boundary applies repository-wide to every AI agent, coding assistant, human
 - A scenario without a faithful production-flow DSR executor remains explicitly non-executable, with its gap tracked.
 - Follow the [Domain Scenario Testing Methodology](docs/testing/DOMAIN_SCENARIO_TESTING.md#mandatory-dashboard-scenario-runner-dsr-execution-contract).
 
-
 ## Trading reliability testing is first-class work — mandatory for every AI agent
 
 **The goal of trading-system development is to prove that trading is correct, safe, and reliable—not merely to implement trading behavior. Testing, auditing, scenario-matrix construction, regression coverage, invariant verification, and failure/interleaving analysis are first-class trading-reliability work and may be necessary before, during, or independently of production implementation.**
