@@ -95,6 +95,9 @@ secondary: parsed.tls })
 
 function resolveOptions(options) {
   const parsed = resolveConnectionOptions({ options })
+  if (parsed.srv && options.directConnection === true) {
+    throw new TypeError("MongoDB directConnection=true is not supported with mongodb+srv://")
+  }
   return {
     host: firstDefined({ primary: options.host,
 secondary: parsed.host }),
