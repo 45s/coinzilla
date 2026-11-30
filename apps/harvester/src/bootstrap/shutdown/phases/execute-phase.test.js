@@ -149,11 +149,7 @@ test("preserves the original rejection when timed-out work later fails", async (
   const failure = Object.assign(new Error("broker disconnect failed", { cause }), {
     code: "BROKER_DISCONNECT_FAILED",
   })
-  let rejectOperation
-  const underlyingOperation = new Promise((...settle) => {
-    const [, reject] = settle
-    rejectOperation = reject
-  })
+  const { promise: underlyingOperation, reject: rejectOperation } = Promise.withResolvers()
 
   await assert.rejects(
     executePhaseOperation({
