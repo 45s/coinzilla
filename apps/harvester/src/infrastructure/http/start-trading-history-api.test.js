@@ -574,3 +574,78 @@ test("starts the runtime API without relational history persistence and marks hi
   await service.close()
   await eventBus.close()
 })
+
+
+test("logs and returns an explicit empty Ledger state when no active broker account scopes exist", async () => {
+  const eventBus = new EventBus()
+  const logs = []
+  let serverInput
+  const ledgerPersistence = {
+    available: true,
+    executionRepository: {
+      async upsertExecution() {
+        return { inserted: true }
+      },
+      async saveSyncStatus({ status }) {
+        return status
+      },
+      async getSyncStatus() {
+        return null
+      },
+      async listExecutions() {
+        return []
+      },
+    },
+    orderRepository: {
+      async upsertHistorical() {},
+      async findByExchangeOrderIdentity() {
+        return null
+      },
+      async getOldestPendingOrderId() {
+        return null
+      },
+    },
+    cursorRepository: {
+      async get() {
+        return { lastOrderId: null, lastTradeId: null }
+      },
+      async saveOrderCursor() {},
+      async saveTradeCursor() {},
+    },
+  }
+  const service = await startTradingHistoryApi({
+    database: createDatabase(),
+    eventBus,
+    ledgerPersistence,
+    runtime: {
+      accountRuntimes: [],
+    },
+    env: {
+      TRADING_MODE: "testnet",
+    },
+    logger: {
+      info() {},
+      warn: (entry) => logs.push(entry),
+    },
+    startServer: async (input) => {
+      serverInput = input
+      return {
+        address: {
+          address: "127.0.0.1",
+          port: 4201,
+        },
+        close: async () => {},
+      }
+    },
+  })
+
+  const snapshot = await serverInput.ledger.getSnapshot()
+  assert.deepEqual(snapshot.executions, [],
+    "An empty active-account scope must not fabricate execution history.")
+  assert.deepEqual(snapshot.marketSummaries, [],
+    "An empty active-account scope must return an explicit empty read model.")
+  assert.ok(logs.some((entry) => entry.errorCode === "LEDGER_NO_ACTIVE_ACCOUNTS"),
+    "Harvester must log why the Ledger cannot synchronize when no account runtimes are active.")
+  await service.close()
+  await eventBus.close()
+})
