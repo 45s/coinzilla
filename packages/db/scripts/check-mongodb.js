@@ -135,15 +135,15 @@ async function deleteProbeRecord({ database, collection, id, write }) {
   write(`OK delete: ${wasDeleted}`)
 }
 
-async function verifyMissingRecordBehavior({ database, collection, missingId, writeError }) {
+async function verifyMissingRecordBehavior({ database, collection, id, writeError }) {
   const missingRecord = await database.readOne({
     collection,
-    id: missingId,
+    id,
   })
   if (missingRecord !== null) {
     throw new Error("MongoDB readOne missing-record probe unexpectedly returned a record")
   }
-  writeError(`EXPECTED ERROR readOne: record ${missingId} was not found`)
+  writeError(`EXPECTED ERROR readOne: record ${id} was not found`)
 
   const missingUpdate = await database.update({
     collection,
@@ -153,7 +153,7 @@ async function verifyMissingRecordBehavior({ database, collection, missingId, wr
   if (missingUpdate !== null) {
     throw new Error("MongoDB update missing-record probe unexpectedly updated a record")
   }
-  writeError(`EXPECTED ERROR update: record ${missingId} was not found`)
+  writeError(`EXPECTED ERROR update: record ${id} was not found`)
 }
 
 async function verifyDeletedRecord({ database, collection, id, write }) {
@@ -174,7 +174,6 @@ async function runCrudWorkflow({ database, collection, id, write, state }) {
     collection,
     id,
   })
-  state.created = true
   assertRecord({
     record: createdRecord,
     id,
@@ -242,10 +241,8 @@ export async function runCrudChecks({
   createId = randomUUID,
 } = {}) {
   const id = createId()
-  const missingId = `${id}-missing`
   const state = {
     createAttempted: false,
-    created: false,
     deleted: false,
   }
   let failure
@@ -267,7 +264,7 @@ export async function runCrudChecks({
     await verifyMissingRecordBehavior({
       database,
       collection,
-      missingId,
+      id,
       writeError,
     })
   } catch (error) {
