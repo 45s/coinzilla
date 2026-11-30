@@ -149,6 +149,40 @@ function describeSynchronizationErrorChain(error) {
   return chain
 }
 
+function createSynchronizationStatusFields(status = {}) {
+  return {
+    status: status.status ?? "running",
+    marketsAttempted: status.marketsAttempted ?? [],
+    marketsQueried: status.marketsQueried ?? [],
+    marketsFailed: status.marketsFailed ?? [],
+    ordersObserved: status.ordersObserved ?? 0,
+    fillsObserved: status.fillsObserved ?? 0,
+    fillsPersisted: status.fillsPersisted ?? 0,
+    executionsInserted: status.executionsInserted ?? 0,
+    executionsDuplicate: status.executionsDuplicate ?? 0,
+  }
+}
+
+function resolveSynchronizationErrorCode({ status, error } = {}) {
+  return status?.errorCode ?? error?.code ?? null
+}
+
+function logSynchronizationStart({ logger, input, scope, runId, startedAt, now } = {}) {
+  logSynchronizationEvent({
+    logger,
+    level: "info",
+    message: "Ledger history synchronization started",
+    input,
+    scope,
+    status: createRunningStatus({
+      runId,
+      startedAt,
+    }),
+    startedAt,
+    now,
+  })
+}
+
 function createSynchronizationLogEntry({ message, input, scope, status, startedAt, now, error } = {}) {
   const entry = {
     message,
@@ -158,16 +192,11 @@ function createSynchronizationLogEntry({ message, input, scope, status, startedA
     ...scope.providerIdentity,
     symbols: [...input.symbols],
     durationMs: Math.max(0, now() - startedAt),
-    status: status?.status ?? "running",
-    marketsAttempted: status?.marketsAttempted ?? [],
-    marketsQueried: status?.marketsQueried ?? [],
-    marketsFailed: status?.marketsFailed ?? [],
-    ordersObserved: status?.ordersObserved ?? 0,
-    fillsObserved: status?.fillsObserved ?? 0,
-    fillsPersisted: status?.fillsPersisted ?? 0,
-    executionsInserted: status?.executionsInserted ?? 0,
-    executionsDuplicate: status?.executionsDuplicate ?? 0,
-    errorCode: status?.errorCode ?? error?.code ?? null,
+    ...createSynchronizationStatusFields(status),
+    errorCode: resolveSynchronizationErrorCode({
+      status,
+      error,
+    }),
   }
   if (error !== undefined) {
     entry.errorName = error?.name ?? "Error"
@@ -361,16 +390,11 @@ async function executeSynchronization({
     executionsInserted: 0,
     executionsDuplicate: 0,
   }
-  logSynchronizationEvent({
+  logSynchronizationStart({
     logger,
-    level: "info",
-    message: "Ledger history synchronization started",
     input,
     scope,
-    status: createRunningStatus({
-      runId,
-      startedAt,
-    }),
+    runId,
     startedAt,
     now,
   })
