@@ -43,6 +43,7 @@ Every AI agent and automated contributor must follow the canonical documents bel
 - Before changing runner code, establish that the change is genuinely generic execution infrastructure and verify it works across the scenario suite. Do not add one-off scenario-specific branches or hard-code individual scenario behavior into the runner.
 
 This boundary applies repository-wide to every AI agent, coding assistant, human contributor, and automation. The owning domain's scenario playbook may define where its scenarios live, but it may not move scenario content into runner infrastructure.
+
 - Every behavior scenario must be registered and launchable through DSR using the same production domain/application functions as the running application. Standalone tests are supplemental, not a substitute for the declared DSR execution path.
 - DSR workers may replace only external boundaries with deterministic run-local simulation ports; traces must identify the production functions/use cases and expose their outputs alongside independent assertions. Dashboard remains a generic API client.
 - A scenario without a faithful production-flow DSR executor remains explicitly non-executable, with its gap tracked.
