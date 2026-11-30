@@ -573,3 +573,39 @@ test("MongoDB handshake rejects sharded/mongos topology outside the supported co
     /sharded topology is not supported/i,
   )
 })
+
+test("MongoDB SRV URI parser accepts a single DNS seed and defaults TLS to enabled", () => {
+  const parsed = parseMongoConnectionString(
+    "mongodb+srv://alice:p%40ss@cluster0.example.com/ledger?authSource=admin&replicaSet=atlas-rs",
+  )
+  assert.equal(parsed.srv, true, "SRV URIs must be identified for asynchronous DNS seed discovery")
+  assert.equal(parsed.srvHost, "cluster0.example.com", "The SRV hostname must be retained for DNS queries")
+  assert.equal(parsed.host, "cluster0.example.com", "The SRV hostname must remain the initial seed identity")
+  assert.equal(parsed.username, "alice", "Credentials must be decoded from the SRV URI")
+  assert.equal(parsed.password, "p@ss", "Percent-encoded credentials must be decoded")
+  assert.equal(parsed.databaseName, "ledger", "The URI path must retain the target database")
+  assert.equal(parsed.authSource, "admin", "An explicit authSource must override the URI path database")
+  assert.equal(parsed.replicaSet, "atlas-rs", "An explicit replicaSet must be retained")
+  assert.equal(parsed.tls, true, "SRV URIs must enable TLS by default")
+})
+
+test("MongoDB SRV URI parser allows explicit TLS disablement and rejects invalid authorities", () => {
+  const parsed = parseMongoConnectionString(
+    "mongodb+srv://cluster0.example.com/ledger?tls=false",
+  )
+  assert.equal(parsed.tls, false, "An explicit tls=false query option must override the SRV TLS default")
+
+  const invalidUris = [
+    { value: "mongodb+srv://cluster0.example.com:27017/ledger", expected: /port.*not allowed|must not specify.*port/i },
+    { value: "mongodb+srv://one.example.com,two.example.com/ledger", expected: /single.*host|one host/i },
+    { value: "mongodb+srv://127.0.0.1/ledger", expected: /hostname|DNS name|IP address/i },
+    { value: "mongodb+srv://cluster0.example.com/ledger?directConnection=true", expected: /directConnection.*SRV|SRV.*directConnection/i },
+  ]
+  for (const invalidUri of invalidUris) {
+    assert.throws(
+      () => parseMongoConnectionString(invalidUri.value),
+      invalidUri.expected,
+      "Invalid SRV connection-string authorities and incompatible options must fail before DNS resolution",
+    )
+  }
+})
