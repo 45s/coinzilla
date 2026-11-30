@@ -1,10 +1,10 @@
 import { defineRecoverySellerScenario } from "../registry/define-scenario.js"
 
 const testFile = "apps/harvester/src/bootstrap/recovery-seller-runtime.integration.test.js"
-const testTitle = "RS-005-001: the real production path completes BUY, mixed SELL reconciliation, and a distinct next BUY cycle offline"
+const testTitle = "RS-005-016: the real production path completes BUY, mixed SELL reconciliation, and a distinct next BUY cycle offline"
 
 export const recoverySellerSimpleCycleScenario = defineRecoverySellerScenario({
-  id: "RS-005-001",
+  id: "RS-005-016",
   family: "RS-005",
   name: "the production RS runtime completes one simple BUY-to-SELL-to-next-BUY cycle",
   priority: "P0",
@@ -89,7 +89,7 @@ export const recoverySellerSimpleCycleScenario = defineRecoverySellerScenario({
     "claim that this deterministic ZROUSDT scenario reproduces the historical LINEA market facts",
   ],
   subcases: [{
-    id: "RS-005-001-A",
+    id: "RS-005-016-A",
     description: "the real runtime BUY policy, SELL policy, durable submitter, mixed SELL accounting and next-cycle BUY compose into one offline simple cycle",
     status: "TEST-MAPPED",
     test: {
