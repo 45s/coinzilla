@@ -7,7 +7,10 @@ function logSystem({ logger, ...data }) {
 }
 function logPhaseTransition({ logger, status, record }) {
   if (status === "STARTED") {
-    logger?.debug?.(record)
+    logSystem({
+      logger,
+      ...record,
+    })
     return
   }
   if (status === "COMPLETED") {
@@ -92,7 +95,10 @@ export function logShutdownStep(options = {}) {
   } = createShutdownStepRecord(options)
 
   if (status === "STARTED") {
-    logger?.debug?.(record)
+    logSystem({
+      logger,
+      ...record,
+    })
     return
   }
   if (status === "COMPLETED") {
