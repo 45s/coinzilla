@@ -118,6 +118,7 @@ test("reports an existing phase operation as pending with its original timeout a
         pendingPhaseOperations,
         logPhase: (record) => records.push(record),
       }),
+      now: () => 20,
       phase: "BROKER_DISCONNECT",
       operation: async () => {
         operationStarted = true
