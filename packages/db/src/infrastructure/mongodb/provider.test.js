@@ -10,7 +10,13 @@ import {
 import { createMongoProvider } from "./provider.js"
 import { runDatabaseProviderConformanceTests } from "../../../test-support/provider-conformance.js"
 
-function createProviderHarness({ topology = "standalone", transactionSupported = false, sessionsSupported = transactionSupported, uri = "mongodb://localhost:27017/app", commandHandler } = {}) {
+function createProviderHarness({
+  topology = "standalone",
+  transactionSupported = false,
+  sessionsSupported = transactionSupported,
+  uri = "mongodb://localhost:27017/app",
+  commandHandler,
+} = {}) {
   const calls = []
   const sequenceCalls = []
   const transports = []
@@ -2000,7 +2006,10 @@ test("MongoDB Atlas write concern is sent on supported write commands", async ()
   try {
     await provider.execute({
       operation: "create",
-      input: { collection: "people", record: { id: "durable" } },
+      input: {
+        collection: "people",
+        record: { id: "durable" },
+      },
     })
 
     assert.deepEqual(calls[0].writeConcern, {
@@ -2035,7 +2044,10 @@ test("MongoDB retryable writes reuse one session and transaction number after a 
   try {
     await provider.execute({
       operation: "create",
-      input: { collection: "people", record: { id: "retryable" } },
+      input: {
+        collection: "people",
+        record: { id: "retryable" },
+      },
     })
 
     assert.equal(calls.length, 2, "A retryable server response must cause exactly one retry")
@@ -2061,7 +2073,10 @@ test("MongoDB retryable writes fall back to one ordinary write on standalone ser
   try {
     await provider.execute({
       operation: "create",
-      input: { collection: "people", record: { id: "standalone" } },
+      input: {
+        collection: "people",
+        record: { id: "standalone" },
+      },
     })
 
     assert.equal(calls.length, 1,
@@ -2093,8 +2108,13 @@ test("MongoDB retryable writes do not retry a non-retryable server error", async
     await assert.rejects(
       provider.execute({
         operation: "create",
-        input: { collection: "people", record: { id: "invalid" } },
+        input: {
+          collection: "people",
+          record: { id: "invalid" },
+        },
       }),
+      (error) => error instanceof DatabaseProviderError
+        && error.cause?.message === "document validation failed",
       "A non-retryable server error must propagate to the caller",
     )
     assert.equal(calls.length, 1,
