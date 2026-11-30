@@ -85,7 +85,7 @@ it("keeps Harvester startup available when MongoDB connection fails", async () =
   })
 
   assert.equal(result.available, false, "A MongoDB outage must make Ledger explicitly unavailable without blocking Harvester.")
-  assert.equal(result.code, "MONGO_UNAVAILABLE", "The persistence failure must retain a stable safe error code.")
+  assert.equal(result.code, "LEDGER_MONGODB_UNAVAILABLE", "The persistence failure must expose a stable safe Ledger error code instead of the provider-specific driver code.")
   assert.equal(database.calls.closed, true, "A failed MongoDB connection must close its partial resource.")
   const status = await result.getStorageStatus()
   assert.equal(status.state, "unavailable", "A failed initial connection must remain explicitly unavailable.")
