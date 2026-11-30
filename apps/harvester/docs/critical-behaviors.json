@@ -1922,7 +1922,12 @@
         },
         {
           "path": "src/bootstrap/shutdown/phases/execute-phase.test.js",
-          "name": "keeps a timed-out operation tracked until its never-settling promise completes",
+          "name": "keeps a timed-out operation tracked when its promise never settles",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/phases/execute-phase.test.js",
+          "name": "logs a timed-out operation when its underlying promise eventually settles",
           "kind": "failure"
         },
         {
