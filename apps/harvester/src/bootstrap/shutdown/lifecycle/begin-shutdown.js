@@ -3,7 +3,6 @@ import {
   stopUserDataIntake as stopUserDataIntakeDefault,
   disconnectBroker as disconnectBrokerDefault,
 } from "../../broker/cleanup-broker.js"
-import { summarizeShutdownError } from "../diagnostics/shutdown-error-summary.js"
 import { createPhaseRunner, DEFAULT_SHUTDOWN_PHASE_TIMEOUT_MS } from "../phases/create-phase-runner.js"
 import { logShutdownStep } from "../diagnostics/shutdown-phase-logger.js"
 import { createFailureRecorder, reportShutdownSetupFailure } from "../diagnostics/shutdown-diagnostics.js"
