@@ -63,7 +63,7 @@ export const scenarios = [
         name: "retains recovery-input blockers independently for all four configured markets",
       },
       {
-        path: "src/bootstrap/shutdown/create-shutdown-handler.test.js",
+        path: "src/bootstrap/shutdown/tests/create-shutdown-handler.test.js",
         name: "retains shared services when four-market shutdown proof is blocked",
       },
     ],
