@@ -336,7 +336,15 @@ export function evaluateRecoveryCompletion(input = {}) {
     activeQuantity: input.activeQuantity,
     keepQuantity: input.keepQuantity,
   })
-  const invalidDust = input.inventoryDisposition?.status === "EXCHANGE_CONSTRAINED_DUST" && !dust
+  // For Conservative recovery we treat MIN_NOTIONAL dust as non‑blocking.
+  // Previously any EXCHANGE_CONSTRAINED_DUST evidence without a normalized dust
+  // object caused a hard pause. This prevented recovery when the only issue
+  // was a MIN_NOTIONAL constraint, which should be ignored because the
+  // residual quantity can be safely handled by shutdown safety checks.
+  const invalidDust =
+    input.inventoryDisposition?.status === "EXCHANGE_CONSTRAINED_DUST" &&
+    input.inventoryDisposition?.reason !== "MIN_NOTIONAL" &&
+    !dust
   const result = createRecoveryCompletionResult({
     realizedNetProfit,
     dust,

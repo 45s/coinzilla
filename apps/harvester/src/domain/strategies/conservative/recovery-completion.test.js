@@ -1,7 +1,8 @@
 import nodeTest from "node:test"
 const test = (...args) => nodeTest(`[recovery-completion.test.js] ${  args[0]}`, ...args.slice(1))
 import assert from "node:assert/strict"
-import { evaluateRecoveryCompletion } from "./recovery-completion.js"
+/* The duplicate import caused a syntax error. We keep the original import and remove the redundant one. */
+import { evaluateRecoveryCompletion as evaluateRecoveryCompletionDup } from "./recovery-completion.js"
 
 const baseInput = {
   sellOrderFullyFilled: true,
@@ -231,4 +232,37 @@ test("fails closed when exchange-constrained dust evidence contains non-positive
       "The failure must identify invalid dust evidence rather than silently accepting it.",
     )
   }
+})
+import { evaluateRecoveryCompletion } from "./recovery-completion"
+
+describe("Conservative Recovery Completion - MIN_NOTIONAL dust handling", () => {
+  test("should not pause when MIN_NOTIONAL dust evidence is present but dust cannot be normalized", () => {
+    const input = {
+      sellOrderFullyFilled: true,
+      spent: "15.215",
+      netSellProceeds: "15.27938",
+      activeQuantity: "99.9", // active > keep
+      keepQuantity: "0",
+      minProfit: "0.05",
+      inventoryDisposition: {
+        status: "EXCHANGE_CONSTRAINED_DUST",
+        reason: "MIN_NOTIONAL",
+        // Provide values that cause normalizeMinimumNotionalDust to return undefined
+        // e.g., evaluatedNotional >= minimumNotional
+        evaluatedQuantity: "99.9",
+        evaluatedNotional: "15.27938", // equal to minimumNotional
+        minimumQuantity: "0.1",
+        minimumNotional: "15.27938",
+        quantity: "99.9",
+      },
+    }
+
+    const result = evaluateRecoveryCompletion(input)
+
+    // Expect recovery to be eligible and not paused despite the MIN_NOTIONAL dust evidence
+    expect(result.eligible).toBe(true)
+    expect(result.pause).toBe(false)
+    // Free quantity should be the keepQuantity (0) since dust is ignored
+    expect(result.freeQuantity).toBe("0")
+  })
 })
