@@ -67,7 +67,7 @@ The page contains a table with these columns:
 
 | Column | Required behavior |
 | --- | --- |
-| Number | Display `#<number>`; link to the canonical GitHub PR URL. |
+| Number | Display `#<number>`; link to the canonical GitHub PR URL. A compact copy-link button sits immediately to its left and copies the exact canonical URL. |
 | Title | Display the original GitHub PR title without changing the underlying value. |
 | Last commit | Display relative time based on the current PR head commit's committer timestamp. |
 | Custom labels | Display zero or more locally assigned labels and an action to manage them. |
@@ -85,6 +85,9 @@ These rows are not live repository data and must never be shipped as production 
 
 ### 4.1 PR number and link
 
+- Place a small copy-link button immediately before the PR number, with minimal horizontal spacing. It copies the exact canonical `html_url` from GitHub; do not reconstruct the URL.
+- The copy action is keyboard accessible, has a descriptive tooltip/accessible name, and briefly shows a checkmark plus an accessible `Copied PR link` confirmation only after the clipboard write succeeds. Clipboard failure must not show success and uses the existing clipboard error feedback.
+- Apply the same affordance to open and merged PR rows. The number remains a separate external link.
 - Display the numeric PR number prefixed with `#`.
 - Use the canonical `html_url` returned by GitHub.
 - Open the destination in a new tab with safe external-link behavior.
@@ -151,13 +154,14 @@ Each label has:
 
 - Stable unique ID.
 - User-visible name.
-- Color selected from a predefined palette.
+- A deterministic default color (`blue`) is assigned on creation; users can change it later from the label definition's color controls.
 
 The user can:
 
-- Create a reusable label.
+- Create a reusable label by entering its name and activating Add (or pressing Enter); the name input and Add button share one compact row.
+- New labels start with the default blue color; color is not selected during creation.
 - Rename a label without breaking assignments.
-- Change its color.
+- Change its color later from the label definition's palette controls.
 - Assign multiple labels to one PR.
 - Assign one label to multiple PRs.
 - Remove an assignment from one PR without affecting other PRs.

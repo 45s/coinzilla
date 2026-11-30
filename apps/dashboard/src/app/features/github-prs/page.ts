@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, inject
 
 import { createBrowserActions } from '../../platform/browser-actions';
 import { getBrowserStorage } from '../../platform/browser-storage';
+import { createDebouncedTask } from '../../platform/debounced-task';
 import { createIntervalTimer, type IntervalTimer } from '../../platform/interval-timer';
 
 import { describeGitHubPullRequestError } from './application/describe-error';
@@ -40,7 +41,8 @@ import {
 export class GitHubPullRequestsComponent implements OnInit, OnDestroy {
   private readonly api = inject(GitHubPullRequestsApi);
   private readonly dashboardRefresher = createGitHubPullRequestsDashboardRefresher({ gateway: this.api });
-  private readonly browserActions = createBrowserActions(inject(DOCUMENT));
+  private readonly document = inject(DOCUMENT);
+  private readonly browserActions = createBrowserActions(this.document);
   private readonly storage = getBrowserStorage() ?? null;
   private readonly initialLabelState = loadLabelStore(this.storage);
 
@@ -63,8 +65,12 @@ export class GitHubPullRequestsComponent implements OnInit, OnDestroy {
   readonly labelColors = LABEL_COLORS;
   private draggedLabelId: string | null = null;
   readonly newLabelName = signal('');
-  readonly newLabelColor = signal<LabelColor>('blue');
   readonly labelError = signal<string | null>(null);
+  readonly copiedPrNumber = signal<number | null>(null);
+  private readonly copyFeedbackReset = createDebouncedTask({
+    delayMs: 1_400,
+    task: () => this.copiedPrNumber.set(null),
+  });
   readonly hasSnapshot = computed(() => this.lastSuccessfulRefresh() !== null);
   readonly labelEditingEnabled = computed(() => this.labelStoreStatus() === 'ready');
   readonly unavailableCommitCount = computed(() =>
@@ -78,6 +84,7 @@ export class GitHubPullRequestsComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.relativeTimeTimer.stop();
+    this.copyFeedbackReset.cancel();
   }
 
   async refresh(): Promise<void> {
@@ -120,6 +127,16 @@ export class GitHubPullRequestsComponent implements OnInit, OnDestroy {
   async copyTitle(title: string): Promise<void> { await this.copyText(title); }
   async copyBranch(branch: string): Promise<void> { await this.copyText(branch); }
 
+  async copyPrLink(pullRequest: GitHubPullRequest): Promise<void> {
+    try {
+      await this.browserActions.copyText(pullRequest.htmlUrl);
+      this.copiedPrNumber.set(pullRequest.number);
+      this.copyFeedbackReset.schedule();
+    } catch {
+      this.errorMessage.set('Clipboard access failed. Select and copy the text manually.');
+    }
+  }
+
   private async copyText(value: string): Promise<void> {
     try { await this.browserActions.copyText(value); }
     catch { this.errorMessage.set('Clipboard access failed. Select and copy the text manually.'); }
@@ -143,7 +160,6 @@ export class GitHubPullRequestsComponent implements OnInit, OnDestroy {
       const next = createLabel(
         this.labels(),
         this.newLabelName(),
-        this.newLabelColor(),
         () => this.browserActions.createId(),
       );
       if (this.persistLabels(next)) this.newLabelName.set('');

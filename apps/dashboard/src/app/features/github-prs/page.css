@@ -100,13 +100,14 @@
 
 .label-create {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: .4rem;
 }
 
 .label-name-field {
-  flex: 1 1 9rem;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .label-create input,
@@ -115,7 +116,6 @@
   min-width: 0;
 }
 
-.new-label-colors,
 .label-color-options {
   display: flex;
   flex-wrap: wrap;
@@ -273,6 +273,39 @@ button:disabled {
   border-bottom: 0;
 }
 
+.pr-number-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: .16rem;
+  white-space: nowrap;
+}
+
+.copy-pr-link {
+  display: inline-grid;
+  width: 1.05rem;
+  height: 1.05rem;
+  flex: 0 0 auto;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: .2rem;
+  background: transparent;
+  color: var(--muted);
+  font-size: .78rem;
+  line-height: 1;
+  cursor: copy;
+}
+
+.copy-pr-link:hover {
+  background: var(--surface-raised);
+  color: var(--text);
+}
+
+.copy-pr-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .pr-number {
   color: var(--accent);
   font-weight: 750;
@@ -336,8 +369,8 @@ button:disabled {
 }
 
 .assignment-chip.assigned {
-  border-color: transparent;
-  color: var(--chip-text);
+  border-color: var(--chip-color);
+  color: var(--chip-color);
   background: color-mix(in srgb, var(--chip-color) 22%, var(--surface-raised));
   font-weight: 750;
 }
