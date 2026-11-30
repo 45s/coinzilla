@@ -1715,6 +1715,46 @@ The package entries below make the repository-wide scope visible, but their exac
 
 **Coverage:** `resolve-offline-user-data-account-blockers.test.js` (including `authenticates the operator against the current OS account before reading evidence`, `durably resolves after clean stop and leaves readiness blocked for restart`, `fails closed for incomplete or contradictory market audit evidence`, `retries a partially appended multi-blocker action and accepts exact duplicate replay`, and `requires the production offline market audit adapter to be injected`); `resolve-user-data-account-blockers.test.js`; `reconcile-terminal-order-fills.test.js` (including terminal REST/stream identity, duplicate, quantity-parity, and reconciliation-acknowledgement failure cases); `record-safety-control-facts.test.js`; `project-harvester-operational-state.test.js`; `create-recovery-seller-stop-workflow.test.js`; `start-harvester.test.js` (`allows only an observation-only restart after account resolution and verifies a fresh durable PREFLIGHT snapshot pair`); and `subscribe-to-user-data.test.js` (`post-resolution restart accepts only a fresh durable account and clean open-order PREFLIGHT pair`, `post-resolution restart accepts a reconciled owned open-orders PREFLIGHT audit`, `post-resolution restart remains blocked when the account PREFLIGHT snapshot is stale`, `post-resolution restart remains blocked when PREFLIGHT finds an unowned external order`). Tracking and remaining operational acceptance: [issue #1828](https://github.com/45s/coinzilla/issues/1828), [PR #1886](https://github.com/45s/coinzilla/pull/1886).
 
+## HARVESTER-ACC-005 — Graceful shutdown is fail-closed and durably acknowledged
+
+**Status:** PARTIAL — the deterministic offline acceptance matrix is mapped to production-composition and process-boundary tests; historical operator/process/exchange outcomes remain unverified.
+
+**Given:** a trading-enabled Harvester runtime with multiple configured markets, strategy-owned orders, market callbacks and user-data work that may still be in flight.
+
+**When:** shutdown is requested, including repeated or concurrent requests and failures at any required lifecycle or persistence boundary.
+
+**Then:** every strategy first closes new BUY admission and proves order/recovery safety; market callbacks are quiesced and accepted market plus queued user-data work is drained; account-wide CLOSING open-orders and filtered balance audits are published; market intake is stopped; user-data intake is stopped and drained; the Journal is flushed and durability acknowledged; only then may operator control and broker connections stop and runtime reach STOPPED. The outer process boundary must durably acknowledge PROCESS_STOPPED, flush/close EventBus and Journal, close persistence and logger resources, and release the process lock only after explicit success acknowledgements.
+
+**Must not happen:** an unresolved operation is hidden by a timeout; a failed safety proof, drain, CLOSING audit, Journal flush, process-stop acknowledgement or cleanup phase is treated as success; shared services are torn down after a required phase fails; or a process lock is released while state may still be mutated or required durability is uncertain.
+
+**Offline acceptance matrix:**
+
+| Acceptance case | Source-level regression evidence | Status |
+| --- | --- | --- |
+| Normal shutdown and durable process stop | harvester-process-shutdown.test.js: exits the child process only after Journal shutdown and real process-lock release | Exact-head CI pending |
+| Repeated/concurrent shutdown | create-shutdown-handler.test.js: shares one in-flight shutdown promise between concurrent callers; process test: durably closes accepted Journal writes before child exit and makes repeated shutdown idempotent | Exact-head CI pending |
+| Active market work | create-shutdown-handler.test.js: drains market work after safety is proven and before Binance disconnects; drains accepted market work and re-proves safety before stopping user-data intake | Exact-head CI pending |
+| Active user-data work | keeps market and user-data intake alive while accepted user-data work blocks safety | Exact-head CI pending |
+| Pending operation completion | track-pending-operation.test.js: settling an older operation cannot clear a newer operation for the same phase | Exact-head CI pending |
+| Pending timeout and never-settling operation | execute-phase.test.js: keeps a timed-out operation tracked until its never-settling promise completes; handler: bounds a pending CLOSING audit phase and retains shared services | Exact-head CI pending |
+| Strategy safety proof failure | handler: fails closed when trading is enabled without a strategy shutdown participant; retains shared services when four-market shutdown proof is blocked | Exact-head CI pending |
+| Market intake quiescence failure | handler: keeps user-data and broker services alive when market subscriptions cannot be stopped | Exact-head CI pending |
+| Market work drain failure | handler: keeps user-data and broker services alive when accepted market work fails to drain | Exact-head CI pending |
+| Final user-data drain failure | handler: retains broker services when the final accepted user-data drain fails | Exact-head CI pending |
+| CLOSING open-orders audit failure | handler: fails closed and marks the CLOSING balance audit incomplete when open-order capture fails; bootstrap: fails closed and durably records blocked CLOSING open orders when account-wide reconciliation fails | Exact-head CI pending |
+| CLOSING balance audit failure | handler: keeps every shared connection alive when the CLOSING balance audit fails | Exact-head CI pending |
+| Final Journal flush failure | handler: keeps shared services alive when the final shutdown Journal flush fails | Exact-head CI pending |
+| Uncertain PROCESS_STOPPED append/durability acknowledgement | process test: retains the real process lock when durable PROCESS_STOPPED acknowledgement fails; index test: retains the process lock when Journal writer shutdown is not confirmed | Exact-head CI pending |
+| Runtime/process-stop failure | process test: retains Journal, notifications and process lock when runtime stop has no explicit STOPPED outcome; index test: retains the process lock when runtime shutdown throws | Exact-head CI pending |
+| Process-lock release failure | process test: retains the process lock when release acknowledgement is ambiguous | Exact-head CI pending |
+| Restart after successful shutdown | child-process test: exits the child process only after Journal shutdown and real process-lock release | Exact-head CI pending |
+| Restart after incomplete/blocked shutdown | index test: blocks a second trading process before Journal startup when the process lock is held | Exact-head CI pending |
+| Child-process shutdown integration | harvester-process-shutdown.test.js uses a child process, real Journal and real process lock | Exact-head CI pending |
+| Real-filesystem persistence boundary | child-process test: durably closes accepted Journal writes before child exit and makes repeated shutdown idempotent; index test: writes and durably closes a JSONL session in the injected Journal directory | Exact-head CI pending |
+
+**Implementation:** Harvester shutdown modules under apps/harvester/src/bootstrap/shutdown/; outer process boundary in apps/harvester/src/infrastructure/process/harvester-process-shutdown.js and apps/harvester/src/index.js.
+
+**Historical/operator evidence:** the prior November 19/22/26 process-exit and lock-release outcomes, final exchange order states, and controlled live account-wide recovery SELL coverage are NOT VERIFIABLE from offline tests. No live or TESTNET exchange mutations are authorized by this scenario. Keep issue #1186 open until separately authorized operator evidence is reviewed.
 ### Conservative executable scenario matrix
 
 The executable definitions are maintained in `apps/harvester/test/scenarios/conservative/`; shared tooling is under `apps/harvester/test/scenarios/shared/`. The registry reuses `apps/harvester/docs/critical-behaviors.json` for critical behavior ownership and named test evidence. Run with `pnpm --filter @coinzilla/harvester scenarios:conservative`. Generated inventory, execution and coverage reports are written to `apps/harvester/reports/conservative-scenarios/` and uploaded by the conditional scenario step in the existing Harvester Targeted Tests workflow.
