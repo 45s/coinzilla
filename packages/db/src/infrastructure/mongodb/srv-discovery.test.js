@@ -61,6 +61,23 @@ test("MongoDB SRV discovery resolves and validates every seed host", async () =>
       port: 27018,
     },
   ], "All normalized SRV targets must be retained as connection seeds")
+
+  const customServiceResolver = createDnsResolver({
+    srvRecords: [{
+      name: "node.example.com",
+      port: 27017,
+    }],
+  })
+  await resolveMongoSrvSeedList({
+    srvHost: "cluster0.example.com",
+    srvServiceName: "custom-mongodb",
+    dnsResolver: customServiceResolver,
+  })
+  assert.equal(
+    customServiceResolver.calls.some((call) => call.name === "_custom-mongodb._tcp.cluster0.example.com"),
+    true,
+    "A configured SRV service name must be used in the DNS query",
+  )
   assert.deepEqual(
     dnsResolver.calls.map(({ type, name }) => `${type}:${name}`).sort(),
     [
@@ -108,6 +125,14 @@ test("MongoDB SRV discovery rejects empty, unsafe and out-of-domain DNS targets"
       name: ".",
       port: 27017,
     },
+    {
+      name: "-node.example.com",
+      port: 27017,
+    },
+    {
+      name: "node-.example.com",
+      port: 27017,
+    },
   ]
   for (const record of invalidRecords) {
     await assert.rejects(
@@ -138,6 +163,7 @@ test("MongoDB SRV discovery validates DNS TXT cardinality and allowed options", 
     [["authSource=admin"], ["replicaSet=rs0"]],
     [["tls=false"]],
     [["authSource="]],
+    [["loadBalanced=maybe"]],
   ]
   for (const txtRecords of invalidTxtRecords) {
     await assert.rejects(
@@ -177,6 +203,21 @@ test("MongoDB SRV discovery preserves DNS lookup failures and tolerates missing 
     }),
   })
   assert.equal(result.authSource, undefined, "A missing optional TXT record must not prevent SRV discovery")
+  const missingTxtByName = Object.assign(new Error("TXT name does not exist"), {
+    code: "ENOTFOUND",
+  })
+  const noTxtResult = await resolveMongoSrvSeedList({
+    srvHost: "cluster0.example.com",
+    dnsResolver: createDnsResolver({
+      srvRecords: [{
+        name: "node.example.com",
+        port: 27017,
+      }],
+      txtError: missingTxtByName,
+    }),
+  })
+  assert.equal(noTxtResult.hosts.length, 1, "An ENOTFOUND TXT response must be treated as an absent optional TXT record")
+
 })
 
 test("MongoDB SRV discovery rejects invalid resolver contracts and malformed DNS names", async () => {
