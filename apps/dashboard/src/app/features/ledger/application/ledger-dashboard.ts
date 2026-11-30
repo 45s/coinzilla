@@ -112,6 +112,7 @@ export function createLedgerDashboardController({
       const snapshot = await loader.load();
       const storageStatus = await storageStatusRequest;
       const syncResults = reconcileStartResults(state.syncResults, snapshot.syncStatuses);
+      const syncStartErrorMessage = describeLedgerSyncStartResults(syncResults);
       publish({
         phase: 'ready',
         snapshot,
@@ -120,17 +121,19 @@ export function createLedgerDashboardController({
         syncStatuses: snapshot.syncStatuses,
         syncResults,
         loading: false,
-        errorMessage: null,
+        errorMessage: syncStartErrorMessage,
         updatedAt: now(),
       });
     } catch (error) {
       const storageStatus = await storageStatusRequest;
+      const syncStartErrorMessage = describeLedgerSyncStartResults(state.syncResults);
+      const requestError = describeLedgerRequestError(error);
       publish({
         phase: 'error',
         storageStatus: storageStatus.storageStatus,
         storageStatusErrorMessage: storageStatus.errorMessage,
         loading: false,
-        errorMessage: describeLedgerRequestError(error),
+        errorMessage: [requestError, syncStartErrorMessage].filter(Boolean).join(' · '),
       });
     }
   }
@@ -146,13 +149,6 @@ export function createLedgerDashboardController({
         syncResults: Object.freeze([...results]),
       });
       await refresh();
-      const startFailureMessage = describeLedgerSyncStartResults(results);
-      if (startFailureMessage) {
-        const requestError = state.errorMessage;
-        publish({
-          errorMessage: [requestError, startFailureMessage].filter(Boolean).join(' · '),
-        });
-      }
       return results;
     } catch (error) {
       publish({
