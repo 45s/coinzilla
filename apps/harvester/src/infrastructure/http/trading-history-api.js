@@ -444,11 +444,35 @@ async function handleEarlyRequestRoutes({
   })
 }
 
+function resolveLedgerRoute({ request, url } = {}) {
+  if (url.pathname === LEDGER_ROUTE && request.method === "GET") {
+    return "snapshot"
+  }
+  if (url.pathname === LEDGER_SYNC_ROUTE && request.method === "POST") {
+    return "synchronize"
+  }
+  if (url.pathname === LEDGER_SYNC_STATUS_ROUTE && request.method === "GET") {
+    return "status"
+  }
+  return null
+}
+
+async function executeLedgerRoute({ route, ledger } = {}) {
+  if (route === "snapshot") {
+    return ledger.getSnapshot()
+  }
+  if (route === "synchronize") {
+    return ledger.startSynchronization()
+  }
+  return ledger.getSynchronizationStatuses()
+}
+
 async function handleLedgerRequest({ request, response, url, ledger, logger } = {}) {
-  const isSnapshotRoute = url.pathname === LEDGER_ROUTE && request.method === "GET"
-  const isSyncRoute = url.pathname === LEDGER_SYNC_ROUTE && request.method === "POST"
-  const isStatusRoute = url.pathname === LEDGER_SYNC_STATUS_ROUTE && request.method === "GET"
-  if (!isSnapshotRoute && !isSyncRoute && !isStatusRoute) {
+  const route = resolveLedgerRoute({
+    request,
+    url,
+  })
+  if (route === null) {
     return false
   }
   if (ledger?.available !== true) {
@@ -461,17 +485,13 @@ async function handleLedgerRequest({ request, response, url, ledger, logger } = 
     return true
   }
   try {
-    let data
-    if (isSnapshotRoute) {
-      data = await ledger.getSnapshot()
-    } else if (isSyncRoute) {
-      data = await ledger.startSynchronization()
-    } else {
-      data = await ledger.getSynchronizationStatuses()
-    }
+    const data = await executeLedgerRoute({
+      route,
+      ledger,
+    })
     sendJson({
       response,
-      status: isSyncRoute ? 202 : 200,
+      status: route === "synchronize" ? 202 : 200,
       body: {
         ok: true,
         data,
@@ -492,43 +512,7 @@ async function handleLedgerRequest({ request, response, url, ledger, logger } = 
   return true
 }
 
-async function handleTradingHistoryRequest({
-  request,
-  response,
-  queries,
-  environment,
-  operator,
-  marketData,
-  logger,
-  exchangeAccounts,
-  scenarioRunner,
-  scenarioRunnerCatalog,
-  ledger,
-} = {}) {
-  const url = new URL(request.url ?? "/", "http://127.0.0.1")
-  if (await handleEarlyRequestRoutes({
-    request,
-    response,
-    url,
-    operator,
-    marketData,
-    logger,
-    exchangeAccounts,
-    scenarioRunner,
-    scenarioRunnerCatalog,
-    ledger,
-  })) {
-    return
-  }
-  if (await handleLedgerRequest({
-    request,
-    response,
-    url,
-    ledger,
-    logger,
-  })) {
-    return
-  }
+function handleTradingHistoryReadRoute({ response, queries, environment, url } = {}) {
   if (url.pathname === METADATA_ROUTE) {
     handleMetadataRequest({
       response,
@@ -561,6 +545,52 @@ async function handleTradingHistoryRequest({
     status: 404,
     code: "HARVESTER_TRADING_HISTORY_ROUTE_NOT_FOUND",
     message: "The requested trading-history API resource does not exist.",
+  })
+}
+
+async function handleTradingHistoryRequest({
+  request,
+  response,
+  queries,
+  environment,
+  operator,
+  marketData,
+  logger,
+  exchangeAccounts,
+  scenarioRunner,
+  scenarioRunnerCatalog,
+  ledger,
+} = {}) {
+  const url = new URL(request.url ?? "/", "http://127.0.0.1")
+  const earlyRouteHandled = await handleEarlyRequestRoutes({
+    request,
+    response,
+    url,
+    operator,
+    marketData,
+    logger,
+    exchangeAccounts,
+    scenarioRunner,
+    scenarioRunnerCatalog,
+  })
+  if (earlyRouteHandled) {
+    return
+  }
+  const ledgerRouteHandled = await handleLedgerRequest({
+    request,
+    response,
+    url,
+    ledger,
+    logger,
+  })
+  if (ledgerRouteHandled) {
+    return
+  }
+  handleTradingHistoryReadRoute({
+    response,
+    queries,
+    environment,
+    url,
   })
 }
 
