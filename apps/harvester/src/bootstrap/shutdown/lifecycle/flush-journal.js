@@ -1,4 +1,4 @@
-import { proveStrategySafety } from "./prove-strategy-safety.js"
+import { reproveStrategySafety } from "./prove-strategy-safety.js"
 import { publishClosingAuditOrThrow } from "./publish-closing-audit.js"
 
 async function flushShutdownJournal(context) {
