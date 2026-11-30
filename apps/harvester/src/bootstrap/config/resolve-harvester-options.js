@@ -358,15 +358,14 @@ function createResolvedHarvesterRuntime({
   const configuredRecoverySellerStrategy = configuredAppConfig.strategies?.RS_recoverySeller
   // Recovery is an application-wide master switch. A statically enabled RS
   // config or an externally supplied RS route must never reactivate it.
-  const recoverySellerStrategyConfig = recoveryComponentEnabled
-    ? configuredRecoverySellerStrategy
-    : configuredRecoverySellerStrategy
-      ? {
-        ...configuredRecoverySellerStrategy,
-        enabled: false,
-        pairs: {},
-      }
-      : undefined
+  let recoverySellerStrategyConfig = configuredRecoverySellerStrategy
+  if (!recoveryComponentEnabled && configuredRecoverySellerStrategy) {
+    recoverySellerStrategyConfig = {
+      ...configuredRecoverySellerStrategy,
+      enabled: false,
+      pairs: {},
+    }
+  }
   const effectiveExecutionRoutes = executionRoutes === undefined || recoveryComponentEnabled
     ? executionRoutes
     : executionRoutes.filter((route) => route?.strategyId !== StrategyId.RECOVERY_SELLER)
