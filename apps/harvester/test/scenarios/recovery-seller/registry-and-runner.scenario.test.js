@@ -401,7 +401,45 @@ test("the shared registry includes every mapped RS-001 and RS-002 family record"
   )
 })
 
-test("scenario records are deeply immutable and reject non-record inputs", () => {
+function createImmutableScenario({ preFrozenChild, cyclicFacts }) {
+  return defineScenario({
+    id: "RS-TEST-IMMUTABLE",
+    family: "RS-TEST",
+    name: "immutable Recovery Seller scenario fixture",
+    priority: "P1",
+    authority: ["test/domain-contract.md"],
+    layer: "APPLICATION",
+    configFields: [],
+    covers: {
+      rules: [],
+      decisions: [],
+      states: [],
+      transitions: [],
+      invariants: [],
+    },
+    given: {
+      custody: {
+        available: "1",
+      },
+    },
+    when: [{
+      type: "inspect-custody",
+    }],
+    then: {
+      custodyAccepted: true,
+    },
+    mustNot: ["mutate the original custody facts"],
+    subcases: [],
+    implementation: [],
+    test: null,
+    status: "SPECIFIED",
+    evidence: null,
+    preFrozenChild,
+    cyclicFacts,
+  })
+}
+
+test("Deep freezing handles already-frozen ancestors and cyclic input without mutating caller data", () => {
   const preFrozenChild = {
     nested: {
       mutable: true,
@@ -410,40 +448,10 @@ test("scenario records are deeply immutable and reject non-record inputs", () =>
   Object.freeze(preFrozenChild)
   const cyclicFacts = {}
   cyclicFacts.self = cyclicFacts
-  let scenario
-  assert.doesNotThrow(() => {
-    scenario = defineScenario({
-      id: "RS-TEST-IMMUTABLE",
-      family: "RS-TEST",
-      name: "immutable Recovery Seller scenario fixture",
-      priority: "P1",
-      authority: ["test/domain-contract.md"],
-      layer: "APPLICATION",
-      configFields: [],
-      covers: {
-        rules: [],
-        decisions: [],
-        states: [],
-        transitions: [],
-        invariants: [],
-      },
-      given: {
-        custody: {
-          available: "1",
-        },
-      },
-      when: [{ type: "inspect-custody" }],
-      then: { custodyAccepted: true },
-      mustNot: ["mutate the original custody facts"],
-      subcases: [],
-      implementation: [],
-      test: null,
-      status: "SPECIFIED",
-      evidence: null,
-      preFrozenChild,
-      cyclicFacts,
-    })
-  }, "Deep freezing must handle already-frozen ancestors and cyclic input without throwing.")
+  const scenario = createImmutableScenario({
+    preFrozenChild,
+    cyclicFacts,
+  })
 
   assert.equal(Object.isFrozen(scenario), true,
     "A registered scenario record must not be mutable after declaration.")

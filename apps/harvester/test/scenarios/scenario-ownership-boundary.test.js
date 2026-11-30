@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { existsSync, readdirSync, readFileSync } from "node:fs"
-import { dirname, join, relative, resolve } from "node:path"
+import { dirname, isAbsolute, join, relative, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import test from "node:test"
 
@@ -103,33 +103,61 @@ test("canonical scenario files do not hide source-owned scenario implementations
   )
 })
 
-test("generic scenario-runner infrastructure owns no strategy-specific adapters or catalogues", () => {
-  const sourceFiles = collectJavaScriptFiles(genericScenarioRunnerRoot)
-    .filter((filePath) => !filePath.endsWith(".test.js"))
-  const strategyOwnedFiles = sourceFiles.filter((filePath) => {
+function extractRelativeImportSpecifiers({ source }) {
+  return [...source.matchAll(/(?:from\s*|import\s*(?:\(\s*)?)["']([^"']+)["']/g)]
+    .map((match) => match[1])
+    .filter((specifier) => specifier.startsWith("."))
+}
+
+function isCanonicalScenarioImport({ filePath, specifier }) {
+  const targetPath = resolve(dirname(filePath), specifier)
+  const relativePath = relative(canonicalScenarioRoot, targetPath)
+  return relativePath === "" ||
+    (!relativePath.startsWith("..") && !isAbsolute(relativePath))
+}
+
+function hasStrategyOwnedScenarioContent({ source }) {
+  return /defineScenario\s*\(/.test(source) ||
+    /\b(?:RS|CON)-[A-Z0-9-]{3,}\b/.test(source) ||
+    /recovery-seller|cg-conservative/i.test(source)
+}
+
+function findStrategyOwnedFiles({ sourceFiles }) {
+  return sourceFiles.filter((filePath) => {
     const normalizedPath = filePath.split(String.fromCharCode(92)).join("/")
     const fileName = normalizedPath.slice(normalizedPath.lastIndexOf("/") + 1)
     const source = readFileSync(filePath, "utf8")
     return /^(?:rs|cg-conservative)-.*(?:adapter|catalog)/i.test(fileName) ||
       fileName === "scenario-worker-adapters.js" ||
-      /defineScenario\s*\(/.test(source) ||
-      /\b(?:RS|CON)-[A-Z0-9-]{3,}\b/.test(source)
-  })
-  const strategyOwnedImports = sourceFiles.flatMap((filePath) => {
+      hasStrategyOwnedScenarioContent({
+        source,
+      })
+  }).map((filePath) => relative(genericScenarioRunnerRoot, filePath).split(String.fromCharCode(92)).join("/"))
+}
+
+function findStrategyOwnedImports({ sourceFiles }) {
+  return sourceFiles.filter((filePath) => {
     const source = readFileSync(filePath, "utf8")
-    const importSpecifiers = [...source.matchAll(/(?:from\s*|import\s*(?:\(\s*)?)["']([^"']+)["']/g)]
-      .map((match) => match[1])
-      .filter((specifier) => specifier.startsWith("."))
-    const importsCanonicalScenarioCode = importSpecifiers.some((specifier) => {
-      const resolvedPath = resolve(dirname(filePath), specifier)
-      const relativePath = relative(canonicalScenarioRoot, resolvedPath)
-      return relativePath === "" || !relativePath.startsWith("..")
+    const importSpecifiers = extractRelativeImportSpecifiers({
+      source,
     })
-    const containsScenarioDefinition = /defineScenario\s*\(/.test(source)
-    const containsStrategyScenarioId = /\b(?:RS|CON)-[A-Z0-9-]{3,}\b/.test(source)
-    return importsCanonicalScenarioCode || containsScenarioDefinition || containsStrategyScenarioId
-      ? [relative(genericScenarioRunnerRoot, filePath).split(String.fromCharCode(92)).join("/")]
-      : []
+    return importSpecifiers.some((specifier) => isCanonicalScenarioImport({
+      filePath,
+      specifier,
+    })) || hasStrategyOwnedScenarioContent({
+      source,
+    })
+  }).map((filePath) => relative(genericScenarioRunnerRoot, filePath).split(String.fromCharCode(92)).join("/"))
+}
+
+test("generic scenario-runner infrastructure owns no strategy-specific adapters or catalogues", () => {
+  const sourceFiles = collectJavaScriptFiles(genericScenarioRunnerRoot)
+    .filter((filePath) => !filePath.endsWith(".test.js"))
+  const strategyOwnedFiles = findStrategyOwnedFiles({
+    sourceFiles,
+  })
+  const strategyOwnedImports = findStrategyOwnedImports({
+    sourceFiles,
   })
 
   assert.deepEqual(
