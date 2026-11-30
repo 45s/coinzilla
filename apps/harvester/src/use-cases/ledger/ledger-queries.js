@@ -110,7 +110,15 @@ function createScopeMetadata(scope) {
   }
 }
 
-function createUnavailableSummary({ record, scope, error } = {}) {
+function createExecutionCounts(records) {
+  return {
+    executionCount: records.length,
+    buyExecutionCount: records.filter((execution) => execution.side === "BUY").length,
+    sellExecutionCount: records.filter((execution) => execution.side === "SELL").length,
+  }
+}
+
+function createUnavailableSummary({ record, records, scope, error } = {}) {
   return Object.freeze({
     ...createScopeMetadata(scope),
     marketId: record.marketId,
@@ -118,6 +126,7 @@ function createUnavailableSummary({ record, scope, error } = {}) {
     baseAssetCode: record.market.baseAsset.code,
     quoteAssetCode: record.market.quoteAsset.code,
     accountingStatus: "unavailable",
+    ...createExecutionCounts(records),
     errorCode: error?.code ?? "LEDGER_ACCOUNTING_UNAVAILABLE",
   })
 }
@@ -182,6 +191,7 @@ async function createMarketProjection({ records, scope, currentPriceReader } = {
       baseAssetCode: market.baseAsset.code,
       quoteAssetCode: market.quoteAsset.code,
       accountingStatus: "available",
+      ...createExecutionCounts(records),
       ...summary,
     })
     if (!summary.hasActivePosition) {
@@ -214,6 +224,7 @@ async function createMarketProjection({ records, scope, currentPriceReader } = {
     return {
       marketSummary: createUnavailableSummary({
         record: firstRecord,
+        records,
         scope,
         error,
       }),

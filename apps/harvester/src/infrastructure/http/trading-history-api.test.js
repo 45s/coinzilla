@@ -149,9 +149,8 @@ async function startApi({ t, queries, exchangeAccounts = [], ledger } = {}) {
 }
 
 
-test("serves Ledger summaries, synchronization status, and an operator-triggered sync command", async (t) => {
-  const calls = []
-  const ledger = {
+function createLedgerApiDouble({ calls } = {}) {
+  return {
     available: true,
     getSnapshot: async () => {
       calls.push("snapshot")
@@ -184,7 +183,29 @@ test("serves Ledger summaries, synchronization status, and an operator-triggered
         runId: "ledger-run-1",
       }]
     },
+    getStorageStatus: async () => {
+      calls.push("storage-status")
+      return {
+        state: "connected",
+        configured: true,
+        databaseName: "coinzilla_ledger",
+        checkedAt: "2026-11-30T10:00:00.000Z",
+        latencyMs: 12,
+        collections: {
+          executions: true,
+          orders: false,
+          syncCursors: false,
+          syncStatuses: true,
+        },
+        errorCode: null,
+      }
+    },
   }
+}
+
+test("serves Ledger summaries, synchronization status, and an operator-triggered sync command", async (t) => {
+  const calls = []
+  const ledger = createLedgerApiDouble({ calls })
   const { queries } = createQueries()
   const { baseUrl } = await startApi({
     t,
@@ -205,7 +226,11 @@ test("serves Ledger summaries, synchronization status, and an operator-triggered
   const status = await fetch(`${baseUrl}/api/v1/trading/ledger/sync-status`)
   assert.equal(status.status, 200, "The Dashboard must be able to poll the latest synchronization status.")
   assert.equal((await status.json()).data[0].runId, "ledger-run-1")
-  assert.deepEqual(calls, ["snapshot", "sync", "status"], "Each Ledger route must delegate to its application service.")
+
+  const storageStatus = await fetch(`${baseUrl}/api/v1/trading/ledger/storage-status`)
+  assert.equal(storageStatus.status, 200, "The Dashboard must be able to inspect MongoDB health independently of history sync.")
+  assert.equal((await storageStatus.json()).data.state, "connected")
+  assert.deepEqual(calls, ["snapshot", "sync", "status", "storage-status"], "Each Ledger route must delegate to its application service.")
 })
 
 test("returns an explicit unavailable response when MongoDB Ledger persistence is disconnected", async (t) => {
@@ -222,6 +247,10 @@ test("returns an explicit unavailable response when MongoDB Ledger persistence i
   const response = await fetch(`${baseUrl}/api/v1/trading/ledger`)
   assert.equal(response.status, 503, "Unavailable Ledger data must not be represented as an empty successful response.")
   assert.equal((await response.json()).error.code, "LEDGER_MONGODB_UNAVAILABLE")
+
+  const storageStatus = await fetch(`${baseUrl}/api/v1/trading/ledger/storage-status`)
+  assert.equal(storageStatus.status, 200, "MongoDB health must remain inspectable when the Ledger repository is unavailable.")
+  assert.equal((await storageStatus.json()).data.state, "unavailable", "The API must distinguish a failed configured connection from a missing URI.")
 })
 
 test("serves local metadata without bearer authentication", async (t) => {

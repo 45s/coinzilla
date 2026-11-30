@@ -52,5 +52,6 @@ Current-price valuation remains unavailable until a trusted spot-price read mode
 - `GET /api/v1/trading/ledger` — summaries, positions and recent executions.
 - `GET /api/v1/trading/ledger/sync-status` — durable per-account run status.
 - `POST /api/v1/trading/ledger/sync` — start a read-only import; HTTP 202 means accepted, not completed.
+- `GET /api/v1/trading/ledger/storage-status` — perform a bounded read-only round-trip against the four Ledger collections and report `connected`, `not_configured`, or `unavailable`, database name, check timestamp, latency and whether each collection contains records. This probe does not write health records, create collections, contact a broker, or expose the URI/credentials/raw driver errors. A successful status is based on actual database reads, not merely a configured URI or initialized client.
 
 See the [Trading-history API v1 contract](../api/trading-history-api.md).

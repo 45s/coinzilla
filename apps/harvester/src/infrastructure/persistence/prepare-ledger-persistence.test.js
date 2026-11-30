@@ -6,6 +6,7 @@ function createDatabaseDouble({ connectError } = {}) {
   const calls = {
     connected: false,
     closed: false,
+    records: {},
   }
   const database = {
     calls,
@@ -20,7 +21,7 @@ function createDatabaseDouble({ connectError } = {}) {
     },
     async create() {},
     async readOne() {},
-    async readMany() {},
+    async readMany({ collection }) { return calls.readFailure === collection ? Promise.reject(new Error("private driver detail")) : (calls.records?.[collection] ?? []) },
     async update() {},
   }
   return database
@@ -33,6 +34,9 @@ it("reports an explicit unavailable state when MongoDB is not configured", async
 
   assert.equal(result.available, false, "Ledger persistence must not pretend MongoDB is available when its URI is absent.")
   assert.equal(result.code, "LEDGER_MONGODB_NOT_CONFIGURED", "The missing MongoDB configuration must have a stable diagnostic code.")
+  const status = await result.getStorageStatus()
+  assert.equal(status.state, "not_configured", "The health contract must distinguish missing configuration from a failed connection.")
+  assert.equal(status.configured, false, "A missing URI must not be reported as configured.")
 })
 
 it("composes Ledger repositories over the configured provider-neutral MongoDB database", async () => {
@@ -55,6 +59,13 @@ it("composes Ledger repositories over the configured provider-neutral MongoDB da
   assert.equal(calls[0].uri, "mongodb://localhost:27017", "The configured MongoDB URI must reach the provider adapter.")
   assert.equal(calls[0].databaseName, "coinzilla_test_ledger", "The Ledger database name must be configurable.")
   assert.equal(typeof result.executionRepository.upsertExecution, "function", "The composition root must expose the execution repository port.")
+  database.calls.records.ledger_executions = [{ id: "execution-1" }]
+  const status = await result.getStorageStatus()
+  assert.equal(status.state, "connected", "A successful live read against Ledger collections must prove MongoDB is reachable.")
+  assert.equal(status.databaseName, "coinzilla_test_ledger", "The health response must identify the selected database without exposing its URI.")
+  assert.equal(status.collections.executions, true, "The health response must report actual execution-record presence.")
+  assert.equal(status.collections.orders, false, "An empty collection must be distinct from an unavailable database.")
+  assert.equal(typeof status.latencyMs, "number", "The health response must include the measured probe latency.")
   await result.close()
   assert.equal(database.calls.closed, true, "Ledger persistence must expose an explicit resource close operation.")
 })
@@ -74,6 +85,58 @@ it("keeps Harvester startup available when MongoDB connection fails", async () =
   })
 
   assert.equal(result.available, false, "A MongoDB outage must make Ledger explicitly unavailable without blocking Harvester.")
-  assert.equal(result.code, "MONGO_UNAVAILABLE", "The persistence failure must retain a stable safe error code.")
+  assert.equal(result.code, "LEDGER_MONGODB_UNAVAILABLE", "The persistence failure must expose a stable safe Ledger error code instead of the provider-specific driver code.")
   assert.equal(database.calls.closed, true, "A failed MongoDB connection must close its partial resource.")
+  const status = await result.getStorageStatus()
+  assert.equal(status.state, "unavailable", "A failed initial connection must remain explicitly unavailable.")
+  assert.equal(status.errorCode, "LEDGER_MONGODB_UNAVAILABLE", "A safe stable code must be returned instead of the raw driver error.")
+})
+
+
+it("reports an unavailable health probe without exposing raw MongoDB errors", async () => {
+  const database = createDatabaseDouble()
+  database.calls.readFailure = "ledger_executions"
+  const result = await prepareLedgerPersistence({
+    env: { HARVESTER_LEDGER_MONGODB_URI: "mongodb://localhost:27017" },
+    createDatabase: () => database,
+    createMongoProvider: () => ({}),
+  })
+
+  const status = await result.getStorageStatus()
+  assert.equal(status.state, "unavailable", "A failed round-trip probe must not report MongoDB connected.")
+  assert.equal(status.errorCode, "LEDGER_MONGODB_HEALTH_CHECK_FAILED", "The health response must use a safe stable failure code.")
+  assert.equal(JSON.stringify(status).includes("private driver detail"), false, "Raw driver errors must never reach the API health DTO.")
+})
+
+
+it("bounds MongoDB health checks and reports timeouts as unavailable", async () => {
+  const database = createDatabaseDouble()
+  database.readMany = () => new Promise(() => {})
+  const result = await prepareLedgerPersistence({
+    env: { HARVESTER_LEDGER_MONGODB_URI: "mongodb://localhost:27017" },
+    createDatabase: () => database,
+    createMongoProvider: () => ({}),
+    healthCheckTimeoutMs: 5,
+  })
+
+  const status = await result.getStorageStatus()
+  assert.equal(status.state, "unavailable", "A MongoDB health probe that exceeds its bound must not report connected.")
+  assert.equal(status.errorCode, "LEDGER_MONGODB_HEALTH_CHECK_FAILED", "A health timeout must use the safe health-check error code.")
+})
+
+it("recovers the reported MongoDB state after a transient health-check failure", async () => {
+  const database = createDatabaseDouble()
+  database.calls.readFailure = "ledger_executions"
+  const result = await prepareLedgerPersistence({
+    env: { HARVESTER_LEDGER_MONGODB_URI: "mongodb://localhost:27017" },
+    createDatabase: () => database,
+    createMongoProvider: () => ({}),
+  })
+
+  const unavailable = await result.getStorageStatus()
+  database.calls.readFailure = null
+  const connected = await result.getStorageStatus()
+
+  assert.equal(unavailable.state, "unavailable", "A failed database read must be visible as unavailable.")
+  assert.equal(connected.state, "connected", "A later successful round-trip must restore the connected state.")
 })

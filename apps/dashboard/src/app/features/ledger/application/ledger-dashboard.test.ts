@@ -1,8 +1,18 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import type { LedgerSnapshot, LedgerSyncStatus } from '../contracts';
+import type { LedgerSnapshot, LedgerStorageStatus, LedgerSyncStatus } from '../contracts';
 import type { LedgerGateway } from './ports';
 import { createInitialLedgerDashboardState, createLedgerDashboardController } from './ledger-dashboard';
+
+const connectedStorageStatus: LedgerStorageStatus = {
+  state: 'connected',
+  configured: true,
+  databaseName: 'coinzilla_ledger',
+  checkedAt: '2026-11-30T10:00:00.000Z',
+  latencyMs: 8,
+  collections: { executions: false, orders: false, syncCursors: false, syncStatuses: false },
+  errorCode: null,
+};
 
 const emptySnapshot: LedgerSnapshot = {
   marketSummaries: [],
@@ -38,6 +48,7 @@ const runningStatus: LedgerSyncStatus = {
 function createGateway(overrides: Partial<LedgerGateway> = {}): LedgerGateway {
   return {
     getSnapshot: vi.fn(async () => emptySnapshot),
+    getStorageStatus: vi.fn(async () => connectedStorageStatus),
     getSynchronizationStatuses: vi.fn(async () => [] as readonly LedgerSyncStatus[]),
     startSynchronization: vi.fn(async () => []),
     ...overrides,
@@ -51,6 +62,7 @@ describe('Ledger dashboard application controller', () => {
     expect(state.phase).toBe('idle');
     expect(state.snapshot).toBeNull();
     expect(state.syncStatuses).toEqual([]);
+    expect(state.storageStatus).toBeNull();
     expect(state.errorMessage).toBeNull();
   });
 
@@ -74,6 +86,7 @@ describe('Ledger dashboard application controller', () => {
       phase: 'ready',
       loading: false,
       updatedAt: '2026-11-30T10:05:00.000Z',
+      storageStatus: connectedStorageStatus,
       syncStatuses: [runningStatus],
     });
     expect(onStateChange).toHaveBeenCalled();
@@ -143,5 +156,55 @@ describe('Ledger dashboard application controller', () => {
       snapshot: null,
       errorMessage: 'Connection refused',
     });
+  });
+});
+
+
+describe('Ledger storage health presentation state', () => {
+  it('keeps MongoDB health visible when execution history is unavailable', async () => {
+    const gateway = createGateway({
+      getSnapshot: vi.fn().mockRejectedValue({ error: { code: 'LEDGER_UNAVAILABLE', message: 'Ledger records are unavailable.' } }),
+      getStorageStatus: vi.fn(async () => connectedStorageStatus),
+    });
+    const controller = createLedgerDashboardController({ gateway, onStateChange: () => {} });
+
+    await controller.refresh();
+
+    expect(controller.getState()).toMatchObject({
+      phase: 'error',
+      snapshot: null,
+      storageStatus: connectedStorageStatus,
+      storageStatusErrorMessage: null,
+    });
+  });
+
+  it('preserves the last known storage status if a later health request fails', async () => {
+    const gateway = createGateway({
+      getStorageStatus: vi.fn()
+        .mockResolvedValueOnce(connectedStorageStatus)
+        .mockRejectedValueOnce(new Error('Health request failed')),
+    });
+    const controller = createLedgerDashboardController({ gateway, onStateChange: () => {} });
+
+    await controller.refresh();
+    await controller.refresh();
+
+    expect(controller.getState().storageStatus).toEqual(connectedStorageStatus);
+    expect(controller.getState().storageStatusErrorMessage).toBe('Health request failed');
+  });
+});
+
+
+describe('Ledger health refresh cadence', () => {
+  it('does not probe MongoDB during synchronization status polling', async () => {
+    const gateway = createGateway();
+    const controller = createLedgerDashboardController({ gateway, onStateChange: () => {} });
+
+    await controller.refresh();
+    await controller.refresh({ includeStorageStatus: false });
+
+    expect(gateway.getStorageStatus).toHaveBeenCalledOnce();
+    expect(gateway.getSnapshot).toHaveBeenCalledTimes(2);
+    expect(gateway.getSynchronizationStatuses).toHaveBeenCalledTimes(2);
   });
 });

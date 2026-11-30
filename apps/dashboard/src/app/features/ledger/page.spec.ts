@@ -21,6 +21,9 @@ function createSnapshot() {
       baseAssetCode: 'DOGE',
       quoteAssetCode: 'USDT',
       accountingStatus: 'available' as const,
+      executionCount: 2,
+      buyExecutionCount: 1,
+      sellExecutionCount: 1,
       totalBoughtQuantity: '2.00000000',
       totalBoughtValue: '20.00000000',
       averageBuyPrice: '10.00000000',
@@ -76,6 +79,24 @@ function createSnapshot() {
   };
 }
 
+
+function flushStorageStatus(http: HttpTestingController, state: 'connected' | 'not_configured' | 'unavailable' = 'connected', hasExecutions = true): void {
+  http.expectOne('http://127.0.0.1:4201/api/v1/trading/ledger/storage-status').flush({
+    ok: true,
+    data: {
+      state,
+      configured: state !== 'not_configured',
+      databaseName: state === 'not_configured' ? null : 'coinzilla_ledger',
+      checkedAt: '2026-11-30T10:00:00.000Z',
+      latencyMs: state === 'connected' ? 8 : null,
+      collections: state === 'connected'
+        ? { executions: hasExecutions, orders: true, syncCursors: true, syncStatuses: true }
+        : null,
+      errorCode: state === 'connected' ? null : 'LEDGER_MONGODB_NOT_CONFIGURED',
+    },
+  });
+}
+
 describe('LedgerComponent', () => {
   let fixture: ComponentFixture<LedgerComponent>;
   let http: HttpTestingController;
@@ -113,6 +134,7 @@ describe('LedgerComponent', () => {
         status: null,
       }],
     });
+    flushStorageStatus(http);
     await vi.waitFor(() => expect(fixture.componentInstance.state().phase).toBe('ready'));
     fixture.detectChanges();
 
@@ -123,6 +145,11 @@ describe('LedgerComponent', () => {
     expect(rendered).toContain('1.00000000 DOGE');
     expect(rendered).toContain('20.00000000 USDT');
     expect(rendered).toContain('COMPLETE');
+    expect(rendered).toContain('MongoDB storage');
+    expect(rendered).toContain('Connected');
+    expect(rendered).toContain('Total executions');
+    expect(rendered).toContain('BUY executions');
+    expect(rendered).toContain('SELL executions');
     expect(rendered).not.toContain('DEMO');
   });
 
@@ -140,6 +167,7 @@ describe('LedgerComponent', () => {
         status: null,
       }],
     });
+    flushStorageStatus(http);
     await vi.waitFor(() => expect(fixture.componentInstance.state().phase).toBe('ready'));
     fixture.detectChanges();
 
@@ -185,6 +213,7 @@ describe('LedgerComponent', () => {
         },
       }],
     });
+    flushStorageStatus(http);
     await vi.waitFor(() => expect(fixture.componentInstance.syncStatuses()[0]?.status?.status).toBe('running'));
     fixture.detectChanges();
 
@@ -207,11 +236,52 @@ describe('LedgerComponent', () => {
       ok: true,
       data: [],
     });
+    flushStorageStatus(http);
     await vi.waitFor(() => expect(fixture.componentInstance.state().phase).toBe('error'));
     fixture.detectChanges();
 
     const rendered = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(rendered).toContain('Ledger is unavailable');
+    expect(rendered).toContain('MongoDB storage');
+    expect(rendered).toContain('Connected');
     expect(rendered).not.toContain('Markets tracked');
+  });
+});
+
+
+describe('Ledger empty MongoDB state', () => {
+  let fixture: ComponentFixture<LedgerComponent>;
+  let http: HttpTestingController;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [LedgerComponent],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    }).compileComponents();
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(LedgerComponent);
+  });
+
+  afterEach(() => {
+    fixture.destroy();
+    http.verify();
+    TestBed.resetTestingModule();
+  });
+
+  it('distinguishes a connected empty database from an unavailable database', async () => {
+    fixture.detectChanges();
+    http.expectOne('http://127.0.0.1:4201/api/v1/trading/ledger').flush({
+      ok: true,
+      data: { marketSummaries: [], positions: [], executions: [], syncStatuses: [] },
+    });
+    http.expectOne('http://127.0.0.1:4201/api/v1/trading/ledger/sync-status').flush({ ok: true, data: [] });
+    flushStorageStatus(http, 'connected', false);
+    await vi.waitFor(() => expect(fixture.componentInstance.state().phase).toBe('ready'));
+    fixture.detectChanges();
+
+    const rendered = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(rendered).toContain('Connected');
+    expect(rendered).toContain('no executions have been imported yet');
+    expect(rendered).toContain('Sync history');
   });
 });

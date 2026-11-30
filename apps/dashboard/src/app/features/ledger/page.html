@@ -18,6 +18,51 @@
 
   <p class="page-description">Synchronization imports historical broker orders and fills only. It never submits or changes trading orders.</p>
 
+<section class="ledger-panel storage-panel" aria-label="Database status">
+  <div class="panel-heading">
+    <div>
+      <h2>MongoDB storage</h2>
+      <p>Live read-only health check against the Ledger collections. Independent from broker sync status.</p>
+    </div>
+    <span class="status-tag"
+      [class.connected]="storageStatus()?.state === 'connected'"
+      [class.failed]="storageStatus()?.state === 'unavailable' || storageStatus()?.state === 'not_configured'">
+      {{ formatStorageStatus(storageStatus()?.state ?? null, state().storageStatusErrorMessage !== null) }}
+    </span>
+  </div>
+  @if (storageStatus(); as storage) {
+    <div class="storage-details">
+      <div><span>Database</span><strong>{{ storage.databaseName ?? '—' }}</strong></div>
+      <div><span>Last checked</span><strong>{{ storage.checkedAt | date:'mediumTime' }}</strong></div>
+      <div><span>Round-trip</span><strong>{{ storage.latencyMs === null ? '—' : storage.latencyMs + ' ms' }}</strong></div>
+      <div><span>Execution records</span><strong>{{ formatCollectionPresence(storage.collections?.executions) }}</strong></div>
+    </div>
+    @if (storage.state === 'not_configured') {
+      <div class="storage-message">Set HARVESTER_LEDGER_MONGODB_URI in Harvester's local environment, then restart Harvester.</div>
+    } @else if (storage.state === 'unavailable') {
+      <div class="storage-message failure-detail">MongoDB could not be reached. Check the Harvester logs and connection settings. {{ storage.errorCode }}</div>
+    } @else if (!storage.collections?.executions) {
+      <div class="storage-message">MongoDB is connected, but no executions have been imported yet. Use Sync history to load broker-confirmed trades.</div>
+    }
+    @if (storage.collections; as collections) {
+      <div class="collection-indicators">
+        <span>Executions: {{ collections.executions ? 'records found' : 'empty' }}</span>
+        <span>Orders: {{ collections.orders ? 'records found' : 'empty' }}</span>
+        <span>Cursors: {{ collections.syncCursors ? 'records found' : 'empty' }}</span>
+        <span>Sync status: {{ collections.syncStatuses ? 'records found' : 'empty' }}</span>
+      </div>
+    }
+  } @else {
+    <div class="storage-message">Database health has not been checked yet.</div>
+  }
+  @if (state().storageStatusErrorMessage) {
+    <div class="storage-message failure-detail">{{ state().storageStatusErrorMessage }}</div>
+  }
+  <div class="storage-actions">
+    <button type="button" class="quiet-button" [disabled]="state().loading" (click)="refresh()">Refresh status</button>
+  </div>
+</section>
+
   @if (state().errorMessage; as errorMessage) {
     <div class="request-error" role="alert">{{ errorMessage }}</div>
   }
@@ -34,22 +79,24 @@
       <button type="button" class="quiet-button" (click)="refresh()">Retry</button>
     </div>
   } @else if (snapshot(); as data) {
-    <section class="metrics-grid" aria-label="Ledger overview">
+
+
+    <section class="metrics-grid" aria-label="Ledger trade summary">
       <article class="metric-card">
-        <span>Markets tracked</span>
-        <strong>{{ data.marketSummaries.length }}</strong>
+        <span>Total executions</span>
+        <strong>{{ totalExecutions() }}</strong>
+      </article>
+      <article class="metric-card">
+        <span>BUY executions</span>
+        <strong>{{ buyExecutions() }}</strong>
+      </article>
+      <article class="metric-card">
+        <span>SELL executions</span>
+        <strong>{{ sellExecutions() }}</strong>
       </article>
       <article class="metric-card">
         <span>Open positions</span>
         <strong>{{ data.positions.length }}</strong>
-      </article>
-      <article class="metric-card">
-        <span>Recent executions</span>
-        <strong>{{ data.executions.length }}</strong>
-      </article>
-      <article class="metric-card">
-        <span>Sync accounts</span>
-        <strong>{{ data.syncStatuses.length }}</strong>
       </article>
     </section>
 

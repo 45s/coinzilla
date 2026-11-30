@@ -13,6 +13,15 @@ describe('Ledger loading use case', () => {
     };
     const gateway = {
       getSnapshot: vi.fn(async () => snapshot),
+      getStorageStatus: vi.fn(async () => ({
+        state: 'connected' as const,
+        configured: true,
+        databaseName: 'coinzilla_ledger',
+        checkedAt: '2026-11-30T10:00:00.000Z',
+        latencyMs: 5,
+        collections: { executions: false, orders: false, syncCursors: false, syncStatuses: false },
+        errorCode: null,
+      })),
       startSynchronization: vi.fn(),
       getSynchronizationStatuses: vi.fn(async () => [] as readonly LedgerSyncStatus[]),
     };

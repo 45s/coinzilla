@@ -4,6 +4,7 @@ import { firstValueFrom, map } from 'rxjs';
 
 import type {
   LedgerSnapshot,
+  LedgerStorageStatus,
   LedgerSyncStartResult,
   LedgerSyncStatus,
 } from './contracts';
@@ -21,6 +22,10 @@ export class LedgerApi implements LedgerGateway {
 
   getSnapshot(): Promise<LedgerSnapshot> {
     return this.get<LedgerSnapshot>('');
+  }
+
+  getStorageStatus(): Promise<LedgerStorageStatus> {
+    return this.get<LedgerStorageStatus>('/storage-status');
   }
 
   startSynchronization(): Promise<readonly LedgerSyncStartResult[]> {

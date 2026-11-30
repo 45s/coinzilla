@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import type { LedgerSnapshot, LedgerSyncStatus } from './contracts';
+import type { LedgerSnapshot, LedgerStorageStatus, LedgerSyncStatus } from './contracts';
 import { LedgerApi } from './api';
 
 describe('LedgerApi', () => {
@@ -79,5 +79,42 @@ describe('LedgerApi', () => {
     });
 
     await expect(result).resolves.toEqual(statuses);
+  });
+});
+
+
+describe('LedgerApi storage diagnostics', () => {
+  let api: LedgerApi;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    api = TestBed.inject(LedgerApi);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    http.verify();
+    TestBed.resetTestingModule();
+  });
+
+  it('loads MongoDB health independently from account synchronization', async () => {
+    const status: LedgerStorageStatus = {
+      state: 'connected',
+      configured: true,
+      databaseName: 'coinzilla_ledger',
+      checkedAt: '2026-11-30T10:00:00.000Z',
+      latencyMs: 9,
+      collections: { executions: true, orders: false, syncCursors: true, syncStatuses: true },
+      errorCode: null,
+    };
+    const result = api.getStorageStatus();
+    const request = http.expectOne('http://127.0.0.1:4201/api/v1/trading/ledger/storage-status');
+    expect(request.request.method).toBe('GET');
+    request.flush({ ok: true, data: status });
+
+    await expect(result).resolves.toEqual(status);
   });
 });
