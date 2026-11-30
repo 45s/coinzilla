@@ -1,9 +1,13 @@
-// Run from apps/harvester:
-// node --env-file=.env.development ../../packages/db/scripts/check-mongodb.js
+import { randomUUID } from "node:crypto"
+import { resolve } from "node:path"
+import { pathToFileURL } from "node:url"
+
+import { printCliIdentity } from "../../../scripts/cli-identity.js"
 import { createDatabase, createMongoProvider } from "../src/index.js"
 
 const uri = process.env.HARVESTER_LEDGER_MONGODB_URI
 const databaseName = process.env.HARVESTER_LEDGER_MONGODB_DATABASE ?? "coinzilla_ledger"
+const probeCollection = "db_health_checks"
 const collections = [
   "ledger_executions",
   "ledger_orders",
@@ -13,8 +17,8 @@ const collections = [
 
 function redact(value) {
   return String(value)
-    .replace(/(mongodb(?:\+srv)?:\/\/)[^\s@]+@/giu, "$1[REDACTED]@")
-    .replace(/(password\s*[:=]\s*)[^\s,;]+/giu, "$1[REDACTED]")
+    .replace(/(mongodb(?:\\+srv)?:\\/\\/)[^\\s@]+@/giu, "$1[REDACTED]@")
+    .replace(/(password\\s*[:=]\\s*)[^\\s,;]+/giu, "$1[REDACTED]")
 }
 
 function describeError({ error, depth = 0 }) {
@@ -23,7 +27,7 @@ function describeError({ error, depth = 0 }) {
   }
   const code = error.code ?? error.codeName
   const suffix = code === undefined ? "" : ` (code: ${redact(code)})`
-  process.stderr.write(`  ${"  ".repeat(depth)}- ${redact(error.name ?? "Error")}: ${redact(error.message ?? error)}${suffix}\n`)
+  process.stderr.write(`  ${"  ".repeat(depth)}- ${redact(error.name ?? "Error")}: ${redact(error.message ?? error)}${suffix}\\n`)
   if (error.cause) {
     describeError({
       error: error.cause,
@@ -42,6 +46,176 @@ function describeError({ error, depth = 0 }) {
   }
 }
 
+function assertRecord({ record, id, status, operation }) {
+  if (!record || record.id !== id || record.status !== status) {
+    throw new Error(`MongoDB ${operation} probe returned an unexpected record`)
+  }
+}
+
+function logRecord({ operation, record, write }) {
+  write(`OK ${operation}: ${JSON.stringify(record)}`)
+}
+
+/**
+ * Exercise the provider-neutral CRUD contract using one disposable record.
+ *
+ * @param {{database: object, collection?: string, write?: (message: string) => void, writeError?: (message: string) => void, createId?: () => string}} options
+ * @returns {Promise<void>}
+ */
+export async function runCrudChecks({
+  database,
+  collection = probeCollection,
+  write = (message) => process.stdout.write(`${message}\\n`),
+  writeError = (message) => process.stderr.write(`${message}\\n`),
+  createId = randomUUID,
+} = {}) {
+  const id = createId()
+  const missingId = `${id}-missing`
+  let created = false
+  let deleted = false
+  let failure
+
+  try {
+    const createdRecord = await database.create({
+      collection,
+      record: {
+        id,
+        status: "created",
+      },
+    })
+    created = true
+    assertRecord({
+      record: createdRecord,
+      id,
+      status: "created",
+      operation: "create",
+    })
+    logRecord({
+      operation: "create",
+      record: createdRecord,
+      write,
+    })
+
+    const readRecord = await database.readOne({
+      collection,
+      id,
+    })
+    assertRecord({
+      record: readRecord,
+      id,
+      status: "created",
+      operation: "readOne",
+    })
+    logRecord({
+      operation: "readOne",
+      record: readRecord,
+      write,
+    })
+
+    const updatedRecord = await database.update({
+      collection,
+      id,
+      changes: {
+        status: "updated",
+      },
+    })
+    assertRecord({
+      record: updatedRecord,
+      id,
+      status: "updated",
+      operation: "update",
+    })
+    logRecord({
+      operation: "update",
+      record: updatedRecord,
+      write,
+    })
+
+    const records = await database.readMany({
+      collection,
+      query: {
+        filter: { id },
+        limit: 10,
+      },
+    })
+    if (!Array.isArray(records) || records.length !== 1) {
+      throw new Error("MongoDB readMany probe did not return the created record")
+    }
+    assertRecord({
+      record: records[0],
+      id,
+      status: "updated",
+      operation: "readMany",
+    })
+    logRecord({
+      operation: "readMany",
+      record: records,
+      write,
+    })
+
+    const wasDeleted = await database.delete({
+      collection,
+      id,
+    })
+    if (wasDeleted !== true) {
+      throw new Error("MongoDB delete probe did not remove the created record")
+    }
+    deleted = true
+    write(`OK delete: ${wasDeleted}`)
+
+    const afterDelete = await database.readOne({
+      collection,
+      id,
+    })
+    if (afterDelete !== null) {
+      throw new Error("MongoDB readOne after delete returned a record that should not exist")
+    }
+    write(`OK readOne after delete: ${JSON.stringify(afterDelete)}`)
+
+    const missingRecord = await database.readOne({
+      collection,
+      id: missingId,
+    })
+    if (missingRecord !== null) {
+      throw new Error("MongoDB readOne missing-record probe unexpectedly returned a record")
+    }
+    writeError(`EXPECTED ERROR readOne: record ${missingId} was not found`)
+
+    const missingUpdate = await database.update({
+      collection,
+      id: missingId,
+      changes: {
+        status: "updated",
+      },
+    })
+    if (missingUpdate !== null) {
+      throw new Error("MongoDB update missing-record probe unexpectedly updated a record")
+    }
+    writeError(`EXPECTED ERROR update: record ${missingId} was not found`)
+  } catch (error) {
+    failure = error
+    throw error
+  } finally {
+    if (created && !deleted) {
+      try {
+        const wasCleaned = await database.delete({
+          collection,
+          id,
+        })
+        if (!wasCleaned) {
+          throw new Error("MongoDB CRUD diagnostic cleanup did not remove its probe record")
+        }
+        write("OK cleanup: removed the disposable probe record")
+      } catch (cleanupError) {
+        writeError("ERROR cleanup: failed to remove the disposable probe record")
+        if (!failure) {
+          throw cleanupError
+        }
+      }
+    }
+  }
+}
+
 async function checkCollections({ database }) {
   for (const collection of collections) {
     const records = await database.readMany({
@@ -51,13 +225,16 @@ async function checkCollections({ database }) {
     if (!Array.isArray(records)) {
       throw new TypeError(`MongoDB read probe returned an invalid result for ${collection}`)
     }
-    process.stdout.write(`  OK  ${collection} (readable; ${records.length === 0 ? "empty" : "contains data"})\n`)
+    process.stdout.write(`  OK  ${collection} (readable; ${records.length === 0 ? "empty" : "contains data"})\\n`)
   }
 }
 
 async function main() {
+  if (process.argv.includes("--version")) {
+    return
+  }
   if (typeof uri !== "string" || uri.trim() === "") {
-    process.stderr.write("MongoDB check failed: HARVESTER_LEDGER_MONGODB_URI is not set.\n")
+    process.stderr.write("MongoDB check failed: HARVESTER_LEDGER_MONGODB_URI is not set.\\n")
     process.exitCode = 1
     return
   }
@@ -69,13 +246,15 @@ async function main() {
       databaseName,
     })
     database = createDatabase({ provider })
-    process.stdout.write(`Connecting to MongoDB database "${databaseName}" using @coinzilla/db...\n`)
+    process.stdout.write(`Connecting to MongoDB database "${databaseName}" using @coinzilla/db...\\n`)
     await database.connect()
-    process.stdout.write("Connection successful. Checking read access to Ledger collections...\n")
+    process.stdout.write("Connection successful. Exercising MongoDB CRUD methods...\\n")
+    await runCrudChecks({ database })
+    process.stdout.write("CRUD checks passed. Checking read access to Ledger collections...\\n")
     await checkCollections({ database })
-    process.stdout.write("MongoDB Ledger database check passed. No data was written.\n")
+    process.stdout.write("MongoDB database check passed. The disposable probe record was deleted.\\n")
   } catch (error) {
-    process.stderr.write("MongoDB Ledger database check failed. Cause chain:\n")
+    process.stderr.write("MongoDB database check failed. Cause chain:\\n")
     describeError({ error })
     process.exitCode = 1
   } finally {
@@ -83,7 +262,7 @@ async function main() {
       try {
         await database.close()
       } catch (error) {
-        process.stderr.write("MongoDB connection cleanup failed:\n")
+        process.stderr.write("MongoDB connection cleanup failed:\\n")
         describeError({ error })
         process.exitCode = 1
       }
@@ -91,4 +270,11 @@ async function main() {
   }
 }
 
-await main()
+if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
+  printCliIdentity({
+    packageRoot: resolve(import.meta.dirname, ".."),
+    repositoryRoot: resolve(import.meta.dirname, "../../.."),
+    scriptName: "check-mongodb",
+  })
+  await main()
+}
