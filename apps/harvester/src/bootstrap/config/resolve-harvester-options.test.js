@@ -634,6 +634,13 @@ test("keeps enabled RS execution routes when CG process recovery is disabled", a
     components: { recovery: { enabled: true } },
     strategies: {
       ...baseConfig.strategies,
+      CG_coinGrabber: {
+        ...baseConfig.strategies.CG_coinGrabber,
+        settings: {
+          ...baseConfig.strategies.CG_coinGrabber.settings,
+          recovery: { enabled: false },
+        },
+      },
       RS_recoverySeller: {
         enabled: true,
         pairs: Object.fromEntries(recoverySellerSymbols.map((symbol) => [
