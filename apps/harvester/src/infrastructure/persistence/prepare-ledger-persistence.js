@@ -209,68 +209,85 @@ function createCleanupFailure({ probeError, cleanupError } = {}) {
   return error
 }
 
-async function runCrudProbe({ database, deadline, onOperation } = {}) {
-  const id = `ledger-health-${randomUUID()}`
-  let operation = "create"
-  let created = false
-  let probeError
-  let cleanupError
-  const execute = async ({ nextOperation, action } = {}) => {
-    operation = nextOperation
-    onOperation(operation)
-    return runBoundedOperation({
-      operation,
-      action,
+async function executeRemainingCrudProbeSteps({ database, id, deadline, onOperation } = {}) {
+  const steps = [
+    {
+      operation: "read",
+      action: () => verifyCreatedHealthProbeRecord({
+        database,
+        id,
+      }),
+    },
+    {
+      operation: "update",
+      action: () => updateHealthProbeRecord({
+        database,
+        id,
+      }),
+    },
+    {
+      operation: "read-after-update",
+      action: () => verifyUpdatedHealthProbeRecord({
+        database,
+        id,
+      }),
+    },
+  ]
+  for (const step of steps) {
+    onOperation(step.operation)
+    await runBoundedOperation({
+      ...step,
       deadline,
     })
   }
+}
+
+async function cleanupHealthProbeRecord({ database, id, created } = {}) {
+  await runBoundedOperation({
+    operation: "delete",
+    timeoutMs: HEALTH_CLEANUP_TIMEOUT_MS,
+    action: () => deleteHealthProbeRecord({
+      database,
+      id,
+      created,
+    }),
+  })
+}
+
+async function runCrudProbe({ database, deadline, onOperation } = {}) {
+  const id = `ledger-health-${randomUUID()}`
+  let created = false
+  let probeError
+  let cleanupError
   try {
-    await execute({
-      nextOperation: "create",
+    onOperation("create")
+    await runBoundedOperation({
+      operation: "create",
+      deadline,
       action: () => createHealthProbeRecordInDatabase({
         database,
         record: createHealthProbeRecord({ id }),
       }),
     })
     created = true
-
-    await execute({
-      nextOperation: "read",
-      action: () => verifyCreatedHealthProbeRecord({
-        database,
-        id,
-      }),
-    })
-    await execute({
-      nextOperation: "update",
-      action: () => updateHealthProbeRecord({
-        database,
-        id,
-      }),
-    })
-    await execute({
-      nextOperation: "read-after-update",
-      action: () => verifyUpdatedHealthProbeRecord({
-        database,
-        id,
-      }),
+    await executeRemainingCrudProbeSteps({
+      database,
+      id,
+      deadline,
+      onOperation,
     })
   } catch (cause) {
     probeError = new LedgerMongoHealthProbeError({
-      operation,
+      operation: cause?.operation ?? "crud",
       cause,
     })
   } finally {
     try {
       onOperation("delete")
-      await runBoundedOperation({
-        operation: "delete",
-        timeoutMs: HEALTH_CLEANUP_TIMEOUT_MS,
-        action: () => deleteHealthProbeRecord({
-          database,
-          id,
-          created,
-        }),
+      await cleanupHealthProbeRecord({
+        database,
+        id,
+        created,
       })
     } catch (cause) {
       cleanupError = new LedgerMongoHealthProbeError({
