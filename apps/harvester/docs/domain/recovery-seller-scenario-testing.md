@@ -2820,7 +2820,6 @@ These scenarios are distinct from the production-bootstrap regression tests in `
 
 PR #2019 merged into `develop` at `f679eceda59942c1aede96341c09ca14c60e8083` from final PR head `a481ec848e50e4ec12d3d82b96e5a149b4ecfbd9`; all six required GitHub Actions workflow groups passed on that exact head. The scenarios remain **TEST-MAPPED**, not VERIFIED, pending assertion-level review against the broader RS-002 source-to-test matrix. They do not claim process restart/replay restoration; that remains deferred by the RS contract.
 
-
 ## 2026-11-30 — RS-005-016 full simple-cycle application scenario
 
 - Registered **RS-005-016** in `test/scenarios/recovery-seller/scenarios/production-simple-cycle.js` and the Recovery Seller scenario registry.
