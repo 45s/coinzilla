@@ -93,6 +93,12 @@ test("defineScenario rejects executable values and non-plain nested objects", ()
   )
 })
 
+test("defineScenario preserves optional undefined facts without treating them as executable values", () => {
+  const definition = defineScenario(validScenario({ optionalFact: undefined }))
+  assert.equal(Object.hasOwn(definition, "optionalFact"), true)
+  assert.equal(definition.optionalFact, undefined)
+})
+
 test("defineScenario safely freezes cyclic declarative facts", () => {
   const facts = {}
   facts.self = facts
