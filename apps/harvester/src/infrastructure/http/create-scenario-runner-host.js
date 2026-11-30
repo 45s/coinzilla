@@ -9,6 +9,7 @@ import {
   validateScenarioInput,
 } from "../../application/scenario-runner/validate-scenario-input.js"
 import { getRecoverySellerRunnerCatalog } from "../../../test/scenarios/recovery-seller/runner-adapter.js"
+import { getConservativeRunnerCatalog } from "../../../test/scenarios/conservative/runner-adapter.js"
 
 const REPOSITORY_ROOT = fileURLToPath(new URL("../../../../..", import.meta.url))
 
@@ -305,14 +306,28 @@ function resolveStrategyRegistrations({ strategyRegistrations, scenarioCatalog }
   if (strategyRegistrations !== undefined) {
     return strategyRegistrations
   }
-  if (!Array.isArray(scenarioCatalog)) {
-    throw new TypeError("Scenario Runner host requires a strategy scenario catalog")
+  if (scenarioCatalog !== undefined) {
+    if (!Array.isArray(scenarioCatalog)) {
+      throw new TypeError("Scenario Runner host requires a strategy scenario catalog")
+    }
+    return [{
+      strategyId: "RS",
+      strategyName: "Recovery Seller",
+      scenarios: scenarioCatalog,
+    }]
   }
-  return [{
-    strategyId: "RS",
-    strategyName: "Recovery Seller",
-    scenarios: scenarioCatalog,
-  }]
+  return [
+    {
+      strategyId: "RS",
+      strategyName: "Recovery Seller",
+      scenarios: getRecoverySellerRunnerCatalog(),
+    },
+    {
+      strategyId: "CG-conservative",
+      strategyName: "Conservative",
+      scenarios: getConservativeRunnerCatalog(),
+    },
+  ]
 }
 
 function canExecuteCatalogScenario({
@@ -375,7 +390,7 @@ function createRunner({ adapters, catalog, replayProvenance, eventBus }) {
 export function createScenarioRunnerHost({
   eventBus,
   adapters = [],
-  scenarioCatalog = getRecoverySellerRunnerCatalog(),
+  scenarioCatalog,
   strategyRegistrations,
   sourceRevision = null,
   buildProvenance,

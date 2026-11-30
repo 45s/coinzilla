@@ -58,6 +58,16 @@ function createRunnerFake() {
   }
 }
 
+test("default Scenario Runner host discovers both canonical strategy registries", () => {
+  const host = createScenarioRunnerHost()
+  assert.deepEqual(
+    host.catalog.map((strategy) => strategy.strategyId),
+    ["RS", "CG-conservative"],
+  )
+  assert.ok(host.catalog[0].scenarios.some((scenario) => scenario.id === "RS-005-016"))
+  assert.ok(host.catalog[1].scenarios.some((scenario) => scenario.id === "CON-SELL-001"))
+})
+
 test("Scenario Runner API exposes catalog and history through REST", async () => {
   const runner = createRunnerFake()
   let response = responseRecorder()
