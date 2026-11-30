@@ -1030,6 +1030,9 @@ async function startOptionalTradingHistoryApi({ options, resources, runtime } = 
       details: {
         message: "Ledger persistence is unavailable; Dashboard Ledger routes will return HTTP 503.",
         code: ledgerPersistence.code,
+        failure: ledgerPersistence.cause
+          ? describeProcessError(ledgerPersistence.cause)
+          : undefined,
         environment: environment ?? "unknown",
       },
     })
