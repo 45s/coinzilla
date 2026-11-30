@@ -314,7 +314,7 @@ export function createLedgerSynchronization({
   })
   const activeRuns = new Map()
 
-  async function synchronize(input = {}) {
+  function start(input = {}) {
     validateSynchronizationInput({ input })
     const scope = resolveScope(input)
     const key = createScopeKey({ scope })
@@ -340,13 +340,25 @@ export function createLedgerSynchronization({
       runId,
       promise,
     })
-    try {
-      return await promise
-    } finally {
+    promise.finally(() => {
       if (activeRuns.get(key)?.promise === promise) {
         activeRuns.delete(key)
       }
+    }).catch(() => {})
+    return Object.freeze({
+      status: "running",
+      runId,
+    })
+  }
+
+  async function synchronize(input = {}) {
+    const started = start(input)
+    if (started.status === "already_running") {
+      return started
     }
+    const scope = resolveScope(input)
+    const activeRun = activeRuns.get(createScopeKey({ scope }))
+    return activeRun ? activeRun.promise : executionRepository.getSyncStatus({ scope })
   }
 
   async function getStatus(input = {}) {
@@ -355,6 +367,7 @@ export function createLedgerSynchronization({
   }
 
   return Object.freeze({
+    start,
     synchronize,
     getStatus,
   })
