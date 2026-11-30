@@ -1929,7 +1929,7 @@
           "path": "src/bootstrap/shutdown/phases/execute-phase.test.js",
           "name": "reports an existing phase operation as pending with its original timeout and identity",
           "kind": "failure"
-        }
+        },
         {
           "path": "src/bootstrap/shutdown/phases/phase-timeout.test.js",
           "name": "aborts the bounded operation and exposes a typed timeout result",
