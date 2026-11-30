@@ -4,8 +4,14 @@ import { DatabaseConflictError } from "@coinzilla/db"
 import { Asset, Fill, Market, Money, Quantity } from "@coinzilla/entities"
 import { createLedgerExecutionRepository } from "./ledger-execution-repository.js"
 
-const baseAsset = new Asset({ id: "asset:DOGE", code: "DOGE" })
-const quoteAsset = new Asset({ id: "asset:USDT", code: "USDT" })
+const baseAsset = new Asset({
+  id: "asset:DOGE",
+  code: "DOGE",
+})
+const quoteAsset = new Asset({
+  id: "asset:USDT",
+  code: "USDT",
+})
 const market = new Market({
   venue: "binance",
   symbol: "DOGEUSDT",
@@ -16,19 +22,39 @@ const market = new Market({
 function createFill({ tradeId = "1", quantity = "2", quoteQuantity = "20", accountId = "account-one" } = {}) {
   return new Fill({
     tradeId,
-    brokerOrderId: "order-" + tradeId,
+    brokerOrderId: ["order-", tradeId].join(""),
     providerInstanceId: "binance-primary",
     providerType: "binance",
     accountId,
     market,
     side: "BUY",
-    price: new Money({ amount: "10", asset: quoteAsset }),
-    quantity: new Quantity({ amount: quantity, asset: baseAsset }),
-    quoteQuantity: new Money({ amount: quoteQuantity, asset: quoteAsset }),
+    price: new Money({
+      amount: "10",
+      asset: quoteAsset,
+    }),
+    quantity: new Quantity({
+      amount: quantity,
+      asset: baseAsset,
+    }),
+    quoteQuantity: new Money({
+      amount: quoteQuantity,
+      asset: quoteAsset,
+    }),
     executedAt: Number(tradeId),
     commissions: [],
     commissionStatus: "COMPLETE",
   })
+}
+
+function compareRecords({ items, sort }) {
+  const [left, right] = items
+  let comparison = 0
+  if (left[sort.field] < right[sort.field]) {
+    comparison = -1
+  } else if (left[sort.field] > right[sort.field]) {
+    comparison = 1
+  }
+  return sort.direction === "desc" ? -comparison : comparison
 }
 
 function createFakeDatabase() {
@@ -44,7 +70,9 @@ function createFakeDatabase() {
     async create({ collection, record }) {
       const records = getCollection(collection)
       if (records.has(record.id)) {
-        throw new DatabaseConflictError({ collection })
+        throw new DatabaseConflictError({
+          collection,
+        })
       }
       records.set(record.id, structuredClone(record))
       return structuredClone(record)
@@ -59,10 +87,10 @@ function createFakeDatabase() {
         records = records.filter((record) => record[field] === value)
       }
       for (const sort of [...(query.sort ?? [])].reverse()) {
-        records.sort((left, right) => {
-          const comparison = left[sort.field] < right[sort.field] ? -1 : left[sort.field] > right[sort.field] ? 1 : 0
-          return sort.direction === "desc" ? -comparison : comparison
-        })
+        records.sort((...items) => compareRecords({
+          items,
+          sort,
+        }))
       }
       const offset = query.offset ?? 0
       return records.slice(offset, query.limit === undefined ? undefined : offset + query.limit)
@@ -74,7 +102,11 @@ function createFakeDatabase() {
       if (current === undefined) {
         return null
       }
-      const updated = { ...current, ...structuredClone(changes), id }
+      const updated = {
+        ...current,
+        ...structuredClone(changes),
+        id,
+      }
       records.set(id, updated)
       return structuredClone(updated)
     },
@@ -109,8 +141,14 @@ it("treats an identical repeated broker execution as an idempotent duplicate", a
   const database = createFakeDatabase()
   const repository = createLedgerExecutionRepository({ database })
   const fill = createFill()
-  const first = await repository.upsertExecution({ fill, environment: "testnet" })
-  const second = await repository.upsertExecution({ fill, environment: "testnet" })
+  const first = await repository.upsertExecution({
+    fill,
+    environment: "testnet",
+  })
+  const second = await repository.upsertExecution({
+    fill,
+    environment: "testnet",
+  })
 
   assert.equal(first.inserted, true, "The first execution occurrence must create the canonical record.")
   assert.equal(second.inserted, false, "A repeated synchronization must recognize an identical execution and do nothing.")
@@ -166,7 +204,10 @@ it("lists executions only inside the requested account scope in deterministic or
     environment: "testnet",
   })
   await repository.upsertExecution({
-    fill: createFill({ tradeId: "3", accountId: "account-two" }),
+    fill: createFill({
+      tradeId: "3",
+      accountId: "account-two",
+    }),
     environment: "testnet",
   })
   const executions = await repository.listExecutions({
@@ -186,7 +227,10 @@ it("persists and retrieves the latest synchronization status for one account sco
     startedAt: "2026-11-30T10:00:00.000Z",
     completedAt: "2026-11-30T10:01:00.000Z",
   })
-  await repository.saveSyncStatus({ scope, status })
+  await repository.saveSyncStatus({
+    scope,
+    status,
+  })
   const result = await repository.getSyncStatus({ scope })
 
   assert.deepEqual(result, status, "The latest synchronization outcome must survive repository reads for the same account and environment.")
