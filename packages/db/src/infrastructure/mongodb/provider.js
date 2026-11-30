@@ -1207,6 +1207,9 @@ async function runReadTransaction({ state, work }) {
   }
   return runTrackedOperation({ state,
 work: async () => {
+    if (state.reconnectPromise) {
+      await state.reconnectPromise
+    }
     const operations = createMongoRecordOperations({
       command: (commandInput) => state.transport.command(commandInput),
       databaseName: state.options.databaseName,
@@ -1285,11 +1288,20 @@ work: async () => {
  * Create a dependency-free MongoDB implementation of the provider-neutral API.
  *
  * Supports mongodb:// seeds and initial mongodb+srv:// DNS discovery, TCP/TLS, SCRAM-SHA-256/SCRAM-SHA-1,
- * standalone/replica-set topology detection, and provider-neutral CRUD.
+ * standalone/replica-set topology detection, provider-neutral CRUD, write concern and bounded single-document
+ * retryable writes on replica sets with logical-session support.
  * Multi-document transactions are available only when the connected topology
  * supports logical sessions and transaction semantics.
  *
- * @param {{uri?: string, connectionString?: string, host?: string, port?: number, databaseName?: string, username?: string, password?: string, authSource?: string, authMechanism?: string, replicaSet?: string, directConnection?: boolean, tls?: boolean|object, connectTimeoutMS?: number, socketTimeoutMS?: number, transportFactory?: Function, handshake?: Function, randomBytes?: Function, dnsResolver?: {resolveSrv: Function, resolveTxt: Function}}} options
+ * @param {object} options
+ * @param {string} [options.uri] MongoDB connection URI.
+ * @param {string} [options.connectionString] Alias for uri.
+ * @param {boolean} [options.retryWrites=true] Enable replica-set single-document retryable writes.
+ * @param {{w?: number|string, journal?: boolean, wtimeoutMS?: number}} [options.writeConcern] Default MongoDB write concern.
+ * @param {Function} [options.transportFactory] Internal transport factory override for tests.
+ * @param {Function} [options.handshake] Internal handshake override for tests.
+ * @param {Function} [options.randomBytes] Internal random source override for tests.
+ * @param {{resolveSrv: Function, resolveTxt: Function}} [options.dnsResolver] Internal DNS resolver override for tests.
  * @returns {import("../../application/ports/database-provider.js").DatabaseProvider}
  */
 export function createMongoProvider(options = {}) {
