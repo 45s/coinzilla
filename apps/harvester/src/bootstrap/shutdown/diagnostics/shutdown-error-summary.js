@@ -70,5 +70,3 @@ function summarizeShutdownError({ error, depth = 0 } = {}) {
 }
 
 export { summarizeShutdownError, summarizeUnresolvedOrder }
-
-export { summarizeShutdownError, summarizeUnresolvedOrder }
