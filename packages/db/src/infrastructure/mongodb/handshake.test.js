@@ -218,9 +218,20 @@ test("MongoDB URI parser supports IPv6 seeds and rejects unknown or unsafe optio
     () => parseMongoConnectionString("mongodb://localhost/app?serverSelectionTimeoutMS=5000"),
     /option serverSelectionTimeoutMS is not supported/i,
   )
+  assert.equal(
+    parseMongoConnectionString("mongodb://localhost/app?retryWrites=true").retryWrites,
+    true,
+    "The standard MongoDB URI retryWrites=true option must be accepted",
+  )
+  assert.equal(
+    parseMongoConnectionString("mongodb://localhost/app?retryWrites=false").retryWrites,
+    false,
+    "The URI must allow retryable writes to be explicitly disabled",
+  )
   assert.throws(
-    () => parseMongoConnectionString("mongodb://localhost/app?retryWrites=true"),
-    /retryable writes are not supported/i,
+    () => parseMongoConnectionString("mongodb://localhost/app?retryWrites=maybe"),
+    /retryWrites must be true or false/i,
+    "Malformed retryWrites values must be rejected before connecting",
   )
 })
 
