@@ -213,7 +213,10 @@
       "src/bootstrap/harvester-trading-engine-composition.test.js",
       "src/bootstrap/harvester-user-data-runtime.test.js",
       "src/use-cases/submission-failure-handling.test.js",
-      "src/infrastructure/scenario-runner/cg-conservative-filter-scenario-adapter.test.js"
+      "src/infrastructure/scenario-runner/cg-conservative-filter-scenario-adapter.test.js",
+      "test/scenarios/recovery-seller/stop-admission.scenario.test.js",
+      "test/scenarios/recovery-seller/production-simple-cycle.scenario.test.js",
+      "test/scenarios/conservative/sell/ada-recovery.scenario.test.js"
     ]
   },
   "scripts": {
