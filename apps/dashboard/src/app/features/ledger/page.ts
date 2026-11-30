@@ -154,7 +154,7 @@ export class LedgerComponent implements OnInit, OnDestroy {
   }
 
   private async refreshWhileRunning(): Promise<void> {
-    await this.controller.refresh();
+    await this.controller.refresh({ includeStorageStatus: false });
     this.zone.run(() => this.updatePolling());
   }
 
