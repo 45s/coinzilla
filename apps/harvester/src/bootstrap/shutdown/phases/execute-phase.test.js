@@ -1,0 +1,79 @@
+import assert from "node:assert/strict"
+import test from "node:test"
+
+import { executePhaseOperation } from "./execute-phase.js"
+
+function createPhaseDependencies({ pendingPhaseOperations = new Map(), logPhase = () => {} } = {}) {
+  return {
+    pendingPhaseOperations,
+    phaseTimeoutMs: 1_000,
+    now: () => 10,
+    setTimeoutFn: () => 1,
+    clearTimeoutFn: () => {},
+    logPhase,
+  }
+}
+
+test("returns the original successful result and records ordered phase transitions", async () => {
+  const records = []
+  const result = await executePhaseOperation({
+    ...createPhaseDependencies({ logPhase: (record) => records.push(record) }),
+    phase: "MARKET_WORK_DRAIN",
+    operation: async () => ({ ok: true, drained: 3 }),
+  })
+
+  assert.deepEqual(result, { ok: true, drained: 3 }, "A successful phase must preserve its operation result.")
+  assert.deepEqual(
+    records.map(({ status }) => status),
+    ["STARTED", "COMPLETED"],
+    "A successful phase must emit ordered start and completion transitions.",
+  )
+})
+
+test("preserves the original failure and emits its stable code", async () => {
+  const records = []
+  const failure = Object.assign(new Error("market work failed"), {
+    code: "MARKET_WORK_DRAIN_FAILED",
+  })
+
+  await assert.rejects(
+    executePhaseOperation({
+      ...createPhaseDependencies({ logPhase: (record) => records.push(record) }),
+      phase: "MARKET_WORK_DRAIN",
+      operation: async () => {
+        throw failure
+      },
+    }),
+    (error) => error === failure,
+    "A failed phase must propagate the original error without replacing its identity.",
+  )
+
+  assert.equal(records.at(-1).status, "FAILED", "A rejected operation must emit a FAILED transition.")
+  assert.equal(records.at(-1).failureReason, "MARKET_WORK_DRAIN_FAILED", "A failed phase must retain the stable error code.")
+})
+
+test("keeps a timed-out operation tracked until its never-settling promise completes", async () => {
+  const records = []
+  const pendingPhaseOperations = new Map()
+
+  await assert.rejects(
+    executePhaseOperation({
+      ...createPhaseDependencies({
+        pendingPhaseOperations,
+        logPhase: (record) => records.push(record),
+      }),
+      phase: "JOURNAL_FLUSH",
+      timeoutMs: 5,
+      setTimeoutFn: ({ callback }) => {
+        callback()
+        return 7
+      },
+      operation: () => new Promise(() => {}),
+    }),
+    (error) => error.code === "SHUTDOWN_PHASE_TIMEOUT" && error.pendingOperation === true,
+    "A timed-out operation must report uncertainty while its underlying promise remains pending.",
+  )
+
+  assert.equal(pendingPhaseOperations.has("JOURNAL_FLUSH"), true, "A timeout must not hide or clear the still-running operation.")
+  assert.equal(records.at(-1).status, "TIMED_OUT", "The timeout transition must remain distinct from a settled failure.")
+})
