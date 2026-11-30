@@ -147,10 +147,15 @@ function logPhaseOperationFailure({
   operationPromise,
 } = {}) {
   const endedAt = now()
-  const pendingOperation = pendingPhaseOperations.get(phase)?.operationPromise === operationPromise
+  const phaseStatus = getPhaseErrorStatus(error)
+  const pending = pendingPhaseOperations.get(phase)
+  const pendingOperation = pending?.operationPromise === operationPromise
+  if (phaseStatus === "TIMED_OUT" && pendingOperation) {
+    pending.timedOut = true
+  }
   logPhase({
     phase,
-    status: getPhaseErrorStatus(error),
+    status: phaseStatus,
     startedAt,
     endedAt,
     durationMs: Math.max(0, endedAt - startedAt),
@@ -164,6 +169,34 @@ function logPhaseOperationFailure({
     ...(error?.cause ? { cause: error.cause } : {}),
   })
 }
+function logPendingPhaseSettlement({
+  phase,
+  startedAt,
+  endedAt,
+  timeoutMs,
+  outcome,
+  logPhase,
+} = {}) {
+  const failureError = outcome?.status === "rejected" ? outcome.reason : undefined
+  const failureCode = failureError ? getSafeFailureReason(failureError) : undefined
+  logPhase({
+    phase,
+    status: "PENDING_OPERATION_SETTLED",
+    startedAt,
+    endedAt,
+    durationMs: Math.max(0, endedAt - startedAt),
+    timeoutMs,
+    pendingOperationId: phase,
+    pendingOperation: false,
+    pendingOperationStatus: "SETTLED",
+    ...(failureCode ? {
+      failureCode,
+      failureReason: failureCode,
+      error: failureError,
+      ...(failureError?.cause ? { cause: failureError.cause } : {}),
+    } : {}),
+  })
+}
 function createTrackedPhaseOperation({
   pendingPhaseOperations,
   phase,
@@ -172,6 +205,7 @@ function createTrackedPhaseOperation({
   startedAt,
   now,
   setTimeoutFn,
+  logPhase,
 } = {}) {
   const controller = new AbortController()
   const timeout = createPhaseTimeout({
@@ -192,6 +226,11 @@ function createTrackedPhaseOperation({
     operationPromise,
     startedAt,
     timeoutMs,
+    now,
+    onSettled: (record) => logPendingPhaseSettlement({
+      ...record,
+      logPhase,
+    }),
   })
   return {
     timeout,
@@ -274,6 +313,7 @@ function executePhaseOperation({
     startedAt,
     now,
     setTimeoutFn,
+    logPhase,
   })
   logPhase({
     phase,
