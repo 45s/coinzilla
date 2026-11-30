@@ -168,6 +168,7 @@ async function verifyDeletedRecord({ database, collection, id, write }) {
 }
 
 async function runCrudWorkflow({ database, collection, id, write, state }) {
+  state.createAttempted = true
   const createdRecord = await createProbeRecord({
     database,
     collection,
@@ -218,10 +219,9 @@ async function cleanupProbeRecord({ database, collection, id, writeError, write 
       collection,
       id,
     })
-    if (!wasCleaned) {
-      throw new Error("MongoDB CRUD diagnostic cleanup did not remove its probe record")
-    }
-    write("OK cleanup: removed the disposable probe record")
+    write(wasCleaned
+      ? "OK cleanup: removed the disposable probe record"
+      : "OK cleanup: no disposable probe record remained")
   } catch (error) {
     writeError("ERROR cleanup: failed to remove the disposable probe record")
     throw error
@@ -244,6 +244,7 @@ export async function runCrudChecks({
   const id = createId()
   const missingId = `${id}-missing`
   const state = {
+    createAttempted: false,
     created: false,
     deleted: false,
   }
@@ -273,7 +274,7 @@ export async function runCrudChecks({
     failure = error
     throw error
   } finally {
-    if (state.created && !state.deleted) {
+    if (state.createAttempted && !state.deleted) {
       try {
         await cleanupProbeRecord({
           database,
