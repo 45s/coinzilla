@@ -5,10 +5,17 @@ import { createShutdownHandler } from "../create-shutdown-handler.js"
 
 const test = (...args) => {
   const [name, ...testArgs] = args
-  return nodeTest(`[shutdown-lifecycle-logging.test.js] ${name}`, { timeout: 30_000 }, ...testArgs)
+  return nodeTest(
+    `[shutdown-lifecycle-logging.test.js] ${name}`,
+    { timeout: 30_000 },
+    ...testArgs,
+  )
 }
 
-test("logs correlated start and terminal outcome for every lifecycle step", async () => {
+function createShutdownLoggingFixture({
+  runtimeSessionId,
+  stopMarketIntake = async () => [],
+} = {}) {
   const records = []
   const state = {
     stopped: false,
@@ -35,18 +42,28 @@ test("logs correlated start and terminal outcome for every lifecycle step", asyn
   const stop = createShutdownHandler({
     state,
     logger,
-    runtimeSessionId: "shutdown-log-test-session",
+    runtimeSessionId,
     tradingEnabled: false,
     getTradingEngine: () => undefined,
     getUserDataSubscription: () => undefined,
     subscriptions: [],
     bookSubscriptions: [],
     marketPriceIntake: new Map(),
-    stopMarketIntake: async () => [],
+    stopMarketIntake,
     stopUserDataIntake: async () => [],
     disconnectBroker: async () => [],
   })
+  return {
+    records,
+    state,
+    stop,
+  }
+}
 
+test("logs correlated start and terminal outcome for every lifecycle step", async () => {
+  const { records, stop } = createShutdownLoggingFixture({
+    runtimeSessionId: "shutdown-log-test-session",
+  })
   const result = await stop()
 
   assert.equal(result.status, "STOPPED", "The logging contract must not change the shutdown outcome.")
@@ -81,43 +98,10 @@ test("logs correlated start and terminal outcome for every lifecycle step", asyn
 })
 
 test("logs the owning lifecycle step as failed and preserves the original error", async () => {
-  const records = []
   const failure = new Error("synthetic market-intake failure")
-  const state = {
-    stopped: false,
-    ready: true,
-    status: "READY",
-    eventQueue: Promise.resolve(),
-    intakeStopped: false,
-    marketIntakeStopped: false,
-  }
-  const logger = {
-    debug: (entry) => records.push({
-      level: "debug",
-      ...entry,
-    }),
-    system: (entry) => records.push({
-      level: "system",
-      ...entry,
-    }),
-    error: (entry) => records.push({
-      level: "error",
-      ...entry,
-    }),
-  }
-  const stop = createShutdownHandler({
-    state,
-    logger,
+  const { records, state, stop } = createShutdownLoggingFixture({
     runtimeSessionId: "shutdown-log-failure-session",
-    tradingEnabled: false,
-    getTradingEngine: () => undefined,
-    getUserDataSubscription: () => undefined,
-    subscriptions: [],
-    bookSubscriptions: [],
-    marketPriceIntake: new Map(),
     stopMarketIntake: async () => [failure],
-    stopUserDataIntake: async () => [],
-    disconnectBroker: async () => [],
   })
 
   await assert.rejects(stop(), (error) => error instanceof AggregateError)
