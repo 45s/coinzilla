@@ -54,7 +54,7 @@ function createPhaseLogger({ logger, now, shutdownRequestedAt, shutdownCorrelati
         ...(pendingOperationStatus === undefined ? {} : { pendingOperationStatus }),
         ...(failureCode ? { failureCode } : {}),
         ...(error ? {
-          failureName: failureCause.name ?? "Error",
+          failureName: error.name ?? "Error",
           error,
         } : {}),
         ...(cause ? { cause } : {}),
@@ -115,7 +115,6 @@ export function logShutdownStep(options = {}) {
   } = options
   const {
     record,
-    failureCause,
   } = createShutdownStepRecord(options)
 
   if (status === "STARTED") {
