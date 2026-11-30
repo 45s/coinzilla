@@ -7,9 +7,30 @@ import { calculateRecoverySellPlan } from "./recovery-sell-plan.js"
 import { evaluateRecoveryCompletion } from "./recovery-completion.js"
 import { updateTradingAccounting } from "../../../use-cases/update-trading-accounting.js"
 
-const ada = new Asset({ id: "asset:ADA", code: "ADA" })
-const usdt = new Asset({ id: "asset:USDT", code: "USDT" })
-const market = new Market({ venue: "binance", symbol: "ADAUSDT", baseAsset: ada, quoteAsset: usdt })
+const ada = new Asset({
+  id: "asset:ADA",
+  code: "ADA",
+})
+const usdt = new Asset({
+  id: "asset:USDT",
+  code: "USDT",
+})
+const market = new Market({
+  venue: "binance",
+  symbol: "ADAUSDT",
+  baseAsset: ada,
+  quoteAsset: usdt,
+})
+
+function getExecutionTimestamp({ side, tradeId }) {
+  if (side === "SELL") {
+    return 3
+  }
+  if (tradeId.endsWith("1")) {
+    return 1
+  }
+  return 2
+}
 
 function applyFill({ state, side, tradeId, price, quantity, quoteQuantity, commissionAmount, commissionAsset }) {
   const result = updateTradingAccounting({
@@ -21,12 +42,26 @@ function applyFill({ state, side, tradeId, price, quantity, quoteQuantity, commi
       clientOrderId: `ada-client-${tradeId}`,
       market,
       side,
-      price: new Money({ amount: price, asset: usdt }),
-      quantity: new Quantity({ amount: quantity, asset: ada }),
-      quoteQuantity: new Money({ amount: quoteQuantity, asset: usdt }),
-      commissions: [new Commission({ amount: new Money({ amount: commissionAmount, asset: commissionAsset }) })],
+      price: new Money({
+        amount: price,
+        asset: usdt,
+      }),
+      quantity: new Quantity({
+        amount: quantity,
+        asset: ada,
+      }),
+      quoteQuantity: new Money({
+        amount: quoteQuantity,
+        asset: usdt,
+      }),
+      commissions: [new Commission({
+        amount: new Money({
+          amount: commissionAmount,
+          asset: commissionAsset,
+        }),
+      })],
       commissionStatus: "COMPLETE",
-      executedAt: side === "BUY" ? (tradeId.endsWith("1") ? 1 : 2) : 3,
+      executedAt: getExecutionTimestamp({ side, tradeId }),
     }),
   })
   assert.equal(result.ok, true, `ADA ${side} fill ${tradeId} must be applied by the real accounting use case.`)
