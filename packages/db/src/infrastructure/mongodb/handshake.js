@@ -168,7 +168,6 @@ function validateSupportedMongoUriOptions({ url }) {
     "retrywrites",
     "directconnection",
     "srvservicename",
-    "retrywrites",
     "w",
     "journal",
     "wtimeoutms",
