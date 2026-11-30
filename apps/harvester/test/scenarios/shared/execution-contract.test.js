@@ -47,6 +47,19 @@ test("shared executor registry rejects malformed and duplicate bindings", () => 
     }],
   }), /requires an executorId and execute function/)
   assert.throws(() => createScenarioExecutorRegistry({
+    bindings: [{
+      executorId: "Invalid.ID",
+      execute: () => ({}),
+    }],
+  }), /requires an executorId and execute function/)
+  assert.throws(() => createScenarioExecutorRegistry({
+    bindings: [{
+      executorId: "recovery-seller.test-executor",
+      execute: () => ({}),
+      scenarioId: "RS-TEST-EXECUTION-001",
+    }],
+  }), /requires an executorId and execute function/)
+  assert.throws(() => createScenarioExecutorRegistry({
     bindings: [
       {
         executorId: "duplicate",

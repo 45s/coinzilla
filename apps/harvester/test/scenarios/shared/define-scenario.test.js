@@ -184,7 +184,7 @@ test("defineScenario validates execution declarations and readiness consistency"
     execution: {
       executorId: "example.executor",
     },
-  })), /non-blocked readiness/)
+  })), /EXECUTABLE readiness/)
   const blocked = defineScenario(validScenario({
     executable: false,
     execution: {
@@ -195,8 +195,8 @@ test("defineScenario validates execution declarations and readiness consistency"
   assert.equal(blocked.executable, false)
 })
 
-test("defineScenario validates JSON Schema and default input", () => {
-  const schema = {
+function createQuantitySchema() {
+  return {
     type: "object",
     required: ["quantity"],
     additionalProperties: false,
@@ -207,6 +207,9 @@ test("defineScenario validates JSON Schema and default input", () => {
       },
     },
   }
+}
+
+test("defineScenario validates supported JSON Schema shape", () => {
   const invalidSchema = {
     type: "object",
     required: [],
@@ -226,6 +229,10 @@ test("defineScenario validates JSON Schema and default input", () => {
   assert.throws(() => defineScenario(validScenario({
     inputSchema: invalidSchema,
   })), /inputSchema is invalid/)
+})
+
+test("defineScenario validates input and default input against its schema", () => {
+  const schema = createQuantitySchema()
   assert.throws(() => defineScenario(validScenario({
     inputSchema: schema,
     defaultInput: {
