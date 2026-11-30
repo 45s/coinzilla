@@ -283,7 +283,7 @@ async function runTrackedPhaseOperation({
     }
   }
 }
-function executePhaseOperation({
+async function executePhaseOperation({
   pendingPhaseOperations,
   phaseTimeoutMs,
   now,
