@@ -128,6 +128,8 @@ expected: /databaseName/ },
 expected: /unsupported character/ },
     { options: { databaseName: "x".repeat(64) },
 expected: /63-byte/ },
+    { options: { appName: "x".repeat(129) },
+expected: /128 UTF-8 bytes/ },
     { options: { username: "" },
 expected: /username/ },
     { options: { username: "álîçé",
@@ -2581,5 +2583,33 @@ test("MongoDB provider forwards URI appName to handshake", async () => {
 
   await provider.connect()
   assert.equal(handshakeOptions.appName, "Ledger")
+  await provider.close()
+})
+
+test("MongoDB provider gives explicit appName precedence over the URI", async () => {
+  let handshakeOptions
+  const provider = createMongoProvider({
+    uri: "mongodb://localhost/app?appName=UriName",
+    appName: "ExplicitName",
+    transportFactory: () => ({
+      async connect() {},
+      async command() {
+        return { ok: 1 }
+      },
+      async close() {},
+    }),
+    handshake: async (options) => {
+      handshakeOptions = options
+      return {
+        topology: "standalone",
+        transactionSupported: false,
+        sessionsSupported: false,
+        primary: null,
+      }
+    },
+  })
+
+  await provider.connect()
+  assert.equal(handshakeOptions.appName, "ExplicitName")
   await provider.close()
 })
