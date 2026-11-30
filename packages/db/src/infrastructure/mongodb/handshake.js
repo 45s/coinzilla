@@ -68,6 +68,23 @@ function parseMongoUrl({ connectionString }) {
   return url
 }
 
+function getMongoUriOption({ url, name }) {
+  const normalizedName = name.toLowerCase()
+  for (const [key, value] of url.searchParams.entries()) {
+    if (key.toLowerCase() === normalizedName) {
+      return value
+    }
+  }
+  return null
+}
+
+function hasMongoUriOption({ url, name }) {
+  return getMongoUriOption({
+    url,
+    name,
+  }) !== null
+}
+
 function validateSupportedMongoUriOptions({ url }) {
   const supportedOptions = new Set([
     "authSource",
@@ -86,21 +103,22 @@ function validateSupportedMongoUriOptions({ url }) {
   ])
   const seenOptions = new Set()
   for (const key of url.searchParams.keys()) {
-    if (!supportedOptions.has(key)) {
+    const normalizedKey = key.toLowerCase()
+    if (!supportedOptions.has(normalizedKey)) {
       throw new TypeError(`MongoDB URI option ${key} is not supported`)
     }
-    if (seenOptions.has(key)) {
+    if (seenOptions.has(normalizedKey)) {
       throw new TypeError(`MongoDB URI option ${key} must not be repeated`)
     }
-    seenOptions.add(key)
+    seenOptions.add(normalizedKey)
   }
 }
 
 function validateSrvServiceName({ url, srv }) {
-  if (url.searchParams.has("srvServiceName") && !srv) {
+  if (hasMongoUriOption({ url, name: "srvServiceName" }) && !srv) {
     throw new TypeError("MongoDB URI option srvServiceName is only supported with mongodb+srv://")
   }
-  const serviceName = url.searchParams.get("srvServiceName")
+  const serviceName = getMongoUriOption({ url, name: "srvServiceName" })
   if (serviceName !== null
     && (serviceName.length < 1 || serviceName.length > 62
       || !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/iu.test(serviceName))) {
@@ -109,29 +127,31 @@ function validateSrvServiceName({ url, srv }) {
 }
 
 function validateMongoUriFeatureSupport({ url, srv }) {
-  if (url.searchParams.has("tls") && url.searchParams.has("ssl")) {
+  if (hasMongoUriOption({ url, name: "tls" }) && hasMongoUriOption({ url, name: "ssl" })) {
     throw new TypeError("MongoDB URI cannot specify both tls and ssl")
   }
   if (parseBooleanOption({
-    value: url.searchParams.get("loadBalanced"),
+    value: getMongoUriOption({ url, name: "loadBalanced" }),
     name: "loadBalanced",
   })) {
     throw new TypeError("MongoDB load-balanced topology is not supported")
   }
-  if (url.searchParams.has("compressors") && url.searchParams.get("compressors") !== "") {
+  if (hasMongoUriOption({ url, name: "compressors" })
+    && getMongoUriOption({ url, name: "compressors" }) !== "") {
     throw new TypeError("MongoDB wire compression is not supported")
   }
-  if (url.searchParams.has("readPreference") && url.searchParams.get("readPreference") !== "primary") {
+  if (hasMongoUriOption({ url, name: "readPreference" })
+    && getMongoUriOption({ url, name: "readPreference" }) !== "primary") {
     throw new TypeError("MongoDB provider supports primary read preference only")
   }
   if (parseBooleanOption({
-    value: url.searchParams.get("retryWrites"),
+    value: getMongoUriOption({ url, name: "retryWrites" }),
     name: "retryWrites",
   })) {
     throw new TypeError("MongoDB retryable writes are not supported")
   }
   if (srv && parseBooleanOption({
-    value: url.searchParams.get("directConnection"),
+    value: getMongoUriOption({ url, name: "directConnection" }),
     name: "directConnection",
   })) {
     throw new TypeError("MongoDB directConnection=true is not supported with mongodb+srv://")
@@ -198,38 +218,38 @@ export function parseMongoConnectionString(connectionString) {
   if (srv && isIP(host) !== 0) {
     throw new TypeError("MongoDB SRV URI requires a DNS hostname, not an IP address")
   }
-  const tlsValue = url.searchParams.get("tls") ?? url.searchParams.get("ssl")
+  const tlsValue = getMongoUriOption({ url, name: "tls" }) ?? getMongoUriOption({ url, name: "ssl" })
   return {
     host,
     port: url.port === "" ? 27017 : Number(url.port),
     ...credentials,
     databaseName,
-    authSource: url.searchParams.get("authSource") ?? databaseName,
-    userSpecifiedAuthSource: url.searchParams.has("authSource"),
-    authMechanism: url.searchParams.get("authMechanism") ?? undefined,
+    authSource: getMongoUriOption({ url, name: "authSource" }) ?? databaseName,
+    userSpecifiedAuthSource: hasMongoUriOption({ url, name: "authSource" }),
+    authMechanism: getMongoUriOption({ url, name: "authMechanism" }) ?? undefined,
     tls: tlsValue === null ? srv : parseBooleanOption({
       value: tlsValue,
       name: "tls",
     }),
-    replicaSet: url.searchParams.get("replicaSet") ?? undefined,
-    userSpecifiedReplicaSet: url.searchParams.has("replicaSet"),
+    replicaSet: getMongoUriOption({ url, name: "replicaSet" }) ?? undefined,
+    userSpecifiedReplicaSet: hasMongoUriOption({ url, name: "replicaSet" }),
     directConnection: parseBooleanOption({
-      value: url.searchParams.get("directConnection"),
+      value: getMongoUriOption({ url, name: "directConnection" }),
       name: "directConnection",
     }),
     connectTimeoutMS: parsePositiveInteger({
-      value: url.searchParams.get("connectTimeoutMS"),
+      value: getMongoUriOption({ url, name: "connectTimeoutMS" }),
       name: "connectTimeoutMS",
       fallback: 10_000,
     }),
     socketTimeoutMS: parsePositiveInteger({
-      value: url.searchParams.get("socketTimeoutMS"),
+      value: getMongoUriOption({ url, name: "socketTimeoutMS" }),
       name: "socketTimeoutMS",
       fallback: 30_000,
     }),
     srv,
     srvHost: srv ? host : undefined,
-    srvServiceName: url.searchParams.get("srvServiceName") ?? "mongodb",
+    srvServiceName: getMongoUriOption({ url, name: "srvServiceName" }) ?? "mongodb",
   }
 }
 
