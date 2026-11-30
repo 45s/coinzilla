@@ -573,7 +573,7 @@ test("preserves the Journal flush message and cause in shutdown diagnostics", as
   assert.equal(fixture.state.status, "SHUTDOWN_INCOMPLETE", "A failed final Journal flush must never report STOPPED.")
 })
 
-test("keeps every shared connection alive when the CLOSING Journal barrier fails", async () => {
+test("keeps every shared connection alive when the CLOSING balance audit fails", async () => {
   const failure = new Error("Journal fsync failed")
   const calls = []
   const participant = createSafeParticipant({
@@ -596,6 +596,33 @@ test("keeps every shared connection alive when the CLOSING Journal barrier fails
   assert.equal(calls.includes("operator-control-stop"), false)
   assert.equal(fixture.state.marketIntakeStopped, false, "Market callback processing must resume when the CLOSING barrier fails before unsubscription.")
   assert.equal(fixture.state.status, "SHUTDOWN_INCOMPLETE")
+})
+
+test("keeps shared services alive when the final shutdown Journal flush fails", async () => {
+  const calls = []
+  const failure = new Error("Final Journal flush failed")
+  const participant = createSafeParticipant({
+    strategyId: "CONSERVATIVE",
+    calls,
+  })
+  const fixture = createShutdown({
+    participants: [participant],
+    calls,
+    eventPublisher: {
+      flush: async () => ({
+        ok: false,
+        errors: [failure],
+      }),
+    },
+  })
+
+  await assert.rejects(fixture.stop(), (error) => error === failure)
+
+  assert.ok(calls.includes("market-intake-stop"), "Market intake must be stopped only after the CLOSING audit succeeds.")
+  assert.ok(calls.includes("user-data-stop"), "Accepted user-data work must be drained before the final Journal barrier.")
+  assert.equal(calls.includes("operator-control-stop"), false, "Operator control must remain available when final Journal durability is uncertain.")
+  assert.equal(calls.includes("broker-disconnect"), false, "The broker must remain connected when final Journal durability is uncertain.")
+  assert.equal(fixture.state.status, "SHUTDOWN_INCOMPLETE", "A failed final Journal flush must never report STOPPED.")
 })
 
 test("keeps market and user-data intake alive while accepted user-data work blocks safety", async () => {
