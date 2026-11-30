@@ -1891,6 +1891,46 @@
           "kind": "failure"
         },
         {
+          "path": "src/bootstrap/shutdown/phases/execute-phase.test.js",
+          "name": "returns the original successful result and records ordered phase transitions",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/shutdown/phases/execute-phase.test.js",
+          "name": "preserves the original failure and emits its stable code",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/phases/execute-phase.test.js",
+          "name": "keeps a timed-out operation tracked until its never-settling promise completes",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/phases/phase-timeout.test.js",
+          "name": "aborts the bounded operation and exposes a typed timeout result",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/phases/phase-timeout.test.js",
+          "name": "does not create a timer for an explicitly unbounded safety proof",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/shutdown/phases/phase-timeout.test.js",
+          "name": "identifies a still-running retry with its original phase and elapsed time",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/phases/track-pending-operation.test.js",
+          "name": "exposes bounded pending-operation identity and timing",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/shutdown/phases/track-pending-operation.test.js",
+          "name": "settling an older operation cannot clear a newer operation for the same phase",
+          "kind": "failure"
+        },
+        {
           "path": "src/bootstrap/shutdown/diagnostics/shutdown-errors.test.js",
           "name": "describes a timed-out phase with stable code and safe scalar context",
           "kind": "failure"
@@ -1928,6 +1968,21 @@
         {
           "path": "src/bootstrap/shutdown/shutdown-lifecycle-logging.test.js",
           "name": "logs the owning lifecycle step as failed and preserves the original error",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/diagnostics/shutdown-phase-logger.test.js",
+          "name": "routes phase transitions to the severity required by their outcome",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/shutdown/diagnostics/shutdown-phase-logger.test.js",
+          "name": "logs lifecycle failures at ERROR with original cause and safe context",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/diagnostics/shutdown-phase-logger.test.js",
+          "name": "uses a stable step failure code when the thrown error has no code",
           "kind": "failure"
         }
       ],
