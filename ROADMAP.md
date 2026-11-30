@@ -1,7 +1,7 @@
 # Repository roadmap
 
 **Scope:** cross-workspace priorities only. App/package implementation backlogs belong in their owning roadmap and GitHub issues.
-**Last reviewed:** 2026-11-28
+**Last reviewed:** 2026-11-30
 **Target branch:** `develop`
 
 > This page is an index, not a second task tracker. The full pre-cleanup roadmap was preserved at [ROOT_ROADMAP_HISTORY_2026-11-26](docs/archive/roadmap-history-2026-11-26.md#root-roadmap).
@@ -11,7 +11,7 @@
 ## Active cross-workspace priorities
 
 1. **Repository-wide scenario catalog** — continue source-grounded behavior mapping and named-test traceability in [#1783](https://github.com/45s/coinzilla/issues/1783) and the [Scenario Catalog](docs/testing/SCENARIO_CATALOG.md).
-2. **Recovery Seller scenario coverage** — Harvester-owned matrix and evidence remain active in [#1780](https://github.com/45s/coinzilla/issues/1780); RS-002-022/023 add production BUY-fill durability and fail-closed persistence APPLICATION scenarios; exact PR head `cbc6ff1b99726745ae349e63b87423cc86b82bb2` passed all six required workflows, with scenario status TEST-MAPPED pending owner merge and merged-head evidence. Use the completed, canonical [Domain Scenario Testing methodology](docs/testing/DOMAIN_SCENARIO_TESTING.md) rather than redefining it.
+2. **Recovery Seller scenario coverage** — Harvester-owned matrix and evidence remain active in [#1780](https://github.com/45s/coinzilla/issues/1780). Production BUY-fill durability and fail-closed persistence APPLICATION scenarios RS-002-022/023 are merged in [PR #2019](https://github.com/45s/coinzilla/pull/2019) (merge commit `f679eceda59942c1aede96341c09ca14c60e8083`); exact final PR head `a481ec848e50e4ec12d3d82b96e5a149b4ecfbd9` passed all six required workflows. The cases remain TEST-MAPPED, not VERIFIED, pending assertion-level review in the broader RS matrix. Restart/replay restoration and third-asset commission quote valuation remain deferred/unsupported. Use the completed, canonical [Domain Scenario Testing methodology](docs/testing/DOMAIN_SCENARIO_TESTING.md) rather than redefining it.
 3. **Executable CLI source identity** — continue the source-identity contract and acceptance work in [#1631](https://github.com/45s/coinzilla/issues/1631).
 4. **Multi-provider Harvester execution and market-data routing** — owned by Harvester; canonical backlog [#1339](https://github.com/45s/coinzilla/issues/1339) and [Harvester roadmap](apps/harvester/ROADMAP.md).
 5. **Harvester pre-launch component selection** — [#1964](https://github.com/45s/coinzilla/issues/1964), [Harvester roadmap](apps/harvester/ROADMAP.md), and the [source-audited configuration matrix](apps/harvester/docs/architecture/COMPONENT_CONFIGURATION_MATRIX.md); the shipped master recovery switch disables historical recovery work while preserving current-session trading/accounting, initial PREFLIGHT, Journal durability and process ownership.

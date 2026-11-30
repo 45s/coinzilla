@@ -8,7 +8,7 @@ This runbook covers the local TESTNET development workflow. The debug archive co
 - `HARVESTER_ARCHIVE_REMOTE=https://github.com/45s/coinzilla-archive.git` and Git access are required for `archive:push` and `archive:debug:publish`, not for local debug collection.
 - Run commands from `apps/harvester`.
 
-`archive:push` validates and publishes the full development archive. `archive:debug` collects a lightweight testnet/live runtime snapshot and may run while Harvester is active; it reads the process lock only to verify active-runtime ownership and never stops Harvester, reclaims/deletes a lock, or mutates trading state. `archive:debug:publish` publishes an already-collected immutable snapshot and does not inspect the running process.
+`archive:push` validates and publishes the full development archive. `archive:debug` collects a lightweight testnet/live runtime snapshot and may run while Harvester is active; it reads process-lock metadata read-only to identify an active owner and confirm that ownership remains stable during collection. It never stops Harvester, reclaims/deletes a lock, or mutates trading state. `archive:debug:publish` publishes an already-collected immutable snapshot and does not inspect process locks or require process-completion/logger-flush proof.
 
 ## Start and stop a DEV session
 
