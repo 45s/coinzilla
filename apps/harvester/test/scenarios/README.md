@@ -2,7 +2,7 @@
 
 **Canonical location:** this directory (`apps/harvester/test/scenarios`).
 
-**Migration:** tracked by [#2043 — Make every Harvester scenario single-source and DSR-executable](https://github.com/45s/coinzilla/issues/2043). The existing source/catalogue split is legacy and must be removed; this document defines the target contract.
+**Migration:** tracked by [#2043 — Make every Harvester scenario single-source and DSR-executable](https://github.com/45s/coinzilla/issues/2043). The former source/catalogue split has been removed. This document is the mandatory current contract for every existing and future strategy.
 
 ## Meaning of “scenario”
 
@@ -99,7 +99,7 @@ It must not contain strategy/scenario-specific business behavior, scenario-speci
 
 A scenario test imports and runs the canonical scenario definition. It may add layer-specific checks (unit, integration, API or DSR acceptance), but must not maintain a second sequence or oracle for the same behavior.
 
-The mandatory acceptance is: every definition registered in this directory is discoverable and executable through DSR, and DSR uses that exact definition. Standalone tests are supplemental, never a substitute for DSR launchability.
+The mandatory acceptance target is: every definition registered in this directory is discoverable and executable through DSR, and DSR uses that exact definition. A definition that is not yet safely executable must remain explicitly BLOCKED/incomplete with its missing executor or isolation evidence recorded. Standalone tests are supplemental, never a substitute for DSR launchability.
 
 ## Safety
 

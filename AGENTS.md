@@ -46,7 +46,7 @@ The [Harvester scenario source contract](apps/harvester/test/scenarios/README.md
 - `src/infrastructure/scenario-runner` owns only generic execution infrastructure: worker lifecycle, scheduling, cancellation, timeout, isolation, generic transport, and result handling. It must not contain strategy adapters, scenario-specific dispatch, definitions, catalogues, or business behavior.
 - Add/update architecture tests whenever these boundaries change. Keep this canonical contract, root/Harvester agent instructions, strategy playbooks, and roadmap synchronized in the same PR. Do not claim migration complete while any legacy catalogue, adapter, or scenario implementation remains.
 
-Do not make exceptions for an existing legacy path. Migrate it and remove its allowlist entry; never extend the allowlist to accommodate new work.
+No source-tree allowlist or legacy exception exists. The architecture guard rejects every scenario-specific file under `src/application/scenarios` and every strategy-specific adapter/catalogue under `src/infrastructure/scenario-runner`. Do not add exceptions.
 
 ## Scenario definitions and scenario-runner infrastructure — mandatory for every AI agent
 
@@ -63,7 +63,7 @@ Do not make exceptions for an existing legacy path. Migrate it and remove its al
 This boundary applies repository-wide to every AI agent, coding assistant, human contributor, and automation. The owning domain's scenario playbook may define where its scenarios live, but it may not move scenario content into runner infrastructure.
 
 - Every behavior scenario must be registered and launchable through DSR using the same production domain/application functions as the running application. Standalone tests are supplemental, not a substitute for the declared DSR execution path.
-- Apply the scenario-vs-test classification and strict source ownership rules in [the canonical Harvester scenario contract](apps/harvester/test/scenarios/README.md). Never create scenario-specific implementation under `src/application/scenarios` or hide it behind a re-export from `test/scenarios`; the architecture guard test enforces the temporary legacy boundary.
+- Apply the scenario-vs-test classification and strict source ownership rules in [the canonical Harvester scenario contract](apps/harvester/test/scenarios/README.md). Never create scenario-specific implementation under `src/application/scenarios` or hide it behind a re-export from `test/scenarios`; the architecture guard rejects any source-owned scenario implementation and any strategy-specific infrastructure adapter/catalogue.
 - DSR workers may replace only external boundaries with deterministic run-local simulation ports; traces must identify the production functions/use cases and expose their outputs alongside independent assertions. Dashboard remains a generic API client.
 - A scenario without a faithful production-flow DSR executor remains explicitly non-executable, with its gap tracked.
 - Follow the [Domain Scenario Testing Methodology](docs/testing/DOMAIN_SCENARIO_TESTING.md#harvester-canonical-scenario-source-and-dsr-contract).
