@@ -28,7 +28,18 @@ function logPhaseTransition({ logger, status, record }) {
 }
 
 function createPhaseLogger({ logger, now, shutdownRequestedAt, shutdownCorrelationId } = {}) {
-  return ({ phase, status, durationMs, failureReason } = {}) => {
+  return ({
+    phase,
+    status,
+    durationMs,
+    failureReason,
+    startedAt,
+    endedAt,
+    timeoutMs,
+    pendingOperationId,
+    pendingOperation,
+    pendingOperationStatus,
+  } = {}) => {
     logPhaseTransition({
       logger,
       status,
@@ -38,7 +49,13 @@ function createPhaseLogger({ logger, now, shutdownRequestedAt, shutdownCorrelati
         phaseStatus: status,
         shutdownCorrelationId,
         elapsedMs: Math.max(0, now() - shutdownRequestedAt),
+        ...(startedAt === undefined ? {} : { startedAt }),
+        ...(endedAt === undefined ? {} : { endedAt }),
         ...(durationMs === undefined ? {} : { durationMs }),
+        ...(timeoutMs === undefined ? {} : { timeoutMs }),
+        ...(pendingOperationId === undefined ? {} : { pendingOperationId }),
+        ...(pendingOperation === undefined ? {} : { pendingOperation }),
+        ...(pendingOperationStatus === undefined ? {} : { pendingOperationStatus }),
         ...(failureReason ? { failureReason } : {}),
       },
     })
@@ -62,16 +79,20 @@ function createShutdownStepRecord({
   error,
 } = {}) {
   const failureCause = getFailureCause(error)
+  const endedAt = now()
+  const effectiveStartedAt = startedAt ?? endedAt
   const durationMs = startedAt === undefined
     ? undefined
-    : Math.max(0, now() - startedAt)
+    : Math.max(0, endedAt - startedAt)
   const record = {
     message: `Harvester shutdown step ${status.toLowerCase()}`,
     operation: "harvester-shutdown-step",
     shutdownStep: step,
     stepStatus: status,
     shutdownCorrelationId,
-    elapsedMs: Math.max(0, now() - shutdownRequestedAt),
+    startedAt: effectiveStartedAt,
+    ...(status === "STARTED" ? {} : { endedAt }),
+    elapsedMs: Math.max(0, endedAt - shutdownRequestedAt),
     ...(durationMs === undefined ? {} : { durationMs }),
     ...(error ? {
       failureCode: failureCause.code ?? "SHUTDOWN_STEP_FAILED",
