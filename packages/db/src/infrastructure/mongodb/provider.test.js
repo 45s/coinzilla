@@ -2556,3 +2556,30 @@ test("MongoDB transaction abort applies configured write concern", async () => {
     await provider.close()
   }
 })
+
+test("MongoDB provider forwards URI appName to handshake", async () => {
+  let handshakeOptions
+  const provider = createMongoProvider({
+    uri: "mongodb+srv://cluster0.example.com/app?appName=Ledger",
+    transportFactory: () => ({
+      async connect() {},
+      async command() {
+        return { ok: 1 }
+      },
+      async close() {},
+    }),
+    handshake: async (options) => {
+      handshakeOptions = options
+      return {
+        topology: "standalone",
+        transactionSupported: false,
+        sessionsSupported: false,
+        primary: null,
+      }
+    },
+  })
+
+  await provider.connect()
+  assert.equal(handshakeOptions.appName, "Ledger")
+  await provider.close()
+})
