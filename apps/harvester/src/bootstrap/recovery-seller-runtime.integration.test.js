@@ -248,8 +248,8 @@ function createDispatchFixture({ accounting, stopWorkflow }) {
     sellQuantity: "50",
     minProfit: 0.01,
     priceStepPercent: "0.05",
-    makerPercent: "0",
-    takerPercent: "0",
+    makerPercent: 0,
+    takerPercent: 0,
   }
   return createRecoverySellerRuntimeDispatch({
     recoverySellerWorkflow: accounting,
