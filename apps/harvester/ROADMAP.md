@@ -159,3 +159,9 @@ The decomposition is intended to preserve behavior, public exports, strategy/acc
 
 - Added RS-002-022/023 APPLICATION scenario definitions for production RS BUY execution-fill durability, exact base-asset commission accounting, duplicate delivery and fail-closed append behavior. The new scenario tests use the real bootstrap composition and file-backed Operational State Store without exchange operations.
 - Exact PR head `cbc6ff1b99726745ae349e63b87423cc86b82bb2` passed all six required GitHub Actions workflows. Coverage remains TEST-MAPPED pending owner merge and merged-head evidence; no scenario is marked VERIFIED. Restart/replay restoration and third-asset commission valuation remain deferred/unsupported.
+
+
+### Recovery Seller scenario coverage — 2026-11-30
+
+- Added `RS-009-001` as a from-scratch DOMAIN scenario: one sticky STOP blocks new BUY spending, preserves the identity-based reconciliation path for an owned UNKNOWN BUY, and allows only an otherwise-eligible first SELL while retaining STOP. The exact SELL oracle is 1 DOGE at 10.01 USDT with no legacy debit and zero reserved maker/base fee.
+- The scenario is TEST-MAPPED only. It does not prove runtime dispatch, durable terminal-order reconciliation, or administrator STOP resolution. RS-009 remains PARTIAL; no RS scenario is marked VERIFIED by this increment.

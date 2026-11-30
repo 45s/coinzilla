@@ -455,3 +455,10 @@ These cases are independent of the production bootstrap regressions in `src/boot
 ### LINEA RS BUY-to-SELL production dispatch regression
 
 `apps/harvester/src/bootstrap/start-harvester.test.js` adds deterministic production-bootstrap/runtime-dispatch coverage for a durably attributed LINEA BUY fill: an eligible fresh price must produce an owned SELL action plus durable intent/ack facts; an ineligible price must produce no SELL intent. This proves the evaluator/dispatch decision and submission boundary only. It does not prove that a post-fill market-price event was present in the Nov 28 session, and it does not enable process-restart trading restoration.
+
+
+## RS-009 from-scratch STOP admission scenario — 2026-11-30
+
+- **RS-009-001 — TEST-MAPPED, DOMAIN:** `test/scenarios/recovery-seller/stop-admission.scenario.test.js` executes the real BUY and SELL domain evaluators with one shared sticky STOP snapshot.
+- Exact assertions: new BUY returns `BLOCK` with no action; an owned UNKNOWN BUY returns `RECONCILE` with its original `clientOrderId` and no replacement action; the otherwise-eligible first SELL returns one `LIMIT_MAKER` SELL at `10.01` USDT for `1` DOGE, with `1` DOGE recovery debit and zero legacy debit; the STOP remains `STOPPED` and the original STOP decision object is preserved.
+- This scenario is pure DOMAIN proof. Runtime engine dispatch, actual broker submission boundaries, file-backed STOP/terminal reconciliation, persistence-failure behavior, and trusted administrator resolution remain unproven and keep RS-009 PARTIAL. It does not verify restart/replay or third-asset fee valuation.

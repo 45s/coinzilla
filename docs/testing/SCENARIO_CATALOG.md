@@ -1410,7 +1410,7 @@ At `20.00 USDT/ZRO`, recovery receives `20.00 USDT` (profit `+10.00`), legacy re
 
 ### RS-009 — STOP blocks additional BUY spending only
 
-**Status:** SPECIFIED — owner decision recorded in #1780 on 2026-11-24; implementation and scenario evidence are still MISSING.
+**Status:** PARTIAL — the first from-scratch DOMAIN scenario `RS-009-001` is TEST-MAPPED. PR #1926 separates BUY and SELL admission; the scenario proves the pure domain contract only. Runtime application dispatch, durable reconciliation and operator-resolution acceptance remain missing.
 
 **Owner-approved contract:**
 
@@ -1421,12 +1421,14 @@ At `20.00 USDT/ZRO`, recovery receives `20.00 USDT` (profit `+10.00`), legacy re
 - An authorized administrator may manually clear STOP only after the cause is fixed, authoritative order/fill/balance reconciliation is complete, Portfolio/legacy/reservation accounting is verified, and the durable resolution fact is acknowledged.
 - No automatic clear, self-resume or implicit resume is allowed.
 
-**Current implementation gaps found:**
+**Current acceptance gaps:**
 
-- The SELL policy returns the STOP decision before evaluating an otherwise-valid SELL.
-- Runtime SELL eligibility also rejects STOPPED state, and runtime snapshot construction combines durable STOP with process `strategyStopped`.
-- The transition evaluator returns early on STOPPED state instead of submitting an eligible SELL.
-- The durable resolution use case exists, but the operator facade currently exposes read-only STOP status and does not expose the administrator resolution command.
+- `RS-009-001` proves the pure BUY/SELL domain policy boundary only. It does not prove that the real shared Trading Engine reaches the same independent BUY and SELL admission decisions.
+- Runtime application proof is still required for an eligible first SELL while STOP is durable, with a separate generic ACCOUNT-scope blocker remaining absolute.
+- Existing active/UNKNOWN orders, streamed and REST terminal histories, exact-once fill/commission accounting, reservation behavior and persistence failures still need a file-backed end-to-end scenario.
+- Evidence-backed administrator resolution and no-implicit-resume behavior require their own production-facade scenario. No automatic clear or resume is allowed.
+
+**Mapped scenario:** `RS-009-001` in `apps/harvester/test/scenarios/recovery-seller/stop-admission.scenario.test.js` maps the first three domain assertions below. It is TEST-MAPPED, not VERIFIED, and does not replace the application cases.
 
 **Required scenarios:**
 
