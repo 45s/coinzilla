@@ -265,8 +265,12 @@ async function runCrudProbe({ database, deadline, onOperation } = {}) {
   let created = false
   let probeError
   let cleanupError
+  const reportOperation = (nextOperation) => {
+    operation = nextOperation
+    onOperation(operation)
+  }
   try {
-    onOperation("create")
+    reportOperation("create")
     await runBoundedOperation({
       operation: "create",
       deadline,
@@ -280,7 +284,7 @@ async function runCrudProbe({ database, deadline, onOperation } = {}) {
       database,
       id,
       deadline,
-      onOperation,
+      onOperation: reportOperation,
     })
   } catch (cause) {
     probeError = new LedgerMongoHealthProbeError({
@@ -289,7 +293,7 @@ async function runCrudProbe({ database, deadline, onOperation } = {}) {
     })
   } finally {
     try {
-      onOperation("delete")
+      reportOperation("delete")
       await cleanupHealthProbeRecord({
         database,
         id,
