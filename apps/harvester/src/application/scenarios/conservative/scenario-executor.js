@@ -706,7 +706,12 @@ export async function executeConservativeScenario({
   }
   const scenarioExecutor = getConservativeScenarioExecutor({ scenarioId: scenario.id })
   if (scenarioExecutor) {
-    return scenarioExecutor({ runId, scenarioId: scenario.id, caseId, signal })
+    return scenarioExecutor({
+      runId,
+      scenarioId: scenario.id,
+      caseId,
+      signal,
+    })
   }
   const caseData = CASES_BY_SCENARIO[scenario.id]?.[caseId]
   if (!caseData) {
