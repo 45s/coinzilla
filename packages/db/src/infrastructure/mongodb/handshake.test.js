@@ -767,3 +767,22 @@ test("MongoDB appName truncates at 128 UTF-8 bytes without splitting characters"
     "é".repeat(64),
   )
 })
+
+test("MongoDB handshake omits empty application names", async () => {
+  let hello
+  await performMongoHandshake({
+    transport: {
+      async command({ body }) {
+        hello = body
+        return {
+          ok: 1,
+          minWireVersion: 13,
+          maxWireVersion: 25,
+          isWritablePrimary: true,
+        }
+      },
+    },
+    appName: "",
+  })
+  assert.equal(Object.hasOwn(hello.client, "application"), false)
+})
