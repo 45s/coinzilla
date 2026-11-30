@@ -130,13 +130,10 @@ function createHealthProbeRecord({ id } = {}) {
 }
 
 async function createHealthProbeRecordInDatabase({ database, record } = {}) {
-  const stored = await database.create({
+  return database.create({
     collection: HEALTH_COLLECTION,
     record,
   })
-  if (stored?.id !== record.id || stored.status !== "created") {
-    throw new TypeError("MongoDB health probe create returned an invalid record")
-  }
 }
 
 async function verifyCreatedHealthProbeRecord({ database, id } = {}) {
@@ -284,7 +281,7 @@ async function runCrudProbe({ database, deadline, onOperation } = {}) {
   }
   try {
     reportOperation("create")
-    await runBoundedOperation({
+    const createdRecord = await runBoundedOperation({
       operation: "create",
       deadline,
       action: () => createHealthProbeRecordInDatabase({
@@ -293,6 +290,9 @@ async function runCrudProbe({ database, deadline, onOperation } = {}) {
       }),
     })
     created = true
+    if (createdRecord?.id !== id || createdRecord.status !== "created") {
+      throw new TypeError("MongoDB health probe create returned an invalid record")
+    }
     await executeRemainingCrudProbeSteps({
       database,
       id,
