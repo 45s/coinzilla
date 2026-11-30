@@ -110,7 +110,7 @@ export const recoverySellerSimpleCycleScenario = defineScenario({
     "apps/harvester/src/use-cases/create-recovery-seller-order-submitter.js",
     "apps/harvester/src/use-cases/create-recovery-seller-accounting-workflow.js",
   ],
-  test: { file: testFile, title: testTitle },
+  test: {\n    file: testFile,\n    title: testTitle,\n  },
   status: "BLOCKED",
   evidence: null,
   executable: false,

@@ -145,7 +145,10 @@ test("defineScenario rejects malformed identity, metadata and behavior contract"
   assert.throws(() => defineScenario(validScenario({ when: [] })), /non-empty When/)
   assert.throws(() => defineScenario(validScenario({ then: null })), /Then object/)
   assert.throws(() => defineScenario(validScenario({ mustNot: [""] })), /mustNot/)
-  const invalidCoverage = {\n    rules: ["bad id"],\n  }\n  assert.throws(() => defineScenario(validScenario({ covers: invalidCoverage })), /covers.rules/)
+  const invalidCoverage = {
+    rules: ["bad id"],
+  }
+  assert.throws(() => defineScenario(validScenario({ covers: invalidCoverage })), /covers.rules/)
   assert.throws(() => defineScenario(validScenario({ covers: duplicateCoverage })), /duplicate identifiers/)
   assert.throws(() => defineScenario(validScenario({ subcases: duplicateSubcases })), /unique valid id/)
 })
@@ -155,12 +158,16 @@ test("defineScenario validates execution declarations and readiness consistency"
     "missing isolated persistence adapter",
   ]
   assert.throws(() => defineScenario(validScenario({ executable: true })), /resolved executor/)
-  const invalidExecutor = {\n    executorId: "",\n  }\n  assert.throws(() => defineScenario(validScenario({ execution: invalidExecutor })), /valid executorId/)
+  const invalidExecutor = {
+    executorId: "",
+  }
+  assert.throws(() => defineScenario(validScenario({ execution: invalidExecutor })), /valid executorId/)
+  const extraExecutorField = {
+    executorId: "valid.id",
+    extra: true,
+  }
   assert.throws(() => defineScenario(validScenario({
-    execution: {
-      executorId: "valid.id",
-      extra: true,
-    },
+    execution: extraExecutorField,
   })), /only a valid executorId/)
   assert.throws(() => defineScenario(validScenario({ executable: false })), /readinessReasons/)
   assert.throws(() => defineScenario(validScenario({
