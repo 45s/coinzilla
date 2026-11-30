@@ -23,6 +23,7 @@ describe('LedgerApi', () => {
 
   afterEach(() => {
     http.verify();
+    TestBed.resetTestingModule();
   });
 
   it('loads the versioned Harvester snapshot without changing exact decimal strings', async () => {

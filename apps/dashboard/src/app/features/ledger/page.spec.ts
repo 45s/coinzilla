@@ -96,6 +96,7 @@ describe('LedgerComponent', () => {
   afterEach(() => {
     fixture.destroy();
     http.verify();
+    TestBed.resetTestingModule();
   });
 
   it('renders persisted market accounting, active positions and execution history', async () => {
