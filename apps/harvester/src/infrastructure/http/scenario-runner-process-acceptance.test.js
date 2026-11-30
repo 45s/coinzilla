@@ -179,6 +179,52 @@ test("host executes the ADA recovery SELL scenario through DSR and production Co
   }
 })
 
+test("DSR replays the exact historical ADA below-minProfit completion failure and accepts MIN_NOTIONAL dust", async () => {
+  const registration = getCgConservativeScenarioRegistration()
+  const scenario = registration.scenarios.find((item) => item.id === "CON-SELL-001")
+  const adapter = createProcessScenarioAdapter({
+    strategyId: "CG-conservative",
+    spawnSandboxedWorker: createTestSandboxLauncher(),
+  })
+  const host = createScenarioRunnerHost({
+    adapters: [adapter],
+    strategyRegistrations: [registration],
+  })
+
+  try {
+    const accepted = host.runner.submit({
+      strategyId: "CG-conservative",
+      scenarioId: scenario.id,
+      input: { caseId: "ada-historical-min-profit-dust" },
+    })
+    const result = await host.runner.waitForRun(accepted.runId)
+    const output = result.output.output
+
+    assert.equal(result.status, "Completed", JSON.stringify(result))
+    assert.equal(result.output.passed, true, JSON.stringify(result.output.assertions))
+    assert.equal(output.sellPrice, "0.1531")
+    assert.equal(output.sellQuantity, "99.8")
+    assert.equal(output.grossSellProceeds, "15.27938")
+    assert.equal(output.sellCommission, "0.01527938")
+    assert.equal(output.netSellProceeds, "15.26410062")
+    assert.equal(output.realizedNetProfit, "0.04910062")
+    assert.equal(output.requiredNetProceeds, "15.265")
+    assert.equal(output.residualQuantity, "0.1")
+    assert.equal(output.residualDispositionReason, "MIN_NOTIONAL")
+    assert.equal(output.residualEvaluatedNotional, "0.01531")
+    assert.equal(output.completionAccepted, false)
+    assert.equal(output.activeAfterCompletion, "0.1")
+    assert.equal(output.freeAfterCompletion, "0")
+    assert.equal(output.completionFactCount, 0)
+    assert.ok(result.output.trace.some((step) => step.source === "evaluateConservativeStrategy"),
+      "Historical residual classification must come from the production Conservative evaluator.")
+    assert.ok(result.output.trace.some((step) => step.source === "createPortfolioWorkflow.completeRecoveryCycle"),
+      "The historical below-minProfit result must be decided by the production completion workflow.")
+  } finally {
+    await host.runner.close()
+  }
+})
+
 test("host executes the Conservative filter lifecycle through the production worker adapter", async () => {
   const registration = getCgConservativeScenarioRegistration()
   const scenario = registration.scenarios.find((item) => item.id === "CON-FILTER-002")
