@@ -622,18 +622,6 @@ export async function executeAdaRecoveryProfitScenario({ runId, scenarioId, sign
     completionResult: flow.completionResult,
   })
 }
-function createSellFill({ action, gross, commission }) {
-  return createFill({
-    tradeId: "recovery-sell",
-    side: "SELL",
-    price: action.price,
-    quantity: action.quantity,
-    quoteQuantity: gross,
-    commissionAmount: commission,
-    commissionAsset: QUOTE_ASSET,
-  })
-}
-
 async function completeAdaRecovery({ workflow, sellFill, action, inventoryDisposition }) {
   const sellOrder = createSellOrder({
     fill: sellFill,
