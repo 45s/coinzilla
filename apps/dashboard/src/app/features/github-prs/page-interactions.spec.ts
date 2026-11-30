@@ -156,7 +156,7 @@ describe('GitHub PR label interactions', () => {
     expect(root.querySelector('.new-label-colors'), 'New-label creation must not expose a color picker.').toBeNull();
     expect(form, 'The label creation controls must remain grouped in one form.').not.toBeNull();
     expect(getComputedStyle(form as HTMLFormElement).flexWrap, 'The input and Add button must stay on one line.').toBe('nowrap');
-    expect(input && addButton && input.parentElement === form && addButton.parentElement === form, 'The name input and Add button must be direct inline form controls.').toBe(true);
+    expect(input && addButton && input.parentElement?.classList.contains('label-name-field') && input.parentElement.parentElement === form && addButton.parentElement === form, 'The name input and Add button must be direct inline form controls.').toBe(true);
     expect(addButton?.disabled, 'Add must be disabled while the label name is blank.').toBe(true);
 
     input!.value = 'Default label';
