@@ -10,10 +10,29 @@ import {
   multiplyDecimal,
   subtractDecimal,
 } from "@coinzilla/utils"
+import { defaultLogger } from "@coinzilla/utils"
 import { calculateMarketLedger } from "../../domain/ledger/calculate-market-ledger.js"
 
 const EXECUTION_PAGE_SIZE = 10_000
 const DEFAULT_HISTORY_LIMIT = 100
+
+function logLedgerQueryFailure({ logger, level = "error", message, scope, market, error } = {}) {
+  try {
+    logger?.[level]?.({
+      message,
+      component: "ledger-query",
+      environment: scope?.environment,
+      ...scope?.providerIdentity,
+      marketId: market?.id,
+      symbol: market?.symbol,
+      errorName: error?.name ?? "Error",
+      errorCode: error?.code ?? "LEDGER_QUERY_FAILED",
+      ...(error === undefined ? {} : { error }),
+    })
+  } catch {
+    // Read-model diagnostics must not interrupt Dashboard queries.
+  }
+}
 
 function createAsset(record) {
   return new Asset({
@@ -131,7 +150,7 @@ function createUnavailableSummary({ record, records, scope, error } = {}) {
   })
 }
 
-async function resolvePositionValuation({ currentPriceReader, market, scope, summary } = {}) {
+async function resolvePositionValuation({ currentPriceReader, market, scope, summary, logger } = {}) {
   if (typeof currentPriceReader !== "function") {
     return {
       currentPrice: null,
@@ -164,7 +183,15 @@ async function resolvePositionValuation({ currentPriceReader, market, scope, sum
       }),
       valuationStatus: "available",
     }
-  } catch {
+  } catch (error) {
+    logLedgerQueryFailure({
+      logger,
+      level: "warn",
+      message: "Ledger position valuation is unavailable",
+      scope,
+      market,
+      error,
+    })
     return {
       currentPrice: null,
       unrealizedProfitLoss: null,
@@ -173,7 +200,7 @@ async function resolvePositionValuation({ currentPriceReader, market, scope, sum
   }
 }
 
-async function createMarketProjection({ records, scope, currentPriceReader } = {}) {
+async function createMarketProjection({ records, scope, currentPriceReader, logger } = {}) {
   const [firstRecord] = records
   const market = createMarket(firstRecord.market)
   const fills = records.map((record) => createFill({
@@ -205,6 +232,7 @@ async function createMarketProjection({ records, scope, currentPriceReader } = {
       market,
       scope,
       summary,
+      logger,
     })
     return {
       marketSummary,
@@ -221,6 +249,13 @@ async function createMarketProjection({ records, scope, currentPriceReader } = {
       }),
     }
   } catch (error) {
+    logLedgerQueryFailure({
+      logger,
+      message: "Ledger market accounting projection is unavailable",
+      scope,
+      market,
+      error,
+    })
     return {
       marketSummary: createUnavailableSummary({
         record: firstRecord,
@@ -242,7 +277,7 @@ async function listRecentExecutions({ executionRepository, scope, historyLimit }
   })
 }
 
-async function createAccountSnapshot({ account, executionRepository, currentPriceReader, historyLimit } = {}) {
+async function createAccountSnapshot({ account, executionRepository, currentPriceReader, historyLimit, logger } = {}) {
   const scope = {
     environment: account.environment,
     providerIdentity: account.providerIdentity,
@@ -265,6 +300,7 @@ async function createAccountSnapshot({ account, executionRepository, currentPric
       records,
       scope,
       currentPriceReader,
+      logger,
     })))
   return {
     executions: recentExecutions,
@@ -278,7 +314,7 @@ async function createAccountSnapshot({ account, executionRepository, currentPric
   }
 }
 
-export function createLedgerQueries({ executionRepository, currentPriceReader } = {}) {
+export function createLedgerQueries({ executionRepository, currentPriceReader, logger = defaultLogger } = {}) {
   if (typeof executionRepository?.listExecutions !== "function"
     || typeof executionRepository?.getSyncStatus !== "function") {
     throw new TypeError("Ledger queries require an execution repository")
@@ -297,6 +333,7 @@ export function createLedgerQueries({ executionRepository, currentPriceReader } 
           executionRepository,
           currentPriceReader,
           historyLimit,
+          logger,
         })))
       return Object.freeze({
         marketSummaries: Object.freeze(snapshots.flatMap((snapshot) => snapshot.marketSummaries)),
