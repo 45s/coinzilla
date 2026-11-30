@@ -179,7 +179,10 @@ test("serves Ledger summaries, synchronization status, and an operator-triggered
     },
     getSynchronizationStatuses: async () => {
       calls.push("status")
-      return [{ status: "running", runId: "ledger-run-1" }]
+      return [{
+        status: "running",
+        runId: "ledger-run-1",
+      }]
     },
   }
   const { queries } = createQueries()
