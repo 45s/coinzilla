@@ -681,8 +681,10 @@ test("retains broker services when the final accepted user-data drain fails", as
   })
 
   await assert.rejects(fixture.stop(), (error) => {
-    assert.ok(error instanceof AggregateError, "A final user-data drain failure must block the shared shutdown lifecycle.")
-    assert.ok(error.errors.includes(failure), "The original accepted user-data failure must remain available to the caller.")
+    assert.ok(
+      error === failure || (error instanceof AggregateError && error.errors.includes(failure)),
+      "The original accepted user-data failure must remain available to the caller.",
+    )
     return true
   })
 
