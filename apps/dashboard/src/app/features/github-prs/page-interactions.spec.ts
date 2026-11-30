@@ -97,7 +97,7 @@ describe('GitHub PR label interactions', () => {
       expect(openCopy, 'Each open PR number must have a compact copy-link action immediately before it.').not.toBeNull();
       expect(openCopy?.getAttribute('aria-label'), 'The copy action must have an accessible label.').toBe('Copy PR #1824 link');
       openCopy?.click();
-      await fixture.whenStable();
+      await vi.waitFor(() => expect(fixture.componentInstance.copiedPrNumber(), 'Successful clipboard writes must set transient copied-link feedback.').toBe(1824));
       fixture.detectChanges();
       expect(clipboard.writeText, 'Copying the open PR link must use GitHub canonical htmlUrl unchanged.').toHaveBeenNthCalledWith(1, snapshot.pullRequests[0].htmlUrl);
       expect(root.querySelector('.copy-pr-link')?.getAttribute('aria-label'), 'A successful copy must announce copied-link feedback.').toBe('Copied PR link');
@@ -107,7 +107,7 @@ describe('GitHub PR label interactions', () => {
       const mergedCopy = root.querySelector<HTMLButtonElement>('.merged-table .copy-pr-link');
       expect(mergedCopy, 'Merged PR rows must expose the same copy-link action.').not.toBeNull();
       mergedCopy?.click();
-      await fixture.whenStable();
+      await vi.waitFor(() => expect(clipboard.writeText, 'Merged PR copy must reach the clipboard adapter.').toHaveBeenCalledTimes(2));
       expect(clipboard.writeText, 'Copying a merged PR link must also use its canonical htmlUrl unchanged.').toHaveBeenNthCalledWith(2, snapshot.pullRequests[0].htmlUrl);
     } finally {
       if (originalClipboard) {
