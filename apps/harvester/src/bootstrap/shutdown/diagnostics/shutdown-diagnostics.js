@@ -1,4 +1,5 @@
 import { summarizeShutdownError, summarizeUnresolvedOrder } from "./shutdown-error-summary.js"
+import { createPhaseRunner, DEFAULT_SHUTDOWN_PHASE_TIMEOUT_MS } from "../phases/create-phase-runner.js"
 
 function createRecoverySellDiagnostics(context) {
   const reconciliation = context.recoverySellReconciliation
@@ -67,4 +68,81 @@ function createShutdownDiagnostics({ context, cleanupErrors }) {
   })
 }
 
-export { createShutdownDiagnostics }
+function reportShutdownFailure({ error, context, state, options, phaseRunner, shutdownRequestedAt, now } = {}) {
+  context.strategyShutdownError = error
+  state.status = "SHUTDOWN_INCOMPLETE"
+  const diagnostics = createShutdownDiagnostics({
+    context,
+    cleanupErrors: [error],
+  })
+  const errorDiagnostics = error.shutdownDiagnostics ?? {}
+  error.shutdownDiagnostics = {
+    ...diagnostics,
+    ...errorDiagnostics,
+    strategyBlockers: errorDiagnostics.strategyBlockers ?? diagnostics.strategyBlockers,
+    pendingOperations: [
+      ...(diagnostics.pendingOperations ?? []),
+      ...(errorDiagnostics.pendingOperations ?? []),
+    ],
+  }
+  options.logger?.error?.({
+    message: "Shutdown incomplete; STOPPED was not recorded and remaining runtime services are retained",
+    ...error.shutdownDiagnostics,
+  })
+  phaseRunner.logPhase({
+    phase: "SHUTDOWN_FAILED",
+    status: "FAILED",
+    durationMs: Math.max(0, now() - shutdownRequestedAt),
+    failureReason: error.code ?? error.name ?? "SHUTDOWN_INCOMPLETE",
+  })
+  throw error
+}
+
+function reportShutdownSetupFailure({
+  error,
+  state,
+  options,
+  now,
+  runtimeSessionId,
+  strategyShutdownCoordinator,
+  pendingPhaseOperations,
+} = {}) {
+  const shutdownStartedFromStatus = state.status
+  state.stopped = true
+  state.ready = false
+  const shutdownRequestedAt = now()
+  const phaseRunner = createPhaseRunner({
+    logger: options.logger,
+    now,
+    shutdownRequestedAt,
+    shutdownCorrelationId: runtimeSessionId ?? null,
+    phaseTimeoutMs: options.phaseTimeoutMs ?? DEFAULT_SHUTDOWN_PHASE_TIMEOUT_MS,
+    setTimeoutFn: options.setTimeoutFn,
+    clearTimeoutFn: options.clearTimeoutFn,
+    pendingPhaseOperations,
+  })
+  return reportShutdownFailure({
+    error,
+    state,
+    options,
+    phaseRunner,
+    shutdownRequestedAt,
+    now,
+    context: {
+      shutdownStartedFromStatus,
+      shutdownCorrelationId: runtimeSessionId ?? null,
+      auditReasons: [],
+      recoverySellFindings: [],
+      stageFailures: [],
+      state,
+      unresolvedOrders: [],
+      strategyShutdownCoordinator,
+    },
+  })
+}
+
+export {
+  createShutdownDiagnostics,
+  reportShutdownFailure,
+  reportShutdownSetupFailure,
+}
