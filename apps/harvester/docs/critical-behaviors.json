@@ -1891,6 +1891,11 @@
           "kind": "failure"
         },
         {
+          "path": "src/bootstrap/shutdown/phases/create-phase-runner.test.js",
+          "name": "uses a stable failure code when a bounded phase throws an uncoded native error",
+          "kind": "failure"
+        },
+        {
           "path": "src/bootstrap/shutdown/phases/execute-phase.test.js",
           "name": "returns the original successful result and records ordered phase transitions",
           "kind": "normal"
@@ -1938,6 +1943,11 @@
         {
           "path": "src/bootstrap/shutdown/diagnostics/shutdown-errors.test.js",
           "name": "describes an overlapping phase attempt as still pending",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/diagnostics/shutdown-errors.test.js",
+          "name": "describes strategy safety proof failures with stable codes and safe context",
           "kind": "failure"
         },
         {
