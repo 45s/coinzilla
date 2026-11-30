@@ -151,7 +151,8 @@ test("preserves the original rejection when timed-out work later fails", async (
   })
   let rejectOperation
   const underlyingOperation = new Promise((...settle) => {
-    rejectOperation = settle[1]
+    const [, reject] = settle
+    rejectOperation = reject
   })
 
   await assert.rejects(
