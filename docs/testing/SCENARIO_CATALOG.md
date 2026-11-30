@@ -1780,7 +1780,6 @@ The opt-in integration test `apps/harvester/src/infrastructure/scenario-runner/l
 
 The Recovery Seller scenario matrix, application/domain boundary, executable mappings and detailed evidence are owned by the [Harvester RS scenario playbook](../../apps/harvester/docs/domain/recovery-seller-scenario-testing.md) and [tracking issue #1780](https://github.com/45s/coinzilla/issues/1780). This repository-wide catalog indexes the owning domain; keep RS subcases and verification evidence in those canonical sources rather than duplicating them here.
 
-
 ## Historical ADA min-profit / dust regression (2026-11-17)
 
 The DSR-executable `CON-SELL-001` case `ada-historical-min-profit-dust` replays the archived ADA recovery SELL using the exact recorded order and economics: broker order `738736`, SELL `99.8 ADA @ 0.1531`, net proceeds `15.26410062 USDT`, realized profit `0.04910062 USDT` against `minProfit = 0.05 USDT`, and residual `0.1 ADA`. It asserts that production completion remains ineligible and records no completion fact because profit is short by `0.00089938 USDT`, while the production evaluator classifies the residual as valid `MIN_NOTIONAL` dust. The `ada-real-recovery-profit` case remains the separate profitable success control. This simulation uses production domain/application functions and run-local simulated persistence; it does not perform exchange operations.
