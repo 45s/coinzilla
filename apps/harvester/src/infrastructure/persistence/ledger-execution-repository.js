@@ -129,6 +129,7 @@ function createExecutionRecord({ fill, environment }) {
     accountId: scope.providerIdentity.accountId,
     marketId: market.id,
     market,
+    symbol: market.symbol,
     tradeId,
     brokerOrderId: fill.brokerOrderId ?? null,
     clientOrderId: fill.clientOrderId ?? null,

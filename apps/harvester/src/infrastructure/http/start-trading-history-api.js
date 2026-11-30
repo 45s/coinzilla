@@ -199,14 +199,8 @@ function createQueryFacade({ database }) {
   return createTradingHistoryQueries({ repository })
 }
 
-function resolveLedgerAccounts({ runtime } = {}) {
-  let accountRuntimes = []
-  if (Array.isArray(runtime?.accountRuntimes)) {
-    accountRuntimes = runtime.accountRuntimes
-  } else if (runtime) {
-    accountRuntimes = [runtime]
-  }
-  return accountRuntimes.map((accountRuntime) => ({
+function mapLedgerAccount(accountRuntime) {
+  return {
     environment: accountRuntime.tradingMode ?? accountRuntime.environment,
     providerIdentity: {
       providerType: accountRuntime.providerType,
@@ -215,7 +209,17 @@ function resolveLedgerAccounts({ runtime } = {}) {
     },
     symbols: accountRuntime.executionSymbols ?? [],
     broker: accountRuntime.getBrokerHistoryReader?.(),
-  }))
+  }
+}
+
+function resolveLedgerAccounts({ runtime } = {}) {
+  if (Array.isArray(runtime?.accountRuntimes)) {
+    return runtime.accountRuntimes.map(mapLedgerAccount)
+  }
+  if (!runtime) {
+    return []
+  }
+  return [mapLedgerAccount(runtime)]
 }
 
 function createLedgerFacade({ runtime, ledgerPersistence } = {}) {
@@ -247,10 +251,15 @@ function createLedgerFacade({ runtime, ledgerPersistence } = {}) {
         return {
           status: "unavailable",
           code: "LEDGER_BROKER_HISTORY_UNAVAILABLE",
+          environment: account.environment,
           providerIdentity: account.providerIdentity,
         }
       }
-      return synchronization.start(account)
+      return {
+        ...synchronization.start(account),
+        environment: account.environment,
+        providerIdentity: account.providerIdentity,
+      }
     })
   }
 

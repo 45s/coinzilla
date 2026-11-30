@@ -63,6 +63,8 @@ export interface AvailableMarketSummary {
   readonly accountId: string;
   readonly marketId: string;
   readonly symbol: string;
+  readonly baseAssetCode: string;
+  readonly quoteAssetCode: string;
   readonly accountingStatus: 'available';
   readonly totalBoughtQuantity: string;
   readonly totalBoughtValue: string;
@@ -84,6 +86,8 @@ export interface UnavailableMarketSummary {
   readonly accountId: string;
   readonly marketId: string;
   readonly symbol: string;
+  readonly baseAssetCode: string;
+  readonly quoteAssetCode: string;
   readonly accountingStatus: 'unavailable';
   readonly errorCode: string;
 }
@@ -97,6 +101,8 @@ export interface LedgerPosition {
   readonly accountId: string;
   readonly marketId: string;
   readonly symbol: string;
+  readonly baseAssetCode: string;
+  readonly quoteAssetCode: string;
   readonly remainingQuantity: string;
   readonly averageEntryPrice: string | null;
   readonly remainingCostBasis: string;
@@ -128,6 +134,7 @@ export interface LedgerSyncStatus {
 }
 
 export interface LedgerSyncStartResult {
+  readonly environment?: LedgerEnvironment;
   readonly status: 'running' | 'already_running' | 'unavailable';
   readonly runId?: string;
   readonly code?: string;

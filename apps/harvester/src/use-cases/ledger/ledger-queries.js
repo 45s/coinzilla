@@ -115,6 +115,8 @@ function createUnavailableSummary({ record, scope, error } = {}) {
     ...createScopeMetadata(scope),
     marketId: record.marketId,
     symbol: record.market.symbol,
+    baseAssetCode: record.market.baseAsset.code,
+    quoteAssetCode: record.market.quoteAsset.code,
     accountingStatus: "unavailable",
     errorCode: error?.code ?? "LEDGER_ACCOUNTING_UNAVAILABLE",
   })
@@ -177,6 +179,8 @@ async function createMarketProjection({ records, scope, currentPriceReader } = {
     const marketSummary = Object.freeze({
       ...createScopeMetadata(scope),
       symbol: market.symbol,
+      baseAssetCode: market.baseAsset.code,
+      quoteAssetCode: market.quoteAsset.code,
       accountingStatus: "available",
       ...summary,
     })
@@ -198,6 +202,8 @@ async function createMarketProjection({ records, scope, currentPriceReader } = {
         ...createScopeMetadata(scope),
         marketId: summary.marketId,
         symbol: market.symbol,
+        baseAssetCode: market.baseAsset.code,
+        quoteAssetCode: market.quoteAsset.code,
         remainingQuantity: summary.remainingQuantity,
         averageEntryPrice: summary.averageEntryPrice,
         remainingCostBasis: summary.remainingCostBasis,
