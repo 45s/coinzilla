@@ -28,8 +28,12 @@ function createTestLogger(records) {
 }
 
 function getPendingOperationStatus(status) {
-  if (status === "STARTED") return "RUNNING"
-  if (status === "PENDING") return "PENDING"
+  if (status === "STARTED") {
+    return "RUNNING"
+  }
+  if (status === "PENDING") {
+    return "PENDING"
+  }
   return "SETTLED"
 }
 
