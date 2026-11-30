@@ -775,51 +775,51 @@ function createHistoricalAdaScenarioResult({
   flow,
   store,
 }) {
-    const actual = createActual({
-      initialPosition,
-      initialLedger,
-      decision: setup.decision,
-      action: setup.action,
-      gross: setup.gross,
-      commission: setup.commission,
-      ...flow,
-      store,
-    })
-    actual.brokerOrderId = setup.sellFill.brokerOrderId
-    actual.profitShortfall = subtractDecimal({
-      left: "0.05",
-      right: flow.ledgerAfterSell.realizedNetProfit,
-    })
-    const expected = createHistoricalAdaExpected({
-      decision: setup.decision,
-    })
-    const assertions = createAssertions({
-      actual,
-      expected,
-    })
-    const trace = createTrace({
-      buys,
-      initialPosition,
-      initialLedger,
-      decision: setup.decision,
-      action: setup.action,
-      gross: setup.gross,
-      commission: setup.commission,
-      ...flow,
-      store,
-      finalPosition: flow.finalPosition,
-      assertions,
-    })
-    return createResult({
-      runId,
-      scenarioId,
-      caseId: "ada-historical-min-profit-dust",
-      actual,
-      expected,
-      assertions,
-      trace,
-      completionResult: flow.completionResult,
-    })
+  const actual = createActual({
+    initialPosition,
+    initialLedger,
+    decision: setup.decision,
+    action: setup.action,
+    gross: setup.gross,
+    commission: setup.commission,
+    ...flow,
+    store,
+  })
+  actual.brokerOrderId = setup.sellFill.brokerOrderId
+  actual.profitShortfall = subtractDecimal({
+    left: "0.05",
+    right: flow.ledgerAfterSell.realizedNetProfit,
+  })
+  const expected = createHistoricalAdaExpected({
+    decision: setup.decision,
+  })
+  const assertions = createAssertions({
+    actual,
+    expected,
+  })
+  const trace = createTrace({
+    buys,
+    initialPosition,
+    initialLedger,
+    decision: setup.decision,
+    action: setup.action,
+    gross: setup.gross,
+    commission: setup.commission,
+    ...flow,
+    store,
+    finalPosition: flow.finalPosition,
+    assertions,
+  })
+  return createResult({
+    runId,
+    scenarioId,
+    caseId: "ada-historical-min-profit-dust",
+    actual,
+    expected,
+    assertions,
+    trace,
+    completionResult: flow.completionResult,
+  })
 }
 
 async function executeHistoricalAdaMinProfitDustScenario({ runId, scenarioId, signal }) {
