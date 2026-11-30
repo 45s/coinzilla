@@ -1118,7 +1118,10 @@
       "sourceModules": [
         "src/bootstrap/account/create-account-snapshot-manager.js",
         "src/bootstrap/shutdown/create-shutdown-handler.js",
-        "src/bootstrap/start-harvester.js"
+        "src/bootstrap/start-harvester.js",
+        "src/bootstrap/shutdown/create-shutdown-coordinator.js",
+        "src/bootstrap/shutdown/lifecycle/publish-closing-audit.js",
+        "src/bootstrap/shutdown/lifecycle/quiesce-market-intake.js"
       ],
       "tests": [
         {
@@ -1694,7 +1697,27 @@
         "src/bootstrap/shutdown/create-strategy-shutdown-coordinator.js",
         "src/infrastructure/process/create-harvester-process-identity.js",
         "src/use-cases/create-conservative-shutdown-safety.js",
-        "src/bootstrap/providers/start-provider-accounts.js"
+        "src/bootstrap/providers/start-provider-accounts.js",
+        "src/bootstrap/shutdown/create-shutdown-phase-runner.js",
+        "src/bootstrap/shutdown/shutdown-phase-errors.js",
+        "src/bootstrap/shutdown/shutdown-diagnostics.js",
+        "src/bootstrap/shutdown/create-shutdown-coordinator.js",
+        "src/bootstrap/shutdown/diagnostics/shutdown-diagnostics.js",
+        "src/bootstrap/shutdown/diagnostics/shutdown-error-summary.js",
+        "src/bootstrap/shutdown/diagnostics/shutdown-errors.js",
+        "src/bootstrap/shutdown/diagnostics/shutdown-phase-logger.js",
+        "src/bootstrap/shutdown/lifecycle/begin-shutdown.js",
+        "src/bootstrap/shutdown/lifecycle/drain-market-work.js",
+        "src/bootstrap/shutdown/lifecycle/drain-user-data.js",
+        "src/bootstrap/shutdown/lifecycle/finalize-shutdown.js",
+        "src/bootstrap/shutdown/lifecycle/flush-journal.js",
+        "src/bootstrap/shutdown/lifecycle/prove-strategy-safety.js",
+        "src/bootstrap/shutdown/lifecycle/publish-closing-audit.js",
+        "src/bootstrap/shutdown/lifecycle/quiesce-market-intake.js",
+        "src/bootstrap/shutdown/phases/create-phase-runner.js",
+        "src/bootstrap/shutdown/phases/execute-phase.js",
+        "src/bootstrap/shutdown/phases/phase-timeout.js",
+        "src/bootstrap/shutdown/phases/track-pending-operation.js"
       ],
       "tests": [
         {
@@ -1856,6 +1879,156 @@
           "path": "src/bootstrap/shutdown/create-shutdown-handler.test.js",
           "name": "retains shared services when four-market shutdown proof is blocked",
           "kind": "integration"
+        },
+        {
+          "path": "src/bootstrap/shutdown/create-shutdown-handler.test.js",
+          "name": "retains broker services when the final accepted user-data drain fails",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/create-shutdown-handler.test.js",
+          "name": "keeps shared services alive when the final shutdown Journal flush fails",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/create-shutdown-handler.test.js",
+          "name": "keeps every shared connection alive when the CLOSING balance audit fails",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/phases/create-phase-runner.test.js",
+          "name": "records correlated start and completion for a shutdown phase",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/shutdown/phases/create-phase-runner.test.js",
+          "name": "records the failure reason and preserves the original shutdown phase error",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/phases/create-phase-runner.test.js",
+          "name": "uses a stable failure code when a bounded phase throws an uncoded native error",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/phases/execute-phase.test.js",
+          "name": "returns the original successful result and records ordered phase transitions",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/shutdown/phases/execute-phase.test.js",
+          "name": "preserves the original failure and emits its stable code",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/phases/execute-phase.test.js",
+          "name": "keeps a timed-out operation tracked when its promise never settles",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/phases/execute-phase.test.js",
+          "name": "logs a timed-out operation when its underlying promise eventually settles",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/phases/execute-phase.test.js",
+          "name": "preserves the original rejection when timed-out work later fails",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/phases/execute-phase.test.js",
+          "name": "reports an existing phase operation as pending with its original timeout and identity",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/phases/phase-timeout.test.js",
+          "name": "aborts the bounded operation and exposes a typed timeout result",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/phases/phase-timeout.test.js",
+          "name": "does not create a timer for an explicitly unbounded safety proof",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/shutdown/phases/phase-timeout.test.js",
+          "name": "identifies a still-running retry with its original phase and elapsed time",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/phases/track-pending-operation.test.js",
+          "name": "exposes bounded pending-operation identity and timing",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/shutdown/phases/track-pending-operation.test.js",
+          "name": "settling an older operation cannot clear a newer operation for the same phase",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/diagnostics/shutdown-errors.test.js",
+          "name": "describes a timed-out phase with stable code and safe scalar context",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/diagnostics/shutdown-errors.test.js",
+          "name": "describes an overlapping phase attempt as still pending",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/diagnostics/shutdown-errors.test.js",
+          "name": "describes strategy safety proof failures with stable codes and safe context",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/diagnostics/shutdown-error-summary.test.js",
+          "name": "summarizes unresolved orders using safe canonical identity and quantity fields",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/shutdown/diagnostics/shutdown-error-summary.test.js",
+          "name": "summarizes nested shutdown errors with stable codes and bounded message depth",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/start-harvester.test.js",
+          "name": "proves shutdown safety independently for every enabled market in the composed runtime",
+          "kind": "integration"
+        },
+        {
+          "path": "src/bootstrap/start-harvester.test.js",
+          "name": "fails closed and durably records blocked CLOSING open orders when account-wide reconciliation fails",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/shutdown-lifecycle-logging.test.js",
+          "name": "logs correlated start and terminal outcome for every lifecycle step",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/shutdown/shutdown-lifecycle-logging.test.js",
+          "name": "logs the owning lifecycle step as failed and preserves the original error",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/diagnostics/shutdown-phase-logger.test.js",
+          "name": "routes phase transitions with timing and pending identity at the required severity",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/shutdown/diagnostics/shutdown-phase-logger.test.js",
+          "name": "logs lifecycle failures at ERROR with original cause",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/diagnostics/shutdown-phase-logger.test.js",
+          "name": "uses a stable step failure code when the thrown error has no code",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/diagnostics/shutdown-diagnostics.test.js",
+          "name": "builds bounded shutdown diagnostics with safe pending and order summaries",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
@@ -3168,6 +3341,281 @@
         "lines": 96.84,
         "branches": 92.73,
         "functions": 100
+      }
+    },
+    {
+      "path": "src/bootstrap/shutdown/create-shutdown-phase-runner.js",
+      "baseline": {
+        "lines": 98.53,
+        "branches": 91.76,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 90,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 98.53,
+        "branches": 91.76,
+        "functions": 100
+      }
+    },
+    {
+      "path": "src/bootstrap/shutdown/shutdown-diagnostics.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 76,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 75,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 100,
+        "branches": 76,
+        "functions": 100
+      }
+    },
+    {
+      "path": "src/bootstrap/shutdown/shutdown-phase-errors.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      }
+    },
+    {
+      "path": "src/bootstrap/shutdown/create-shutdown-coordinator.js",
+      "baseline": {
+        "lines": 98.95,
+        "branches": 96.67,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      }
+    },
+    {
+      "path": "src/bootstrap/shutdown/diagnostics/shutdown-diagnostics.js",
+      "baseline": {
+        "lines": 97.86,
+        "branches": 80,
+        "functions": 91.67
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 80,
+        "functions": 90
+      }
+    },
+    {
+      "path": "src/bootstrap/shutdown/diagnostics/shutdown-error-summary.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 76,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 75,
+        "functions": 95
+      }
+    },
+    {
+      "path": "src/bootstrap/shutdown/diagnostics/shutdown-errors.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      }
+    },
+    {
+      "path": "src/bootstrap/shutdown/diagnostics/shutdown-phase-logger.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 92.59,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 90,
+        "functions": 95
+      }
+    },
+    {
+      "path": "src/bootstrap/shutdown/lifecycle/begin-shutdown.js",
+      "baseline": {
+        "lines": 95.74,
+        "branches": 77.27,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 75,
+        "functions": 95
+      }
+    },
+    {
+      "path": "src/bootstrap/shutdown/lifecycle/drain-market-work.js",
+      "baseline": {
+        "lines": 92.31,
+        "branches": 82.35,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 80,
+        "functions": 95
+      }
+    },
+    {
+      "path": "src/bootstrap/shutdown/lifecycle/drain-user-data.js",
+      "baseline": {
+        "lines": 86.96,
+        "branches": 53.85,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 85,
+        "branches": 50,
+        "functions": 95
+      }
+    },
+    {
+      "path": "src/bootstrap/shutdown/lifecycle/finalize-shutdown.js",
+      "baseline": {
+        "lines": 80.43,
+        "branches": 64.71,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 80,
+        "branches": 60,
+        "functions": 95
+      }
+    },
+    {
+      "path": "src/bootstrap/shutdown/lifecycle/flush-journal.js",
+      "baseline": {
+        "lines": 70.83,
+        "branches": 82.35,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 70,
+        "branches": 80,
+        "functions": 95
+      }
+    },
+    {
+      "path": "src/bootstrap/shutdown/lifecycle/prove-strategy-safety.js",
+      "baseline": {
+        "lines": 84,
+        "branches": 88.89,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 80,
+        "branches": 85,
+        "functions": 95
+      }
+    },
+    {
+      "path": "src/bootstrap/shutdown/lifecycle/publish-closing-audit.js",
+      "baseline": {
+        "lines": 97.1,
+        "branches": 95.65,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      }
+    },
+    {
+      "path": "src/bootstrap/shutdown/lifecycle/quiesce-market-intake.js",
+      "baseline": {
+        "lines": 96.55,
+        "branches": 88.24,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 85,
+        "functions": 95
+      }
+    },
+    {
+      "path": "src/bootstrap/shutdown/phases/create-phase-runner.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      }
+    },
+    {
+      "path": "src/bootstrap/shutdown/phases/execute-phase.js",
+      "baseline": {
+        "lines": 98.45,
+        "branches": 88.46,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 85,
+        "functions": 95
+      }
+    },
+    {
+      "path": "src/bootstrap/shutdown/phases/phase-timeout.js",
+      "baseline": {
+        "lines": 97.14,
+        "branches": 93.33,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 90,
+        "functions": 95
+      }
+    },
+    {
+      "path": "src/bootstrap/shutdown/phases/track-pending-operation.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
       }
     }
   ],

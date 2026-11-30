@@ -54,6 +54,21 @@ These operator-facing diagnostic codes are distinct from JavaScript error class 
 
 **If the error persists:** Preserve the lock and original error details. Check the actual Journal directory reported in the error; do not assume every caller uses `apps/harvester/logs/`. Confirm all writers of that exact directory have stopped before considering manual lock removal.
 
+## Shutdown phase diagnostics
+
+These codes describe the shutdown phase runner itself. A timeout or a still-running phase is not proof that the underlying operation stopped; the handler keeps the operation tracked and prevents an overlapping retry.
+
+| Code | Meaning | Safe recovery |
+| --- | --- | --- |
+| `SHUTDOWN_PHASE_TIMEOUT` | A bounded shutdown phase exceeded its deadline while the underlying operation may still be pending. The error includes the phase, timeout, elapsed time and `pendingOperation: true`. | Do not start another attempt for that phase while it remains pending. Keep required broker/user-data/Journal services and process locks alive; inspect `shutdownDiagnostics.pendingOperations` and the original cause. Retry only after the tracked operation settles and the remaining safety proof succeeds. |
+| `SHUTDOWN_PHASE_STILL_RUNNING` | A later shutdown attempt encountered the same phase while its previous operation had not settled. | This is an overlap guard, not a second timeout. Wait for the original operation to settle; never force-clear the pending record or overlap cleanup. |
+| `NO_STRATEGY_SHUTDOWN_PARTICIPANTS` | Trading is enabled, but no strategy safety participant is registered to prove every enabled strategy safe. | Treat shutdown as incomplete. Restore the missing participant registration and repeat the safety proof; never bypass the strategy barrier. |
+| `STRATEGY_SHUTDOWN_SAFETY_INVALIDATED` | A strategy safety marker became invalid before the shutdown barrier completed. | Keep required market/user-data/broker services alive and re-run the owning strategy safety workflow; do not continue shared teardown based on an earlier marker. |
+| `SHUTDOWN_PHASE_FAILED` | A bounded shutdown phase failed with a native error that did not provide an owning stable code. | Use the phase and original error/cause in the structured record to identify the operation; preserve the original error and keep teardown fail-closed. |
+| `SHUTDOWN_STEP_FAILED` | A lifecycle step failed with an error that did not provide an owning stable code. | Use `shutdownStep` and the original error/cause in the structured record to identify the operation; preserve the original error and keep teardown fail-closed. |
+
+The phase timeout/pending and strategy-safety proof errors are `SystemCustomError` subclasses owned by the shutdown feature in `src/bootstrap/shutdown/diagnostics/shutdown-errors.js`. Their stable codes and scalar context support filtering; the original lower-level failure remains the cause where one exists. Neither diagnostic authorizes a broker action, service teardown, process-lock release, or `STOPPED` state. Phase-level records retain `shutdownPhase`, `phaseStatus`, `shutdownCorrelationId`, `startedAt`, `endedAt`, `elapsedMs`, `durationMs`, `timeoutMs`, `pendingOperationId`, `pendingOperation`, and `pendingOperationStatus`. Lifecycle-step records use `operation: harvester-shutdown-step`, `shutdownStep`, `stepStatus`, `shutdownCorrelationId`, `startedAt`, `endedAt`, `elapsedMs`, and optional `durationMs`. STARTED and COMPLETED phase/lifecycle transitions use the system/INFO channel; pending operations and late settlement after timeout are WARN; failed and timed-out phase outcomes are ERROR. Failure records include a stable failure identity and preserve the original Error/cause chain through the shared logger's bounded serializer; do not attach raw payloads, secrets, or unrestricted error context. These logs are diagnostic only; durable CLOSING and STOPPED evidence remains owned by the existing Journal/process-state contracts.
+
 ## Emergency BUY pause diagnostics
 
 | Code | Symptom | Likely cause | Safe recovery |

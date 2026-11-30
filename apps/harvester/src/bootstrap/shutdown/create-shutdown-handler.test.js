@@ -198,6 +198,29 @@ async function assertClosingAuditTimeout({
   assert.equal(fixture.state.status, "SHUTDOWN_INCOMPLETE")
 }
 
+function containsErrorInCauseChain({ error, expected, visited = new Set() }) {
+  if (error === expected) {
+    return true
+  }
+  if (!error || typeof error !== "object" || visited.has(error)) {
+    return false
+  }
+  visited.add(error)
+  if (containsErrorInCauseChain({
+    error: error.cause,
+    expected,
+    visited,
+  })) {
+    return true
+  }
+  return Array.isArray(error.errors) && error.errors.some((nestedError) =>
+    containsErrorInCauseChain({
+      error: nestedError,
+      expected,
+      visited,
+    }))
+}
+
 function createClosingAuditTimeoutFixture({ calls } = {}) {
   let resolveAudit
   let auditCalls = 0
@@ -573,7 +596,7 @@ test("preserves the Journal flush message and cause in shutdown diagnostics", as
   assert.equal(fixture.state.status, "SHUTDOWN_INCOMPLETE", "A failed final Journal flush must never report STOPPED.")
 })
 
-test("keeps every shared connection alive when the CLOSING Journal barrier fails", async () => {
+test("keeps every shared connection alive when the CLOSING balance audit fails", async () => {
   const failure = new Error("Journal fsync failed")
   const calls = []
   const participant = createSafeParticipant({
@@ -596,6 +619,33 @@ test("keeps every shared connection alive when the CLOSING Journal barrier fails
   assert.equal(calls.includes("operator-control-stop"), false)
   assert.equal(fixture.state.marketIntakeStopped, false, "Market callback processing must resume when the CLOSING barrier fails before unsubscription.")
   assert.equal(fixture.state.status, "SHUTDOWN_INCOMPLETE")
+})
+
+test("keeps shared services alive when the final shutdown Journal flush fails", async () => {
+  const calls = []
+  const failure = new Error("Final Journal flush failed")
+  const participant = createSafeParticipant({
+    strategyId: "CONSERVATIVE",
+    calls,
+  })
+  const fixture = createShutdown({
+    participants: [participant],
+    calls,
+    eventPublisher: {
+      flush: async () => ({
+        ok: false,
+        errors: [failure],
+      }),
+    },
+  })
+
+  await assert.rejects(fixture.stop(), (error) => error === failure)
+
+  assert.ok(calls.includes("market-intake-stop"), "Market intake must be stopped only after the CLOSING audit succeeds.")
+  assert.ok(calls.includes("user-data-stop"), "Accepted user-data work must be drained before the final Journal barrier.")
+  assert.equal(calls.includes("operator-control-stop"), false, "Operator control must remain available when final Journal durability is uncertain.")
+  assert.equal(calls.includes("broker-disconnect"), false, "The broker must remain connected when final Journal durability is uncertain.")
+  assert.equal(fixture.state.status, "SHUTDOWN_INCOMPLETE", "A failed final Journal flush must never report STOPPED.")
 })
 
 test("keeps market and user-data intake alive while accepted user-data work blocks safety", async () => {
@@ -630,6 +680,55 @@ test("keeps market and user-data intake alive while accepted user-data work bloc
   await stopping
   assert.ok(calls.indexOf("wait-user-data-queue") < calls.indexOf("market-intake-stop"))
   assert.ok(calls.indexOf("market-intake-stop") < calls.indexOf("user-data-stop"))
+})
+
+test("retains broker services when the final accepted user-data drain fails", async () => {
+  const calls = []
+  const failure = new Error("Final accepted user-data event failed")
+  const state = createState()
+  const participant = createSafeParticipant({
+    strategyId: "CONSERVATIVE",
+    calls,
+  })
+  let queuedUserDataWork = state.eventQueue
+  Object.defineProperty(state, "eventQueue", {
+    get: () => queuedUserDataWork,
+    set: (nextQueue) => {
+      queuedUserDataWork = nextQueue
+    },
+  })
+  const fixture = createShutdown({
+    state,
+    calls,
+    participants: [participant],
+    stopUserDataIntake: async () => {
+      queuedUserDataWork = Promise.reject(failure)
+      queuedUserDataWork.catch(() => {})
+      return []
+    },
+  })
+
+  await assert.rejects(
+    fixture.stop(),
+    (error) => containsErrorInCauseChain({
+      error,
+      expected: failure,
+    }),
+    "The original accepted user-data failure must remain in the cause chain.",
+  )
+
+  assert.ok(calls.includes("wait:CONSERVATIVE"), "The strategy safety proof must complete before final user-data drain.")
+  assert.ok(
+    calls.indexOf("market-intake-stop") < calls.indexOf("user-data-stop"),
+    "Market intake must be stopped only after the CLOSING audit and before final user-data intake shutdown.",
+  )
+  assert.ok(
+    calls.indexOf("closing-audit:COMPLETE") < calls.indexOf("user-data-stop"),
+    "The initial complete CLOSING audit must precede the final user-data drain.",
+  )
+  assert.equal(calls.includes("operator-control-stop"), false, "Operator control must remain available when accepted user-data work fails.")
+  assert.equal(calls.includes("broker-disconnect"), false, "The broker must remain connected when accepted user-data work fails.")
+  assert.equal(fixture.state.status, "SHUTDOWN_INCOMPLETE", "A failed final user-data drain must never report STOPPED.")
 })
 
 test("drains market work after safety is proven and before Binance disconnects", async () => {
