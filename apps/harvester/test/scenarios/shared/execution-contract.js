@@ -33,6 +33,44 @@ export function createScenarioExecutorRegistry({ bindings = [] } = {}) {
   })
 }
 
+function validateExecutionRequest({ definition, executorRegistry, runId, context }) {
+  if (!isRecord(definition) || typeof definition.id !== "string" ||
+      !isRecord(definition.execution) ||
+      typeof definition.execution.executorId !== "string" ||
+      !definition.execution.executorId.trim()) {
+    throw new TypeError("Scenario execution requires a canonical definition with execution.executorId")
+  }
+  if (!executorRegistry || typeof executorRegistry.resolve !== "function") {
+    throw new TypeError("Scenario execution requires a shared executor registry")
+  }
+  if (typeof runId !== "string" || !runId.trim()) {
+    throw new TypeError("Scenario execution requires a run ID")
+  }
+  if (!isRecord(context)) {
+    throw new TypeError("Scenario execution context must be a plain object")
+  }
+}
+
+function assertNotCancelled(signal, stage) {
+  if (signal?.aborted) {
+    throw new Error(`Scenario execution was cancelled ${stage}`)
+  }
+}
+
+function resolveExecutor(executorRegistry, executorId) {
+  const execute = executorRegistry.resolve(executorId)
+  if (typeof execute !== "function") {
+    throw new Error(`No scenario executor is registered for "${executorId}"`)
+  }
+  return execute
+}
+
+function assertExecutorOutput(output, executorId) {
+  if (!isRecord(output)) {
+    throw new TypeError(`Scenario executor "${executorId}" must return a plain result object`)
+  }
+}
+
 /**
  * Execute one canonical scenario through its declared executor.
  *
@@ -48,29 +86,15 @@ export async function executeScenario({
   context = {},
   signal,
 } = {}) {
-  if (!isRecord(definition) || typeof definition.id !== "string" ||
-      typeof definition.execution?.executorId !== "string" ||
-      !definition.execution.executorId.trim()) {
-    throw new TypeError("Scenario execution requires a canonical definition with execution.executorId")
-  }
-  if (!executorRegistry || typeof executorRegistry.resolve !== "function") {
-    throw new TypeError("Scenario execution requires a shared executor registry")
-  }
-  if (typeof runId !== "string" || !runId.trim()) {
-    throw new TypeError("Scenario execution requires a run ID")
-  }
-  if (!isRecord(context)) {
-    throw new TypeError("Scenario execution context must be a plain object")
-  }
-  if (signal?.aborted) {
-    throw new Error("Scenario execution was cancelled before executor invocation")
-  }
-
-  const executorId = definition.execution.executorId
-  const execute = executorRegistry.resolve(executorId)
-  if (typeof execute !== "function") {
-    throw new Error(`No scenario executor is registered for "${executorId}"`)
-  }
+  validateExecutionRequest({
+    definition,
+    executorRegistry,
+    runId,
+    context,
+  })
+  assertNotCancelled(signal, "before executor invocation")
+  const { executorId } = definition.execution
+  const execute = resolveExecutor(executorRegistry, executorId)
   const output = await execute({
     definition,
     runId,
@@ -78,12 +102,8 @@ export async function executeScenario({
     context,
     signal,
   })
-  if (signal?.aborted) {
-    throw new Error("Scenario execution was cancelled during executor invocation")
-  }
-  if (!isRecord(output)) {
-    throw new TypeError(`Scenario executor "${executorId}" must return a plain result object`)
-  }
+  assertNotCancelled(signal, "during executor invocation")
+  assertExecutorOutput(output, executorId)
   return Object.freeze({
     runId,
     scenarioId: definition.id,

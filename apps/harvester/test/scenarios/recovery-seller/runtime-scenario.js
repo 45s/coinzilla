@@ -37,7 +37,7 @@ import { createRecoverySellerStopWorkflow } from "../../../src/use-cases/create-
 import { makeOrderEventWorkflow } from "../../../src/use-cases/order-event-workflow.js"
 import { recordOrderSubmissionIntent } from "../../../src/use-cases/record-order-submission-intent.js"
 import { recordOrderSubmissionOutcome } from "../../../src/use-cases/record-order-submission-outcome.js"
-import { RUNTIME_FIXTURE, RECOVERY_SELLER_RUNTIME_SCENARIOS } from "./scenarios/runtime.js"
+import { RECOVERY_SELLER_RUNTIME_SCENARIOS } from "./scenarios/runtime.js"
 
 function assertRuntimeScenarioConfig({ input }) {
   if (input.symbol !== `${input.baseAssetCode}${input.quoteAssetCode}`) {

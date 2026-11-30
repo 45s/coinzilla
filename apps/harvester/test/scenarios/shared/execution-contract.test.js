@@ -24,12 +24,21 @@ function definition(overrides = {}) {
 test("shared executor registry rejects malformed and duplicate bindings", () => {
   assert.throws(() => createScenarioExecutorRegistry({ bindings: {} }), /must be an array/)
   assert.throws(() => createScenarioExecutorRegistry({
-    bindings: [{ executorId: "bad", execute: "not a function" }],
+    bindings: [{
+      executorId: "bad",
+      execute: "not a function",
+    }],
   }), /requires an executorId and execute function/)
   assert.throws(() => createScenarioExecutorRegistry({
     bindings: [
-      { executorId: "duplicate", execute: () => ({}) },
-      { executorId: "duplicate", execute: () => ({}) },
+      {
+        executorId: "duplicate",
+        execute: () => ({}),
+      },
+      {
+        executorId: "duplicate",
+        execute: () => ({}),
+      },
     ],
   }), /Duplicate scenario executor ID/)
 })

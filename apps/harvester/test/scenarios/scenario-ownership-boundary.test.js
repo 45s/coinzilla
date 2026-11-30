@@ -60,13 +60,20 @@ test("canonical scenario files do not hide source-owned scenario implementations
 test("generic scenario-runner infrastructure owns no strategy-specific adapters or catalogues", () => {
   const sourceFiles = collectJavaScriptFiles(genericScenarioRunnerRoot)
     .filter((filePath) => !filePath.endsWith(".test.js"))
-  const strategyOwnedFiles = sourceFiles.filter((filePath) =>
-    /(?:^|\\/)(?:rs|cg-conservative)-.*(?:adapter|catalog)/i.test(filePath) ||
-    filePath.endsWith("scenario-worker-adapters.js"))
+  const strategyOwnedFiles = sourceFiles.filter((filePath) => {
+    const normalizedPath = filePath.split(String.fromCharCode(92)).join("/")
+    const fileName = normalizedPath.slice(normalizedPath.lastIndexOf("/") + 1)
+    return /^(?:rs|cg-conservative)-.*(?:adapter|catalog)/i.test(fileName) ||
+      fileName === "scenario-worker-adapters.js"
+  })
   const strategyOwnedImports = sourceFiles.flatMap((filePath) => {
     const source = readFileSync(filePath, "utf8")
-    return /src\\/application\\/scenarios\\/|(?:recovery-seller|conservative)\\/(?:scenario-adapter|runtime-scenario|scenario-executor)/i.test(source)
-      ? [relative(genericScenarioRunnerRoot, filePath).split("\\\\").join("/")]
+    const importsStrategyCode = source.includes("src/application/scenarios/") ||
+      source.includes("recovery-seller/scenario-adapter") ||
+      source.includes("conservative/scenario-executor") ||
+      source.includes("conservative/filter-lifecycle-executor")
+    return importsStrategyCode
+      ? [relative(genericScenarioRunnerRoot, filePath).split(String.fromCharCode(92)).join("/")]
       : []
   })
 

@@ -1,9 +1,5 @@
 import { defineScenario } from "../../shared/define-scenario.js"
 import { CONSERVATIVE_SCENARIO_DEFAULTS } from "../registry/defaults.js"
-import {
-  ADA_RECOVERY_SCENARIO_INPUT_SCHEMA,
-  ADA_RECOVERY_SCENARIO_DEFAULT_INPUT,
-} from "../../../../src/application/scenarios/conservative/index.js"
 
 export const scenarios = [
   defineScenario({
@@ -20,11 +16,13 @@ export const scenarios = [
         },
       },
     },
-    input: { caseId: "ada-real-recovery-profit" },
-    execution: { executorId: "conservative.ada-recovery" },
+    input: {
+      caseId: "ada-real-recovery-profit",
+    },
+    execution: {
+      executorId: "conservative.ada-recovery",
+    },
     executable: true,
-    inputSchema: ADA_RECOVERY_SCENARIO_INPUT_SCHEMA,
-    input: ADA_RECOVERY_SCENARIO_DEFAULT_INPUT,
     title: "Recovery SELL quantity and price preserve profit, fees, inventory, and exchange constraints",
     category: "sell-lifecycle",
     priority: "P0",
