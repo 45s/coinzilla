@@ -5,6 +5,15 @@ import {
   ShutdownPhaseStillRunningError,
   ShutdownPhaseTimeoutError,
 } from "../diagnostics/shutdown-errors.js"
+import {
+  ShutdownPhaseStillRunningError as CompatibilityStillRunningError,
+  ShutdownPhaseTimeoutError as CompatibilityTimeoutError,
+} from "../shutdown-phase-errors.js"
+
+test("keeps the legacy shutdown error entry point compatible", () => {
+  assert.equal(CompatibilityStillRunningError, ShutdownPhaseStillRunningError, "The compatibility pending error export must retain its identity.")
+  assert.equal(CompatibilityTimeoutError, ShutdownPhaseTimeoutError, "The compatibility timeout error export must retain its identity.")
+})
 
 test("describes a timed-out phase with stable code and safe scalar context", () => {
   const error = new ShutdownPhaseTimeoutError({
