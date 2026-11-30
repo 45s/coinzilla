@@ -156,9 +156,11 @@ describe('Ledger dashboard application controller', () => {
     });
 
     await controller.synchronize();
+    await controller.refresh({ includeStorageStatus: false });
 
     expect(controller.getState().syncResults).toEqual([unavailableResult]);
-    expect(controller.getState().errorMessage).toContain('LEDGER_BROKER_HISTORY_UNAVAILABLE');
+    expect(controller.getState().errorMessage).toContain('LEDGER_BROKER_HISTORY_UNAVAILABLE',
+      'A later status poll must not erase an unavailable sync-start result.');
   });
 
   it('reports API errors without converting them into a successful empty snapshot', async () => {
