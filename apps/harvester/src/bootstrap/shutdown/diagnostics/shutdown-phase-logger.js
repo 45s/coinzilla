@@ -85,7 +85,6 @@ export function logShutdownStep(options = {}) {
   const {
     logger,
     status,
-    error,
   } = options
   const {
     record,
