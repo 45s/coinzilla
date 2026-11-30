@@ -2227,37 +2227,6 @@
       ],
       "runtimeStatus": "offline-only",
       "limitation": "Offline Journal/account reconciliation only; active or UNKNOWN orders require canonical reconciliation, RS SELL allocation is deferred, and this path cannot resolve STOP or authorize controlled restart."
-    },
-    {
-      "id": "LEDGER_BROKER_HISTORY_READ_BOUNDARY",
-      "title": "Narrow read-only broker history reader for optional Ledger synchronization",
-      "sourceModules": [
-        "src/bootstrap/providers/create-broker-history-reader.js",
-        "src/bootstrap/start-harvester.js"
-      ],
-      "integrationRequired": true,
-      "tests": [
-        {
-          "path": "src/bootstrap/providers/create-broker-history-reader.test.js",
-          "name": "exposes only the canonical order and fill history read operations",
-          "kind": "normal"
-        },
-        {
-          "path": "src/bootstrap/providers/create-broker-history-reader.test.js",
-          "name": "returns no reader when either required broker history capability is absent",
-          "kind": "failure"
-        },
-        {
-          "path": "src/bootstrap/start-harvester.test.js",
-          "name": "exposes a read-only broker history reader for the optional Ledger synchronization",
-          "kind": "integration"
-        }
-      ],
-      "runtimeStatus": "active",
-      "invariants": [
-        "Expose the canonical order and fill history operations only when both broker capabilities exist; a partial history adapter is unavailable.",
-        "Never expose broker order submission or cancellation through the Ledger history reader."
-      ]
     }
   ],
   "coverageBaseline": {

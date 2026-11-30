@@ -36,7 +36,6 @@ import { recordOrderSubmissionIntent } from "../use-cases/record-order-submissio
 import { recordOrderSubmissionOutcome } from "../use-cases/record-order-submission-outcome.js"
 import { recordExecutionFill } from "../use-cases/record-execution-fill.js"
 import { synchronizeAccountHistory } from "../use-cases/synchronize-account-history/index.js"
-import { createBrokerHistoryReader } from "./providers/create-broker-history-reader.js"
 import { recordOrderCancellationIntent } from "../use-cases/record-order-cancellation-intent.js"
 import { recordOrderCancellationOutcome } from "../use-cases/record-order-cancellation-outcome.js"
 import { recordRecoveryCycleCompleted } from "../use-cases/record-recovery-cycle-completed.js"
@@ -2121,7 +2120,10 @@ function createHarvesterRuntimePropertyDescriptors({
   })
   return {
     getOperator: value(() => startup.operatorControlLifecycle?.getOperator?.()),
-    getBrokerHistoryReader: value(() => createBrokerHistoryReader({ broker: resources.broker })),
+    getBrokerHistoryReader: value(() => Object.freeze({
+      getCanonicalOrderHistory: (input) => resources.broker.getCanonicalOrderHistory(input),
+      getFills: (input) => resources.broker.getFills(input),
+    })),
     userDataReady: getter(() => resources.userDataState.ready),
     userDataStatus: getter(() => resources.userDataState.status),
     portfolio: getter(() => portfolio.getPortfolio()),
