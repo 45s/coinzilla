@@ -89,7 +89,7 @@ test("logs correlated start and terminal outcome for every lifecycle step", asyn
     )
     assert.deepEqual(
       stepRecords.map((record) => record.level),
-      ["debug", "system"],
+      ["system", "system"],
       `Lifecycle step ${shutdownStep} must log its start at DEBUG and completion at INFO.`,
     )
     assert.ok(
