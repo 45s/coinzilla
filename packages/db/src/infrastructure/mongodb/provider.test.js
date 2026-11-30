@@ -1909,8 +1909,14 @@ test("MongoDB provider resolves Atlas SRV seeds, applies TXT defaults, and falls
       async resolveSrv(name) {
         assert.equal(name, "_mongodb._tcp.cluster0.example.com", "Provider must resolve the official MongoDB SRV service name")
         return [
-          { name: "node-1.example.com.", port: 27017 },
-          { name: "node-2.example.com.", port: 27018 },
+          {
+            name: "node-1.example.com.",
+            port: 27017,
+          },
+          {
+            name: "node-2.example.com.",
+            port: 27018,
+          },
         ]
       },
       async resolveTxt(name) {
@@ -1947,10 +1953,19 @@ test("MongoDB provider resolves Atlas SRV seeds, applies TXT defaults, and falls
 
   await provider.connect()
   assert.deepEqual(
-    attempts.map(({ host, port }) => ({ host, port })),
+    attempts.map(({ host, port }) => ({
+      host,
+      port,
+    })),
     [
-      { host: "node-1.example.com", port: 27017 },
-      { host: "node-2.example.com", port: 27018 },
+      {
+        host: "node-1.example.com",
+        port: 27017,
+      },
+      {
+        host: "node-2.example.com",
+        port: 27018,
+      },
     ],
     "Provider must attempt discovered SRV seeds in order until one connects",
   )
