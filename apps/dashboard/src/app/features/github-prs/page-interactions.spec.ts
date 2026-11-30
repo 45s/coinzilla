@@ -24,16 +24,6 @@ describe('GitHub PR label interactions', () => {
   let loadOpenPullRequests: ReturnType<typeof vi.fn>;
 
   async function createFixture(): Promise<void> {
-    await TestBed.configureTestingModule({
-      imports: [GitHubPullRequestsComponent],
-      providers: [{
-        provide: GitHubPullRequestsApi,
-        useValue: {
-          loadOpenPullRequests,
-          loadMergedPullRequests: vi.fn().mockResolvedValue({ pullRequests: [] }),
-        },
-      }],
-    }).compileComponents();
     fixture = TestBed.createComponent(GitHubPullRequestsComponent);
     fixture.detectChanges();
     await fixture.whenStable();
@@ -54,6 +44,16 @@ describe('GitHub PR label interactions', () => {
   beforeEach(async () => {
     window.localStorage.removeItem('coinzilla.dashboard.github-pr-labels.v1');
     loadOpenPullRequests = vi.fn().mockResolvedValue(snapshot);
+    await TestBed.configureTestingModule({
+      imports: [GitHubPullRequestsComponent],
+      providers: [{
+        provide: GitHubPullRequestsApi,
+        useValue: {
+          loadOpenPullRequests,
+          loadMergedPullRequests: vi.fn().mockResolvedValue({ pullRequests: [] }),
+        },
+      }],
+    }).compileComponents();
     await createFixture();
   });
 
