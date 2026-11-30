@@ -99,6 +99,21 @@ test("logs correlated start and terminal outcome for every lifecycle step", asyn
         && Number.isFinite(record.elapsedMs)),
       `Lifecycle step ${shutdownStep} must include stable operation, correlation and elapsed-time fields.`,
     )
+    assert.equal(
+      Number.isFinite(stepRecords[0].startedAt),
+      true,
+      `Lifecycle step ${shutdownStep} STARTED record must include its start timestamp.`,
+    )
+    assert.equal(
+      stepRecords[1].startedAt,
+      stepRecords[0].startedAt,
+      `Lifecycle step ${shutdownStep} terminal record must retain its start timestamp.`,
+    )
+    assert.equal(
+      Number.isFinite(stepRecords[1].endedAt),
+      true,
+      `Lifecycle step ${shutdownStep} terminal record must include its end timestamp.`,
+    )
   }
 })
 
