@@ -5,17 +5,36 @@ function logSystem({ logger, ...data }) {
   }
   logger?.info?.(data)
 }
+function logPhaseTransition({ logger, status, record }) {
+  if (status === "STARTED") {
+    logger?.debug?.(record)
+    return
+  }
+  if (status === "COMPLETED") {
+    logSystem({ logger, ...record })
+    return
+  }
+  if (status === "PENDING") {
+    logger?.warn?.(record)
+    return
+  }
+  logger?.error?.(record)
+}
+
 function createPhaseLogger({ logger, now, shutdownRequestedAt, shutdownCorrelationId } = {}) {
   return ({ phase, status, durationMs, failureReason } = {}) => {
-    logSystem({
+    logPhaseTransition({
       logger,
-      message: `Harvester shutdown phase ${status.toLowerCase()}`,
-      shutdownPhase: phase,
-      phaseStatus: status,
-      shutdownCorrelationId,
-      elapsedMs: Math.max(0, now() - shutdownRequestedAt),
-      ...(durationMs === undefined ? {} : { durationMs }),
-      ...(failureReason ? { failureReason } : {}),
+      status,
+      record: {
+        message: `Harvester shutdown phase ${status.toLowerCase()}`,
+        shutdownPhase: phase,
+        phaseStatus: status,
+        shutdownCorrelationId,
+        elapsedMs: Math.max(0, now() - shutdownRequestedAt),
+        ...(durationMs === undefined ? {} : { durationMs }),
+        ...(failureReason ? { failureReason } : {}),
+      },
     })
   }
 }
@@ -50,6 +69,10 @@ export function logShutdownStep({
       failureName: error.name ?? "Error",
     } : {}),
   }
+  if (status === "STARTED") {
+    logger?.debug?.(record)
+    return
+  }
   if (status === "COMPLETED") {
     logSystem({
       logger,
@@ -57,7 +80,12 @@ export function logShutdownStep({
     })
     return
   }
-  logger?.debug?.(record)
+  logger?.error?.({
+    ...record,
+    error: failureCause,
+    ...(failureCause?.cause ? { cause: failureCause.cause } : {}),
+    ...(failureCause?.context ? { failureContext: failureCause.context } : {}),
+  })
 }
 
 export { createPhaseLogger }
