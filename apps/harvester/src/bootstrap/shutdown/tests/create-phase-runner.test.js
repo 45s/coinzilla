@@ -2,6 +2,11 @@ import assert from "node:assert/strict"
 import test from "node:test"
 
 import { createPhaseRunner } from "../phases/create-phase-runner.js"
+import { createPhaseRunner as createCompatibilityPhaseRunner } from "../create-shutdown-phase-runner.js"
+
+test("keeps the legacy phase-runner entry point compatible", () => {
+  assert.equal(createCompatibilityPhaseRunner, createPhaseRunner, "The compatibility entry point must resolve to the extracted phase runner.")
+})
 
 test("records correlated start and completion for a shutdown phase", async () => {
   let currentTime = 10
