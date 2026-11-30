@@ -1150,17 +1150,17 @@
           "kind": "failure"
         },
         {
-          "path": "src/bootstrap/shutdown/create-shutdown-handler.test.js",
+          "path": "src/bootstrap/shutdown/tests/create-shutdown-handler.test.js",
           "name": "captures the account-wide CLOSING open-order snapshot after safety proof and before stopping services",
           "kind": "normal"
         },
         {
-          "path": "src/bootstrap/shutdown/create-shutdown-handler.test.js",
+          "path": "src/bootstrap/shutdown/tests/create-shutdown-handler.test.js",
           "name": "fails closed and marks the CLOSING balance audit incomplete when open-order capture fails",
           "kind": "failure"
         },
         {
-          "path": "src/bootstrap/shutdown/create-shutdown-handler.test.js",
+          "path": "src/bootstrap/shutdown/tests/create-shutdown-handler.test.js",
           "name": "refreshes the CLOSING open-order snapshot after a partial market-unsubscribe failure",
           "kind": "failure"
         },
@@ -1781,7 +1781,7 @@
           "kind": "failure"
         },
         {
-          "path": "src/bootstrap/shutdown/create-shutdown-handler.test.js",
+          "path": "src/bootstrap/shutdown/tests/create-shutdown-handler.test.js",
           "name": "bounds a pending CLOSING audit phase and retains shared services",
           "kind": "failure"
         },
@@ -1876,37 +1876,37 @@
           "kind": "failure"
         },
         {
-          "path": "src/bootstrap/shutdown/create-shutdown-handler.test.js",
+          "path": "src/bootstrap/shutdown/tests/create-shutdown-handler.test.js",
           "name": "retains shared services when four-market shutdown proof is blocked",
           "kind": "integration"
         },
         {
-          "path": "src/bootstrap/shutdown/create-shutdown-phase-runner.test.js",
+          "path": "src/bootstrap/shutdown/tests/create-phase-runner.test.js",
           "name": "records correlated start and completion for a shutdown phase",
           "kind": "normal"
         },
         {
-          "path": "src/bootstrap/shutdown/create-shutdown-phase-runner.test.js",
+          "path": "src/bootstrap/shutdown/tests/create-phase-runner.test.js",
           "name": "records the failure reason and preserves the original shutdown phase error",
           "kind": "failure"
         },
         {
-          "path": "src/bootstrap/shutdown/shutdown-phase-errors.test.js",
+          "path": "src/bootstrap/shutdown/tests/shutdown-errors.test.js",
           "name": "describes a timed-out phase with stable code and safe scalar context",
           "kind": "failure"
         },
         {
-          "path": "src/bootstrap/shutdown/shutdown-phase-errors.test.js",
+          "path": "src/bootstrap/shutdown/tests/shutdown-errors.test.js",
           "name": "describes an overlapping phase attempt as still pending",
           "kind": "failure"
         },
         {
-          "path": "src/bootstrap/shutdown/shutdown-diagnostics.test.js",
+          "path": "src/bootstrap/shutdown/tests/shutdown-error-summary.test.js",
           "name": "summarizes unresolved orders using safe canonical identity and quantity fields",
           "kind": "normal"
         },
         {
-          "path": "src/bootstrap/shutdown/shutdown-diagnostics.test.js",
+          "path": "src/bootstrap/shutdown/tests/shutdown-error-summary.test.js",
           "name": "summarizes nested shutdown errors with stable codes and bounded message depth",
           "kind": "failure"
         },
