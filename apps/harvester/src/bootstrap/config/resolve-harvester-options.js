@@ -369,9 +369,10 @@ function createResolvedHarvesterRuntime({
   const effectiveExecutionRoutes = executionRoutes === undefined || recoveryComponentEnabled
     ? executionRoutes
     : executionRoutes.filter((route) => route?.strategyId !== StrategyId.RECOVERY_SELLER)
-  const effectiveExecutionSymbols = executionRoutes === undefined
-    ? executionSymbols
-    : effectiveExecutionRoutes.map((route) => route.symbol)
+  let effectiveExecutionSymbols = executionSymbols
+  if (!recoveryComponentEnabled && executionRoutes !== undefined) {
+    effectiveExecutionSymbols = effectiveExecutionRoutes.map((route) => route.symbol)
+  }
   if (recoverySellerStrategyConfig?.enabled === true && effectiveExecutionRoutes === undefined) {
     throw new Error("Enabled RS markets require explicit strategy/market execution routes")
   }
