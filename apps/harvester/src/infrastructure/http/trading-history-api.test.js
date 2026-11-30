@@ -156,15 +156,26 @@ test("serves Ledger summaries, synchronization status, and an operator-triggered
     getSnapshot: async () => {
       calls.push("snapshot")
       return {
-        marketSummaries: [{ symbol: "DOGEUSDT", realizedProfitLoss: "5" }],
-        positions: [{ symbol: "DOGEUSDT", remainingQuantity: "1" }],
-        executions: [{ tradeId: "trade-1" }],
+        marketSummaries: [{
+          symbol: "DOGEUSDT",
+          realizedProfitLoss: "5",
+        }],
+        positions: [{
+          symbol: "DOGEUSDT",
+          remainingQuantity: "1",
+        }],
+        executions: [{
+          tradeId: "trade-1",
+        }],
         syncStatuses: [],
       }
     },
     startSynchronization: async () => {
       calls.push("sync")
-      return [{ status: "running", runId: "ledger-run-1" }]
+      return [{
+        status: "running",
+        runId: "ledger-run-1",
+      }]
     },
     getSynchronizationStatuses: async () => {
       calls.push("status")
