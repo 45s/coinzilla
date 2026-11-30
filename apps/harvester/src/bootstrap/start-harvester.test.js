@@ -866,6 +866,83 @@ test("proves shutdown safety independently for every enabled market in the compo
   }
 })
 
+test("fails closed and durably records blocked CLOSING open orders when account-wide reconciliation fails", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "harvester-multimarket-open-orders-failure-"))
+  const operationalStateStore = createFileOperationalStateStore({
+    directory,
+    runtimeSessionId: "multimarket-open-orders-failure",
+  })
+  const initialized = await operationalStateStore.initialize()
+  assert.equal(initialized.ok, true, "The durable process-state fixture must initialize.")
+  const calls = []
+  const publishedEvents = []
+  const infoRecords = []
+  const eventPublisher = createTwoMarketShutdownEventPublisher({
+    calls,
+    publishedEvents,
+  })
+  const broker = makeVolatilityReadyBroker(createBroker(calls), ["BTCUSDT", "ETHUSDT"])
+  const getOpenOrders = broker.getOpenOrders.bind(broker)
+  const failure = new Error("Account-wide CLOSING open-orders query failed")
+  let rejectAccountWideShutdownRead = false
+  broker.getOpenOrders = async (options = {}) => {
+    if (rejectAccountWideShutdownRead && options.symbol === undefined) {
+      return {
+        ok: false,
+        errors: [failure],
+      }
+    }
+    return getOpenOrders(options)
+  }
+
+  try {
+    const runtime = await startHarvesterForTest({
+      loadConfig: async () => createTwoMarketStartupConfig(),
+      env: binanceEnv,
+      operationalStateStore,
+      brokerAdapterFactory: () => broker,
+      eventPublisher,
+      logger: createTwoMarketShutdownLogger({
+        calls,
+        infoRecords,
+      }),
+    })
+    rejectAccountWideShutdownRead = true
+
+    await assert.rejects(
+      runtime.stop(),
+      (error) => error.shutdownDiagnostics?.auditReasons?.includes("CLOSING_OPEN_ORDERS_SNAPSHOT_FAILED") === true,
+      "An unavailable account-wide CLOSING order snapshot must prevent runtime shutdown from succeeding.",
+    )
+
+    const blockedClosingOrders = publishedEvents.find((event) =>
+      event.name === "account.open_orders_captured" &&
+      event.data.phase === "CLOSING" &&
+      event.data.readiness === "BLOCKED" &&
+      event.data.blockReasons.includes("CLOSING_OPEN_ORDERS_CAPTURE_FAILED"))
+    const incompleteClosingBalances = publishedEvents.find((event) =>
+      event.name === "account.snapshot_captured" &&
+      event.data.phase === "CLOSING" &&
+      event.data.auditStatus === "INCOMPLETE")
+    assert.ok(blockedClosingOrders, "A failed CLOSING order read must durably publish explicit BLOCKED evidence, not an empty READY snapshot.")
+    assert.ok(incompleteClosingBalances, "The paired CLOSING balance audit must be marked INCOMPLETE after order evidence fails.")
+
+    for (const symbol of ["BTCUSDT", "ETHUSDT"]) {
+      assert.equal(calls.includes(`unsubscribe:${symbol}`), false, "Market feeds must remain connected when CLOSING order evidence is unavailable.")
+    }
+    assert.equal(calls.includes("unsubscribe:user-data"), false, "User-data intake must remain connected when CLOSING order evidence is unavailable.")
+    assert.equal(calls.includes("disconnect"), false, "The broker must remain connected when CLOSING order evidence is unavailable.")
+    const processHistory = await operationalStateStore.readAll()
+    assert.equal(processHistory.ok, true, "The durable process-state history must remain readable.")
+    assert.equal(processHistory.data.records.some((record) => record.factType === "PROCESS_STOPPED"), false, "Failed CLOSING order reconciliation must never append PROCESS_STOPPED.")
+  } finally {
+    await rm(directory, {
+      recursive: true,
+      force: true,
+    })
+  }
+})
+
 test("fails closed before teardown when composed Journal durability cannot be proven", async () => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "harvester-multimarket-journal-failure-"))
   const operationalStateStore = createFileOperationalStateStore({
