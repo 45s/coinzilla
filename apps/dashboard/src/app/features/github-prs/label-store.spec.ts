@@ -20,15 +20,15 @@ const emptyStore = { schemaVersion: 1 as const, labels: [], assignments: {} };
 
 describe('GitHub PR local label store', () => {
   it('Scenario 09/13 — creates trimmed, case-insensitively unique labels', () => {
-    const first = createLabel(emptyStore, ' Codex ', 'blue', () => 'label-1');
+    const first = createLabel(emptyStore, ' Codex ', () => 'label-1');
     expect(first.labels).toEqual([{ id: 'label-1', name: 'Codex', color: 'blue' }]);
-    expect(() => createLabel(first, 'codex', 'red', () => 'label-2')).toThrow(/already exists/i);
-    expect(() => createLabel(first, '   ', 'red', () => 'label-2')).toThrow(/empty/i);
+    expect(() => createLabel(first, 'codex', () => 'label-2')).toThrow(/already exists/i);
+    expect(() => createLabel(first, '   ', () => 'label-2')).toThrow(/empty/i);
   });
 
   it('Scenario 10/11 — assigns multiple labels to one PR and reuses labels across PRs', () => {
-    const withFirst = createLabel(emptyStore, 'Testing', 'green', () => 'label-1');
-    const withTwo = createLabel(withFirst, 'Codex', 'blue', () => 'label-2');
+    const withFirst = createLabel(emptyStore, 'Testing', () => 'label-1');
+    const withTwo = createLabel(withFirst, 'Codex', () => 'label-2');
     const onePr = assignLabel(assignLabel(withTwo, '45s/coinzilla#1824', 'label-1'), '45s/coinzilla#1824', 'label-2');
     const twoPrs = assignLabel(onePr, '45s/coinzilla#1825', 'label-1');
 
@@ -41,7 +41,7 @@ describe('GitHub PR local label store', () => {
 
   it('Scenario 12/14 — preserves assignments on rename/recolor and removes all on deletion', () => {
     const assigned = assignLabel(
-      createLabel(emptyStore, 'Codex', 'blue', () => 'label-1'),
+      createLabel(emptyStore, 'Codex', () => 'label-1'),
       '45s/coinzilla#1824',
       'label-1',
     );
@@ -55,7 +55,7 @@ describe('GitHub PR local label store', () => {
 
   it('Scenario 15/16/22 — persists assignments and preserves them when a PR is absent', () => {
     const assigned = assignLabel(
-      createLabel(emptyStore, 'Testing', 'green', () => 'label-1'),
+      createLabel(emptyStore, 'Testing', () => 'label-1'),
       '45s/coinzilla#1824',
       'label-1',
     );
@@ -80,7 +80,7 @@ describe('GitHub PR local label store', () => {
     expect(saveLabelStore({ setItem: () => { throw new Error('quota'); } }, assigned)).toBe(false);
   });
   it('projects assigned labels and unavailable-commit counts without component filtering', () => {
-    const label = createLabel(emptyStore, 'Review', 'blue', () => 'label-1');
+    const label = createLabel(emptyStore, 'Review', () => 'label-1');
     const assigned = assignLabel(label, labelAssignmentKey(2024), 'label-1');
 
     expect(labelsForPullRequest(assigned, 2024)).toEqual(assigned.labels);
@@ -106,8 +106,8 @@ describe('GitHub PR local label store', () => {
   });
 
   it('moves labels to the dropped position while preserving assignments and the source store', () => {
-    const first = createLabel(emptyStore, 'sps', 'yellow', () => 'label-1');
-    const second = createLabel(first, 'duck', 'blue', () => 'label-2');
+    const first = createLabel(emptyStore, 'sps', () => 'label-1');
+    const second = createLabel(first, 'duck', () => 'label-2');
     const assigned = assignLabel(second, '45s/coinzilla#1824', 'label-1');
     const reordered = reorderLabel(assigned, 'label-1', 'label-2');
 
