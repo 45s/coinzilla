@@ -255,22 +255,43 @@ function createStopHandler({ options, state, now, runtimeSessionId, strategyShut
     if (shutdownPromise) {
       return shutdownPromise
     }
-    const beginShutdownAt = now()
-    const logBeginStep = (status, error) => logShutdownStep({
+    const shutdownRequestedAt = now()
+    const logStep = (step, status, startedAt, error) => logShutdownStep({
       logger: options.logger,
       now,
-      shutdownRequestedAt: beginShutdownAt,
+      shutdownRequestedAt,
       shutdownCorrelationId: runtimeSessionId ?? null,
-      step: "BEGIN_SHUTDOWN",
+      step,
       status,
-      startedAt: beginShutdownAt,
+      startedAt,
       error,
     })
-    logBeginStep("STARTED")
+    const beginStartedAt = now()
+    logStep("BEGIN_SHUTDOWN", "STARTED", beginStartedAt)
     try {
       strategyShutdownCoordinator.beginShutdown()
-      logBeginStep("COMPLETED")
-      const { context, phaseRunner, shutdownRequestedAt } = createShutdownRequestContext({
+      logStep("BEGIN_SHUTDOWN", "COMPLETED", beginStartedAt)
+    } catch (error) {
+      logStep("BEGIN_SHUTDOWN", "FAILED", beginStartedAt, error)
+      shutdownPromise = Promise.reject(error).catch((failure) => {
+        shutdownPromise = undefined
+        return reportShutdownSetupFailure({
+          error: failure,
+          state,
+          options,
+          now,
+          runtimeSessionId,
+          strategyShutdownCoordinator,
+          pendingPhaseOperations,
+        })
+      })
+      return shutdownPromise
+    }
+
+    const contextStartedAt = now()
+    logStep("CREATE_SHUTDOWN_CONTEXT", "STARTED", contextStartedAt)
+    try {
+      const { context, phaseRunner, shutdownRequestedAt: contextShutdownRequestedAt } = createShutdownRequestContext({
         options,
         state,
         now,
@@ -279,6 +300,7 @@ function createStopHandler({ options, state, now, runtimeSessionId, strategyShut
         stopOptions,
         pendingPhaseOperations,
       })
+      logStep("CREATE_SHUTDOWN_CONTEXT", "COMPLETED", contextStartedAt)
       shutdownPromise = runShutdownLifecycle(context).catch((error) => {
         shutdownPromise = undefined
         return reportShutdownFailure({
@@ -287,12 +309,12 @@ function createStopHandler({ options, state, now, runtimeSessionId, strategyShut
           state,
           options,
           phaseRunner,
-          shutdownRequestedAt,
+          shutdownRequestedAt: contextShutdownRequestedAt,
           now,
         })
       })
     } catch (error) {
-      logBeginStep("FAILED", error)
+      logStep("CREATE_SHUTDOWN_CONTEXT", "FAILED", contextStartedAt, error)
       shutdownPromise = Promise.reject(error).catch((failure) => {
         shutdownPromise = undefined
         return reportShutdownSetupFailure({
