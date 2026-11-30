@@ -26,7 +26,7 @@ function applyFill({ state, side, tradeId, price, quantity, quoteQuantity, commi
       quoteQuantity: new Money({ amount: quoteQuantity, asset: usdt }),
       commissions: [new Commission({ amount: new Money({ amount: commissionAmount, asset: commissionAsset }) })],
       commissionStatus: "COMPLETE",
-      executedAt: Number(tradeId),
+      executedAt: side === "BUY" ? (tradeId.endsWith("1") ? 1 : 2) : 3,
     }),
   })
   assert.equal(result.ok, true, `ADA ${side} fill ${tradeId} must be applied by the real accounting use case.`)
@@ -61,7 +61,6 @@ function createAdaBuyAccounting() {
 }
 
 function applyAdaSell({ state, price, quoteQuantity, commissionAmount, tradeId }) {
-  const position = state.portfolio.getPosition({ marketId: market.id })
   return applyFill({
     state,
     side: "SELL",
