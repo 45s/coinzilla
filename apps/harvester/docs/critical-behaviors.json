@@ -2002,12 +2002,12 @@
         },
         {
           "path": "src/bootstrap/shutdown/diagnostics/shutdown-phase-logger.test.js",
-          "name": "routes phase transitions to the severity required by their outcome",
+          "name": "routes phase transitions with timing and pending identity at the required severity",
           "kind": "normal"
         },
         {
           "path": "src/bootstrap/shutdown/diagnostics/shutdown-phase-logger.test.js",
-          "name": "logs lifecycle failures at ERROR with original cause and safe context",
+          "name": "logs lifecycle failures at ERROR with original cause",
           "kind": "failure"
         },
         {
