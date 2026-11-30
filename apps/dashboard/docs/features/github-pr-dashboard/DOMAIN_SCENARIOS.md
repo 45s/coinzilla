@@ -584,3 +584,45 @@ The GitHub PR component is entered again.
 - No auto-refresh button, status indicator, or background polling is added.
 - Browser-local label definitions, assignments, colors and order remain intact.
 - No GitHub write request is made.
+
+
+## Scenario 30 — Create a label with the default color
+
+**Purpose:** Keep label creation fast and move color choice to later label maintenance.
+
+### Given
+
+The Labels panel is available and the user has not entered a new label name.
+
+### When
+
+The user enters a valid name and activates Add or presses Enter.
+
+### Then
+
+- The name input and Add button are aligned on one row; the input uses the remaining width.
+- Add is disabled while the name is empty or whitespace-only.
+- No color picker is shown in the creation row.
+- The label is created with the default blue color.
+- The input is cleared only after local persistence succeeds; a failed save preserves the entered name and does not add an unsaved label to the visible store.
+- The user can later change the color using the existing per-label color controls.
+- The browser-local storage schema and GitHub read-only boundary remain unchanged.
+
+## Scenario 31 — Selected label border and text match configured color
+
+**Purpose:** Make assignment state unmistakable without conflating selection and color configuration.
+
+### Given
+
+A label has a configured color and is visible in a PR row.
+
+### When
+
+The user assigns the label to that PR.
+
+### Then
+
+- The selected chip has a visible border in the configured label color.
+- The selected chip text uses that exact same configured color.
+- An unassigned chip remains neutral grey/muted.
+- Recoloring the label changes the selected chip's text and border color without changing its assignment.
