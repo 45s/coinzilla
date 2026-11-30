@@ -1,3 +1,5 @@
+import { proveStrategySafety } from "./prove-strategy-safety.js"
+
 async function publishClosingAudit(context) {
   if (!context.tradingEnabled) {
     return
