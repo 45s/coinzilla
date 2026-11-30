@@ -677,12 +677,10 @@ async function submitNextCycleBuy({
   }
 }
 
-async function runRealPolicyRecoverySellScenario() {
-  const fixture = await createIntegrationFixture()
+async function completeInitialAndBelowTargetBuys({ fixture }) {
   const initialBuy = await dispatchInitialBuy(fixture)
   assert.equal(initialBuy.ok, true, initialBuy.errors?.[0]?.message)
   assert.equal(initialBuy.data.submitted, true)
-
   const buyOrder = fixture.offlineBroker.getAcknowledgedOrder()
   assert.equal(buyOrder.side, "BUY")
   const ownership = fixture.accounting.getOrderRegistry().getOwnership({
@@ -699,46 +697,40 @@ async function runRealPolicyRecoverySellScenario() {
     executedQuantity: "5",
     completedAt: 4,
   })
-  const buyOrderUpdate = fixture.sharedState.orderRegistry.applyUpdate({
+  const update = fixture.sharedState.orderRegistry.applyUpdate({
     order: terminalBuy,
   })
-  assert.equal(buyOrderUpdate.ok, true, buyOrderUpdate.errors?.[0]?.message)
-  fixture.sharedState.orderRegistry = buyOrderUpdate.data.registry
+  assert.equal(update.ok, true, update.errors?.[0]?.message)
+  fixture.sharedState.orderRegistry = update.data.registry
   assert.equal(fixture.accounting.getActiveOrders().length, 0)
 
-  const nextStandingBuy = await dispatchAtPrice({
+  const nextBuy = await dispatchAtPrice({
     fixture,
     price: "1.9",
   })
-  assert.equal(nextStandingBuy.ok, true, nextStandingBuy.errors?.[0]?.message)
-  assert.equal(nextStandingBuy.data.submitted, true,
+  assert.equal(nextBuy.ok, true, nextBuy.errors?.[0]?.message)
+  assert.equal(nextBuy.data.submitted, true,
     "Below the planned SELL profitability threshold, the real BUY policy must submit the next standing BUY tranche.")
-  const standingBuyOrder = fixture.offlineBroker.getAcknowledgedOrder()
-  assert.equal(standingBuyOrder.side, "BUY")
-  const standingBuyOwnership = fixture.accounting.getOrderRegistry().getOwnership({
-    clientOrderId: standingBuyOrder.clientOrderId,
+  const nextOrder = fixture.offlineBroker.getAcknowledgedOrder()
+  assert.equal(nextOrder.side, "BUY")
+  const nextOwnership = fixture.accounting.getOrderRegistry().getOwnership({
+    clientOrderId: nextOrder.clientOrderId,
   })
-  assert.equal(standingBuyOwnership.cycleId, ownership.cycleId)
+  assert.equal(nextOwnership.cycleId, ownership.cycleId)
   await applyStandingBuyFill({
     fixture,
-    order: standingBuyOrder,
+    order: nextOrder,
     tradeId: "offline-trade-2",
     completedAt: 5,
   })
-
-  const sellOrder = await submitAndAssertRecoverySell({
-    fixture,
+  return {
     ownership,
-  })
-  const sellAccounting = await reconcileRecoverySellFill({
-    fixture,
-    order: sellOrder,
-    cycleId: ownership.cycleId,
-  })
-  const nextBuy = await submitNextCycleBuy({
-    fixture,
-    previousCycleId: ownership.cycleId,
-  })
+    initialBuySubmitted: initialBuy.data.submitted,
+    nextStandingBuySubmitted: nextBuy.data.submitted,
+  }
+}
+
+function assertThreeOrderSubmissionsWereDurable({ fixture }) {
   assert.deepEqual(fixture.store.records
     .filter(({ factType }) => ["ORDER_SUBMISSION_INTENT", "ORDER_SUBMISSION_OUTCOME"].includes(factType))
     .map(({ factType }) => factType), [
@@ -749,10 +741,29 @@ async function runRealPolicyRecoverySellScenario() {
     "ORDER_SUBMISSION_INTENT",
     "ORDER_SUBMISSION_OUTCOME",
   ])
+}
+
+async function runRealPolicyRecoverySellScenario() {
+  const fixture = await createIntegrationFixture()
+  const buyProgress = await completeInitialAndBelowTargetBuys({ fixture })
+  const sellOrder = await submitAndAssertRecoverySell({
+    fixture,
+    ownership: buyProgress.ownership,
+  })
+  const sellAccounting = await reconcileRecoverySellFill({
+    fixture,
+    order: sellOrder,
+    cycleId: buyProgress.ownership.cycleId,
+  })
+  const nextBuy = await submitNextCycleBuy({
+    fixture,
+    previousCycleId: buyProgress.ownership.cycleId,
+  })
+  assertThreeOrderSubmissionsWereDurable({ fixture })
   return {
-    initialBuySubmitted: initialBuy.data.submitted,
+    initialBuySubmitted: buyProgress.initialBuySubmitted,
     buyFillApplied: true,
-    nextStandingBuySubmitted: nextStandingBuy.data.submitted,
+    nextStandingBuySubmitted: buyProgress.nextStandingBuySubmitted,
     mixedSellSubmitted: sellOrder.side === "SELL",
     sellReservationCreated: true,
     terminalSellFillReconciled: sellAccounting.applied,
