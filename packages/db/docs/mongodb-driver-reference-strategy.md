@@ -41,7 +41,7 @@ The exact dependency versions below are resolved by the driver's [pinned `packag
 
 The lockfile also contains `@types/whatwg-url` for type tooling; it is not a runtime dependency. Optional peer integrations are not part of this locked runtime closure. All packages in the table remain excluded from Coinzilla's runtime dependency graph.
 
-The official driver also contains substantial functionality that this provider intentionally does not promise: public MongoClient/Db/Collection/Cursor APIs, connection pooling, server discovery and monitoring, broad authentication integrations, compression, change streams, GridFS, client-side encryption, retryable writes and compatibility paths for features outside our declared support matrix.
+The official driver also contains substantial functionality that this provider intentionally does not promise: public MongoClient/Db/Collection/Cursor APIs, connection pooling, server discovery and monitoring, broad authentication integrations, compression, change streams, GridFS, client-side encryption, multi-document retryable writes and compatibility paths for features outside our declared support matrix.
 
 ## Reference-source map
 
