@@ -125,7 +125,7 @@ function createQueries(overrides = {}) {
   }
 }
 
-async function startApi({ t, queries, exchangeAccounts = [] } = {}) {
+async function startApi({ t, queries, exchangeAccounts = [], ledger } = {}) {
   const module = await loadApi()
   assert.ok(module, "Harvester must provide a versioned trading-history HTTP adapter.")
   const api = await module.startTradingHistoryApiServer({
@@ -133,6 +133,7 @@ async function startApi({ t, queries, exchangeAccounts = [] } = {}) {
     environment: "testnet",
     port: 0,
     exchangeAccounts,
+    ledger,
     logger: {
       error() {},
     },
@@ -146,6 +147,68 @@ async function startApi({ t, queries, exchangeAccounts = [] } = {}) {
     baseUrl: `http://127.0.0.1:${api.address.port}`,
   }
 }
+
+
+test("serves Ledger summaries, synchronization status, and an operator-triggered sync command", async (t) => {
+  const calls = []
+  const ledger = {
+    available: true,
+    getSnapshot: async () => {
+      calls.push("snapshot")
+      return {
+        marketSummaries: [{ symbol: "DOGEUSDT", realizedProfitLoss: "5" }],
+        positions: [{ symbol: "DOGEUSDT", remainingQuantity: "1" }],
+        executions: [{ tradeId: "trade-1" }],
+        syncStatuses: [],
+      }
+    },
+    startSynchronization: async () => {
+      calls.push("sync")
+      return [{ status: "running", runId: "ledger-run-1" }]
+    },
+    getSynchronizationStatuses: async () => {
+      calls.push("status")
+      return [{ status: "running", runId: "ledger-run-1" }]
+    },
+  }
+  const { queries } = createQueries()
+  const { baseUrl } = await startApi({
+    t,
+    queries,
+    ledger,
+  })
+
+  const snapshot = await fetch(`${baseUrl}/api/v1/trading/ledger`)
+  assert.equal(snapshot.status, 200, "The Ledger page must read authoritative Harvester projections.")
+  assert.equal((await snapshot.json()).data.marketSummaries[0].realizedProfitLoss, "5")
+
+  const started = await fetch(`${baseUrl}/api/v1/trading/ledger/sync`, {
+    method: "POST",
+  })
+  assert.equal(started.status, 202, "An operator-triggered Ledger sync must be accepted asynchronously.")
+  assert.equal((await started.json()).data[0].status, "running")
+
+  const status = await fetch(`${baseUrl}/api/v1/trading/ledger/sync-status`)
+  assert.equal(status.status, 200, "The Dashboard must be able to poll the latest synchronization status.")
+  assert.equal((await status.json()).data[0].runId, "ledger-run-1")
+  assert.deepEqual(calls, ["snapshot", "sync", "status"], "Each Ledger route must delegate to its application service.")
+})
+
+test("returns an explicit unavailable response when MongoDB Ledger persistence is disconnected", async (t) => {
+  const { queries } = createQueries()
+  const { baseUrl } = await startApi({
+    t,
+    queries,
+    ledger: {
+      available: false,
+      code: "LEDGER_MONGODB_UNAVAILABLE",
+    },
+  })
+
+  const response = await fetch(`${baseUrl}/api/v1/trading/ledger`)
+  assert.equal(response.status, 503, "Unavailable Ledger data must not be represented as an empty successful response.")
+  assert.equal((await response.json()).error.code, "LEDGER_MONGODB_UNAVAILABLE")
+})
 
 test("serves local metadata without bearer authentication", async (t) => {
   const { queries } = createQueries()
