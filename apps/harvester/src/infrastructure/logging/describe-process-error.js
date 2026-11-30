@@ -2,6 +2,7 @@ const SENSITIVE_ASSIGNMENT_PATTERN = /((?:token|api[_-]?key|secret|signature|aut
 const BEARER_ASSIGNMENT_PATTERN = /(authorization\s*[:=]\s*Bearer\s+)[^\s,;]+/gi
 const BOT_TOKEN_PATTERN = /\b(?:bot)?\d{5,}:[A-Za-z0-9_-]{20,}\b/g
 const URL_USERINFO_PATTERN = /(\bhttps?:\/\/)[^/@\s]+@/gi
+const MONGODB_URL_USERINFO_PATTERN = /(\bmongodb(?:\+srv)?:\/\/)[^/@\s]+@/gi
 
 function redactProcessErrorText(value) {
   return value
@@ -9,6 +10,7 @@ function redactProcessErrorText(value) {
     .replace(BEARER_ASSIGNMENT_PATTERN, "$1[REDACTED]")
     .replace(SENSITIVE_ASSIGNMENT_PATTERN, "$1[REDACTED]")
     .replace(URL_USERINFO_PATTERN, "$1[REDACTED]@")
+    .replace(MONGODB_URL_USERINFO_PATTERN, "$1[REDACTED]@")
 }
 
 /**
