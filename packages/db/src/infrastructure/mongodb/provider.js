@@ -721,47 +721,96 @@ function createTransport({ options, transportFactory }) {
   })
 }
 
+async function resolveProviderSeeds({ state }) {
+  if (!state.options.srv) {
+    return
+  }
+  const discovery = await resolveMongoSrvSeedList({
+    srvHost: state.options.srvHost,
+    srvServiceName: state.options.srvServiceName,
+    authSource: state.options.authSource,
+    userSpecifiedAuthSource: state.options.userSpecifiedAuthSource,
+    replicaSet: state.options.replicaSet,
+    userSpecifiedReplicaSet: state.options.userSpecifiedReplicaSet,
+    dnsResolver: state.options.dnsResolver,
+  })
+  const [firstSeed] = discovery.hosts
+  state.options = {
+    ...state.options,
+    host: firstSeed.host,
+    port: firstSeed.port,
+    seeds: discovery.hosts,
+    authSource: discovery.authSource,
+    replicaSet: discovery.replicaSet,
+  }
+}
+
 async function connectToPrimary({ state, transportFactory, handshake }) {
-  let transport
-  let current = {
+  const seeds = state.options.seeds ?? [{
     host: state.options.host,
     port: state.options.port,
+  }]
+  const failures = []
+  for (const seed of seeds) {
+    let current = seed
+    for (let redirect = 0; redirect <= MAX_PRIMARY_REDIRECTS; redirect += 1) {
+      let transport
+      try {
+        transport = createTransport({
+          options: { ...state.options, ...current },
+          transportFactory,
+        })
+        state.transport = transport
+        await transport.connect()
+        const result = await handshake({
+          transport,
+          databaseName: state.options.databaseName,
+          username: state.options.username,
+          password: state.options.password,
+          authSource: state.options.authSource,
+          authMechanism: state.options.authMechanism,
+          replicaSet: state.options.replicaSet,
+        })
+        if (result.primary && result.topology === "replicaSet") {
+          if (state.options.directConnection) {
+            throw new Error("MongoDB directConnection target is not the writable replica-set primary")
+          }
+          if (redirect === MAX_PRIMARY_REDIRECTS) {
+            throw new Error("MongoDB replica-set primary discovery exceeded the redirect limit")
+          }
+          const next = parsePrimaryAddress(result.primary)
+          if (next.host === current.host && next.port === current.port) {
+            throw new Error("MongoDB replica-set primary discovery returned the current non-primary seed")
+          }
+          await transport.close()
+          state.transport = null
+          current = next
+          continue
+        }
+        state.handshake = result
+        return
+      } catch (error) {
+        failures.push(error)
+        try {
+          await transport?.close()
+        } catch (closeError) {
+          failures.push(closeError)
+        }
+        if (state.transport === transport) {
+          state.transport = null
+        }
+        break
+      }
+    }
   }
-  for (let redirect = 0; redirect <= MAX_PRIMARY_REDIRECTS; redirect += 1) {
-    transport = createTransport({
-      options: {
-        ...state.options,
-        ...current,
-      },
-      transportFactory,
-    })
-    state.transport = transport
-    await transport.connect()
-    const result = await handshake({
-      transport,
-      databaseName: state.options.databaseName,
-      username: state.options.username,
-      password: state.options.password,
-      authSource: state.options.authSource,
-      authMechanism: state.options.authMechanism,
-      replicaSet: state.options.replicaSet,
-    })
-    if (result.primary && result.topology === "replicaSet" && state.options.directConnection) {
-      throw new Error("MongoDB directConnection target is not the writable replica-set primary")
-    }
-    if (!result.primary || result.topology !== "replicaSet") {
-      state.handshake = result
-      return
-    }
-    await transport.close()
-    state.transport = null
-    const next = parsePrimaryAddress(result.primary)
-    if (next.host === current.host && next.port === current.port) {
-      throw new Error("MongoDB replica-set primary discovery returned the current non-primary seed")
-    }
-    current = next
+  if (failures.length === 1) {
+    throw failures[0]
   }
-  throw new Error("MongoDB replica-set primary discovery exceeded the redirect limit")
+  throw new AggregateError(
+    failures,
+    "MongoDB provider could not connect using any discovered seed",
+    { cause: failures[0] },
+  )
 }
 
 async function connectProvider({ state, transportFactory, handshake }) {
