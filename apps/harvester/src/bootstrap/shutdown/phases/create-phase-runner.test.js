@@ -65,9 +65,18 @@ test("records the failure reason and preserves the original shutdown phase error
   })
   const phaseRunner = createPhaseRunner({
     logger: {
-      debug: (record) => records.push({ level: "debug", ...record }),
-      system: (record) => records.push({ level: "system", ...record }),
-      error: (record) => records.push({ level: "error", ...record }),
+      debug: (record) => records.push({
+        level: "debug",
+        ...record,
+      }),
+      system: (record) => records.push({
+        level: "system",
+        ...record,
+      }),
+      error: (record) => records.push({
+        level: "error",
+        ...record,
+      }),
     },
     now: () => 20,
     shutdownRequestedAt: 10,
@@ -98,9 +107,18 @@ test("uses a stable failure code when a bounded phase throws an uncoded native e
   const records = []
   const phaseRunner = createPhaseRunner({
     logger: {
-      debug: (record) => records.push({ level: "debug", ...record }),
-      system: (record) => records.push({ level: "system", ...record }),
-      error: (record) => records.push({ level: "error", ...record }),
+      debug: (record) => records.push({
+        level: "debug",
+        ...record,
+      }),
+      system: (record) => records.push({
+        level: "system",
+        ...record,
+      }),
+      error: (record) => records.push({
+        level: "error",
+        ...record,
+      }),
     },
     now: () => 20,
     shutdownRequestedAt: 10,
