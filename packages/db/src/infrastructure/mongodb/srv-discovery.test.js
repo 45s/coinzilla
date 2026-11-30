@@ -74,6 +74,7 @@ test("MongoDB SRV discovery rejects empty, unsafe and out-of-domain DNS targets"
         srvHost: "cluster0.example.com",
         dnsResolver: createDnsResolver({ srvRecords: [record] }),
       }),
+      (error) => error instanceof TypeError,
       "Every SRV target must be a valid hostname within the URI's parent domain and have a valid port",
     )
   }
@@ -100,6 +101,7 @@ test("MongoDB SRV discovery validates DNS TXT cardinality and allowed options", 
         srvHost: "cluster0.example.com",
         dnsResolver: createDnsResolver({ srvRecords, txtRecords }),
       }),
+      (error) => error instanceof TypeError,
       "Multiple TXT records, unsupported options and empty TXT values must be rejected",
     )
   }
