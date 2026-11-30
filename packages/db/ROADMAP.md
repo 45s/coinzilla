@@ -24,7 +24,7 @@
 
 The infrastructure adapter uses Node.js built-ins only and includes native BSON encoding/decoding, OP_MSG framing and correlation, TCP/TLS transport, hello/topology negotiation, SCRAM-SHA-1/SHA-256, provider-neutral CRUD/query mapping, cursor cleanup, and replica-set transaction sessions. Standalone MongoDB supports CRUD but rejects multi-document transactions. Sharded/mongos deployments are rejected during handshake. An isolated experimental recovery-token path remains in source for protocol research but is not reachable through the supported connection path.
 
-**Supported topology envelope:** single-seed `mongodb://` standalone and replica-set deployments. Replica-set multi-document transactions are verified. Sharded/mongos deployments, SRV, multi-seed discovery, pooling, topology monitoring/failover, retryable writes, compression, change streams, GridFS, client-side encryption and legacy wire opcodes are not supported guarantees. Supported wire-version overlap is 13–25. SCRAM usernames and SHA-256 passwords are restricted to printable ASCII because full SASLprep is not implemented. The public record contract is JSON-oriented, not arbitrary BSON. Client session pooling and explicit `endSessions` cleanup remain deferred.
+**Supported topology envelope after issue #2053:** single-seed `mongodb://` and initial `mongodb+srv://` seed-list discovery for standalone and replica-set deployments. SRV uses one DNS hostname, validates returned targets, applies optional TXT `authSource`/`replicaSet`, defaults TLS on, and falls back across discovered seeds during initial connection. It does not poll DNS, monitor topology or transparently fail over after connection. Replica-set multi-document transactions are verified. Sharded/mongos deployments, pooling, topology monitoring/failover, retryable writes, compression, change streams, GridFS, client-side encryption and legacy wire opcodes are not supported guarantees. Supported wire-version overlap is 13–25. SCRAM usernames and SHA-256 passwords are restricted to printable ASCII because full SASLprep is not implemented. The public record contract is JSON-oriented, not arbitrary BSON. Client session pooling and explicit `endSessions` cleanup remain deferred.
 
 **Final exact-PR-head verification on `32d8fb0a5a59f57368ded7e7de80249de8965188` (2026-11-26; merged by `5c1f44780c88199d24de44a186c436d7f81b4400`):**
 
@@ -41,11 +41,19 @@ The infrastructure adapter uses Node.js built-ins only and includes native BSON 
 - README, MongoDB support guide and this roadmap describe the same topology boundary. The isolated sharded recovery-token code is experimental and unreachable through the supported handshake.
 - The feature branch was synchronized with `develop` before merge. PR #1868 is **merged**; its merge commit is `5c1f44780c88199d24de44a186c436d7f81b4400`.
 
-**Explicitly unverified follow-ups:** live TLS certificate integration and remote server-process interruption. SRV/multi-seed discovery, connection pooling/topology monitoring, retryable writes, compression, arbitrary BSON APIs and sharded/mongos deployments remain intentionally outside the supported contract. Deterministic transport tests cover partial frames, coalesced frames, concurrent request correlation, pending-request rejection and interrupted writes. No test assertions or coverage thresholds were weakened.
+**Explicitly unverified follow-ups:** live TLS certificate integration and remote server-process interruption. SRV DNS behavior is covered by deterministic resolver tests; real Atlas DNS/TLS interoperability remains unverified. Connection pooling/topology monitoring, transparent failover, retryable writes, compression, arbitrary BSON APIs and sharded/mongos deployments remain intentionally outside the supported contract. Deterministic transport tests cover partial frames, coalesced frames, concurrent request correlation, pending-request rejection and interrupted writes. No test assertions or coverage thresholds were weakened.
 
 All seven required exact-head workflows passed: Unit Tests, Test Coverage, Repository Quality, MongoDB provider integration, Dependency Audit, External Documentation Links and Harvester Targeted Tests. The optional Binance TESTNET integration job was skipped because credentials were not configured.
 
 See [MongoDB support and limitations](./docs/mongodb.md) for the operational configuration, tested behavior and limitations.
+## Atlas SRV/TXT discovery extension — #2053
+
+**Implementation PR:** [#2054](https://github.com/45s/coinzilla/pull/2054), targeting `develop`.
+
+This extension adds initial Atlas SRV/TXT discovery to the existing dependency-free provider. It uses Node built-in DNS APIs and a selective algorithm-level adaptation of the pinned official Node.js driver resolver. No MongoDB driver, BSON, URI parser or other runtime dependency is added. The provider still uses one active transport; discovered seeds are tried only during initial connection, with no DNS polling or ongoing topology monitor.
+
+The PR's current validation state is tracked by its exact-head GitHub Actions runs. Do not mark this extension verified until DB tests/coverage, repository quality, MongoDB integration and Harvester diagnostics checks pass on the final PR head. Real Atlas DNS/TLS interoperability is a separate operational verification and is not inferred from fake DNS tests.
+
 ## Active maintenance
 
 - Keep schema ownership with consuming applications; this package supplies infrastructure, not application-specific schema or trading policy.
