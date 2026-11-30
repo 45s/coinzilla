@@ -239,7 +239,7 @@ function createUnavailableLedgerFacade({ ledgerPersistence } = {}) {
   })
 }
 
-function createLedgerFacade({ runtime, ledgerPersistence } = {}) {
+function createLedgerFacade({ runtime, ledgerPersistence, logger } = {}) {
   if (ledgerPersistence?.available !== true) {
     return createUnavailableLedgerFacade({ ledgerPersistence })
   }
@@ -248,9 +248,11 @@ function createLedgerFacade({ runtime, ledgerPersistence } = {}) {
     executionRepository: ledgerPersistence.executionRepository,
     orderRepository: ledgerPersistence.orderRepository,
     cursorRepository: ledgerPersistence.cursorRepository,
+    logger,
   })
   const queries = createLedgerQueries({
     executionRepository: ledgerPersistence.executionRepository,
+    logger,
   })
 
   async function getSnapshot() {
@@ -372,6 +374,7 @@ export async function startTradingHistoryApi({
   const ledger = createLedgerFacade({
     runtime,
     ledgerPersistence,
+    logger,
   })
   const runnerHost = createScenarioRunnerHost({
     eventBus,
