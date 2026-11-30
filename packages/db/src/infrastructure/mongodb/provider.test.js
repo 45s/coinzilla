@@ -3,6 +3,8 @@ import test from "node:test"
 
 import {
   createDatabase,
+  DatabaseConflictError,
+  DatabaseOperationOutcomeUnknownError,
   DatabaseProviderError,
   DatabaseTransactionOutcomeUnknownError,
   DatabaseTransactionUnsupportedError,
@@ -2260,6 +2262,216 @@ test("MongoDB transaction commit inherits configured URI write concern", async (
       j: true,
       wtimeout: 2500,
     })
+  } finally {
+    await provider.close()
+  }
+})
+
+
+test("MongoDB retryable writes preserve the first error when the retry reports NoWritesPerformed", async () => {
+  const { provider, calls } = createProviderHarness({
+    topology: "replicaSet",
+    sessionsSupported: true,
+    uri: "mongodb://localhost:27017/app?retryWrites=true",
+    commandHandler: async () => {
+      if (calls.length === 1) {
+        return {
+          ok: 0,
+          code: 91,
+          errmsg: "first attempt requires retry",
+          errorLabels: ["RetryableWriteError"],
+        }
+      }
+      return {
+        ok: 0,
+        code: 91,
+        errmsg: "retry attempt performed no write",
+        errorLabels: ["NoWritesPerformed"],
+      }
+    },
+  })
+  await provider.connect()
+
+  try {
+    await assert.rejects(
+      provider.execute({
+        operation: "create",
+        input: {
+          collection: "people",
+          record: { id: "no-writes-performed" },
+        },
+      }),
+      (error) => error instanceof DatabaseProviderError
+        && error.cause?.message === "first attempt requires retry",
+    )
+    assert.equal(calls.length, 2,
+      "NoWritesPerformed on the retry must not trigger a third attempt")
+  } finally {
+    await provider.close()
+  }
+})
+
+test("MongoDB retryable writes report an unknown outcome when the second network attempt fails", async () => {
+  const { provider, calls, transports } = createProviderHarness({
+    topology: "replicaSet",
+    sessionsSupported: true,
+    uri: "mongodb://localhost:27017/app?retryWrites=true",
+    commandHandler: async () => {
+      const error = new Error("MongoDB connection interrupted")
+      error.outcomeUnknown = true
+      throw error
+    },
+  })
+  await provider.connect()
+
+  try {
+    await assert.rejects(
+      provider.execute({
+        operation: "create",
+        input: {
+          collection: "people",
+          record: { id: "second-attempt-failure" },
+        },
+      }),
+      (error) => error instanceof DatabaseOperationOutcomeUnknownError,
+    )
+    assert.equal(calls.length, 2,
+      "A failed retry must not cause more than one retry attempt")
+  } finally {
+    await provider.close()
+    assert.equal(transports.every((transport) => transport.closed), true,
+      "Both the failed and replacement transports must be closed")
+  }
+})
+
+test("MongoDB retryable writes do not retry a definitely-unsent transport failure", async () => {
+  const { provider, calls, transports } = createProviderHarness({
+    topology: "replicaSet",
+    sessionsSupported: true,
+    uri: "mongodb://localhost:27017/app?retryWrites=true",
+    commandHandler: async () => {
+      const error = new Error("MongoDB request was rejected before dispatch")
+      error.outcomeUnknown = false
+      throw error
+    },
+  })
+  await provider.connect()
+
+  try {
+    await assert.rejects(
+      provider.execute({
+        operation: "create",
+        input: {
+          collection: "people",
+          record: { id: "not-dispatched" },
+        },
+      }),
+      (error) => error instanceof DatabaseProviderError,
+    )
+    assert.equal(calls.length, 1,
+      "A definitely-unsent command must not be replayed by the retry layer")
+    assert.equal(transports.length, 1)
+  } finally {
+    await provider.close()
+  }
+})
+
+test("MongoDB retryable writes do not retry duplicate-key conflicts", async () => {
+  const { provider, calls, transports } = createProviderHarness({
+    topology: "replicaSet",
+    sessionsSupported: true,
+    uri: "mongodb://localhost:27017/app?retryWrites=true",
+    commandHandler: async () => ({
+      ok: 1,
+      n: 0,
+      writeErrors: [{
+        code: 11000,
+        errmsg: "duplicate key",
+      }],
+      errorLabels: [],
+    }),
+  })
+  await provider.connect()
+
+  try {
+    await assert.rejects(
+      provider.execute({
+        operation: "create",
+        input: {
+          collection: "people",
+          record: { id: "duplicate" },
+        },
+      }),
+      (error) => error instanceof DatabaseConflictError,
+    )
+    assert.equal(calls.length, 1)
+    assert.equal(transports.length, 1)
+  } finally {
+    await provider.close()
+  }
+})
+
+test("MongoDB retryable writes use distinct session identities for concurrent writes", async () => {
+  const { provider, calls, transports } = createProviderHarness({
+    topology: "replicaSet",
+    sessionsSupported: true,
+    uri: "mongodb://localhost:27017/app?retryWrites=true",
+  })
+  await provider.connect()
+
+  try {
+    await Promise.all(["one", "two", "three"].map((id) => provider.execute({
+      operation: "create",
+      input: {
+        collection: "people",
+        record: { id },
+      },
+    })))
+
+    assert.equal(calls.length, 3)
+    assert.notDeepEqual(calls[0].lsid, calls[1].lsid)
+    assert.notDeepEqual(calls[1].lsid, calls[2].lsid)
+    assert.equal(
+      new Set(calls.map((command) => command.txnNumber.toString())).size,
+      3,
+      "Concurrent logical writes must receive distinct transaction numbers",
+    )
+  } finally {
+    await provider.close()
+    assert.equal(transports.every((transport) => transport.closed), true)
+  }
+})
+
+test("MongoDB write concern timeout remains an ambiguous write outcome without retry labels", async () => {
+  const { provider, calls, transports } = createProviderHarness({
+    topology: "replicaSet",
+    sessionsSupported: true,
+    uri: "mongodb://localhost:27017/app?retryWrites=true&w=majority&wtimeoutMS=10",
+    commandHandler: async () => ({
+      ok: 1,
+      n: 1,
+      writeConcernError: {
+        code: 64,
+        errmsg: "waiting for replication timed out",
+      },
+    }),
+  })
+  await provider.connect()
+
+  try {
+    await assert.rejects(
+      provider.execute({
+        operation: "create",
+        input: {
+          collection: "people",
+          record: { id: "write-concern-timeout" },
+        },
+      }),
+      (error) => error instanceof DatabaseOperationOutcomeUnknownError,
+    )
+    assert.equal(calls.length, 1,
+      "A write-concern timeout without RetryableWriteError must not be retried")
+    assert.equal(transports.length, 1)
   } finally {
     await provider.close()
   }
