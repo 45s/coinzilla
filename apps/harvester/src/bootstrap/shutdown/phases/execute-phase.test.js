@@ -17,12 +17,21 @@ function createPhaseDependencies({ pendingPhaseOperations = new Map(), logPhase 
 test("returns the original successful result and records ordered phase transitions", async () => {
   const records = []
   const result = await executePhaseOperation({
-    ...createPhaseDependencies({ logPhase: (record) => records.push(record) }),
+    ...createPhaseDependencies({
+      logPhase: (record) => records.push(record),
+    }),
     phase: "MARKET_WORK_DRAIN",
     operation: async () => ({ ok: true, drained: 3 }),
   })
 
-  assert.deepEqual(result, { ok: true, drained: 3 }, "A successful phase must preserve its operation result.")
+  assert.deepEqual(
+    result,
+    {
+      ok: true,
+      drained: 3,
+    },
+    "A successful phase must preserve its operation result.",
+  )
   assert.deepEqual(
     records.map(({ status }) => status),
     ["STARTED", "COMPLETED"],
@@ -38,7 +47,9 @@ test("preserves the original failure and emits its stable code", async () => {
 
   await assert.rejects(
     executePhaseOperation({
-      ...createPhaseDependencies({ logPhase: (record) => records.push(record) }),
+      ...createPhaseDependencies({
+        logPhase: (record) => records.push(record),
+      }),
       phase: "MARKET_WORK_DRAIN",
       operation: async () => {
         throw failure
