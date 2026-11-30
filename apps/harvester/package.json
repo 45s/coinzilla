@@ -35,6 +35,7 @@
       "src/domain/order-history/order-history-transition.test.js",
       "src/domain/ledger/calculate-market-ledger.test.js",
       "src/use-cases/ledger/synchronize-ledger.test.js",
+      "src/infrastructure/persistence/ledger-execution-repository.test.js",
       "src/infrastructure/persistence/order-history-repository.test.js",
       "src/infrastructure/persistence/order-history-observer.test.js",
       "src/infrastructure/persistence/order-history-persistence.test.js",
