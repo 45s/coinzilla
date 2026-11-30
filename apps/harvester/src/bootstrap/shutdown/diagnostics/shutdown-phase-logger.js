@@ -1,0 +1,55 @@
+function logSystem({ logger, ...data }) {
+  if (typeof logger?.system === "function") {
+    logger.system(data)
+    return
+  }
+  logger?.info?.(data)
+}
+function createPhaseLogger({ logger, now, shutdownRequestedAt, shutdownCorrelationId } = {}) {
+  return ({ phase, status, durationMs, failureReason } = {}) => {
+    logSystem({
+      logger,
+      message: `Harvester shutdown phase ${status.toLowerCase()}`,
+      shutdownPhase: phase,
+      phaseStatus: status,
+      shutdownCorrelationId,
+      elapsedMs: Math.max(0, now() - shutdownRequestedAt),
+      ...(durationMs === undefined ? {} : { durationMs }),
+      ...(failureReason ? { failureReason } : {}),
+    })
+  }
+}
+
+export function logShutdownStep({
+  logger,
+  now,
+  shutdownRequestedAt,
+  shutdownCorrelationId,
+  step,
+  status,
+  startedAt,
+  error,
+} = {}) {
+  const elapsedMs = Math.max(0, now() - shutdownRequestedAt)
+  const durationMs = startedAt === undefined
+    ? undefined
+    : Math.max(0, now() - startedAt)
+  const record = {
+    message: `Harvester shutdown step ${status.toLowerCase()}`,
+    operation: "harvester-shutdown-step",
+    shutdownStep: step,
+    stepStatus: status,
+    shutdownCorrelationId,
+    elapsedMs,
+    ...(durationMs === undefined ? {} : { durationMs }),
+    ...(error ? {
+      failureCode: error.code ?? error.name ?? "UNKNOWN",
+      failureName: error.name ?? "Error",
+    } : {}),
+  }
+  if (status === "COMPLETED") {
+    logSystem({ logger, ...record })
+    return
+  }
+  logger?.debug?.(record)
+}
