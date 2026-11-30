@@ -1984,6 +1984,11 @@
           "path": "src/bootstrap/shutdown/diagnostics/shutdown-phase-logger.test.js",
           "name": "uses a stable step failure code when the thrown error has no code",
           "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/diagnostics/shutdown-diagnostics.test.js",
+          "name": "builds bounded shutdown diagnostics with safe pending and order summaries",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
