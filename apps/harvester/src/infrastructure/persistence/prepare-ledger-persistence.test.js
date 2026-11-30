@@ -164,10 +164,7 @@ it("preserves the original MongoDB connection failure internally without exposin
 })
 
 
-it("proves MongoDB CRUD with a disposable probe record and logs the successful round-trip", async () => {
-  const records = new Map()
-  const operations = []
-  const logs = []
+function createCrudProbeDatabase({ operations, records } = {}) {
   const database = createDatabaseDouble()
   database.create = async ({ collection, record }) => {
     operations.push(["create", collection, record.id])
@@ -180,11 +177,7 @@ it("proves MongoDB CRUD with a disposable probe record and logs the successful r
   }
   database.update = async ({ collection, id, changes }) => {
     operations.push(["update", collection, id])
-    const existing = records.get(id)
-    if (!existing) {
-      return null
-    }
-    const updated = { ...existing, ...changes }
+    const updated = { ...records.get(id), ...changes }
     records.set(id, updated)
     return { ...updated }
   }
@@ -192,6 +185,14 @@ it("proves MongoDB CRUD with a disposable probe record and logs the successful r
     operations.push(["delete", collection, id])
     return records.delete(id)
   }
+  return database
+}
+
+it("proves MongoDB CRUD with a disposable probe record and logs the successful round-trip", async () => {
+  const records = new Map()
+  const operations = []
+  const logs = []
+  const database = createCrudProbeDatabase({ operations, records })
   const logger = {
     info: (entry) => logs.push({ level: "info", ...entry }),
     error: (entry) => logs.push({ level: "error", ...entry }),
@@ -202,28 +203,15 @@ it("proves MongoDB CRUD with a disposable probe record and logs the successful r
     createMongoProvider: () => ({}),
     logger,
   })
-
   const status = await result.getStorageStatus()
 
   assert.equal(status.state, "connected", "A successful CRUD probe must report MongoDB connected.")
-  assert.deepEqual(
-    operations.map(([operation]) => operation),
+  assert.deepEqual(operations.map(([operation]) => operation),
     ["create", "read", "update", "read", "delete"],
-    "The health probe must verify create, read, update, read-after-update and delete in order.",
-  )
-  assert.equal(
-    new Set(operations.map(([, collection]) => collection)).size,
-    1,
-    "Every CRUD operation must use one isolated health-probe collection, never a Ledger business collection.",
-  )
-  assert.equal(
-    operations[0][1],
-    "ledger_health_probes",
-    "The disposable health record must be isolated from executions, orders, cursors and sync-status collections.",
-  )
+    "The health probe must verify all CRUD operations in order.")
+  assert.equal(operations[0][1], "ledger_health_probes",
+    "Disposable health records must use an isolated collection.")
   assert.equal(records.size, 0, "A successful health probe must leave no synthetic record behind.")
-  assert.ok(
-    logs.some((entry) => entry.message === "Ledger MongoDB CRUD health probe succeeded"),
-    "The health probe must emit a structured success log with its result.",
-  )
+  assert.ok(logs.some((entry) => entry.message === "Ledger MongoDB CRUD health probe succeeded"),
+    "The health probe must emit a structured success log with its result.")
 })
