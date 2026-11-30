@@ -541,7 +541,6 @@ The page renders the PR tables, primary navigation and Labels panel.
 - Existing PR navigation/copy, local label persistence/assignment and panel-anchored Refresh behavior remain unchanged.
 - No GitHub write request is introduced.
 
-
 ## Scenario 28 — Distinguish selection, color and label order
 
 **Purpose:** Assignment, configured color and display order are independent local properties.
