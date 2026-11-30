@@ -46,8 +46,7 @@ This boundary applies repository-wide to every AI agent, coding assistant, human
 
 ## Dashboard Scenario Runner scenarios — mandatory
 
-Every Harvester behavior scenario must be discoverable and launchable through DSR using production domain/application functions. Scenario definitions, fixtures, financial oracles and assertions stay in the owning domain's `test/scenarios/` suite. Runner infrastructure only provides generic discovery, execution, isolation and reporting; it must not own scenario content or one-off business behavior. Standalone tests are supplemental and do not replace DSR execution. Follow the [repository DSR scenario contract](../../AGENTS.md#dashboard-scenario-runner-dsr-execution-contract) and [Domain Scenario Testing Methodology](../../docs/testing/DOMAIN_SCENARIO_TESTING.md#mandatory-dashboard-scenario-runner-dsr-execution-contract).
-
+Follow the single repository-wide [DSR scenario ownership and execution contract](../../AGENTS.md#dashboard-scenario-runner-dsr-execution-contract). Harvester-specific scenario locations and execution details belong in the canonical Harvester scenario playbooks.
 ## Recovery Seller scenario work — mandatory
 
 For any Recovery Seller domain-scenario task, read [recovery-seller-scenario-testing.md](./docs/domain/recovery-seller-scenario-testing.md) and the live [RS scenario matrix, issue #1780](https://github.com/45s/coinzilla/issues/1780) before editing. The playbook owns the RS-001…RS-010 family/subcase schema, A–K matrix crosswalk, file trees, domain/application boundaries, canonical fixture and fake-port contracts, independent financial oracles, test registration/commands, evidence requirements and phased delivery.
