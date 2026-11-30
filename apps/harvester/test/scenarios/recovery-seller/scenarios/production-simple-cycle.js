@@ -1,6 +1,6 @@
 import { defineRecoverySellerScenario } from "../registry/define-scenario.js"
 
-const testFile = "apps/harvester/src/bootstrap/recovery-seller-runtime.integration.test.js"
+const testFile = "apps/harvester/test/scenarios/recovery-seller/production-simple-cycle.scenario.test.js"
 const testTitle = "RS-005-016: the real production path completes BUY, mixed SELL reconciliation, and a distinct next BUY cycle offline"
 
 export const recoverySellerSimpleCycleScenario = defineRecoverySellerScenario({
