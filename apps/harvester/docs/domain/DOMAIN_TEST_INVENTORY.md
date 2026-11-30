@@ -42,14 +42,14 @@ Planned scenario behaviors include initial BUY fill → standing BUY and recover
 - Additional cases prove duplicate SELL no-op behavior, conflicting commission facts rejected without mutation, and an unvalued third-asset SELL commission rejected atomically.
 - The final composition applies canonical BUY/SELL fills through the real accounting use case and passes the resulting projections into the real recovery-completion policy. It verifies exact remaining inventory, full BUY basis, net proceeds after actual commission, realized profit, and retention of configured keep quantity plus validated exchange-constrained dust.
 - Current `develop` already contains `recovery-completion.dust.test.js`, including successful reason-specific dust cases and incomplete-SELL / below-minProfit gates. This PR adds the accounting-to-completion composition without duplicating that suite.
-- Synchronized SELL-accounting head `2c91dbb530f8993833b8980b3710e82ea9abc403` passed all six required workflows. PR #1844 merged into `develop` at `b69b32ce438a56de84bb51eaa16cce87be253c95`; its scenario tests are integrated. The broader Conservative matrix remains PARTIAL until each applicable behavior has reviewed assertion-level evidence.
+- Synchronized SELL-accounting head `2c91dbb530f8993833b8980b3710e82ea9abc403` passed all six required workflows. PR #1844's final head `b7b8780d274a968a0e90ba4688e7a23914bfeed2` is integrated in `develop` at merge commit `b69b32ce438a56de84bb51eaa16cce87be253c95`; the broader Conservative matrix remains PARTIAL until each applicable behavior has reviewed assertion-level evidence.
 
 ### 2026-11-25 — Phase 6 initial Conservative strategy scenario
 
 - `src/use-cases/conservative-initial-buy-scenario.test.js` composes the real initial BUY policy, canonical BUY Fill, production `updateTradingAccounting`, Portfolio/Position, RecoveryLedger and real Conservative evaluator.
 - Historical assertion under the prior Conservative contract: after a 100 DOGE BUY with base, quote and valued third-asset commissions, the real strategy emitted the recovery SELL (`99.8` DOGE at `0.101`) followed by the next standing BUY (`100` DOGE at `0.099`). This behavior is superseded by the 2026-11-27 #1895 contract migration below; do not use this historical assertion as current acceptance evidence.
 - Existing `strategy.test.js` asserted intents from separately applied projections; this scenario proves canonical Fill → production accounting → real policy → exact ordered intents.
-- Synchronized head `84c9d7e2c176c17c794bf0f741e33d7fd56d5459` passed all six required workflows. No production behavior or strategy rules changed; PR #1844 remains open and unmerged.
+- Synchronized head `84c9d7e2c176c17c794bf0f741e33d7fd56d5459` passed all six required workflows. This historical scenario is superseded by the 2026-11-27 #1895 contract migration below; PR #1844's final head is merged into `develop` at `b69b32ce438a56de84bb51eaa16cce87be253c95`.
 
 ### 2026-11-27 — Phase 7 no-new-BUY-until-cycle-complete contract migration (#1895)
 
