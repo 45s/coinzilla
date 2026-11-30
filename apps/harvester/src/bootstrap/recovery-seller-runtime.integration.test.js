@@ -247,6 +247,7 @@ function createDispatchFixture({ accounting, stopWorkflow }) {
     orderQuantity: "5",
     sellQuantity: "50",
     minProfit: 0.01,
+    thirdAssetFeeQuoteValue: "0",
     priceStepPercent: "0.05",
     makerPercent: 0,
     takerPercent: 0,
