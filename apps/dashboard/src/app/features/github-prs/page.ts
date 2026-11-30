@@ -40,7 +40,8 @@ import {
 export class GitHubPullRequestsComponent implements OnInit, OnDestroy {
   private readonly api = inject(GitHubPullRequestsApi);
   private readonly dashboardRefresher = createGitHubPullRequestsDashboardRefresher({ gateway: this.api });
-  private readonly browserActions = createBrowserActions(inject(DOCUMENT));
+  private readonly document = inject(DOCUMENT);
+  private readonly browserActions = createBrowserActions(this.document);
   private readonly storage = getBrowserStorage() ?? null;
   private readonly initialLabelState = loadLabelStore(this.storage);
 
@@ -64,6 +65,8 @@ export class GitHubPullRequestsComponent implements OnInit, OnDestroy {
   private draggedLabelId: string | null = null;
   readonly newLabelName = signal('');
   readonly labelError = signal<string | null>(null);
+  readonly copiedPrNumber = signal<number | null>(null);
+  private copyFeedbackTimeout: number | null = null;
   readonly hasSnapshot = computed(() => this.lastSuccessfulRefresh() !== null);
   readonly labelEditingEnabled = computed(() => this.labelStoreStatus() === 'ready');
   readonly unavailableCommitCount = computed(() =>
@@ -77,6 +80,9 @@ export class GitHubPullRequestsComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.relativeTimeTimer.stop();
+    if (this.copyFeedbackTimeout !== null) {
+      this.document.defaultView?.clearTimeout(this.copyFeedbackTimeout);
+    }
   }
 
   async refresh(): Promise<void> {
@@ -118,6 +124,25 @@ export class GitHubPullRequestsComponent implements OnInit, OnDestroy {
 
   async copyTitle(title: string): Promise<void> { await this.copyText(title); }
   async copyBranch(branch: string): Promise<void> { await this.copyText(branch); }
+
+  async copyPrLink(pullRequest: GitHubPullRequest): Promise<void> {
+    try {
+      await this.browserActions.copyText(pullRequest.htmlUrl);
+      this.copiedPrNumber.set(pullRequest.number);
+      const view = this.document.defaultView;
+      if (this.copyFeedbackTimeout !== null) {
+        view?.clearTimeout(this.copyFeedbackTimeout);
+      }
+      if (view) {
+        this.copyFeedbackTimeout = view.setTimeout(() => {
+          this.copiedPrNumber.set(null);
+          this.copyFeedbackTimeout = null;
+        }, 1_400);
+      }
+    } catch {
+      this.errorMessage.set('Clipboard access failed. Select and copy the text manually.');
+    }
+  }
 
   private async copyText(value: string): Promise<void> {
     try { await this.browserActions.copyText(value); }
