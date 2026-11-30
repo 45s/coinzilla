@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, computed, inject
 
 import { createBrowserActions } from '../../platform/browser-actions';
 import { getBrowserStorage } from '../../platform/browser-storage';
+import { createDebouncedTask } from '../../platform/debounced-task';
 import { createIntervalTimer, type IntervalTimer } from '../../platform/interval-timer';
 
 import { describeGitHubPullRequestError } from './application/describe-error';
@@ -66,7 +67,10 @@ export class GitHubPullRequestsComponent implements OnInit, OnDestroy {
   readonly newLabelName = signal('');
   readonly labelError = signal<string | null>(null);
   readonly copiedPrNumber = signal<number | null>(null);
-  private copyFeedbackTimeout: number | null = null;
+  private readonly copyFeedbackReset = createDebouncedTask({
+    delayMs: 1_400,
+    task: () => this.copiedPrNumber.set(null),
+  });
   readonly hasSnapshot = computed(() => this.lastSuccessfulRefresh() !== null);
   readonly labelEditingEnabled = computed(() => this.labelStoreStatus() === 'ready');
   readonly unavailableCommitCount = computed(() =>
@@ -80,9 +84,7 @@ export class GitHubPullRequestsComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.relativeTimeTimer.stop();
-    if (this.copyFeedbackTimeout !== null) {
-      this.document.defaultView?.clearTimeout(this.copyFeedbackTimeout);
-    }
+    this.copyFeedbackReset.cancel();
   }
 
   async refresh(): Promise<void> {
@@ -129,16 +131,7 @@ export class GitHubPullRequestsComponent implements OnInit, OnDestroy {
     try {
       await this.browserActions.copyText(pullRequest.htmlUrl);
       this.copiedPrNumber.set(pullRequest.number);
-      const view = this.document.defaultView;
-      if (this.copyFeedbackTimeout !== null) {
-        view?.clearTimeout(this.copyFeedbackTimeout);
-      }
-      if (view) {
-        this.copyFeedbackTimeout = view.setTimeout(() => {
-          this.copiedPrNumber.set(null);
-          this.copyFeedbackTimeout = null;
-        }, 1_400);
-      }
+      this.copyFeedbackReset.schedule();
     } catch {
       this.errorMessage.set('Clipboard access failed. Select and copy the text manually.');
     }
