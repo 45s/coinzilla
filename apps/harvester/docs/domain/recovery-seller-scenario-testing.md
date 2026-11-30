@@ -12,6 +12,20 @@ created: 2026-11-24
 
 **Scope:** scenario design, executable scenario architecture, fixtures, domain/application boundaries, financial oracles, coverage evidence, documentation synchronization, issue maintenance, and phased delivery.
 
+## Scenario definitions and scenario-runner infrastructure — mandatory for every AI agent
+
+**The scenario-runner is infrastructure only. Its sole responsibility is to discover/load and execute every individual scenario. It is not a home for scenarios.**
+
+- Never place a scenario, scenario definition, scenario case, scenario-specific fixture, expected result, business rule, financial oracle, or scenario assertion inside the scenario-runner implementation or its infrastructure directory.
+- Store each scenario with its owning domain's scenario/test suite, following that domain's canonical scenario playbook and directory structure. The owning domain owns the scenario content and meaning.
+- Keep the scenario-runner generic: it may provide discovery, loading, scheduling/selection, execution, isolation, reporting, and shared execution adapters needed to run scenarios. It must not become the owner or source of truth for any scenario.
+- The runner must be capable of executing every registered/discovered scenario; adding a scenario means adding it to the owning domain suite and making it discoverable by the runner—not moving or copying it into the runner.
+- Do not put domain scenarios in `src/infrastructure/scenario-runner/`, `src/bootstrap/`, or another infrastructure/composition folder. In particular, do not add scenario tests to bootstrap merely because the production runtime is composed there. Put the scenario in the domain scenario suite and exercise production components through that scenario.
+- Bootstrap tests remain appropriate only for testing bootstrap/composition behavior itself; they are not a substitute location for domain scenario cases.
+- Before changing runner code, establish that the change is genuinely generic execution infrastructure and verify it works across the scenario suite. Do not add one-off scenario-specific branches or hard-code individual scenario behavior into the runner.
+
+This boundary applies repository-wide to every AI agent, coding assistant, human contributor, and automation. The owning domain's scenario playbook may define where its scenarios live, but it may not move scenario content into runner infrastructure.
+
 **This document does not change RS trading behavior.** The draft [Recovery Seller Domain Specification](recovery-seller-domain-specification.md), its accepted decisions, and the owning issue remain the authority for business behavior. This playbook explains how to prove that behavior. It must never invent retry, replacement, automatic STOP clearing, liquidation, dust, restart, or recovery policy.
 
 ## 1. Read this first: authority and ownership
