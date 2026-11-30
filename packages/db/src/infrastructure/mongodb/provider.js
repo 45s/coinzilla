@@ -136,7 +136,10 @@ fallback: false }),
       secondary: parsed.retryWrites,
       fallback: true,
     }),
-    writeConcern: resolveWriteConcern({ options, parsed }),
+    writeConcern: resolveWriteConcern({
+      options,
+      parsed,
+    }),
     tlsOptions: resolveTlsOptions({ options,
 parsed }),
     connectTimeoutMS: firstDefined({ primary: options.connectTimeoutMS,
@@ -507,7 +510,10 @@ cause: error })
 }
 
 async function commitMongoTransaction({ transport, session, writeConcern }) {
-  const body = createCommitCommand({ session, writeConcern })
+  const body = createCommitCommand({
+    session,
+    writeConcern,
+  })
   let ambiguous = false
   let lastError
   for (let attempt = 0; attempt < MAX_COMMIT_ATTEMPTS; attempt += 1) {
@@ -561,7 +567,10 @@ function shouldRetryAbort({ error, attempt }) {
 }
 
 async function abortMongoTransaction({ transport, session, writeConcern }) {
-  const body = createAbortCommand({ session, writeConcern })
+  const body = createAbortCommand({
+    session,
+    writeConcern,
+  })
   for (let attempt = 0; attempt < MAX_ABORT_ATTEMPTS; attempt += 1) {
     try {
       if (session.recoveryToken !== undefined) {
@@ -1048,6 +1057,33 @@ function isRetryableWriteTransportError({ error }) {
   return error?.outcomeUnknown === true
 }
 
+async function sendFirstRetryableWriteAttempt({ transport, command }) {
+  try {
+    const response = await transport.command(command)
+    if (!hasErrorLabelInResponse({
+      value: response,
+      label: "RetryableWriteError",
+    })) {
+      return {
+        response,
+        error: null,
+      }
+    }
+    return {
+      response: null,
+      error: createRetryableWriteServerError({ response }),
+    }
+  } catch (error) {
+    if (!isRetryableWriteTransportError({ error })) {
+      throw error
+    }
+    return {
+      response: null,
+      error,
+    }
+  }
+}
+
 async function executeRetryableWrite({
   state,
   commandInput,
@@ -1055,7 +1091,10 @@ async function executeRetryableWrite({
   handshake,
   randomBytes,
 }) {
-  const session = createSession({ state, randomBytes })
+  const session = createSession({
+    state,
+    randomBytes,
+  })
   const retryableCommand = {
     ...commandInput,
     body: {
@@ -1065,23 +1104,13 @@ async function executeRetryableWrite({
     },
   }
   const firstTransport = state.transport
-  let firstError
-  try {
-    const response = await firstTransport.command(retryableCommand)
-    if (!hasErrorLabelInResponse({
-      value: response,
-      label: "RetryableWriteError",
-    })) {
-      return response
-    }
-    firstError = createRetryableWriteServerError({ response })
-  } catch (error) {
-    if (!isRetryableWriteTransportError({ error })) {
-      throw error
-    }
-    firstError = error
+  const firstAttempt = await sendFirstRetryableWriteAttempt({
+    transport: firstTransport,
+    command: retryableCommand,
+  })
+  if (!firstAttempt.error) {
+    return firstAttempt.response
   }
-
   try {
     await reconnectProvider({
       state,
@@ -1090,30 +1119,19 @@ async function executeRetryableWrite({
       handshake,
     })
   } catch {
-    throw firstError
+    throw firstAttempt.error
   }
   if (!state.handshake?.sessionsSupported || state.handshake.topology === "standalone") {
-    throw firstError
+    throw firstAttempt.error
   }
-
-  try {
-    const response = await state.transport.command(retryableCommand)
-    if (hasErrorLabelInResponse({
-      value: response,
-      label: "NoWritesPerformed",
-    })) {
-      throw firstError
-    }
-    return response
-  } catch (error) {
-    if (hasErrorLabelInResponse({
-      value: error,
-      label: "NoWritesPerformed",
-    })) {
-      throw firstError
-    }
-    throw error
+  const response = await state.transport.command(retryableCommand)
+  if (hasErrorLabelInResponse({
+    value: response,
+    label: "NoWritesPerformed",
+  })) {
+    throw firstAttempt.error
   }
+  return response
 }
 
 async function executeMongoProviderCommand({
