@@ -140,6 +140,11 @@ function normalizeDefinition({ record }) {
   definition.when ??= definition.inputEvents
   definition.then ??= definition.expectedState
   definition.mustNot ??= definition.invariants
+  definition.covers = {
+    ...definition.covers,
+    requirements: definition.relatedRequirements ?? definition.covers?.requirements ?? [],
+    criticalBehaviors: definition.relatedCriticalBehaviors ?? definition.covers?.criticalBehaviors ?? [],
+  }
   definition.status = definition.coverageStatus ?? definition.status
   return definition
 }
@@ -159,6 +164,40 @@ function validateIdentity({ definition }) {
   }
 }
 
+function validateCoverage({ definition }) {
+  if (!isPlainRecord(definition.covers) || Object.keys(definition.covers).length === 0) {
+    throw new TypeError("Scenario definition covers must be a non-empty coverage object")
+  }
+  for (const [key, values] of Object.entries(definition.covers)) {
+    assertStringArray({
+      value: values,
+      path: `covers.${key}`,
+      identifiers: true,
+    })
+  }
+}
+
+function validateReadinessMetadata({ definition }) {
+  if (definition.readinessReasons !== undefined) {
+    assertStringArray({
+      value: definition.readinessReasons,
+      path: "readinessReasons",
+      allowDuplicates: true,
+    })
+  }
+}
+
+function validateTestMetadata({ definition }) {
+  if (definition.test !== null && (!isPlainRecord(definition.test) ||
+      typeof definition.test.file !== "string" || !definition.test.file.trim() ||
+      typeof definition.test.title !== "string" || !definition.test.title.trim())) {
+    throw new TypeError("Scenario definition test must be null or contain non-empty file and title")
+  }
+  if (definition.evidence !== null && !isPlainRecord(definition.evidence)) {
+    throw new TypeError("Scenario definition evidence must be null or a plain object")
+  }
+}
+
 function validateMetadata({ definition }) {
   assertStringArray({
     value: definition.authority,
@@ -173,16 +212,6 @@ function validateMetadata({ definition }) {
     path: "configFields",
     identifiers: true,
   })
-  if (!isPlainRecord(definition.covers) || Object.keys(definition.covers).length === 0) {
-    throw new TypeError("Scenario definition covers must be a non-empty coverage object")
-  }
-  for (const [key, values] of Object.entries(definition.covers)) {
-    assertStringArray({
-      value: values,
-      path: `covers.${key}`,
-      identifiers: true,
-    })
-  }
   if (!STATUSES.has(definition.status)) {
     throw new TypeError("Scenario definition status is invalid")
   }
@@ -190,20 +219,24 @@ function validateMetadata({ definition }) {
     value: definition.implementation,
     path: "implementation",
   })
-  if (definition.readinessReasons !== undefined) {
-    assertStringArray({
-      value: definition.readinessReasons,
-      path: "readinessReasons",
-      allowDuplicates: true,
-    })
-  }
-  if (definition.test !== null && (!isPlainRecord(definition.test) ||
-      typeof definition.test.file !== "string" || !definition.test.file.trim() ||
-      typeof definition.test.title !== "string" || !definition.test.title.trim())) {
-    throw new TypeError("Scenario definition test must be null or contain non-empty file and title")
-  }
-  if (definition.evidence !== null && !isPlainRecord(definition.evidence)) {
-    throw new TypeError("Scenario definition evidence must be null or a plain object")
+  validateCoverage({ definition })
+  validateReadinessMetadata({ definition })
+  validateTestMetadata({ definition })
+}
+
+function validateOrderedSteps({ steps }) {
+  const stepIds = new Set()
+  for (const [index, step] of steps.entries()) {
+    const stepType = step?.type ?? step?.eventType
+    if (!isPlainRecord(step) || typeof stepType !== "string" || !stepType.trim()) {
+      throw new TypeError(`Scenario definition ordered step ${index} requires a non-empty type/eventType`)
+    }
+    if (step.id !== undefined) {
+      if (typeof step.id !== "string" || !IDENTIFIER_PATTERN.test(step.id) || stepIds.has(step.id)) {
+        throw new TypeError(`Scenario definition ordered step ${index} has an invalid or duplicate id`)
+      }
+      stepIds.add(step.id)
+    }
   }
 }
 
@@ -222,19 +255,9 @@ function validateBehavior({ definition }) {
     path: "mustNot",
     allowDuplicates: true,
   })
-  const stepIds = new Set()
-  for (const [index, step] of definition.when.entries()) {
-    const stepType = step?.type ?? step?.eventType
-    if (!isPlainRecord(step) || typeof stepType !== "string" || !stepType.trim()) {
-      throw new TypeError(`Scenario definition ordered step ${index} requires a non-empty type/eventType`)
-    }
-    if (step.id !== undefined) {
-      if (typeof step.id !== "string" || !IDENTIFIER_PATTERN.test(step.id) || stepIds.has(step.id)) {
-        throw new TypeError(`Scenario definition ordered step ${index} has an invalid or duplicate id`)
-      }
-      stepIds.add(step.id)
-    }
-  }
+  validateOrderedSteps({
+    steps: definition.when,
+  })
 }
 
 function validateSubcases({ definition }) {

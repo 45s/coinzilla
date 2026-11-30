@@ -4,16 +4,22 @@ import { recoverySellerScenarioRegistry } from "./registry/index.js"
 import { RECOVERY_SELLER_SCENARIO_EXECUTORS } from "./executors/registry.js"
 
 export function getRecoverySellerRunnerCatalog() {
-  return Object.freeze(recoverySellerScenarioRegistry.map((definition) => Object.freeze({
-    ...definition,
-    executionStatus: definition.executable === true ? "EXECUTABLE" : "BLOCKED",
-    executable: definition.executable === true,
-    readinessReasons: definition.readinessReasons ?? (
-      definition.executable === true
+  return Object.freeze(recoverySellerScenarioRegistry.map((definition) => {
+    const executable = definition.executable !== false &&
+      definition.status !== "BLOCKED" &&
+      Boolean(definition.execution?.executorId)
+    const readinessReasons = definition.readinessReasons ?? (
+      executable
         ? Object.freeze([])
         : Object.freeze(["No verified production-flow executor and isolation proof is registered for this scenario."])
-    ),
-  })))
+    )
+    return Object.freeze({
+      ...definition,
+      executionStatus: executable ? "EXECUTABLE" : "BLOCKED",
+      executable,
+      readinessReasons,
+    })
+  }))
 }
 
 export async function executeRecoverySellerRunnerScenario({
@@ -29,7 +35,7 @@ export async function executeRecoverySellerRunnerScenario({
   if (!definition) {
     throw new Error(`RS scenario "${scenarioId}" is not supported by the canonical scenario registry.`)
   }
-  if (definition.executable !== true || !definition.execution?.executorId) {
+  if (definition.executable === false || definition.status === "BLOCKED" || !definition.execution?.executorId) {
     const reason = definition.readinessReasons?.join("; ") || "The canonical definition is not marked executable."
     throw new Error(`RS scenario "${scenarioId}" is BLOCKED: ${reason}`)
   }
@@ -42,7 +48,9 @@ export async function executeRecoverySellerRunnerScenario({
       schema: definition.inputSchema,
       input: effectiveInput,
     })
-    if (!validation.valid) {\n      throw new TypeError(validation.errors.join("; "))\n    }
+    if (!validation.valid) {
+      throw new TypeError(validation.errors.join("; "))
+    }
   }
   const result = await executeScenario({
     definition,

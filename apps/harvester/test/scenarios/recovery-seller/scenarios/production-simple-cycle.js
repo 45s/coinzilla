@@ -36,7 +36,11 @@ export const recoverySellerSimpleCycleScenario = defineScenario({
       "RS_SELL_PLAN",
       "RS_TERMINAL_RECONCILIATION",
     ],
-    states: [\n      "ACCUMULATING",\n      "SELL_SUBMITTED",\n      "CLOSED",\n    ],
+    states: [
+      "ACCUMULATING",
+      "SELL_SUBMITTED",
+      "CLOSED",
+    ],
     transitions: [
       "RS_ACCUMULATING_TO_SELL_SUBMITTED",
       "RS_RECONCILED_FILLED_TO_CLOSED",
@@ -92,7 +96,10 @@ export const recoverySellerSimpleCycleScenario = defineScenario({
     id: "RS-005-016-A",
     description: "the real runtime BUY policy, SELL policy, durable submitter, mixed SELL accounting and next-cycle BUY compose into one offline simple cycle",
     status: "BLOCKED",
-    test: {\n    file: testFile,\n    title: testTitle,\n  },
+    test: {
+    file: testFile,
+    title: testTitle,
+  },
     evidence: null,
   }],
   implementation: [
