@@ -935,6 +935,12 @@ function shouldStartTradingHistoryApi({ runtime, appConfig, logger } = {}) {
   return typeof runtime?.stop === "function"
 }
 
+function describeLedgerPersistenceFailure({ ledgerPersistence } = {}) {
+  return ledgerPersistence.cause
+    ? describeProcessError(ledgerPersistence.cause)
+    : undefined
+}
+
 function logOptionalTradingHistoryApi({ logger, level, details } = {}) {
   try {
     logger?.[level]?.(details)
@@ -1030,9 +1036,7 @@ async function startOptionalTradingHistoryApi({ options, resources, runtime } = 
       details: {
         message: "Ledger persistence is unavailable; Dashboard Ledger routes will return HTTP 503.",
         code: ledgerPersistence.code,
-        failure: ledgerPersistence.cause
-          ? describeProcessError(ledgerPersistence.cause)
-          : undefined,
+        failure: describeLedgerPersistenceFailure({ ledgerPersistence }),
         environment: environment ?? "unknown",
       },
     })
