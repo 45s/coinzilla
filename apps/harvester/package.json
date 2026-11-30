@@ -199,6 +199,7 @@
       "src/bootstrap/shutdown/diagnostics/shutdown-errors.test.js",
       "src/bootstrap/shutdown/diagnostics/shutdown-error-summary.test.js",
       "src/bootstrap/shutdown/diagnostics/shutdown-phase-logger.test.js",
+      "src/bootstrap/shutdown/diagnostics/shutdown-diagnostics.test.js",
       "src/bootstrap/shutdown/shutdown-lifecycle-logging.test.js",
       "src/bootstrap/providers/start-provider-accounts.test.js",
       "src/bootstrap/harvester-candle-history-service.test.js",
