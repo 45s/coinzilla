@@ -2,8 +2,12 @@ import { resolveSrv, resolveTxt } from "node:dns/promises"
 import { isIP } from "node:net"
 import { domainToASCII } from "node:url"
 
-const TXT_OPTIONS = new Set(["authSource", "replicaSet"])
+const TXT_OPTIONS = new Set(["authSource", "replicaSet", "loadBalanced"])
 const DNS_TIMEOUT_CODE = "ETIMEOUT"
+
+function isValidDnsLabel(label) {
+  return label.length <= 63 && !label.startsWith("-") && !label.endsWith("-")
+}
 
 function normalizeDnsHost({ value, label }) {
   if (typeof value !== "string" || value.trim() === "") {
@@ -11,8 +15,9 @@ function normalizeDnsHost({ value, label }) {
   }
   const withoutTrailingDot = value.endsWith(".") ? value.slice(0, -1) : value
   const ascii = domainToASCII(withoutTrailingDot).toLowerCase()
-  if (ascii === "" || isIP(ascii) !== 0 || !/^[a-z0-9.-]+$/u.test(ascii)
-    || ascii.startsWith(".") || ascii.endsWith(".") || ascii.includes("..")) {
+  const labels = ascii.split(".")
+  if (ascii === "" || ascii.length > 253 || isIP(ascii) !== 0
+    || !/^[a-z0-9.-]+$/u.test(ascii) || labels.some((part) => !isValidDnsLabel(part))) {
     throw new TypeError(`MongoDB SRV ${label} is not a valid DNS hostname`)
   }
   return ascii
@@ -43,6 +48,24 @@ async function resolveDnsWithTimeoutRetry({ resolver, name }) {
   }
 }
 
+function validateTxtOptionValues({ options }) {
+  for (const key of options.keys()) {
+    if (!TXT_OPTIONS.has(key)) {
+      throw new TypeError(`MongoDB SRV TXT option ${key} is not supported`)
+    }
+    if (options.getAll(key).length !== 1 || options.get(key) === "") {
+      throw new TypeError(`MongoDB SRV TXT option ${key} must have one non-empty value`)
+    }
+  }
+  const loadBalanced = options.get("loadBalanced")
+  if (loadBalanced !== null && loadBalanced !== "true" && loadBalanced !== "false") {
+    throw new TypeError("MongoDB SRV TXT loadBalanced must be true or false")
+  }
+  if (loadBalanced === "true") {
+    throw new TypeError("MongoDB load-balanced topology is not supported")
+  }
+}
+
 function parseTxtOptions({ records }) {
   if (records.length > 1) {
     throw new TypeError("MongoDB SRV DNS returned multiple TXT records; only one is allowed")
@@ -54,14 +77,9 @@ function parseTxtOptions({ records }) {
     throw new TypeError("MongoDB SRV DNS returned an invalid TXT record")
   }
   const options = new URLSearchParams(records[0].join(""))
-  for (const key of options.keys()) {
-    if (!TXT_OPTIONS.has(key)) {
-      throw new TypeError(`MongoDB SRV TXT option ${key} is not supported`)
-    }
-    if (options.getAll(key).length !== 1 || options.get(key) === "") {
-      throw new TypeError(`MongoDB SRV TXT option ${key} must have one non-empty value`)
-    }
-  }
+  validateTxtOptionValues({
+    options,
+  })
   return options
 }
 
