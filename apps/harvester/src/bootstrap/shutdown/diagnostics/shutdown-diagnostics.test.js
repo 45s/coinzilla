@@ -3,7 +3,7 @@ import test from "node:test"
 
 import { createShutdownDiagnostics } from "./shutdown-diagnostics.js"
 
-test("builds bounded shutdown diagnostics with safe pending and order summaries", () => {
+function createDiagnosticsFixture() {
   const pendingOperations = [{
     phase: "JOURNAL_FLUSH",
     status: "PENDING",
@@ -41,12 +41,18 @@ test("builds bounded shutdown diagnostics with safe pending and order summaries"
       lastAcknowledgedRecoveryGeneration: 3,
     },
     unresolvedOrders: [{
-      market: { symbol: "BTCUSDT" },
+      market: {
+        symbol: "BTCUSDT",
+      },
       side: "SELL",
       brokerOrderId: "order-7",
       status: "UNKNOWN",
-      executedQuantity: { amount: "0" },
-      originalQuantity: { amount: "2" },
+      executedQuantity: {
+        amount: "0",
+      },
+      originalQuantity: {
+        amount: "2",
+      },
       rawBrokerPayload: {
         apiKey: "must-not-be-copied",
       },
@@ -62,27 +68,73 @@ test("builds bounded shutdown diagnostics with safe pending and order summaries"
       getPendingOperationsSnapshot: () => pendingOperations,
     },
   }
+  return {
+    context,
+    pendingOperations,
+  }
+}
 
+test("builds bounded shutdown diagnostics with safe pending and order summaries", () => {
+  const {
+    context,
+    pendingOperations,
+  } = createDiagnosticsFixture()
   const diagnostics = createShutdownDiagnostics({
     context,
     cleanupErrors: [new Error("cleanup failed")],
   })
 
-  assert.equal(diagnostics.shutdownCorrelationId, "shutdown-diagnostics-session", "Diagnostics must retain shutdown correlation.")
-  assert.deepEqual(diagnostics.auditReasons, ["JOURNAL_NOT_DURABLE"], "Diagnostics must preserve audit blockers.")
-  assert.deepEqual(diagnostics.recoverySellReconciliation, {
-    ok: true,
-    reconciledSymbols: ["BTCUSDT"],
-  }, "Diagnostics must preserve the safe recovery reconciliation summary.")
-  assert.equal(diagnostics.userData.accountingFailed, true, "Diagnostics must expose accounting failure state.")
-  assert.equal(diagnostics.userData.recoveryGeneration, 4, "Diagnostics must expose the current recovery generation.")
-  assert.equal(diagnostics.unresolvedOrders[0].brokerOrderId, "order-7", "Diagnostics must preserve canonical order identity.")
+  assert.equal(
+    diagnostics.shutdownCorrelationId,
+    "shutdown-diagnostics-session",
+    "Diagnostics must retain shutdown correlation.",
+  )
+  assert.deepEqual(
+    diagnostics.auditReasons,
+    ["JOURNAL_NOT_DURABLE"],
+    "Diagnostics must preserve audit blockers.",
+  )
+  assert.deepEqual(
+    diagnostics.recoverySellReconciliation,
+    {
+      ok: true,
+      reconciledSymbols: ["BTCUSDT"],
+    },
+    "Diagnostics must preserve the safe recovery reconciliation summary.",
+  )
+  assert.equal(
+    diagnostics.userData.accountingFailed,
+    true,
+    "Diagnostics must expose accounting failure state.",
+  )
+  assert.equal(
+    diagnostics.userData.recoveryGeneration,
+    4,
+    "Diagnostics must expose the current recovery generation.",
+  )
+  assert.equal(
+    diagnostics.unresolvedOrders[0].brokerOrderId,
+    "order-7",
+    "Diagnostics must preserve canonical order identity.",
+  )
   assert.equal(
     Object.hasOwn(diagnostics.unresolvedOrders[0], "rawBrokerPayload"),
     false,
     "Diagnostics must not copy raw broker payloads or credentials.",
   )
-  assert.deepEqual(diagnostics.pendingOperations, pendingOperations, "Diagnostics must retain the outstanding operation identity and status.")
-  assert.equal(diagnostics.strategySafety[0].status, "UNSAFE", "Diagnostics must retain strategy safety evidence.")
-  assert.equal(diagnostics.cleanupFailures[0].message, "cleanup failed", "Diagnostics must summarize cleanup failures.")
+  assert.deepEqual(
+    diagnostics.pendingOperations,
+    pendingOperations,
+    "Diagnostics must retain the outstanding operation identity and status.",
+  )
+  assert.equal(
+    diagnostics.strategySafety[0].status,
+    "UNSAFE",
+    "Diagnostics must retain strategy safety evidence.",
+  )
+  assert.equal(
+    diagnostics.cleanupFailures[0].message,
+    "cleanup failed",
+    "Diagnostics must summarize cleanup failures.",
+  )
 })
