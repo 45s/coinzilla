@@ -193,3 +193,18 @@ describe('Ledger storage health presentation state', () => {
     expect(controller.getState().storageStatusErrorMessage).toBe('Health request failed');
   });
 });
+
+
+describe('Ledger health refresh cadence', () => {
+  it('does not probe MongoDB during synchronization status polling', async () => {
+    const gateway = createGateway();
+    const controller = createLedgerDashboardController({ gateway, onStateChange: () => {} });
+
+    await controller.refresh();
+    await controller.refresh({ includeStorageStatus: false });
+
+    expect(gateway.getStorageStatus).toHaveBeenCalledOnce();
+    expect(gateway.getSnapshot).toHaveBeenCalledTimes(2);
+    expect(gateway.getSynchronizationStatuses).toHaveBeenCalledTimes(2);
+  });
+});
