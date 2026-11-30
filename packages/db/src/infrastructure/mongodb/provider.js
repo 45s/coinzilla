@@ -716,7 +716,8 @@ writeConcern: state.options.writeConcern })
       throw error
     }
     await abortMongoTransaction({ transport: state.transport,
-session })
+session,
+writeConcern: state.options.writeConcern })
     throw error
   }
 }
