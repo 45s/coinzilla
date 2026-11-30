@@ -42,7 +42,7 @@ export async function executeRecoverySellerRunnerScenario({
       schema: definition.inputSchema,
       input: effectiveInput,
     })
-    if (!validation.valid) throw new TypeError(validation.errors.join("; "))
+    if (!validation.valid) {\n      throw new TypeError(validation.errors.join("; "))\n    }
   }
   const result = await executeScenario({
     definition,

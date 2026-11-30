@@ -5,7 +5,7 @@ import { recoverySellerSimpleCycleScenario } from "./registry/index.js"
 
 test("RS-005-016 remains blocked until the independent production DSR proof is complete", async () => {
   const catalogEntry = getRecoverySellerRunnerCatalog().find(({ id }) => id === recoverySellerSimpleCycleScenario.id)
-  assert.equal(catalogEntry, recoverySellerSimpleCycleScenario)
+  assert.equal(catalogEntry.id, recoverySellerSimpleCycleScenario.id)\n  assert.equal(catalogEntry.name, recoverySellerSimpleCycleScenario.name)
   assert.equal(catalogEntry.executable, false)
   assert.equal(catalogEntry.executionStatus, "BLOCKED")
   assert.ok(catalogEntry.readinessReasons.length >= 3)

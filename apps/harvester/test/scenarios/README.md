@@ -32,7 +32,7 @@ Each scenario has one canonical definition under this directory. The definition 
 
 - stable scenario ID, family and human-readable name;
 - domain/layer, authority, priority and readiness;
-- validated input schema and default input;
+- validated supported input schema and default input;
 - configuration fields and coverage references;
 - Given/When/Then, subcases and forbidden outcomes;
 - implementation, test and evidence metadata;
@@ -56,7 +56,7 @@ The scenario architecture is strategy-neutral. Recovery Seller and Conservative 
 
 - The only definition factory is `defineScenario({...})`, located in `test/scenarios/shared/define-scenario.js`.
 - A scenario is a plain JavaScript object. Do not create a `Scenario` class, class hierarchy, constructor-based model, or strategy-specific factory.
-- The factory validates the complete common definition envelope: identity, family, name, authority, layer, priority, config fields, coverage references, Given/When/Then, `mustNot`, unique subcase/step identifiers, implementation/test/evidence metadata, optional JSON Schema/default input, and execution/readiness consistency.
+- The factory validates the complete common definition envelope: identity, family, name, authority, layer, priority, config fields, coverage references, Given/When/Then, `mustNot`, unique subcase/step identifiers, implementation/test/evidence metadata, optional supported JSON Schema/default input, and execution/readiness consistency.
 - The factory clones caller data before freezing it. It must never freeze or otherwise mutate caller-owned input. It rejects functions, accessors, symbols, sparse arrays, non-finite numbers, and non-plain runtime objects. Plain cyclic data graphs are cloned safely; input-schema defaults must satisfy the declared schema.
 - Strategy-specific validators may add domain catalogue/reference checks. They must not duplicate, weaken, or replace common definition validation.
 - Definitions contain data and stable executor IDs only; never functions, closures, mutable runtime state, or business execution logic.

@@ -44,10 +44,12 @@ function createBuyCaseCoverage({ rules, invariants }) {
     states: ["ACCUMULATING"],
     transitions: [],
     invariants: [
-      "RS_STABLE_OWNERSHIP",
-      "RS_EXACT_ONCE",
-      "RS_FINANCIAL_CONSERVATION",
-      ...invariants,
+      ...new Set([
+        "RS_STABLE_OWNERSHIP",
+        "RS_EXACT_ONCE",
+        "RS_FINANCIAL_CONSERVATION",
+        ...invariants,
+      ]),
     ],
   }
 }
