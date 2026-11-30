@@ -8,6 +8,7 @@ import { createLedgerLoader } from './load-ledger';
 import { createLedgerSynchronizer } from './start-ledger-sync';
 import type { LedgerGateway } from './ports';
 import { describeLedgerRequestError } from './describe-error';
+import { describeLedgerSyncStartResults } from './describe-sync-start-results';
 
 export interface LedgerDashboardState {
   readonly phase: 'idle' | 'loading' | 'ready' | 'error';
@@ -145,6 +146,13 @@ export function createLedgerDashboardController({
         syncResults: Object.freeze([...results]),
       });
       await refresh();
+      const startFailureMessage = describeLedgerSyncStartResults(results);
+      if (startFailureMessage) {
+        const requestError = state.errorMessage;
+        publish({
+          errorMessage: [requestError, startFailureMessage].filter(Boolean).join(' · '),
+        });
+      }
       return results;
     } catch (error) {
       publish({
