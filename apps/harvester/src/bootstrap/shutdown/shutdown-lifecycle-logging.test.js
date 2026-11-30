@@ -116,7 +116,7 @@ test("logs the owning lifecycle step as failed and preserves the original error"
   assert.ok(failedStep, "A failed market-intake shutdown step must emit one FAILED lifecycle record.")
   assert.equal(failedStep.level, "error", "A failed lifecycle step must be visible at ERROR severity.")
   assert.equal(failedStep.error, failure, "The failed lifecycle transition must retain the original error object.")
-  assert.equal(failedStep.failureCode, failure.code ?? failure.name, "The failure record must retain a stable failure identity.")
+  assert.equal(failedStep.failureCode, "SHUTDOWN_STEP_FAILED", "An uncoded lifecycle failure must use the stable shutdown-step fallback code.")
   assert.equal(failedStep.shutdownCorrelationId, "shutdown-log-failure-session", "The failure record must retain shutdown correlation.")
   assert.equal(state.status, "SHUTDOWN_INCOMPLETE", "A logged failure must remain fail-closed.")
 })
