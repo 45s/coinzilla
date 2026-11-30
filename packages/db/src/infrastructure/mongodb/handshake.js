@@ -61,14 +61,24 @@ function parseWriteConcernW({ value }) {
   return value
 }
 
-export function assertMongoApplicationName(value) {
-  if (typeof value !== "string"
-    || value.length === 0
-    || !value.isWellFormed()
-    || value.includes("\0")
-    || Buffer.byteLength(value, "utf8") > 128) {
-    throw new TypeError("MongoDB appName must be a non-empty well-formed string of at most 128 UTF-8 bytes")
+export function normalizeMongoApplicationName(value) {
+  if (value === undefined) {
+    return undefined
   }
+  if (typeof value !== "string" || !value.isWellFormed()) {
+    throw new TypeError("MongoDB appName must be a well-formed string")
+  }
+  let name = ""
+  let byteLength = 0
+  for (const character of value) {
+    const characterBytes = Buffer.byteLength(character, "utf8")
+    if (byteLength + characterBytes > 128) {
+      break
+    }
+    name += character
+    byteLength += characterBytes
+  }
+  return name
 }
 
 function parseApplicationName({ url }) {
@@ -79,8 +89,7 @@ function parseApplicationName({ url }) {
   if (value === null) {
     return undefined
   }
-  assertMongoApplicationName(value)
-  return value
+  return normalizeMongoApplicationName(value)
 }
 
 function parseRetryWritesOption({ url }) {
@@ -495,7 +504,7 @@ function createHelloCommand({ username, authSource, appName }) {
 version: "1.0.0" },
       os: { type: process.platform },
       platform: `Node.js ${process.version}`,
-      ...(appName === undefined ? {} : { application: { name: appName } }),
+      ...(appName === undefined || appName.length === 0 ? {} : { application: { name: appName } }),
     },
     $db: "admin",
   }
@@ -589,13 +598,11 @@ export async function performMongoHandshake({
   if (typeof databaseName !== "string" || databaseName.trim() === "") {
     throw new TypeError("MongoDB database name must be a non-empty string")
   }
-  if (appName !== undefined) {
-    assertMongoApplicationName(appName)
-  }
+  const normalizedAppName = normalizeMongoApplicationName(appName)
   const hello = await transport.command({
     body: createHelloCommand({ username,
 authSource,
-appName }),
+appName: normalizedAppName }),
   })
   assertCommandSucceeded({ response: hello,
 commandName: "hello" })
