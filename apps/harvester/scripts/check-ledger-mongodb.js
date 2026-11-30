@@ -1,3 +1,5 @@
+// Run from apps/harvester:
+// node --env-file=.env.development scripts/check-ledger-mongodb.js
 import { createDatabase, createMongoProvider } from "@coinzilla/db"
 
 const uri = process.env.HARVESTER_LEDGER_MONGODB_URI
