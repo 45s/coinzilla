@@ -597,10 +597,22 @@ test("MongoDB SRV URI parser allows explicit TLS disablement and rejects invalid
   assert.equal(parsed.tls, false, "An explicit tls=false query option must override the SRV TLS default")
 
   const invalidUris = [
-    { value: "mongodb+srv://cluster0.example.com:27017/ledger", expected: /port.*not allowed|must not specify.*port/i },
-    { value: "mongodb+srv://one.example.com,two.example.com/ledger", expected: /single.*host|one host/i },
-    { value: "mongodb+srv://127.0.0.1/ledger", expected: /hostname|DNS name|IP address/i },
-    { value: "mongodb+srv://cluster0.example.com/ledger?directConnection=true", expected: /directConnection.*SRV|SRV.*directConnection/i },
+    {
+      value: "mongodb+srv://cluster0.example.com:27017/ledger",
+      expected: /port.*not allowed|must not specify.*port/i,
+    },
+    {
+      value: "mongodb+srv://one.example.com,two.example.com/ledger",
+      expected: /single.*host|one host/i,
+    },
+    {
+      value: "mongodb+srv://127.0.0.1/ledger",
+      expected: /hostname|DNS name|IP address/i,
+    },
+    {
+      value: "mongodb+srv://cluster0.example.com/ledger?directConnection=true",
+      expected: /directConnection.*SRV|SRV.*directConnection/i,
+    },
   ]
   for (const invalidUri of invalidUris) {
     assert.throws(
