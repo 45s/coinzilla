@@ -15,6 +15,7 @@ import {
   performMongoHandshake,
 } from "./handshake.js"
 import { createMongoTransport } from "./transport.js"
+import { resolveMongoSrvSeedList } from "./srv-discovery.js"
 
 const CRUD_OPERATIONS = Object.freeze(["create", "readOne", "readMany", "update", "delete"])
 const MONGO_CAPABILITIES = Object.freeze({
@@ -94,6 +95,9 @@ secondary: parsed.tls })
 
 function resolveOptions(options) {
   const parsed = resolveConnectionOptions({ options })
+  if (parsed.srv && options.directConnection === true) {
+    throw new TypeError("MongoDB directConnection=true is not supported with mongodb+srv://")
+  }
   return {
     host: firstDefined({ primary: options.host,
 secondary: parsed.host }),
@@ -130,6 +134,12 @@ fallback: 30_000 }),
     transportFactory: options.transportFactory,
     handshake: options.handshake,
     randomBytes: options.randomBytes,
+    srv: parsed.srv === true,
+    srvHost: parsed.srvHost,
+    srvServiceName: parsed.srvServiceName,
+    userSpecifiedAuthSource: options.authSource !== undefined || parsed.userSpecifiedAuthSource === true,
+    userSpecifiedReplicaSet: options.replicaSet !== undefined || parsed.userSpecifiedReplicaSet === true,
+    dnsResolver: options.dnsResolver,
   }
 }
 
@@ -714,47 +724,157 @@ function createTransport({ options, transportFactory }) {
   })
 }
 
-async function connectToPrimary({ state, transportFactory, handshake }) {
-  let transport
-  let current = {
-    host: state.options.host,
-    port: state.options.port,
+async function resolveProviderSeeds({ state }) {
+  if (!state.options.srv) {
+    return
   }
-  for (let redirect = 0; redirect <= MAX_PRIMARY_REDIRECTS; redirect += 1) {
-    transport = createTransport({
-      options: {
-        ...state.options,
-        ...current,
-      },
-      transportFactory,
-    })
-    state.transport = transport
-    await transport.connect()
-    const result = await handshake({
-      transport,
-      databaseName: state.options.databaseName,
-      username: state.options.username,
-      password: state.options.password,
-      authSource: state.options.authSource,
-      authMechanism: state.options.authMechanism,
-      replicaSet: state.options.replicaSet,
-    })
-    if (result.primary && result.topology === "replicaSet" && state.options.directConnection) {
-      throw new Error("MongoDB directConnection target is not the writable replica-set primary")
+  const discovery = await resolveMongoSrvSeedList({
+    srvHost: state.options.srvHost,
+    srvServiceName: state.options.srvServiceName,
+    authSource: state.options.authSource,
+    userSpecifiedAuthSource: state.options.userSpecifiedAuthSource,
+    replicaSet: state.options.replicaSet,
+    userSpecifiedReplicaSet: state.options.userSpecifiedReplicaSet,
+    dnsResolver: state.options.dnsResolver,
+  })
+  const [firstSeed] = discovery.hosts
+  state.options = {
+    ...state.options,
+    host: firstSeed.host,
+    port: firstSeed.port,
+    seeds: discovery.hosts,
+    authSource: discovery.authSource,
+    replicaSet: discovery.replicaSet,
+  }
+}
+
+function createSeedTransport({ state, current, transportFactory }) {
+  const transport = createTransport({
+    options: {
+      ...state.options,
+      ...current,
+    },
+    transportFactory,
+  })
+  state.transport = transport
+  return transport
+}
+
+async function performSeedHandshake({ state, transport, handshake }) {
+  await transport.connect()
+  return handshake({
+    transport,
+    databaseName: state.options.databaseName,
+    username: state.options.username,
+    password: state.options.password,
+    authSource: state.options.authSource,
+    authMechanism: state.options.authMechanism,
+    replicaSet: state.options.replicaSet,
+  })
+}
+
+function resolvePrimaryRedirect({ result, current, redirect, directConnection }) {
+  if (!result.primary || result.topology !== "replicaSet") {
+    return null
+  }
+  if (directConnection) {
+    throw new Error("MongoDB directConnection target is not the writable replica-set primary")
+  }
+  if (redirect === MAX_PRIMARY_REDIRECTS) {
+    throw new Error("MongoDB replica-set primary discovery exceeded the redirect limit")
+  }
+  const next = parsePrimaryAddress(result.primary)
+  if (next.host === current.host && next.port === current.port) {
+    throw new Error("MongoDB replica-set primary discovery returned the current non-primary seed")
+  }
+  return next
+}
+
+async function closeFailedSeedTransport({ transport, state, error }) {
+  try {
+    await transport?.close()
+  } catch (closeError) {
+    if (state.transport === transport) {
+      state.transport = null
     }
-    if (!result.primary || result.topology !== "replicaSet") {
+    throw new AggregateError(
+      [error, closeError],
+      "MongoDB seed connection and cleanup failed",
+      { cause: closeError },
+    )
+  }
+  if (state.transport === transport) {
+    state.transport = null
+  }
+}
+
+async function connectToSeed({ state, seed, transportFactory, handshake }) {
+  let current = seed
+  for (let redirect = 0; redirect <= MAX_PRIMARY_REDIRECTS; redirect += 1) {
+    let transport
+    try {
+      transport = createSeedTransport({
+        state,
+        current,
+        transportFactory,
+      })
+      const result = await performSeedHandshake({
+        state,
+        transport,
+        handshake,
+      })
+      const next = resolvePrimaryRedirect({
+        result,
+        current,
+        redirect,
+        directConnection: state.options.directConnection,
+      })
+      if (next) {
+        await transport.close()
+        state.transport = null
+        current = next
+        continue
+      }
       state.handshake = result
       return
+    } catch (error) {
+      await closeFailedSeedTransport({
+        transport,
+        state,
+        error,
+      })
+      throw error
     }
-    await transport.close()
-    state.transport = null
-    const next = parsePrimaryAddress(result.primary)
-    if (next.host === current.host && next.port === current.port) {
-      throw new Error("MongoDB replica-set primary discovery returned the current non-primary seed")
-    }
-    current = next
   }
-  throw new Error("MongoDB replica-set primary discovery exceeded the redirect limit")
+}
+
+async function connectToPrimary({ state, transportFactory, handshake }) {
+  const seeds = state.options.seeds ?? [{
+    host: state.options.host,
+    port: state.options.port,
+  }]
+  const failures = []
+  for (const seed of seeds) {
+    try {
+      await connectToSeed({
+        state,
+        seed,
+        transportFactory,
+        handshake,
+      })
+      return
+    } catch (error) {
+      failures.push(error)
+    }
+  }
+  if (failures.length === 1) {
+    throw failures[0]
+  }
+  throw new AggregateError(
+    failures,
+    "MongoDB provider could not connect using any discovered seed",
+    { cause: failures[0] },
+  )
 }
 
 async function connectProvider({ state, transportFactory, handshake }) {
@@ -771,6 +891,7 @@ async function connectProvider({ state, transportFactory, handshake }) {
   state.lifecycle = "connecting"
   state.connectPromise = (async () => {
     try {
+      await resolveProviderSeeds({ state })
       await connectToPrimary({ state,
 transportFactory,
 handshake })
@@ -906,12 +1027,12 @@ work: async () => {
 /**
  * Create a dependency-free MongoDB implementation of the provider-neutral API.
  *
- * Supports mongodb:// single-seed URIs, TCP/TLS, SCRAM-SHA-256/SCRAM-SHA-1,
+ * Supports mongodb:// seeds and initial mongodb+srv:// DNS discovery, TCP/TLS, SCRAM-SHA-256/SCRAM-SHA-1,
  * standalone/replica-set topology detection, and provider-neutral CRUD.
  * Multi-document transactions are available only when the connected topology
  * supports logical sessions and transaction semantics.
  *
- * @param {{uri?: string, connectionString?: string, host?: string, port?: number, databaseName?: string, username?: string, password?: string, authSource?: string, authMechanism?: string, replicaSet?: string, directConnection?: boolean, tls?: boolean|object, connectTimeoutMS?: number, socketTimeoutMS?: number, transportFactory?: Function, handshake?: Function, randomBytes?: Function}} options
+ * @param {{uri?: string, connectionString?: string, host?: string, port?: number, databaseName?: string, username?: string, password?: string, authSource?: string, authMechanism?: string, replicaSet?: string, directConnection?: boolean, tls?: boolean|object, connectTimeoutMS?: number, socketTimeoutMS?: number, transportFactory?: Function, handshake?: Function, randomBytes?: Function, dnsResolver?: {resolveSrv: Function, resolveTxt: Function}}} options
  * @returns {import("../../application/ports/database-provider.js").DatabaseProvider}
  */
 export function createMongoProvider(options = {}) {
