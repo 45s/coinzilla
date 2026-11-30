@@ -1,7 +1,7 @@
 # Dashboard application roadmap
 
 **Owner:** Dashboard application
-**Last reviewed:** 2026-11-29
+**Last reviewed:** 2026-11-30
 **Tracking:** [Issue #1623](https://github.com/45s/coinzilla/issues/1623)
 
 ## Active priorities
@@ -17,7 +17,7 @@
 - **Live Overview workspace:** [#1945](https://github.com/45s/coinzilla/issues/1945) completed in [PR #1947](https://github.com/45s/coinzilla/pull/1947). Overview shows read-only Harvester API health plus authoritative runtime, configured-market and Portfolio snapshots. Total account valuation and historical equity performance remain unavailable because the current read model does not expose them.
 - **Scenario Runner foundation and evidence inspection:** [#1836](https://github.com/45s/coinzilla/issues/1836), [PR #1837](https://github.com/45s/coinzilla/pull/1837), [PR #1983](https://github.com/45s/coinzilla/pull/1983). DSR provides schema-driven scenario selection, isolated API execution controls, run history, trace/assertion inspection and complete raw DTO export. All execution and domain semantics remain backend-owned.
 - **Compact workspace and navigation:** [PR #2002](https://github.com/45s/coinzilla/pull/2002) refined the DSR layout; [PR #2006](https://github.com/45s/coinzilla/pull/2006) moved primary navigation into the horizontal top bar.
-- **GitHub PR dashboard:** [#2010](https://github.com/45s/coinzilla/issues/2010) tracks the compact workspace; [PR #2016](https://github.com/45s/coinzilla/pull/2016) delivered full-width panels, theme-safe labels and refined controls. GitHub remains read-only and custom labels remain local.
+- **GitHub PR dashboard:** [#2010](https://github.com/45s/coinzilla/issues/2010) tracks the compact workspace and the 2026-11-30 interaction refinement in [PR #2028](https://github.com/45s/coinzilla/pull/2028): distinct selected/unselected chips, independent color selection, square swatches, persisted drag ordering and silent refresh on page re-entry. The earlier [PR #2016](https://github.com/45s/coinzilla/pull/2016) delivered full-width panels and theme-safe controls. GitHub remains read-only; labels remain local.
 
 ## Deferred / not currently tracked
 
