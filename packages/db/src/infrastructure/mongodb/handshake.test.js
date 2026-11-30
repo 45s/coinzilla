@@ -193,6 +193,8 @@ test("MongoDB URI parser reads credentials, database, authentication source, and
       srv: false,
       srvHost: undefined,
       srvServiceName: "mongodb",
+      retryWrites: true,
+      writeConcern: undefined,
     },
   )
 })
