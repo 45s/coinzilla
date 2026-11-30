@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto"
 import { CanonicalOrder, Fill } from "@coinzilla/entities"
 import {
   addDecimal,
+  compareDecimal,
   DECIMAL_ROUNDING_MODES,
   divideDecimal,
   ensure,
@@ -451,7 +452,13 @@ function publishTerminalMixedSellAccounting({
   result,
   reconciledCycleState,
 }) {
-  state.portfolio = result.accounting.portfolio
+  state.portfolio = reconciledCycleState.status === "CLOSED"
+    ? result.accounting.portfolio.resetRecoveryBasis({
+        marketId: terminalRegisteredOrder.market.id,
+        positionId: ownership.positionId,
+        strategyId: ownership.strategyId,
+      })
+    : result.accounting.portfolio
   state.legacyPositions = result.nextLegacyPositions
   state.orderRegistry = registryUpdate.registry
   const reservation = state.recoverySellerSellReservations.get(ownership.cycleId)
@@ -470,6 +477,7 @@ function publishTerminalMixedSellAccounting({
   state.recoverySellerCycleStates.set(terminalRegisteredOrder.market.id, cycleOutcome)
   return Object.freeze({
     ...result.accounting,
+    portfolio: state.portfolio,
     applied: true,
     accountingApplied: result.accounting.applied === true,
     orderRegistry: state.orderRegistry,
@@ -1078,13 +1086,25 @@ function createRecoverySellerPositionSnapshot({ state, market, cycleState }) {
     marketId: market.id,
     positionId: cycleState.positionId,
   })
-  return position
-    ? Object.freeze({
-        positionId: cycleState.positionId,
-        quantity: position.baseQuantity.amount,
-        spent: position.spent.amount,
-      })
-    : undefined
+  if (!position) {
+    return undefined
+  }
+  const hasZeroQuantity = compareDecimal({
+    left: position.baseQuantity.amount,
+    right: "0",
+  }) === 0
+  const hasZeroSpent = compareDecimal({
+    left: position.spent.amount,
+    right: "0",
+  }) === 0
+  if (hasZeroQuantity && hasZeroSpent) {
+    return undefined
+  }
+  return Object.freeze({
+    positionId: cycleState.positionId,
+    quantity: position.baseQuantity.amount,
+    spent: position.spent.amount,
+  })
 }
 
 function createSellAdmissionSnapshotFlag({ sellAdmissionBlocked } = {}) {

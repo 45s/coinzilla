@@ -3,8 +3,8 @@ import assert from "node:assert/strict"
 import {
   executeRecoverySellerRunnerScenario,
   getRecoverySellerRunnerCatalog,
-} from "./rs-scenario-adapter.js"
-import { executeRecoverySellerRuntimeScenario } from "./rs-runtime-scenario.js"
+} from "../../../src/infrastructure/scenario-runner/rs-scenario-adapter.js"
+import { executeRecoverySellerRuntimeScenario } from "../../../src/application/scenarios/recovery-seller/runtime-scenario.js"
 
 test("RS profitability helper scaffold invokes the production calculation function and emits helper-level assertions", async () => {
   const result = await executeRecoverySellerRunnerScenario({

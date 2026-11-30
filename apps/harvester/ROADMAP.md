@@ -159,3 +159,14 @@ The decomposition is intended to preserve behavior, public exports, strategy/acc
 
 - Added RS-002-022/023 APPLICATION scenario definitions for production RS BUY execution-fill durability, exact base-asset commission accounting, duplicate delivery and fail-closed append behavior. The new scenario tests use the real bootstrap composition and file-backed Operational State Store without exchange operations.
 - Exact PR head `a481ec848e50e4ec12d3d82b96e5a149b4ecfbd9` passed all six required GitHub Actions workflows; PR #2019 is merged. RS-002-022/023 remain TEST-MAPPED, not VERIFIED, pending assertion-level review against the broader RS matrix. Restart/replay restoration and third-asset commission valuation remain deferred/unsupported.
+
+### Recovery Seller scenario coverage — 2026-11-30
+
+- Added `RS-009-001` as a from-scratch DOMAIN scenario: one sticky STOP blocks new BUY spending, preserves identity-based reconciliation for an owned UNKNOWN BUY, and allows an otherwise-eligible first SELL while retaining STOP. The exact SELL oracle is 1 DOGE at 10.01 USDT with no legacy debit and zero reserved maker/base fee.
+- The scenario is TEST-MAPPED only. It does not prove runtime dispatch, durable terminal-order reconciliation, or administrator STOP resolution. RS-009 remains PARTIAL; no RS scenario is marked VERIFIED by this increment.
+
+### Single-source Harvester scenarios and DSR (#2043) — 2026-11-30
+
+- Consolidation work is in draft PR [#2052](https://github.com/45s/coinzilla/pull/2052); the PR reconciles RS-009-001, ADA recovery (profitable + historical below-minProfit), the MIN_NOTIONAL/sell-through proposals, and RS-005-016 accounting.
+- Current Conservative projection marks five of 22 scenarios executable; the remaining 17 must stay BLOCKED with explicit readiness reasons. RS-009-001 and RS-005-016 remain TEST-MAPPED/PARTIAL and are not yet connected to DSR discovery/launch.
+- The canonical migration is incomplete: scenario-specific executors/catalogue fragments remain under `src/application/scenarios`, and ADA acceptance currently submits directly through `host.runner` rather than the public Harvester HTTP API/Dashboard client. See #2043 and the PR architecture checkpoint. Do not treat this work as completion of the 22-scenario goal or as trading-readiness evidence.

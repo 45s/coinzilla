@@ -1,12 +1,13 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { getCgConservativeScenarioRegistration } from "./cg-conservative-scenario-catalog.js"
-import { conservativeScenarioRegistry } from "../../../test/scenarios/conservative/registry/index.js"
+import { getCgConservativeScenarioRegistration } from "../../../src/infrastructure/scenario-runner/cg-conservative-scenario-catalog.js"
+import { conservativeScenarioRegistry } from "./registry/index.js"
 
-const EXECUTABLE_RECOVERY_DUST_SCENARIO_IDS = new Set([
+const EXECUTABLE_CONSERVATIVE_SCENARIO_IDS = new Set([
   "CON-RECOVERY-002",
   "CON-RECOVERY-003",
   "CON-RECOVERY-004",
+  "CON-SELL-001",
 ])
 
 const INSPECTED_SCENARIO_FIELDS = [
@@ -55,7 +56,7 @@ test("publishes every existing Conservative domain scenario under the CG-conserv
       `Conservative scenario ${sourceScenario.id} must keep its source registry title.`)
     assert.equal(publicScenario.status, sourceScenario.coverageStatus,
       `Conservative scenario ${sourceScenario.id} must retain its real domain coverage status.`)
-    const shouldExecute = EXECUTABLE_RECOVERY_DUST_SCENARIO_IDS.has(sourceScenario.id) || sourceScenario.id === "CON-FILTER-002"
+    const shouldExecute = EXECUTABLE_CONSERVATIVE_SCENARIO_IDS.has(sourceScenario.id) || sourceScenario.id === "CON-FILTER-002"
     assert.equal(publicScenario.executable, shouldExecute,
       `Conservative scenario ${sourceScenario.id} must expose only the recovery-dust application scenarios backed by the isolated production-flow adapter.`)
     assert.equal(publicScenario.executionStatus, shouldExecute ? "EXECUTABLE" : "BLOCKED",

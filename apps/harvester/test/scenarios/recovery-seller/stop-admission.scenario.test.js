@@ -1,0 +1,68 @@
+import test from "node:test"
+import assert from "node:assert/strict"
+import { evaluateRecoverySellerBuyDecision } from "../../../src/domain/strategies/recovery-seller/evaluate-buy-decision.js"
+import { evaluateRecoverySellerSellDecision } from "../../../src/domain/strategies/recovery-seller/evaluate-sell-decision.js"
+import {
+  createRecoverySellerStopDecision,
+  createRecoverySellerStopState,
+  latchRecoverySellerStop,
+} from "../../../src/domain/strategies/recovery-seller/stop-decision.js"
+import { runRecoverySellerDomainScenario } from "./runners/run-domain-scenario.js"
+import { recoverySellerStopAdmissionScenario } from "./scenarios/stop-admission.js"
+
+async function runStopAdmissionScenario() {
+  const execution = await runRecoverySellerDomainScenario({
+    scenario: recoverySellerStopAdmissionScenario,
+    handlers: {
+      "latch-stop": ({ input }) => latchRecoverySellerStop({
+        state: createRecoverySellerStopState(),
+        decision: createRecoverySellerStopDecision(input),
+      }),
+      "evaluate-new-buy": ({ input, context }) => evaluateRecoverySellerBuyDecision({
+        ...input,
+        stopState: context.stopState,
+      }),
+      "reconcile-existing-order": ({ input, context }) => evaluateRecoverySellerBuyDecision({
+        ...input,
+        stopState: context.stopState,
+      }),
+      "evaluate-first-sell": ({ input, context }) => evaluateRecoverySellerSellDecision({
+        ...input,
+        stopState: context.stopState,
+      }),
+    },
+  })
+  const { stopState, buyResult, reconciliationResult, sellResult } = execution.context
+  return {
+    scenarioId: execution.scenarioId,
+    stopStatus: stopState.status,
+    buyOutcome: buyResult.decision.outcome,
+    buyAction: buyResult.action ?? null,
+    reconciliationOutcome: reconciliationResult.decision.outcome,
+    reconciliationOrderIdentity: reconciliationResult.decision.orderIdentity,
+    reconciliationAction: reconciliationResult.action ?? null,
+    sellOutcome: sellResult.decision.outcome,
+    sellIntent: {
+      side: sellResult.orderIntent.side,
+      type: sellResult.orderIntent.type,
+      price: sellResult.orderIntent.price,
+      quantity: sellResult.orderIntent.quantity,
+      quoteFeeRate: sellResult.orderIntent.quoteFeeRate,
+      baseFeeRate: sellResult.orderIntent.baseFeeRate,
+      reservedRole: sellResult.orderIntent.reservedRole,
+      recoveryBaseDebitQuantity: sellResult.orderIntent.plan.recoveryBaseDebitQuantity,
+      legacyBaseDebitQuantity: sellResult.orderIntent.plan.legacyBaseDebitQuantity,
+      requiredNetQuoteProceeds: sellResult.orderIntent.plan.requiredNetQuoteProceeds,
+    },
+    stopAfterSell: sellResult.stopState.status,
+    originalStopDecisionPreserved: sellResult.stopState.decision === stopState.decision,
+  }
+}
+
+test("RS-009-001: sticky STOP blocks BUY spending while preserving reconciliation and eligible first SELL", async () => {
+  const actual = await runStopAdmissionScenario()
+  assert.deepEqual(actual, {
+    scenarioId: recoverySellerStopAdmissionScenario.id,
+    ...recoverySellerStopAdmissionScenario.then,
+  }, "RS-009-001 must prove investment-only STOP semantics with exact BUY, reconciliation identity, SELL economics, and sticky STOP assertions.")
+})

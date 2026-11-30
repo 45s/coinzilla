@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { executeConservativeRunnerScenario } from "./cg-conservative-filter-scenario-adapter.js"
-import { getCgConservativeScenarioRegistration } from "./cg-conservative-scenario-catalog.js"
+import { executeConservativeRunnerScenario } from "../../../src/infrastructure/scenario-runner/cg-conservative-filter-scenario-adapter.js"
+import { getCgConservativeScenarioRegistration } from "../../../src/infrastructure/scenario-runner/cg-conservative-scenario-catalog.js"
 
 test("CON-FILTER-002 executes the production Conservative strategy and metadata cache", async () => {
   const registration = getCgConservativeScenarioRegistration()
