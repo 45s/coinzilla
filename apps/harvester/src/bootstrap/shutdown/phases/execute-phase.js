@@ -28,15 +28,24 @@ function getPhaseFailureReason(result) {
   return candidates.find((candidate) => typeof candidate === "string" && candidate.length > 0) ??
     "PHASE_RESULT_FAILED"
 }
+function getFirstPhaseFailureCandidate(result) {
+  if (Array.isArray(result)) {
+    return result[0]
+  }
+  return result?.errors?.[0]
+}
+function unwrapPhaseFailureCandidate(candidate) {
+  if (candidate?.status === "rejected") {
+    return candidate.reason
+  }
+  if (candidate?.status === "fulfilled") {
+    return candidate.value?.errors?.[0] ?? null
+  }
+  return candidate
+}
 function getPhaseFailureError(result) {
-  const firstError = Array.isArray(result) ? result[0] : result?.errors?.[0]
-  if (firstError?.status === "rejected") {
-    return firstError.reason
-  }
-  if (firstError?.status === "fulfilled") {
-    return firstError.value?.errors?.[0] ?? null
-  }
-  return firstError ?? result?.failure?.error ?? result?.failure?.cause ?? null
+  const candidate = unwrapPhaseFailureCandidate(getFirstPhaseFailureCandidate(result))
+  return candidate ?? result?.failure?.error ?? result?.failure?.cause ?? null
 }
 function createPhaseOperationPromise({ operation, controller } = {}) {
   return Promise.resolve()
@@ -189,43 +198,18 @@ function createTrackedPhaseOperation({
     operationPromise,
   }
 }
-async function executePhaseOperation({
-  pendingPhaseOperations,
-  phaseTimeoutMs,
-  now,
-  setTimeoutFn,
-  clearTimeoutFn,
-  logPhase,
+async function runTrackedPhaseOperation({
+  timeout,
+  operationPromise,
+  isFailure,
   phase,
-  operation,
-  isFailure = isPhaseFailureResult,
-  timeoutMs = phaseTimeoutMs,
+  startedAt,
+  now,
+  logPhase,
+  timeoutMs,
+  pendingPhaseOperations,
+  clearTimeoutFn,
 } = {}) {
-  assertNoPendingPhaseOperation({
-    pendingPhaseOperations,
-    phase,
-    now,
-    logPhase,
-  })
-  const startedAt = now()
-  const { timeout, operationPromise } = createTrackedPhaseOperation({
-    pendingPhaseOperations,
-    phase,
-    operation,
-    timeoutMs,
-    startedAt,
-    now,
-    setTimeoutFn,
-  })
-  logPhase({
-    phase,
-    status: "STARTED",
-    startedAt,
-    timeoutMs,
-    pendingOperationId: phase,
-    pendingOperation: true,
-    pendingOperationStatus: "RUNNING",
-  })
   try {
     const outcome = timeout.promise
       ? await Promise.race([operationPromise, timeout.promise])
@@ -259,6 +243,59 @@ async function executePhaseOperation({
       clearTimeoutFn(timeout.timeoutHandle)
     }
   }
+}
+function executePhaseOperation({
+  pendingPhaseOperations,
+  phaseTimeoutMs,
+  now,
+  setTimeoutFn,
+  clearTimeoutFn,
+  logPhase,
+  phase,
+  operation,
+  isFailure = isPhaseFailureResult,
+  timeoutMs = phaseTimeoutMs,
+} = {}) {
+  assertNoPendingPhaseOperation({
+    pendingPhaseOperations,
+    phase,
+    now,
+    logPhase,
+  })
+  const startedAt = now()
+  const {
+    timeout,
+    operationPromise,
+  } = createTrackedPhaseOperation({
+    pendingPhaseOperations,
+    phase,
+    operation,
+    timeoutMs,
+    startedAt,
+    now,
+    setTimeoutFn,
+  })
+  logPhase({
+    phase,
+    status: "STARTED",
+    startedAt,
+    timeoutMs,
+    pendingOperationId: phase,
+    pendingOperation: true,
+    pendingOperationStatus: "RUNNING",
+  })
+  return runTrackedPhaseOperation({
+    timeout,
+    operationPromise,
+    isFailure,
+    phase,
+    startedAt,
+    now,
+    logPhase,
+    timeoutMs,
+    pendingPhaseOperations,
+    clearTimeoutFn,
+  })
 }
 function createRunPhase(dependencies = {}) {
   return (options = {}) => executePhaseOperation({
