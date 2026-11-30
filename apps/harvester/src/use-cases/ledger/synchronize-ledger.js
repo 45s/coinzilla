@@ -7,19 +7,17 @@ function resolveScope({ providerIdentity, environment } = {}) {
   if (!VALID_ENVIRONMENTS.has(environment)) {
     throw new TypeError("Ledger synchronization environment must be testnet or live")
   }
+  const identity = {}
   for (const field of ["providerType", "providerInstanceId", "accountId"]) {
     const value = providerIdentity?.[field]
     if (typeof value !== "string" || value.trim() === "" || value !== value.trim()) {
-      throw new TypeError(`Ledger synchronization requires a stable ${field}`)
+      throw new TypeError(["Ledger synchronization requires a stable ", field].join(""))
     }
+    identity[field] = value
   }
   return Object.freeze({
     environment,
-    providerIdentity: Object.freeze({
-      providerType: providerIdentity.providerType,
-      providerInstanceId: providerIdentity.providerInstanceId,
-      accountId: providerIdentity.accountId,
-    }),
+    providerIdentity: Object.freeze(identity),
   })
 }
 
@@ -150,13 +148,12 @@ async function executeSynchronization({
     executionsInserted: 0,
     executionsDuplicate: 0,
   }
-  const runningStatus = createRunningStatus({
-    runId,
-    startedAt,
-  })
   await executionRepository.saveSyncStatus({
     scope,
-    status: runningStatus,
+    status: createRunningStatus({
+      runId,
+      startedAt,
+    }),
   })
   try {
     const result = await synchronizeAccountHistoryUseCase({
@@ -219,4 +216,95 @@ function assertSynchronizationDependencies({
   synchronizeAccountHistoryUseCase,
   now,
   idFactory,
+} = {}) {
+  if (typeof executionRepository?.upsertExecution !== "function"
+    || typeof executionRepository?.saveSyncStatus !== "function"
+    || typeof executionRepository?.getSyncStatus !== "function") {
+    throw new TypeError("Ledger synchronization requires an execution and status repository")
+  }
+  if (typeof orderRepository?.upsertHistorical !== "function"
+    || typeof orderRepository?.findByExchangeOrderIdentity !== "function"
+    || typeof orderRepository?.getOldestPendingOrderId !== "function") {
+    throw new TypeError("Ledger synchronization requires an order-history repository")
+  }
+  if (typeof cursorRepository?.get !== "function"
+    || typeof cursorRepository?.saveOrderCursor !== "function"
+    || typeof cursorRepository?.saveTradeCursor !== "function") {
+    throw new TypeError("Ledger synchronization requires a history cursor repository")
+  }
+  if (typeof synchronizeAccountHistoryUseCase !== "function"
+    || typeof now !== "function"
+    || typeof idFactory !== "function") {
+    throw new TypeError("Ledger synchronization requires valid use-case, clock and ID dependencies")
+  }
+}
+
+/**
+ * Coordinate one-shot account-history synchronization and durable Ledger status.
+ *
+ * The in-process guard is scoped by environment/provider instance/provider type/
+ * account. Persisted execution identity provides idempotency across retries.
+ */
+export function createLedgerSynchronization({
+  executionRepository,
+  orderRepository,
+  cursorRepository,
+  synchronizeAccountHistoryUseCase = synchronizeAccountHistory,
+  now = Date.now,
+  idFactory = randomUUID,
+} = {}) {
+  assertSynchronizationDependencies({
+    executionRepository,
+    orderRepository,
+    cursorRepository,
+    synchronizeAccountHistoryUseCase,
+    now,
+    idFactory,
+  })
+  const activeRuns = new Map()
+
+  async function synchronize(input = {}) {
+    validateSynchronizationInput({ input })
+    const scope = resolveScope(input)
+    const key = createScopeKey({ scope })
+    const activeRun = activeRuns.get(key)
+    if (activeRun) {
+      return Object.freeze({
+        status: "already_running",
+        runId: activeRun.runId,
+      })
+    }
+    const runId = idFactory()
+    const promise = executeSynchronization({
+      input,
+      scope,
+      runId,
+      executionRepository,
+      orderRepository,
+      cursorRepository,
+      synchronizeAccountHistoryUseCase,
+      now,
+    })
+    activeRuns.set(key, {
+      runId,
+      promise,
+    })
+    try {
+      return await promise
+    } finally {
+      if (activeRuns.get(key)?.promise === promise) {
+        activeRuns.delete(key)
+      }
+    }
+  }
+
+  async function getStatus(input = {}) {
+    const scope = resolveScope(input)
+    return executionRepository.getSyncStatus({ scope })
+  }
+
+  return Object.freeze({
+    synchronize,
+    getStatus,
+  })
 }
