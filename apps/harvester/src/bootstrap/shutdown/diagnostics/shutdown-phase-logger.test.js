@@ -26,6 +26,13 @@ test("routes phase transitions to the severity required by their outcome", () =>
       ...record,
     }),
   }
+  const phaseCause = new Error("underlying phase journal failure")
+  const phaseFailure = Object.assign(new Error("phase journal failure", { cause: phaseCause }), {
+    code: "JOURNAL_NOT_DURABLE",
+    context: {
+      phase: "JOURNAL_FLUSH",
+    },
+  })
   const logPhase = createPhaseLogger({
     logger,
     now: () => 25,
@@ -46,6 +53,10 @@ test("routes phase transitions to the severity required by their outcome", () =>
       pendingOperationStatus: status === "STARTED"
         ? "RUNNING"
         : pendingOperation ? "PENDING" : "SETTLED",
+      failureCode: status === "FAILED" ? phaseFailure.code : undefined,
+      error: status === "FAILED" ? phaseFailure : undefined,
+      cause: status === "FAILED" ? phaseCause : undefined,
+      failureContext: status === "FAILED" ? phaseFailure.context : undefined,
       failureReason: status === "FAILED" ? "JOURNAL_NOT_DURABLE" : undefined,
     })
   }
@@ -73,6 +84,12 @@ test("routes phase transitions to the severity required by their outcome", () =>
   assert.equal(records[1].pendingOperation, false, "A completed operation must no longer be marked pending.")
   assert.equal(records[1].pendingOperationStatus, "SETTLED", "A completed operation must report its settled status.")
   assert.equal(records[2].pendingOperationStatus, "PENDING", "A retry blocked by a pending operation must expose PENDING status.")
+  assert.equal(records[3].failureCode, "JOURNAL_NOT_DURABLE", "A failed phase transition must expose its stable error code.")
+  assert.equal(records[3].error, phaseFailure, "A failed phase transition must retain its original error.")
+  assert.equal(records[3].cause, phaseCause, "A failed phase transition must retain its original cause.")
+  assert.deepEqual(records[3].failureContext, {
+    phase: "JOURNAL_FLUSH",
+  }, "A failed phase transition must preserve bounded safe context.")
 })
 
 test("logs lifecycle failures at ERROR with original cause and safe context", () => {
