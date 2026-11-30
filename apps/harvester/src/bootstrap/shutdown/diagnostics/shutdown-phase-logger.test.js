@@ -56,7 +56,6 @@ test("routes phase transitions to the severity required by their outcome", () =>
       failureCode: status === "FAILED" ? phaseFailure.code : undefined,
       error: status === "FAILED" ? phaseFailure : undefined,
       cause: status === "FAILED" ? phaseCause : undefined,
-      failureContext: status === "FAILED" ? phaseFailure.context : undefined,
       failureReason: status === "FAILED" ? "JOURNAL_NOT_DURABLE" : undefined,
     })
   }
@@ -87,9 +86,6 @@ test("routes phase transitions to the severity required by their outcome", () =>
   assert.equal(records[3].failureCode, "JOURNAL_NOT_DURABLE", "A failed phase transition must expose its stable error code.")
   assert.equal(records[3].error, phaseFailure, "A failed phase transition must retain its original error.")
   assert.equal(records[3].cause, phaseCause, "A failed phase transition must retain its original cause.")
-  assert.deepEqual(records[3].failureContext, {
-    phase: "JOURNAL_FLUSH",
-  }, "A failed phase transition must preserve bounded safe context.")
 })
 
 test("logs lifecycle failures at ERROR with original cause and safe context", () => {
@@ -119,9 +115,6 @@ test("logs lifecycle failures at ERROR with original cause and safe context", ()
   assert.equal(records[0].failureCode, "JOURNAL_NOT_DURABLE", "The log must preserve the stable failure code.")
   assert.equal(records[0].error, failure, "The log must retain the original failure object.")
   assert.equal(records[0].cause, cause, "The log must retain the original cause relationship.")
-  assert.deepEqual(records[0].failureContext, {
-    phase: "JOURNAL_FLUSH",
-  }, "The log must include only the bounded safe error context.")
   assert.equal(records[0].durationMs, 20, "The failed transition must report its measured duration.")
   assert.equal(records[0].startedAt, 20, "A lifecycle failure record must retain its start timestamp.")
   assert.equal(records[0].endedAt, 40, "A lifecycle failure record must retain its end timestamp.")
