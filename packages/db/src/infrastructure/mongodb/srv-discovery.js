@@ -6,10 +6,8 @@ const TXT_OPTIONS = new Set(["authSource", "replicaSet"])
 const DNS_TIMEOUT_CODE = "ETIMEOUT"
 
 function normalizeDnsHost({ value, label }) {
-  if (typeof value !== "string" || value.trim() !== "") {
-    if (typeof value !== "string" || value.trim() === "") {
-      throw new TypeError(`MongoDB SRV ${label} must be a non-empty DNS hostname`)
-    }
+  if (typeof value !== "string" || value.trim() === "") {
+    throw new TypeError(`MongoDB SRV ${label} must be a non-empty DNS hostname`)
   }
   const withoutTrailingDot = value.endsWith(".") ? value.slice(0, -1) : value
   const ascii = domainToASCII(withoutTrailingDot).toLowerCase()
