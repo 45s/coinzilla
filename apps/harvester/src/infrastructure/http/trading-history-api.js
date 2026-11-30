@@ -11,6 +11,7 @@ const METADATA_ROUTE = `${API_PREFIX}/metadata`
 const LEDGER_ROUTE = `${API_PREFIX}/ledger`
 const LEDGER_SYNC_ROUTE = `${LEDGER_ROUTE}/sync`
 const LEDGER_SYNC_STATUS_ROUTE = `${LEDGER_ROUTE}/sync-status`
+const LEDGER_STORAGE_STATUS_ROUTE = `${LEDGER_ROUTE}/storage-status`
 const BITUNIX_FUTURES_MARKETS_ROUTE = "/api/v1/markets/bitunix/futures"
 const DEFAULT_HOST = "127.0.0.1"
 const DEFAULT_PORT = 4201
@@ -454,7 +455,27 @@ function resolveLedgerRoute({ request, url } = {}) {
   if (url.pathname === LEDGER_SYNC_STATUS_ROUTE && request.method === "GET") {
     return "status"
   }
+  if (url.pathname === LEDGER_STORAGE_STATUS_ROUTE && request.method === "GET") {
+    return "storage-status"
+  }
   return null
+}
+
+async function executeLedgerStorageStatus({ ledger } = {}) {
+  if (typeof ledger?.getStorageStatus === "function") {
+    return ledger.getStorageStatus()
+  }
+  const configured = ledger?.available === false
+    && ledger.code !== "LEDGER_MONGODB_NOT_CONFIGURED"
+  return {
+    state: configured ? "unavailable" : "not_configured",
+    configured,
+    databaseName: null,
+    checkedAt: new Date().toISOString(),
+    latencyMs: null,
+    collections: null,
+    errorCode: ledger?.code ?? "LEDGER_MONGODB_NOT_CONFIGURED",
+  }
 }
 
 async function executeLedgerRoute({ route, ledger } = {}) {
@@ -463,6 +484,9 @@ async function executeLedgerRoute({ route, ledger } = {}) {
   }
   if (route === "synchronize") {
     return ledger.startSynchronization()
+  }
+  if (route === "storage-status") {
+    return executeLedgerStorageStatus({ ledger })
   }
   return ledger.getSynchronizationStatuses()
 }
@@ -475,7 +499,7 @@ async function handleLedgerRequest({ request, response, url, ledger, logger } = 
   if (route === null) {
     return false
   }
-  if (ledger?.available !== true) {
+  if (route !== "storage-status" && ledger?.available !== true) {
     sendApiError({
       response,
       status: 503,

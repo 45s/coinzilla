@@ -122,6 +122,9 @@ it("calculates market summaries and emits only remaining active positions", asyn
     historyLimit: 10,
   })
 
+  assert.equal(snapshot.marketSummaries[0].executionCount, 2, "The market summary must count every persisted execution, not only the recent page.")
+  assert.equal(snapshot.marketSummaries[0].buyExecutionCount, 1, "The market summary must expose the number of BUY executions.")
+  assert.equal(snapshot.marketSummaries[0].sellExecutionCount, 1, "The market summary must expose the number of SELL executions.")
   assert.equal(snapshot.marketSummaries[0].remainingQuantity, "1", "The market summary must expose the remaining base inventory after partial sales.")
   assert.equal(snapshot.marketSummaries[0].realizedProfitLoss, "5", "Realized P/L must be calculated from persisted executions.")
   assert.equal(snapshot.positions.length, 1, "A market with remaining inventory must appear as an active position.")
@@ -173,6 +176,7 @@ it("marks accounting unavailable instead of treating unknown commissions as zero
     accounts: [account],
   })
 
+  assert.equal(snapshot.marketSummaries[0].executionCount, 1, "Execution counts must remain available even when fee facts make accounting unavailable.")
   assert.equal(snapshot.marketSummaries[0].accountingStatus, "unavailable", "Unknown broker commission data must make accounting explicitly unavailable.")
   assert.equal(snapshot.marketSummaries[0].remainingQuantity, undefined, "Unavailable accounting must not be represented as a numeric zero.")
   assert.equal(snapshot.positions.length, 0, "An unverified position must not be presented as a reliable active position.")

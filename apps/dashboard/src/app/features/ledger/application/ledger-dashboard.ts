@@ -1,5 +1,6 @@
 import type {
   LedgerSnapshot,
+  LedgerStorageStatus,
   LedgerSyncStartResult,
   LedgerSyncStatus,
 } from '../contracts';
@@ -11,6 +12,8 @@ import { describeLedgerRequestError } from './describe-error';
 export interface LedgerDashboardState {
   readonly phase: 'idle' | 'loading' | 'ready' | 'error';
   readonly snapshot: LedgerSnapshot | null;
+  readonly storageStatus: LedgerStorageStatus | null;
+  readonly storageStatusErrorMessage: string | null;
   readonly syncStatuses: readonly LedgerSyncStatus[];
   readonly syncResults: readonly LedgerSyncStartResult[];
   readonly loading: boolean;
@@ -29,6 +32,8 @@ export function createInitialLedgerDashboardState(): LedgerDashboardState {
   return Object.freeze({
     phase: 'idle',
     snapshot: null,
+    storageStatus: null,
+    storageStatusErrorMessage: null,
     syncStatuses: Object.freeze([]),
     syncResults: Object.freeze([]),
     loading: false,
@@ -88,12 +93,24 @@ export function createLedgerDashboardController({
       loading: true,
       errorMessage: null,
     });
+    const storageStatusRequest = gateway.getStorageStatus()
+      .then((storageStatus) => ({
+        storageStatus,
+        errorMessage: null,
+      }))
+      .catch((error) => ({
+        storageStatus: state.storageStatus,
+        errorMessage: describeLedgerRequestError(error),
+      }));
     try {
       const snapshot = await loader.load();
+      const storageStatus = await storageStatusRequest;
       const syncResults = reconcileStartResults(state.syncResults, snapshot.syncStatuses);
       publish({
         phase: 'ready',
         snapshot,
+        storageStatus: storageStatus.storageStatus,
+        storageStatusErrorMessage: storageStatus.errorMessage,
         syncStatuses: snapshot.syncStatuses,
         syncResults,
         loading: false,
@@ -101,8 +118,11 @@ export function createLedgerDashboardController({
         updatedAt: now(),
       });
     } catch (error) {
+      const storageStatus = await storageStatusRequest;
       publish({
         phase: 'error',
+        storageStatus: storageStatus.storageStatus,
+        storageStatusErrorMessage: storageStatus.errorMessage,
         loading: false,
         errorMessage: describeLedgerRequestError(error),
       });

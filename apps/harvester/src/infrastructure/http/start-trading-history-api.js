@@ -222,12 +222,26 @@ function resolveLedgerAccounts({ runtime } = {}) {
   return [mapLedgerAccount(runtime)]
 }
 
+function createUnavailableLedgerFacade({ ledgerPersistence } = {}) {
+  return Object.freeze({
+    available: false,
+    code: ledgerPersistence?.code ?? "LEDGER_MONGODB_NOT_CONFIGURED",
+    getStorageStatus: ledgerPersistence?.getStorageStatus
+      ?? (async () => Object.freeze({
+        state: "not_configured",
+        configured: false,
+        databaseName: null,
+        checkedAt: new Date().toISOString(),
+        latencyMs: null,
+        collections: null,
+        errorCode: "LEDGER_MONGODB_NOT_CONFIGURED",
+      })),
+  })
+}
+
 function createLedgerFacade({ runtime, ledgerPersistence } = {}) {
   if (ledgerPersistence?.available !== true) {
-    return Object.freeze({
-      available: false,
-      code: ledgerPersistence?.code ?? "LEDGER_MONGODB_NOT_CONFIGURED",
-    })
+    return createUnavailableLedgerFacade({ ledgerPersistence })
   }
   const accounts = resolveLedgerAccounts({ runtime })
   const synchronization = createLedgerSynchronization({
@@ -274,6 +288,7 @@ function createLedgerFacade({ runtime, ledgerPersistence } = {}) {
   return Object.freeze({
     available: true,
     getSnapshot,
+    getStorageStatus: ledgerPersistence.getStorageStatus,
     startSynchronization,
     getSynchronizationStatuses,
   })

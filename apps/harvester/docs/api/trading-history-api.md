@@ -47,9 +47,12 @@ Ledger uses an optional MongoDB database that is separate from the environment-s
 | --- | --- | --- |
 | GET | `/api/v1/trading/ledger` | Market summaries, active positions and recent persisted executions across configured provider accounts |
 | GET | `/api/v1/trading/ledger/sync-status` | Durable one-shot history synchronization status for each configured account |
+| GET | `/api/v1/trading/ledger/storage-status` | Bounded read-only MongoDB round-trip and collection record-presence diagnostics |
 | POST | `/api/v1/trading/ledger/sync` | Start a read-only historical order/fill synchronization for configured account scopes |
 
 The sync request has no body and returns HTTP 202 with one result per configured account. A result may be `running`, `already_running`, or `unavailable`. Poll the status resource for the durable result. Synchronization reads broker history only; it never places, modifies or cancels orders. Repeated imports are idempotent by environment, provider type, provider instance, account, market and broker trade ID. Persisted cursors allow an interrupted import to resume safely.
+
+The storage-status resource is independent of broker synchronization. It performs a bounded read-only round-trip against `ledger_executions`, `ledger_orders`, `ledger_history_sync_cursors`, and `ledger_sync_status`, then reports `connected`, `not_configured`, or `unavailable`, the configured database name, check timestamp, round-trip latency, and whether each collection contains records. A connected database with no execution records is distinct from an unavailable database. The probe does not insert test data, create collections, call a broker, or return the MongoDB URI, credentials, host, raw driver error, or secret-bearing diagnostics. A non-empty URI alone is never reported as a successful connection.
 
 All execution values and calculated accounting values are decimal strings. Dashboard clients must not convert them to JavaScript numbers. The read model calculates weighted-average cost basis from immutable execution facts and returns per-market summaries and remaining positions; it does not combine different quote assets into one account-wide P&L total. Accounting is marked unavailable for a market when required commission valuation or execution facts are incomplete or inconsistent.
 

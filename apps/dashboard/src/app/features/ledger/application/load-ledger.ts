@@ -1,6 +1,6 @@
 import type { LedgerGateway } from './ports';
 
-export function createLedgerLoader({ gateway }: { readonly gateway: LedgerGateway }) {
+export function createLedgerLoader({ gateway }: { readonly gateway: Pick<LedgerGateway, 'getSnapshot' | 'getSynchronizationStatuses'> }) {
   return Object.freeze({
     load: async () => {
       const [snapshot, syncStatuses] = await Promise.all([
