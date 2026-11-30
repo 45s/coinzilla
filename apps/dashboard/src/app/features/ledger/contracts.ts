@@ -135,7 +135,7 @@ export interface LedgerSyncStatus {
 
 export interface LedgerSyncStartResult {
   readonly environment?: LedgerEnvironment;
-  readonly status: 'running' | 'already_running' | 'unavailable';
+  readonly status: LedgerSyncState | 'already_running' | 'unavailable';
   readonly runId?: string;
   readonly code?: string;
   readonly providerIdentity?: LedgerProviderIdentity;

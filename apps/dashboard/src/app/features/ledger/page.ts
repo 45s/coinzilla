@@ -2,6 +2,7 @@ import { DatePipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  NgZone,
   OnDestroy,
   OnInit,
   computed,
@@ -37,14 +38,15 @@ export class LedgerComponent implements OnInit, OnDestroy {
   readonly state = signal<LedgerDashboardState>(createInitialLedgerDashboardState());
 
   private readonly api = inject(LedgerApi);
+  private readonly zone = inject(NgZone);
   private readonly controller = createLedgerDashboardController({
     gateway: this.api,
     onStateChange: (state) => this.state.set(state),
   });
-  private readonly statusPolling = createIntervalTimer({
+  private readonly statusPolling = this.zone.runOutsideAngular(() => createIntervalTimer({
     callback: () => void this.refreshWhileRunning(),
     intervalMs: 2_000,
-  });
+  }));
 
   readonly snapshot = computed(() => this.state().snapshot);
   readonly marketSummaries = computed(() => this.snapshot()?.marketSummaries ?? []);
@@ -118,7 +120,7 @@ export class LedgerComponent implements OnInit, OnDestroy {
 
   private async refreshWhileRunning(): Promise<void> {
     await this.controller.refresh();
-    this.updatePolling();
+    this.zone.run(() => this.updatePolling());
   }
 
   private updatePolling(): void {

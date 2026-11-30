@@ -106,7 +106,11 @@ describe('LedgerComponent', () => {
     });
     http.expectOne('http://127.0.0.1:4201/api/v1/trading/ledger/sync-status').flush({
       ok: true,
-      data: [],
+      data: [{
+        environment: 'testnet',
+        providerIdentity: scope,
+        status: null,
+      }],
     });
     await fixture.whenStable();
     fixture.detectChanges();
@@ -129,7 +133,11 @@ describe('LedgerComponent', () => {
     });
     http.expectOne('http://127.0.0.1:4201/api/v1/trading/ledger/sync-status').flush({
       ok: true,
-      data: [],
+      data: [{
+        environment: 'testnet',
+        providerIdentity: scope,
+        status: null,
+      }],
     });
     await fixture.whenStable();
     fixture.detectChanges();
