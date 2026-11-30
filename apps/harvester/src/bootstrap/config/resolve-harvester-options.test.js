@@ -112,6 +112,62 @@ test("selects CG and RS markets independently while preserving strategy-owned pa
   }, "Resolved market-price diagnostics must retain the explicit execution owner for each market.")
 })
 
+test("recovery master OFF removes configured RS routes without disabling Conservative execution", async () => {
+  const cfg = {
+    ...config({ enabledSymbols: ["BTCUSDT"] }),
+    components: {
+      recovery: {
+        enabled: false,
+      },
+    },
+    strategies: {
+      ...config({ enabledSymbols: ["BTCUSDT"] }).strategies,
+      RS_recoverySeller: {
+        enabled: true,
+        pairs: {
+          ETHUSDT: recoverySellerPair(),
+        },
+      },
+    },
+  }
+  const fixture = createFixture({
+    cfg,
+    env: { TRADING_MODE: TRADING_ENVIRONMENTS.TESTNET },
+  })
+  const result = await resolveHarvesterOptions({
+    ...fixture.input,
+    executionSymbols: ["BTCUSDT", "ETHUSDT"],
+    executionRoutes: [
+      {
+        strategyId: "CG_coinGrabber",
+        symbol: "BTCUSDT",
+      },
+      {
+        strategyId: "RS_recoverySeller",
+        symbol: "ETHUSDT",
+      },
+    ],
+  })
+
+  assert.deepEqual(Object.keys(result.appConfig.strategies.CG_coinGrabber.pairs), ["BTCUSDT"],
+    "The enabled Conservative market must remain configured.")
+  assert.equal(result.appConfig.strategies.RS_recoverySeller.enabled, false,
+    "The recovery master switch must override the statically enabled RS strategy.")
+  assert.deepEqual(result.appConfig.strategies.RS_recoverySeller.pairs, {},
+    "Disabled recovery must not retain any executable RS pair.")
+  assert.deepEqual(Object.keys(result.recoverySellerPairs), [],
+    "No Recovery Seller pairs may reach runtime composition while recovery is disabled.")
+  assert.deepEqual(result.executionRoutes, [{
+    strategyId: "CG_coinGrabber",
+    symbol: "BTCUSDT",
+  }], "RS execution routes must be removed while the Conservative route remains.")
+  assert.deepEqual(result.executionSymbols, ["BTCUSDT"],
+    "Only current-session Conservative markets may remain in the execution symbol list.")
+  assert.deepEqual(result.marketPriceStrategyIds, {
+    BTCUSDT: "CG_coinGrabber",
+  }, "Market ownership diagnostics must not expose a disabled RS route.")
+})
+
 test("rejects conflicting volatility settings for a market routed to CG and RS", async () => {
   const cfg = config({ enabledSymbols: ["BTCUSDT"] })
   cfg.strategies.CG_coinGrabber.pairs.BTCUSDT.enableVolatilityProtection = true
@@ -503,7 +559,7 @@ test("resolves the configured default LINEA and ARB RS markets when CG process r
   const cfg = structuredClone(defaultAppConfig)
   cfg.components = {
     ...cfg.components,
-    recovery: { enabled: false },
+    recovery: { enabled: true },
   }
   const executionRoutes = [
     {
@@ -574,9 +630,17 @@ test("keeps enabled RS execution routes when CG process recovery is disabled", a
   const baseConfig = config({ enabledSymbols: conservativeSymbols })
   const cfg = {
     ...baseConfig,
-    components: { recovery: { enabled: false } },
+    // CG process recovery is disabled independently; RS still requires the application master switch ON.
+    components: { recovery: { enabled: true } },
     strategies: {
       ...baseConfig.strategies,
+      CG_coinGrabber: {
+        ...baseConfig.strategies.CG_coinGrabber,
+        settings: {
+          ...baseConfig.strategies.CG_coinGrabber.settings,
+          recovery: { enabled: false },
+        },
+      },
       RS_recoverySeller: {
         enabled: true,
         pairs: Object.fromEntries(recoverySellerSymbols.map((symbol) => [

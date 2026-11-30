@@ -186,7 +186,9 @@ function createRsOnlyStartupConfig({
   }
   return {
     ...appConfig,
-    components: { recovery: { enabled: processRecoveryEnabled } },
+    // Keep the application recovery master switch ON so RS remains enabled.
+    // This fixture option controls only CG process/session recovery.
+    components: { recovery: { enabled: true } },
     strategies: {
       ...appConfig.strategies,
       CG_coinGrabber: {
@@ -410,6 +412,46 @@ test("starts a fresh current-process trading session when process recovery is di
       force: true,
     })
   }
+})
+
+test("starts Conservative startup composition without OSS when the recovery master switch is OFF", async () => {
+  const config = {
+    ...createRsOnlyStartupConfig(),
+    components: {
+      recovery: {
+        enabled: false,
+      },
+    },
+  }
+  const startup = await createHarvesterStartupContext({
+    options: {
+      loadConfig: async () => config,
+      env: binanceEnv,
+      executionSymbols: ["BTCUSDT", "LINEAUSDT"],
+      executionRoutes: [
+        {
+          strategyId: StrategyId.COIN_GRABBER,
+          symbol: "BTCUSDT",
+        },
+        {
+          strategyId: StrategyId.RECOVERY_SELLER,
+          symbol: "LINEAUSDT",
+        },
+      ],
+      eventPublisher: shared.testEventPublisher,
+    },
+  })
+
+  assert.equal(startup.operationalStateStore, undefined,
+    "Recovery OFF must not construct or inject the Operational State Store.")
+  assert.deepEqual(Object.keys(startup.recoverySellerPairs), [],
+    "Statically configured RS pairs must not reach startup composition.")
+  assert.deepEqual(startup.executionRoutes, [{
+    strategyId: StrategyId.COIN_GRABBER,
+    symbol: "BTCUSDT",
+  }], "The current-session Conservative route must remain available.")
+  assert.deepEqual(startup.executionSymbols, ["BTCUSDT"],
+    "Only Conservative execution symbols may remain after recovery routes are removed.")
 })
 
 test("fails RS startup explicitly when its durable Operational State Store is missing", async () => {

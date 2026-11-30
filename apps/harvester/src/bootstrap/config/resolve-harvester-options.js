@@ -354,16 +354,34 @@ function createResolvedHarvesterRuntime({
     tradingMode: env.TRADING_MODE,
     environment: env.NODE_ENV,
   })
-  const recoverySellerStrategyConfig = configuredAppConfig.strategies?.RS_recoverySeller
-  if (recoverySellerStrategyConfig?.enabled === true && executionRoutes === undefined) {
+  const recoveryComponentEnabled = configuredAppConfig.components?.recovery?.enabled !== false
+  const configuredRecoverySellerStrategy = configuredAppConfig.strategies?.RS_recoverySeller
+  // Recovery is an application-wide master switch. A statically enabled RS
+  // config or an externally supplied RS route must never reactivate it.
+  let recoverySellerStrategyConfig = configuredRecoverySellerStrategy
+  if (!recoveryComponentEnabled && configuredRecoverySellerStrategy) {
+    recoverySellerStrategyConfig = {
+      ...configuredRecoverySellerStrategy,
+      enabled: false,
+      pairs: {},
+    }
+  }
+  const effectiveExecutionRoutes = executionRoutes === undefined || recoveryComponentEnabled
+    ? executionRoutes
+    : executionRoutes.filter((route) => route?.strategyId !== StrategyId.RECOVERY_SELLER)
+  let effectiveExecutionSymbols = executionSymbols
+  if (!recoveryComponentEnabled && executionRoutes !== undefined) {
+    effectiveExecutionSymbols = effectiveExecutionRoutes.map((route) => route.symbol)
+  }
+  if (recoverySellerStrategyConfig?.enabled === true && effectiveExecutionRoutes === undefined) {
     throw new Error("Enabled RS markets require explicit strategy/market execution routes")
   }
   const resolvedPairs = resolveConservativeRuntimePairs({
     strategyConfig,
     recoverySellerStrategyConfig,
     tradingMode: runtime.tradingMode,
-    executionSymbols,
-    executionRoutes,
+    executionSymbols: effectiveExecutionSymbols,
+    executionRoutes: effectiveExecutionRoutes,
   })
   const appConfig = createEffectiveAppConfig({
     configuredAppConfig,
