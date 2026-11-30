@@ -749,7 +749,11 @@ test("MongoDB Atlas appName URI option is parsed and sent in client handshake me
   assert.deepEqual(commands[0].client.application, { name: "Cluster0" })
 })
 
-test("MongoDB appName rejects empty and overlong UTF-8 values", () => {
+test("MongoDB appName accepts the 128-byte boundary and rejects empty and overlong UTF-8 values", () => {
+  assert.equal(
+    parseMongoConnectionString(`mongodb://localhost/app?APPNAME=${"a".repeat(128)}`).appName,
+    "a".repeat(128),
+  )
   assert.throws(
     () => parseMongoConnectionString("mongodb://localhost/app?appName="),
     /appName.*non-empty|non-empty.*appName/i,
