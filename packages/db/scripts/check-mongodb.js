@@ -156,6 +156,62 @@ async function verifyMissingRecordBehavior({ database, collection, missingId, wr
   writeError(`EXPECTED ERROR update: record ${missingId} was not found`)
 }
 
+async function verifyDeletedRecord({ database, collection, id, write }) {
+  const record = await database.readOne({
+    collection,
+    id,
+  })
+  if (record !== null) {
+    throw new Error("MongoDB readOne after delete returned a record that should not exist")
+  }
+  write(`OK readOne after delete: ${JSON.stringify(record)}`)
+}
+
+async function runCrudWorkflow({ database, collection, id, write, state }) {
+  const createdRecord = await createProbeRecord({
+    database,
+    collection,
+    id,
+  })
+  state.created = true
+  assertRecord({
+    record: createdRecord,
+    id,
+    status: "created",
+    operation: "create",
+  })
+  logRecord({
+    operation: "create",
+    record: createdRecord,
+    write,
+  })
+  await readProbeRecord({
+    database,
+    collection,
+    id,
+    write,
+  })
+  await updateProbeRecord({
+    database,
+    collection,
+    id,
+    write,
+  })
+  await listProbeRecords({
+    database,
+    collection,
+    id,
+    write,
+  })
+  await deleteProbeRecord({
+    database,
+    collection,
+    id,
+    write,
+  })
+  state.deleted = true
+}
+
 async function cleanupProbeRecord({ database, collection, id, writeError, write }) {
   try {
     const wasCleaned = await database.delete({
@@ -181,69 +237,32 @@ async function cleanupProbeRecord({ database, collection, id, writeError, write 
 export async function runCrudChecks({
   database,
   collection = probeCollection,
-  write = (message) => process.stdout.write(`${message}\n`),
-  writeError = (message) => process.stderr.write(`${message}\n`),
+  write = (message) => process.stdout.write(`${message}\\n`),
+  writeError = (message) => process.stderr.write(`${message}\\n`),
   createId = randomUUID,
 } = {}) {
   const id = createId()
   const missingId = `${id}-missing`
-  let created = false
-  let deleted = false
+  const state = {
+    created: false,
+    deleted: false,
+  }
   let failure
 
   try {
-    const createdRecord = await createProbeRecord({
+    await runCrudWorkflow({
       database,
       collection,
       id,
-    })
-    created = true
-    assertRecord({
-      record: createdRecord,
-      id,
-      status: "created",
-      operation: "create",
-    })
-    logRecord({
-      operation: "create",
-      record: createdRecord,
       write,
+      state,
     })
-    await readProbeRecord({
+    await verifyDeletedRecord({
       database,
       collection,
       id,
       write,
     })
-    await updateProbeRecord({
-      database,
-      collection,
-      id,
-      write,
-    })
-    await listProbeRecords({
-      database,
-      collection,
-      id,
-      write,
-    })
-    await deleteProbeRecord({
-      database,
-      collection,
-      id,
-      write,
-    })
-    deleted = true
-
-    const afterDelete = await database.readOne({
-      collection,
-      id,
-    })
-    if (afterDelete !== null) {
-      throw new Error("MongoDB readOne after delete returned a record that should not exist")
-    }
-    write(`OK readOne after delete: ${JSON.stringify(afterDelete)}`)
-
     await verifyMissingRecordBehavior({
       database,
       collection,
@@ -254,7 +273,7 @@ export async function runCrudChecks({
     failure = error
     throw error
   } finally {
-    if (created && !deleted) {
+    if (state.created && !state.deleted) {
       try {
         await cleanupProbeRecord({
           database,
