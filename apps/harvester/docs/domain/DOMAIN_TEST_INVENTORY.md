@@ -456,7 +456,6 @@ These cases are independent of the production bootstrap regressions in `src/boot
 
 `apps/harvester/src/bootstrap/start-harvester.test.js` adds deterministic production-bootstrap/runtime-dispatch coverage for a durably attributed LINEA BUY fill: an eligible fresh price must produce an owned SELL action plus durable intent/ack facts; an ineligible price must produce no SELL intent. This proves the evaluator/dispatch decision and submission boundary only. It does not prove that a post-fill market-price event was present in the Nov 28 session, and it does not enable process-restart trading restoration.
 
-
 ## CON-SELL-001 ADA recovery completion production scenario — 2026-11-30
 
 - **Location:** `test/scenarios/conservative/sell/ada-recovery.scenario.test.js`; scenario-specific production-flow fixture is colocated in `test/scenarios/conservative/sell/ada-recovery-scenario.js`.
