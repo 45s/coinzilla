@@ -169,7 +169,8 @@ async function runBoundedOperation({ operation, action, deadline, timeoutMs } = 
   try {
     return await Promise.race([
       Promise.resolve().then(action),
-      new Promise((resolve, reject) => {
+      new Promise((...callbacks) => {
+        const [, reject] = callbacks
         timeout = setTimeout(
           () => reject(new Error(`Ledger MongoDB health probe ${operation} operation timed out`)),
           remainingMs,
@@ -214,7 +215,7 @@ async function runCrudProbe({ database, deadline, onOperation } = {}) {
   let created = false
   let probeError
   let cleanupError
-  const execute = async (nextOperation, action) => {
+  const execute = async ({ nextOperation, action } = {}) => {
     operation = nextOperation
     onOperation(operation)
     return runBoundedOperation({
@@ -224,15 +225,36 @@ async function runCrudProbe({ database, deadline, onOperation } = {}) {
     })
   }
   try {
-    await execute("create", () => createHealthProbeRecordInDatabase({
-      database,
-      record: createHealthProbeRecord({ id }),
-    }))
+    await execute({
+      nextOperation: "create",
+      action: () => createHealthProbeRecordInDatabase({
+        database,
+        record: createHealthProbeRecord({ id }),
+      }),
+    })
     created = true
 
-    await execute("read", () => verifyCreatedHealthProbeRecord({ database, id }))
-    await execute("update", () => updateHealthProbeRecord({ database, id }))
-    await execute("read-after-update", () => verifyUpdatedHealthProbeRecord({ database, id }))
+    await execute({
+      nextOperation: "read",
+      action: () => verifyCreatedHealthProbeRecord({
+        database,
+        id,
+      }),
+    })
+    await execute({
+      nextOperation: "update",
+      action: () => updateHealthProbeRecord({
+        database,
+        id,
+      }),
+    })
+    await execute({
+      nextOperation: "read-after-update",
+      action: () => verifyUpdatedHealthProbeRecord({
+        database,
+        id,
+      }),
+    })
   } catch (cause) {
     probeError = new LedgerMongoHealthProbeError({
       operation,
