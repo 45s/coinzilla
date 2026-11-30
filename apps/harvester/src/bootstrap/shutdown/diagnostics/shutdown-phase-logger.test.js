@@ -9,10 +9,22 @@ import {
 test("routes phase transitions to the severity required by their outcome", () => {
   const records = []
   const logger = {
-    debug: (record) => records.push({ level: "debug", ...record }),
-    system: (record) => records.push({ level: "system", ...record }),
-    warn: (record) => records.push({ level: "warn", ...record }),
-    error: (record) => records.push({ level: "error", ...record }),
+    debug: (record) => records.push({
+      level: "debug",
+      ...record,
+    }),
+    system: (record) => records.push({
+      level: "system",
+      ...record,
+    }),
+    warn: (record) => records.push({
+      level: "warn",
+      ...record,
+    }),
+    error: (record) => records.push({
+      level: "error",
+      ...record,
+    }),
   }
   const logPhase = createPhaseLogger({
     logger,
