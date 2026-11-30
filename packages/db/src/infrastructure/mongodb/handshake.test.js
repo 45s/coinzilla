@@ -657,11 +657,26 @@ test("MongoDB URI parser supports the Atlas retryable-write and write-concern op
 
 test("MongoDB URI parser validates write-concern URI option values", () => {
   const invalidUris = [
-    { value: "mongodb://localhost/app?w=-1", expected: /w.*non-negative/i },
-    { value: "mongodb://localhost/app?w=1.5", expected: /w.*integer/i },
-    { value: "mongodb://localhost/app?journal=maybe", expected: /journal.*true or false/i },
-    { value: "mongodb://localhost/app?wtimeoutMS=-1", expected: /wtimeoutMS.*non-negative/i },
-    { value: "mongodb://localhost/app?wtimeoutMS=1.5", expected: /wtimeoutMS.*integer/i },
+    {
+      value: "mongodb://localhost/app?w=-1",
+      expected: /w.*non-negative/i,
+    },
+    {
+      value: "mongodb://localhost/app?w=1.5",
+      expected: /w.*integer/i,
+    },
+    {
+      value: "mongodb://localhost/app?journal=maybe",
+      expected: /journal.*true or false/i,
+    },
+    {
+      value: "mongodb://localhost/app?wtimeoutMS=-1",
+      expected: /wtimeoutMS.*non-negative/i,
+    },
+    {
+      value: "mongodb://localhost/app?wtimeoutMS=1.5",
+      expected: /wtimeoutMS.*integer/i,
+    },
   ]
 
   for (const invalidUri of invalidUris) {
