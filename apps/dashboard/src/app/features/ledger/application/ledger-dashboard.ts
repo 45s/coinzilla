@@ -24,7 +24,7 @@ export interface LedgerDashboardState {
 
 export interface LedgerDashboardController {
   getState(): LedgerDashboardState;
-  refresh(): Promise<void>;
+  refresh(options?: { readonly includeStorageStatus?: boolean }): Promise<void>;
   synchronize(): Promise<readonly LedgerSyncStartResult[]>;
 }
 
@@ -87,21 +87,26 @@ export function createLedgerDashboardController({
     onStateChange(state);
   }
 
-  async function refresh(): Promise<void> {
+  async function refresh({ includeStorageStatus = true }: { readonly includeStorageStatus?: boolean } = {}): Promise<void> {
     publish({
       phase: state.snapshot ? state.phase : 'loading',
       loading: true,
       errorMessage: null,
     });
-    const storageStatusRequest = gateway.getStorageStatus()
-      .then((storageStatus) => ({
-        storageStatus,
-        errorMessage: null,
-      }))
-      .catch((error) => ({
+    const storageStatusRequest = includeStorageStatus
+      ? gateway.getStorageStatus()
+        .then((storageStatus) => ({
+          storageStatus,
+          errorMessage: null,
+        }))
+        .catch((error) => ({
+          storageStatus: state.storageStatus,
+          errorMessage: describeLedgerRequestError(error),
+        }))
+      : Promise.resolve({
         storageStatus: state.storageStatus,
-        errorMessage: describeLedgerRequestError(error),
-      }));
+        errorMessage: state.storageStatusErrorMessage,
+      });
     try {
       const snapshot = await loader.load();
       const storageStatus = await storageStatusRequest;
