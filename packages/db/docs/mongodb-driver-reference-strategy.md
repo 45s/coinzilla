@@ -140,7 +140,7 @@ flowchart TD
 - Do not vendor the entire official driver or its `src/`, `test/`, build system, public types or package structure.
 - Do not add the official driver's runtime dependencies or copy dependency code without a separate dependency/license review.
 - Do not recreate MongoClient, Db, Collection, Cursor, connection-pool or SDAM public abstractions.
-- Do not add pooling, monitoring, multi-seed/SRV discovery, automatic failover, compression, retryable writes, change streams, GridFS, encryption or extra authentication mechanisms unless the Database API contract later demonstrates a concrete need and the issue scope is explicitly revised.
+- Do not add pooling, continuous SRV polling, topology monitoring, transparent failover, compression, retryable writes, change streams, GridFS, encryption or extra authentication mechanisms unless the Database API contract later demonstrates a concrete need and the issue scope is explicitly revised. Initial SRV/TXT discovery and bounded initial seed fallback are now implemented under issue #2053.
 - Do not copy upstream tests wholesale; translate the relevant behavior into our deterministic Node test style and provider-conformance contract.
 - Do not claim full MongoDB driver compatibility. The support matrix in [mongodb.md](./mongodb.md) remains authoritative.
 
@@ -160,11 +160,11 @@ Before distributing adapted source:
 
 ### Adapted-source attribution ledger
 
-No official-driver source code has been copied into Coinzilla as part of the strategy decision itself. Add one row for each later copied/adapted implementation unit.
+Initial SRV/TXT discovery was added in issue #2053. The implementation adapts the upstream algorithm but does not copy upstream source text or import upstream modules. Keep the provenance row below if the implementation is materially revised.
 
 | Local file | Upstream repository and pinned commit | Upstream file | License | Modification summary |
 |---|---|---|---|---|
-| _No adapted source recorded yet._ | — | — | — | — |
+| `src/infrastructure/mongodb/srv-discovery.js` | `mongodb/node-mongodb-native` at `2ed780df2a57884c3fa597da9ebbb6256ae0a5ea` | `src/connection_string.ts` (`resolveSRVRecord`, DNS retry and SRV host verification) | Apache-2.0 | Algorithm-level adaptation of initial SRV/TXT discovery and host validation using Node built-ins; restricted to `authSource`/`replicaSet`, no SRV polling or SDAM, and no upstream module/dependency copied. Normative behavior follows the MongoDB Initial DNS Seedlist Discovery specification. |
 
 ## Reference links
 
