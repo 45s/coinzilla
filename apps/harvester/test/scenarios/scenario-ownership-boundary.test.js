@@ -114,11 +114,21 @@ test("generic scenario-runner infrastructure owns no strategy-specific adapters 
   })
   const strategyOwnedImports = sourceFiles.flatMap((filePath) => {
     const source = readFileSync(filePath, "utf8")
-    const importsStrategyCode = source.includes("src/application/scenarios/") ||
-      source.includes("recovery-seller/scenario-adapter") ||
-      source.includes("conservative/scenario-executor") ||
-      source.includes("conservative/filter-lifecycle-executor")
-    return importsStrategyCode
+    const importSpecifiers = [...source.matchAll(/(?:from\\s*|import\\s*\\()\\s*["']([^"']+)["']/g)]
+      .map((match) => match[1])
+      .filter((specifier) => specifier.startsWith("."))
+    const importsCanonicalScenarioCode = importSpecifiers.some((specifier) => {
+      const resolvedPath = resolve(dirname(filePath), specifier)
+      const relativePath = relative(canonicalScenarioRoot, resolvedPath)
+      return relativePath === "" ||
+        (relativePath !== ".." &&
+          !relativePath.startsWith(`..${String.fromCharCode(92)}`) &&
+          !relativePath.startsWith("../") &&
+          !relativePath.startsWith("..\\"))
+    })
+    const containsScenarioDefinition = /defineScenario\\s*\\(/.test(source)
+    const containsStrategyScenarioId = /\\b(?:RS|CON)-\\d{3}-\\d{3}\\b/.test(source)
+    return importsCanonicalScenarioCode || containsScenarioDefinition || containsStrategyScenarioId
       ? [relative(genericScenarioRunnerRoot, filePath).split(String.fromCharCode(92)).join("/")]
       : []
   })

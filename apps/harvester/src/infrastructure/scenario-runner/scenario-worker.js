@@ -1,27 +1,26 @@
 import { installScenarioWorkerGuards } from "./scenario-worker-guards.js"
+import { createScenarioWorkerDispatcher } from "./scenario-worker-dispatch.js"
+import { createScenarioWorkerMessageHandler } from "./scenario-worker-message-handler.js"
 
-const [
-  { createScenarioWorkerMessageHandler },
-  { createScenarioWorkerDispatcher },
-  { SCENARIO_WORKER_ADAPTERS },
-] = await Promise.all([
-  import("./scenario-worker-message-handler.js"),
-  import("./scenario-worker-dispatch.js"),
-  import("../../../test/scenarios/shared/worker-adapters.js"),
-])
-
-// Load trusted production adapters before restricting module resolution.
-// The guards remain active before the worker accepts or executes any run request.
-installScenarioWorkerGuards()
-const dispatchScenarioWorkerRequest = createScenarioWorkerDispatcher({
-  adapters: SCENARIO_WORKER_ADAPTERS,
-})
-
-const handleWorkerMessage = createScenarioWorkerMessageHandler({
-  dispatch: dispatchScenarioWorkerRequest,
-  send: (message) => process.send?.(message),
-  disconnect: () => process.disconnect?.(),
-})
-
-process.on("message", handleWorkerMessage)
-process.send?.({ type: "ready" })
+export function startScenarioWorker({
+  adapters,
+  processLike = process,
+} = {}) {
+  if (!Array.isArray(adapters)) {
+    throw new TypeError("Scenario worker requires an injected adapter list")
+  }
+  installScenarioWorkerGuards()
+  const dispatchScenarioWorkerRequest = createScenarioWorkerDispatcher({
+    adapters,
+  })
+  const handleWorkerMessage = createScenarioWorkerMessageHandler({
+    dispatch: dispatchScenarioWorkerRequest,
+    send: (message) => processLike.send?.(message),
+    disconnect: () => processLike.disconnect?.(),
+  })
+  processLike.on("message", handleWorkerMessage)
+  processLike.send?.({
+    type: "ready",
+  })
+  return handleWorkerMessage
+}

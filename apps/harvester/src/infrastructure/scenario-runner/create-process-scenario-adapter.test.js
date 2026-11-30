@@ -11,7 +11,7 @@ import {
   createLinuxBubblewrapSandboxLauncher,
 } from "./create-linux-bubblewrap-sandbox-launcher.js"
 
-const defaultWorker = fileURLToPath(new URL("./scenario-worker.js", import.meta.url))
+const defaultWorker = fileURLToPath(new URL("../../../test/scenarios/shared/scenario-worker-entry.js", import.meta.url))
 
 function spawnTestWorker({ workerPath, env, execArgv }) {
   const child = fork(workerPath, [], {
