@@ -53,7 +53,7 @@ Every business behavior scenario must be launchable from DSR. A separate unit te
 - Keep Dashboard strategy-agnostic. Keep scenario definitions, fixtures, expected values and assertions with the owning domain, never in runner infrastructure.
 - Scenarios without a faithful production-flow DSR executor remain non-executable with the gap tracked.
 
-This repository-wide contract is also required by [root AGENTS.md](../../AGENTS.md#dashboard-scenario-runner-dsr-execution-contract).
+This repository-wide contract is also required by [root AGENTS.md](../../AGENTS.md#scenario-definitions-and-scenario-runner-infrastructure--mandatory-for-every-ai-agent).
 
 ## Test layers and ownership boundaries
 
