@@ -105,6 +105,7 @@ test("uses a stable failure code when a bounded phase throws an uncoded native e
         throw new Error("synthetic stop failure")
       },
     }),
+    (error) => error.message === "synthetic stop failure",
     "The phase runner must propagate the original native failure.",
   )
 
