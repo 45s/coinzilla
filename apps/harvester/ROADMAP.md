@@ -153,9 +153,9 @@ The decomposition is intended to preserve behavior, public exports, strategy/acc
 
 ## Harvester reliability follow-ups — 2026-11-28
 
-- [#2018](https://github.com/45s/coinzilla/issues/2018) — RS durable execution-fill callback. Confirmed production composition omission: CG receives `onOperationalStateExecutionFill`; RS does not. Test-first production-bootstrap regressions cover exact LINEA fill/commission facts, restart/readback, replay idempotency, and fail-closed persistence. Fix implemented in [PR #2019](https://github.com/45s/coinzilla/pull/2019), merged at `f679eceda59942c1aede96341c09ca14c60e8083`; exact final PR head `5f086521d1de80d7c0896975abf0ba09ef6475b2` passed all six required workflows.
+- [#2018](https://github.com/45s/coinzilla/issues/2018) — RS durable execution-fill callback. Confirmed production composition omission: CG receives `onOperationalStateExecutionFill`; RS does not. Test-first production-bootstrap regressions cover exact LINEA fill/commission facts, restart/readback, replay idempotency, and fail-closed persistence. Fix implemented in [PR #2019](https://github.com/45s/coinzilla/pull/2019), merged at `f679eceda59942c1aede96341c09ca14c60e8083`; exact final PR head `a481ec848e50e4ec12d3d82b96e5a149b4ecfbd9` passed all six required workflows.
 
 ### Recovery Seller scenario coverage — 2026-11-29
 
 - Added RS-002-022/023 APPLICATION scenario definitions for production RS BUY execution-fill durability, exact base-asset commission accounting, duplicate delivery and fail-closed append behavior. The new scenario tests use the real bootstrap composition and file-backed Operational State Store without exchange operations.
-- Exact PR head `5f086521d1de80d7c0896975abf0ba09ef6475b2` passed all six required GitHub Actions workflows; PR #2019 is merged. RS-002-022/023 remain TEST-MAPPED, not VERIFIED, pending assertion-level review against the broader RS matrix. Restart/replay restoration and third-asset commission valuation remain deferred/unsupported.
+- Exact PR head `a481ec848e50e4ec12d3d82b96e5a149b4ecfbd9` passed all six required GitHub Actions workflows; PR #2019 is merged. RS-002-022/023 remain TEST-MAPPED, not VERIFIED, pending assertion-level review against the broader RS matrix. Restart/replay restoration and third-asset commission valuation remain deferred/unsupported.
