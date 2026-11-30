@@ -335,7 +335,10 @@ function beginStrategyShutdown({
     strategyShutdownCoordinator.beginShutdown()
     log({ status: "COMPLETED" })
   } catch (error) {
-    log({ status: "FAILED", error })
+    log({
+      status: "FAILED",
+      error,
+    })
     reportShutdownSetupFailure({
       error,
       state,
@@ -383,7 +386,10 @@ function createShutdownRuntime({
     log({ status: "COMPLETED" })
     return result
   } catch (error) {
-    log({ status: "FAILED", error })
+    log({
+      status: "FAILED",
+      error,
+    })
     return reportShutdownSetupFailure({
       error,
       state,
