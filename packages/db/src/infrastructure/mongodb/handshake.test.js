@@ -193,6 +193,9 @@ test("MongoDB URI parser reads credentials, database, authentication source, and
       srv: false,
       srvHost: undefined,
       srvServiceName: "mongodb",
+      retryWrites: true,
+      appName: undefined,
+      writeConcern: undefined,
     },
   )
 })
@@ -218,9 +221,20 @@ test("MongoDB URI parser supports IPv6 seeds and rejects unknown or unsafe optio
     () => parseMongoConnectionString("mongodb://localhost/app?serverSelectionTimeoutMS=5000"),
     /option serverSelectionTimeoutMS is not supported/i,
   )
+  assert.equal(
+    parseMongoConnectionString("mongodb://localhost/app?retryWrites=true").retryWrites,
+    true,
+    "The standard MongoDB URI retryWrites=true option must be accepted",
+  )
+  assert.equal(
+    parseMongoConnectionString("mongodb://localhost/app?retryWrites=false").retryWrites,
+    false,
+    "The URI must allow retryable writes to be explicitly disabled",
+  )
   assert.throws(
-    () => parseMongoConnectionString("mongodb://localhost/app?retryWrites=true"),
-    /retryable writes are not supported/i,
+    () => parseMongoConnectionString("mongodb://localhost/app?retryWrites=maybe"),
+    /retryWrites must be true or false/i,
+    "Malformed retryWrites values must be rejected before connecting",
   )
 })
 
@@ -638,4 +652,138 @@ test("MongoDB SRV URI option names are case-insensitive and duplicate names are 
     /must not be repeated/i,
     "Options repeated with different casing must be rejected as duplicates",
   )
+})
+
+
+test("MongoDB URI parser supports the Atlas retryable-write and write-concern options", () => {
+  const parsed = parseMongoConnectionString(
+    "mongodb+srv://alice:secret@cluster0.example.com/ledger?retryWrites=true&w=majority&journal=true&wtimeoutMS=5000",
+  )
+
+  assert.equal(parsed.retryWrites, true,
+    "Atlas retryWrites=true must be represented as an enabled provider capability")
+  assert.deepEqual(parsed.writeConcern, {
+    w: "majority",
+    journal: true,
+    wtimeoutMS: 5000,
+  }, "Atlas write-concern URI options must be parsed into the provider-neutral option shape")
+  assert.equal(
+    parseMongoConnectionString("mongodb://localhost/app").retryWrites,
+    true,
+    "retryWrites must default to true as required by the MongoDB retryable writes specification",
+  )
+  assert.deepEqual(
+    parseMongoConnectionString("mongodb://localhost/app?w=2&journal=false&wtimeoutMS=0").writeConcern,
+    {
+      w: 2,
+      journal: false,
+      wtimeoutMS: 0,
+    },
+    "Numeric write concern and zero timeout values must be preserved",
+  )
+  assert.deepEqual(
+    parseMongoConnectionString("mongodb://localhost/app?w=dc-east").writeConcern,
+    { w: "dc-east" },
+    "Custom write concern tag modes must remain strings",
+  )
+})
+
+test("MongoDB URI parser validates write-concern URI option values", () => {
+  const invalidUris = [
+    {
+      value: "mongodb://localhost/app?w=-1",
+      expected: /w.*non-negative/i,
+    },
+    {
+      value: "mongodb://localhost/app?w=0",
+      expected: /unacknowledged.*not supported/i,
+    },
+    {
+      value: "mongodb://localhost/app?w=1.5",
+      expected: /w.*integer/i,
+    },
+    {
+      value: "mongodb://localhost/app?journal=maybe",
+      expected: /journal.*true or false/i,
+    },
+    {
+      value: "mongodb://localhost/app?wtimeoutMS=-1",
+      expected: /wtimeoutMS.*non-negative/i,
+    },
+    {
+      value: "mongodb://localhost/app?wtimeoutMS=1.5",
+      expected: /wtimeoutMS.*integer/i,
+    },
+  ]
+
+  for (const invalidUri of invalidUris) {
+    assert.throws(
+      () => parseMongoConnectionString(invalidUri.value),
+      invalidUri.expected,
+      `Invalid MongoDB URI option must be rejected: ${invalidUri.value.split("?")[1]}`,
+    )
+  }
+})
+
+test("MongoDB Atlas appName URI option is parsed and sent in client handshake metadata", async () => {
+  const parsed = parseMongoConnectionString(
+    "mongodb+srv://cluster0.example.com/ledger?retryWrites=true&w=majority&appName=Cluster0",
+  )
+  assert.equal(parsed.appName, "Cluster0")
+
+  const commands = []
+  await performMongoHandshake({
+    transport: {
+      async command({ body }) {
+        commands.push(body)
+        return {
+          ok: 1,
+          minWireVersion: 13,
+          maxWireVersion: 25,
+          isWritablePrimary: true,
+        }
+      },
+    },
+    appName: parsed.appName,
+  })
+
+  assert.deepEqual(commands[0].client.application, { name: "Cluster0" })
+})
+
+test("MongoDB appName truncates at 128 UTF-8 bytes without splitting characters", () => {
+  assert.equal(
+    parseMongoConnectionString("mongodb://localhost/app?appName=").appName,
+    "",
+  )
+  assert.equal(
+    parseMongoConnectionString(`mongodb://localhost/app?APPNAME=${"a".repeat(128)}`).appName,
+    "a".repeat(128),
+  )
+  assert.equal(
+    parseMongoConnectionString(`mongodb://localhost/app?appName=${"a".repeat(129)}`).appName,
+    "a".repeat(128),
+  )
+  assert.equal(
+    parseMongoConnectionString(`mongodb://localhost/app?appName=${"é".repeat(65)}`).appName,
+    "é".repeat(64),
+  )
+})
+
+test("MongoDB handshake omits empty application names", async () => {
+  let hello
+  await performMongoHandshake({
+    transport: {
+      async command({ body }) {
+        hello = body
+        return {
+          ok: 1,
+          minWireVersion: 13,
+          maxWireVersion: 25,
+          isWritablePrimary: true,
+        }
+      },
+    },
+    appName: "",
+  })
+  assert.equal(Object.hasOwn(hello.client, "application"), false)
 })

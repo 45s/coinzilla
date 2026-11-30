@@ -20,7 +20,7 @@ The public API remains record-oriented. It does not expose MongoDB collections, 
 | Queries | Exact scalar equality, scalar sort, offset/limit | No operators, projections, aggregation API or user-defined MongoDB queries |
 | BSON | JSON contract plus internal binary/date/int64 and ObjectId decoding | Unsupported BSON types are rejected |
 | Transactions | Replica-set multi-document transactions with logical sessions | Standalone and sharded/mongos transactions are rejected; no nested transactions |
-| Retry behavior | Bounded retry of ambiguous commit results; non-transactional writes are never replayed and may raise `DatabaseOperationOutcomeUnknownError` if the response is lost | No retryable writes |
+| Retry behavior | Replica-set single-document create/update/delete commands use retryable-write session metadata and one bounded retry after a `RetryableWriteError` or a sent transport failure; retries reuse the same `lsid` and `txnNumber`. Standalone writes execute once without retry metadata. Ambiguous outcomes remain explicit. | No retryable multi-document writes, connection pool, continuous topology monitor or transparent failover |
 
 The protocol implementation accepts a server when its advertised wire-version range intersects the supported range 13–25. This is a protocol compatibility gate, not a substitute for testing every server patch release. Real-server integration should cover the exact MongoDB versions used in deployment.
 
@@ -32,15 +32,17 @@ The provider accepts either uri or connectionString, or explicit connection fiel
 - databaseName (default admin)
 - username, password, authSource (with a URI, defaults to its path database or admin if no path is supplied; with explicit fields and no URI, defaults to databaseName or admin)
 - authMechanism (SCRAM-SHA-256 or SCRAM-SHA-1)
+- appName (optional application name advertised in the initial handshake; maximum 128 UTF-8 bytes)
 - replicaSet, srvServiceName (SRV URIs only; defaults to mongodb)
 - directConnection (defaults to false; prevents replica-set primary redirection when true; a replica-set secondary target is rejected because only primary routing is supported)
 - readPreference=primary only; other read preferences are rejected
-- retryWrites=false only; retryable writes are not implemented
+- retryWrites (defaults to true; `false` disables retry metadata and retry attempts)
+- writeConcern options `w` (positive integer or string mode), `journal` (boolean), and `wtimeoutMS` (non-negative safe integer); `w=0` is rejected because unacknowledged writes cannot be represented by the provider's request/response contract
 - tls (true for Node TLS defaults, or a TLS options object)
 - connectTimeoutMS (default 10,000)
 - socketTimeoutMS (default 30,000)
 
-When a URI supplies a path database, an explicit databaseName option changes the target database but does not change the URI-derived authSource; set authSource explicitly to override it. Explicit options override matching URI values. Supported URI options are authSource, tls or ssl (not both), authMechanism, replicaSet, directConnection, readPreference=primary, retryWrites=false, loadBalanced=false, empty compressors, and connection/socket timeouts. Unknown or repeated options are rejected. The standard mongodb:// URI form remains restricted to one seed. mongodb+srv:// supports one DNS hostname and rejects explicit ports, IP addresses, multiple hosts and directConnection=true. Comma-separated mongodb:// hosts remain unsupported. Do not place credentials in source control; pass secrets through the runtime's secret/configuration mechanism.
+When a URI supplies a path database, an explicit databaseName option changes the target database but does not change the URI-derived authSource; set authSource explicitly to override it. Explicit options override matching URI values. Supported URI options are authSource, tls or ssl (not both), authMechanism, appName, replicaSet, directConnection, readPreference=primary, retryWrites, w, journal, wtimeoutMS, loadBalanced=false, empty compressors, and connection/socket timeouts. The `appName` URI option is sent as `client.application.name` in the initial `hello` handshake and is not assigned a provider default. Empty values are omitted from handshake metadata; overlong values are truncated at a valid UTF-8 character boundary to 128 bytes, matching the official driver. Explicit provider options override the URI. `appName` may also be supplied as an explicit provider option, which takes precedence over the URI. Options such as `serverSelectionTimeoutMS` and `retryReads` remain rejected: this provider has no SDAM server-selection loop and does not implement retryable reads. The URI's `w`, `journal`, and `wtimeoutMS` options are translated to the MongoDB write concern document fields `w`, `j`, and `wtimeout` respectively. Write concern is sent on insert, findAndModify and delete commands, and on transaction commit/abort as applicable. Unknown or repeated options are rejected. The standard mongodb:// URI form remains restricted to one seed. mongodb+srv:// supports one DNS hostname and rejects explicit ports, IP addresses, multiple hosts and directConnection=true. Comma-separated mongodb:// hosts remain unsupported. Do not place credentials in source control; pass secrets through the runtime's secret/configuration mechanism.
 
 ## Atlas SRV discovery
 
@@ -53,7 +55,7 @@ For `mongodb+srv://` URIs, the provider performs initial DNS seed-list discovery
 5. Enable TLS by default for SRV URIs. An explicit URI `tls=false` (or `ssl=false`) disables it; TLS is never disabled by a TXT record.
 6. Attempt the discovered seed hosts in DNS response order. If a seed cannot connect or complete handshake, close its transport and try the next seed. The existing bounded replica-set primary redirect remains in effect.
 
-This is **initial discovery only**. The provider does not poll DNS for changed SRV records, run a topology monitor, maintain a connection pool, or transparently fail over after a successful connection. The provider keeps one active socket and reports subsequent connection loss using its existing operation error semantics. This is not full MongoDB Node.js driver compatibility.
+This is **initial discovery plus bounded retry-time reselection only**. The provider does not poll DNS for changed SRV records, run a continuous topology monitor or maintain a connection pool. When a retryable single-document write needs another attempt, it reconnects through the configured/discovered seed list and follows the bounded replica-set primary redirect before resending the same retryable command. This is not general-purpose topology monitoring or transparent failover, and it is not full MongoDB Node.js driver compatibility.
 
 ## Authentication behavior
 
