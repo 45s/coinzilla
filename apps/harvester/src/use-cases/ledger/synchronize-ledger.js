@@ -158,16 +158,19 @@ function logSynchronizationEvent({ logger, level, message, input, scope, status,
 }
 
 function logSynchronizationOutcome({ logger, input, scope, status, startedAt, now, result } = {}) {
-  const completed = status.status === "completed"
-  const partial = status.status === "partially_completed"
+  let level = "error"
+  let message = "Ledger history synchronization failed"
+  if (status.status === "completed") {
+    level = "info"
+    message = "Ledger history synchronization completed"
+  } else if (status.status === "partially_completed") {
+    level = "warn"
+    message = "Ledger history synchronization partially completed"
+  }
   logSynchronizationEvent({
     logger,
-    level: completed ? "info" : partial ? "warn" : "error",
-    message: completed
-      ? "Ledger history synchronization completed"
-      : partial
-        ? "Ledger history synchronization partially completed"
-        : "Ledger history synchronization failed",
+    level,
+    message,
     input,
     scope,
     status,
