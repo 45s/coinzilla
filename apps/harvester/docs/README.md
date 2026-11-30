@@ -20,6 +20,7 @@ This is the entry point for Harvester-specific documentation. Repository-wide ru
 - [Application configuration and Telegram notification profiles](../README.md#configuration) — the named `appConfig` export composed from named modules, including `config/operator-control.js` and `config/notifications-tg-profiles.js`; profile behavior, event overrides, and environment-only credentials.
 - [Repository Configuration Standard](../../../docs/engineering/CONFIGURATION_STANDARD.md) — shared ownership, validation, defaults, environment access, secrets and migration rules.
 - [Harvester README](../README.md) — setup, runtime, configuration and operational overview
+- [Ledger MongoDB persistence](persistence/ledger.md) — optional execution-history storage, synchronization cursors, accounting read model and failure behavior.
 - [Shared token specification generator](../README.md#generate-or-refresh-market-metadata) — retrieve and maintain exchange-derived market precision through `pnpm run config:symbol`; strategy pairs remain operator-owned
 - [Harvester agent instructions](../AGENTS.md) — task-relevant documentation review, domain constraints and concise communication
 - [Harvester roadmap](../ROADMAP.md) — current domain work and status

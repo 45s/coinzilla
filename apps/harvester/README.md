@@ -481,6 +481,12 @@ The Telegram Command Center is a thin authorized interface over Harvester applic
 
 The optional inbound operator interface, its inline navigation and control-confirmation behavior are documented in the [Telegram Command Center operator runbook](docs/operations/telegram-command-center.md). It starts only when both `components.recovery.enabled` and `operatorControl.telegram.enabled` are true; the shipped recovery-off mode suppresses it. Process-lifetime operator pauses are not restored after restart.
 
+## Dashboard Ledger
+
+The optional **Ledger** workspace reads broker-confirmed historical executions from Harvester's separate MongoDB-backed persistence. It shows per-market weighted-average accounting, remaining position quantity/cost basis, recent execution and commission facts, and per-account synchronization status. Its explicit Sync history action performs a read-only historical broker import; it never submits, modifies or cancels orders.
+
+Configure `HARVESTER_LEDGER_MONGODB_URI` and optionally `HARVESTER_LEDGER_MONGODB_DATABASE` in the local environment. This database is independent from the SQLite relational history database. If MongoDB is missing or unavailable, Harvester trading remains available and Ledger API resources return HTTP 503 instead of an empty successful response. See the [Ledger persistence contract](./docs/persistence/ledger.md) and [Ledger API routes](./docs/api/trading-history-api.md#ledger-execution-history).
+
 ## Dashboard operator controls
 
 The local Dashboard Operator workspace reads status, markets, portfolio positions, open orders, and balances from the running Harvester process. It also exposes confirmed BUY pause/resume commands (`pause`, `unpause`, `pauseallbuys`, `resumeallbuys`) through the same operator facade used by Telegram. The local API remains unauthenticated and must not be exposed beyond `127.0.0.1`. Browser access is restricted to HTTP origins on `localhost` or `127.0.0.1`; any valid local port is accepted because Angular CLI may select the next available port when `4200` is occupied. The API listener remains fixed to the loopback address `127.0.0.1` (default port `4201`). If relational trading-history persistence is unavailable, the runtime API still starts: operator status, markets and provider-account snapshots remain live, while persisted orders/fills/commissions return HTTP 503 rather than fabricated empty data.
