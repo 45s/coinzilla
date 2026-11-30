@@ -42,7 +42,6 @@ function createPhaseLogger({ logger, now, shutdownRequestedAt, shutdownCorrelati
     failureCode,
     error,
     cause,
-    failureContext,
   } = {}) => {
     logPhaseTransition({
       logger,
@@ -63,7 +62,6 @@ function createPhaseLogger({ logger, now, shutdownRequestedAt, shutdownCorrelati
         ...(failureCode ? { failureCode } : {}),
         ...(error ? { error } : {}),
         ...(cause ? { cause } : {}),
-        ...(failureContext ? { failureContext } : {}),
         ...(failureReason ? { failureReason } : {}),
       },
     })
