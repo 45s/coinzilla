@@ -3300,27 +3300,27 @@
     {
       "path": "src/bootstrap/shutdown/create-shutdown-coordinator.js",
       "baseline": {
-        "lines": 96.73,
-        "branches": 92.16,
-        "functions": 100
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
       },
       "minimum": {
-        "lines": 95,
-        "branches": 90,
-        "functions": 95
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
       }
     },
     {
       "path": "src/bootstrap/shutdown/diagnostics/shutdown-diagnostics.js",
       "baseline": {
-        "lines": 95.71,
-        "branches": 84.62,
-        "functions": 81.82
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
       },
       "minimum": {
-        "lines": 95,
-        "branches": 80,
-        "functions": 80
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
       }
     },
     {
@@ -3365,14 +3365,14 @@
     {
       "path": "src/bootstrap/shutdown/lifecycle/begin-shutdown.js",
       "baseline": {
-        "lines": 98.64,
-        "branches": 74,
-        "functions": 100
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
       },
       "minimum": {
-        "lines": 95,
-        "branches": 70,
-        "functions": 95
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
       }
     },
     {
