@@ -29,7 +29,15 @@ function assertDeclarativeValue({ value, path, seen = new WeakSet() }) {
   if (Object.getOwnPropertySymbols(value).length > 0) {
     throw new TypeError(`Scenario definition ${path} must not contain symbol keys`)
   }
-  for (const key of Reflect.ownKeys(value)) {
+  const keys = Reflect.ownKeys(value).filter((key) => !(Array.isArray(value) && key === "length"))
+  if (Array.isArray(value)) {
+    for (let index = 0; index < value.length; index += 1) {
+      if (!Object.hasOwn(value, index)) {
+        throw new TypeError(`Scenario definition ${path} must not contain sparse arrays`)
+      }
+    }
+  }
+  for (const key of keys) {
     const descriptor = Object.getOwnPropertyDescriptor(value, key)
     if (!descriptor.enumerable || !Object.hasOwn(descriptor, "value")) {
       throw new TypeError(`Scenario definition ${path} must use enumerable data properties only`)
@@ -67,57 +75,78 @@ function assertStringArray(value, path, { nonEmpty = false, identifiers = false 
   }
 }
 
+function validateSchemaNode(schema, path) {
+  if (!isRecord(schema) || !SCHEMA_TYPES.has(schema.type)) {
+    throw new TypeError(`Scenario definition ${path} must declare a supported JSON Schema type`)
+  }
+  if (schema.type === "object") {
+    if (schema.properties !== undefined && !isRecord(schema.properties)) {
+      throw new TypeError(`Scenario definition ${path}.properties must be an object`)
+    }
+    if (schema.required !== undefined &&
+        (!Array.isArray(schema.required) ||
+         schema.required.some((key) => typeof key !== "string" || !key.trim() ||
+           !Object.hasOwn(schema.properties ?? {}, key)) ||
+         new Set(schema.required).size !== schema.required.length)) {
+      throw new TypeError(`Scenario definition ${path}.required must contain unique declared properties`)
+    }
+    if (schema.additionalProperties !== undefined &&
+        typeof schema.additionalProperties !== "boolean" && !isRecord(schema.additionalProperties)) {
+      throw new TypeError(`Scenario definition ${path}.additionalProperties must be a boolean or schema`)
+    }
+    for (const [key, property] of Object.entries(schema.properties ?? {})) {
+      validateSchemaNode(property, `${path}.properties.${key}`)
+    }
+    if (isRecord(schema.additionalProperties)) {
+      validateSchemaNode(schema.additionalProperties, `${path}.additionalProperties`)
+    }
+  }
+  if (schema.type === "array") {
+    if (schema.items !== undefined) validateSchemaNode(schema.items, `${path}.items`)
+  }
+  if (schema.pattern !== undefined) {
+    if (schema.type !== "string" || typeof schema.pattern !== "string") {
+      throw new TypeError(`Scenario definition ${path}.pattern is invalid`)
+    }
+    try { new RegExp(schema.pattern) } catch {
+      throw new TypeError(`Scenario definition ${path}.pattern is not a valid regular expression`)
+    }
+  }
+  if (schema.enum !== undefined && (!Array.isArray(schema.enum) || schema.enum.length === 0)) {
+    throw new TypeError(`Scenario definition ${path}.enum must be a non-empty array`)
+  }
+  for (const bound of ["minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum"]) {
+    if (schema[bound] !== undefined &&
+        !(typeof schema[bound] === "number" && Number.isFinite(schema[bound])) &&
+        !(typeof schema[bound] === "string" && schema[bound].trim() !== "" && Number.isFinite(Number(schema[bound])))) {
+      throw new TypeError(`Scenario definition ${path}.${bound} must be a finite numeric bound`)
+    }
+  }
+  for (const bound of ["minLength", "maxLength", "minItems", "maxItems"]) {
+    if (schema[bound] !== undefined && (!Number.isInteger(schema[bound]) || schema[bound] < 0)) {
+      throw new TypeError(`Scenario definition ${path}.${bound} must be a non-negative integer`)
+    }
+  }
+}
+
 function validateSchema(schema, path = "inputSchema") {
-  if (!isRecord(schema)) throw new TypeError(`Scenario definition ${path} must be a plain JSON Schema object`)
-  if (schema.type !== "object" || !isRecord(schema.properties)) {
-    throw new TypeError(`Scenario definition ${path} must declare type object and properties`)
+  if (!isRecord(schema) || schema.type !== "object" || !isRecord(schema.properties) ||
+      !Array.isArray(schema.required) ||
+      typeof schema.additionalProperties !== "boolean") {
+    throw new TypeError(`Scenario definition ${path} must be a JSON Schema object with properties, required, and additionalProperties`)
   }
-  if (!Array.isArray(schema.required) ||
-      schema.required.some((key) => typeof key !== "string" || !key.trim() ||
-        !Object.hasOwn(schema.properties, key))) {
-    throw new TypeError(`Scenario definition ${path}.required must reference declared properties`)
-  }
-  if (typeof schema.additionalProperties !== "boolean" && !isRecord(schema.additionalProperties)) {
-    throw new TypeError(`Scenario definition ${path}.additionalProperties must be a boolean or schema`)
-  }
-  for (const [key, property] of Object.entries(schema.properties)) {
-    if (!key.trim() || !isRecord(property) || !SCHEMA_TYPES.has(property.type)) {
-      throw new TypeError(`Scenario definition ${path}.properties.${key} has an invalid JSON Schema type`)
-    }
-    if (property.pattern !== undefined) {
-      if (property.type !== "string" || typeof property.pattern !== "string") {
-        throw new TypeError(`Scenario definition ${path}.properties.${key}.pattern is invalid`)
-      }
-      try { new RegExp(property.pattern) } catch {
-        throw new TypeError(`Scenario definition ${path}.properties.${key}.pattern is not a valid regular expression`)
-      }
-    }
-    if (property.enum !== undefined &&
-        (!Array.isArray(property.enum) || property.enum.length === 0)) {
-      throw new TypeError(`Scenario definition ${path}.properties.${key}.enum must be a non-empty array`)
-    }
-    for (const bound of ["minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum"]) {
-      if (property[bound] !== undefined &&
-          (typeof property[bound] !== "number" || !Number.isFinite(property[bound]))) {
-        throw new TypeError(`Scenario definition ${path}.properties.${key}.${bound} must be a finite number`)
-      }
-    }
-    if (property.items !== undefined) validateSchema(property.items, `${path}.properties.${key}.items`)
-  }
-  if (new Set(schema.required).size !== schema.required.length) {
-    throw new TypeError(`Scenario definition ${path}.required contains duplicate property names`)
-  }
+  validateSchemaNode(schema, path)
 }
 
 function matchesSchema(schema, value, path = "defaultInput") {
   const fail = (message) => { throw new TypeError(`Scenario definition ${path} ${message}`) }
   if (schema.type === "object") {
     if (!isRecord(value)) fail("must be an object matching inputSchema")
-    for (const key of schema.required) {
+    for (const key of schema.required ?? []) {
       if (!Object.hasOwn(value, key)) fail(`is missing required field "${key}"`)
     }
     for (const [key, fieldValue] of Object.entries(value)) {
-      const property = schema.properties[key]
+      const property = schema.properties?.[key]
       if (!property) {
         if (schema.additionalProperties === false) fail(`contains unknown field "${key}"`)
         if (isRecord(schema.additionalProperties)) matchesSchema(schema.additionalProperties, fieldValue, `${path}.${key}`)
@@ -129,6 +158,8 @@ function matchesSchema(schema, value, path = "defaultInput") {
   }
   if (schema.type === "array") {
     if (!Array.isArray(value)) fail("must be an array")
+    if (schema.minItems !== undefined && value.length < schema.minItems) fail(`must contain at least ${schema.minItems} items`)
+    if (schema.maxItems !== undefined && value.length > schema.maxItems) fail(`must contain at most ${schema.maxItems} items`)
     if (schema.items) value.forEach((item, index) => matchesSchema(schema.items, item, `${path}[${index}]`))
     return
   }
@@ -138,6 +169,8 @@ function matchesSchema(schema, value, path = "defaultInput") {
     typeof value === schema.type
   if (!valid) fail(`must be a ${schema.type}`)
   if (schema.enum && !schema.enum.some((item) => Object.is(item, value))) fail("is not an allowed enum value")
+  if (schema.type === "string" && schema.minLength !== undefined && value.length < schema.minLength) fail(`must contain at least ${schema.minLength} characters`)
+  if (schema.type === "string" && schema.maxLength !== undefined && value.length > schema.maxLength) fail(`must contain at most ${schema.maxLength} characters`)
   if (schema.pattern && !new RegExp(schema.pattern).test(value)) fail("does not match its schema pattern")
   if (schema.minimum !== undefined && value < schema.minimum) fail(`must be >= ${schema.minimum}`)
   if (schema.maximum !== undefined && value > schema.maximum) fail(`must be <= ${schema.maximum}`)
@@ -148,28 +181,11 @@ function matchesSchema(schema, value, path = "defaultInput") {
 function normalizeDefinition(record) {
   const definition = cloneDeclarativeValue(record)
   definition.name ??= definition.title
-  definition.family ??= "GENERAL"
-  definition.authority ??= ["Unspecified scenario authority"]
-  definition.layer ??= "APPLICATION"
-  definition.configFields ??= []
-  definition.covers ??= {
-    requirements: definition.relatedRequirements ?? [],
-    criticalBehaviors: definition.relatedCriticalBehaviors ?? [],
-    rules: [],
-    decisions: [],
-    states: [],
-    transitions: [],
-    invariants: [],
-  }
   definition.given ??= definition.initialState
   definition.when ??= definition.inputEvents
   definition.then ??= definition.expectedState
   definition.mustNot ??= definition.invariants
-  definition.subcases ??= []
-  definition.implementation ??= []
-  definition.test ??= null
-  definition.status ??= definition.coverageStatus ?? "SPECIFIED"
-  definition.evidence ??= null
+  definition.status = definition.coverageStatus ?? definition.status
   return definition
 }
 

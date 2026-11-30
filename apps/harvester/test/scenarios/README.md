@@ -57,7 +57,7 @@ The scenario architecture is strategy-neutral. Recovery Seller and Conservative 
 - The only definition factory is `defineScenario({...})`, located in `test/scenarios/shared/define-scenario.js`.
 - A scenario is a plain JavaScript object. Do not create a `Scenario` class, class hierarchy, constructor-based model, or strategy-specific factory.
 - The factory validates the complete common definition envelope: identity, family, name, authority, layer, priority, config fields, coverage references, Given/When/Then, `mustNot`, unique subcase/step identifiers, implementation/test/evidence metadata, optional JSON Schema/default input, and execution/readiness consistency.
-- The factory clones caller data before freezing it. It must never freeze or otherwise mutate caller-owned input. It rejects functions, accessors, symbols, non-finite numbers, cycles only where unsupported by the relevant schema, and non-plain runtime objects.
+- The factory clones caller data before freezing it. It must never freeze or otherwise mutate caller-owned input. It rejects functions, accessors, symbols, sparse arrays, non-finite numbers, and non-plain runtime objects. Plain cyclic data graphs are cloned safely; input-schema defaults must satisfy the declared schema.
 - Strategy-specific validators may add domain catalogue/reference checks. They must not duplicate, weaken, or replace common definition validation.
 - Definitions contain data and stable executor IDs only; never functions, closures, mutable runtime state, or business execution logic.
 

@@ -121,6 +121,7 @@ test("defineScenario validates JSON Schema and default input", () => {
     },
   }
   assert.throws(() => defineScenario(validScenario({ inputSchema: { type: "object" } })), /properties/)
+  assert.throws(() => defineScenario(validScenario({ inputSchema: { type: "object", required: [], additionalProperties: false, properties: { rows: { type: "array", items: { type: "string", pattern: "[" } } } } })), /regular expression/)
   assert.throws(() => defineScenario(validScenario({ inputSchema: schema, defaultInput: { quantity: "x" } })), /pattern/)
   assert.throws(() => defineScenario(validScenario({ defaultInput: { quantity: "1" } })), /requires inputSchema/)
   const valid = defineScenario(validScenario({ inputSchema: schema, defaultInput: { quantity: "10" } }))
