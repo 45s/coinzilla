@@ -116,7 +116,6 @@
   min-width: 0;
 }
 
-.new-label-colors,
 .label-color-options {
   display: flex;
   flex-wrap: wrap;
