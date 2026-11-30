@@ -4,7 +4,7 @@ import {
   executeRecoverySellerRunnerScenario,
   getRecoverySellerRunnerCatalog,
 } from "./runner-adapter.js"
-import { executeRecoverySellerRuntimeScenario } from "../../../src/application/scenarios/recovery-seller/runtime-scenario.js"
+import { executeRecoverySellerRuntimeScenario } from "./runtime-scenario.js"
 
 test("RS profitability helper scaffold invokes the production calculation function and emits helper-level assertions", async () => {
   const result = await executeRecoverySellerRunnerScenario({

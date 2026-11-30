@@ -17,8 +17,6 @@ const LEGACY_SOURCE_FILES = new Set([
   "conservative/filter-lifecycle-executor.js",
   "conservative/index.js",
   "conservative/scenario-executor.js",
-  "recovery-seller/runtime-scenario.js",
-  "recovery-seller/scenario-adapter.js",
 ])
 
 function collectJavaScriptFiles(directory) {

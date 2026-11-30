@@ -11,32 +11,32 @@ import {
   TradingRules,
 } from "@coinzilla/entities"
 import { addDecimal, compareDecimal, multiplyDecimal, subtractDecimal, toResult } from "@coinzilla/utils"
-import { validateScenarioInput as validateInput } from "../../scenario-runner/validate-scenario-input.js"
-import { AccountSnapshot } from "../../../domain/account/account-snapshot.js"
-import { allocateOrderCommitments } from "../../../domain/orders/allocate-order-commitments.js"
-import { createOrderOwnership } from "../../../domain/orders/order-ownership.js"
-import { OrderRegistry } from "../../../domain/orders/order-registry.js"
-import { createMixedSellFillAllocation } from "../../../domain/strategies/recovery-seller/mixed-sell-fill-allocation.js"
+import { validateScenarioInput as validateInput } from "../../../src/application/scenario-runner/validate-scenario-input.js"
+import { AccountSnapshot } from "../../../src/domain/account/account-snapshot.js"
+import { allocateOrderCommitments } from "../../../src/domain/orders/allocate-order-commitments.js"
+import { createOrderOwnership } from "../../../src/domain/orders/order-ownership.js"
+import { OrderRegistry } from "../../../src/domain/orders/order-registry.js"
+import { createMixedSellFillAllocation } from "../../../src/domain/strategies/recovery-seller/mixed-sell-fill-allocation.js"
 import {
   createMixedSellFillReconciliation,
   stageMixedSellFillAllocation,
-} from "../../../domain/strategies/recovery-seller/mixed-sell-fill-reconciliation.js"
-import { Portfolio } from "../../../domain/portfolio/portfolio.js"
-import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
-import { TRADING_ENVIRONMENTS } from "../../../domain/trading-environment.js"
+} from "../../../src/domain/strategies/recovery-seller/mixed-sell-fill-reconciliation.js"
+import { Portfolio } from "../../../src/domain/portfolio/portfolio.js"
+import { StrategyId } from "../../../src/domain/strategies/strategy-ids.js"
+import { TRADING_ENVIRONMENTS } from "../../../src/domain/trading-environment.js"
 import {
   createLegacyPosition,
   createLegacyPositionAccounting,
-} from "../../../domain/strategies/recovery-seller/legacy-position.js"
-import { createRecoverySellerRuntimeDispatch } from "../../../bootstrap/create-recovery-seller-runtime-dispatch.js"
-import { resolveHarvesterOptions } from "../../../bootstrap/config/resolve-harvester-options.js"
-import { createRecoverySellerAccountingWorkflow } from "../../../use-cases/create-recovery-seller-accounting-workflow.js"
-import { createRecoverySellerActionAuthorizer } from "../../../use-cases/create-recovery-seller-action-authorizer.js"
-import { createRecoverySellerOrderSubmitter } from "../../../use-cases/create-recovery-seller-order-submitter.js"
-import { createRecoverySellerStopWorkflow } from "../../../use-cases/create-recovery-seller-stop-workflow.js"
-import { makeOrderEventWorkflow } from "../../../use-cases/order-event-workflow.js"
-import { recordOrderSubmissionIntent } from "../../../use-cases/record-order-submission-intent.js"
-import { recordOrderSubmissionOutcome } from "../../../use-cases/record-order-submission-outcome.js"
+} from "../../../src/domain/strategies/recovery-seller/legacy-position.js"
+import { createRecoverySellerRuntimeDispatch } from "../../../src/bootstrap/create-recovery-seller-runtime-dispatch.js"
+import { resolveHarvesterOptions } from "../../../src/bootstrap/config/resolve-harvester-options.js"
+import { createRecoverySellerAccountingWorkflow } from "../../../src/use-cases/create-recovery-seller-accounting-workflow.js"
+import { createRecoverySellerActionAuthorizer } from "../../../src/use-cases/create-recovery-seller-action-authorizer.js"
+import { createRecoverySellerOrderSubmitter } from "../../../src/use-cases/create-recovery-seller-order-submitter.js"
+import { createRecoverySellerStopWorkflow } from "../../../src/use-cases/create-recovery-seller-stop-workflow.js"
+import { makeOrderEventWorkflow } from "../../../src/use-cases/order-event-workflow.js"
+import { recordOrderSubmissionIntent } from "../../../src/use-cases/record-order-submission-intent.js"
+import { recordOrderSubmissionOutcome } from "../../../src/use-cases/record-order-submission-outcome.js"
 const RUNTIME_FIXTURE = Object.freeze({
   name: "Validated Recovery Seller runtime scenario fixture",
   inputSchema: Object.freeze({
