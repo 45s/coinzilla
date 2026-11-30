@@ -847,12 +847,10 @@ test("proves shutdown safety independently for every enabled market in the compo
     shutdownOrderReconciliationReads.length = 0
     const stopResult = await runtime.stop()
     const processHistory = await operationalStateStore.readAll()
-    for (const symbol of ["BTCUSDT", "ETHUSDT"]) {
-      assert.ok(
-        shutdownOrderReconciliationReads.includes(symbol),
-        `Shutdown must independently fetch authoritative open-order state for enabled market ${symbol}.`,
-      )
-    }
+    assert.ok(
+      shutdownOrderReconciliationReads.includes("ACCOUNT"),
+      "Shutdown must fetch authoritative account-wide open-order state after startup PREFLIGHT.",
+    )
     assertTwoMarketShutdownAcceptance({
       calls,
       infoRecords,
