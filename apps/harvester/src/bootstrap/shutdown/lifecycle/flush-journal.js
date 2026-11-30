@@ -1,5 +1,7 @@
-import { reproveStrategySafety } from "./publish-closing-audit.js"
-import { publishClosingAuditOrThrow } from "./publish-closing-audit.js"
+import {
+  publishClosingAuditOrThrow,
+  reproveStrategySafety,
+} from "./publish-closing-audit.js"
 
 async function flushShutdownJournal(context) {
   if (context.strategyShutdownCoordinator.getSafetySnapshot().length === 0) {
