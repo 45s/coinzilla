@@ -200,6 +200,51 @@ async function resolvePositionValuation({ currentPriceReader, market, scope, sum
   }
 }
 
+function createMarketSummary({ records, scope, market, summary } = {}) {
+  return Object.freeze({
+    ...createScopeMetadata(scope),
+    symbol: market.symbol,
+    baseAssetCode: market.baseAsset.code,
+    quoteAssetCode: market.quoteAsset.code,
+    accountingStatus: "available",
+    ...createExecutionCounts(records),
+    ...summary,
+  })
+}
+
+function createMarketPosition({ scope, market, summary, valuation } = {}) {
+  return Object.freeze({
+    ...createScopeMetadata(scope),
+    marketId: summary.marketId,
+    symbol: market.symbol,
+    baseAssetCode: market.baseAsset.code,
+    quoteAssetCode: market.quoteAsset.code,
+    remainingQuantity: summary.remainingQuantity,
+    averageEntryPrice: summary.averageEntryPrice,
+    remainingCostBasis: summary.remainingCostBasis,
+    ...valuation,
+  })
+}
+
+function createUnavailableMarketProjection({ firstRecord, records, scope, market, error, logger } = {}) {
+  logLedgerQueryFailure({
+    logger,
+    message: "Ledger market accounting projection is unavailable",
+    scope,
+    market,
+    error,
+  })
+  return {
+    marketSummary: createUnavailableSummary({
+      record: firstRecord,
+      records,
+      scope,
+      error,
+    }),
+    position: null,
+  }
+}
+
 async function createMarketProjection({ records, scope, currentPriceReader, logger } = {}) {
   const [firstRecord] = records
   const market = createMarket(firstRecord.market)
@@ -212,14 +257,11 @@ async function createMarketProjection({ records, scope, currentPriceReader, logg
       market,
       fills,
     })
-    const marketSummary = Object.freeze({
-      ...createScopeMetadata(scope),
-      symbol: market.symbol,
-      baseAssetCode: market.baseAsset.code,
-      quoteAssetCode: market.quoteAsset.code,
-      accountingStatus: "available",
-      ...createExecutionCounts(records),
-      ...summary,
+    const marketSummary = createMarketSummary({
+      records,
+      scope,
+      market,
+      summary,
     })
     if (!summary.hasActivePosition) {
       return {
@@ -236,35 +278,22 @@ async function createMarketProjection({ records, scope, currentPriceReader, logg
     })
     return {
       marketSummary,
-      position: Object.freeze({
-        ...createScopeMetadata(scope),
-        marketId: summary.marketId,
-        symbol: market.symbol,
-        baseAssetCode: market.baseAsset.code,
-        quoteAssetCode: market.quoteAsset.code,
-        remainingQuantity: summary.remainingQuantity,
-        averageEntryPrice: summary.averageEntryPrice,
-        remainingCostBasis: summary.remainingCostBasis,
-        ...valuation,
+      position: createMarketPosition({
+        scope,
+        market,
+        summary,
+        valuation,
       }),
     }
   } catch (error) {
-    logLedgerQueryFailure({
-      logger,
-      message: "Ledger market accounting projection is unavailable",
+    return createUnavailableMarketProjection({
+      firstRecord,
+      records,
       scope,
       market,
       error,
+      logger,
     })
-    return {
-      marketSummary: createUnavailableSummary({
-        record: firstRecord,
-        records,
-        scope,
-        error,
-      }),
-      position: null,
-    }
   }
 }
 
