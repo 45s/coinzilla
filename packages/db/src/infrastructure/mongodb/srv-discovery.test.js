@@ -178,3 +178,148 @@ test("MongoDB SRV discovery preserves DNS lookup failures and tolerates missing 
   })
   assert.equal(result.authSource, undefined, "A missing optional TXT record must not prevent SRV discovery")
 })
+
+test("MongoDB SRV discovery rejects invalid resolver contracts and malformed DNS names", async () => {
+  await assert.rejects(
+    resolveMongoSrvSeedList({
+      srvHost: "cluster0.example.com",
+      dnsResolver: {
+        async resolveSrv() {
+          return []
+        },
+      },
+    }),
+    /resolver must provide/i,
+    "The injected DNS resolver must implement both SRV and TXT lookups",
+  )
+  await assert.rejects(
+    resolveMongoSrvSeedList({
+      srvHost: "not a valid hostname",
+      dnsResolver: createDnsResolver({
+        srvRecords: [],
+      }),
+    }),
+    /valid DNS hostname/i,
+    "The URI seed hostname must be validated before DNS lookup",
+  )
+  await assert.rejects(
+    resolveMongoSrvSeedList({
+      srvHost: "cluster0.example.com",
+      dnsResolver: createDnsResolver({
+        srvRecords: "not-an-array",
+      }),
+    }),
+    /no SRV records/i,
+    "A malformed SRV DNS response must be rejected",
+  )
+})
+
+test("MongoDB SRV discovery deduplicates seeds and enforces parent-domain depth", async () => {
+  const duplicateSeed = {
+    name: "node.example.com",
+    port: 27017,
+  }
+  const result = await resolveMongoSrvSeedList({
+    srvHost: "cluster0.example.com",
+    dnsResolver: createDnsResolver({
+      srvRecords: [
+        duplicateSeed,
+        duplicateSeed,
+      ],
+    }),
+  })
+  assert.equal(result.hosts.length, 1, "Duplicate DNS SRV targets must not create duplicate connection attempts")
+
+  await assert.rejects(
+    resolveMongoSrvSeedList({
+      srvHost: "example.com",
+      dnsResolver: createDnsResolver({
+        srvRecords: [{
+          name: "example.com",
+          port: 27017,
+        }],
+      }),
+    }),
+    /additional domain level/i,
+    "A two-label SRV URI hostname requires a returned target with an additional domain level",
+  )
+})
+
+test("MongoDB SRV discovery retries DNS timeouts and respects explicit replicaSet options", async () => {
+  let srvCalls = 0
+  let txtCalls = 0
+  const dnsTimeout = Object.assign(new Error("DNS timed out"), {
+    code: "ETIMEOUT",
+  })
+  const result = await resolveMongoSrvSeedList({
+    srvHost: "cluster0.example.com",
+    authSource: "admin",
+    userSpecifiedAuthSource: false,
+    replicaSet: "uri-rs",
+    userSpecifiedReplicaSet: true,
+    dnsResolver: {
+      async resolveSrv() {
+        srvCalls += 1
+        if (srvCalls === 1) {
+          throw dnsTimeout
+        }
+        return [{
+          name: "node.example.com",
+          port: 27017,
+        }]
+      },
+      async resolveTxt() {
+        txtCalls += 1
+        if (txtCalls === 1) {
+          throw dnsTimeout
+        }
+        return [["authSource=txt-auth&replicaSet=txt-rs"]]
+      },
+    },
+  })
+  assert.equal(srvCalls, 2, "A DNS SRV timeout must be retried once")
+  assert.equal(txtCalls, 2, "A DNS TXT timeout must be retried once")
+  assert.equal(result.authSource, "txt-auth", "TXT authSource must apply when the URI does not specify it")
+  assert.equal(result.replicaSet, "uri-rs", "An explicit URI replicaSet must override TXT defaults")
+})
+
+test("MongoDB SRV discovery validates TXT record shape and load-balanced options", async () => {
+  const srvRecords = [{
+    name: "node.example.com",
+    port: 27017,
+  }]
+  for (const txtRecords of [[null], [["authSource", 7]], [["replicaSet=rs0&replicaSet=rs1"]]]) {
+    await assert.rejects(
+      resolveMongoSrvSeedList({
+        srvHost: "cluster0.example.com",
+        dnsResolver: createDnsResolver({
+          srvRecords,
+          txtRecords,
+        }),
+      }),
+      (error) => error instanceof TypeError,
+      "Malformed TXT records and repeated options must be rejected",
+    )
+  }
+
+  const disabledLoadBalanced = await resolveMongoSrvSeedList({
+    srvHost: "cluster0.example.com",
+    dnsResolver: createDnsResolver({
+      srvRecords,
+      txtRecords: [["loadBalanced=false"]],
+    }),
+  })
+  assert.equal(disabledLoadBalanced.hosts.length, 1, "TXT loadBalanced=false must remain compatible with the non-load-balanced provider")
+
+  await assert.rejects(
+    resolveMongoSrvSeedList({
+      srvHost: "cluster0.example.com",
+      dnsResolver: createDnsResolver({
+        srvRecords,
+        txtRecords: [["loadBalanced=true"]],
+      }),
+    }),
+    /load-balanced topology is not supported/i,
+    "TXT loadBalanced=true must not enable an unsupported topology",
+  )
+})
