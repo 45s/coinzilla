@@ -65,6 +65,68 @@ function parseTxtOptions({ records }) {
   return options
 }
 
+function assertDnsResolver({ dnsResolver }) {
+  if (typeof dnsResolver?.resolveSrv !== "function"
+    || typeof dnsResolver?.resolveTxt !== "function") {
+    throw new TypeError("MongoDB SRV DNS resolver must provide resolveSrv and resolveTxt functions")
+  }
+}
+
+async function lookupMongoSrvRecords({ dnsResolver, srvHost, lookupName }) {
+  const txtLookup = resolveDnsWithTimeoutRetry({
+    resolver: dnsResolver.resolveTxt.bind(dnsResolver),
+    name: srvHost,
+  }).catch((error) => {
+    if (error?.code === "ENODATA" || error?.code === "ENOTFOUND") {
+      return []
+    }
+    throw error
+  })
+  const srvLookup = resolveDnsWithTimeoutRetry({
+    resolver: dnsResolver.resolveSrv.bind(dnsResolver),
+    name: lookupName,
+  })
+  const [srvRecords, txtRecords] = await Promise.all([
+    srvLookup,
+    txtLookup,
+  ])
+  return {
+    srvRecords,
+    txtRecords,
+  }
+}
+
+function normalizeSrvRecords({ srvRecords, srvHost }) {
+  if (!Array.isArray(srvRecords) || srvRecords.length === 0) {
+    throw new TypeError("MongoDB SRV DNS lookup returned no SRV records")
+  }
+  const hosts = []
+  const seen = new Set()
+  for (const record of srvRecords) {
+    const host = normalizeDnsHost({
+      value: record?.name,
+      label: "SRV target",
+    })
+    validateSrvTarget({
+      target: host,
+      srvHost,
+    })
+    const port = record?.port
+    if (!Number.isInteger(port) || port < 1 || port > 65535) {
+      throw new TypeError("MongoDB SRV target port must be between 1 and 65535")
+    }
+    const key = `${host}:${port}`
+    if (!seen.has(key)) {
+      seen.add(key)
+      hosts.push({
+        host,
+        port,
+      })
+    }
+  }
+  return hosts
+}
+
 /**
  * Resolve the initial MongoDB SRV seed list and its optional TXT defaults.
  *
@@ -83,47 +145,26 @@ export async function resolveMongoSrvSeedList({
   userSpecifiedReplicaSet = false,
   dnsResolver = { resolveSrv, resolveTxt },
 } = {}) {
-  if (typeof dnsResolver?.resolveSrv !== "function"
-    || typeof dnsResolver?.resolveTxt !== "function") {
-    throw new TypeError("MongoDB SRV DNS resolver must provide resolveSrv and resolveTxt functions")
-  }
-  const normalizedSrvHost = normalizeDnsHost({ value: srvHost, label: "URI hostname" })
-  const lookupName = `_${srvServiceName}._tcp.${normalizedSrvHost}`
-  const txtLookup = resolveDnsWithTimeoutRetry({
-    resolver: dnsResolver.resolveTxt.bind(dnsResolver),
-    name: normalizedSrvHost,
-  }).catch((error) => {
-    if (error?.code === "ENODATA" || error?.code === "ENOTFOUND") {
-      return []
-    }
-    throw error
+  assertDnsResolver({
+    dnsResolver,
   })
-  const [srvRecords, txtRecords] = await Promise.all([
-    resolveDnsWithTimeoutRetry({
-      resolver: dnsResolver.resolveSrv.bind(dnsResolver),
-      name: lookupName,
-    }),
-    txtLookup,
-  ])
-  if (!Array.isArray(srvRecords) || srvRecords.length === 0) {
-    throw new TypeError("MongoDB SRV DNS lookup returned no SRV records")
-  }
-  const hosts = []
-  const seen = new Set()
-  for (const record of srvRecords) {
-    const host = normalizeDnsHost({ value: record?.name, label: "SRV target" })
-    validateSrvTarget({ target: host, srvHost: normalizedSrvHost })
-    const port = record?.port
-    if (!Number.isInteger(port) || port < 1 || port > 65535) {
-      throw new TypeError("MongoDB SRV target port must be between 1 and 65535")
-    }
-    const key = `${host}:${port}`
-    if (!seen.has(key)) {
-      seen.add(key)
-      hosts.push({ host, port })
-    }
-  }
-  const txtOptions = parseTxtOptions({ records: txtRecords })
+  const normalizedSrvHost = normalizeDnsHost({
+    value: srvHost,
+    label: "URI hostname",
+  })
+  const lookupName = `_${srvServiceName}._tcp.${normalizedSrvHost}`
+  const { srvRecords, txtRecords } = await lookupMongoSrvRecords({
+    dnsResolver,
+    srvHost: normalizedSrvHost,
+    lookupName,
+  })
+  const hosts = normalizeSrvRecords({
+    srvRecords,
+    srvHost: normalizedSrvHost,
+  })
+  const txtOptions = parseTxtOptions({
+    records: txtRecords,
+  })
   return Object.freeze({
     hosts: Object.freeze(hosts.map((host) => Object.freeze(host))),
     authSource: userSpecifiedAuthSource
