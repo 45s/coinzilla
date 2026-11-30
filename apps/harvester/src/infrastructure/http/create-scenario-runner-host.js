@@ -8,7 +8,7 @@ import {
   isValidScenarioInputSchema,
   validateScenarioInput,
 } from "../../application/scenario-runner/validate-scenario-input.js"
-import { getRecoverySellerRunnerCatalog } from "../scenario-runner/rs-scenario-adapter.js"
+import { getRecoverySellerRunnerCatalog } from "../../../test/scenarios/recovery-seller/runner-adapter.js"
 
 const REPOSITORY_ROOT = fileURLToPath(new URL("../../../../..", import.meta.url))
 
