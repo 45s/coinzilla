@@ -63,4 +63,5 @@ export {
   publishClosingAudit,
   publishClosingAuditOrThrow,
   reproveAndPublishClosingAuditIfUnsafe,
+  reproveStrategySafety,
 }
