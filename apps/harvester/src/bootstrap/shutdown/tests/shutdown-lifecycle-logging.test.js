@@ -19,9 +19,18 @@ test("logs correlated start and terminal outcome for every lifecycle step", asyn
     marketIntakeStopped: false,
   }
   const logger = {
-    debug: (entry) => records.push({ level: "debug", ...entry }),
-    system: (entry) => records.push({ level: "system", ...entry }),
-    error: (entry) => records.push({ level: "error", ...entry }),
+    debug: (entry) => records.push({
+      level: "debug",
+      ...entry,
+    }),
+    system: (entry) => records.push({
+      level: "system",
+      ...entry,
+    }),
+    error: (entry) => records.push({
+      level: "error",
+      ...entry,
+    }),
   }
   const stop = createShutdownHandler({
     state,
@@ -83,9 +92,18 @@ test("logs the owning lifecycle step as failed and preserves the original error"
     marketIntakeStopped: false,
   }
   const logger = {
-    debug: (entry) => records.push({ level: "debug", ...entry }),
-    system: (entry) => records.push({ level: "system", ...entry }),
-    error: (entry) => records.push({ level: "error", ...entry }),
+    debug: (entry) => records.push({
+      level: "debug",
+      ...entry,
+    }),
+    system: (entry) => records.push({
+      level: "system",
+      ...entry,
+    }),
+    error: (entry) => records.push({
+      level: "error",
+      ...entry,
+    }),
   }
   const stop = createShutdownHandler({
     state,
