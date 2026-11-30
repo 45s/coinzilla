@@ -12,10 +12,11 @@ import {
   finalizeShutdown,
   stopOperatorControlAfterSafety,
 } from "./lifecycle/finalize-shutdown.js"
+import { reportShutdownFailure } from "./diagnostics/shutdown-diagnostics.js"
 import {
-  createFailureRecorder,
-  createShutdownContext,
-  establishShutdownState,
+  beginStrategyShutdown,
+  createShutdownRequestContext,
+  createShutdownRuntime,
 } from "./lifecycle/begin-shutdown.js"
 async function runLifecycleStep({ context, step, operation } = {}) {
   const startedAt = context.now()
