@@ -25,6 +25,8 @@ import { createRecoverySellerRuntimeDispatch } from "./create-recovery-seller-ru
 import { createRecoverySellerAccountingWorkflow } from "../use-cases/create-recovery-seller-accounting-workflow.js"
 import { createRecoverySellerOrderSubmitter } from "../use-cases/create-recovery-seller-order-submitter.js"
 import { createRecoverySellerStopWorkflow } from "../use-cases/create-recovery-seller-stop-workflow.js"
+import { runRecoverySellerApplicationScenario } from "../../test/scenarios/recovery-seller/runners/run-application-scenario.js"
+import { recoverySellerSimpleCycleScenario } from "../../test/scenarios/recovery-seller/registry/index.js"
 
 const baseAsset = new Asset({
   id: "zro",
@@ -593,9 +595,16 @@ async function reconcileRecoverySellFill({
     cycleId,
   }), undefined)
   assert.equal(fixture.accounting.getActiveOrders().length, 0)
-  assert.ok(fixture.store.records.some(({ factType }) =>
-    factType === "MIXED_SELL_RECONCILED"),
-  "The mixed-SELL accounting result must be durably recorded.")
+  const durableMixedSellRecorded = fixture.store.records.some(({ factType }) =>
+    factType === "MIXED_SELL_RECONCILED")
+  assert.equal(durableMixedSellRecorded, true,
+    "The mixed-SELL accounting result must be durably recorded.")
+  return {
+    applied: result.data.applied,
+    cycleClosed: fixture.accounting.getCycleOutcome({ cycleId }).status === "CLOSED",
+    reservationReleased: fixture.accounting.getReservedSellCycle({ cycleId }) === undefined,
+    durableMixedSellRecorded,
+  }
 }
 
 async function submitNextCycleBuy({
@@ -616,6 +625,11 @@ async function submitNextCycleBuy({
   })
   assert.notEqual(ownership.cycleId, previousCycleId)
   assert.equal(ownership.purpose, "RECOVERY_BUY")
+  return {
+    submitted: result.data.submitted,
+    side: order.side,
+    nextCycleIdentityDistinct: ownership.cycleId !== previousCycleId,
+  }
 }
 
 async function runRealPolicyRecoverySellScenario() {
@@ -651,12 +665,12 @@ async function runRealPolicyRecoverySellScenario() {
     fixture,
     ownership,
   })
-  await reconcileRecoverySellFill({
+  const sellAccounting = await reconcileRecoverySellFill({
     fixture,
     order: sellOrder,
     cycleId: ownership.cycleId,
   })
-  await submitNextCycleBuy({
+  const nextBuy = await submitNextCycleBuy({
     fixture,
     previousCycleId: ownership.cycleId,
   })
@@ -670,8 +684,27 @@ async function runRealPolicyRecoverySellScenario() {
     "ORDER_SUBMISSION_INTENT",
     "ORDER_SUBMISSION_OUTCOME",
   ])
+  return {
+    initialBuySubmitted: initialBuy.data.submitted,
+    buyFillApplied: true,
+    mixedSellSubmitted: sellOrder.side === "SELL",
+    sellReservationCreated: true,
+    terminalSellFillReconciled: sellAccounting.applied,
+    durableMixedAccountingRecorded: sellAccounting.durableMixedSellRecorded,
+    priorCycleClosed: sellAccounting.cycleClosed,
+    sellReservationReleased: sellAccounting.reservationReleased,
+    nextBuySubmitted: nextBuy.submitted,
+    nextCycleIdentityDistinct: nextBuy.nextCycleIdentityDistinct,
+  }
 }
 
-test("RS real production BUY Fill leads to one policy-approved, durably reserved mixed SELL submission offline", async () => {
-  await runRealPolicyRecoverySellScenario()
+test("RS-005-001: the real production path completes BUY, mixed SELL reconciliation, and a distinct next BUY cycle offline", async () => {
+  const execution = await runRecoverySellerApplicationScenario({
+    scenario: recoverySellerSimpleCycleScenario,
+    handlers: {
+      "execute-real-production-rs-simple-cycle": async () =>
+        runRealPolicyRecoverySellScenario(),
+    },
+  })
+  assert.deepEqual(execution.results[0], recoverySellerSimpleCycleScenario.then)
 })
