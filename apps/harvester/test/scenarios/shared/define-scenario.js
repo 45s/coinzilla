@@ -84,12 +84,22 @@ function assertDeclarativeValue({
     return
   }
   seen.add(value)
-  assertPlainContainer({ value, path })
+  assertPlainContainer({
+    value,
+    path,
+  })
   if (Object.getOwnPropertySymbols(value).length > 0) {
     throw new TypeError(`Scenario definition ${path} must not contain symbol keys`)
   }
-  assertDenseArray({ value, path })
-  assertDataProperties({ value, path, seen })
+  assertDenseArray({
+    value,
+    path,
+  })
+  assertDataProperties({
+    value,
+    path,
+    seen,
+  })
 }
 
 function cloneDeclarativeValue({
