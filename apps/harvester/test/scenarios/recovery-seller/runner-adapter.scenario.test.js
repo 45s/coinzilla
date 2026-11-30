@@ -6,12 +6,22 @@ import {
 } from "./runner-adapter.js"
 import { executeRecoverySellerRuntimeScenario } from "./runtime-scenario.js"
 import { recoverySellerScenarioRegistry } from "./registry/index.js"
+import { executeScenario } from "../shared/execution-contract.js"
+import { RECOVERY_SELLER_SCENARIO_EXECUTORS } from "./executors/registry.js"
+import { validateScenarioInput } from "../../../src/application/scenario-runner/validate-scenario-input.js"
 
-test("RS profitability helper scaffold invokes the production calculation function and emits helper-level assertions", async () => {
-  const result = await executeRecoverySellerRunnerScenario({
+test("RS profitability helper uses the shared executor contract without claiming DSR readiness", async () => {
+  const definition = recoverySellerScenarioRegistry.find((scenario) => scenario.id === "RS-004-011")
+  const execution = await executeScenario({
+    definition,
+    executorRegistry: RECOVERY_SELLER_SCENARIO_EXECUTORS,
     runId: "run-rs-1",
-    scenarioId: "RS-004-011",
+    input: definition.input,
+    context: {
+      strategyId: "RS",
+    },
   })
+  const result = execution.output
   assert.equal(result.source, "production-domain-function")
   assert.equal(
     result.passed,
@@ -45,27 +55,27 @@ test("RS helper catalog projects canonical status and keeps the helper-only mapp
   assert.ok(scenario.readinessReasons.some((reason) => reason.includes("does not execute the full Recovery Seller lifecycle")))
 })
 
-test("RS scenario adapter validates schema fields and decimal-string inputs", async () => {
-  await assert.rejects(
-    executeRecoverySellerRunnerScenario({
-      runId: "run-rs-invalid",
-      scenarioId: "RS-004-011",
-      input: {
-        minProfit: "1%",
-      },
-    }),
-    /does not match its schema pattern/,
-  )
-  await assert.rejects(
-    executeRecoverySellerRunnerScenario({
-      runId: "run-rs-unknown-field",
-      scenarioId: "RS-004-011",
-      input: {
-        unknown: "1",
-      },
-    }),
-    /Unknown input field/,
-  )
+test("RS helper input schema rejects malformed decimal strings and unknown fields", () => {
+  const definition = recoverySellerScenarioRegistry.find((scenario) => scenario.id === "RS-004-011")
+  const invalidDecimal = validateScenarioInput({
+    schema: definition.inputSchema,
+    input: {
+      ...definition.input,
+      minProfit: "1%",
+    },
+  })
+  assert.equal(invalidDecimal.valid, false)
+  assert.ok(invalidDecimal.errors.some((error) => error.includes("minProfit")))
+
+  const unknownField = validateScenarioInput({
+    schema: definition.inputSchema,
+    input: {
+      ...definition.input,
+      unknown: "1",
+    },
+  })
+  assert.equal(unknownField.valid, false)
+  assert.ok(unknownField.errors.some((error) => error.includes("Unknown input field")))
 })
 
 

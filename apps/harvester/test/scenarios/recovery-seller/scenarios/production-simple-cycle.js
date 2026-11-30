@@ -1,7 +1,7 @@
 import { defineScenario } from "../../shared/define-scenario.js"
 
 const testFile = "apps/harvester/test/scenarios/recovery-seller/production-simple-cycle.scenario.test.js"
-const testTitle = "RS-005-016: DSR keeps the incomplete production-cycle proof blocked"
+const testTitle = "RS-005-016 remains blocked until the independent production DSR proof is complete"
 
 export const recoverySellerSimpleCycleScenario = defineScenario({
   id: "RS-005-016",
@@ -96,6 +96,10 @@ export const recoverySellerSimpleCycleScenario = defineScenario({
     id: "RS-005-016-A",
     description: "the real runtime BUY policy, SELL policy, durable submitter, mixed SELL accounting and next-cycle BUY compose into one offline simple cycle",
     status: "BLOCKED",
+    blocker: {
+      reason: "The existing fixture does not prove the full production reconciliation/event path and reuses the canonical Then object as its expected oracle.",
+      unblockCondition: "Add a DSR integration that executes the real production BUY, SELL reconciliation, accounting and next-BUY path with independent balance, fill, commission, quantity, order-state and accounting assertions plus isolation and cancellation proof.",
+    },
     test: {
       file: testFile,
       title: testTitle,

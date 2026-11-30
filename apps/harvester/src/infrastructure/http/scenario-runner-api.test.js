@@ -2,6 +2,8 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import { handleScenarioRunnerRequest } from "./scenario-runner-api.js"
 import { createScenarioRunnerHost } from "./create-scenario-runner-host.js"
+import { getRecoverySellerRunnerCatalog } from "../../../test/scenarios/recovery-seller/runner-adapter.js"
+import { getCgConservativeScenarioRegistration } from "../../../test/scenarios/conservative/registry/dsr-catalog.js"
 
 function responseRecorder() {
   return {
@@ -58,14 +60,31 @@ function createRunnerFake() {
   }
 }
 
-test("default Scenario Runner host discovers both canonical strategy registries", () => {
-  const host = createScenarioRunnerHost()
+test("generic Scenario Runner host requires explicit strategy composition", () => {
+  assert.throws(
+    () => createScenarioRunnerHost(),
+    /requires canonical strategyRegistrations/,
+  )
+})
+
+test("generic Scenario Runner host projects both supplied canonical strategy registries", async () => {
+  const host = createScenarioRunnerHost({
+    strategyRegistrations: [
+      {
+        strategyId: "RS",
+        strategyName: "Recovery Seller",
+        scenarios: getRecoverySellerRunnerCatalog(),
+      },
+      getCgConservativeScenarioRegistration(),
+    ],
+  })
   assert.deepEqual(
     host.catalog.map((strategy) => strategy.strategyId),
     ["RS", "CG-conservative"],
   )
   assert.ok(host.catalog[0].scenarios.some((scenario) => scenario.id === "RS-005-016"))
   assert.ok(host.catalog[1].scenarios.some((scenario) => scenario.id === "CON-SELL-001"))
+  await host.runner.close()
 })
 
 test("Scenario Runner API exposes catalog and history through REST", async () => {

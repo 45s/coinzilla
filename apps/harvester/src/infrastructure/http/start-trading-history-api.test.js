@@ -5,6 +5,7 @@ import test from "node:test"
 import { EventBus } from "@coinzilla/event-bus"
 import { startTradingHistoryApi } from "./start-trading-history-api.js"
 import { createScenarioRunnerHost } from "./create-scenario-runner-host.js"
+import { getRecoverySellerRunnerCatalog } from "../../../test/scenarios/recovery-seller/runner-adapter.js"
 
 const API_TOKEN = "test-token-with-more-than-thirty-two-characters"
 
@@ -286,6 +287,11 @@ test("Scenario Runner host marks runtime simulation executable only with a verif
   const host = createScenarioRunnerHost({
     eventBus,
     sourceRevision: "c".repeat(40),
+    strategyRegistrations: [{
+      strategyId: "RS",
+      strategyName: "Recovery Seller",
+      scenarios: getRecoverySellerRunnerCatalog(),
+    }],
     adapters: [{
       strategyId: "RS",
       executionMode: "simulation-only",

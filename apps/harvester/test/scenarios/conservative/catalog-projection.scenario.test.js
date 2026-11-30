@@ -46,12 +46,8 @@ const INSPECTED_SCENARIO_FIELDS = [
   "test",
   "status",
   "evidence",
-  "executable",
   "executionStatus",
   "readinessReasons",
-  "execution",
-  "inputSchema",
-  "input",
   "defaultInput",
 ]
 

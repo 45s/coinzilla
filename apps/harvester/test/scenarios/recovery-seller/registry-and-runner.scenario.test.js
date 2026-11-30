@@ -414,7 +414,19 @@ test("scenario records are deeply immutable and reject non-record inputs", () =>
   assert.doesNotThrow(() => {
     scenario = defineScenario({
       id: "RS-TEST-IMMUTABLE",
+      family: "RS-TEST",
       name: "immutable Recovery Seller scenario fixture",
+      priority: "P1",
+      authority: ["test/domain-contract.md"],
+      layer: "APPLICATION",
+      configFields: [],
+      covers: {
+        rules: [],
+        decisions: [],
+        states: [],
+        transitions: [],
+        invariants: [],
+      },
       given: {
         custody: {
           available: "1",
@@ -423,6 +435,11 @@ test("scenario records are deeply immutable and reject non-record inputs", () =>
       when: [{ type: "inspect-custody" }],
       then: { custodyAccepted: true },
       mustNot: ["mutate the original custody facts"],
+      subcases: [],
+      implementation: [],
+      test: null,
+      status: "SPECIFIED",
+      evidence: null,
       preFrozenChild,
       cyclicFacts,
     })
@@ -434,10 +451,14 @@ test("scenario records are deeply immutable and reject non-record inputs", () =>
     "Nested Given facts must also be immutable so fixtures cannot drift during execution.")
   assert.equal(Object.isFrozen(scenario.given.custody), true,
     "Deeply nested business facts must remain immutable.")
-  assert.equal(Object.isFrozen(preFrozenChild.nested), true,
-    "An already-frozen ancestor must not prevent its nested objects from being frozen.")
-  assert.equal(Object.isFrozen(cyclicFacts), true,
-    "Cyclic scenario facts must still be frozen.")
+  assert.equal(Object.isFrozen(scenario.preFrozenChild.nested), true,
+    "The cloned nested object must be frozen even when its caller-owned ancestor was already frozen.")
+  assert.equal(Object.isFrozen(preFrozenChild.nested), false,
+    "Definition creation must not freeze nested caller-owned input.")
+  assert.equal(Object.isFrozen(scenario.cyclicFacts), true,
+    "Cloned cyclic scenario facts must still be frozen.")
+  assert.equal(Object.isFrozen(cyclicFacts), false,
+    "Definition creation must not freeze caller-owned cyclic input.")
   assert.throws(
     () => defineScenario(null),
     TypeError,
