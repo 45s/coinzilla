@@ -43,19 +43,11 @@ Every AI agent and automated contributor must follow the canonical documents bel
 - Before changing runner code, establish that the change is genuinely generic execution infrastructure and verify it works across the scenario suite. Do not add one-off scenario-specific branches or hard-code individual scenario behavior into the runner.
 
 This boundary applies repository-wide to every AI agent, coding assistant, human contributor, and automation. The owning domain's scenario playbook may define where its scenarios live, but it may not move scenario content into runner infrastructure.
-
-## Dashboard Scenario Runner (DSR) execution contract
-
-Every behavior scenario must be registered and launchable through DSR, using the same production domain/application functions as the running application. Standalone tests remain useful supplemental evidence, but do not replace a scenario's declared DSR execution path.
-
-- Scenario definitions, scenario-specific fixtures, expected values, financial oracles and assertions belong to the owning domain's scenario/test suite—not in `src/infrastructure/scenario-runner/`.
-- The scenario-runner is generic execution infrastructure: it discovers, loads, isolates, executes and reports domain-owned scenarios. It must not own scenario behavior or hard-code one-off scenario semantics.
-- DSR workers may replace external boundaries with deterministic run-local simulation ports, but must call production decisions, accounting, lifecycle and safety functions.
-- Scenario traces identify the actual production functions/use cases and expose their outputs alongside independently derived assertions.
-- Dashboard remains a generic API client and must not implement business logic.
+- Every behavior scenario must be registered and launchable through DSR using the same production domain/application functions as the running application. Standalone tests are supplemental, not a substitute for the declared DSR execution path.
+- DSR workers may replace only external boundaries with deterministic run-local simulation ports; traces must identify the production functions/use cases and expose their outputs alongside independent assertions. Dashboard remains a generic API client.
 - A scenario without a faithful production-flow DSR executor remains explicitly non-executable, with its gap tracked.
+- Follow the [Domain Scenario Testing Methodology](docs/testing/DOMAIN_SCENARIO_TESTING.md#mandatory-dashboard-scenario-runner-dsr-execution-contract).
 
-Follow the [Domain Scenario Testing Methodology](docs/testing/DOMAIN_SCENARIO_TESTING.md#mandatory-dashboard-scenario-runner-dsr-execution-contract).
 
 ## Trading reliability testing is first-class work — mandatory for every AI agent
 
