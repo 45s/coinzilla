@@ -54,6 +54,17 @@ These operator-facing diagnostic codes are distinct from JavaScript error class 
 
 **If the error persists:** Preserve the lock and original error details. Check the actual Journal directory reported in the error; do not assume every caller uses `apps/harvester/logs/`. Confirm all writers of that exact directory have stopped before considering manual lock removal.
 
+## Shutdown phase diagnostics
+
+These codes describe the shutdown phase runner itself. A timeout or a still-running phase is not proof that the underlying operation stopped; the handler keeps the operation tracked and prevents an overlapping retry.
+
+| Code | Meaning | Safe recovery |
+| --- | --- | --- |
+| `SHUTDOWN_PHASE_TIMEOUT` | A bounded shutdown phase exceeded its deadline while the underlying operation may still be pending. The error includes the phase, timeout, elapsed time and `pendingOperation: true`. | Do not start another attempt for that phase while it remains pending. Keep required broker/user-data/Journal services and process locks alive; inspect `shutdownDiagnostics.pendingOperations` and the original cause. Retry only after the tracked operation settles and the remaining safety proof succeeds. |
+| `SHUTDOWN_PHASE_STILL_RUNNING` | A later shutdown attempt encountered the same phase while its previous operation had not settled. | This is an overlap guard, not a second timeout. Wait for the original operation to settle; never force-clear the pending record or overlap cleanup. |
+
+The errors are `SystemCustomError` subclasses owned by the shutdown feature. Their stable codes and scalar context support filtering; the original lower-level failure remains the cause where one exists. Neither diagnostic authorizes a broker action, service teardown, process-lock release, or `STOPPED` state.
+
 ## Emergency BUY pause diagnostics
 
 | Code | Symptom | Likely cause | Safe recovery |
