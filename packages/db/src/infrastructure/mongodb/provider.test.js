@@ -2022,7 +2022,9 @@ test("MongoDB Atlas write concern is sent on supported write commands", async ()
       input: {
         collection: "people",
         id: "durable",
-        changes: { status: "active" },
+        changes: {
+          status: "active",
+        },
       },
     })
     await provider.execute({
@@ -2041,6 +2043,15 @@ test("MongoDB Atlas write concern is sent on supported write commands", async ()
         wtimeout: 5000,
       }, "Configured URI write concern must be translated to every supported MongoDB write command")
     }
+    await assert.rejects(provider.execute({
+      operation: "readOne",
+      input: {
+        collection: "people",
+        id: "durable",
+      },
+    }))
+    assert.equal(Object.hasOwn(calls[3], "writeConcern"), false,
+      "Read commands must not inherit the configured write concern")
   } finally {
     await provider.close()
   }
