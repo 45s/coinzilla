@@ -748,7 +748,7 @@ async function resolveProviderSeeds({ state }) {
   }
 }
 
-async function performSeedHandshake({ state, current, transportFactory, handshake }) {
+function createSeedTransport({ state, current, transportFactory }) {
   const transport = createTransport({
     options: {
       ...state.options,
@@ -757,8 +757,12 @@ async function performSeedHandshake({ state, current, transportFactory, handshak
     transportFactory,
   })
   state.transport = transport
+  return transport
+}
+
+async function performSeedHandshake({ state, transport, handshake }) {
   await transport.connect()
-  const result = await handshake({
+  return handshake({
     transport,
     databaseName: state.options.databaseName,
     username: state.options.username,
@@ -767,10 +771,6 @@ async function performSeedHandshake({ state, current, transportFactory, handshak
     authMechanism: state.options.authMechanism,
     replicaSet: state.options.replicaSet,
   })
-  return {
-    transport,
-    result,
-  }
 }
 
 function resolvePrimaryRedirect({ result, current, redirect, directConnection }) {
@@ -813,15 +813,18 @@ async function connectToSeed({ state, seed, transportFactory, handshake }) {
   for (let redirect = 0; redirect <= MAX_PRIMARY_REDIRECTS; redirect += 1) {
     let transport
     try {
-      const connected = await performSeedHandshake({
+      transport = createSeedTransport({
         state,
         current,
         transportFactory,
+      })
+      const result = await performSeedHandshake({
+        state,
+        transport,
         handshake,
       })
-      transport = connected.transport
       const next = resolvePrimaryRedirect({
-        result: connected.result,
+        result,
         current,
         redirect,
         directConnection: state.options.directConnection,
@@ -832,7 +835,7 @@ async function connectToSeed({ state, seed, transportFactory, handshake }) {
         current = next
         continue
       }
-      state.handshake = connected.result
+      state.handshake = result
       return
     } catch (error) {
       await closeFailedSeedTransport({
