@@ -1,0 +1,71 @@
+import assert from "node:assert/strict"
+import test from "node:test"
+
+import { createPhaseRunner } from "./create-shutdown-phase-runner.js"
+
+test("records correlated start and completion for a shutdown phase", async () => {
+  let currentTime = 10
+  const records = []
+  const phaseRunner = createPhaseRunner({
+    logger: {
+      system: (record) => records.push(record),
+    },
+    now: () => currentTime,
+    shutdownRequestedAt: 5,
+    shutdownCorrelationId: "runtime-session-test",
+  })
+
+  const result = await phaseRunner.runPhase({
+    phase: "TEST_PHASE",
+    operation: async () => {
+      currentTime = 17
+      return { ok: true }
+    },
+  })
+
+  assert.deepEqual(result, { ok: true }, "The phase runner must preserve the operation result.")
+  assert.deepEqual(
+    records.map(({ phaseStatus }) => phaseStatus),
+    ["STARTED", "COMPLETED"],
+    "The phase runner must log the start and successful completion exactly once.",
+  )
+  assert.equal(records[1].durationMs, 7, "The completion record must report the measured phase duration.")
+  assert.equal(
+    records[1].shutdownCorrelationId,
+    "runtime-session-test",
+    "Every phase record must carry the shutdown correlation identity.",
+  )
+})
+
+test("records the failure reason and preserves the original shutdown phase error", async () => {
+  const records = []
+  const failure = Object.assign(new Error("Journal flush failed"), {
+    code: "JOURNAL_NOT_DURABLE",
+  })
+  const phaseRunner = createPhaseRunner({
+    logger: {
+      system: (record) => records.push(record),
+    },
+    now: () => 20,
+    shutdownRequestedAt: 10,
+    shutdownCorrelationId: "runtime-session-failure",
+  })
+
+  await assert.rejects(
+    phaseRunner.runPhase({
+      phase: "JOURNAL_FLUSH",
+      operation: async () => {
+        throw failure
+      },
+    }),
+    (error) => error === failure,
+    "The phase runner must reject with the original operation error.",
+  )
+
+  assert.equal(records.at(-1).phaseStatus, "FAILED", "A rejected phase must be logged as failed.")
+  assert.equal(
+    records.at(-1).failureReason,
+    "JOURNAL_NOT_DURABLE",
+    "A failed phase must expose its stable error code.",
+  )
+})
