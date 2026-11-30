@@ -4,6 +4,7 @@ import test from "node:test"
 import {
   ShutdownPhaseStillRunningError,
   ShutdownPhaseTimeoutError,
+  ShutdownSafetyProofError,
 } from "./shutdown-errors.js"
 import {
   ShutdownPhaseStillRunningError as CompatibilityStillRunningError,
@@ -45,4 +46,28 @@ test("describes an overlapping phase attempt as still pending", () => {
   assert.equal(error.phase, "BROKER_DISCONNECT", "The pending error must identify the phase already running.")
   assert.equal(error.status, "PENDING", "A pending operation must not be misreported as timed out or failed.")
   assert.equal(error.elapsedMs, 12_500, "The pending error must report elapsed time for the original operation.")
+})
+
+test("describes strategy safety proof failures with stable codes and safe context", () => {
+  const failures = [
+    {
+      code: "NO_STRATEGY_SHUTDOWN_PARTICIPANTS",
+      message: "No strategy participant is registered",
+    },
+    {
+      code: "STRATEGY_SHUTDOWN_SAFETY_INVALIDATED",
+      message: "A strategy invalidated its safety marker",
+    },
+  ]
+
+  for (const failure of failures) {
+    const error = new ShutdownSafetyProofError(failure)
+    assert.equal(error.name, "ShutdownSafetyProofError", "Strategy proof failures must use the shutdown-owned custom error type.")
+    assert.equal(error.code, failure.code, "Each strategy proof failure must retain its stable machine-readable code.")
+    assert.equal(error.message, failure.message, "The custom error must preserve the actionable failure message.")
+    assert.equal(error.phase, "STRATEGY_SHUTDOWN_SAFETY", "The custom error must identify the failed lifecycle phase.")
+    assert.deepEqual(error.context, {
+      phase: "STRATEGY_SHUTDOWN_SAFETY",
+    }, "The custom error context must remain bounded and safe.")
+  }
 })
