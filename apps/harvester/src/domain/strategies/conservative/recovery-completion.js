@@ -234,6 +234,8 @@ function resolveResidualInventoryOutcome({
       reason: "INSUFFICIENT_ACTIVE_INVENTORY_FOR_FREE_ALLOCATION",
     })
   }
+  // When there is residual inventory above keepQuantity and no dust evidence,
+  // the strategy must continue selling through without pausing.
   if (compareDecimal({
     left: activeQuantity,
     right: keepQuantity,
@@ -251,6 +253,49 @@ function resolveResidualInventoryOutcome({
     })
   }
   return undefined
+}
+
+/**
+ * Classify the residual inventory outcome for external callers.
+ *
+ * Returns an object describing why recovery completion is deferred or
+ * why it can proceed. The shape mirrors the internal `result` payload used
+ * by `resolveResidualInventoryOutcome`.
+ *
+ * @param {object} params
+ * @param {string} params.activeQuantity
+ * @param {string} params.keepQuantity
+ * @param {string} params.minProfit
+ * @param {string} params.realizedNetProfit
+ * @param {object|undefined} params.dust
+ * @returns {{eligible: boolean, pause: boolean, reason: string|null}|null}
+ */
+export function classifyResidualInventoryOutcome({
+  activeQuantity,
+  keepQuantity,
+  minProfit,
+  realizedNetProfit,
+  dust,
+}) {
+  // Reuse the internal logic to keep behavior consistent.
+  const dummyResult = ({
+    eligible,
+    pause,
+    reason,
+  }) => ({ eligible, pause, reason });
+
+  const outcome = resolveResidualInventoryOutcome({
+    activeQuantity,
+    keepQuantity,
+    minProfit,
+    realizedNetProfit,
+    dust,
+    result: dummyResult,
+  });
+
+  // If the internal resolver did not produce a residual outcome,
+  // return null to indicate no deferral.
+  return outcome || null;
 }
 
 function resolveRecoveryCompletionOutcome({

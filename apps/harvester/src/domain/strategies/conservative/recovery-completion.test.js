@@ -89,6 +89,21 @@ test("defers completion while any active residual remains above keepQuantity", (
   })
 })
 
+test("classifyResidualInventoryOutcome mirrors internal residual logic", () => {
+  const outcome = classifyResidualInventoryOutcome({
+    activeQuantity: "1.25",
+    keepQuantity: "1",
+    minProfit: "0.01",
+    realizedNetProfit: "0.01",
+    dust: undefined,
+  })
+  assert.deepEqual(outcome, {
+    eligible: false,
+    pause: false,
+    reason: "RESIDUAL_INVENTORY_REQUIRES_SELL_THROUGH",
+  })
+})
+
 test("rejects invalid completion inputs", () => {
   assert.throws(() => evaluateRecoveryCompletion({
     ...baseInput,
