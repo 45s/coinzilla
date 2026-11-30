@@ -18,9 +18,18 @@ function scopeFrom({ environment, providerIdentity }) {
   return {
     environment,
     providerIdentity: {
-      providerType: assertString({ value: providerIdentity?.providerType, field: "providerType" }),
-      providerInstanceId: assertString({ value: providerIdentity?.providerInstanceId, field: "providerInstanceId" }),
-      accountId: assertString({ value: providerIdentity?.accountId, field: "accountId" }),
+      providerType: assertString({
+      value: providerIdentity?.providerType,
+      field: "providerType",
+    }),
+      providerInstanceId: assertString({
+      value: providerIdentity?.providerInstanceId,
+      field: "providerInstanceId",
+    }),
+      accountId: assertString({
+      value: providerIdentity?.accountId,
+      field: "accountId",
+    }),
     },
   }
 }
@@ -38,8 +47,14 @@ function recordId({ scope, prefix, identity = [] }) {
 
 function mapAsset(asset) {
   return {
-    id: assertString({ value: asset?.id, field: "asset.id" }),
-    code: assertString({ value: asset?.code, field: "asset.code" }),
+    id: assertString({
+      value: asset?.id,
+      field: "asset.id",
+    }),
+    code: assertString({
+      value: asset?.code,
+      field: "asset.code",
+    }),
   }
 }
 
@@ -55,9 +70,18 @@ function mapMoney(money) {
 
 function mapMarket(market) {
   return {
-    id: assertString({ value: market?.id, field: "market.id" }),
-    venue: assertString({ value: market?.venue, field: "market.venue" }),
-    symbol: assertString({ value: market?.symbol, field: "market.symbol" }),
+    id: assertString({
+      value: market?.id,
+      field: "market.id",
+    }),
+    venue: assertString({
+      value: market?.venue,
+      field: "market.venue",
+    }),
+    symbol: assertString({
+      value: market?.symbol,
+      field: "market.symbol",
+    }),
     baseAsset: mapAsset(market?.baseAsset),
     quoteAsset: mapAsset(market?.quoteAsset),
   }
@@ -76,8 +100,14 @@ function createExecutionRecord({ fill, environment }) {
     providerIdentity: fill,
   })
   const market = mapMarket(fill.market)
-  const tradeId = assertString({ value: fill.tradeId, field: "tradeId" })
-  const side = assertString({ value: fill.side, field: "side" })
+  const tradeId = assertString({
+      value: fill.tradeId,
+      field: "tradeId",
+    })
+  const side = assertString({
+      value: fill.side,
+      field: "side",
+    })
   if (!["BUY", "SELL"].includes(side)) {
     throw new TypeError("Ledger execution side must be BUY or SELL")
   }
@@ -107,7 +137,10 @@ function createExecutionRecord({ fill, environment }) {
     quantity: mapMoney(fill.quantity),
     quoteQuantity: mapMoney(fill.quoteQuantity),
     liquidityRole: fill.liquidityRole ?? null,
-    commissionStatus: assertString({ value: fill.commissionStatus, field: "commissionStatus" }),
+    commissionStatus: assertString({
+      value: fill.commissionStatus,
+      field: "commissionStatus",
+    }),
     executedAt: fill.executedAt,
     commissions: fill.commissions.map(mapCommission),
   }
@@ -179,7 +212,10 @@ function executionFilter({ scope, marketId } = {}) {
     accountId: scope.providerIdentity.accountId,
   }
   if (marketId !== undefined) {
-    filter.marketId = assertString({ value: marketId, field: "marketId" })
+    filter.marketId = assertString({
+      value: marketId,
+      field: "marketId",
+    })
   }
   return filter
 }

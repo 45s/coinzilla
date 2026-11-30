@@ -157,6 +157,42 @@ async function runAccountHistorySynchronization({
   })
 }
 
+async function handleSynchronizationFailure({ error, executionRepository, scope, runId, startedAt, counters, now } = {}) {
+  const status = createFailedStatus({
+    runId,
+    startedAt,
+    completedAt: now(),
+    counters,
+    errorCode: error?.code,
+  })
+  try {
+    await saveStatus({
+      executionRepository,
+      scope,
+      status,
+    })
+  } catch {
+    // Preserve the original synchronization failure if status persistence is unavailable.
+  }
+  return status
+}
+
+function createStatusFromSynchronization({ result, runId, startedAt, counters, now } = {}) {
+  const diagnostics = resolveDiagnostics({ result })
+  return createCompletedStatus({
+    runId,
+    startedAt,
+    completedAt: now(),
+    status: resolveFinalStatus({
+      result,
+      diagnostics,
+    }),
+    diagnostics,
+    counters,
+    errorCode: result?.ok === true ? null : result?.error?.code,
+  })
+}
+
 async function executeSynchronization({
   input,
   scope,
@@ -190,18 +226,12 @@ async function executeSynchronization({
       counters,
       synchronizeAccountHistoryUseCase,
     })
-    const diagnostics = resolveDiagnostics({ result })
-    const status = createCompletedStatus({
+    const status = createStatusFromSynchronization({
+      result,
       runId,
       startedAt,
-      completedAt: now(),
-      status: resolveFinalStatus({
-        result,
-        diagnostics,
-      }),
-      diagnostics,
       counters,
-      errorCode: result?.ok === true ? null : result?.error?.code,
+      now,
     })
     await saveStatus({
       executionRepository,
@@ -210,30 +240,22 @@ async function executeSynchronization({
     })
     return status
   } catch (error) {
-    const status = createFailedStatus({
+    return handleSynchronizationFailure({
+      error,
+      executionRepository,
+      scope,
       runId,
       startedAt,
-      completedAt: now(),
       counters,
-      errorCode: error?.code,
+      now,
     })
-    try {
-      await saveStatus({
-        executionRepository,
-        scope,
-        status,
-      })
-    } catch {
-      // Preserve the original synchronization failure if status persistence is unavailable.
-    }
-    return status
   }
 }
 
 function assertPort({ port, methods, name } = {}) {
   for (const method of methods) {
     if (typeof port?.[method] !== "function") {
-      throw new TypeError("Ledger synchronization requires " + name)
+      throw new TypeError(["Ledger synchronization requires ", name].join(""))
     }
   }
 }
