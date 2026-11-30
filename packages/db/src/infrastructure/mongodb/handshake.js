@@ -48,7 +48,7 @@ function parseWriteConcernW({ value }) {
   if (value.trim() === "") {
     throw new TypeError("MongoDB URI option w must be a non-empty integer or string mode")
   }
-  if (/^\\d+$/u.test(value)) {
+  if (/^\d+$/u.test(value)) {
     const numeric = Number(value)
     if (!Number.isSafeInteger(numeric)) {
       throw new TypeError("MongoDB URI option w must be a non-negative safe integer or string mode")
@@ -58,7 +58,7 @@ function parseWriteConcernW({ value }) {
     }
     return numeric
   }
-  if (/^[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:e[+-]?\\d+)?$/iu.test(value)) {
+  if (/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/iu.test(value)) {
     throw new TypeError("MongoDB URI option w must be a non-negative integer or string mode")
   }
   return value
@@ -278,7 +278,7 @@ function validateMongoUriOptions({ url, srv }) {
 
 function parseDatabaseName({ url }) {
   const databaseName = decodeURIComponent(url.pathname.slice(1)) || "admin"
-  if (/[\\/\\\\."$*<>:|?]/u.test(databaseName) || databaseName.includes("\0")) {
+  if (/[\\/\\\."$*<>:|?]/u.test(databaseName) || databaseName.includes("\0")) {
     throw new TypeError("MongoDB database name contains an unsupported character")
   }
   return databaseName
