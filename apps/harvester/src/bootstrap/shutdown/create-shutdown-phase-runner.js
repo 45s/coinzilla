@@ -1,3 +1,5 @@
+import { ShutdownPhaseStillRunningError, ShutdownPhaseTimeoutError } from "./shutdown-phase-errors.js"
+
 export const DEFAULT_SHUTDOWN_PHASE_TIMEOUT_MS = 30_000
 
 function logSystem({ logger, ...data }) {
@@ -16,25 +18,19 @@ function getSafeFailureReason(error) {
 }
 
 function createPhaseTimeoutError({ phase, timeoutMs, elapsedMs } = {}) {
-  const error = new Error("Shutdown phase exceeded its configured deadline while the operation remained pending")
-  error.code = "SHUTDOWN_PHASE_TIMEOUT"
-  error.phase = phase
-  error.status = "TIMED_OUT"
-  error.pendingOperation = true
-  error.timeoutMs = timeoutMs
-  error.elapsedMs = elapsedMs
-  return error
+  return new ShutdownPhaseTimeoutError({
+    phase,
+    timeoutMs,
+    elapsedMs,
+  })
 }
 
 function createPendingPhaseError({ phase, pending, now } = {}) {
-  const error = new Error("A previous shutdown phase operation is still pending")
-  error.code = "SHUTDOWN_PHASE_STILL_RUNNING"
-  error.phase = phase
-  error.status = "PENDING"
-  error.pendingOperation = true
-  error.timeoutMs = pending.timeoutMs
-  error.elapsedMs = Math.max(0, now() - pending.startedAt)
-  return error
+  return new ShutdownPhaseStillRunningError({
+    phase,
+    timeoutMs: pending.timeoutMs,
+    elapsedMs: Math.max(0, now() - pending.startedAt),
+  })
 }
 
 function createPhaseLogger({ logger, now, shutdownRequestedAt, shutdownCorrelationId } = {}) {
