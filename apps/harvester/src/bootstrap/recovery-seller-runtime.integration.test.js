@@ -307,7 +307,7 @@ async function dispatchInitialBuy(fixture) {
           "ZROUSDT",
           {
             symbol: "ZROUSDT",
-            price: "2.001",
+            price: "2.002",
           },
         ],
       ]),
