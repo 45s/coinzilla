@@ -22,7 +22,7 @@
   <div class="panel-heading">
     <div>
       <h2>MongoDB storage</h2>
-      <p>Live read-only health check against the Ledger collections. Independent from broker sync status.</p>
+      <p>Live CRUD round-trip against an isolated probe record, plus Ledger collection presence. Independent from broker sync status.</p>
     </div>
     <span class="status-tag"
       [class.connected]="storageStatus()?.state === 'connected'"
