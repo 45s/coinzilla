@@ -51,7 +51,10 @@ export function logShutdownStep({
     } : {}),
   }
   if (status === "COMPLETED") {
-    logSystem({ logger, ...record })
+    logSystem({
+      logger,
+      ...record,
+    })
     return
   }
   logger?.debug?.(record)
