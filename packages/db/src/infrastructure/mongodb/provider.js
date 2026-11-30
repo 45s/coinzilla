@@ -103,6 +103,21 @@ function resolveWriteConcern({ options, parsed }) {
   return Object.keys(configured).length === 0 ? undefined : configured
 }
 
+function resolveTimeouts({ options, parsed }) {
+  return {
+    connectTimeoutMS: firstDefined({
+      primary: options.connectTimeoutMS,
+      secondary: parsed.connectTimeoutMS,
+      fallback: 10_000,
+    }),
+    socketTimeoutMS: firstDefined({
+      primary: options.socketTimeoutMS,
+      secondary: parsed.socketTimeoutMS,
+      fallback: 30_000,
+    }),
+  }
+}
+
 function resolveTlsOptions({ options, parsed }) {
   const value = firstDefined({ primary: options.tls,
 secondary: parsed.tls })
@@ -157,12 +172,10 @@ fallback: false }),
     }),
     tlsOptions: resolveTlsOptions({ options,
 parsed }),
-    connectTimeoutMS: firstDefined({ primary: options.connectTimeoutMS,
-secondary: parsed.connectTimeoutMS,
-fallback: 10_000 }),
-    socketTimeoutMS: firstDefined({ primary: options.socketTimeoutMS,
-secondary: parsed.socketTimeoutMS,
-fallback: 30_000 }),
+    ...resolveTimeouts({
+      options,
+      parsed,
+    }),
     transportFactory: options.transportFactory,
     handshake: options.handshake,
     randomBytes: options.randomBytes,
