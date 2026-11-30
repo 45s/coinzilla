@@ -672,6 +672,10 @@ test("retains broker services when the final accepted user-data drain fails", as
   const calls = []
   const failure = new Error("Final accepted user-data event failed")
   const state = createState()
+  const participant = createSafeParticipant({
+    strategyId: "CONSERVATIVE",
+    calls,
+  })
   let queuedUserDataWork = state.eventQueue
   Object.defineProperty(state, "eventQueue", {
     get: () => queuedUserDataWork,
@@ -682,6 +686,7 @@ test("retains broker services when the final accepted user-data drain fails", as
   const fixture = createShutdown({
     state,
     calls,
+    participants: [participant],
     stopUserDataIntake: async () => {
       queuedUserDataWork = Promise.reject(failure)
       queuedUserDataWork.catch(() => {})
@@ -707,6 +712,7 @@ test("retains broker services when the final accepted user-data drain fails", as
     return true
   })
 
+  assert.ok(calls.includes("wait:CONSERVATIVE"), "The strategy safety proof must complete before final user-data drain.")
   assert.ok(
     calls.indexOf("market-intake-stop") < calls.indexOf("user-data-stop"),
     "Market intake must be stopped only after the CLOSING audit and before final user-data intake shutdown.",
