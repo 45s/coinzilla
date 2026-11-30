@@ -579,6 +579,7 @@ export async function performMongoHandshake({
   password,
   authSource = "admin",
   authMechanism,
+  appName,
   replicaSet,
   randomBytes,
 } = {}) {
