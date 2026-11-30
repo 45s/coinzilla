@@ -48,7 +48,7 @@ This boundary applies repository-wide to every AI agent, coding assistant, human
 - Every behavior scenario must be registered and launchable through DSR using the same production domain/application functions as the running application. Standalone tests are supplemental, not a substitute for the declared DSR execution path.
 - DSR workers may replace only external boundaries with deterministic run-local simulation ports; traces must identify the production functions/use cases and expose their outputs alongside independent assertions. Dashboard remains a generic API client.
 - A scenario without a faithful production-flow DSR executor remains explicitly non-executable, with its gap tracked.
-- Follow the [Domain Scenario Testing Methodology](docs/testing/DOMAIN_SCENARIO_TESTING.md#mandatory-dashboard-scenario-runner-dsr-execution-contract).
+- Follow the [Domain Scenario Testing Methodology](docs/testing/DOMAIN_SCENARIO_TESTING.md#harvester-canonical-scenario-source-and-dsr-contract).
 
 ## Trading reliability testing is first-class work — mandatory for every AI agent
 
