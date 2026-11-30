@@ -65,7 +65,7 @@ export function logShutdownStep({
     elapsedMs,
     ...(durationMs === undefined ? {} : { durationMs }),
     ...(error ? {
-      failureCode: failureCause.code ?? failureCause.name ?? "UNKNOWN",
+      failureCode: failureCause.code ?? "SHUTDOWN_STEP_FAILED",
       failureName: error.name ?? "Error",
     } : {}),
   }
