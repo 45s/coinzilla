@@ -212,7 +212,7 @@ test("DSR replays the exact historical ADA below-minProfit completion failure an
     assert.equal(output.residualQuantity, "0.1")
     assert.equal(output.residualDispositionReason, "MIN_NOTIONAL")
     assert.equal(output.residualEvaluatedNotional, "0.01531")
-    assert.equal(output.completionAccepted, false)
+    assert.equal(output.completionAccepted, false)\n    assert.equal(output.completionReason, "RECOVERY_SELL_FAILED_MIN_PROFIT")\n    assert.equal(output.brokerOrderId, "738736")\n    assert.equal(output.profitShortfall, "0.00089938")
     assert.equal(output.activeAfterCompletion, "0.1")
     assert.equal(output.freeAfterCompletion, "0")
     assert.equal(output.completionFactCount, 0)

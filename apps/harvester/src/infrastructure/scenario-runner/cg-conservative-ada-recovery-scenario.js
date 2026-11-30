@@ -8,7 +8,7 @@ import {
   Money,
   Quantity,
 } from "@coinzilla/entities"
-import { multiplyDecimal } from "@coinzilla/utils"
+import { multiplyDecimal, subtractDecimal } from "@coinzilla/utils"
 import { evaluateConservativeStrategy } from "../../domain/strategies/conservative/strategy.js"
 import { createPortfolioWorkflow } from "../../use-cases/create-portfolio-workflow.js"
 import { recordRecoveryCycleCompleted } from "../../use-cases/record-recovery-cycle-completed.js"
@@ -318,7 +318,7 @@ function createActual({
     residualQuantity: residualDecision.inventoryDisposition?.quantity ?? "0",
     residualDispositionReason: residualDecision.inventoryDisposition?.reason ?? null,
     residualEvaluatedNotional: residualDecision.inventoryDisposition?.evaluatedNotional ?? null,
-    completionAccepted: completionResult.ok === true,
+    completionAccepted: completion?.eligible ?? false,\n    completionReason: completion?.reason ?? null,
     eligible: completion?.eligible ?? false,
     pause: completion?.pause ?? false,
     completionProfit: completion?.realizedNetProfit ?? ledgerAfterSell.realizedNetProfit,
@@ -695,7 +695,7 @@ async function executeHistoricalAdaMinProfitDustScenario({ runId, scenarioId, si
     finalPosition,
     finalLedger,
   })
-  const expected = {
+  actual.brokerOrderId = sellFill.brokerOrderId\n  actual.profitShortfall = subtractDecimal({ left: "0.05", right: ledgerAfterSell.realizedNetProfit })\n  const expected = {
     initialQuantity: "99.9",
     initialBuyCost: "15.215",
     decision: decision.action,
@@ -709,7 +709,7 @@ async function executeHistoricalAdaMinProfitDustScenario({ runId, scenarioId, si
     residualQuantity: "0.1",
     residualDispositionReason: "MIN_NOTIONAL",
     residualEvaluatedNotional: "0.01531",
-    completionAccepted: false,
+    completionAccepted: false,\n    completionReason: "RECOVERY_SELL_FAILED_MIN_PROFIT",\n    brokerOrderId: "738736",\n    profitShortfall: "0.00089938",
     eligible: false,
     pause: false,
     completionProfit: "0.04910062",
