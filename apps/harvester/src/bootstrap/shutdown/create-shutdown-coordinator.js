@@ -19,9 +19,9 @@ import {
   createShutdownContext,
   establishShutdownState,
 } from "./lifecycle/begin-shutdown.js"
-async function runLifecycleStep(context, step, operation) {
+async function runLifecycleStep({ context, step, operation } = {}) {
   const startedAt = context.now()
-  const log = (status, error) => logShutdownStep({
+  const log = ({ status, error } = {}) => logShutdownStep({
     logger: context.logger,
     now: context.now,
     shutdownRequestedAt: context.shutdownRequestedAt,
@@ -31,38 +31,75 @@ async function runLifecycleStep(context, step, operation) {
     startedAt,
     error,
   })
-  log("STARTED")
+  log({ status: "STARTED" })
   try {
     const result = await operation()
-    log("COMPLETED")
+    log({ status: "COMPLETED" })
     return result
   } catch (error) {
-    log("FAILED", error)
+    log({ status: "FAILED", error })
     throw error
   }
 }
 
 async function runShutdownLifecycle(context) {
-  await runLifecycleStep(context, "PROVE_STRATEGY_SAFETY", () => proveStrategySafety(context))
-  await runLifecycleStep(context, "QUIESCE_MARKET_INTAKE", () => quiesceMarketIntakeForClosing(context))
-  await runLifecycleStep(context, "STOP_MARKET_INTAKE", () => stopMarketIntakeAfterClosing(context))
-  await runLifecycleStep(context, "STOP_USER_DATA_INTAKE", () => stopUserDataAfterMarketIntake(context))
-  await runLifecycleStep(context, "FLUSH_JOURNAL", () => flushJournalAndReproveIfNeeded(context))
-  await runLifecycleStep(context, "STOP_OPERATOR_CONTROL", () => stopOperatorControlAfterSafety(context))
-  await runLifecycleStep(context, "DISCONNECT_BROKER", () => disconnectBroker(context))
-  await runLifecycleStep(context, "FINALIZE_SHUTDOWN", () => {
-    finalizeShutdown({
-      context,
-      cleanupErrors: buildCleanupErrors(context),
-    })
-    if (context.state.status !== "STOPPED") {
-      throw new Error("Harvester shutdown did not reach the STOPPED terminal state")
-    }
-    return { ok: true, status: "STOPPED" }
+  await runLifecycleStep({
+    context,
+    step: "PROVE_STRATEGY_SAFETY",
+    operation: () => proveStrategySafety(context),
   })
-  return { ok: true, status: "STOPPED" }
+  await runLifecycleStep({
+    context,
+    step: "QUIESCE_MARKET_INTAKE",
+    operation: () => quiesceMarketIntakeForClosing(context),
+  })
+  await runLifecycleStep({
+    context,
+    step: "STOP_MARKET_INTAKE",
+    operation: () => stopMarketIntakeAfterClosing(context),
+  })
+  await runLifecycleStep({
+    context,
+    step: "STOP_USER_DATA_INTAKE",
+    operation: () => stopUserDataAfterMarketIntake(context),
+  })
+  await runLifecycleStep({
+    context,
+    step: "FLUSH_JOURNAL",
+    operation: () => flushJournalAndReproveIfNeeded(context),
+  })
+  await runLifecycleStep({
+    context,
+    step: "STOP_OPERATOR_CONTROL",
+    operation: () => stopOperatorControlAfterSafety(context),
+  })
+  await runLifecycleStep({
+    context,
+    step: "DISCONNECT_BROKER",
+    operation: () => disconnectBroker(context),
+  })
+  await runLifecycleStep({
+    context,
+    step: "FINALIZE_SHUTDOWN",
+    operation: () => {
+      finalizeShutdown({
+        context,
+        cleanupErrors: buildCleanupErrors(context),
+      })
+      if (context.state.status !== "STOPPED") {
+        throw new Error("Harvester shutdown did not reach the STOPPED terminal state")
+      }
+      return {
+        ok: true,
+        status: "STOPPED",
+      }
+    },
+  })
+  return {
+    ok: true,
+    status: "STOPPED",
+  }
 }
-
 export { runShutdownLifecycle }
 
 function createShutdownPhaseRunner({
@@ -248,86 +285,195 @@ function reportShutdownSetupFailure({
     },
   })
 }
-function createStopHandler({ options, state, now, runtimeSessionId, strategyShutdownCoordinator } = {}) {
+function logShutdownStepBoundary({
+  options,
+  now,
+  shutdownRequestedAt,
+  runtimeSessionId,
+  step,
+  status,
+  startedAt,
+  error,
+} = {}) {
+  logShutdownStep({
+    logger: options.logger,
+    now,
+    shutdownRequestedAt,
+    shutdownCorrelationId: runtimeSessionId ?? null,
+    step,
+    status,
+    startedAt,
+    error,
+  })
+}
+
+function beginStrategyShutdown({
+  options,
+  now,
+  shutdownRequestedAt,
+  runtimeSessionId,
+  strategyShutdownCoordinator,
+  state,
+  pendingPhaseOperations,
+} = {}) {
+  const startedAt = now()
+  const log = ({ status, error } = {}) => logShutdownStepBoundary({
+    options,
+    now,
+    shutdownRequestedAt,
+    runtimeSessionId,
+    step: "BEGIN_SHUTDOWN",
+    status,
+    startedAt,
+    error,
+  })
+  log({ status: "STARTED" })
+  try {
+    strategyShutdownCoordinator.beginShutdown()
+    log({ status: "COMPLETED" })
+  } catch (error) {
+    log({ status: "FAILED", error })
+    return reportShutdownSetupFailure({
+      error,
+      state,
+      options,
+      now,
+      runtimeSessionId,
+      strategyShutdownCoordinator,
+      pendingPhaseOperations,
+    })
+  }
+}
+
+function createShutdownRuntime({
+  options,
+  state,
+  now,
+  runtimeSessionId,
+  strategyShutdownCoordinator,
+  stopOptions,
+  pendingPhaseOperations,
+  shutdownRequestedAt,
+} = {}) {
+  const startedAt = now()
+  const log = ({ status, error } = {}) => logShutdownStepBoundary({
+    options,
+    now,
+    shutdownRequestedAt,
+    runtimeSessionId,
+    step: "CREATE_SHUTDOWN_CONTEXT",
+    status,
+    startedAt,
+    error,
+  })
+  log({ status: "STARTED" })
+  try {
+    const result = createShutdownRequestContext({
+      options,
+      state,
+      now,
+      runtimeSessionId,
+      strategyShutdownCoordinator,
+      stopOptions,
+      pendingPhaseOperations,
+    })
+    log({ status: "COMPLETED" })
+    return result
+  } catch (error) {
+    log({ status: "FAILED", error })
+    return reportShutdownSetupFailure({
+      error,
+      state,
+      options,
+      now,
+      runtimeSessionId,
+      strategyShutdownCoordinator,
+      pendingPhaseOperations,
+    })
+  }
+}
+
+async function executeShutdownRuntime({
+  context,
+  state,
+  options,
+  phaseRunner,
+  shutdownRequestedAt,
+  now,
+} = {}) {
+  try {
+    return await runShutdownLifecycle(context)
+  } catch (error) {
+    return reportShutdownFailure({
+      error,
+      context,
+      state,
+      options,
+      phaseRunner,
+      shutdownRequestedAt,
+      now,
+    })
+  }
+}
+
+async function startShutdown({
+  options,
+  state,
+  now,
+  runtimeSessionId,
+  strategyShutdownCoordinator,
+  stopOptions,
+  pendingPhaseOperations,
+} = {}) {
+  const shutdownRequestedAt = now()
+  beginStrategyShutdown({
+    options,
+    now,
+    shutdownRequestedAt,
+    runtimeSessionId,
+    strategyShutdownCoordinator,
+    state,
+    pendingPhaseOperations,
+  })
+  const {
+    context,
+    phaseRunner,
+    shutdownRequestedAt: contextShutdownRequestedAt,
+  } = createShutdownRuntime({
+    options,
+    state,
+    now,
+    runtimeSessionId,
+    strategyShutdownCoordinator,
+    stopOptions,
+    pendingPhaseOperations,
+    shutdownRequestedAt,
+  })
+  return executeShutdownRuntime({
+    context,
+    state,
+    options,
+    phaseRunner,
+    shutdownRequestedAt: contextShutdownRequestedAt,
+    now,
+  })
+}
+
+function createStopHandler(dependencies = {}) {
   let shutdownPromise
   const pendingPhaseOperations = new Map()
   return function stop(stopOptions = {}) {
     if (shutdownPromise) {
       return shutdownPromise
     }
-    const shutdownRequestedAt = now()
-    const logStep = (step, status, startedAt, error) => logShutdownStep({
-      logger: options.logger,
-      now,
-      shutdownRequestedAt,
-      shutdownCorrelationId: runtimeSessionId ?? null,
-      step,
-      status,
-      startedAt,
-      error,
+    shutdownPromise = startShutdown({
+      ...dependencies,
+      stopOptions,
+      pendingPhaseOperations,
+    }).catch((error) => {
+      shutdownPromise = undefined
+      throw error
     })
-    const beginStartedAt = now()
-    logStep("BEGIN_SHUTDOWN", "STARTED", beginStartedAt)
-    try {
-      strategyShutdownCoordinator.beginShutdown()
-      logStep("BEGIN_SHUTDOWN", "COMPLETED", beginStartedAt)
-    } catch (error) {
-      logStep("BEGIN_SHUTDOWN", "FAILED", beginStartedAt, error)
-      shutdownPromise = Promise.reject(error).catch((failure) => {
-        shutdownPromise = undefined
-        return reportShutdownSetupFailure({
-          error: failure,
-          state,
-          options,
-          now,
-          runtimeSessionId,
-          strategyShutdownCoordinator,
-          pendingPhaseOperations,
-        })
-      })
-      return shutdownPromise
-    }
-
-    const contextStartedAt = now()
-    logStep("CREATE_SHUTDOWN_CONTEXT", "STARTED", contextStartedAt)
-    try {
-      const { context, phaseRunner, shutdownRequestedAt: contextShutdownRequestedAt } = createShutdownRequestContext({
-        options,
-        state,
-        now,
-        runtimeSessionId,
-        strategyShutdownCoordinator,
-        stopOptions,
-        pendingPhaseOperations,
-      })
-      logStep("CREATE_SHUTDOWN_CONTEXT", "COMPLETED", contextStartedAt)
-      shutdownPromise = runShutdownLifecycle(context).catch((error) => {
-        shutdownPromise = undefined
-        return reportShutdownFailure({
-          error,
-          context,
-          state,
-          options,
-          phaseRunner,
-          shutdownRequestedAt: contextShutdownRequestedAt,
-          now,
-        })
-      })
-    } catch (error) {
-      logStep("CREATE_SHUTDOWN_CONTEXT", "FAILED", contextStartedAt, error)
-      shutdownPromise = Promise.reject(error).catch((failure) => {
-        shutdownPromise = undefined
-        return reportShutdownSetupFailure({
-          error: failure,
-          state,
-          options,
-          now,
-          runtimeSessionId,
-          strategyShutdownCoordinator,
-          pendingPhaseOperations,
-        })
-      })
-    }
     return shutdownPromise
   }
 }
