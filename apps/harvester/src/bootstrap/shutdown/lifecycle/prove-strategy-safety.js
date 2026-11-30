@@ -1,9 +1,12 @@
+import { ShutdownSafetyProofError } from "../diagnostics/shutdown-errors.js"
+
 async function proveStrategySafety(context) {
   const participants = context.strategyShutdownCoordinator.getSafetySnapshot()
   if (context.tradingEnabled && participants.length === 0) {
-    const error = new Error("Trading is enabled but no strategy shutdown participant is registered")
-    error.code = "NO_STRATEGY_SHUTDOWN_PARTICIPANTS"
-    throw error
+    throw new ShutdownSafetyProofError({
+      code: "NO_STRATEGY_SHUTDOWN_PARTICIPANTS",
+      message: "Trading is enabled but no strategy shutdown participant is registered",
+    })
   }
   const result = await context.failureRecorder.runPhaseSafely({
     phase: "STRATEGY_SHUTDOWN_SAFETY",
@@ -17,9 +20,10 @@ async function proveStrategySafety(context) {
     throw result.errors?.[0] ?? new Error("Strategy shutdown safety could not be proven")
   }
   if (!context.strategyShutdownCoordinator.isSafeToShutdown()) {
-    const error = new Error("At least one strategy invalidated its shutdown safety marker")
-    error.code = "STRATEGY_SHUTDOWN_SAFETY_INVALIDATED"
-    throw error
+    throw new ShutdownSafetyProofError({
+      code: "STRATEGY_SHUTDOWN_SAFETY_INVALIDATED",
+      message: "At least one strategy invalidated its shutdown safety marker",
+    })
   }
 }
 export { proveStrategySafety }
