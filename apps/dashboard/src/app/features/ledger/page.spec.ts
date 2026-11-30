@@ -185,7 +185,7 @@ describe('LedgerComponent', () => {
         },
       }],
     });
-    await vi.waitFor(() => expect(fixture.componentInstance.syncRunning()).toBe(true));
+    await vi.waitFor(() => expect(fixture.componentInstance.syncStatuses()[0]?.status?.status).toBe('running'));
     fixture.detectChanges();
 
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Running');
