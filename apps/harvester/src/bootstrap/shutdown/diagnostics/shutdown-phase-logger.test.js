@@ -6,9 +6,8 @@ import {
   logShutdownStep,
 } from "./shutdown-phase-logger.js"
 
-test("routes phase transitions to the severity required by their outcome", () => {
-  const records = []
-  const logger = {
+function createTestLogger(records) {
+  return {
     debug: (record) => records.push({
       level: "debug",
       ...record,
@@ -26,15 +25,59 @@ test("routes phase transitions to the severity required by their outcome", () =>
       ...record,
     }),
   }
-  const phaseCause = new Error("underlying phase journal failure")
-  const phaseFailure = Object.assign(new Error("phase journal failure", { cause: phaseCause }), {
+}
+
+function getPendingOperationStatus(status) {
+  if (status === "STARTED") return "RUNNING"
+  if (status === "PENDING") return "PENDING"
+  return "SETTLED"
+}
+
+function createPhaseFailure() {
+  const cause = new Error("underlying phase journal failure")
+  const error = Object.assign(new Error("phase journal failure", { cause }), {
     code: "JOURNAL_NOT_DURABLE",
-    context: {
-      phase: "JOURNAL_FLUSH",
-    },
   })
+  return {
+    cause,
+    error,
+  }
+}
+
+function assertPhaseLogRecords({ records, phaseFailure } = {}) {
+  assert.deepEqual(
+    records.map(({ level, phaseStatus }) => [level, phaseStatus]),
+    [
+      ["system", "STARTED"],
+      ["system", "COMPLETED"],
+      ["warn", "PENDING"],
+      ["error", "FAILED"],
+    ],
+    "Phase transitions must use INFO, WARN and ERROR according to their operational outcome.",
+  )
+  assert.ok(
+    records.every((record) => record.shutdownCorrelationId === "shutdown-phase-log-session"),
+    "Every phase transition must preserve its shutdown correlation identity.",
+  )
+  assert.equal(records[0].startedAt, 15, "A phase STARTED record must retain its start timestamp.")
+  assert.equal(records[0].timeoutMs, 50, "A bounded phase STARTED record must expose its deadline.")
+  assert.equal(records[0].pendingOperationId, "JOURNAL_FLUSH", "A phase STARTED record must identify its operation.")
+  assert.equal(records[0].pendingOperation, true, "A phase STARTED record must expose the running operation.")
+  assert.equal(records[0].pendingOperationStatus, "RUNNING", "A phase STARTED record must expose its running status.")
+  assert.equal(records[1].endedAt, 25, "A phase terminal record must retain its end timestamp.")
+  assert.equal(records[1].pendingOperation, false, "A completed operation must no longer be marked pending.")
+  assert.equal(records[1].pendingOperationStatus, "SETTLED", "A completed operation must report its settled status.")
+  assert.equal(records[2].pendingOperationStatus, "PENDING", "A pending retry must expose PENDING status.")
+  assert.equal(records[3].failureCode, "JOURNAL_NOT_DURABLE", "A failed phase must expose its stable error code.")
+  assert.equal(records[3].error, phaseFailure.error, "A failed phase must retain its original error.")
+  assert.equal(records[3].cause, phaseFailure.cause, "A failed phase must retain its original cause.")
+}
+
+test("routes phase transitions with timing and pending identity at the required severity", () => {
+  const records = []
+  const phaseFailure = createPhaseFailure()
   const logPhase = createPhaseLogger({
-    logger,
+    logger: createTestLogger(records),
     now: () => 25,
     shutdownRequestedAt: 10,
     shutdownCorrelationId: "shutdown-phase-log-session",
@@ -50,52 +93,25 @@ test("routes phase transitions to the severity required by their outcome", () =>
       timeoutMs: 50,
       pendingOperationId: "JOURNAL_FLUSH",
       pendingOperation,
-      pendingOperationStatus: status === "STARTED"
-        ? "RUNNING"
-        : pendingOperation ? "PENDING" : "SETTLED",
-      failureCode: status === "FAILED" ? phaseFailure.code : undefined,
-      error: status === "FAILED" ? phaseFailure : undefined,
-      cause: status === "FAILED" ? phaseCause : undefined,
+      pendingOperationStatus: getPendingOperationStatus(status),
+      failureCode: status === "FAILED" ? phaseFailure.error.code : undefined,
+      error: status === "FAILED" ? phaseFailure.error : undefined,
+      cause: status === "FAILED" ? phaseFailure.cause : undefined,
       failureReason: status === "FAILED" ? "JOURNAL_NOT_DURABLE" : undefined,
     })
   }
 
-  assert.deepEqual(
-    records.map(({ level, phaseStatus }) => [level, phaseStatus]),
-    [
-      ["system", "STARTED"],
-      ["system", "COMPLETED"],
-      ["warn", "PENDING"],
-      ["error", "FAILED"],
-    ],
-    "Phase transitions must use DEBUG, INFO, WARN and ERROR according to their operational outcome.",
-  )
-  assert.ok(
-    records.every((record) => record.shutdownCorrelationId === "shutdown-phase-log-session"),
-    "Every phase transition must preserve its shutdown correlation identity.",
-  )
-  assert.equal(records[0].startedAt, 15, "A phase STARTED record must retain its start timestamp.")
-  assert.equal(records[0].timeoutMs, 50, "A bounded phase STARTED record must expose its deadline.")
-  assert.equal(records[0].pendingOperationId, "JOURNAL_FLUSH", "A phase STARTED record must identify its operation.")
-  assert.equal(records[0].pendingOperation, true, "A phase STARTED record must expose the running operation.")
-  assert.equal(records[0].pendingOperationStatus, "RUNNING", "A phase STARTED record must expose its running status.")
-  assert.equal(records[1].endedAt, 25, "A phase terminal record must retain its end timestamp.")
-  assert.equal(records[1].pendingOperation, false, "A completed operation must no longer be marked pending.")
-  assert.equal(records[1].pendingOperationStatus, "SETTLED", "A completed operation must report its settled status.")
-  assert.equal(records[2].pendingOperationStatus, "PENDING", "A retry blocked by a pending operation must expose PENDING status.")
-  assert.equal(records[3].failureCode, "JOURNAL_NOT_DURABLE", "A failed phase transition must expose its stable error code.")
-  assert.equal(records[3].error, phaseFailure, "A failed phase transition must retain its original error.")
-  assert.equal(records[3].cause, phaseCause, "A failed phase transition must retain its original cause.")
+  assertPhaseLogRecords({
+    records,
+    phaseFailure,
+  })
 })
 
-test("logs lifecycle failures at ERROR with original cause and safe context", () => {
+test("logs lifecycle failures at ERROR with original cause", () => {
   const records = []
   const cause = new Error("underlying journal sync failure")
   const failure = Object.assign(new Error("Journal flush failed", { cause }), {
     code: "JOURNAL_NOT_DURABLE",
-    context: {
-      phase: "JOURNAL_FLUSH",
-    },
   })
 
   logShutdownStep({
