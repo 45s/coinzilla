@@ -7,6 +7,7 @@ const EXECUTABLE_RECOVERY_DUST_SCENARIO_IDS = new Set([
   "CON-RECOVERY-002",
   "CON-RECOVERY-003",
   "CON-RECOVERY-004",
+  "CON-SELL-001",
 ])
 
 const INSPECTED_SCENARIO_FIELDS = [
@@ -57,7 +58,7 @@ test("publishes every existing Conservative domain scenario under the CG-conserv
       `Conservative scenario ${sourceScenario.id} must retain its real domain coverage status.`)
     const shouldExecute = EXECUTABLE_RECOVERY_DUST_SCENARIO_IDS.has(sourceScenario.id) || sourceScenario.id === "CON-FILTER-002"
     assert.equal(publicScenario.executable, shouldExecute,
-      `Conservative scenario ${sourceScenario.id} must expose only the recovery-dust application scenarios backed by the isolated production-flow adapter.`)
+      `Conservative scenario ${sourceScenario.id} must expose only scenarios backed by an isolated production-flow adapter.`)
     assert.equal(publicScenario.executionStatus, shouldExecute ? "EXECUTABLE" : "BLOCKED",
       `Conservative scenario ${sourceScenario.id} must report execution readiness independently from test-mapping status.`)
     if (shouldExecute) {

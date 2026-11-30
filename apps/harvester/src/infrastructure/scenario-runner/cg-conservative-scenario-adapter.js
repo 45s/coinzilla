@@ -12,6 +12,7 @@ import { validateScenarioInput } from "../../application/scenario-runner/validat
 import { createPortfolioWorkflow } from "../../use-cases/create-portfolio-workflow.js"
 import { recordRecoveryCycleCompleted } from "../../use-cases/record-recovery-cycle-completed.js"
 import { getCgConservativeScenarioRegistration } from "./cg-conservative-scenario-catalog.js"
+import { executeAdaRecoveryProfitScenario } from "./cg-conservative-ada-recovery-scenario.js"
 
 const STRATEGY_ID = "CG-conservative"
 const BASE_ASSET = new Asset({
@@ -722,6 +723,13 @@ export async function executeConservativeScenario({
     throw new TypeError(validation.errors.join("; "))
   }
   const caseId = validation.value?.caseId ?? effectiveInput.caseId
+  if (scenarioId === "CON-SELL-001" && caseId === "ada-real-recovery-profit") {
+    return executeAdaRecoveryProfitScenario({
+      runId,
+      scenarioId,
+      signal,
+    })
+  }
   const caseData = CASES_BY_SCENARIO[scenarioId]?.[caseId]
   if (!caseData) {
     throw new TypeError(`Conservative scenario "${scenarioId}" does not define case "${caseId}"`)

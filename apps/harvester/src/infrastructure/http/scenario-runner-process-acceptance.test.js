@@ -134,6 +134,51 @@ test("host executes a Conservative recovery-dust application scenario through th
   }
 })
 
+test("host executes the ADA recovery SELL scenario through DSR and production Conservative/accounting functions", async () => {
+  const registration = getCgConservativeScenarioRegistration()
+  const scenario = registration.scenarios.find((item) => item.id === "CON-SELL-001")
+  const adapter = createProcessScenarioAdapter({
+    strategyId: "CG-conservative",
+    spawnSandboxedWorker: createTestSandboxLauncher(),
+  })
+  const host = createScenarioRunnerHost({
+    adapters: [adapter],
+    strategyRegistrations: [registration],
+  })
+
+  try {
+    const catalogScenario = host.catalog[0].scenarios.find((item) => item.id === scenario.id)
+    assert.equal(catalogScenario.executable, true,
+      "The ADA scenario must be discoverable and executable from the DSR catalogue.")
+    assert.deepEqual(catalogScenario.defaultInput, {
+      caseId: "ada-real-recovery-profit",
+    })
+    const accepted = host.runner.submit({
+      strategyId: "CG-conservative",
+      scenarioId: scenario.id,
+      input: catalogScenario.defaultInput,
+    })
+    const result = await host.runner.waitForRun(accepted.runId)
+
+    assert.equal(result.status, "Completed", JSON.stringify(result))
+    assert.equal(result.output.passed, true, JSON.stringify(result.output.assertions))
+    assert.equal(result.output.source, "production-application-and-domain-functions")
+    assert.equal(result.output.output.sellPrice, "0.1532")
+    assert.equal(result.output.output.realizedNetProfit, "0.05907064")
+    assert.equal(result.output.output.residualDispositionReason, "MIN_NOTIONAL")
+    assert.ok(result.output.trace.some((step) => step.source === "evaluateConservativeStrategy"),
+      "The DSR worker must invoke the production Conservative strategy for SELL planning and residual classification.")
+    assert.ok(result.output.trace.some((step) => step.source === "createPortfolioWorkflow.updateTradingAccounting"),
+      "The DSR worker must apply canonical fills through production Portfolio/RecoveryLedger accounting.")
+    assert.ok(result.output.trace.some((step) => step.source === "createPortfolioWorkflow.completeRecoveryCycle"),
+      "The DSR worker must complete through the production recovery-cycle workflow.")
+    assert.ok(result.output.trace.some((step) => step.source === "recordRecoveryCycleCompleted"),
+      "The DSR worker must use the production completion recorder with a run-local simulation store.")
+  } finally {
+    await host.runner.close()
+  }
+})
+
 test("host executes the Conservative filter lifecycle through the production worker adapter", async () => {
   const registration = getCgConservativeScenarioRegistration()
   const scenario = registration.scenarios.find((item) => item.id === "CON-FILTER-002")

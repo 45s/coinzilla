@@ -40,6 +40,18 @@ Every AI agent and automated contributor must follow the canonical documents bel
 - If a concrete dependency truly prevents a particular test, explain only that dependency and continue with every independent scenario, audit, and test that can be completed. Do not invent blockers or confuse prioritization with technical impossibility.
 - Never claim trading is solid, safe, or proven solely because tests exist, pass selectively, or have high coverage. Proof must be traceable to business contracts, explicit independently derived assertions, relevant scenarios, and exact validation evidence; mark unproven areas honestly.
 
+## Dashboard Scenario Runner (DSR) scenario contract — mandatory for every AI agent
+
+**Every behavior scenario must be registered and launchable through the Dashboard Scenario Runner (DSR). A standalone test, replay, fixture, or helper test is supplemental evidence; it is not a substitute for a DSR scenario.**
+
+- Scenario work is not complete while the behavior can only be run through a separate test file or private script.
+- DSR scenarios must invoke the same production domain and application functions/composition used by the working Harvester process. Replace only external boundaries with deterministic run-local simulation ports (broker, market/event source, clock, and persistence).
+- Never duplicate, approximate, or reimplement production calculations, strategy decisions, accounting, lifecycle transitions, or safety rules inside a scenario worker.
+- Scenario traces must identify the actual production functions/use cases and expose their outputs and independently derived assertions.
+- Dashboard remains a generic API client; all scenario definitions, execution, assertions, and domain behavior belong to Harvester.
+- A scenario without a production-flow DSR adapter is unfinished and must remain explicitly non-executable with its gap tracked. Do not claim scenario completion from unit-test coverage alone.
+- Read and follow the canonical [Domain Scenario Testing Methodology](docs/testing/DOMAIN_SCENARIO_TESTING.md#mandatory-dashboard-scenario-runner-dsr-execution-contract).
+
 ## Branch and PR target — absolute rule
 
 **`develop` is the only target for feature, fix, refactor, maintenance, and documentation task PRs. `main` is not a task branch or a task-PR target. The only permitted PR into `main` is the final release PR with source `develop` and target `main`. Never create, retarget, or merge a task PR directly into `main`, even for a small fix or an urgent change. Start every task branch from the latest `develop`.

@@ -41,6 +41,20 @@ A scenario is not:
 
 Keep a focused unit test close to the calculation, validator, predicate, or state transition. Add a scenario when correctness depends on how multiple real domain components cooperate.
 
+## Mandatory Dashboard Scenario Runner (DSR) execution contract
+
+**Every business behavior scenario must be launchable from Dashboard Scenario Runner (DSR).** A separate unit test, integration test, replay, or script may supplement the scenario but cannot replace its DSR registration and executable run path.
+
+- Register the scenario in Harvester's authoritative catalogue with explicit input schema, execution readiness, expected outcomes, and scenario identity.
+- The isolated DSR worker must compose the same production domain and application functions/use cases used by the working Harvester process. Use run-local simulation ports only for external boundaries such as broker, market/event source, clock, and persistence.
+- Call production strategy/evaluator, accounting, order lifecycle, completion, and safety functions directly as appropriate to the behavior under test. Do not copy their algorithms into the worker, use a parallel domain model, or assert only a helper result when the production flow owns the behavior.
+- Derive expected values independently from the business contract and historical evidence; do not compute expected values by repeating the production algorithm.
+- Return a trace naming the actual production functions/use cases and their input/output evidence. DSR must expose the assertions and trace from the authoritative Harvester API.
+- Dashboard must remain strategy-agnostic and must not implement or reproduce business logic.
+- A scenario that lacks a production-flow DSR adapter is unfinished. Keep it non-executable and tracked as a gap; standalone tests do not satisfy this requirement.
+
+This contract is repository-wide and applies to every strategy and every AI/automated contributor. Follow the root [AGENTS.md](../../AGENTS.md#dashboard-scenario-runner-dsr-scenario-contract--mandatory-for-every-ai-agent) as the mandatory agent entry rule.
+
 ## Test layers and ownership boundaries
 
 | Test layer | Primary question | Typical scope |

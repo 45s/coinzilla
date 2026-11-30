@@ -287,6 +287,18 @@ export const CG_CONSERVATIVE_SCENARIO_DETAILS_PART_FOUR = [
   },
   {
     "id": "CON-SELL-001",
+    "inputSchema": {
+      "type": "object",
+      "required": ["caseId"],
+      "additionalProperties": false,
+      "properties": {
+        "caseId": {
+          "type": "string",
+          "pattern": "^ada-real-recovery-profit$"
+        }
+      }
+    },
+    "input": { "caseId": "ada-real-recovery-profit" },
     "title": "Recovery SELL quantity and price preserve profit, fees, inventory, and exchange constraints",
     "category": "sell-lifecycle",
     "priority": "P0",

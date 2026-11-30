@@ -23,6 +23,7 @@ It is organized around **what the application must do**, not around test filenam
 3. Use the implementation links to understand where the behavior belongs.
 4. Use the named test links to jump directly to executable evidence.
 5. Check the status and evidence note. A test filename, test count, or coverage percentage alone does not prove that a scenario is covered.
+6. Every behavior scenario must also be executable through DSR using the same production domain/application functions; standalone tests are supplemental. See the [mandatory DSR scenario contract](DOMAIN_SCENARIO_TESTING.md#mandatory-dashboard-scenario-runner-dsr-execution-contract).
 
 The catalog is a navigation and traceability layer. Domain specifications, accepted decisions, API contracts, and configuration remain authoritative for exact product behavior. The test files remain the executable verification. This catalog connects the two; it does not replace either.
 

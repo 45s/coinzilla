@@ -30,6 +30,10 @@ Follow the repository [task workflow](../../docs/engineering/TASK_WORKFLOWS.md) 
 
 Follow the canonical [ENGINEERING_STANDARDS.md](../../ENGINEERING_STANDARDS.md) and [Modularity Standard](../../docs/engineering/MODULARITY_STANDARD.md). This file records only Harvester-specific constraints.
 
+## Dashboard Scenario Runner scenarios — mandatory
+
+Every Harvester behavior scenario must be discoverable and launchable through Dashboard Scenario Runner (DSR). Scenario workers must call the same production domain/application functions and composition used by the working Harvester process; only external ports may be replaced with run-local simulation. Standalone tests are supplemental and never replace a DSR scenario. Keep scenarios non-executable and the gap explicit until a faithful production-flow adapter, schema, assertions, trace, and API acceptance exist. Follow the canonical [repository DSR scenario contract](../../AGENTS.md#dashboard-scenario-runner-dsr-scenario-contract--mandatory-for-every-ai-agent) and [Domain Scenario Testing Methodology](../../docs/testing/DOMAIN_SCENARIO_TESTING.md#mandatory-dashboard-scenario-runner-dsr-execution-contract).
+
 ## Recovery Seller scenario work — mandatory
 
 For any Recovery Seller domain-scenario task, read [recovery-seller-scenario-testing.md](./docs/domain/recovery-seller-scenario-testing.md) and the live [RS scenario matrix, issue #1780](https://github.com/45s/coinzilla/issues/1780) before editing. The playbook owns the RS-001…RS-010 family/subcase schema, A–K matrix crosswalk, file trees, domain/application boundaries, canonical fixture and fake-port contracts, independent financial oracles, test registration/commands, evidence requirements and phased delivery.
