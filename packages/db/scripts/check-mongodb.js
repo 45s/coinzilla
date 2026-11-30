@@ -56,21 +56,10 @@ function logRecord({ operation, record, write }) {
   write(`OK ${operation}: ${JSON.stringify(record)}`)
 }
 
-async function createProbeRecord({ database, collection, id, write }) {
-  const record = await database.create({
+async function createProbeRecord({ database, collection, id }) {
+  return database.create({
     collection,
     record: { id, status: "created" },
-  })
-  assertRecord({
-    record,
-    id,
-    status: "created",
-    operation: "create",
-  })
-  logRecord({
-    operation: "create",
-    record,
-    write,
   })
 }
 
@@ -203,13 +192,23 @@ export async function runCrudChecks({
   let failure
 
   try {
-    await createProbeRecord({
+    const createdRecord = await createProbeRecord({
       database,
       collection,
       id,
-      write,
     })
     created = true
+    assertRecord({
+      record: createdRecord,
+      id,
+      status: "created",
+      operation: "create",
+    })
+    logRecord({
+      operation: "create",
+      record: createdRecord,
+      write,
+    })
     await readProbeRecord({
       database,
       collection,
