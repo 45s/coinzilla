@@ -281,6 +281,13 @@ function createAssertion({ name, actual, expected }) {
   })
 }
 
+function resolveCompletion({ completionResult }) {
+  if (completionResult.ok === true) {
+    return completionResult.data
+  }
+  return null
+}
+
 function createActual({
   initialPosition,
   initialLedger,
@@ -295,9 +302,7 @@ function createActual({
   finalPosition,
   finalLedger,
 }) {
-  const completion = completionResult.ok === true
-    ? completionResult.data
-    : null
+  const completion = resolveCompletion({ completionResult })
   return {
     initialQuantity: initialPosition.baseQuantity.amount,
     initialBuyCost: initialLedger.buyCost,
