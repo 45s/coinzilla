@@ -31,7 +31,10 @@ function createDependencies({ synchronizeAccountHistoryUseCase } = {}) {
     getOldestPendingOrderId: async () => null,
   }
   const cursorRepository = {
-    get: async () => ({ lastOrderId: null, lastTradeId: null }),
+    get: async () => ({
+      lastOrderId: null,
+      lastTradeId: null,
+    }),
     saveOrderCursor: async () => null,
     saveTradeCursor: async () => null,
   }
@@ -54,8 +57,14 @@ function createSyncInput(overrides = {}) {
   return {
     ...scope,
     broker: {
-      getCanonicalOrderHistory: async () => ({ ok: true, data: [] }),
-      getFills: async () => ({ ok: true, data: [] }),
+      getCanonicalOrderHistory: async () => ({
+        ok: true,
+        data: [],
+      }),
+      getFills: async () => ({
+        ok: true,
+        data: [],
+      }),
     },
     symbols: ["DOGEUSDT"],
     ...overrides,
