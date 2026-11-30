@@ -16,6 +16,28 @@ import { calculateMarketLedger } from "../../domain/ledger/calculate-market-ledg
 const EXECUTION_PAGE_SIZE = 10_000
 const DEFAULT_HISTORY_LIMIT = 100
 
+function describeLedgerQueryErrorChain(error) {
+  const pending = [error]
+  const chain = []
+  while (pending.length > 0 && chain.length < 8) {
+    const current = pending.shift()
+    if (!current) {
+      continue
+    }
+    chain.push({
+      name: current.name ?? "Error",
+      code: current.code ?? null,
+    })
+    if (current.cause) {
+      pending.push(current.cause)
+    }
+    if (Array.isArray(current.errors)) {
+      pending.push(...current.errors)
+    }
+  }
+  return chain
+}
+
 function logLedgerQueryFailure({ logger, level = "error", message, scope, market, error } = {}) {
   try {
     logger?.[level]?.({
@@ -27,7 +49,7 @@ function logLedgerQueryFailure({ logger, level = "error", message, scope, market
       symbol: market?.symbol,
       errorName: error?.name ?? "Error",
       errorCode: error?.code ?? "LEDGER_QUERY_FAILED",
-      ...(error === undefined ? {} : { error }),
+      causeChain: describeLedgerQueryErrorChain(error),
     })
   } catch {
     // Read-model diagnostics must not interrupt Dashboard queries.
