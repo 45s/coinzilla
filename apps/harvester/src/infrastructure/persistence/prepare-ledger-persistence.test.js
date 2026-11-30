@@ -140,3 +140,25 @@ it("recovers the reported MongoDB state after a transient health-check failure",
   assert.equal(unavailable.state, "unavailable", "A failed database read must be visible as unavailable.")
   assert.equal(connected.state, "connected", "A later successful round-trip must restore the connected state.")
 })
+
+it("preserves the original MongoDB connection failure internally without exposing it in the Ledger health response", async () => {
+  const dnsFailure = Object.assign(new Error("SRV lookup failed for _mongodb._tcp.cluster0.example.com"), {
+    code: "ESERVFAIL",
+  })
+  const providerFailure = Object.assign(new Error("MongoDB provider connection failed"), {
+    code: "DB_PROVIDER_ERROR",
+    cause: dnsFailure,
+  })
+  const database = createDatabaseDouble({ connectError: providerFailure })
+  const result = await prepareLedgerPersistence({
+    env: { HARVESTER_LEDGER_MONGODB_URI: "mongodb+srv://user:secret@cluster0.example.com/ledger" },
+    createDatabase: () => database,
+    createMongoProvider: () => ({}),
+  })
+
+  assert.equal(result.cause, providerFailure, "The original provider failure and nested DNS cause must remain available for process diagnostics")
+  const status = await result.getStorageStatus()
+  assert.equal(status.errorCode, "LEDGER_MONGODB_UNAVAILABLE", "The health DTO must retain its stable safe error code")
+  assert.equal(JSON.stringify(status).includes("SRV lookup failed"), false, "The health DTO must not expose internal DNS failure details")
+  assert.equal(JSON.stringify(status).includes("secret"), false, "The health DTO must never expose MongoDB credentials")
+})

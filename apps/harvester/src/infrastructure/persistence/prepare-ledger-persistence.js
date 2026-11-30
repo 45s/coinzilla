@@ -2,10 +2,11 @@ import { createDatabase, createMongoProvider } from "@coinzilla/db"
 import { createLedgerExecutionRepository } from "./ledger-execution-repository.js"
 import { createLedgerHistoryRepositories } from "./ledger-history-repositories.js"
 
-function unavailable({ code, state, databaseName = null } = {}) {
+function unavailable({ code, state, databaseName = null, cause } = {}) {
   return Object.freeze({
     available: false,
     code,
+    ...(cause === undefined ? {} : { cause }),
     getStorageStatus: async () => Object.freeze({
       state,
       configured: state !== "not_configured",
@@ -122,7 +123,7 @@ export async function prepareLedgerPersistence({
       getStorageStatus,
       close: async () => database.close(),
     })
-  } catch {
+  } catch (error) {
     try {
       await database?.close()
     } catch {
@@ -132,6 +133,7 @@ export async function prepareLedgerPersistence({
       code: "LEDGER_MONGODB_UNAVAILABLE",
       state: "unavailable",
       databaseName,
+      cause: error,
     })
   }
 }
