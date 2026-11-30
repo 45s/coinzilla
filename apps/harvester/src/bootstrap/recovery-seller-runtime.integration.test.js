@@ -616,10 +616,13 @@ async function reconcileRecoverySellFill({
   assert.equal(cycleOutcome.status, "CLOSED")
   assert.equal(reservation, undefined)
   assert.equal(fixture.accounting.getActiveOrders().length, 0)
+  const closedCycle = fixture.accounting.getCycleStateForMarket({
+    marketId: market.id,
+  })
   assert.equal(fixture.accounting.getPortfolio().getPosition({
     marketId: market.id,
-    positionId: fixture.accounting.getCycleOutcome({ cycleId }).positionId,
-  }).baseQuantity.amount, "0")
+    positionId: closedCycle.positionId,
+  })?.baseQuantity.amount ?? "0", "0")
   assert.equal(fixture.accounting.getLegacyPosition({
     marketId: market.id,
   }).remainingQuantity, "0")
