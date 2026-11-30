@@ -147,6 +147,7 @@ function createAccountSnapshot() {
 
 function createOfflineBroker({ placeOrderFailure = false } = {}) {
   let acknowledgedOrder
+  let nextBrokerOrderId = 0
   return {
     getAcknowledgedOrder: () => acknowledgedOrder,
     broker: {
@@ -156,7 +157,7 @@ function createOfflineBroker({ placeOrderFailure = false } = {}) {
       placeOrder: async ({ order }) => {
         acknowledgedOrder = new CanonicalOrder({
           clientOrderId: order.clientOrderId,
-          brokerOrderId: "offline-broker-order-1",
+          brokerOrderId: `offline-broker-order-${++nextBrokerOrderId}`,
           providerInstanceId: "binance-offline-integration",
           providerType: "binance",
           accountId: "offline-integration-account",
@@ -214,6 +215,8 @@ function createSubmitterFixture({ store, accounting, stopWorkflow, broker }) {
         },
       })
     },
+    onSellReserved: async ({ order, ownership, durableIntent }) =>
+      accounting.reserveSellCycle({ order, ownership, durableIntent }),
     canSubmit: () => true,
   })
   return {
@@ -228,7 +231,7 @@ function createDispatchFixture({ accounting, stopWorkflow }) {
     investment: "100",
     orderQuantity: "5",
     sellQuantity: "50",
-    minProfit: "0.01",
+    minProfit: 0.01,
     priceStepPercent: "0.05",
     makerPercent: "0",
     takerPercent: "0",
@@ -241,22 +244,7 @@ function createDispatchFixture({ accounting, stopWorkflow }) {
     },
     getRecoverySellerMarketMetadata: async () => marketMetadata,
     getAccountSnapshot: async () => createAccountSnapshot(),
-    evaluateBuyDecision: (snapshot) => ({
-      decision: {
-        outcome: "SUBMIT",
-        reasonCode: "INTEGRATION_INITIAL_BUY",
-      },
-      action: {
-        side: "BUY",
-        purpose: "RECOVERY_BUY",
-        positionId: snapshot.cycleState.positionId,
-        cycleId: snapshot.cycleState.cycleId,
-        type: "LIMIT_MAKER",
-        price: "2",
-        quantity: "5",
-      },
-    }),
-  })
+   })
 }
 
 async function createIntegrationFixture({ placeOrderFailure = false } = {}) {
@@ -266,8 +254,9 @@ async function createIntegrationFixture({ placeOrderFailure = false } = {}) {
   })
   assert.equal(stopResult.ok, true, stopResult.errors?.[0]?.message)
   const stopWorkflow = stopResult.data
+  const sharedState = createSharedState()
   const accounting = createRecoverySellerAccountingWorkflow({
-    sharedState: createSharedState(),
+    sharedState,
     createCycleId: () => "integration-cycle-1",
     onOperationalStateExecutionFill: async (fact) => store.append({
       factType: "EXECUTION_FILL",
@@ -302,6 +291,7 @@ async function createIntegrationFixture({ placeOrderFailure = false } = {}) {
     store,
     stopWorkflow,
     accounting,
+    sharedState,
     offlineBroker,
     submitter,
     dispatch,
@@ -317,7 +307,7 @@ async function dispatchInitialBuy(fixture) {
           "ZROUSDT",
           {
             symbol: "ZROUSDT",
-            price: "2",
+            price: "2.001",
           },
         ],
       ]),
@@ -424,10 +414,123 @@ async function runUnknownSubmissionScenario() {
     record.factType === "SAFETY_BLOCKER_RAISED"))
 }
 
-test("composes RS runtime dispatch, durable submission, shared ownership and BUY-fill accounting offline", async () => {
+test("composes the real RS BUY policy, durable submission, shared ownership and BUY-fill accounting offline", async () => {
   await runRuntimeIntegrationScenario()
 })
 
 test("latches durable terminal STOP when the offline broker acknowledgement is unknown", async () => {
   await runUnknownSubmissionScenario()
+})
+
+
+function createFilledOrder({ order, executedQuantity, completedAt }) {
+  return new CanonicalOrder({
+    clientOrderId: order.clientOrderId,
+    brokerOrderId: order.brokerOrderId,
+    providerInstanceId: order.providerInstanceId,
+    providerType: order.providerType,
+    accountId: order.accountId,
+    market: order.market,
+    side: order.side,
+    type: order.type,
+    limitPrice: order.limitPrice,
+    originalQuantity: order.originalQuantity,
+    executedQuantity: new Quantity({
+      amount: executedQuantity,
+      asset: order.market.baseAsset,
+    }),
+    status: "FILLED",
+    createdAt: order.createdAt,
+    acknowledgedAt: order.acknowledgedAt,
+    updatedAt: completedAt,
+    completedAt,
+  })
+}
+
+async function dispatchAtPrice({ fixture, price }) {
+  return fixture.dispatch({
+    symbol: "ZROUSDT",
+    state: {
+      prices: new Map([["ZROUSDT", { symbol: "ZROUSDT", price }]]),
+      paused: new Set(),
+      durablePausedMarkets: new Set(),
+      operatorPausedMarkets: new Set(),
+    },
+    isMarketPriceFresh: () => true,
+    isStopping: () => false,
+    hasBlockingOpenOrdersForSymbol: () => false,
+    authorizeRecoverySellerAction: async ({ action }) => ({
+      ok: true,
+      data: { allowed: action.strategyId === "RS_recoverySeller" },
+    }),
+    submitRecoverySellerOrder: fixture.submitter.submit,
+  })
+}
+
+async function runRealPolicyRecoverySellScenario() {
+  const fixture = await createIntegrationFixture()
+  const initialBuy = await dispatchInitialBuy(fixture)
+  assert.equal(initialBuy.ok, true, initialBuy.errors?.[0]?.message)
+  assert.equal(initialBuy.data.submitted, true)
+
+  const buyOrder = fixture.offlineBroker.getAcknowledgedOrder()
+  assert.equal(buyOrder.side, "BUY")
+  const ownership = fixture.accounting.getOrderRegistry().getOwnership({
+    clientOrderId: buyOrder.clientOrderId,
+  })
+  assert.equal(ownership.purpose, "RECOVERY_BUY")
+  await assertAppliedBuyFill({
+    fixture,
+    order: buyOrder,
+    ownership,
+  })
+
+  const terminalBuy = createFilledOrder({
+    order: buyOrder,
+    executedQuantity: "5",
+    completedAt: 4,
+  })
+  const buyOrderUpdate = fixture.sharedState.orderRegistry.applyUpdate({
+    order: terminalBuy,
+  })
+  assert.equal(buyOrderUpdate.ok, true, buyOrderUpdate.errors?.[0]?.message)
+  fixture.sharedState.orderRegistry = buyOrderUpdate.data.registry
+  assert.equal(fixture.accounting.getActiveOrders().length, 0,
+    "The next RS decision must use a terminally reconciled BUY, not an active-order shortcut.")
+
+  const sellTransition = await dispatchAtPrice({
+    fixture,
+    price: "2.1",
+  })
+  assert.equal(sellTransition.ok, true, sellTransition.errors?.[0]?.message)
+  assert.equal(sellTransition.data.submitted, true,
+    "The real SELL policy must create a recovery SELL once the market reaches the independently planned profitability threshold.")
+
+  const sellOrder = fixture.offlineBroker.getAcknowledgedOrder()
+  assert.equal(sellOrder.side, "SELL")
+  assert.ok(Number(sellOrder.originalQuantity.amount) > 5,
+    "The mixed SELL must include the recovery inventory plus the eligible legacy allocation.")
+  const sellOwnership = fixture.accounting.getOrderRegistry().getOwnership({
+    clientOrderId: sellOrder.clientOrderId,
+  })
+  assert.equal(sellOwnership.strategyId, "RS_recoverySeller")
+  assert.equal(sellOwnership.purpose, "RECOVERY_SELL")
+  assert.equal(sellOwnership.positionId, ownership.positionId)
+  assert.equal(sellOwnership.cycleId, ownership.cycleId)
+  assert.equal(fixture.accounting.getReservedSellCycle({
+    cycleId: ownership.cycleId,
+  }).clientOrderId, sellOrder.clientOrderId)
+  assert.equal(fixture.submitter.unresolved.length, 0)
+  assert.deepEqual(fixture.store.records
+    .filter(({ factType }) => ["ORDER_SUBMISSION_INTENT", "ORDER_SUBMISSION_OUTCOME"].includes(factType))
+    .map(({ factType }) => factType), [
+    "ORDER_SUBMISSION_INTENT",
+    "ORDER_SUBMISSION_OUTCOME",
+    "ORDER_SUBMISSION_INTENT",
+    "ORDER_SUBMISSION_OUTCOME",
+  ])
+}
+
+test("RS real production BUY Fill leads to one policy-approved, durably reserved mixed SELL submission offline", async () => {
+  await runRealPolicyRecoverySellScenario()
 })
