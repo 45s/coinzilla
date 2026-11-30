@@ -540,3 +540,48 @@ The page renders the PR tables, primary navigation and Labels panel.
 - The Labels heading and Reset control have clear hierarchy, hover, focus and disabled states.
 - Existing PR navigation/copy, local label persistence/assignment and panel-anchored Refresh behavior remain unchanged.
 - No GitHub write request is introduced.
+
+
+## Scenario 28 — Distinguish selection, color and label order
+
+**Purpose:** Assignment, configured color and display order are independent local properties.
+
+### Given
+
+The user has created labels `sps` (yellow) and `duck` (blue). Neither is assigned to PR #1824.
+
+### When
+
+The user views the PR row, assigns `sps`, changes its color to green using the green square in its definition row, and drags `duck` above `sps`.
+
+### Then
+
+- Both labels are always visible on the PR row; there is no `+1` or `+N` summary.
+- Before assignment, both chips are neutral grey/muted and visibly unselected.
+- After assignment, only `sps` uses its configured color; `duck` remains neutral.
+- Changing the color square changes the configured color only; `sps` remains assigned.
+- The PR chip has no special pink border or decorative selection outline.
+- The Labels panel order becomes `duck`, then `sps`.
+- The new order is saved in the existing local label store and the PR row displays chips in that same order.
+- Reordering does not change any assignment or configured color.
+- The color swatches are square and remain keyboard accessible.
+
+## Scenario 29 — Refresh when returning to the GitHub workspace
+
+**Purpose:** Re-entry shows fresh GitHub data without requiring a manual refresh action.
+
+### Given
+
+The user has loaded the GitHub PR workspace, navigates to another Dashboard page, and later returns to GitHub PRs.
+
+### When
+
+The GitHub PR component is entered again.
+
+### Then
+
+- A fresh public GitHub read is started automatically on page entry.
+- The existing manual Refresh button remains available at the bottom-right of the Labels panel.
+- No auto-refresh button, status indicator, or background polling is added.
+- Browser-local label definitions, assignments, colors and order remain intact.
+- No GitHub write request is made.
