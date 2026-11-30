@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { readdirSync, readFileSync } from "node:fs"
+import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { dirname, join, relative, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import test from "node:test"
@@ -8,16 +8,6 @@ const harvesterRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..")
 const legacyScenarioSourceRoot = join(harvesterRoot, "src/application/scenarios")
 const canonicalScenarioRoot = join(harvesterRoot, "test/scenarios")
 const genericScenarioRunnerRoot = join(harvesterRoot, "src/infrastructure/scenario-runner")
-
-const LEGACY_SOURCE_FILES = new Set([
-  "conservative/catalog/cg-conservative-scenario-catalog.part-four.js",
-  "conservative/catalog/cg-conservative-scenario-catalog.part-one.js",
-  "conservative/catalog/cg-conservative-scenario-catalog.part-three.js",
-  "conservative/catalog/cg-conservative-scenario-catalog.part-two.js",
-  "conservative/filter-lifecycle-executor.js",
-  "conservative/index.js",
-  "conservative/scenario-executor.js",
-])
 
 function collectJavaScriptFiles(directory) {
   return readdirSync(directory, {
@@ -34,14 +24,15 @@ function collectJavaScriptFiles(directory) {
 }
 
 test("new scenario-specific source files are not added under src/application/scenarios", () => {
-  const sourceFiles = collectJavaScriptFiles(legacyScenarioSourceRoot)
-    .map((filePath) => relative(legacyScenarioSourceRoot, filePath).split("\\").join("/"))
-  const unapprovedFiles = sourceFiles.filter((filePath) => !LEGACY_SOURCE_FILES.has(filePath))
+  const sourceFiles = existsSync(legacyScenarioSourceRoot)
+    ? collectJavaScriptFiles(legacyScenarioSourceRoot)
+      .map((filePath) => relative(legacyScenarioSourceRoot, filePath).split("\\").join("/"))
+    : []
 
   assert.deepEqual(
-    unapprovedFiles,
+    sourceFiles,
     [],
-    "Scenario definitions, executors, fixtures, catalogues and oracles belong in test/scenarios; add no new source-tree scenario files. Migrate legacy files and remove their allowlist entries instead.",
+    "All scenario-specific definitions, executors, fixtures, catalogues and oracles must live under test/scenarios. No legacy source-tree allowlist is permitted.",
   )
   assert.equal(
     sourceFiles.includes("conservative/ada-recovery-scenario.js"),

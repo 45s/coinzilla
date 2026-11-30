@@ -93,6 +93,15 @@ export const scenarios = [
   }),
   createScenarioDefinition({
     id: "CON-FILTER-002",
+    inputSchema: {
+      type: "object",
+      required: [],
+      additionalProperties: false,
+      properties: {},
+    },
+    input: {},
+    execution: { executorId: "conservative.filter-lifecycle" },
+    executable: true,
     title: "Startup exchange filters refresh only after a definite broker filter rejection",
     category: "precision-exchange-filters",
     priority: "P1",

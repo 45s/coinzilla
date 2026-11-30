@@ -69,7 +69,7 @@ Executor registration maps stable executor IDs to executor functions. A definiti
 
 ### Discovery and runner behavior
 
-- Canonical definitions are discovered from the owning strategy/domain scenario directory and validated before they are exposed to DSR.
+- Canonical definitions are discovered from the owning strategy/domain scenario directory and validated before they are exposed to DSR. The Conservative public DSR catalogue is a projection of `conservativeScenarioRegistry`, not a second metadata source. Its five executable scenarios carry their executor ID, input schema and default input on the canonical definition; the adapter resolves them through the shared executor contract.
 - A registry/catalogue is derived from those definitions. No hand-maintained parallel catalogue may live in application source, infrastructure source, Dashboard, or a strategy adapter.
 - DSR, test runners, and other consumers use the same discovered definition and shared execution contract. A scenario test must invoke the canonical executor or verify a distinct layer contract; supplying a one-off handler does not prove DSR launchability.
 - Strategy-specific executors and their fixtures/oracles/assertions remain under `test/scenarios`.

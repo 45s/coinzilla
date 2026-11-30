@@ -7,6 +7,20 @@ import {
 export const scenarios = [
   createScenarioDefinition({
     id: "CON-SELL-001",
+    inputSchema: {
+      type: "object",
+      required: ["caseId"],
+      additionalProperties: false,
+      properties: {
+        caseId: {
+          type: "string",
+          pattern: "^(?:ada-real-recovery-profit|ada-historical-min-profit-dust)$",
+        },
+      },
+    },
+    input: { caseId: "ada-real-recovery-profit" },
+    execution: { executorId: "conservative.ada-recovery" },
+    executable: true,
     inputSchema: ADA_RECOVERY_SCENARIO_INPUT_SCHEMA,
     input: ADA_RECOVERY_SCENARIO_DEFAULT_INPUT,
     title: "Recovery SELL quantity and price preserve profit, fees, inventory, and exchange constraints",

@@ -121,6 +121,17 @@ export const scenarios = [
 
   createScenarioDefinition({
     id: "CON-RECOVERY-002",
+    inputSchema: {
+      type: "object",
+      required: ["caseId"],
+      additionalProperties: false,
+      properties: {
+        caseId: { type: "string", pattern: "^(?:zro-quantity-step|positive-sub-step)$" },
+      },
+    },
+    input: { caseId: "zro-quantity-step" },
+    execution: { executorId: "conservative.recovery-dust" },
+    executable: true,
     title: "A profitable recovery cycle retains validated quantity-step dust as bonus inventory",
     category: "recovery-lifecycle",
     priority: "P0",
@@ -206,6 +217,17 @@ export const scenarios = [
   }),
   createScenarioDefinition({
     id: "CON-RECOVERY-003",
+    inputSchema: {
+      type: "object",
+      required: ["caseId"],
+      additionalProperties: false,
+      properties: {
+        caseId: { type: "string", pattern: "^(?:minimum-quantity|minimum-notional)$" },
+      },
+    },
+    input: { caseId: "minimum-quantity" },
+    execution: { executorId: "conservative.recovery-dust" },
+    executable: true,
     title: "Minimum-quantity and minimum-notional dust require distinct matching filter evidence",
     category: "precision-exchange-filters",
     priority: "P0",
@@ -282,6 +304,17 @@ export const scenarios = [
   }),
   createScenarioDefinition({
     id: "CON-RECOVERY-004",
+    inputSchema: {
+      type: "object",
+      required: ["caseId"],
+      additionalProperties: false,
+      properties: {
+        caseId: { type: "string", pattern: "^(?:sellable-residual|zero-notional|non-terminal-sell|below-minimum-profit|price-filter-blocked)$" },
+      },
+    },
+    input: { caseId: "sellable-residual" },
+    execution: { executorId: "conservative.recovery-dust" },
+    executable: true,
     title: "Residual dust never bypasses recovery completion gates or hides sellable inventory",
     category: "recovery-lifecycle",
     priority: "P0",
