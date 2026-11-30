@@ -427,11 +427,11 @@ test("starts Conservative startup composition without OSS when the recovery mast
     options: {
       loadConfig: async () => config,
       env: binanceEnv,
-      executionSymbols: ["LINKUSDT", "LINEAUSDT"],
+      executionSymbols: ["BTCUSDT", "LINEAUSDT"],
       executionRoutes: [
         {
           strategyId: StrategyId.COIN_GRABBER,
-          symbol: "LINKUSDT",
+          symbol: "BTCUSDT",
         },
         {
           strategyId: StrategyId.RECOVERY_SELLER,
@@ -448,9 +448,9 @@ test("starts Conservative startup composition without OSS when the recovery mast
     "Statically configured RS pairs must not reach startup composition.")
   assert.deepEqual(startup.executionRoutes, [{
     strategyId: StrategyId.COIN_GRABBER,
-    symbol: "LINKUSDT",
+    symbol: "BTCUSDT",
   }], "The current-session Conservative route must remain available.")
-  assert.deepEqual(startup.executionSymbols, ["LINKUSDT"],
+  assert.deepEqual(startup.executionSymbols, ["BTCUSDT"],
     "Only Conservative execution symbols may remain after recovery routes are removed.")
 })
 
