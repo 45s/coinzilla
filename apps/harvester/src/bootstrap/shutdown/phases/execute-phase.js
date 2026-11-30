@@ -161,7 +161,7 @@ function logPhaseOperationFailure({
     failureCode: getSafeFailureReason(error),
     failureReason: getSafeFailureReason(error),
     error,
-    ...(error.cause ? { cause: error.cause } : {}),
+    ...(error?.cause ? { cause: error.cause } : {}),
   })
 }
 function createTrackedPhaseOperation({
