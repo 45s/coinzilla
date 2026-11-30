@@ -315,6 +315,10 @@ it("logs cleanup failure and preserves both the probe and cleanup causes", async
     operations,
     records,
   })
+  database.update = async () => {
+    operations.push(["update", "ledger_health_probes"])
+    throw Object.assign(new Error("update denied"), { code: "MONGO_UPDATE_DENIED" })
+  }
   database.delete = async () => {
     operations.push(["delete", "ledger_health_probes"])
     throw Object.assign(new Error("delete denied"), { code: "MONGO_DELETE_DENIED" })
@@ -335,8 +339,10 @@ it("logs cleanup failure and preserves both the probe and cleanup causes", async
   assert.equal(operations.at(-1)[0], "delete", "The probe must attempt deletion after verifying the record.")
   assert.equal(records.size, 1, "A failed delete must remain visible as a cleanup failure instead of being reported as cleaned.")
   assert.equal(failure.operation, "delete", "The error log must identify the cleanup operation that failed.")
+  assert.ok(JSON.stringify(failure).includes("MONGO_UPDATE_DENIED"),
+    "The error log must preserve the original CRUD provider cause.")
   assert.ok(JSON.stringify(failure).includes("MONGO_DELETE_DENIED"),
-    "The error log must preserve the cleanup provider cause.")
+    "The error log must also preserve the cleanup provider cause.")
 })
 
 
