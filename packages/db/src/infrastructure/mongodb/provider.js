@@ -800,7 +800,7 @@ async function closeFailedSeedTransport({ transport, state, error }) {
     throw new AggregateError(
       [error, closeError],
       "MongoDB seed connection and cleanup failed",
-      { cause: error },
+      { cause: closeError },
     )
   }
   if (state.transport === transport) {
