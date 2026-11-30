@@ -64,7 +64,10 @@ async function main() {
 
   let database
   try {
-    const provider = createMongoProvider({ uri, databaseName })
+    const provider = createMongoProvider({
+      uri,
+      databaseName,
+    })
     database = createDatabase({ provider })
     process.stdout.write(`Connecting to MongoDB database "${databaseName}" using @coinzilla/db...\n`)
     await database.connect()
