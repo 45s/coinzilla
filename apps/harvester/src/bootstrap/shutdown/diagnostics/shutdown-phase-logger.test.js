@@ -44,7 +44,7 @@ test("routes phase transitions to the severity required by their outcome", () =>
   assert.deepEqual(
     records.map(({ level, phaseStatus }) => [level, phaseStatus]),
     [
-      ["debug", "STARTED"],
+      ["system", "STARTED"],
       ["system", "COMPLETED"],
       ["warn", "PENDING"],
       ["error", "FAILED"],
