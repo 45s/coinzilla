@@ -182,7 +182,7 @@ describe('GitHub PR label interactions', () => {
     fixture.componentInstance.createNewLabel();
     fixture.detectChanges();
 
-    expect(fixture.componentInstance.newLabelName(), 'A failed local save must not clear the user's entered label name.').toBe('Keep this name');
+    expect(fixture.componentInstance.newLabelName(), "A failed local save must not clear the user's entered label name.").toBe('Keep this name');
     expect(fixture.componentInstance.labels().labels, 'A failed local save must not add an unsaved label to visible state.').toHaveLength(0);
   });
 });
