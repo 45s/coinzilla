@@ -11,6 +11,7 @@ import {
   TradingRules,
 } from "@coinzilla/entities"
 import { Portfolio } from "../domain/portfolio/portfolio.js"
+import { multiplyDecimal } from "@coinzilla/utils"
 import { OrderRegistry } from "../domain/orders/order-registry.js"
 import { createMixedSellFillAllocation } from "../domain/strategies/recovery-seller/mixed-sell-fill-allocation.js"
 import {
@@ -513,7 +514,7 @@ async function submitAndAssertRecoverySell({
 
   const order = fixture.offlineBroker.getAcknowledgedOrder()
   assert.equal(order.side, "SELL")
-  assert.ok(Number(order.originalQuantity.amount) > 5,
+  assert.ok(Number(order.originalQuantity.amount) > 10,
     "The mixed SELL must include recovery inventory and eligible legacy inventory.")
   const sellOwnership = fixture.accounting.getOrderRegistry().getOwnership({
     clientOrderId: order.clientOrderId,
@@ -549,7 +550,7 @@ async function reconcileRecoverySellFill({
     }),
     quantity: order.originalQuantity,
     quoteQuantity: new Money({
-      amount: "115.5",
+      amount: "126",
       asset: quoteAsset,
     }),
     executedAt: 5,
@@ -568,7 +569,7 @@ async function reconcileRecoverySellFill({
   const allocation = createMixedSellFillAllocation({
     fill,
     orderRegistry: terminalRegistry.data.registry,
-    recoveryQuantity: "5",
+    recoveryQuantity: "10",
     legacyQuantity: "50",
   })
   const reconciliation = createMixedSellFillReconciliation({
@@ -605,6 +606,50 @@ async function reconcileRecoverySellFill({
     reservationReleased: fixture.accounting.getReservedSellCycle({ cycleId }) === undefined,
     durableMixedSellRecorded,
   }
+}
+
+async function applyStandingBuyFill({
+  fixture,
+  order,
+  tradeId,
+  completedAt,
+}) {
+  const fill = new Fill({
+    tradeId,
+    brokerOrderId: order.brokerOrderId,
+    clientOrderId: order.clientOrderId,
+    providerInstanceId: order.providerInstanceId,
+    providerType: order.providerType,
+    accountId: order.accountId,
+    market,
+    side: "BUY",
+    price: order.limitPrice,
+    quantity: order.originalQuantity,
+    quoteQuantity: new Money({
+      amount: multiplyDecimal({
+        left: order.limitPrice.amount,
+        right: order.originalQuantity.amount,
+      }),
+      asset: quoteAsset,
+    }),
+    executedAt: completedAt - 1,
+    commissions: [],
+    commissionStatus: "COMPLETE",
+  })
+  const applied = await fixture.accounting.applyBuyFill({ fill })
+  assert.equal(applied.ok, true, applied.errors?.[0]?.message)
+  assert.equal(applied.data.applied, true)
+  const terminalOrder = createFilledOrder({
+    order,
+    executedQuantity: order.originalQuantity.amount,
+    completedAt,
+  })
+  const update = fixture.sharedState.orderRegistry.applyUpdate({
+    order: terminalOrder,
+  })
+  assert.equal(update.ok, true, update.errors?.[0]?.message)
+  fixture.sharedState.orderRegistry = update.data.registry
+  assert.equal(fixture.accounting.getActiveOrders().length, 0)
 }
 
 async function submitNextCycleBuy({
@@ -661,6 +706,26 @@ async function runRealPolicyRecoverySellScenario() {
   fixture.sharedState.orderRegistry = buyOrderUpdate.data.registry
   assert.equal(fixture.accounting.getActiveOrders().length, 0)
 
+  const nextStandingBuy = await dispatchAtPrice({
+    fixture,
+    price: "1.9",
+  })
+  assert.equal(nextStandingBuy.ok, true, nextStandingBuy.errors?.[0]?.message)
+  assert.equal(nextStandingBuy.data.submitted, true,
+    "Below the planned SELL profitability threshold, the real BUY policy must submit the next standing BUY tranche.")
+  const standingBuyOrder = fixture.offlineBroker.getAcknowledgedOrder()
+  assert.equal(standingBuyOrder.side, "BUY")
+  const standingBuyOwnership = fixture.accounting.getOrderRegistry().getOwnership({
+    clientOrderId: standingBuyOrder.clientOrderId,
+  })
+  assert.equal(standingBuyOwnership.cycleId, ownership.cycleId)
+  await applyStandingBuyFill({
+    fixture,
+    order: standingBuyOrder,
+    tradeId: "offline-trade-2",
+    completedAt: 5,
+  })
+
   const sellOrder = await submitAndAssertRecoverySell({
     fixture,
     ownership,
@@ -687,6 +752,7 @@ async function runRealPolicyRecoverySellScenario() {
   return {
     initialBuySubmitted: initialBuy.data.submitted,
     buyFillApplied: true,
+    nextStandingBuySubmitted: nextStandingBuy.data.submitted,
     mixedSellSubmitted: sellOrder.side === "SELL",
     sellReservationCreated: true,
     terminalSellFillReconciled: sellAccounting.applied,
@@ -698,7 +764,7 @@ async function runRealPolicyRecoverySellScenario() {
   }
 }
 
-test("RS-005-001: the real production path completes BUY, mixed SELL reconciliation, and a distinct next BUY cycle offline", async () => {
+test("RS-005-001: the real production path completes BUY, below-target next BUY, mixed SELL reconciliation, and a distinct next cycle offline", async () => {
   const execution = await runRecoverySellerApplicationScenario({
     scenario: recoverySellerSimpleCycleScenario,
     handlers: {
