@@ -179,7 +179,7 @@ The catalog is a navigation and traceability layer. Domain specifications, accep
 - Mismatched market metadata is rejected without replacing the last validated snapshot.
 - No filter refresh for ambiguous or unrelated broker failures.
 
-**Dashboard Scenario Runner:** `CG-conservative` → `CON-FILTER-002` (inspection-only; the CG production-flow worker remains unavailable).
+**Dashboard Scenario Runner:** `CG-conservative` → `CON-FILTER-002` (executable in isolated simulation; the worker reuses the production Conservative evaluator, metadata cache, rejection classifier and definite-rejection refresh handler. It does not access live broker/account state or production persistence).
 
 **Implementation:**
 
