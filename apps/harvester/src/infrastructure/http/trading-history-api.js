@@ -8,6 +8,9 @@ import { isLocalDashboardOrigin } from "./is-local-dashboard-origin.js"
 
 const API_PREFIX = "/api/v1/trading"
 const METADATA_ROUTE = `${API_PREFIX}/metadata`
+const LEDGER_ROUTE = `${API_PREFIX}/ledger`
+const LEDGER_SYNC_ROUTE = `${LEDGER_ROUTE}/sync`
+const LEDGER_SYNC_STATUS_ROUTE = `${LEDGER_ROUTE}/sync-status`
 const BITUNIX_FUTURES_MARKETS_ROUTE = "/api/v1/markets/bitunix/futures"
 const DEFAULT_HOST = "127.0.0.1"
 const DEFAULT_PORT = 4201
@@ -368,19 +371,20 @@ function handleDetailRequest({ response, queries, route } = {}) {
   })
 }
 
-function handleRequestPreconditions({ request, response } = {}) {
+function handleRequestPreconditions({ request, response, pathname } = {}) {
   if (handleOptionsRequest({
     request,
     response,
   })) {
     return true
   }
-  if (request.method !== "GET") {
+  if (request.method !== "GET"
+    && !(request.method === "POST" && pathname === LEDGER_SYNC_ROUTE)) {
     sendApiError({
       response,
       status: 405,
       code: "HARVESTER_TRADING_HISTORY_METHOD_NOT_ALLOWED",
-      message: "This API resource supports GET requests only.",
+      message: "Only GET requests and the Ledger synchronization POST are supported.",
     })
     return true
   }
@@ -420,6 +424,7 @@ async function handleEarlyRequestRoutes({
   if (handleRequestPreconditions({
     request,
     response,
+    pathname: url.pathname,
   })) {
     return true
   }
@@ -439,6 +444,51 @@ async function handleEarlyRequestRoutes({
   })
 }
 
+async function handleLedgerRequest({ request, response, url, ledger, logger } = {}) {
+  const isSnapshotRoute = url.pathname === LEDGER_ROUTE && request.method === "GET"
+  const isSyncRoute = url.pathname === LEDGER_SYNC_ROUTE && request.method === "POST"
+  const isStatusRoute = url.pathname === LEDGER_SYNC_STATUS_ROUTE && request.method === "GET"
+  if (!isSnapshotRoute && !isSyncRoute && !isStatusRoute) {
+    return false
+  }
+  if (ledger?.available !== true) {
+    sendApiError({
+      response,
+      status: 503,
+      code: ledger?.code ?? "LEDGER_MONGODB_NOT_CONFIGURED",
+      message: "Ledger execution history is unavailable because MongoDB persistence is not ready.",
+    })
+    return true
+  }
+  try {
+    const data = isSnapshotRoute
+      ? await ledger.getSnapshot()
+      : isSyncRoute
+        ? await ledger.startSynchronization()
+        : await ledger.getSynchronizationStatuses()
+    sendJson({
+      response,
+      status: isSyncRoute ? 202 : 200,
+      body: {
+        ok: true,
+        data,
+      },
+    })
+  } catch (error) {
+    logRequestFailure({
+      logger,
+      error,
+    })
+    sendApiError({
+      response,
+      status: 500,
+      code: error?.code ?? "HARVESTER_LEDGER_REQUEST_FAILED",
+      message: "Ledger request failed.",
+    })
+  }
+  return true
+}
+
 async function handleTradingHistoryRequest({
   request,
   response,
@@ -450,6 +500,7 @@ async function handleTradingHistoryRequest({
   exchangeAccounts,
   scenarioRunner,
   scenarioRunnerCatalog,
+  ledger,
 } = {}) {
   const url = new URL(request.url ?? "/", "http://127.0.0.1")
   if (await handleEarlyRequestRoutes({
@@ -462,6 +513,16 @@ async function handleTradingHistoryRequest({
     exchangeAccounts,
     scenarioRunner,
     scenarioRunnerCatalog,
+    ledger,
+  })) {
+    return
+  }
+  if (await handleLedgerRequest({
+    request,
+    response,
+    url,
+    ledger,
+    logger,
   })) {
     return
   }
@@ -500,7 +561,7 @@ async function handleTradingHistoryRequest({
   })
 }
 
-function createRequestHandler({ queries, environment, logger, operator, marketData, exchangeAccounts, scenarioRunner, scenarioRunnerCatalog } = {}) {
+function createRequestHandler({ queries, environment, logger, operator, marketData, exchangeAccounts, scenarioRunner, scenarioRunnerCatalog, ledger } = {}) {
   return async (...requestArguments) => {
     const [request, response] = requestArguments
     response.tradingHistoryOrigin = isLocalDashboardOrigin(request.headers.origin)
@@ -519,6 +580,7 @@ function createRequestHandler({ queries, environment, logger, operator, marketDa
         exchangeAccounts,
         scenarioRunner,
         scenarioRunnerCatalog,
+        ledger,
       })
     } catch (error) {
       if (error instanceof TradingHistoryApiRequestError) {
@@ -657,6 +719,7 @@ export async function startTradingHistoryApiServer({
   subscribeExchangeAccountUpdates,
   scenarioRunner,
   scenarioRunnerCatalog,
+  ledger,
 } = {}) {
   const configuration = validateApiServerConfiguration({
     queries,
