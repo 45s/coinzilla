@@ -63,7 +63,6 @@ export class GitHubPullRequestsComponent implements OnInit, OnDestroy {
   readonly labelColors = LABEL_COLORS;
   private draggedLabelId: string | null = null;
   readonly newLabelName = signal('');
-  readonly newLabelColor = signal<LabelColor>('blue');
   readonly labelError = signal<string | null>(null);
   readonly hasSnapshot = computed(() => this.lastSuccessfulRefresh() !== null);
   readonly labelEditingEnabled = computed(() => this.labelStoreStatus() === 'ready');
@@ -143,7 +142,6 @@ export class GitHubPullRequestsComponent implements OnInit, OnDestroy {
       const next = createLabel(
         this.labels(),
         this.newLabelName(),
-        this.newLabelColor(),
         () => this.browserActions.createId(),
       );
       if (this.persistLabels(next)) this.newLabelName.set('');
