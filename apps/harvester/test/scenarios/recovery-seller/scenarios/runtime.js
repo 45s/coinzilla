@@ -279,7 +279,7 @@ export const RECOVERY_SELLER_RUNTIME_SCENARIOS = Object.freeze([
     implementation: ["apps/harvester/test/scenarios/recovery-seller/runtime-scenario.js"],
     test: {
       file: "apps/harvester/test/scenarios/recovery-seller/runner-adapter.scenario.test.js",
-      title: "Recovery Seller runtime scenarios execute the production runtime through isolated simulation",
+      title: "RS DSR adapter executes the canonical runtime definition through the shared executor contract",
     },
     status: "PARTIAL",
     evidence: null,
@@ -325,7 +325,7 @@ export const RECOVERY_SELLER_RUNTIME_SCENARIOS = Object.freeze([
     implementation: ["apps/harvester/test/scenarios/recovery-seller/runtime-scenario.js"],
     test: {
       file: "apps/harvester/test/scenarios/recovery-seller/runner-adapter.scenario.test.js",
-      title: "Recovery Seller runtime scenarios execute the production runtime through isolated simulation",
+      title: "RS DSR adapter executes the canonical runtime definition through the shared executor contract",
     },
     status: "PARTIAL",
     evidence: null,
@@ -371,7 +371,7 @@ export const RECOVERY_SELLER_RUNTIME_SCENARIOS = Object.freeze([
     implementation: ["apps/harvester/test/scenarios/recovery-seller/runtime-scenario.js"],
     test: {
       file: "apps/harvester/test/scenarios/recovery-seller/runner-adapter.scenario.test.js",
-      title: "Recovery Seller runtime scenarios execute the production runtime through isolated simulation",
+      title: "RS DSR adapter executes the canonical runtime definition through the shared executor contract",
     },
     status: "PARTIAL",
     evidence: null,
@@ -417,7 +417,7 @@ export const RECOVERY_SELLER_RUNTIME_SCENARIOS = Object.freeze([
     implementation: ["apps/harvester/test/scenarios/recovery-seller/runtime-scenario.js"],
     test: {
       file: "apps/harvester/test/scenarios/recovery-seller/runner-adapter.scenario.test.js",
-      title: "Recovery Seller runtime scenarios execute the production runtime through isolated simulation",
+      title: "RS DSR adapter executes the canonical runtime definition through the shared executor contract",
     },
     status: "PARTIAL",
     evidence: null,
@@ -463,7 +463,7 @@ export const RECOVERY_SELLER_RUNTIME_SCENARIOS = Object.freeze([
     implementation: ["apps/harvester/test/scenarios/recovery-seller/runtime-scenario.js"],
     test: {
       file: "apps/harvester/test/scenarios/recovery-seller/runner-adapter.scenario.test.js",
-      title: "Recovery Seller runtime scenarios execute the production runtime through isolated simulation",
+      title: "RS DSR adapter executes the canonical runtime definition through the shared executor contract",
     },
     status: "PARTIAL",
     evidence: null,
@@ -509,7 +509,7 @@ export const RECOVERY_SELLER_RUNTIME_SCENARIOS = Object.freeze([
     implementation: ["apps/harvester/test/scenarios/recovery-seller/runtime-scenario.js"],
     test: {
       file: "apps/harvester/test/scenarios/recovery-seller/runner-adapter.scenario.test.js",
-      title: "Recovery Seller runtime scenarios execute the production runtime through isolated simulation",
+      title: "RS DSR adapter executes the canonical runtime definition through the shared executor contract",
     },
     status: "PARTIAL",
     evidence: null,
@@ -555,7 +555,7 @@ export const RECOVERY_SELLER_RUNTIME_SCENARIOS = Object.freeze([
     implementation: ["apps/harvester/test/scenarios/recovery-seller/runtime-scenario.js"],
     test: {
       file: "apps/harvester/test/scenarios/recovery-seller/runner-adapter.scenario.test.js",
-      title: "Recovery Seller runtime scenarios execute the production runtime through isolated simulation",
+      title: "RS DSR adapter executes the canonical runtime definition through the shared executor contract",
     },
     status: "PARTIAL",
     evidence: null,
@@ -601,7 +601,7 @@ export const RECOVERY_SELLER_RUNTIME_SCENARIOS = Object.freeze([
     implementation: ["apps/harvester/test/scenarios/recovery-seller/runtime-scenario.js"],
     test: {
       file: "apps/harvester/test/scenarios/recovery-seller/runner-adapter.scenario.test.js",
-      title: "Recovery Seller runtime scenarios execute the production runtime through isolated simulation",
+      title: "RS DSR adapter executes the canonical runtime definition through the shared executor contract",
     },
     status: "PARTIAL",
     evidence: null,
@@ -647,7 +647,7 @@ export const RECOVERY_SELLER_RUNTIME_SCENARIOS = Object.freeze([
     implementation: ["apps/harvester/test/scenarios/recovery-seller/runtime-scenario.js"],
     test: {
       file: "apps/harvester/test/scenarios/recovery-seller/runner-adapter.scenario.test.js",
-      title: "Recovery Seller runtime scenarios execute the production runtime through isolated simulation",
+      title: "RS DSR adapter executes the canonical runtime definition through the shared executor contract",
     },
     status: "PARTIAL",
     evidence: null,
@@ -693,7 +693,7 @@ export const RECOVERY_SELLER_RUNTIME_SCENARIOS = Object.freeze([
     implementation: ["apps/harvester/test/scenarios/recovery-seller/runtime-scenario.js"],
     test: {
       file: "apps/harvester/test/scenarios/recovery-seller/runner-adapter.scenario.test.js",
-      title: "Recovery Seller runtime scenarios execute the production runtime through isolated simulation",
+      title: "RS DSR adapter executes the canonical runtime definition through the shared executor contract",
     },
     status: "PARTIAL",
     evidence: null,
