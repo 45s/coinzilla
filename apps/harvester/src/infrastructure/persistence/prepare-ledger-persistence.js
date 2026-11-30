@@ -5,6 +5,7 @@ import { createLedgerExecutionRepository } from "./ledger-execution-repository.j
 import { createLedgerHistoryRepositories } from "./ledger-history-repositories.js"
 
 const HEALTH_COLLECTION = "ledger_health_probes"
+const HEALTH_CLEANUP_TIMEOUT_MS = 500
 const LEDGER_COLLECTIONS = Object.freeze([
   ["executions", "ledger_executions"],
   ["orders", "ledger_orders"],
@@ -159,6 +160,27 @@ async function verifyUpdatedHealthProbeRecord({ database, id } = {}) {
   }
 }
 
+async function runBoundedOperation({ operation, action, deadline, timeoutMs } = {}) {
+  const remainingMs = timeoutMs ?? Math.max(0, deadline - Date.now())
+  if (remainingMs <= 0) {
+    throw new Error(`Ledger MongoDB health probe ${operation} operation timed out`)
+  }
+  let timeout
+  try {
+    return await Promise.race([
+      Promise.resolve().then(action),
+      new Promise((resolve, reject) => {
+        timeout = setTimeout(
+          () => reject(new Error(`Ledger MongoDB health probe ${operation} operation timed out`)),
+          remainingMs,
+        )
+      }),
+    ])
+  } finally {
+    clearTimeout(timeout)
+  }
+}
+
 async function deleteHealthProbeRecord({ database, id, created } = {}) {
   const deleted = await database.delete({
     collection: HEALTH_COLLECTION,
@@ -186,31 +208,31 @@ function createCleanupFailure({ probeError, cleanupError } = {}) {
   return error
 }
 
-async function runCrudProbe({ database, onOperation } = {}) {
+async function runCrudProbe({ database, deadline, onOperation } = {}) {
   const id = `ledger-health-${randomUUID()}`
   let operation = "create"
   let created = false
   let probeError
   let cleanupError
-  try {
+  const execute = async (nextOperation, action) => {
+    operation = nextOperation
     onOperation(operation)
-    await createHealthProbeRecordInDatabase({
+    return runBoundedOperation({
+      operation,
+      action,
+      deadline,
+    })
+  }
+  try {
+    await execute("create", () => createHealthProbeRecordInDatabase({
       database,
       record: createHealthProbeRecord({ id }),
-    })
+    }))
     created = true
 
-    operation = "read"
-    onOperation(operation)
-    await verifyCreatedHealthProbeRecord({ database, id })
-
-    operation = "update"
-    onOperation(operation)
-    await updateHealthProbeRecord({ database, id })
-
-    operation = "read-after-update"
-    onOperation(operation)
-    await verifyUpdatedHealthProbeRecord({ database, id })
+    await execute("read", () => verifyCreatedHealthProbeRecord({ database, id }))
+    await execute("update", () => updateHealthProbeRecord({ database, id }))
+    await execute("read-after-update", () => verifyUpdatedHealthProbeRecord({ database, id }))
   } catch (cause) {
     probeError = new LedgerMongoHealthProbeError({
       operation,
@@ -219,10 +241,14 @@ async function runCrudProbe({ database, onOperation } = {}) {
   } finally {
     try {
       onOperation("delete")
-      await deleteHealthProbeRecord({
-        database,
-        id,
-        created,
+      await runBoundedOperation({
+        operation: "delete",
+        timeoutMs: HEALTH_CLEANUP_TIMEOUT_MS,
+        action: () => deleteHealthProbeRecord({
+          database,
+          id,
+          created,
+        }),
       })
     } catch (cause) {
       cleanupError = new LedgerMongoHealthProbeError({
@@ -240,12 +266,18 @@ async function runCrudProbe({ database, onOperation } = {}) {
   }
 }
 
-async function readLedgerCollectionPresence({ database } = {}) {
+async function readLedgerCollectionPresence({ database, deadline, onOperation } = {}) {
   const collections = []
   for (const [name, collection] of LEDGER_COLLECTIONS) {
-    const records = await database.readMany({
-      collection,
-      query: { limit: 1 },
+    const operation = `read-${name}`
+    onOperation(operation)
+    const records = await runBoundedOperation({
+      operation,
+      deadline,
+      action: () => database.readMany({
+        collection,
+        query: { limit: 1 },
+      }),
     })
     if (!Array.isArray(records)) {
       throw new TypeError("Ledger MongoDB health probe returned an invalid collection result")
@@ -259,29 +291,23 @@ function createStorageStatusReader({ database, databaseName, timeoutMs, logger }
   return async function getStorageStatus() {
     const checkedAt = new Date().toISOString()
     const startedAt = Date.now()
+    const deadline = startedAt + timeoutMs
     let operation = "create"
     try {
-      const probe = (async () => {
-        await runCrudProbe({
-          database,
-          onOperation: (nextOperation) => {
-            operation = nextOperation
-          },
-        })
-        operation = "ledger-collection-reads"
-        return readLedgerCollectionPresence({ database })
-      })()
-      let timeout
-      let collections
-      try {
-        const timeoutPromise = new Promise((...callbacks) => {
-          const [, reject] = callbacks
-          timeout = setTimeout(() => reject(new Error("Ledger MongoDB health probe timed out")), timeoutMs)
-        })
-        collections = await Promise.race([probe, timeoutPromise])
-      } finally {
-        clearTimeout(timeout)
-      }
+      await runCrudProbe({
+        database,
+        deadline,
+        onOperation: (nextOperation) => {
+          operation = nextOperation
+        },
+      })
+      const collections = await readLedgerCollectionPresence({
+        database,
+        deadline,
+        onOperation: (nextOperation) => {
+          operation = nextOperation
+        },
+      })
       const latencyMs = Date.now() - startedAt
       logHealthSuccess({
         logger,
