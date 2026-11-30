@@ -275,6 +275,7 @@ async function runCrudProbe({ database, deadline, onOperation } = {}) {
   let created = false
   let probeError
   let cleanupError
+  let operation = "create"
   const reportOperation = (nextOperation) => {
     operation = nextOperation
     onOperation(operation)
