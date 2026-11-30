@@ -34,9 +34,9 @@ const CONSERVATIVE_SCENARIO_EXECUTORS = Object.freeze({
 /**
  * Resolve an application-owned Conservative scenario executor.
  *
- * Scenario definitions, fixtures and expected outcomes remain in the
- * Conservative test suite. This registry only connects the DSR application
- * adapter to the production-flow executor for a declared scenario.
+ * This registry connects the generic DSR adapter to application-owned
+ * production-flow executors. Domain scenario definitions and independent
+ * verification assertions remain in the Conservative test suite.
  *
  * @param {{scenarioId: string}} input
  * @returns {((input: {runId: string, scenarioId: string, caseId: string, signal?: AbortSignal}) => Promise<object>)|undefined}
