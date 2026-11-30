@@ -43,6 +43,7 @@ test("logs correlated start and terminal outcome for every lifecycle step", asyn
   assert.equal(result.status, "STOPPED", "The logging contract must not change the shutdown outcome.")
   const stepNames = [
     "BEGIN_SHUTDOWN",
+    "CREATE_SHUTDOWN_CONTEXT",
     "PROVE_STRATEGY_SAFETY",
     "QUIESCE_MARKET_INTAKE",
     "STOP_MARKET_INTAKE",
