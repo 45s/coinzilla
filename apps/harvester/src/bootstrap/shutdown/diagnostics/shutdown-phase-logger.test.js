@@ -34,9 +34,18 @@ test("routes phase transitions to the severity required by their outcome", () =>
   })
 
   for (const status of ["STARTED", "COMPLETED", "PENDING", "FAILED"]) {
+    const pendingOperation = status === "STARTED" || status === "PENDING"
     logPhase({
       phase: "JOURNAL_FLUSH",
       status,
+      startedAt: 15,
+      endedAt: status === "STARTED" ? undefined : 25,
+      timeoutMs: 50,
+      pendingOperationId: "JOURNAL_FLUSH",
+      pendingOperation,
+      pendingOperationStatus: status === "STARTED"
+        ? "RUNNING"
+        : pendingOperation ? "PENDING" : "SETTLED",
       failureReason: status === "FAILED" ? "JOURNAL_NOT_DURABLE" : undefined,
     })
   }
@@ -55,6 +64,15 @@ test("routes phase transitions to the severity required by their outcome", () =>
     records.every((record) => record.shutdownCorrelationId === "shutdown-phase-log-session"),
     "Every phase transition must preserve its shutdown correlation identity.",
   )
+  assert.equal(records[0].startedAt, 15, "A phase STARTED record must retain its start timestamp.")
+  assert.equal(records[0].timeoutMs, 50, "A bounded phase STARTED record must expose its deadline.")
+  assert.equal(records[0].pendingOperationId, "JOURNAL_FLUSH", "A phase STARTED record must identify its operation.")
+  assert.equal(records[0].pendingOperation, true, "A phase STARTED record must expose the running operation.")
+  assert.equal(records[0].pendingOperationStatus, "RUNNING", "A phase STARTED record must expose its running status.")
+  assert.equal(records[1].endedAt, 25, "A phase terminal record must retain its end timestamp.")
+  assert.equal(records[1].pendingOperation, false, "A completed operation must no longer be marked pending.")
+  assert.equal(records[1].pendingOperationStatus, "SETTLED", "A completed operation must report its settled status.")
+  assert.equal(records[2].pendingOperationStatus, "PENDING", "A retry blocked by a pending operation must expose PENDING status.")
 })
 
 test("logs lifecycle failures at ERROR with original cause and safe context", () => {
@@ -88,6 +106,8 @@ test("logs lifecycle failures at ERROR with original cause and safe context", ()
     phase: "JOURNAL_FLUSH",
   }, "The log must include only the bounded safe error context.")
   assert.equal(records[0].durationMs, 20, "The failed transition must report its measured duration.")
+  assert.equal(records[0].startedAt, 20, "A lifecycle failure record must retain its start timestamp.")
+  assert.equal(records[0].endedAt, 40, "A lifecycle failure record must retain its end timestamp.")
 })
 
 test("uses a stable step failure code when the thrown error has no code", () => {
