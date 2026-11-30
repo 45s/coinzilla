@@ -146,6 +146,12 @@ function normalizeDefinition({ record }) {
     criticalBehaviors: definition.relatedCriticalBehaviors ?? definition.covers?.criticalBehaviors ?? [],
   }
   definition.status = definition.coverageStatus ?? definition.status
+  if (definition.executionStatus === undefined && definition.executable === true) {
+    definition.executionStatus = "EXECUTABLE"
+  }
+  if (definition.executionStatus === undefined && definition.executable === false) {
+    definition.executionStatus = "BLOCKED"
+  }
   return definition
 }
 
@@ -297,13 +303,20 @@ function validateExecutionDeclaration({ definition }) {
 function validateExecutionReadiness({ definition }) {
   if (definition.executable === true &&
       (!definition.execution || definition.status === "BLOCKED" ||
-       (definition.executionStatus !== undefined && definition.executionStatus !== "EXECUTABLE"))) {
+       definition.executionStatus !== "EXECUTABLE")) {
     throw new TypeError("Executable scenario requires a resolved executor and EXECUTABLE readiness")
   }
   if (definition.executable === false &&
       (!Array.isArray(definition.readinessReasons) || definition.readinessReasons.length === 0 ||
        definition.executionStatus === "EXECUTABLE")) {
     throw new TypeError("Non-executable scenario requires blocked readinessReasons")
+  }
+  if (["BLOCKED", "PRELIMINARY"].includes(definition.executionStatus) &&
+      (!Array.isArray(definition.readinessReasons) || definition.readinessReasons.length === 0)) {
+    throw new TypeError("Blocked or preliminary execution requires readinessReasons")
+  }
+  if (definition.executionStatus === "EXECUTABLE" && definition.executable !== true) {
+    throw new TypeError("EXECUTABLE executionStatus requires executable true")
   }
 }
 

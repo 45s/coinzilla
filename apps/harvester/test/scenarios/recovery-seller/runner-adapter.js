@@ -3,21 +3,49 @@ import { executeScenario } from "../shared/execution-contract.js"
 import { recoverySellerScenarioRegistry } from "./registry/index.js"
 import { RECOVERY_SELLER_SCENARIO_EXECUTORS } from "./executors/registry.js"
 
+function getDefinitionExecutionStatus({ definition }) {
+  if (definition.executionStatus === "PRELIMINARY") {
+    return "PRELIMINARY"
+  }
+  if (definition.executable === true &&
+      definition.executionStatus === "EXECUTABLE" &&
+      definition.status !== "BLOCKED" &&
+      definition.execution?.executorId) {
+    return "EXECUTABLE"
+  }
+  return "BLOCKED"
+}
+
+function getReadinessReasons({ definition, executionStatus }) {
+  if (definition.readinessReasons !== undefined) {
+    return definition.readinessReasons
+  }
+  if (executionStatus === "PRELIMINARY") {
+    return Object.freeze([
+      "This helper-only definition does not execute the full Recovery Seller lifecycle.",
+    ])
+  }
+  if (executionStatus === "EXECUTABLE") {
+    return Object.freeze([])
+  }
+  return Object.freeze([
+    "No verified production-flow executor and isolation proof is registered for this scenario.",
+  ])
+}
+
 export function getRecoverySellerRunnerCatalog() {
   return Object.freeze(recoverySellerScenarioRegistry.map((definition) => {
-    const executable = definition.executable !== false &&
-      definition.status !== "BLOCKED" &&
-      Boolean(definition.execution?.executorId)
-    const readinessReasons = definition.readinessReasons ?? (
-      executable
-        ? Object.freeze([])
-        : Object.freeze(["No verified production-flow executor and isolation proof is registered for this scenario."])
-    )
+    const executionStatus = getDefinitionExecutionStatus({
+      definition,
+    })
     return Object.freeze({
       ...definition,
-      executionStatus: executable ? "EXECUTABLE" : "BLOCKED",
-      executable,
-      readinessReasons,
+      executionStatus,
+      executable: executionStatus === "EXECUTABLE",
+      readinessReasons: getReadinessReasons({
+        definition,
+        executionStatus,
+      }),
     })
   }))
 }
@@ -31,7 +59,9 @@ function findScenarioDefinition({ scenarioId }) {
 }
 
 function assertScenarioExecutable({ definition, scenarioId }) {
-  if (definition.executable === false || definition.status === "BLOCKED" || !definition.execution?.executorId) {
+  if (definition.executable !== true ||
+      definition.executionStatus !== "EXECUTABLE" ||
+      !definition.execution?.executorId) {
     const reason = definition.readinessReasons?.join("; ") || "The canonical definition is not marked executable."
     throw new Error(`RS scenario "${scenarioId}" is BLOCKED: ${reason}`)
   }
