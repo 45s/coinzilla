@@ -452,7 +452,13 @@ function publishTerminalMixedSellAccounting({
   result,
   reconciledCycleState,
 }) {
-  state.portfolio = result.accounting.portfolio
+  state.portfolio = reconciledCycleState.status === "CLOSED"
+    ? result.accounting.portfolio.resetRecoveryBasis({
+        marketId: terminalRegisteredOrder.market.id,
+        positionId: ownership.positionId,
+        strategyId: ownership.strategyId,
+      })
+    : result.accounting.portfolio
   state.legacyPositions = result.nextLegacyPositions
   state.orderRegistry = registryUpdate.registry
   const reservation = state.recoverySellerSellReservations.get(ownership.cycleId)
@@ -471,6 +477,7 @@ function publishTerminalMixedSellAccounting({
   state.recoverySellerCycleStates.set(terminalRegisteredOrder.market.id, cycleOutcome)
   return Object.freeze({
     ...result.accounting,
+    portfolio: state.portfolio,
     applied: true,
     accountingApplied: result.accounting.applied === true,
     orderRegistry: state.orderRegistry,
