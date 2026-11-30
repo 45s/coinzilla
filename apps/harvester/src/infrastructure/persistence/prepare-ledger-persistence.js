@@ -160,10 +160,16 @@ async function verifyUpdatedHealthProbeRecord({ database, id } = {}) {
   }
 }
 
+function createHealthOperationTimeoutError(operation) {
+  const error = new Error(`Ledger MongoDB health probe ${operation} operation timed out`)
+  error.operation = operation
+  return error
+}
+
 async function runBoundedOperation({ operation, action, deadline, timeoutMs } = {}) {
   const remainingMs = timeoutMs ?? Math.max(0, deadline - Date.now())
   if (remainingMs <= 0) {
-    throw new Error(`Ledger MongoDB health probe ${operation} operation timed out`)
+    throw createHealthOperationTimeoutError(operation)
   }
   let timeout
   try {
@@ -172,7 +178,7 @@ async function runBoundedOperation({ operation, action, deadline, timeoutMs } = 
       new Promise((...callbacks) => {
         const [, reject] = callbacks
         timeout = setTimeout(
-          () => reject(new Error(`Ledger MongoDB health probe ${operation} operation timed out`)),
+          () => reject(createHealthOperationTimeoutError(operation)),
           remainingMs,
         )
       }),
