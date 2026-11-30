@@ -2805,3 +2805,13 @@ These scenarios are distinct from the production-bootstrap regression tests in `
 `start-harvester.js` remains a composition boundary: it passes the execution-fill persistence callback into the RS accounting workflow. Commission calculation, conversion and accounting policy remain outside bootstrap. Third-asset quote valuation remains unsupported; these scenarios use an actual base-asset commission only.
 
 At implementation head `cbc6ff1b99726745ae349e63b87423cc86b82bb2`, all six required workflows passed. Later PR updates are verified against their own exact head; see PR #2019 for the current check state. The scenarios remain **TEST-MAPPED** pending the owner's merge; they may only become VERIFIED after the merged `develop` head is checked and exact merged-head evidence is recorded. They do not claim process restart/replay restoration; that remains deferred by the RS contract.
+
+
+## 2026-11-30 — RS-005-001 full simple-cycle application scenario
+
+- Registered **RS-005-001** in `test/scenarios/recovery-seller/scenarios/production-simple-cycle.js` and the Recovery Seller scenario registry.
+- The exact test runs through `runRecoverySellerApplicationScenario()` in `src/bootstrap/recovery-seller-runtime.integration.test.js`; it does not replace the production BUY/SELL evaluators with synthetic decisions.
+- Deterministic offline sequence: initial BUY decision/submission and canonical BUY Fill; market below the planned SELL trigger produces the next standing BUY; its Fill is applied; market at the planned profitability threshold produces one mixed recovery/legacy SELL; a canonical SELL Fill is allocated and reconciled through the production accounting workflow; the durable mixed-SELL fact commits, the sole-SELL reservation releases, the cycle closes, and a distinct next cycle submits its initial BUY.
+- This is an APPLICATION scenario and remains **TEST-MAPPED** until the exact PR head passes CI, the owner reviews/merges it, and merged-develop evidence is recorded. It does not make RS-005 or any broader RS family VERIFIED.
+- Explicit boundaries: the test applies canonical terminal order snapshots directly to the shared OrderRegistry rather than exercising the production user-data stream/REST event delivery; restart/replay remains unsupported; third-asset commission quote valuation remains blocked; the historical 7,000 LINEA incident is not reconstructed without authoritative historical market/filter/order facts.
+- Tracking: [PR #2038](https://github.com/45s/coinzilla/pull/2038) and [issue #1780](https://github.com/45s/coinzilla/issues/1780).
