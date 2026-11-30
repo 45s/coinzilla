@@ -32,11 +32,11 @@ const CONSERVATIVE_SCENARIO_EXECUTORS = Object.freeze({
 })
 
 /**
- * Resolve an application-owned Conservative scenario executor.
+ * Resolve a canonical scenario-owned Conservative executor for DSR.
  *
- * This registry connects the generic DSR adapter to application-owned
- * production-flow executors. Domain scenario definitions and independent
- * verification assertions remain in the Conservative test suite.
+ * This DSR-only registry delegates execution to the canonical scenario suite.
+ * The executor owns scenario setup and assertions; production domain/application
+ * behavior remains imported from the Harvester source tree.
  *
  * @param {{scenarioId: string}} input
  * @returns {((input: {runId: string, scenarioId: string, caseId: string, signal?: AbortSignal}) => Promise<object>)|undefined}
@@ -46,7 +46,7 @@ export function getConservativeScenarioExecutor({ scenarioId }) {
 }
 
 /**
- * Return DSR input metadata for an application-owned Conservative scenario.
+ * Return transitional DSR input metadata for a canonical Conservative scenario.
  *
  * @param {{scenarioId: string}} input
  * @returns {{inputSchema: object, input: object}|undefined}
