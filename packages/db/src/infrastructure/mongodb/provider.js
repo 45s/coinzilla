@@ -735,6 +735,9 @@ writeConcern: state.options.writeConcern })
 }
 
 async function runMongoTransaction({ state, randomBytes, transactionScope, work }) {
+  if (state.reconnectPromise) {
+    await state.reconnectPromise
+  }
   assertTransactionCanStart({ state,
 transactionScope,
 work })
@@ -1296,6 +1299,18 @@ work: async () => {
  * @param {object} options
  * @param {string} [options.uri] MongoDB connection URI.
  * @param {string} [options.connectionString] Alias for uri.
+ * @param {string} [options.host] MongoDB seed host when no URI is provided.
+ * @param {number} [options.port=27017] MongoDB seed port.
+ * @param {string} [options.databaseName=admin] Target database name.
+ * @param {string} [options.username] Authentication username.
+ * @param {string} [options.password] Authentication password.
+ * @param {string} [options.authSource] Authentication database.
+ * @param {string} [options.authMechanism] SCRAM-SHA-256 or SCRAM-SHA-1.
+ * @param {string} [options.replicaSet] Expected replica-set name.
+ * @param {boolean} [options.directConnection=false] Disable replica-set primary redirection.
+ * @param {boolean|object} [options.tls] Enable TLS defaults or provide TLS options.
+ * @param {number} [options.connectTimeoutMS=10000] TCP connection timeout.
+ * @param {number} [options.socketTimeoutMS=30000] MongoDB command timeout.
  * @param {boolean} [options.retryWrites=true] Enable replica-set single-document retryable writes.
  * @param {{w?: number|string, journal?: boolean, wtimeoutMS?: number}} [options.writeConcern] Default MongoDB write concern.
  * @param {Function} [options.transportFactory] Internal transport factory override for tests.
