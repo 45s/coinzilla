@@ -709,8 +709,8 @@ async function completeInitialAndBelowTargetBuys({ fixture }) {
     price: "1.9",
   })
   assert.equal(nextBuy.ok, true, nextBuy.errors?.[0]?.message)
-  assert.equal(nextBuy.data.submitted, true,
-    "Below the planned SELL profitability threshold, the real BUY policy must submit the next standing BUY tranche.")
+  assert.equal(nextBuy.data?.submitted, true,
+    `Below the planned SELL profitability threshold, the real BUY policy must submit the next standing BUY tranche: ${JSON.stringify(nextBuy)}`)
   const nextOrder = fixture.offlineBroker.getAcknowledgedOrder()
   assert.equal(nextOrder.side, "BUY")
   const nextOwnership = fixture.accounting.getOrderRegistry().getOwnership({
