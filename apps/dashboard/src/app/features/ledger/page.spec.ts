@@ -158,6 +158,7 @@ describe('LedgerComponent', () => {
         providerIdentity: scope,
       }],
     });
+    await vi.waitFor(() => expect(http.match('http://127.0.0.1:4201/api/v1/trading/ledger').length).toBe(1));
     http.expectOne('http://127.0.0.1:4201/api/v1/trading/ledger').flush({
       ok: true,
       data: createSnapshot(),
