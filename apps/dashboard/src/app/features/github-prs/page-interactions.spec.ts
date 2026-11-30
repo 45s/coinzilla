@@ -118,6 +118,28 @@ describe('GitHub PR label interactions', () => {
     }
   });
 
+  it('does not report a successful copy when clipboard access fails', async () => {
+    const clipboard = { writeText: vi.fn().mockRejectedValue(new Error('permission denied')) };
+    const originalClipboard = Object.getOwnPropertyDescriptor(window.navigator, 'clipboard');
+    Object.defineProperty(window.navigator, 'clipboard', { configurable: true, value: clipboard });
+    try {
+      const root = fixture.nativeElement as HTMLElement;
+      root.querySelector<HTMLButtonElement>('.copy-pr-link')?.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(clipboard.writeText, 'The PR copy action must attempt to write the canonical URL to the clipboard.').toHaveBeenCalledWith(snapshot.pullRequests[0].htmlUrl);
+      expect(root.querySelector('.copy-pr-link')?.getAttribute('aria-label'), 'A rejected clipboard write must not be announced as a successful copy.').toBe('Copy PR #1824 link');
+      expect(root.querySelector('.notice.error')?.textContent, 'Clipboard rejection must use the existing visible error feedback.').toContain('Clipboard access failed');
+    } finally {
+      if (originalClipboard) {
+        Object.defineProperty(window.navigator, 'clipboard', originalClipboard);
+      } else {
+        Reflect.deleteProperty(window.navigator, 'clipboard');
+      }
+    }
+  });
+
   it('changes a label color without changing its PR assignment and uses square swatches', () => {
     addLabel('sps');
     const root = fixture.nativeElement as HTMLElement;
