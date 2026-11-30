@@ -1,5 +1,17 @@
 import { SystemCustomError } from "@coinzilla/utils"
 
+export class ShutdownSafetyProofError extends SystemCustomError {
+  constructor({ code, message } = {}) {
+    super(message, {
+      code,
+      context: {
+        phase: "STRATEGY_SHUTDOWN_SAFETY",
+      },
+    })
+    this.phase = "STRATEGY_SHUTDOWN_SAFETY"
+  }
+}
+
 export class ShutdownPhaseTimeoutError extends SystemCustomError {
   constructor({ phase, timeoutMs, elapsedMs } = {}) {
     super(
