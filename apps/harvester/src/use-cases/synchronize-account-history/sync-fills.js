@@ -55,6 +55,7 @@ async function persistCanonicalFill({ fill, repositories, providerIdentity, envi
     fill: mapCanonicalFill({
       fill: enrichedFill,
     }),
+    canonicalFill: enrichedFill,
     sourceEvent,
     environment,
     ingestionSource: "exchange_history",

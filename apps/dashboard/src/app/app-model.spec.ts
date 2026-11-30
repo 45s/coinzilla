@@ -25,6 +25,7 @@ describe('Dashboard navigation policies', () => {
       'Markets',
       'Orders',
       'History',
+      'Ledger',
     ]);
     expect(getDashboardSectionNavigationItems('bots').find((item) => item.label === 'Positions')).toMatchObject({
       page: null,
@@ -48,7 +49,9 @@ describe('Dashboard navigation policies', () => {
     expect(getDashboardActiveLabel({ section: 'brokers', page: 'commissions' })).toBe('Commissions');
     expect(getDashboardActiveLabel({ section: 'bots', page: 'operator' })).toBe('Operators');
     expect(getDashboardActiveLabel({ section: 'overview', page: 'overview' })).toBe('Overview');
+    expect(getDashboardActiveLabel({ section: 'brokers', page: 'ledger' })).toBe('Ledger');
     expect(getDashboardHistoryResource('scenario-runner')).toBe('orders');
+    expect(getDashboardHistoryResource('ledger')).toBe('orders');
     expect(getDashboardHistoryResource('fills')).toBe('fills');
     expect(getDashboardHistoryResource('commissions')).toBe('commissions');
   });

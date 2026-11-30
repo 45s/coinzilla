@@ -1,0 +1,246 @@
+import assert from "node:assert/strict"
+import { it } from "node:test"
+import { createLedgerSynchronization } from "./synchronize-ledger.js"
+
+const scope = Object.freeze({
+  environment: "testnet",
+  providerIdentity: Object.freeze({
+    providerType: "binance",
+    providerInstanceId: "binance-primary",
+    accountId: "account-testnet",
+  }),
+})
+
+function createDependencies({ synchronizeAccountHistoryUseCase } = {}) {
+  const savedStatuses = []
+  const savedExecutions = []
+  const executionRepository = {
+    upsertExecution: async (input) => {
+      savedExecutions.push(input)
+      return { inserted: true }
+    },
+    saveSyncStatus: async (input) => {
+      savedStatuses.push(input)
+      return input.status
+    },
+    getSyncStatus: async () => null,
+  }
+  const orderRepository = {
+    upsertHistorical: async () => null,
+    findByExchangeOrderIdentity: async () => null,
+    getOldestPendingOrderId: async () => null,
+  }
+  const cursorRepository = {
+    get: async () => ({
+      lastOrderId: null,
+      lastTradeId: null,
+    }),
+    saveOrderCursor: async () => null,
+    saveTradeCursor: async () => null,
+  }
+  const service = createLedgerSynchronization({
+    executionRepository,
+    orderRepository,
+    cursorRepository,
+    synchronizeAccountHistoryUseCase,
+    now: () => 1_800_000_000_000,
+    idFactory: () => "ledger-run-1",
+  })
+  return {
+    service,
+    savedStatuses,
+    savedExecutions,
+  }
+}
+
+function createSyncInput(overrides = {}) {
+  return {
+    ...scope,
+    broker: {
+      getCanonicalOrderHistory: async () => ({
+        ok: true,
+        data: [],
+      }),
+      getFills: async () => ({
+        ok: true,
+        data: [],
+      }),
+    },
+    symbols: ["DOGEUSDT"],
+    ...overrides,
+  }
+}
+
+function createSuccessfulSynchronization() {
+  return async ({ fillRepository, environment }) => {
+    await fillRepository.upsert({
+      canonicalFill: {
+        id: "binance:DOGEUSDT:trade-1",
+        tradeId: "trade-1",
+      },
+      environment,
+    })
+    return {
+      ok: true,
+      data: {
+        marketsAttempted: ["DOGEUSDT"],
+        marketsQueried: ["DOGEUSDT"],
+        marketsFailed: [],
+        ordersObserved: 2,
+        fillsObserved: 3,
+        fillsPersisted: 3,
+      },
+    }
+  }
+}
+
+it("persists executions and reports a completed one-shot synchronization", async () => {
+  const dependencies = createDependencies({
+    synchronizeAccountHistoryUseCase: createSuccessfulSynchronization(),
+  })
+  const result = await dependencies.service.synchronize(createSyncInput())
+
+  assert.equal(result.status, "completed", "A fully successful broker-history import must be reported as completed.")
+  assert.equal(result.executionsInserted, 1, "The synchronization result must expose newly persisted execution count.")
+  assert.equal(dependencies.savedExecutions.length, 1, "Canonical fills must be persisted through the Ledger execution port.")
+  assert.equal(dependencies.savedStatuses.at(-1).status.status, "completed", "The final synchronization status must be durable.")
+})
+
+it("reports partial completion when some markets succeed and others fail", async () => {
+  const dependencies = createDependencies({
+    synchronizeAccountHistoryUseCase: async () => ({
+      ok: false,
+      error: {
+        code: "HARVESTER_ACCOUNT_HISTORY_SYNCHRONIZATION_FAILED",
+        message: "One market history page failed.",
+        historyDiagnostics: {
+          marketsAttempted: ["DOGEUSDT", "BTCUSDT"],
+          marketsQueried: ["DOGEUSDT"],
+          marketsFailed: ["BTCUSDT"],
+          fillsObserved: 4,
+          fillsPersisted: 2,
+        },
+      },
+    }),
+  })
+  const result = await dependencies.service.synchronize(createSyncInput({
+    symbols: ["DOGEUSDT", "BTCUSDT"],
+  }))
+
+  assert.equal(result.status, "partially_completed", "Successful markets must remain usable when another market fails.")
+  assert.deepEqual(result.marketsFailed, ["BTCUSDT"], "The synchronization result must identify failed markets.")
+})
+
+it("reports failure when no market history was imported", async () => {
+  const dependencies = createDependencies({
+    synchronizeAccountHistoryUseCase: async () => ({
+      ok: false,
+      error: {
+        code: "BROKER_HISTORY_UNAVAILABLE",
+        message: "Broker history is unavailable.",
+        historyDiagnostics: {
+          marketsAttempted: ["DOGEUSDT"],
+          marketsQueried: [],
+          marketsFailed: ["DOGEUSDT"],
+        },
+      },
+    }),
+  })
+  const result = await dependencies.service.synchronize(createSyncInput())
+
+  assert.equal(result.status, "failed", "A synchronization with no successfully queried markets must be reported as failed.")
+})
+
+it("prevents concurrent synchronizations for the same provider account", async () => {
+  let finishSynchronization
+  const synchronization = new Promise((resolve) => {
+    finishSynchronization = resolve
+  })
+  let invocationCount = 0
+  const dependencies = createDependencies({
+    synchronizeAccountHistoryUseCase: async () => {
+      invocationCount += 1
+      await synchronization
+      return {
+        ok: true,
+        data: {
+          marketsAttempted: ["DOGEUSDT"],
+          marketsQueried: ["DOGEUSDT"],
+          marketsFailed: [],
+        },
+      }
+    },
+  })
+  const first = dependencies.service.synchronize(createSyncInput())
+  await Promise.resolve()
+  const second = await dependencies.service.synchronize(createSyncInput())
+
+  assert.equal(second.status, "already_running", "A second request for the same account must not start a competing broker-history scan.")
+  assert.equal(invocationCount, 1, "Only one broker-history synchronization may run for one account at a time.")
+  finishSynchronization()
+  const completed = await first
+  assert.equal(completed.status, "completed", "The original synchronization must finish normally after a concurrent request is rejected.")
+})
+
+it("allows different provider accounts to synchronize independently", async () => {
+  let finishFirst
+  let finishSecond
+  const firstWait = new Promise((resolve) => {
+    finishFirst = resolve
+  })
+  const secondWait = new Promise((resolve) => {
+    finishSecond = resolve
+  })
+  const dependencies = createDependencies({
+    synchronizeAccountHistoryUseCase: async ({ providerIdentity }) => {
+      await (providerIdentity.accountId === "account-testnet" ? firstWait : secondWait)
+      return {
+        ok: true,
+        data: {
+          marketsAttempted: ["DOGEUSDT"],
+          marketsQueried: ["DOGEUSDT"],
+          marketsFailed: [],
+        },
+      }
+    },
+  })
+  const first = dependencies.service.synchronize(createSyncInput())
+  const second = dependencies.service.synchronize(createSyncInput({
+    providerIdentity: {
+      ...scope.providerIdentity,
+      accountId: "account-secondary",
+    },
+  }))
+  await Promise.resolve()
+
+  finishFirst()
+  finishSecond()
+  const results = await Promise.all([first, second])
+  assert.deepEqual(results.map((result) => result.status), ["completed", "completed"], "Different accounts must not block one another's history synchronization.")
+})
+
+it("releases the account synchronization guard after failure so a retry can run", async () => {
+  let attempt = 0
+  const dependencies = createDependencies({
+    synchronizeAccountHistoryUseCase: async () => {
+      attempt += 1
+      if (attempt === 1) {
+        throw new Error("Temporary broker history failure")
+      }
+      return {
+        ok: true,
+        data: {
+          marketsAttempted: ["DOGEUSDT"],
+          marketsQueried: ["DOGEUSDT"],
+          marketsFailed: [],
+        },
+      }
+    },
+  })
+  const failed = await dependencies.service.synchronize(createSyncInput())
+  const retried = await dependencies.service.synchronize(createSyncInput())
+
+  assert.equal(failed.status, "failed", "An unexpected broker exception must be reported as a failed synchronization.")
+  assert.equal(retried.status, "completed", "A retry must be allowed after the failed synchronization releases its account guard.")
+  assert.equal(attempt, 2, "The retry must execute a new broker-history synchronization.")
+})

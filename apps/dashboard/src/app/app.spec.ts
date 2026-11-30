@@ -288,7 +288,7 @@ describe('AppComponent', () => {
     fixture.detectChanges();
 
     let tabs = Array.from(root.querySelectorAll('.section-nav-item'));
-    expect(tabs.map((tab) => tab.textContent?.trim())).toEqual(['Markets', 'Orders', 'History']);
+    expect(tabs.map((tab) => tab.textContent?.trim())).toEqual(['Markets', 'Orders', 'History', 'Ledger']);
 
     const ordersTab = tabs.find((tab) => tab.textContent?.trim() === 'Orders') as HTMLButtonElement;
     ordersTab.click();

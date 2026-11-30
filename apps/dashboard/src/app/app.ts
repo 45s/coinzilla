@@ -25,6 +25,7 @@ import { OpenOrdersComponent } from './features/open-orders/page';
 import { BotsComponent } from './features/bots/page';
 import { GitHubPullRequestsComponent } from './features/github-prs/page';
 import { ScenarioRunnerComponent } from './features/scenario-runner/page';
+import { LedgerComponent } from './features/ledger/page';
 import { createBrowserDashboardThemePort } from './platform/dashboard-theme';
 
 @Component({
@@ -40,6 +41,7 @@ import { createBrowserDashboardThemePort } from './platform/dashboard-theme';
     OpenOrdersComponent,
     GitHubPullRequestsComponent,
     ScenarioRunnerComponent,
+    LedgerComponent,
   ],
   templateUrl: './app.html',
   styleUrl: './app.css',

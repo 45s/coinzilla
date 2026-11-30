@@ -39,6 +39,20 @@ The API starts with Harvester at `http://127.0.0.1:4201`. It uses Harvester's se
 
 The `HARVESTER_API_PORT` setting can change the listener port. The host is fixed to `127.0.0.1`. The API starts when the active runtime and EventBus are available; relational history persistence is required only for persisted-history resources. The Dashboard may be served from any valid HTTP port on `localhost` or `127.0.0.1`. Harvester closes the API listener before closing the shared database connection.
 
+## Ledger execution history
+
+Ledger uses an optional MongoDB database that is separate from the environment-specific SQLite relational trading-history database. Configure `HARVESTER_LEDGER_MONGODB_URI` (and optionally `HARVESTER_LEDGER_MONGODB_DATABASE`, default `coinzilla_ledger`) in Harvester's local environment. The URI may contain credentials and must never be committed or exposed in logs. If MongoDB is not configured or cannot be prepared, Harvester trading continues and Ledger resources return HTTP 503 with a stable unavailable code; they never return a fabricated empty history.
+
+| Method | Resource | Purpose |
+| --- | --- | --- |
+| GET | `/api/v1/trading/ledger` | Market summaries, active positions and recent persisted executions across configured provider accounts |
+| GET | `/api/v1/trading/ledger/sync-status` | Durable one-shot history synchronization status for each configured account |
+| POST | `/api/v1/trading/ledger/sync` | Start a read-only historical order/fill synchronization for configured account scopes |
+
+The sync request has no body and returns HTTP 202 with one result per configured account. A result may be `running`, `already_running`, or `unavailable`. Poll the status resource for the durable result. Synchronization reads broker history only; it never places, modifies or cancels orders. Repeated imports are idempotent by environment, provider type, provider instance, account, market and broker trade ID. Persisted cursors allow an interrupted import to resume safely.
+
+All execution values and calculated accounting values are decimal strings. Dashboard clients must not convert them to JavaScript numbers. The read model calculates weighted-average cost basis from immutable execution facts and returns per-market summaries and remaining positions; it does not combine different quote assets into one account-wide P&L total. Accounting is marked unavailable for a market when required commission valuation or execution facts are incomplete or inconsistent.
+
 ## Local-only security boundary
 
 The HTTP and WebSocket endpoints have no authentication. This is a deliberate local-only tradeoff for a single-user development machine, not a production or remote-host configuration. The listener is fixed to loopback, HTTP CORS, WebSocket upgrades, and operator commands accept only HTTP origins on exact `localhost` or `127.0.0.1` hosts, on any valid port. External and LAN origins remain rejected. Do not expose this listener through a reverse proxy, container port mapping, LAN interface, or public host.

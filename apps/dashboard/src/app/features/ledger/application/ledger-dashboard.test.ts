@@ -1,0 +1,147 @@
+import { describe, expect, it, vi } from 'vitest';
+
+import type { LedgerSnapshot, LedgerSyncStatus } from '../contracts';
+import type { LedgerGateway } from './ports';
+import { createInitialLedgerDashboardState, createLedgerDashboardController } from './ledger-dashboard';
+
+const emptySnapshot: LedgerSnapshot = {
+  marketSummaries: [],
+  positions: [],
+  executions: [],
+  syncStatuses: [],
+};
+
+const runningStatus: LedgerSyncStatus = {
+  environment: 'testnet',
+  providerIdentity: {
+    providerType: 'binance',
+    providerInstanceId: 'binance-primary',
+    accountId: 'account-one',
+  },
+  status: {
+    runId: 'run-1',
+    status: 'running',
+    startedAt: '2026-11-30T10:00:00.000Z',
+    completedAt: null,
+    marketsAttempted: [],
+    marketsQueried: [],
+    marketsFailed: [],
+    ordersObserved: 0,
+    fillsObserved: 0,
+    fillsPersisted: 0,
+    executionsInserted: 0,
+    executionsDuplicate: 0,
+    errorCode: null,
+  },
+};
+
+function createGateway(overrides: Partial<LedgerGateway> = {}): LedgerGateway {
+  return {
+    getSnapshot: vi.fn(async () => emptySnapshot),
+    getSynchronizationStatuses: vi.fn(async () => [] as readonly LedgerSyncStatus[]),
+    startSynchronization: vi.fn(async () => []),
+    ...overrides,
+  };
+}
+
+describe('Ledger dashboard application controller', () => {
+  it('starts with an honest empty state and no fabricated records', () => {
+    const state = createInitialLedgerDashboardState();
+
+    expect(state.phase).toBe('idle');
+    expect(state.snapshot).toBeNull();
+    expect(state.syncStatuses).toEqual([]);
+    expect(state.errorMessage).toBeNull();
+  });
+
+  it('loads the authoritative snapshot and account synchronization statuses', async () => {
+    const gateway = createGateway({
+      getSnapshot: vi.fn(async () => emptySnapshot),
+      getSynchronizationStatuses: vi.fn(async () => [runningStatus]),
+    });
+    const onStateChange = vi.fn();
+    const controller = createLedgerDashboardController({
+      gateway,
+      onStateChange,
+      now: () => '2026-11-30T10:05:00.000Z',
+    });
+
+    await controller.refresh();
+
+    expect(gateway.getSnapshot).toHaveBeenCalledOnce();
+    expect(gateway.getSynchronizationStatuses).toHaveBeenCalledOnce();
+    expect(controller.getState()).toMatchObject({
+      phase: 'ready',
+      loading: false,
+      updatedAt: '2026-11-30T10:05:00.000Z',
+      syncStatuses: [runningStatus],
+    });
+    expect(onStateChange).toHaveBeenCalled();
+  });
+
+  it('preserves the last successful snapshot when a later refresh fails', async () => {
+    const gateway = createGateway({
+      getSnapshot: vi.fn()
+        .mockResolvedValueOnce(emptySnapshot)
+        .mockRejectedValueOnce({
+          error: {
+            code: 'HARVESTER_LEDGER_UNAVAILABLE',
+            message: 'MongoDB is unavailable.',
+          },
+        }),
+    });
+    const controller = createLedgerDashboardController({
+      gateway,
+      onStateChange: () => {},
+    });
+
+    await controller.refresh();
+    await controller.refresh();
+
+    expect(controller.getState()).toMatchObject({
+      phase: 'error',
+      snapshot: emptySnapshot,
+      errorMessage: 'MongoDB is unavailable.',
+    });
+  });
+
+  it('starts a sync through the gateway and keeps the returned run visible', async () => {
+    const startResult = {
+      status: 'running' as const,
+      runId: 'run-1',
+      environment: 'testnet' as const,
+      providerIdentity: runningStatus.providerIdentity,
+    };
+    const gateway = createGateway({
+      startSynchronization: vi.fn(async () => [startResult]),
+      getSynchronizationStatuses: vi.fn(async () => []),
+    });
+    const controller = createLedgerDashboardController({
+      gateway,
+      onStateChange: () => {},
+    });
+
+    await expect(controller.synchronize()).resolves.toEqual([startResult]);
+
+    expect(gateway.startSynchronization).toHaveBeenCalledOnce();
+    expect(controller.getState().syncResults).toEqual([startResult]);
+  });
+
+  it('reports API errors without converting them into a successful empty snapshot', async () => {
+    const gateway = createGateway({
+      getSnapshot: vi.fn().mockRejectedValue(new Error('Connection refused')),
+    });
+    const controller = createLedgerDashboardController({
+      gateway,
+      onStateChange: () => {},
+    });
+
+    await controller.refresh();
+
+    expect(controller.getState()).toMatchObject({
+      phase: 'error',
+      snapshot: null,
+      errorMessage: 'Connection refused',
+    });
+  });
+});
