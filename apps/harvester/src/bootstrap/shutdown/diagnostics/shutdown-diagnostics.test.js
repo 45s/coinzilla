@@ -3,6 +3,20 @@ import test from "node:test"
 
 import { createShutdownDiagnostics } from "./shutdown-diagnostics.js"
 
+function createUnresolvedOrder() {
+  return {
+    market: { symbol: "BTCUSDT" },
+    side: "SELL",
+    brokerOrderId: "order-7",
+    status: "UNKNOWN",
+    executedQuantity: { amount: "0" },
+    originalQuantity: { amount: "2" },
+    rawBrokerPayload: {
+      apiKey: "must-not-be-copied",
+    },
+  }
+}
+
 function createDiagnosticsFixture() {
   const pendingOperations = [{
     phase: "JOURNAL_FLUSH",
@@ -40,23 +54,7 @@ function createDiagnosticsFixture() {
       recoveryGeneration: 4,
       lastAcknowledgedRecoveryGeneration: 3,
     },
-    unresolvedOrders: [{
-      market: {
-        symbol: "BTCUSDT",
-      },
-      side: "SELL",
-      brokerOrderId: "order-7",
-      status: "UNKNOWN",
-      executedQuantity: {
-        amount: "0",
-      },
-      originalQuantity: {
-        amount: "2",
-      },
-      rawBrokerPayload: {
-        apiKey: "must-not-be-copied",
-      },
-    }],
+    unresolvedOrders: [createUnresolvedOrder()],
     strategyShutdownCoordinator: {
       getSafetySnapshot: () => [{
         strategyId: "CG-CONSERVATIVE",
@@ -72,6 +70,37 @@ function createDiagnosticsFixture() {
     context,
     pendingOperations,
   }
+}
+
+function assertOrderDiagnostics(diagnostics) {
+  assert.equal(
+    diagnostics.unresolvedOrders[0].brokerOrderId,
+    "order-7",
+    "Diagnostics must preserve canonical order identity.",
+  )
+  assert.equal(
+    Object.hasOwn(diagnostics.unresolvedOrders[0], "rawBrokerPayload"),
+    false,
+    "Diagnostics must not copy raw broker payloads or credentials.",
+  )
+}
+
+function assertSafetyDiagnostics({ diagnostics, pendingOperations }) {
+  assert.deepEqual(
+    diagnostics.pendingOperations,
+    pendingOperations,
+    "Diagnostics must retain the outstanding operation identity and status.",
+  )
+  assert.equal(
+    diagnostics.strategySafety[0].status,
+    "UNSAFE",
+    "Diagnostics must retain strategy safety evidence.",
+  )
+  assert.equal(
+    diagnostics.cleanupFailures[0].message,
+    "cleanup failed",
+    "Diagnostics must summarize cleanup failures.",
+  )
 }
 
 test("builds bounded shutdown diagnostics with safe pending and order summaries", () => {
@@ -112,29 +141,9 @@ test("builds bounded shutdown diagnostics with safe pending and order summaries"
     4,
     "Diagnostics must expose the current recovery generation.",
   )
-  assert.equal(
-    diagnostics.unresolvedOrders[0].brokerOrderId,
-    "order-7",
-    "Diagnostics must preserve canonical order identity.",
-  )
-  assert.equal(
-    Object.hasOwn(diagnostics.unresolvedOrders[0], "rawBrokerPayload"),
-    false,
-    "Diagnostics must not copy raw broker payloads or credentials.",
-  )
-  assert.deepEqual(
-    diagnostics.pendingOperations,
+  assertOrderDiagnostics(diagnostics)
+  assertSafetyDiagnostics({
+    diagnostics,
     pendingOperations,
-    "Diagnostics must retain the outstanding operation identity and status.",
-  )
-  assert.equal(
-    diagnostics.strategySafety[0].status,
-    "UNSAFE",
-    "Diagnostics must retain strategy safety evidence.",
-  )
-  assert.equal(
-    diagnostics.cleanupFailures[0].message,
-    "cleanup failed",
-    "Diagnostics must summarize cleanup failures.",
-  )
+  })
 })
