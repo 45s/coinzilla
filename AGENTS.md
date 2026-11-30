@@ -30,6 +30,20 @@ Every AI agent and automated contributor must follow the canonical documents bel
 | Repository documentation entry point | [docs/README.md](docs/README.md) |
 | Harvester execution priority | [apps/harvester/docs/TRADING_FIRST.md](apps/harvester/docs/TRADING_FIRST.md) |
 
+## Scenario definitions and scenario-runner infrastructure — mandatory for every AI agent
+
+**The scenario-runner is infrastructure only. Its sole responsibility is to discover/load and execute every individual scenario. It is not a home for scenarios.**
+
+- Never place a scenario, scenario definition, scenario case, scenario-specific fixture, expected result, business rule, financial oracle, or scenario assertion inside the scenario-runner implementation or its infrastructure directory.
+- Store each scenario with its owning domain's scenario/test suite, following that domain's canonical scenario playbook and directory structure. The owning domain owns the scenario content and meaning.
+- Keep the scenario-runner generic: it may provide discovery, loading, scheduling/selection, execution, isolation, reporting, and shared execution adapters needed to run scenarios. It must not become the owner or source of truth for any scenario.
+- The runner must be capable of executing every registered/discovered scenario; adding a scenario means adding it to the owning domain suite and making it discoverable by the runner—not moving or copying it into the runner.
+- Do not put domain scenarios in `src/infrastructure/scenario-runner/`, `src/bootstrap/`, or another infrastructure/composition folder. In particular, do not add scenario tests to bootstrap merely because the production runtime is composed there. Put the scenario in the domain scenario suite and exercise production components through that scenario.
+- Bootstrap tests remain appropriate only for testing bootstrap/composition behavior itself; they are not a substitute location for domain scenario cases.
+- Before changing runner code, establish that the change is genuinely generic execution infrastructure and verify it works across the scenario suite. Do not add one-off scenario-specific branches or hard-code individual scenario behavior into the runner.
+
+This boundary applies repository-wide to every AI agent, coding assistant, human contributor, and automation. The owning domain's scenario playbook may define where its scenarios live, but it may not move scenario content into runner infrastructure.
+
 ## Trading reliability testing is first-class work — mandatory for every AI agent
 
 **The goal of trading-system development is to prove that trading is correct, safe, and reliable—not merely to implement trading behavior. Testing, auditing, scenario-matrix construction, regression coverage, invariant verification, and failure/interleaving analysis are first-class trading-reliability work and may be necessary before, during, or independently of production implementation.**
