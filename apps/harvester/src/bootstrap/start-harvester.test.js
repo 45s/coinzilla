@@ -3588,7 +3588,10 @@ test("exposes a read-only broker history reader for the optional Ledger synchron
     assert.equal(reader.cancelOrder, undefined,
       "The Ledger history boundary must not expose order cancellation.")
     const orders = await reader.getCanonicalOrderHistory({ symbol: "DOGEUSDT" })
-    const fills = await reader.getFills({ symbol: "DOGEUSDT", orderId: "missing-order" })
+    const fills = await reader.getFills({
+      symbol: "DOGEUSDT",
+      orderId: "missing-order",
+    })
     assert.equal(orders.ok, true, "The reader must delegate canonical order history to the connected broker.")
     assert.equal(fills.ok, true, "The reader must delegate canonical fill history to the connected broker.")
   } finally {

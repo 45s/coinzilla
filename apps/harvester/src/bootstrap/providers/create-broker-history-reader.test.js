@@ -7,7 +7,10 @@ test("exposes only the canonical order and fill history read operations", async 
   const broker = {
     async getCanonicalOrderHistory(input) {
       calls.push(["orders", input])
-      return { ok: true, data: [] }
+      return {
+        ok: true,
+        data: [],
+      }
     },
     async getFills(input) {
       calls.push(["fills", input])
@@ -21,8 +24,13 @@ test("exposes only the canonical order and fill history read operations", async 
 
   assert.deepEqual(Object.keys(reader), ["getCanonicalOrderHistory", "getFills"],
     "The Ledger adapter must expose only the two read-only history operations.")
-  await reader.getCanonicalOrderHistory({ symbol: "DOGEUSDT" })
-  await reader.getFills({ symbol: "DOGEUSDT", orderId: "123" })
+  await reader.getCanonicalOrderHistory({
+    symbol: "DOGEUSDT",
+  })
+  await reader.getFills({
+    symbol: "DOGEUSDT",
+    orderId: "123",
+  })
   assert.deepEqual(calls, [
     ["orders", { symbol: "DOGEUSDT" }],
     ["fills", { symbol: "DOGEUSDT", orderId: "123" }],
