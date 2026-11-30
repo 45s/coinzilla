@@ -68,6 +68,41 @@ async function runShutdownPhaseSafely({ context, phaseRunner, logShutdownFailure
   }
 }
 
+function addStringOrderField({ summary, order, field, value = order?.[field] }) {
+  if (typeof value === "string") {
+    summary[field] = value
+  }
+}
+
+function addQuantityOrderField({ summary, order, field }) {
+  const amount = order?.[field]?.amount
+  if (amount !== undefined) {
+    summary[field] = amount
+  }
+}
+
+function summarizeUnresolvedOrder(order) {
+  const summary = {}
+  addStringOrderField({
+    summary,
+    order,
+    field: "symbol",
+    value: order?.market?.symbol ?? order?.symbol,
+  })
+  for (const field of ["side", "clientOrderId", "brokerOrderId", "status"]) {
+    addStringOrderField({ summary,
+      order,
+      field })
+  }
+  for (const field of ["executedQuantity", "originalQuantity"]) {
+    addQuantityOrderField({ summary,
+      order,
+      field })
+  }
+  return summary
+}
+
+
 const SHUTDOWN_ERROR_MESSAGE_LIMIT = 2048
 const SHUTDOWN_ERROR_STACK_LIMIT = 8192
 const SHUTDOWN_ERROR_CAUSE_DEPTH_LIMIT = 3
