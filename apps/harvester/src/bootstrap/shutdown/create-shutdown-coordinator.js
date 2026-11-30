@@ -37,7 +37,10 @@ async function runLifecycleStep({ context, step, operation } = {}) {
     log({ status: "COMPLETED" })
     return result
   } catch (error) {
-    log({ status: "FAILED", error })
+    log({
+      status: "FAILED",
+      error,
+    })
     throw error
   }
 }
@@ -333,7 +336,7 @@ function beginStrategyShutdown({
     log({ status: "COMPLETED" })
   } catch (error) {
     log({ status: "FAILED", error })
-    return reportShutdownSetupFailure({
+    reportShutdownSetupFailure({
       error,
       state,
       options,
