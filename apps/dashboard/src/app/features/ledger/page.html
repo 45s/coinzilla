@@ -27,7 +27,7 @@
     <span class="status-tag"
       [class.connected]="storageStatus()?.state === 'connected'"
       [class.failed]="storageStatus()?.state === 'unavailable' || storageStatus()?.state === 'not_configured'">
-      {{ formatStorageStatus(storageStatus()?.state ?? null) }}
+      {{ formatStorageStatus(storageStatus()?.state ?? null, state().storageStatusErrorMessage !== null) }}
     </span>
   </div>
   @if (storageStatus(); as storage) {
