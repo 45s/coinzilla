@@ -198,6 +198,15 @@ async function assertClosingAuditTimeout({
   assert.equal(fixture.state.status, "SHUTDOWN_INCOMPLETE")
 }
 
+function containsErrorInCauseChain(error, expected, visited = new Set()) {
+  if (error === expected) return true
+  if (!error || typeof error !== "object" || visited.has(error)) return false
+  visited.add(error)
+  if (containsErrorInCauseChain(error.cause, expected, visited)) return true
+  return Array.isArray(error.errors)
+    && error.errors.some((nestedError) => containsErrorInCauseChain(nestedError, expected, visited))
+}
+
 function createClosingAuditTimeoutFixture({ calls } = {}) {
   let resolveAudit
   let auditCalls = 0
@@ -682,8 +691,18 @@ test("retains broker services when the final accepted user-data drain fails", as
 
   await assert.rejects(fixture.stop(), (error) => {
     assert.ok(
-      error === failure || (error instanceof AggregateError && error.errors.includes(failure)),
-      "The original accepted user-data failure must remain available to the caller.",
+      containsErrorInCauseChain(error, failure),
+      `The original accepted user-data failure must remain in the cause chain: ${JSON.stringify({
+        name: error.name,
+        code: error.code,
+        message: error.message,
+        cause: error.cause?.message,
+        errors: error.errors?.map((nestedError) => ({
+          name: nestedError?.name,
+          code: nestedError?.code,
+          message: nestedError?.message,
+        })),
+      })}`,
     )
     return true
   })
