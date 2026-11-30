@@ -625,3 +625,25 @@ The user assigns the label to that PR.
 - The selected chip text uses that exact same configured color.
 - An unassigned chip remains neutral grey/muted.
 - Recoloring the label changes the selected chip's text and border color without changing its assignment.
+
+## Scenario 32 — Copy a PR link beside its number
+
+**Purpose:** Make sharing a PR quick without changing the existing navigation link or GitHub's read-only boundary.
+
+### Given
+
+An open or recently merged PR row displays its canonical GitHub URL and PR number.
+
+### When
+
+The user activates the compact copy icon immediately to the left of the number.
+
+### Then
+
+- The icon is separated from the number by only a small gap.
+- The exact canonical URL supplied by GitHub is written to the browser clipboard.
+- The existing PR number remains a separate link that opens GitHub in a new tab.
+- On successful clipboard write, the icon briefly changes to a checkmark and accessible feedback announces `Copied PR link`.
+- Clipboard rejection does not show success and displays the existing clipboard error message.
+- The same behavior is available in open and merged PR tables.
+- No GitHub write request, credential, or new dependency is introduced.
