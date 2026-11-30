@@ -723,3 +723,39 @@ test("MongoDB URI parser validates write-concern URI option values", () => {
     )
   }
 })
+
+test("MongoDB Atlas appName URI option is parsed and sent in client handshake metadata", async () => {
+  const parsed = parseMongoConnectionString(
+    "mongodb+srv://cluster0.example.com/ledger?retryWrites=true&w=majority&appName=Cluster0",
+  )
+  assert.equal(parsed.appName, "Cluster0")
+
+  const commands = []
+  await performMongoHandshake({
+    transport: {
+      async command({ body }) {
+        commands.push(body)
+        return {
+          ok: 1,
+          minWireVersion: 13,
+          maxWireVersion: 25,
+          isWritablePrimary: true,
+        }
+      },
+    },
+    appName: parsed.appName,
+  })
+
+  assert.deepEqual(commands[0].client.application, { name: "Cluster0" })
+})
+
+test("MongoDB appName rejects empty and overlong UTF-8 values", () => {
+  assert.throws(
+    () => parseMongoConnectionString("mongodb://localhost/app?appName="),
+    /appName.*non-empty|non-empty.*appName/i,
+  )
+  assert.throws(
+    () => parseMongoConnectionString(`mongodb://localhost/app?appName=${"é".repeat(65)}`),
+    /appName.*128|128.*appName/i,
+  )
+})
