@@ -220,7 +220,11 @@ function createSubmitterFixture({ store, accounting, stopWorkflow, broker }) {
         },
       })
     },
-    onSellReserved: async ({ order, ownership, durableIntent }) =>
+    onSellReserved: async ({
+      order,
+      ownership,
+      durableIntent,
+    }) =>
       accounting.reserveSellCycle({
         order,
         ownership,
@@ -437,7 +441,11 @@ test("latches durable terminal STOP when the offline broker acknowledgement is u
 })
 
 
-function createFilledOrder({ order, executedQuantity, completedAt }) {
+function createFilledOrder({
+  order,
+  executedQuantity,
+  completedAt,
+}) {
   return new CanonicalOrder({
     clientOrderId: order.clientOrderId,
     brokerOrderId: order.brokerOrderId,
@@ -461,11 +469,19 @@ function createFilledOrder({ order, executedQuantity, completedAt }) {
   })
 }
 
-async function dispatchAtPrice({ fixture, price }) {
+async function dispatchAtPrice({
+  fixture,
+  price,
+}) {
   return fixture.dispatch({
     symbol: "ZROUSDT",
     state: {
-      prices: new Map([["ZROUSDT", { symbol: "ZROUSDT", price }]]),
+      prices: new Map([
+        ["ZROUSDT", {
+          symbol: "ZROUSDT",
+          price,
+        }],
+      ]),
       paused: new Set(),
       durablePausedMarkets: new Set(),
       operatorPausedMarkets: new Set(),
@@ -481,7 +497,10 @@ async function dispatchAtPrice({ fixture, price }) {
   })
 }
 
-async function submitAndAssertRecoverySell({ fixture, ownership }) {
+async function submitAndAssertRecoverySell({
+  fixture,
+  ownership,
+}) {
   const transition = await dispatchAtPrice({
     fixture,
     price: "2.1",
@@ -508,7 +527,11 @@ async function submitAndAssertRecoverySell({ fixture, ownership }) {
   return order
 }
 
-async function reconcileRecoverySellFill({ fixture, order, cycleId }) {
+async function reconcileRecoverySellFill({
+  fixture,
+  order,
+  cycleId,
+}) {
   const fill = new Fill({
     tradeId: "offline-sell-trade-1",
     brokerOrderId: order.brokerOrderId,
@@ -575,7 +598,10 @@ async function reconcileRecoverySellFill({ fixture, order, cycleId }) {
   "The mixed-SELL accounting result must be durably recorded.")
 }
 
-async function submitNextCycleBuy({ fixture, previousCycleId }) {
+async function submitNextCycleBuy({
+  fixture,
+  previousCycleId,
+}) {
   const result = await dispatchAtPrice({
     fixture,
     price: "2.1",
