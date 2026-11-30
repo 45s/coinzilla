@@ -140,7 +140,7 @@ flowchart TD
 - Do not vendor the entire official driver or its `src/`, `test/`, build system, public types or package structure.
 - Do not add the official driver's runtime dependencies or copy dependency code without a separate dependency/license review.
 - Do not recreate MongoClient, Db, Collection, Cursor, connection-pool or SDAM public abstractions.
-- Do not add pooling, continuous SRV polling, topology monitoring, transparent failover, compression, retryable writes, change streams, GridFS, encryption or extra authentication mechanisms unless the Database API contract later demonstrates a concrete need and the issue scope is explicitly revised. Initial SRV/TXT discovery and bounded initial seed fallback are now implemented under issue #2053.
+- Do not add pooling, continuous SRV polling, topology monitoring, general transparent failover, compression, multi-document retryable writes, change streams, GridFS, encryption or extra authentication mechanisms unless the Database API contract later demonstrates a concrete need and the issue scope is explicitly revised. Issue #2058 explicitly expands the original scope to include Atlas write concern and bounded single-document retryable writes. Initial SRV/TXT discovery and bounded initial seed fallback are implemented under issue #2053.
 - Do not copy upstream tests wholesale; translate the relevant behavior into our deterministic Node test style and provider-conformance contract.
 - Do not claim full MongoDB driver compatibility. The support matrix in [mongodb.md](./mongodb.md) remains authoritative.
 
@@ -160,11 +160,12 @@ Before distributing adapted source:
 
 ### Adapted-source attribution ledger
 
-Initial SRV/TXT discovery was added in issue #2053. The implementation adapts the upstream algorithm but does not copy upstream source text or import upstream modules. Keep the provenance row below if the implementation is materially revised.
+Initial SRV/TXT discovery was added in issue #2053. The Atlas write-concern and retryable-write extension is tracked by issue #2058. These changes adapt upstream algorithms but do not copy upstream source text or import upstream modules. Keep the provenance rows accurate as implementation changes.
 
 | Local file | Upstream repository and pinned commit | Upstream file | License | Modification summary |
 |---|---|---|---|---|
 | `src/infrastructure/mongodb/srv-discovery.js` | `mongodb/node-mongodb-native` at `2ed780df2a57884c3fa597da9ebbb6256ae0a5ea` | `src/connection_string.ts` (`resolveSRVRecord`, DNS retry) and `src/utils.ts` (`normalizeDnsName`, `checkParentDomainMatch`, `verifySrvHost`) | Apache-2.0 | Algorithm-level adaptation of initial SRV/TXT discovery and host validation using Node built-ins; restricted to `authSource`/`replicaSet` and `loadBalanced=false`, no SRV polling or SDAM, and no upstream module/dependency copied. Normative behavior follows the MongoDB Initial DNS Seedlist Discovery specification. |
+| `src/infrastructure/mongodb/handshake.js`, `commands.js`, `provider.js` | `mongodb/node-mongodb-native` at `2ed780df2a57884c3fa597da9ebbb6256ae0a5ea` | `src/connection_string.ts`, `src/write_concern.ts`, `src/operations/execute_operation.ts`, `src/operations/insert.ts`, `src/operations/update.ts`, `src/operations/delete.ts`, `src/sessions.ts` | Apache-2.0 | Algorithm-level adaptation of Atlas write-concern URI parsing and wire-field mapping, plus retryable-write eligibility, stable `lsid`/`txnNumber`, one bounded retry and retry-time primary reselection using existing seed/handshake infrastructure. No upstream source text, modules, session pool or runtime dependencies copied. Normative behavior follows the Connection String, Read/Write Concern and Retryable Writes specifications. |
 
 ## Reference links
 
