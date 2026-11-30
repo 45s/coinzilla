@@ -227,42 +227,8 @@ password }
 }
 
 /** Parse the supported mongodb:// and mongodb+srv:// URI forms. */
-export function parseMongoConnectionString(connectionString) {
-  assertMongoConnectionString({ connectionString })
-  const srv = connectionString.toLowerCase().startsWith("mongodb+srv://")
-  const authority = extractSingleSeedAuthority({ connectionString })
-  const url = parseMongoUrl({ connectionString })
-  validateMongoUriOptions({
-    url,
-    srv,
-  })
-  const databaseName = parseDatabaseName({ url })
-  const credentials = parseCredentials({
-    url,
-    authority,
-  })
-  const host = url.hostname.startsWith("[") ? url.hostname.slice(1, -1) : url.hostname
-  if (host === "") {
-    throw new TypeError("MongoDB URI requires a host")
-  }
-  if (srv && url.port !== "") {
-    throw new TypeError("MongoDB SRV URI must not specify a port")
-  }
-  if (srv && isIP(host) !== 0) {
-    throw new TypeError("MongoDB SRV URI requires a DNS hostname, not an IP address")
-  }
-  const tlsValue = getMongoUriOption({
-      url,
-      name: "tls",
-    }) ?? getMongoUriOption({
-      url,
-      name: "ssl",
-    })
+function parseMongoUriAuthenticationOptions({ url, databaseName }) {
   return {
-    host,
-    port: url.port === "" ? 27017 : Number(url.port),
-    ...credentials,
-    databaseName,
     authSource: getMongoUriOption({
       url,
       name: "authSource",
@@ -275,10 +241,6 @@ export function parseMongoConnectionString(connectionString) {
       url,
       name: "authMechanism",
     }) ?? undefined,
-    tls: tlsValue === null ? srv : parseBooleanOption({
-      value: tlsValue,
-      name: "tls",
-    }),
     replicaSet: getMongoUriOption({
       url,
       name: "replicaSet",
@@ -289,24 +251,40 @@ export function parseMongoConnectionString(connectionString) {
     }),
     directConnection: parseBooleanOption({
       value: getMongoUriOption({
-      url,
+        url,
+        name: "directConnection",
+      }),
       name: "directConnection",
     }),
-      name: "directConnection",
+  }
+}
+
+function parseMongoUriTransportOptions({ url, srv, host }) {
+  const tlsValue = getMongoUriOption({
+    url,
+    name: "tls",
+  }) ?? getMongoUriOption({
+    url,
+    name: "ssl",
+  })
+  return {
+    tls: tlsValue === null ? srv : parseBooleanOption({
+      value: tlsValue,
+      name: "tls",
     }),
     connectTimeoutMS: parsePositiveInteger({
       value: getMongoUriOption({
-      url,
-      name: "connectTimeoutMS",
-    }),
+        url,
+        name: "connectTimeoutMS",
+      }),
       name: "connectTimeoutMS",
       fallback: 10_000,
     }),
     socketTimeoutMS: parsePositiveInteger({
       value: getMongoUriOption({
-      url,
-      name: "socketTimeoutMS",
-    }),
+        url,
+        name: "socketTimeoutMS",
+      }),
       name: "socketTimeoutMS",
       fallback: 30_000,
     }),
@@ -316,6 +294,58 @@ export function parseMongoConnectionString(connectionString) {
       url,
       name: "srvServiceName",
     }) ?? "mongodb",
+  }
+}
+
+/** Parse the supported mongodb:// and mongodb+srv:// URI forms. */
+export function parseMongoConnectionString(connectionString) {
+  assertMongoConnectionString({
+    connectionString,
+  })
+  const srv = connectionString.toLowerCase().startsWith("mongodb+srv://")
+  const authority = extractSingleSeedAuthority({
+    connectionString,
+  })
+  const url = parseMongoUrl({
+    connectionString,
+  })
+  validateMongoUriOptions({
+    url,
+    srv,
+  })
+  const databaseName = parseDatabaseName({
+    url,
+  })
+  const credentials = parseCredentials({
+    url,
+    authority,
+  })
+  const host = url.hostname.startsWith("[")
+    ? url.hostname.slice(1, -1)
+    : url.hostname
+  if (host === "") {
+    throw new TypeError("MongoDB URI requires a host")
+  }
+  if (srv && url.port !== "") {
+    throw new TypeError("MongoDB SRV URI must not specify a port")
+  }
+  if (srv && isIP(host) !== 0) {
+    throw new TypeError("MongoDB SRV URI requires a DNS hostname, not an IP address")
+  }
+  return {
+    host,
+    port: url.port === "" ? 27017 : Number(url.port),
+    ...credentials,
+    databaseName,
+    ...parseMongoUriAuthenticationOptions({
+      url,
+      databaseName,
+    }),
+    ...parseMongoUriTransportOptions({
+      url,
+      srv,
+      host,
+    }),
   }
 }
 
