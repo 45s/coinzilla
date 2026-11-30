@@ -1,7 +1,9 @@
-import { createScenarioDefinition } from "../../shared/factories.js"
+import { defineScenario } from "../../shared/define-scenario.js"
+import { CONSERVATIVE_SCENARIO_DEFAULTS } from "../registry/defaults.js"
 
 export const scenarios = [
-  createScenarioDefinition({
+  defineScenario({
+    ...CONSERVATIVE_SCENARIO_DEFAULTS,
     id: "CON-FILTER-001",
     title: "Recovery SELL planning enforces exact exchange precision with validated filters",
     category: "precision-exchange-filters",
@@ -91,7 +93,8 @@ export const scenarios = [
     coverageStatus: "TEST-MAPPED",
     coverageReason: "Recovery SELL precision and startup-filter reuse tests are linked; all exchange filter combinations remain a broader matrix.",
   }),
-  createScenarioDefinition({
+  defineScenario({
+    ...CONSERVATIVE_SCENARIO_DEFAULTS,
     id: "CON-FILTER-002",
     inputSchema: {
       type: "object",

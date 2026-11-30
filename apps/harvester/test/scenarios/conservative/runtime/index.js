@@ -1,7 +1,9 @@
-import { createScenarioDefinition } from "../../shared/factories.js"
+import { defineScenario } from "../../shared/define-scenario.js"
+import { CONSERVATIVE_SCENARIO_DEFAULTS } from "../registry/defaults.js"
 
 export const scenarios = [
-  createScenarioDefinition({
+  defineScenario({
+    ...CONSERVATIVE_SCENARIO_DEFAULTS,
     id: "CON-RUNTIME-001",
     title: "Coordinator startup, account readiness, reconnect, and shutdown preserve Conservative ownership",
     category: "runtime-coordinator-integration",

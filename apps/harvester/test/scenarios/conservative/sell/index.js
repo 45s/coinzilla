@@ -1,11 +1,13 @@
-import { createScenarioDefinition } from "../../shared/factories.js"
+import { defineScenario } from "../../shared/define-scenario.js"
+import { CONSERVATIVE_SCENARIO_DEFAULTS } from "../registry/defaults.js"
 import {
   ADA_RECOVERY_SCENARIO_INPUT_SCHEMA,
   ADA_RECOVERY_SCENARIO_DEFAULT_INPUT,
 } from "../../../../src/application/scenarios/conservative/index.js"
 
 export const scenarios = [
-  createScenarioDefinition({
+  defineScenario({
+    ...CONSERVATIVE_SCENARIO_DEFAULTS,
     id: "CON-SELL-001",
     inputSchema: {
       type: "object",

@@ -1,0 +1,15 @@
+export const CONSERVATIVE_SCENARIO_DEFAULTS = Object.freeze({
+  tags: Object.freeze([]),
+  preconditions: Object.freeze([]),
+  initialState: Object.freeze({}),
+  inputEvents: Object.freeze([]),
+  expectedState: Object.freeze({}),
+  expectedOrders: Object.freeze([]),
+  expectedAccounting: Object.freeze({}),
+  expectedSideEffects: Object.freeze({}),
+  invariants: Object.freeze([]),
+  relatedRequirements: Object.freeze([]),
+  relatedCriticalBehaviors: Object.freeze([]),
+  relatedSourceFiles: Object.freeze([]),
+  relatedExistingTests: Object.freeze([]),
+})

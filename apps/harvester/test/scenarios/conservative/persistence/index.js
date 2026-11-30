@@ -1,7 +1,9 @@
-import { createScenarioDefinition } from "../../shared/factories.js"
+import { defineScenario } from "../../shared/define-scenario.js"
+import { CONSERVATIVE_SCENARIO_DEFAULTS } from "../registry/defaults.js"
 
 export const scenarios = [
-  createScenarioDefinition({
+  defineScenario({
+    ...CONSERVATIVE_SCENARIO_DEFAULTS,
     id: "CON-PERSIST-001",
     title: "Offline operational-state persistence preserves durable intent and crash-boundary integrity",
     category: "persistence-restart-recovery",
@@ -49,7 +51,8 @@ export const scenarios = [
     coverageStatus: "TEST-MAPPED",
     coverageReason: "Offline operational-state and crash-boundary tests are linked; they do not verify runtime state restoration.",
   }),
-  createScenarioDefinition({
+  defineScenario({
+    ...CONSERVATIVE_SCENARIO_DEFAULTS,
     id: "CON-PERSIST-002",
     title: "Runtime restart and state restoration remain explicitly unsupported",
     category: "persistence-restart-recovery",
@@ -112,7 +115,8 @@ export const scenarios = [
     coverageStatus: "TEST-MAPPED",
     coverageReason: "Mapped offline crash/restart tests prove the candidate remains reconciliation-required and runtime restoration remains disabled; startup tests separately prove that a fresh process derives readiness from its own PREFLIGHT while prior-session orders/fills remain external.",
   }),
-  createScenarioDefinition({
+  defineScenario({
+    ...CONSERVATIVE_SCENARIO_DEFAULTS,
     id: "CON-PERSIST-003",
     title: "Startup history isolates prior-session state while allowing fresh current-session trading",
     category: "persistence-restart-recovery",

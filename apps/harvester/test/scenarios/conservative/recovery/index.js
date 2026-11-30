@@ -1,7 +1,9 @@
-import { createScenarioDefinition } from "../../shared/factories.js"
+import { defineScenario } from "../../shared/define-scenario.js"
+import { CONSERVATIVE_SCENARIO_DEFAULTS } from "../registry/defaults.js"
 
 export const scenarios = [
-  createScenarioDefinition({
+  defineScenario({
+    ...CONSERVATIVE_SCENARIO_DEFAULTS,
     id: "CON-RECOVERY-001",
     title: "A pre-existing BUY fill reconciles the open recovery SELL without reopening BUY admission",
     category: "recovery-lifecycle",
@@ -119,7 +121,8 @@ export const scenarios = [
     coverageReason: "Pre-existing BUY, cancellation-race, recovery accounting, strategy admission, final submission-gate, and replay tests are mapped; exact-head verification is pending.",
   }),
 
-  createScenarioDefinition({
+  defineScenario({
+    ...CONSERVATIVE_SCENARIO_DEFAULTS,
     id: "CON-RECOVERY-002",
     inputSchema: {
       type: "object",
@@ -215,7 +218,8 @@ export const scenarios = [
     coverageStatus: "TEST-MAPPED",
     coverageReason: "Dedicated exact-decimal domain scenarios map the production recovery-completion policy; assertion review and exact-head execution are pending.",
   }),
-  createScenarioDefinition({
+  defineScenario({
+    ...CONSERVATIVE_SCENARIO_DEFAULTS,
     id: "CON-RECOVERY-003",
     inputSchema: {
       type: "object",
@@ -302,7 +306,8 @@ export const scenarios = [
     coverageStatus: "TEST-MAPPED",
     coverageReason: "Dedicated domain cases map both reason-specific evidence contracts; assertion review and exact-head execution are pending.",
   }),
-  createScenarioDefinition({
+  defineScenario({
+    ...CONSERVATIVE_SCENARIO_DEFAULTS,
     id: "CON-RECOVERY-004",
     inputSchema: {
       type: "object",
