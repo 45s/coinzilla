@@ -6,10 +6,12 @@ import {
 import { trackPendingPhaseOperation } from "./track-pending-operation.js"
 
 function getSafeFailureReason(error) {
-  return error?.recoveryFailure?.stage ??
-    (typeof error?.code === "string" ? error.code : null) ??
-    error?.name ??
-    "UNKNOWN"
+  const failure = error instanceof AggregateError && error.errors.length === 1
+    ? error.errors[0]
+    : error
+  return failure?.recoveryFailure?.stage ??
+    (typeof failure?.code === "string" ? failure.code : null) ??
+    "SHUTDOWN_PHASE_FAILED"
 }
 function isPhaseFailureResult(result) {
   return result?.ok === false || (Array.isArray(result) && result.length > 0)
