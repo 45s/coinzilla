@@ -91,7 +91,7 @@ test("CON-SELL-001: DSR preserves the historical ADA below-minProfit failure and
       input: { caseId: "ada-historical-min-profit-dust" },
     })
     const result = await host.runner.waitForRun(accepted.runId)
-    const output = result.output.output
+    const { output } = result.output
 
     assert.equal(result.status, "Completed", JSON.stringify(result))
     assert.equal(result.output.passed, true, JSON.stringify(result.output.assertions))
