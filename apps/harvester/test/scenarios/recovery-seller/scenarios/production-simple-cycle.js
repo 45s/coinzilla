@@ -100,6 +100,7 @@ export const recoverySellerSimpleCycleScenario = defineScenario({
     evidence: null,
   }],
   implementation: [
+    "apps/harvester/test/scenarios/recovery-seller/executors/production-simple-cycle.js",
     "apps/harvester/src/bootstrap/create-recovery-seller-runtime-dispatch.js",
     "apps/harvester/src/use-cases/create-recovery-seller-runtime-evaluator.js",
     "apps/harvester/src/use-cases/create-recovery-seller-transition-evaluator.js",

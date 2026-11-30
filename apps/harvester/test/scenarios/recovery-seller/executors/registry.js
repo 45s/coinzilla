@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from "node:util"
 import { calculateRecoverySellerProfitability } from "../../../../src/domain/strategies/recovery-seller/calculate-profitability.js"
 import { createScenarioExecutorRegistry } from "../../shared/execution-contract.js"
 import { executeRecoverySellerRuntimeScenario } from "../runtime-scenario.js"
+import { executeProductionSimpleCycleScenario } from "./production-simple-cycle.js"
 
 function createAssertion({ name, actual, expected }) {
   return Object.freeze({
@@ -68,6 +69,10 @@ export const RECOVERY_SELLER_SCENARIO_EXECUTORS = createScenarioExecutorRegistry
     {
       executorId: "recovery-seller.profitability",
       execute: executeProfitabilityScenario,
+    },
+    {
+      executorId: "recovery-seller.production-simple-cycle",
+      execute: executeProductionSimpleCycleScenario,
     },
     {
       executorId: "recovery-seller.production-runtime",
