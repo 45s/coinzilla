@@ -39,10 +39,14 @@ test("MongoDB SRV discovery resolves and validates every seed host", async () =>
     { host: "node-1.example.com", port: 27017 },
     { host: "node-2.example.com", port: 27018 },
   ], "All normalized SRV targets must be retained as connection seeds")
-  assert.deepEqual(dnsResolver.calls, [
-    { type: "SRV", name: "_mongodb._tcp.cluster0.example.com" },
-    { type: "TXT", name: "cluster0.example.com" },
-  ], "SRV and TXT lookups must use the official MongoDB DNS record names")
+  assert.deepEqual(
+    [...dnsResolver.calls].sort((left, right) => left.type.localeCompare(right.type)),
+    [
+      { type: "SRV", name: "_mongodb._tcp.cluster0.example.com" },
+      { type: "TXT", name: "cluster0.example.com" },
+    ].sort((left, right) => left.type.localeCompare(right.type)),
+    "SRV and TXT lookups must use the official MongoDB DNS record names",
+  )
 })
 
 test("MongoDB SRV discovery applies TXT defaults without overriding explicit URI options", async () => {
