@@ -3300,222 +3300,222 @@
     {
       "path": "src/bootstrap/shutdown/create-shutdown-coordinator.js",
       "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 96.73,
+        "branches": 92.16,
+        "functions": 100
       },
       "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 95,
+        "branches": 90,
+        "functions": 95
       }
     },
     {
       "path": "src/bootstrap/shutdown/diagnostics/shutdown-diagnostics.js",
       "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 95.71,
+        "branches": 84.62,
+        "functions": 81.82
       },
       "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 95,
+        "branches": 80,
+        "functions": 80
       }
     },
     {
       "path": "src/bootstrap/shutdown/diagnostics/shutdown-error-summary.js",
       "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 100,
+        "branches": 76,
+        "functions": 100
       },
       "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 95,
+        "branches": 75,
+        "functions": 95
       }
     },
     {
       "path": "src/bootstrap/shutdown/diagnostics/shutdown-errors.js",
       "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
       },
       "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
       }
     },
     {
       "path": "src/bootstrap/shutdown/diagnostics/shutdown-phase-logger.js",
       "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 100,
+        "branches": 92.59,
+        "functions": 100
       },
       "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 95,
+        "branches": 90,
+        "functions": 95
       }
     },
     {
       "path": "src/bootstrap/shutdown/lifecycle/begin-shutdown.js",
       "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 98.64,
+        "branches": 74,
+        "functions": 100
       },
       "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 95,
+        "branches": 70,
+        "functions": 95
       }
     },
     {
       "path": "src/bootstrap/shutdown/lifecycle/drain-market-work.js",
       "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 92.31,
+        "branches": 82.35,
+        "functions": 100
       },
       "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 90,
+        "branches": 80,
+        "functions": 95
       }
     },
     {
       "path": "src/bootstrap/shutdown/lifecycle/drain-user-data.js",
       "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 86.96,
+        "branches": 53.85,
+        "functions": 100
       },
       "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 85,
+        "branches": 50,
+        "functions": 95
       }
     },
     {
       "path": "src/bootstrap/shutdown/lifecycle/finalize-shutdown.js",
       "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 80.43,
+        "branches": 64.71,
+        "functions": 100
       },
       "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 80,
+        "branches": 60,
+        "functions": 95
       }
     },
     {
       "path": "src/bootstrap/shutdown/lifecycle/flush-journal.js",
       "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 70.83,
+        "branches": 82.35,
+        "functions": 100
       },
       "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 70,
+        "branches": 80,
+        "functions": 95
       }
     },
     {
       "path": "src/bootstrap/shutdown/lifecycle/prove-strategy-safety.js",
       "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 84,
+        "branches": 88.89,
+        "functions": 100
       },
       "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 80,
+        "branches": 85,
+        "functions": 95
       }
     },
     {
       "path": "src/bootstrap/shutdown/lifecycle/publish-closing-audit.js",
       "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 97.1,
+        "branches": 95.65,
+        "functions": 100
       },
       "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
       }
     },
     {
       "path": "src/bootstrap/shutdown/lifecycle/quiesce-market-intake.js",
       "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 96.55,
+        "branches": 88.24,
+        "functions": 100
       },
       "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 95,
+        "branches": 85,
+        "functions": 95
       }
     },
     {
       "path": "src/bootstrap/shutdown/phases/create-phase-runner.js",
       "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
       },
       "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
       }
     },
     {
       "path": "src/bootstrap/shutdown/phases/execute-phase.js",
       "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 98.45,
+        "branches": 88.46,
+        "functions": 100
       },
       "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 95,
+        "branches": 85,
+        "functions": 95
       }
     },
     {
       "path": "src/bootstrap/shutdown/phases/phase-timeout.js",
       "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 97.14,
+        "branches": 93.33,
+        "functions": 100
       },
       "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 95,
+        "branches": 90,
+        "functions": 95
       }
     },
     {
       "path": "src/bootstrap/shutdown/phases/track-pending-operation.js",
       "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
       },
       "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
       }
     }
   ],
