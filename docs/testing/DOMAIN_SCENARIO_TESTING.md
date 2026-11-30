@@ -41,6 +41,20 @@ A scenario is not:
 
 Keep a focused unit test close to the calculation, validator, predicate, or state transition. Add a scenario when correctness depends on how multiple real domain components cooperate.
 
+## Mandatory Dashboard Scenario Runner (DSR) execution contract
+
+Every business behavior scenario must be launchable from DSR. A separate unit test, integration test, replay, or script may supplement the scenario but cannot replace its DSR registration and executable run path.
+
+- Register the scenario with an explicit input schema, execution readiness, expected outcomes and stable scenario identity.
+- The isolated worker composes the same production domain/application functions and use cases used by the working application. Replace only external boundaries with deterministic run-local simulation ports.
+- Do not duplicate production calculations, strategy decisions, accounting, lifecycle transitions or safety rules inside a worker.
+- Derive expected values independently from the business contract and historical evidence.
+- Return a trace naming actual production functions/use cases and their inputs/outputs; expose assertions and trace through the Harvester API.
+- Keep Dashboard strategy-agnostic. Keep scenario definitions, fixtures, expected values and assertions with the owning domain, never in runner infrastructure.
+- Scenarios without a faithful production-flow DSR executor remain non-executable with the gap tracked.
+
+This repository-wide contract is also required by [root AGENTS.md](../../AGENTS.md#dashboard-scenario-runner-dsr-execution-contract).
+
 ## Test layers and ownership boundaries
 
 | Test layer | Primary question | Typical scope |

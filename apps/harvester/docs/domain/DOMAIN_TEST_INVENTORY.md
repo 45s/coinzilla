@@ -455,3 +455,11 @@ These cases are independent of the production bootstrap regressions in `src/boot
 ### LINEA RS BUY-to-SELL production dispatch regression
 
 `apps/harvester/src/bootstrap/start-harvester.test.js` adds deterministic production-bootstrap/runtime-dispatch coverage for a durably attributed LINEA BUY fill: an eligible fresh price must produce an owned SELL action plus durable intent/ack facts; an ineligible price must produce no SELL intent. This proves the evaluator/dispatch decision and submission boundary only. It does not prove that a post-fill market-price event was present in the Nov 28 session, and it does not enable process-restart trading restoration.
+
+## CON-SELL-001 ADA recovery completion production scenario — 2026-11-30
+
+- **Location:** `test/scenarios/conservative/sell/ada-recovery.scenario.test.js`; scenario-specific production-flow fixture is colocated in `test/scenarios/conservative/sell/ada-recovery-scenario.js`.
+- The tests invoke the production Conservative evaluator, Portfolio accounting workflow, recovery-cycle completion workflow, and completion-fact recorder with run-local simulated persistence. They do not use an exchange or production credentials.
+- **Profitable case:** a 99.8 ADA recovery SELL at 0.1532 USDT meets the 0.05 USDT net-profit floor; the remaining 0.1 ADA is validated MIN_NOTIONAL dust and is retained as free quantity.
+- **Historical below-floor case:** the 0.1531 USDT SELL realizes 0.04910062 USDT, below the 0.05 floor; completion remains rejected, the residual stays active, and no completion fact is written.
+- This is direct production-domain/application regression evidence. It does not claim Dashboard Scenario Runner execution, live exchange acceptance, or broader Conservative scenario-family verification.
