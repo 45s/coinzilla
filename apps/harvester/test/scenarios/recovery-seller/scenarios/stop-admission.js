@@ -3,6 +3,11 @@ import { createRecoverySellerCycleState } from "../../../../src/domain/strategie
 import { defineRecoverySellerScenario } from "../registry/define-scenario.js"
 
 const testFile = "apps/harvester/test/scenarios/recovery-seller/stop-admission.scenario.test.js"
+const testTitle = "RS-009-001: sticky STOP blocks BUY spending while preserving reconciliation and eligible first SELL"
+const scenarioTest = {
+  file: testFile,
+  title: testTitle,
+}
 const cycleState = createRecoverySellerCycleState({
   cycleId: "rs-cycle-stop-1",
   positionId: "rs-position-stop-1",
@@ -19,12 +24,75 @@ const marketMetadata = {
       id: "binance:DOGEUSDT",
     },
     constraints: [
-      { type: "PRICE_INCREMENT", status: "SUPPORTED", value: { amount: "0.01" } },
-      { type: "QUANTITY_INCREMENT", status: "SUPPORTED", value: { amount: "0.01" } },
-      { type: "MIN_QUANTITY", status: "SUPPORTED", value: { amount: "0.01" } },
-      { type: "MIN_NOTIONAL", status: "SUPPORTED", value: { amount: "5" } },
+      {
+        type: "PRICE_INCREMENT",
+        status: "SUPPORTED",
+        value: {
+          amount: "0.01",
+        },
+      },
+      {
+        type: "QUANTITY_INCREMENT",
+        status: "SUPPORTED",
+        value: {
+          amount: "0.01",
+        },
+      },
+      {
+        type: "MIN_QUANTITY",
+        status: "SUPPORTED",
+        value: {
+          amount: "0.01",
+        },
+      },
+      {
+        type: "MIN_NOTIONAL",
+        status: "SUPPORTED",
+        value: {
+          amount: "5",
+        },
+      },
     ],
   },
+}
+
+function createBuyInput({ activeOrders = [], reconciliationComplete = true } = {}) {
+  return {
+    marketPrice: {
+      symbol: "DOGEUSDT",
+      price: "10.02",
+    },
+    pairConfig: {
+      orderQuantity: "1",
+      priceStepPercent: "0.05",
+      investment: "100",
+    },
+    marketMetadata,
+    activeOrders,
+    cycleState,
+    strategyStopped: false,
+    marketPaused: false,
+    reconciliationComplete,
+    cumulativeNetSellProceeds: "0",
+    pendingBuyCommitment: "0",
+  }
+}
+
+function createOwnedUnknownBuyOrder() {
+  return {
+    market: {
+      symbol: "DOGEUSDT",
+    },
+    side: "BUY",
+    status: "UNKNOWN",
+    clientOrderId: "rs-stop-unknown-buy",
+    ownership: {
+      strategyId: StrategyId.RECOVERY_SELLER,
+      purpose: "RECOVERY_BUY",
+      positionId: "rs-position-stop-1",
+      cycleId: "rs-cycle-stop-1",
+    },
+  }
 }
 
 export const recoverySellerStopAdmissionScenario = defineRecoverySellerScenario({
@@ -60,43 +128,17 @@ export const recoverySellerStopAdmissionScenario = defineRecoverySellerScenario(
     stopDecision: {
       explanation: "An earlier terminal SELL outcome requires operator review and reconciliation.",
     },
-    buyInput: {
-      marketPrice: { symbol: "DOGEUSDT", price: "10.02" },
-      pairConfig: { orderQuantity: "1", priceStepPercent: "0.05", investment: "100" },
-      marketMetadata,
-      activeOrders: [],
-      cycleState,
-      strategyStopped: false,
-      marketPaused: false,
-      reconciliationComplete: true,
-      cumulativeNetSellProceeds: "0",
-      pendingBuyCommitment: "0",
-    },
-    reconciliationInput: {
-      marketPrice: { symbol: "DOGEUSDT", price: "10.02" },
-      pairConfig: { orderQuantity: "1", priceStepPercent: "0.05", investment: "100" },
-      marketMetadata,
-      activeOrders: [{
-        market: { symbol: "DOGEUSDT" },
-        side: "BUY",
-        status: "UNKNOWN",
-        clientOrderId: "rs-stop-unknown-buy",
-        ownership: {
-          strategyId: StrategyId.RECOVERY_SELLER,
-          purpose: "RECOVERY_BUY",
-          positionId: "rs-position-stop-1",
-          cycleId: "rs-cycle-stop-1",
-        },
-      }],
-      cycleState,
-      strategyStopped: false,
-      marketPaused: false,
+    buyInput: createBuyInput(),
+    reconciliationInput: createBuyInput({
+      activeOrders: [createOwnedUnknownBuyOrder()],
       reconciliationComplete: false,
-      cumulativeNetSellProceeds: "0",
-      pendingBuyCommitment: "0",
-    },
+    }),
     sellInput: {
-      pairConfig: { minProfit: 0.01, makerPercent: 0, takerPercent: 0.075 },
+      pairConfig: {
+        minProfit: 0.01,
+        makerPercent: 0,
+        takerPercent: 0.075,
+      },
       marketMetadata,
       cycleState,
       planInput: {
@@ -112,17 +154,35 @@ export const recoverySellerStopAdmissionScenario = defineRecoverySellerScenario(
     },
   },
   when: [
-    { type: "latch-stop", inputKey: "stopDecision", saveAs: "stopState" },
-    { type: "evaluate-new-buy", inputKey: "buyInput", saveAs: "buyResult" },
-    { type: "reconcile-existing-order", inputKey: "reconciliationInput", saveAs: "reconciliationResult" },
-    { type: "evaluate-first-sell", inputKey: "sellInput", saveAs: "sellResult" },
+    {
+      type: "latch-stop",
+      inputKey: "stopDecision",
+      saveAs: "stopState",
+    },
+    {
+      type: "evaluate-new-buy",
+      inputKey: "buyInput",
+      saveAs: "buyResult",
+    },
+    {
+      type: "reconcile-existing-order",
+      inputKey: "reconciliationInput",
+      saveAs: "reconciliationResult",
+    },
+    {
+      type: "evaluate-first-sell",
+      inputKey: "sellInput",
+      saveAs: "sellResult",
+    },
   ],
   then: {
     stopStatus: "STOPPED",
     buyOutcome: "BLOCK",
     buyAction: null,
     reconciliationOutcome: "RECONCILE",
-    reconciliationOrderIdentity: { clientOrderId: "rs-stop-unknown-buy" },
+    reconciliationOrderIdentity: {
+      clientOrderId: "rs-stop-unknown-buy",
+    },
     reconciliationAction: null,
     sellOutcome: "SUBMIT",
     sellIntent: {
@@ -153,21 +213,21 @@ export const recoverySellerStopAdmissionScenario = defineRecoverySellerScenario(
       id: "RS-009-001-A",
       description: "a new BUY is blocked while sticky STOP is active",
       status: "TEST-MAPPED",
-      test: { file: testFile, title: "RS-009-001: sticky STOP blocks BUY spending while preserving reconciliation and eligible first SELL" },
+      test: scenarioTest,
       evidence: null,
     },
     {
       id: "RS-009-001-B",
       description: "an owned UNKNOWN BUY remains eligible for identity-preserving reconciliation",
       status: "TEST-MAPPED",
-      test: { file: testFile, title: "RS-009-001: sticky STOP blocks BUY spending while preserving reconciliation and eligible first SELL" },
+      test: scenarioTest,
       evidence: null,
     },
     {
       id: "RS-009-001-C",
       description: "an otherwise-eligible first SELL is allowed without clearing STOP",
       status: "TEST-MAPPED",
-      test: { file: testFile, title: "RS-009-001: sticky STOP blocks BUY spending while preserving reconciliation and eligible first SELL" },
+      test: scenarioTest,
       evidence: null,
     },
   ],
@@ -176,10 +236,7 @@ export const recoverySellerStopAdmissionScenario = defineRecoverySellerScenario(
     "apps/harvester/src/domain/strategies/recovery-seller/evaluate-sell-decision.js",
     "apps/harvester/src/domain/strategies/recovery-seller/stop-decision.js",
   ],
-  test: {
-    file: testFile,
-    title: "RS-009-001: sticky STOP blocks BUY spending while preserving reconciliation and eligible first SELL",
-  },
+  test: scenarioTest,
   status: "TEST-MAPPED",
   evidence: null,
 })
