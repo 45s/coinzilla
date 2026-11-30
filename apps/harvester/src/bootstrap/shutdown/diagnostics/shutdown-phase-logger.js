@@ -13,7 +13,7 @@ function logPhaseTransition({ logger, status, record }) {
     })
     return
   }
-  if (status === "PENDING") {
+  if (status === "PENDING" || status === "PENDING_OPERATION_SETTLED") {
     logger?.warn?.(record)
     return
   }
