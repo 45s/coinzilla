@@ -296,25 +296,16 @@ function assertSynchronizationDependencies({
  * The in-process guard is scoped by environment/provider instance/provider type/
  * account. Persisted execution identity provides idempotency across retries.
  */
-export function createLedgerSynchronization({
+function createSynchronizationStarter({
+  activeRuns,
   executionRepository,
   orderRepository,
   cursorRepository,
-  synchronizeAccountHistoryUseCase = synchronizeAccountHistory,
-  now = Date.now,
-  idFactory = randomUUID,
+  synchronizeAccountHistoryUseCase,
+  now,
+  idFactory,
 } = {}) {
-  assertSynchronizationDependencies({
-    executionRepository,
-    orderRepository,
-    cursorRepository,
-    synchronizeAccountHistoryUseCase,
-    now,
-    idFactory,
-  })
-  const activeRuns = new Map()
-
-  function start(input = {}) {
+  return function start(input = {}) {
     validateSynchronizationInput({ input })
     const scope = resolveScope(input)
     const key = createScopeKey({ scope })
@@ -350,8 +341,10 @@ export function createLedgerSynchronization({
       runId,
     })
   }
+}
 
-  async function synchronize(input = {}) {
+function createSynchronizationWaiter({ start, activeRuns, executionRepository } = {}) {
+  return async function synchronize(input = {}) {
     const started = start(input)
     if (started.status === "already_running") {
       return started
@@ -360,12 +353,55 @@ export function createLedgerSynchronization({
     const activeRun = activeRuns.get(createScopeKey({ scope }))
     return activeRun ? activeRun.promise : executionRepository.getSyncStatus({ scope })
   }
+}
 
-  async function getStatus(input = {}) {
+function createSynchronizationStatusReader({ executionRepository } = {}) {
+  return async function getStatus(input = {}) {
     const scope = resolveScope(input)
     return executionRepository.getSyncStatus({ scope })
   }
+}
 
+/**
+ * Coordinate one-shot account-history synchronization and durable Ledger status.
+ *
+ * The in-process guard is scoped by environment/provider instance/provider type/
+ * account. Persisted execution identity provides idempotency across retries.
+ */
+export function createLedgerSynchronization({
+  executionRepository,
+  orderRepository,
+  cursorRepository,
+  synchronizeAccountHistoryUseCase = synchronizeAccountHistory,
+  now = Date.now,
+  idFactory = randomUUID,
+} = {}) {
+  assertSynchronizationDependencies({
+    executionRepository,
+    orderRepository,
+    cursorRepository,
+    synchronizeAccountHistoryUseCase,
+    now,
+    idFactory,
+  })
+  const activeRuns = new Map()
+  const start = createSynchronizationStarter({
+    activeRuns,
+    executionRepository,
+    orderRepository,
+    cursorRepository,
+    synchronizeAccountHistoryUseCase,
+    now,
+    idFactory,
+  })
+  const synchronize = createSynchronizationWaiter({
+    start,
+    activeRuns,
+    executionRepository,
+  })
+  const getStatus = createSynchronizationStatusReader({
+    executionRepository,
+  })
   return Object.freeze({
     start,
     synchronize,
