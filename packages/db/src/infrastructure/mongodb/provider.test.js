@@ -1899,7 +1899,7 @@ test("MongoDB URI authSource remains explicit when databaseName is overridden", 
   }
 })
 
-test("MongoDB provider resolves Atlas SRV seeds, applies TXT defaults, and falls back after a seed connection failure", async () => {
+function createAtlasSeedFallbackHarness() {
   const attempts = []
   const handshakes = []
   const closedTransports = []
@@ -1950,7 +1950,21 @@ test("MongoDB provider resolves Atlas SRV seeds, applies TXT defaults, and falls
       }
     },
   })
+  return {
+    provider,
+    attempts,
+    handshakes,
+    closedTransports,
+  }
+}
 
+test("MongoDB provider resolves Atlas SRV seeds, applies TXT defaults, and falls back after a seed connection failure", async () => {
+  const {
+    provider,
+    attempts,
+    handshakes,
+    closedTransports,
+  } = createAtlasSeedFallbackHarness()
   await provider.connect()
   assert.deepEqual(
     attempts.map(({ host, port }) => ({
