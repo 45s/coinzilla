@@ -1895,3 +1895,65 @@ test("MongoDB URI authSource remains explicit when databaseName is overridden", 
     await provider.close()
   }
 })
+
+test("MongoDB provider resolves Atlas SRV seeds, applies TXT defaults, and falls back after a seed connection failure", async () => {
+  const attempts = []
+  const handshakes = []
+  const closedTransports = []
+  const provider = createMongoProvider({
+    uri: "mongodb+srv://alice:secret@cluster0.example.com/ledger?authSource=uri-auth",
+    dnsResolver: {
+      async resolveSrv(name) {
+        assert.equal(name, "_mongodb._tcp.cluster0.example.com", "Provider must resolve the official MongoDB SRV service name")
+        return [
+          { name: "node-1.example.com.", port: 27017 },
+          { name: "node-2.example.com.", port: 27018 },
+        ]
+      },
+      async resolveTxt(name) {
+        assert.equal(name, "cluster0.example.com", "Provider must query TXT against the original SRV hostname")
+        return [["authSource=txt-auth&replicaSet=atlas-rs"]]
+      },
+    },
+    transportFactory: (options) => {
+      attempts.push(options)
+      return {
+        async connect() {
+          if (options.host === "node-1.example.com") {
+            throw new Error("first SRV seed is unavailable")
+          }
+        },
+        async command() {
+          return { ok: 1 }
+        },
+        async close() {
+          closedTransports.push(options.host)
+        },
+      }
+    },
+    handshake: async (options) => {
+      handshakes.push(options)
+      return {
+        topology: "replicaSet",
+        transactionSupported: false,
+        sessionsSupported: false,
+        primary: null,
+      }
+    },
+  })
+
+  await provider.connect()
+  assert.deepEqual(
+    attempts.map(({ host, port }) => ({ host, port })),
+    [
+      { host: "node-1.example.com", port: 27017 },
+      { host: "node-2.example.com", port: 27018 },
+    ],
+    "Provider must attempt discovered SRV seeds in order until one connects",
+  )
+  assert.equal(Boolean(attempts[0].tls), true, "SRV discovery must enable TLS by default")
+  assert.deepEqual(closedTransports, ["node-1.example.com"], "Failed seed transports must be closed before trying the next seed")
+  assert.equal(handshakes[0].authSource, "uri-auth", "Explicit URI authSource must override TXT defaults")
+  assert.equal(handshakes[0].replicaSet, "atlas-rs", "TXT replicaSet must be passed to topology validation")
+  await provider.close()
+})
