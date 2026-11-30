@@ -241,7 +241,7 @@ test("defineScenario validates JSON Schema and default input", () => {
     defaultInput: {
       quantity: "1",
     },
-  })), /requires inputSchema/)
+  })), /require inputSchema/)
   const valid = defineScenario(validScenario({
     inputSchema: schema,
     input: {

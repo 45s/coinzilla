@@ -289,7 +289,7 @@ function validateExecutionDeclaration({ definition }) {
     throw new TypeError("Scenario definition executable must be a boolean")
   }
   if (definition.executionStatus !== undefined &&
-      !["EXECUTABLE", "BLOCKED"].includes(definition.executionStatus)) {
+      !["EXECUTABLE", "BLOCKED", "PRELIMINARY"].includes(definition.executionStatus)) {
     throw new TypeError("Scenario definition executionStatus must be EXECUTABLE or BLOCKED")
   }
 }
@@ -297,19 +297,13 @@ function validateExecutionDeclaration({ definition }) {
 function validateExecutionReadiness({ definition }) {
   if (definition.executable === true &&
       (!definition.execution || definition.status === "BLOCKED" ||
-       definition.executionStatus === "BLOCKED")) {
-    throw new TypeError("Executable scenario requires a resolved executor and non-blocked readiness")
+       (definition.executionStatus !== undefined && definition.executionStatus !== "EXECUTABLE"))) {
+    throw new TypeError("Executable scenario requires a resolved executor and EXECUTABLE readiness")
   }
   if (definition.executable === false &&
       (!Array.isArray(definition.readinessReasons) || definition.readinessReasons.length === 0 ||
        definition.executionStatus === "EXECUTABLE")) {
     throw new TypeError("Non-executable scenario requires blocked readinessReasons")
-  }
-  if (definition.executable === true && definition.executionStatus === "BLOCKED") {
-    throw new TypeError("Executable scenario cannot declare BLOCKED executionStatus")
-  }
-  if (definition.executable === false && definition.executionStatus === "EXECUTABLE") {
-    throw new TypeError("Non-executable scenario cannot declare EXECUTABLE executionStatus")
   }
 }
 

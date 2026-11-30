@@ -9,11 +9,28 @@ import {
 function definition(overrides = {}) {
   return defineScenario({
     id: "RS-TEST-EXECUTION-001",
+    family: "RS-TEST",
     name: "shared execution contract scenario",
+    priority: "P1",
+    authority: ["test/domain-contract.md"],
+    layer: "APPLICATION",
+    configFields: [],
+    covers: {
+      rules: [],
+      decisions: [],
+      states: [],
+      transitions: [],
+      invariants: [],
+    },
     given: {},
     when: [{ type: "execute" }],
     then: { completed: true },
     mustNot: ["invoke an undeclared executor"],
+    subcases: [],
+    implementation: [],
+    test: null,
+    status: "TEST-MAPPED",
+    evidence: null,
     execution: {
       executorId: "recovery-seller.test-executor",
     },
