@@ -170,12 +170,20 @@ it("marks accounting unavailable instead of treating unknown commissions as zero
       commissionStatus: "UNKNOWN",
     }),
   ])
+  const logs = []
   const snapshot = await createLedgerQueries({
     executionRepository: repository,
+    logger: {
+      info: (entry) => logs.push(entry),
+      warn: (entry) => logs.push(entry),
+      error: (entry) => logs.push(entry),
+    },
   }).getSnapshot({
     accounts: [account],
   })
 
+  assert.ok(logs.some((entry) => entry.message === "Ledger market accounting projection is unavailable"),
+    "Invalid commission accounting must be logged instead of silently converted into an unavailable summary.")
   assert.equal(snapshot.marketSummaries[0].executionCount, 1, "Execution counts must remain available even when fee facts make accounting unavailable.")
   assert.equal(snapshot.marketSummaries[0].accountingStatus, "unavailable", "Unknown broker commission data must make accounting explicitly unavailable.")
   assert.equal(snapshot.marketSummaries[0].remainingQuantity, undefined, "Unavailable accounting must not be represented as a numeric zero.")
@@ -222,4 +230,36 @@ it("keeps current-price valuation unavailable when the price source has no value
 
   assert.equal(snapshot.positions[0].currentPrice, null, "Missing market price data must not be replaced with zero or a stale fabricated value.")
   assert.equal(snapshot.positions[0].unrealizedProfitLoss, null, "Unrealized P/L must remain unavailable without a current price.")
+})
+
+
+it("logs current-price valuation failures while preserving the position and unavailable valuation", async () => {
+  const logs = []
+  const repository = createExecutionRepository([
+    makeExecution({
+      tradeId: "1",
+      side: "BUY",
+      quantity: "2",
+      quoteQuantity: "20",
+      executedAt: 1,
+    }),
+  ])
+  const snapshot = await createLedgerQueries({
+    executionRepository: repository,
+    currentPriceReader: async () => {
+      throw Object.assign(new Error("price source unavailable"), { code: "PRICE_SOURCE_UNAVAILABLE" })
+    },
+    logger: {
+      info: (entry) => logs.push(entry),
+      warn: (entry) => logs.push(entry),
+      error: (entry) => logs.push(entry),
+    },
+  }).getSnapshot({
+    accounts: [account],
+  })
+
+  assert.equal(snapshot.positions[0].valuationStatus, "unavailable",
+    "A failed price read must not remove the valid cost-basis position.")
+  assert.ok(logs.some((entry) => entry.errorCode === "PRICE_SOURCE_UNAVAILABLE"),
+    "The underlying price-source failure must be visible in Harvester logs.")
 })
