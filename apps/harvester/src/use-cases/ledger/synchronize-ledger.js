@@ -277,6 +277,52 @@ function createStatusFromSynchronization({ result, runId, startedAt, counters, n
   })
 }
 
+async function runAndPersistSynchronization({
+  input,
+  scope,
+  runId,
+  startedAt,
+  counters,
+  executionRepository,
+  orderRepository,
+  cursorRepository,
+  synchronizeAccountHistoryUseCase,
+  now,
+  logger,
+} = {}) {
+  const result = await runAccountHistorySynchronization({
+    input,
+    scope,
+    executionRepository,
+    orderRepository,
+    cursorRepository,
+    counters,
+    synchronizeAccountHistoryUseCase,
+  })
+  const status = createStatusFromSynchronization({
+    result,
+    runId,
+    startedAt,
+    counters,
+    now,
+  })
+  await saveStatus({
+    executionRepository,
+    scope,
+    status,
+  })
+  logSynchronizationOutcome({
+    logger,
+    input,
+    scope,
+    status,
+    startedAt,
+    now,
+    result,
+  })
+  return status
+}
+
 async function executeSynchronization({
   input,
   scope,
@@ -299,7 +345,10 @@ async function executeSynchronization({
     message: "Ledger history synchronization started",
     input,
     scope,
-    status: createRunningStatus({ runId, startedAt }),
+    status: createRunningStatus({
+      runId,
+      startedAt,
+    }),
     startedAt,
     now,
   })
@@ -312,37 +361,19 @@ async function executeSynchronization({
         startedAt,
       }),
     })
-    const result = await runAccountHistorySynchronization({
+    return await runAndPersistSynchronization({
       input,
       scope,
-      executionRepository,
-      orderRepository,
-      cursorRepository,
-      counters,
-      synchronizeAccountHistoryUseCase,
-    })
-    const status = createStatusFromSynchronization({
-      result,
       runId,
       startedAt,
       counters,
-      now,
-    })
-    await saveStatus({
       executionRepository,
-      scope,
-      status,
-    })
-    logSynchronizationOutcome({
-      logger,
-      input,
-      scope,
-      status,
-      startedAt,
+      orderRepository,
+      cursorRepository,
+      synchronizeAccountHistoryUseCase,
       now,
-      result,
+      logger,
     })
-    return status
   } catch (error) {
     return handleSynchronizationFailure({
       error,
