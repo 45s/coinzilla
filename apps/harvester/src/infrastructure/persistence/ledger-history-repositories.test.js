@@ -67,7 +67,9 @@ function createOrder({
     providerType: providerIdentity.providerType,
     providerInstanceId: providerIdentity.providerInstanceId,
     accountId,
-    market: { id: marketId },
+    market: {
+      id: marketId,
+    },
     symbol,
     brokerOrderId,
     clientOrderId,
@@ -144,10 +146,26 @@ it("returns the oldest pending exchange order for the exact market and account",
   const database = createFakeDatabase()
   const repositories = createLedgerHistoryRepositories({ database })
   for (const order of [
-    createOrder({ id: "filled", brokerOrderId: "1", status: "FILLED" }),
-    createOrder({ id: "pending-newer", brokerOrderId: "30", status: "NEW" }),
-    createOrder({ id: "pending-oldest", brokerOrderId: "12", status: "PARTIALLY_FILLED" }),
-    createOrder({ id: "other-market", marketId: "binance:BTCUSDT", brokerOrderId: "2" }),
+    createOrder({
+      id: "filled",
+      brokerOrderId: "1",
+      status: "FILLED",
+    }),
+    createOrder({
+      id: "pending-newer",
+      brokerOrderId: "30",
+      status: "NEW",
+    }),
+    createOrder({
+      id: "pending-oldest",
+      brokerOrderId: "12",
+      status: "PARTIALLY_FILLED",
+    }),
+    createOrder({
+      id: "other-market",
+      marketId: "binance:BTCUSDT",
+      brokerOrderId: "2",
+    }),
   ]) {
     await database.create({
       collection: "ledger_orders",
