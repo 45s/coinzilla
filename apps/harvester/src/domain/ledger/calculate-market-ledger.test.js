@@ -16,6 +16,10 @@ const quoteAsset = new Asset({
   id: "asset:USDT",
   code: "USDT",
 })
+const thirdAsset = new Asset({
+  id: "asset:BNB",
+  code: "BNB",
+})
 const market = new Market({
   venue: "binance",
   symbol: "DOGEUSDT",
@@ -29,6 +33,7 @@ function makeFill({
   quantity,
   quoteQuantity,
   commissions = [],
+  accountId = "account-testnet",
 } = {}) {
   const price = divideDecimal({
     left: quoteQuantity,
@@ -41,7 +46,7 @@ function makeFill({
     brokerOrderId: `order-${tradeId}`,
     providerInstanceId: "binance-primary",
     providerType: "binance",
-    accountId: "account-testnet",
+    accountId,
     market,
     side,
     price: new Money({
@@ -62,11 +67,17 @@ function makeFill({
   })
 }
 
-function makeCommission({ amount, asset }) {
+function makeCommission({ amount, asset, quoteValueAmount }) {
   return new Commission({
     amount: new Money({
       amount,
       asset,
+    }),
+    ...(quoteValueAmount === undefined ? {} : {
+      quoteValue: new Money({
+        amount: quoteValueAmount,
+        asset: quoteAsset,
+      }),
     }),
   })
 }
@@ -259,3 +270,69 @@ function calculateUnknownCommission() {
       "Unavailable commission data must not silently produce a zero-fee accounting result.",
     )
   })
+
+it("uses verified quote valuations for third-asset commissions", () => {
+  const summary = calculateMarketLedger({
+    market,
+    fills: [
+      makeFill({
+        tradeId: "trade-1",
+        quantity: "1",
+        quoteQuantity: "10",
+        commissions: [makeCommission({
+          amount: "0.1",
+          asset: thirdAsset,
+          quoteValueAmount: "2",
+        })],
+      }),
+      makeFill({
+        tradeId: "trade-2",
+        side: "SELL",
+        quantity: "1",
+        quoteQuantity: "15",
+      }),
+    ],
+  })
+
+  assert.equal(summary.realizedProfitLoss, "3", "A third-asset fee must increase acquisition cost by its verified quote valuation.")
+  assert.equal(summary.remainingQuantity, "0", "A fully sold position must not retain inventory after third-asset fee accounting.")
+})
+
+it("preserves very small decimal quantities and quote values exactly", () => {
+  const summary = calculateMarketLedger({
+    market,
+    fills: [
+      makeFill({
+        tradeId: "trade-1",
+        quantity: "0.00000003",
+        quoteQuantity: "0.00000009",
+      }),
+      makeFill({
+        tradeId: "trade-2",
+        side: "SELL",
+        quantity: "0.00000001",
+        quoteQuantity: "0.00000005",
+      }),
+    ],
+  })
+
+  assert.equal(summary.realizedProfitLoss, "0.00000002", "Small execution values must not be rounded through binary floating-point arithmetic.")
+  assert.equal(summary.remainingQuantity, "0.00000002", "Exact partial fills must retain the correct residual base quantity.")
+  assert.equal(summary.remainingCostBasis, "0.00000006", "Exact weighted-average cost allocation must preserve the remaining quote cost.")
+})
+
+it("rejects executions from different accounts in one market projection", () => {
+  assert.throws(
+    calculateMixedAccountScope,
+    /one provider instance and account/,
+    "A market projection must never combine executions from separate broker accounts.",
+  )
+})
+
+it("rejects duplicate canonical execution identities instead of double counting them", () => {
+  assert.throws(
+    calculateDuplicateExecution,
+    /duplicate execution identity/,
+    "A repeated broker execution must not be counted twice in a market projection.",
+  )
+})
