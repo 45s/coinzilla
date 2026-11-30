@@ -34,6 +34,9 @@ export function logShutdownStep({
   const durationMs = startedAt === undefined
     ? undefined
     : Math.max(0, now() - startedAt)
+  const failureCause = error instanceof AggregateError && error.errors.length === 1
+    ? error.errors[0]
+    : error
   const record = {
     message: `Harvester shutdown step ${status.toLowerCase()}`,
     operation: "harvester-shutdown-step",
@@ -43,7 +46,7 @@ export function logShutdownStep({
     elapsedMs,
     ...(durationMs === undefined ? {} : { durationMs }),
     ...(error ? {
-      failureCode: error.code ?? error.name ?? "UNKNOWN",
+      failureCode: failureCause.code ?? failureCause.name ?? "UNKNOWN",
       failureName: error.name ?? "Error",
     } : {}),
   }
