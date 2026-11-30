@@ -42,6 +42,10 @@ PR #1963 is merged and its process-namespace classifier is being simplified in t
 | Reliability engineering baseline | [#1639](https://github.com/45s/coinzilla/issues/1639) | R0 baseline and incident triage; use the dated report for findings and evidence gaps. |
 | Volatility protection calibration | [#1016](https://github.com/45s/coinzilla/issues/1016) | Multi-symbol synthetic CLI regression is in PR #1871; historical threshold calibration remains outstanding. |
 
+## Shutdown safety acceptance — issue #1186
+
+The current `develop` shutdown composition includes a durable account-wide `CLOSING` open-orders audit followed by the filtered `CLOSING` balance audit, before market/user-data/shared-service teardown. The TESTNET validation runbook is synchronized with this source behavior. Offline acceptance remains distinct from historical process/lock/exchange outcomes; keep #1186 open until its full safety matrix and operator evidence are accepted. No exchange operations are authorized by this work.
+
 ## Reliability engineering baseline — issue #1639
 
 The source-backed [2026-11-26 reliability baseline report](docs/audits/reports/2026-11-26_harvester-reliability-engineering-baseline.md) owns the audit findings and evidence; [issue #1639](https://github.com/45s/coinzilla/issues/1639) owns the umbrella execution plan, fault-domain model and R0–R6 gates.
