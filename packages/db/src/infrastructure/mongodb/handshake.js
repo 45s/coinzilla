@@ -61,6 +61,28 @@ function parseWriteConcernW({ value }) {
   return value
 }
 
+export function assertMongoApplicationName(value) {
+  if (typeof value !== "string"
+    || value.length === 0
+    || !value.isWellFormed()
+    || value.includes("\0")
+    || Buffer.byteLength(value, "utf8") > 128) {
+    throw new TypeError("MongoDB appName must be a non-empty well-formed string of at most 128 UTF-8 bytes")
+  }
+}
+
+function parseApplicationName({ url }) {
+  const value = getMongoUriOption({
+    url,
+    name: "appName",
+  })
+  if (value === null) {
+    return undefined
+  }
+  assertMongoApplicationName(value)
+  return value
+}
+
 function parseRetryWritesOption({ url }) {
   const value = getMongoUriOption({
     url,
@@ -181,6 +203,7 @@ function validateSupportedMongoUriOptions({ url }) {
     "w",
     "journal",
     "wtimeoutms",
+    "appname",
   ])
   const seenOptions = new Set()
   for (const key of url.searchParams.keys()) {
@@ -418,6 +441,7 @@ export function parseMongoConnectionString(connectionString) {
       host,
     }),
     retryWrites: parseRetryWritesOption({ url }),
+    appName: parseApplicationName({ url }),
     writeConcern: parseWriteConcernOptions({ url }),
   }
 }
@@ -462,7 +486,7 @@ function selectAuthenticationMechanism({ requested, supported }) {
   return "SCRAM-SHA-256"
 }
 
-function createHelloCommand({ username, authSource }) {
+function createHelloCommand({ username, authSource, appName }) {
   const command = {
     hello: 1,
     helloOk: true,
@@ -471,6 +495,7 @@ function createHelloCommand({ username, authSource }) {
 version: "1.0.0" },
       os: { type: process.platform },
       platform: `Node.js ${process.version}`,
+      ...(appName === undefined ? {} : { application: { name: appName } }),
     },
     $db: "admin",
   }
@@ -563,9 +588,13 @@ export async function performMongoHandshake({
   if (typeof databaseName !== "string" || databaseName.trim() === "") {
     throw new TypeError("MongoDB database name must be a non-empty string")
   }
+  if (appName !== undefined) {
+    assertMongoApplicationName(appName)
+  }
   const hello = await transport.command({
     body: createHelloCommand({ username,
-authSource }),
+authSource,
+appName }),
   })
   assertCommandSucceeded({ response: hello,
 commandName: "hello" })
