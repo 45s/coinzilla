@@ -339,6 +339,8 @@ it("logs cleanup failure and preserves both the probe and cleanup causes", async
   assert.equal(operations.at(-1)[0], "delete", "The probe must attempt deletion after verifying the record.")
   assert.equal(records.size, 1, "A failed delete must remain visible as a cleanup failure instead of being reported as cleaned.")
   assert.equal(failure.operation, "delete", "The error log must identify the cleanup operation that failed.")
+  assert.equal(failure.errorCode, "LEDGER_MONGODB_HEALTH_PROBE_CLEANUP_FAILED",
+    "Cleanup failures must have a stable structured error code.")
   assert.ok(JSON.stringify(failure).includes("MONGO_UPDATE_DENIED"),
     "The error log must preserve the original CRUD provider cause.")
   assert.ok(JSON.stringify(failure).includes("MONGO_DELETE_DENIED"),
