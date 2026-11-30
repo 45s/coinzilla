@@ -63,7 +63,7 @@ The scenario architecture is strategy-neutral. Recovery Seller and Conservative 
 
 ### Shared execution contract
 
-Every runner resolves and invokes an executor through one shared contract. The contract defines the executor ID, immutable scenario definition, validated input, run identity, isolated execution context, cancellation signal, and structured result/error shape. Executors are separate modules colocated with the owning scenario. They call production domain/application functions; only external boundaries may be replaced with deterministic run-local simulation.
+Every runner resolves and invokes an executor through the shared `test/scenarios/shared/execution-contract.js` contract. `createScenarioExecutorRegistry()` binds unique executor IDs to functions without duplicating scenario metadata; `executeScenario()` passes the immutable definition, validated input, run identity, isolated context and cancellation signal, and returns a structured result. Executors are separate modules colocated with the owning scenario. They call production domain/application functions; only external boundaries may be replaced with deterministic run-local simulation. The generic runner remains responsible for lifecycle, isolation, cancellation, timeout and result persistence.
 
 Executor registration maps stable executor IDs to executor functions. A definition may omit its executor ID only while it is explicitly non-executable/provisional; executable definitions must declare and resolve one. It is not a scenario catalogue: it must not duplicate scenario IDs, metadata, input schemas, expected values, readiness, or coverage. Missing and ambiguous executor IDs fail closed.
 

@@ -6,6 +6,7 @@ const testTitle = "RS-005-016: the real production path completes BUY, mixed SEL
 export const recoverySellerSimpleCycleScenario = defineScenario({
   id: "RS-005-016",
   family: "RS-005",
+  execution: Object.freeze({ executorId: "recovery-seller.production-simple-cycle" }),
   name: "the production RS runtime completes one simple BUY-to-SELL-to-next-BUY cycle",
   priority: "P0",
   authority: [

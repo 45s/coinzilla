@@ -23,6 +23,7 @@
       "scripts/archive-debug-publication.test.js",
       "scripts/assert-harvester-process-stopped.test.js",
       "test/scenarios/shared/define-scenario.test.js",
+      "test/scenarios/shared/execution-contract.test.js",
       "scripts/archive-testnet-session.test.js",
       "scripts/capture-harvester-archive-process-identity.test.js",
       "scripts/reset-operational-state.test.js",
