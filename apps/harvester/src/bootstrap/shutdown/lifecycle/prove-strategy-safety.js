@@ -22,16 +22,4 @@ async function proveStrategySafety(context) {
     throw error
   }
 }
-async function reproveStrategySafety(context) {
-  try {
-    await proveStrategySafety(context)
-  } catch (error) {
-    await publishClosingAudit(context)
-    if (context.snapshotError) {
-      throw context.snapshotError
-    }
-    throw error
-  }
-}
-
-export { proveStrategySafety, reproveStrategySafety }
+export { proveStrategySafety }
