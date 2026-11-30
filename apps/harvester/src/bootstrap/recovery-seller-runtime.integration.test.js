@@ -707,7 +707,7 @@ async function runRealPolicyRecoverySellScenario() {
   }
 }
 
-test("RS-005-001: the real production path completes BUY, mixed SELL reconciliation, and a distinct next BUY cycle offline", async () => {
+test("RS-005-016: the real production path completes BUY, mixed SELL reconciliation, and a distinct next BUY cycle offline", async () => {
   const execution = await runRecoverySellerApplicationScenario({
     scenario: recoverySellerSimpleCycleScenario,
     handlers: {
