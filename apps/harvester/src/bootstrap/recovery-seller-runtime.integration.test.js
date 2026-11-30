@@ -555,21 +555,6 @@ function createRecoverySellerSellFill({ order }) {
   })
 }
 
-function createRecoverySellerTerminalSellOrder({ order }) {
-  const terminalOrder = createFilledOrder({
-    order,
-    executedQuantity: order.originalQuantity.amount,
-    completedAt: 6,
-  })
-  const update = fixtureOrderRegistryForTerminalSell.applyUpdate({
-    order: terminalOrder,
-  })
-  return {
-    terminalOrder,
-    update,
-  }
-}
-
 async function commitRecoverySellerMixedSell({
   fixture,
   order,
