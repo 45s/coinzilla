@@ -305,13 +305,21 @@ async function openApiServer({
  * The API owns neither Harvester's shared database nor its EventBus.
  */
 function createStartedApiService({ server, runnerHost, ledgerPersistence } = {}) {
-  return createStartedApiService({
-    server,
-    runnerHost,
-    ledgerPersistence,
+  return Object.freeze({
+    address: server.address,
+    close: async () => {
+      try {
+        await runnerHost.runner.close()
+      } finally {
+        try {
+          await server.close()
+        } finally {
+          await ledgerPersistence?.close?.()
+        }
+      }
+    },
   })
 }
-
 export async function startTradingHistoryApi({
   database,
   ledgerPersistence,
@@ -363,18 +371,9 @@ export async function startTradingHistoryApi({
     runnerHost,
     ledger,
   })
-  return Object.freeze({
-    address: server.address,
-    close: async () => {
-      try {
-        await runnerHost.runner.close()
-      } finally {
-        try {
-          await server.close()
-        } finally {
-          await ledgerPersistence?.close?.()
-        }
-      }
-    },
+  return createStartedApiService({
+    server,
+    runnerHost,
+    ledgerPersistence,
   })
 }
