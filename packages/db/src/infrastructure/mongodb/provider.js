@@ -11,7 +11,7 @@ import {
 import { BsonBinary } from "./bson.js"
 import { createMongoRecordOperations } from "./commands.js"
 import {
-  assertMongoApplicationName,
+  normalizeMongoApplicationName,
   parseMongoConnectionString,
   performMongoHandshake,
 } from "./handshake.js"
@@ -140,10 +140,10 @@ fallback: false }),
       secondary: parsed.retryWrites,
       fallback: true,
     }),
-    appName: firstDefined({
+    appName: normalizeMongoApplicationName(firstDefined({
       primary: options.appName,
       secondary: parsed.appName,
-    }),
+    })),
     writeConcern: resolveWriteConcern({
       options,
       parsed,
@@ -287,9 +287,6 @@ function assertProviderOptions(options) {
 label: "databaseName" })
   assertCredentials({ options })
   assertConnectionPolicy({ options })
-  if (options.appName !== undefined) {
-    assertMongoApplicationName(options.appName)
-  }
   assertWriteConcern({ options })
   assertTimeouts({ options })
   assertTlsOptions({ options })
@@ -1315,7 +1312,7 @@ work: async () => {
  * @param {string} [options.password] Authentication password.
  * @param {string} [options.authSource] Authentication database.
  * @param {string} [options.authMechanism] SCRAM-SHA-256 or SCRAM-SHA-1.
- * @param {string} [options.appName] Application name advertised in MongoDB client metadata (maximum 128 UTF-8 bytes).
+ * @param {string} [options.appName] Application name advertised in MongoDB client metadata (truncated to 128 UTF-8 bytes).
  * @param {string} [options.replicaSet] Expected replica-set name.
  * @param {boolean} [options.directConnection=false] Disable replica-set primary redirection.
  * @param {boolean|object} [options.tls] Enable TLS defaults or provide TLS options.
