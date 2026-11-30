@@ -57,3 +57,44 @@ test("MongoDB diagnostic exercises every CRUD method and reports missing records
   assert.ok(errors.some((line) => line.includes("readOne") && line.includes("not found")), "missing read must be logged as an expected error")
   assert.ok(errors.some((line) => line.includes("update") && line.includes("not found")), "missing update must be logged as an expected error")
 })
+
+
+test("MongoDB diagnostic attempts cleanup when a CRUD step fails", async () => {
+  const calls = []
+  const output = []
+  const errors = []
+  const database = {
+    async create(input) {
+      calls.push(["create", input])
+      return { id: "probe-failure", status: "created" }
+    },
+    async readOne(input) {
+      calls.push(["readOne", input])
+      throw new Error("simulated read failure")
+    },
+    async delete(input) {
+      calls.push(["delete", input])
+      return true
+    },
+  }
+
+  await assert.rejects(
+    runCrudChecks({
+      database,
+      collection: "db_health_checks",
+      write: (message) => output.push(message),
+      writeError: (message) => errors.push(message),
+      createId: () => "probe-failure",
+    }),
+    /simulated read failure/,
+    "a failed CRUD operation must remain the diagnostic failure",
+  )
+
+  assert.deepEqual(
+    calls.map(([operation]) => operation),
+    ["create", "readOne", "delete"],
+    "the diagnostic must attempt to delete its disposable record after a failed read",
+  )
+  assert.ok(output.includes("OK cleanup: removed the disposable probe record"), "successful failure-path cleanup must be logged")
+  assert.equal(errors.length, 0, "successful cleanup must not be logged as a cleanup failure")
+})
