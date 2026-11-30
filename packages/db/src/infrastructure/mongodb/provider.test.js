@@ -135,8 +135,12 @@ expected: /username/ },
 expected: /password/ },
     { options: { password: "secret" },
 expected: /requires a username/ },
-    { options: { authMechanism: "PLAIN" },
-expected: /requires a username/ },
+    {
+      options: {
+        authMechanism: "PLAIN",
+      },
+      expected: /requires a username/,
+    },
     { options: { directConnection: "true" },
 expected: /directConnection/ },
     { options: { uri: "mongodb+srv://cluster0.example.com/app",
@@ -396,7 +400,9 @@ test("MongoDB transaction facade tracks every CRUD operation", async () => {
       await transaction.update({
         collection: "people",
         id: "transaction-record",
-        changes: { name: "Ada Lovelace" },
+        changes: {
+          name: "Ada Lovelace",
+        },
       })
       await transaction.delete({
         collection: "people",
@@ -2045,8 +2051,8 @@ test("MongoDB retryable writes reuse one session and transaction number after a 
     topology: "replicaSet",
     sessionsSupported: true,
     uri: "mongodb://localhost:27017/app?retryWrites=true&w=majority",
-    commandHandler: async (body, count) => {
-      if (body.insert && count === 1) {
+    commandHandler: async (body) => {
+      if (body.insert && calls.length === 1) {
         return {
           ok: 0,
           code: 91,
@@ -2054,7 +2060,10 @@ test("MongoDB retryable writes reuse one session and transaction number after a 
           errorLabels: ["RetryableWriteError"],
         }
       }
-      return { ok: 1, n: 1 }
+      return {
+        ok: 1,
+        n: 1,
+      }
     },
   })
   await provider.connect()
