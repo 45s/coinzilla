@@ -193,3 +193,18 @@ export function countPullRequestsWithUnavailableCommits<
 >(pullRequests: readonly TPullRequest[]): number {
   return pullRequests.filter((pullRequest) => pullRequest.lastCommit.status === 'unavailable').length;
 }
+
+
+/** Moves one existing label before another while preserving every assignment. */
+export function reorderLabel(store: LabelStore, sourceId: string, targetId: string): LabelStore {
+  const sourceIndex = store.labels.findIndex((label) => label.id === sourceId);
+  const targetIndex = store.labels.findIndex((label) => label.id === targetId);
+  if (sourceIndex < 0 || targetIndex < 0) throw new Error('Both labels must exist to change their order.');
+  if (sourceIndex === targetIndex) return store;
+
+  const labels = [...store.labels];
+  const [moved] = labels.splice(sourceIndex, 1);
+  if (!moved) return store;
+  labels.splice(targetIndex, 0, moved);
+  return { ...store, labels };
+}
