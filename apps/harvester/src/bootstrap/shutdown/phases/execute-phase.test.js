@@ -64,6 +64,8 @@ test("preserves the original failure and emits its stable code", async () => {
 
   assert.equal(records.at(-1).status, "FAILED", "A rejected operation must emit a FAILED transition.")
   assert.equal(records.at(-1).failureReason, "MARKET_WORK_DRAIN_FAILED", "A failed phase must retain the stable error code.")
+  assert.equal(records.at(-1).failureCode, "MARKET_WORK_DRAIN_FAILED", "A failed phase must expose its stable machine-readable code.")
+  assert.equal(records.at(-1).error, failure, "A failed phase transition must retain the original error object.")
 })
 
 test("keeps a timed-out operation tracked until its never-settling promise completes", async () => {
