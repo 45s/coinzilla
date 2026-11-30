@@ -2819,3 +2819,17 @@ These scenarios are distinct from the production-bootstrap regression tests in `
 `start-harvester.js` remains a composition boundary: it passes the execution-fill persistence callback into the RS accounting workflow. Commission calculation, conversion and accounting policy remain outside bootstrap. Third-asset quote valuation remains unsupported; these scenarios use an actual base-asset commission only.
 
 PR #2019 merged into `develop` at `f679eceda59942c1aede96341c09ca14c60e8083` from final PR head `a481ec848e50e4ec12d3d82b96e5a149b4ecfbd9`; all six required GitHub Actions workflow groups passed on that exact head. The scenarios remain **TEST-MAPPED**, not VERIFIED, pending assertion-level review against the broader RS-002 source-to-test matrix. They do not claim process restart/replay restoration; that remains deferred by the RS contract.
+
+
+## 2026-11-30 — RS-005-016 full simple-cycle application scenario
+
+- Registered **RS-005-016** in `test/scenarios/recovery-seller/scenarios/production-simple-cycle.js` and the Recovery Seller scenario registry.
+- The exact test lives in `test/scenarios/recovery-seller/production-simple-cycle.scenario.test.js` and runs through `runRecoverySellerApplicationScenario()`; scenario definitions and executable scenario tests stay in the Recovery Seller scenario suite, never in bootstrap or scenario-runner infrastructure. It does not replace the production BUY/SELL evaluators with synthetic decisions.
+- Deterministic offline sequence: initial BUY decision/submission and canonical BUY Fill; market at the planned profitability threshold produces one mixed recovery/legacy SELL; a canonical SELL Fill is allocated and reconciled through the production accounting workflow; the durable mixed-SELL fact commits, the sole-SELL reservation releases, the cycle closes, and a distinct next cycle submits its initial BUY.
+- This is an APPLICATION scenario and remains **TEST-MAPPED** until the exact PR head passes CI and owner review. It does not make RS-005 or any broader RS family VERIFIED.
+- Explicit boundaries: terminal order snapshots are applied directly to the shared OrderRegistry rather than exercising production user-data stream/REST delivery; restart/replay remains unsupported; third-asset commission quote valuation remains blocked; the historical 7,000 LINEA incident is not reconstructed without authoritative historical market/filter/order facts.
+- Tracking: [issue #1780](https://github.com/45s/coinzilla/issues/1780).
+
+### Zero-balance Position after a profitable closed cycle
+
+When a mixed SELL closes a profitable cycle, the accounting workflow resets that Position's recovery cost basis while preserving its quantity and fill history. A fully sold Position remains in Portfolio with zero quantity and zero spend. The next cycle's runtime transition snapshot treats that zero-quantity, zero-spend Position as **no active recovery Position**. If quantity is zero but spent basis is non-zero, preserve the Position snapshot and fail closed until the inconsistency is resolved.
