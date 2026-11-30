@@ -2476,3 +2476,84 @@ test("MongoDB write concern timeout remains an ambiguous write outcome without r
     await provider.close()
   }
 })
+
+
+test("MongoDB concurrent retryable writes share one reconnection without sharing session identity", async () => {
+  const { provider, calls, transports } = createProviderHarness({
+    topology: "replicaSet",
+    sessionsSupported: true,
+    uri: "mongodb://localhost:27017/app?retryWrites=true",
+    commandHandler: async () => {
+      if (calls.length <= 2) {
+        return {
+          ok: 0,
+          code: 91,
+          errmsg: "primary stepped down",
+          errorLabels: ["RetryableWriteError"],
+        }
+      }
+      return {
+        ok: 1,
+        n: 1,
+      }
+    },
+  })
+  await provider.connect()
+
+  try {
+    await Promise.all(["concurrent-one", "concurrent-two"].map((id) => provider.execute({
+      operation: "create",
+      input: {
+        collection: "people",
+        record: { id },
+      },
+    })))
+
+    assert.equal(calls.length, 4)
+    assert.equal(transports.length, 2,
+      "Concurrent retryable writes must await one shared reconnection")
+    assert.notDeepEqual(calls[0].lsid, calls[1].lsid,
+      "Each logical write must retain its own implicit session")
+    assert.equal(
+      calls.slice(2).some((command) => command.lsid === calls[0].lsid),
+      false,
+      "Retry commands must not replace their original session with a different object",
+    )
+    assert.ok(calls.slice(2).some((command) => command.txnNumber === calls[0].txnNumber))
+    assert.ok(calls.slice(2).some((command) => command.txnNumber === calls[1].txnNumber))
+  } finally {
+    await provider.close()
+    assert.equal(transports.every((transport) => transport.closed), true)
+  }
+})
+
+test("MongoDB transaction abort applies configured write concern", async () => {
+  const callbackError = new Error("abort transaction")
+  const { provider, calls } = createProviderHarness({
+    topology: "replicaSet",
+    transactionSupported: true,
+    uri: "mongodb://localhost:27017/app?w=majority&journal=true&wtimeoutMS=4000",
+  })
+  await provider.connect()
+
+  try {
+    await assert.rejects(
+      provider.withTransaction(async (transaction) => {
+        await transaction.create({
+          collection: "people",
+          record: { id: "abort-write-concern" },
+        })
+        throw callbackError
+      }),
+      (error) => error === callbackError,
+    )
+    const abort = calls.find((command) => command.abortTransaction === 1)
+    assert.deepEqual(abort.writeConcern, {
+      w: "majority",
+      j: true,
+      wtimeout: 4000,
+    })
+  } finally {
+    await provider.close()
+  }
+})
