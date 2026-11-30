@@ -24,6 +24,12 @@ Merged [PR #1650](https://github.com/45s/coinzilla/pull/1650) adds the versioned
 
 **Relational implementation:** Phases 1/2 are complete in merged [PR #1555](https://github.com/45s/coinzilla/pull/1555); Phase 3 is complete in merged [PR #1557](https://github.com/45s/coinzilla/pull/1557). The merged implementation and its documented coverage limitations are described below.
 
+## MongoDB-backed Ledger execution history
+
+The separate [Ledger persistence contract](./ledger.md) documents the optional MongoDB collections, account/environment identity, immutable execution facts, idempotent broker-history import, fee-aware weighted-average accounting, and operational failure behavior. Configure it with `HARVESTER_LEDGER_MONGODB_URI`; the default database is `coinzilla_ledger`. It uses the provider-neutral `@coinzilla/db` CRUD API and the existing MongoDB provider. Application schemas and Ledger repositories remain owned by Harvester; `packages/db` contains no trading or Ledger concepts.
+
+MongoDB is optional to trading startup. If it is missing or unavailable, the local Ledger endpoints return HTTP 503 and do not present an empty result as a successful import. The Ledger import is a read-only history scan and does not submit or cancel orders. It is independent of the existing SQLite order/fill projection and of the current-process trading P0.
+
 ## Relational history startup failure diagnostics — issue #1854
 
 Harvester prepares the legacy order-history store and the relational `orders`/`fills` projection during startup. If relational migration/setup fails, the current compatibility behavior retains legacy order history but leaves `relationalDatabase` unavailable. In that degraded state, exchange-history synchronization and the local trading-history API are skipped; this is not a successful relational-history startup and must not be mistaken for an empty history result.
