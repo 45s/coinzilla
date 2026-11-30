@@ -305,3 +305,30 @@ it("logs cleanup failure and preserves both the probe and cleanup causes", async
   assert.ok(JSON.stringify(failure).includes("MONGO_DELETE_DENIED"),
     "The error log must preserve the cleanup provider cause.")
 })
+
+
+it("attempts cleanup when a CRUD operation exceeds the health deadline", async () => {
+  const records = new Map()
+  const operations = []
+  const database = createCrudProbeDatabase({ operations, records })
+  database.readOne = async () => {
+    operations.push(["read", "ledger_health_probes"])
+    return new Promise(() => {})
+  }
+  const result = await prepareLedgerPersistence({
+    env: { HARVESTER_LEDGER_MONGODB_URI: "mongodb://localhost:27017" },
+    createDatabase: () => database,
+    createMongoProvider: () => ({}),
+    healthCheckTimeoutMs: 5,
+    logger: {
+      info() {},
+      error() {},
+    },
+  })
+
+  const status = await result.getStorageStatus()
+  assert.equal(status.state, "unavailable", "A CRUD operation that exceeds the shared health deadline must fail the probe.")
+  assert.equal(operations.at(-1)[0], "delete",
+    "The probe must attempt bounded cleanup even after an earlier CRUD operation times out.")
+  assert.equal(records.size, 0, "The timed-out probe must not leave a record when cleanup succeeds.")
+})
