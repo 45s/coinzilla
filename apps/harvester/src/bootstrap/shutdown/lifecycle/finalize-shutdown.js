@@ -1,6 +1,4 @@
 import { createShutdownDiagnostics } from "../diagnostics/shutdown-diagnostics.js"
-import { summarizeShutdownError } from "../diagnostics/shutdown-error-summary.js"
-
 function getResultErrors({ result, fallbackMessage }) {
   if (Array.isArray(result)) {
     return result
