@@ -294,7 +294,7 @@ export const CG_CONSERVATIVE_SCENARIO_DETAILS_PART_FOUR = [
       "properties": {
         "caseId": {
           "type": "string",
-          "pattern": "^ada-real-recovery-profit$"
+          "pattern": "^(?:ada-real-recovery-profit|ada-historical-min-profit-dust)$"
         }
       }
     },

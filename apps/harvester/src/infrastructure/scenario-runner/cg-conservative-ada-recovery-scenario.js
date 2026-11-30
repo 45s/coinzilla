@@ -132,10 +132,11 @@ function createFill({
   quoteQuantity,
   commissionAmount,
   commissionAsset,
+  brokerOrderId,
 }) {
   return new Fill({
     tradeId,
-    brokerOrderId: `ada-${tradeId}-broker-order`,
+    brokerOrderId: brokerOrderId ?? `ada-${tradeId}-broker-order`,
     clientOrderId: `ada-${tradeId}-client-order`,
     market: MARKET,
     side,
@@ -210,11 +211,11 @@ async function applyFills({ workflow, fills, signal }) {
   }
 }
 
-function evaluateProductionStrategy({ workflow }) {
+function evaluateProductionStrategy({ workflow, price = "0.1532" }) {
   return evaluateConservativeStrategy({
     marketPrice: {
       symbol: MARKET.symbol,
-      price: "0.1532",
+      price,
       timestamp: 1_800_000_000_000,
     },
     pairConfig: PAIR_CONFIG,
@@ -500,14 +501,14 @@ function createTrace(options) {
     ...createCompletionTraceSteps(options),
   ])
 }
-function createResult({ runId, scenarioId, actual, expected, assertions, trace, completionResult }) {
+function createResult({ runId, scenarioId, caseId = "ada-real-recovery-profit", actual, expected, assertions, trace, completionResult }) {
   return Object.freeze({
     runId,
     strategyId: "CG-conservative",
     scenarioId,
-    scenarioName: "ADA recovery SELL meets minimum profit and retains validated MIN_NOTIONAL dust",
+    scenarioName: caseId === "ada-historical-min-profit-dust"\n      ? "Historical ADA SELL remains incomplete below minProfit while 0.1 ADA is valid MIN_NOTIONAL dust"\n      : "ADA recovery SELL meets minimum profit and retains validated MIN_NOTIONAL dust",
     input: Object.freeze({
-      caseId: "ada-real-recovery-profit",
+      caseId,
     }),
     output: Object.freeze(actual),
     expected: Object.freeze(expected),
@@ -574,7 +575,7 @@ async function createAdaSellFlow({ workflow, signal }) {
   }
 }
 
-export async function executeAdaRecoveryProfitScenario({ runId, scenarioId, signal }) {
+export async function executeAdaRecoveryProfitScenario({ runId, scenarioId, caseId = "ada-real-recovery-profit", signal }) {\n  if (caseId === "ada-historical-min-profit-dust") {\n    return executeHistoricalAdaMinProfitDustScenario({ runId, scenarioId, signal })\n  }
   if (signal?.aborted) {
     throw new Error("Scenario worker was cancelled")
   }
@@ -638,5 +639,111 @@ async function completeAdaRecovery({ workflow, sellFill, action, inventoryDispos
     minProfit: "0.05",
     sellOrder,
     inventoryDisposition,
+  })
+}
+
+async function executeHistoricalAdaMinProfitDustScenario({ runId, scenarioId, signal }) {
+  if (signal?.aborted) {
+    throw new Error("Scenario worker was cancelled")
+  }
+  const store = createRunLocalStore()
+  const workflow = createWorkflow({ store })
+  const buys = createBuyFills()
+  await applyFills({ workflow, fills: buys, signal })
+  const initialPosition = workflow.getPortfolio().getPosition({ marketId: MARKET.id })
+  const initialLedger = workflow.getRecoveryLedger({ marketId: MARKET.id })
+  const decision = evaluateProductionStrategy({ workflow, price: "0.1531" })
+  const action = {
+    price: "0.1531",
+    quantity: "99.8",
+    requiredNetProceeds: "15.265",
+  }
+  const gross = "15.27938"
+  const commission = "0.01527938"
+  const sellFill = createFill({
+    tradeId: "historical-sell-order-738736",
+    brokerOrderId: "738736",
+    side: "SELL",
+    price: "0.1531",
+    quantity: "99.8",
+    quoteQuantity: gross,
+    commissionAmount: commission,
+    commissionAsset: QUOTE_ASSET,
+  })
+  await applyFill({ workflow, fill: sellFill, signal })
+  const ledgerAfterSell = workflow.getRecoveryLedger({ marketId: MARKET.id })
+  const residualDecision = evaluateProductionStrategy({ workflow, price: "0.1531" })
+  const completionResult = await completeAdaRecovery({
+    workflow,
+    sellFill,
+    action,
+    inventoryDisposition: residualDecision.inventoryDisposition,
+  })
+  const finalPosition = workflow.getPortfolio().getPosition({ marketId: MARKET.id })
+  const finalLedger = workflow.getRecoveryLedger({ marketId: MARKET.id })
+  const actual = createActual({
+    initialPosition,
+    initialLedger,
+    decision,
+    action,
+    gross,
+    commission,
+    ledgerAfterSell,
+    residualDecision,
+    completionResult,
+    store,
+    finalPosition,
+    finalLedger,
+  })
+  const expected = {
+    initialQuantity: "99.9",
+    initialBuyCost: "15.215",
+    decision: decision.action,
+    sellPrice: "0.1531",
+    sellQuantity: "99.8",
+    requiredNetProceeds: "15.265",
+    grossSellProceeds: "15.27938",
+    sellCommission: "0.01527938",
+    netSellProceeds: "15.26410062",
+    realizedNetProfit: "0.04910062",
+    residualQuantity: "0.1",
+    residualDispositionReason: "MIN_NOTIONAL",
+    residualEvaluatedNotional: "0.01531",
+    completionAccepted: false,
+    eligible: false,
+    pause: false,
+    completionProfit: "0.04910062",
+    freeQuantity: "0",
+    activeAfterCompletion: "0.1",
+    freeAfterCompletion: "0",
+    buyCostAfterCompletion: "15.215",
+    netSellProceedsAfterCompletion: "15.26410062",
+    completionFactCount: 0,
+  }
+  const assertions = createAssertions({ actual, expected })
+  const trace = createTrace({
+    buys,
+    initialPosition,
+    initialLedger,
+    decision,
+    action,
+    gross,
+    commission,
+    ledgerAfterSell,
+    residualDecision,
+    completionResult,
+    store,
+    finalPosition,
+    assertions,
+  })
+  return createResult({
+    runId,
+    scenarioId,
+    caseId: "ada-historical-min-profit-dust",
+    actual,
+    expected,
+    assertions,
+    trace,
+    completionResult,
   })
 }

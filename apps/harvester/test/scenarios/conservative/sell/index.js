@@ -10,7 +10,7 @@ export const scenarios = [
       properties: {
         caseId: {
           type: "string",
-          pattern: "^ada-real-recovery-profit$",
+          pattern: "^(?:ada-real-recovery-profit|ada-historical-min-profit-dust)$",
         },
       },
     },

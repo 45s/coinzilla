@@ -723,10 +723,11 @@ export async function executeConservativeScenario({
     throw new TypeError(validation.errors.join("; "))
   }
   const caseId = validation.value?.caseId ?? effectiveInput.caseId
-  if (scenarioId === "CON-SELL-001" && caseId === "ada-real-recovery-profit") {
+  if (scenarioId === "CON-SELL-001" && (caseId === "ada-real-recovery-profit" || caseId === "ada-historical-min-profit-dust")) {
     return executeAdaRecoveryProfitScenario({
       runId,
       scenarioId,
+      caseId,
       signal,
     })
   }
