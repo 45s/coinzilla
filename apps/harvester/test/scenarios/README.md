@@ -30,13 +30,13 @@ A scenario may have supplemental tests. Those tests must import and exercise the
 
 Each scenario has one canonical definition under this directory. The definition owns or references, as one cohesive scenario contract:
 
-- stable scenario ID and human-readable name;
-- domain/layer, tags, priority and readiness;
+- stable scenario ID, family and human-readable name;
+- domain/layer, authority, priority and readiness;
 - validated input schema and default input;
-- initial state and ordered commands/events;
-- scenario-specific execution entry;
-- expected outcomes, independent financial/accounting oracle and safety assertions;
-- trace/evidence labels and related requirement/source/test links.
+- configuration fields and coverage references;
+- Given/When/Then, subcases and forbidden outcomes;
+- implementation, test and evidence metadata;
+- expected outcomes, independent financial/accounting oracle and safety assertions.
 
 The execution entry must call the real production domain/application functions and composition used by Harvester. It may replace external ports (broker, exchange/account reads, clock, persistence, event source) with isolated, run-local simulations. It must not reimplement the business algorithm being tested.
 
@@ -46,7 +46,7 @@ Scenario-specific behavior may be split into cohesive modules inside this direct
 
 Do not add a one-line re-export in `test/scenarios` that points to a scenario implementation under `src`. That only hides the ownership violation. Move the scenario-specific implementation into the owning scenario directory and import production behavior from `src`.
 
-The existing `src/application/scenarios` tree is legacy migration scope tracked by [#2043](https://github.com/45s/coinzilla). Do not add files to it. The architecture regression test maintains an explicit temporary allowlist of remaining legacy files; remove allowlist entries as each migration is completed. An allowlist entry is not approval for new scenario work in `src`.
+There are no temporary allowlists or legacy exceptions. The ownership guard must fail if any scenario-specific source remains under `src/application/scenarios` or any strategy-specific adapter, catalogue, dispatch, or business logic is placed under `src/infrastructure/scenario-runner`. Remove legacy files rather than preserving an exception.
 
 ## Shared definition and execution contract — mandatory for every strategy
 
@@ -54,52 +54,40 @@ The scenario architecture is strategy-neutral. Recovery Seller and Conservative 
 
 ### Definition factory
 
-- The only shared definition factory is `defineScenario({...})`, located in `test/scenarios/shared/define-scenario.js`.
-- A scenario is a plain JavaScript object. Do not create a `Scenario` class, class hierarchy, constructor-based model, or strategy-specific factory such as `defineRecoverySellerScenario` or `defineConservativeScenario`.
-- The factory validates the common declarative envelope: a stable non-empty ID, a human-readable name/title, a priority when present, an initial-state object, an ordered non-empty event/step sequence, an expected-outcome object, and an array of negative assertions/invariants. It rejects functions and non-plain runtime objects and returns a deeply immutable plain object. An executable definition must additionally declare a non-empty `execution.executorId`; a non-executable or provisional definition may omit it, but must never be advertised as executable.
-- The factory must not know strategy business rules, strategy-specific identifier catalogues, financial semantics, or production execution logic.
-- A strategy-specific validator may validate additional fields and cross-references (for example, Recovery Seller rule/transition IDs or Conservative requirement IDs). It must call/consume the common contract and must not reimplement common validation.
-- Never store executable functions, mutable objects, closures, or runtime state in the definition. The definition identifies an executor by a stable string ID.
+- The only definition factory is `defineScenario({...})`, located in `test/scenarios/shared/define-scenario.js`.
+- A scenario is a plain JavaScript object. Do not create a `Scenario` class, class hierarchy, constructor-based model, or strategy-specific factory.
+- The factory validates the complete common definition envelope: identity, family, name, authority, layer, priority, config fields, coverage references, Given/When/Then, `mustNot`, unique subcase/step identifiers, implementation/test/evidence metadata, optional JSON Schema/default input, and execution/readiness consistency.
+- The factory clones caller data before freezing it. It must never freeze or otherwise mutate caller-owned input. It rejects functions, accessors, symbols, non-finite numbers, cycles only where unsupported by the relevant schema, and non-plain runtime objects.
+- Strategy-specific validators may add domain catalogue/reference checks. They must not duplicate, weaken, or replace common definition validation.
+- Definitions contain data and stable executor IDs only; never functions, closures, mutable runtime state, or business execution logic.
 
 ### Shared execution contract
 
-Every runner resolves and invokes an executor through the shared `test/scenarios/shared/execution-contract.js` contract. `createScenarioExecutorRegistry()` binds unique executor IDs to functions without duplicating scenario metadata; `executeScenario()` passes the immutable definition, validated input, run identity, isolated context and cancellation signal, and returns a structured result. Executors are separate modules colocated with the owning scenario. They call production domain/application functions; only external boundaries may be replaced with deterministic run-local simulation. The generic runner remains responsible for lifecycle, isolation, cancellation, timeout and result persistence.
-
-Executor registration maps stable executor IDs to executor functions. A definition may omit its executor ID only while it is explicitly non-executable/provisional; executable definitions must declare and resolve one. It is not a scenario catalogue: it must not duplicate scenario IDs, metadata, input schemas, expected values, readiness, or coverage. Missing and ambiguous executor IDs fail closed.
+Every runner resolves and invokes an executor through `test/scenarios/shared/execution-contract.js`. `createScenarioExecutorRegistry()` binds unique executor IDs to functions only. `executeScenario()` passes the canonical definition, run identity, validated input, strategy context and cancellation signal, then returns a strategy-neutral structured result. The shared contract does not own worker lifecycle, isolation, scheduling, persistence, or timeout; those remain runner infrastructure responsibilities.
 
 ### Discovery and runner behavior
 
-- Canonical definitions are discovered from the owning strategy/domain scenario directory and validated before they are exposed to DSR. The default Scenario Runner host discovers both the Recovery Seller and Conservative canonical registries. Their public DSR catalogues are projections of those registries, not second metadata sources. Conservative's five executable scenarios and Recovery Seller's runtime scenarios carry their executor ID, input schema and default input on the canonical definition; both strategy adapters resolve them through the shared executor contract. RS-005-016 is also registered as a canonical executable definition and its DSR test invokes the real production BUY/SELL/next-cycle path through that contract with an offline simulated broker; no test-supplied handler is used.
-- A registry/catalogue is derived from those definitions. No hand-maintained parallel catalogue may live in application source, infrastructure source, Dashboard, or a strategy adapter.
-- DSR, test runners, and other consumers use the same discovered definition and shared execution contract. A scenario test must invoke the canonical executor or verify a distinct layer contract; supplying a one-off handler does not prove DSR launchability.
-- Strategy-specific executors and their fixtures/oracles/assertions remain under `test/scenarios`.
-- `src/infrastructure/scenario-runner` is generic infrastructure only: worker lifecycle, scheduling, isolation, cancellation, timeout, transport, and result serialization. Strategy-specific worker bindings, adapters, catalogues, dispatch and business behavior live under `test/scenarios`; an architecture test prevents their return to infrastructure.
-- New strategies extend the shared contract through strategy-owned validators and executors. They do not create another factory, registry architecture, or runner implementation.
+- Strategy registries compose immutable definitions and reject duplicate scenario IDs. Public DSR catalogues are projections of the same canonical definitions, never independent metadata sources.
+- All strategies use the same shared execution contract. Strategy-specific executors and adapters live under their owning `test/scenarios` directories.
+- `src/infrastructure/scenario-runner` is generic infrastructure only: worker lifecycle, scheduling, isolation, cancellation, timeout, transport, and result serialization. It must not contain or statically import strategy-owned scenario definitions, executors, adapters, catalogues, dispatch, or business logic.
+- Generic infrastructure receives strategy execution bindings through an explicit composition boundary; it must not own or discover strategy-specific modules itself.
+- New strategies reuse this architecture. They do not create another factory, registry architecture, or runner implementation.
 
 ### Required architecture regression tests
 
-Tests must prove common factory validation and deep immutability; strategy-specific validation; unique IDs; one-time canonical discovery; executor resolution and fail-closed ambiguity; DSR execution of the exact canonical definition; absence of scenario-specific infrastructure ownership; and an offline production-flow scenario using real production behavior. Keep these tests and all relevant agent instructions synchronized with every architecture change.
+Tests must prove common factory validation and caller-safe deep immutability; strategy-specific validation; unique IDs at registry composition; executor resolution and fail-closed ambiguity; DSR execution of the exact canonical definition; absence of scenario-specific infrastructure ownership; and offline production-flow execution with independent financial/accounting assertions.
+
+A scenario that lacks a faithful production-flow executor or verified isolation remains explicitly BLOCKED, with the exact missing proof recorded in its canonical definition. Never advertise a blocked scenario as executable.
 
 ## DSR and infrastructure boundary
 
-DSR discovers the canonical definitions through the Harvester Scenario Runner API. The catalogue is derived from the definitions; no independent IDs, metadata, input schemas, expected outcomes or readiness lists are maintained in Dashboard or `src/infrastructure/scenario-runner`.
+DSR discovers canonical definitions through the Harvester Scenario Runner API. The catalogue is derived from those definitions; no independent IDs, metadata, input schemas, expected outcomes or readiness lists are maintained in Dashboard or infrastructure.
 
-`apps/harvester/src/infrastructure/scenario-runner` is generic infrastructure only:
-
-- catalogue loading/DTO transport;
-- generic input validation boundary;
-- worker dispatch, cancellation, timeout and lifecycle;
-- sandbox and process isolation;
-- generic simulation ports;
-- generic assertions/trace/result/history serialization.
-
-It must not contain strategy/scenario-specific business behavior, scenario-specific adapters, scenario catalogues, per-scenario expected values or duplicated scenario schemas.
+The generic runner owns worker lifecycle, scheduling, cancellation, timeout, isolation, generic transport, and result handling only. Strategy-specific worker bindings belong to strategy-owned scenario code and are supplied through composition, not imported by generic infrastructure.
 
 ## Tests
 
-A scenario test imports and runs the canonical scenario definition. It may add layer-specific checks (unit, integration, API or DSR acceptance), but must not maintain a second sequence or oracle for the same behavior.
-
-The mandatory acceptance target is: every definition registered in this directory is discoverable and executable through DSR, and DSR uses that exact definition. A definition that is not yet safely executable must remain explicitly BLOCKED/incomplete with its missing executor or isolation evidence recorded. Standalone tests are supplemental, never a substitute for DSR launchability.
+A scenario test imports and runs the canonical scenario definition. It may add layer-specific checks, but must not maintain a second sequence or oracle for the same behavior.
 
 ## Safety
 

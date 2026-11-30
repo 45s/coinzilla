@@ -1,13 +1,21 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { executeRecoverySellerRunnerScenario } from "./runner-adapter.js"
+import { executeRecoverySellerRunnerScenario, getRecoverySellerRunnerCatalog } from "./runner-adapter.js"
 import { recoverySellerSimpleCycleScenario } from "./registry/index.js"
 
-test("RS-005-016: DSR discovers and executes the production BUY, mixed SELL, and next BUY cycle offline", async () => {
-  const execution = await executeRecoverySellerRunnerScenario({
-    runId: "run-rs-production-simple-cycle",
-    scenarioId: recoverySellerSimpleCycleScenario.id,
-    input: recoverySellerSimpleCycleScenario.input,
-  })
-  assert.deepEqual(execution, recoverySellerSimpleCycleScenario.then)
+test("RS-005-016 remains blocked until the independent production DSR proof is complete", async () => {
+  const catalogEntry = getRecoverySellerRunnerCatalog().find(({ id }) => id === recoverySellerSimpleCycleScenario.id)
+  assert.equal(catalogEntry, recoverySellerSimpleCycleScenario)
+  assert.equal(catalogEntry.executable, false)
+  assert.equal(catalogEntry.executionStatus, "BLOCKED")
+  assert.ok(catalogEntry.readinessReasons.length >= 3)
+
+  await assert.rejects(
+    executeRecoverySellerRunnerScenario({
+      runId: "run-rs-production-simple-cycle",
+      scenarioId: recoverySellerSimpleCycleScenario.id,
+      input: recoverySellerSimpleCycleScenario.given.input,
+    }),
+    /BLOCKED/,
+  )
 })

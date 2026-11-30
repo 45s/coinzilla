@@ -1,6 +1,12 @@
 const PRIORITIES = new Set(["P0", "P1", "P2", "P3"])
+const STATUSES = new Set([
+  "SPECIFIED", "TEST-MAPPED", "VERIFIED", "PARTIAL",
+  "MISSING", "BLOCKED", "UNSUPPORTED",
+])
 const SCENARIO_ID_PATTERN = /^[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+$/
-const NON_DECLARATIVE_TYPES = new Set(["function", "symbol", "bigint"])
+const EXECUTOR_ID_PATTERN = /^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$/
+const IDENTIFIER_PATTERN = /^[A-Za-z][A-Za-z0-9._:-]*$/
+const SCHEMA_TYPES = new Set(["object", "array", "string", "number", "integer", "boolean", "null"])
 
 function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value) &&
@@ -9,132 +15,267 @@ function isRecord(value) {
 
 function assertDeclarativeValue({ value, path, seen = new WeakSet() }) {
   if (value === null || typeof value !== "object") {
-    if (NON_DECLARATIVE_TYPES.has(typeof value)) {
-      throw new TypeError(`Scenario definition ${path} must contain declarative data only`)
+    if (["function", "symbol", "bigint"].includes(typeof value) ||
+        (typeof value === "number" && !Number.isFinite(value))) {
+      throw new TypeError(`Scenario definition ${path} must contain finite declarative data only`)
     }
     return
   }
-  if (seen.has(value)) {
-    return
-  }
+  if (seen.has(value)) return
   seen.add(value)
   if (!Array.isArray(value) && !isRecord(value)) {
     throw new TypeError(`Scenario definition ${path} must use plain objects and arrays only`)
   }
-  for (const [key, child] of Object.entries(value)) {
-    assertDeclarativeValue({
-      value: child,
-      path: `${path}.${key}`,
-      seen,
-    })
+  if (Object.getOwnPropertySymbols(value).length > 0) {
+    throw new TypeError(`Scenario definition ${path} must not contain symbol keys`)
+  }
+  for (const key of Reflect.ownKeys(value)) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, key)
+    if (!descriptor.enumerable || !Object.hasOwn(descriptor, "value")) {
+      throw new TypeError(`Scenario definition ${path} must use enumerable data properties only`)
+    }
+    assertDeclarativeValue({ value: descriptor.value, path: `${path}.${String(key)}`, seen })
   }
 }
 
-function validateScenarioIdentity(record) {
-  if (typeof record.id !== "string" || !SCENARIO_ID_PATTERN.test(record.id)) {
-    throw new TypeError("Scenario definition id must be a stable uppercase identifier")
+function cloneDeclarativeValue(value, seen = new WeakMap()) {
+  if (value === null || typeof value !== "object") return value
+  if (seen.has(value)) return seen.get(value)
+  const clone = Array.isArray(value) ? [] : Object.create(Object.getPrototypeOf(value))
+  seen.set(value, clone)
+  for (const key of Reflect.ownKeys(value)) {
+    clone[key] = cloneDeclarativeValue(value[key], seen)
   }
-  const label = record.name ?? record.title
-  if (typeof label !== "string" || label.trim().length === 0) {
-    throw new TypeError("Scenario definition requires a non-empty name or title")
+  return clone
+}
+
+function deepFreeze(value, seen = new WeakSet()) {
+  if (value === null || typeof value !== "object" || seen.has(value)) return value
+  seen.add(value)
+  for (const child of Object.values(value)) deepFreeze(child, seen)
+  return Object.freeze(value)
+}
+
+function assertStringArray(value, path, { nonEmpty = false, identifiers = false } = {}) {
+  if (!Array.isArray(value) || (nonEmpty && value.length === 0) ||
+      value.some((item) => typeof item !== "string" || !item.trim() ||
+        (identifiers && !IDENTIFIER_PATTERN.test(item)))) {
+    throw new TypeError(`Scenario definition ${path} must be ${nonEmpty ? "a non-empty" : "an"} array of valid strings`)
   }
-  if (record.priority !== undefined && !PRIORITIES.has(record.priority)) {
-    throw new TypeError("Scenario definition priority must be P0, P1, P2, or P3")
+  if (new Set(value).size !== value.length) {
+    throw new TypeError(`Scenario definition ${path} must not contain duplicate identifiers`)
   }
 }
 
-function resolveScenarioContract(record) {
-  return {
-    initialState: record.given ?? record.initialState,
-    orderedSteps: record.when ?? record.inputEvents,
-    expectedOutcome: record.then ?? record.expectedState,
-    negativeAssertions: record.mustNot ?? record.invariants,
+function validateSchema(schema, path = "inputSchema") {
+  if (!isRecord(schema)) throw new TypeError(`Scenario definition ${path} must be a plain JSON Schema object`)
+  if (schema.type !== "object" || !isRecord(schema.properties)) {
+    throw new TypeError(`Scenario definition ${path} must declare type object and properties`)
+  }
+  if (!Array.isArray(schema.required) ||
+      schema.required.some((key) => typeof key !== "string" || !key.trim() ||
+        !Object.hasOwn(schema.properties, key))) {
+    throw new TypeError(`Scenario definition ${path}.required must reference declared properties`)
+  }
+  if (typeof schema.additionalProperties !== "boolean" && !isRecord(schema.additionalProperties)) {
+    throw new TypeError(`Scenario definition ${path}.additionalProperties must be a boolean or schema`)
+  }
+  for (const [key, property] of Object.entries(schema.properties)) {
+    if (!key.trim() || !isRecord(property) || !SCHEMA_TYPES.has(property.type)) {
+      throw new TypeError(`Scenario definition ${path}.properties.${key} has an invalid JSON Schema type`)
+    }
+    if (property.pattern !== undefined) {
+      if (property.type !== "string" || typeof property.pattern !== "string") {
+        throw new TypeError(`Scenario definition ${path}.properties.${key}.pattern is invalid`)
+      }
+      try { new RegExp(property.pattern) } catch {
+        throw new TypeError(`Scenario definition ${path}.properties.${key}.pattern is not a valid regular expression`)
+      }
+    }
+    if (property.enum !== undefined &&
+        (!Array.isArray(property.enum) || property.enum.length === 0)) {
+      throw new TypeError(`Scenario definition ${path}.properties.${key}.enum must be a non-empty array`)
+    }
+    for (const bound of ["minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum"]) {
+      if (property[bound] !== undefined &&
+          (typeof property[bound] !== "number" || !Number.isFinite(property[bound]))) {
+        throw new TypeError(`Scenario definition ${path}.properties.${key}.${bound} must be a finite number`)
+      }
+    }
+    if (property.items !== undefined) validateSchema(property.items, `${path}.properties.${key}.items`)
+  }
+  if (new Set(schema.required).size !== schema.required.length) {
+    throw new TypeError(`Scenario definition ${path}.required contains duplicate property names`)
   }
 }
 
-function validateScenarioSteps(orderedSteps) {
-  for (const [index, step] of orderedSteps.entries()) {
+function matchesSchema(schema, value, path = "defaultInput") {
+  const fail = (message) => { throw new TypeError(`Scenario definition ${path} ${message}`) }
+  if (schema.type === "object") {
+    if (!isRecord(value)) fail("must be an object matching inputSchema")
+    for (const key of schema.required) {
+      if (!Object.hasOwn(value, key)) fail(`is missing required field "${key}"`)
+    }
+    for (const [key, fieldValue] of Object.entries(value)) {
+      const property = schema.properties[key]
+      if (!property) {
+        if (schema.additionalProperties === false) fail(`contains unknown field "${key}"`)
+        if (isRecord(schema.additionalProperties)) matchesSchema(schema.additionalProperties, fieldValue, `${path}.${key}`)
+        continue
+      }
+      matchesSchema(property, fieldValue, `${path}.${key}`)
+    }
+    return
+  }
+  if (schema.type === "array") {
+    if (!Array.isArray(value)) fail("must be an array")
+    if (schema.items) value.forEach((item, index) => matchesSchema(schema.items, item, `${path}[${index}]`))
+    return
+  }
+  const valid = schema.type === "null" ? value === null :
+    schema.type === "integer" ? Number.isInteger(value) :
+    schema.type === "number" ? typeof value === "number" && Number.isFinite(value) :
+    typeof value === schema.type
+  if (!valid) fail(`must be a ${schema.type}`)
+  if (schema.enum && !schema.enum.some((item) => Object.is(item, value))) fail("is not an allowed enum value")
+  if (schema.pattern && !new RegExp(schema.pattern).test(value)) fail("does not match its schema pattern")
+  if (schema.minimum !== undefined && value < schema.minimum) fail(`must be >= ${schema.minimum}`)
+  if (schema.maximum !== undefined && value > schema.maximum) fail(`must be <= ${schema.maximum}`)
+  if (schema.exclusiveMinimum !== undefined && value <= schema.exclusiveMinimum) fail(`must be > ${schema.exclusiveMinimum}`)
+  if (schema.exclusiveMaximum !== undefined && value >= schema.exclusiveMaximum) fail(`must be < ${schema.exclusiveMaximum}`)
+}
+
+function normalizeDefinition(record) {
+  const definition = cloneDeclarativeValue(record)
+  definition.name ??= definition.title
+  definition.family ??= "GENERAL"
+  definition.authority ??= ["Unspecified scenario authority"]
+  definition.layer ??= "APPLICATION"
+  definition.configFields ??= []
+  definition.covers ??= {
+    requirements: definition.relatedRequirements ?? [],
+    criticalBehaviors: definition.relatedCriticalBehaviors ?? [],
+    rules: [],
+    decisions: [],
+    states: [],
+    transitions: [],
+    invariants: [],
+  }
+  definition.given ??= definition.initialState
+  definition.when ??= definition.inputEvents
+  definition.then ??= definition.expectedState
+  definition.mustNot ??= definition.invariants
+  definition.subcases ??= []
+  definition.implementation ??= []
+  definition.test ??= null
+  definition.status ??= definition.coverageStatus ?? "SPECIFIED"
+  definition.evidence ??= null
+  return definition
+}
+
+function validateScenarioSteps(steps) {
+  const ids = new Set()
+  for (const [index, step] of steps.entries()) {
     const stepType = step?.type ?? step?.eventType
     if (!isRecord(step) || typeof stepType !== "string" || !stepType.trim()) {
       throw new TypeError(`Scenario definition ordered step ${index} requires a non-empty type/eventType`)
     }
+    if (step.id !== undefined) {
+      if (typeof step.id !== "string" || !IDENTIFIER_PATTERN.test(step.id) || ids.has(step.id)) {
+        throw new TypeError(`Scenario definition ordered step ${index} has an invalid or duplicate id`)
+      }
+      ids.add(step.id)
+    }
   }
 }
 
-function validateScenarioContract(record) {
-  const {
-    initialState,
-    orderedSteps,
-    expectedOutcome,
-    negativeAssertions,
-  } = resolveScenarioContract(record)
-  if (!isRecord(initialState)) {
-    throw new TypeError("Scenario definition requires a Given/initialState object")
-  }
-  if (!Array.isArray(orderedSteps) || orderedSteps.length === 0) {
-    throw new TypeError("Scenario definition requires a non-empty When/inputEvents array")
-  }
-  if (!isRecord(expectedOutcome)) {
-    throw new TypeError("Scenario definition requires a Then/expectedState object")
-  }
-  if (!Array.isArray(negativeAssertions) ||
-      negativeAssertions.some((item) => typeof item !== "string" || item.trim().length === 0)) {
-    throw new TypeError("Scenario definition requires a mustNot/invariants array of non-empty strings")
-  }
-  validateScenarioSteps(orderedSteps)
-}
-
-function validateScenarioExecution(record) {
-  if (record.execution !== undefined &&
-      (!isRecord(record.execution) ||
-       typeof record.execution.executorId !== "string" ||
-       record.execution.executorId.trim().length === 0)) {
-    throw new TypeError("Scenario definition execution.executorId must be a non-empty string")
-  }
-  if (record.executable === true &&
-      (!isRecord(record.execution) || typeof record.execution.executorId !== "string")) {
-    throw new TypeError("Executable scenario definition requires an explicit execution.executorId")
+function validateSubcases(subcases) {
+  if (!Array.isArray(subcases)) throw new TypeError("Scenario definition subcases must be an array")
+  const ids = new Set()
+  for (const [index, subcase] of subcases.entries()) {
+    if (!isRecord(subcase) || typeof subcase.id !== "string" ||
+        !IDENTIFIER_PATTERN.test(subcase.id) || ids.has(subcase.id)) {
+      throw new TypeError(`Scenario definition subcases[${index}] requires a unique valid id`)
+    }
+    ids.add(subcase.id)
+    if (typeof subcase.description !== "string" || !subcase.description.trim()) {
+      throw new TypeError(`Scenario definition subcases[${index}] requires a description`)
+    }
   }
 }
 
 function validateScenarioDefinition(record) {
-  validateScenarioIdentity(record)
-  validateScenarioContract(record)
-  validateScenarioExecution(record)
-  assertDeclarativeValue({
-    value: record,
-    path: "root",
-  })
-}
-
-function deepFreeze(value) {
-  const seen = new WeakSet()
-  function freeze(current) {
-    if (current === null || typeof current !== "object" || seen.has(current)) {
-      return current
-    }
-    seen.add(current)
-    for (const child of Object.values(current)) {
-      freeze(child)
-    }
-    return Object.freeze(current)
+  if (typeof record.id !== "string" || !SCENARIO_ID_PATTERN.test(record.id)) {
+    throw new TypeError("Scenario definition id must be a stable uppercase identifier")
   }
-  return freeze(value)
+  if (typeof record.name !== "string" || !record.name.trim()) {
+    throw new TypeError("Scenario definition requires a non-empty name")
+  }
+  if (typeof record.family !== "string" || !IDENTIFIER_PATTERN.test(record.family)) {
+    throw new TypeError("Scenario definition requires a valid family identifier")
+  }
+  if (!PRIORITIES.has(record.priority)) {
+    throw new TypeError("Scenario definition priority must be P0, P1, P2, or P3")
+  }
+  assertStringArray(record.authority, "authority", { nonEmpty: true })
+  if (typeof record.layer !== "string" || !/^[A-Z][A-Z0-9_-]*$/.test(record.layer)) {
+    throw new TypeError("Scenario definition requires a valid layer")
+  }
+  assertStringArray(record.configFields, "configFields", { identifiers: true })
+  if (!isRecord(record.covers) || Object.keys(record.covers).length === 0) {
+    throw new TypeError("Scenario definition covers must be a non-empty coverage object")
+  }
+  for (const [key, values] of Object.entries(record.covers)) {
+    assertStringArray(values, `covers.${key}`, { identifiers: true })
+  }
+  if (!isRecord(record.given)) throw new TypeError("Scenario definition requires a Given object")
+  if (!Array.isArray(record.when) || record.when.length === 0) {
+    throw new TypeError("Scenario definition requires a non-empty When array")
+  }
+  if (!isRecord(record.then)) throw new TypeError("Scenario definition requires a Then object")
+  assertStringArray(record.mustNot, "mustNot")
+  validateScenarioSteps(record.when)
+  validateSubcases(record.subcases)
+  assertStringArray(record.implementation, "implementation")
+  if (record.test !== null && (!isRecord(record.test) ||
+      typeof record.test.file !== "string" || !record.test.file.trim() ||
+      typeof record.test.title !== "string" || !record.test.title.trim())) {
+    throw new TypeError("Scenario definition test must be null or contain non-empty file and title")
+  }
+  if (!STATUSES.has(record.status)) throw new TypeError("Scenario definition status is invalid")
+  if (record.evidence !== null && !isRecord(record.evidence)) {
+    throw new TypeError("Scenario definition evidence must be null or a plain object")
+  }
+  if (record.execution !== undefined &&
+      (!isRecord(record.execution) || typeof record.execution.executorId !== "string" ||
+       !EXECUTOR_ID_PATTERN.test(record.execution.executorId) ||
+       Object.keys(record.execution).some((key) => key !== "executorId"))) {
+    throw new TypeError("Scenario definition execution must contain only a valid executorId")
+  }
+  if (record.executable === true &&
+      (!record.execution || record.status === "BLOCKED" ||
+       (record.readinessReasons !== undefined &&
+        (!Array.isArray(record.readinessReasons) || record.readinessReasons.length > 0)))) {
+    throw new TypeError("Executable scenario requires a resolved executor and non-blocked readiness")
+  }
+  if (record.executable === false) {
+    assertStringArray(record.readinessReasons, "readinessReasons", { nonEmpty: true })
+  }
+  if (record.readinessReasons !== undefined) {
+    assertStringArray(record.readinessReasons, "readinessReasons")
+  }
+  if (record.inputSchema !== undefined) {
+    validateSchema(record.inputSchema)
+    if (record.defaultInput !== undefined) matchesSchema(record.inputSchema, record.defaultInput)
+  } else if (record.defaultInput !== undefined) {
+    throw new TypeError("Scenario definition defaultInput requires inputSchema")
+  }
 }
 
-/**
- * Define one strategy-neutral immutable scenario record.
- *
- * Strategy-specific validators remain responsible for business references and
- * domain invariants. This factory validates the common declarative envelope.
- *
- * @param {object} record Plain scenario definition.
- * @returns {object} Deeply immutable scenario definition.
- */
 export function defineScenario(record) {
-  if (!isRecord(record)) {
-    throw new TypeError("Scenario definition must be a plain object")
-  }
-  validateScenarioDefinition(record)
-  return deepFreeze(record)
+  if (!isRecord(record)) throw new TypeError("Scenario definition must be a plain object")
+  assertDeclarativeValue({ value: record, path: "root" })
+  const definition = normalizeDefinition(record)
+  validateScenarioDefinition(definition)
+  return deepFreeze(definition)
 }

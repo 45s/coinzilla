@@ -3,26 +3,16 @@ import { executeScenario } from "../shared/execution-contract.js"
 import { recoverySellerScenarioRegistry } from "./registry/index.js"
 import { RECOVERY_SELLER_SCENARIO_EXECUTORS } from "./executors/registry.js"
 
-const DEFAULT_BLOCK_REASON = "No canonical Recovery Seller production-flow executor is registered for this scenario."
-
-function deepFreeze(value) {
-  if (value === null || typeof value !== "object" || Object.isFrozen(value)) {
-    return value
-  }
-  for (const child of Object.values(value)) {
-    deepFreeze(child)
-  }
-  return Object.freeze(value)
-}
-
 export function getRecoverySellerRunnerCatalog() {
-  return deepFreeze(recoverySellerScenarioRegistry.map((definition) => ({
+  return Object.freeze(recoverySellerScenarioRegistry.map((definition) => Object.freeze({
     ...definition,
-    executionStatus: definition.executionStatus ??
-      (definition.executable === true ? "EXECUTABLE" : "BLOCKED"),
+    executionStatus: definition.executable === true ? "EXECUTABLE" : "BLOCKED",
     executable: definition.executable === true,
-    readinessReasons: definition.readinessReasons ??
-      (definition.executable === true ? [] : [DEFAULT_BLOCK_REASON]),
+    readinessReasons: definition.readinessReasons ?? (
+      definition.executable === true
+        ? Object.freeze([])
+        : Object.freeze(["No verified production-flow executor and isolation proof is registered for this scenario."])
+    ),
   })))
 }
 
@@ -36,24 +26,23 @@ export async function executeRecoverySellerRunnerScenario({
     throw new Error("Scenario worker was cancelled")
   }
   const definition = recoverySellerScenarioRegistry.find((scenario) => scenario.id === scenarioId)
-  if (!definition || !definition.execution?.executorId) {
-    throw new Error(`RS scenario "${scenarioId}" is not supported by the canonical scenario registry or has no executor.`)
+  if (!definition) {
+    throw new Error(`RS scenario "${scenarioId}" is not supported by the canonical scenario registry.`)
+  }
+  if (definition.executable !== true || !definition.execution?.executorId) {
+    const reason = definition.readinessReasons?.join("; ") || "The canonical definition is not marked executable."
+    throw new Error(`RS scenario "${scenarioId}" is BLOCKED: ${reason}`)
   }
   const effectiveInput = {
-    ...(definition.input ?? {}),
+    ...(definition.defaultInput ?? definition.input ?? {}),
     ...(input ?? {}),
   }
-  const validation = definition.inputSchema
-    ? validateInput({
+  if (definition.inputSchema) {
+    const validation = validateInput({
       schema: definition.inputSchema,
       input: effectiveInput,
     })
-    : {
-      valid: true,
-      errors: [],
-    }
-  if (!validation.valid) {
-    throw new TypeError(validation.errors.join("; "))
+    if (!validation.valid) throw new TypeError(validation.errors.join("; "))
   }
   const result = await executeScenario({
     definition,

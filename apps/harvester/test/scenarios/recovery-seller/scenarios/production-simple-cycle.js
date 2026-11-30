@@ -1,12 +1,11 @@
 import { defineScenario } from "../../shared/define-scenario.js"
 
 const testFile = "apps/harvester/test/scenarios/recovery-seller/production-simple-cycle.scenario.test.js"
-const testTitle = "RS-005-016: DSR discovers and executes the production BUY, mixed SELL, and next BUY cycle offline"
+const testTitle = "RS-005-016: DSR keeps the incomplete production-cycle proof blocked"
 
 export const recoverySellerSimpleCycleScenario = defineScenario({
   id: "RS-005-016",
   family: "RS-005",
-  execution: Object.freeze({ executorId: "recovery-seller.production-simple-cycle" }),
   name: "the production RS runtime completes one simple BUY-to-SELL-to-next-BUY cycle",
   priority: "P0",
   authority: [
@@ -92,11 +91,8 @@ export const recoverySellerSimpleCycleScenario = defineScenario({
   subcases: [{
     id: "RS-005-016-A",
     description: "the real runtime BUY policy, SELL policy, durable submitter, mixed SELL accounting and next-cycle BUY compose into one offline simple cycle",
-    status: "TEST-MAPPED",
-    test: {
-      file: testFile,
-      title: testTitle,
-    },
+    status: "BLOCKED",
+    test: { file: testFile, title: testTitle },
     evidence: null,
   }],
   implementation: [
@@ -107,10 +103,14 @@ export const recoverySellerSimpleCycleScenario = defineScenario({
     "apps/harvester/src/use-cases/create-recovery-seller-order-submitter.js",
     "apps/harvester/src/use-cases/create-recovery-seller-accounting-workflow.js",
   ],
-  test: {
-    file: testFile,
-    title: testTitle,
-  },
-  status: "TEST-MAPPED",
+  test: { file: testFile, title: testTitle },
+  status: "BLOCKED",
   evidence: null,
+  executable: false,
+  readinessReasons: [
+    "The current test invokes the strategy adapter but compares the executor output with the same definition's Then object; it does not provide an independent DSR assertion oracle.",
+    "The current fixture manually constructs terminal SELL fills and calls mixed-sell accounting reconciliation directly instead of proving the complete production reconciliation/event path.",
+    "Independent expected balances, fill/commission totals, quantities, order-state transitions, accounting projections, isolation, and cancellation assertions are not yet demonstrated through the DSR host.",
+  ],
+  execution: { executorId: "recovery-seller.production-simple-cycle" },
 })
