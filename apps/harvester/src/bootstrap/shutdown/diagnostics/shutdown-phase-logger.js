@@ -39,6 +39,10 @@ function createPhaseLogger({ logger, now, shutdownRequestedAt, shutdownCorrelati
     pendingOperationId,
     pendingOperation,
     pendingOperationStatus,
+    failureCode,
+    error,
+    cause,
+    failureContext,
   } = {}) => {
     logPhaseTransition({
       logger,
@@ -56,6 +60,10 @@ function createPhaseLogger({ logger, now, shutdownRequestedAt, shutdownCorrelati
         ...(pendingOperationId === undefined ? {} : { pendingOperationId }),
         ...(pendingOperation === undefined ? {} : { pendingOperation }),
         ...(pendingOperationStatus === undefined ? {} : { pendingOperationStatus }),
+        ...(failureCode ? { failureCode } : {}),
+        ...(error ? { error } : {}),
+        ...(cause ? { cause } : {}),
+        ...(failureContext ? { failureContext } : {}),
         ...(failureReason ? { failureReason } : {}),
       },
     })
