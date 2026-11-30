@@ -376,3 +376,36 @@ it("attempts cleanup when a CRUD operation exceeds the health deadline", async (
     "The probe must attempt bounded cleanup even after an earlier CRUD operation times out.")
   assert.equal(records.size, 0, "The timed-out probe must not leave a record when cleanup succeeds.")
 })
+
+
+it("cleans up a record when MongoDB create returns an invalid stored representation", async () => {
+  const records = new Map()
+  const operations = []
+  const database = createCrudProbeDatabase({
+    operations,
+    records,
+  })
+  database.create = async ({ collection, record }) => {
+    operations.push(["create", collection, record.id])
+    records.set(record.id, { ...record })
+    return {
+      id: record.id,
+      status: "invalid",
+    }
+  }
+  const result = await prepareLedgerPersistence({
+    env: { HARVESTER_LEDGER_MONGODB_URI: "mongodb://localhost:27017" },
+    createDatabase: () => database,
+    createMongoProvider: () => ({}),
+    logger: {
+      info() {},
+      error() {},
+    },
+  })
+
+  const status = await result.getStorageStatus()
+  assert.equal(status.state, "unavailable", "An invalid create response must fail the health probe.")
+  assert.equal(operations.at(-1)[0], "delete",
+    "A record created before response validation must still be deleted.")
+  assert.equal(records.size, 0, "Invalid create responses must not leave dummy data behind.")
+})
