@@ -576,11 +576,8 @@ test("starts the runtime API without relational history persistence and marks hi
 })
 
 
-test("logs and returns an explicit empty Ledger state when no active broker account scopes exist", async () => {
-  const eventBus = new EventBus()
-  const logs = []
-  let serverInput
-  const ledgerPersistence = {
+function createEmptyLedgerPersistence() {
+  return {
     available: true,
     executionRepository: {
       async upsertExecution() {
@@ -607,16 +604,25 @@ test("logs and returns an explicit empty Ledger state when no active broker acco
     },
     cursorRepository: {
       async get() {
-        return { lastOrderId: null, lastTradeId: null }
+        return {
+          lastOrderId: null,
+          lastTradeId: null,
+        }
       },
       async saveOrderCursor() {},
       async saveTradeCursor() {},
     },
   }
+}
+
+test("logs and returns an explicit empty Ledger state when no active broker account scopes exist", async () => {
+  const eventBus = new EventBus()
+  const logs = []
+  let serverInput
   const service = await startTradingHistoryApi({
     database: createDatabase(),
     eventBus,
-    ledgerPersistence,
+    ledgerPersistence: createEmptyLedgerPersistence(),
     runtime: {
       accountRuntimes: [],
     },
