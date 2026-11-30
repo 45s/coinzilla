@@ -240,7 +240,7 @@ These APPLICATION-layer cases exercise the production Recovery Seller runtime/us
 | `RS-RUNTIME-SELL-STOP-PERSISTENCE-FAILURE-001` | Failed account STOP persistence is surfaced and new BUY admission fails closed | PARTIAL / non-executable |
 | `RS-RUNTIME-STOP-BLOCK-BUY-ALLOW-SELL-001` | STOP blocks new BUY spending while an eligible first recovery SELL remains allowed | PARTIAL / non-executable |
 
-**Automated test:** `apps/harvester/src/infrastructure/scenario-runner/rs-scenario-adapter.test.js`.
+**Automated test:** `apps/harvester/test/scenarios/recovery-seller/runner-adapter.scenario.test.js`.
 
 **Coverage boundary:** these runtime integration scenarios do not count as domain scenario-suite coverage under issue #1780 and do not mark RS-009 VERIFIED. The broker and operational-state store are simulated/run-local; these tests do not prove production durability, trusted OS isolation, build attestation or live-account safety. Keep the runtime catalogue PARTIAL and non-executable until the Scenario Runner production-adapter and sandbox gates are met.
 
