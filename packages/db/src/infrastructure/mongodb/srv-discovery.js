@@ -143,7 +143,10 @@ export async function resolveMongoSrvSeedList({
   userSpecifiedAuthSource = false,
   replicaSet,
   userSpecifiedReplicaSet = false,
-  dnsResolver = { resolveSrv, resolveTxt },
+  dnsResolver = {
+    resolveSrv,
+    resolveTxt,
+  },
 } = {}) {
   assertDnsResolver({
     dnsResolver,
