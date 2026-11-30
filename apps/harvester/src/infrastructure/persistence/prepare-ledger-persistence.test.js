@@ -2,25 +2,9 @@ import assert from "node:assert/strict"
 import { it } from "node:test"
 import { prepareLedgerPersistence } from "./prepare-ledger-persistence.js"
 
-function createDatabaseDouble({ connectError } = {}) {
-  const calls = {
-    connected: false,
-    closed: false,
-    records: {},
-  }
-  const storedRecords = new Map()
+function createStoredRecordOperations(storedRecords) {
   const keyFor = ({ collection, id }) => [collection, id].join(":")
-  const database = {
-    calls,
-    async connect() {
-      if (connectError) {
-        throw connectError
-      }
-      calls.connected = true
-    },
-    async close() {
-      calls.closed = true
-    },
+  return {
     async create({ collection, record }) {
       storedRecords.set(keyFor({
         collection,
@@ -34,12 +18,6 @@ function createDatabaseDouble({ connectError } = {}) {
         id,
       }))
       return record ? { ...record } : null
-    },
-    async readMany({ collection }) {
-      if (calls.readFailure === collection) {
-        throw new Error("private driver detail")
-      }
-      return calls.records?.[collection] ?? []
     },
     async update({ collection, id, changes }) {
       const key = keyFor({
@@ -64,7 +42,34 @@ function createDatabaseDouble({ connectError } = {}) {
       }))
     },
   }
-  return database
+}
+
+function createDatabaseDouble({ connectError } = {}) {
+  const calls = {
+    connected: false,
+    closed: false,
+    records: {},
+  }
+  const storedRecords = new Map()
+  return {
+    calls,
+    async connect() {
+      if (connectError) {
+        throw connectError
+      }
+      calls.connected = true
+    },
+    async close() {
+      calls.closed = true
+    },
+    async readMany({ collection }) {
+      if (calls.readFailure === collection) {
+        throw new Error("private driver detail")
+      }
+      return calls.records?.[collection] ?? []
+    },
+    ...createStoredRecordOperations(storedRecords),
+  }
 }
 
 it("reports an explicit unavailable state when MongoDB is not configured", async () => {
