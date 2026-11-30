@@ -1,5 +1,8 @@
 import { createScenarioDefinition } from "../../shared/factories.js"
-import { ADA_RECOVERY_SCENARIO_INPUT_SCHEMA, ADA_RECOVERY_SCENARIO_DEFAULT_INPUT } from "../../../../src/application/scenarios/conservative/index.js"
+import {
+  ADA_RECOVERY_SCENARIO_INPUT_SCHEMA,
+  ADA_RECOVERY_SCENARIO_DEFAULT_INPUT,
+} from "../../../../src/application/scenarios/conservative/index.js"
 
 export const scenarios = [
   createScenarioDefinition({

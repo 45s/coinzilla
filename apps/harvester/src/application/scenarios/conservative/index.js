@@ -27,7 +27,7 @@ const CONSERVATIVE_SCENARIO_EXECUTORS = Object.freeze({
  * adapter to the production-flow executor for a declared scenario.
  *
  * @param {{scenarioId: string}} input
- * @returns {Function|undefined}
+ * @returns {((input: {runId: string, scenarioId: string, caseId: string, signal?: AbortSignal}) => Promise<object>)|undefined}
  */
 export function getConservativeScenarioExecutor({ scenarioId }) {
   return CONSERVATIVE_SCENARIO_EXECUTORS[scenarioId]
