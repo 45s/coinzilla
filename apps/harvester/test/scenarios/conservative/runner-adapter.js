@@ -16,7 +16,10 @@ export async function executeConservativeScenario({
     throw new Error("Scenario worker was cancelled")
   }
   const definition = conservativeScenarioRegistry.find((item) => item.id === scenarioId)
-  if (!definition || definition.executable !== true || !definition.execution?.executorId) {
+  if (!definition) {
+    throw new Error(`Conservative scenario "${scenarioId}" is not supported by the canonical scenario registry`)
+  }
+  if (definition.executable !== true || !definition.execution?.executorId) {
     throw new Error(`Conservative scenario "${scenarioId}" is not executable in the current isolated adapter`)
   }
   const registration = getCgConservativeScenarioRegistration()

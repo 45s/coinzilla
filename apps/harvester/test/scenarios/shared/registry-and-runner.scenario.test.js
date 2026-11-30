@@ -3,9 +3,10 @@ import assert from "node:assert/strict"
 import {
   CONSERVATIVE_SCENARIO_CATEGORIES,
   conservativeScenarioRegistry,
-  defineConservativeScenario,
   validateConservativeScenarioRegistry,
 } from "../conservative/registry/index.js"
+import { defineScenario } from "./define-scenario.js"
+import { CONSERVATIVE_SCENARIO_DEFAULTS } from "../conservative/registry/defaults.js"
 import {
   parseTapResults,
   runScenarioSuite,
@@ -46,7 +47,10 @@ function createScenario(overrides = {}) {
 }
 
 test("defines deeply immutable Conservative scenario records", () => {
-  const scenario = defineConservativeScenario(createScenario())
+  const scenario = defineScenario({
+    ...CONSERVATIVE_SCENARIO_DEFAULTS,
+    ...createScenario(),
+  })
 
   assert.ok(Object.isFrozen(scenario), "The scenario record itself must be immutable.")
   assert.ok(Object.isFrozen(scenario.initialState), "Nested state fixtures must also be immutable.")

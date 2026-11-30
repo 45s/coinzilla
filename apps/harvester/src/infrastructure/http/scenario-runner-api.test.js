@@ -234,7 +234,8 @@ test("host exposes an executable scenario only when its strategy adapter is regi
     adapters: [adapter],
     scenarioCatalog,
   })
-  const [scenario] = host.catalog[0].scenarios
+  const scenario = host.catalog.find((strategy) => strategy.strategyId === "RS")
+    .scenarios.find((item) => item.id === "RS-004-011")
 
   assert.equal(scenario.executable, true,
     "The catalog must expose a source-approved scenario when its strategy adapter is registered.")
@@ -431,6 +432,7 @@ test("host does not expose a profitability-helper scaffold as an executable RS s
   const host = createScenarioRunnerHost()
   const [scenario] = host.catalog[0].scenarios
   assert.equal(scenario.executable, false, "a mapped profitability helper is not a complete production scenario")
+  assert.equal(scenario.status, "TEST-MAPPED", "the catalogue must preserve canonical coverage status")
   assert.equal(scenario.executionStatus, "PRELIMINARY", "the catalog must identify the helper as preliminary")
   const run = host.runner.submit({
     strategyId: "RS",

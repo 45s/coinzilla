@@ -51,13 +51,13 @@ function validateExecutionRequest({ definition, executorRegistry, runId, context
   }
 }
 
-function assertNotCancelled(signal, stage) {
+function assertNotCancelled({ signal, stage }) {
   if (signal?.aborted) {
     throw new Error(`Scenario execution was cancelled ${stage}`)
   }
 }
 
-function resolveExecutor(executorRegistry, executorId) {
+function resolveExecutor({ executorRegistry, executorId }) {
   const execute = executorRegistry.resolve(executorId)
   if (typeof execute !== "function") {
     throw new Error(`No scenario executor is registered for "${executorId}"`)
@@ -65,7 +65,7 @@ function resolveExecutor(executorRegistry, executorId) {
   return execute
 }
 
-function assertExecutorOutput(output, executorId) {
+function assertExecutorOutput({ output, executorId }) {
   if (!isRecord(output)) {
     throw new TypeError(`Scenario executor "${executorId}" must return a plain result object`)
   }
@@ -92,9 +92,9 @@ export async function executeScenario({
     runId,
     context,
   })
-  assertNotCancelled(signal, "before executor invocation")
+  assertNotCancelled({ signal, stage: "before executor invocation" })
   const { executorId } = definition.execution
-  const execute = resolveExecutor(executorRegistry, executorId)
+  const execute = resolveExecutor({ executorRegistry, executorId })
   const output = await execute({
     definition,
     runId,
@@ -102,8 +102,8 @@ export async function executeScenario({
     context,
     signal,
   })
-  assertNotCancelled(signal, "during executor invocation")
-  assertExecutorOutput(output, executorId)
+  assertNotCancelled({ signal, stage: "during executor invocation" })
+  assertExecutorOutput({ output, executorId })
   return Object.freeze({
     runId,
     scenarioId: definition.id,

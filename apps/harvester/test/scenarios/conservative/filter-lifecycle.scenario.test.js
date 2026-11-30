@@ -65,7 +65,7 @@ test("CG Conservative adapter rejects unknown scenario IDs and input fields", as
       scenarioId: "CON-FILTER-002",
       input: { untrusted: true },
     }),
-    /Unknown scenario input field/,
+    /Unknown input field/,
     "The adapter must reject input fields that are not declared by the scenario schema.",
   )
 })
