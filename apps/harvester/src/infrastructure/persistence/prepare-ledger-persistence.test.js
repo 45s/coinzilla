@@ -162,3 +162,68 @@ it("preserves the original MongoDB connection failure internally without exposin
   assert.equal(JSON.stringify(status).includes("SRV lookup failed"), false, "The health DTO must not expose internal DNS failure details")
   assert.equal(JSON.stringify(status).includes("secret"), false, "The health DTO must never expose MongoDB credentials")
 })
+
+
+it("proves MongoDB CRUD with a disposable probe record and logs the successful round-trip", async () => {
+  const records = new Map()
+  const operations = []
+  const logs = []
+  const database = createDatabaseDouble()
+  database.create = async ({ collection, record }) => {
+    operations.push(["create", collection, record.id])
+    records.set(record.id, { ...record })
+    return { ...record }
+  }
+  database.readOne = async ({ collection, id }) => {
+    operations.push(["read", collection, id])
+    return records.has(id) ? { ...records.get(id) } : null
+  }
+  database.update = async ({ collection, id, changes }) => {
+    operations.push(["update", collection, id])
+    const existing = records.get(id)
+    if (!existing) {
+      return null
+    }
+    const updated = { ...existing, ...changes }
+    records.set(id, updated)
+    return { ...updated }
+  }
+  database.delete = async ({ collection, id }) => {
+    operations.push(["delete", collection, id])
+    return records.delete(id)
+  }
+  const logger = {
+    info: (entry) => logs.push({ level: "info", ...entry }),
+    error: (entry) => logs.push({ level: "error", ...entry }),
+  }
+  const result = await prepareLedgerPersistence({
+    env: { HARVESTER_LEDGER_MONGODB_URI: "mongodb://localhost:27017" },
+    createDatabase: () => database,
+    createMongoProvider: () => ({}),
+    logger,
+  })
+
+  const status = await result.getStorageStatus()
+
+  assert.equal(status.state, "connected", "A successful CRUD probe must report MongoDB connected.")
+  assert.deepEqual(
+    operations.map(([operation]) => operation),
+    ["create", "read", "update", "read", "delete"],
+    "The health probe must verify create, read, update, read-after-update and delete in order.",
+  )
+  assert.equal(
+    new Set(operations.map(([, collection]) => collection)).size,
+    1,
+    "Every CRUD operation must use one isolated health-probe collection, never a Ledger business collection.",
+  )
+  assert.equal(
+    operations[0][1],
+    "ledger_health_probes",
+    "The disposable health record must be isolated from executions, orders, cursors and sync-status collections.",
+  )
+  assert.equal(records.size, 0, "A successful health probe must leave no synthetic record behind.")
+  assert.ok(
+    logs.some((entry) => entry.message === "Ledger MongoDB CRUD health probe succeeded"),
+    "The health probe must emit a structured success log with its result.",
+  )
+})
