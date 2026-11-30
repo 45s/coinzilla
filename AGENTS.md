@@ -31,7 +31,6 @@ Every AI agent and automated contributor must follow the canonical documents bel
 | Repository documentation entry point | [docs/README.md](docs/README.md) |
 | Harvester execution priority | [apps/harvester/docs/TRADING_FIRST.md](apps/harvester/docs/TRADING_FIRST.md) |
 
-
 ## Canonical scenario definition and execution architecture — mandatory
 
 The [Harvester scenario source contract](apps/harvester/test/scenarios/README.md) is authoritative. Every agent MUST follow its definition, validation, ownership, discovery, executor, and DSR rules. These requirements apply to every current and future strategy.
