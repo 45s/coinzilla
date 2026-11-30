@@ -226,7 +226,6 @@ function parseCredentials({ url, authority }) {
 password }
 }
 
-/** Parse the supported mongodb:// and mongodb+srv:// URI forms. */
 function parseMongoUriAuthenticationOptions({ url, databaseName }) {
   return {
     authSource: getMongoUriOption({
