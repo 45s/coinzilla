@@ -38,7 +38,11 @@ function createFakeDatabase() {
       if (!current) {
         return null
       }
-      const updated = { ...current, ...structuredClone(changes), id }
+      const updated = {
+        ...current,
+        ...structuredClone(changes),
+        id,
+      }
       records.set(id, updated)
       return structuredClone(updated)
     },
