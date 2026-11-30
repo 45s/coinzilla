@@ -22,11 +22,17 @@ function createDatabaseDouble({ connectError } = {}) {
       calls.closed = true
     },
     async create({ collection, record }) {
-      storedRecords.set(keyFor({ collection, id: record.id }), { ...record })
+      storedRecords.set(keyFor({
+        collection,
+        id: record.id,
+      }), { ...record })
       return { ...record }
     },
     async readOne({ collection, id }) {
-      const record = storedRecords.get(keyFor({ collection, id }))
+      const record = storedRecords.get(keyFor({
+        collection,
+        id,
+      }))
       return record ? { ...record } : null
     },
     async readMany({ collection }) {
@@ -36,17 +42,26 @@ function createDatabaseDouble({ connectError } = {}) {
       return calls.records?.[collection] ?? []
     },
     async update({ collection, id, changes }) {
-      const key = keyFor({ collection, id })
+      const key = keyFor({
+        collection,
+        id,
+      })
       const record = storedRecords.get(key)
       if (!record) {
         return null
       }
-      const updated = { ...record, ...changes }
+      const updated = {
+        ...record,
+        ...changes,
+      }
       storedRecords.set(key, updated)
       return { ...updated }
     },
     async delete({ collection, id }) {
-      return storedRecords.delete(keyFor({ collection, id }))
+      return storedRecords.delete(keyFor({
+        collection,
+        id,
+      }))
     },
   }
   return database
@@ -202,7 +217,10 @@ function createCrudProbeDatabase({ operations, records } = {}) {
   }
   database.update = async ({ collection, id, changes }) => {
     operations.push(["update", collection, id])
-    const updated = { ...records.get(id), ...changes }
+    const updated = {
+      ...records.get(id),
+      ...changes,
+    }
     records.set(id, updated)
     return { ...updated }
   }
@@ -217,10 +235,19 @@ it("proves MongoDB CRUD with a disposable probe record and logs the successful r
   const records = new Map()
   const operations = []
   const logs = []
-  const database = createCrudProbeDatabase({ operations, records })
+  const database = createCrudProbeDatabase({
+    operations,
+    records,
+  })
   const logger = {
-    info: (entry) => logs.push({ level: "info", ...entry }),
-    error: (entry) => logs.push({ level: "error", ...entry }),
+    info: (entry) => logs.push({
+      level: "info",
+      ...entry,
+    }),
+    error: (entry) => logs.push({
+      level: "error",
+      ...entry,
+    }),
   }
   const result = await prepareLedgerPersistence({
     env: { HARVESTER_LEDGER_MONGODB_URI: "mongodb://localhost:27017" },
@@ -246,7 +273,10 @@ it("logs the failed CRUD operation with a redacted cause and still removes the p
   const records = new Map()
   const operations = []
   const logs = []
-  const database = createCrudProbeDatabase({ operations, records })
+  const database = createCrudProbeDatabase({
+    operations,
+    records,
+  })
   database.update = async () => {
     operations.push(["update", "ledger_health_probes"])
     throw Object.assign(
@@ -281,7 +311,10 @@ it("logs cleanup failure and preserves both the probe and cleanup causes", async
   const records = new Map()
   const operations = []
   const logs = []
-  const database = createCrudProbeDatabase({ operations, records })
+  const database = createCrudProbeDatabase({
+    operations,
+    records,
+  })
   database.delete = async () => {
     operations.push(["delete", "ledger_health_probes"])
     throw Object.assign(new Error("delete denied"), { code: "MONGO_DELETE_DENIED" })
@@ -310,7 +343,10 @@ it("logs cleanup failure and preserves both the probe and cleanup causes", async
 it("attempts cleanup when a CRUD operation exceeds the health deadline", async () => {
   const records = new Map()
   const operations = []
-  const database = createCrudProbeDatabase({ operations, records })
+  const database = createCrudProbeDatabase({
+    operations,
+    records,
+  })
   database.readOne = async () => {
     operations.push(["read", "ledger_health_probes"])
     return new Promise(() => {})
