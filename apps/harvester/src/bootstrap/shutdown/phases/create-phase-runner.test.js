@@ -109,6 +109,8 @@ test("records the failure reason and preserves the original shutdown phase error
     "JOURNAL_NOT_DURABLE",
     "A failed phase must expose its stable error code.",
   )
+  assert.equal(records.at(-1).failureCode, "JOURNAL_NOT_DURABLE", "A failed phase must expose its stable machine-readable code.")
+  assert.equal(records.at(-1).error, failure, "A failed phase record must preserve the original error object.")
 })
 
 test("uses a stable failure code when a bounded phase throws an uncoded native error", async () => {
