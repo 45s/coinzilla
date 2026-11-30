@@ -95,7 +95,6 @@ function resolvePhaseOutcome({
     ...(failureError ? {
       error: failureError,
       ...(failureError.cause ? { cause: failureError.cause } : {}),
-      ...(failureError.context ? { failureContext: failureError.context } : {}),
     } : {}),
   })
   return outcome.value
@@ -125,7 +124,6 @@ function assertNoPendingPhaseOperation({ pendingPhaseOperations, phase, now, log
     failureReason: error.code,
     error,
     ...(error.cause ? { cause: error.cause } : {}),
-    ...(error.context ? { failureContext: error.context } : {}),
   })
   throw error
 }
