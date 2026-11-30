@@ -2,6 +2,7 @@ import type {
   LedgerEnvironment,
   LedgerSyncStartResult,
   LedgerSyncRunStatus,
+  LedgerExecution,
 } from './contracts';
 
 export function formatLedgerMoney(amount: string | null, assetCode?: string): string {
@@ -41,4 +42,12 @@ export function formatLedgerAccount({
   readonly accountId: string;
 }): string {
   return `${formatLedgerEnvironment(environment)} · ${providerType} · ${providerInstanceId} · ${accountId}`;
+}
+
+export function formatLedgerCommissionSummary(execution: LedgerExecution): string {
+  if (execution.commissions.length === 0) {
+    return execution.commissionStatus === 'COMPLETE' ? 'No fee' : 'Not recorded';
+  }
+  return execution.commissions.map((commission) =>
+    formatLedgerMoney(commission.amount.amount, commission.amount.asset.code)).join(', ');
 }

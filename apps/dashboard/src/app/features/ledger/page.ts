@@ -20,6 +20,7 @@ import { isLedgerSynchronizationRunning } from './application/is-sync-running';
 import type { LedgerDashboardState } from './application/ledger-dashboard';
 import {
   formatLedgerAccount,
+  formatLedgerCommissionSummary,
   formatLedgerEnvironment,
   formatLedgerMoney,
   formatLedgerSyncStatus,
@@ -86,6 +87,10 @@ export class LedgerComponent implements OnInit, OnDestroy {
   async synchronizeHistory(): Promise<void> {
     await this.controller.synchronize();
     this.updatePolling();
+  }
+
+  formatCommissionSummary(execution: import('./contracts').LedgerExecution): string {
+    return formatLedgerCommissionSummary(execution);
   }
 
   formatMoney(amount: string | null, assetCode?: string): string {

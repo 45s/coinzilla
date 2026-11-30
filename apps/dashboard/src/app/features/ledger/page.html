@@ -234,7 +234,7 @@
                   <td class="numeric">{{ formatMoney(execution.quantity.amount, execution.quantity.asset.code) }}</td>
                   <td class="numeric">{{ formatMoney(execution.price.amount, execution.price.asset.code) }}</td>
                   <td class="numeric">{{ formatMoney(execution.quoteQuantity.amount, execution.quoteQuantity.asset.code) }}</td>
-                  <td class="numeric">{{ execution.commissions.length === 0 ? (execution.commissionStatus === 'COMPLETE' ? 'No fee' : 'Not recorded') : execution.commissions.map((commission) => formatMoney(commission.amount.amount, commission.amount.asset.code)).join(', ') }}</td>
+                  <td class="numeric">{{ formatCommissionSummary(execution) }}</td>
                   <td>{{ execution.commissionStatus }}</td>
                 </tr>
               }
