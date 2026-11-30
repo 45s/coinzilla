@@ -315,7 +315,7 @@ function createShutdownRuntime({
       status: "FAILED",
       error,
     })
-    return reportShutdownSetupFailure({
+    reportShutdownSetupFailure({
       error,
       state,
       options,
