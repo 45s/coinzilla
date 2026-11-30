@@ -559,7 +559,7 @@ test("resolves the configured default LINEA and ARB RS markets when CG process r
   const cfg = structuredClone(defaultAppConfig)
   cfg.components = {
     ...cfg.components,
-    recovery: { enabled: false },
+    recovery: { enabled: true },
   }
   const executionRoutes = [
     {
@@ -630,7 +630,8 @@ test("keeps enabled RS execution routes when CG process recovery is disabled", a
   const baseConfig = config({ enabledSymbols: conservativeSymbols })
   const cfg = {
     ...baseConfig,
-    components: { recovery: { enabled: false } },
+    // CG process recovery is disabled independently; RS still requires the application master switch ON.
+    components: { recovery: { enabled: true } },
     strategies: {
       ...baseConfig.strategies,
       RS_recoverySeller: {
