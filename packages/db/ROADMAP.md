@@ -62,7 +62,18 @@ This extension closes the Atlas URI incompatibility found by the Harvester-local
 
 The implementation is dependency-free and adapts algorithms from the pinned official driver source. It does not copy upstream source text or add runtime dependencies. Exact source paths and provenance are recorded in [the reference strategy](./docs/mongodb-driver-reference-strategy.md).
 
-**Verification state:** the test-only RED run confirmed the original URI parser rejects `w`; implementation and expanded retry tests are now on the PR branch. Do not mark this extension verified until package tests/coverage, repository quality and MongoDB integration pass on the final PR head. A live Atlas connection remains a separate operational verification.
+**Verified on synchronized PR head `2ca9fe049a9b291e22e2f5e647e767d91dea3d7e` (2026-11-30):**
+
+- DB unit suite: **432 tests, 411 passed, 0 failed, 21 skipped**.
+- DB coverage: **98.29% lines, 95.73% branches, 100% functions**; all package thresholds passed.
+- Real MongoDB 8.0 standalone/SCRAM integration: **21 tests, 13 passed, 0 failed, 8 skipped**; the replica-set-only write-concern test correctly skipped.
+- Real MongoDB 8.0 replica-set integration: **21 tests, 16 passed, 0 failed, 5 skipped**. The new majority/journal write-concern and retryable CRUD test passed.
+- Full workspace Unit Tests and Test Coverage passed.
+- Repository Quality passed, including full workspace ESLint, strict changed-file ESLint, JavaScript syntax, package dependency policy, and maintained Markdown checks.
+- Dependency Audit, External Documentation Links and Harvester Targeted Tests passed.
+- The optional Binance TESTNET integration job was skipped because credentials were not configured.
+
+A live Atlas connection remains a separate operational verification. The local Harvester diagnostic must still be run against the user's Atlas cluster after this PR is merged; CI does not establish the user's Atlas credentials, DNS or network access.
 
 ## Active maintenance
 
