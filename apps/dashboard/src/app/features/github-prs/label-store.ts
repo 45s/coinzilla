@@ -195,7 +195,7 @@ export function countPullRequestsWithUnavailableCommits<
 }
 
 
-/** Moves one existing label before another while preserving every assignment. */
+/** Moves one existing label to another label's current position while preserving assignments. */
 export function reorderLabel(store: LabelStore, sourceId: string, targetId: string): LabelStore {
   const sourceIndex = store.labels.findIndex((label) => label.id === sourceId);
   const targetIndex = store.labels.findIndex((label) => label.id === targetId);
