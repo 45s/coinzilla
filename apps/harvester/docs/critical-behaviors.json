@@ -1932,6 +1932,11 @@
         },
         {
           "path": "src/bootstrap/shutdown/phases/execute-phase.test.js",
+          "name": "preserves the original rejection when timed-out work later fails",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/phases/execute-phase.test.js",
           "name": "reports an existing phase operation as pending with its original timeout and identity",
           "kind": "failure"
         },
