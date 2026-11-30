@@ -4,7 +4,7 @@ import { mergeOrderHistoryRecords } from "../../domain/order-history/order-histo
 
 const ORDER_COLLECTION = "ledger_orders"
 const CURSOR_COLLECTION = "ledger_history_sync_cursors"
-const PENDING_ORDER_STATUSES = new Set(["NEW", "PENDING", "PARTIALLY_FILLED", "UNKNOWN"])
+const PENDING_ORDER_STATUSES = new Set(["NEW", "OPEN", "PENDING", "PARTIALLY_FILLED", "UNKNOWN"])
 
 function requireString({ value, field }) {
   if (typeof value !== "string" || value.trim() === "" || value !== value.trim()) {

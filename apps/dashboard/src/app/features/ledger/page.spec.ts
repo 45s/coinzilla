@@ -139,7 +139,7 @@ describe('LedgerComponent', () => {
         status: null,
       }],
     });
-    await fixture.whenStable();
+    await vi.waitFor(() => expect(fixture.componentInstance.state().phase).toBe('ready'));
     fixture.detectChanges();
 
     const syncButton = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'))
