@@ -11,7 +11,10 @@ function logPhaseTransition({ logger, status, record }) {
     return
   }
   if (status === "COMPLETED") {
-    logSystem({ logger, ...record })
+    logSystem({
+      logger,
+      ...record,
+    })
     return
   }
   if (status === "PENDING") {
@@ -39,8 +42,14 @@ function createPhaseLogger({ logger, now, shutdownRequestedAt, shutdownCorrelati
   }
 }
 
-export function logShutdownStep({
-  logger,
+function getFailureCause(error) {
+  if (error instanceof AggregateError && error.errors.length === 1) {
+    return error.errors[0]
+  }
+  return error
+}
+
+function createShutdownStepRecord({
   now,
   shutdownRequestedAt,
   shutdownCorrelationId,
@@ -49,26 +58,40 @@ export function logShutdownStep({
   startedAt,
   error,
 } = {}) {
-  const elapsedMs = Math.max(0, now() - shutdownRequestedAt)
+  const failureCause = getFailureCause(error)
   const durationMs = startedAt === undefined
     ? undefined
     : Math.max(0, now() - startedAt)
-  const failureCause = error instanceof AggregateError && error.errors.length === 1
-    ? error.errors[0]
-    : error
   const record = {
     message: `Harvester shutdown step ${status.toLowerCase()}`,
     operation: "harvester-shutdown-step",
     shutdownStep: step,
     stepStatus: status,
     shutdownCorrelationId,
-    elapsedMs,
+    elapsedMs: Math.max(0, now() - shutdownRequestedAt),
     ...(durationMs === undefined ? {} : { durationMs }),
     ...(error ? {
       failureCode: failureCause.code ?? "SHUTDOWN_STEP_FAILED",
       failureName: error.name ?? "Error",
     } : {}),
   }
+  return {
+    record,
+    failureCause,
+  }
+}
+
+export function logShutdownStep(options = {}) {
+  const {
+    logger,
+    status,
+    error,
+  } = options
+  const {
+    record,
+    failureCause,
+  } = createShutdownStepRecord(options)
+
   if (status === "STARTED") {
     logger?.debug?.(record)
     return
