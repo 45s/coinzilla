@@ -12,7 +12,7 @@ The public API remains record-oriented. It does not expose MongoDB collections, 
 | --- | --- | --- |
 | Server protocol | OP_MSG; wire-version overlap 13–25 | Legacy OP_QUERY and unsupported OP_MSG sections/flags are not implemented |
 | Server generations | MongoDB 5.0–8.0 protocol generations | No compatibility claim beyond the wire-version range |
-| Topology | Standalone and replica set are the supported targets; mongos/sharded topology is rejected during handshake | Single seed only; no SRV, multi-seed discovery or topology monitoring |
+| Topology | Standalone and replica set are the supported targets; mongos/sharded topology is rejected during handshake | Initial SRV seed discovery is supported; no DNS polling, topology monitoring or transparent failover |
 | Transport | TCP and TLS | One socket per provider; no pool or transparent failover |
 | Authentication | No authentication, SCRAM-SHA-256, SCRAM-SHA-1 | No X.509, PLAIN, GSSAPI, AWS or other mechanisms |
 | SCRAM-SHA-256 password preparation | Printable ASCII | Unicode SASLprep is not implemented; non-ASCII/control input is rejected |
@@ -32,7 +32,7 @@ The provider accepts either uri or connectionString, or explicit connection fiel
 - databaseName (default admin)
 - username, password, authSource (with a URI, defaults to its path database or admin if no path is supplied; with explicit fields and no URI, defaults to databaseName or admin)
 - authMechanism (SCRAM-SHA-256 or SCRAM-SHA-1)
-- replicaSet
+- replicaSet, srvServiceName (SRV URIs only; defaults to mongodb)
 - directConnection (defaults to false; prevents replica-set primary redirection when true; a replica-set secondary target is rejected because only primary routing is supported)
 - readPreference=primary only; other read preferences are rejected
 - retryWrites=false only; retryable writes are not implemented
@@ -40,7 +40,20 @@ The provider accepts either uri or connectionString, or explicit connection fiel
 - connectTimeoutMS (default 10,000)
 - socketTimeoutMS (default 30,000)
 
-When a URI supplies a path database, an explicit databaseName option changes the target database but does not change the URI-derived authSource; set authSource explicitly to override it. Explicit options override matching URI values. Supported URI options are authSource, tls or ssl (not both), authMechanism, replicaSet, directConnection, readPreference=primary, retryWrites=false, loadBalanced=false, empty compressors, and connection/socket timeouts. Unknown or repeated options are rejected. The URI form is deliberately restricted to one mongodb:// seed. mongodb+srv:// and comma-separated hosts are rejected. Do not place credentials in source control; pass secrets through the runtime's secret/configuration mechanism.
+When a URI supplies a path database, an explicit databaseName option changes the target database but does not change the URI-derived authSource; set authSource explicitly to override it. Explicit options override matching URI values. Supported URI options are authSource, tls or ssl (not both), authMechanism, replicaSet, directConnection, readPreference=primary, retryWrites=false, loadBalanced=false, empty compressors, and connection/socket timeouts. Unknown or repeated options are rejected. The standard mongodb:// URI form remains restricted to one seed. mongodb+srv:// supports one DNS hostname and rejects explicit ports, IP addresses, multiple hosts and directConnection=true. Comma-separated mongodb:// hosts remain unsupported. Do not place credentials in source control; pass secrets through the runtime's secret/configuration mechanism.
+
+## Atlas SRV discovery
+
+For `mongodb+srv://` URIs, the provider performs initial DNS seed-list discovery during `connect()` using Node.js built-in DNS APIs:
+
+1. Resolve `_{srvServiceName}._tcp.{hostname}`; the service name defaults to `mongodb`.
+2. Resolve TXT records for the original URI hostname in parallel with SRV discovery.
+3. Normalize every SRV target by removing its trailing dot, converting it to an ASCII/Punycode hostname and lowercasing it. Reject IP addresses, malformed names, invalid ports and targets outside the URI hostname's parent domain.
+4. Accept zero or one TXT record. TXT options are limited to `authSource` and `replicaSet`; URI query options and explicit provider options take precedence over TXT defaults. Unknown, duplicate or empty TXT options fail connection setup.
+5. Enable TLS by default for SRV URIs. An explicit URI `tls=false` (or `ssl=false`) disables it; TLS is never disabled by a TXT record.
+6. Attempt the discovered seed hosts in DNS response order. If a seed cannot connect or complete handshake, close its transport and try the next seed. The existing bounded replica-set primary redirect remains in effect.
+
+This is **initial discovery only**. The provider does not poll DNS for changed SRV records, run a topology monitor, maintain a connection pool, or transparently fail over after a successful connection. The provider keeps one active socket and reports subsequent connection loss using its existing operation error semantics. This is not full MongoDB Node.js driver compatibility.
 
 ## Authentication behavior
 
