@@ -8,40 +8,6 @@ function logSystem({ logger, ...data }) {
   logger?.info?.(data)
 }
 
-function addStringOrderField({ summary, order, field, value = order?.[field] }) {
-  if (typeof value === "string") {
-    summary[field] = value
-  }
-}
-
-function addQuantityOrderField({ summary, order, field }) {
-  const amount = order?.[field]?.amount
-  if (amount !== undefined) {
-    summary[field] = amount
-  }
-}
-
-function summarizeUnresolvedOrder(order) {
-  const summary = {}
-  addStringOrderField({
-    summary,
-    order,
-    field: "symbol",
-    value: order?.market?.symbol ?? order?.symbol,
-  })
-  for (const field of ["side", "clientOrderId", "brokerOrderId", "status"]) {
-    addStringOrderField({ summary,
-      order,
-      field })
-  }
-  for (const field of ["executedQuantity", "originalQuantity"]) {
-    addQuantityOrderField({ summary,
-      order,
-      field })
-  }
-  return summary
-}
-
 function getSafeFailureReason(error) {
   return error?.recoveryFailure?.stage ??
     (typeof error?.code === "string" ? error.code : null) ??
