@@ -239,11 +239,50 @@ function createUnavailableLedgerFacade({ ledgerPersistence } = {}) {
   })
 }
 
+function logLedgerAccountAvailability({ logger, accounts } = {}) {
+  if (accounts.length === 0) {
+    try {
+      logger?.warn?.({
+        message: "Ledger has no active provider account runtimes; history synchronization is unavailable",
+        component: "ledger-history-sync",
+        errorCode: "LEDGER_NO_ACTIVE_ACCOUNTS",
+      })
+    } catch {
+      // Optional Ledger diagnostics must not interrupt API startup.
+    }
+    return
+  }
+  for (const account of accounts) {
+    const missingBroker = !account.broker
+    const missingSymbols = account.symbols.length === 0
+    if (!missingBroker && !missingSymbols) {
+      continue
+    }
+    try {
+      logger?.warn?.({
+        message: "Ledger account cannot synchronize broker history",
+        component: "ledger-history-sync",
+        environment: account.environment,
+        ...account.providerIdentity,
+        errorCode: "LEDGER_BROKER_HISTORY_UNAVAILABLE",
+        brokerHistoryReaderAvailable: !missingBroker,
+        executionSymbolCount: account.symbols.length,
+      })
+    } catch {
+      // Optional Ledger diagnostics must not interrupt API startup.
+    }
+  }
+}
+
 function createLedgerFacade({ runtime, ledgerPersistence, logger } = {}) {
   if (ledgerPersistence?.available !== true) {
     return createUnavailableLedgerFacade({ ledgerPersistence })
   }
   const accounts = resolveLedgerAccounts({ runtime })
+  logLedgerAccountAvailability({
+    logger,
+    accounts,
+  })
   const synchronization = createLedgerSynchronization({
     executionRepository: ledgerPersistence.executionRepository,
     orderRepository: ledgerPersistence.orderRepository,
