@@ -599,7 +599,11 @@ async function createAdaSellFlow({ workflow, signal }) {
 
 export async function executeAdaRecoveryProfitScenario({ runId, scenarioId, caseId = "ada-real-recovery-profit", signal }) {
   if (caseId === "ada-historical-min-profit-dust") {
-    return executeHistoricalAdaMinProfitDustScenario({ runId, scenarioId, signal })
+    return executeHistoricalAdaMinProfitDustScenario({
+      runId,
+      scenarioId,
+      signal,
+    })
   }
   if (signal?.aborted) {
     throw new Error("Scenario worker was cancelled")
@@ -761,6 +765,63 @@ function createHistoricalAdaExpected({ decision }) {
   }
 }
 
+function createHistoricalAdaScenarioResult({
+  runId,
+  scenarioId,
+  buys,
+  initialPosition,
+  initialLedger,
+  setup,
+  flow,
+  store,
+}) {
+    const actual = createActual({
+      initialPosition,
+      initialLedger,
+      decision: setup.decision,
+      action: setup.action,
+      gross: setup.gross,
+      commission: setup.commission,
+      ...flow,
+      store,
+    })
+    actual.brokerOrderId = setup.sellFill.brokerOrderId
+    actual.profitShortfall = subtractDecimal({
+      left: "0.05",
+      right: flow.ledgerAfterSell.realizedNetProfit,
+    })
+    const expected = createHistoricalAdaExpected({
+      decision: setup.decision,
+    })
+    const assertions = createAssertions({
+      actual,
+      expected,
+    })
+    const trace = createTrace({
+      buys,
+      initialPosition,
+      initialLedger,
+      decision: setup.decision,
+      action: setup.action,
+      gross: setup.gross,
+      commission: setup.commission,
+      ...flow,
+      store,
+      finalPosition: flow.finalPosition,
+      assertions,
+    })
+    return createResult({
+      runId,
+      scenarioId,
+      caseId: "ada-historical-min-profit-dust",
+      actual,
+      expected,
+      assertions,
+      trace,
+      completionResult: flow.completionResult,
+    })
+}
+
 async function executeHistoricalAdaMinProfitDustScenario({ runId, scenarioId, signal }) {
   if (signal?.aborted) {
     throw new Error("Scenario worker was cancelled")
@@ -788,49 +849,14 @@ async function executeHistoricalAdaMinProfitDustScenario({ runId, scenarioId, si
     action: setup.action,
     signal,
   })
-  const actual = createActual({
-    initialPosition,
-    initialLedger,
-    decision: setup.decision,
-    action: setup.action,
-    gross: setup.gross,
-    commission: setup.commission,
-    ...flow,
-    store,
-  })
-  actual.brokerOrderId = setup.sellFill.brokerOrderId
-  actual.profitShortfall = subtractDecimal({
-    left: "0.05",
-    right: flow.ledgerAfterSell.realizedNetProfit,
-  })
-  const expected = createHistoricalAdaExpected({
-    decision: setup.decision,
-  })
-  const assertions = createAssertions({
-    actual,
-    expected,
-  })
-  const trace = createTrace({
+  return createHistoricalAdaScenarioResult({
+    runId,
+    scenarioId,
     buys,
     initialPosition,
     initialLedger,
-    decision: setup.decision,
-    action: setup.action,
-    gross: setup.gross,
-    commission: setup.commission,
-    ...flow,
+    setup,
+    flow,
     store,
-    finalPosition: flow.finalPosition,
-    assertions,
-  })
-  return createResult({
-    runId,
-    scenarioId,
-    caseId: "ada-historical-min-profit-dust",
-    actual,
-    expected,
-    assertions,
-    trace,
-    completionResult: flow.completionResult,
   })
 }
