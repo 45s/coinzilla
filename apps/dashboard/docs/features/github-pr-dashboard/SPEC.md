@@ -419,3 +419,18 @@ The page removes the title and metadata summary. Active PRs remain the primary l
 The GitHub PR page uses the full available Dashboard content width with compact horizontal padding. The open PR table remains the flexible primary column and the Labels panel remains on the right at desktop widths; the layout stacks responsively on narrow screens. Primary navigation is left-aligned immediately after the brand, while breadcrumb and status controls remain on the right. The page-specific explanatory note and redundant Dashboard brand footer are omitted; the footer retains the read-only GitHub/local-label status. The new-label palette must show its eight distinct colors in every Dashboard theme: shared theme button styling must exclude color swatches. The Labels heading and Reset control use the feature's polished visual hierarchy and accessible focus/disabled states.
 
 These are presentation-only changes. PR links, title/branch copy actions, local label persistence and assignments, panel-anchored Refresh, and the public read-only GitHub boundary remain unchanged.
+
+## Label interaction refinement — 2026-11-30
+
+The Labels panel and PR rows have independent selection, color and ordering behavior:
+
+- Every defined work label is rendered in every open PR row. Do not replace labels with a collapsed `+N` summary.
+- A label chip is selected only when assigned to that PR. Selected chips use the label's configured color; unselected chips use a neutral muted/grey appearance. Do not add a decorative selected border or pink outline.
+- Clicking a PR-row chip toggles only that PR's assignment.
+- Each label definition exposes its color palette as square swatches. Clicking a swatch changes only the definition's configured color; it never changes assignment state. The color choices remain keyboard accessible.
+- A dedicated drag handle reorders label definitions. The order is the order of the existing `labels` array, is persisted with the existing local-storage schema/key, and is reflected in PR-row chips. No schema migration is required.
+- The page retrieves a fresh snapshot whenever the user enters/re-enters the GitHub workspace. Keep the explicit manual Refresh action inside the Labels panel. Do not add a refresh status/control or background polling.
+- Do not render an explanatory inactive-label information block.
+- The color of a label is independent of its selected/unselected state. Selection is never inferred from color.
+
+These interactions remain browser-local. GitHub remains unauthenticated and read-only; no label metadata or assignments are sent to GitHub.

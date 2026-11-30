@@ -10,6 +10,7 @@ import {
   deleteLabel,
   loadLabelStore,
   renameLabel,
+  reorderLabel,
   saveLabelStore,
   unassignLabel,
   updateLabelColor,
@@ -104,4 +105,16 @@ describe('GitHub PR local label store', () => {
     expect(loadLabelStore({ getItem: () => JSON.stringify(extraLabelProperty) }).status).toBe('invalid');
   });
 
+  it('moves labels to the dropped position while preserving assignments and the source store', () => {
+    const first = createLabel(emptyStore, 'sps', 'yellow', () => 'label-1');
+    const second = createLabel(first, 'duck', 'blue', () => 'label-2');
+    const assigned = assignLabel(second, '45s/coinzilla#1824', 'label-1');
+    const reordered = reorderLabel(assigned, 'label-1', 'label-2');
+
+    expect(reordered.labels.map((label) => label.name), 'The dragged label must move to the target label position.').toEqual(['duck', 'sps']);
+    expect(reordered.assignments, 'Reordering label definitions must preserve every PR assignment.').toEqual(assigned.assignments);
+    expect(assigned.labels.map((label) => label.name), 'Reordering must not mutate the previous label-store snapshot.').toEqual(['sps', 'duck']);
+    expect(reorderLabel(reordered, 'label-1', 'label-1'), 'Dropping a label onto itself must preserve the current store identity.').toBe(reordered);
+    expect(() => reorderLabel(reordered, 'missing', 'label-1'), 'Unknown drag source IDs must be rejected.').toThrow('Both labels must exist');
+  });
 });

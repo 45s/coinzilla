@@ -11,14 +11,15 @@ import { GitHubPullRequestsApi } from './api';
 import { formatRelativeCommitTime, type GitHubPullRequest } from './model';
 import {
   assignLabel,
-  EMPTY_LABEL_STORE,
   countPullRequestsWithUnavailableCommits,
   createLabel,
-  isLabelAssignedToPullRequest,
-  labelsForPullRequest,
   deleteLabel,
+  EMPTY_LABEL_STORE,
+  isLabelAssignedToPullRequest,
   LABEL_COLORS,
+  labelsForPullRequest,
   loadLabelStore,
+  reorderLabel,
   renameLabel,
   saveLabelStore,
   unassignLabel,
@@ -60,6 +61,7 @@ export class GitHubPullRequestsComponent implements OnInit, OnDestroy {
   readonly labels = signal<LabelStore>(this.initialLabelState.store);
   readonly labelStoreStatus = signal<LabelStoreStatus>(this.initialLabelState.status);
   readonly labelColors = LABEL_COLORS;
+  private draggedLabelId: string | null = null;
   readonly newLabelName = signal('');
   readonly newLabelColor = signal<LabelColor>('blue');
   readonly labelError = signal<string | null>(null);
@@ -167,6 +169,31 @@ export class GitHubPullRequestsComponent implements OnInit, OnDestroy {
     this.applyLabelChange(() => checked
       ? assignLabel(this.labels(), key, labelId)
       : unassignLabel(this.labels(), key, labelId));
+  }
+
+  startLabelDrag(event: DragEvent, labelId: string): void {
+    this.draggedLabelId = labelId;
+    if (event.dataTransfer) {
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('text/plain', labelId);
+    }
+  }
+
+  allowLabelDrop(event: DragEvent): void {
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+  }
+
+  dropLabel(event: DragEvent, targetId: string): void {
+    event.preventDefault();
+    const sourceId = event.dataTransfer?.getData('text/plain') || this.draggedLabelId;
+    this.draggedLabelId = null;
+    if (!sourceId) return;
+    this.applyLabelChange(() => reorderLabel(this.labels(), sourceId, targetId));
+  }
+
+  clearLabelDrag(): void {
+    this.draggedLabelId = null;
   }
 
   private applyLabelChange(change: () => LabelStore): void {
