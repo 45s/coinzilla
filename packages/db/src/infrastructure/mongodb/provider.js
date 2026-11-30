@@ -89,7 +89,7 @@ function resolveWriteConcern({ options, parsed }) {
     ...parsed.writeConcern,
     ...options.writeConcern,
   }
-  if (typeof configured.w === "string" && /^\\d+$/u.test(configured.w)) {
+  if (typeof configured.w === "string" && /^\d+$/u.test(configured.w)) {
     configured.w = Number(configured.w)
   }
   return Object.keys(configured).length === 0 ? undefined : configured
