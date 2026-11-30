@@ -1183,15 +1183,8 @@ async function runReadTransaction({ state, work }) {
   return runTrackedOperation({ state,
 work: async () => {
     const operations = createMongoRecordOperations({
-      command: (commandInput) => executeMongoProviderCommand({
-        state,
-        commandInput,
-        transportFactory,
-        handshake,
-        randomBytes,
-      }),
+      command: (commandInput) => state.transport.command(commandInput),
       databaseName: state.options.databaseName,
-      writeConcern: state.options.writeConcern,
     })
     let readOperationPromise = null
     const invokeRead = ({ method, input }) => {
@@ -1249,8 +1242,15 @@ work: async () => {
       throw new TypeError(`Unsupported MongoDB CRUD operation: ${operation}`)
     }
     const operations = createMongoRecordOperations({
-      command: (commandInput) => state.transport.command(commandInput),
+      command: (commandInput) => executeMongoProviderCommand({
+        state,
+        commandInput,
+        transportFactory,
+        handshake,
+        randomBytes,
+      }),
       databaseName: state.options.databaseName,
+      writeConcern: state.options.writeConcern,
     })
     return operations[operation](input)
   } })
