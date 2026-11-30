@@ -461,11 +461,14 @@ async function handleLedgerRequest({ request, response, url, ledger, logger } = 
     return true
   }
   try {
-    const data = isSnapshotRoute
-      ? await ledger.getSnapshot()
-      : isSyncRoute
-        ? await ledger.startSynchronization()
-        : await ledger.getSynchronizationStatuses()
+    let data
+    if (isSnapshotRoute) {
+      data = await ledger.getSnapshot()
+    } else if (isSyncRoute) {
+      data = await ledger.startSynchronization()
+    } else {
+      data = await ledger.getSynchronizationStatuses()
+    }
     sendJson({
       response,
       status: isSyncRoute ? 202 : 200,
@@ -668,7 +671,7 @@ function validateApiServerConfiguration({
   })
 }
 
-function createConfiguredServer({ queries, environment, logger, operator, marketData, exchangeAccounts, scenarioRunner, scenarioRunnerCatalog } = {}) {
+function createConfiguredServer({ queries, environment, logger, operator, marketData, exchangeAccounts, scenarioRunner, scenarioRunnerCatalog, ledger } = {}) {
   const server = createServer({
     maxHeaderSize: MAX_HEADER_SIZE,
   }, createRequestHandler({
@@ -680,6 +683,7 @@ function createConfiguredServer({ queries, environment, logger, operator, market
     exchangeAccounts,
     scenarioRunner,
     scenarioRunnerCatalog,
+    ledger,
   }))
   server.requestTimeout = REQUEST_TIMEOUT_MS
   server.headersTimeout = HEADERS_TIMEOUT_MS
@@ -736,6 +740,7 @@ export async function startTradingHistoryApiServer({
     exchangeAccounts,
     scenarioRunner,
     scenarioRunnerCatalog,
+    ledger,
   })
   const websocket = eventBus
     ? attachTradingHistoryWebSocket({
