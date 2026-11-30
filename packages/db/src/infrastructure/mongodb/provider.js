@@ -85,6 +85,13 @@ function resolveConnectionOptions({ options }) {
   return connectionString ? parseMongoConnectionString(connectionString) : {}
 }
 
+function resolveApplicationName({ options, parsed }) {
+  return normalizeMongoApplicationName(firstDefined({
+    primary: options.appName,
+    secondary: parsed.appName,
+  }))
+}
+
 function resolveWriteConcern({ options, parsed }) {
   const configured = {
     ...parsed.writeConcern,
@@ -140,10 +147,7 @@ fallback: false }),
       secondary: parsed.retryWrites,
       fallback: true,
     }),
-    appName: normalizeMongoApplicationName(firstDefined({
-      primary: options.appName,
-      secondary: parsed.appName,
-    })),
+    appName: resolveApplicationName({ options, parsed }),
     writeConcern: resolveWriteConcern({
       options,
       parsed,
