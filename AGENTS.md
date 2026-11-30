@@ -31,6 +31,23 @@ Every AI agent and automated contributor must follow the canonical documents bel
 | Repository documentation entry point | [docs/README.md](docs/README.md) |
 | Harvester execution priority | [apps/harvester/docs/TRADING_FIRST.md](apps/harvester/docs/TRADING_FIRST.md) |
 
+
+## Canonical scenario definition and execution architecture — mandatory
+
+The [Harvester scenario source contract](apps/harvester/test/scenarios/README.md) is authoritative. Every agent MUST follow its definition, validation, ownership, discovery, executor, and DSR rules. These requirements apply to every current and future strategy.
+
+- Define scenarios only as plain declarative objects through the shared `defineScenario({...})` factory in `apps/harvester/test/scenarios/shared`. Do not introduce a `Scenario` class, strategy-specific factory names, or a second generic factory.
+- The shared factory owns common contract validation and deep immutability. Strategy-specific validators may enforce additional domain references and business constraints; they must not duplicate or weaken the common contract.
+- Keep scenario definitions declarative. Never put executable functions, production business logic, runner lifecycle behavior, or mutable runtime state in a definition.
+- Keep scenario-specific executors beside their owning scenario under `test/scenarios`. Executors must call real production domain/application behavior and may simulate only external boundaries using isolated deterministic ports.
+- Use the one shared execution contract. Strategy-specific executor registrations resolve explicit executor IDs; they are execution bindings, not a second scenario catalogue and must not copy scenario IDs, metadata, schemas, expected outcomes, or readiness.
+- Discover scenario definitions from their canonical owning directories. Do not manually maintain competing registries/catalogues in application or infrastructure source. Duplicate IDs and unresolved/ambiguous executor IDs must fail closed.
+- DSR and every other scenario runner must consume the same canonical definition and execution contract. A manually supplied test handler is not proof that DSR can discover or execute the scenario.
+- `src/infrastructure/scenario-runner` owns only generic execution infrastructure: worker lifecycle, scheduling, cancellation, timeout, isolation, generic transport, and result handling. It must not contain strategy adapters, scenario-specific dispatch, definitions, catalogues, or business behavior.
+- Add/update architecture tests whenever these boundaries change. Keep this canonical contract, root/Harvester agent instructions, strategy playbooks, and roadmap synchronized in the same PR. Do not claim migration complete while any legacy catalogue, adapter, or scenario implementation remains.
+
+Do not make exceptions for an existing legacy path. Migrate it and remove its allowlist entry; never extend the allowlist to accommodate new work.
+
 ## Scenario definitions and scenario-runner infrastructure — mandatory for every AI agent
 
 **The scenario-runner is infrastructure only. Its sole responsibility is to discover/load and execute every individual scenario. It is not a home for scenarios.**
