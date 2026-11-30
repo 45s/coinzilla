@@ -142,6 +142,48 @@ test("logs a timed-out operation when its underlying promise eventually settles"
   assert.equal(records.at(-1).endedAt, 10, "The late settlement record must include its settlement timestamp.")
 })
 
+test("preserves the original rejection when timed-out work later fails", async () => {
+  const records = []
+  const pendingPhaseOperations = new Map()
+  const cause = new Error("underlying broker disconnect failure")
+  const failure = Object.assign(new Error("broker disconnect failed", { cause }), {
+    code: "BROKER_DISCONNECT_FAILED",
+  })
+  let rejectOperation
+  const underlyingOperation = new Promise((resolve, reject) => {
+    rejectOperation = reject
+  })
+
+  await assert.rejects(
+    executePhaseOperation({
+      ...createPhaseDependencies({
+        pendingPhaseOperations,
+        logPhase: (record) => records.push(record),
+      }),
+      phase: "BROKER_DISCONNECT",
+      timeoutMs: 5,
+      setTimeoutFn: ({ callback }) => {
+        callback()
+        return 9
+      },
+      operation: () => underlyingOperation,
+    }),
+    (error) => error.code === "SHUTDOWN_PHASE_TIMEOUT",
+    "A timed-out operation must remain failed even if it later rejects.",
+  )
+
+  await Promise.resolve()
+  rejectOperation(failure)
+  await new Promise((resolve) => setImmediate(resolve))
+
+  assert.equal(pendingPhaseOperations.has("BROKER_DISCONNECT"), false, "A late rejection must clear its completed pending operation.")
+  assert.equal(records.at(-1).status, "PENDING_OPERATION_SETTLED", "A late rejection must emit the distinct settlement transition.")
+  assert.equal(records.at(-1).failureCode, "BROKER_DISCONNECT_FAILED", "A late rejection must retain its stable failure code.")
+  assert.equal(records.at(-1).error, failure, "A late rejection must retain the original error.")
+  assert.equal(records.at(-1).cause, cause, "A late rejection must retain the original cause.")
+  assert.equal(records.at(-1).pendingOperationStatus, "SETTLED", "A late rejection must no longer be reported as pending.")
+})
+
 test("reports an existing phase operation as pending with its original timeout and identity", async () => {
   const records = []
   const pendingPhaseOperations = new Map([[
