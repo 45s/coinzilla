@@ -26,6 +26,16 @@ The authority boundary is:
 
 When a specification, decision, implementation, or existing test appears inconsistent, record the discrepancy and resolve it with the owning domain. Do not silently choose the easiest interpretation or copy an existing test's assumptions.
 
+## Harvester canonical scenario source and DSR contract
+
+For Harvester, the canonical scenario definition lives under `apps/harvester/test/scenarios` and is the only source for its scenario ID, metadata, inputs, setup/event sequence, expected outcomes, assertions and scenario-specific execution entry. See the [scenario source contract](../../apps/harvester/test/scenarios/README.md).
+
+Dashboard Scenario Runner (DSR) must discover and launch every canonical Harvester scenario. The DSR catalogue is generated from that source; it must not maintain a second scenario list or copy scenario metadata. Scenario-specific execution code belongs with the canonical scenario under `test/scenarios`. `src/infrastructure/scenario-runner` owns generic worker/transport/lifecycle/sandbox infrastructure only.
+
+A standalone test may invoke the canonical scenario and add focused assertions, but it must not redefine the same business sequence or oracle. Scenario execution must compose real production domain/application functions and replace only external side-effect ports with run-local simulation. A test-only, metadata-only, blocked or separately implemented scenario is not DSR-executable and is not complete.
+
+Repository-wide migration and regression acceptance are tracked in [#2043](https://github.com/45s/coinzilla/issues/2043). Existing split catalogues/adapters are legacy implementation to migrate, not an allowed exception.
+
 ## What a domain scenario test proves
 
 A domain scenario test composes multiple real domain components around one readable business behavior. It starts from explicit canonical state, applies one or more meaningful events or decisions, and asserts the resulting observable domain state and safety disposition.
@@ -40,20 +50,6 @@ A scenario is not:
 - A substitute for testing application orchestration, durable barriers, broker I/O, or external contracts at their owning layer.
 
 Keep a focused unit test close to the calculation, validator, predicate, or state transition. Add a scenario when correctness depends on how multiple real domain components cooperate.
-
-## Mandatory Dashboard Scenario Runner (DSR) execution contract
-
-Every business behavior scenario must be launchable from DSR. A separate unit test, integration test, replay, or script may supplement the scenario but cannot replace its DSR registration and executable run path.
-
-- Register the scenario with an explicit input schema, execution readiness, expected outcomes and stable scenario identity.
-- The isolated worker composes the same production domain/application functions and use cases used by the working application. Replace only external boundaries with deterministic run-local simulation ports.
-- Do not duplicate production calculations, strategy decisions, accounting, lifecycle transitions or safety rules inside a worker.
-- Derive expected values independently from the business contract and historical evidence.
-- Return a trace naming actual production functions/use cases and their inputs/outputs; expose assertions and trace through the Harvester API.
-- Keep Dashboard strategy-agnostic. Keep scenario definitions, fixtures, expected values and assertions with the owning domain, never in runner infrastructure.
-- Scenarios without a faithful production-flow DSR executor remain non-executable with the gap tracked.
-
-This repository-wide contract is also required by [root AGENTS.md](../../AGENTS.md#scenario-definitions-and-scenario-runner-infrastructure--mandatory-for-every-ai-agent).
 
 ## Test layers and ownership boundaries
 
