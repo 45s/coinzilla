@@ -68,7 +68,7 @@ test("preserves the original failure and emits its stable code", async () => {
   assert.equal(records.at(-1).error, failure, "A failed phase transition must retain the original error object.")
 })
 
-test("keeps a timed-out operation tracked until its never-settling promise completes", async () => {
+test("keeps a timed-out operation tracked when its promise never settles", async () => {
   const records = []
   const pendingPhaseOperations = new Map()
 
@@ -98,6 +98,46 @@ test("keeps a timed-out operation tracked until its never-settling promise compl
   assert.equal(records.at(-1).pendingOperationStatus, "PENDING", "A timeout record must distinguish pending work from settled failure.")
   assert.equal(records.at(-1).startedAt, 10, "The timeout record must retain the operation start timestamp.")
   assert.equal(records.at(-1).endedAt, 10, "The timeout record must retain the timeout observation timestamp.")
+})
+
+test("logs a timed-out operation when its underlying promise eventually settles", async () => {
+  const records = []
+  const pendingPhaseOperations = new Map()
+  let resolveOperation
+  const underlyingOperation = new Promise((resolve) => {
+    resolveOperation = resolve
+  })
+
+  await assert.rejects(
+    executePhaseOperation({
+      ...createPhaseDependencies({
+        pendingPhaseOperations,
+        logPhase: (record) => records.push(record),
+      }),
+      phase: "JOURNAL_FLUSH",
+      timeoutMs: 5,
+      setTimeoutFn: ({ callback }) => {
+        callback()
+        return 8
+      },
+      operation: () => underlyingOperation,
+    }),
+    (error) => error.code === "SHUTDOWN_PHASE_TIMEOUT",
+    "A timeout must fail the phase even when its underlying operation may later settle.",
+  )
+
+  assert.equal(pendingPhaseOperations.has("JOURNAL_FLUSH"), true, "The timed-out operation must remain tracked before it settles.")
+  resolveOperation({ ok: true })
+  await new Promise((resolve) => setImmediate(resolve))
+
+  assert.equal(pendingPhaseOperations.has("JOURNAL_FLUSH"), false, "A late settlement must clear only the completed pending operation.")
+  assert.equal(records.at(-1).status, "PENDING_OPERATION_SETTLED", "A late settlement must emit a distinct transition, not rewrite the timed-out phase as successful.")
+  assert.equal(records.at(-1).timeoutMs, 5, "The late settlement record must retain the original timeout.")
+  assert.equal(records.at(-1).pendingOperationId, "JOURNAL_FLUSH", "The late settlement record must identify the original operation.")
+  assert.equal(records.at(-1).pendingOperation, false, "The late settlement record must confirm no underlying operation remains pending.")
+  assert.equal(records.at(-1).pendingOperationStatus, "SETTLED", "The late settlement record must expose its settled status.")
+  assert.equal(records.at(-1).startedAt, 10, "The late settlement record must retain the original operation start timestamp.")
+  assert.equal(records.at(-1).endedAt, 10, "The late settlement record must include its settlement timestamp.")
 })
 
 test("reports an existing phase operation as pending with its original timeout and identity", async () => {
