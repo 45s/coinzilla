@@ -101,10 +101,7 @@ function createShutdownStepRecord({
       failureName: error.name ?? "Error",
     } : {}),
   }
-  return {
-    record,
-    failureCause,
-  }
+  return { record }
 }
 
 export function logShutdownStep(options = {}) {
