@@ -84,3 +84,31 @@ test("records the failure reason and preserves the original shutdown phase error
     "A failed phase must expose its stable error code.",
   )
 })
+
+test("uses a stable failure code when a bounded phase throws an uncoded native error", async () => {
+  const records = []
+  const phaseRunner = createPhaseRunner({
+    logger: {
+      debug: (record) => records.push({ level: "debug", ...record }),
+      system: (record) => records.push({ level: "system", ...record }),
+      error: (record) => records.push({ level: "error", ...record }),
+    },
+    now: () => 20,
+    shutdownRequestedAt: 10,
+    shutdownCorrelationId: "runtime-session-uncoded-failure",
+  })
+
+  await assert.rejects(
+    phaseRunner.runPhase({
+      phase: "MARKET_INTAKE_STOP",
+      operation: async () => {
+        throw new Error("synthetic stop failure")
+      },
+    }),
+    "The phase runner must propagate the original native failure.",
+  )
+
+  assert.equal(records.at(-1).phaseStatus, "FAILED", "The failed phase must emit a terminal FAILED transition.")
+  assert.equal(records.at(-1).failureReason, "SHUTDOWN_PHASE_FAILED", "An uncoded phase failure must use the stable fallback code.")
+  assert.equal(records.at(-1).level, "error", "An uncoded phase failure must remain visible at ERROR severity.")
+})
