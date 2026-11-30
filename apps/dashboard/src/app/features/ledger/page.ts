@@ -122,17 +122,16 @@ export class LedgerComponent implements OnInit, OnDestroy {
     return '—';
   }
 
-  formatStorageStatus(status: string | null): string {
+  formatStorageStatus(status: string | null, stale = false): string {
+    let label = 'Unknown';
     if (status === 'connected') {
-      return 'Connected';
+      label = 'Connected';
+    } else if (status === 'not_configured') {
+      label = 'Not configured';
+    } else if (status === 'unavailable') {
+      label = 'Unavailable';
     }
-    if (status === 'not_configured') {
-      return 'Not configured';
-    }
-    if (status === 'unavailable') {
-      return 'Unavailable';
-    }
-    return 'Unknown';
+    return stale ? `Last known · ${label}` : label;
   }
 
   formatStatus(status: string | null): string {
