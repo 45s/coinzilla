@@ -1,7 +1,7 @@
 import { defineRecoverySellerScenario } from "../registry/define-scenario.js"
 
 const testFile = "apps/harvester/src/bootstrap/recovery-seller-runtime.integration.test.js"
-const testTitle = "RS-005-001: the real production path completes BUY, mixed SELL reconciliation, and a distinct next BUY cycle offline"
+const testTitle = "RS-005-001: the real production path completes BUY, below-target next BUY, mixed SELL reconciliation, and a distinct next cycle offline"
 
 export const recoverySellerSimpleCycleScenario = defineRecoverySellerScenario({
   id: "RS-005-001",
@@ -57,6 +57,7 @@ export const recoverySellerSimpleCycleScenario = defineRecoverySellerScenario({
       market: "ZROUSDT",
       execution: "offline deterministic broker",
       initialBuyQuantity: "5",
+      nextStandingBuyQuantity: "5",
       legacyQuantity: "50",
       marketPriceAtSell: "2.1",
       minProfit: "0.01",
@@ -70,6 +71,7 @@ export const recoverySellerSimpleCycleScenario = defineRecoverySellerScenario({
   then: {
     initialBuySubmitted: true,
     buyFillApplied: true,
+    nextStandingBuySubmitted: true,
     mixedSellSubmitted: true,
     sellReservationCreated: true,
     terminalSellFillReconciled: true,
