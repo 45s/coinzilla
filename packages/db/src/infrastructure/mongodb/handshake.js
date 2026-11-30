@@ -140,8 +140,14 @@ function validateMongoUriFeatureSupport({ url, srv }) {
 
 function validateMongoUriOptions({ url, srv }) {
   validateSupportedMongoUriOptions({ url })
-  validateSrvServiceName({ url, srv })
-  validateMongoUriFeatureSupport({ url, srv })
+  validateSrvServiceName({
+    url,
+    srv,
+  })
+  validateMongoUriFeatureSupport({
+    url,
+    srv,
+  })
 }
 
 function parseDatabaseName({ url }) {
