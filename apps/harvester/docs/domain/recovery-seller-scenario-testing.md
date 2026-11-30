@@ -1793,7 +1793,7 @@ Owner-approved contract, recorded in [#1780](https://github.com/45s/coinzilla/is
 
 **Forbidden while STOP is active:** new BUYs, additional investment, blind retries, duplicate/second/replacement SELLs, automatic clearing, and implicit resume.
 
-**Tests:** add the RS-009 scenario suite and application composition tests. Existing STOP unit/use-case tests are regression evidence only and do not receive #1780 scenario credit.
+**Tests:** the first from-scratch DOMAIN scenario is `RS-009-001`, registered in `test/scenarios/recovery-seller/scenarios/stop-admission.js` and executed by `test/scenarios/recovery-seller/stop-admission.scenario.test.js`. It proves, in one shared sticky-STOP sequence, that a new BUY is blocked, an owned UNKNOWN BUY remains eligible for identity-preserving reconciliation, and an otherwise-eligible first SELL is submitted with the STOP latch unchanged. Its exact SELL oracle is 1 DOGE at 10.01 USDT, zero reserved maker/base fee, and 1 DOGE recovery debit. This is DOMAIN evidence only: it does not prove runtime dispatch, broker call counts, durable STOP persistence, terminal-fill reconciliation, or administrator resolution. Existing STOP unit/use-case tests remain regression evidence only and do not receive #1780 scenario credit.
 
 **Remaining implementation/evidence:** prove the BUY block and SELL allowance at the real runtime boundary; prove authorized durable administrator resolution and unauthorized rejection; cover partial/terminal/unknown order histories, exact-once fills, persistence failure, reconciliation failure, accounting failure, duplicate/out-of-order events and restart boundaries. Full process restart/replay remains unsupported under RS-010.
 
