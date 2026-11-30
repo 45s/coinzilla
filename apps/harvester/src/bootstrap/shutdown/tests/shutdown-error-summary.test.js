@@ -2,6 +2,11 @@ import assert from "node:assert/strict"
 import test from "node:test"
 
 import { summarizeShutdownError, summarizeUnresolvedOrder } from "../diagnostics/shutdown-error-summary.js"
+import { summarizeShutdownError as summarizeCompatibilityError } from "../shutdown-diagnostics.js"
+
+test("keeps the legacy shutdown summary entry point compatible", () => {
+  assert.equal(summarizeCompatibilityError, summarizeShutdownError, "The compatibility entry point must resolve to the extracted error summarizer.")
+})
 
 test("summarizes unresolved orders using safe canonical identity and quantity fields", () => {
   const summary = summarizeUnresolvedOrder({
