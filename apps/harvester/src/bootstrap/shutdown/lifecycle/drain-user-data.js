@@ -1,3 +1,8 @@
+import {
+  publishClosingAuditOrThrow,
+  reproveAndPublishClosingAuditIfUnsafe,
+} from "./publish-closing-audit.js"
+
 function getResultErrors({ result, fallbackMessage }) {
   if (Array.isArray(result)) {
     return result
