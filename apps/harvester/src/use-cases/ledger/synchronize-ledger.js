@@ -126,10 +126,34 @@ function createFailedStatus({ runId, startedAt, completedAt, counters, errorCode
   })
 }
 
-async function saveFinalStatus({ executionRepository, scope, status } = {}) {
+async function saveStatus({ executionRepository, scope, status } = {}) {
   await executionRepository.saveSyncStatus({
     scope,
     status,
+  })
+}
+
+async function runAccountHistorySynchronization({
+  input,
+  scope,
+  executionRepository,
+  orderRepository,
+  cursorRepository,
+  counters,
+  synchronizeAccountHistoryUseCase,
+} = {}) {
+  return synchronizeAccountHistoryUseCase({
+    broker: input.broker,
+    symbols: input.symbols,
+    providerIdentity: scope.providerIdentity,
+    environment: scope.environment,
+    orderRepository,
+    fillRepository: createFillRepository({
+      executionRepository,
+      scope,
+      counters,
+    }),
+    cursorRepository,
   })
 }
 
@@ -148,26 +172,23 @@ async function executeSynchronization({
     executionsInserted: 0,
     executionsDuplicate: 0,
   }
-  await executionRepository.saveSyncStatus({
-    scope,
-    status: createRunningStatus({
-      runId,
-      startedAt,
-    }),
-  })
   try {
-    const result = await synchronizeAccountHistoryUseCase({
-      broker: input.broker,
-      symbols: input.symbols,
-      providerIdentity: scope.providerIdentity,
-      environment: scope.environment,
-      orderRepository,
-      fillRepository: createFillRepository({
-        executionRepository,
-        scope,
-        counters,
+    await saveStatus({
+      executionRepository,
+      scope,
+      status: createRunningStatus({
+        runId,
+        startedAt,
       }),
+    })
+    const result = await runAccountHistorySynchronization({
+      input,
+      scope,
+      executionRepository,
+      orderRepository,
       cursorRepository,
+      counters,
+      synchronizeAccountHistoryUseCase,
     })
     const diagnostics = resolveDiagnostics({ result })
     const status = createCompletedStatus({
@@ -182,7 +203,7 @@ async function executeSynchronization({
       counters,
       errorCode: result?.ok === true ? null : result?.error?.code,
     })
-    await saveFinalStatus({
+    await saveStatus({
       executionRepository,
       scope,
       status,
@@ -197,15 +218,23 @@ async function executeSynchronization({
       errorCode: error?.code,
     })
     try {
-      await saveFinalStatus({
+      await saveStatus({
         executionRepository,
         scope,
         status,
       })
     } catch {
-      // A failed status write must not replace the original synchronization failure.
+      // Preserve the original synchronization failure if status persistence is unavailable.
     }
     return status
+  }
+}
+
+function assertPort({ port, methods, name } = {}) {
+  for (const method of methods) {
+    if (typeof port?.[method] !== "function") {
+      throw new TypeError("Ledger synchronization requires " + name)
+    }
   }
 }
 
@@ -217,21 +246,21 @@ function assertSynchronizationDependencies({
   now,
   idFactory,
 } = {}) {
-  if (typeof executionRepository?.upsertExecution !== "function"
-    || typeof executionRepository?.saveSyncStatus !== "function"
-    || typeof executionRepository?.getSyncStatus !== "function") {
-    throw new TypeError("Ledger synchronization requires an execution and status repository")
-  }
-  if (typeof orderRepository?.upsertHistorical !== "function"
-    || typeof orderRepository?.findByExchangeOrderIdentity !== "function"
-    || typeof orderRepository?.getOldestPendingOrderId !== "function") {
-    throw new TypeError("Ledger synchronization requires an order-history repository")
-  }
-  if (typeof cursorRepository?.get !== "function"
-    || typeof cursorRepository?.saveOrderCursor !== "function"
-    || typeof cursorRepository?.saveTradeCursor !== "function") {
-    throw new TypeError("Ledger synchronization requires a history cursor repository")
-  }
+  assertPort({
+    port: executionRepository,
+    methods: ["upsertExecution", "saveSyncStatus", "getSyncStatus"],
+    name: "an execution and status repository",
+  })
+  assertPort({
+    port: orderRepository,
+    methods: ["upsertHistorical", "findByExchangeOrderIdentity", "getOldestPendingOrderId"],
+    name: "an order-history repository",
+  })
+  assertPort({
+    port: cursorRepository,
+    methods: ["get", "saveOrderCursor", "saveTradeCursor"],
+    name: "a history cursor repository",
+  })
   if (typeof synchronizeAccountHistoryUseCase !== "function"
     || typeof now !== "function"
     || typeof idFactory !== "function") {
