@@ -115,7 +115,10 @@ export async function executeScenario({
     signal,
     stage: "during executor invocation",
   })
-  assertExecutorOutput({ output, executorId })
+  assertExecutorOutput({
+    output,
+    executorId,
+  })
   return Object.freeze({
     runId,
     scenarioId: definition.id,
