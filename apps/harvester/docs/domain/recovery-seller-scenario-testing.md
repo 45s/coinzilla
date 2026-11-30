@@ -2807,7 +2807,6 @@ These scenarios are distinct from the production-bootstrap regression tests in `
 
 At implementation head `cbc6ff1b99726745ae349e63b87423cc86b82bb2`, all six required workflows passed. Later PR updates are verified against their own exact head; see PR #2019 for the current check state. The scenarios remain **TEST-MAPPED** pending the owner's merge; they may only become VERIFIED after the merged `develop` head is checked and exact merged-head evidence is recorded. They do not claim process restart/replay restoration; that remains deferred by the RS contract.
 
-
 ## 2026-11-30 — RS-005-016 full simple-cycle application scenario
 
 - Registered **RS-005-016** in `test/scenarios/recovery-seller/scenarios/production-simple-cycle.js` and the Recovery Seller scenario registry.
