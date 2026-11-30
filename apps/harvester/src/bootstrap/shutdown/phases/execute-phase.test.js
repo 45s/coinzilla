@@ -127,6 +127,8 @@ test("logs a timed-out operation when its underlying promise eventually settles"
   )
 
   assert.equal(pendingPhaseOperations.has("JOURNAL_FLUSH"), true, "The timed-out operation must remain tracked before it settles.")
+  await Promise.resolve()
+  assert.equal(typeof resolveOperation, "function", "The underlying operation must have started before the test settles it.")
   resolveOperation({ ok: true })
   await new Promise((resolve) => setImmediate(resolve))
 
