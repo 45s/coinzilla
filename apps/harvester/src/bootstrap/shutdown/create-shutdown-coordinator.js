@@ -1,12 +1,24 @@
 import { createPhaseRunner, DEFAULT_SHUTDOWN_PHASE_TIMEOUT_MS } from "./phases/create-phase-runner.js"
 import { createShutdownDiagnostics } from "./diagnostics/shutdown-diagnostics.js"
 import { logShutdownStep } from "./diagnostics/shutdown-phase-logger.js"
+import { proveStrategySafety } from "./lifecycle/prove-strategy-safety.js"
+import {
+  quiesceMarketIntakeForClosing,
+  stopMarketIntakeAfterClosing,
+} from "./lifecycle/quiesce-market-intake.js"
+import { stopUserDataAfterMarketIntake } from "./lifecycle/drain-user-data.js"
+import { flushJournalAndReproveIfNeeded } from "./lifecycle/flush-journal.js"
+import {
+  buildCleanupErrors,
+  disconnectBroker,
+  finalizeShutdown,
+  stopOperatorControlAfterSafety,
+} from "./lifecycle/finalize-shutdown.js"
 import {
   createFailureRecorder,
   createShutdownContext,
   establishShutdownState,
 } from "./lifecycle/begin-shutdown.js"
-import { logShutdownStep as logStep } from "./diagnostics/shutdown-phase-logger.js"
 async function runLifecycleStep(context, step, operation) {
   const startedAt = context.now()
   const log = (status, error) => logShutdownStep({
