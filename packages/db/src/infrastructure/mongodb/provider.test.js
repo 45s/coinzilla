@@ -10,13 +10,13 @@ import {
 import { createMongoProvider } from "./provider.js"
 import { runDatabaseProviderConformanceTests } from "../../../test-support/provider-conformance.js"
 
-function createProviderHarness({ topology = "standalone", transactionSupported = false, commandHandler } = {}) {
+function createProviderHarness({ topology = "standalone", transactionSupported = false, sessionsSupported = transactionSupported, uri = "mongodb://localhost:27017/app", commandHandler } = {}) {
   const calls = []
   const sequenceCalls = []
   const transports = []
   let randomValue = 0
   const provider = createMongoProvider({
-    uri: "mongodb://localhost:27017/app",
+    uri,
     transportFactory: (options) => {
       const transport = {
         options,
@@ -43,7 +43,7 @@ n: 1 }
     handshake: async () => ({
       topology,
       transactionSupported,
-      sessionsSupported: transactionSupported,
+      sessionsSupported,
       primary: null,
     }),
     randomBytes: (length) => Buffer.alloc(length, ++randomValue),
@@ -1988,4 +1988,120 @@ test("MongoDB provider resolves Atlas SRV seeds, applies TXT defaults, and falls
   assert.equal(handshakes[0].authSource, "uri-auth", "Explicit URI authSource must override TXT defaults")
   assert.equal(handshakes[0].replicaSet, "atlas-rs", "TXT replicaSet must be passed to topology validation")
   await provider.close()
+})
+
+
+test("MongoDB Atlas write concern is sent on supported write commands", async () => {
+  const { provider, calls } = createProviderHarness({
+    uri: "mongodb://localhost:27017/app?w=majority&journal=true&wtimeoutMS=5000",
+  })
+  await provider.connect()
+
+  try {
+    await provider.execute({
+      operation: "create",
+      input: { collection: "people", record: { id: "durable" } },
+    })
+
+    assert.deepEqual(calls[0].writeConcern, {
+      w: "majority",
+      j: true,
+      wtimeout: 5000,
+    }, "Configured URI write concern must be translated to the MongoDB insert command")
+  } finally {
+    await provider.close()
+  }
+})
+
+test("MongoDB retryable writes reuse one session and transaction number after a retryable server error", async () => {
+  const { provider, calls, transports } = createProviderHarness({
+    topology: "replicaSet",
+    sessionsSupported: true,
+    uri: "mongodb://localhost:27017/app?retryWrites=true&w=majority",
+    commandHandler: async (body, count) => {
+      if (body.insert && count === 1) {
+        return {
+          ok: 0,
+          code: 91,
+          errmsg: "primary stepped down",
+          errorLabels: ["RetryableWriteError"],
+        }
+      }
+      return { ok: 1, n: 1 }
+    },
+  })
+  await provider.connect()
+
+  try {
+    await provider.execute({
+      operation: "create",
+      input: { collection: "people", record: { id: "retryable" } },
+    })
+
+    assert.equal(calls.length, 2, "A retryable server response must cause exactly one retry")
+    assert.deepEqual(calls[1].lsid, calls[0].lsid,
+      "Both attempts must carry the same logical session identifier")
+    assert.equal(calls[1].txnNumber, calls[0].txnNumber,
+      "Both attempts must carry the same transaction number")
+    assert.equal(transports.length, 2,
+      "A retryable write must reconnect and rediscover the writable primary before retrying")
+  } finally {
+    await provider.close()
+  }
+})
+
+test("MongoDB retryable writes fall back to one ordinary write on standalone servers", async () => {
+  const { provider, calls, transports } = createProviderHarness({
+    topology: "standalone",
+    sessionsSupported: false,
+    uri: "mongodb://localhost:27017/app?retryWrites=true",
+  })
+  await provider.connect()
+
+  try {
+    await provider.execute({
+      operation: "create",
+      input: { collection: "people", record: { id: "standalone" } },
+    })
+
+    assert.equal(calls.length, 1,
+      "Standalone deployments must execute a write once without retry metadata")
+    assert.equal(Object.hasOwn(calls[0], "lsid"), false,
+      "Standalone deployments must not receive retryable-write session metadata")
+    assert.equal(transports.length, 1,
+      "A successful standalone write must not trigger reconnection")
+  } finally {
+    await provider.close()
+  }
+})
+
+test("MongoDB retryable writes do not retry a non-retryable server error", async () => {
+  const { provider, calls, transports } = createProviderHarness({
+    topology: "replicaSet",
+    sessionsSupported: true,
+    uri: "mongodb://localhost:27017/app?retryWrites=true",
+    commandHandler: async () => ({
+      ok: 0,
+      code: 121,
+      errmsg: "document validation failed",
+      errorLabels: [],
+    }),
+  })
+  await provider.connect()
+
+  try {
+    await assert.rejects(
+      provider.execute({
+        operation: "create",
+        input: { collection: "people", record: { id: "invalid" } },
+      }),
+      "A non-retryable server error must propagate to the caller",
+    )
+    assert.equal(calls.length, 1,
+      "A server response without RetryableWriteError must not be retried")
+    assert.equal(transports.length, 1,
+      "A non-retryable server error must not reconnect the provider")
+  } finally {
+    await provider.close()
+  }
 })
