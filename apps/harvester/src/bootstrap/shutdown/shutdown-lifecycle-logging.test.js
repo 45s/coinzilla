@@ -90,7 +90,7 @@ test("logs correlated start and terminal outcome for every lifecycle step", asyn
     assert.deepEqual(
       stepRecords.map((record) => record.level),
       ["system", "system"],
-      `Lifecycle step ${shutdownStep} must log its start at DEBUG and completion at INFO.`,
+      `Lifecycle step ${shutdownStep} must log its start and completion at INFO.`,
     )
     assert.ok(
       stepRecords.every((record) =>
@@ -130,7 +130,8 @@ test("logs the owning lifecycle step as failed and preserves the original error"
     record.shutdownStep === "STOP_MARKET_INTAKE" && record.stepStatus === "FAILED")
   assert.ok(failedStep, "A failed market-intake shutdown step must emit one FAILED lifecycle record.")
   assert.equal(failedStep.level, "error", "A failed lifecycle step must be visible at ERROR severity.")
-  assert.equal(failedStep.error, failure, "The failed lifecycle transition must retain the original error object.")
+  assert.ok(failedStep.error instanceof AggregateError, "The failed lifecycle transition must retain its aggregate failure.")
+  assert.ok(failedStep.error.errors.includes(failure), "The aggregate log record must retain the original failure object.")
   assert.equal(failedStep.failureCode, "SHUTDOWN_STEP_FAILED", "An uncoded lifecycle failure must use the stable shutdown-step fallback code.")
   assert.equal(failedStep.shutdownCorrelationId, "shutdown-log-failure-session", "The failure record must retain shutdown correlation.")
   assert.equal(state.status, "SHUTDOWN_INCOMPLETE", "A logged failure must remain fail-closed.")
