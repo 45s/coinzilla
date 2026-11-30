@@ -44,7 +44,7 @@ PR #1963 is merged and its process-namespace classifier is being simplified in t
 
 ## Shutdown safety acceptance — issue #1186
 
-The current `develop` shutdown composition includes a durable account-wide `CLOSING` open-orders audit followed by the filtered `CLOSING` balance audit, before market/user-data/shared-service teardown. The TESTNET validation runbook is synchronized with this source behavior. Offline acceptance remains distinct from historical process/lock/exchange outcomes; keep #1186 open until its full safety matrix and operator evidence are accepted. No exchange operations are authorized by this work.
+The current `develop` shutdown composition includes a durable account-wide `CLOSING` open-orders audit followed by the filtered `CLOSING` balance audit, before market/user-data/shared-service teardown. The TESTNET validation runbook is synchronized with this source behavior. PR #2027 decomposes the runtime into a thin handler, lifecycle coordinator, independently owned lifecycle steps, phase execution/timeout tracking, and bounded diagnostics. Every top-level shutdown step now emits correlated STARTED and terminal records; phase-level records continue to identify each bounded operation. Offline acceptance remains distinct from historical process/lock/exchange outcomes; keep #1186 open until its full safety matrix and operator evidence are accepted. No exchange operations are authorized by this work.
 
 ## Reliability engineering baseline — issue #1639
 
