@@ -12,6 +12,11 @@ import {
 } from "@coinzilla/entities"
 import { Portfolio } from "../domain/portfolio/portfolio.js"
 import { OrderRegistry } from "../domain/orders/order-registry.js"
+import { createMixedSellFillAllocation } from "../domain/strategies/recovery-seller/mixed-sell-fill-allocation.js"
+import {
+  createMixedSellFillReconciliation,
+  stageMixedSellFillAllocation,
+} from "../domain/strategies/recovery-seller/mixed-sell-fill-reconciliation.js"
 import {
   createLegacyPosition,
   createLegacyPositionAccounting,
@@ -255,11 +260,16 @@ async function createIntegrationFixture({ placeOrderFailure = false } = {}) {
   assert.equal(stopResult.ok, true, stopResult.errors?.[0]?.message)
   const stopWorkflow = stopResult.data
   const sharedState = createSharedState()
+  let cycleSequence = 0
   const accounting = createRecoverySellerAccountingWorkflow({
     sharedState,
-    createCycleId: () => "integration-cycle-1",
+    createCycleId: () => `integration-cycle-${++cycleSequence}`,
     onOperationalStateExecutionFill: async (fact) => store.append({
       factType: "EXECUTION_FILL",
+      data: fact,
+    }),
+    onOperationalStateRecoverySellerMixedSellReconciled: async (fact) => store.append({
+      factType: "MIXED_SELL_RECONCILED",
       data: fact,
     }),
   })
@@ -521,9 +531,83 @@ async function runRealPolicyRecoverySellScenario() {
     cycleId: ownership.cycleId,
   }).clientOrderId, sellOrder.clientOrderId)
   assert.equal(fixture.submitter.unresolved.length, 0)
+  const sellFill = new Fill({
+    tradeId: "offline-sell-trade-1",
+    brokerOrderId: sellOrder.brokerOrderId,
+    clientOrderId: sellOrder.clientOrderId,
+    providerInstanceId: sellOrder.providerInstanceId,
+    providerType: sellOrder.providerType,
+    accountId: sellOrder.accountId,
+    market,
+    side: "SELL",
+    price: new Money({ amount: "2.1", asset: quoteAsset }),
+    quantity: sellOrder.originalQuantity,
+    quoteQuantity: new Money({ amount: "115.5", asset: quoteAsset }),
+    executedAt: 5,
+    commissions: [],
+    commissionStatus: "COMPLETE",
+  })
+  const terminalSell = createFilledOrder({
+    order: sellOrder,
+    executedQuantity: sellOrder.originalQuantity.amount,
+    completedAt: 6,
+  })
+  const terminalRegistryResult = fixture.sharedState.orderRegistry.applyUpdate({
+    order: terminalSell,
+  })
+  assert.equal(terminalRegistryResult.ok, true, terminalRegistryResult.errors?.[0]?.message)
+  const allocation = createMixedSellFillAllocation({
+    fill: sellFill,
+    orderRegistry: terminalRegistryResult.data.registry,
+    recoveryQuantity: "5",
+    legacyQuantity: "50",
+  })
+  const initialReconciliation = createMixedSellFillReconciliation({
+    order: sellOrder,
+    orderRegistry: fixture.sharedState.orderRegistry,
+  })
+  const staged = stageMixedSellFillAllocation({
+    reconciliation: initialReconciliation,
+    allocation,
+  })
+  const reconciled = await fixture.accounting.reconcileTerminalMixedSell({
+    reconciliation: staged.reconciliation,
+    terminalOrder: terminalSell,
+    canonicalFills: [sellFill],
+    canonicalFillAllocations: [allocation],
+    minProfit: "0.01",
+  })
+  assert.equal(reconciled.ok, true, reconciled.errors?.[0]?.message)
+  assert.equal(reconciled.data.applied, true)
+  assert.equal(fixture.accounting.getCycleOutcome({
+    cycleId: ownership.cycleId,
+  }).status, "CLOSED")
+  assert.equal(fixture.accounting.getReservedSellCycle({
+    cycleId: ownership.cycleId,
+  }), undefined)
+  assert.equal(fixture.accounting.getActiveOrders().length, 0)
+  assert.ok(fixture.store.records.some(({ factType }) => factType === "MIXED_SELL_RECONCILED"),
+    "The canonical terminal mixed-SELL accounting result must be durably recorded.")
+
+  const nextCycleBuy = await dispatchAtPrice({
+    fixture,
+    price: "2.1",
+  })
+  assert.equal(nextCycleBuy.ok, true, nextCycleBuy.errors?.[0]?.message)
+  assert.equal(nextCycleBuy.data.submitted, true,
+    "After the terminal SELL is durably reconciled and the prior cycle closes, the real BUY policy must submit the next cycle's initial BUY.")
+  const nextBuyOrder = fixture.offlineBroker.getAcknowledgedOrder()
+  assert.equal(nextBuyOrder.side, "BUY")
+  const nextBuyOwnership = fixture.accounting.getOrderRegistry().getOwnership({
+    clientOrderId: nextBuyOrder.clientOrderId,
+  })
+  assert.notEqual(nextBuyOwnership.cycleId, ownership.cycleId)
+  assert.equal(nextBuyOwnership.purpose, "RECOVERY_BUY")
   assert.deepEqual(fixture.store.records
     .filter(({ factType }) => ["ORDER_SUBMISSION_INTENT", "ORDER_SUBMISSION_OUTCOME"].includes(factType))
     .map(({ factType }) => factType), [
+    "ORDER_SUBMISSION_INTENT",
+    "ORDER_SUBMISSION_OUTCOME",
     "ORDER_SUBMISSION_INTENT",
     "ORDER_SUBMISSION_OUTCOME",
     "ORDER_SUBMISSION_INTENT",
