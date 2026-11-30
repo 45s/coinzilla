@@ -15,9 +15,18 @@ function createDependencies({ synchronizeAccountHistoryUseCase } = {}) {
   const savedStatuses = []
   const logEntries = []
   const logger = {
-    info: (entry) => logEntries.push({ level: "info", ...entry }),
-    warn: (entry) => logEntries.push({ level: "warn", ...entry }),
-    error: (entry) => logEntries.push({ level: "error", ...entry }),
+    info: (entry) => logEntries.push({
+      level: "info",
+      ...entry,
+    }),
+    warn: (entry) => logEntries.push({
+      level: "warn",
+      ...entry,
+    }),
+    error: (entry) => logEntries.push({
+      level: "error",
+      ...entry,
+    }),
   }
   const savedExecutions = []
   const executionRepository = {
