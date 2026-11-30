@@ -87,6 +87,37 @@ describe('GitHub PR label interactions', () => {
     expect(fixture.componentInstance.isAssigned(snapshot.pullRequests[0], fixture.componentInstance.labels().labels[0]!.id), 'Selection must be persisted as a PR assignment.').toBe(true);
   });
 
+  it('copies canonical PR links from open and merged rows and confirms successful copies', async () => {
+    const clipboard = { writeText: vi.fn().mockResolvedValue(undefined) };
+    const originalClipboard = Object.getOwnPropertyDescriptor(window.navigator, 'clipboard');
+    Object.defineProperty(window.navigator, 'clipboard', { configurable: true, value: clipboard });
+    try {
+      const root = fixture.nativeElement as HTMLElement;
+      const openCopy = root.querySelector<HTMLButtonElement>('.copy-pr-link');
+      expect(openCopy, 'Each open PR number must have a compact copy-link action immediately before it.').not.toBeNull();
+      expect(openCopy?.getAttribute('aria-label'), 'The copy action must have an accessible label.').toBe('Copy PR #1824 link');
+      openCopy?.click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(clipboard.writeText, 'Copying the open PR link must use GitHub canonical htmlUrl unchanged.').toHaveBeenNthCalledWith(1, snapshot.pullRequests[0].htmlUrl);
+      expect(root.querySelector('.copy-pr-link')?.getAttribute('aria-label'), 'A successful copy must announce copied-link feedback.').toBe('Copied PR link');
+
+      fixture.componentInstance.mergedPullRequests.set(snapshot.pullRequests);
+      fixture.detectChanges();
+      const mergedCopy = root.querySelector<HTMLButtonElement>('.merged-table .copy-pr-link');
+      expect(mergedCopy, 'Merged PR rows must expose the same copy-link action.').not.toBeNull();
+      mergedCopy?.click();
+      await fixture.whenStable();
+      expect(clipboard.writeText, 'Copying a merged PR link must also use its canonical htmlUrl unchanged.').toHaveBeenNthCalledWith(2, snapshot.pullRequests[0].htmlUrl);
+    } finally {
+      if (originalClipboard) {
+        Object.defineProperty(window.navigator, 'clipboard', originalClipboard);
+      } else {
+        Reflect.deleteProperty(window.navigator, 'clipboard');
+      }
+    }
+  });
+
   it('changes a label color without changing its PR assignment and uses square swatches', () => {
     addLabel('sps');
     const root = fixture.nativeElement as HTMLElement;
