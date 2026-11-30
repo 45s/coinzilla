@@ -65,7 +65,10 @@ function resolveExecutor({ executorRegistry, executorId }) {
   return execute
 }
 
-function assertExecutorOutput({ output, executorId }) {
+function assertExecutorOutput({
+    output,
+    executorId,
+  }) {
   if (!isRecord(output)) {
     throw new TypeError(`Scenario executor "${executorId}" must return a plain result object`)
   }
@@ -92,9 +95,15 @@ export async function executeScenario({
     runId,
     context,
   })
-  assertNotCancelled({ signal, stage: "before executor invocation" })
+  assertNotCancelled({
+    signal,
+    stage: "before executor invocation",
+  })
   const { executorId } = definition.execution
-  const execute = resolveExecutor({ executorRegistry, executorId })
+  const execute = resolveExecutor({
+    executorRegistry,
+    executorId,
+  })
   const output = await execute({
     definition,
     runId,
@@ -102,7 +111,10 @@ export async function executeScenario({
     context,
     signal,
   })
-  assertNotCancelled({ signal, stage: "during executor invocation" })
+  assertNotCancelled({
+    signal,
+    stage: "during executor invocation",
+  })
   assertExecutorOutput({ output, executorId })
   return Object.freeze({
     runId,
