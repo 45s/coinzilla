@@ -10,17 +10,38 @@ function getPendingPhaseOperationsSnapshot({ pendingPhaseOperations, now } = {})
     })),
   )
 }
-function trackPendingPhaseOperation({ pendingPhaseOperations, phase, operationPromise, startedAt, timeoutMs } = {}) {
-  pendingPhaseOperations.set(phase, {
+function trackPendingPhaseOperation({
+  pendingPhaseOperations,
+  phase,
+  operationPromise,
+  startedAt,
+  timeoutMs,
+  now,
+  onSettled,
+} = {}) {
+  const pendingOperation = {
     operationPromise,
     startedAt,
     timeoutMs,
-  })
-  operationPromise.then(() => {
-    if (pendingPhaseOperations.get(phase)?.operationPromise === operationPromise) {
-      pendingPhaseOperations.delete(phase)
+    timedOut: false,
+  }
+  pendingPhaseOperations.set(phase, pendingOperation)
+  operationPromise.then((outcome) => {
+    if (pendingPhaseOperations.get(phase)?.operationPromise !== operationPromise) {
+      return
+    }
+    pendingPhaseOperations.delete(phase)
+    if (pendingOperation.timedOut) {
+      onSettled?.({
+        phase,
+        startedAt,
+        endedAt: now(),
+        timeoutMs,
+        outcome,
+      })
     }
   })
+  return pendingOperation
 }
 
 export {
