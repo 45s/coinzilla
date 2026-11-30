@@ -34,8 +34,9 @@ Follow the canonical [ENGINEERING_STANDARDS.md](../../ENGINEERING_STANDARDS.md) 
 
 Follow [the canonical Harvester scenario source contract](./test/scenarios/README.md) and [#2043](https://github.com/45s/coinzilla/issues/2043).
 
-- Every Harvester scenario is defined once under `test/scenarios`, including its DSR execution entry, input contract, setup/event sequence and expected assertions.
+- Every Harvester scenario is defined once under `test/scenarios`, including its DSR execution entry, input contract, setup/event sequence and expected assertions. Follow the scenario-vs-test classification in the canonical contract: ordinary unit/integration tests do not belong in the scenario inventory merely because they describe a behavior.
 - Every scenario in that canonical inventory must be discoverable and launchable from Dashboard Scenario Runner (DSR).
+- Scenario-specific definitions, executors, fixtures, case routing, expected values, financial oracles, traces and assertions belong under `test/scenarios`; do not add them to `src/application/scenarios`, `src/bootstrap`, or `src/infrastructure/scenario-runner`. Do not create test-folder re-export shims that point back into source-owned scenario implementations. Existing source-tree exceptions are legacy-only and tracked by #2043.
 - Scenario-specific behavior and scenario catalogs do not belong in `src/infrastructure/scenario-runner`; that directory is generic runner infrastructure only.
 - DSR execution must call the same production domain/application functions and composition as the running Harvester. Replace only external ports with isolated run-local simulation.
 - Standalone tests are supplemental. A scenario test must reference/execute the canonical scenario definition, not maintain a second behavior or expected-outcome copy.

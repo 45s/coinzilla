@@ -1,4 +1,4 @@
-import { executeAdaRecoveryProfitScenario } from "./ada-recovery-scenario.js"
+import { executeAdaRecoveryProfitScenario } from "../../../../test/scenarios/conservative/sell/ada-recovery-scenario.js"
 import { executeConservativeRunnerScenario } from "./filter-lifecycle-executor.js"
 
 export const ADA_RECOVERY_SCENARIO_INPUT_SCHEMA = Object.freeze({

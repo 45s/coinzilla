@@ -8,6 +8,24 @@
 
 A Harvester **scenario** is a complete, deterministic business behavior that can be inspected and launched from Dashboard Scenario Runner (DSR). A scenario that exists only as a Jest test, metadata/catalog entry, fixture, or source-specific adapter is not complete.
 
+## What is a scenario (and what is only a test)?
+
+A scenario is not a filename convention. A file does not become a scenario by being placed under this directory or by ending in `scenario.js`.
+
+A canonical scenario describes a complete, meaningful business behavior that has a stable identity and can be inspected, independently reasoned about, and launched through DSR. It owns the scenario-specific setup, ordered events/actions, expected outcomes, independent oracle, forbidden outcomes, and execution entry (directly or through cohesive modules in this directory).
+
+An ordinary test verifies a narrower implementation contract: a function, class, mapper, validation rule, error branch, adapter contract, or isolated integration. Put it beside the production module or in the appropriate package test suite. Do not put every test case in `test/scenarios`.
+
+Use this decision:
+
+| Question | If yes | If no |
+| --- | --- | --- |
+| Does it describe a complete business behavior with a stable domain identity? | Continue evaluating it as a scenario. | It is an ordinary test. |
+| Does it have an independent expected outcome/oracle and explicit safety assertions? | Continue evaluating it as a scenario. | It is an ordinary test or an incomplete scenario proposal. |
+| Can DSR discover and execute this exact definition through the production behavior, with only external ports simulated? | It qualifies as an executable scenario. | Mark it BLOCKED/incomplete; do not disguise it as a scenario test. |
+
+A scenario may have supplemental tests. Those tests must import and exercise the canonical scenario or verify a distinct layer-specific contract; they must not create another sequence, fixture, expected-value set, or oracle for the same behavior.
+
 ## Canonical definition
 
 Each scenario has one canonical definition under this directory. The definition owns or references, as one cohesive scenario contract:
@@ -23,6 +41,12 @@ Each scenario has one canonical definition under this directory. The definition 
 The execution entry must call the real production domain/application functions and composition used by Harvester. It may replace external ports (broker, exchange/account reads, clock, persistence, event source) with isolated, run-local simulations. It must not reimplement the business algorithm being tested.
 
 Scenario-specific behavior may be split into cohesive modules inside this directory, but the canonical definition must reference those modules directly. Do not create another scenario definition or expected-value copy elsewhere.
+
+**Ownership is strict:** scenario definitions, scenario-specific executors, fixtures, case routing, expected values, financial oracles, traces, and assertions belong under `test/scenarios`. Never create them under `src/application/scenarios`, `src/domain`, `src/bootstrap`, or `src/infrastructure/scenario-runner`. Production domain/application modules belong in `src`; scenario orchestration and scenario-only data belong in this test suite and call those production modules.
+
+Do not add a one-line re-export in `test/scenarios` that points to a scenario implementation under `src`. That only hides the ownership violation. Move the scenario-specific implementation into the owning scenario directory and import production behavior from `src`.
+
+The existing `src/application/scenarios` tree is legacy migration scope tracked by [#2043](https://github.com/45s/coinzilla). Do not add files to it. The architecture regression test maintains an explicit temporary allowlist of remaining legacy files; remove allowlist entries as each migration is completed. An allowlist entry is not approval for new scenario work in `src`.
 
 ## DSR and infrastructure boundary
 

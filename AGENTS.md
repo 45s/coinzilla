@@ -46,6 +46,7 @@ Every AI agent and automated contributor must follow the canonical documents bel
 This boundary applies repository-wide to every AI agent, coding assistant, human contributor, and automation. The owning domain's scenario playbook may define where its scenarios live, but it may not move scenario content into runner infrastructure.
 
 - Every behavior scenario must be registered and launchable through DSR using the same production domain/application functions as the running application. Standalone tests are supplemental, not a substitute for the declared DSR execution path.
+- Apply the scenario-vs-test classification and strict source ownership rules in [the canonical Harvester scenario contract](apps/harvester/test/scenarios/README.md). Never create scenario-specific implementation under `src/application/scenarios` or hide it behind a re-export from `test/scenarios`; the architecture guard test enforces the temporary legacy boundary.
 - DSR workers may replace only external boundaries with deterministic run-local simulation ports; traces must identify the production functions/use cases and expose their outputs alongside independent assertions. Dashboard remains a generic API client.
 - A scenario without a faithful production-flow DSR executor remains explicitly non-executable, with its gap tracked.
 - Follow the [Domain Scenario Testing Methodology](docs/testing/DOMAIN_SCENARIO_TESTING.md#harvester-canonical-scenario-source-and-dsr-contract).
