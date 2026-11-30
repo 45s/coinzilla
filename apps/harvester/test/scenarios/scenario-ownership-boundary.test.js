@@ -41,6 +41,52 @@ test("new scenario-specific source files are not added under src/application/sce
   )
 })
 
+test("all strategy scenario definitions use the single shared defineScenario factory", () => {
+  const scenarioFiles = collectJavaScriptFiles(canonicalScenarioRoot)
+    .filter((filePath) => !filePath.endsWith("scenario-ownership-boundary.test.js"))
+  const factoryFiles = scenarioFiles
+    .filter((filePath) => filePath.endsWith("define-scenario.js"))
+    .map((filePath) => relative(canonicalScenarioRoot, filePath).split(String.fromCharCode(92)).join("/"))
+    .sort()
+  const strategyDefinitionFiles = [
+    ...collectJavaScriptFiles(join(canonicalScenarioRoot, "recovery-seller/scenarios")),
+    ...collectJavaScriptFiles(join(canonicalScenarioRoot, "conservative"))
+      .filter((filePath) => {
+        const normalizedPath = filePath.split(String.fromCharCode(92)).join("/")
+        return normalizedPath.endsWith("/index.js") && !normalizedPath.includes("/registry/")
+      }),
+  ]
+  const missingSharedFactory = strategyDefinitionFiles.flatMap((filePath) => {
+    const source = readFileSync(filePath, "utf8")
+    return source.includes("defineScenario(") && !source.includes("shared/define-scenario.js")
+      ? [relative(canonicalScenarioRoot, filePath).split(String.fromCharCode(92)).join("/")]
+      : []
+  })
+  const legacyFactoryNames = scenarioFiles.flatMap((filePath) => {
+    const source = readFileSync(filePath, "utf8")
+    return source.includes("defineRecoverySellerScenario") ||
+      source.includes("defineConservativeScenario")
+      ? [relative(canonicalScenarioRoot, filePath).split(String.fromCharCode(92)).join("/")]
+      : []
+  })
+
+  assert.deepEqual(
+    factoryFiles,
+    ["shared/define-scenario.js"],
+    "Exactly one shared scenario factory is permitted; strategy-specific factories are forbidden.",
+  )
+  assert.deepEqual(
+    missingSharedFactory,
+    [],
+    "Every strategy-owned definition must import the shared defineScenario factory.",
+  )
+  assert.deepEqual(
+    legacyFactoryNames,
+    [],
+    "Do not reintroduce defineRecoverySellerScenario or defineConservativeScenario.",
+  )
+})
+
 test("canonical scenario files do not hide source-owned scenario implementations behind re-exports", () => {
   const scenarioFiles = collectJavaScriptFiles(canonicalScenarioRoot)
   const misplacedReExports = scenarioFiles.flatMap((filePath) => {
