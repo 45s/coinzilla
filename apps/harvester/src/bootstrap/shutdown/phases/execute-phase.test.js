@@ -21,7 +21,10 @@ test("returns the original successful result and records ordered phase transitio
       logPhase: (record) => records.push(record),
     }),
     phase: "MARKET_WORK_DRAIN",
-    operation: async () => ({ ok: true, drained: 3 }),
+    operation: async () => ({
+      ok: true,
+      drained: 3,
+    }),
   })
 
   assert.deepEqual(
