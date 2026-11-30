@@ -158,6 +158,23 @@ async function runMongoCommand({ command, body, sequences, operation, collection
   }
 }
 
+function createWriteConcernFields({ writeConcern }) {
+  if (!writeConcern) {
+    return {}
+  }
+  const concern = {}
+  if (writeConcern.w !== undefined) {
+    concern.w = writeConcern.w
+  }
+  if (writeConcern.journal !== undefined) {
+    concern.j = writeConcern.journal
+  }
+  if (writeConcern.wtimeoutMS !== undefined) {
+    concern.wtimeout = writeConcern.wtimeoutMS
+  }
+  return Object.keys(concern).length === 0 ? {} : { writeConcern: concern }
+}
+
 function encodeCollectionName({ collection, databaseName }) {
   const encoded = MONGO_COLLECTION_PREFIX + Buffer.from(collection, "utf8").toString("base64url")
   if (Buffer.byteLength(`${databaseName}.${encoded}`, "utf8") > 255) {
@@ -371,7 +388,7 @@ async function readNextMongoBatch({
   }
 }
 
-async function createRecord({ command, databaseName, collection, record }) {
+async function createRecord({ command, databaseName, collection, record, writeConcern }) {
   validateCollectionName(collection)
   const snapshot = JSON.parse(serializeRecord(record))
   const mongoCollection = encodeCollectionName({ collection,
@@ -383,6 +400,7 @@ databaseName })
     body: {
       insert: mongoCollection,
       ordered: true,
+      ...createWriteConcernFields({ writeConcern }),
       $db: databaseName,
     },
     sequences: [{
@@ -579,7 +597,7 @@ databaseName })
   })
 }
 
-async function updateRecord({ command, databaseName, collection, id, changes }) {
+async function updateRecord({ command, databaseName, collection, id, changes, writeConcern }) {
   validateCollectionName(collection)
   validateRecordIdentifier(id)
   const snapshot = JSON.parse(serializeChanges(changes))
@@ -609,6 +627,7 @@ databaseName })
       upsert: false,
       fields: { _id: 1,
 data: 1 },
+      ...createWriteConcernFields({ writeConcern }),
       $db: databaseName,
     },
   })
@@ -619,7 +638,7 @@ data: 1 },
   }) : null
 }
 
-async function deleteRecord({ command, databaseName, collection, id }) {
+async function deleteRecord({ command, databaseName, collection, id, writeConcern }) {
   validateCollectionName(collection)
   validateRecordIdentifier(id)
   const mongoCollection = encodeCollectionName({ collection,
@@ -636,13 +655,14 @@ databaseName })
         collation: { locale: "simple" },
       }],
       ordered: true,
+      ...createWriteConcernFields({ writeConcern }),
       $db: databaseName,
     },
   })
   return response.n > 0
 }
 
-function createMongoRecordOperations({ command, databaseName }) {
+function createMongoRecordOperations({ command, databaseName, writeConcern }) {
   if (typeof command !== "function") {
     throw new TypeError("MongoDB record operations require a command function")
   }
@@ -652,6 +672,7 @@ function createMongoRecordOperations({ command, databaseName }) {
   return Object.freeze({
     create: (input) => createRecord({ command,
 databaseName,
+writeConcern,
 ...input }),
     readOne: (input) => readOneRecord({ command,
 databaseName,
@@ -661,9 +682,11 @@ databaseName,
 ...input }),
     update: (input) => updateRecord({ command,
 databaseName,
+writeConcern,
 ...input }),
     delete: (input) => deleteRecord({ command,
 databaseName,
+writeConcern,
 ...input }),
   })
 }

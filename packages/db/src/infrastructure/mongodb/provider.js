@@ -11,6 +11,7 @@ import {
 import { BsonBinary } from "./bson.js"
 import { createMongoRecordOperations } from "./commands.js"
 import {
+  normalizeMongoApplicationName,
   parseMongoConnectionString,
   performMongoHandshake,
 } from "./handshake.js"
@@ -84,6 +85,39 @@ function resolveConnectionOptions({ options }) {
   return connectionString ? parseMongoConnectionString(connectionString) : {}
 }
 
+function resolveApplicationName({ options, parsed }) {
+  return normalizeMongoApplicationName(firstDefined({
+    primary: options.appName,
+    secondary: parsed.appName,
+  }))
+}
+
+function resolveWriteConcern({ options, parsed }) {
+  const configured = {
+    ...parsed.writeConcern,
+    ...options.writeConcern,
+  }
+  if (typeof configured.w === "string" && /^\d+$/u.test(configured.w)) {
+    configured.w = Number(configured.w)
+  }
+  return Object.keys(configured).length === 0 ? undefined : configured
+}
+
+function resolveTimeouts({ options, parsed }) {
+  return {
+    connectTimeoutMS: firstDefined({
+      primary: options.connectTimeoutMS,
+      secondary: parsed.connectTimeoutMS,
+      fallback: 10_000,
+    }),
+    socketTimeoutMS: firstDefined({
+      primary: options.socketTimeoutMS,
+      secondary: parsed.socketTimeoutMS,
+      fallback: 30_000,
+    }),
+  }
+}
+
 function resolveTlsOptions({ options, parsed }) {
   const value = firstDefined({ primary: options.tls,
 secondary: parsed.tls })
@@ -123,14 +157,25 @@ secondary: parsed.replicaSet }),
     directConnection: firstDefined({ primary: options.directConnection,
 secondary: parsed.directConnection,
 fallback: false }),
+    retryWrites: firstDefined({
+      primary: options.retryWrites,
+      secondary: parsed.retryWrites,
+      fallback: true,
+    }),
+    appName: resolveApplicationName({
+      options,
+      parsed,
+    }),
+    writeConcern: resolveWriteConcern({
+      options,
+      parsed,
+    }),
     tlsOptions: resolveTlsOptions({ options,
 parsed }),
-    connectTimeoutMS: firstDefined({ primary: options.connectTimeoutMS,
-secondary: parsed.connectTimeoutMS,
-fallback: 10_000 }),
-    socketTimeoutMS: firstDefined({ primary: options.socketTimeoutMS,
-secondary: parsed.socketTimeoutMS,
-fallback: 30_000 }),
+    ...resolveTimeouts({
+      options,
+      parsed,
+    }),
     transportFactory: options.transportFactory,
     handshake: options.handshake,
     randomBytes: options.randomBytes,
@@ -226,12 +271,43 @@ function assertProviderFunctions({ options }) {
   }
 }
 
+function assertWriteConcern({ options }) {
+  const { writeConcern } = options
+  if (writeConcern === undefined) {
+    return
+  }
+  if (!isPlainDocument(writeConcern)) {
+    throw new TypeError("MongoDB provider writeConcern must be a plain object")
+  }
+  const supportedKeys = new Set(["w", "journal", "wtimeoutMS"])
+  for (const key of Object.keys(writeConcern)) {
+    if (!supportedKeys.has(key)) {
+      throw new TypeError(`MongoDB provider writeConcern option ${key} is not supported`)
+    }
+  }
+  if (writeConcern.w !== undefined) {
+    const validNumber = Number.isSafeInteger(writeConcern.w) && writeConcern.w > 0
+    const validMode = typeof writeConcern.w === "string" && writeConcern.w.trim() !== ""
+    if (!validNumber && !validMode) {
+      throw new TypeError("MongoDB provider writeConcern.w must be a positive safe integer or non-empty string mode")
+    }
+  }
+  if (writeConcern.journal !== undefined && typeof writeConcern.journal !== "boolean") {
+    throw new TypeError("MongoDB provider writeConcern.journal must be a boolean")
+  }
+  if (writeConcern.wtimeoutMS !== undefined
+    && (!Number.isSafeInteger(writeConcern.wtimeoutMS) || writeConcern.wtimeoutMS < 0)) {
+    throw new TypeError("MongoDB provider writeConcern.wtimeoutMS must be a non-negative safe integer")
+  }
+}
+
 function assertProviderOptions(options) {
   assertHostAndPort({ options })
   assertDatabaseName({ value: options.databaseName,
 label: "databaseName" })
   assertCredentials({ options })
   assertConnectionPolicy({ options })
+  assertWriteConcern({ options })
   assertTimeouts({ options })
   assertTlsOptions({ options })
   assertProviderFunctions({ options })
@@ -384,14 +460,35 @@ function createServerCommandError(response) {
   return error
 }
 
-function createCommitCommand({ session }) {
+function toMongoWriteConcern({ writeConcern }) {
+  if (!writeConcern) {
+    return undefined
+  }
+  const concern = {}
+  if (writeConcern.w !== undefined) {
+    concern.w = writeConcern.w
+  }
+  if (writeConcern.journal !== undefined) {
+    concern.j = writeConcern.journal
+  }
+  if (writeConcern.wtimeoutMS !== undefined) {
+    concern.wtimeout = writeConcern.wtimeoutMS
+  }
+  return Object.keys(concern).length === 0 ? undefined : concern
+}
+
+function createCommitCommand({ session, writeConcern }) {
+  const configuredConcern = toMongoWriteConcern({ writeConcern })
   return {
     commitTransaction: 1,
     lsid: session.lsid,
     txnNumber: session.txnNumber,
     autocommit: false,
-    writeConcern: { w: "majority",
-wtimeout: 10000 },
+    writeConcern: {
+      w: "majority",
+      wtimeout: 10000,
+      ...configuredConcern,
+    },
     $db: "admin",
   }
 }
@@ -440,8 +537,11 @@ error }
 cause: error })
 }
 
-async function commitMongoTransaction({ transport, session }) {
-  const body = createCommitCommand({ session })
+async function commitMongoTransaction({ transport, session, writeConcern }) {
+  const body = createCommitCommand({
+    session,
+    writeConcern,
+  })
   let ambiguous = false
   let lastError
   for (let attempt = 0; attempt < MAX_COMMIT_ATTEMPTS; attempt += 1) {
@@ -474,12 +574,14 @@ cause: error })
   throw new DatabaseTransactionOutcomeUnknownError({ cause: lastError })
 }
 
-function createAbortCommand({ session }) {
+function createAbortCommand({ session, writeConcern }) {
+  const configuredConcern = toMongoWriteConcern({ writeConcern })
   return {
     abortTransaction: 1,
     lsid: session.lsid,
     txnNumber: session.txnNumber,
     autocommit: false,
+    ...(configuredConcern ? { writeConcern: configuredConcern } : {}),
     $db: "admin",
   }
 }
@@ -492,8 +594,11 @@ function shouldRetryAbort({ error, attempt }) {
   return attempt + 1 < MAX_ABORT_ATTEMPTS && isRetryableTransactionError(error)
 }
 
-async function abortMongoTransaction({ transport, session }) {
-  const body = createAbortCommand({ session })
+async function abortMongoTransaction({ transport, session, writeConcern }) {
+  const body = createAbortCommand({
+    session,
+    writeConcern,
+  })
   for (let attempt = 0; attempt < MAX_ABORT_ATTEMPTS; attempt += 1) {
     try {
       if (session.recoveryToken !== undefined) {
@@ -599,7 +704,8 @@ cause: transactionError })
   }
   if (session.started) {
     await abortMongoTransaction({ transport: state.transport,
-session })
+session,
+writeConcern: state.options.writeConcern })
   }
   throw transactionError
 }
@@ -640,18 +746,23 @@ async function commitStartedTransaction({ session, state }) {
   }
   try {
     await commitMongoTransaction({ transport: state.transport,
-session })
+session,
+writeConcern: state.options.writeConcern })
   } catch (error) {
     if (error instanceof DatabaseTransactionOutcomeUnknownError) {
       throw error
     }
     await abortMongoTransaction({ transport: state.transport,
-session })
+session,
+writeConcern: state.options.writeConcern })
     throw error
   }
 }
 
 async function runMongoTransaction({ state, randomBytes, transactionScope, work }) {
+  if (state.reconnectPromise) {
+    await state.reconnectPromise
+  }
   assertTransactionCanStart({ state,
 transactionScope,
 work })
@@ -698,6 +809,7 @@ function createProviderState(options) {
     nextTransactionNumber: 0n,
     activeOperations: new Set(),
     closePromise: null,
+    reconnectPromise: null,
   }
 }
 
@@ -769,6 +881,7 @@ async function performSeedHandshake({ state, transport, handshake }) {
     password: state.options.password,
     authSource: state.options.authSource,
     authMechanism: state.options.authMechanism,
+    appName: state.options.appName,
     replicaSet: state.options.replicaSet,
   })
 }
@@ -921,6 +1034,165 @@ cause: connectionError })
   }
 }
 
+async function reconnectProvider({ state, failedTransport, transportFactory, handshake }) {
+  if (state.reconnectPromise) {
+    await state.reconnectPromise
+    return
+  }
+  if (state.transport !== failedTransport && state.transport !== null) {
+    return
+  }
+  const reconnectPromise = (async () => {
+    try {
+      await failedTransport?.close()
+    } catch {
+      // The failed transport is already unusable; primary discovery owns the replacement connection.
+    }
+    if (state.transport === failedTransport) {
+      state.transport = null
+    }
+    state.handshake = null
+    await connectToPrimary({
+      state,
+      transportFactory,
+      handshake,
+    })
+  })()
+  state.reconnectPromise = reconnectPromise
+  try {
+    await reconnectPromise
+  } catch (error) {
+    state.transport = null
+    state.handshake = null
+    state.lifecycle = "idle"
+    throw error
+  } finally {
+    if (state.reconnectPromise === reconnectPromise) {
+      state.reconnectPromise = null
+    }
+  }
+}
+
+function hasErrorLabelInResponse({ value, label }) {
+  return Array.isArray(value?.errorLabels) && value.errorLabels.includes(label)
+}
+
+function createRetryableWriteServerError({ response }) {
+  const error = new Error(response?.errmsg ?? "MongoDB retryable write failed")
+  error.code = response?.code
+  error.codeName = response?.codeName
+  error.errorLabels = response?.errorLabels ?? []
+  return error
+}
+
+function isRetryableWriteTransportError({ error }) {
+  return error?.outcomeUnknown === true
+}
+
+async function sendFirstRetryableWriteAttempt({ transport, command }) {
+  try {
+    const response = await transport.command(command)
+    if (!hasErrorLabelInResponse({
+      value: response,
+      label: "RetryableWriteError",
+    })) {
+      return {
+        response,
+        error: null,
+      }
+    }
+    return {
+      response: null,
+      error: createRetryableWriteServerError({ response }),
+    }
+  } catch (error) {
+    if (!isRetryableWriteTransportError({ error })) {
+      throw error
+    }
+    return {
+      response: null,
+      error,
+    }
+  }
+}
+
+async function executeRetryableWrite({
+  state,
+  commandInput,
+  transportFactory,
+  handshake,
+  randomBytes,
+}) {
+  const session = createSession({
+    state,
+    randomBytes,
+  })
+  const retryableCommand = {
+    ...commandInput,
+    body: {
+      ...commandInput.body,
+      lsid: session.lsid,
+      txnNumber: session.txnNumber,
+    },
+  }
+  const firstTransport = state.transport
+  const firstAttempt = await sendFirstRetryableWriteAttempt({
+    transport: firstTransport,
+    command: retryableCommand,
+  })
+  if (!firstAttempt.error) {
+    return firstAttempt.response
+  }
+  try {
+    await reconnectProvider({
+      state,
+      failedTransport: firstTransport,
+      transportFactory,
+      handshake,
+    })
+  } catch {
+    throw firstAttempt.error
+  }
+  if (!state.handshake?.sessionsSupported || state.handshake.topology === "standalone") {
+    throw firstAttempt.error
+  }
+  const response = await state.transport.command(retryableCommand)
+  if (hasErrorLabelInResponse({
+    value: response,
+    label: "NoWritesPerformed",
+  })) {
+    throw firstAttempt.error
+  }
+  return response
+}
+
+async function executeMongoProviderCommand({
+  state,
+  commandInput,
+  transportFactory,
+  handshake,
+  randomBytes,
+}) {
+  if (state.reconnectPromise) {
+    await state.reconnectPromise
+  }
+  const isSingleDocumentWrite = ["create", "update", "delete"].includes(commandInput.operation)
+  const canRetry = isSingleDocumentWrite
+    && state.options.retryWrites
+    && state.handshake?.sessionsSupported === true
+    && state.handshake.topology !== "standalone"
+  if (!canRetry) {
+    return state.transport.command(commandInput)
+  }
+  return executeRetryableWrite({
+    state,
+    commandInput,
+    transportFactory,
+    handshake,
+    randomBytes,
+  })
+}
+
 async function closeProvider({ state }) {
   if (state.lifecycle === "closed") {
     return
@@ -964,6 +1236,9 @@ async function runReadTransaction({ state, work }) {
   }
   return runTrackedOperation({ state,
 work: async () => {
+    if (state.reconnectPromise) {
+      await state.reconnectPromise
+    }
     const operations = createMongoRecordOperations({
       command: (commandInput) => state.transport.command(commandInput),
       databaseName: state.options.databaseName,
@@ -1010,15 +1285,29 @@ input })
   } })
 }
 
-async function executeProviderOperation({ state, operation, input }) {
+async function executeProviderOperation({
+  state,
+  operation,
+  input,
+  transportFactory,
+  handshake,
+  randomBytes,
+}) {
   return runTrackedOperation({ state,
 work: async () => {
     if (!CRUD_OPERATIONS.includes(operation)) {
       throw new TypeError(`Unsupported MongoDB CRUD operation: ${operation}`)
     }
     const operations = createMongoRecordOperations({
-      command: (commandInput) => state.transport.command(commandInput),
+      command: (commandInput) => executeMongoProviderCommand({
+        state,
+        commandInput,
+        transportFactory,
+        handshake,
+        randomBytes,
+      }),
       databaseName: state.options.databaseName,
+      writeConcern: state.options.writeConcern,
     })
     return operations[operation](input)
   } })
@@ -1028,11 +1317,33 @@ work: async () => {
  * Create a dependency-free MongoDB implementation of the provider-neutral API.
  *
  * Supports mongodb:// seeds and initial mongodb+srv:// DNS discovery, TCP/TLS, SCRAM-SHA-256/SCRAM-SHA-1,
- * standalone/replica-set topology detection, and provider-neutral CRUD.
+ * standalone/replica-set topology detection, provider-neutral CRUD, write concern and bounded single-document
+ * retryable writes on replica sets with logical-session support.
  * Multi-document transactions are available only when the connected topology
  * supports logical sessions and transaction semantics.
  *
- * @param {{uri?: string, connectionString?: string, host?: string, port?: number, databaseName?: string, username?: string, password?: string, authSource?: string, authMechanism?: string, replicaSet?: string, directConnection?: boolean, tls?: boolean|object, connectTimeoutMS?: number, socketTimeoutMS?: number, transportFactory?: Function, handshake?: Function, randomBytes?: Function, dnsResolver?: {resolveSrv: Function, resolveTxt: Function}}} options
+ * @param {object} options
+ * @param {string} [options.uri] MongoDB connection URI.
+ * @param {string} [options.connectionString] Alias for uri.
+ * @param {string} [options.host] MongoDB seed host when no URI is provided.
+ * @param {number} [options.port=27017] MongoDB seed port.
+ * @param {string} [options.databaseName=admin] Target database name.
+ * @param {string} [options.username] Authentication username.
+ * @param {string} [options.password] Authentication password.
+ * @param {string} [options.authSource] Authentication database.
+ * @param {string} [options.authMechanism] SCRAM-SHA-256 or SCRAM-SHA-1.
+ * @param {string} [options.appName] Application name advertised in MongoDB client metadata (truncated to 128 UTF-8 bytes).
+ * @param {string} [options.replicaSet] Expected replica-set name.
+ * @param {boolean} [options.directConnection=false] Disable replica-set primary redirection.
+ * @param {boolean|object} [options.tls] Enable TLS defaults or provide TLS options.
+ * @param {number} [options.connectTimeoutMS=10000] TCP connection timeout.
+ * @param {number} [options.socketTimeoutMS=30000] MongoDB command timeout.
+ * @param {boolean} [options.retryWrites=true] Enable replica-set single-document retryable writes.
+ * @param {{w?: number|string, journal?: boolean, wtimeoutMS?: number}} [options.writeConcern] Default MongoDB write concern.
+ * @param {Function} [options.transportFactory] Internal transport factory override for tests.
+ * @param {Function} [options.handshake] Internal handshake override for tests.
+ * @param {Function} [options.randomBytes] Internal random source override for tests.
+ * @param {{resolveSrv: Function, resolveTxt: Function}} [options.dnsResolver] Internal DNS resolver override for tests.
  * @returns {import("../../application/ports/database-provider.js").DatabaseProvider}
  */
 export function createMongoProvider(options = {}) {
@@ -1055,8 +1366,13 @@ handshake }),
     }),
     withReadTransaction: (work) => runReadTransaction({ state,
 work }),
-    execute: (input) => executeProviderOperation({ state,
-...input }),
+    execute: (input) => executeProviderOperation({
+      state,
+      transportFactory,
+      handshake,
+      randomBytes,
+      ...input,
+    }),
     capabilities: MONGO_CAPABILITIES,
   })
 }

@@ -30,6 +30,115 @@ function parsePositiveInteger({ value, name, fallback }) {
   return parsed
 }
 
+function parseNonNegativeInteger({ value, name }) {
+  if (value === null) {
+    return undefined
+  }
+  const parsed = Number(value)
+  if (!Number.isSafeInteger(parsed) || parsed < 0) {
+    throw new TypeError(`MongoDB URI option ${name} must be a non-negative safe integer`)
+  }
+  return parsed
+}
+
+function parseWriteConcernW({ value }) {
+  if (value === null) {
+    return undefined
+  }
+  if (value.trim() === "") {
+    throw new TypeError("MongoDB URI option w must be a non-empty integer or string mode")
+  }
+  const numeric = Number(value)
+  if (!Number.isNaN(numeric)) {
+    if (!Number.isSafeInteger(numeric) || numeric < 0) {
+      throw new TypeError("MongoDB URI option w must be a non-negative safe integer or string mode")
+    }
+    if (numeric === 0) {
+      throw new TypeError("MongoDB unacknowledged write concern w=0 is not supported")
+    }
+    return numeric
+  }
+  return value
+}
+
+export function normalizeMongoApplicationName(value) {
+  if (value === undefined) {
+    return undefined
+  }
+  if (typeof value !== "string" || !value.isWellFormed()) {
+    throw new TypeError("MongoDB appName must be a well-formed string")
+  }
+  let name = ""
+  let byteLength = 0
+  for (const character of value) {
+    const characterBytes = Buffer.byteLength(character, "utf8")
+    if (byteLength + characterBytes > 128) {
+      break
+    }
+    name += character
+    byteLength += characterBytes
+  }
+  return name
+}
+
+function parseApplicationName({ url }) {
+  const value = getMongoUriOption({
+    url,
+    name: "appName",
+  })
+  if (value === null) {
+    return undefined
+  }
+  return normalizeMongoApplicationName(value)
+}
+
+function parseRetryWritesOption({ url }) {
+  const value = getMongoUriOption({
+    url,
+    name: "retryWrites",
+  })
+  return value === null
+    ? true
+    : parseBooleanOption({
+      value,
+      name: "retryWrites",
+    })
+}
+
+function parseWriteConcernOptions({ url }) {
+  const w = parseWriteConcernW({
+    value: getMongoUriOption({
+      url,
+      name: "w",
+    }),
+  })
+  const journalValue = getMongoUriOption({
+    url,
+    name: "journal",
+  })
+  const journal = journalValue === null
+    ? undefined
+    : parseBooleanOption({
+      value: journalValue,
+      name: "journal",
+    })
+  const wtimeoutMS = parseNonNegativeInteger({
+    value: getMongoUriOption({
+      url,
+      name: "wtimeoutMS",
+    }),
+    name: "wtimeoutMS",
+  })
+  if (w === undefined && journal === undefined && wtimeoutMS === undefined) {
+    return undefined
+  }
+  return {
+    ...(w === undefined ? {} : { w }),
+    ...(journal === undefined ? {} : { journal }),
+    ...(wtimeoutMS === undefined ? {} : { wtimeoutMS }),
+  }
+}
+
 function assertMongoConnectionString({ connectionString }) {
   if (typeof connectionString !== "string" || connectionString.trim() === "") {
     throw new TypeError("MongoDB connection string must be a non-empty string")
@@ -100,6 +209,10 @@ function validateSupportedMongoUriOptions({ url }) {
     "retrywrites",
     "directconnection",
     "srvservicename",
+    "w",
+    "journal",
+    "wtimeoutms",
+    "appname",
   ])
   const seenOptions = new Set()
   for (const key of url.searchParams.keys()) {
@@ -170,15 +283,6 @@ function validateMongoUriFeatureSupport({ url, srv }) {
       name: "readPreference",
     }) !== "primary") {
     throw new TypeError("MongoDB provider supports primary read preference only")
-  }
-  if (parseBooleanOption({
-    value: getMongoUriOption({
-      url,
-      name: "retryWrites",
-    }),
-    name: "retryWrites",
-  })) {
-    throw new TypeError("MongoDB retryable writes are not supported")
   }
   if (srv && parseBooleanOption({
     value: getMongoUriOption({
@@ -345,6 +449,9 @@ export function parseMongoConnectionString(connectionString) {
       srv,
       host,
     }),
+    retryWrites: parseRetryWritesOption({ url }),
+    appName: parseApplicationName({ url }),
+    writeConcern: parseWriteConcernOptions({ url }),
   }
 }
 
@@ -388,7 +495,7 @@ function selectAuthenticationMechanism({ requested, supported }) {
   return "SCRAM-SHA-256"
 }
 
-function createHelloCommand({ username, authSource }) {
+function createHelloCommand({ username, authSource, appName }) {
   const command = {
     hello: 1,
     helloOk: true,
@@ -397,6 +504,7 @@ function createHelloCommand({ username, authSource }) {
 version: "1.0.0" },
       os: { type: process.platform },
       platform: `Node.js ${process.version}`,
+      ...(appName === undefined || appName.length === 0 ? {} : { application: { name: appName } }),
     },
     $db: "admin",
   }
@@ -480,6 +588,7 @@ export async function performMongoHandshake({
   password,
   authSource = "admin",
   authMechanism,
+  appName,
   replicaSet,
   randomBytes,
 } = {}) {
@@ -489,9 +598,11 @@ export async function performMongoHandshake({
   if (typeof databaseName !== "string" || databaseName.trim() === "") {
     throw new TypeError("MongoDB database name must be a non-empty string")
   }
+  const normalizedAppName = normalizeMongoApplicationName(appName)
   const hello = await transport.command({
     body: createHelloCommand({ username,
-authSource }),
+authSource,
+appName: normalizedAppName }),
   })
   assertCommandSucceeded({ response: hello,
 commandName: "hello" })
