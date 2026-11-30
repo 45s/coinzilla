@@ -269,8 +269,18 @@ it("proves MongoDB CRUD with a disposable probe record and logs the successful r
   assert.equal(operations[0][1], "ledger_health_probes",
     "Disposable health records must use an isolated collection.")
   assert.equal(records.size, 0, "A successful health probe must leave no synthetic record behind.")
-  assert.ok(logs.some((entry) => entry.message === "Ledger MongoDB CRUD health probe succeeded"),
-    "The health probe must emit a structured success log with its result.")
+  const successLog = logs.find((entry) =>
+    entry.message === "Ledger MongoDB CRUD health probe succeeded")
+  assert.equal(successLog.operation, "create-read-update-read-delete",
+    "The success log must identify the CRUD round-trip that was verified.")
+  assert.equal(successLog.probeCollection, "ledger_health_probes",
+    "The success log must identify the isolated probe collection.")
+  assert.deepEqual(successLog.collections, {
+    executions: false,
+    orders: false,
+    syncCursors: false,
+    syncStatuses: false,
+  }, "The success log must include the observed Ledger collection-presence result.")
 })
 
 
