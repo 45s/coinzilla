@@ -30,7 +30,7 @@ function assertAccountScope({ fills }) {
   if (fills.length === 0) {
     return
   }
-  const first = fills[0]
+  const [first] = fills
   const identity = {
     providerType: first.providerType,
     providerInstanceId: first.providerInstanceId,
@@ -38,7 +38,7 @@ function assertAccountScope({ fills }) {
   }
   for (const [field, value] of Object.entries(identity)) {
     if (typeof value !== "string" || value.trim() === "") {
-      throw new TypeError("Ledger execution requires stable " + field + " provenance")
+      throw new TypeError(`Ledger execution requires stable ${field} provenance`)
     }
   }
   for (const fill of fills) {
@@ -50,7 +50,8 @@ function assertAccountScope({ fills }) {
   }
 }
 
-function compareExecutionOrder(left, right) {
+function compareExecutionOrder(executions) {
+  const [left, right] = executions
   if (left.executedAt !== right.executedAt) {
     return left.executedAt - right.executedAt
   }
@@ -266,7 +267,7 @@ export function calculateMarketLedger({ market, fills } = {}) {
   if (!market?.id || !Array.isArray(fills)) {
     throw new TypeError("calculateMarketLedger requires a market and fills array")
   }
-  const orderedFills = [...fills].sort(compareExecutionOrder)
+  const orderedFills = [...fills].sort((...executions) => compareExecutionOrder(executions))
   assertAccountScope({
     fills: orderedFills,
   })
