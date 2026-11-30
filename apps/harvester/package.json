@@ -37,6 +37,7 @@
       "src/use-cases/ledger/synchronize-ledger.test.js",
       "src/infrastructure/persistence/ledger-execution-repository.test.js",
       "src/infrastructure/persistence/ledger-history-repositories.test.js",
+      "src/infrastructure/persistence/prepare-ledger-persistence.test.js",
       "src/infrastructure/persistence/order-history-repository.test.js",
       "src/infrastructure/persistence/order-history-observer.test.js",
       "src/infrastructure/persistence/order-history-persistence.test.js",
