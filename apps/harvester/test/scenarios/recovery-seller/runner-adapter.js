@@ -22,23 +22,22 @@ export function getRecoverySellerRunnerCatalog() {
   }))
 }
 
-export async function executeRecoverySellerRunnerScenario({
-  runId,
-  scenarioId,
-  input,
-  signal,
-} = {}) {
-  if (signal?.aborted) {
-    throw new Error("Scenario worker was cancelled")
-  }
+function findScenarioDefinition({ scenarioId }) {
   const definition = recoverySellerScenarioRegistry.find((scenario) => scenario.id === scenarioId)
   if (!definition) {
     throw new Error(`RS scenario "${scenarioId}" is not supported by the canonical scenario registry.`)
   }
+  return definition
+}
+
+function assertScenarioExecutable({ definition, scenarioId }) {
   if (definition.executable === false || definition.status === "BLOCKED" || !definition.execution?.executorId) {
     const reason = definition.readinessReasons?.join("; ") || "The canonical definition is not marked executable."
     throw new Error(`RS scenario "${scenarioId}" is BLOCKED: ${reason}`)
   }
+}
+
+function resolveScenarioInput({ definition, input }) {
   const effectiveInput = {
     ...(definition.defaultInput ?? definition.input ?? {}),
     ...(input ?? {}),
@@ -52,12 +51,37 @@ export async function executeRecoverySellerRunnerScenario({
       throw new TypeError(validation.errors.join("; "))
     }
   }
+  return effectiveInput
+}
+
+export async function executeRecoverySellerRunnerScenario({
+  runId,
+  scenarioId,
+  input,
+  signal,
+} = {}) {
+  if (signal?.aborted) {
+    throw new Error("Scenario worker was cancelled")
+  }
+  const definition = findScenarioDefinition({
+    scenarioId,
+  })
+  assertScenarioExecutable({
+    definition,
+    scenarioId,
+  })
+  const effectiveInput = resolveScenarioInput({
+    definition,
+    input,
+  })
   const result = await executeScenario({
     definition,
     executorRegistry: RECOVERY_SELLER_SCENARIO_EXECUTORS,
     runId,
     input: effectiveInput,
-    context: { strategyId: "RS" },
+    context: {
+      strategyId: "RS",
+    },
     signal,
   })
   return result.output

@@ -109,25 +109,24 @@ test("generic scenario-runner infrastructure owns no strategy-specific adapters 
   const strategyOwnedFiles = sourceFiles.filter((filePath) => {
     const normalizedPath = filePath.split(String.fromCharCode(92)).join("/")
     const fileName = normalizedPath.slice(normalizedPath.lastIndexOf("/") + 1)
+    const source = readFileSync(filePath, "utf8")
     return /^(?:rs|cg-conservative)-.*(?:adapter|catalog)/i.test(fileName) ||
-      fileName === "scenario-worker-adapters.js"
+      fileName === "scenario-worker-adapters.js" ||
+      /defineScenario\\s*\\(/.test(source) ||
+      /\\b(?:RS|CON)-[A-Z0-9-]{3,}\\b/.test(source)
   })
   const strategyOwnedImports = sourceFiles.flatMap((filePath) => {
     const source = readFileSync(filePath, "utf8")
-    const importSpecifiers = [...source.matchAll(/(?:from\\s*|import\\s*\\()\\s*["']([^"']+)["']/g)]
+    const importSpecifiers = [...source.matchAll(/(?:from\\s*|import\\s*(?:\\(\\s*)?)["']([^"']+)["']/g)]
       .map((match) => match[1])
       .filter((specifier) => specifier.startsWith("."))
     const importsCanonicalScenarioCode = importSpecifiers.some((specifier) => {
       const resolvedPath = resolve(dirname(filePath), specifier)
       const relativePath = relative(canonicalScenarioRoot, resolvedPath)
-      return relativePath === "" ||
-        (relativePath !== ".." &&
-          !relativePath.startsWith(`..${String.fromCharCode(92)}`) &&
-          !relativePath.startsWith("../") &&
-          !relativePath.startsWith("..\\"))
+      return relativePath === "" || !relativePath.startsWith("..")
     })
     const containsScenarioDefinition = /defineScenario\\s*\\(/.test(source)
-    const containsStrategyScenarioId = /\\b(?:RS|CON)-\\d{3}-\\d{3}\\b/.test(source)
+    const containsStrategyScenarioId = /\\b(?:RS|CON)-[A-Z0-9-]{3,}\\b/.test(source)
     return importsCanonicalScenarioCode || containsScenarioDefinition || containsStrategyScenarioId
       ? [relative(genericScenarioRunnerRoot, filePath).split(String.fromCharCode(92)).join("/")]
       : []

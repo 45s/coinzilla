@@ -8,8 +8,6 @@ import {
   isValidScenarioInputSchema,
   validateScenarioInput,
 } from "../../application/scenario-runner/validate-scenario-input.js"
-import { getRecoverySellerRunnerCatalog } from "../../../test/scenarios/recovery-seller/runner-adapter.js"
-import { getConservativeRunnerCatalog } from "../../../test/scenarios/conservative/runner-adapter.js"
 
 const REPOSITORY_ROOT = fileURLToPath(new URL("../../../../..", import.meta.url))
 
@@ -316,18 +314,7 @@ function resolveStrategyRegistrations({ strategyRegistrations, scenarioCatalog }
       scenarios: scenarioCatalog,
     }]
   }
-  return [
-    {
-      strategyId: "RS",
-      strategyName: "Recovery Seller",
-      scenarios: getRecoverySellerRunnerCatalog(),
-    },
-    {
-      strategyId: "CG-conservative",
-      strategyName: "Conservative",
-      scenarios: getConservativeRunnerCatalog(),
-    },
-  ]
+  throw new TypeError("Scenario Runner host requires canonical strategyRegistrations or a strategy scenarioCatalog")
 }
 
 function canExecuteCatalogScenario({
