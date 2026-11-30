@@ -1,4 +1,5 @@
 import { executeAdaRecoveryProfitScenario } from "./ada-recovery-scenario.js"
+import { executeConservativeRunnerScenario } from "./filter-lifecycle-executor.js"
 
 export const ADA_RECOVERY_SCENARIO_INPUT_SCHEMA = Object.freeze({
   type: "object",
@@ -27,6 +28,7 @@ const FILTER_LIFECYCLE_SCENARIO_INPUT = Object.freeze({
 
 const CONSERVATIVE_SCENARIO_EXECUTORS = Object.freeze({
   "CON-SELL-001": executeAdaRecoveryProfitScenario,
+  "CON-FILTER-002": executeConservativeRunnerScenario,
 })
 
 /**
