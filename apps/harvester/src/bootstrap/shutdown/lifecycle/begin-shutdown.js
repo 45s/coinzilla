@@ -7,12 +7,6 @@ import { createPhaseRunner, DEFAULT_SHUTDOWN_PHASE_TIMEOUT_MS } from "../phases/
 import { logShutdownStep } from "../diagnostics/shutdown-phase-logger.js"
 import { createFailureRecorder, reportShutdownSetupFailure } from "../diagnostics/shutdown-diagnostics.js"
 
-
-
-
-
-
-
 function createInitialShutdownAuditReasons(preShutdownErrors) {
   return preShutdownErrors.length > 0 ? ["OPERATOR_CONTROL_SHUTDOWN_FAILED"] : []
 }
