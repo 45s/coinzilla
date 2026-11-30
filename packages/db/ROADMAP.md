@@ -62,18 +62,19 @@ This extension closes the Atlas URI incompatibility found by the Harvester-local
 
 The implementation is dependency-free and adapts algorithms from the pinned official driver source. It does not copy upstream source text or add runtime dependencies. Exact source paths and provenance are recorded in [the reference strategy](./docs/mongodb-driver-reference-strategy.md).
 
-**Verified on synchronized PR head `2ca9fe049a9b291e22e2f5e647e767d91dea3d7e` (2026-11-30):**
+**Verified on synchronized PR head `b4b35b8baf22c492a7e8448b675d8a9c047b9a55` (2026-11-30):**
 
-- DB unit suite: **432 tests, 411 passed, 0 failed, 21 skipped**.
-- DB coverage: **98.29% lines, 95.73% branches, 100% functions**; all package thresholds passed.
-- Real MongoDB 8.0 standalone/SCRAM integration: **21 tests, 13 passed, 0 failed, 8 skipped**; the replica-set-only write-concern test correctly skipped.
-- Real MongoDB 8.0 replica-set integration: **21 tests, 16 passed, 0 failed, 5 skipped**. The new majority/journal write-concern and retryable CRUD test passed.
+- DB unit suite: **437 tests, 416 passed, 0 failed, 21 skipped**.
+- DB coverage: **98.31% lines, 95.72% branches, 100% functions**; all package thresholds passed.
+- New Atlas `appName` tests verify URI parsing, handshake `client.application.name`, explicit provider-option precedence, empty-name omission, and character-safe truncation at the 128-byte UTF-8 limit.
+- Real MongoDB 8.0 standalone/SCRAM integration: **21 tests, 13 passed, 0 failed, 8 skipped**; replica-set-only cases correctly skipped.
+- Real MongoDB 8.0 replica-set integration: **21 tests, 16 passed, 0 failed, 5 skipped**. Majority/journal write concern and retryable CRUD interoperability passed.
 - Full workspace Unit Tests and Test Coverage passed.
-- Repository Quality passed, including full workspace ESLint, strict changed-file ESLint, JavaScript syntax, package dependency policy, and maintained Markdown checks.
+- Repository Quality passed, including zero-warning workspace ESLint, strict changed-file ESLint, JavaScript syntax, agent/dependency/helper policies, maintained Markdown checks and actionlint.
 - Dependency Audit, External Documentation Links and Harvester Targeted Tests passed.
 - The optional Binance TESTNET integration job was skipped because credentials were not configured.
 
-A live Atlas connection remains a separate operational verification. The local Harvester diagnostic must still be run against the user's Atlas cluster after this PR is merged; CI does not establish the user's Atlas credentials, DNS or network access.
+A live Atlas connection remains a separate operational verification. CI does not establish the user's Atlas credentials, DNS or network access; run the Harvester-local diagnostic after merge.
 
 ## Active maintenance
 
