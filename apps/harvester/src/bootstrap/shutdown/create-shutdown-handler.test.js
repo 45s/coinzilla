@@ -632,6 +632,46 @@ test("keeps market and user-data intake alive while accepted user-data work bloc
   assert.ok(calls.indexOf("market-intake-stop") < calls.indexOf("user-data-stop"))
 })
 
+test("retains broker services when the final accepted user-data drain fails", async () => {
+  const calls = []
+  const failure = new Error("Final accepted user-data event failed")
+  const state = createState()
+  let queuedUserDataWork = state.eventQueue
+  Object.defineProperty(state, "eventQueue", {
+    get: () => queuedUserDataWork,
+    set: (nextQueue) => {
+      queuedUserDataWork = nextQueue
+    },
+  })
+  const fixture = createShutdown({
+    state,
+    calls,
+    stopUserDataIntake: async () => {
+      queuedUserDataWork = Promise.reject(failure)
+      queuedUserDataWork.catch(() => {})
+      return []
+    },
+  })
+
+  await assert.rejects(fixture.stop(), (error) => {
+    assert.ok(error instanceof AggregateError, "A final user-data drain failure must block the shared shutdown lifecycle.")
+    assert.ok(error.errors.includes(failure), "The original accepted user-data failure must remain available to the caller.")
+    return true
+  })
+
+  assert.ok(
+    calls.indexOf("market-intake-stop") < calls.indexOf("user-data-stop"),
+    "Market intake must be stopped only after the CLOSING audit and before final user-data intake shutdown.",
+  )
+  assert.ok(
+    calls.indexOf("closing-audit:COMPLETE") < calls.indexOf("user-data-stop"),
+    "The initial complete CLOSING audit must precede the final user-data drain.",
+  )
+  assert.equal(calls.includes("operator-control-stop"), false, "Operator control must remain available when accepted user-data work fails.")
+  assert.equal(calls.includes("broker-disconnect"), false, "The broker must remain connected when accepted user-data work fails.")
+  assert.equal(fixture.state.status, "SHUTDOWN_INCOMPLETE", "A failed final user-data drain must never report STOPPED.")
+})
+
 test("drains market work after safety is proven and before Binance disconnects", async () => {
   const calls = []
   const marketPriceIntake = new Map()
