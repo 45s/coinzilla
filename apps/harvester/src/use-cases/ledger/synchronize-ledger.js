@@ -127,31 +127,36 @@ function createFailedStatus({ runId, startedAt, completedAt, counters, errorCode
   })
 }
 
-function logSynchronizationEvent({ logger, level, message, input, scope, status, startedAt, now, error } = {}) {
+function createSynchronizationLogEntry({ message, input, scope, status, startedAt, now, error } = {}) {
+  const entry = {
+    message,
+    component: "ledger-history-sync",
+    runId: status?.runId,
+    environment: scope.environment,
+    ...scope.providerIdentity,
+    symbols: [...input.symbols],
+    durationMs: Math.max(0, now() - startedAt),
+    status: status?.status ?? "running",
+    marketsAttempted: status?.marketsAttempted ?? [],
+    marketsQueried: status?.marketsQueried ?? [],
+    marketsFailed: status?.marketsFailed ?? [],
+    ordersObserved: status?.ordersObserved ?? 0,
+    fillsObserved: status?.fillsObserved ?? 0,
+    fillsPersisted: status?.fillsPersisted ?? 0,
+    executionsInserted: status?.executionsInserted ?? 0,
+    executionsDuplicate: status?.executionsDuplicate ?? 0,
+    errorCode: status?.errorCode ?? error?.code ?? null,
+  }
+  if (error !== undefined) {
+    entry.errorName = error?.name ?? "Error"
+    entry.error = error
+  }
+  return entry
+}
+
+function logSynchronizationEvent({ logger, level, ...details } = {}) {
   try {
-    logger?.[level]?.({
-      message,
-      component: "ledger-history-sync",
-      runId: status?.runId,
-      environment: scope.environment,
-      ...scope.providerIdentity,
-      symbols: [...input.symbols],
-      durationMs: Math.max(0, now() - startedAt),
-      status: status?.status ?? "running",
-      marketsAttempted: status?.marketsAttempted ?? [],
-      marketsQueried: status?.marketsQueried ?? [],
-      marketsFailed: status?.marketsFailed ?? [],
-      ordersObserved: status?.ordersObserved ?? 0,
-      fillsObserved: status?.fillsObserved ?? 0,
-      fillsPersisted: status?.fillsPersisted ?? 0,
-      executionsInserted: status?.executionsInserted ?? 0,
-      executionsDuplicate: status?.executionsDuplicate ?? 0,
-      errorCode: status?.errorCode ?? error?.code ?? null,
-      ...(error === undefined ? {} : {
-        errorName: error?.name ?? "Error",
-        error,
-      }),
-    })
+    logger?.[level]?.(createSynchronizationLogEntry(details))
   } catch {
     // Ledger diagnostics must never interrupt broker-history synchronization.
   }
