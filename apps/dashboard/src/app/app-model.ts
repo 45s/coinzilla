@@ -1,6 +1,7 @@
 import type { TradingHistoryResource } from './features/trading-history/contracts';
 
 export type DashboardPage =
+  | 'ledger'
   | 'overview'
   | 'operator'
   | 'bots'
@@ -80,6 +81,7 @@ export function getDashboardSectionNavigationItems(
       { label: 'Markets', page: 'markets', enabled: true },
       { label: 'Orders', page: 'orders', enabled: true },
       { label: 'History', page: 'fills', enabled: true },
+      { label: 'Ledger', page: 'ledger', enabled: true },
     ];
   }
   if (section === 'bots') {
@@ -139,6 +141,7 @@ export function getDashboardHistoryResource(page: DashboardPage): TradingHistory
     || page === 'open-orders'
     || page === 'github-prs'
     || page === 'scenario-runner'
+    || page === 'ledger'
     ? 'orders'
     : page;
 }

@@ -2120,6 +2120,10 @@ function createHarvesterRuntimePropertyDescriptors({
   })
   return {
     getOperator: value(() => startup.operatorControlLifecycle?.getOperator?.()),
+    getBrokerHistoryReader: value(() => Object.freeze({
+      getCanonicalOrderHistory: (input) => resources.broker.getCanonicalOrderHistory(input),
+      getFills: (input) => resources.broker.getFills(input),
+    })),
     userDataReady: getter(() => resources.userDataState.ready),
     userDataStatus: getter(() => resources.userDataState.status),
     portfolio: getter(() => portfolio.getPortfolio()),

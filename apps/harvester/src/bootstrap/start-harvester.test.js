@@ -3567,3 +3567,34 @@ test("production RS quantity eligibility blocks an unrepresentable mixed LINEA S
     })
   }
 })
+
+
+test("exposes a read-only broker history reader for the optional Ledger synchronization", async () => {
+  const broker = createBroker()
+  const runtime = await startHarvesterForTest({
+    loadConfig: async () => appConfig,
+    env: binanceEnv,
+    brokerAdapterFactory: () => broker,
+  })
+
+  try {
+    const reader = runtime.getBrokerHistoryReader()
+    assert.equal(typeof reader?.getCanonicalOrderHistory, "function",
+      "The runtime must expose canonical broker order history through the Ledger read boundary.")
+    assert.equal(typeof reader?.getFills, "function",
+      "The runtime must expose canonical broker fills through the Ledger read boundary.")
+    assert.equal(reader.placeOrder, undefined,
+      "The Ledger history boundary must not expose order submission.")
+    assert.equal(reader.cancelOrder, undefined,
+      "The Ledger history boundary must not expose order cancellation.")
+    const orders = await reader.getCanonicalOrderHistory({ symbol: "DOGEUSDT" })
+    const fills = await reader.getFills({
+      symbol: "DOGEUSDT",
+      orderId: "missing-order",
+    })
+    assert.equal(orders.ok, true, "The reader must delegate canonical order history to the connected broker.")
+    assert.equal(fills.ok, true, "The reader must delegate canonical fill history to the connected broker.")
+  } finally {
+    await runtime.stop()
+  }
+})

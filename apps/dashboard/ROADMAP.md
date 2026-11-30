@@ -9,6 +9,7 @@
 - **Framework-independent architecture audit:** [#2022](https://github.com/45s/coinzilla/issues/2022) completed in [PR #2025](https://github.com/45s/coinzilla/pull/2025), merged at `452221855b5f6535a8be0d4ca7b1ddaf4da6ac95` from exact PR head `3b059d0ea95b7a2703faf9a556e85d01fdf2d47f`; all architecture, build, test, coverage, strict lint and repository quality gates passed. Angular remains a replaceable presentation adapter; browser/runtime effects are isolated behind tested platform adapters; Harvester remains the owner of trading behavior.
 
 - **Live Harvester API connectivity:** [#1953](https://github.com/45s/coinzilla/issues/1953) / [PR #1961](https://github.com/45s/coinzilla/pull/1961) keeps runtime/operator/market/provider snapshots live when relational history persistence is unavailable. Persisted-history pages remain explicitly unavailable (HTTP 503) until the database is healthy; the database root cause remains in [#1854](https://github.com/45s/coinzilla/issues/1854).
+- **Ledger workspace:** [#2039](https://github.com/45s/coinzilla/issues/2039) / [PR #2040](https://github.com/45s/coinzilla/pull/2040). Dashboard displays Harvester-owned per-market weighted-average accounting, open positions, recent persisted executions and per-account history-sync status. Its one-shot sync action calls Harvester only; no browser broker/database access or client-side accounting is permitted.
 - **Dashboard Scenario Runner (DSR):** a generic API client. Harvester owns registrations, scenario DTOs, schemas, readiness, simulation, assertions and run evidence. Dashboard consumes the flat catalogue, validates and submits schema-constrained inputs, and renders generic run results. No strategy identifiers/names, strategy-specific UI, domain rules, graphs or trading projections belong in Dashboard. See the [DSR specification](./docs/features/scenario-runner/SPEC.md) and [roadmap](./docs/features/scenario-runner/RUNNER_ROADMAP.md).
 - Keep backend/API integration authoritative. Do not add UI-only pause state or call exchange APIs from the browser.
 
@@ -22,7 +23,7 @@
 
 ## Deferred / not currently tracked
 
-- **Operator-console/full-record inspection:** Dashboard foundation issue [#1623](https://github.com/45s/coinzilla/issues/1623) does not track a persisted Orders/Fills/Commissions inspection feature. Do not present this as active work until it has a dedicated issue; when scoped, render persisted fields from the authoritative backend/API rather than demo-only view models.
+- **Full order/fill/commission record explorer:** the Ledger task [#2039](https://github.com/45s/coinzilla/issues/2039) adds market accounting, positions and recent executions, but does not add a full order-detail/commission explorer. Track that broader inspection separately before presenting it as active work; any future page must render authoritative backend/API records.
 
 ## Canonical sources
 

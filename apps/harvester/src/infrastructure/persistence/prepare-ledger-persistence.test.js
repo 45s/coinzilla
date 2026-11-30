@@ -1,0 +1,79 @@
+import assert from "node:assert/strict"
+import { it } from "node:test"
+import { prepareLedgerPersistence } from "./prepare-ledger-persistence.js"
+
+function createDatabaseDouble({ connectError } = {}) {
+  const calls = {
+    connected: false,
+    closed: false,
+  }
+  const database = {
+    calls,
+    async connect() {
+      if (connectError) {
+        throw connectError
+      }
+      calls.connected = true
+    },
+    async close() {
+      calls.closed = true
+    },
+    async create() {},
+    async readOne() {},
+    async readMany() {},
+    async update() {},
+  }
+  return database
+}
+
+it("reports an explicit unavailable state when MongoDB is not configured", async () => {
+  const result = await prepareLedgerPersistence({
+    env: {},
+  })
+
+  assert.equal(result.available, false, "Ledger persistence must not pretend MongoDB is available when its URI is absent.")
+  assert.equal(result.code, "LEDGER_MONGODB_NOT_CONFIGURED", "The missing MongoDB configuration must have a stable diagnostic code.")
+})
+
+it("composes Ledger repositories over the configured provider-neutral MongoDB database", async () => {
+  const database = createDatabaseDouble()
+  const calls = []
+  const result = await prepareLedgerPersistence({
+    env: {
+      HARVESTER_LEDGER_MONGODB_URI: "mongodb://localhost:27017",
+      HARVESTER_LEDGER_MONGODB_DATABASE: "coinzilla_test_ledger",
+    },
+    createDatabase: ({ provider }) => {
+      calls.push(provider)
+      return database
+    },
+    createMongoProvider: (options) => options,
+  })
+
+  assert.equal(result.available, true, "A healthy MongoDB connection must prepare Ledger persistence.")
+  assert.equal(database.calls.connected, true, "The MongoDB provider must be connected before repositories are exposed.")
+  assert.equal(calls[0].uri, "mongodb://localhost:27017", "The configured MongoDB URI must reach the provider adapter.")
+  assert.equal(calls[0].databaseName, "coinzilla_test_ledger", "The Ledger database name must be configurable.")
+  assert.equal(typeof result.executionRepository.upsertExecution, "function", "The composition root must expose the execution repository port.")
+  await result.close()
+  assert.equal(database.calls.closed, true, "Ledger persistence must expose an explicit resource close operation.")
+})
+
+it("keeps Harvester startup available when MongoDB connection fails", async () => {
+  const database = createDatabaseDouble({
+    connectError: Object.assign(new Error("Connection failed"), {
+      code: "MONGO_UNAVAILABLE",
+    }),
+  })
+  const result = await prepareLedgerPersistence({
+    env: {
+      HARVESTER_LEDGER_MONGODB_URI: "mongodb://localhost:27017",
+    },
+    createDatabase: () => database,
+    createMongoProvider: () => ({}),
+  })
+
+  assert.equal(result.available, false, "A MongoDB outage must make Ledger explicitly unavailable without blocking Harvester.")
+  assert.equal(result.code, "MONGO_UNAVAILABLE", "The persistence failure must retain a stable safe error code.")
+  assert.equal(database.calls.closed, true, "A failed MongoDB connection must close its partial resource.")
+})

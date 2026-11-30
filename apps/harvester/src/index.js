@@ -29,6 +29,7 @@ import { createLogCommandInterface } from "./infrastructure/logging/create-log-c
 import { subscribeHarvesterTelegramNotifications } from "./bootstrap/notifications/subscribe-harvester-telegram-notifications.js"
 import { prepareProcessOperationalStateStore } from "./bootstrap/operational-state/prepare-process-operational-state-store.js"
 import { prepareOrderHistoryPersistence as prepareOrderHistoryPersistenceDefault } from "./infrastructure/persistence/prepare-order-history-persistence.js"
+import { prepareLedgerPersistence as prepareLedgerPersistenceDefault } from "./infrastructure/persistence/prepare-ledger-persistence.js"
 import { closeHarvesterPersistence } from "./infrastructure/persistence/close-harvester-persistence.js"
 import { startTradingHistoryApi as startTradingHistoryApiDefault } from "./infrastructure/http/start-trading-history-api.js"
 
@@ -942,7 +943,7 @@ function logOptionalTradingHistoryApi({ logger, level, details } = {}) {
   }
 }
 
-function createTradingHistoryApiStartInput({ options, resources, database, environment, operator, exchangeAccounts, subscribeExchangeAccountUpdates } = {}) {
+function createTradingHistoryApiStartInput({ options, resources, database, environment, operator, exchangeAccounts, subscribeExchangeAccountUpdates, ledgerPersistence, runtime } = {}) {
   return {
     database,
     environment,
@@ -952,10 +953,12 @@ function createTradingHistoryApiStartInput({ options, resources, database, envir
     ...(operator === undefined ? {} : { operator }),
     exchangeAccounts,
     subscribeExchangeAccountUpdates,
+    ledgerPersistence,
+    runtime,
   }
 }
 
-async function startTradingHistoryApiService({ options, resources, database, environment, operator, exchangeAccounts, subscribeExchangeAccountUpdates } = {}) {
+async function startTradingHistoryApiService({ options, resources, database, environment, operator, exchangeAccounts, subscribeExchangeAccountUpdates, ledgerPersistence, runtime } = {}) {
   try {
     const service = await options.startTradingHistoryApi(
       createTradingHistoryApiStartInput({
@@ -966,6 +969,8 @@ async function startTradingHistoryApiService({ options, resources, database, env
         operator,
         exchangeAccounts,
         subscribeExchangeAccountUpdates,
+        ledgerPersistence,
+        runtime,
       }),
     )
     resources.tradingHistoryApi = service
@@ -982,6 +987,7 @@ async function startTradingHistoryApiService({ options, resources, database, env
       })
     }
   } catch (error) {
+    await ledgerPersistence?.close?.()
     logOptionalTradingHistoryApi({
       logger: options.logger,
       level: "error",
@@ -1014,11 +1020,27 @@ async function startOptionalTradingHistoryApi({ options, resources, runtime } = 
       },
     })
   }
+  const ledgerPersistence = await prepareLedgerPersistenceDefault({
+    env: options.env,
+  })
+  if (!ledgerPersistence.available) {
+    logOptionalTradingHistoryApi({
+      logger: options.logger,
+      level: "warn",
+      details: {
+        message: "Ledger persistence is unavailable; Dashboard Ledger routes will return HTTP 503.",
+        code: ledgerPersistence.code,
+        environment: environment ?? "unknown",
+      },
+    })
+  }
   await startTradingHistoryApiService({
     options,
     resources,
     database,
     environment,
+    ledgerPersistence,
+    runtime,
     operator: runtime.getOperator?.() ?? runtime.accountRuntimes?.[0]?.getOperator?.(),
     exchangeAccounts: createExchangeAccountReaders({ runtime }),
     subscribeExchangeAccountUpdates: createExchangeAccountUpdateSubscription({ runtime }),
