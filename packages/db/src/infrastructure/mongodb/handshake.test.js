@@ -610,3 +610,20 @@ test("MongoDB SRV URI parser allows explicit TLS disablement and rejects invalid
     )
   }
 })
+
+test("MongoDB SRV URI option names are case-insensitive and duplicate names are rejected", () => {
+  const parsed = parseMongoConnectionString(
+    "mongodb+srv://cluster0.example.com/ledger?AUTHSOURCE=admin&TLS=false&REPLICASET=atlas-rs&SRVSERVICENAME=custom",
+  )
+  assert.equal(parsed.authSource, "admin", "URI authSource option names must be case-insensitive")
+  assert.equal(parsed.tls, false, "URI TLS option names must be case-insensitive")
+  assert.equal(parsed.replicaSet, "atlas-rs", "URI replicaSet option names must be case-insensitive")
+  assert.equal(parsed.srvServiceName, "custom", "URI srvServiceName option names must be case-insensitive")
+  assert.throws(
+    () => parseMongoConnectionString(
+      "mongodb+srv://cluster0.example.com/ledger?authSource=admin&AUTHSOURCE=other",
+    ),
+    /must not be repeated/i,
+    "Options repeated with different casing must be rejected as duplicates",
+  )
+})
