@@ -6,14 +6,7 @@ function logSystem({ logger, ...data }) {
   logger?.info?.(data)
 }
 function logPhaseTransition({ logger, status, record }) {
-  if (status === "STARTED") {
-    logSystem({
-      logger,
-      ...record,
-    })
-    return
-  }
-  if (status === "COMPLETED") {
+  if (status === "STARTED" || status === "COMPLETED") {
     logSystem({
       logger,
       ...record,
@@ -60,7 +53,10 @@ function createPhaseLogger({ logger, now, shutdownRequestedAt, shutdownCorrelati
         ...(pendingOperation === undefined ? {} : { pendingOperation }),
         ...(pendingOperationStatus === undefined ? {} : { pendingOperationStatus }),
         ...(failureCode ? { failureCode } : {}),
-        ...(error ? { error } : {}),
+        ...(error ? {
+          failureName: failureCause.name ?? "Error",
+          error,
+        } : {}),
         ...(cause ? { cause } : {}),
         ...(failureReason ? { failureReason } : {}),
       },
@@ -115,6 +111,7 @@ export function logShutdownStep(options = {}) {
   const {
     logger,
     status,
+    error,
   } = options
   const {
     record,
@@ -137,9 +134,8 @@ export function logShutdownStep(options = {}) {
   }
   logger?.error?.({
     ...record,
-    error: failureCause,
-    ...(failureCause?.cause ? { cause: failureCause.cause } : {}),
-    ...(failureCause?.context ? { failureContext: failureCause.context } : {}),
+    error,
+    ...(error?.cause ? { cause: error.cause } : {}),
   })
 }
 
