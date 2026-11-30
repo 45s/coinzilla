@@ -48,14 +48,17 @@ function parseWriteConcernW({ value }) {
   if (value.trim() === "") {
     throw new TypeError("MongoDB URI option w must be a non-empty integer or string mode")
   }
-  const numeric = Number(value)
-  if (Number.isSafeInteger(numeric) && numeric >= 0) {
+  if (/^\\d+$/u.test(value)) {
+    const numeric = Number(value)
+    if (!Number.isSafeInteger(numeric)) {
+      throw new TypeError("MongoDB URI option w must be a non-negative safe integer or string mode")
+    }
     if (numeric === 0) {
       throw new TypeError("MongoDB unacknowledged write concern w=0 is not supported")
     }
     return numeric
   }
-  if (/^[+-]?\\d+(?:\\.\\d+)?$/u.test(value)) {
+  if (/^[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:e[+-]?\\d+)?$/iu.test(value)) {
     throw new TypeError("MongoDB URI option w must be a non-negative integer or string mode")
   }
   return value
