@@ -1,5 +1,20 @@
 import { executeAdaRecoveryProfitScenario } from "./ada-recovery-scenario.js"
 
+export const ADA_RECOVERY_SCENARIO_INPUT_SCHEMA = Object.freeze({
+  type: "object",
+  required: ["caseId"],
+  additionalProperties: false,
+  properties: Object.freeze({
+    caseId: Object.freeze({
+      type: "string",
+      pattern: "^(?:ada-real-recovery-profit|ada-historical-min-profit-dust)$",
+    }),
+  }),
+})
+export const ADA_RECOVERY_SCENARIO_DEFAULT_INPUT = Object.freeze({
+  caseId: "ada-real-recovery-profit",
+})
+
 const CONSERVATIVE_SCENARIO_EXECUTORS = Object.freeze({
   "CON-SELL-001": executeAdaRecoveryProfitScenario,
 })
@@ -16,4 +31,20 @@ const CONSERVATIVE_SCENARIO_EXECUTORS = Object.freeze({
  */
 export function getConservativeScenarioExecutor({ scenarioId }) {
   return CONSERVATIVE_SCENARIO_EXECUTORS[scenarioId]
+}
+
+/**
+ * Return DSR input metadata for an application-owned Conservative scenario.
+ *
+ * @param {{scenarioId: string}} input
+ * @returns {{inputSchema: object, input: object}|undefined}
+ */
+export function getConservativeScenarioInput({ scenarioId }) {
+  if (scenarioId !== "CON-SELL-001") {
+    return undefined
+  }
+  return Object.freeze({
+    inputSchema: ADA_RECOVERY_SCENARIO_INPUT_SCHEMA,
+    input: ADA_RECOVERY_SCENARIO_DEFAULT_INPUT,
+  })
 }

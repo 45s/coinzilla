@@ -2,6 +2,7 @@ import { CG_CONSERVATIVE_SCENARIO_DETAILS_PART_ONE } from "./cg-conservative-sce
 import { CG_CONSERVATIVE_SCENARIO_DETAILS_PART_TWO } from "./cg-conservative-scenario-catalog.part-two.js"
 import { CG_CONSERVATIVE_SCENARIO_DETAILS_PART_THREE } from "./cg-conservative-scenario-catalog.part-three.js"
 import { CG_CONSERVATIVE_SCENARIO_DETAILS_PART_FOUR } from "./cg-conservative-scenario-catalog.part-four.js"
+import { getConservativeScenarioInput } from "../../application/scenarios/conservative/index.js"
 
 const EXECUTION_BLOCK_REASON = "No scenario-specific Conservative production-flow adapter and executable input schema are registered."
 const FILTER_SCENARIO_INPUT_SCHEMA = Object.freeze({
@@ -60,8 +61,13 @@ export function getCgConservativeScenarioRegistration() {
       ...domainDetails
     } = details
     const filterLifecycleScenario = details.id === "CON-FILTER-002"
-    const resolvedInputSchema = filterLifecycleScenario ? FILTER_SCENARIO_INPUT_SCHEMA : inputSchema
-    const resolvedInput = filterLifecycleScenario ? {} : input
+    const applicationInput = getConservativeScenarioInput({ scenarioId: details.id })
+    const resolvedInputSchema = filterLifecycleScenario
+      ? FILTER_SCENARIO_INPUT_SCHEMA
+      : applicationInput?.inputSchema ?? inputSchema
+    const resolvedInput = filterLifecycleScenario
+      ? {}
+      : applicationInput?.input ?? input
     const executable = resolvedInputSchema !== undefined && resolvedInput !== undefined
     return {
       id: details.id,
