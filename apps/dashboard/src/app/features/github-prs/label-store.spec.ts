@@ -117,4 +117,11 @@ describe('GitHub PR local label store', () => {
     expect(reorderLabel(reordered, 'label-1', 'label-1'), 'Dropping a label onto itself must preserve the current store identity.').toBe(reordered);
     expect(() => reorderLabel(reordered, 'missing', 'label-1'), 'Unknown drag source IDs must be rejected.').toThrow('Both labels must exist');
   });
+
+  it('creates labels with the deterministic default color when no color is supplied', () => {
+    const created = createLabel(emptyStore, 'Default', () => 'label-default');
+
+    expect(created.labels, 'A newly created label must receive the configured default color without a creation-time color choice.')
+      .toEqual([{ id: 'label-default', name: 'Default', color: 'blue' }]);
+  });
 });
