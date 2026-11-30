@@ -61,6 +61,19 @@ function parseWriteConcernW({ value }) {
   return value
 }
 
+function parseRetryWritesOption({ url }) {
+  const value = getMongoUriOption({
+    url,
+    name: "retryWrites",
+  })
+  return value === null
+    ? true
+    : parseBooleanOption({
+      value,
+      name: "retryWrites",
+    })
+}
+
 function parseWriteConcernOptions({ url }) {
   const w = parseWriteConcernW({
     value: getMongoUriOption({
@@ -239,16 +252,6 @@ function validateMongoUriFeatureSupport({ url, srv }) {
     }) !== "primary") {
     throw new TypeError("MongoDB provider supports primary read preference only")
   }
-  const retryWrites = getMongoUriOption({
-    url,
-    name: "retryWrites",
-  })
-  if (retryWrites !== null) {
-    parseBooleanOption({
-      value: retryWrites,
-      name: "retryWrites",
-    })
-  }
   if (srv && parseBooleanOption({
     value: getMongoUriOption({
       url,
@@ -274,7 +277,7 @@ function validateMongoUriOptions({ url, srv }) {
 
 function parseDatabaseName({ url }) {
   const databaseName = decodeURIComponent(url.pathname.slice(1)) || "admin"
-  if (/[\\/\\\."$*<>:|?]/u.test(databaseName) || databaseName.includes("\0")) {
+  if (/[\\/\\\\."$*<>:|?]/u.test(databaseName) || databaseName.includes("\0")) {
     throw new TypeError("MongoDB database name contains an unsupported character")
   }
   return databaseName
@@ -414,18 +417,7 @@ export function parseMongoConnectionString(connectionString) {
       srv,
       host,
     }),
-    retryWrites: getMongoUriOption({
-      url,
-      name: "retryWrites",
-    }) === null
-      ? true
-      : parseBooleanOption({
-        value: getMongoUriOption({
-          url,
-          name: "retryWrites",
-        }),
-        name: "retryWrites",
-      }),
+    retryWrites: parseRetryWritesOption({ url }),
     writeConcern: parseWriteConcernOptions({ url }),
   }
 }
