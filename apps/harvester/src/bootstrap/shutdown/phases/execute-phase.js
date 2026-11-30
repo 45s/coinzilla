@@ -123,7 +123,7 @@ function assertNoPendingPhaseOperation({ pendingPhaseOperations, phase, now, log
     failureCode: error.code,
     failureReason: error.code,
     error,
-    ...(error.cause ? { cause: error.cause } : {}),
+    ...(error?.cause ? { cause: error.cause } : {}),
   })
   throw error
 }
@@ -153,7 +153,6 @@ function logPhaseOperationFailure({
     failureReason: getSafeFailureReason(error),
     error,
     ...(error.cause ? { cause: error.cause } : {}),
-    ...(error.context ? { failureContext: error.context } : {}),
   })
 }
 function createTrackedPhaseOperation({
