@@ -1879,7 +1879,7 @@
           "path": "src/bootstrap/shutdown/create-shutdown-handler.test.js",
           "name": "retains shared services when four-market shutdown proof is blocked",
           "kind": "integration"
-        },,
+        },
         {
           "path": "src/bootstrap/shutdown/create-shutdown-handler.test.js",
           "name": "retains broker services when the final accepted user-data drain fails",
