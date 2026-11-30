@@ -992,6 +992,153 @@ cause: connectionError })
   }
 }
 
+async function reconnectProvider({ state, failedTransport, transportFactory, handshake }) {
+  if (state.reconnectPromise) {
+    await state.reconnectPromise
+    return
+  }
+  if (state.transport !== failedTransport && state.transport !== null) {
+    return
+  }
+  const reconnectPromise = (async () => {
+    try {
+      await failedTransport?.close()
+    } catch {
+      // The failed transport is already unusable; primary discovery owns the replacement connection.
+    }
+    if (state.transport === failedTransport) {
+      state.transport = null
+    }
+    state.handshake = null
+    await connectToPrimary({
+      state,
+      transportFactory,
+      handshake,
+    })
+  })()
+  state.reconnectPromise = reconnectPromise
+  try {
+    await reconnectPromise
+  } catch (error) {
+    state.transport = null
+    state.handshake = null
+    state.lifecycle = "idle"
+    throw error
+  } finally {
+    if (state.reconnectPromise === reconnectPromise) {
+      state.reconnectPromise = null
+    }
+  }
+}
+
+function hasErrorLabelInResponse({ value, label }) {
+  return Array.isArray(value?.errorLabels) && value.errorLabels.includes(label)
+}
+
+function createRetryableWriteServerError({ response }) {
+  const error = new Error(response?.errmsg ?? "MongoDB retryable write failed")
+  error.code = response?.code
+  error.codeName = response?.codeName
+  error.errorLabels = response?.errorLabels ?? []
+  return error
+}
+
+function isRetryableWriteTransportError({ error }) {
+  return typeof error?.outcomeUnknown === "boolean"
+}
+
+async function executeRetryableWrite({
+  state,
+  commandInput,
+  transportFactory,
+  handshake,
+  randomBytes,
+}) {
+  const session = createSession({ state, randomBytes })
+  const retryableCommand = {
+    ...commandInput,
+    body: {
+      ...commandInput.body,
+      lsid: session.lsid,
+      txnNumber: session.txnNumber,
+    },
+  }
+  const firstTransport = state.transport
+  let firstError
+  try {
+    const response = await firstTransport.command(retryableCommand)
+    if (!hasErrorLabelInResponse({
+      value: response,
+      label: "RetryableWriteError",
+    })) {
+      return response
+    }
+    firstError = createRetryableWriteServerError({ response })
+  } catch (error) {
+    if (!isRetryableWriteTransportError({ error })) {
+      throw error
+    }
+    firstError = error
+  }
+
+  try {
+    await reconnectProvider({
+      state,
+      failedTransport: firstTransport,
+      transportFactory,
+      handshake,
+    })
+  } catch {
+    throw firstError
+  }
+  if (!state.handshake?.sessionsSupported || state.handshake.topology === "standalone") {
+    throw firstError
+  }
+
+  try {
+    const response = await state.transport.command(retryableCommand)
+    if (hasErrorLabelInResponse({
+      value: response,
+      label: "NoWritesPerformed",
+    })) {
+      throw firstError
+    }
+    return response
+  } catch (error) {
+    if (hasErrorLabelInResponse({
+      value: error,
+      label: "NoWritesPerformed",
+    })) {
+      throw firstError
+    }
+    throw error
+  }
+}
+
+async function executeMongoProviderCommand({
+  state,
+  commandInput,
+  transportFactory,
+  handshake,
+  randomBytes,
+}) {
+  const isSingleDocumentWrite = ["create", "update", "delete"].includes(commandInput.operation)
+  const canRetry = isSingleDocumentWrite
+    && state.options.retryWrites
+    && state.handshake?.sessionsSupported === true
+    && state.handshake.topology !== "standalone"
+  if (!canRetry) {
+    return state.transport.command(commandInput)
+  }
+  return executeRetryableWrite({
+    state,
+    commandInput,
+    transportFactory,
+    handshake,
+    randomBytes,
+  })
+}
+
 async function closeProvider({ state }) {
   if (state.lifecycle === "closed") {
     return
@@ -1036,8 +1183,15 @@ async function runReadTransaction({ state, work }) {
   return runTrackedOperation({ state,
 work: async () => {
     const operations = createMongoRecordOperations({
-      command: (commandInput) => state.transport.command(commandInput),
+      command: (commandInput) => executeMongoProviderCommand({
+        state,
+        commandInput,
+        transportFactory,
+        handshake,
+        randomBytes,
+      }),
       databaseName: state.options.databaseName,
+      writeConcern: state.options.writeConcern,
     })
     let readOperationPromise = null
     const invokeRead = ({ method, input }) => {
@@ -1081,7 +1235,14 @@ input })
   } })
 }
 
-async function executeProviderOperation({ state, operation, input }) {
+async function executeProviderOperation({
+  state,
+  operation,
+  input,
+  transportFactory,
+  handshake,
+  randomBytes,
+}) {
   return runTrackedOperation({ state,
 work: async () => {
     if (!CRUD_OPERATIONS.includes(operation)) {
@@ -1126,8 +1287,13 @@ handshake }),
     }),
     withReadTransaction: (work) => runReadTransaction({ state,
 work }),
-    execute: (input) => executeProviderOperation({ state,
-...input }),
+    execute: (input) => executeProviderOperation({
+      state,
+      transportFactory,
+      handshake,
+      randomBytes,
+      ...input,
+    }),
     capabilities: MONGO_CAPABILITIES,
   })
 }
