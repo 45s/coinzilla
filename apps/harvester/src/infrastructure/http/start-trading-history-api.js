@@ -200,9 +200,12 @@ function createQueryFacade({ database }) {
 }
 
 function resolveLedgerAccounts({ runtime } = {}) {
-  const accountRuntimes = Array.isArray(runtime?.accountRuntimes)
-    ? runtime.accountRuntimes
-    : runtime ? [runtime] : []
+  let accountRuntimes = []
+  if (Array.isArray(runtime?.accountRuntimes)) {
+    accountRuntimes = runtime.accountRuntimes
+  } else if (runtime) {
+    accountRuntimes = [runtime]
+  }
   return accountRuntimes.map((accountRuntime) => ({
     environment: accountRuntime.tradingMode ?? accountRuntime.environment,
     providerIdentity: {
@@ -301,6 +304,14 @@ async function openApiServer({
  * Start the local trading-history HTTP and WebSocket API inside the existing Harvester process.
  * The API owns neither Harvester's shared database nor its EventBus.
  */
+function createStartedApiService({ server, runnerHost, ledgerPersistence } = {}) {
+  return createStartedApiService({
+    server,
+    runnerHost,
+    ledgerPersistence,
+  })
+}
+
 export async function startTradingHistoryApi({
   database,
   ledgerPersistence,
