@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LedgerComponent } from './page';
 
@@ -112,7 +112,7 @@ describe('LedgerComponent', () => {
         status: null,
       }],
     });
-    await fixture.whenStable();
+    await vi.waitFor(() => expect(fixture.componentInstance.state().phase).toBe('ready'));
     fixture.detectChanges();
 
     const rendered = (fixture.nativeElement as HTMLElement).textContent ?? '';
@@ -183,7 +183,7 @@ describe('LedgerComponent', () => {
         },
       }],
     });
-    await fixture.whenStable();
+    await vi.waitFor(() => expect(fixture.componentInstance.syncRunning()).toBe(true));
     fixture.detectChanges();
 
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Running');
@@ -205,7 +205,7 @@ describe('LedgerComponent', () => {
       ok: true,
       data: [],
     });
-    await fixture.whenStable();
+    await vi.waitFor(() => expect(fixture.componentInstance.state().phase).toBe('error'));
     fixture.detectChanges();
 
     const rendered = (fixture.nativeElement as HTMLElement).textContent ?? '';

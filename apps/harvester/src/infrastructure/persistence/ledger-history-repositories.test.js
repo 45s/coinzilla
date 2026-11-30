@@ -60,7 +60,7 @@ function createOrder({
   id,
   accountId = providerIdentity.accountId,
   marketId = "binance:DOGEUSDT",
-  symbol = "DOGEUSDT",
+  symbol = marketId.split(":").at(-1),
   brokerOrderId,
   clientOrderId,
   status = "NEW",
@@ -73,6 +73,7 @@ function createOrder({
     accountId,
     market: {
       id: marketId,
+      symbol,
     },
     symbol,
     brokerOrderId,

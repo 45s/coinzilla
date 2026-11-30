@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import type { LedgerSnapshot } from '../contracts';
+import type { LedgerSnapshot, LedgerSyncStatus } from '../contracts';
 import { createLedgerLoader } from './load-ledger';
 
 describe('Ledger loading use case', () => {
@@ -14,12 +14,13 @@ describe('Ledger loading use case', () => {
     const gateway = {
       getSnapshot: vi.fn(async () => snapshot),
       startSynchronization: vi.fn(),
-      getSynchronizationStatuses: vi.fn(),
+      getSynchronizationStatuses: vi.fn(async () => [] as readonly LedgerSyncStatus[]),
     };
     const loader = createLedgerLoader({ gateway });
 
-    await expect(loader.load()).resolves.toBe(snapshot);
+    await expect(loader.load()).resolves.toEqual(snapshot);
     expect(gateway.getSnapshot).toHaveBeenCalledOnce();
+    expect(gateway.getSynchronizationStatuses).toHaveBeenCalledOnce();
     expect(gateway.startSynchronization).not.toHaveBeenCalled();
   });
 });

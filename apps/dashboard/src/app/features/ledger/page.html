@@ -126,19 +126,19 @@
                   </td>
                   @if (summary.accountingStatus === 'available') {
                     <td class="numeric">
-                      {{ formatMoney(summary.totalBoughtQuantity) }}
+                      {{ formatMoney(summary.totalBoughtQuantity, summary.baseAssetCode) }}
                       <small>{{ formatMoney(summary.totalBoughtValue, summary.quoteAssetCode) }}</small>
                     </td>
                     <td class="numeric">{{ formatMoney(summary.averageBuyPrice, summary.quoteAssetCode) }}</td>
                     <td class="numeric">
-                      {{ formatMoney(summary.totalSoldQuantity) }}
+                      {{ formatMoney(summary.totalSoldQuantity, summary.baseAssetCode) }}
                       <small>{{ formatMoney(summary.totalSoldValue, summary.quoteAssetCode) }}</small>
                     </td>
                     <td class="numeric">{{ formatMoney(summary.averageSellPrice, summary.quoteAssetCode) }}</td>
                     <td class="numeric" [class.positive]="summary.realizedProfitLoss.startsWith('-') === false" [class.negative]="summary.realizedProfitLoss.startsWith('-')">
                       {{ formatMoney(summary.realizedProfitLoss, summary.quoteAssetCode) }}
                     </td>
-                    <td class="numeric">{{ formatMoney(summary.remainingQuantity) }}</td>
+                    <td class="numeric">{{ formatMoney(summary.remainingQuantity, summary.baseAssetCode) }}</td>
                     <td class="numeric">{{ formatMoney(summary.remainingCostBasis, summary.quoteAssetCode) }}</td>
                     <td><span class="status-tag">Available</span></td>
                   } @else {
@@ -170,7 +170,7 @@
                 <th>Market / account</th>
                 <th>Quantity</th>
                 <th>Average entry</th>
-                <th>Spent / cost basis</th>
+                <th>Remaining cost basis</th>
                 <th>Current price</th>
                 <th>Unrealized P&amp;L</th>
                 <th>Valuation</th>
@@ -183,7 +183,7 @@
                     <strong>{{ position.symbol }}</strong>
                     <small>{{ formatEnvironment(position.environment) }} · {{ position.providerInstanceId }} · {{ position.accountId }}</small>
                   </td>
-                  <td class="numeric">{{ formatMoney(position.remainingQuantity) }}</td>
+                  <td class="numeric">{{ formatMoney(position.remainingQuantity, position.baseAssetCode) }}</td>
                   <td class="numeric">{{ formatMoney(position.averageEntryPrice, position.quoteAssetCode) }}</td>
                   <td class="numeric">{{ formatMoney(position.remainingCostBasis, position.quoteAssetCode) }}</td>
                   <td class="numeric">{{ formatMoney(position.currentPrice, position.quoteAssetCode) }}</td>
@@ -218,7 +218,7 @@
                 <th>Quantity</th>
                 <th>Price</th>
                 <th>Quote value</th>
-                <th>Fees</th>
+                <th>Commission facts</th>
                 <th>Fee status</th>
               </tr>
             </thead>
@@ -234,7 +234,7 @@
                   <td class="numeric">{{ formatMoney(execution.quantity.amount, execution.quantity.asset.code) }}</td>
                   <td class="numeric">{{ formatMoney(execution.price.amount, execution.price.asset.code) }}</td>
                   <td class="numeric">{{ formatMoney(execution.quoteQuantity.amount, execution.quoteQuantity.asset.code) }}</td>
-                  <td class="numeric">{{ execution.commissions.length }}</td>
+                  <td class="numeric">{{ execution.commissions.length === 0 ? (execution.commissionStatus === 'COMPLETE' ? 'No fee' : 'Not recorded') : execution.commissions.map((commission) => formatMoney(commission.amount.amount, commission.amount.asset.code)).join(', ') }}</td>
                   <td>{{ execution.commissionStatus }}</td>
                 </tr>
               }
