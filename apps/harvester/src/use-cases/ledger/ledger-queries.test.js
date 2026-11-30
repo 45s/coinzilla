@@ -36,7 +36,7 @@ function makeExecution({
   commissionStatus = "COMPLETE",
 } = {}) {
   return {
-    id: "execution-" + tradeId,
+    id: ["execution-", tradeId].join(""),
     environment: account.environment,
     providerType: account.providerIdentity.providerType,
     providerInstanceId: account.providerIdentity.providerInstanceId,
@@ -44,8 +44,8 @@ function makeExecution({
     marketId: market.id,
     market,
     tradeId,
-    brokerOrderId: "order-" + tradeId,
-    clientOrderId: "client-" + tradeId,
+    brokerOrderId: ["order-", tradeId].join(""),
+    clientOrderId: ["client-", tradeId].join(""),
     side,
     price: {
       amount: "10",
@@ -66,6 +66,14 @@ function makeExecution({
   }
 }
 
+function compareExecutions({ records, direction }) {
+  const [left, right] = records
+  if (direction === "asc") {
+    return left.executedAt - right.executedAt
+  }
+  return right.executedAt - left.executedAt
+}
+
 function createExecutionRepository(records) {
   return {
     async listExecutions({ scope, direction = "desc", limit = 1000, offset = 0 }) {
@@ -74,9 +82,10 @@ function createExecutionRepository(records) {
           && record.providerType === scope.providerIdentity.providerType
           && record.providerInstanceId === scope.providerIdentity.providerInstanceId
           && record.accountId === scope.providerIdentity.accountId)
-      matching.sort((left, right) => direction === "asc"
-        ? left.executedAt - right.executedAt
-        : right.executedAt - left.executedAt)
+      matching.sort((...items) => compareExecutions({
+        records: items,
+        direction,
+      }))
       return matching.slice(offset, offset + limit)
     },
     async getSyncStatus() {

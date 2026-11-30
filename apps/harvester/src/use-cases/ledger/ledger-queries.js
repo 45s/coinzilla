@@ -163,7 +163,7 @@ async function resolvePositionValuation({ currentPriceReader, market, scope, sum
 }
 
 async function createMarketProjection({ records, scope, currentPriceReader } = {}) {
-  const firstRecord = records[0]
+  const [firstRecord] = records
   const market = createMarket(firstRecord.market)
   const fills = records.map((record) => createFill({
     record,
