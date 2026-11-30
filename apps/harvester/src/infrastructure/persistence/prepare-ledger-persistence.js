@@ -13,10 +13,23 @@ const LEDGER_COLLECTIONS = Object.freeze([
   ["syncStatuses", "ledger_sync_status"],
 ])
 
+function resolveHealthProbeErrorCode({ operation, code } = {}) {
+  if (code) {
+    return code
+  }
+  if (operation === "delete") {
+    return "LEDGER_MONGODB_HEALTH_PROBE_CLEANUP_FAILED"
+  }
+  return "LEDGER_MONGODB_HEALTH_PROBE_FAILED"
+}
+
 class LedgerMongoHealthProbeError extends SystemCustomError {
-  constructor({ operation, cause } = {}) {
+  constructor({ operation, cause, code } = {}) {
     super(`Ledger MongoDB health probe ${operation} operation failed.`, {
-      code: "LEDGER_MONGODB_HEALTH_PROBE_FAILED",
+      code: resolveHealthProbeErrorCode({
+        operation,
+        code,
+      }),
       context: {
         operation,
         collection: HEALTH_COLLECTION,
@@ -205,14 +218,14 @@ function createCleanupFailure({ probeError, cleanupError } = {}) {
   if (!cleanupError) {
     return probeError
   }
-  const error = new AggregateError(
-    [probeError, cleanupError],
-    "MongoDB health probe and disposable record cleanup both failed",
-    { cause: probeError },
-  )
-  error.code = "LEDGER_MONGODB_HEALTH_PROBE_CLEANUP_FAILED"
-  error.operation = "delete"
-  return error
+  return new LedgerMongoHealthProbeError({
+    operation: "delete",
+    cause: new AggregateError(
+      [probeError, cleanupError],
+      "MongoDB health probe and disposable record cleanup both failed",
+      { cause: probeError },
+    ),
+  })
 }
 
 async function executeRemainingCrudProbeSteps({ database, id, deadline, onOperation } = {}) {
