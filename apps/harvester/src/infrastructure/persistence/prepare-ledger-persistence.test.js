@@ -8,6 +8,8 @@ function createDatabaseDouble({ connectError } = {}) {
     closed: false,
     records: {},
   }
+  const storedRecords = new Map()
+  const keyFor = ({ collection, id }) => [collection, id].join(":")
   const database = {
     calls,
     async connect() {
@@ -19,10 +21,33 @@ function createDatabaseDouble({ connectError } = {}) {
     async close() {
       calls.closed = true
     },
-    async create() {},
-    async readOne() {},
-    async readMany({ collection }) { return calls.readFailure === collection ? Promise.reject(new Error("private driver detail")) : (calls.records?.[collection] ?? []) },
-    async update() {},
+    async create({ collection, record }) {
+      storedRecords.set(keyFor({ collection, id: record.id }), { ...record })
+      return { ...record }
+    },
+    async readOne({ collection, id }) {
+      const record = storedRecords.get(keyFor({ collection, id }))
+      return record ? { ...record } : null
+    },
+    async readMany({ collection }) {
+      if (calls.readFailure === collection) {
+        throw new Error("private driver detail")
+      }
+      return calls.records?.[collection] ?? []
+    },
+    async update({ collection, id, changes }) {
+      const key = keyFor({ collection, id })
+      const record = storedRecords.get(key)
+      if (!record) {
+        return null
+      }
+      const updated = { ...record, ...changes }
+      storedRecords.set(key, updated)
+      return { ...updated }
+    },
+    async delete({ collection, id }) {
+      return storedRecords.delete(keyFor({ collection, id }))
+    },
   }
   return database
 }
