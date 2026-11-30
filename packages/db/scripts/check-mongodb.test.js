@@ -53,6 +53,7 @@ test("MongoDB diagnostic exercises every CRUD method and reports missing records
   assert.ok(output.some((line) => line.includes("create") && line.includes("OK")), "successful create must be logged")
   assert.ok(output.some((line) => line.includes("readMany") && line.includes("1")), "list results must be logged")
   assert.ok(output.some((line) => line.includes("delete") && line.includes("OK")), "successful delete must be logged")
+  assert.ok(output.some((line) => line.includes("readOne after delete") && line.includes("null")), "the deleted record must be confirmed absent")
   assert.ok(errors.some((line) => line.includes("readOne") && line.includes("not found")), "missing read must be logged as an expected error")
   assert.ok(errors.some((line) => line.includes("update") && line.includes("not found")), "missing update must be logged as an expected error")
 })
