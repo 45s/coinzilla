@@ -147,7 +147,10 @@ fallback: false }),
       secondary: parsed.retryWrites,
       fallback: true,
     }),
-    appName: resolveApplicationName({ options, parsed }),
+    appName: resolveApplicationName({
+      options,
+      parsed,
+    }),
     writeConcern: resolveWriteConcern({
       options,
       parsed,
