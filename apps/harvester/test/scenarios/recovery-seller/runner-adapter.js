@@ -1,7 +1,7 @@
 import {
   executeRecoverySellerRunnerScenario as executeApplicationScenario,
   getRecoverySellerRunnerCatalog,
-} from "../../application/scenarios/recovery-seller/scenario-adapter.js"
+} from "../../../src/application/scenarios/recovery-seller/scenario-adapter.js"
 
 export { getRecoverySellerRunnerCatalog }
 

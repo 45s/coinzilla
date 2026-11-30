@@ -1,6 +1,6 @@
-import { validateScenarioInput } from "../../application/scenario-runner/validate-scenario-input.js"
-import { executeConservativeScenario as executeApplicationScenario } from "../../application/scenarios/conservative/scenario-executor.js"
-import { getCgConservativeScenarioRegistration } from "./cg-conservative-scenario-catalog.js"
+import { validateScenarioInput } from "../../../src/application/scenario-runner/validate-scenario-input.js"
+import { executeConservativeScenario as executeApplicationScenario } from "../../../src/application/scenarios/conservative/scenario-executor.js"
+import { getCgConservativeScenarioRegistration } from "./registry/dsr-catalog.js"
 
 const STRATEGY_ID = "CG-conservative"
 

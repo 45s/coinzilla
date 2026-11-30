@@ -1,8 +1,8 @@
-import { CG_CONSERVATIVE_SCENARIO_DETAILS_PART_ONE } from "../../application/scenarios/conservative/catalog/cg-conservative-scenario-catalog.part-one.js"
-import { CG_CONSERVATIVE_SCENARIO_DETAILS_PART_TWO } from "../../application/scenarios/conservative/catalog/cg-conservative-scenario-catalog.part-two.js"
-import { CG_CONSERVATIVE_SCENARIO_DETAILS_PART_THREE } from "../../application/scenarios/conservative/catalog/cg-conservative-scenario-catalog.part-three.js"
-import { CG_CONSERVATIVE_SCENARIO_DETAILS_PART_FOUR } from "../../application/scenarios/conservative/catalog/cg-conservative-scenario-catalog.part-four.js"
-import { getConservativeScenarioInput } from "../../application/scenarios/conservative/index.js"
+import { CG_CONSERVATIVE_SCENARIO_DETAILS_PART_ONE } from "../../../../src/application/scenarios/conservative/catalog/cg-conservative-scenario-catalog.part-one.js"
+import { CG_CONSERVATIVE_SCENARIO_DETAILS_PART_TWO } from "../../../../src/application/scenarios/conservative/catalog/cg-conservative-scenario-catalog.part-two.js"
+import { CG_CONSERVATIVE_SCENARIO_DETAILS_PART_THREE } from "../../../../src/application/scenarios/conservative/catalog/cg-conservative-scenario-catalog.part-three.js"
+import { CG_CONSERVATIVE_SCENARIO_DETAILS_PART_FOUR } from "../../../../src/application/scenarios/conservative/catalog/cg-conservative-scenario-catalog.part-four.js"
+import { getConservativeScenarioInput } from "../../../../src/application/scenarios/conservative/index.js"
 
 const EXECUTION_BLOCK_REASON = "No scenario-specific Conservative production-flow adapter and executable input schema are registered."
 function deepFreeze(value) {

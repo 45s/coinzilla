@@ -7,7 +7,7 @@ const [
 ] = await Promise.all([
   import("./scenario-worker-message-handler.js"),
   import("./scenario-worker-dispatch.js"),
-  import("./scenario-worker-adapters.js"),
+  import("../../../test/scenarios/shared/worker-adapters.js"),
 ])
 
 // Load trusted production adapters before restricting module resolution.

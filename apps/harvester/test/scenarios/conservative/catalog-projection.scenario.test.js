@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { getCgConservativeScenarioRegistration } from "../../../src/infrastructure/scenario-runner/cg-conservative-scenario-catalog.js"
+import { getCgConservativeScenarioRegistration } from "./registry/dsr-catalog.js"
 import { conservativeScenarioRegistry } from "./registry/index.js"
 
 const EXECUTABLE_CONSERVATIVE_SCENARIO_IDS = new Set([

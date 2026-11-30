@@ -1,6 +1,6 @@
-import { executeRecoverySellerRunnerScenario } from "./rs-scenario-adapter.js"
-import { executeConservativeScenario } from "./cg-conservative-scenario-adapter.js"
-import { executeConservativeRunnerScenario } from "./cg-conservative-filter-scenario-adapter.js"
+import { executeRecoverySellerRunnerScenario } from "../recovery-seller/runner-adapter.js"
+import { executeConservativeScenario } from "../conservative/runner-adapter.js"
+import { executeConservativeRunnerScenario } from "../conservative/filter-runner-adapter.js"
 
 async function executeConservativeWorkerScenario(options = {}) {
   if (options.scenarioId === "CON-FILTER-002") {
@@ -9,7 +9,7 @@ async function executeConservativeWorkerScenario(options = {}) {
   return executeConservativeScenario(options)
 }
 
-// Strategy-specific bindings are registered only inside the isolated worker process.
+// Strategy-owned executor bindings are loaded by the generic isolated worker.
 export const SCENARIO_WORKER_ADAPTERS = Object.freeze([
   Object.freeze({
     strategyId: "RS",
