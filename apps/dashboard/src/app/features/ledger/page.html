@@ -1,0 +1,251 @@
+<section class="ledger-page">
+  <header class="page-heading">
+    <div>
+      <div class="eyebrow">TRADING HISTORY</div>
+      <h1>Ledger</h1>
+      <p>Broker-confirmed executions, market accounting and remaining positions.</p>
+    </div>
+    <div class="page-actions">
+      @for (environment of environmentLabels(); track environment) {
+        <span class="environment-tag" [class.live]="environment === 'LIVE'">{{ environment }}</span>
+      }
+      <button type="button" class="quiet-button" [disabled]="state().loading" (click)="refresh()">Refresh</button>
+      <button type="button" class="sync-button" [disabled]="!canSynchronize()" (click)="synchronizeHistory()">
+        {{ state().synchronizing ? 'Starting…' : syncRunning() ? 'Sync running' : 'Sync history' }}
+      </button>
+    </div>
+  </header>
+
+  <p class="page-description">Synchronization imports historical broker orders and fills only. It never submits or changes trading orders.</p>
+
+  @if (state().errorMessage; as errorMessage) {
+    <div class="request-error" role="alert">{{ errorMessage }}</div>
+  }
+
+  @if (state().loading && !snapshot()) {
+    <div class="state-panel" role="status">
+      <span class="loading-mark"></span>
+      <strong>Loading persisted Ledger data…</strong>
+    </div>
+  } @else if (!snapshot() && state().phase === 'error') {
+    <div class="state-panel error-state">
+      <strong>Ledger is unavailable</strong>
+      <p>Harvester did not return persisted Ledger data. No sample values are displayed.</p>
+      <button type="button" class="quiet-button" (click)="refresh()">Retry</button>
+    </div>
+  } @else if (snapshot(); as data) {
+    <section class="metrics-grid" aria-label="Ledger overview">
+      <article class="metric-card">
+        <span>Markets tracked</span>
+        <strong>{{ data.marketSummaries.length }}</strong>
+      </article>
+      <article class="metric-card">
+        <span>Open positions</span>
+        <strong>{{ data.positions.length }}</strong>
+      </article>
+      <article class="metric-card">
+        <span>Recent executions</span>
+        <strong>{{ data.executions.length }}</strong>
+      </article>
+      <article class="metric-card">
+        <span>Sync accounts</span>
+        <strong>{{ data.syncStatuses.length }}</strong>
+      </article>
+    </section>
+
+    <section class="ledger-panel">
+      <div class="panel-heading">
+        <div>
+          <h2>Synchronization</h2>
+          <p>One-shot history import per configured broker account.</p>
+        </div>
+        @if (state().updatedAt) {
+          <span class="updated-at">Updated {{ state().updatedAt | date:'mediumTime' }}</span>
+        }
+      </div>
+      @if (syncStatuses().length === 0) {
+        <div class="empty-state">No configured broker accounts are available to synchronize.</div>
+      } @else {
+        <div class="account-list">
+          @for (entry of syncStatuses(); track entry.environment + entry.providerIdentity.providerInstanceId + entry.providerIdentity.accountId) {
+            <article class="account-row">
+              <div class="account-copy">
+                <strong>{{ accountLabel(entry) }}</strong>
+                @if (entry.status) {
+                  <span>Run {{ entry.status.runId }} · {{ entry.status.fillsObserved }} fills observed · {{ entry.status.executionsInserted }} new executions</span>
+                  @if (entry.status.marketsFailed.length > 0) {
+                    <span class="failure-detail">Markets failed: {{ entry.status.marketsFailed.join(', ') }}</span>
+                  }
+                  @if (entry.status.errorCode) {
+                    <span class="failure-detail">{{ entry.status.errorCode }}</span>
+                  }
+                } @else {
+                  <span>No synchronization has completed for this account.</span>
+                }
+              </div>
+              <span class="status-tag" [class.running]="entry.status?.status === 'running'" [class.failed]="entry.status?.status === 'failed'">
+                {{ formatStatus(entry.status?.status ?? null) }}
+              </span>
+            </article>
+          }
+        </div>
+      }
+    </section>
+
+    <section class="ledger-panel">
+      <div class="panel-heading">
+        <div>
+          <h2>Market summaries</h2>
+          <p>Weighted-average accounting from persisted confirmed executions.</p>
+        </div>
+      </div>
+      @if (marketSummaries().length === 0) {
+        <div class="empty-state">No broker executions have been synchronized yet.</div>
+      } @else {
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Market / account</th>
+                <th>Bought</th>
+                <th>Avg buy</th>
+                <th>Sold</th>
+                <th>Avg sell</th>
+                <th>Realized P&amp;L</th>
+                <th>Remaining</th>
+                <th>Cost basis</th>
+                <th>Accounting</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (summary of marketSummaries(); track summary.environment + summary.providerInstanceId + summary.accountId + summary.marketId) {
+                <tr>
+                  <td>
+                    <strong>{{ summary.symbol }}</strong>
+                    <small>{{ formatEnvironment(summary.environment) }} · {{ summary.providerInstanceId }} · {{ summary.accountId }}</small>
+                  </td>
+                  @if (summary.accountingStatus === 'available') {
+                    <td class="numeric">
+                      {{ formatMoney(summary.totalBoughtQuantity) }}
+                      <small>{{ formatMoney(summary.totalBoughtValue, summary.quoteAssetCode) }}</small>
+                    </td>
+                    <td class="numeric">{{ formatMoney(summary.averageBuyPrice, summary.quoteAssetCode) }}</td>
+                    <td class="numeric">
+                      {{ formatMoney(summary.totalSoldQuantity) }}
+                      <small>{{ formatMoney(summary.totalSoldValue, summary.quoteAssetCode) }}</small>
+                    </td>
+                    <td class="numeric">{{ formatMoney(summary.averageSellPrice, summary.quoteAssetCode) }}</td>
+                    <td class="numeric" [class.positive]="summary.realizedProfitLoss.startsWith('-') === false" [class.negative]="summary.realizedProfitLoss.startsWith('-')">
+                      {{ formatMoney(summary.realizedProfitLoss, summary.quoteAssetCode) }}
+                    </td>
+                    <td class="numeric">{{ formatMoney(summary.remainingQuantity) }}</td>
+                    <td class="numeric">{{ formatMoney(summary.remainingCostBasis, summary.quoteAssetCode) }}</td>
+                    <td><span class="status-tag">Available</span></td>
+                  } @else {
+                    <td colspan="7" class="unavailable-cell">Accounting unavailable · {{ summary.errorCode }}</td>
+                    <td><span class="status-tag failed">Unavailable</span></td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+
+    <section class="ledger-panel">
+      <div class="panel-heading">
+        <div>
+          <h2>Open positions</h2>
+          <p>Remaining inventory and acquisition cost. Market valuation is shown only when a price source is available.</p>
+        </div>
+      </div>
+      @if (positions().length === 0) {
+        <div class="empty-state">No open positions in the synchronized execution history.</div>
+      } @else {
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Market / account</th>
+                <th>Quantity</th>
+                <th>Average entry</th>
+                <th>Spent / cost basis</th>
+                <th>Current price</th>
+                <th>Unrealized P&amp;L</th>
+                <th>Valuation</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (position of positions(); track position.environment + position.providerInstanceId + position.accountId + position.marketId) {
+                <tr>
+                  <td>
+                    <strong>{{ position.symbol }}</strong>
+                    <small>{{ formatEnvironment(position.environment) }} · {{ position.providerInstanceId }} · {{ position.accountId }}</small>
+                  </td>
+                  <td class="numeric">{{ formatMoney(position.remainingQuantity) }}</td>
+                  <td class="numeric">{{ formatMoney(position.averageEntryPrice, position.quoteAssetCode) }}</td>
+                  <td class="numeric">{{ formatMoney(position.remainingCostBasis, position.quoteAssetCode) }}</td>
+                  <td class="numeric">{{ formatMoney(position.currentPrice, position.quoteAssetCode) }}</td>
+                  <td class="numeric">{{ formatMoney(position.unrealizedProfitLoss, position.quoteAssetCode) }}</td>
+                  <td><span class="status-tag" [class.failed]="position.valuationStatus === 'unavailable'">{{ position.valuationStatus }}</span></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+
+    <section class="ledger-panel">
+      <div class="panel-heading">
+        <div>
+          <h2>Recent executions</h2>
+          <p>Latest persisted broker fills, including the original commission facts.</p>
+        </div>
+        <span class="record-count">{{ executions().length }} shown</span>
+      </div>
+      @if (executions().length === 0) {
+        <div class="empty-state">No execution records are available. Start a history synchronization to import broker fills.</div>
+      } @else {
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Executed</th>
+                <th>Market</th>
+                <th>Side</th>
+                <th>Quantity</th>
+                <th>Price</th>
+                <th>Quote value</th>
+                <th>Fees</th>
+                <th>Fee status</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (execution of executions(); track execution.id) {
+                <tr>
+                  <td>{{ formatTimestamp(execution.executedAt) }}</td>
+                  <td>
+                    <strong>{{ execution.market.symbol }}</strong>
+                    <small>{{ formatEnvironment(execution.environment) }} · {{ execution.providerInstanceId }} · {{ execution.accountId }}</small>
+                  </td>
+                  <td><span class="side-tag" [class.sell]="execution.side === 'SELL'">{{ execution.side }}</span></td>
+                  <td class="numeric">{{ formatMoney(execution.quantity.amount, execution.quantity.asset.code) }}</td>
+                  <td class="numeric">{{ formatMoney(execution.price.amount, execution.price.asset.code) }}</td>
+                  <td class="numeric">{{ formatMoney(execution.quoteQuantity.amount, execution.quoteQuantity.asset.code) }}</td>
+                  <td class="numeric">{{ execution.commissions.length }}</td>
+                  <td>{{ execution.commissionStatus }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+  }
+
+  <footer class="page-footer">
+    Read-only Ledger · Harvester owns broker synchronization, persistence and accounting.
+  </footer>
+</section>

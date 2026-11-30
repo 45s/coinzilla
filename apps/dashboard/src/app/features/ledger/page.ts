@@ -1,0 +1,129 @@
+import {
+  ChangeDetectionStrategy,
+  Component,
+  OnDestroy,
+  OnInit,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
+
+import { createIntervalTimer } from '../../platform/interval-timer';
+import { LedgerApi } from './api';
+import {
+  createInitialLedgerDashboardState,
+  createLedgerDashboardController,
+} from './application/ledger-dashboard';
+import { isLedgerSynchronizationRunning } from './application/is-sync-running';
+import type { LedgerDashboardState } from './application/ledger-dashboard';
+import {
+  formatLedgerAccount,
+  formatLedgerEnvironment,
+  formatLedgerMoney,
+  formatLedgerSyncStatus,
+  formatLedgerTimestamp,
+} from './view-model';
+
+@Component({
+  selector: 'app-ledger',
+  standalone: true,
+  templateUrl: './page.html',
+  styleUrl: './page.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class LedgerComponent implements OnInit, OnDestroy {
+  readonly state = signal<LedgerDashboardState>(createInitialLedgerDashboardState());
+
+  private readonly api = inject(LedgerApi);
+  private readonly controller = createLedgerDashboardController({
+    gateway: this.api,
+    onStateChange: (state) => this.state.set(state),
+  });
+  private readonly statusPolling = createIntervalTimer({
+    callback: () => void this.refreshWhileRunning(),
+    intervalMs: 2_000,
+  });
+
+  readonly snapshot = computed(() => this.state().snapshot);
+  readonly marketSummaries = computed(() => this.snapshot()?.marketSummaries ?? []);
+  readonly positions = computed(() => this.snapshot()?.positions ?? []);
+  readonly executions = computed(() => this.snapshot()?.executions ?? []);
+  readonly syncStatuses = computed(() => this.state().syncStatuses);
+  readonly syncRunning = computed(() => isLedgerSynchronizationRunning(
+    this.syncStatuses(),
+    this.state().syncResults,
+  ));
+  readonly canSynchronize = computed(() => this.syncStatuses().length > 0
+    && !this.state().synchronizing
+    && !this.syncRunning());
+  readonly environmentLabels = computed(() => [...new Set([
+    ...this.marketSummaries().map((summary) => summary.environment),
+    ...this.syncStatuses().map((entry) => entry.environment),
+  ])].map(formatLedgerEnvironment));
+
+  ngOnInit(): void {
+    void this.load();
+  }
+
+  ngOnDestroy(): void {
+    this.statusPolling.stop();
+  }
+
+  async load(): Promise<void> {
+    await this.controller.refresh();
+    this.updatePolling();
+  }
+
+  async refresh(): Promise<void> {
+    await this.controller.refresh();
+    this.updatePolling();
+  }
+
+  async synchronizeHistory(): Promise<void> {
+    await this.controller.synchronize();
+    this.updatePolling();
+  }
+
+  formatMoney(amount: string | null, assetCode?: string): string {
+    return formatLedgerMoney(amount, assetCode);
+  }
+
+  formatTimestamp(timestamp: number | null): string {
+    return formatLedgerTimestamp(timestamp);
+  }
+
+  formatEnvironment(environment: 'testnet' | 'live'): string {
+    return formatLedgerEnvironment(environment);
+  }
+
+  formatStatus(status: string | null): string {
+    return formatLedgerSyncStatus(status as Parameters<typeof formatLedgerSyncStatus>[0]);
+  }
+
+  accountLabel(entry: {
+    readonly environment: 'testnet' | 'live';
+    readonly providerIdentity: {
+      readonly providerType: string;
+      readonly providerInstanceId: string;
+      readonly accountId: string;
+    };
+  }): string {
+    return formatLedgerAccount({
+      environment: entry.environment,
+      ...entry.providerIdentity,
+    });
+  }
+
+  private async refreshWhileRunning(): Promise<void> {
+    await this.controller.refresh();
+    this.updatePolling();
+  }
+
+  private updatePolling(): void {
+    if (this.syncRunning()) {
+      this.statusPolling.start();
+      return;
+    }
+    this.statusPolling.stop();
+  }
+}
