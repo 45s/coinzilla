@@ -28,6 +28,16 @@ function getPhaseFailureReason(result) {
   return candidates.find((candidate) => typeof candidate === "string" && candidate.length > 0) ??
     "PHASE_RESULT_FAILED"
 }
+function getPhaseFailureError(result) {
+  const firstError = Array.isArray(result) ? result[0] : result?.errors?.[0]
+  if (firstError?.status === "rejected") {
+    return firstError.reason
+  }
+  if (firstError?.status === "fulfilled") {
+    return firstError.value?.errors?.[0] ?? null
+  }
+  return firstError ?? result?.failure?.error ?? result?.failure?.cause ?? null
+}
 function createPhaseOperationPromise({ operation, controller } = {}) {
   return Promise.resolve()
     .then(() => operation({ signal: controller.signal }))
@@ -66,6 +76,8 @@ function resolvePhaseOutcome({
   const endedAt = now()
   const pendingOperation = pendingPhaseOperations.get(phase)?.operationPromise === operationPromise
   const failed = isFailure(outcome.value)
+  const failureReason = failed ? getPhaseFailureReason(outcome.value) : undefined
+  const failureError = failed ? getPhaseFailureError(outcome.value) : undefined
   logPhase({
     phase,
     status: failed ? "FAILED" : "COMPLETED",
@@ -76,7 +88,15 @@ function resolvePhaseOutcome({
     pendingOperationId: phase,
     pendingOperation,
     pendingOperationStatus: pendingOperation ? "PENDING" : "SETTLED",
-    ...(failed ? { failureReason: getPhaseFailureReason(outcome.value) } : {}),
+    ...(failureReason ? {
+      failureCode: failureReason,
+      failureReason,
+    } : {}),
+    ...(failureError ? {
+      error: failureError,
+      ...(failureError.cause ? { cause: failureError.cause } : {}),
+      ...(failureError.context ? { failureContext: failureError.context } : {}),
+    } : {}),
   })
   return outcome.value
 }
@@ -101,7 +121,11 @@ function assertNoPendingPhaseOperation({ pendingPhaseOperations, phase, now, log
     pendingOperationId: phase,
     pendingOperation: true,
     pendingOperationStatus: "PENDING",
+    failureCode: error.code,
     failureReason: error.code,
+    error,
+    ...(error.cause ? { cause: error.cause } : {}),
+    ...(error.context ? { failureContext: error.context } : {}),
   })
   throw error
 }
@@ -127,7 +151,11 @@ function logPhaseOperationFailure({
     pendingOperationId: phase,
     pendingOperation,
     pendingOperationStatus: pendingOperation ? "PENDING" : "SETTLED",
+    failureCode: getSafeFailureReason(error),
     failureReason: getSafeFailureReason(error),
+    error,
+    ...(error.cause ? { cause: error.cause } : {}),
+    ...(error.context ? { failureContext: error.context } : {}),
   })
 }
 function createTrackedPhaseOperation({
