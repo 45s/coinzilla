@@ -161,6 +161,59 @@ parsed }),
     }
   })
 
+  test("MongoDB replica set accepts retryable writes with Atlas write concern", async (context) => {
+    if (!parsed.replicaSet) {
+      context.skip("Configured MongoDB URI does not declare a replica set")
+      return
+    }
+    const databaseName = databaseNameForKey({
+      storageKey: randomUUID(),
+      parsed,
+    })
+    const database = createDatabase({
+      provider: createMongoProvider({
+        uri: connectionString,
+        databaseName,
+        retryWrites: true,
+        writeConcern: {
+          w: "majority",
+          journal: true,
+          wtimeoutMS: 5000,
+        },
+      }),
+    })
+    await database.connect()
+
+    try {
+      const created = await database.create({
+        collection: "retryable-write-concern",
+        record: {
+          id: "atlas-write-concern",
+          status: "created",
+        },
+      })
+      assert.equal(created.status, "created")
+      const updated = await database.update({
+        collection: "retryable-write-concern",
+        id: "atlas-write-concern",
+        changes: {
+          status: "updated",
+        },
+      })
+      assert.equal(updated.status, "updated")
+      assert.equal(await database.delete({
+        collection: "retryable-write-concern",
+        id: "atlas-write-concern",
+      }), true)
+    } finally {
+      await database.close()
+      await dropDatabase({
+        databaseName,
+        parsed,
+      })
+    }
+  })
+
   test("MongoDB multi-document transactions roll back writes atomically", async (context) => {
     const databaseName = databaseNameForKey({ storageKey: randomUUID(),
 parsed })
