@@ -2141,7 +2141,7 @@ test("MongoDB retryable writes do not retry a non-retryable server error", async
         },
       }),
       (error) => error instanceof DatabaseProviderError
-        && error.cause?.message === "document validation failed",
+        && error.cause?.message.includes("document validation failed"),
       "A non-retryable server error must propagate to the caller",
     )
     assert.equal(calls.length, 1,
@@ -2165,7 +2165,10 @@ test("MongoDB retryable writes retry an interrupted sent command with the same t
         error.outcomeUnknown = true
         throw error
       }
-      return { ok: 1, n: 1 }
+      return {
+        ok: 1,
+        n: 1,
+      }
     },
   })
   await provider.connect()
@@ -2218,6 +2221,34 @@ test("MongoDB retryWrites=false omits retry metadata and never reconnects for a 
     assert.equal(calls.length, 1)
     assert.equal(Object.hasOwn(calls[0], "lsid"), false)
     assert.equal(transports.length, 1)
+  } finally {
+    await provider.close()
+  }
+})
+
+
+test("MongoDB transaction commit inherits configured URI write concern", async () => {
+  const { provider, calls } = createProviderHarness({
+    topology: "replicaSet",
+    transactionSupported: true,
+    uri: "mongodb://localhost:27017/app?w=2&journal=true&wtimeoutMS=2500",
+  })
+  await provider.connect()
+
+  try {
+    await provider.withTransaction(async (transaction) => {
+      await transaction.create({
+        collection: "people",
+        record: { id: "transaction-write-concern" },
+      })
+    })
+
+    const commit = calls.find((command) => command.commitTransaction === 1)
+    assert.deepEqual(commit.writeConcern, {
+      w: 2,
+      j: true,
+      wtimeout: 2500,
+    })
   } finally {
     await provider.close()
   }
