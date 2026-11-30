@@ -594,7 +594,7 @@ async function submitNextCycleBuy({
   })
   assert.equal(result.ok, true, result.errors?.[0]?.message)
   assert.equal(result.data.submitted, true,
-    "A closed prior cycle must allow the real BUY policy to submit the next cycle's initial BUY.")
+    `A closed prior cycle must allow the real BUY policy to submit the next cycle's initial BUY. Actual transition: ${JSON.stringify(result)}`)
   const order = fixture.offlineBroker.getAcknowledgedOrder()
   assert.equal(order.side, "BUY")
   const ownership = fixture.accounting.getOrderRegistry().getOwnership({
