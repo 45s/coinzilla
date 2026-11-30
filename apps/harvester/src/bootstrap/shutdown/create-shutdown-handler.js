@@ -2,7 +2,7 @@ import { performance } from "node:perf_hooks"
 import { createStrategyShutdownCoordinator } from "./create-strategy-shutdown-coordinator.js"
 import { createStopHandler } from "./create-shutdown-coordinator.js"
 
-export export function createShutdownHandler(options = {}) {
+export function createShutdownHandler(options = {}) {
   const {
     state,
     now = () => performance.now(),
