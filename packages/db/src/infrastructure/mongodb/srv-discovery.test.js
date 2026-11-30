@@ -8,14 +8,20 @@ function createDnsResolver({ srvRecords, txtRecords = [], srvError, txtError } =
   return {
     calls,
     async resolveSrv(name) {
-      calls.push({ type: "SRV", name })
+      calls.push({
+        type: "SRV",
+        name,
+      })
       if (srvError) {
         throw srvError
       }
       return srvRecords
     },
     async resolveTxt(name) {
-      calls.push({ type: "TXT", name })
+      calls.push({
+        type: "TXT",
+        name,
+      })
       if (txtError) {
         throw txtError
       }
@@ -27,8 +33,18 @@ function createDnsResolver({ srvRecords, txtRecords = [], srvError, txtError } =
 test("MongoDB SRV discovery resolves and validates every seed host", async () => {
   const dnsResolver = createDnsResolver({
     srvRecords: [
-      { name: "node-1.example.com.", port: 27017, priority: 0, weight: 10 },
-      { name: "node-2.example.com.", port: 27018, priority: 0, weight: 5 },
+      {
+        name: "node-1.example.com.",
+        port: 27017,
+        priority: 0,
+        weight: 10,
+      },
+      {
+        name: "node-2.example.com.",
+        port: 27018,
+        priority: 0,
+        weight: 5,
+      },
     ],
   })
   const result = await resolveMongoSrvSeedList({
@@ -36,22 +52,31 @@ test("MongoDB SRV discovery resolves and validates every seed host", async () =>
     dnsResolver,
   })
   assert.deepEqual(result.hosts, [
-    { host: "node-1.example.com", port: 27017 },
-    { host: "node-2.example.com", port: 27018 },
+    {
+      host: "node-1.example.com",
+      port: 27017,
+    },
+    {
+      host: "node-2.example.com",
+      port: 27018,
+    },
   ], "All normalized SRV targets must be retained as connection seeds")
   assert.deepEqual(
-    [...dnsResolver.calls].sort((left, right) => left.type.localeCompare(right.type)),
+    dnsResolver.calls.map(({ type, name }) => `${type}:${name}`).sort(),
     [
-      { type: "SRV", name: "_mongodb._tcp.cluster0.example.com" },
-      { type: "TXT", name: "cluster0.example.com" },
-    ].sort((left, right) => left.type.localeCompare(right.type)),
+      "SRV:_mongodb._tcp.cluster0.example.com",
+      "TXT:cluster0.example.com",
+    ].sort(),
     "SRV and TXT lookups must use the official MongoDB DNS record names",
   )
 })
 
 test("MongoDB SRV discovery applies TXT defaults without overriding explicit URI options", async () => {
   const dnsResolver = createDnsResolver({
-    srvRecords: [{ name: "node.example.com", port: 27017 }],
+    srvRecords: [{
+      name: "node.example.com",
+      port: 27017,
+    }],
     txtRecords: [["authSource=atlas-auth&replicaSet=atlas-rs"]],
   })
   const result = await resolveMongoSrvSeedList({
@@ -67,10 +92,22 @@ test("MongoDB SRV discovery applies TXT defaults without overriding explicit URI
 
 test("MongoDB SRV discovery rejects empty, unsafe and out-of-domain DNS targets", async () => {
   const invalidRecords = [
-    { name: "attacker.invalid", port: 27017 },
-    { name: "node.example.com", port: 0 },
-    { name: "127.0.0.1", port: 27017 },
-    { name: ".", port: 27017 },
+    {
+      name: "attacker.invalid",
+      port: 27017,
+    },
+    {
+      name: "node.example.com",
+      port: 0,
+    },
+    {
+      name: "127.0.0.1",
+      port: 27017,
+    },
+    {
+      name: ".",
+      port: 27017,
+    },
   ]
   for (const record of invalidRecords) {
     await assert.rejects(
@@ -93,7 +130,10 @@ test("MongoDB SRV discovery rejects empty, unsafe and out-of-domain DNS targets"
 })
 
 test("MongoDB SRV discovery validates DNS TXT cardinality and allowed options", async () => {
-  const srvRecords = [{ name: "node.example.com", port: 27017 }]
+  const srvRecords = [{
+    name: "node.example.com",
+    port: 27017,
+  }]
   const invalidTxtRecords = [
     [["authSource=admin"], ["replicaSet=rs0"]],
     [["tls=false"]],
@@ -103,7 +143,10 @@ test("MongoDB SRV discovery validates DNS TXT cardinality and allowed options", 
     await assert.rejects(
       resolveMongoSrvSeedList({
         srvHost: "cluster0.example.com",
-        dnsResolver: createDnsResolver({ srvRecords, txtRecords }),
+        dnsResolver: createDnsResolver({
+          srvRecords,
+          txtRecords,
+        }),
       }),
       (error) => error instanceof TypeError,
       "Multiple TXT records, unsupported options and empty TXT values must be rejected",
@@ -126,7 +169,10 @@ test("MongoDB SRV discovery preserves DNS lookup failures and tolerates missing 
   const result = await resolveMongoSrvSeedList({
     srvHost: "cluster0.example.com",
     dnsResolver: createDnsResolver({
-      srvRecords: [{ name: "node.example.com", port: 27017 }],
+      srvRecords: [{
+        name: "node.example.com",
+        port: 27017,
+      }],
       txtError: missingTxt,
     }),
   })
