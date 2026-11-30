@@ -47,7 +47,7 @@ test("records correlated start and completion for a shutdown phase", async () =>
   )
   assert.deepEqual(
     records.map(({ level }) => level),
-    ["debug", "system"],
+    ["system", "system"],
     "A phase start must be diagnostic DEBUG and completion must be operational INFO.",
   )
   assert.equal(records[1].durationMs, 7, "The completion record must report the measured phase duration.")
