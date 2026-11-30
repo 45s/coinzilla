@@ -1,0 +1,142 @@
+export type LedgerEnvironment = 'testnet' | 'live';
+export type LedgerSide = 'BUY' | 'SELL';
+export type LedgerSyncState = 'running' | 'completed' | 'partially_completed' | 'failed';
+
+export interface LedgerProviderIdentity {
+  readonly providerType: string;
+  readonly providerInstanceId: string;
+  readonly accountId: string;
+}
+
+export interface LedgerScope {
+  readonly environment: LedgerEnvironment;
+  readonly providerIdentity: LedgerProviderIdentity;
+}
+
+export interface LedgerAsset {
+  readonly id: string;
+  readonly code: string;
+}
+
+export interface LedgerMoney {
+  readonly amount: string;
+  readonly asset: LedgerAsset;
+}
+
+export interface LedgerCommission {
+  readonly amount: LedgerMoney;
+  readonly quoteValue: LedgerMoney | null;
+}
+
+export interface LedgerExecution {
+  readonly id: string;
+  readonly environment: LedgerEnvironment;
+  readonly providerType: string;
+  readonly providerInstanceId: string;
+  readonly accountId: string;
+  readonly marketId: string;
+  readonly market: {
+    readonly id: string;
+    readonly venue: string;
+    readonly symbol: string;
+    readonly baseAsset: LedgerAsset;
+    readonly quoteAsset: LedgerAsset;
+  };
+  readonly symbol: string;
+  readonly tradeId: string;
+  readonly brokerOrderId: string | null;
+  readonly clientOrderId: string | null;
+  readonly side: LedgerSide;
+  readonly price: LedgerMoney;
+  readonly quantity: LedgerMoney;
+  readonly quoteQuantity: LedgerMoney;
+  readonly liquidityRole: string | null;
+  readonly commissionStatus: string;
+  readonly executedAt: number;
+  readonly commissions: readonly LedgerCommission[];
+}
+
+export interface AvailableMarketSummary {
+  readonly environment: LedgerEnvironment;
+  readonly providerType: string;
+  readonly providerInstanceId: string;
+  readonly accountId: string;
+  readonly marketId: string;
+  readonly symbol: string;
+  readonly accountingStatus: 'available';
+  readonly totalBoughtQuantity: string;
+  readonly totalBoughtValue: string;
+  readonly averageBuyPrice: string | null;
+  readonly totalSoldQuantity: string;
+  readonly totalSoldValue: string;
+  readonly averageSellPrice: string | null;
+  readonly realizedProfitLoss: string;
+  readonly remainingQuantity: string;
+  readonly remainingCostBasis: string;
+  readonly averageEntryPrice: string | null;
+  readonly hasActivePosition: boolean;
+}
+
+export interface UnavailableMarketSummary {
+  readonly environment: LedgerEnvironment;
+  readonly providerType: string;
+  readonly providerInstanceId: string;
+  readonly accountId: string;
+  readonly marketId: string;
+  readonly symbol: string;
+  readonly accountingStatus: 'unavailable';
+  readonly errorCode: string;
+}
+
+export type LedgerMarketSummary = AvailableMarketSummary | UnavailableMarketSummary;
+
+export interface LedgerPosition {
+  readonly environment: LedgerEnvironment;
+  readonly providerType: string;
+  readonly providerInstanceId: string;
+  readonly accountId: string;
+  readonly marketId: string;
+  readonly symbol: string;
+  readonly remainingQuantity: string;
+  readonly averageEntryPrice: string | null;
+  readonly remainingCostBasis: string;
+  readonly currentPrice: string | null;
+  readonly unrealizedProfitLoss: string | null;
+  readonly valuationStatus: 'available' | 'unavailable';
+}
+
+export interface LedgerSyncRunStatus {
+  readonly runId: string;
+  readonly status: LedgerSyncState;
+  readonly startedAt: string;
+  readonly completedAt: string | null;
+  readonly marketsAttempted: readonly string[];
+  readonly marketsQueried: readonly string[];
+  readonly marketsFailed: readonly string[];
+  readonly ordersObserved: number;
+  readonly fillsObserved: number;
+  readonly fillsPersisted: number;
+  readonly executionsInserted: number;
+  readonly executionsDuplicate: number;
+  readonly errorCode: string | null;
+}
+
+export interface LedgerSyncStatus {
+  readonly environment: LedgerEnvironment;
+  readonly providerIdentity: LedgerProviderIdentity;
+  readonly status: LedgerSyncRunStatus | null;
+}
+
+export interface LedgerSyncStartResult {
+  readonly status: 'running' | 'already_running' | 'unavailable';
+  readonly runId?: string;
+  readonly code?: string;
+  readonly providerIdentity?: LedgerProviderIdentity;
+}
+
+export interface LedgerSnapshot {
+  readonly marketSummaries: readonly LedgerMarketSummary[];
+  readonly positions: readonly LedgerPosition[];
+  readonly executions: readonly LedgerExecution[];
+  readonly syncStatuses: readonly LedgerSyncStatus[];
+}
