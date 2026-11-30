@@ -50,6 +50,14 @@ test("records correlated start and completion for a shutdown phase", async () =>
     ["system", "system"],
     "A phase start must be diagnostic DEBUG and completion must be operational INFO.",
   )
+  assert.equal(records[0].startedAt, 10, "The STARTED record must include the phase start timestamp.")
+  assert.equal(records[0].timeoutMs, 30_000, "The STARTED record must include the bounded phase timeout.")
+  assert.equal(records[0].pendingOperationId, "TEST_PHASE", "The STARTED record must identify the pending operation.")
+  assert.equal(records[0].pendingOperation, true, "The STARTED record must expose that the operation is running.")
+  assert.equal(records[0].pendingOperationStatus, "RUNNING", "The STARTED record must expose the pending status.")
+  assert.equal(records[1].endedAt, 17, "The COMPLETED record must include the phase end timestamp.")
+  assert.equal(records[1].pendingOperation, false, "The COMPLETED record must confirm the operation settled.")
+  assert.equal(records[1].pendingOperationStatus, "SETTLED", "The COMPLETED record must expose the settled status.")
   assert.equal(records[1].durationMs, 7, "The completion record must report the measured phase duration.")
   assert.equal(
     records[1].shutdownCorrelationId,
