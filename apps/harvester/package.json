@@ -30,6 +30,7 @@
       "src/infrastructure/persistence/harvester-database-isolation.test.js",
       "config/strategies/rs-recovery-seller.test.js",
       "test/critical-module-coverage.test.js",
+      "test/scenarios/scenario-ownership-boundary.test.js",
       "test/critical-behavior-contract.test.js",
       "src/domain/order-history/order-history-record.test.js",
       "src/domain/order-history/order-history-transition.test.js",
