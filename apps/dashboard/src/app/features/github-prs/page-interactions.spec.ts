@@ -34,9 +34,8 @@ describe('GitHub PR label interactions', () => {
     fixture.detectChanges();
   }
 
-  function addLabel(name: string, color: 'blue' | 'green' | 'red' | 'orange' | 'purple' | 'cyan' | 'yellow' | 'gray'): void {
+  function addLabel(name: string): void {
     fixture.componentInstance.newLabelName.set(name);
-    fixture.componentInstance.newLabelColor.set(color);
     fixture.componentInstance.createNewLabel();
     fixture.detectChanges();
   }
@@ -64,8 +63,8 @@ describe('GitHub PR label interactions', () => {
   });
 
   it('shows every label on each PR and distinguishes unselected labels from selected labels', () => {
-    addLabel('sps', 'yellow');
-    addLabel('duck', 'blue');
+    addLabel('sps');
+    addLabel('duck');
     const root = fixture.nativeElement as HTMLElement;
     const chips = Array.from(root.querySelectorAll<HTMLButtonElement>('.assignment-chip'));
 
@@ -79,11 +78,17 @@ describe('GitHub PR label interactions', () => {
 
     expect(root.querySelectorAll('.assignment-chip.assigned'), 'Clicking one PR chip must select only that label.').toHaveLength(1);
     expect(root.querySelectorAll('.assignment-chip.unassigned'), 'Other labels must remain visibly unselected.').toHaveLength(1);
+
+    const selectedChip = root.querySelector<HTMLButtonElement>('.assignment-chip.assigned');
+    expect(selectedChip, 'The selected label chip must remain visible after assignment.').not.toBeNull();
+    const selectedStyle = getComputedStyle(selectedChip as HTMLButtonElement);
+    expect(selectedStyle.borderTopColor, 'The selected chip border must use the exact configured label color.').toBe(selectedStyle.color);
+
     expect(fixture.componentInstance.isAssigned(snapshot.pullRequests[0], fixture.componentInstance.labels().labels[0]!.id), 'Selection must be persisted as a PR assignment.').toBe(true);
   });
 
   it('changes a label color without changing its PR assignment and uses square swatches', () => {
-    addLabel('sps', 'blue');
+    addLabel('sps');
     const root = fixture.nativeElement as HTMLElement;
     const chip = root.querySelector<HTMLButtonElement>('.assignment-chip');
     const labelId = fixture.componentInstance.labels().labels[0]!.id;
@@ -102,8 +107,8 @@ describe('GitHub PR label interactions', () => {
   });
 
   it('reorders labels through a dedicated drag handle and persists the new order', () => {
-    addLabel('sps', 'yellow');
-    addLabel('duck', 'blue');
+    addLabel('sps');
+    addLabel('duck');
     const root = fixture.nativeElement as HTMLElement;
     const handles = Array.from(root.querySelectorAll<HTMLButtonElement>('.label-drag-handle'));
     const rows = Array.from(root.querySelectorAll<HTMLElement>('.label-definition'));
@@ -140,5 +145,44 @@ describe('GitHub PR label interactions', () => {
     await createFixture();
 
     expect(loadOpenPullRequests, 'Re-entering the GitHub page must fetch fresh data without pressing Refresh.').toHaveBeenCalledTimes(2);
+  });
+
+  it('creates labels with the default color and keeps creation controls compact', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    const form = root.querySelector<HTMLFormElement>('.label-create');
+    const input = root.querySelector<HTMLInputElement>('.label-create input');
+    const addButton = root.querySelector<HTMLButtonElement>('.add-label-button');
+
+    expect(root.querySelector('.new-label-colors'), 'New-label creation must not expose a color picker.').toBeNull();
+    expect(form, 'The label creation controls must remain grouped in one form.').not.toBeNull();
+    expect(getComputedStyle(form as HTMLFormElement).flexWrap, 'The input and Add button must stay on one line.').toBe('nowrap');
+    expect(input && addButton && input.parentElement === form && addButton.parentElement === form, 'The name input and Add button must be direct inline form controls.').toBe(true);
+    expect(addButton?.disabled, 'Add must be disabled while the label name is blank.').toBe(true);
+
+    input!.value = 'Default label';
+    input!.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    expect(addButton?.disabled, 'A non-empty valid name must enable Add.').toBe(false);
+    form!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.labels().labels[0], 'Submitting with Enter must create a label using the default color.').toEqual({
+      id: expect.any(String),
+      name: 'Default label',
+      color: 'blue',
+    });
+    expect(input?.value, 'Successful label creation must clear the name input.').toBe('');
+  });
+
+  it('keeps the entered label name when browser storage rejects persistence', () => {
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('storage quota exceeded');
+    });
+    fixture.componentInstance.newLabelName.set('Keep this name');
+    fixture.componentInstance.createNewLabel();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.newLabelName(), 'A failed local save must not clear the user's entered label name.').toBe('Keep this name');
+    expect(fixture.componentInstance.labels().labels, 'A failed local save must not add an unsaved label to visible state.').toHaveLength(0);
   });
 });
