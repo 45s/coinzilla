@@ -13,9 +13,18 @@ test("records correlated start and completion for a shutdown phase", async () =>
   const records = []
   const phaseRunner = createPhaseRunner({
     logger: {
-      debug: (record) => records.push({ level: "debug", ...record }),
-      system: (record) => records.push({ level: "system", ...record }),
-      error: (record) => records.push({ level: "error", ...record }),
+      debug: (record) => records.push({
+        level: "debug",
+        ...record,
+      }),
+      system: (record) => records.push({
+        level: "system",
+        ...record,
+      }),
+      error: (record) => records.push({
+        level: "error",
+        ...record,
+      }),
     },
     now: () => currentTime,
     shutdownRequestedAt: 5,
