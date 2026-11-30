@@ -15,6 +15,16 @@ export const ADA_RECOVERY_SCENARIO_DEFAULT_INPUT = Object.freeze({
   caseId: "ada-real-recovery-profit",
 })
 
+const FILTER_LIFECYCLE_SCENARIO_INPUT = Object.freeze({
+  inputSchema: Object.freeze({
+    type: "object",
+    required: [],
+    additionalProperties: false,
+    properties: Object.freeze({}),
+  }),
+  input: Object.freeze({}),
+})
+
 const CONSERVATIVE_SCENARIO_EXECUTORS = Object.freeze({
   "CON-SELL-001": executeAdaRecoveryProfitScenario,
 })
@@ -40,11 +50,14 @@ export function getConservativeScenarioExecutor({ scenarioId }) {
  * @returns {{inputSchema: object, input: object}|undefined}
  */
 export function getConservativeScenarioInput({ scenarioId }) {
-  if (scenarioId !== "CON-SELL-001") {
-    return undefined
+  if (scenarioId === "CON-SELL-001") {
+    return Object.freeze({
+      inputSchema: ADA_RECOVERY_SCENARIO_INPUT_SCHEMA,
+      input: ADA_RECOVERY_SCENARIO_DEFAULT_INPUT,
+    })
   }
-  return Object.freeze({
-    inputSchema: ADA_RECOVERY_SCENARIO_INPUT_SCHEMA,
-    input: ADA_RECOVERY_SCENARIO_DEFAULT_INPUT,
-  })
+  if (scenarioId === "CON-FILTER-002") {
+    return FILTER_LIFECYCLE_SCENARIO_INPUT
+  }
+  return undefined
 }
