@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto"
 import { CanonicalOrder, Fill } from "@coinzilla/entities"
 import {
   addDecimal,
+  compareDecimal,
   DECIMAL_ROUNDING_MODES,
   divideDecimal,
   ensure,
@@ -1078,13 +1079,25 @@ function createRecoverySellerPositionSnapshot({ state, market, cycleState }) {
     marketId: market.id,
     positionId: cycleState.positionId,
   })
-  return position
-    ? Object.freeze({
-        positionId: cycleState.positionId,
-        quantity: position.baseQuantity.amount,
-        spent: position.spent.amount,
-      })
-    : undefined
+  if (!position) {
+    return undefined
+  }
+  const hasZeroQuantity = compareDecimal({
+    left: position.baseQuantity.amount,
+    right: "0",
+  }) === 0
+  const hasZeroSpent = compareDecimal({
+    left: position.spent.amount,
+    right: "0",
+  }) === 0
+  if (hasZeroQuantity && hasZeroSpent) {
+    return undefined
+  }
+  return Object.freeze({
+    positionId: cycleState.positionId,
+    quantity: position.baseQuantity.amount,
+    spent: position.spent.amount,
+  })
 }
 
 function createSellAdmissionSnapshotFlag({ sellAdmissionBlocked } = {}) {

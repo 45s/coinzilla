@@ -2828,3 +2828,7 @@ PR #2019 merged into `develop` at `f679eceda59942c1aede96341c09ca14c60e8083` fro
 - This is an APPLICATION scenario and remains **TEST-MAPPED** until the exact PR head passes CI, the owner reviews/merges it, and merged-develop evidence is recorded. It does not make RS-005 or any broader RS family VERIFIED.
 - Explicit boundaries: the test applies canonical terminal order snapshots directly to the shared OrderRegistry rather than exercising the production user-data stream/REST event delivery; restart/replay remains unsupported; third-asset commission quote valuation remains blocked; the historical 7,000 LINEA incident is not reconstructed without authoritative historical market/filter/order facts.
 - Tracking: [PR #2038](https://github.com/45s/coinzilla/pull/2038) and [issue #1780](https://github.com/45s/coinzilla/issues/1780).
+
+### Zero-balance Position after a profitable closed cycle
+
+The Portfolio may retain the closed cycle's Position object after its recovery quantity and cost basis both reach zero. When the next cycle is evaluated, the runtime transition snapshot must treat that zero-quantity, zero-spend Position as **no active recovery Position**. Passing it to the BUY policy is invalid because a present recovery Position must have positive quantity; it causes the policy to fail closed and prevents the next cycle's initial BUY. If quantity is zero but spent basis is non-zero, do not discard the Position snapshot: preserve the fail-closed behavior until the inconsistency is resolved.

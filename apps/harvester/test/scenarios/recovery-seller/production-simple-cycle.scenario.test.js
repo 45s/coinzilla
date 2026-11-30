@@ -567,10 +567,14 @@ async function reconcileRecoverySellFill({
   const closedCycle = fixture.accounting.getCycleStateForMarket({
     marketId: market.id,
   })
-  assert.equal(fixture.accounting.getPortfolio().getPosition({
+  const closedPosition = fixture.accounting.getPortfolio().getPosition({
     marketId: market.id,
     positionId: closedCycle.positionId,
-  })?.baseQuantity.amount ?? "0", "0")
+  })
+  assert.equal(closedPosition?.baseQuantity.amount ?? "0", "0",
+    "A fully recovered cycle must leave no active recovery quantity.")
+  assert.equal(closedPosition?.spent.amount ?? "0", "0",
+    "A profitable closed cycle must leave no outstanding recovery cost basis.")
   assert.equal(fixture.accounting.getLegacyPosition({
     marketId: market.id,
   }).remainingQuantity, "0")
