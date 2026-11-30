@@ -530,12 +530,8 @@ async function submitAndAssertRecoverySell({
   return order
 }
 
-async function reconcileRecoverySellFill({
-  fixture,
-  order,
-  cycleId,
-}) {
-  const fill = new Fill({
+function createRecoverySellerSellFill({ order }) {
+  return new Fill({
     tradeId: "offline-sell-trade-1",
     brokerOrderId: order.brokerOrderId,
     clientOrderId: order.clientOrderId,
@@ -557,18 +553,33 @@ async function reconcileRecoverySellFill({
     commissions: [],
     commissionStatus: "COMPLETE",
   })
+}
+
+function createRecoverySellerTerminalSellOrder({ order }) {
   const terminalOrder = createFilledOrder({
     order,
     executedQuantity: order.originalQuantity.amount,
     completedAt: 6,
   })
-  const terminalRegistry = fixture.sharedState.orderRegistry.applyUpdate({
+  const update = fixtureOrderRegistryForTerminalSell.applyUpdate({
     order: terminalOrder,
   })
-  assert.equal(terminalRegistry.applied, true)
+  return {
+    terminalOrder,
+    update,
+  }
+}
+
+async function commitRecoverySellerMixedSell({
+  fixture,
+  order,
+  fill,
+  terminalOrder,
+  terminalRegistry,
+}) {
   const allocation = createMixedSellFillAllocation({
     fill,
-    orderRegistry: terminalRegistry.registry,
+    orderRegistry: terminalRegistry,
     recoveryQuantity: "5",
     legacyQuantity: "50",
   })
@@ -580,30 +591,52 @@ async function reconcileRecoverySellFill({
     reconciliation,
     allocation,
   })
-  const result = await fixture.accounting.reconcileTerminalMixedSell({
+  return fixture.accounting.reconcileTerminalMixedSell({
     reconciliation: staged.reconciliation,
     terminalOrder,
     canonicalFills: [fill],
     canonicalFillAllocations: [allocation],
     minProfit: "0.01",
   })
+}
+
+async function reconcileRecoverySellFill({
+  fixture,
+  order,
+  cycleId,
+}) {
+  const fill = createRecoverySellerSellFill({ order })
+  const terminalOrder = createFilledOrder({
+    order,
+    executedQuantity: order.originalQuantity.amount,
+    completedAt: 6,
+  })
+  const terminalRegistry = fixture.sharedState.orderRegistry.applyUpdate({
+    order: terminalOrder,
+  })
+  assert.equal(terminalRegistry.applied, true)
+  const result = await commitRecoverySellerMixedSell({
+    fixture,
+    order,
+    fill,
+    terminalOrder,
+    terminalRegistry: terminalRegistry.registry,
+  })
   assert.equal(result.ok, true, result.errors?.[0]?.message)
   assert.equal(result.data.applied, true)
-  assert.equal(fixture.accounting.getCycleOutcome({
-    cycleId,
-  }).status, "CLOSED")
-  assert.equal(fixture.accounting.getReservedSellCycle({
-    cycleId,
-  }), undefined)
-  assert.equal(fixture.accounting.getActiveOrders().length, 0)
+  const cycleOutcome = fixture.accounting.getCycleOutcome({ cycleId })
+  const reservation = fixture.accounting.getReservedSellCycle({ cycleId })
   const durableMixedSellRecorded = fixture.store.records.some(({ factType }) =>
     factType === "MIXED_SELL_RECONCILED")
+  assert.equal(cycleOutcome.status, "CLOSED")
+  assert.equal(reservation, undefined)
+  assert.equal(fixture.accounting.getActiveOrders().length, 0)
   assert.equal(durableMixedSellRecorded, true,
     "The mixed-SELL accounting result must be durably recorded.")
   return {
     applied: result.data.applied,
-    cycleClosed: fixture.accounting.getCycleOutcome({ cycleId }).status === "CLOSED",
-    reservationReleased: fixture.accounting.getReservedSellCycle({ cycleId }) === undefined,
+    cycleClosed: cycleOutcome.status === "CLOSED",
+    reservationReleased: reservation === undefined,
     durableMixedSellRecorded,
   }
 }
