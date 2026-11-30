@@ -76,9 +76,6 @@ function resolvePhaseOutcome({
   if (timeoutError) {
     throw timeoutError
   }
-  if (outcome.status === "timed_out") {
-    throw outcome.error
-  }
   if (outcome.status === "rejected") {
     throw outcome.reason
   }
