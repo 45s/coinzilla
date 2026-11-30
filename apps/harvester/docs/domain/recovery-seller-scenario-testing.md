@@ -2177,6 +2177,7 @@ The mapping is intentionally many-to-many where one behavior needs both a domain
 | E.15 | `RS-004-021` |
 | E.16 | `RS-005-013` |
 | E.17 | `RS-005-014` |
+| E.18 | `RS-005-016` |
 | F.01 | `RS-009-001` |
 | F.02 | `RS-009-001` |
 | F.03 | `RS-009-008` |
