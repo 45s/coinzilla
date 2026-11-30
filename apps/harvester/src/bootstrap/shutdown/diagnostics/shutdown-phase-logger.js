@@ -56,3 +56,5 @@ export function logShutdownStep({
   }
   logger?.debug?.(record)
 }
+
+export { createPhaseLogger }
