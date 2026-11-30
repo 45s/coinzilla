@@ -1879,6 +1879,21 @@
           "path": "src/bootstrap/shutdown/create-shutdown-handler.test.js",
           "name": "retains shared services when four-market shutdown proof is blocked",
           "kind": "integration"
+        },,
+        {
+          "path": "src/bootstrap/shutdown/create-shutdown-handler.test.js",
+          "name": "retains broker services when the final accepted user-data drain fails",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/create-shutdown-handler.test.js",
+          "name": "keeps shared services alive when the final shutdown Journal flush fails",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/create-shutdown-handler.test.js",
+          "name": "keeps every shared connection alive when the CLOSING balance audit fails",
+          "kind": "failure"
         },
         {
           "path": "src/bootstrap/shutdown/phases/create-phase-runner.test.js",
