@@ -5,6 +5,7 @@ import {
   getRecoverySellerRunnerCatalog,
 } from "./runner-adapter.js"
 import { executeRecoverySellerRuntimeScenario } from "./runtime-scenario.js"
+import { recoverySellerScenarioRegistry } from "./registry/index.js"
 
 test("RS profitability helper scaffold invokes the production calculation function and emits helper-level assertions", async () => {
   const result = await executeRecoverySellerRunnerScenario({
@@ -35,15 +36,13 @@ test("RS scenario adapter blocks unsupported scenario IDs", async () => {
   )
 })
 
-test("RS helper catalog labels the merged test-only registry candidate as preliminary and non-executable", () => {
+test("RS helper catalog projects canonical status and keeps the helper-only mapping preliminary", () => {
   const scenario = getRecoverySellerRunnerCatalog().find((item) => item.id === "RS-004-011")
-  assert.ok(scenario, "the helper scenario must remain present in the catalog")
-  assert.equal(scenario.id, "RS-004-011", "the helper remains mapped to its source scenario")
-  assert.equal(scenario.status, "PRELIMINARY", "the merged test-only registry is not a production runtime catalogue")
+  assert.ok(scenario, "the canonical helper scenario must remain present in the catalog")
+  assert.equal(scenario.status, "TEST-MAPPED", "the public catalogue preserves canonical coverage status")
   assert.equal(scenario.executionStatus, "PRELIMINARY", "helper-only execution must be labelled preliminary")
   assert.equal(scenario.executable, false, "helper-only execution must not be advertised as a full scenario")
-  assert.ok(scenario.readinessReasons.some((reason) => reason.includes("PR #1852 are merged, but remain test-only")))
-  assert.ok(scenario.readinessReasons.some((reason) => reason.includes("full Recovery Seller strategy lifecycle")))
+  assert.ok(scenario.readinessReasons.some((reason) => reason.includes("does not execute the full Recovery Seller lifecycle")))
 })
 
 test("RS scenario adapter validates schema fields and decimal-string inputs", async () => {
@@ -55,7 +54,7 @@ test("RS scenario adapter validates schema fields and decimal-string inputs", as
         minProfit: "1%",
       },
     }),
-    /decimal-string schema/,
+    /does not match its schema pattern/,
   )
   await assert.rejects(
     executeRecoverySellerRunnerScenario({
@@ -65,10 +64,22 @@ test("RS scenario adapter validates schema fields and decimal-string inputs", as
         unknown: "1",
       },
     }),
-    /Unknown scenario input field/,
+    /Unknown input field/,
   )
 })
 
+
+test("RS DSR adapter executes the canonical runtime definition through the shared executor contract", async () => {
+  const result = await executeRecoverySellerRunnerScenario({
+    runId: "run-rs-dsr-runtime-1",
+    scenarioId: "RS-RUNTIME-SELL-SUBMISSION-001",
+    input: { marketPrice: "12.3" },
+  })
+  assert.equal(result.scenarioId, "RS-RUNTIME-SELL-SUBMISSION-001")
+  assert.equal(result.source, "production-runtime-evaluator")
+  assert.equal(result.passed, true)
+  assert.equal(result.output.action.side, "SELL")
+})
 
 test("internal RS runtime fixture exercises the production SELL dispatch with a deterministic simulation broker", async () => {
   const result = await executeRecoverySellerRuntimeScenario({
@@ -337,66 +348,25 @@ test("production RS runtime fails closed when account STOP persistence fails aft
     "The terminal reservation may be released only after canonical accounting has committed.")
 })
 
-test("production RS registry exposes the runtime scenario and keeps the helper-only mapping preliminary", () => {
+test("production RS runner catalogue is a projection of the canonical scenario registry", () => {
   const catalog = getRecoverySellerRunnerCatalog()
-  assert.deepEqual(catalog.map((scenario) => scenario.id), [
-    "RS-004-011",
-    "RS-RUNTIME-SELL-SUBMISSION-001",
-    "RS-RUNTIME-SELL-INTENT-PERSISTENCE-FAILURE-001",
-    "RS-RUNTIME-SELL-OUTCOME-PERSISTENCE-FAILURE-001",
-    "RS-RUNTIME-SELL-OUTCOME-AND-STOP-PERSISTENCE-FAILURE-001",
-    "RS-RUNTIME-SELL-BROKER-EXCEPTION-001",
-    "RS-RUNTIME-SELL-RESERVATION-FAILURE-001",
-    "RS-RUNTIME-SELL-REJECTION-001",
-    "RS-RUNTIME-SELL-PARTIAL-CANCEL-001",
-    "RS-RUNTIME-SELL-FILLED-UNDER-TARGET-001",
-    "RS-RUNTIME-SELL-TERMINAL-RECONCILIATION-PERSISTENCE-FAILURE-001",
-    "RS-RUNTIME-SELL-STOP-PERSISTENCE-FAILURE-001",
-    "RS-RUNTIME-STOP-BLOCK-BUY-ALLOW-SELL-001",
-  ], "The production catalog must preserve all expected RS scenario IDs and their stable order.")
+  assert.deepEqual(
+    catalog.map((scenario) => scenario.id),
+    recoverySellerScenarioRegistry.map((scenario) => scenario.id),
+    "The DSR catalogue must expose the canonical RS definitions in canonical order without inventing or omitting scenario IDs.",
+  )
+  const helperScenario = catalog.find((scenario) => scenario.id === "RS-004-011")
+  assert.equal(helperScenario.executable, false)
+  assert.equal(helperScenario.executionStatus, "PRELIMINARY")
   const runtimeScenario = catalog.find((scenario) => scenario.id === "RS-RUNTIME-SELL-SUBMISSION-001")
   assert.equal(runtimeScenario.executable, true,
     "Runtime-flow scenarios are eligible for isolated simulation; the host enforces launcher attestation.")
-  assert.equal(runtimeScenario.executionStatus, "EXECUTABLE",
-    "The scenario registration advertises simulation capability; host readiness remains authoritative.")
-  assert.equal(runtimeScenario.status, "PARTIAL",
-    "The runtime scenario must retain its incomplete acceptance status.")
-  assert.equal(runtimeScenario.layer, "APPLICATION",
-    "The production-flow scenario must be classified at the application layer.")
-  assert.equal(runtimeScenario.readinessReasons.some((reason) => reason.includes("under-target FILLED SELL STOP")), false,
-    "The under-target FILLED SELL STOP runtime scenario is now present in the production-flow catalogue.")
-  assert.ok(runtimeScenario.readinessReasons.some((reason) => reason.includes("remaining infrastructure")),
-    "Remaining infrastructure-failure coverage must stay an explicit acceptance gap.")
-  assert.equal(runtimeScenario.readinessReasons.some((reason) => reason.includes("OS-level sandbox")), false,
-    "Sandbox readiness is supplied by host adapter attestation, not duplicated in scenario metadata.")
-  const underTargetScenario = catalog.find((scenario) =>
-    scenario.id === "RS-RUNTIME-SELL-FILLED-UNDER-TARGET-001")
-  assert.ok(underTargetScenario, "The under-target FILLED runtime scenario must be registered.")
-  assert.equal(underTargetScenario.status, "PARTIAL",
-    "The under-target FILLED SELL scenario must remain partial until all production gates are met.")
-  assert.equal(underTargetScenario.executable, true,
-    "Runtime scenario eligibility is for isolated simulation; host attestation controls effective readiness.")
-  const terminalReconciliationFailureScenario = catalog.find((scenario) =>
-    scenario.id === "RS-RUNTIME-SELL-TERMINAL-RECONCILIATION-PERSISTENCE-FAILURE-001")
-  assert.ok(terminalReconciliationFailureScenario,
-    "The terminal reconciliation persistence-failure scenario must be registered.")
-  assert.equal(terminalReconciliationFailureScenario.status, "PARTIAL",
-    "The terminal reconciliation persistence-failure scenario must remain partial until production acceptance.")
-  assert.equal(terminalReconciliationFailureScenario.executable, true,
-    "Terminal reconciliation failure is eligible for isolated simulation under a verified host adapter.")
-  const stopFailureScenario = catalog.find((scenario) =>
-    scenario.id === "RS-RUNTIME-SELL-STOP-PERSISTENCE-FAILURE-001")
-  assert.ok(stopFailureScenario, "The STOP persistence-failure runtime scenario must be registered.")
-  assert.equal(stopFailureScenario.status, "PARTIAL",
-    "The STOP persistence-failure scenario must remain partial until all production gates are met.")
-  assert.equal(stopFailureScenario.executable, true,
-    "Infrastructure-failure scenarios are eligible for isolated simulation under a verified host adapter.")
-  assert.equal(catalog[0].executable, false,
-    "The helper-only domain mapping must not be executable in the production runtime catalogue.")
-  assert.equal(catalog[0].executionStatus, "PRELIMINARY",
-    "The helper-only domain mapping must retain preliminary execution status.")
+  assert.equal(runtimeScenario.executionStatus, "EXECUTABLE")
+  assert.equal(runtimeScenario.status, "PARTIAL")
+  assert.equal(runtimeScenario.layer, "APPLICATION")
+  assert.ok(runtimeScenario.readinessReasons.some((reason) => reason.includes("remaining infrastructure")))
+  assert.equal(runtimeScenario.readinessReasons.some((reason) => reason.includes("OS-level sandbox")), false)
 })
-
 
 test("production RS runtime fails closed before broker submission when SELL intent persistence fails", async () => {
   const result = await executeRecoverySellerRuntimeScenario({

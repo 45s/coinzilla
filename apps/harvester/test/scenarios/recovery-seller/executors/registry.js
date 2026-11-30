@@ -1,0 +1,82 @@
+import { isDeepStrictEqual } from "node:util"
+import { calculateRecoverySellerProfitability } from "../../../../src/domain/strategies/recovery-seller/calculate-profitability.js"
+import { createScenarioExecutorRegistry } from "../../shared/execution-contract.js"
+import { executeRecoverySellerRuntimeScenario } from "../runtime-scenario.js"
+
+function createAssertion({ name, actual, expected }) {
+  return Object.freeze({
+    name,
+    passed: isDeepStrictEqual(actual, expected),
+    actual,
+    expected,
+  })
+}
+
+async function executeProfitabilityScenario({ definition, runId, input, signal }) {
+  if (signal?.aborted) {
+    throw new Error("Scenario worker was cancelled")
+  }
+  const actual = calculateRecoverySellerProfitability(input)
+  if (signal?.aborted) {
+    throw new Error("Scenario worker was cancelled")
+  }
+  const expected = definition.then
+  const assertion = createAssertion({
+    name: "independent profitability gates match the canonical scenario outcome",
+    actual,
+    expected,
+  })
+  return Object.freeze({
+    runId,
+    strategyId: "RS",
+    scenarioId: definition.id,
+    scenarioName: definition.name,
+    input,
+    output: actual,
+    expected,
+    assertions: Object.freeze([assertion]),
+    passed: assertion.passed,
+    trace: Object.freeze([
+      Object.freeze({
+        id: "input-1",
+        kind: "input",
+        label: "Canonical scenario profitability inputs",
+        inputs: input,
+      }),
+      Object.freeze({
+        id: "decision-1",
+        kind: "production-domain-function",
+        label: "Recovery Seller profitability calculation",
+        source: "calculateRecoverySellerProfitability",
+        inputs: input,
+        outputs: actual,
+      }),
+      Object.freeze({
+        id: "assertion-1",
+        kind: "assertion",
+        label: assertion.name,
+        outputs: assertion,
+      }),
+    ]),
+    diagnostics: Object.freeze([]),
+    source: "production-domain-function",
+  })
+}
+
+export const RECOVERY_SELLER_SCENARIO_EXECUTORS = createScenarioExecutorRegistry({
+  bindings: [
+    {
+      executorId: "recovery-seller.profitability",
+      execute: executeProfitabilityScenario,
+    },
+    {
+      executorId: "recovery-seller.production-runtime",
+      execute: ({ definition, runId, input, signal }) => executeRecoverySellerRuntimeScenario({
+        runId,
+        scenarioId: definition.id,
+        input,
+        signal,
+      }),
+    },
+  ],
+})

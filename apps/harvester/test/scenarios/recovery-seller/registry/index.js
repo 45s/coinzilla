@@ -14,6 +14,7 @@ import { RS_DOMAIN_RULE_IDS } from "./domain-rules.js"
 import { RS_INVARIANT_IDS } from "./invariants.js"
 import { RS_CYCLE_STATE_IDS } from "./states.js"
 import { RS_TRANSITION_IDS } from "./transitions.js"
+import { RECOVERY_SELLER_RUNTIME_SCENARIOS } from "../scenarios/runtime.js"
 
 export {
   RS_CONFIG_FIELD_IDS,
@@ -37,6 +38,7 @@ export {
   recoverySellerSharedMarketVolatilityScenario,
   recoverySellerSharedQuoteReservationScenario,
   recoverySellerMixedSellFillAccountingScenarios,
+  RECOVERY_SELLER_RUNTIME_SCENARIOS,
 }
 
 export const recoverySellerScenarioRegistry = Object.freeze([
@@ -50,4 +52,5 @@ export const recoverySellerScenarioRegistry = Object.freeze([
   recoverySellerSharedQuoteReservationScenario,
   ...recoverySellerMixedSellFillAccountingScenarios,
   recoverySellerProfitabilityAllGatesScenario,
+  ...RECOVERY_SELLER_RUNTIME_SCENARIOS,
 ])

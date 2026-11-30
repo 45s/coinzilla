@@ -42,7 +42,7 @@ export async function executeConservativeScenario({
     definition,
     executorRegistry: CONSERVATIVE_SCENARIO_EXECUTORS,
     runId,
-    input: validation.value,
+    input: effectiveInput,
     context: { strategyId: STRATEGY_ID },
     signal,
   })
