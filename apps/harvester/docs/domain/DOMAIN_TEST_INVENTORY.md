@@ -4,7 +4,7 @@ status: active
 type: testing
 owner: harvester
 created: 2026-11-10
-last_verified: 2026-11-29
+last_verified: 2026-11-30
 ---
 
 # Harvester domain logic test inventory
@@ -42,7 +42,7 @@ Planned scenario behaviors include initial BUY fill → standing BUY and recover
 - Additional cases prove duplicate SELL no-op behavior, conflicting commission facts rejected without mutation, and an unvalued third-asset SELL commission rejected atomically.
 - The final composition applies canonical BUY/SELL fills through the real accounting use case and passes the resulting projections into the real recovery-completion policy. It verifies exact remaining inventory, full BUY basis, net proceeds after actual commission, realized profit, and retention of configured keep quantity plus validated exchange-constrained dust.
 - Current `develop` already contains `recovery-completion.dust.test.js`, including successful reason-specific dust cases and incomplete-SELL / below-minProfit gates. This PR adds the accounting-to-completion composition without duplicating that suite.
-- Synchronized SELL-accounting head `2c91dbb530f8993833b8980b3710e82ea9abc403` passed all six required workflows. PR #1844 remains open and unmerged; this row is not COVERED until merged.
+- Synchronized SELL-accounting head `2c91dbb530f8993833b8980b3710e82ea9abc403` passed all six required workflows. PR #1844 merged into `develop` at `b69b32ce438a56de84bb51eaa16cce87be253c95`; its scenario tests are integrated. The broader Conservative matrix remains PARTIAL until each applicable behavior has reviewed assertion-level evidence.
 
 ### 2026-11-25 — Phase 6 initial Conservative strategy scenario
 
@@ -61,7 +61,7 @@ Planned scenario behaviors include initial BUY fill → standing BUY and recover
 - Existing pre-cycle BUY orders remain under their canonical lifecycle; late fills must be reconciled and included in recovery SELL recalculation. The rule prohibits new/replacement BUY submissions; it does not authorize blind cancellation of an already-active BUY.
 - RED-first test commit: `293f7722098b2a8e9035a67112b467f815f139cc`. Implementation and exact-head workflow evidence are recorded in the linked PR once available.
 
-### 2026-11-29 — Phase 8 exchange-constrained recovery dust application scenarios (PR #2017)
+### 2026-11-29 — Phase 8 exchange-constrained recovery dust application scenarios (test PR #2021; production fix PR #2017)
 
 - `test/scenarios/conservative/recovery/recovery-dust.scenario.test.js` runs nine named exact-decimal cases through the production `createPortfolioWorkflow.updateTradingAccounting` and `completeRecoveryCycle` application operations. Canonical BUY/SELL fills and actual commissions build the Portfolio and RecoveryLedger state; the production `recordRecoveryCycleCompleted` use case is exercised through a run-local simulated Operational State Store port.
 - `CON-RECOVERY-002` covers the incident-shaped 0.005 quantity-step residual retained above 0.01 keepQuantity, plus a positive fee-adjusted sub-step candidate.
@@ -451,7 +451,7 @@ Two new from-scratch APPLICATION scenarios are registered in the RS registry and
 - **RS-002-022 — TEST-MAPPED:** `test/scenarios/recovery-seller/production-buy-fill.scenario.test.js` — real production startup/Portfolio composition, durable submission intent and acknowledgement, durable canonical BUY Fill append before Portfolio projection, exact 7 LINEA base commission, 6,993 LINEA net inventory, 11.494 USDT actual quote cost, immutable RS strategy/Position/cycle ownership, duplicate-fill idempotency, and rejection of conflicting facts under the same canonical Fill identity.
 - **RS-002-023 — TEST-MAPPED:** the same scenario file — injected durable execution-fill append failure leaves no Fill fact, no RS Position and an unchanged Portfolio.
 
-These cases are independent of the production bootstrap regressions in `src/bootstrap/start-harvester.test.js`; those regressions are not credited as from-scratch scenario evidence. Exact PR head `cbc6ff1b99726745ae349e63b87423cc86b82bb2` passed all six required GitHub Actions workflows. Both scenarios remain TEST-MAPPED pending owner merge and merged-head evidence; neither is VERIFIED yet. No exchange operations are used. Restart/replay restoration and third-asset commission quote valuation remain deferred/unsupported.
+These cases are independent of the production bootstrap regressions in `src/bootstrap/start-harvester.test.js`; those regressions are not credited as from-scratch scenario evidence. PR #2019 merged at `f679eceda59942c1aede96341c09ca14c60e8083`; exact final PR head `5f086521d1de80d7c0896975abf0ba09ef6475b2` passed all six required GitHub Actions workflows. Both scenarios remain TEST-MAPPED, not VERIFIED, pending assertion-level review against the broader RS matrix. No exchange operations are used. Restart/replay restoration and third-asset commission quote valuation remain deferred/unsupported.
 ### LINEA RS BUY-to-SELL production dispatch regression
 
 `apps/harvester/src/bootstrap/start-harvester.test.js` adds deterministic production-bootstrap/runtime-dispatch coverage for a durably attributed LINEA BUY fill: an eligible fresh price must produce an owned SELL action plus durable intent/ack facts; an ineligible price must produce no SELL intent. This proves the evaluator/dispatch decision and submission boundary only. It does not prove that a post-fill market-price event was present in the Nov 28 session, and it does not enable process-restart trading restoration.
