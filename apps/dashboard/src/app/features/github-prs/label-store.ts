@@ -22,6 +22,8 @@ export interface LabelStoreWriter {
 export type LabelStoreStatus = 'ready' | 'unavailable' | 'invalid' | 'save-failed';
 
 export const LABEL_STORAGE_KEY = 'coinzilla.dashboard.github-pr-labels.v1';
+export const DEFAULT_LABEL_COLOR: LabelColor = 'blue';
+
 export const LABEL_COLORS: readonly LabelColor[] = [
   'blue', 'green', 'red', 'orange', 'purple', 'cyan', 'yellow', 'gray',
 ];
@@ -109,7 +111,6 @@ export function saveLabelStore(storage: LabelStoreWriter | null | undefined, sto
 export function createLabel(
   store: LabelStore,
   name: string,
-  color: LabelColor,
   createId: () => string,
 ): LabelStore {
   const normalizedName = name.trim();
@@ -118,11 +119,10 @@ export function createLabel(
   if (store.labels.some((label) => label.name.toLocaleLowerCase() === normalizedName.toLocaleLowerCase())) {
     throw new Error('A label with that name already exists.');
   }
-  if (!isLabelColor(color)) throw new Error('Choose a supported label color.');
   const id = createId();
   if (!id || store.labels.some((label) => label.id === id)) throw new Error('Label ID must be unique.');
 
-  return { ...store, labels: [...store.labels, { id, name: normalizedName, color }] };
+  return { ...store, labels: [...store.labels, { id, name: normalizedName, color: DEFAULT_LABEL_COLOR }] };
 }
 
 export function renameLabel(store: LabelStore, id: string, name: string): LabelStore {
