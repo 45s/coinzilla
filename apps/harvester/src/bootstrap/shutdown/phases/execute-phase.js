@@ -42,7 +42,18 @@ function createPhaseOperationPromise({ operation, controller } = {}) {
       }),
     )
 }
-function resolvePhaseOutcome({ outcome, timeoutError, isFailure, phase, startedAt, now, logPhase } = {}) {
+function resolvePhaseOutcome({
+  outcome,
+  timeoutError,
+  isFailure,
+  phase,
+  startedAt,
+  now,
+  logPhase,
+  timeoutMs,
+  pendingPhaseOperations,
+  operationPromise,
+} = {}) {
   if (timeoutError) {
     throw timeoutError
   }
@@ -52,11 +63,19 @@ function resolvePhaseOutcome({ outcome, timeoutError, isFailure, phase, startedA
   if (outcome.status === "rejected") {
     throw outcome.reason
   }
+  const endedAt = now()
+  const pendingOperation = pendingPhaseOperations.get(phase)?.operationPromise === operationPromise
   const failed = isFailure(outcome.value)
   logPhase({
     phase,
     status: failed ? "FAILED" : "COMPLETED",
-    durationMs: Math.max(0, now() - startedAt),
+    startedAt,
+    endedAt,
+    durationMs: Math.max(0, endedAt - startedAt),
+    timeoutMs,
+    pendingOperationId: phase,
+    pendingOperation,
+    pendingOperationStatus: pendingOperation ? "PENDING" : "SETTLED",
     ...(failed ? { failureReason: getPhaseFailureReason(outcome.value) } : {}),
   })
   return outcome.value
@@ -66,24 +85,48 @@ function assertNoPendingPhaseOperation({ pendingPhaseOperations, phase, now, log
   if (!existing) {
     return
   }
+  const endedAt = now()
   const error = createPendingPhaseError({
     phase,
     pending: existing,
-    now,
+    now: () => endedAt,
   })
   logPhase({
     phase,
     status: "PENDING",
+    startedAt: existing.startedAt,
+    endedAt,
     durationMs: error.elapsedMs,
+    timeoutMs: existing.timeoutMs,
+    pendingOperationId: phase,
+    pendingOperation: true,
+    pendingOperationStatus: "PENDING",
     failureReason: error.code,
   })
   throw error
 }
-function logPhaseOperationFailure({ error, phase, startedAt, now, logPhase } = {}) {
+function logPhaseOperationFailure({
+  error,
+  phase,
+  startedAt,
+  now,
+  logPhase,
+  timeoutMs,
+  pendingPhaseOperations,
+  operationPromise,
+} = {}) {
+  const endedAt = now()
+  const pendingOperation = pendingPhaseOperations.get(phase)?.operationPromise === operationPromise
   logPhase({
     phase,
     status: getPhaseErrorStatus(error),
-    durationMs: Math.max(0, now() - startedAt),
+    startedAt,
+    endedAt,
+    durationMs: Math.max(0, endedAt - startedAt),
+    timeoutMs,
+    pendingOperationId: phase,
+    pendingOperation,
+    pendingOperationStatus: pendingOperation ? "PENDING" : "SETTLED",
     failureReason: getSafeFailureReason(error),
   })
 }
@@ -152,6 +195,11 @@ async function executePhaseOperation({
   logPhase({
     phase,
     status: "STARTED",
+    startedAt,
+    timeoutMs,
+    pendingOperationId: phase,
+    pendingOperation: true,
+    pendingOperationStatus: "RUNNING",
   })
   try {
     const outcome = timeout.promise
@@ -165,6 +213,9 @@ async function executePhaseOperation({
       startedAt,
       now,
       logPhase,
+      timeoutMs,
+      pendingPhaseOperations,
+      operationPromise,
     })
   } catch (error) {
     logPhaseOperationFailure({
@@ -173,6 +224,9 @@ async function executePhaseOperation({
       startedAt,
       now,
       logPhase,
+      timeoutMs,
+      pendingPhaseOperations,
+      operationPromise,
     })
     throw error
   } finally {
