@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { describe, it } from "node:test"
+import { it } from "node:test"
 import { Asset, Commission, Fill, Market, Money, Quantity } from "@coinzilla/entities"
 import {
   DECIMAL_ROUNDING_MODES,
@@ -120,7 +120,6 @@ function calculateUnknownCommission() {
   })
 }
 
-describe("calculateMarketLedger", () => {
   it("calculates weighted-average cost, realized profit and remaining inventory across multiple buys and a partial sell", () => {
     const summary = calculateMarketLedger({
       market,
@@ -260,4 +259,3 @@ describe("calculateMarketLedger", () => {
       "Unavailable commission data must not silently produce a zero-fee accounting result.",
     )
   })
-})
