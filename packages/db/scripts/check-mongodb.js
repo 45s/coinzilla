@@ -147,7 +147,7 @@ async function verifyMissingRecordBehavior({ database, collection, id, writeErro
 
   const missingUpdate = await database.update({
     collection,
-    id: missingId,
+    id,
     changes: { status: "updated" },
   })
   if (missingUpdate !== null) {
