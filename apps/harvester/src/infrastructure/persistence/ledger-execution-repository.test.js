@@ -134,7 +134,7 @@ it("persists canonical execution facts with complete market and account provenan
   assert.equal(result.record.environment, "testnet", "Execution persistence must retain the trading environment.")
   assert.equal(result.record.accountId, "account-one", "Execution persistence must retain broker account identity.")
   assert.equal(result.record.market.id, market.id, "Execution persistence must retain canonical market and asset identity.")
-  assert.equal(result.record.quoteQuantity, "20", "Execution persistence must retain the exact broker-reported quote notional.")
+  assert.equal(result.record.quoteQuantity.amount, "20", "Execution persistence must retain the exact broker-reported quote notional.")
 })
 
 it("treats an identical repeated broker execution as an idempotent duplicate", async () => {

@@ -141,7 +141,7 @@ it("fails closed when an exchange order identity is ambiguous within one account
       marketId: "binance:DOGEUSDT",
       brokerOrderId: "100",
     }),
-    (error) => error.code === "HARVESTER_ORDER_HISTORY_RECORD_INVALID",
+    (error) => error.code === "HARVESTER_ORDER_HISTORY_IDENTITY_CONFLICT",
     "Ambiguous broker order identity must not silently choose one client order ID.",
   )
 })

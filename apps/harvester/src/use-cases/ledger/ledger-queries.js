@@ -66,7 +66,9 @@ function createFill({ record, market } = {}) {
     executedAt: record.executedAt,
     commissions: record.commissions.map(createCommission),
     commissionStatus: record.commissionStatus,
-    liquidityRole: record.liquidityRole,
+    ...(record.liquidityRole === null ? {} : {
+      liquidityRole: record.liquidityRole,
+    }),
   })
 }
 
