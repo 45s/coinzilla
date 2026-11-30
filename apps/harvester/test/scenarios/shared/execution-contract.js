@@ -8,6 +8,14 @@ function isRecord(value) {
       Object.getPrototypeOf(value) === null)
 }
 
+function isValidExecutorBinding({ binding }) {
+  return isRecord(binding) &&
+    typeof binding.executorId === "string" &&
+    EXECUTOR_ID_PATTERN.test(binding.executorId) &&
+    typeof binding.execute === "function" &&
+    Reflect.ownKeys(binding).every((key) => key === "executorId" || key === "execute")
+}
+
 /**
  * Create the strategy-neutral lookup for scenario executor IDs.
  *
@@ -23,13 +31,8 @@ export function createScenarioExecutorRegistry({ bindings = [] } = {}) {
   }
   const executors = new Map()
   for (const binding of bindings) {
-    const validBinding = isRecord(binding) &&
-      typeof binding.executorId === "string" &&
-      EXECUTOR_ID_PATTERN.test(binding.executorId) &&
-      typeof binding.execute === "function" &&
-      Object.keys(binding).every((key) => key === "executorId" || key === "execute")
-    if (!validBinding) {
-      throw new TypeError("Each scenario executor binding must contain only a valid executorId and execute function")
+    if (!isValidExecutorBinding({ binding })) {
+      throw new TypeError("Each scenario executor binding requires an executorId and execute function, with no extra metadata")
     }
     if (executors.has(binding.executorId)) {
       throw new Error(`Duplicate scenario executor ID: ${binding.executorId}`)
@@ -42,20 +45,35 @@ export function createScenarioExecutorRegistry({ bindings = [] } = {}) {
   })
 }
 
-function validateExecutionRequest({ definition, executorRegistry, runId, context, signal }) {
-  const validDefinition = isRecord(definition) &&
+function isCanonicalDefinition({ definition }) {
+  return isRecord(definition) &&
     Object.isFrozen(definition) &&
     isRecord(definition.execution) &&
     Object.isFrozen(definition.execution) &&
     typeof definition.id === "string" &&
     typeof definition.execution.executorId === "string" &&
     EXECUTOR_ID_PATTERN.test(definition.execution.executorId) &&
-    Object.keys(definition.execution).every((key) => key === "executorId")
-  if (!validDefinition) {
-    throw new TypeError("Scenario execution requires a canonical immutable definition with execution.executorId")
+    Reflect.ownKeys(definition.execution).every((key) => key === "executorId")
+}
+
+function isSharedExecutorRegistry({ executorRegistry }) {
+  return executorRegistry !== null &&
+    typeof executorRegistry === "object" &&
+    Object.isFrozen(executorRegistry) &&
+    typeof executorRegistry.resolve === "function"
+}
+
+function isValidCancellationSignal({ signal }) {
+  return signal !== null &&
+    typeof signal === "object" &&
+    typeof signal.aborted === "boolean"
+}
+
+function validateExecutionRequest({ definition, executorRegistry, runId, context, signal }) {
+  if (!isCanonicalDefinition({ definition })) {
+    throw new TypeError("Scenario execution requires a canonical definition with execution.executorId; the definition must be immutable")
   }
-  if (!executorRegistry || !Object.isFrozen(executorRegistry) ||
-      typeof executorRegistry.resolve !== "function") {
+  if (!isSharedExecutorRegistry({ executorRegistry })) {
     throw new TypeError("Scenario execution requires a frozen shared executor registry")
   }
   if (typeof runId !== "string" || !runId.trim()) {
@@ -64,7 +82,7 @@ function validateExecutionRequest({ definition, executorRegistry, runId, context
   if (!isRecord(context)) {
     throw new TypeError("Scenario execution context must be a plain object")
   }
-  if (signal !== undefined && (!signal || typeof signal.aborted !== "boolean")) {
+  if (signal !== undefined && !isValidCancellationSignal({ signal })) {
     throw new TypeError("Scenario execution signal must expose a boolean aborted state")
   }
 }

@@ -25,13 +25,19 @@ function isPlainRecord(value) {
       Object.getPrototypeOf(value) === null)
 }
 
-function assertPlainContainer({ value, path }) {
+function assertPlainContainer({
+  value,
+  path,
+}) {
   if (!Array.isArray(value) && !isPlainRecord(value)) {
     throw new TypeError(`Scenario definition ${path} must use plain objects and arrays only`)
   }
 }
 
-function assertDenseArray({ value, path }) {
+function assertDenseArray({
+  value,
+  path,
+}) {
   if (!Array.isArray(value)) {
     return
   }
@@ -42,7 +48,11 @@ function assertDenseArray({ value, path }) {
   }
 }
 
-function assertDataProperties({ value, path, seen }) {
+function assertDataProperties({
+  value,
+  path,
+  seen,
+}) {
   const keys = Reflect.ownKeys(value)
     .filter((key) => !(Array.isArray(value) && key === "length"))
   for (const key of keys) {
@@ -58,7 +68,11 @@ function assertDataProperties({ value, path, seen }) {
   }
 }
 
-function assertDeclarativeValue({ value, path, seen = new WeakSet() }) {
+function assertDeclarativeValue({
+  value,
+  path,
+  seen = new WeakSet(),
+}) {
   if (value === null || typeof value !== "object") {
     if (["function", "symbol", "bigint"].includes(typeof value) ||
         (typeof value === "number" && !Number.isFinite(value))) {
@@ -78,7 +92,10 @@ function assertDeclarativeValue({ value, path, seen = new WeakSet() }) {
   assertDataProperties({ value, path, seen })
 }
 
-function cloneDeclarativeValue({ value, seen = new WeakMap() }) {
+function cloneDeclarativeValue({
+  value,
+  seen = new WeakMap(),
+}) {
   if (value === null || typeof value !== "object") {
     return value
   }
@@ -98,7 +115,10 @@ function cloneDeclarativeValue({ value, seen = new WeakMap() }) {
   return clone
 }
 
-function deepFreeze({ value, seen = new WeakSet() }) {
+function deepFreeze({
+  value,
+  seen = new WeakSet(),
+}) {
   if (value === null || typeof value !== "object" || seen.has(value)) {
     return value
   }
@@ -133,25 +153,48 @@ function assertStringArray({
   }
 }
 
-function normalizeDefinition({ record }) {
-  const definition = cloneDeclarativeValue({ value: record })
+function normalizeScenarioAliases({ definition }) {
   definition.name ??= definition.title
   definition.given ??= definition.initialState
   definition.when ??= definition.inputEvents
   definition.then ??= definition.expectedState
   definition.mustNot ??= definition.invariants
-  definition.covers = {
-    ...definition.covers,
-    requirements: definition.relatedRequirements ?? definition.covers?.requirements ?? [],
-    criticalBehaviors: definition.relatedCriticalBehaviors ?? definition.covers?.criticalBehaviors ?? [],
-  }
   definition.status = definition.coverageStatus ?? definition.status
-  if (definition.executionStatus === undefined && definition.executable === true) {
-    definition.executionStatus = "EXECUTABLE"
+}
+
+function normalizeScenarioCoverage({ definition }) {
+  const existingCoverage = definition.covers ?? {}
+  definition.covers = {
+    ...existingCoverage,
+    requirements: definition.relatedRequirements ?? existingCoverage.requirements ?? [],
+    criticalBehaviors: definition.relatedCriticalBehaviors ?? existingCoverage.criticalBehaviors ?? [],
   }
-  if (definition.executionStatus === undefined && definition.executable === false) {
+}
+
+function normalizeExecutionStatus({ definition }) {
+  if (definition.executionStatus !== undefined) {
+    return
+  }
+  if (definition.executable === true) {
+    definition.executionStatus = "EXECUTABLE"
+  } else if (definition.executable === false) {
     definition.executionStatus = "BLOCKED"
   }
+}
+
+function normalizeDefinition({ record }) {
+  const definition = cloneDeclarativeValue({
+    value: record,
+  })
+  normalizeScenarioAliases({
+    definition,
+  })
+  normalizeScenarioCoverage({
+    definition,
+  })
+  normalizeExecutionStatus({
+    definition,
+  })
   return definition
 }
 
