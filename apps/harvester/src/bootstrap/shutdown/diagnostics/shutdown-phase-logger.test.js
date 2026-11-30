@@ -55,6 +55,7 @@ function assertPhaseLogRecords({ records, phaseFailure } = {}) {
       ["system", "STARTED"],
       ["system", "COMPLETED"],
       ["warn", "PENDING"],
+      ["warn", "PENDING_OPERATION_SETTLED"],
       ["error", "FAILED"],
     ],
     "Phase transitions must use INFO, WARN and ERROR according to their operational outcome.",
@@ -72,9 +73,11 @@ function assertPhaseLogRecords({ records, phaseFailure } = {}) {
   assert.equal(records[1].pendingOperation, false, "A completed operation must no longer be marked pending.")
   assert.equal(records[1].pendingOperationStatus, "SETTLED", "A completed operation must report its settled status.")
   assert.equal(records[2].pendingOperationStatus, "PENDING", "A pending retry must expose PENDING status.")
-  assert.equal(records[3].failureCode, "JOURNAL_NOT_DURABLE", "A failed phase must expose its stable error code.")
-  assert.equal(records[3].error, phaseFailure.error, "A failed phase must retain its original error.")
-  assert.equal(records[3].cause, phaseFailure.cause, "A failed phase must retain its original cause.")
+  assert.equal(records[3].pendingOperation, false, "A late-settled operation must no longer be marked pending.")
+  assert.equal(records[3].pendingOperationStatus, "SETTLED", "A late-settled operation must expose SETTLED status.")
+  assert.equal(records[4].failureCode, "JOURNAL_NOT_DURABLE", "A failed phase must expose its stable error code.")
+  assert.equal(records[4].error, phaseFailure.error, "A failed phase must retain its original error.")
+  assert.equal(records[4].cause, phaseFailure.cause, "A failed phase must retain its original cause.")
 }
 
 test("routes phase transitions with timing and pending identity at the required severity", () => {
@@ -87,7 +90,7 @@ test("routes phase transitions with timing and pending identity at the required 
     shutdownCorrelationId: "shutdown-phase-log-session",
   })
 
-  for (const status of ["STARTED", "COMPLETED", "PENDING", "FAILED"]) {
+  for (const status of ["STARTED", "COMPLETED", "PENDING", "PENDING_OPERATION_SETTLED", "FAILED"]) {
     const pendingOperation = status === "STARTED" || status === "PENDING"
     logPhase({
       phase: "JOURNAL_FLUSH",
