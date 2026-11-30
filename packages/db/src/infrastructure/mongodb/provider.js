@@ -15,6 +15,7 @@ import {
   performMongoHandshake,
 } from "./handshake.js"
 import { createMongoTransport } from "./transport.js"
+import { resolveMongoSrvSeedList } from "./srv-discovery.js"
 
 const CRUD_OPERATIONS = Object.freeze(["create", "readOne", "readMany", "update", "delete"])
 const MONGO_CAPABILITIES = Object.freeze({
@@ -130,6 +131,12 @@ fallback: 30_000 }),
     transportFactory: options.transportFactory,
     handshake: options.handshake,
     randomBytes: options.randomBytes,
+    srv: parsed.srv === true,
+    srvHost: parsed.srvHost,
+    srvServiceName: parsed.srvServiceName,
+    userSpecifiedAuthSource: options.authSource !== undefined || parsed.userSpecifiedAuthSource === true,
+    userSpecifiedReplicaSet: options.replicaSet !== undefined || parsed.userSpecifiedReplicaSet === true,
+    dnsResolver: options.dnsResolver,
   }
 }
 
