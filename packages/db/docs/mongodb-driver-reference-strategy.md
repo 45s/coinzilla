@@ -164,7 +164,7 @@ Initial SRV/TXT discovery was added in issue #2053. The implementation adapts th
 
 | Local file | Upstream repository and pinned commit | Upstream file | License | Modification summary |
 |---|---|---|---|---|
-| `src/infrastructure/mongodb/srv-discovery.js` | `mongodb/node-mongodb-native` at `2ed780df2a57884c3fa597da9ebbb6256ae0a5ea` | `src/connection_string.ts` (`resolveSRVRecord`, DNS retry and SRV host verification) | Apache-2.0 | Algorithm-level adaptation of initial SRV/TXT discovery and host validation using Node built-ins; restricted to `authSource`/`replicaSet`, no SRV polling or SDAM, and no upstream module/dependency copied. Normative behavior follows the MongoDB Initial DNS Seedlist Discovery specification. |
+| `src/infrastructure/mongodb/srv-discovery.js` | `mongodb/node-mongodb-native` at `2ed780df2a57884c3fa597da9ebbb6256ae0a5ea` | `src/connection_string.ts` (`resolveSRVRecord`, DNS retry) and `src/utils.ts` (`normalizeDnsName`, `checkParentDomainMatch`, `verifySrvHost`) | Apache-2.0 | Algorithm-level adaptation of initial SRV/TXT discovery and host validation using Node built-ins; restricted to `authSource`/`replicaSet` and `loadBalanced=false`, no SRV polling or SDAM, and no upstream module/dependency copied. Normative behavior follows the MongoDB Initial DNS Seedlist Discovery specification. |
 
 ## Reference links
 
