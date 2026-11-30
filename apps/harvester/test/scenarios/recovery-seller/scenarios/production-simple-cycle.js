@@ -53,12 +53,14 @@ export const recoverySellerSimpleCycleScenario = defineRecoverySellerScenario({
     ],
   },
   given: {
-    market: "ZROUSDT",
-    execution: "offline deterministic broker",
-    initialBuyQuantity: "5",
-    legacyQuantity: "50",
-    marketPriceAtSell: "2.1",
-    minProfit: "0.01",
+    input: {
+      market: "ZROUSDT",
+      execution: "offline deterministic broker",
+      initialBuyQuantity: "5",
+      legacyQuantity: "50",
+      marketPriceAtSell: "2.1",
+      minProfit: "0.01",
+    },
   },
   when: [{
     type: "execute-real-production-rs-simple-cycle",
