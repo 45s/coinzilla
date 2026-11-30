@@ -99,3 +99,41 @@ test("keeps a timed-out operation tracked until its never-settling promise compl
   assert.equal(records.at(-1).startedAt, 10, "The timeout record must retain the operation start timestamp.")
   assert.equal(records.at(-1).endedAt, 10, "The timeout record must retain the timeout observation timestamp.")
 })
+
+test("reports an existing phase operation as pending with its original timeout and identity", async () => {
+  const records = []
+  const pendingPhaseOperations = new Map([[
+    "BROKER_DISCONNECT",
+    {
+      operationPromise: new Promise(() => {}),
+      startedAt: 10,
+      timeoutMs: 50,
+    },
+  ]])
+  let operationStarted = false
+
+  await assert.rejects(
+    executePhaseOperation({
+      ...createPhaseDependencies({
+        pendingPhaseOperations,
+        logPhase: (record) => records.push(record),
+      }),
+      phase: "BROKER_DISCONNECT",
+      operation: async () => {
+        operationStarted = true
+      },
+    }),
+    (error) => error.code === "SHUTDOWN_PHASE_STILL_RUNNING",
+    "A duplicate phase attempt must fail while the original operation remains pending.",
+  )
+
+  assert.equal(operationStarted, false, "A pending operation must prevent a duplicate side effect.")
+  assert.equal(records[0].status, "PENDING", "The existing operation must emit a PENDING transition.")
+  assert.equal(records[0].startedAt, 10, "The pending record must retain the original operation start timestamp.")
+  assert.equal(records[0].endedAt, 20, "The pending record must record when the duplicate attempt was rejected.")
+  assert.equal(records[0].timeoutMs, 50, "The pending record must retain the original timeout.")
+  assert.equal(records[0].pendingOperationId, "BROKER_DISCONNECT", "The pending record must identify the original operation.")
+  assert.equal(records[0].pendingOperation, true, "The pending record must expose unresolved work.")
+  assert.equal(records[0].pendingOperationStatus, "PENDING", "The pending record must not collapse into FAILED or TIMED_OUT.")
+  assert.equal(records[0].failureCode, "SHUTDOWN_PHASE_STILL_RUNNING", "The pending record must use its stable error code.")
+})
