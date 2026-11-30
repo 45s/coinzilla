@@ -1,7 +1,7 @@
 import type {
   LedgerEnvironment,
   LedgerSyncStartResult,
-  LedgerSyncStatus,
+  LedgerSyncRunStatus,
 } from './contracts';
 
 export function formatLedgerMoney(amount: string | null, assetCode?: string): string {
@@ -21,7 +21,7 @@ export function formatLedgerEnvironment(environment: LedgerEnvironment): string 
 }
 
 export function formatLedgerSyncStatus(
-  status: LedgerSyncStatus['status'] | LedgerSyncStartResult['status'] | null,
+  status: LedgerSyncRunStatus['status'] | LedgerSyncStartResult['status'] | null,
 ): string {
   if (status === null) return 'Not synchronized';
   if (status === 'partially_completed') return 'Partially completed';

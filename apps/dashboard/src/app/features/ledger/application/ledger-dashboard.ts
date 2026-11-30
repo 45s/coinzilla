@@ -5,6 +5,7 @@ import type {
 } from '../contracts';
 import { createLedgerLoader } from './load-ledger';
 import { createLedgerSynchronizer } from './start-ledger-sync';
+import type { LedgerGateway } from './ports';
 import { describeLedgerRequestError } from './describe-error';
 
 export interface LedgerDashboardState {
@@ -65,7 +66,7 @@ export function createLedgerDashboardController({
   onStateChange,
   now = () => new Date().toISOString(),
 }: {
-  readonly gateway: import('./ports').LedgerGateway;
+  readonly gateway: LedgerGateway;
   readonly onStateChange: (state: LedgerDashboardState) => void;
   readonly now?: () => string;
 }): LedgerDashboardController {

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import type { LedgerSnapshot, LedgerSyncStatus } from '../contracts';
+import type { LedgerGateway } from './ports';
 import { createInitialLedgerDashboardState, createLedgerDashboardController } from './ledger-dashboard';
 
 const emptySnapshot: LedgerSnapshot = {
@@ -34,7 +35,7 @@ const runningStatus: LedgerSyncStatus = {
   },
 };
 
-function createGateway(overrides: Record<string, unknown> = {}) {
+function createGateway(overrides: Partial<LedgerGateway> = {}): LedgerGateway {
   return {
     getSnapshot: vi.fn(async () => emptySnapshot),
     getSynchronizationStatuses: vi.fn(async () => [] as readonly LedgerSyncStatus[]),
