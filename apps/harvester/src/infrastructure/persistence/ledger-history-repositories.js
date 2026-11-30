@@ -8,7 +8,7 @@ const PENDING_ORDER_STATUSES = new Set(["NEW", "PENDING", "PARTIALLY_FILLED", "U
 
 function requireString({ value, field }) {
   if (typeof value !== "string" || value.trim() === "" || value !== value.trim()) {
-    throw new TypeError("Ledger history " + field + " must be a non-empty string")
+    throw new TypeError(["Ledger history ", field, " must be a non-empty string"].join(""))
   }
   return value
 }
@@ -184,7 +184,13 @@ function compareBrokerOrderIds(records) {
   const [left, right] = records
   const leftId = BigInt(left.brokerOrderId)
   const rightId = BigInt(right.brokerOrderId)
-  return leftId < rightId ? -1 : leftId > rightId ? 1 : 0
+  if (leftId < rightId) {
+    return -1
+  }
+  if (leftId > rightId) {
+    return 1
+  }
+  return 0
 }
 
 async function getOldestPendingOrderId({ database, providerIdentity, environment, symbol } = {}) {
@@ -246,35 +252,21 @@ function createCursorRecord({ identity, lastOrderId, lastTradeId, updatedAt } = 
   }
 }
 
-async function saveCursor({ database, input, cursorField } = {}) {
-  const identity = resolveIdentity(input)
-  const value = normalizeCursor({
-    value: input[cursorField],
-    field: cursorField,
-  })
-  const updatedAt = validateUpdatedAt(input.updatedAt)
-  const id = createCursorId(identity)
-  const existing = await database.readOne({
-    collection: CURSOR_COLLECTION,
-    id,
-  })
-  const currentValue = existing?.[cursorField] ?? null
-  const nextValue = currentValue !== null && value !== null
-    && BigInt(currentValue) > BigInt(value)
-    ? currentValue
-    : value
-  const record = createCursorRecord({
-    identity,
-    lastOrderId: cursorField === "lastOrderId" ? nextValue : existing?.lastOrderId ?? null,
-    lastTradeId: cursorField === "lastTradeId" ? nextValue : existing?.lastTradeId ?? null,
-    updatedAt,
-  })
+function chooseCursorValue({ currentValue, nextValue }) {
+  if (currentValue !== null && nextValue !== null
+    && BigInt(currentValue) > BigInt(nextValue)) {
+    return currentValue
+  }
+  return nextValue
+}
+
+async function persistCursorRecord({ database, record, existing, cursorField } = {}) {
   if (existing) {
     const changes = { ...record }
     delete changes.id
     return database.update({
       collection: CURSOR_COLLECTION,
-      id,
+      id: record.id,
       changes,
     })
   }
@@ -287,12 +279,65 @@ async function saveCursor({ database, input, cursorField } = {}) {
     if (!(error instanceof DatabaseConflictError) && error?.code !== "DB_RECORD_CONFLICT") {
       throw error
     }
-    return saveCursor({
-      database,
-      input,
-      cursorField,
+    const latest = await database.readOne({
+      collection: CURSOR_COLLECTION,
+      id: record.id,
+    })
+    if (!latest) {
+      throw error
+    }
+    const latestValue = latest[cursorField] ?? null
+    const value = chooseCursorValue({
+      currentValue: latestValue,
+      nextValue: record[cursorField],
+    })
+    const merged = {
+      ...record,
+      lastOrderId: cursorField === "lastOrderId" ? value : latest.lastOrderId ?? null,
+      lastTradeId: cursorField === "lastTradeId" ? value : latest.lastTradeId ?? null,
+    }
+    const changes = { ...merged }
+    delete changes.id
+    return database.update({
+      collection: CURSOR_COLLECTION,
+      id: record.id,
+      changes,
     })
   }
+}
+
+async function saveCursor({ database, input, cursorField } = {}) {
+  const identity = resolveIdentity(input)
+  const value = normalizeCursor({
+    value: input[cursorField],
+    field: cursorField,
+  })
+  if (value === null) {
+    throw new TypeError("Ledger history cursor values cannot be null when saving")
+  }
+  const updatedAt = validateUpdatedAt(input.updatedAt)
+  const id = createCursorId(identity)
+  const existing = await database.readOne({
+    collection: CURSOR_COLLECTION,
+    id,
+  })
+  const currentValue = existing?.[cursorField] ?? null
+  const nextValue = chooseCursorValue({
+    currentValue,
+    nextValue: value,
+  })
+  const record = createCursorRecord({
+    identity,
+    lastOrderId: cursorField === "lastOrderId" ? nextValue : existing?.lastOrderId ?? null,
+    lastTradeId: cursorField === "lastTradeId" ? nextValue : existing?.lastTradeId ?? null,
+    updatedAt,
+  })
+  return persistCursorRecord({
+    database,
+    record,
+    existing,
+    cursorField,
+  })
 }
 
 async function getCursor({ database, input } = {}) {
