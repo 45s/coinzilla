@@ -186,7 +186,9 @@ function createRsOnlyStartupConfig({
   }
   return {
     ...appConfig,
-    components: { recovery: { enabled: processRecoveryEnabled } },
+    // Keep the application recovery master switch ON so RS remains enabled.
+    // This fixture option controls only CG process/session recovery.
+    components: { recovery: { enabled: true } },
     strategies: {
       ...appConfig.strategies,
       CG_coinGrabber: {
