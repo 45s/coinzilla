@@ -240,3 +240,68 @@ it("proves MongoDB CRUD with a disposable probe record and logs the successful r
   assert.ok(logs.some((entry) => entry.message === "Ledger MongoDB CRUD health probe succeeded"),
     "The health probe must emit a structured success log with its result.")
 })
+
+
+it("logs the failed CRUD operation with a redacted cause and still removes the probe record", async () => {
+  const records = new Map()
+  const operations = []
+  const logs = []
+  const database = createCrudProbeDatabase({ operations, records })
+  database.update = async () => {
+    operations.push(["update", "ledger_health_probes"])
+    throw Object.assign(
+      new Error("write failed for mongodb+srv://user:super-secret@cluster.example/ledger"),
+      { code: "MONGO_WRITE_FAILED" },
+    )
+  }
+  const result = await prepareLedgerPersistence({
+    env: { HARVESTER_LEDGER_MONGODB_URI: "mongodb://localhost:27017" },
+    createDatabase: () => database,
+    createMongoProvider: () => ({}),
+    logger: {
+      info: (entry) => logs.push(entry),
+      error: (entry) => logs.push(entry),
+    },
+  })
+
+  const status = await result.getStorageStatus()
+  const failure = logs.find((entry) => entry.message === "Ledger MongoDB CRUD health probe failed")
+  assert.equal(status.state, "unavailable", "A failed MongoDB update must make the health probe unavailable.")
+  assert.ok(operations.some(([operation]) => operation === "delete"),
+    "The health probe must attempt cleanup after an earlier CRUD failure.")
+  assert.equal(records.size, 0, "A failed CRUD step must not leave its disposable record behind when cleanup succeeds.")
+  assert.equal(failure.operation, "update", "The error log must identify the exact failed CRUD operation.")
+  assert.ok(JSON.stringify(failure).includes("MONGO_WRITE_FAILED"),
+    "The error log must retain the provider's stable failure code in its cause chain.")
+  assert.equal(JSON.stringify(failure).includes("super-secret"), false,
+    "The error log must redact credentials embedded in a MongoDB URI.")
+})
+
+it("logs cleanup failure and preserves both the probe and cleanup causes", async () => {
+  const records = new Map()
+  const operations = []
+  const logs = []
+  const database = createCrudProbeDatabase({ operations, records })
+  database.delete = async () => {
+    operations.push(["delete", "ledger_health_probes"])
+    throw Object.assign(new Error("delete denied"), { code: "MONGO_DELETE_DENIED" })
+  }
+  const result = await prepareLedgerPersistence({
+    env: { HARVESTER_LEDGER_MONGODB_URI: "mongodb://localhost:27017" },
+    createDatabase: () => database,
+    createMongoProvider: () => ({}),
+    logger: {
+      info: (entry) => logs.push(entry),
+      error: (entry) => logs.push(entry),
+    },
+  })
+
+  const status = await result.getStorageStatus()
+  const failure = logs.find((entry) => entry.message === "Ledger MongoDB CRUD health probe failed")
+  assert.equal(status.state, "unavailable", "A cleanup failure must not report MongoDB health as successful.")
+  assert.equal(operations.at(-1)[0], "delete", "The probe must attempt deletion after verifying the record.")
+  assert.equal(records.size, 1, "A failed delete must remain visible as a cleanup failure instead of being reported as cleaned.")
+  assert.equal(failure.operation, "delete", "The error log must identify the cleanup operation that failed.")
+  assert.ok(JSON.stringify(failure).includes("MONGO_DELETE_DENIED"),
+    "The error log must preserve the cleanup provider cause.")
+})
