@@ -30,19 +30,16 @@ Follow the repository [task workflow](../../docs/engineering/TASK_WORKFLOWS.md) 
 
 Follow the canonical [ENGINEERING_STANDARDS.md](../../ENGINEERING_STANDARDS.md) and [Modularity Standard](../../docs/engineering/MODULARITY_STANDARD.md). This file records only Harvester-specific constraints.
 
-## Scenario definitions and scenario-runner infrastructure — mandatory for every AI agent
+## Scenario source-of-truth and DSR launchability — mandatory
 
-**The scenario-runner is infrastructure only. Its sole responsibility is to discover/load and execute every individual scenario. It is not a home for scenarios.**
+Follow [the canonical Harvester scenario source contract](./test/scenarios/README.md) and [#2043](https://github.com/45s/coinzilla/issues/2043).
 
-- Never place a scenario, scenario definition, scenario case, scenario-specific fixture, expected result, business rule, financial oracle, or scenario assertion inside the scenario-runner implementation or its infrastructure directory.
-- Store each scenario with its owning domain's scenario/test suite, following that domain's canonical scenario playbook and directory structure. The owning domain owns the scenario content and meaning.
-- Keep the scenario-runner generic: it may provide discovery, loading, scheduling/selection, execution, isolation, reporting, and shared execution adapters needed to run scenarios. It must not become the owner or source of truth for any scenario.
-- The runner must be capable of executing every registered/discovered scenario; adding a scenario means adding it to the owning domain suite and making it discoverable by the runner—not moving or copying it into the runner.
-- Do not put domain scenarios in `src/infrastructure/scenario-runner/`, `src/bootstrap/`, or another infrastructure/composition folder. In particular, do not add scenario tests to bootstrap merely because the production runtime is composed there. Put the scenario in the domain scenario suite and exercise production components through that scenario.
-- Bootstrap tests remain appropriate only for testing bootstrap/composition behavior itself; they are not a substitute location for domain scenario cases.
-- Before changing runner code, establish that the change is genuinely generic execution infrastructure and verify it works across the scenario suite. Do not add one-off scenario-specific branches or hard-code individual scenario behavior into the runner.
-
-This boundary applies repository-wide to every AI agent, coding assistant, human contributor, and automation. The owning domain's scenario playbook may define where its scenarios live, but it may not move scenario content into runner infrastructure.
+- Every Harvester scenario is defined once under `test/scenarios`, including its DSR execution entry, input contract, setup/event sequence and expected assertions.
+- Every scenario in that canonical inventory must be discoverable and launchable from Dashboard Scenario Runner (DSR).
+- Scenario-specific behavior and scenario catalogs do not belong in `src/infrastructure/scenario-runner`; that directory is generic runner infrastructure only.
+- DSR execution must call the same production domain/application functions and composition as the running Harvester. Replace only external ports with isolated run-local simulation.
+- Standalone tests are supplemental. A scenario test must reference/execute the canonical scenario definition, not maintain a second behavior or expected-outcome copy.
+- Do not mark a scenario complete while it is test-only, metadata-only, blocked, or requires a parallel implementation in runner infrastructure.
 
 ## Recovery Seller scenario work — mandatory
 
