@@ -827,6 +827,7 @@ async function connectProvider({ state, transportFactory, handshake }) {
   state.lifecycle = "connecting"
   state.connectPromise = (async () => {
     try {
+      await resolveProviderSeeds({ state })
       await connectToPrimary({ state,
 transportFactory,
 handshake })
@@ -962,12 +963,12 @@ work: async () => {
 /**
  * Create a dependency-free MongoDB implementation of the provider-neutral API.
  *
- * Supports mongodb:// single-seed URIs, TCP/TLS, SCRAM-SHA-256/SCRAM-SHA-1,
+ * Supports mongodb:// seeds and initial mongodb+srv:// DNS discovery, TCP/TLS, SCRAM-SHA-256/SCRAM-SHA-1,
  * standalone/replica-set topology detection, and provider-neutral CRUD.
  * Multi-document transactions are available only when the connected topology
  * supports logical sessions and transaction semantics.
  *
- * @param {{uri?: string, connectionString?: string, host?: string, port?: number, databaseName?: string, username?: string, password?: string, authSource?: string, authMechanism?: string, replicaSet?: string, directConnection?: boolean, tls?: boolean|object, connectTimeoutMS?: number, socketTimeoutMS?: number, transportFactory?: Function, handshake?: Function, randomBytes?: Function}} options
+ * @param {{uri?: string, connectionString?: string, host?: string, port?: number, databaseName?: string, username?: string, password?: string, authSource?: string, authMechanism?: string, replicaSet?: string, directConnection?: boolean, tls?: boolean|object, connectTimeoutMS?: number, socketTimeoutMS?: number, transportFactory?: Function, handshake?: Function, randomBytes?: Function, dnsResolver?: {resolveSrv: Function, resolveTxt: Function}}} options
  * @returns {import("../../application/ports/database-provider.js").DatabaseProvider}
  */
 export function createMongoProvider(options = {}) {
