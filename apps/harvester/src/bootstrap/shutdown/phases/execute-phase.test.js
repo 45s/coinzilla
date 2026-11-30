@@ -90,4 +90,10 @@ test("keeps a timed-out operation tracked until its never-settling promise compl
 
   assert.equal(pendingPhaseOperations.has("JOURNAL_FLUSH"), true, "A timeout must not hide or clear the still-running operation.")
   assert.equal(records.at(-1).status, "TIMED_OUT", "The timeout transition must remain distinct from a settled failure.")
+  assert.equal(records.at(-1).timeoutMs, 5, "A timed-out phase record must include its configured deadline.")
+  assert.equal(records.at(-1).pendingOperationId, "JOURNAL_FLUSH", "A timeout record must identify the still-running operation.")
+  assert.equal(records.at(-1).pendingOperation, true, "A timeout record must expose unresolved underlying work.")
+  assert.equal(records.at(-1).pendingOperationStatus, "PENDING", "A timeout record must distinguish pending work from settled failure.")
+  assert.equal(records.at(-1).startedAt, 10, "The timeout record must retain the operation start timestamp.")
+  assert.equal(records.at(-1).endedAt, 10, "The timeout record must retain the timeout observation timestamp.")
 })
