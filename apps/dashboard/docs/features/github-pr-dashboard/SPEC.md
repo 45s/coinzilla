@@ -420,7 +420,6 @@ The GitHub PR page uses the full available Dashboard content width with compact 
 
 These are presentation-only changes. PR links, title/branch copy actions, local label persistence and assignments, panel-anchored Refresh, and the public read-only GitHub boundary remain unchanged.
 
-
 ## Label interaction refinement — 2026-11-30
 
 The Labels panel and PR rows have independent selection, color and ordering behavior:
