@@ -119,6 +119,10 @@ export const recoverySellerSimpleCycleScenario = defineScenario({
     title: testTitle,
   },
   status: "BLOCKED",
+  blocker: {
+    reason: "The production-path proof is not independently established by the current fixture.",
+    unblockCondition: "Replace the fixture with the required offline DSR integration that executes the production BUY, SELL reconciliation, accounting and next-BUY path with independent assertions and isolation/cancellation proof.",
+  },
   evidence: null,
   executable: false,
   readinessReasons: [

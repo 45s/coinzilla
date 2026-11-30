@@ -60,6 +60,17 @@ function createRunnerFake() {
   }
 }
 
+function createRecoverySellerScenarioRunnerHost() {
+  return createScenarioRunnerHost({
+    strategyRegistrations: [{
+      strategyId: "RS",
+      strategyName: "Recovery Seller",
+      scenarios: getRecoverySellerRunnerCatalog(),
+    }],
+  })
+}
+
+
 test("generic Scenario Runner host requires explicit strategy composition", () => {
   assert.throws(
     () => createScenarioRunnerHost(),
@@ -447,8 +458,8 @@ test("host blocks an executable source mapping when its strategy adapter is abse
   assert.equal(run.status, "Blocked")
 })
 
-test("host does not expose a profitability-helper scaffold as an executable RS scenario", () => {
-  const host = createScenarioRunnerHost()
+test("host does not expose a profitability-helper scaffold as an executable RS scenario", async () => {
+  const host = createRecoverySellerScenarioRunnerHost()
   const scenario = host.catalog.find((strategy) => strategy.strategyId === "RS")
     .scenarios.find((item) => item.id === "RS-004-011")
   assert.equal(scenario.executable, false, "a mapped profitability helper is not a complete production scenario")
@@ -703,7 +714,7 @@ test("Scenario Runner API sanitizes unexpected internal failures as server error
 })
 
 test("Scenario Runner API identifies malformed runner submissions as client errors", async () => {
-  const host = createScenarioRunnerHost()
+  const host = createRecoverySellerScenarioRunnerHost()
   const response = responseRecorder()
 
   await handleScenarioRunnerRequest({
