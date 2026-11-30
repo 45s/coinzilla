@@ -131,7 +131,39 @@ function calculateUnknownCommission() {
   })
 }
 
-  it("calculates weighted-average cost, realized profit and remaining inventory across multiple buys and a partial sell", () => {
+  function calculateMixedAccountScope() {
+  return calculateMarketLedger({
+    market,
+    fills: [
+      makeFill({
+        tradeId: "trade-1",
+        quantity: "1",
+        quoteQuantity: "10",
+        accountId: "account-one",
+      }),
+      makeFill({
+        tradeId: "trade-2",
+        quantity: "1",
+        quoteQuantity: "10",
+        accountId: "account-two",
+      }),
+    ],
+  })
+}
+
+function calculateDuplicateExecution() {
+  const execution = makeFill({
+    tradeId: "trade-1",
+    quantity: "1",
+    quoteQuantity: "10",
+  })
+  return calculateMarketLedger({
+    market,
+    fills: [execution, execution],
+  })
+}
+
+it("calculates weighted-average cost, realized profit and remaining inventory across multiple buys and a partial sell", () => {
     const summary = calculateMarketLedger({
       market,
       fills: [
