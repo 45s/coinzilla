@@ -639,3 +639,36 @@ test("MongoDB SRV URI option names are case-insensitive and duplicate names are 
     "Options repeated with different casing must be rejected as duplicates",
   )
 })
+
+
+test("MongoDB URI parser supports the Atlas retryable-write and write-concern options", () => {
+  const parsed = parseMongoConnectionString(
+    "mongodb+srv://alice:secret@cluster0.example.com/ledger?retryWrites=true&w=majority&journal=true&wtimeoutMS=5000",
+  )
+
+  assert.equal(parsed.retryWrites, true,
+    "Atlas retryWrites=true must be represented as an enabled provider capability")
+  assert.deepEqual(parsed.writeConcern, {
+    w: "majority",
+    journal: true,
+    wtimeoutMS: 5000,
+  }, "Atlas write-concern URI options must be parsed into the provider-neutral option shape")
+})
+
+test("MongoDB URI parser validates write-concern URI option values", () => {
+  const invalidUris = [
+    { value: "mongodb://localhost/app?w=-1", expected: /w.*non-negative/i },
+    { value: "mongodb://localhost/app?w=1.5", expected: /w.*integer/i },
+    { value: "mongodb://localhost/app?journal=maybe", expected: /journal.*true or false/i },
+    { value: "mongodb://localhost/app?wtimeoutMS=-1", expected: /wtimeoutMS.*non-negative/i },
+    { value: "mongodb://localhost/app?wtimeoutMS=1.5", expected: /wtimeoutMS.*integer/i },
+  ]
+
+  for (const invalidUri of invalidUris) {
+    assert.throws(
+      () => parseMongoConnectionString(invalidUri.value),
+      invalidUri.expected,
+      `Invalid MongoDB URI option must be rejected: ${invalidUri.value.split("?")[1]}`,
+    )
+  }
+})
