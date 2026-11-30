@@ -2514,11 +2514,10 @@ test("MongoDB concurrent retryable writes share one reconnection without sharing
       "Concurrent retryable writes must await one shared reconnection")
     assert.notDeepEqual(calls[0].lsid, calls[1].lsid,
       "Each logical write must retain its own implicit session")
-    assert.equal(
-      calls.slice(2).some((command) => command.lsid === calls[0].lsid),
-      false,
-      "Retry commands must not replace their original session with a different object",
-    )
+    assert.ok(calls.slice(2).some((command) => command.lsid === calls[0].lsid),
+      "The first logical write must reuse its original session on retry")
+    assert.ok(calls.slice(2).some((command) => command.lsid === calls[1].lsid),
+      "The second logical write must reuse its original session on retry")
     assert.ok(calls.slice(2).some((command) => command.txnNumber === calls[0].txnNumber))
     assert.ok(calls.slice(2).some((command) => command.txnNumber === calls[1].txnNumber))
   } finally {
