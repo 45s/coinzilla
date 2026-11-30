@@ -87,19 +87,19 @@ function hasMongoUriOption({ url, name }) {
 
 function validateSupportedMongoUriOptions({ url }) {
   const supportedOptions = new Set([
-    "authSource",
+    "authsource",
     "tls",
     "ssl",
-    "authMechanism",
-    "replicaSet",
-    "connectTimeoutMS",
-    "socketTimeoutMS",
-    "loadBalanced",
+    "authmechanism",
+    "replicaset",
+    "connecttimeoutms",
+    "sockettimeoutms",
+    "loadbalanced",
     "compressors",
-    "readPreference",
-    "retryWrites",
-    "directConnection",
-    "srvServiceName",
+    "readpreference",
+    "retrywrites",
+    "directconnection",
+    "srvservicename",
   ])
   const seenOptions = new Set()
   for (const key of url.searchParams.keys()) {
