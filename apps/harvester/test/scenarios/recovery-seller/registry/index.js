@@ -23,7 +23,7 @@ export {
   RS_CYCLE_STATE_IDS,
   RS_TRANSITION_IDS,
 }
-export { defineRecoverySellerScenario } from "./define-scenario.js"
+export { defineScenario } from "../../shared/define-scenario.js"
 export { validateRecoverySellerScenarioRegistry } from "./validate-registry.js"
 
 export {

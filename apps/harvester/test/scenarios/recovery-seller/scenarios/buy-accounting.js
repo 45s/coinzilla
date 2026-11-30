@@ -1,4 +1,4 @@
-import { defineRecoverySellerScenario } from "../registry/define-scenario.js"
+import { defineScenario } from "../../shared/define-scenario.js"
 
 const testFile = "apps/harvester/test/scenarios/recovery-seller/buy-accounting.scenario.test.js"
 const workflowSource = "apps/harvester/src/use-cases/create-recovery-seller-accounting-workflow.js"
@@ -74,7 +74,7 @@ function createBuyCaseDefinition({
   configFields,
   implementation = [],
 }) {
-  return defineRecoverySellerScenario({
+  return defineScenario({
     id,
     family: "RS-002",
     name,

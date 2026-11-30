@@ -1,4 +1,4 @@
-import { defineRecoverySellerScenario } from "../registry/define-scenario.js"
+import { defineScenario } from "../../shared/define-scenario.js"
 
 const testFile = "apps/harvester/test/scenarios/recovery-seller/production-buy-fill.scenario.test.js"
 const implementation = [
@@ -10,7 +10,7 @@ const implementation = [
 
 function makeScenario({ id, name, input, expected, mustNot }) {
   const title = `${id}: ${name}`
-  return defineRecoverySellerScenario({
+  return defineScenario({
     id,
     family: "RS-002",
     name,

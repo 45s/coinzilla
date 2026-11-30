@@ -1,6 +1,6 @@
-import { defineRecoverySellerScenario } from "../registry/define-scenario.js"
+import { defineScenario } from "../../shared/define-scenario.js"
 
-export const recoverySellerProfitabilityAllGatesScenario = defineRecoverySellerScenario({
+export const recoverySellerProfitabilityAllGatesScenario = defineScenario({
   id: "RS-004-011",
   family: "RS-004",
   name: "recovery, legacy and combined profitability gates all pass independently",

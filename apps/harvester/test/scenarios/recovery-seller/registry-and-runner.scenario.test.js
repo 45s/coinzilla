@@ -5,7 +5,7 @@ import { resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { calculateRecoverySellerProfitability } from "../../../src/domain/strategies/recovery-seller/calculate-profitability.js"
 import {
-  defineRecoverySellerScenario,
+  defineScenario,
   recoverySellerScenarioRegistry,
   validateRecoverySellerScenarioRegistry,
 } from "./registry/index.js"
@@ -412,13 +412,17 @@ test("scenario records are deeply immutable and reject non-record inputs", () =>
   cyclicFacts.self = cyclicFacts
   let scenario
   assert.doesNotThrow(() => {
-    scenario = defineRecoverySellerScenario({
+    scenario = defineScenario({
       id: "RS-TEST-IMMUTABLE",
+      name: "immutable Recovery Seller scenario fixture",
       given: {
         custody: {
           available: "1",
         },
       },
+      when: [{ type: "inspect-custody" }],
+      then: { custodyAccepted: true },
+      mustNot: ["mutate the original custody facts"],
       preFrozenChild,
       cyclicFacts,
     })
@@ -435,7 +439,7 @@ test("scenario records are deeply immutable and reject non-record inputs", () =>
   assert.equal(Object.isFrozen(cyclicFacts), true,
     "Cyclic scenario facts must still be frozen.")
   assert.throws(
-    () => defineRecoverySellerScenario(null),
+    () => defineScenario(null),
     TypeError,
     "The scenario definition helper must reject null instead of accepting a malformed registry record.",
   )

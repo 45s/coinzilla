@@ -1,9 +1,9 @@
-import { defineRecoverySellerScenario } from "../registry/define-scenario.js"
+import { defineScenario } from "../../shared/define-scenario.js"
 
 const testFile = "apps/harvester/test/scenarios/recovery-seller/production-simple-cycle.scenario.test.js"
 const testTitle = "RS-005-016: the real production path completes BUY, mixed SELL reconciliation, and a distinct next BUY cycle offline"
 
-export const recoverySellerSimpleCycleScenario = defineRecoverySellerScenario({
+export const recoverySellerSimpleCycleScenario = defineScenario({
   id: "RS-005-016",
   family: "RS-005",
   name: "the production RS runtime completes one simple BUY-to-SELL-to-next-BUY cycle",

@@ -1,6 +1,6 @@
 import { StrategyId } from "../../../../src/domain/strategies/strategy-ids.js"
 import { createRecoverySellerCycleState } from "../../../../src/domain/strategies/recovery-seller/cycle-state.js"
-import { defineRecoverySellerScenario } from "../registry/define-scenario.js"
+import { defineScenario } from "../../shared/define-scenario.js"
 
 const testFile = "apps/harvester/test/scenarios/recovery-seller/stop-admission.scenario.test.js"
 const testTitle = "RS-009-001: sticky STOP blocks BUY spending while preserving reconciliation and eligible first SELL"
@@ -95,7 +95,7 @@ function createOwnedUnknownBuyOrder() {
   }
 }
 
-export const recoverySellerStopAdmissionScenario = defineRecoverySellerScenario({
+export const recoverySellerStopAdmissionScenario = defineScenario({
   id: "RS-009-001",
   family: "RS-009",
   name: "sticky STOP blocks new BUY spending but preserves existing-order reconciliation and an eligible first SELL",

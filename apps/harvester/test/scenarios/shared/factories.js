@@ -1,7 +1,7 @@
-import { defineConservativeScenario } from "../conservative/registry/define-scenario.js"
+import { defineScenario } from "./define-scenario.js"
 
 export function createScenarioDefinition(definition = {}) {
-  return defineConservativeScenario({
+  return defineScenario({
     tags: [],
     preconditions: [],
     initialState: {},

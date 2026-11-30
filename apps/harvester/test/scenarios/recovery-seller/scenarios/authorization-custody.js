@@ -1,4 +1,4 @@
-import { defineRecoverySellerScenario } from "../registry/define-scenario.js"
+import { defineScenario } from "../../shared/define-scenario.js"
 
 const testFile = "apps/harvester/test/scenarios/recovery-seller/authorization-custody.scenario.test.js"
 const basisSource = "apps/harvester/src/domain/strategies/recovery-seller/legacy-position.js"
@@ -63,7 +63,7 @@ function makeCase({
     title,
   })
 
-  return defineRecoverySellerScenario({
+  return defineScenario({
     id,
     family: "RS-001",
     name,

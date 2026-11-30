@@ -56,7 +56,7 @@ The scenario architecture is strategy-neutral. Recovery Seller and Conservative 
 
 - The only shared definition factory is `defineScenario({...})`, located in `test/scenarios/shared/define-scenario.js`.
 - A scenario is a plain JavaScript object. Do not create a `Scenario` class, class hierarchy, constructor-based model, or strategy-specific factory such as `defineRecoverySellerScenario` or `defineConservativeScenario`.
-- The factory validates the common scenario envelope: a stable non-empty ID, a human-readable name/title, a valid declarative execution declaration, well-formed preconditions/input and expected/forbidden outcomes, and a valid executor identity. It returns a deeply immutable object and rejects malformed definitions with path-specific errors.
+- The factory validates the common declarative envelope: a stable non-empty ID, a human-readable name/title, a priority when present, an initial-state object, an ordered non-empty event/step sequence, an expected-outcome object, and an array of negative assertions/invariants. It rejects functions and non-plain runtime objects and returns a deeply immutable plain object. An executable definition must additionally declare a non-empty `execution.executorId`; a non-executable or provisional definition may omit it, but must never be advertised as executable.
 - The factory must not know strategy business rules, strategy-specific identifier catalogues, financial semantics, or production execution logic.
 - A strategy-specific validator may validate additional fields and cross-references (for example, Recovery Seller rule/transition IDs or Conservative requirement IDs). It must call/consume the common contract and must not reimplement common validation.
 - Never store executable functions, mutable objects, closures, or runtime state in the definition. The definition identifies an executor by a stable string ID.
@@ -65,7 +65,7 @@ The scenario architecture is strategy-neutral. Recovery Seller and Conservative 
 
 Every runner resolves and invokes an executor through one shared contract. The contract defines the executor ID, immutable scenario definition, validated input, run identity, isolated execution context, cancellation signal, and structured result/error shape. Executors are separate modules colocated with the owning scenario. They call production domain/application functions; only external boundaries may be replaced with deterministic run-local simulation.
 
-Executor registration maps stable executor IDs to executor functions. It is not a scenario catalogue: it must not duplicate scenario IDs, metadata, input schemas, expected values, readiness, or coverage. Missing and ambiguous executor IDs fail closed.
+Executor registration maps stable executor IDs to executor functions. A definition may omit its executor ID only while it is explicitly non-executable/provisional; executable definitions must declare and resolve one. It is not a scenario catalogue: it must not duplicate scenario IDs, metadata, input schemas, expected values, readiness, or coverage. Missing and ambiguous executor IDs fail closed.
 
 ### Discovery and runner behavior
 

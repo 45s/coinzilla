@@ -1,9 +1,9 @@
-import { defineRecoverySellerScenario } from "../registry/define-scenario.js"
+import { defineScenario } from "../../shared/define-scenario.js"
 
 const testFile = "apps/harvester/src/use-cases/conservative-trading-engine.multi-market.test.js"
 const testTitle = "RS-008-018-A: RS-owned quote reservation blocks CG BUY across markets"
 
-export const recoverySellerSharedQuoteReservationScenario = defineRecoverySellerScenario({
+export const recoverySellerSharedQuoteReservationScenario = defineScenario({
   id: "RS-008-018",
   family: "RS-008",
   name: "an RS-owned BUY commitment reduces shared account quote available to CG on another market",
