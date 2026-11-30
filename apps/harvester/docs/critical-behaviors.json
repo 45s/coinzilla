@@ -1694,7 +1694,10 @@
         "src/bootstrap/shutdown/create-strategy-shutdown-coordinator.js",
         "src/infrastructure/process/create-harvester-process-identity.js",
         "src/use-cases/create-conservative-shutdown-safety.js",
-        "src/bootstrap/providers/start-provider-accounts.js"
+        "src/bootstrap/providers/start-provider-accounts.js",
+        "src/bootstrap/shutdown/create-shutdown-phase-runner.js",
+        "src/bootstrap/shutdown/shutdown-phase-errors.js",
+        "src/bootstrap/shutdown/shutdown-diagnostics.js"
       ],
       "tests": [
         {
@@ -1856,6 +1859,46 @@
           "path": "src/bootstrap/shutdown/create-shutdown-handler.test.js",
           "name": "retains shared services when four-market shutdown proof is blocked",
           "kind": "integration"
+        },
+        {
+          "path": "src/bootstrap/shutdown/create-shutdown-phase-runner.test.js",
+          "name": "records correlated start and completion for a shutdown phase",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/shutdown/create-shutdown-phase-runner.test.js",
+          "name": "records the failure reason and preserves the original shutdown phase error",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/shutdown-phase-errors.test.js",
+          "name": "describes a timed-out phase with stable code and safe scalar context",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/shutdown-phase-errors.test.js",
+          "name": "describes an overlapping phase attempt as still pending",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/shutdown-diagnostics.test.js",
+          "name": "summarizes unresolved orders using safe canonical identity and quantity fields",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/shutdown/shutdown-diagnostics.test.js",
+          "name": "summarizes nested shutdown errors with stable codes and bounded message depth",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/start-harvester.test.js",
+          "name": "proves shutdown safety independently for every enabled market in the composed runtime",
+          "kind": "integration"
+        },
+        {
+          "path": "src/bootstrap/start-harvester.test.js",
+          "name": "fails closed and durably records blocked CLOSING open orders when account-wide reconciliation fails",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
@@ -3167,6 +3210,60 @@
       "latestObserved": {
         "lines": 96.84,
         "branches": 92.73,
+        "functions": 100
+      }
+    },
+    {
+      "path": "src/bootstrap/shutdown/create-shutdown-phase-runner.js",
+      "baseline": {
+        "lines": 98.53,
+        "branches": 91.76,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 90,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 98.53,
+        "branches": 91.76,
+        "functions": 100
+      }
+    },
+    {
+      "path": "src/bootstrap/shutdown/shutdown-diagnostics.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 76,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 75,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 100,
+        "branches": 76,
+        "functions": 100
+      }
+    },
+    {
+      "path": "src/bootstrap/shutdown/shutdown-phase-errors.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 100,
+        "branches": 100,
         "functions": 100
       }
     }
