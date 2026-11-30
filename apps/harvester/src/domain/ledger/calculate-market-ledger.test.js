@@ -1,0 +1,177 @@
+import assert from "node:assert/strict"
+import { describe, it } from "node:test"
+import { Asset, Commission, Fill, Market, Money, Quantity } from "@coinzilla/entities"
+import { divideDecimal, DECIMAL_ROUNDING_MODES } from "@coinzilla/utils"
+import { calculateMarketLedger } from "./calculate-market-ledger.js"
+
+const baseAsset = new Asset({ id: "asset:DOGE", code: "DOGE" })
+const quoteAsset = new Asset({ id: "asset:USDT", code: "USDT" })
+const market = new Market({
+  venue: "binance",
+  symbol: "DOGEUSDT",
+  baseAsset,
+  quoteAsset,
+})
+
+function makeFill({
+  tradeId,
+  side = "BUY",
+  quantity,
+  quoteQuantity,
+  commissions = [],
+} = {}) {
+  return new Fill({
+    tradeId,
+    brokerOrderId: `order-${tradeId}`,
+    providerInstanceId: "binance-primary",
+    providerType: "binance",
+    accountId: "account-testnet",
+    market,
+    side,
+    price: new Money({
+      amount: divideDecimal({
+        left: quoteQuantity,
+        right: quantity,
+        scale: 8,
+        rounding: DECIMAL_ROUNDING_MODES.HALF_UP,
+      }),
+      asset: quoteAsset,
+    }),
+    quantity: new Quantity({ amount: quantity, asset: baseAsset }),
+    quoteQuantity: new Money({ amount: quoteQuantity, asset: quoteAsset }),
+    executedAt: Number(tradeId.replace("trade-", "")),
+    commissions,
+    commissionStatus: "COMPLETE",
+  })
+}
+
+function makeCommission({ amount, asset }) {
+  return new Commission({
+    amount: new Money({ amount, asset }),
+  })
+}
+
+describe("calculateMarketLedger", () => {
+  it("calculates weighted-average cost, realized profit and remaining inventory across multiple buys and a partial sell", () => {
+    const summary = calculateMarketLedger({
+      market,
+      fills: [
+        makeFill({ tradeId: "trade-1", quantity: "10", quoteQuantity: "100" }),
+        makeFill({ tradeId: "trade-2", quantity: "10", quoteQuantity: "200" }),
+        makeFill({ tradeId: "trade-3", side: "SELL", quantity: "5", quoteQuantity: "100" }),
+      ],
+    })
+
+    assert.deepEqual(summary, {
+      marketId: market.id,
+      totalBoughtQuantity: "20",
+      totalBoughtValue: "300",
+      averageBuyPrice: "15",
+      totalSoldQuantity: "5",
+      totalSoldValue: "100",
+      averageSellPrice: "20",
+      realizedProfitLoss: "25",
+      remainingQuantity: "15",
+      remainingCostBasis: "225",
+      averageEntryPrice: "15",
+      hasActivePosition: true,
+    }, "Weighted-average accounting must allocate 75 quote cost to the five-unit SELL and retain 225 quote cost for fifteen units.")
+  })
+
+  it("includes base and quote commissions in inventory and realized profit calculations without floating-point arithmetic", () => {
+    const summary = calculateMarketLedger({
+      market,
+      fills: [
+        makeFill({
+          tradeId: "trade-1",
+          quantity: "10",
+          quoteQuantity: "100",
+          commissions: [
+            makeCommission({ amount: "1", asset: baseAsset }),
+            makeCommission({ amount: "1", asset: quoteAsset }),
+          ],
+        }),
+        makeFill({
+          tradeId: "trade-2",
+          side: "SELL",
+          quantity: "4",
+          quoteQuantity: "60",
+          commissions: [
+            makeCommission({ amount: "1", asset: baseAsset }),
+            makeCommission({ amount: "2", asset: quoteAsset }),
+          ],
+        }),
+      ],
+    })
+
+    const allocatedCost = divideDecimal({
+      left: "101",
+      right: "9",
+      scale: 36,
+      rounding: DECIMAL_ROUNDING_MODES.HALF_UP,
+    })
+    const expectedRemainingCost = divideDecimal({
+      left: "404",
+      right: "9",
+      scale: 36,
+      rounding: DECIMAL_ROUNDING_MODES.HALF_UP,
+    })
+    assert.equal(summary.totalBoughtQuantity, "10", "Gross BUY execution quantity must remain visible in the history totals.")
+    assert.equal(summary.totalBoughtValue, "100", "BUY execution value must preserve the broker-reported gross quote quantity.")
+    assert.equal(summary.remainingQuantity, "4", "BUY base fees and SELL base fees must both change held inventory.")
+    assert.equal(summary.remainingCostBasis, expectedRemainingCost, "Remaining cost basis must use exact weighted-average allocation.")
+    assert.equal(summary.realizedProfitLoss, `58-${allocatedCost}`, "Realized P/L must include quote fees and the cost of all base units debited by the SELL.")
+  })
+
+  it("keeps a fully closed market in history but marks it as having no active position", () => {
+    const summary = calculateMarketLedger({
+      market,
+      fills: [
+        makeFill({ tradeId: "trade-1", quantity: "2", quoteQuantity: "20" }),
+        makeFill({ tradeId: "trade-2", side: "SELL", quantity: "2", quoteQuantity: "24" }),
+      ],
+    })
+
+    assert.equal(summary.remainingQuantity, "0", "A fully closed market must have zero remaining inventory.")
+    assert.equal(summary.remainingCostBasis, "0", "A fully closed market must release its complete cost basis.")
+    assert.equal(summary.realizedProfitLoss, "4", "A fully closed market must retain realized profit in its historical summary.")
+    assert.equal(summary.hasActivePosition, false, "A fully closed market must not appear in active positions.")
+  })
+
+  it("rejects a SELL that exceeds known inventory instead of creating a negative position", () => {
+    assert.throws(
+      () => calculateMarketLedger({
+        market,
+        fills: [
+          makeFill({ tradeId: "trade-1", quantity: "2", quoteQuantity: "20" }),
+          makeFill({ tradeId: "trade-2", side: "SELL", quantity: "3", quoteQuantity: "36" }),
+        ],
+      }),
+      /exceeds remaining inventory/,
+      "A market ledger must fail closed when confirmed SELL executions exceed the available inventory in its execution history.",
+    )
+  })
+
+  it("rejects unknown commission status rather than treating unavailable fees as zero", () => {
+    const fill = new Fill({
+      tradeId: "trade-1",
+      brokerOrderId: "order-1",
+      providerInstanceId: "binance-primary",
+      providerType: "binance",
+      accountId: "account-testnet",
+      market,
+      side: "BUY",
+      price: new Money({ amount: "10", asset: quoteAsset }),
+      quantity: new Quantity({ amount: "1", asset: baseAsset }),
+      quoteQuantity: new Money({ amount: "10", asset: quoteAsset }),
+      executedAt: 1,
+      commissionStatus: "UNKNOWN",
+    })
+
+    assert.throws(
+      () => calculateMarketLedger({ market, fills: [fill] }),
+      /complete commission data/,
+      "Unavailable commission data must make accounting unavailable, not silently produce a zero-fee result.",
+    )
+  })
+})
