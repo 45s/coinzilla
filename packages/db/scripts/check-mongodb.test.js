@@ -1,0 +1,58 @@
+import assert from "node:assert/strict"
+import test from "node:test"
+
+import { runCrudChecks } from "./check-mongodb.js"
+
+test("MongoDB diagnostic exercises every CRUD method and reports missing records", async () => {
+  const calls = []
+  const output = []
+  const errors = []
+  const record = { id: "probe-1", status: "created" }
+  const updatedRecord = { id: "probe-1", status: "updated" }
+  let readCount = 0
+
+  const database = {
+    async create(input) {
+      calls.push(["create", input])
+      return record
+    },
+    async readOne(input) {
+      calls.push(["readOne", input])
+      readCount += 1
+      return readCount === 1 ? record : null
+    },
+    async readMany(input) {
+      calls.push(["readMany", input])
+      return [updatedRecord]
+    },
+    async update(input) {
+      calls.push(["update", input])
+      return calls.filter(([operation]) => operation === "update").length === 1
+        ? updatedRecord
+        : null
+    },
+    async delete(input) {
+      calls.push(["delete", input])
+      return true
+    },
+  }
+
+  await runCrudChecks({
+    database,
+    collection: "db_health_checks",
+    write: (message) => output.push(message),
+    writeError: (message) => errors.push(message),
+    createId: () => "probe-1",
+  })
+
+  assert.deepEqual(
+    calls.map(([operation]) => operation),
+    ["create", "readOne", "update", "readMany", "delete", "readOne", "readOne", "update"],
+    "the diagnostic must exercise create, read, update, list, delete, post-delete read, missing read and missing update in order",
+  )
+  assert.ok(output.some((line) => line.includes("create") && line.includes("OK")), "successful create must be logged")
+  assert.ok(output.some((line) => line.includes("readMany") && line.includes("1")), "list results must be logged")
+  assert.ok(output.some((line) => line.includes("delete") && line.includes("OK")), "successful delete must be logged")
+  assert.ok(errors.some((line) => line.includes("readOne") && line.includes("not found")), "missing read must be logged as an expected error")
+  assert.ok(errors.some((line) => line.includes("update") && line.includes("not found")), "missing update must be logged as an expected error")
+})
