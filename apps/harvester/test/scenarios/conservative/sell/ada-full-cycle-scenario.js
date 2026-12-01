@@ -33,6 +33,10 @@ import { recordSafetyBlockerRaised, recordStrategyMarketControl } from "../../..
 import { recordProcessStarted } from "../../../../src/use-cases/record-process-started.js"
 import { recordConfigurationBaseline } from "../../../../src/use-cases/record-configuration-baseline.js"
 import { projectHarvesterOperationalState } from "../../../../src/infrastructure/operational-state/project-harvester.js"
+import { createFileOperationalStateStore } from "../../../../src/infrastructure/operational-state/create-file-operational-state-store.js"
+import { mkdtemp, rm } from "node:fs/promises"
+import os from "node:os"
+import path from "node:path"
 import {
   canonicalStringifyOperationalStateValue,
   digestOperationalStateRecord,
@@ -134,105 +138,31 @@ const QUIET_LOGGER = Object.freeze({
   error: () => undefined,
 })
 
-function createOperationalStateRecord({ fact, records, runtimeSessionId, now }) {
-  const previousRecord = records.at(-1)
-  const body = {
-    formatVersion: 1,
-    schemaVersion: 1,
-    sequence: String(records.length),
-    factId: fact.factId,
-    factType: fact.factType,
-    runtimeSessionId,
-    recordedAt: normalizeOperationalStateRecordedAt(now()),
-    previousDigest: previousRecord?.digest ?? null,
-    data: fact.data,
+async function createDurableRunStore() {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "dsr-ada-full-cycle-"))
+  const store = createFileOperationalStateStore({
+    directory,
+    runtimeSessionId: "dsr-ada-full-cycle-session",
+    now: () => new Date(NOW),
+  })
+  const initialized = await store.initialize()
+  if (initialized?.ok !== true || initialized.data?.durable !== true) {
+    await rm(directory, { recursive: true, force: true })
+    throw initialized?.errors?.[0] ?? new Error("Production Operational State Store initialization failed")
   }
   return {
-    ...body,
-    digest: digestOperationalStateRecord(body),
+    ...store,
+    directory,
+    cleanup: () => rm(directory, { recursive: true, force: true }),
   }
 }
 
-function createMemoryLedgerAppend({ records, factIds, runtimeSessionId, now }) {
-  return async (fact) => {
-    const existing = factIds.get(fact.factId)
-    if (existing) {
-      const sameData = canonicalStringifyOperationalStateValue(existing.data) ===
-        canonicalStringifyOperationalStateValue(fact.data)
-      if (existing.factType !== fact.factType || !sameData) {
-        return {
-          ok: false,
-          errors: [new Error("Scenario ledger rejected a conflicting duplicate fact ID")],
-        }
-      }
-      return {
-        ok: true,
-        data: {
-          durable: true,
-          duplicate: true,
-          record: existing,
-        },
-      }
-    }
-    const record = createOperationalStateRecord({
-      fact,
-      records,
-      runtimeSessionId,
-      now,
-    })
-    records.push(record)
-    factIds.set(record.factId, record)
-    return {
-      ok: true,
-      data: {
-        durable: true,
-        duplicate: false,
-        record,
-      },
-    }
+async function readOperationalStateRecords({ store }) {
+  const result = await store.readAll()
+  if (result?.ok !== true || result.data?.durableWriteSupported !== true) {
+    throw result?.errors?.[0] ?? new Error("Production Operational State Store read failed")
   }
-}
-
-async function createDurableRunStore() {
-  const runtimeSessionId = "dsr-ada-full-cycle-session"
-  const records = []
-  const factIds = new Map()
-  let clock = 0
-  const append = createMemoryLedgerAppend({
-    records,
-    factIds,
-    runtimeSessionId,
-    now: () => new Date(NOW + clock++),
-  })
-  const store = {
-    runtimeSessionId,
-    records,
-    append,
-    readAll: async () => ({
-      ok: true,
-      data: {
-        records: [...records],
-        durableWriteSupported: true,
-      },
-    }),
-    verify: async () => ({
-      ok: true,
-      data: {
-        valid: true,
-        durableWriteSupported: true,
-        recordCount: records.length,
-      },
-    }),
-  }
-  const genesis = await append({
-    factId: "durable-facts:genesis",
-    factType: "LEDGER_INITIALIZED",
-    data: { schemaVersion: 1 },
-  })
-  if (genesis?.ok !== true || genesis.data?.durable !== true) {
-    throw genesis?.errors?.[0] ?? new Error("Scenario operational-state genesis was not durable")
-  }
-  return store
+  return result.data.records
 }
 
 function createEventPublisher() {
@@ -610,14 +540,15 @@ function createBuyAdmissionDiagnostic({ runtime, buyEvaluation }) {
   })
 }
 
-function appendBuyFillTrace({ runtime, trace, buyFill }) {
+async function appendBuyFillTrace({ runtime, trace, buyFill }) {
+  const records = await readOperationalStateRecords({ store: runtime.store })
   trace.push(createTraceStep({
     id: "ada-buy-ingested",
     source: "createUserDataEventHandler.processOrderUpdate",
     label: "Production user-data event workflow reconciled and accounted the BUY fill",
     outputs: {
       fillId: buyFill.id,
-      fillFactCount: runtime.store.records.filter((record) =>
+      fillFactCount: records.filter((record) =>
         record.factType === "EXECUTION_FILL_APPLIED").length,
       positionQuantity: runtime.workflow.getPortfolio().getPosition({
         marketId: MARKET.id,
@@ -669,7 +600,7 @@ async function executeBuyStage({
     commissionAmount: buyBaseCommission,
     executedAt: NOW + 1,
   })
-  appendBuyFillTrace({
+  await appendBuyFillTrace({
     runtime,
     trace,
     buyFill,
@@ -733,13 +664,14 @@ async function ingestRecoverySellFill({
     commissionAmount: sellQuoteCommission,
     executedAt: NOW + 2,
   })
+  const records = await readOperationalStateRecords({ store: runtime.store })
   trace.push(createTraceStep({
     id: "ada-recovery-sell-ingested",
     source: "createUserDataEventHandler.processOrderUpdate",
     label: "Production terminal SELL reconciliation, accounting, completion gate, and durable completion recorder ran",
     outputs: {
       fillId: sellFill.id,
-      completionFactCount: runtime.store.records.filter((record) =>
+      completionFactCount: records.filter((record) =>
         record.factType === "RECOVERY_CYCLE_COMPLETED").length,
       activeOrders: runtime.engine.getActiveOrders().length,
       activePositionQuantity: runtime.workflow.getPortfolio().getPosition({
@@ -914,11 +846,9 @@ function createScenarioProfitAssertions({ actual, expected, buyFill, sellFill, c
   ]
 }
 
-function createScenarioActual({ runtime, store, projectedCycles, independentNetProfit }) {
-  const completionFacts = store.records.filter((record) =>
-    record.factType === "RECOVERY_CYCLE_COMPLETED")
-  const fillFacts = store.records.filter((record) =>
-    record.factType === "EXECUTION_FILL_APPLIED")
+function createScenarioActual({ runtime, records, projectedCycles, independentNetProfit }) {
+  const completionFacts = records.filter((record) => record.factType === "RECOVERY_CYCLE_COMPLETED")
+  const fillFacts = records.filter((record) => record.factType === "EXECUTION_FILL_APPLIED")
   const position = runtime.workflow.getPortfolio().getPosition({
     marketId: MARKET.id,
     strategyId: StrategyId.COIN_GRABBER,
@@ -975,28 +905,26 @@ function createScenarioPayload({ runId, scenarioId, actual, expected, assertions
   })
 }
 
-function calculateCompletionProjection({ store, buyFill, sellFill }) {
-  const sellQuoteCommission = multiplyDecimal({
-    left: sellFill.quoteQuantity.amount,
-    right: "0.001",
+async function calculateCompletionProjection({ store, buyFill, sellFill }) {
+  const sellQuoteCommission = multiplyDecimal({ left: sellFill.quoteQuantity.amount, right: "0.001" })
+  const netSellProceeds = subtractDecimal({ left: sellFill.quoteQuantity.amount, right: sellQuoteCommission })
+  const independentNetProfit = subtractDecimal({ left: netSellProceeds, right: buyFill.quoteQuantity.amount })
+  const records = await readOperationalStateRecords({ store })
+  const verified = await store.verify()
+  if (verified?.ok !== true || verified.data?.valid !== true) {
+    throw verified?.errors?.[0] ?? new Error("Production Operational State Store verification failed")
+  }
+  const restartedStore = createFileOperationalStateStore({
+    directory: store.directory,
+    runtimeSessionId: "dsr-ada-full-cycle-restart",
+    now: () => new Date(NOW + 1),
   })
-  const netSellProceeds = subtractDecimal({
-    left: sellFill.quoteQuantity.amount,
-    right: sellQuoteCommission,
-  })
-  const independentNetProfit = subtractDecimal({
-    left: netSellProceeds,
-    right: buyFill.quoteQuantity.amount,
-  })
-  const projected = projectHarvesterOperationalState({ records: store.records })
+  const restartedRecords = await readOperationalStateRecords({ store: restartedStore })
+  const projected = projectHarvesterOperationalState({ records: restartedRecords })
   if (projected?.ok !== true) {
-    throw projected?.errors?.[0] ?? new Error("Fresh projection rejected the durable ADA recovery facts")
+    throw projected?.errors?.[0] ?? new Error("Fresh production projection rejected the ADA recovery facts")
   }
-  return {
-    projected,
-    projectedCycles: projected.data.recoveryCycles,
-    independentNetProfit,
-  }
+  return { projected, projectedCycles: projected.data.recoveryCycles, independentNetProfit, records, restartedRecords }
 }
 
 function appendDurableFactTrace({ trace, actual, buyFill, sellFill, completionFact }) {
@@ -1050,15 +978,15 @@ function createScenarioAssertions({ actual, expected, buyFill, sellFill, complet
   ]
 }
 
-function createScenarioResult({ runId, scenarioId, runtime, store, trace, buyFill, sellFill }) {
-  const projection = calculateCompletionProjection({
+async function createScenarioResult({ runId, scenarioId, runtime, store, trace, buyFill, sellFill }) {
+  const projection = await calculateCompletionProjection({
     store,
     buyFill,
     sellFill,
   })
   const actual = createScenarioActual({
     runtime,
-    store,
+    records: projection.restartedRecords,
     projectedCycles: projection.projectedCycles,
     independentNetProfit: projection.independentNetProfit,
   })
@@ -1111,7 +1039,8 @@ export async function executeAdaFullRecoveryCycleScenario({ runId, scenarioId, s
     trace,
     signal,
   })
-  return createScenarioResult({
+  try {
+    return await createScenarioResult({
     runId,
     scenarioId,
     runtime,
@@ -1119,5 +1048,8 @@ export async function executeAdaFullRecoveryCycleScenario({ runId, scenarioId, s
     trace,
     buyFill,
     sellFill,
-  })
+    })
+  } finally {
+    await store.cleanup()
+  }
 }
