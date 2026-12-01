@@ -33,8 +33,8 @@ import { recordSafetyBlockerRaised, recordStrategyMarketControl } from "../../..
 import { recordProcessStarted } from "../../../../src/use-cases/record-process-started.js"
 import { projectHarvesterOperationalState } from "../../../../src/infrastructure/operational-state/project-harvester.js"
 
-const BASE_ASSET = new Asset({ id: "scenario:ADA", code: "ADA" })
-const QUOTE_ASSET = new Asset({ id: "scenario:USDT", code: "USDT" })
+const BASE_ASSET = new Asset({\n  id: "scenario:ADA",\n  code: "ADA",\n})
+const QUOTE_ASSET = new Asset({\n  id: "scenario:USDT",\n  code: "USDT",\n})
 const MARKET = new Market({
   venue: "binance",
   symbol: "ADAUSDT",
@@ -69,12 +69,12 @@ const MARKET_METADATA = Object.freeze({
       {
         type: "PRICE_INCREMENT",
         status: "SUPPORTED",
-        value: new Money({ amount: "0.0001", asset: QUOTE_ASSET }),
+        value: new Money({\n          amount: "0.0001",\n          asset: QUOTE_ASSET,\n        }),
       },
       {
         type: "QUANTITY_INCREMENT",
         status: "SUPPORTED",
-        value: new Quantity({ amount: "0.1", asset: BASE_ASSET }),
+        value: new Quantity({\n          amount: "0.1",\n          asset: BASE_ASSET,\n        }),
       },
       {
         type: "MIN_QUANTITY",
@@ -84,7 +84,7 @@ const MARKET_METADATA = Object.freeze({
       {
         type: "MIN_NOTIONAL",
         status: "SUPPORTED",
-        value: new Money({ amount: "5", asset: QUOTE_ASSET }),
+        value: new Money({\n          amount: "5",\n          asset: QUOTE_ASSET,\n        }),
       },
     ],
   }),
@@ -127,7 +127,7 @@ function createDurableRunStore() {
             errors: [new Error("Scenario store rejected a conflicting duplicate fact ID")],
           }
         }
-        return { ok: true, data: { durable: true, record: previous } }
+        return {\n          ok: true,\n          data: { durable: true, record: previous },\n        }
       }
       const record = Object.freeze({
         ...fact,
@@ -136,10 +136,10 @@ function createDurableRunStore() {
       })
       records.push(record)
       factIds.set(fact.factId, record)
-      return { ok: true, data: { durable: true, record } }
+      return {\n        ok: true,\n        data: { durable: true, record },\n      }
     },
-    readAll: async () => ({ ok: true, data: { durableWriteSupported: true, records: [...records] } }),
-    verify: async () => ({ ok: true, data: { valid: true, durableWriteSupported: true } }),
+    readAll: async () => ({\n      ok: true,\n      data: { durableWriteSupported: true, records: [...records] },\n    }),
+    verify: async () => ({\n      ok: true,\n      data: { valid: true, durableWriteSupported: true },\n    }),
   }
 }
 
@@ -151,22 +151,13 @@ function createEventPublisher() {
       events.push(event)
       return { ok: true }
     },
-    flush: async () => ({ ok: true, durable: true }),
-    flushWrites: async () => ({ ok: true, durable: true }),
+    flush: async () => ({\n      ok: true,\n      durable: true,\n    }),
+    flushWrites: async () => ({\n      ok: true,\n      durable: true,\n    }),
   }
 }
 
-function createAppRuntime({ store }) {
-  const providerIdentity = resolveBinanceProviderIdentity({
-    tradingMode: "testnet",
-    providerInstanceId: "dsr-ada-provider",
-    accountId: "dsr-ada-account",
-  })
-  const accountRuntimeRegistry = createAccountRuntimeRegistry({
-    providers: [{ ...providerIdentity, environment: "testnet" }],
-  })
-  const accountRuntime = accountRuntimeRegistry.get(providerIdentity.providerInstanceId)
-  const callbacks = createOperationalStateCallbacks({
+function createRuntimeCallbacks({ store }) {
+  return createOperationalStateCallbacks({
     operationalStateStore: store,
     recordExecutionFill,
     recordRecoveryCycleCompleted,
@@ -178,7 +169,10 @@ function createAppRuntime({ store }) {
     recordSafetyBlockerRaised,
     recordStrategyMarketControl,
   })
-  const workflow = createPortfolioWorkflow({
+}
+
+function createPortfolioWorkflowForRuntime({ accountRuntime, callbacks }) {
+  return createPortfolioWorkflow({
     sharedState: accountRuntime.state,
     evaluateStrategy: evaluateConservativeStrategy,
     logger: QUIET_LOGGER,
@@ -186,7 +180,10 @@ function createAppRuntime({ store }) {
     onOperationalStateRecoveryCycleCompleted: callbacks.onOperationalStateRecoveryCycleCompleted,
     onOperationalStateRecoveryCycleNotCompleted: callbacks.onOperationalStateRecoveryCycleNotCompleted,
   })
-  const brokerState = createHarnessBroker({
+}
+
+function createBrokerState({ providerIdentity }) {
+  return createHarnessBroker({
     market: MARKET,
     baseAsset: BASE_ASSET,
     quoteAsset: QUOTE_ASSET,
@@ -198,23 +195,10 @@ function createAppRuntime({ store }) {
     deferOrderSide: null,
     now: () => NOW,
   })
-  const eventPublisher = createEventPublisher()
-  const userDataState = {
-    ready: true,
-    stopped: false,
-    shutdownRequested: false,
-    streamUnsafe: false,
-    accountingFailed: false,
-    requiresReconciliation: false,
-    safetyHaltRequired: false,
-  }
-  const accountSnapshotManagerRef = {
-    current: {
-      hasUnownedOpenOrdersForSymbol: () => false,
-      observeExternalOrder: async () => ({ ok: true, data: { observed: true } }),
-    },
-  }
-  const engine = createHarvesterTradingEngine({
+}
+
+function createEngine({ accountRuntime, workflow, brokerState, eventPublisher, callbacks, userDataState, accountSnapshotManagerRef }) {
+  return createHarvesterTradingEngine({
     makeConservativeTradingEngine,
     broker: brokerState.broker,
     conservativeStrategyPolicy,
@@ -240,7 +224,59 @@ function createAppRuntime({ store }) {
     requireOperationalStateSubmissionDurability: true,
     ...callbacks,
   })
-  return { engine, workflow, brokerState, store, eventPublisher, providerIdentity }
+}
+
+function createAppRuntime({ store }) {
+  const providerIdentity = resolveBinanceProviderIdentity({
+    tradingMode: "testnet",
+    providerInstanceId: "dsr-ada-provider",
+    accountId: "dsr-ada-account",
+  })
+  const accountRuntimeRegistry = createAccountRuntimeRegistry({
+    providers: [
+      { ...providerIdentity, environment: "testnet" },
+    ],
+  })
+  const accountRuntime = accountRuntimeRegistry.get(providerIdentity.providerInstanceId)
+  const callbacks = createRuntimeCallbacks({ store })
+  const workflow = createPortfolioWorkflowForRuntime({ accountRuntime, callbacks })
+  const brokerState = createBrokerState({ providerIdentity })
+  const eventPublisher = createEventPublisher()
+  const userDataState = {
+    ready: true,
+    stopped: false,
+    shutdownRequested: false,
+    streamUnsafe: false,
+    accountingFailed: false,
+    requiresReconciliation: false,
+    safetyHaltRequired: false,
+  }
+  const accountSnapshotManagerRef = {
+    current: {
+      hasUnownedOpenOrdersForSymbol: () => false,
+      observeExternalOrder: async () => ({
+        ok: true,
+        data: { observed: true },
+      }),
+    },
+  }
+  const engine = createEngine({
+    accountRuntime,
+    workflow,
+    brokerState,
+    eventPublisher,
+    callbacks,
+    userDataState,
+    accountSnapshotManagerRef,
+  })
+  return {
+    engine,
+    workflow,
+    brokerState,
+    store,
+    eventPublisher,
+    providerIdentity,
+  }
 }
 
 function createBook({ bid, ask }) {
@@ -257,7 +293,7 @@ function createBook({ bid, ask }) {
 async function publishMarket({ engine, price, bid, ask }) {
   await engine.processBookTicker({
     symbol: MARKET.symbol,
-    bookTicker: createBook({ bid, ask }),
+    bookTicker: createBook({\n      bid,\n      ask,\n    }),
   })
   const result = await engine.processMarketPrice({
     symbol: MARKET.symbol,
@@ -299,7 +335,7 @@ function createTerminalOrder({ order, executedAt }) {
 function createFill({ order, tradeId, commissionAsset, commissionAmount, executedAt }) {
   const price = order.limitPrice.amount
   const quantity = order.originalQuantity.amount
-  const quoteQuantity = multiplyDecimal({ left: price, right: quantity })
+  const quoteQuantity = multiplyDecimal({\n    left: price,\n    right: quantity,\n  })
   return new Fill({
     tradeId,
     brokerOrderId: order.brokerOrderId,
@@ -309,9 +345,9 @@ function createFill({ order, tradeId, commissionAsset, commissionAmount, execute
     accountId: order.accountId,
     market: MARKET,
     side: order.side,
-    price: new Money({ amount: price, asset: QUOTE_ASSET }),
-    quantity: new Quantity({ amount: quantity, asset: BASE_ASSET }),
-    quoteQuantity: new Money({ amount: quoteQuantity, asset: QUOTE_ASSET }),
+    price: new Money({\n      amount: price,\n      asset: QUOTE_ASSET,\n    }),
+    quantity: new Quantity({\n      amount: quantity,\n      asset: BASE_ASSET,\n    }),
+    quoteQuantity: new Money({\n      amount: quoteQuantity,\n      asset: QUOTE_ASSET,\n    }),
     commissions: commissionAmount === "0"
       ? []
       : [new Commission({
@@ -337,7 +373,7 @@ async function deliverTerminalFill({ engine, order, tradeId, commissionAsset, co
     event: {
       eventType: "executionReport",
       executionType: "TRADE",
-      executedOrder: createTerminalOrder({ order, executedAt }),
+      executedOrder: createTerminalOrder({\n        order,\n        executedAt,\n      }),
       fill,
     },
   })
@@ -367,23 +403,22 @@ function createTraceStep({ id, source, label, outputs }) {
   })
 }
 
-export async function executeAdaFullRecoveryCycleScenario({ runId, scenarioId, signal }) {
-  if (signal?.aborted) {
-    throw new Error("Scenario worker was cancelled")
-  }
-  const store = createDurableRunStore()
-  const startResult = await recordProcessStarted({
+async function persistProcessStart({ store }) {
+  const result = await recordProcessStarted({
     operationalStateStore: store,
-    configurationFingerprint: createHash("sha256").update("DSR ADA full recovery cycle").digest("hex"),
+    configurationFingerprint: createHash("sha256")
+      .update("DSR ADA full recovery cycle")
+      .digest("hex"),
     strategyName: "Conservative",
     markets: [MARKET.symbol],
     tradingEnabled: true,
   })
-  if (startResult?.ok !== true || startResult.data?.durable !== true) {
-    throw startResult?.errors?.[0] ?? new Error("Scenario process-start fact was not durable")
+  if (result?.ok !== true || result.data?.durable !== true) {
+    throw result?.errors?.[0] ?? new Error("Scenario process-start fact was not durable")
   }
-  const runtime = createAppRuntime({ store })
-  const trace = []
+}
+
+async function executeBuyStage({ runtime, trace, signal }) {
   await publishMarket({
     engine: runtime.engine,
     price: "0.1524",
@@ -406,8 +441,10 @@ export async function executeAdaFullRecoveryCycleScenario({ runId, scenarioId, s
       brokerSubmissionCount: runtime.brokerState.orders.filter((order) => order.side === "BUY").length,
     },
   }))
-  const buyQuantity = buyOrder.originalQuantity.amount
-  const buyBaseCommission = multiplyDecimal({ left: buyQuantity, right: "0.001" })
+  const buyBaseCommission = multiplyDecimal({
+    left: buyOrder.originalQuantity.amount,
+    right: "0.001",
+  })
   const buyFill = await deliverTerminalFill({
     engine: runtime.engine,
     order: buyOrder,
@@ -422,13 +459,21 @@ export async function executeAdaFullRecoveryCycleScenario({ runId, scenarioId, s
     label: "Production user-data event workflow reconciled and accounted the BUY fill",
     outputs: {
       fillId: buyFill.id,
-      fillFactCount: store.records.filter((record) => record.factType === "EXECUTION_FILL_APPLIED").length,
+      fillFactCount: runtime.store.records.filter((record) =>
+        record.factType === "EXECUTION_FILL_APPLIED").length,
       positionQuantity: runtime.workflow.getPortfolio().getPosition({
         marketId: MARKET.id,
         strategyId: StrategyId.COIN_GRABBER,
       }).baseQuantity.amount,
     },
   }))
+  if (signal?.aborted) {
+    throw new Error("Scenario worker was cancelled")
+  }
+  return { buyOrder, buyFill }
+}
+
+async function executeSellStage({ runtime, trace, signal }) {
   if (signal?.aborted) {
     throw new Error("Scenario worker was cancelled")
   }
@@ -458,7 +503,10 @@ export async function executeAdaFullRecoveryCycleScenario({ runId, scenarioId, s
     left: sellOrder.limitPrice.amount,
     right: sellOrder.originalQuantity.amount,
   })
-  const sellQuoteCommission = multiplyDecimal({ left: sellGross, right: "0.001" })
+  const sellQuoteCommission = multiplyDecimal({
+    left: sellGross,
+    right: "0.001",
+  })
   const sellFill = await deliverTerminalFill({
     engine: runtime.engine,
     order: sellOrder,
@@ -473,7 +521,8 @@ export async function executeAdaFullRecoveryCycleScenario({ runId, scenarioId, s
     label: "Production terminal SELL reconciliation, accounting, completion gate, and durable completion recorder ran",
     outputs: {
       fillId: sellFill.id,
-      completionFactCount: store.records.filter((record) => record.factType === "RECOVERY_CYCLE_COMPLETED").length,
+      completionFactCount: runtime.store.records.filter((record) =>
+        record.factType === "RECOVERY_CYCLE_COMPLETED").length,
       activeOrders: runtime.engine.getActiveOrders().length,
       activePositionQuantity: runtime.workflow.getPortfolio().getPosition({
         marketId: MARKET.id,
@@ -485,39 +534,11 @@ export async function executeAdaFullRecoveryCycleScenario({ runId, scenarioId, s
       }).freeBaseQuantity.amount,
     },
   }))
-  const buyQuoteCost = buyFill.quoteQuantity.amount
-  const netSellProceeds = subtractDecimal({
-    left: sellFill.quoteQuantity.amount,
-    right: sellQuoteCommission,
-  })
-  const independentNetProfit = subtractDecimal({
-    left: netSellProceeds,
-    right: buyQuoteCost,
-  })
-  const projected = projectHarvesterOperationalState({ records: store.records })
-  if (projected?.ok !== true) {
-    throw projected?.errors?.[0] ?? new Error("Restart projection rejected the durable ADA recovery facts")
-  }
-  const projectedCycles = projected.data.recoveryCycles
-  const completionFacts = store.records.filter((record) => record.factType === "RECOVERY_CYCLE_COMPLETED")
-  const fillFacts = store.records.filter((record) => record.factType === "EXECUTION_FILL_APPLIED")
-  const position = runtime.workflow.getPortfolio().getPosition({
-    marketId: MARKET.id,
-    strategyId: StrategyId.COIN_GRABBER,
-  })
-  const actual = {
-    buySubmissionCount: runtime.brokerState.orders.filter((order) => order.side === "BUY").length,
-    sellSubmissionCount: runtime.brokerState.orders.filter((order) => order.side === "SELL").length,
-    durableFillFactCount: fillFacts.length,
-    durableCompletionFactCount: completionFacts.length,
-    projectedCompletedCycleCountAfterRestart: projectedCycles.length,
-    independentlyCalculatedNetProfit: independentNetProfit,
-    activeQuantityAfterCompletion: position.baseQuantity.amount,
-    freeQuantityAfterCompletion: position.freeBaseQuantity.amount,
-    productionCompletionFactProfit: completionFacts[0]?.data.realizedNetProfit ?? null,
-    productionCompletionFactFillIds: completionFacts[0]?.data.appliedFillIds ?? [],
-  }
-  const expected = {
+  return { sellOrder, sellFill }
+}
+
+function createScenarioExpected() {
+  return {
     buySubmissionCount: 1,
     sellSubmissionCount: 1,
     durableFillFactCount: 2,
@@ -527,7 +548,10 @@ export async function executeAdaFullRecoveryCycleScenario({ runId, scenarioId, s
     independentProfitMeetsMinProfit: true,
     completionFactContainsBothFills: true,
   }
-  const assertions = [
+}
+
+function createScenarioCycleAssertions({ actual, expected }) {
+  return [
     createAssertion({
       name: "Production Harvester composition submits exactly one ADA BUY",
       actual: actual.buySubmissionCount,
@@ -538,6 +562,16 @@ export async function executeAdaFullRecoveryCycleScenario({ runId, scenarioId, s
       actual: actual.sellSubmissionCount,
       expected: expected.sellSubmissionCount,
     }),
+    createAssertion({
+      name: "Production Portfolio workflow resets active recovery quantity after completion",
+      actual: actual.activeQuantityAfterCompletion,
+      expected: expected.activeQuantityAfterCompletion,
+    }),
+  ]
+}
+
+function createScenarioDurabilityAssertions({ actual, expected }) {
+  return [
     createAssertion({
       name: "Both exchange fills are durably recorded through recordExecutionFill",
       actual: actual.durableFillFactCount,
@@ -553,30 +587,97 @@ export async function executeAdaFullRecoveryCycleScenario({ runId, scenarioId, s
       actual: actual.projectedCompletedCycleCountAfterRestart,
       expected: expected.projectedCompletedCycleCountAfterRestart,
     }),
-    createAssertion({
-      name: "Production Portfolio workflow resets active recovery quantity after completion",
-      actual: actual.activeQuantityAfterCompletion,
-      expected: expected.activeQuantityAfterCompletion,
-    }),
+  ]
+}
+
+function createScenarioProfitAssertions({ actual, expected, buyFill, sellFill, completionFact }) {
+  const independentProfit = actual.independentlyCalculatedNetProfit
+  const hasBothFillIds = completionFact?.data.appliedFillIds?.length === 2 &&
+    completionFact.data.appliedFillIds.includes(buyFill.id) &&
+    completionFact.data.appliedFillIds.includes(sellFill.id)
+  return [
     createAssertion({
       name: "Independent BUY/SELL fill oracle meets minProfit",
-      actual: compareDecimal({ left: independentNetProfit, right: MIN_PROFIT }) >= 0,
+      actual: compareDecimal({ left: independentProfit, right: MIN_PROFIT }) >= 0,
       expected: expected.independentProfitMeetsMinProfit,
     }),
     createAssertion({
       name: "Durable completion fact references both canonical execution fills",
-      actual: completionFacts[0]?.data.appliedFillIds?.length === 2 &&
-        completionFacts[0].data.appliedFillIds.includes(buyFill.id) &&
-        completionFacts[0].data.appliedFillIds.includes(sellFill.id),
+      actual: hasBothFillIds,
       expected: expected.completionFactContainsBothFills,
     }),
     createAssertion({
       name: "Durable completion profit matches the independent fill oracle",
       actual: compareDecimal({
-        left: completionFacts[0]?.data.realizedNetProfit ?? "0",
-        right: independentNetProfit,
+        left: completionFact?.data.realizedNetProfit ?? "0",
+        right: independentProfit,
       }) === 0,
       expected: true,
+    }),
+  ]
+}
+
+function createScenarioActual({ runtime, store, buyFill, sellFill, projectedCycles, independentNetProfit }) {
+  const completionFacts = store.records.filter((record) =>
+    record.factType === "RECOVERY_CYCLE_COMPLETED")
+  const fillFacts = store.records.filter((record) =>
+    record.factType === "EXECUTION_FILL_APPLIED")
+  const position = runtime.workflow.getPortfolio().getPosition({
+    marketId: MARKET.id,
+    strategyId: StrategyId.COIN_GRABBER,
+  })
+  return {
+    buySubmissionCount: runtime.brokerState.orders.filter((order) => order.side === "BUY").length,
+    sellSubmissionCount: runtime.brokerState.orders.filter((order) => order.side === "SELL").length,
+    durableFillFactCount: fillFacts.length,
+    durableCompletionFactCount: completionFacts.length,
+    projectedCompletedCycleCountAfterRestart: projectedCycles.length,
+    independentlyCalculatedNetProfit: independentNetProfit,
+    activeQuantityAfterCompletion: position.baseQuantity.amount,
+    freeQuantityAfterCompletion: position.freeBaseQuantity.amount,
+    productionCompletionFactProfit: completionFacts[0]?.data.realizedNetProfit ?? null,
+    productionCompletionFactFillIds: completionFacts[0]?.data.appliedFillIds ?? [],
+    completionFacts,
+  }
+}
+
+function createScenarioResult({ runId, scenarioId, runtime, store, trace, buyFill, sellFill }) {
+  const sellQuoteCommission = multiplyDecimal({
+    left: sellFill.quoteQuantity.amount,
+    right: "0.001",
+  })
+  const netSellProceeds = subtractDecimal({
+    left: sellFill.quoteQuantity.amount,
+    right: sellQuoteCommission,
+  })
+  const independentNetProfit = subtractDecimal({
+    left: netSellProceeds,
+    right: buyFill.quoteQuantity.amount,
+  })
+  const projected = projectHarvesterOperationalState({ records: store.records })
+  if (projected?.ok !== true) {
+    throw projected?.errors?.[0] ?? new Error("Restart projection rejected the durable ADA recovery facts")
+  }
+  const projectedCycles = projected.data.recoveryCycles
+  const actual = createScenarioActual({
+    runtime,
+    store,
+    buyFill,
+    sellFill,
+    projectedCycles,
+    independentNetProfit,
+  })
+  const expected = createScenarioExpected()
+  const completionFact = actual.completionFacts[0]
+  const assertions = [
+    ...createScenarioCycleAssertions({ actual, expected }),
+    ...createScenarioDurabilityAssertions({ actual, expected }),
+    ...createScenarioProfitAssertions({
+      actual,
+      expected,
+      buyFill,
+      sellFill,
+      completionFact,
     }),
   ]
   trace.push(createTraceStep({
@@ -589,18 +690,41 @@ export async function executeAdaFullRecoveryCycleScenario({ runId, scenarioId, s
       recoveryCycles: projectedCycles,
     },
   }))
+  const output = { ...actual }
+  delete output.completionFacts
   return Object.freeze({
     runId,
     strategyId: "CG-conservative",
     scenarioId,
     scenarioName: "ADA recovery BUY-to-SELL cycle completes through production Harvester orchestration and survives durable-state projection",
     input: Object.freeze({}),
-    output: Object.freeze(actual),
+    output: Object.freeze(output),
     expected: Object.freeze(expected),
     assertions: Object.freeze(assertions),
     passed: assertions.every((assertion) => assertion.passed),
     trace: Object.freeze(trace),
     diagnostics: Object.freeze([]),
     source: "production-harvester-composition-and-operational-state-projection",
+  })
+}
+
+export async function executeAdaFullRecoveryCycleScenario({ runId, scenarioId, signal }) {
+  if (signal?.aborted) {
+    throw new Error("Scenario worker was cancelled")
+  }
+  const store = createDurableRunStore()
+  await persistProcessStart({ store })
+  const runtime = createAppRuntime({ store })
+  const trace = []
+  const { buyFill } = await executeBuyStage({ runtime, trace, signal })
+  const { sellFill } = await executeSellStage({ runtime, trace, signal })
+  return createScenarioResult({
+    runId,
+    scenarioId,
+    runtime,
+    store,
+    trace,
+    buyFill,
+    sellFill,
   })
 }
