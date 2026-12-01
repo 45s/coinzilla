@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from "node:util"
 import {
   Asset,
+  CanonicalOrder,
   Commission,
   Fill,
   Market,
@@ -16,6 +17,8 @@ import { RecoveryLedger } from "../../../../src/domain/strategies/conservative/r
 import { createMarketPriceTransitionHandler } from "../../../../src/use-cases/create-market-price-transition-handler.js"
 import { classifySubmissionFailure } from "../../../../src/use-cases/submission-failure-handling.js"
 import { createHarvesterReadinessReport } from "../../../../src/application/operator/create-harvester-readiness-report.js"
+import { createSubmissionGate } from "../../../../src/use-cases/create-submission-gate.js"
+import { OrderRegistry } from "../../../../src/domain/orders/order-registry.js"
 
 const BASE = new Asset({ id: "scenario:BASE", code: "BASE" })
 const QUOTE = new Asset({ id: "scenario:QUOTE", code: "QUOTE" })
@@ -375,5 +378,233 @@ export async function executeConservativeRuntimeScenario({ runId, signal } = {})
     output: { readiness: actual },
     assertions: [assertion("runtime readiness remains blocked until authoritative user-data readiness exists", actual, expected)],
     trace: [{ source: "createHarvesterReadinessReport", status: report.status, runtimeBlockers: report.runtimeBlockers }],
+  })
+}
+
+function createAdmissionGate({ portfolio, ledger, accountBlocker = null, operatorPaused = false } = {}) {
+  const state = {
+    paused: new Set(),
+    durablePausedMarkets: new Set(),
+    operatorPausedMarkets: new Set(operatorPaused ? [MARKET.symbol] : []),
+    operatorAllBuysPaused: false,
+    operatorBuyPausedMarkets: new Set(),
+    shutdownBuyGate: false,
+    prices: new Map([[MARKET.symbol, { symbol: MARKET.symbol, price: "1", timestamp: 1_800_000_000_000 }]]),
+    volatilityProtection: new Map(),
+    books: new Map([[MARKET.symbol, {}]]),
+    registry: {
+      getActiveOrders: () => [],
+      getOwnership: () => undefined,
+    },
+  }
+  return createSubmissionGate({
+    state,
+    getAccountSafetyBlocker: () => accountBlocker,
+    isShutdownRecoverySubmissionAllowed: () => false,
+    isStopping: () => false,
+    hasBlockingOpenOrdersForSymbol: () => false,
+    canTrade: () => true,
+    isMarketPriceFresh: () => true,
+    getPortfolio: () => portfolio,
+    getRecoveryLedger: () => ledger,
+    isVolatilityProtectionEnabledForSymbol: () => false,
+    isMarketBookFresh: () => true,
+    isPostOnlyOrderCrossing: () => false,
+  })
+}
+
+export async function executeConservativeBuyScenario({ runId, signal } = {}) {
+  checkSignal(signal)
+  const fill = createFill({
+    tradeId: "buy-admission-fill",
+    side: "BUY",
+    quantity: "5",
+    price: "2",
+    quoteQuantity: "10",
+  })
+  const portfolioResult = new Portfolio().applyFill({ fill, strategyId: StrategyId.COIN_GRABBER })
+  const ledgerResult = RecoveryLedger.empty({ market: MARKET }).applyFill({ fill })
+  const gate = createAdmissionGate({
+    portfolio: portfolioResult.portfolio,
+    ledger: ledgerResult.ledger,
+  })
+  const decision = gate({
+    order: { market: MARKET, side: "BUY", type: "LIMIT_MAKER" },
+    purpose: "STANDING_BUY",
+    ownership: { strategyId: StrategyId.COIN_GRABBER },
+  })
+  const actual = {
+    activeInventory: portfolioResult.portfolio.getPosition({ marketId: MARKET.id, strategyId: StrategyId.COIN_GRABBER }).quantity.amount,
+    recoveryCost: ledgerResult.ledger.buyCost,
+    buyAllowed: decision.allowed === true,
+    blockReason: decision.reason,
+  }
+  const expected = {
+    activeInventory: "5",
+    recoveryCost: "10",
+    buyAllowed: false,
+    blockReason: "CONSERVATIVE_RECOVERY_CYCLE_ACTIVE",
+  }
+  return result({
+    runId,
+    output: { admission: actual },
+    assertions: [assertion("a confirmed BUY fill keeps new BUY admission closed until recovery completion", actual, expected)],
+    trace: [
+      { source: "Portfolio.applyFill", fillId: fill.id, applied: portfolioResult.applied },
+      { source: "RecoveryLedger.applyFill", fillId: fill.id, buyCost: ledgerResult.ledger.buyCost },
+      { source: "createSubmissionGate", decision },
+    ],
+  })
+}
+
+function createCanonicalOrder({ clientOrderId, status, executedQuantity, updatedAt } = {}) {
+  return new CanonicalOrder({
+    clientOrderId,
+    brokerOrderId: "scenario-broker-order",
+    providerInstanceId: "scenario-provider",
+    providerType: "binance",
+    accountId: "scenario-account",
+    market: MARKET,
+    side: "BUY",
+    type: "LIMIT_MAKER",
+    limitPrice: new Money({ amount: "1", asset: QUOTE }),
+    originalQuantity: new Quantity({ amount: "10", asset: BASE }),
+    executedQuantity: new Quantity({ amount: executedQuantity, asset: BASE }),
+    status,
+    createdAt: 100,
+    acknowledgedAt: 101,
+    updatedAt,
+  })
+}
+
+export async function executeConservativeEventScenario({ runId, signal } = {}) {
+  checkSignal(signal)
+  const pending = createCanonicalOrder({
+    clientOrderId: "scenario-owned-order",
+    status: "PENDING",
+    executedQuantity: "0",
+  })
+  const registered = OrderRegistry.empty().registerPending({ order: pending })
+  const opened = registered.registry.applyUpdate({
+    order: createCanonicalOrder({
+      clientOrderId: "scenario-owned-order",
+      status: "OPEN",
+      executedQuantity: "0",
+      updatedAt: 102,
+    }),
+  })
+  const partial = opened.registry.applyUpdate({
+    order: createCanonicalOrder({
+      clientOrderId: "scenario-owned-order",
+      status: "PARTIALLY_FILLED",
+      executedQuantity: "4",
+      updatedAt: 103,
+    }),
+  })
+  const stale = partial.registry.applyUpdate({
+    order: createCanonicalOrder({
+      clientOrderId: "scenario-owned-order",
+      status: "OPEN",
+      executedQuantity: "0",
+      updatedAt: 99,
+    }),
+  })
+  const external = stale.registry.applyUpdate({
+    order: createCanonicalOrder({
+      clientOrderId: "manual-external-order",
+      status: "OPEN",
+      executedQuantity: "0",
+      updatedAt: 104,
+    }),
+  })
+  const actual = {
+    finalStatus: partial.registry.getOrder({ clientOrderId: "scenario-owned-order" }).status,
+    staleUpdateIgnored: stale.stale,
+    externalOrderUnowned: external.unknown,
+    registeredOrderCount: stale.registry.orders.length,
+  }
+  const expected = {
+    finalStatus: "PARTIALLY_FILLED",
+    staleUpdateIgnored: true,
+    externalOrderUnowned: true,
+    registeredOrderCount: 1,
+  }
+  return result({
+    runId,
+    output: { eventOrdering: actual },
+    assertions: [assertion("the production order registry ignores stale updates and never adopts unknown orders", actual, expected)],
+    trace: [
+      { source: "OrderRegistry.applyUpdate", status: "OPEN", applied: opened.applied },
+      { source: "OrderRegistry.applyUpdate", status: "PARTIALLY_FILLED", applied: partial.applied },
+      { source: "OrderRegistry.applyUpdate", status: "stale OPEN", stale: stale.stale },
+      { source: "OrderRegistry.applyUpdate", status: "external OPEN", unknown: external.unknown },
+    ],
+  })
+}
+
+export async function executeConservativeSafetyScenario({ runId, signal } = {}) {
+  checkSignal(signal)
+  const portfolio = new Portfolio()
+  const gate = createAdmissionGate({
+    portfolio,
+    ledger: RecoveryLedger.empty({ market: MARKET }),
+    accountBlocker: { scope: "ACCOUNT", reason: "SCENARIO_ACCOUNT_SAFETY_HALT" },
+  })
+  const buy = gate({
+    order: { market: MARKET, side: "BUY", type: "LIMIT_MAKER" },
+    purpose: "STANDING_BUY",
+    ownership: { strategyId: StrategyId.COIN_GRABBER },
+  })
+  const sell = gate({
+    order: { market: MARKET, side: "SELL", type: "LIMIT_MAKER" },
+    purpose: "RECOVERY_SELL",
+    ownership: { strategyId: StrategyId.COIN_GRABBER },
+  })
+  const actual = {
+    buyBlocked: buy.allowed === false,
+    sellBlocked: sell.allowed === false,
+    buyReason: buy.reason,
+    sellReason: sell.reason,
+  }
+  const expected = {
+    buyBlocked: true,
+    sellBlocked: true,
+    buyReason: "ACCOUNT_SAFETY_BLOCKER_ACTIVE",
+    sellReason: "ACCOUNT_SAFETY_BLOCKER_ACTIVE",
+  }
+  return result({
+    runId,
+    output: { safetyAdmission: actual },
+    assertions: [assertion("an account-scoped safety blocker closes both BUY and recovery SELL submission paths", actual, expected)],
+    trace: [{ source: "createSubmissionGate", side: "BUY", decision: buy }, { source: "createSubmissionGate", side: "SELL", decision: sell }],
+  })
+}
+
+export async function executeConservativePersistenceBoundaryScenario({ runId, signal } = {}) {
+  checkSignal(signal)
+  const report = createHarvesterReadinessReport({
+    runtime: { runtimeState: "STARTING", tradingEnabled: false, userData: { ready: false }, observedAt: 600 },
+    readinessInputs: {
+      processContinuity: { restorationEnabled: false, candidateOnly: true },
+      configuration: { marketSnapshotRequired: false },
+    },
+    markets: [],
+    observedAt: 600,
+  })
+  const actual = {
+    restorationEnabled: report.restorationEnabled,
+    tradingGateOpen: report.tradingGateOpen,
+    authorizationGrantedByReport: report.authorizationGrantedByReport,
+  }
+  const expected = {
+    restorationEnabled: false,
+    tradingGateOpen: false,
+    authorizationGrantedByReport: false,
+  }
+  return result({
+    runId,
+    output: { persistenceBoundary: actual },
+    assertions: [assertion("offline continuity evidence never enables runtime restoration or grants trading authorization", actual, expected)],
+    trace: [{ source: "createHarvesterReadinessReport", restorationEnabled: report.restorationEnabled, tradingGateOpen: report.tradingGateOpen }],
   })
 }
