@@ -667,7 +667,7 @@ export async function executeConservativeBuyScenario({ runId, signal } = {}) {
     recoveryCost: ledgerResult.ledger.buyCost,
     buyAllowed: decision.allowed === true,
     blockReason: decision.reason,
-    completedCyclePassed: completedCycle.output?.passed === true,
+    completedCyclePassed: completedCycle.passed === true,
     postCompletionBuyAllowed: postCompletionBuy.allowed === true,
   }
   const expected = {
@@ -1049,7 +1049,43 @@ export async function executeConservativePreExistingBuyRecoveryScenario({ runId,
   purpose: "STANDING_BUY",
   ownership: { strategyId: StrategyId.COIN_GRABBER },
   })
+  const replacementDecision = evaluateConservativeStrategy({
+    marketPrice: {
+      symbol: MARKET.symbol,
+      price: "2.5",
+      timestamp: 1_800_000_000_000,
+    },
+    pairConfig: {
+      orderQuantity: 5,
+      keepQuantity: 0,
+      minProfit: 0.01,
+      makerPercent: 0,
+      takerPercent: 0,
+      priceStepPercent: 0.05,
+    },
+    settings: {},
+    portfolio,
+    recoveryLedger: ledger,
+    marketMetadata: {
+      market: MARKET,
+      orderType: "LIMIT_MAKER",
+      tradingRules: {
+        constraints: [
+          { type: "PRICE_INCREMENT", status: "SUPPORTED", value: { amount: "0.01" } },
+          { type: "QUANTITY_INCREMENT", status: "SUPPORTED", value: { amount: "0.01" } },
+          { type: "MIN_QUANTITY", status: "SUPPORTED", value: { amount: "0.01" } },
+          { type: "MIN_NOTIONAL", status: "SUPPORTED", value: { amount: "1" } },
+        ],
+      },
+    },
+    activeOrders: [],
+  })
+  const replacementSell = replacementDecision.actions.find((action) =>
+    action.side === "SELL" && action.purpose === "RECOVERY_SELL")
   const actual = {
+    replacementRecoverySellCreated: replacementSell !== undefined,
+    replacementSellQuantity: replacementSell?.quantity ?? null,
+    buyActionCreated: replacementDecision.actions.some((action) => action.side === "BUY"),
     reconciliationSucceeded: reconciliation.ok === true,
   reconciledFillCount: reconciliation.data?.fillCount,
   appliedSellFillCount: appliedFillIds.length,
@@ -1061,6 +1097,9 @@ export async function executeConservativePreExistingBuyRecoveryScenario({ runId,
   buyAdmissionReason: buyAdmission.reason,
   }
   const expected = {
+    replacementRecoverySellCreated: true,
+    replacementSellQuantity: "4",
+    buyActionCreated: false,
     reconciliationSucceeded: true,
   reconciledFillCount: 1,
   appliedSellFillCount: 1,
@@ -1085,6 +1124,7 @@ export async function executeConservativePreExistingBuyRecoveryScenario({ runId,
       { source: "Portfolio.applyFill",
   stage: "terminal recovery SELL fill",
   fillId: recoverySellFill.id },
+      { source: "evaluateConservativeStrategy", recoverySell: replacementSell },
       { source: "createSubmissionGate",
   decision: buyAdmission },
     ],
