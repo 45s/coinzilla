@@ -116,6 +116,7 @@ describe('LedgerComponent', () => {
 
   afterEach(() => {
     fixture.destroy();
+    vi.useRealTimers();
     http.verify();
     TestBed.resetTestingModule();
   });
@@ -248,7 +249,6 @@ describe('LedgerComponent', () => {
   });
 });
 
-
 describe('Ledger empty MongoDB state', () => {
   let fixture: ComponentFixture<LedgerComponent>;
   let http: HttpTestingController;
@@ -281,7 +281,7 @@ describe('Ledger empty MongoDB state', () => {
 
     const rendered = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(rendered).toContain('Connected');
-    expect(rendered).toContain('no executions have been imported yet');
+    expect(rendered).toContain('no executions have been recorded yet');
     expect(rendered).toContain('Sync history');
   });
 });
