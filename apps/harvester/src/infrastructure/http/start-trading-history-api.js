@@ -388,6 +388,7 @@ function createStartedApiService({ server, runnerHost, ledger, ledgerPersistence
         try {
           await server.close()
         } finally {
+          ledger?.close?.()
           await ledgerPersistence?.close?.()
         }
       }
