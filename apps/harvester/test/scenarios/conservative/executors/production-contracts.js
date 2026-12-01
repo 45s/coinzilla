@@ -1134,7 +1134,7 @@ async function reconcileRecoveryRaceSell({ portfolio,
     processedFillsByOrder: new Map(),
     pause: async () => {},
     processExecutionFillTransition: async ({ fill }) => {
-      const portfolioUpdate = portfolio.applyFill({ fill,
+      const portfolioUpdate = nextPortfolio.applyFill({ fill,
         strategyId: StrategyId.COIN_GRABBER })
       const ledgerUpdate = nextLedger.applyFill({ fill })
       nextPortfolio = portfolioUpdate.portfolio
@@ -1149,8 +1149,8 @@ async function reconcileRecoveryRaceSell({ portfolio,
   })
   const reconciliation = await reconcile({ order: sellOrder,
     eventFill: sellFill })
-  return { portfolio,
-    ledger,
+  return { portfolio: nextPortfolio,
+    ledger: nextLedger,
     appliedFillIds,
     terminalReconciled,
     reconciliation }
