@@ -4,7 +4,6 @@ import {
   compareDecimal,
   divideDecimal,
   multiplyDecimal,
-  parseDecimal,
   subtractDecimal,
 } from "@coinzilla/utils"
 import { Fill } from "@coinzilla/entities"
@@ -261,10 +260,6 @@ function calculateBasisReduction({ lot, baseDebit } = {}) {
     left: lot.remainingQuoteCost,
     right: baseDebit,
   })
-  const basisScale = parseDecimal({
-    value: basisTimesDebit,
-    field: "Aggressive proportional SELL basis reduction",
-  }).scale
   const reduction = divideDecimal({
     left: basisTimesDebit,
     right: lot.remainingBaseQuantity,
