@@ -1,0 +1,186 @@
+import { Asset, Commission, Fill, Money, Quantity } from "@coinzilla/entities"
+
+function createAsset({ id, code, baseAsset, quoteAsset } = {}) {
+  if (id === baseAsset.id) {
+    if (code !== baseAsset.code) {
+      throw new TypeError("Live Ledger commission asset code conflicts with market metadata")
+    }
+    return baseAsset
+  }
+  if (id === quoteAsset.id) {
+    if (code !== quoteAsset.code) {
+      throw new TypeError("Live Ledger commission asset code conflicts with market metadata")
+    }
+    return quoteAsset
+  }
+  return new Asset({ id, code })
+}
+
+function createCommission({ commission, market } = {}) {
+  const asset = createAsset({
+    id: commission.assetId,
+    code: commission.asset,
+    baseAsset: market.baseAsset,
+    quoteAsset: market.quoteAsset,
+  })
+  const amount = new Money({
+    amount: commission.amount,
+    asset,
+  })
+  const quoteValue = commission.quoteValue === undefined
+    ? undefined
+    : new Money({
+      amount: commission.quoteValue.amount,
+      asset: market.quoteAsset,
+    })
+  return new Commission({
+    amount,
+    ...(quoteValue === undefined ? {} : { quoteValue }),
+  })
+}
+
+function assertLiveFillScope({ data, account } = {}) {
+  const identity = account.providerIdentity
+  for (const field of ["providerType", "providerInstanceId", "accountId"]) {
+    if (data[field] !== identity[field]) {
+      throw new TypeError(`Live Ledger fill ${field} does not match its active provider account`)
+    }
+  }
+  if (!account.symbols.includes(data.symbol)) {
+    throw new TypeError("Live Ledger fill symbol is not configured for its provider account")
+  }
+}
+
+function createCanonicalLiveFill({ data, account } = {}) {
+  assertLiveFillScope({ data, account })
+  const marketMetadata = account.getMarketMetadata?.({ symbol: data.symbol })
+  const market = marketMetadata?.market
+  if (!market || market.symbol !== data.symbol) {
+    throw new TypeError("Live Ledger fill has no matching canonical market metadata")
+  }
+  const fill = new Fill({
+    tradeId: data.tradeId,
+    brokerOrderId: data.brokerOrderId,
+    clientOrderId: data.clientOrderId,
+    providerInstanceId: account.providerIdentity.providerInstanceId,
+    providerType: account.providerIdentity.providerType,
+    accountId: account.providerIdentity.accountId,
+    market,
+    side: data.side,
+    price: new Money({
+      amount: data.price,
+      asset: market.quoteAsset,
+    }),
+    quantity: new Quantity({
+      amount: data.quantity,
+      asset: market.baseAsset,
+    }),
+    quoteQuantity: new Money({
+      amount: data.quoteQuantity,
+      asset: market.quoteAsset,
+    }),
+    liquidityRole: data.liquidityRole,
+    executedAt: data.executedAt,
+    commissions: data.commissions.map((commission) => createCommission({
+      commission,
+      market,
+    })),
+    commissionStatus: data.commissionStatus,
+  })
+  if (fill.id !== data.fillId) {
+    throw new TypeError("Live Ledger fill identity does not match its canonical market and trade ID")
+  }
+  return fill
+}
+
+function resolveAccount({ accounts, data } = {}) {
+  return accounts.find((account) =>
+    account.environment === data.environment &&
+    account.providerIdentity.providerType === data.providerType &&
+    account.providerIdentity.providerInstanceId === data.providerInstanceId &&
+    account.providerIdentity.accountId === data.accountId)
+}
+
+function logLiveFillPersistence({ logger, level, message, account, data, error, inserted } = {}) {
+  try {
+    logger?.[level]?.({
+      message,
+      component: "ledger-live-fill-persistence",
+      environment: account?.environment,
+      ...account?.providerIdentity,
+      symbol: data?.symbol,
+      tradeId: data?.tradeId,
+      brokerOrderId: data?.brokerOrderId,
+      inserted,
+      errorName: error?.name,
+      errorCode: error?.code ?? "LEDGER_LIVE_FILL_PERSISTENCE_FAILED",
+    })
+  } catch {
+    // Optional Ledger persistence diagnostics must not affect trading or EventBus delivery.
+  }
+}
+
+/**
+ * Persist confirmed live fill events outside the trading accounting call stack.
+ * The existing immutable execution repository deduplicates replayed historical/live facts.
+ */
+export function subscribeLiveLedgerExecutions({
+  eventBus,
+  accounts,
+  executionRepository,
+  logger,
+  eventName = "execution.fill_applied",
+} = {}) {
+  if (typeof eventBus?.subscribe !== "function"
+    || !Array.isArray(accounts)
+    || typeof executionRepository?.upsertExecution !== "function") {
+    throw new TypeError("Live Ledger persistence requires an EventBus, account scopes and execution repository")
+  }
+  const result = eventBus.subscribe({
+    name: eventName,
+    handler: async (event) => {
+      const data = event?.data
+      const account = resolveAccount({ accounts, data })
+      if (!account) {
+        logLiveFillPersistence({
+          logger,
+          level: "warn",
+          message: "Confirmed fill was not persisted because its provider account scope is not active",
+          data,
+        })
+        return
+      }
+      try {
+        const fill = createCanonicalLiveFill({
+          data,
+          account,
+        })
+        const persisted = await executionRepository.upsertExecution({
+          fill,
+          environment: account.environment,
+        })
+        logLiveFillPersistence({
+          logger,
+          level: "info",
+          message: "Confirmed live fill persisted to Ledger",
+          account,
+          data,
+          inserted: persisted.inserted,
+        })
+      } catch (error) {
+        logLiveFillPersistence({
+          logger,
+          level: "error",
+          message: "Confirmed live fill could not be persisted to Ledger",
+          account,
+          data,
+          error,
+        })
+      }
+    },
+  })
+  if (result?.ok !== true || typeof result.data?.subscription?.unsubscribe !== "function") {
+    throw result?.errors?.[0] ?? new Error("Live Ledger fill subscription could not be created")
+  }
+  return result.data.subscription
+}
