@@ -44,9 +44,15 @@ test("plans successive BUY levels with the existing Conservative price-step calc
       quantity: "2",
       quoteCommitment: "197.197",
     },
+    {
+      level: 4,
+      price: "98",
+      quantity: "2",
+      quoteCommitment: "196.196",
+    },
   ])
-  assert.equal(plan.totalReservedQuote, "594.594")
-  assert.equal(plan.remainingBudget, "255.406")
+  assert.equal(plan.totalReservedQuote, "790.79")
+  assert.equal(plan.remainingBudget, "59.21")
   assert.deepEqual(plan.blockers, [])
 })
 
@@ -72,7 +78,7 @@ test("skips occupied levels and never plans duplicate BUY reservations", () => {
     ...baseInput,
     occupiedLevels: [2],
   })
-  assert.deepEqual(plan.orders.map((order) => order.level), [1, 3, 4])
+  assert.deepEqual(plan.orders.map((order) => order.level), [1, 3, 4, 5, 6])
   assert.deepEqual(plan.skippedLevels[0], {
     level: 2,
     reason: "OCCUPIED",
@@ -268,14 +274,16 @@ test("stops adding lower levels when exchange minimum notional is no longer met"
   assert.ok(plan.skippedLevels.some((level) => level.reason === "MIN_NOTIONAL"))
 })
 
-test("stops safely when priceStepPercent does not advance the price by one tick", () => {
+test("uses the existing price-step helper and exchange tick even for a small percentage", () => {
   const plan = createAggressiveGridBuyPlan({
     ...baseInput,
     pairConfig: {
       ...baseInput.pairConfig,
       priceStepPercent: "0.00001",
+      investment: "250",
     },
+    activeBuyCostBasis: "0",
+    reservedQuote: "0",
   })
-  assert.deepEqual(plan.orders, [])
-  assert.deepEqual(plan.blockers, ["AGGRESSIVE_GRID_PRICE_STEP_BELOW_TICK"])
+  assert.deepEqual(plan.orders.map((order) => order.price), ["99.9"])
 })

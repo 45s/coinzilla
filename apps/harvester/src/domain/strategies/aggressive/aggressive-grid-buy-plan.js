@@ -257,6 +257,7 @@ function createGridOrderForLevel({
     right: availableBudget,
   }) > 0) {
     return {
+      stop: true,
       skipped: Object.freeze({
         level,
         reason: "BUDGET_LIMIT",
