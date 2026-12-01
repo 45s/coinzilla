@@ -239,6 +239,50 @@ test("treats identical fill replay as idempotent and rejects conflicting identit
   )
 })
 
+test("replays a SELL fill exactly once and rejects changed lot allocation", () => {
+  const { buy, ledger } = openBuyLot({
+    tradeId: "buy-sell-replay",
+  })
+  const sell = createFill({
+    tradeId: "sell-replay",
+    side: "SELL",
+    quantity: "0.25",
+    quoteQuantity: "30",
+  })
+  const allocations = [
+    {
+      buyFillId: buy.id,
+      baseDebit: "0.25",
+    },
+  ]
+  const applied = applyAggressiveInventoryFill({
+    ledger,
+    fill: sell,
+    allocations,
+  })
+  const replay = applyAggressiveInventoryFill({
+    ledger: applied.ledger,
+    fill: sell,
+    allocations,
+  })
+
+  assert.equal(replay.duplicate, true)
+  assert.equal(replay.ledger, applied.ledger)
+  assert.throws(
+    () => applyAggressiveInventoryFill({
+      ledger: applied.ledger,
+      fill: sell,
+      allocations: [
+        {
+          buyFillId: buy.id,
+          baseDebit: "0.24",
+        },
+      ],
+    }),
+    /Conflicting SELL allocation facts/,
+  )
+})
+
 test("rejects SELL allocations that do not exactly cover the base debit", () => {
   const buy = createFill({
     tradeId: "buy-allocation",
