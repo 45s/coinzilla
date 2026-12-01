@@ -78,7 +78,7 @@ test("skips occupied levels and never plans duplicate BUY reservations", () => {
     ...baseInput,
     occupiedLevels: [2],
   })
-  assert.deepEqual(plan.orders.map((order) => order.level), [1, 3, 4, 5, 6])
+  assert.deepEqual(plan.orders.map((order) => order.level), [1, 3, 4, 5])
   assert.deepEqual(plan.skippedLevels[0], {
     level: 2,
     reason: "OCCUPIED",
