@@ -62,7 +62,7 @@ test("CON-SELL-002: DSR executes the full ADA recovery cycle through production 
     assert.equal(result.output.output.sellSubmissionCount, 1)
     assert.equal(result.output.output.durableFillFactCount, 2)
     assert.equal(result.output.output.durableCompletionFactCount, 1)
-    assert.equal(result.output.output.projectedCompletedCycleCountAfterRestart, 1)
+    assert.equal(result.output.output.projectedCompletedCycleCountFromFreshProjection, 1)
     assert.equal(result.output.output.activeQuantityAfterCompletion, "0")
     assert.ok(Number(result.output.output.independentlyCalculatedNetProfit) >= 0.05,
       "The independent fill oracle must meet the configured minProfit")
