@@ -670,13 +670,13 @@ function createLiveLedgerRuntime({ market }) {
   }
 }
 
-function createLiveFillEvent() {
+function createLiveFillEvent({ tradeId = "trade-17" } = {}) {
   return {
     name: "execution.fill_applied",
     source: "test-harvester",
     data: {
-      fillId: "binance:DOGEUSDT:trade-17",
-      tradeId: "trade-17",
+      fillId: `binance:DOGEUSDT:${tradeId}`,
+      tradeId,
       brokerOrderId: "order-9",
       clientOrderId: "client-9",
       providerType: "binance",
@@ -689,8 +689,17 @@ function createLiveFillEvent() {
       quoteQuantity: "1.25",
       liquidityRole: "TAKER",
       executedAt: 1_795_000_000_000,
-      commissions: [],
-      commissionStatus: "UNKNOWN",
+      commissions: [{
+        amount: "0.01",
+        assetId: "asset:BNB",
+        asset: "BNB",
+        quoteValue: {
+          amount: "0.001",
+          assetId: "asset:USDT",
+          asset: "USDT",
+        },
+      }],
+      commissionStatus: "COMPLETE",
     },
   }
 }
@@ -742,15 +751,20 @@ test("persists each broker-confirmed live fill to the MongoDB Ledger without wai
   })
 
   try {
-    const result = eventBus.publish(createLiveFillEvent())
-    assert.equal(result.ok, true)
+    const first = eventBus.publish(createLiveFillEvent())
+    const second = eventBus.publish(createLiveFillEvent({ tradeId: "trade-18" }))
+    assert.equal(first.ok, true)
+    assert.equal(second.ok, true)
     await eventBus.flush()
-    assert.equal(persisted.length, 1,
-      "A successfully applied exchange fill must be written to the Ledger execution repository.")
+    assert.equal(persisted.length, 2,
+      "Every confirmed partial fill must be written as a distinct Ledger execution.")
     assert.equal(persisted[0].environment, "testnet")
     assert.equal(persisted[0].fill.tradeId, "trade-17")
+    assert.equal(persisted[1].fill.tradeId, "trade-18")
     assert.equal(persisted[0].fill.market.symbol, "DOGEUSDT")
     assert.equal(persisted[0].fill.quantity.amount, "10")
+    assert.equal(persisted[0].fill.commissions[0].amount.amount, "0.01")
+    assert.equal(persisted[0].fill.commissions[0].quoteValue.amount, "0.001")
   } finally {
     await service.close()
     await eventBus.close()
