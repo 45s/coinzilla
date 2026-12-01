@@ -63,10 +63,12 @@ export const scenarios = [
   defineScenario({
     ...CONSERVATIVE_SCENARIO_DEFAULTS,
       id: "CON-PERSIST-002",
-      inputSchema: { type: "object",
-      properties: {},
-      required: [],
-      additionalProperties: false },
+      inputSchema: {
+        type: "object",
+        properties: {},
+        required: [],
+        additionalProperties: false,
+      },
       input: {},
       execution: { executorId: "conservative.offline-persistence-boundary" },
       executable: true,
@@ -134,10 +136,12 @@ export const scenarios = [
   defineScenario({
     ...CONSERVATIVE_SCENARIO_DEFAULTS,
       id: "CON-PERSIST-003",
-      inputSchema: { type: "object",
-      properties: {},
-      required: [],
-      additionalProperties: false },
+      inputSchema: {
+        type: "object",
+        properties: {},
+        required: [],
+        additionalProperties: false,
+      },
       input: {},
       execution: { executorId: "conservative.session-isolation" },
       executable: true,
