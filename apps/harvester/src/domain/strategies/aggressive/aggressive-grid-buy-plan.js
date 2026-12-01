@@ -447,9 +447,13 @@ function resolveAggressiveGridOrderQuantity({
 }
 
 function resolveAggressiveGridMode({ mode } = {}) {
-  const modeResult = resolveAggressiveGridMode({ mode })
-  if (modeResult) {
-    return modeResult
+  if (mode === "RECOVERY") {
+    return createBlockedPlan({
+      blocker: "AGGRESSIVE_RECOVERY_ACTIVE",
+    })
+  }
+  if (mode !== "GRID") {
+    throw new TypeError("Aggressive grid planner mode must be GRID or RECOVERY")
   }
   return undefined
 }
@@ -465,13 +469,11 @@ export function createAggressiveGridBuyPlan({
   feeRate,
   marketRules,
 } = {}) {
-  if (mode === "RECOVERY") {
-    return createBlockedPlan({
-      blocker: "AGGRESSIVE_RECOVERY_ACTIVE",
-    })
-  }
-  if (mode !== "GRID") {
-    throw new TypeError("Aggressive grid planner mode must be GRID or RECOVERY")
+  const modeResult = resolveAggressiveGridMode({
+    mode,
+  })
+  if (modeResult) {
+    return modeResult
   }
   const config = normalizeGridPairAndMarket({
     gridAnchorPrice,
