@@ -709,8 +709,14 @@ async function startLiveFillLedgerApi({ eventBus, persisted }) {
   const canonicalMarket = new Market({
     venue: "binance",
     symbol: "DOGEUSDT",
-    baseAsset: new Asset({ id: "asset:DOGE", code: "DOGE" }),
-    quoteAsset: new Asset({ id: "asset:USDT", code: "USDT" }),
+    baseAsset: new Asset({
+      id: "asset:DOGE",
+      code: "DOGE",
+    }),
+    quoteAsset: new Asset({
+      id: "asset:USDT",
+      code: "USDT",
+    }),
   })
   const persistence = createEmptyLedgerPersistence()
   persistence.executionRepository.upsertExecution = async (input) => {
