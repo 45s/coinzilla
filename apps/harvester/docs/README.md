@@ -140,3 +140,8 @@ Historical reports are snapshots, not current implementation authority. Use thei
 - Preserve historical evidence, timestamps, source commit SHAs and uncertainty during migrations.
 
 **Scenario Runner:** [Architecture](domain/feature/scenario-runner-architecture.md) documents the Harvester-owned catalogue, process worker, simulation boundary, replay provenance and fail-closed isolation contract. Four of the 22 CG scenarios are executable through the local Dashboard worker: three recovery-dust scenarios using production Portfolio accounting/completion operations, plus `CON-FILTER-002` using the production Conservative evaluator, metadata cache and rejection-triggered refresh policy. The other eighteen CG scenarios remain blocked pending scenario-specific adapters. The twelve RS runtime scenarios remain PARTIAL; trusted Linux OS-sandbox/replay provenance acceptance is separate. No scenario authorizes live exchange execution.
+
+
+## Strategy specifications
+
+- [GC-aggressive Domain Specification](domain/AGGRESSIVE_DOMAIN_SPECIFICATION.md) — separate grid strategy, per-BUY SELL ownership and 50% cost-basis recovery contract; implementation status is tracked in [#2068](https://github.com/45s/coinzilla/issues/2068).
