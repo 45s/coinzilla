@@ -134,7 +134,7 @@ export const scenarios = [
       portfolio: "empty strategy-owned ADA portfolio",
       recoveryLedger: "empty canonical ADA RecoveryLedger",
       broker: "offline simulated Binance broker with deterministic metadata and balances",
-      operationalState: "production file-backed Operational State Store in a unique temporary directory; the scenario reopens it with a fresh store instance to verify persisted facts",
+      operationalState: "run-local simulated Operational State Store port; a fresh adapter instance reads the same isolated scenario backing to test projection",
     },
     inputEvents: [
       {
@@ -178,8 +178,8 @@ export const scenarios = [
       orderLifecycle: "one production BUY and one production recovery SELL are acknowledged and terminally filled",
       accounting: "both canonical fills are ingested once through production Portfolio/RecoveryLedger accounting",
       completion: "the terminal SELL event requests re-evaluation; the production bootstrap handler re-evaluates and the domain dust gate classifies 0.1 ADA as valid MIN_NOTIONAL dust before completing the profitable cycle",
-      durability: "both EXECUTION_FILL_APPLIED facts and one RECOVERY_CYCLE_COMPLETED fact are durable",
-      freshProjection: "a fresh production operational-state projection maps the durable completion to exactly one completed cycle",
+      simulatedCommit: "production recorders submit both EXECUTION_FILL_APPLIED facts and one RECOVERY_CYCLE_COMPLETED fact to the run-local simulated store",
+      freshProjection: "the production projector maps the simulated committed completion facts to exactly one completed cycle",
     },
     expectedOrders: [
       {
@@ -201,8 +201,8 @@ export const scenarios = [
     },
     expectedSideEffects: {
       liveExchangeAccess: false,
-      durableFillFactCount: 2,
-      durableCompletionFactCount: 1,
+      simulatedCommittedFillFactCount: 2,
+      simulatedCommittedCompletionFactCount: 1,
       activeQuantityAfterCompletion: "0",
       freeQuantityAfterCompletion: "0.1",
       projectedCompletedCycleCountFromFreshProjection: 1,
@@ -230,7 +230,7 @@ export const scenarios = [
     relatedExistingTests: [
       {
         path: "test/scenarios/conservative/sell/ada-full-cycle-dsr.scenario.test.js",
-        name: "CON-SELL-002: DSR executes the full ADA recovery cycle through production Harvester composition and fresh durable-state projection",
+        name: "CON-SELL-002: DSR executes the full ADA recovery cycle through production Harvester composition and fresh projection of simulated committed facts",
       },
     ],
     coverageStatus: "TEST-MAPPED",
