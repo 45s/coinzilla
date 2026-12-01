@@ -111,6 +111,33 @@ function createSellPlanForLot({ lot, pairConfig, feeRate, marketRules } = {}) {
   })
 }
 
+function createRecoverySellPlanState({
+  modeState,
+  pairConfig,
+  feeRate,
+  marketRules,
+} = {}) {
+  if (compareDecimal({
+    left: modeState.activeBaseQuantity,
+    right: "0",
+  }) <= 0) {
+    return {
+      blocker: "AGGRESSIVE_RECOVERY_INVENTORY_EMPTY",
+    }
+  }
+  const recoveryPlan = calculateAggressiveRecoverySellPlan({
+    activeBaseQuantity: modeState.activeBaseQuantity,
+    activeOriginalBuyCostBasis: modeState.activeOriginalBuyCostBasis,
+    activeConfirmedNetSaleProceeds: modeState.activeConfirmedNetSaleProceeds,
+    keepQuantity: String(pairConfig.keepQuantity ?? 0),
+    minProfit: String(pairConfig.minProfit),
+    feeRate: String(feeRate),
+    priceTickSize: marketRules.priceTickSize,
+    quantityStepSize: marketRules.quantityStepSize,
+  })
+  return Object.freeze({ recoveryPlan })
+}
+
 function resolveAggressiveSellPlanState({
   hasInventory,
   marketId,
@@ -138,25 +165,12 @@ function resolveAggressiveSellPlanState({
     }
   }
   if (modeState?.mode === "RECOVERY") {
-    if (compareDecimal({
-      left: modeState.activeBaseQuantity,
-      right: "0",
-    }) <= 0) {
-      return {
-        blocker: "AGGRESSIVE_RECOVERY_INVENTORY_EMPTY",
-      }
-    }
-    const recoveryPlan = calculateAggressiveRecoverySellPlan({
-      activeBaseQuantity: modeState.activeBaseQuantity,
-      activeOriginalBuyCostBasis: modeState.activeOriginalBuyCostBasis,
-      activeConfirmedNetSaleProceeds: modeState.activeConfirmedNetSaleProceeds,
-      keepQuantity: String(pairConfig.keepQuantity ?? 0),
-      minProfit: String(pairConfig.minProfit),
-      feeRate: String(feeRate),
-      priceTickSize: marketRules.priceTickSize,
-      quantityStepSize: marketRules.quantityStepSize,
+    return createRecoverySellPlanState({
+      modeState,
+      pairConfig,
+      feeRate,
+      marketRules,
     })
-    return Object.freeze({ recoveryPlan })
   }
   const activeLots = inventoryBasisLedger.lots.filter((lot) =>
     lot.marketId === marketId &&
