@@ -8,6 +8,7 @@ export const scenarios = [
     inputSchema: {
       type: "object",
       properties: {},
+      required: [],
       additionalProperties: false,
     },
     input: {},
