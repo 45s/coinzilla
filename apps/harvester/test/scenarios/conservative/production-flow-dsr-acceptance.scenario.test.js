@@ -118,7 +118,7 @@ test("every declared Conservative DSR executor completes through the public cata
         body: JSON.stringify({
           strategyId: registration.strategyId,
           scenarioId: scenario.id,
-          input: scenario.input,
+          input: scenario.defaultInput,
         }),
       })
       assert.equal(submitResponse.status, 202,
