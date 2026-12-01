@@ -279,6 +279,15 @@ function normalizeGridLedgerState({
   })
 }
 
+function createSkippedGridLevel({ level, reason } = {}) {
+  return {
+    skipped: Object.freeze({
+      level,
+      reason,
+    }),
+  }
+}
+
 function createGridOrderForLevel({
   level,
   anchor,
@@ -298,12 +307,10 @@ function createGridOrderForLevel({
     left: price,
     right: "0",
   }) <= 0) {
-    return {
-      skipped: Object.freeze({
-        level,
-        reason: "PRICE_ROUNDED_TO_ZERO",
-      }),
-    }
+    return createSkippedGridLevel({
+      level,
+      reason: "PRICE_ROUNDED_TO_ZERO",
+    })
   }
   const notional = multiplyDecimal({
     left: price,
@@ -313,12 +320,10 @@ function createGridOrderForLevel({
     left: notional,
     right: rules.minNotional,
   }) < 0) {
-    return {
-      skipped: Object.freeze({
-        level,
-        reason: "MIN_NOTIONAL",
-      }),
-    }
+    return createSkippedGridLevel({
+      level,
+      reason: "MIN_NOTIONAL",
+    })
   }
   const quoteCommitment = calculateQuoteCommitment({
     price,
@@ -329,12 +334,10 @@ function createGridOrderForLevel({
     left: quoteCommitment,
     right: availableBudget,
   }) > 0) {
-    return {
-      skipped: Object.freeze({
-        level,
-        reason: "BUDGET_LIMIT",
-      }),
-    }
+    return createSkippedGridLevel({
+      level,
+      reason: "BUDGET_LIMIT",
+    })
   }
   return {
     order: Object.freeze({
@@ -400,6 +403,49 @@ function planAggressiveGridOrders({
   })
 }
 
+function resolveAggressiveGridBudget({
+  investment,
+  activeBuyCostBasis,
+  reservedQuote,
+} = {}) {
+  const initialBudget = validateGridBudget({
+    investment,
+    activeBuyCostBasis,
+    reservedQuote,
+  })
+  if (initialBudget === undefined) {
+    return createBlockedPlan({
+      blocker: "AGGRESSIVE_GRID_BUDGET_RECONCILIATION_REQUIRED",
+    })
+  }
+  return {
+    initialBudget,
+  }
+}
+
+function resolveAggressiveGridOrderQuantity({
+  orderQuantity,
+  quantityStepSize,
+  minQuantity,
+} = {}) {
+  const quantity = roundDecimalToIncrement({
+    value: orderQuantity,
+    increment: quantityStepSize,
+    direction: "down",
+  })
+  if (compareDecimal({
+    left: quantity,
+    right: minQuantity,
+  }) < 0) {
+    return createBlockedPlan({
+      blocker: "AGGRESSIVE_GRID_ORDER_QUANTITY_BELOW_MINIMUM",
+    })
+  }
+  return {
+    quantity,
+  }
+}
+
 export function createAggressiveGridBuyPlan({
   mode,
   gridAnchorPrice,
@@ -435,37 +481,30 @@ export function createAggressiveGridBuyPlan({
   if (ledger.blockers) {
     return ledger
   }
-  const initialBudget = validateGridBudget({
+  const budget = resolveAggressiveGridBudget({
     investment: config.investment,
     activeBuyCostBasis: ledger.activeBasis,
     reservedQuote: ledger.existingReservation,
   })
-  if (initialBudget === undefined) {
-    return createBlockedPlan({
-      blocker: "AGGRESSIVE_GRID_BUDGET_RECONCILIATION_REQUIRED",
-    })
+  if (budget.blockers) {
+    return budget
   }
-  const quantity = roundDecimalToIncrement({
-    value: config.orderQuantity,
-    increment: config.rules.quantityStepSize,
-    direction: "down",
+  const quantityState = resolveAggressiveGridOrderQuantity({
+    orderQuantity: config.orderQuantity,
+    quantityStepSize: config.rules.quantityStepSize,
+    minQuantity: config.rules.minQuantity,
   })
-  if (compareDecimal({
-    left: quantity,
-    right: config.rules.minQuantity,
-  }) < 0) {
-    return createBlockedPlan({
-      blocker: "AGGRESSIVE_GRID_ORDER_QUANTITY_BELOW_MINIMUM",
-    })
+  if (quantityState.blockers) {
+    return quantityState
   }
   return planAggressiveGridOrders({
     gridDepth: config.gridDepth,
     occupied: ledger.occupied,
     anchor: config.anchor,
     priceStepPercent: config.priceStepPercent,
-    quantity,
+    quantity: quantityState.quantity,
     rules: config.rules,
     feeRate: ledger.normalizedFeeRate,
-    initialBudget,
+    initialBudget: budget.initialBudget,
   })
 }
