@@ -447,9 +447,7 @@ function resolveAggressiveGridOrderQuantity({
 }
 
 function resolveAggressiveGridMode({ mode } = {}) {
-  const modeResult = resolveAggressiveGridMode({
-    mode,
-  })
+  const modeResult = resolveAggressiveGridMode({ mode })
   if (modeResult) {
     return modeResult
   }
