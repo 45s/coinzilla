@@ -16,14 +16,13 @@ function assertConservativeCatalog({ serverInput }) {
   const adaFullCycle = conservativeRegistration.scenarios.find((scenario) =>
     scenario.id === "CON-SELL-002")
   assert.ok(adaFullCycle, "The ADA full-cycle scenario must appear in the public Dashboard catalogue.")
-  assert.equal(adaFullCycle.executable, true)
-  assert.equal(adaFullCycle.executionStatus, "EXECUTABLE")
-  assert.deepEqual(adaFullCycle.readinessReasons, [])
+  assert.equal(adaFullCycle.executable, false,
+    "The Linux API test has no verified sandbox launcher and must fail closed.")
+  assert.equal(adaFullCycle.executionStatus, "BLOCKED")
+  assert.ok(adaFullCycle.readinessReasons.length > 0,
+    "The API must explain why execution is blocked on this host.")
 
   for (const scenario of conservativeRegistration.scenarios) {
-    if (scenario.id === "CON-SELL-002") {
-      continue
-    }
     assert.equal(scenario.executable, false,
       `CG-conservative scenario ${scenario.id} must remain blocked without its own production-flow executor.`)
     assert.equal(scenario.executionStatus, "BLOCKED",
