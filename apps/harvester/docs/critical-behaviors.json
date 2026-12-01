@@ -2399,10 +2399,17 @@
       "id": "AGGRESSIVE_RECOVERY_SELL_PLAN",
       "title": "GC-aggressive consolidated recovery SELL economics and dust gate",
       "sourceModules": [
-        "src/domain/strategies/aggressive/aggressive-recovery-sell-plan.js"
+        "src/domain/strategies/aggressive/aggressive-inventory-basis.js",
+        "src/domain/strategies/aggressive/aggressive-recovery-sell-plan.js",
+        "src/domain/strategies/aggressive-strategy.js"
       ],
       "integrationRequired": false,
       "tests": [
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-inventory-basis.test.js",
+          "name": "recovery snapshot excludes fully liquidated historical lots from active-lot economics",
+          "kind": "normal"
+        },
         {
           "path": "src/domain/strategies/aggressive/aggressive-recovery-sell-plan.test.js",
           "name": "plans one consolidated recovery SELL against active-lot cost and confirmed proceeds",
@@ -2415,12 +2422,27 @@
         },
         {
           "path": "src/domain/strategies/aggressive/aggressive-recovery-sell-plan.test.js",
+          "name": "does not require additional proceeds after active lots already meet recovery economics",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-recovery-sell-plan.test.js",
           "name": "returns a non-executable quantity when keep quantity consumes sellable inventory",
           "kind": "failure"
         },
         {
           "path": "src/domain/strategies/aggressive/aggressive-recovery-sell-plan.test.js",
           "name": "rejects incomplete, negative or invalid recovery inputs",
+          "kind": "failure"
+        },
+        {
+          "path": "src/domain/strategies/aggressive-strategy.test.js",
+          "name": "exposes one consolidated recovery SELL plan instead of per-BUY grid SELLs",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/strategies/aggressive-strategy.test.js",
+          "name": "blocks a recovery SELL whose reserved quantity rounds to exchange dust",
           "kind": "failure"
         }
       ],
