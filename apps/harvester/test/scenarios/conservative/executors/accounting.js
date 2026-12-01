@@ -251,8 +251,7 @@ export async function executeConservativeAccountingScenario({ runId, signal } = 
       ledger,
       fill,
     })
-    portfolio = result.portfolio
-    ledger = result.ledger
+    ;({ portfolio, ledger } = result)
     recordProductionFill({
       trace,
       fill,
