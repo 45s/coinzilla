@@ -175,7 +175,7 @@ function resolveAggressiveSellPlanState({
   feeRate,
   marketRules,
 } = {}) {
-  if (!hasInventory) {
+  if (!hasInventory && modeState?.mode !== "RECOVERY") {
     return undefined
   }
   if (modeState?.blocker) {
@@ -279,11 +279,6 @@ function resolveAggressiveBuyPlanState({
   if (modeState.mode === "RECOVERY") {
     return createEmptyAggressiveBuyPlanState()
   }
-  if (modeState.mode !== "GRID") {
-    return createAggressiveBuyPlanBlocker({
-      blocker: "AGGRESSIVE_GRID_MODE_UNAVAILABLE",
-    })
-  }
   const blocker = resolveAggressiveGridBuyPlanBlocker({
     gridState,
     pairConfig,
@@ -374,7 +369,7 @@ function createBaseAggressiveBlockers({
       buyPlanState,
     })
   }
-  return ["AGGRESSIVE_GRID_MODE_UNAVAILABLE"]
+  return []
 }
 
 function appendModeBlocker({ blockers, modeState } = {}) {
