@@ -1060,9 +1060,9 @@ function createRecoveryBuyAccountingState() {
   let portfolio = new Portfolio()
   let ledger = RecoveryLedger.empty({ market: MARKET })
   for (const fill of fills) {
-    portfolio = portfolio.applyFill({ fill,
-      strategyId: StrategyId.COIN_GRABBER }).portfolio
-    ledger = ledger.applyFill({ fill }).ledger
+    ({ portfolio } = portfolio.applyFill({ fill,
+      strategyId: StrategyId.COIN_GRABBER }))
+    ({ ledger } = ledger.applyFill({ fill }))
   }
   return { portfolio,
     ledger }
