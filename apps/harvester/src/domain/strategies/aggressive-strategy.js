@@ -208,10 +208,24 @@ function createAggressiveBlockers({
     hasInventory,
     sellPlanState,
   })
-  appendModeBlocker({ blockers, modeState })
-  appendSellPlanBlocker({ blockers, sellPlanState, modeState })
-  appendSellDustBlocker({ blockers, sellPlanState })
-  appendMakerPriceBlocker({ blockers, hasInventory, pairConfig })
+  appendModeBlocker({
+    blockers,
+    modeState,
+  })
+  appendSellPlanBlocker({
+    blockers,
+    sellPlanState,
+    modeState,
+  })
+  appendSellDustBlocker({
+    blockers,
+    sellPlanState,
+  })
+  appendMakerPriceBlocker({
+    blockers,
+    hasInventory,
+    pairConfig,
+  })
   return Object.freeze(blockers)
 }
 
