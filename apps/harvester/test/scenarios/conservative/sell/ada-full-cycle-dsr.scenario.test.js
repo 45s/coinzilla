@@ -42,7 +42,10 @@ function createAdaDsrHost() {
     adapters: [adapter],
     strategyRegistrations: [registration],
   })
-  return { scenario, host }
+  return {
+    scenario,
+    host,
+  }
 }
 
 function assertScenarioExecutionCounts(output) {
