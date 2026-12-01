@@ -5,6 +5,10 @@ export const scenarios = [
   defineScenario({
     ...CONSERVATIVE_SCENARIO_DEFAULTS,
     id: "CON-RECOVERY-001",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    input: {},
+    execution: { executorId: "conservative.pre-existing-buy-recovery" },
+    executable: true,
     title: "A pre-existing BUY fill reconciles the open recovery SELL without reopening BUY admission",
     category: "recovery-lifecycle",
     priority: "P0",
