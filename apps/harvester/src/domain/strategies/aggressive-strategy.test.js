@@ -99,7 +99,10 @@ strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE })
 
 test("does not attribute Conservative inventory to the Aggressive strategy", () => {
   const conservativePortfolio = new Portfolio()
-    .applyFill({ fill: buyFill, strategyId: StrategyId.COIN_GRABBER })
+    .applyFill({
+      fill: buyFill,
+      strategyId: StrategyId.COIN_GRABBER,
+    })
     .portfolio
   const decision = evaluateAggressiveStrategy({
     marketPrice,
