@@ -6,10 +6,9 @@ import {
 } from "./runner-adapter.js"
 import { executeRecoverySellerRuntimeScenario } from "./runtime-scenario.js"
 import { recoverySellerScenarioRegistry } from "./registry/index.js"
-import { executeScenario } from "../shared/execution-contract.js"
+import { createScenarioExecutorRegistry, executeScenario } from "../shared/execution-contract.js"
 import { RECOVERY_SELLER_SCENARIO_EXECUTORS } from "./executors/registry.js"
 import { validateScenarioInput } from "../../../src/application/scenario-runner/validate-scenario-input.js"
-import { createScenarioExecutorRegistry } from "../shared/execution-contract.js"
 
 test("RS profitability helper uses the shared executor contract without claiming DSR readiness", async () => {
   const definition = recoverySellerScenarioRegistry.find((scenario) => scenario.id === "RS-004-011")

@@ -24,7 +24,12 @@ function getDefinitionExecutionStatus({ definition, executorAvailable }) {
   return "BLOCKED"
 }
 
-function getReadinessReasons({ definition, executionStatus }) {
+function getReadinessReasons({ definition, executionStatus, executorAvailable }) {
+  if (definition.executable === true && !executorAvailable) {
+    return Object.freeze([
+      `No registered executor binding is available for "${definition.execution?.executorId ?? "missing"}".`,
+    ])
+  }
   if (definition.readinessReasons !== undefined) {
     return definition.readinessReasons
   }
@@ -41,10 +46,17 @@ function getReadinessReasons({ definition, executionStatus }) {
   ])
 }
 
-export function getRecoverySellerRunnerCatalog({\n  executorRegistry = RECOVERY_SELLER_SCENARIO_EXECUTORS,\n} = {}) {
+export function getRecoverySellerRunnerCatalog({
+  executorRegistry = RECOVERY_SELLER_SCENARIO_EXECUTORS,
+} = {}) {
   return Object.freeze(recoverySellerScenarioRegistry.map((definition) => {
+    const executorAvailable = hasRegisteredExecutor({
+      definition,
+      executorRegistry,
+    })
     const executionStatus = getDefinitionExecutionStatus({
       definition,
+      executorAvailable,
     })
     return Object.freeze({
       ...definition,
@@ -53,6 +65,7 @@ export function getRecoverySellerRunnerCatalog({\n  executorRegistry = RECOVERY_
       readinessReasons: getReadinessReasons({
         definition,
         executionStatus,
+        executorAvailable,
       }),
     })
   }))
@@ -67,10 +80,20 @@ function findScenarioDefinition({ scenarioId }) {
 }
 
 function assertScenarioExecutable({ definition, scenarioId }) {
-  if (definition.executable !== true ||
-      definition.executionStatus !== "EXECUTABLE" ||
-      !definition.execution?.executorId) {
-    const reason = definition.readinessReasons?.join("; ") || "The canonical definition is not marked executable."
+  const executorAvailable = hasRegisteredExecutor({
+    definition,
+    executorRegistry: RECOVERY_SELLER_SCENARIO_EXECUTORS,
+  })
+  const executionStatus = getDefinitionExecutionStatus({
+    definition,
+    executorAvailable,
+  })
+  if (executionStatus !== "EXECUTABLE") {
+    const reason = getReadinessReasons({
+      definition,
+      executionStatus,
+      executorAvailable,
+    }).join("; ") || "The canonical definition is not marked executable."
     throw new Error(`RS scenario "${scenarioId}" is BLOCKED: ${reason}`)
   }
 }
