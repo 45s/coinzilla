@@ -247,6 +247,44 @@ test("keeps recovery sticky without authoritative completion", () => {
   assert.equal(decision.resumedGrid, false)
 })
 
+test("exposes one consolidated recovery SELL plan instead of per-BUY grid SELLs", () => {
+  const { portfolio } = new Portfolio().applyFill({
+    fill: buyFill,
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+  })
+  const inventoryBasisLedger = applyAggressiveInventoryFill({
+    ledger: createAggressiveInventoryBasisLedger(),
+    fill: buyFill,
+  }).ledger
+  const decision = evaluateAggressiveStrategy({
+    marketPrice,
+    pairConfig: {
+      makerPercent: 0,
+      investment: 9,
+      minProfit: "1",
+      keepQuantity: 0,
+    },
+    portfolio,
+    inventoryBasisLedger,
+    currentMode: "RECOVERY",
+    feeRate: "0",
+    marketRules: {
+      priceTickSize: "0.01",
+      quantityStepSize: "0.01",
+    },
+  })
+
+  assert.equal(decision.mode, "RECOVERY")
+  assert.deepEqual(decision.recoverySellPlan, {
+    quantity: "0.5",
+    price: "12",
+    requiredNetProceeds: "6",
+  })
+  assert.equal(decision.sellPlans, undefined,
+    "recovery must replace individual grid SELL plans with one consolidated plan")
+  assert.ok(decision.blockers.includes("AGGRESSIVE_RECOVERY_SELL_EXECUTION_NOT_IMPLEMENTED"))
+})
+
 test("requires a Portfolio input", () => {
   assert.throws(
     () => evaluateAggressiveStrategy({

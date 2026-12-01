@@ -505,6 +505,8 @@ export function getAggressiveInventorySnapshot({ ledger, marketId } = {}) {
   let activeBuyCostBasis = "0"
   let cycleOriginalBuyCostBasis = "0"
   let cycleConfirmedNetSaleProceeds = "0"
+  let activeOriginalBuyCostBasis = "0"
+  let activeConfirmedNetSaleProceeds = "0"
   for (const lot of ledger.lots) {
     if (lot.marketId !== marketId) {
       continue
@@ -531,11 +533,21 @@ export function getAggressiveInventorySnapshot({ ledger, marketId } = {}) {
       left: activeBuyCostBasis,
       right: lot.remainingQuoteCost,
     })
+    activeOriginalBuyCostBasis = addDecimal({
+      left: activeOriginalBuyCostBasis,
+      right: lot.originalQuoteCost,
+    })
+    activeConfirmedNetSaleProceeds = addDecimal({
+      left: activeConfirmedNetSaleProceeds,
+      right: lot.confirmedNetSaleProceeds,
+    })
   }
   return Object.freeze({
     activeBaseQuantity,
     activeBuyCostBasis,
     cycleOriginalBuyCostBasis,
     cycleConfirmedNetSaleProceeds,
+    activeOriginalBuyCostBasis,
+    activeConfirmedNetSaleProceeds,
   })
 }

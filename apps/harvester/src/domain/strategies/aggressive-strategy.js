@@ -2,6 +2,7 @@ import { compareDecimal } from "@coinzilla/utils"
 import { Portfolio } from "../portfolio/portfolio.js"
 import { getAggressiveInventorySnapshot } from "./aggressive/aggressive-inventory-basis.js"
 import { calculateAggressiveSellPlan } from "./aggressive/aggressive-sell-plan.js"
+import { calculateAggressiveRecoverySellPlan } from "./aggressive/aggressive-recovery-sell-plan.js"
 import { resolveAggressiveMode } from "./aggressive/resolve-aggressive-mode.js"
 import { StrategyId } from "./strategy-ids.js"
 
@@ -80,6 +81,8 @@ function resolveAggressiveModeState({
     activeBuyCostBasis: snapshot.activeBuyCostBasis,
     cycleOriginalBuyCostBasis: snapshot.cycleOriginalBuyCostBasis,
     cycleConfirmedNetSaleProceeds: snapshot.cycleConfirmedNetSaleProceeds,
+    activeOriginalBuyCostBasis: snapshot.activeOriginalBuyCostBasis,
+    activeConfirmedNetSaleProceeds: snapshot.activeConfirmedNetSaleProceeds,
   })
 }
 
@@ -134,26 +137,35 @@ function resolveAggressiveSellPlanState({
       blocker: "AGGRESSIVE_SELL_PLAN_INPUTS_REQUIRED",
     }
   }
+  if (modeState?.mode === "RECOVERY") {
+    if (compareDecimal({ left: modeState.activeBaseQuantity, right: "0" }) <= 0) {
+      return { blocker: "AGGRESSIVE_RECOVERY_INVENTORY_EMPTY" }
+    }
+    const recoveryPlan = calculateAggressiveRecoverySellPlan({
+      activeBaseQuantity: modeState.activeBaseQuantity,
+      activeOriginalBuyCostBasis: modeState.activeOriginalBuyCostBasis,
+      activeConfirmedNetSaleProceeds: modeState.activeConfirmedNetSaleProceeds,
+      keepQuantity: String(pairConfig.keepQuantity ?? 0),
+      minProfit: String(pairConfig.minProfit),
+      feeRate: String(feeRate),
+      priceTickSize: marketRules.priceTickSize,
+      quantityStepSize: marketRules.quantityStepSize,
+    })
+    return Object.freeze({ recoveryPlan })
+  }
   const activeLots = inventoryBasisLedger.lots.filter((lot) =>
     lot.marketId === marketId &&
-    compareDecimal({
-      left: lot.remainingBaseQuantity,
-      right: "0",
-    }) > 0)
-  const plans = activeLots.map((lot) => createSellPlanForLot({
-    lot,
-    pairConfig,
-    feeRate,
-    marketRules,
-  }))
-  return Object.freeze({
-    plans: Object.freeze(plans),
-  })
+    compareDecimal({ left: lot.remainingBaseQuantity, right: "0" }) > 0)
+  const plans = activeLots.map((lot) => createSellPlanForLot({ lot, pairConfig, feeRate, marketRules }))
+  return Object.freeze({ plans: Object.freeze(plans) })
 }
 
 function createBaseAggressiveBlockers({ hasInventory, sellPlanState } = {}) {
   if (!hasInventory) {
     return ["BUY_GRID_DEPTH_NOT_CONFIGURED"]
+  }
+  if (sellPlanState?.recoveryPlan) {
+    return ["MAX_PRICE_DROP_FORMULA_UNRESOLVED", "AGGRESSIVE_RECOVERY_SELL_EXECUTION_NOT_IMPLEMENTED"]
   }
   if (sellPlanState?.plans) {
     return ["MAX_PRICE_DROP_FORMULA_UNRESOLVED", "AGGRESSIVE_SELL_EXECUTION_NOT_IMPLEMENTED"]
@@ -235,6 +247,11 @@ function createAggressiveDecision({
     ...(sellPlanState?.plans
       ? {
         sellPlans: sellPlanState.plans,
+      }
+      : {}),
+    ...(sellPlanState?.recoveryPlan
+      ? {
+        recoverySellPlan: sellPlanState.recoveryPlan,
       }
       : {}),
     position: position?.value,
