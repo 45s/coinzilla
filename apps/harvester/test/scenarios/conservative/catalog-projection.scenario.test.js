@@ -5,6 +5,7 @@ import { conservativeScenarioRegistry } from "./registry/index.js"
 import { createScenarioExecutorRegistry } from "../shared/execution-contract.js"
 
 const EXECUTABLE_CONSERVATIVE_SCENARIO_IDS = new Set([
+  "CON-ACCOUNTING-001",
   "CON-DECISION-001",
   "CON-FILTER-001",
   "CON-RECOVERY-002",

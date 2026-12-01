@@ -2,6 +2,7 @@ import { createScenarioExecutorRegistry } from "../../shared/execution-contract.
 import { executeAdaRecoveryProfitScenario } from "../sell/ada-recovery-scenario.js"
 import { executeAdaFullRecoveryCycleScenario } from "../sell/ada-full-cycle-scenario.js"
 import { executeRecoveryDustScenario } from "./recovery-dust.js"
+import { executeConservativeAccountingScenario } from "./accounting.js"
 import { executeConservativeRunnerScenario } from "./filter-lifecycle.js"
 import {
   executeConservativeDecisionScenario,
@@ -10,6 +11,10 @@ import {
 
 export const CONSERVATIVE_SCENARIO_EXECUTORS = createScenarioExecutorRegistry({
   bindings: [
+    {
+      executorId: "conservative.accounting-reconciliation",
+      execute: executeConservativeAccountingScenario,
+    },
     {
       executorId: "conservative.strategy-decisions",
       execute: executeConservativeDecisionScenario,
