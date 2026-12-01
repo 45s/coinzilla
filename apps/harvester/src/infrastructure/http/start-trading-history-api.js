@@ -407,7 +407,7 @@ function createStartedApiService({ server, runnerHost, ledger, ledgerPersistence
         try {
           await server.close()
         } finally {
-          ledger?.close?.()
+          await ledger?.close?.()
           await ledgerPersistence?.close?.()
         }
       }
@@ -473,7 +473,7 @@ async function openConfiguredTradingHistoryApi({
       runnerHost,
     }
   } catch (error) {
-    ledger?.close?.()
+    await ledger?.close?.()
     throw error
   }
 }
