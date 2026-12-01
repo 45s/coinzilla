@@ -7,8 +7,14 @@ test("MongoDB diagnostic exercises every CRUD method and reports missing records
   const calls = []
   const output = []
   const errors = []
-  const record = { id: "probe-1", status: "created" }
-  const updatedRecord = { id: "probe-1", status: "updated" }
+  const record = {
+    id: "probe-1",
+    status: "created",
+  }
+  const updatedRecord = {
+    id: "probe-1",
+    status: "updated",
+  }
   let readCount = 0
 
   const database = {
@@ -68,7 +74,10 @@ test("MongoDB diagnostic attempts cleanup when a CRUD step fails", async () => {
   const database = {
     async create(input) {
       calls.push(["create", input])
-      return { id: "probe-failure", status: "created" }
+      return {
+        id: "probe-failure",
+        status: "created",
+      }
     },
     async readOne(input) {
       calls.push(["readOne", input])
