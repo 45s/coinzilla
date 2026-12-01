@@ -37,13 +37,7 @@ Once entered, RECOVERY is sticky. A price change, reduced market valuation or a 
 
 ## 5. Configuration and implementation boundary
 
-The bounded Aggressive BUY-grid interpretation is now explicit in the pure planner:
-
-- `gridDepth` is a required integer from 1 through 20; there is no implicit default. Pair configuration remains disabled/unselectable until runtime acceptance.
-- A grid cycle has a persisted `gridAnchorPrice`. Level n uses `anchor * (1 - n * priceStepPercent / 100)`; `priceStepPercent` is expressed in percentage points (0.5 means 0.5%), and BUY prices round down to `priceTickSize`.
-- Each level uses configured `orderQuantity` rounded down to `quantityStepSize`. The planner does not shrink a level's order quantity to fit the budget.
-- Each proposed order reserves limit-price notional plus a quote-equivalent `feeRate`. Available budget subtracts active remaining BUY basis and authoritative outstanding unfilled BUY reservations. Occupied levels are skipped; incomplete reservation state or already-over-budget state fails closed.
-- The planner never submits orders. Persisting the anchor/reservations, computing occupied levels from durable order/lot state, and placing/reconciling BUY orders remain production integration work.
+A provisional offline-only BUY-grid planner prototype is present, but its depth and level-pricing policy are not approved by the user. The current prototype uses a required `gridDepth` from 1 through 20, linear percentage-point levels from a persisted anchor, fixed configured order quantity rounded down to the exchange step, and fee-inclusive reservations against the investment budget. These are implementation assumptions, not accepted strategy requirements. Do not wire the planner into a runtime or enable GC-aggressive until the user confirms the depth and price-level formula. The planner itself never submits orders; persisting the anchor/reservations, deriving occupied levels from authoritative order/lot state, and placing/reconciling BUY orders remain outstanding.
 
 The pure mode resolver is deterministic and uses exact decimal arithmetic. A pure immutable per-BUY inventory-basis ledger is implemented in `src/domain/strategies/aggressive/aggressive-inventory-basis.js`:
 
