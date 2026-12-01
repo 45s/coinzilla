@@ -773,7 +773,8 @@ export async function executeConservativeBuyScenario({ runId,
 function createCanonicalOrder({ clientOrderId,
   status,
   executedQuantity,
-  updatedAt } = {}) {
+  updatedAt,
+  brokerOrderId } = {}) {
   return new CanonicalOrder({
     clientOrderId,
     ...(status === "PENDING" ? {} : {
