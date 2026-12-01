@@ -285,6 +285,37 @@ test("exposes one consolidated recovery SELL plan instead of per-BUY grid SELLs"
   assert.ok(decision.blockers.includes("AGGRESSIVE_RECOVERY_SELL_EXECUTION_NOT_IMPLEMENTED"))
 })
 
+test("blocks a recovery SELL whose reserved quantity rounds to exchange dust", () => {
+  const { portfolio } = new Portfolio().applyFill({
+    fill: buyFill,
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+  })
+  const inventoryBasisLedger = applyAggressiveInventoryFill({
+    ledger: createAggressiveInventoryBasisLedger(),
+    fill: buyFill,
+  }).ledger
+  const decision = evaluateAggressiveStrategy({
+    marketPrice,
+    pairConfig: {
+      makerPercent: 0,
+      investment: 9,
+      minProfit: "1",
+      keepQuantity: 0.5,
+    },
+    portfolio,
+    inventoryBasisLedger,
+    currentMode: "RECOVERY",
+    feeRate: "0",
+    marketRules: {
+      priceTickSize: "0.01",
+      quantityStepSize: "0.01",
+    },
+  })
+
+  assert.equal(decision.recoverySellPlan.quantity, "0")
+  assert.ok(decision.blockers.includes("AGGRESSIVE_RECOVERY_SELL_DUST_REQUIRES_COMPLETION"))
+})
+
 test("requires a Portfolio input", () => {
   assert.throws(
     () => evaluateAggressiveStrategy({

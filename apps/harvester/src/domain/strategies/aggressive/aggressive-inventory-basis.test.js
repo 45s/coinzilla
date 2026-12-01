@@ -436,6 +436,57 @@ test("allocates net SELL proceeds after quote and third-asset fees to the origin
   )
 })
 
+test("recovery snapshot excludes fully liquidated historical lots from active-lot economics", () => {
+  const closedBuy = createFill({
+    tradeId: "closed-historical-buy",
+    quantity: "1",
+    quoteQuantity: "100",
+  })
+  const activeBuy = createFill({
+    tradeId: "current-active-buy",
+    quantity: "1",
+    quoteQuantity: "50",
+  })
+  const openedClosedBuy = applyAggressiveInventoryFill({
+    ledger: createAggressiveInventoryBasisLedger(),
+    fill: closedBuy,
+  })
+  const closedLot = applyLotSell({
+    ledger: openedClosedBuy.ledger,
+    buyFill: closedBuy,
+    tradeId: "closed-historical-sell",
+    quantity: "1",
+    quoteQuantity: "110",
+  })
+  const openedActiveBuy = applyAggressiveInventoryFill({
+    ledger: closedLot.ledger,
+    fill: activeBuy,
+  })
+  const partiallySoldActiveLot = applyLotSell({
+    ledger: openedActiveBuy.ledger,
+    buyFill: activeBuy,
+    tradeId: "current-partial-sell",
+    quantity: "0.25",
+    quoteQuantity: "20",
+  })
+
+  assert.deepEqual(
+    getAggressiveInventorySnapshot({
+      ledger: partiallySoldActiveLot.ledger,
+      marketId: market.id,
+    }),
+    {
+      activeBaseQuantity: "0.75",
+      activeBuyCostBasis: "37.5",
+      cycleOriginalBuyCostBasis: "150",
+      cycleConfirmedNetSaleProceeds: "130",
+      activeOriginalBuyCostBasis: "50",
+      activeConfirmedNetSaleProceeds: "20",
+    },
+    "recovery economics must include only still-open BUY lots while preserving their partial SELL proceeds",
+  )
+})
+
 test("requires a complete BUY fill and reliable third-asset commission valuation", () => {
   const missingQuoteValue = createFill({
     tradeId: "buy-unvalued-fee",
