@@ -2305,6 +2305,31 @@
           "path": "src/domain/strategies/aggressive-strategy.test.js",
           "name": "exposes a per-BUY fee-aware SELL plan while keeping execution blocked",
           "kind": "normal"
+        },
+        {
+          "path": "src/domain/orders/sell-price.test.js",
+          "name": "reserves base-asset fee and rounds SELL quantity down to the exchange step",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/orders/sell-price.test.js",
+          "name": "returns zero when the fee-adjusted residual is below one quantity step",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/orders/sell-price.test.js",
+          "name": "protects net quote proceeds against the configured SELL fee rate",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-inventory-basis.test.js",
+          "name": "clears the remaining BUY basis exactly when the lot is fully sold",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-inventory-basis.test.js",
+          "name": "rejects SELL allocations that do not exactly cover the base debit",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "offline-only",
@@ -2314,7 +2339,8 @@
         "Each per-BUY SELL target is original quote cost plus minProfit minus confirmed net SELL proceeds; shared exact-decimal fee and exchange-increment primitives are reused.",
         "The >50% recovery threshold uses reconciled active Aggressive BUY cost basis and remains sticky until authoritative cycle completion.",
         "These domain functions are not connected to durable operational-state or broker execution; GC-aggressive remains disabled and unselectable."
-      ]
+      ],
+      "limitation": "Domain-only implementation: no durable operational-state/event wiring or broker order submission/cancellation/reconciliation is connected. GC-aggressive remains disabled and unselectable until the bounded grid contract and production-flow DSR acceptance are complete."
     }
   ],
   "coverageBaseline": {
