@@ -41,6 +41,13 @@ The Dashboard invokes Harvester's one-shot sync endpoint. Harvester reads canoni
 
 Concurrent requests for the same provider/account/environment return `already_running`; different account scopes are independent. A failed run releases its in-process guard. After process interruption, the guard is naturally lost and the next run resumes from persisted cursors; immutable execution IDs make page replay idempotent.
 
+
+## Live fill ingestion
+
+After the trading workflow has successfully applied a broker-confirmed fill, Harvester publishes `execution.fill_applied`. The local API's Ledger adapter consumes that event asynchronously, resolves the exact active provider/account scope and canonical market metadata, reconstructs the canonical Fill including exact decimal amounts and commission quote valuations, and upserts it through the same immutable MongoDB execution repository used by historical synchronization. Partial fills are persisted independently by broker trade ID. Replayed or overlapping historical/live executions converge on the same deterministic record identity; immutable fact conflicts are logged and never overwritten.
+
+This consumer runs outside the trading accounting call stack. MongoDB latency or failure cannot block fill application, change order lifecycle outcomes, or gate trading readiness. Failures are logged with provider/account/environment/market/trade identity and a stable error code; the historical Sync history operation remains the reconciliation path for missed events or outages. The API unsubscribes the consumer before closing Ledger persistence during shutdown. Only successfully applied `execution.fill_applied` events are ingested; duplicate/invalid/unowned fill events do not create a second Ledger execution.
+
 ## Accounting read model
 
 Market summaries and positions are projections calculated from persisted executions when the API is read; they are not separate authoritative writes. The projection uses exact decimal arithmetic and weighted-average cost basis. It accounts for quote fees, base-asset inventory fees and third-asset fees only when a validated quote valuation is present. Invalid or incomplete execution/fee facts mark the affected market accounting unavailable. No floating-point financial arithmetic or cross-quote-asset P&L aggregation is permitted.
