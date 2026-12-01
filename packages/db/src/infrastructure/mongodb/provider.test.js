@@ -12,6 +12,43 @@ import {
 import { createMongoProvider } from "./provider.js"
 import { runDatabaseProviderConformanceTests } from "../../../test-support/provider-conformance.js"
 
+function createProviderTransport({ options, calls, sequenceCalls, transports, commandHandler }) {
+  const transport = {
+    options,
+    connected: false,
+    closed: false,
+    get state() {
+      return this.closed ? "closed" : "connected"
+    },
+    async connect() {
+      this.connected = true
+      this.closed = false
+    },
+    async command(input) {
+      if (this.closed) {
+        const error = new Error("MongoDB transport is not connected")
+        error.outcomeUnknown = false
+        throw error
+      }
+      calls.push(input.body)
+      sequenceCalls.push(input.sequences ?? [])
+      return commandHandler
+        ? commandHandler({
+            body: input.body,
+            callCount: calls.length,
+            transport: this,
+          })
+        : { ok: 1,
+n: 1 }
+    },
+    async close() {
+      this.closed = true
+    },
+  }
+  transports.push(transport)
+  return transport
+}
+
 function createProviderHarness({
   topology = "standalone",
   transactionSupported = false,
@@ -25,48 +62,13 @@ function createProviderHarness({
   let randomValue = 0
   const provider = createMongoProvider({
     uri,
-    transportFactory: (options) => {
-      const transport = {
-        options,
-        connected: false,
-        closed: false,
-        get state() {
-          if (this.closed) {
-            return "closed"
-          }
-          if (this.connected) {
-            return "connected"
-          }
-          return "idle"
-        },
-        async connect() {
-          this.connected = true
-          this.closed = false
-        },
-        async command(input) {
-          if (this.closed) {
-            const error = new Error("MongoDB transport is not connected")
-            error.outcomeUnknown = false
-            throw error
-          }
-          calls.push(input.body)
-          sequenceCalls.push(input.sequences ?? [])
-          return commandHandler
-            ? commandHandler({
-                body: input.body,
-                callCount: calls.length,
-                transport: this,
-              })
-            : { ok: 1,
-n: 1 }
-        },
-        async close() {
-          this.closed = true
-        },
-      }
-      transports.push(transport)
-      return transport
-    },
+    transportFactory: (options) => createProviderTransport({
+      options,
+      calls,
+      sequenceCalls,
+      transports,
+      commandHandler,
+    }),
     handshake: async () => ({
       topology,
       transactionSupported,
@@ -2296,7 +2298,7 @@ test("MongoDB provider reconnects before reading through a closed transport", as
 
 test("MongoDB provider safely retries a read interrupted by transport closure", async () => {
   const { provider, calls, transports } = createProviderHarness({
-    commandHandler: async ({ body, callCount, transport }) => {
+    commandHandler: async ({ callCount, transport }) => {
       if (callCount === 1) {
         transport.closed = true
         const error = new Error("MongoDB connection closed before read completed")
@@ -2370,7 +2372,7 @@ test("MongoDB concurrent reads share one recovery connection", async () => {
 test("MongoDB provider recovers after an ambiguous write without replaying it", async () => {
   const { provider, calls, transports } = createProviderHarness({
     uri: "mongodb://localhost:27017/app?retryWrites=false",
-    commandHandler: async ({ body, callCount, transport }) => {
+    commandHandler: async ({ body, transport }) => {
       if (body.insert) {
         transport.closed = true
         const error = new Error("MongoDB connection closed after write dispatch")
