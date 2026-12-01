@@ -1,9 +1,9 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { fork } from "node:child_process"
-import { createScenarioRunnerHost } from "../../../../src/infrastructure/http/create-scenario-runner-host.js"
-import { handleScenarioRunnerRequest } from "../../../../src/infrastructure/http/scenario-runner-api.js"
-import { createProcessScenarioAdapter } from "../../../../src/infrastructure/scenario-runner/create-process-scenario-adapter.js"
+import { createScenarioRunnerHost } from "../../../src/infrastructure/http/create-scenario-runner-host.js"
+import { handleScenarioRunnerRequest } from "../../../src/infrastructure/http/scenario-runner-api.js"
+import { createProcessScenarioAdapter } from "../../../src/infrastructure/scenario-runner/create-process-scenario-adapter.js"
 import { getCgConservativeScenarioRegistration } from "./registry/dsr-catalog.js"
 
 function createTestSandboxLauncher() {

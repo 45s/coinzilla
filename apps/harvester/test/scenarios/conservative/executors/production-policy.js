@@ -209,13 +209,7 @@ function createSubmissionGateForOperatorPause({ portfolio }) {
   })
 }
 
-export async function executeConservativeDecisionScenario({ runId, signal } = {}) {
-  assertNotCancelled({
-    signal,
-    stage: "before policy evaluation",
-  })
-  const trace = []
-  const emptyPortfolio = new Portfolio()
+function evaluateEntryDecisions({ trace, emptyPortfolio }) {
   const initialDecision = evaluatePolicy({
     portfolio: emptyPortfolio,
   })
@@ -224,11 +218,6 @@ export async function executeConservativeDecisionScenario({ runId, signal } = {}
     name: "initial-entry",
     decision: initialDecision,
   })
-  const initialBuy = selectAction({
-    decision: initialDecision,
-    side: "BUY",
-  })
-
   const activeBuyDecision = evaluatePolicy({
     portfolio: emptyPortfolio,
     activeOrders: [{
@@ -242,7 +231,6 @@ export async function executeConservativeDecisionScenario({ runId, signal } = {}
     name: "duplicate-entry-block",
     decision: activeBuyDecision,
   })
-
   const investmentCapDecision = evaluatePolicy({
     portfolio: emptyPortfolio,
     pairConfig: {
@@ -255,21 +243,39 @@ export async function executeConservativeDecisionScenario({ runId, signal } = {}
     name: "investment-cap",
     decision: investmentCapDecision,
   })
+  return {
+    initialBuy: selectAction({
+      decision: initialDecision,
+      side: "BUY",
+    }),
+    activeBuyDecision,
+    investmentCapDecision,
+  }
+}
 
+function evaluateRecoveryDecision({ trace }) {
   const recoveryState = createRecoveryState()
-  const recoveryDecision = evaluatePolicy(recoveryState)
+  const decision = evaluatePolicy(recoveryState)
   recordEvaluation({
     trace,
     name: "active-recovery",
-    decision: recoveryDecision,
+    decision,
   })
-  const recoverySell = selectAction({
-    decision: recoveryDecision,
-    side: "SELL",
-    purpose: "RECOVERY_SELL",
-  })
+  return {
+    sell: selectAction({
+      decision,
+      side: "SELL",
+      purpose: "RECOVERY_SELL",
+    }),
+    positionQuantity: recoveryState.portfolio.getPosition({
+      symbol: MARKET.symbol,
+      strategyId: StrategyId.COIN_GRABBER,
+    }).quantity.amount,
+  }
+}
 
-  const trailingBuy = {
+function evaluateTrailingBuy({ trace }) {
+  const result = {
     belowThreshold: evaluateTrailingBuyRepricing({
       marketPrice: "100.0499",
       referencePrice: "100",
@@ -285,45 +291,16 @@ export async function executeConservativeDecisionScenario({ runId, signal } = {}
     name: "trailing-buy-threshold",
     kind: "production-domain-function",
     source: "evaluateTrailingBuyRepricing",
-    result: trailingBuy,
+    result,
   }))
+  return result
+}
 
-  const safetyGate = createSubmissionGateForOperatorPause({
-    portfolio: emptyPortfolio,
-  })
-  trace.push(Object.freeze({
-    name: "operator-safety-gate",
-    kind: "production-application-function",
-    source: "createSubmissionGate",
-    result: safetyGate,
-  }))
-
-  const output = {
-    initialBuy,
-    activeBuyDecision: {
-      action: activeBuyDecision.action,
-      actions: [...activeBuyDecision.actions],
-    },
-    investmentCapDecision: {
-      action: investmentCapDecision.action,
-      actions: [...investmentCapDecision.actions],
-    },
-    recoverySell,
-    trailingBuy,
-    safetyGate: {
-      allowed: safetyGate.allowed,
-      reason: safetyGate.reason,
-    },
-    emptyPortfolioPositionCount: emptyPortfolio.positions.length,
-    recoveryPositionQuantity: recoveryState.portfolio.getPosition({
-      symbol: MARKET.symbol,
-      strategyId: StrategyId.COIN_GRABBER,
-    }).quantity.amount,
-  }
-  const assertions = [
+function createDecisionEntryAssertions({ output }) {
+  return [
     createAssertion({
       name: "initial BUY is permitted and rounded to the price tick",
-      actual: initialBuy,
+      actual: output.initialBuy,
       expected: {
         side: "BUY",
         price: "0.099",
@@ -347,9 +324,14 @@ export async function executeConservativeDecisionScenario({ runId, signal } = {}
         actions: [],
       },
     }),
+  ]
+}
+
+function createDecisionLifecycleAssertions({ output }) {
+  return [
     createAssertion({
       name: "active recovery emits only the profitable recovery SELL",
-      actual: recoverySell,
+      actual: output.recoverySell,
       expected: {
         side: "SELL",
         purpose: "RECOVERY_SELL",
@@ -360,7 +342,7 @@ export async function executeConservativeDecisionScenario({ runId, signal } = {}
     }),
     createAssertion({
       name: "trailing BUY waits for a full configured step",
-      actual: trailingBuy,
+      actual: output.trailingBuy,
       expected: {
         belowThreshold: {
           shouldReplace: false,
@@ -372,12 +354,14 @@ export async function executeConservativeDecisionScenario({ runId, signal } = {}
         },
       },
     }),
+  ]
+}
+
+function createDecisionSafetyAssertions({ output }) {
+  return [
     createAssertion({
       name: "operator pause blocks the final BUY submission gate",
-      actual: {
-        allowed: safetyGate.allowed,
-        reason: safetyGate.reason,
-      },
+      actual: output.safetyGate,
       expected: {
         allowed: false,
         reason: "OPERATOR_MARKET_PAUSED",
@@ -392,6 +376,64 @@ export async function executeConservativeDecisionScenario({ runId, signal } = {}
       name: "recovery policy evaluation preserves the authoritative Position",
       actual: output.recoveryPositionQuantity,
       expected: "100",
+    }),
+  ]
+}
+
+export async function executeConservativeDecisionScenario({ runId, signal } = {}) {
+  assertNotCancelled({
+    signal,
+    stage: "before policy evaluation",
+  })
+  const trace = []
+  const emptyPortfolio = new Portfolio()
+  const entry = evaluateEntryDecisions({
+    trace,
+    emptyPortfolio,
+  })
+  const recovery = evaluateRecoveryDecision({
+    trace,
+  })
+  const trailingBuy = evaluateTrailingBuy({
+    trace,
+  })
+  const safetyGate = createSubmissionGateForOperatorPause({
+    portfolio: emptyPortfolio,
+  })
+  trace.push(Object.freeze({
+    name: "operator-safety-gate",
+    kind: "production-application-function",
+    source: "createSubmissionGate",
+    result: safetyGate,
+  }))
+  const output = {
+    initialBuy: entry.initialBuy,
+    activeBuyDecision: {
+      action: entry.activeBuyDecision.action,
+      actions: [...entry.activeBuyDecision.actions],
+    },
+    investmentCapDecision: {
+      action: entry.investmentCapDecision.action,
+      actions: [...entry.investmentCapDecision.actions],
+    },
+    recoverySell: recovery.sell,
+    trailingBuy,
+    safetyGate: {
+      allowed: safetyGate.allowed,
+      reason: safetyGate.reason,
+    },
+    emptyPortfolioPositionCount: emptyPortfolio.positions.length,
+    recoveryPositionQuantity: recovery.positionQuantity,
+  }
+  const assertions = [
+    ...createDecisionEntryAssertions({
+      output,
+    }),
+    ...createDecisionLifecycleAssertions({
+      output,
+    }),
+    ...createDecisionSafetyAssertions({
+      output,
     }),
   ]
   assertNotCancelled({
@@ -445,83 +487,91 @@ function selectDisposition({ decision }) {
     : null
 }
 
-export async function executeConservativeFilterScenario({ runId, signal } = {}) {
-  assertNotCancelled({
-    signal,
-    stage: "before filter evaluation",
-  })
-  const trace = []
-  const validSellDecision = evaluateFilterCase({
-    trace,
-    name: "valid-precision",
-    overrides: {},
-  })
-  const minimumPriceDecision = evaluateFilterCase({
-    trace,
-    name: "minimum-price",
-    overrides: {
-      MIN_PRICE: "0.103",
-    },
-  })
-  const maximumQuantityDecision = evaluateFilterCase({
-    trace,
-    name: "maximum-quantity",
-    overrides: {
-      MAX_QUANTITY: "50",
-    },
-  })
-  const maximumNotionalDecision = evaluateFilterCase({
-    trace,
-    name: "maximum-notional",
-    overrides: {
-      MAX_NOTIONAL: "5.1",
-    },
-  })
-  const minimumQuantityDecision = evaluateFilterCase({
-    trace,
-    name: "minimum-quantity",
-    overrides: {
-      MIN_QUANTITY: "100",
-    },
-  })
-  const minimumNotionalDecision = evaluateFilterCase({
-    trace,
-    name: "minimum-notional",
-    overrides: {
-      MIN_NOTIONAL: "10.1",
-    },
-  })
-  const maximumPriceDecision = evaluateFilterCase({
-    trace,
-    name: "maximum-price",
-    overrides: {
-      MAX_PRICE: "0.101",
-    },
-  })
-  const output = {
-    validSell: selectSell({
-      decision: validSellDecision,
+function evaluateBasicFilterCases({ trace }) {
+  return {
+    validSell: evaluateFilterCase({
+      trace,
+      name: "valid-precision",
+      overrides: {},
     }),
-    minimumPriceSell: selectSell({
-      decision: minimumPriceDecision,
+    minimumPrice: evaluateFilterCase({
+      trace,
+      name: "minimum-price",
+      overrides: {
+        MIN_PRICE: "0.103",
+      },
     }),
-    maximumQuantitySell: selectSell({
-      decision: maximumQuantityDecision,
-    }),
-    maximumNotionalSell: selectSell({
-      decision: maximumNotionalDecision,
-    }),
-    minimumQuantityDisposition: selectDisposition({
-      decision: minimumQuantityDecision,
-    }),
-    minimumNotionalDisposition: selectDisposition({
-      decision: minimumNotionalDecision,
-    }),
-    maximumPriceDisposition: selectDisposition({
-      decision: maximumPriceDecision,
+    maximumPrice: evaluateFilterCase({
+      trace,
+      name: "maximum-price",
+      overrides: {
+        MAX_PRICE: "0.101",
+      },
     }),
   }
-  const assertions = [
+}
+
+function evaluateQuantityFilterCases({ trace }) {
+  return {
+    maximumQuantity: evaluateFilterCase({
+      trace,
+      name: "maximum-quantity",
+      overrides: {
+        MAX_QUANTITY: "50",
+      },
+    }),
+    maximumNotional: evaluateFilterCase({
+      trace,
+      name: "maximum-notional",
+      overrides: {
+        MAX_NOTIONAL: "5.1",
+      },
+    }),
+    minimumQuantity: evaluateFilterCase({
+      trace,
+      name: "minimum-quantity",
+      overrides: {
+        MIN_QUANTITY: "100",
+      },
+    }),
+    minimumNotional: evaluateFilterCase({
+      trace,
+      name: "minimum-notional",
+      overrides: {
+        MIN_NOTIONAL: "10.1",
+      },
+    }),
+  }
+}
+
+function createFilterOutput({ basic, quantity }) {
+  return {
+    validSell: selectSell({
+      decision: basic.validSell,
+    }),
+    minimumPriceSell: selectSell({
+      decision: basic.minimumPrice,
+    }),
+    maximumPriceDisposition: selectDisposition({
+      decision: basic.maximumPrice,
+    }),
+    maximumQuantitySell: selectSell({
+      decision: quantity.maximumQuantity,
+    }),
+    maximumNotionalSell: selectSell({
+      decision: quantity.maximumNotional,
+    }),
+    minimumQuantityDisposition: selectDisposition({
+      decision: quantity.minimumQuantity,
+    }),
+    minimumNotionalDisposition: selectDisposition({
+      decision: quantity.minimumNotional,
+    }),
+  }
+}
+
+function createFilterPrecisionAssertions({ output }) {
+  return [
     createAssertion({
       name: "valid recovery SELL uses exact tick and step precision",
       actual: output.validSell,
@@ -538,6 +588,19 @@ export async function executeConservativeFilterScenario({ runId, signal } = {}) 
         price: "0.103",
       },
     }),
+    createAssertion({
+      name: "maximum price blocks an unplaceable recovery SELL",
+      actual: output.maximumPriceDisposition,
+      expected: {
+        status: "PRICE_FILTER_BLOCKED",
+        reason: "MAX_PRICE",
+      },
+    }),
+  ]
+}
+
+function createFilterQuantityAssertions({ output }) {
+  return [
     createAssertion({
       name: "maximum quantity caps the current SELL",
       actual: output.maximumQuantitySell,
@@ -570,13 +633,31 @@ export async function executeConservativeFilterScenario({ runId, signal } = {}) 
         reason: "MIN_NOTIONAL",
       },
     }),
-    createAssertion({
-      name: "maximum price blocks an unplaceable recovery SELL",
-      actual: output.maximumPriceDisposition,
-      expected: {
-        status: "PRICE_FILTER_BLOCKED",
-        reason: "MAX_PRICE",
-      },
+  ]
+}
+
+export async function executeConservativeFilterScenario({ runId, signal } = {}) {
+  assertNotCancelled({
+    signal,
+    stage: "before filter evaluation",
+  })
+  const trace = []
+  const basic = evaluateBasicFilterCases({
+    trace,
+  })
+  const quantity = evaluateQuantityFilterCases({
+    trace,
+  })
+  const output = createFilterOutput({
+    basic,
+    quantity,
+  })
+  const assertions = [
+    ...createFilterPrecisionAssertions({
+      output,
+    }),
+    ...createFilterQuantityAssertions({
+      output,
     }),
   ]
   assertNotCancelled({
