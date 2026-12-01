@@ -1,5 +1,6 @@
 import { EXTERNAL_ORDERS_POLICIES } from "./external-orders-policy.js"
 import { TRADING_ENVIRONMENTS } from "./trading-environment.js"
+import { StrategyId } from "./strategies/strategy-ids.js"
 
 const isRecord = (value) => value !== null && typeof value === "object" && !Array.isArray(value)
 const TRADING_ENVIRONMENT_VALUES = Object.values(TRADING_ENVIRONMENTS)
@@ -542,6 +543,47 @@ function validateBrokerProviderInstances(config) {
   }
 }
 
+/** Keep GC-aggressive explicitly disabled until its independent runtime is accepted. */
+function validateAggressiveStrategyConfig(config) {
+  const strategy = config.strategies[StrategyId.COIN_GRABBER_AGGRESSIVE]
+  if (strategy === undefined) {
+    return
+  }
+  const path = `strategies.${StrategyId.COIN_GRABBER_AGGRESSIVE}`
+  requireRecord({
+    value: strategy,
+    path,
+  })
+  for (const key of Object.keys(strategy)) {
+    if (key !== "enabled" && key !== "pairs") {
+      fail({
+        path: `${path}.${key}`,
+        expectation: "only enabled and pairs are supported",
+      })
+    }
+  }
+  requireBoolean({
+    value: strategy.enabled,
+    path: `${path}.enabled`,
+  })
+  if (strategy.enabled) {
+    fail({
+      path: `${path}.enabled`,
+      expectation: "GC-aggressive remains disabled until its independent order lifecycle and recovery runtime are accepted",
+    })
+  }
+  requireRecord({
+    value: strategy.pairs,
+    path: `${path}.pairs`,
+  })
+  if (Object.keys(strategy.pairs).length !== 0) {
+    fail({
+      path: `${path}.pairs`,
+      expectation: "no markets may be configured until the independent GC-aggressive runtime is accepted",
+    })
+  }
+}
+
 /** Validate Harvester's application-wide configuration, including strategy and notification settings. */
 function validateExecutionRouting(config) {
   if (config.executionRouting === undefined) {
@@ -597,6 +639,7 @@ path: "root" })
   requireRecord({ value: config.strategies,
 path: "strategies" })
   validateRecoverySellerConfig(config)
+  validateAggressiveStrategyConfig(config)
   if (config.runtime !== undefined) {fail({ path: "runtime",
 expectation: "must not be present; exchange mode is selected by TRADING_MODE" })}
   requireRecord({ value: config.strategies.CG_coinGrabber,

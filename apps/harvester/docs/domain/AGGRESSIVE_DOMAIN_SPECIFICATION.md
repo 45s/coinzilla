@@ -41,6 +41,10 @@ The existing pair configuration already contains an investment budget, order qua
 
 The pure mode resolver is deterministic and uses exact decimal arithmetic. Runtime composition must supply actual active Position cost basis and retain the returned mode across evaluations. This resolver alone is not a complete trading implementation: BUY-grid placement, per-fill SELL execution, cancellation/reconciliation, consolidated recovery execution, configuration selection and DSR production-flow execution must be integrated before this strategy can be enabled.
 
-## 6. Safety and verification
+## 6. Configuration availability
+
+The canonical identifier and application metadata may be registered before runtime completion, but configuration must keep `enabled: false` and `pairs: {}`. Configuration validation rejects enabling the strategy or assigning markets until the independent production runtime, lifecycle and DSR acceptance are complete. The existing CG and RS runtime route selection remains unchanged.
+
+## 7. Safety and verification
 
 No external account balances or unrelated strategy inventory may be attributed to GC-aggressive. No LIVE/TESTNET exchange writes are part of implementation or automated verification. The strategy must remain disabled/unselectable until the full production lifecycle and isolated DSR scenarios are accepted.
