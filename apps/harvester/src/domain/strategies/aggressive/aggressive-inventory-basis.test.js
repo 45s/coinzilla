@@ -132,10 +132,10 @@ function openBuyLot({ tradeId = "buy-lot" } = {}) {
     quantity: "1",
     quoteQuantity: "100",
   })
-  const ledger = applyAggressiveInventoryFill({
+  const { ledger } = applyAggressiveInventoryFill({
     ledger: createAggressiveInventoryBasisLedger(),
     fill: buy,
-  }).ledger
+  })
   return {
     buy,
     ledger,
