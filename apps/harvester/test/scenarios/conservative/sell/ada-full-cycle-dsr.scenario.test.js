@@ -1,9 +1,9 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { fork } from "node:child_process"
 import { createScenarioRunnerHost } from "../../../../src/infrastructure/http/create-scenario-runner-host.js"
 import { handleScenarioRunnerRequest } from "../../../../src/infrastructure/http/scenario-runner-api.js"
 import { createProcessScenarioAdapter } from "../../../../src/infrastructure/scenario-runner/create-process-scenario-adapter.js"
+import { createNodeGuardedSimulationLauncher } from "../../../../src/infrastructure/scenario-runner/create-node-guarded-simulation-launcher.js"
 import { getCgConservativeScenarioRegistration } from "../registry/dsr-catalog.js"
 
 function createApiResponse() {
@@ -69,41 +69,16 @@ async function submitScenarioThroughApi({ host, scenarioId, input }) {
   return JSON.parse(response.body).data
 }
 
-function createTestSandboxLauncher() {
-  // Test-only attestation exercises the DSR host gate; it does not apply an OS sandbox.
-  const launcher = ({ workerPath, env, execArgv, stdio }) => fork(workerPath, [], {
-    env,
-    execArgv,
-    stdio,
-  })
-  launcher.isolationAttestation = {
-    level: "os",
-    networkAccess: "deny",
-    filesystemAccess: "read-only-allowlisted-runtime",
-    processExecution: "deny-child-processes",
-    memoryLimitBytes: 268_435_456,
-    cpuTimeLimitMs: 30_000,
-    wallTimeLimitMs: 30_000,
-    maxOutputBytes: 1_048_576,
-    bwrapSha256: "a".repeat(64),
-    prlimitSha256: "b".repeat(64),
-    shellSha256: "c".repeat(64),
-    nodeRuntimeSha256: "d".repeat(64),
-    cgroupV2Verified: true,
-  }
-  return launcher
-}
-
 function createAdaDsrHost() {
   const registration = getCgConservativeScenarioRegistration()
   const scenario = registration.scenarios.find((item) => item.id === "CON-SELL-002")
   assert.ok(scenario, "The ADA full-cycle scenario must be in the canonical Conservative registry")
   const adapter = createProcessScenarioAdapter({
     strategyId: "CG-conservative",
-    spawnSandboxedWorker: createTestSandboxLauncher(),
+    spawnSandboxedWorker: createNodeGuardedSimulationLauncher(),
   })
-  assert.equal(adapter.simulationBoundaryVerified, false,
-    "A plain fork launcher must not be trusted as guarded simulation.")
+  assert.equal(adapter.simulationBoundaryVerified, true,
+    "DSR acceptance must use the trusted guarded-simulation launcher.")
   assert.equal(adapter.osSandboxVerified, false,
     "A plain fork launcher must never attest OS sandbox isolation.")
   const host = createScenarioRunnerHost({
