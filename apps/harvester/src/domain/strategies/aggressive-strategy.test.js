@@ -70,16 +70,14 @@ function createPartiallySoldAggressiveInventory() {
     commissions: [],
     commissionStatus: "COMPLETE",
   })
-  const portfolio = new Portfolio()
-    .applyFill({
-      fill: buyFill,
-      strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
-    })
-    .portfolio
-    .applyFill({
-      fill: sellFill,
-      strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
-    }).portfolio
+  const { portfolio: portfolioAfterBuy } = new Portfolio().applyFill({
+    fill: buyFill,
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+  })
+  const { portfolio } = portfolioAfterBuy.applyFill({
+    fill: sellFill,
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+  })
   const initialLedger = applyAggressiveInventoryFill({
     ledger: createAggressiveInventoryBasisLedger(),
     fill: buyFill,
