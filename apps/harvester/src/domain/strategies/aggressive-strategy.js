@@ -161,6 +161,31 @@ function createBaseAggressiveBlockers({ hasInventory, sellPlanState } = {}) {
   return ["SELL_PRICE_FORMULA_UNRESOLVED", "MAX_PRICE_DROP_FORMULA_UNRESOLVED"]
 }
 
+function appendModeBlocker(blockers, modeState) {
+  if (modeState?.blocker) {
+    blockers.push(modeState.blocker)
+  }
+}
+
+function appendSellPlanBlocker(blockers, sellPlanState, modeState) {
+  const blocker = sellPlanState?.blocker
+  if (blocker && blocker !== modeState?.blocker) {
+    blockers.push(blocker)
+  }
+}
+
+function appendSellDustBlocker(blockers, sellPlanState) {
+  if (sellPlanState?.plans?.some((plan) => plan.quantity === "0")) {
+    blockers.push("AGGRESSIVE_SELL_DUST_REQUIRES_COMPLETION")
+  }
+}
+
+function appendMakerPriceBlocker(blockers, hasInventory, pairConfig) {
+  if (!hasInventory && pairConfig.makerPercent !== 0) {
+    blockers.push("PRICE_STEP_PERCENTAGE_FORMULA_UNRESOLVED")
+  }
+}
+
 function createAggressiveBlockers({
   hasInventory,
   pairConfig,
@@ -171,20 +196,25 @@ function createAggressiveBlockers({
     hasInventory,
     sellPlanState,
   })
-  if (modeState?.blocker) {
-    blockers.push(modeState.blocker)
-  }
-  if (sellPlanState?.blocker &&
-    sellPlanState.blocker !== modeState?.blocker) {
-    blockers.push(sellPlanState.blocker)
-  }
-  if (sellPlanState?.plans?.some((plan) => plan.quantity === "0")) {
-    blockers.push("AGGRESSIVE_SELL_DUST_REQUIRES_COMPLETION")
-  }
-  if (!hasInventory && pairConfig.makerPercent !== 0) {
-    blockers.push("PRICE_STEP_PERCENTAGE_FORMULA_UNRESOLVED")
-  }
+  appendModeBlocker(blockers, modeState)
+  appendSellPlanBlocker(blockers, sellPlanState, modeState)
+  appendSellDustBlocker(blockers, sellPlanState)
+  appendMakerPriceBlocker(blockers, hasInventory, pairConfig)
   return Object.freeze(blockers)
+}
+
+function createAggressiveModeDetails(modeState) {
+  if (!modeState || modeState.blocker) {
+    return {}
+  }
+  return {
+    mode: modeState.mode,
+    modeThreshold: modeState.threshold,
+    activeBuyCostBasis: modeState.activeBuyCostBasis,
+    activeBaseQuantity: modeState.activeBaseQuantity,
+    enteredRecovery: modeState.enteredRecovery,
+    resumedGrid: modeState.resumedGrid,
+  }
 }
 
 function createAggressiveDecision({
@@ -194,16 +224,7 @@ function createAggressiveDecision({
   modeState,
   sellPlanState,
 } = {}) {
-  const modeDetails = modeState && !modeState.blocker
-    ? {
-      mode: modeState.mode,
-      modeThreshold: modeState.threshold,
-      activeBuyCostBasis: modeState.activeBuyCostBasis,
-      activeBaseQuantity: modeState.activeBaseQuantity,
-      enteredRecovery: modeState.enteredRecovery,
-      resumedGrid: modeState.resumedGrid,
-    }
-    : {}
+  const modeDetails = createAggressiveModeDetails(modeState)
   return Object.freeze({
     action: "NO_ACTION",
     strategy: "AGGRESSIVE",
