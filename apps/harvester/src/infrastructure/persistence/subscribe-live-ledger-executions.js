@@ -14,7 +14,10 @@ function createAsset({ id, code, baseAsset, quoteAsset } = {}) {
     }
     return quoteAsset
   }
-  return new Asset({ id, code })
+  return new Asset({
+    id,
+    code,
+  })
 }
 
 function createCommission({ commission, market } = {}) {
@@ -58,8 +61,13 @@ function assertLiveFillScope({ data, account } = {}) {
 }
 
 function createCanonicalLiveFill({ data, account } = {}) {
-  assertLiveFillScope({ data, account })
-  const marketMetadata = account.getMarketMetadata?.({ symbol: data.symbol })
+  assertLiveFillScope({
+    data,
+    account,
+  })
+  const marketMetadata = account.getMarketMetadata?.({
+    symbol: data.symbol,
+  })
   const market = marketMetadata?.market
   if (!market || market.symbol !== data.symbol) {
     throw new TypeError("Live Ledger fill has no matching canonical market metadata")
@@ -129,6 +137,63 @@ function logLiveFillPersistence({ logger, level, message, account, data, error, 
  * Persist confirmed live fill events outside the trading accounting call stack.
  * The existing immutable execution repository deduplicates replayed historical/live facts.
  */
+async function persistLiveFillEvent({ event, accounts, executionRepository, logger } = {}) {
+  const data = event?.data
+  if (!data || typeof data !== "object") {
+    logLiveFillPersistence({
+      logger,
+      level: "error",
+      message: "Confirmed fill event has an invalid payload",
+      data,
+    })
+    return
+  }
+  const account = resolveAccount({
+    accounts,
+    data,
+  })
+  if (!account) {
+    logLiveFillPersistence({
+      logger,
+      level: "warn",
+      message: "Confirmed fill was not persisted because its provider account scope is not active",
+      data,
+    })
+    return
+  }
+  try {
+    const fill = createCanonicalLiveFill({
+      data,
+      account,
+    })
+    const persisted = await executionRepository.upsertExecution({
+      fill,
+      environment: account.environment,
+    })
+    logLiveFillPersistence({
+      logger,
+      level: "info",
+      message: "Confirmed live fill persisted to Ledger",
+      account,
+      data,
+      inserted: persisted.inserted,
+    })
+  } catch (error) {
+    logLiveFillPersistence({
+      logger,
+      level: "error",
+      message: "Confirmed live fill could not be persisted to Ledger",
+      account,
+      data,
+      error,
+    })
+  }
+}
+
+/**
+ * Persist confirmed live fill events outside the trading accounting call stack.
+ * The existing immutable execution repository deduplicates replayed historical/live facts.
+ */
 export function subscribeLiveLedgerExecutions({
   eventBus,
   accounts,
@@ -143,46 +208,12 @@ export function subscribeLiveLedgerExecutions({
   }
   const result = eventBus.subscribe({
     name: eventName,
-    handler: async (event) => {
-      const data = event?.data
-      const account = resolveAccount({ accounts, data })
-      if (!account) {
-        logLiveFillPersistence({
-          logger,
-          level: "warn",
-          message: "Confirmed fill was not persisted because its provider account scope is not active",
-          data,
-        })
-        return
-      }
-      try {
-        const fill = createCanonicalLiveFill({
-          data,
-          account,
-        })
-        const persisted = await executionRepository.upsertExecution({
-          fill,
-          environment: account.environment,
-        })
-        logLiveFillPersistence({
-          logger,
-          level: "info",
-          message: "Confirmed live fill persisted to Ledger",
-          account,
-          data,
-          inserted: persisted.inserted,
-        })
-      } catch (error) {
-        logLiveFillPersistence({
-          logger,
-          level: "error",
-          message: "Confirmed live fill could not be persisted to Ledger",
-          account,
-          data,
-          error,
-        })
-      }
-    },
+    handler: (event) => persistLiveFillEvent({
+      event,
+      accounts,
+      executionRepository,
+      logger,
+    }),
   })
   if (result?.ok !== true || typeof result.data?.subscription?.unsubscribe !== "function") {
     throw result?.errors?.[0] ?? new Error("Live Ledger fill subscription could not be created")
