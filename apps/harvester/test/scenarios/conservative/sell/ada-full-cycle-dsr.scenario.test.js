@@ -32,6 +32,22 @@ function createApiRequest({ method, url, body = "" }) {
   }
 }
 
+async function getScenarioCatalogThroughApi({ host }) {
+  const response = createApiResponse()
+  await handleScenarioRunnerRequest({
+    request: createApiRequest({
+      method: "GET",
+      url: "/api/v1/scenario-runner/catalog",
+    }),
+    response,
+    pathname: "/api/v1/scenario-runner/catalog",
+    runner: host.runner,
+    catalog: host.catalog,
+  })
+  assert.equal(response.status, 200, response.body)
+  return JSON.parse(response.body).data
+}
+
 async function submitScenarioThroughApi({ host, scenarioId, input }) {
   const response = createApiResponse()
   await handleScenarioRunnerRequest({
@@ -142,7 +158,9 @@ function assertAdaDsrResult(result) {
 test("CON-SELL-002: DSR executes the full ADA recovery cycle through production Harvester composition and fresh projection of simulated committed facts", async () => {
   const { scenario, host } = createAdaDsrHost()
   try {
-    const catalogScenario = host.catalog[0].scenarios.find((item) => item.id === scenario.id)
+    const apiCatalog = await getScenarioCatalogThroughApi({ host })
+    const catalogScenario = apiCatalog.find((strategy) => strategy.strategyId === "CG-conservative")
+      ?.scenarios.find((item) => item.id === scenario.id)
     assert.equal(catalogScenario.executable, true,
       "The canonical ADA full-cycle scenario must be launchable from DSR")
     assert.deepEqual(catalogScenario.defaultInput, {})
