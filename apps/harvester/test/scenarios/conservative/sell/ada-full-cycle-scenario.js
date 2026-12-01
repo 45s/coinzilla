@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto"
 import {
   Asset,
   CanonicalOrder,
@@ -31,6 +30,7 @@ import { recordOrderCancellationIntent } from "../../../../src/use-cases/record-
 import { recordOrderCancellationOutcome } from "../../../../src/use-cases/record-order-cancellation-outcome.js"
 import { recordSafetyBlockerRaised, recordStrategyMarketControl } from "../../../../src/use-cases/record-safety-control-facts.js"
 import { recordProcessStarted } from "../../../../src/use-cases/record-process-started.js"
+import { recordConfigurationBaseline } from "../../../../src/use-cases/record-configuration-baseline.js"
 import { projectHarvesterOperationalState } from "../../../../src/infrastructure/operational-state/project-harvester.js"
 
 const BASE_ASSET = new Asset({
@@ -486,53 +486,23 @@ function createTraceStep({ id, source, label, outputs }) {
 }
 
 async function persistProcessStart({ store }) {
+  const baseline = await recordConfigurationBaseline({
+    operationalStateStore: store,
+    appConfig: APP_CONFIG,
+  })
+  if (baseline?.ok !== true || baseline.data?.durable !== true) {
+    throw baseline?.errors?.[0] ?? new Error("Scenario configuration baseline was not durable")
+  }
   const result = await recordProcessStarted({
     operationalStateStore: store,
-    configurationFingerprint: createHash("sha256")
-      .update("DSR ADA full recovery cycle")
-      .digest("hex"),
-    strategyName: "Conservative",
-    markets: [MARKET.symbol],
+    configurationFingerprint: baseline.data.fingerprint,
+    strategyName: baseline.data.strategyName,
+    markets: baseline.data.markets,
     tradingEnabled: true,
   })
   if (result?.ok !== true || result.data?.durable !== true) {
     throw result?.errors?.[0] ?? new Error("Scenario process-start fact was not durable")
   }
-}
-
-function appendBuyFillTrace({ runtime, trace, buyFill }) {
-  trace.push(createTraceStep({
-    id: "ada-buy-ingested",
-    source: "createHarvesterTradingEngine.processUserDataEvent",
-    label: "Production user-data event workflow reconciled and accounted the BUY fill",
-    outputs: {
-      fillId: buyFill.id,
-      fillFactCount: runtime.store.records.filter((record) =>
-        record.factType === "EXECUTION_FILL_APPLIED").length,
-      positionQuantity: runtime.workflow.getPortfolio().getPosition({
-        marketId: MARKET.id,
-        strategyId: StrategyId.COIN_GRABBER,
-      }).baseQuantity.amount,
-    },
-  }))
-}
-
-function createBuyAdmissionDiagnostic({ runtime, buyEvaluation }) {
-  return JSON.stringify({
-    marketEvaluation: buyEvaluation?.data ?? buyEvaluation,
-    pausedMarkets: runtime.engine.getPausedMarkets(),
-    recoveryIntents: runtime.engine.getRecoveryIntents(),
-    submittedOrders: runtime.brokerState.orders.map((order) => ({
-      side: order.side,
-      price: order.price,
-      quantity: order.quantity,
-    })),
-    publishedEvents: runtime.eventPublisher.events.map((event) => ({
-      name: event.name,
-      data: event.data,
-    })),
-    accountSnapshot: runtime.brokerState.accountSnapshot,
-  })
 }
 
 async function executeBuyStage({
