@@ -37,7 +37,13 @@ Once entered, RECOVERY is sticky. A price change, reduced market valuation or a 
 
 ## 5. Configuration and implementation boundary
 
-The existing pair configuration already contains an investment budget, order quantity, price-step percentage, maker fee and minimum-profit settings. Their exact Aggressive grid interpretation and any additional grid-depth setting must be implemented only where supported by the approved runtime contract; do not silently infer an unbounded grid or bypass the configured investment cap.
+The bounded Aggressive BUY-grid interpretation is now explicit in the pure planner:
+
+- `gridDepth` is a required integer from 1 through 20; there is no implicit default. Pair configuration remains disabled/unselectable until runtime acceptance.
+- A grid cycle has a persisted `gridAnchorPrice`. Level n uses `anchor * (1 - n * priceStepPercent / 100)`; `priceStepPercent` is expressed in percentage points (0.5 means 0.5%), and BUY prices round down to `priceTickSize`.
+- Each level uses configured `orderQuantity` rounded down to `quantityStepSize`. The planner does not shrink a level's order quantity to fit the budget.
+- Each proposed order reserves limit-price notional plus a quote-equivalent `feeRate`. Available budget subtracts active remaining BUY basis and authoritative outstanding unfilled BUY reservations. Occupied levels are skipped; incomplete reservation state or already-over-budget state fails closed.
+- The planner never submits orders. Persisting the anchor/reservations, computing occupied levels from durable order/lot state, and placing/reconciling BUY orders remain production integration work.
 
 The pure mode resolver is deterministic and uses exact decimal arithmetic. A pure immutable per-BUY inventory-basis ledger is implemented in `src/domain/strategies/aggressive/aggressive-inventory-basis.js`:
 
@@ -48,7 +54,7 @@ The pure mode resolver is deterministic and uses exact decimal arithmetic. A pur
 
 This ledger is currently a pure in-memory domain projection: production durable operational-state persistence, event ingestion/replay, broker order ownership, and runtime mode retention are not yet wired. The evaluator now emits separate per-BUY grid SELL plans in GRID mode and one consolidated recovery SELL plan in RECOVERY mode. The recovery plan uses only currently active BUY lots: their original quote cost and already confirmed net SELL proceeds are included, while fully liquidated historical lots are excluded. It uses the existing fee-adjusted quantity and minimum-net-proceeds price primitives and the configured keep quantity. If confirmed proceeds already meet the cost-plus-profit target, remaining inventory is priced at the current market price rounded upward to the exchange tick, matching the Conservative residual-sale fallback. These are planning outputs only; no order is submitted. If fee reservation, keep quantity or exchange step rounding leaves no executable recovery quantity, the evaluator reports an explicit recovery-dust blocker and remains non-executable.
 
-The evaluator still returns NO_ACTION. BUY-grid planning/reservations, durable ledger persistence/event ingestion, per-fill SELL execution, cancellation/fill reconciliation, sticky recovery persistence, consolidated recovery execution, configuration selection and DSR production-flow execution must be integrated before this strategy can be enabled.
+The evaluator still returns NO_ACTION. The bounded BUY-grid planner now emits exact planned levels and reservation amounts but is not wired to a durable reservation store or broker. Durable ledger persistence/event ingestion, reservation lifecycle, BUY placement, per-fill SELL execution, cancellation/fill reconciliation, sticky recovery persistence, consolidated recovery execution, configuration selection and DSR production-flow execution must be integrated before this strategy can be enabled.
 
 ## 6. Configuration availability
 
