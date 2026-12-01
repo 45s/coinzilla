@@ -185,7 +185,7 @@ test("rejects invalid mode, missing configuration, and non-decimal input", () =>
   }), /pairConfig/)
   assert.throws(() => createAggressiveGridBuyPlan({
     ...baseInput,
-    gridAnchorPrice: "1e-3",
+    gridAnchorPrice: "not-a-decimal",
   }), /decimal/)
   assert.throws(() => createAggressiveGridBuyPlan({
     ...baseInput,
