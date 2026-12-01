@@ -137,14 +137,14 @@ export const scenarios = [
       operationalState: "fresh run-local durable-fact store with a PROCESS_STARTED record",
     },
     inputEvents: [
-      { type: "ADA_MARKET_PRICE_BUY_ELIGIBLE", sequence: 1 },
-      { type: "PRODUCTION_BUY_SUBMISSION_ACKNOWLEDGED", sequence: 2 },
-      { type: "BUY_EXECUTION_REPORT_FILL", sequence: 3 },
-      { type: "ADA_MARKET_PRICE_RECOVERY_SELL_ELIGIBLE", sequence: 4 },
-      { type: "PRODUCTION_RECOVERY_SELL_SUBMISSION_ACKNOWLEDGED", sequence: 5 },
-      { type: "SELL_EXECUTION_REPORT_FILL", sequence: 6 },
-      { type: "DURABLE_RECOVERY_CYCLE_COMPLETION", sequence: 7 },
-      { type: "RESTART_OPERATIONAL_STATE_PROJECTION", sequence: 8 },
+      {\n        type: "ADA_MARKET_PRICE_BUY_ELIGIBLE",\n        sequence: 1,\n      },
+      {\n        type: "PRODUCTION_BUY_SUBMISSION_ACKNOWLEDGED",\n        sequence: 2,\n      },
+      {\n        type: "BUY_EXECUTION_REPORT_FILL",\n        sequence: 3,\n      },
+      {\n        type: "ADA_MARKET_PRICE_RECOVERY_SELL_ELIGIBLE",\n        sequence: 4,\n      },
+      {\n        type: "PRODUCTION_RECOVERY_SELL_SUBMISSION_ACKNOWLEDGED",\n        sequence: 5,\n      },
+      {\n        type: "SELL_EXECUTION_REPORT_FILL",\n        sequence: 6,\n      },
+      {\n        type: "DURABLE_RECOVERY_CYCLE_COMPLETION",\n        sequence: 7,\n      },
+      {\n        type: "RESTART_OPERATIONAL_STATE_PROJECTION",\n        sequence: 8,\n      },
     ],
     expectedState: {
       orderLifecycle: "one production BUY and one production recovery SELL are acknowledged and terminally filled",
@@ -154,8 +154,8 @@ export const scenarios = [
       restart: "a fresh production operational-state projection maps the durable completion to exactly one completed cycle",
     },
     expectedOrders: [
-      { side: "BUY", purpose: "CONSERVATIVE_BUY", lifecycle: "production submission, acknowledgement, terminal fill" },
-      { side: "SELL", purpose: "CONSERVATIVE_SELL", lifecycle: "production recovery submission, acknowledgement, terminal fill" },
+      {\n        side: "BUY",\n        purpose: "CONSERVATIVE_BUY",\n        lifecycle: "production submission, acknowledgement, terminal fill",\n      },
+      {\n        side: "SELL",\n        purpose: "CONSERVATIVE_SELL",\n        lifecycle: "production recovery submission, acknowledgement, terminal fill",\n      },
     ],
     expectedAccounting: {
       independentOracle: "net SELL quote proceeds after actual simulated quote commission minus canonical BUY quote cost",
