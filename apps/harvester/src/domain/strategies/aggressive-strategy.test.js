@@ -9,28 +9,42 @@ import {
   createAggressiveInventoryBasisLedger,
 } from "./aggressive/aggressive-inventory-basis.js"
 
-const marketPrice = { symbol: "BTCUSDT",
-price: "65000.12",
-timestamp: 123 }
-const baseAsset = new Asset({ id: "asset:BTC",
-code: "BTC" })
-const quoteAsset = new Asset({ id: "asset:USDT",
-code: "USDT" })
-const market = new Market({ venue: "binance",
-symbol: "BTCUSDT",
-baseAsset,
-quoteAsset })
+const marketPrice = {
+  symbol: "BTCUSDT",
+  price: "65000.12",
+  timestamp: 123,
+}
+const baseAsset = new Asset({
+  id: "asset:BTC",
+  code: "BTC",
+})
+const quoteAsset = new Asset({
+  id: "asset:USDT",
+  code: "USDT",
+})
+const market = new Market({
+  venue: "binance",
+  symbol: "BTCUSDT",
+  baseAsset,
+  quoteAsset,
+})
 const buyFill = new Fill({
   tradeId: "trade-1",
   brokerOrderId: "order-1",
   market,
   side: "BUY",
-  price: new Money({ amount: "10",
-asset: quoteAsset }),
-  quantity: new Quantity({ amount: "0.5",
-asset: baseAsset }),
-  quoteQuantity: new Money({ amount: "5",
-asset: quoteAsset }),
+  price: new Money({
+    amount: "10",
+    asset: quoteAsset,
+  }),
+  quantity: new Quantity({
+    amount: "0.5",
+    asset: baseAsset,
+  }),
+  quoteQuantity: new Money({
+    amount: "5",
+    asset: quoteAsset,
+  }),
   commissions: [],
   commissionStatus: "COMPLETE",
 })
@@ -38,8 +52,10 @@ asset: quoteAsset }),
 test("is the active Aggressive policy and blocks unsafe initial grid assumptions", () => {
   const decision = evaluateAggressiveStrategy({
     marketPrice,
-    pairConfig: { makerPercent: 0,
-orderQuantity: 0.01 },
+    pairConfig: {
+      makerPercent: 0,
+      orderQuantity: 0.01,
+    },
     portfolio: new Portfolio(),
   })
   assert.equal(decision.strategy, "AGGRESSIVE")
@@ -48,11 +64,15 @@ orderQuantity: 0.01 },
 })
 
 test("exposes the current Position and blocks unresolved SELL pricing", () => {
-  const {portfolio} = new Portfolio().applyFill({ fill: buyFill,
-strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE })
+  const { portfolio } = new Portfolio().applyFill({
+    fill: buyFill,
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+  })
   const decision = evaluateAggressiveStrategy({
     marketPrice,
-    pairConfig: { makerPercent: 0 },
+    pairConfig: {
+      makerPercent: 0,
+    },
     portfolio,
   })
   assert.equal(decision.action, "NO_ACTION")
@@ -62,17 +82,23 @@ strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE })
 
 test("treats zero active quantity with retained free inventory as no active Position", () => {
   const portfolioWithFreeInventory = new Portfolio()
-    .applyFill({ fill: buyFill,
-strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE })
+    .applyFill({
+      fill: buyFill,
+      strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+    })
     .portfolio
-    .allocateFreeQuantity({ marketId: market.id,
-quantity: "0.5",
-strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE })
+    .allocateFreeQuantity({
+      marketId: market.id,
+      quantity: "0.5",
+      strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+    })
 
   const decision = evaluateAggressiveStrategy({
     marketPrice,
-    pairConfig: { makerPercent: 0,
-orderQuantity: 0.01 },
+    pairConfig: {
+      makerPercent: 0,
+      orderQuantity: 0.01,
+    },
     portfolio: portfolioWithFreeInventory,
   })
 
@@ -84,15 +110,21 @@ orderQuantity: 0.01 },
 
 test("uses exact decimal active-quantity comparison for Aggressive inventory gating", () => {
   const zeroQuantityPosition = new Portfolio()
-    .applyFill({ fill: buyFill,
-strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE })
+    .applyFill({
+      fill: buyFill,
+      strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+    })
     .portfolio
-    .allocateFreeQuantity({ marketId: market.id,
-quantity: "0.5",
-strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE })
+    .allocateFreeQuantity({
+      marketId: market.id,
+      quantity: "0.5",
+      strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+    })
   const decision = evaluateAggressiveStrategy({
     marketPrice,
-    pairConfig: { makerPercent: 0 },
+    pairConfig: {
+      makerPercent: 0,
+    },
     portfolio: zeroQuantityPosition,
   })
 
@@ -102,15 +134,15 @@ strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE })
 })
 
 test("does not attribute Conservative inventory to the Aggressive strategy", () => {
-  const conservativePortfolio = new Portfolio()
-    .applyFill({
-      fill: buyFill,
-      strategyId: StrategyId.COIN_GRABBER,
-    })
-    .portfolio
+  const { portfolio: conservativePortfolio } = new Portfolio().applyFill({
+    fill: buyFill,
+    strategyId: StrategyId.COIN_GRABBER,
+  })
   const decision = evaluateAggressiveStrategy({
     marketPrice,
-    pairConfig: { makerPercent: 0 },
+    pairConfig: {
+      makerPercent: 0,
+    },
     portfolio: conservativePortfolio,
   })
 
@@ -119,16 +151,20 @@ test("does not attribute Conservative inventory to the Aggressive strategy", () 
 })
 
 test("resolves recovery mode from reconciled per-BUY cost basis", () => {
-  const portfolio = new Portfolio()
-    .applyFill({ fill: buyFill, strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE })
-    .portfolio
+  const { portfolio } = new Portfolio().applyFill({
+    fill: buyFill,
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+  })
   const inventoryBasisLedger = applyAggressiveInventoryFill({
     ledger: createAggressiveInventoryBasisLedger(),
     fill: buyFill,
   }).ledger
   const decision = evaluateAggressiveStrategy({
     marketPrice,
-    pairConfig: { makerPercent: 0, investment: 9 },
+    pairConfig: {
+      makerPercent: 0,
+      investment: 9,
+    },
     portfolio,
     inventoryBasisLedger,
   })
@@ -142,12 +178,16 @@ test("resolves recovery mode from reconciled per-BUY cost basis", () => {
 })
 
 test("fails closed when the per-BUY basis ledger does not reconcile to Portfolio quantity", () => {
-  const portfolio = new Portfolio()
-    .applyFill({ fill: buyFill, strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE })
-    .portfolio
+  const { portfolio } = new Portfolio().applyFill({
+    fill: buyFill,
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+  })
   const decision = evaluateAggressiveStrategy({
     marketPrice,
-    pairConfig: { makerPercent: 0, investment: 100 },
+    pairConfig: {
+      makerPercent: 0,
+      investment: 100,
+    },
     portfolio,
     inventoryBasisLedger: createAggressiveInventoryBasisLedger(),
   })
@@ -159,7 +199,10 @@ test("fails closed when the per-BUY basis ledger does not reconcile to Portfolio
 test("keeps recovery sticky without authoritative completion", () => {
   const decision = evaluateAggressiveStrategy({
     marketPrice,
-    pairConfig: { makerPercent: 0, investment: 100 },
+    pairConfig: {
+      makerPercent: 0,
+      investment: 100,
+    },
     portfolio: new Portfolio(),
     currentMode: "RECOVERY",
     recoveryCycleCompleted: false,
@@ -171,9 +214,11 @@ test("keeps recovery sticky without authoritative completion", () => {
 
 test("requires a Portfolio input", () => {
   assert.throws(
-    () => evaluateAggressiveStrategy({ marketPrice,
-pairConfig: {},
-portfolio: {} }),
+    () => evaluateAggressiveStrategy({
+      marketPrice,
+      pairConfig: {},
+      portfolio: {},
+    }),
     /requires a Portfolio/,
   )
 })
