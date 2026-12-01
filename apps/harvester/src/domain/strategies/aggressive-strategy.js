@@ -24,6 +24,8 @@ function createEmptyInventorySnapshot() {
     activeBuyCostBasis: "0",
     cycleOriginalBuyCostBasis: "0",
     cycleConfirmedNetSaleProceeds: "0",
+    activeOriginalBuyCostBasis: "0",
+    activeConfirmedNetSaleProceeds: "0",
   })
 }
 
@@ -138,6 +140,44 @@ function createRecoverySellPlanState({
   return Object.freeze({ recoveryPlan })
 }
 
+function createRecoverySellPlanState({ modeState, pairConfig, feeRate, marketRules } = {}) {
+  if (compareDecimal({
+    left: modeState.activeBaseQuantity,
+    right: "0",
+  }) <= 0) {
+    return {
+      blocker: "AGGRESSIVE_RECOVERY_INVENTORY_EMPTY",
+    }
+  }
+  const recoveryPlan = calculateAggressiveRecoverySellPlan({
+    activeBaseQuantity: modeState.activeBaseQuantity,
+    activeOriginalBuyCostBasis: modeState.activeOriginalBuyCostBasis,
+    activeConfirmedNetSaleProceeds: modeState.activeConfirmedNetSaleProceeds,
+    keepQuantity: String(pairConfig.keepQuantity ?? 0),
+    minProfit: String(pairConfig.minProfit),
+    feeRate: String(feeRate),
+    priceTickSize: marketRules.priceTickSize,
+    quantityStepSize: marketRules.quantityStepSize,
+  })
+  return Object.freeze({ recoveryPlan })
+}
+
+function createGridSellPlanState({ marketId, pairConfig, inventoryBasisLedger, feeRate, marketRules } = {}) {
+  const activeLots = inventoryBasisLedger.lots.filter((lot) =>
+    lot.marketId === marketId &&
+    compareDecimal({
+      left: lot.remainingBaseQuantity,
+      right: "0",
+    }) > 0)
+  const plans = activeLots.map((lot) => createSellPlanForLot({
+    lot,
+    pairConfig,
+    feeRate,
+    marketRules,
+  }))
+  return Object.freeze({ plans: Object.freeze(plans) })
+}
+
 function resolveAggressiveSellPlanState({
   hasInventory,
   marketId,
@@ -165,26 +205,9 @@ function resolveAggressiveSellPlanState({
     }
   }
   if (modeState?.mode === "RECOVERY") {
-    return createRecoverySellPlanState({
-      modeState,
-      pairConfig,
-      feeRate,
-      marketRules,
-    })
+    return createRecoverySellPlanState({ modeState, pairConfig, feeRate, marketRules })
   }
-  const activeLots = inventoryBasisLedger.lots.filter((lot) =>
-    lot.marketId === marketId &&
-    compareDecimal({
-      left: lot.remainingBaseQuantity,
-      right: "0",
-    }) > 0)
-  const plans = activeLots.map((lot) => createSellPlanForLot({
-    lot,
-    pairConfig,
-    feeRate,
-    marketRules,
-  }))
-  return Object.freeze({ plans: Object.freeze(plans) })
+  return createGridSellPlanState({ marketId, pairConfig, inventoryBasisLedger, feeRate, marketRules })
 }
 
 function createBaseAggressiveBlockers({ hasInventory, sellPlanState } = {}) {
