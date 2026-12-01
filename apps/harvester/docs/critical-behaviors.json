@@ -2382,6 +2382,11 @@
           "path": "src/domain/strategies/aggressive-strategy.test.js",
           "name": "keeps recovery sticky without authoritative completion",
           "kind": "normal"
+        },
+        {
+          "path": "src/domain/strategies/aggressive-strategy.test.js",
+          "name": "blocks per-BUY SELL dust instead of exposing a zero-quantity executable plan",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "offline-only",
@@ -2443,6 +2448,11 @@
         {
           "path": "src/domain/strategies/aggressive-strategy.test.js",
           "name": "blocks a recovery SELL whose reserved quantity rounds to exchange dust",
+          "kind": "failure"
+        },
+        {
+          "path": "src/domain/strategies/aggressive-strategy.test.js",
+          "name": "keeps RECOVERY blocked when Portfolio inventory is empty",
           "kind": "failure"
         }
       ],
@@ -2547,6 +2557,26 @@
         {
           "path": "src/domain/strategies/aggressive-strategy.test.js",
           "name": "fails closed when the persisted grid reservation state is uncertain",
+          "kind": "failure"
+        },
+        {
+          "path": "src/domain/strategies/aggressive-strategy.test.js",
+          "name": "rejects missing market price and pair configuration",
+          "kind": "failure"
+        },
+        {
+          "path": "src/domain/strategies/aggressive-strategy.test.js",
+          "name": "fails closed when inventory lacks a market identity or basis ledger",
+          "kind": "failure"
+        },
+        {
+          "path": "src/domain/strategies/aggressive-strategy.test.js",
+          "name": "blocks GRID planning when explicit depth configuration is missing",
+          "kind": "failure"
+        },
+        {
+          "path": "src/domain/strategies/aggressive-strategy.test.js",
+          "name": "blocks GRID planning when authoritative fee or exchange rules are missing",
           "kind": "failure"
         }
       ],
