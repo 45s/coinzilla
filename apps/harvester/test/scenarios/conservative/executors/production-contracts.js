@@ -23,7 +23,7 @@ import { projectHarvesterOperationalState } from "../../../../src/infrastructure
 import { restoreHarvesterOperationalState } from "../../../../src/use-cases/restore-harvester-operational-state.js"
 import { makeReconcileTerminalOrderFills } from "../../../../src/use-cases/reconcile-terminal-order-fills.js"
 import { evaluateConservativeStrategy } from "../../../../src/domain/strategies/conservative/strategy.js"
-import { executeAdaFullRecoveryCycleScenario } from "../sell/ada-full-cycle-scenario.js"
+import { executeAdaFullRecoveryCycleScenario } from "./ada-full-cycle.js"
 import { recordOrderSubmissionIntent } from "../../../../src/use-cases/record-order-submission-intent.js"
 import { recordOrderSubmissionOutcome } from "../../../../src/use-cases/record-order-submission-outcome.js"
 import { createSubmissionGate } from "../../../../src/use-cases/create-submission-gate.js"
