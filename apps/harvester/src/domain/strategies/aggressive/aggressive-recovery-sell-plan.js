@@ -12,18 +12,48 @@ import {
 
 function validateAggressiveRecoverySellPlanInput(values) {
   for (const [field, value] of Object.entries(values)) {
-    assertDecimalString({ value, field })
+    assertDecimalString({
+      value,
+      field,
+    })
   }
   if (
-    compareDecimal({ left: values.activeBaseQuantity, right: "0" }) <= 0 ||
-    compareDecimal({ left: values.activeOriginalBuyCostBasis, right: "0" }) <= 0 ||
-    compareDecimal({ left: values.activeConfirmedNetSaleProceeds, right: "0" }) < 0 ||
-    compareDecimal({ left: values.keepQuantity, right: "0" }) < 0 ||
-    compareDecimal({ left: values.minProfit, right: "0" }) < 0 ||
-    compareDecimal({ left: values.feeRate, right: "0" }) < 0 ||
-    compareDecimal({ left: values.feeRate, right: "1" }) >= 0 ||
-    compareDecimal({ left: values.priceTickSize, right: "0" }) <= 0 ||
-    compareDecimal({ left: values.quantityStepSize, right: "0" }) <= 0
+    compareDecimal({
+      left: values.activeBaseQuantity,
+      right: "0",
+    }) <= 0 ||
+    compareDecimal({
+      left: values.activeOriginalBuyCostBasis,
+      right: "0",
+    }) <= 0 ||
+    compareDecimal({
+      left: values.activeConfirmedNetSaleProceeds,
+      right: "0",
+    }) < 0 ||
+    compareDecimal({
+      left: values.keepQuantity,
+      right: "0",
+    }) < 0 ||
+    compareDecimal({
+      left: values.minProfit,
+      right: "0",
+    }) < 0 ||
+    compareDecimal({
+      left: values.feeRate,
+      right: "0",
+    }) < 0 ||
+    compareDecimal({
+      left: values.feeRate,
+      right: "1",
+    }) >= 0 ||
+    compareDecimal({
+      left: values.priceTickSize,
+      right: "0",
+    }) <= 0 ||
+    compareDecimal({
+      left: values.quantityStepSize,
+      right: "0",
+    }) <= 0
   ) {
     throw new RangeError("Invalid Aggressive consolidated recovery SELL plan inputs")
   }
@@ -71,9 +101,19 @@ export function calculateAggressiveRecoverySellPlan({
       right: activeConfirmedNetSaleProceeds,
     }),
   })
-  if (compareDecimal({ left: quantity, right: "0" }) <= 0 ||
-    compareDecimal({ left: requiredNetProceeds, right: "0" }) === 0) {
-    return Object.freeze({ quantity, price: null, requiredNetProceeds })
+  if (compareDecimal({
+    left: quantity,
+    right: "0",
+  }) <= 0 ||
+    compareDecimal({
+    left: requiredNetProceeds,
+    right: "0",
+  }) === 0) {
+    return Object.freeze({
+      quantity,
+      price: null,
+      requiredNetProceeds,
+    })
   }
   const price = calculateMinimumSellPrice({
     quantity,
@@ -81,5 +121,9 @@ export function calculateAggressiveRecoverySellPlan({
     feeRate,
     priceTickSize,
   })
-  return Object.freeze({ quantity, price, requiredNetProceeds })
+  return Object.freeze({
+    quantity,
+    price,
+    requiredNetProceeds,
+  })
 }
