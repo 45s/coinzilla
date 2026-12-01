@@ -124,6 +124,8 @@ test("records BUY net quantity and quote cost including all commission valuation
       activeBuyCostBasis: "10.05",
       cycleOriginalBuyCostBasis: "10.05",
       cycleConfirmedNetSaleProceeds: "0",
+      activeOriginalBuyCostBasis: "10.05",
+      activeConfirmedNetSaleProceeds: "0",
     },
   )
 })
@@ -207,6 +209,8 @@ test("clears the remaining BUY basis exactly when the lot is fully sold", () => 
       activeBuyCostBasis: "0",
       cycleOriginalBuyCostBasis: "100",
       cycleConfirmedNetSaleProceeds: "120",
+      activeOriginalBuyCostBasis: "0",
+      activeConfirmedNetSaleProceeds: "0",
     },
   )
 })
@@ -426,6 +430,8 @@ test("allocates net SELL proceeds after quote and third-asset fees to the origin
       activeBuyCostBasis: "4.95",
       cycleOriginalBuyCostBasis: "10",
       cycleConfirmedNetSaleProceeds: "5.96",
+      activeOriginalBuyCostBasis: "10",
+      activeConfirmedNetSaleProceeds: "5.96",
     },
   )
 })

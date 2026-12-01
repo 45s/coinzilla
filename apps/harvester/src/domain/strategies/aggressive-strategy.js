@@ -190,6 +190,9 @@ function appendSellDustBlocker({ blockers, sellPlanState } = {}) {
   if (sellPlanState?.plans?.some((plan) => plan.quantity === "0")) {
     blockers.push("AGGRESSIVE_SELL_DUST_REQUIRES_COMPLETION")
   }
+  if (sellPlanState?.recoveryPlan?.quantity === "0") {
+    blockers.push("AGGRESSIVE_RECOVERY_SELL_DUST_REQUIRES_COMPLETION")
+  }
 }
 
 function appendMakerPriceBlocker({ blockers, hasInventory, pairConfig } = {}) {
