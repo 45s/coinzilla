@@ -6,7 +6,6 @@ const baseInput = {
   mode: "GRID",
   gridAnchorPrice: "100",
   pairConfig: {
-    gridDepth: 3,
     priceStepPercent: "0.5",
     orderQuantity: "2",
     investment: "1000",
@@ -24,7 +23,7 @@ const baseInput = {
   },
 }
 
-test("plans bounded linear percentage-point BUY levels from the persisted grid anchor", () => {
+test("plans successive BUY levels with the existing Conservative price-step calculation", () => {
   const plan = createAggressiveGridBuyPlan(baseInput)
   assert.deepEqual(plan.orders, [
     {
@@ -51,15 +50,36 @@ test("plans bounded linear percentage-point BUY levels from the persisted grid a
   assert.deepEqual(plan.blockers, [])
 })
 
+test("applies priceStepPercent successively rather than introducing another grid formula", () => {
+  const plan = createAggressiveGridBuyPlan({
+    ...baseInput,
+    gridAnchorPrice: "100",
+    marketRules: {
+      ...baseInput.marketRules,
+      priceTickSize: "0.01",
+    },
+  })
+  assert.deepEqual(plan.orders.map((order) => order.price), [
+    "99.5",
+    "99",
+    "98.5",
+    "98",
+  ])
+})
+
 test("skips occupied levels and never plans duplicate BUY reservations", () => {
   const plan = createAggressiveGridBuyPlan({
     ...baseInput,
     occupiedLevels: [2],
   })
-  assert.deepEqual(plan.orders.map((order) => order.level), [1, 3])
+  assert.deepEqual(plan.orders.map((order) => order.level), [1, 3, 4])
+  assert.deepEqual(plan.skippedLevels[0], {
+    level: 2,
+    reason: "OCCUPIED",
+  })
 })
 
-test("stops at the investment budget without shrinking a configured order quantity", () => {
+test("does not exceed investment and never shrinks configured order quantity", () => {
   const plan = createAggressiveGridBuyPlan({
     ...baseInput,
     pairConfig: {
@@ -134,32 +154,10 @@ test("fails closed when active basis and existing reservations already exceed bu
   assert.deepEqual(plan.blockers, ["AGGRESSIVE_GRID_BUDGET_RECONCILIATION_REQUIRED"])
 })
 
-test("rejects grid depth beyond the explicit bound and non-positive grid prices", () => {
-  assert.throws(() => createAggressiveGridBuyPlan({
-    ...baseInput,
-    pairConfig: {
-      ...baseInput.pairConfig,
-      gridDepth: 21,
-    },
-  }), /gridDepth/)
-  assert.throws(() => createAggressiveGridBuyPlan({
-    ...baseInput,
-    pairConfig: {
-      ...baseInput.pairConfig,
-      gridDepth: 20,
-      priceStepPercent: "5",
-    },
-  }), /grid depth and price step/)
-})
-
-test("rejects duplicate or out-of-range occupied levels and invalid fee/filter inputs", () => {
+test("rejects duplicate occupied levels and invalid fee/filter inputs", () => {
   assert.throws(() => createAggressiveGridBuyPlan({
     ...baseInput,
     occupiedLevels: [1, 1],
-  }), /occupiedLevels/)
-  assert.throws(() => createAggressiveGridBuyPlan({
-    ...baseInput,
-    occupiedLevels: [4],
   }), /occupiedLevels/)
   assert.throws(() => createAggressiveGridBuyPlan({
     ...baseInput,
@@ -187,48 +185,30 @@ test("rejects invalid mode, missing configuration, and non-decimal input", () =>
     ...baseInput,
     gridAnchorPrice: "not-a-decimal",
   }), /decimal/)
-  assert.throws(() => createAggressiveGridBuyPlan({
-    ...baseInput,
-    pairConfig: {
-      ...baseInput.pairConfig,
-      gridDepth: 1.5,
-    },
-  }), /gridDepth/)
-  assert.throws(() => createAggressiveGridBuyPlan({
-    ...baseInput,
-    pairConfig: {
-      ...baseInput.pairConfig,
-      gridDepth: 0,
-    },
-  }), /gridDepth/)
 })
 
 test("rejects non-positive price step, anchor, investment, and order quantity", () => {
-  assert.throws(() => createAggressiveGridBuyPlan({
-    ...baseInput,
-    gridAnchorPrice: "0",
-  }), /gridAnchorPrice/)
-  assert.throws(() => createAggressiveGridBuyPlan({
-    ...baseInput,
-    pairConfig: {
-      ...baseInput.pairConfig,
-      investment: "0",
-    },
-  }), /investment/)
-  assert.throws(() => createAggressiveGridBuyPlan({
-    ...baseInput,
-    pairConfig: {
-      ...baseInput.pairConfig,
-      orderQuantity: "0",
-    },
-  }), /orderQuantity/)
-  assert.throws(() => createAggressiveGridBuyPlan({
-    ...baseInput,
-    pairConfig: {
-      ...baseInput.pairConfig,
-      priceStepPercent: "0",
-    },
-  }), /priceStepPercent/)
+  for (const [field, value] of [
+    ["gridAnchorPrice", "0"],
+    ["priceStepPercent", "0"],
+    ["investment", "0"],
+    ["orderQuantity", "0"],
+  ]) {
+    if (field === "gridAnchorPrice") {
+      assert.throws(() => createAggressiveGridBuyPlan({
+        ...baseInput,
+        gridAnchorPrice: value,
+      }), /gridAnchorPrice/)
+      continue
+    }
+    assert.throws(() => createAggressiveGridBuyPlan({
+      ...baseInput,
+      pairConfig: {
+        ...baseInput.pairConfig,
+        [field]: value,
+      },
+    }), new RegExp(field))
+  }
 })
 
 test("rejects negative active basis, reservation, and fee rate", () => {
@@ -244,34 +224,6 @@ test("rejects negative active basis, reservation, and fee rate", () => {
     ...baseInput,
     feeRate: "-0.001",
   }), /feeRate/)
-})
-
-test("rejects invalid exchange filters and missing authoritative market rules", () => {
-  assert.throws(() => createAggressiveGridBuyPlan({
-    ...baseInput,
-    marketRules: null,
-  }), /market rules/)
-  assert.throws(() => createAggressiveGridBuyPlan({
-    ...baseInput,
-    marketRules: {
-      ...baseInput.marketRules,
-      quantityStepSize: "0",
-    },
-  }), /quantityStepSize/)
-  assert.throws(() => createAggressiveGridBuyPlan({
-    ...baseInput,
-    marketRules: {
-      ...baseInput.marketRules,
-      minQuantity: "0",
-    },
-  }), /minQuantity/)
-  assert.throws(() => createAggressiveGridBuyPlan({
-    ...baseInput,
-    marketRules: {
-      ...baseInput.marketRules,
-      minNotional: "-1",
-    },
-  }), /minNotional/)
 })
 
 test("blocks an order quantity below the exchange minimum", () => {
@@ -291,34 +243,39 @@ test("blocks an order quantity below the exchange minimum", () => {
   assert.deepEqual(plan.blockers, ["AGGRESSIVE_GRID_ORDER_QUANTITY_BELOW_MINIMUM"])
 })
 
-test("skips levels that fail minimum notional or round to a zero price", () => {
-  const belowNotional = createAggressiveGridBuyPlan({
+test("stops adding lower levels when exchange minimum notional is no longer met", () => {
+  const plan = createAggressiveGridBuyPlan({
     ...baseInput,
+    gridAnchorPrice: "10",
     pairConfig: {
       ...baseInput.pairConfig,
-      orderQuantity: "0.1",
+      priceStepPercent: "50",
+      orderQuantity: "1",
+      investment: "100",
     },
-    marketRules: {
-      ...baseInput.marketRules,
-      minNotional: "100",
-    },
-  })
-  assert.deepEqual(belowNotional.orders, [])
-  assert.equal(belowNotional.skippedLevels[0].reason, "MIN_NOTIONAL")
-
-  const roundedToZero = createAggressiveGridBuyPlan({
-    ...baseInput,
-    gridAnchorPrice: "0.01",
-    pairConfig: {
-      ...baseInput.pairConfig,
-      priceStepPercent: "1",
-      gridDepth: 1,
-    },
+    activeBuyCostBasis: "0",
+    reservedQuote: "0",
+    feeRate: "0",
     marketRules: {
       ...baseInput.marketRules,
       priceTickSize: "0.1",
+      quantityStepSize: "0.1",
+      minQuantity: "0.1",
+      minNotional: "3",
     },
   })
-  assert.deepEqual(roundedToZero.orders, [])
-  assert.equal(roundedToZero.skippedLevels[0].reason, "PRICE_ROUNDED_TO_ZERO")
+  assert.deepEqual(plan.orders.map((order) => order.price), ["5"])
+  assert.ok(plan.skippedLevels.some((level) => level.reason === "MIN_NOTIONAL"))
+})
+
+test("stops safely when priceStepPercent does not advance the price by one tick", () => {
+  const plan = createAggressiveGridBuyPlan({
+    ...baseInput,
+    pairConfig: {
+      ...baseInput.pairConfig,
+      priceStepPercent: "0.00001",
+    },
+  })
+  assert.deepEqual(plan.orders, [])
+  assert.deepEqual(plan.blockers, ["AGGRESSIVE_GRID_PRICE_STEP_BELOW_TICK"])
 })

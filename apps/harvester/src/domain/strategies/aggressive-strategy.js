@@ -246,7 +246,6 @@ function resolveAggressiveGridBuyPlanBlocker({
     return "AGGRESSIVE_GRID_STATE_REQUIRED"
   }
   if (
-    pairConfig.gridDepth === undefined ||
     pairConfig.priceStepPercent === undefined ||
     pairConfig.orderQuantity === undefined ||
     pairConfig.investment === undefined

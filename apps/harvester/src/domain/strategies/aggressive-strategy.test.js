@@ -330,14 +330,13 @@ test("requires a Portfolio input", () => {
   )
 })
 
-test("exposes bounded GRID BUY plans while keeping broker execution blocked", () => {
+test("exposes GRID BUY plans using the configured priceStepPercent while keeping broker execution blocked", () => {
   const decision = evaluateAggressiveStrategy({
     marketPrice,
     pairConfig: {
       investment: 2000,
       orderQuantity: "0.01",
       priceStepPercent: "0.5",
-      gridDepth: 3,
       minProfit: "1",
     },
     portfolio: new Portfolio(),
@@ -364,7 +363,6 @@ test("exposes bounded GRID BUY plans while keeping broker execution blocked", ()
   assert.equal(decision.buyPlans[0].quantity, "0.01")
   assert.equal(decision.buyPlanSummary.totalReservedQuote, "1932.4305")
   assert.ok(decision.blockers.includes("AGGRESSIVE_BUY_EXECUTION_NOT_IMPLEMENTED"))
-  assert.ok(!decision.blockers.includes("BUY_GRID_DEPTH_NOT_CONFIGURED"))
   assert.ok(!decision.blockers.includes("PRICE_STEP_PERCENTAGE_FORMULA_UNRESOLVED"))
 })
 
@@ -375,7 +373,6 @@ test("fails closed when the persisted grid reservation state is uncertain", () =
       investment: 2000,
       orderQuantity: "0.01",
       priceStepPercent: "0.5",
-      gridDepth: 3,
       minProfit: "1",
     },
     portfolio: new Portfolio(),
@@ -445,7 +442,7 @@ test("fails closed when inventory lacks a market identity or basis ledger", () =
   assert.ok(missingBasis.blockers.includes("AGGRESSIVE_INVENTORY_BASIS_REQUIRED"))
 })
 
-test("blocks GRID planning when explicit depth configuration is missing", () => {
+test("blocks GRID planning when existing priceStepPercent configuration is missing", () => {
   const decision = evaluateAggressiveStrategy({
     marketPrice,
     pairConfig: {
@@ -479,7 +476,6 @@ test("blocks GRID planning when authoritative fee or exchange rules are missing"
       investment: 2000,
       orderQuantity: "0.01",
       priceStepPercent: "0.5",
-      gridDepth: 3,
     },
     portfolio: new Portfolio(),
     gridState: {
