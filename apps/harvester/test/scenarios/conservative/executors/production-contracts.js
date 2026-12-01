@@ -17,6 +17,8 @@ import { RecoveryLedger } from "../../../../src/domain/strategies/conservative/r
 import { createMarketPriceTransitionHandler } from "../../../../src/use-cases/create-market-price-transition-handler.js"
 import { classifySubmissionFailure } from "../../../../src/use-cases/submission-failure-handling.js"
 import { createHarvesterReadinessReport } from "../../../../src/application/operator/create-harvester-readiness-report.js"
+import { projectHarvesterOperationalState } from "../../../../src/infrastructure/operational-state/project-harvester.js"
+import { restoreHarvesterOperationalState } from "../../../../src/use-cases/restore-harvester-operational-state.js"
 import { createSubmissionGate } from "../../../../src/use-cases/create-submission-gate.js"
 import { OrderRegistry } from "../../../../src/domain/orders/order-registry.js"
 
@@ -606,5 +608,53 @@ export async function executeConservativePersistenceBoundaryScenario({ runId, si
     output: { persistenceBoundary: actual },
     assertions: [assertion("offline continuity evidence never enables runtime restoration or grants trading authorization", actual, expected)],
     trace: [{ source: "createHarvesterReadinessReport", restorationEnabled: report.restorationEnabled, tradingGateOpen: report.tradingGateOpen }],
+  })
+}
+
+export async function executeConservativePersistenceScenario({ runId, signal } = {}) {
+  checkSignal(signal)
+  const store = {
+    async readAll() {
+      return {
+        ok: true,
+        data: {
+          durableWriteSupported: true,
+          records: [],
+          lastCommittedSequence: 0,
+          lastCommittedDigest: "0".repeat(64),
+        },
+      }
+    },
+  }
+  const projection = await projectHarvesterOperationalState({ records: [] })
+  const restored = await restoreHarvesterOperationalState({
+    operationalStateStore: store,
+    marketMetadata: new Map([[MARKET.symbol, MARKET]]),
+    projectOperationalState: projectHarvesterOperationalState,
+  })
+  const actual = {
+    projectionSucceeded: projection.ok === true,
+    candidateCreated: restored.ok === true,
+    candidateOnly: restored.data?.candidateOnly,
+    restorationEnabled: restored.data?.restorationEnabled,
+    requiresExchangeReconciliation: restored.data?.requiresExchangeReconciliation,
+    historyCoverageComplete: restored.data?.historyCoverageComplete,
+  }
+  const expected = {
+    projectionSucceeded: true,
+    candidateCreated: true,
+    candidateOnly: true,
+    restorationEnabled: false,
+    requiresExchangeReconciliation: true,
+    historyCoverageComplete: false,
+  }
+  return result({
+    runId,
+    output: { offlinePersistence: actual },
+    assertions: [assertion("durable operational facts create an offline candidate only and never restore a trading runtime", actual, expected)],
+    trace: [
+      { source: "projectHarvesterOperationalState", ok: projection.ok },
+      { source: "restoreHarvesterOperationalState", ok: restored.ok, candidateOnly: restored.data?.candidateOnly },
+    ],
   })
 }
