@@ -774,7 +774,7 @@ export async function executeConservativeRuntimeScenario({ runId,
   const expected = {
     startupStatus: "BLOCKED",
     startupTradingGateClosed: true,
-    reconnectStatus: "READY",
+    reconnectStatus: "HEALTHY",
     reconnectTradingGateOpen: true,
   }
   return result({
