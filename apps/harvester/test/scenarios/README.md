@@ -59,11 +59,11 @@ The scenario architecture is strategy-neutral. Recovery Seller and Conservative 
 - The factory validates the complete common definition envelope: identity, family, name, authority, layer, priority, config fields, coverage references, Given/When/Then, `mustNot`, unique subcase/step identifiers, implementation/test/evidence metadata, optional supported JSON Schema/default input, and execution/readiness consistency.
 - The factory clones caller data before freezing it. It must never freeze or otherwise mutate caller-owned input. It rejects functions, accessors, symbols, sparse arrays, non-finite numbers, and non-plain runtime objects. Plain cyclic data graphs are cloned safely; input-schema defaults must satisfy the declared schema.
 - Strategy-specific validators may add domain catalogue/reference checks. They must not duplicate, weaken, or replace common definition validation.
-- Definitions contain data and stable executor IDs only; never functions, closures, mutable runtime state, or business execution logic.
+- Definitions contain data and stable executor IDs only; never functions, closures, mutable runtime state, or business execution logic.\n- The shared execution contract accepts only the exact object identity returned by `defineScenario`; shallow-frozen or hand-built deep-frozen lookalikes are not canonical definitions.
 
 ### Shared execution contract
 
-Every runner resolves and invokes an executor through `test/scenarios/shared/execution-contract.js`. `createScenarioExecutorRegistry()` binds unique executor IDs to functions only. `executeScenario()` passes the canonical definition, run identity, validated input, strategy context and cancellation signal, then returns a strategy-neutral structured result. The shared contract does not own worker lifecycle, isolation, scheduling, persistence, or timeout; those remain runner infrastructure responsibilities.
+Every runner resolves and invokes an executor through `test/scenarios/shared/execution-contract.js`. `createScenarioExecutorRegistry()` binds unique executor IDs to functions only. `executeScenario()` accepts only factory-produced canonical definitions, passes the definition, run identity, validated input, strategy context and cancellation signal, then returns a strategy-neutral structured result. DSR catalogue projections must resolve each declared executor ID to a registered function before advertising the scenario as `EXECUTABLE`; an unresolved binding is `BLOCKED` with a readiness reason, before launch. The shared contract does not own worker lifecycle, isolation, scheduling, persistence, or timeout; those remain runner infrastructure responsibilities.
 
 ### Discovery and runner behavior
 

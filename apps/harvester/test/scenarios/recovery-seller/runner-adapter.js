@@ -3,14 +3,22 @@ import { executeScenario } from "../shared/execution-contract.js"
 import { recoverySellerScenarioRegistry } from "./registry/index.js"
 import { RECOVERY_SELLER_SCENARIO_EXECUTORS } from "./executors/registry.js"
 
-function getDefinitionExecutionStatus({ definition }) {
+function hasRegisteredExecutor({ definition, executorRegistry }) {
+  const executorId = definition.execution?.executorId
+  return typeof executorId === "string" &&
+    typeof executorRegistry?.resolve === "function" &&
+    typeof executorRegistry.resolve(executorId) === "function"
+}
+
+function getDefinitionExecutionStatus({ definition, executorAvailable }) {
   if (definition.executionStatus === "PRELIMINARY") {
     return "PRELIMINARY"
   }
   if (definition.executable === true &&
       definition.executionStatus === "EXECUTABLE" &&
       definition.status !== "BLOCKED" &&
-      definition.execution?.executorId) {
+      definition.execution?.executorId &&
+      executorAvailable) {
     return "EXECUTABLE"
   }
   return "BLOCKED"
@@ -33,7 +41,7 @@ function getReadinessReasons({ definition, executionStatus }) {
   ])
 }
 
-export function getRecoverySellerRunnerCatalog() {
+export function getRecoverySellerRunnerCatalog({\n  executorRegistry = RECOVERY_SELLER_SCENARIO_EXECUTORS,\n} = {}) {
   return Object.freeze(recoverySellerScenarioRegistry.map((definition) => {
     const executionStatus = getDefinitionExecutionStatus({
       definition,

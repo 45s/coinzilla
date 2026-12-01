@@ -1,4 +1,5 @@
 import { conservativeScenarioRegistry } from "./index.js"
+import { CONSERVATIVE_SCENARIO_EXECUTORS } from "../executors/registry.js"
 
 const STRATEGY_ID = "CG-conservative"
 const STRATEGY_NAME = "Conservative"
@@ -18,7 +19,25 @@ function deepFreeze(value) {
  * Project the canonical Conservative definitions into the public DSR catalogue.
  * No scenario metadata or readiness is maintained separately here.
  */
-export function getCgConservativeScenarioRegistration() {
+function hasRegisteredExecutor({ execution, executorRegistry }) {
+  return typeof execution?.executorId === "string" &&
+    typeof executorRegistry?.resolve === "function" &&
+    typeof executorRegistry.resolve(execution.executorId) === "function"
+}
+
+function getReadinessReasons({ declaredExecutable, executorId, hasExecutorBinding }) {
+  if (declaredExecutable !== true) {
+    return [EXECUTION_BLOCK_REASON]
+  }
+  if (!hasExecutorBinding) {
+    return [`No registered executor binding is available for "${executorId}".`]
+  }
+  return []
+}
+
+export function getCgConservativeScenarioRegistration({
+  executorRegistry = CONSERVATIVE_SCENARIO_EXECUTORS,
+} = {}) {
   const scenarios = conservativeScenarioRegistry.map((definition) => {
     const {
       inputSchema,
@@ -33,7 +52,12 @@ export function getCgConservativeScenarioRegistration() {
     if (declaredExecutable === true && (!hasExecutionContract || !hasInputContract)) {
       throw new Error(`Conservative scenario "${definition.id}" is marked executable without a complete executor/input contract`)
     }
-    const executable = declaredExecutable === true && hasExecutionContract && hasInputContract
+    const hasExecutorBinding = hasRegisteredExecutor({
+      execution,
+      executorRegistry,
+    })
+    const executable = declaredExecutable === true && hasExecutionContract &&
+      hasInputContract && hasExecutorBinding
     return {
       id: definition.id,
       name: definition.title,
@@ -44,7 +68,11 @@ export function getCgConservativeScenarioRegistration() {
       ...(execution === undefined ? {} : { execution }),
       ...(inputSchema === undefined ? {} : { inputSchema }),
       ...(input === undefined ? {} : { input }),
-      readinessReasons: executable ? [] : [EXECUTION_BLOCK_REASON],
+      readinessReasons: getReadinessReasons({
+        declaredExecutable,
+        executorId: execution?.executorId,
+        hasExecutorBinding,
+      }),
       details: domainDetails,
     }
   })

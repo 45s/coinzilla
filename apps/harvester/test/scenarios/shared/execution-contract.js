@@ -1,3 +1,5 @@
+import { isCanonicalScenarioDefinition } from "./define-scenario.js"
+
 const EXECUTOR_ID_PATTERN = /^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$/
 
 function isRecord(value) {
@@ -46,7 +48,8 @@ export function createScenarioExecutorRegistry({ bindings = [] } = {}) {
 }
 
 function isCanonicalDefinition({ definition }) {
-  return isRecord(definition) &&
+  return isCanonicalScenarioDefinition(definition) &&
+    isRecord(definition) &&
     Object.isFrozen(definition) &&
     isRecord(definition.execution) &&
     Object.isFrozen(definition.execution) &&

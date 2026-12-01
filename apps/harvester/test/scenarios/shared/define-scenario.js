@@ -3,6 +3,7 @@ import {
   validateScenarioInput,
 } from "../../../src/application/scenario-runner/validate-scenario-input.js"
 
+const CANONICAL_SCENARIO_DEFINITIONS = new WeakSet()
 const PRIORITIES = new Set(["P0", "P1", "P2", "P3"])
 const STATUSES = new Set([
   "SPECIFIED",
@@ -413,6 +414,10 @@ function validateScenarioDefinition({ definition }) {
   validateInputContract({ definition })
 }
 
+export function isCanonicalScenarioDefinition(definition) {
+  return CANONICAL_SCENARIO_DEFINITIONS.has(definition)
+}
+
 export function defineScenario(record) {
   if (!isPlainRecord(record)) {
     throw new TypeError("Scenario definition must be a plain object")
@@ -423,5 +428,7 @@ export function defineScenario(record) {
   })
   const definition = normalizeDefinition({ record })
   validateScenarioDefinition({ definition })
-  return deepFreeze({ value: definition })
+  const canonicalDefinition = deepFreeze({ value: definition })
+  CANONICAL_SCENARIO_DEFINITIONS.add(canonicalDefinition)
+  return canonicalDefinition
 }
