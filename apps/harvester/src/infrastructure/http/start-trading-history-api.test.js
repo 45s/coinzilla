@@ -798,10 +798,14 @@ async function startLiveFillLedgerApi({ eventBus, database, onServerInput }) {
 
 test("persists each broker-confirmed live fill to the MongoDB Ledger without waiting on trading accounting", async () => {
   const eventBus = new EventBus()
-  const persisted = []
+  const database = createMemoryLedgerDatabase()
+  let serverInput
   const service = await startLiveFillLedgerApi({
     eventBus,
-    persisted,
+    database,
+    onServerInput: (input) => {
+      serverInput = input
+    },
   })
 
   try {
