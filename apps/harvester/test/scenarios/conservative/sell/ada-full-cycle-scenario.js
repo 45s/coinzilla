@@ -244,6 +244,8 @@ function createBrokerState({ providerIdentity }) {
     baseFreeBalance: "0",
     quoteFreeBalance: "1000",
     deferOrderSide: null,
+    getAcknowledgedFills: () => [],
+    getTerminalFills: () => [],
     now: () => NOW,
   })
 }
