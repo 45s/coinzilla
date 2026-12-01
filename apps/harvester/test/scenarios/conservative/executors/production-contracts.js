@@ -391,7 +391,8 @@ export async function executeConservativeFeeScenario({ runId,
     missingValuationRejected: true,
   }
   const trace = []
-  for (const [index, fill] of evidence.fills.entries()) {
+  for (const [index,
+    fill] of evidence.fills.entries()) {
     trace.push({
       source: "calculateRecoveryFillAccounting",
       fillId: fill.id,
@@ -705,17 +706,24 @@ function createActiveCycleAdmissionEvidence() {
     ledger: ledgerResult.ledger,
   })
   const decision = gate({
-    order: { market: MARKET, side: "BUY", type: "LIMIT_MAKER" },
+    order: { market: MARKET,
+      side: "BUY",
+      type: "LIMIT_MAKER" },
     purpose: "STANDING_BUY",
     ownership: { strategyId: StrategyId.COIN_GRABBER },
   })
-  return { fill, portfolioResult, ledgerResult, decision }
+  return { fill,
+    portfolioResult,
+    ledgerResult,
+    decision }
 }
 
-export async function executeConservativeBuyScenario({ runId, signal } = {}) {
+export async function executeConservativeBuyScenario({ runId,
+  signal } = {}) {
   checkSignal(signal)
   const active = createActiveCycleAdmissionEvidence()
-  const afterCompletion = await verifyCompletedCycleBuyAdmission({ runId, signal })
+  const afterCompletion = await verifyCompletedCycleBuyAdmission({ runId,
+    signal })
   const actual = {
     activeInventory: active.portfolioResult.portfolio.getPosition({
       marketId: MARKET.id,
@@ -744,16 +752,28 @@ export async function executeConservativeBuyScenario({ runId, signal } = {}) {
       expected,
     })],
     trace: [
-      { source: "Portfolio.applyFill", fillId: active.fill.id, applied: active.portfolioResult.applied },
-      { source: "RecoveryLedger.applyFill", fillId: active.fill.id, buyCost: active.ledgerResult.ledger.buyCost },
-      { source: "createSubmissionGate", stage: "active recovery", decision: active.decision },
-      { source: "executeAdaFullRecoveryCycleScenario", passed: afterCompletion.completedCycle.passed === true },
-      { source: "createSubmissionGate", stage: "after completed cycle", decision: afterCompletion.decision },
+      { source: "Portfolio.applyFill",
+        fillId: active.fill.id,
+        applied: active.portfolioResult.applied },
+      { source: "RecoveryLedger.applyFill",
+        fillId: active.fill.id,
+        buyCost: active.ledgerResult.ledger.buyCost },
+      { source: "createSubmissionGate",
+        stage: "active recovery",
+        decision: active.decision },
+      { source: "executeAdaFullRecoveryCycleScenario",
+        passed: afterCompletion.completedCycle.passed === true },
+      { source: "createSubmissionGate",
+        stage: "after completed cycle",
+        decision: afterCompletion.decision },
     ],
   })
 }
 
-function createCanonicalOrder({ clientOrderId, status, executedQuantity, updatedAt } = {}) {
+function createCanonicalOrder({ clientOrderId,
+  status,
+  executedQuantity,
+  updatedAt } = {}) {
   return new CanonicalOrder({
     clientOrderId,
     ...(status === "PENDING" ? {} : { brokerOrderId: "scenario-broker-order" }),
@@ -763,14 +783,20 @@ function createCanonicalOrder({ clientOrderId, status, executedQuantity, updated
     market: MARKET,
     side: "BUY",
     type: "LIMIT_MAKER",
-    limitPrice: new Money({ amount: "1", asset: QUOTE }),
-    originalQuantity: new Quantity({ amount: "10", asset: BASE }),
-    executedQuantity: new Quantity({ amount: executedQuantity, asset: BASE }),
+    limitPrice: new Money({ amount: "1",
+      asset: QUOTE }),
+    originalQuantity: new Quantity({ amount: "10",
+      asset: BASE }),
+    executedQuantity: new Quantity({ amount: executedQuantity,
+      asset: BASE }),
     status,
     createdAt: 100,
     ...(status === "PENDING" ? {} : { acknowledgedAt: 101 }),
     updatedAt,
-    ...(["FILLED", "CANCELED", "REJECTED", "EXPIRED"].includes(status)
+    ...(["FILLED",
+      "CANCELED",
+      "REJECTED",
+      "EXPIRED"].includes(status)
       ? { completedAt: updatedAt }
       : {}),
   })
@@ -1034,10 +1060,12 @@ function createRecoveryBuyAccountingState() {
   let portfolio = new Portfolio()
   let ledger = RecoveryLedger.empty({ market: MARKET })
   for (const fill of fills) {
-    portfolio = portfolio.applyFill({ fill, strategyId: StrategyId.COIN_GRABBER }).portfolio
+    portfolio = portfolio.applyFill({ fill,
+      strategyId: StrategyId.COIN_GRABBER }).portfolio
     ledger = ledger.applyFill({ fill }).ledger
   }
-  return { portfolio, ledger }
+  return { portfolio,
+    ledger }
 }
 
 function createRecoverySellArtifacts() {
@@ -1046,9 +1074,12 @@ function createRecoverySellArtifacts() {
     brokerOrderId: "scenario-recovery-sell-order",
     market: MARKET,
     side: "SELL",
-    price: new Money({ amount: "2.5", asset: QUOTE }),
-    quantity: new Quantity({ amount: "2", asset: BASE }),
-    quoteQuantity: new Money({ amount: "5", asset: QUOTE }),
+    price: new Money({ amount: "2.5",
+      asset: QUOTE }),
+    quantity: new Quantity({ amount: "2",
+      asset: BASE }),
+    quoteQuantity: new Money({ amount: "5",
+      asset: QUOTE }),
     commissions: [],
     commissionStatus: "COMPLETE",
     executedAt: 1_800_000_000_001,
@@ -1062,16 +1093,20 @@ function createRecoverySellArtifacts() {
     market: MARKET,
     side: "SELL",
     type: "LIMIT_MAKER",
-    limitPrice: new Money({ amount: "2.5", asset: QUOTE }),
-    originalQuantity: new Quantity({ amount: "5", asset: BASE }),
-    executedQuantity: new Quantity({ amount: "2", asset: BASE }),
+    limitPrice: new Money({ amount: "2.5",
+      asset: QUOTE }),
+    originalQuantity: new Quantity({ amount: "5",
+      asset: BASE }),
+    executedQuantity: new Quantity({ amount: "2",
+      asset: BASE }),
     status: "CANCELED",
     createdAt: 100,
     acknowledgedAt: 101,
     updatedAt: 102,
     completedAt: 102,
   })
-  return { sellFill, sellOrder }
+  return { sellFill,
+    sellOrder }
 }
 
 function createRecoveryRaceState() {
@@ -1167,17 +1202,24 @@ function evaluateReplacementRecoverySell({ portfolio,
   }
 }
 
-function createRecoveryReplacementAndAdmission({ portfolio, ledger }) {
-  const admission = createAdmissionGate({ portfolio, ledger })({
-    order: { market: MARKET, side: "BUY", type: "LIMIT_MAKER" },
+function createRecoveryReplacementAndAdmission({ portfolio,
+  ledger }) {
+  const admission = createAdmissionGate({ portfolio,
+    ledger })({
+    order: { market: MARKET,
+      side: "BUY",
+      type: "LIMIT_MAKER" },
     purpose: "STANDING_BUY",
     ownership: { strategyId: StrategyId.COIN_GRABBER },
   })
-  const replacement = evaluateReplacementRecoverySell({ portfolio, ledger })
-  return { admission, replacement }
+  const replacement = evaluateReplacementRecoverySell({ portfolio,
+    ledger })
+  return { admission,
+    replacement }
 }
 
-export async function executeConservativePreExistingBuyRecoveryScenario({ runId, signal } = {}) {
+export async function executeConservativePreExistingBuyRecoveryScenario({ runId,
+  signal } = {}) {
   checkSignal(signal)
   const initial = createRecoveryRaceState()
   const reconciled = await reconcileRecoveryRaceSell(initial)
@@ -1220,11 +1262,18 @@ export async function executeConservativePreExistingBuyRecoveryScenario({ runId,
       expected,
     })],
     trace: [
-      { source: "Portfolio.applyFill", stage: "initial and late BUY fills", quantity: "6" },
-      { source: "makeReconcileTerminalOrderFills", result: reconciled.reconciliation.data },
-      { source: "Portfolio.applyFill", stage: "terminal recovery SELL fill", fillId: initial.sellFill.id },
-      { source: "evaluateConservativeStrategy", recoverySell: postReconcile.replacement.sell },
-      { source: "createSubmissionGate", decision: postReconcile.admission },
+      { source: "Portfolio.applyFill",
+        stage: "initial and late BUY fills",
+        quantity: "6" },
+      { source: "makeReconcileTerminalOrderFills",
+        result: reconciled.reconciliation.data },
+      { source: "Portfolio.applyFill",
+        stage: "terminal recovery SELL fill",
+        fillId: initial.sellFill.id },
+      { source: "evaluateConservativeStrategy",
+        recoverySell: postReconcile.replacement.sell },
+      { source: "createSubmissionGate",
+        decision: postReconcile.admission },
     ],
   })
 }
@@ -1375,7 +1424,8 @@ async function persistSubmissionLifecycle({ store,
     finalState }
 }
 
-function createSubmissionPersistenceEvidence({ persisted, offlineBoundary }) {
+function createSubmissionPersistenceEvidence({ persisted,
+  offlineBoundary }) {
   const actual = {
     intentDurablyCommitted: persisted.intent.ok === true && persisted.intent.data?.durable === true,
     intentSurvivesSimulatedCrashBoundary: persisted.afterIntent.data.records.length === 1 &&
@@ -1395,30 +1445,46 @@ function createSubmissionPersistenceEvidence({ persisted, offlineBoundary }) {
     duplicateIntentIsIdempotent: true,
     offlineProjectionRemainsCandidateOnly: true,
     outcomeDurablyCommitted: true,
-    orderedFacts: ["ORDER_SUBMISSION_INTENT", "ORDER_SUBMISSION_OUTCOME"],
+    orderedFacts: ["ORDER_SUBMISSION_INTENT",
+      "ORDER_SUBMISSION_OUTCOME"],
     committedSequence: 2,
   }
   const trace = [
-    { source: "recordOrderSubmissionIntent", ok: persisted.intent.ok, durable: persisted.intent.data?.durable },
-    { source: "OperationalStateStore.readAll", stage: "after intent", sequence: persisted.afterIntent.data.lastCommittedSequence },
-    { source: "recordOrderSubmissionIntent", replayed: persisted.replayedIntent.data?.duplicate === true },
-    { source: "executeConservativePersistenceScenario", passed: offlineBoundary.passed },
-    { source: "recordOrderSubmissionOutcome", ok: persisted.outcome.ok, durable: persisted.outcome.data?.durable },
-    { source: "OperationalStateStore.readAll", stage: "after acknowledgement", sequence: persisted.finalState.data.lastCommittedSequence },
+    { source: "recordOrderSubmissionIntent",
+      ok: persisted.intent.ok,
+      durable: persisted.intent.data?.durable },
+    { source: "OperationalStateStore.readAll",
+      stage: "after intent",
+      sequence: persisted.afterIntent.data.lastCommittedSequence },
+    { source: "recordOrderSubmissionIntent",
+      replayed: persisted.replayedIntent.data?.duplicate === true },
+    { source: "executeConservativePersistenceScenario",
+      passed: offlineBoundary.passed },
+    { source: "recordOrderSubmissionOutcome",
+      ok: persisted.outcome.ok,
+      durable: persisted.outcome.data?.durable },
+    { source: "OperationalStateStore.readAll",
+      stage: "after acknowledgement",
+      sequence: persisted.finalState.data.lastCommittedSequence },
   ]
-  return { actual, expected, trace }
+  return { actual,
+    expected,
+    trace }
 }
 
-export async function executeConservativeSubmissionPersistenceScenario({ runId, signal } = {}) {
+export async function executeConservativeSubmissionPersistenceScenario({ runId,
+  signal } = {}) {
   checkSignal(signal)
   const { store } = createRunLocalOperationalStateStore()
   const orders = createSubmissionPersistenceOrders()
-  const persisted = await persistSubmissionLifecycle({ store, ...orders })
+  const persisted = await persistSubmissionLifecycle({ store,
+    ...orders })
   const offlineBoundary = await executeConservativePersistenceScenario({
     runId: `${runId}-offline-boundary`,
     signal,
   })
-  const evidence = createSubmissionPersistenceEvidence({ persisted, offlineBoundary })
+  const evidence = createSubmissionPersistenceEvidence({ persisted,
+    offlineBoundary })
   return result({
     runId,
     output: { durableIntent: evidence.actual },
