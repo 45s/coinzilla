@@ -122,6 +122,8 @@ test("records BUY net quantity and quote cost including all commission valuation
     {
       activeBaseQuantity: "0.99",
       activeBuyCostBasis: "10.05",
+      cycleOriginalBuyCostBasis: "10.05",
+      cycleConfirmedNetSaleProceeds: "0",
     },
   )
 })
@@ -156,6 +158,7 @@ function applyLotSell({ ledger, buyFill, tradeId, quantity, quoteQuantity } = {}
       {
         buyFillId: buyFill.id,
         baseDebit: quantity,
+        netQuoteProceeds: quoteQuantity,
       },
     ],
   })
@@ -202,6 +205,8 @@ test("clears the remaining BUY basis exactly when the lot is fully sold", () => 
     {
       activeBaseQuantity: "0",
       activeBuyCostBasis: "0",
+      cycleOriginalBuyCostBasis: "100",
+      cycleConfirmedNetSaleProceeds: "120",
     },
   )
 })
@@ -253,6 +258,7 @@ test("replays a SELL fill exactly once and rejects changed lot allocation", () =
     {
       buyFillId: buy.id,
       baseDebit: "0.25",
+      netQuoteProceeds: "30",
     },
   ]
   const applied = applyAggressiveInventoryFill({
@@ -276,6 +282,7 @@ test("replays a SELL fill exactly once and rejects changed lot allocation", () =
         {
           buyFillId: buy.id,
           baseDebit: "0.24",
+          netQuoteProceeds: "30",
         },
       ],
     }),
@@ -308,6 +315,7 @@ test("rejects SELL allocations that do not exactly cover the base debit", () => 
         {
           buyFillId: buy.id,
           baseDebit: "0.49",
+          netQuoteProceeds: "5",
         },
       ],
     }),
@@ -327,10 +335,71 @@ test("rejects SELL allocations that do not exactly cover the base debit", () => 
         {
           buyFillId: buy.id,
           baseDebit: "1.01",
+          netQuoteProceeds: "10.1",
         },
       ],
     }),
     /exceeds remaining BUY allocation quantity/,
+  )
+})
+
+test("allocates net SELL proceeds after quote and third-asset fees to the originating BUY lot", () => {
+  const buy = createFill({
+    tradeId: "buy-sell-fees",
+    quantity: "1",
+    quoteQuantity: "10",
+  })
+  const { ledger } = applyAggressiveInventoryFill({
+    ledger: createAggressiveInventoryBasisLedger(),
+    fill: buy,
+  })
+  const sell = createFill({
+    tradeId: "sell-fees",
+    side: "SELL",
+    quantity: "0.5",
+    quoteQuantity: "6",
+    commissions: [
+      createCommission({
+        amount: "0.005",
+        asset: baseAsset,
+      }),
+      createCommission({
+        amount: "0.01",
+        asset: quoteAsset,
+      }),
+      createCommission({
+        amount: "0.001",
+        asset: feeAsset,
+        quoteValue: "0.03",
+      }),
+    ],
+  })
+  const result = applyAggressiveInventoryFill({
+    ledger,
+    fill: sell,
+    allocations: [
+      {
+        buyFillId: buy.id,
+        baseDebit: "0.505",
+        netQuoteProceeds: "5.96",
+      },
+    ],
+  })
+
+  assert.equal(result.ledger.lots[0].remainingBaseQuantity, "0.495")
+  assert.equal(result.ledger.lots[0].remainingQuoteCost, "4.95")
+  assert.equal(result.ledger.lots[0].confirmedNetSaleProceeds, "5.96")
+  assert.deepEqual(
+    getAggressiveInventorySnapshot({
+      ledger: result.ledger,
+      marketId: market.id,
+    }),
+    {
+      activeBaseQuantity: "0.495",
+      activeBuyCostBasis: "4.95",
+      cycleOriginalBuyCostBasis: "10",
+      cycleConfirmedNetSaleProceeds: "5.96",
+    },
   )
 })
 
