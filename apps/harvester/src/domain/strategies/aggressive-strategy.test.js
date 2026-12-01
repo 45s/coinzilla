@@ -528,6 +528,8 @@ test("keeps RECOVERY blocked when Portfolio inventory is empty", () => {
       minProfit: "1",
     },
     portfolio: new Portfolio(),
+    inventoryBasisLedger: createAggressiveInventoryBasisLedger(),
+    marketId: "BTCUSDT",
     currentMode: "RECOVERY",
     recoveryCycleCompleted: false,
     feeRate: "0",
