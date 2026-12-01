@@ -277,26 +277,13 @@ function resolveNextGridPrice({ referencePrice, config } = {}) {
       priceStepPercent: config.priceStepPercent,
       priceTickSize: config.rules.priceTickSize,
     })
-    if (compareDecimal({
-      left: price,
-      right: referencePrice,
-    }) >= 0) {
-      return {
-        stop: true,
-        blocker: "AGGRESSIVE_GRID_PRICE_STEP_BELOW_TICK",
-      }
-    }
     return {
       price,
     }
   } catch (error) {
-    if (error instanceof RangeError &&
-      error.message === "Calculated initial BUY price is not positive after tick rounding") {
-      return {
-        stop: true,
-      }
+    return {
+      stop: true,
     }
-    throw error
   }
 }
 
@@ -327,7 +314,6 @@ function createGridPlanState({ initialBudget, anchor } = {}) {
     availableBudget: initialBudget,
     referencePrice: anchor,
     level: 0,
-    blocker: undefined,
   }
 }
 
@@ -355,15 +341,15 @@ function planGridLevels({ config, ledger, quantity, initialBudget } = {}) {
     right: "0",
   }) > 0) {
     state.level += 1
-    if (!Number.isSafeInteger(state.level)) {
-      throw new RangeError("Aggressive grid level exceeds safe integer range")
-    }
     const next = resolveNextGridPrice({
       referencePrice: state.referencePrice,
       config,
     })
     if (next.stop) {
-      state.blocker = next.blocker
+      state.skippedLevels.push(Object.freeze({
+        level: state.level,
+        reason: "PRICE_CALCULATION_FAILED",
+      }))
       break
     }
     state.referencePrice = next.price
@@ -387,7 +373,7 @@ function planGridLevels({ config, ledger, quantity, initialBudget } = {}) {
     totalReservedQuote: state.totalReservedQuote,
     remainingBudget: state.availableBudget,
     skippedLevels: Object.freeze(state.skippedLevels),
-    blockers: Object.freeze(state.blocker ? [state.blocker] : []),
+    blockers: Object.freeze([]),
   })
 }
 

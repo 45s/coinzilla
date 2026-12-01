@@ -160,6 +160,35 @@ test("fails closed when active basis and existing reservations already exceed bu
   assert.deepEqual(plan.blockers, ["AGGRESSIVE_GRID_BUDGET_RECONCILIATION_REQUIRED"])
 })
 
+test("rejects invalid decimal values, missing market rules, and invalid occupied levels", () => {
+  assert.throws(() => createAggressiveGridBuyPlan({
+    ...baseInput,
+    gridAnchorPrice: null,
+  }), /decimal string or number/)
+  assert.throws(() => createAggressiveGridBuyPlan({
+    ...baseInput,
+    marketRules: null,
+  }), /market rules/)
+  assert.throws(() => createAggressiveGridBuyPlan({
+    ...baseInput,
+    marketRules: {
+      ...baseInput.marketRules,
+      minNotional: "-1",
+    },
+  }), /minNotional/)
+  assert.throws(() => createAggressiveGridBuyPlan({
+    ...baseInput,
+    occupiedLevels: null,
+  }), /occupiedLevels/)
+  assert.throws(() => createAggressiveGridBuyPlan({
+    ...baseInput,
+    pairConfig: {
+      ...baseInput.pairConfig,
+      priceStepPercent: "100",
+    },
+  }), /less than 100/)
+})
+
 test("rejects duplicate occupied levels and invalid fee/filter inputs", () => {
   assert.throws(() => createAggressiveGridBuyPlan({
     ...baseInput,
@@ -274,16 +303,29 @@ test("stops adding lower levels when exchange minimum notional is no longer met"
   assert.ok(plan.skippedLevels.some((level) => level.reason === "MIN_NOTIONAL"))
 })
 
-test("uses the existing price-step helper and exchange tick even for a small percentage", () => {
+test("stops safely when the next price rounds to zero", () => {
   const plan = createAggressiveGridBuyPlan({
     ...baseInput,
+    gridAnchorPrice: "0.0000001",
     pairConfig: {
       ...baseInput.pairConfig,
-      priceStepPercent: "0.00001",
-      investment: "250",
+      priceStepPercent: "99.9",
+      orderQuantity: "1",
+      investment: "100",
     },
     activeBuyCostBasis: "0",
     reservedQuote: "0",
+    feeRate: "0",
+    marketRules: {
+      priceTickSize: "0.0000001",
+      quantityStepSize: "0.0000001",
+      minQuantity: "0.0000001",
+      minNotional: "0.0000001",
+    },
   })
-  assert.deepEqual(plan.orders.map((order) => order.price), ["99.9"])
+  assert.deepEqual(plan.orders, [])
+  assert.deepEqual(plan.skippedLevels, [{
+    level: 1,
+    reason: "PRICE_CALCULATION_FAILED",
+  }])
 })
