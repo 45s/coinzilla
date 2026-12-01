@@ -262,8 +262,8 @@ function calculateBasisReduction({ lot, baseDebit } = {}) {
     right: baseDebit,
   })
   const basisScale = parseDecimal({
-    value: lot.remainingQuoteCost,
-    field: "lot.remainingQuoteCost",
+    value: basisTimesDebit,
+    field: "Aggressive proportional SELL basis reduction",
   }).scale
   const reduction = divideDecimal({
     left: basisTimesDebit,
