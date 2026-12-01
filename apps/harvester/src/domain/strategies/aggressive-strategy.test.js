@@ -60,7 +60,7 @@ test("is the active Aggressive policy and blocks unsafe initial grid assumptions
   })
   assert.equal(decision.strategy, "AGGRESSIVE")
   assert.equal(decision.action, "NO_ACTION")
-  assert.deepEqual(decision.blockers, ["BUY_GRID_DEPTH_NOT_CONFIGURED"])
+  assert.deepEqual(decision.blockers, ["AGGRESSIVE_GRID_STATE_REQUIRED"])
 })
 
 test("exposes the current Position and blocks unresolved SELL pricing", () => {
@@ -105,7 +105,7 @@ test("treats zero active quantity with retained free inventory as no active Posi
   assert.equal(decision.action, "NO_ACTION")
   assert.equal(decision.position.baseQuantity.amount, "0")
   assert.equal(decision.position.freeBaseQuantity.amount, "0.5")
-  assert.deepEqual(decision.blockers, ["BUY_GRID_DEPTH_NOT_CONFIGURED"])
+  assert.deepEqual(decision.blockers, ["AGGRESSIVE_GRID_STATE_REQUIRED"])
 })
 
 test("uses exact decimal active-quantity comparison for Aggressive inventory gating", () => {
@@ -130,7 +130,7 @@ test("uses exact decimal active-quantity comparison for Aggressive inventory gat
 
   assert.equal(decision.position.baseQuantity.amount, "0")
   assert.ok(!decision.blockers.includes("SELL_PRICE_FORMULA_UNRESOLVED"))
-  assert.ok(decision.blockers.includes("BUY_GRID_DEPTH_NOT_CONFIGURED"))
+  assert.ok(decision.blockers.includes("AGGRESSIVE_GRID_STATE_REQUIRED"))
 })
 
 test("does not attribute Conservative inventory to the Aggressive strategy", () => {
@@ -147,7 +147,7 @@ test("does not attribute Conservative inventory to the Aggressive strategy", () 
   })
 
   assert.equal(decision.position, undefined)
-  assert.deepEqual(decision.blockers, ["BUY_GRID_DEPTH_NOT_CONFIGURED"])
+  assert.deepEqual(decision.blockers, ["AGGRESSIVE_GRID_STATE_REQUIRED"])
 })
 
 test("resolves recovery mode from reconciled per-BUY cost basis", () => {
@@ -328,4 +328,74 @@ test("requires a Portfolio input", () => {
     }),
     /requires a Portfolio/,
   )
+})
+
+test("exposes bounded GRID BUY plans while keeping broker execution blocked", () => {
+  const decision = evaluateAggressiveStrategy({
+    marketPrice,
+    pairConfig: {
+      investment: 2000,
+      orderQuantity: "0.01",
+      priceStepPercent: "0.5",
+      gridDepth: 3,
+      minProfit: "1",
+    },
+    portfolio: new Portfolio(),
+    inventoryBasisLedger: createAggressiveInventoryBasisLedger(),
+    gridState: {
+      gridAnchorPrice: "65000",
+      reservedQuote: "0",
+      reservationStateComplete: true,
+      occupiedLevels: [],
+    },
+    feeRate: "0.001",
+    marketRules: {
+      priceTickSize: "0.01",
+      quantityStepSize: "0.001",
+      minQuantity: "0.001",
+      minNotional: "10",
+    },
+  })
+
+  assert.equal(decision.action, "NO_ACTION")
+  assert.equal(decision.mode, "GRID")
+  assert.deepEqual(decision.buyPlans.map((plan) => plan.level), [1, 2, 3])
+  assert.equal(decision.buyPlans[0].price, "64675")
+  assert.equal(decision.buyPlans[0].quantity, "0.01")
+  assert.equal(decision.buyPlanSummary.totalReservedQuote, "1932.4305")
+  assert.ok(decision.blockers.includes("AGGRESSIVE_BUY_EXECUTION_NOT_IMPLEMENTED"))
+  assert.ok(!decision.blockers.includes("BUY_GRID_DEPTH_NOT_CONFIGURED"))
+  assert.ok(!decision.blockers.includes("PRICE_STEP_PERCENTAGE_FORMULA_UNRESOLVED"))
+})
+
+test("fails closed when the persisted grid reservation state is uncertain", () => {
+  const decision = evaluateAggressiveStrategy({
+    marketPrice,
+    pairConfig: {
+      investment: 2000,
+      orderQuantity: "0.01",
+      priceStepPercent: "0.5",
+      gridDepth: 3,
+      minProfit: "1",
+    },
+    portfolio: new Portfolio(),
+    inventoryBasisLedger: createAggressiveInventoryBasisLedger(),
+    gridState: {
+      gridAnchorPrice: "65000",
+      reservedQuote: "0",
+      reservationStateComplete: false,
+      occupiedLevels: [],
+    },
+    feeRate: "0.001",
+    marketRules: {
+      priceTickSize: "0.01",
+      quantityStepSize: "0.001",
+      minQuantity: "0.001",
+      minNotional: "10",
+    },
+  })
+
+  assert.equal(decision.action, "NO_ACTION")
+  assert.deepEqual(decision.buyPlans, [])
+  assert.ok(decision.blockers.includes("AGGRESSIVE_GRID_RESERVATION_STATE_UNCERTAIN"))
 })
