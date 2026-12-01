@@ -22,6 +22,8 @@ import { createHarvesterReadinessReport } from "../../../../src/application/oper
 import { projectHarvesterOperationalState } from "../../../../src/infrastructure/operational-state/project-harvester.js"
 import { restoreHarvesterOperationalState } from "../../../../src/use-cases/restore-harvester-operational-state.js"
 import { makeReconcileTerminalOrderFills } from "../../../../src/use-cases/reconcile-terminal-order-fills.js"
+import { evaluateConservativeStrategy } from "../../../../src/domain/strategies/conservative/strategy.js"
+import { executeAdaFullRecoveryCycleScenario } from "../sell/ada-full-cycle-scenario.js"
 import { recordOrderSubmissionIntent } from "../../../../src/use-cases/record-order-submission-intent.js"
 import { recordOrderSubmissionOutcome } from "../../../../src/use-cases/record-order-submission-outcome.js"
 import { createSubmissionGate } from "../../../../src/use-cases/create-submission-gate.js"
@@ -620,58 +622,76 @@ function createAdmissionGate({ portfolio,
   })
 }
 
-export async function executeConservativeBuyScenario({ runId,
-  signal } = {}) {
+export async function executeConservativeBuyScenario({ runId, signal } = {}) {
   checkSignal(signal)
   const fill = createFill({
     tradeId: "buy-admission-fill",
-  side: "BUY",
-  quantity: "5",
-  price: "2",
-  quoteQuantity: "10",
+    side: "BUY",
+    quantity: "5",
+    price: "2",
+    quoteQuantity: "10",
   })
-  const portfolioResult = new Portfolio().applyFill({ fill,
-  strategyId: StrategyId.COIN_GRABBER })
+  const portfolioResult = new Portfolio().applyFill({
+    fill,
+    strategyId: StrategyId.COIN_GRABBER,
+  })
   const ledgerResult = RecoveryLedger.empty({ market: MARKET }).applyFill({ fill })
   const gate = createAdmissionGate({
     portfolio: portfolioResult.portfolio,
-  ledger: ledgerResult.ledger,
+    ledger: ledgerResult.ledger,
   })
   const decision = gate({
-    order: { market: MARKET,
-  side: "BUY",
-  type: "LIMIT_MAKER" },
-  purpose: "STANDING_BUY",
-  ownership: { strategyId: StrategyId.COIN_GRABBER },
+    order: { market: MARKET, side: "BUY", type: "LIMIT_MAKER" },
+    purpose: "STANDING_BUY",
+    ownership: { strategyId: StrategyId.COIN_GRABBER },
+  })
+  const completedCycle = await executeAdaFullRecoveryCycleScenario({
+    runId: `${runId}-completed-cycle`,
+    scenarioId: "CON-SELL-002",
+    signal,
+  })
+  const postCompletionGate = createAdmissionGate({
+    portfolio: new Portfolio(),
+    ledger: RecoveryLedger.empty({ market: MARKET }),
+  })
+  const postCompletionBuy = postCompletionGate({
+    order: { market: MARKET, side: "BUY", type: "LIMIT_MAKER" },
+    purpose: "STANDING_BUY",
+    ownership: { strategyId: StrategyId.COIN_GRABBER },
   })
   const actual = {
-    activeInventory: portfolioResult.portfolio.getPosition({ marketId: MARKET.id,
-  strategyId: StrategyId.COIN_GRABBER }).quantity.amount,
-  recoveryCost: ledgerResult.ledger.buyCost,
-  buyAllowed: decision.allowed === true,
-  blockReason: decision.reason,
+    activeInventory: portfolioResult.portfolio.getPosition({
+      marketId: MARKET.id,
+      strategyId: StrategyId.COIN_GRABBER,
+    }).quantity.amount,
+    recoveryCost: ledgerResult.ledger.buyCost,
+    buyAllowed: decision.allowed === true,
+    blockReason: decision.reason,
+    completedCyclePassed: completedCycle.output?.passed === true,
+    postCompletionBuyAllowed: postCompletionBuy.allowed === true,
   }
   const expected = {
     activeInventory: "5",
-  recoveryCost: "10",
-  buyAllowed: false,
-  blockReason: "CONSERVATIVE_RECOVERY_CYCLE_ACTIVE",
+    recoveryCost: "10",
+    buyAllowed: false,
+    blockReason: "CONSERVATIVE_RECOVERY_CYCLE_ACTIVE",
+    completedCyclePassed: true,
+    postCompletionBuyAllowed: true,
   }
   return result({
     runId,
-  output: { admission: actual },
-  assertions: [assertion({ name: "a confirmed BUY fill keeps new BUY admission closed until recovery completion",
-  actual,
-  expected })],
-  trace: [
-      { source: "Portfolio.applyFill",
-  fillId: fill.id,
-  applied: portfolioResult.applied },
-      { source: "RecoveryLedger.applyFill",
-  fillId: fill.id,
-  buyCost: ledgerResult.ledger.buyCost },
-      { source: "createSubmissionGate",
-        decision },
+    output: { admission: actual },
+    assertions: [assertion({
+      name: "BUY stays closed during recovery and reopens only after the production cycle completes",
+      actual,
+      expected,
+    })],
+    trace: [
+      { source: "Portfolio.applyFill", fillId: fill.id, applied: portfolioResult.applied },
+      { source: "RecoveryLedger.applyFill", fillId: fill.id, buyCost: ledgerResult.ledger.buyCost },
+      { source: "createSubmissionGate", stage: "active recovery", decision },
+      { source: "executeAdaFullRecoveryCycleScenario", passed: completedCycle.output?.passed === true },
+      { source: "createSubmissionGate", stage: "after completed cycle", decision: postCompletionBuy },
     ],
   })
 }
