@@ -620,37 +620,117 @@ export async function executeConservativeMarketScenario({ runId,
   })
 }
 
-export async function executeConservativeRuntimeScenario({ runId,
-  signal } = {}) {
-  checkSignal(signal)
-  const report = createHarvesterReadinessReport({
-    runtime: { runtimeState: "STARTING",
-  tradingEnabled: true,
-  userData: { ready: false },
-  observedAt: 500 },
-  markets: [],
-  readinessInputs: { configuration: { marketSnapshotRequired: true } },
-  observedAt: 500,
+function createReconnectReadinessReport() {
+  const identity = {
+    providerInstanceId: "scenario-provider",
+    providerType: "binance",
+    environment: "testnet",
+  }
+  return createHarvesterReadinessReport({
+    runtime: {
+      runtimeState: "RUNNING",
+      startupBoundary: false,
+      tradingEnabled: true,
+      tradingMode: "testnet",
+      broker: "binance",
+      stopping: false,
+      startupComplete: true,
+      userData: { ready: true, status: "READY", lastEventAt: 500, ageMs: 0 },
+    },
+    readinessInputs: {
+      configuration: { validated: true, enabledMarkets: ["BASEQUOTE"] },
+      broker: { connected: true, identity, capabilities: { validated: true, missing: [] } },
+      account: {
+        preflight: { completed: true, durable: true, sourceTime: 490, balanceCount: 0 },
+        openOrders: {
+          completed: true,
+          durable: true,
+          observedAt: 495,
+          orderCount: 0,
+          readiness: "READY",
+          blockReasons: [],
+          unownedSymbols: [],
+        },
+      },
+      userData: {
+        subscriptionEstablished: true,
+        preflightComplete: true,
+        requiresReconciliation: false,
+        accountingFailed: false,
+        streamUnsafe: false,
+        pendingRecovery: false,
+        safetyHaltRequired: false,
+      },
+      processContinuity: {
+        storeConfigured: true,
+        previousProcessStarted: false,
+        recoveryEnabled: false,
+        restorationEnabled: false,
+      },
+      markets: {
+        BASEQUOTE: {
+          route: {
+            expected: identity,
+            actual: identity,
+            priceSubscriptionReady: true,
+            bookSubscriptionReady: true,
+          },
+          price: {
+            valid: true,
+            fresh: true,
+            timestamp: 500,
+            source: "WEBSOCKET",
+            websocketEventReceived: true,
+          },
+          book: { required: true, fresh: true, timestamp: 500, eventReceived: true },
+          volatility: { enabled: false },
+          externalOrdersPolicy: "IGNORE",
+          unownedOrderObserved: false,
+        },
+      },
+    },
+    observedAt: 500,
   })
+}
+
+export async function executeConservativeRuntimeScenario({ runId, signal } = {}) {
+  checkSignal(signal)
+  const startup = createHarvesterReadinessReport({
+    runtime: {
+      runtimeState: "STARTING",
+      tradingEnabled: true,
+      userData: { ready: false },
+      observedAt: 500,
+    },
+    markets: [],
+    readinessInputs: { configuration: { marketSnapshotRequired: true } },
+    observedAt: 500,
+  })
+  const reconnected = createReconnectReadinessReport()
   const actual = {
-    status: report.status,
-  tradingGateOpen: report.tradingGateOpen,
-  authorizationGrantedByReport: report.authorizationGrantedByReport,
+    startupStatus: startup.status,
+    startupTradingGateClosed: startup.tradingGateOpen === false,
+    reconnectStatus: reconnected.status,
+    reconnectTradingGateOpen: reconnected.tradingGateOpen === true,
   }
   const expected = {
-    status: "BLOCKED",
-  tradingGateOpen: false,
-  authorizationGrantedByReport: false,
+    startupStatus: "BLOCKED",
+    startupTradingGateClosed: true,
+    reconnectStatus: "READY",
+    reconnectTradingGateOpen: true,
   }
   return result({
     runId,
-  output: { readiness: actual },
-  assertions: [assertion({ name: "runtime readiness remains blocked until authoritative user-data readiness exists",
-  actual,
-  expected })],
-  trace: [{ source: "createHarvesterReadinessReport",
-  status: report.status,
-  runtimeBlockers: report.runtimeBlockers }],
+    output: { readiness: actual },
+    assertions: [assertion({
+      name: "startup remains blocked until authoritative user-data and account readiness are restored",
+      actual,
+      expected,
+    })],
+    trace: [
+      { source: "createHarvesterReadinessReport", stage: "startup", status: startup.status },
+      { source: "createHarvesterReadinessReport", stage: "reconnected", status: reconnected.status },
+    ],
   })
 }
 
