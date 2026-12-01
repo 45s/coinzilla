@@ -128,6 +128,7 @@ The catalog is a navigation and traceability layer. Domain specifications, accep
 - [CG-002 — Recovery completion and constrained dust](#cg-002--recovery-completion-preserves-required-inventory-and-does-not-misclassify-dust)
 - [CG-003 — Pre-existing BUY lifecycle remains safe during recovery](#cg-003--pre-existing-buys-continue-their-lifecycle-without-reopening-buy-admission)
 - [CG-004 — Startup exchange filters are refreshed only after a definite broker filter rejection](#cg-004--startup-exchange-filters-are-refreshed-only-after-a-definite-broker-filter-rejection)
+- [CG-005 — ADA recovery cycle completion through production DSR](#cg-005--ada-recovery-cycle-completion-through-production-dsr)
 
 #### CG-004 — Startup exchange filters are refreshed only after a definite broker filter rejection
 
@@ -214,6 +215,46 @@ The catalog is a navigation and traceability layer. Domain specifications, accep
 
 ---
 
+#### CG-005 — ADA recovery cycle completion through production DSR
+
+**Status:** TEST-MAPPED — the scenario and DSR acceptance test are added; exact-head CI and scenario execution must pass before VERIFIED.
+
+**Scenario registry:** `CG-conservative` → `CON-SELL-002`.
+
+**Behavior:** The production Harvester trading-engine composition submits an ADA BUY and recovery SELL through a deterministic simulated broker. Terminal fills enter through the production user-data event workflow, production Portfolio/RecoveryLedger accounting runs, and the production completion gate persists the cycle completion fact.
+
+**Given / preconditions:**
+
+- Empty strategy-owned ADA portfolio and RecoveryLedger.
+- Fixed simulated ADA/USDT trading rules and simulated account balances.
+- Run-local operational-state store; no exchange credentials or live broker access.
+
+**Expected output:**
+
+- Exactly one production BUY and one production recovery SELL are submitted and terminally filled.
+- Both canonical fills produce durable `EXECUTION_FILL_APPLIED` facts.
+- Production completion produces exactly one `RECOVERY_CYCLE_COMPLETED` fact referencing both fills.
+- Independent net-profit calculation from canonical fills meets `minProfit`.
+- Active recovery quantity is reset by the production completion workflow.
+- A fresh `projectHarvesterOperationalState` invocation maps the durable completion to exactly one completed cycle.
+
+**Durability boundary:** The fresh operational-state projection is candidate-only (`restorationEnabled: false`). This scenario proves durable completion evidence is projectable; it does **not** claim to prove full Harvester process restart or Portfolio restoration. Startup restoration remains a separate acceptance path.
+
+**Dashboard Scenario Runner:** `CG-conservative` → `CON-SELL-002` (canonical executable scenario; DSR host acceptance invokes the registered worker).
+
+**Implementation:**
+
+- `apps/harvester/test/scenarios/conservative/sell/ada-full-cycle-scenario.js`
+- `apps/harvester/test/scenarios/conservative/sell/ada-full-cycle-dsr.scenario.test.js`
+- `apps/harvester/src/bootstrap/harvester-trading-engine-composition.js`
+- `apps/harvester/src/use-cases/order-event-workflow.js`
+- `apps/harvester/src/use-cases/create-portfolio-workflow.js`
+- `apps/harvester/src/use-cases/record-execution-fill.js`
+- `apps/harvester/src/use-cases/record-recovery-cycle-completed.js`
+- `apps/harvester/src/infrastructure/operational-state/project-harvester.js`
+
+---
+
 ## Harvester — Recovery Seller (RS)
 
 - [RS-001 — Legacy basis versus Spot custody](#rs-001--legacy-basis-is-not-proof-of-current-spot-custody)
@@ -295,7 +336,7 @@ This map is deliberately incomplete. It gives the reader a starting point across
 | Domain | Scenario families in this initial pass | Current catalog state | Authoritative starting point |
 | --- | --- | --- | --- |
 | Harvester — shared account/order/portfolio | Account-wide commitments, canonical fill identity, exchange filters | TEST-MAPPED | [Harvester domain test inventory](../../apps/harvester/docs/domain/DOMAIN_TEST_INVENTORY.md) |
-| Harvester — Conservative (CG) | Initial BUY, no-new-BUY until cycle completion, pre-existing BUY lifecycle, partial fills, residual/dust completion | TEST-MAPPED | [Conservative Domain Specification](../../apps/harvester/docs/domain/CONSERVATIVE_DOMAIN_SPECIFICATION.md) |
+| Harvester — Conservative (CG) | Initial BUY, no-new-BUY until cycle completion, pre-existing BUY lifecycle, partial fills, residual/dust completion, ADA production BUY-to-SELL completion and durable fact projection | TEST-MAPPED | [Conservative Domain Specification](../../apps/harvester/docs/domain/CONSERVATIVE_DOMAIN_SPECIFICATION.md) |
 | Harvester — Recovery Seller (RS) | Legacy authorization/custody, BUY accounting, mixed SELL, profitability, one-SELL lifecycle, STOP, concurrency | PARTIAL — RS-003/004/005/006/007 have limited new scenario evidence; RS-001/002/008 MISSING; RS-009 BLOCKED; RS-010 UNSUPPORTED/BLOCKED | [RS scenario issue #1780](https://github.com/45s/coinzilla/issues/1780) and [RS domain specification](../../apps/harvester/docs/domain/recovery-seller-domain-specification.md) |
 | Brokers | Canonical request/response contracts, unknown mutation outcomes, provider capability boundaries | SPECIFIED / mapping incomplete | [Broker API contract](../../packages/brokers/BROKER_API.md) |
 | Entities | Exact financial values, canonical market/order/fill identity, immutable domain contracts | SPECIFIED / mapping incomplete | [Entities roadmap](../../packages/entities/ROADMAP.md) |
