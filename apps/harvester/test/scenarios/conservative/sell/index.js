@@ -111,6 +111,7 @@ export const scenarios = [
     id: "CON-SELL-002",
     inputSchema: {
       type: "object",
+      required: [],
       additionalProperties: false,
       properties: {},
     },
