@@ -5,6 +5,14 @@ export const scenarios = [
   defineScenario({
     ...CONSERVATIVE_SCENARIO_DEFAULTS,
     id: "CON-FEE-001",
+    inputSchema: {
+      type: "object",
+      properties: {},
+      additionalProperties: false,
+    },
+    input: {},
+    execution: { executorId: "conservative.commission-accounting" },
+    executable: true,
     title: "Base, quote, and third-asset commissions preserve exact net inventory and quote economics",
     category: "fees-commission-assets",
     priority: "P0",
