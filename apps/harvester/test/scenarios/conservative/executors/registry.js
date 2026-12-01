@@ -6,6 +6,10 @@ import {
   executeConservativeFillScenario,
   executeConservativeMarketScenario,
   executeConservativeRuntimeScenario,
+  executeConservativeBuyScenario,
+  executeConservativeEventScenario,
+  executeConservativeSafetyScenario,
+  executeConservativePersistenceScenario,
 } from "./production-contracts.js"
 import { createScenarioExecutorRegistry } from "../../shared/execution-contract.js"
 import { executeAdaRecoveryProfitScenario } from "../sell/ada-recovery-scenario.js"
@@ -76,6 +80,22 @@ export const CONSERVATIVE_SCENARIO_EXECUTORS = createScenarioExecutorRegistry({
     {
       executorId: "conservative.runtime-readiness",
       execute: executeConservativeRuntimeScenario,
+    },
+    {
+      executorId: "conservative.buy-cycle-admission",
+      execute: executeConservativeBuyScenario,
+    },
+    {
+      executorId: "conservative.order-event-ordering",
+      execute: executeConservativeEventScenario,
+    },
+    {
+      executorId: "conservative.account-safety-admission",
+      execute: executeConservativeSafetyScenario,
+    },
+    {
+      executorId: "conservative.offline-persistence-boundary",
+      execute: executeConservativePersistenceScenario,
     },
     {
       executorId: "conservative.filter-lifecycle",
