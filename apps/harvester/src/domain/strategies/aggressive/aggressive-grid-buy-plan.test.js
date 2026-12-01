@@ -27,9 +27,24 @@ const baseInput = {
 test("plans bounded linear percentage-point BUY levels from the persisted grid anchor", () => {
   const plan = createAggressiveGridBuyPlan(baseInput)
   assert.deepEqual(plan.orders, [
-    { level: 1, price: "99.5", quantity: "2", quoteCommitment: "199.199" },
-    { level: 2, price: "99", quantity: "2", quoteCommitment: "198.198" },
-    { level: 3, price: "98.5", quantity: "2", quoteCommitment: "197.197" },
+    {
+      level: 1,
+      price: "99.5",
+      quantity: "2",
+      quoteCommitment: "199.199",
+    },
+    {
+      level: 2,
+      price: "99",
+      quantity: "2",
+      quoteCommitment: "198.198",
+    },
+    {
+      level: 3,
+      price: "98.5",
+      quantity: "2",
+      quoteCommitment: "197.197",
+    },
   ])
   assert.equal(plan.totalReservedQuote, "594.594")
   assert.equal(plan.remainingBudget, "255.406")
@@ -55,7 +70,12 @@ test("stops at the investment budget without shrinking a configured order quanti
     reservedQuote: "0",
   })
   assert.deepEqual(plan.orders, [
-    { level: 1, price: "99.5", quantity: "2", quoteCommitment: "199.199" },
+    {
+      level: 1,
+      price: "99.5",
+      quantity: "2",
+      quoteCommitment: "199.199",
+    },
   ])
   assert.equal(plan.totalReservedQuote, "199.199")
   assert.equal(plan.remainingBudget, "0.801")
@@ -117,11 +137,18 @@ test("fails closed when active basis and existing reservations already exceed bu
 test("rejects grid depth beyond the explicit bound and non-positive grid prices", () => {
   assert.throws(() => createAggressiveGridBuyPlan({
     ...baseInput,
-    pairConfig: { ...baseInput.pairConfig, gridDepth: 21 },
+    pairConfig: {
+      ...baseInput.pairConfig,
+      gridDepth: 21,
+    },
   }), /gridDepth/)
   assert.throws(() => createAggressiveGridBuyPlan({
     ...baseInput,
-    pairConfig: { ...baseInput.pairConfig, gridDepth: 20, priceStepPercent: "5" },
+    pairConfig: {
+      ...baseInput.pairConfig,
+      gridDepth: 20,
+      priceStepPercent: "5",
+    },
   }), /grid depth and price step/)
 })
 
@@ -140,6 +167,9 @@ test("rejects duplicate or out-of-range occupied levels and invalid fee/filter i
   }), /feeRate/)
   assert.throws(() => createAggressiveGridBuyPlan({
     ...baseInput,
-    marketRules: { ...baseInput.marketRules, priceTickSize: "0" },
+    marketRules: {
+      ...baseInput.marketRules,
+      priceTickSize: "0",
+    },
   }), /priceTickSize/)
 })
