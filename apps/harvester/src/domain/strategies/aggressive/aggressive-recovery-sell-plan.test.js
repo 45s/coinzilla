@@ -70,9 +70,10 @@ test("rejects incomplete, negative or invalid recovery inputs", () => {
     { priceTickSize: "0" },
     { quantityStepSize: "0" },
   ]) {
-    assert.throws(() => calculateAggressiveRecoverySellPlan({
+    const invalidPlan = {
       ...basePlan,
       ...invalid,
-    }))
+    }
+    assert.throws(() => calculateAggressiveRecoverySellPlan(invalidPlan))
   }
 })
