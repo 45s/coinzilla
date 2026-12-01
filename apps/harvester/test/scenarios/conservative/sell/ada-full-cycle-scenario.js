@@ -141,21 +141,28 @@ function verifyScenarioOperationalStateBacking({ records }) {
     const record = records[index]
     const { digest, ...body } = record
     if (record.sequence !== String(index) || record.previousDigest !== previousDigest) {
-      return { valid: false, reason: "sequence-or-chain-link-mismatch" }
+      return {
+        valid: false,
+        reason: "sequence-or-chain-link-mismatch",
+      }
     }
     if (factIds.has(record.factId) || digestOperationalStateRecord(body) !== digest) {
-      return { valid: false, reason: "duplicate-fact-or-digest-mismatch" }
+      return {
+        valid: false,
+        reason: "duplicate-fact-or-digest-mismatch",
+      }
     }
     factIds.add(record.factId)
     previousDigest = digest
   }
-  return { valid: true, recordCount: records.length }
+  return {
+    valid: true,
+    recordCount: records.length,
+  }
 }
 
-function createScenarioOperationalStateStore({ backing }) {
-  const runtimeSessionId = "dsr-ada-full-cycle-session"
-  const now = () => new Date(NOW + backing.records.length)
-  const append = async (fact) => {
+function createScenarioOperationalStateAppender({ backing, runtimeSessionId, now }) {
+  return async (fact) => {
     const existing = backing.factIds.get(fact.factId)
     if (existing) {
       const sameFact = existing.factType === fact.factType &&
@@ -203,39 +210,80 @@ function createScenarioOperationalStateStore({ backing }) {
       },
     }
   }
-  return Object.freeze({
-    runtimeSessionId,
-    initialize: async () => {
-      if (backing.records.length === 0) {
-        await append({
-          factId: "durable-facts:genesis",
-          factType: "LEDGER_INITIALIZED",
-          data: { schemaVersion: 1 },
-        })
-      }
+}
+
+function createScenarioOperationalStateStoreVerifier({ backing }) {
+  return async () => {
+    const verification = verifyScenarioOperationalStateBacking({
+      records: backing.records,
+    })
+    if (!verification.valid) {
       return {
-        ok: true,
-        data: {
-          durable: true,
-          record: backing.records[0],
-        },
+        ok: false,
+        errors: [
+          new Error(
+            `Scenario persistence simulation integrity failure: ${verification.reason}`,
+          ),
+        ],
       }
-    },
-    append,
-    readAll: async () => ({
+    }
+    return {
       ok: true,
       data: {
-        records: [...backing.records],
-        durableWriteSupported: true,
+        valid: true,
+        simulatedCommit: true,
+        recordCount: verification.recordCount,
       },
-    }),
-    verify: async () => {
-      const verification = verifyScenarioOperationalStateBacking({ records: backing.records })
-      return verification.valid
-        ? { ok: true, data: { valid: true, simulatedCommit: true, recordCount: verification.recordCount } }
-        : { ok: false, errors: [new Error(`Scenario persistence simulation integrity failure: ${verification.reason}`)] }
+    }
+  }
+}
+
+function createScenarioOperationalStateStore({ backing }) {
+  const runtimeSessionId = "dsr-ada-full-cycle-session"
+  const now = () => new Date(NOW + backing.records.length)
+  const append = createScenarioOperationalStateAppender({
+    backing,
+    runtimeSessionId,
+    now,
+  })
+  const initialize = async () => {
+    if (backing.records.length === 0) {
+      await append({
+        factId: "durable-facts:genesis",
+        factType: "LEDGER_INITIALIZED",
+        data: { schemaVersion: 1 },
+      })
+    }
+    return {
+      ok: true,
+      data: {
+        durable: true,
+        record: backing.records[0],
+      },
+    }
+  }
+  const readAll = async () => ({
+    ok: true,
+    data: {
+      records: [...backing.records],
+      durableWriteSupported: true,
     },
   })
+  return Object.freeze({
+    runtimeSessionId,
+    initialize,
+    append,
+    readAll,
+    verify: createScenarioOperationalStateStoreVerifier({ backing }),
+  })
+}
+
+async function readOperationalStateRecords({ store }) {
+  const result = await store.readAll()
+  if (result?.ok !== true || result.data?.durableWriteSupported !== true) {
+    throw result?.errors?.[0] ?? new Error("Scenario persistence simulation read failed")
+  }
+  return result.data.records
 }
 
 async function createDurableRunStore() {
