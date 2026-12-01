@@ -2454,6 +2454,100 @@
         "When confirmed prior net proceeds already meet original active-lot cost plus minimum profit, recovery prices remaining inventory at current market price rounded upward to the exchange tick rather than returning an unpriced SELL."
       ],
       "limitation": "Offline-only domain planner: durable fill ingestion/replay, operational-state persistence, runtime mode retention, broker submission/acknowledgement/reconciliation, and DSR production-flow acceptance are not wired. This planner emits a plan only and never submits an order."
+    },
+    {
+      "id": "AGGRESSIVE_GRID_BUY_PLANNING",
+      "title": "GC-aggressive bounded GRID BUY planning and budget reservation",
+      "sourceModules": [
+        "src/domain/strategies/aggressive/aggressive-grid-buy-plan.js"
+      ],
+      "integrationRequired": false,
+      "tests": [
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
+          "name": "plans bounded linear percentage-point BUY levels from the persisted grid anchor",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
+          "name": "skips occupied levels and never plans duplicate BUY reservations",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
+          "name": "stops at the investment budget without shrinking a configured order quantity",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
+          "name": "rounds configured quantity down to exchange step and enforces minimum notional",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
+          "name": "does not create BUY plans in sticky recovery mode",
+          "kind": "failure"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
+          "name": "fails closed when outstanding BUY reservation state is incomplete",
+          "kind": "failure"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
+          "name": "fails closed when active basis and existing reservations already exceed budget",
+          "kind": "failure"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
+          "name": "rejects grid depth beyond the explicit bound and non-positive grid prices",
+          "kind": "failure"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
+          "name": "rejects duplicate or out-of-range occupied levels and invalid fee/filter inputs",
+          "kind": "failure"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
+          "name": "rejects invalid mode, missing configuration, and non-decimal input",
+          "kind": "failure"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
+          "name": "rejects non-positive price step, anchor, investment, and order quantity",
+          "kind": "failure"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
+          "name": "rejects negative active basis, reservation, and fee rate",
+          "kind": "failure"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
+          "name": "rejects invalid exchange filters and missing authoritative market rules",
+          "kind": "failure"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
+          "name": "blocks an order quantity below the exchange minimum",
+          "kind": "failure"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
+          "name": "skips levels that fail minimum notional or round to a zero price",
+          "kind": "failure"
+        }
+      ],
+      "runtimeStatus": "offline-only",
+      "invariants": [
+        "gridDepth is explicit, has no default, and is bounded to 1..20. The persisted grid anchor remains fixed for the grid cycle; level n is anchor * (1 - n * priceStepPercent / 100), where priceStepPercent is percentage points and price rounds down to priceTickSize.",
+        "Each level uses configured orderQuantity rounded down to quantityStepSize. The planner never shrinks a configured order to bypass the investment budget and rejects quantities below exchange minimums.",
+        "Quote commitment is limit-price notional plus the supplied quote-equivalent fee reserve. Available investment subtracts active remaining BUY basis and authoritative outstanding unfilled BUY reservations before allocating new levels.",
+        "Occupied levels are not duplicated. RECOVERY mode creates no BUY plan. Incomplete reservation state or active basis plus existing reservations above investment fails closed.",
+        "The module is a pure planner and never submits a broker order."
+      ],
+      "limitation": "Offline-only planner: persisted grid anchor, durable BUY reservation lifecycle, level ownership transitions, broker BUY placement/acceptance, partial-fill reservation release, and cancellation/fill race reconciliation are not connected."
     }
   ],
   "coverageBaseline": {
@@ -2469,7 +2563,7 @@
       "branches": 83.22,
       "functions": 96
     },
-    "note": "The original 30 critical-module floors retain their measured baseline provenance. The seven additional critical modules introduced by release PR #1662 were measured from its develop source head and then re-measured with all 37 modules enforced in workflow run 44966859719; their per-module baseline and minimum values are recorded in moduleCoverage. The start-provider-accounts.js module was separately measured from develop 6405aafa1824e61de7fee420f54b436eed30cb5e in workflow run 45934755515 (Harvester job 140295275348); its measured baseline is lines 92.78%, branches 76.83%, functions 97.87%, with policy floors 90%, 75%, and 95%. The Recovery Seller STOP workflow and resolver were measured from develop source SHA 2a030b960ba43a6911a98b2f5b2662b04eef5453 in workflow run 46041844024 (Harvester job 140651244165), before their implementation changes; measured baselines and non-weakened minimum floors are recorded in moduleCoverage. Exact implementation-head coverage from run 46045551059 (Harvester job 140663786408): STOP workflow 96.53% lines / 93.22% branches / 100% functions; STOP resolver 98.78% lines / 92.45% branches / 100% functions. The three offline Recovery Seller BUY replay/account-audit modules were baselined from test-only PR #1938 head 40b63d6af69703ba896cb844a1eea6a5cf0faac4 (coverage workflow run 46040222360, Harvester job 140645766306), with source base develop d9330f58c2238afa8d2b0a7ff20734faaec93032. A source comparison to develop 21f32ad24719875a20cc7ef38c76dfc16beed085 found no changes in these three modules, so the measured values remain the exact develop-source baseline. Exact PR #1939 head dc6665d961570d4b3513486fbeef9313808c39d8 coverage run 46056521344 (Harvester job 140700245057) enforced the expanded 53-module inventory; all critical module floors passed. The lifecycle-event-dtos.js module was separately measured against the current develop source: PR #2016 head 3095ff3139f725c4a951a6b2133b62644902b44b contains the same file blob as develop base 13c3b66a4aa0c48ec37714ff016a2477789fddab. Coverage workflow run 46189582044 (Harvester job 141117081941) measured 95.38% lines, 84.49% branches, and 96.91% functions; policy floors are 95%, 80%, and 95%. Exact PR #2017 implementation head bdeda2692c4b4994cb649cdb4fb7e55e8015f299 coverage workflow run 46242593246 (Harvester job 141282535055): lifecycle-event-dtos.js 95.48% lines / 85.59% branches / 97.06% functions; validate-operational-state-recovery-facts.js 97.10% lines / 93.40% branches / 100% functions. All critical-module floors passed. Exact PR #2017 head e5db3e9233655b1ac7ef371ba39970a1b0da8c8a coverage workflow run 46244922006 (Harvester job 141289792729): lifecycle-event-dtos.js 95.49% lines / 85.61% branches / 97.06% functions; recovery-completion.js 99.19% lines / 97.37% branches / 100% functions; validate-operational-state-recovery-facts.js 96.84% lines / 92.73% branches / 100% functions. All critical-module floors passed. The newly introduced shared sell-price module is covered by its focused five-case unit suite; its module floor is initialized at the measured 100% coverage result from the exact PR implementation head and follows the 95% baseline policy. Aggressive per-BUY domain modules first introduced in PR #2069 are baselined from implementation head dc7ffe7d63320e85c02ceee97f92b5fa44fa74e9 (Unit Tests workflow run 46625110023, Harvester job 142564738348); they do not exist in the develop source baseline. Measured lines/branches/functions: aggressive-strategy.js 95.05/89.61/100; aggressive-inventory-basis.js 90.76/71.11/96.97; aggressive-sell-plan.js 100/100/100; resolve-aggressive-mode.js 97.53/94.12/100; sell-price.js 100/100/100. Floors use the same measured-baseline 5-point policy; latestObserved is refreshed by exact-head coverage. The consolidated Aggressive recovery SELL planner is newly introduced; its 100/100/100 module baseline and 95-point policy floor are provisional until the current exact-head coverage report confirms or corrects the observed metrics."
+    "note": "The original 30 critical-module floors retain their measured baseline provenance. The seven additional critical modules introduced by release PR #1662 were measured from its develop source head and then re-measured with all 37 modules enforced in workflow run 44966859719; their per-module baseline and minimum values are recorded in moduleCoverage. The start-provider-accounts.js module was separately measured from develop 6405aafa1824e61de7fee420f54b436eed30cb5e in workflow run 45934755515 (Harvester job 140295275348); its measured baseline is lines 92.78%, branches 76.83%, functions 97.87%, with policy floors 90%, 75%, and 95%. The Recovery Seller STOP workflow and resolver were measured from develop source SHA 2a030b960ba43a6911a98b2f5b2662b04eef5453 in workflow run 46041844024 (Harvester job 140651244165), before their implementation changes; measured baselines and non-weakened minimum floors are recorded in moduleCoverage. Exact implementation-head coverage from run 46045551059 (Harvester job 140663786408): STOP workflow 96.53% lines / 93.22% branches / 100% functions; STOP resolver 98.78% lines / 92.45% branches / 100% functions. The three offline Recovery Seller BUY replay/account-audit modules were baselined from test-only PR #1938 head 40b63d6af69703ba896cb844a1eea6a5cf0faac4 (coverage workflow run 46040222360, Harvester job 140645766306), with source base develop d9330f58c2238afa8d2b0a7ff20734faaec93032. A source comparison to develop 21f32ad24719875a20cc7ef38c76dfc16beed085 found no changes in these three modules, so the measured values remain the exact develop-source baseline. Exact PR #1939 head dc6665d961570d4b3513486fbeef9313808c39d8 coverage run 46056521344 (Harvester job 140700245057) enforced the expanded 53-module inventory; all critical module floors passed. The lifecycle-event-dtos.js module was separately measured against the current develop source: PR #2016 head 3095ff3139f725c4a951a6b2133b62644902b44b contains the same file blob as develop base 13c3b66a4aa0c48ec37714ff016a2477789fddab. Coverage workflow run 46189582044 (Harvester job 141117081941) measured 95.38% lines, 84.49% branches, and 96.91% functions; policy floors are 95%, 80%, and 95%. Exact PR #2017 implementation head bdeda2692c4b4994cb649cdb4fb7e55e8015f299 coverage workflow run 46242593246 (Harvester job 141282535055): lifecycle-event-dtos.js 95.48% lines / 85.59% branches / 97.06% functions; validate-operational-state-recovery-facts.js 97.10% lines / 93.40% branches / 100% functions. All critical-module floors passed. Exact PR #2017 head e5db3e9233655b1ac7ef371ba39970a1b0da8c8a coverage workflow run 46244922006 (Harvester job 141289792729): lifecycle-event-dtos.js 95.49% lines / 85.61% branches / 97.06% functions; recovery-completion.js 99.19% lines / 97.37% branches / 100% functions; validate-operational-state-recovery-facts.js 96.84% lines / 92.73% branches / 100% functions. All critical-module floors passed. The newly introduced shared sell-price module is covered by its focused five-case unit suite; its module floor is initialized at the measured 100% coverage result from the exact PR implementation head and follows the 95% baseline policy. Aggressive per-BUY domain modules first introduced in PR #2069 are baselined from implementation head dc7ffe7d63320e85c02ceee97f92b5fa44fa74e9 (Unit Tests workflow run 46625110023, Harvester job 142564738348); they do not exist in the develop source baseline. Measured lines/branches/functions: aggressive-strategy.js 95.05/89.61/100; aggressive-inventory-basis.js 90.76/71.11/96.97; aggressive-sell-plan.js 100/100/100; resolve-aggressive-mode.js 97.53/94.12/100; sell-price.js 100/100/100. Floors use the same measured-baseline 5-point policy; latestObserved is refreshed by exact-head coverage. The consolidated Aggressive recovery SELL planner is newly introduced; its 100/100/100 module baseline and 95-point policy floor are provisional until the current exact-head coverage report confirms or corrects the observed metrics. The new Aggressive GRID BUY planner's module coverage baseline is provisional until exact-head coverage measures and confirms the reported metrics."
   },
   "moduleCoverage": [
     {
@@ -3946,6 +4040,19 @@
         "lines": 100,
         "branches": 100,
         "functions": 100
+      }
+    },
+    {
+      "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
       }
     }
   ],
