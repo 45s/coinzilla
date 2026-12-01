@@ -44,8 +44,9 @@ export class LedgerComponent implements OnInit, OnDestroy {
     gateway: this.api,
     onStateChange: (state) => this.state.set(state),
   });
+  private automaticRefreshPending = false;
   private readonly liveRefreshTimer = this.zone.runOutsideAngular(() => createIntervalTimer({
-    callback: () => void this.refreshWhileRunning(),
+    callback: () => void this.refreshLiveLedger(),
     intervalMs: 5_000,
   }));
 
@@ -150,8 +151,16 @@ export class LedgerComponent implements OnInit, OnDestroy {
     });
   }
 
-  private async refreshWhileRunning(): Promise<void> {
-    await this.controller.refresh({ includeStorageStatus: false });
-    this.zone.run(() => this.state.set(this.controller.getState()));
+  private async refreshLiveLedger(): Promise<void> {
+    if (this.automaticRefreshPending) {
+      return;
+    }
+    this.automaticRefreshPending = true;
+    try {
+      await this.controller.refresh({ includeStorageStatus: false });
+      this.zone.run(() => this.state.set(this.controller.getState()));
+    } finally {
+      this.automaticRefreshPending = false;
+    }
   }
 }
