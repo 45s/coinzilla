@@ -32,23 +32,36 @@ test("serves all CG-conservative domain scenarios through the local Dashboard ca
       strategy.strategyId === "CG-conservative")
     assert.ok(conservativeRegistration,
       "The Harvester API must publish CG-conservative beside Recovery Seller for the Dashboard strategy selector.")
-    assert.equal(conservativeRegistration.scenarios.length, 22,
-      "The local Dashboard catalogue must expose all twenty-two Conservative domain scenarios.")
+    assert.equal(conservativeRegistration.scenarios.length, 23,
+      "The local Dashboard catalogue must expose all twenty-three Conservative domain scenarios.")
     assert.ok(serverInput.scenarioRunnerCatalog.some((strategy) => strategy.strategyId === "RS"),
       "Adding Conservative must preserve the existing Recovery Seller registration.")
 
+    const adaFullCycle = conservativeRegistration.scenarios.find((scenario) =>
+      scenario.id === "CON-SELL-002")
+    assert.ok(adaFullCycle, "The ADA full-cycle scenario must appear in the public Dashboard catalogue.")
+    assert.equal(adaFullCycle.executable, true)
+    assert.equal(adaFullCycle.executionStatus, "EXECUTABLE")
+    assert.deepEqual(adaFullCycle.readinessReasons, [])
+
     for (const scenario of conservativeRegistration.scenarios) {
+      if (scenario.id === "CON-SELL-002") {
+        continue
+      }
       assert.equal(scenario.executable, false,
-        `CG-conservative scenario ${scenario.id} must not run until its isolated production-flow adapter is registered.`)
+        `CG-conservative scenario ${scenario.id} must remain blocked without its own production-flow executor.`)
       assert.equal(scenario.executionStatus, "BLOCKED",
-        `CG-conservative scenario ${scenario.id} must distinguish domain test coverage from runner execution readiness.`)
+        `CG-conservative scenario ${scenario.id} must distinguish domain coverage from runner readiness.`)
       assert.ok(scenario.details?.inputEvents,
         `CG-conservative scenario ${scenario.id} must expose its declared event sequence to the Dashboard inspector.`)
     }
 
+    const blockedScenario = conservativeRegistration.scenarios.find((scenario) =>
+      scenario.executable === false)
+    assert.ok(blockedScenario, "At least one not-yet-adapted Conservative scenario must remain blocked.")
     const blockedRun = serverInput.scenarioRunner.submit({
       strategyId: "CG-conservative",
-      scenarioId: conservativeRegistration.scenarios[0].id,
+      scenarioId: blockedScenario.id,
       input: {},
     })
     assert.equal(blockedRun.status, "Blocked",
