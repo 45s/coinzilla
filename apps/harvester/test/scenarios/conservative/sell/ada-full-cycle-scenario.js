@@ -33,8 +33,14 @@ import { recordSafetyBlockerRaised, recordStrategyMarketControl } from "../../..
 import { recordProcessStarted } from "../../../../src/use-cases/record-process-started.js"
 import { projectHarvesterOperationalState } from "../../../../src/infrastructure/operational-state/project-harvester.js"
 
-const BASE_ASSET = new Asset({\n  id: "scenario:ADA",\n  code: "ADA",\n})
-const QUOTE_ASSET = new Asset({\n  id: "scenario:USDT",\n  code: "USDT",\n})
+const BASE_ASSET = new Asset({
+  id: "scenario:ADA",
+  code: "ADA",
+})
+const QUOTE_ASSET = new Asset({
+  id: "scenario:USDT",
+  code: "USDT",
+})
 const MARKET = new Market({
   venue: "binance",
   symbol: "ADAUSDT",
@@ -69,22 +75,34 @@ const MARKET_METADATA = Object.freeze({
       {
         type: "PRICE_INCREMENT",
         status: "SUPPORTED",
-        value: new Money({\n          amount: "0.0001",\n          asset: QUOTE_ASSET,\n        }),
+        value: new Money({
+          amount: "0.0001",
+          asset: QUOTE_ASSET,
+        }),
       },
       {
         type: "QUANTITY_INCREMENT",
         status: "SUPPORTED",
-        value: new Quantity({\n          amount: "0.1",\n          asset: BASE_ASSET,\n        }),
+        value: new Quantity({
+          amount: "0.1",
+          asset: BASE_ASSET,
+        }),
       },
       {
         type: "MIN_QUANTITY",
         status: "SUPPORTED",
-        value: new Quantity({\n          amount: "0.1",\n          asset: BASE_ASSET,\n        }),
+        value: new Quantity({
+          amount: "0.1",
+          asset: BASE_ASSET,
+        }),
       },
       {
         type: "MIN_NOTIONAL",
         status: "SUPPORTED",
-        value: new Money({\n          amount: "5",\n          asset: QUOTE_ASSET,\n        }),
+        value: new Money({
+          amount: "5",
+          asset: QUOTE_ASSET,
+        }),
       },
     ],
   }),
@@ -127,7 +145,13 @@ function createDurableRunStore() {
             errors: [new Error("Scenario store rejected a conflicting duplicate fact ID")],
           }
         }
-        return {\n          ok: true,\n          data: {\n            durable: true,\n            record: previous,\n          },\n        }
+        return {
+          ok: true,
+          data: {
+            durable: true,
+            record: previous,
+          },
+        }
       }
       const record = Object.freeze({
         ...fact,
@@ -136,10 +160,28 @@ function createDurableRunStore() {
       })
       records.push(record)
       factIds.set(fact.factId, record)
-      return {\n        ok: true,\n        data: {\n          durable: true,\n          record,\n        },\n      }
+      return {
+        ok: true,
+        data: {
+          durable: true,
+          record,
+        },
+      }
     },
-    readAll: async () => ({\n      ok: true,\n      data: {\n        durableWriteSupported: true,\n        records: [...records],\n      },\n    }),
-    verify: async () => ({\n      ok: true,\n      data: {\n        valid: true,\n        durableWriteSupported: true,\n      },\n    }),
+    readAll: async () => ({
+      ok: true,
+      data: {
+        durableWriteSupported: true,
+        records: [...records],
+      },
+    }),
+    verify: async () => ({
+      ok: true,
+      data: {
+        valid: true,
+        durableWriteSupported: true,
+      },
+    }),
   }
 }
 
@@ -151,8 +193,14 @@ function createEventPublisher() {
       events.push(event)
       return { ok: true }
     },
-    flush: async () => ({\n      ok: true,\n      durable: true,\n    }),
-    flushWrites: async () => ({\n      ok: true,\n      durable: true,\n    }),
+    flush: async () => ({
+      ok: true,
+      durable: true,
+    }),
+    flushWrites: async () => ({
+      ok: true,
+      durable: true,
+    }),
   }
 }
 
@@ -234,7 +282,10 @@ function createAppRuntime({ store }) {
   })
   const accountRuntimeRegistry = createAccountRuntimeRegistry({
     providers: [
-      {\n        ...providerIdentity,\n        environment: "testnet",\n      },
+      {
+        ...providerIdentity,
+        environment: "testnet",
+      },
     ],
   })
   const accountRuntime = accountRuntimeRegistry.get(providerIdentity.providerInstanceId)
@@ -256,7 +307,9 @@ function createAppRuntime({ store }) {
       hasUnownedOpenOrdersForSymbol: () => false,
       observeExternalOrder: async () => ({
         ok: true,
-        data: {\n          observed: true,\n        },
+        data: {
+          observed: true,
+        },
       }),
     },
   }
@@ -293,7 +346,10 @@ function createBook({ bid, ask }) {
 async function publishMarket({ engine, price, bid, ask }) {
   await engine.processBookTicker({
     symbol: MARKET.symbol,
-    bookTicker: createBook({\n      bid,\n      ask,\n    }),
+    bookTicker: createBook({
+      bid,
+      ask,
+    }),
   })
   const result = await engine.processMarketPrice({
     symbol: MARKET.symbol,
@@ -335,7 +391,10 @@ function createTerminalOrder({ order, executedAt }) {
 function createFill({ order, tradeId, commissionAsset, commissionAmount, executedAt }) {
   const price = order.limitPrice.amount
   const quantity = order.originalQuantity.amount
-  const quoteQuantity = multiplyDecimal({\n    left: price,\n    right: quantity,\n  })
+  const quoteQuantity = multiplyDecimal({
+    left: price,
+    right: quantity,
+  })
   return new Fill({
     tradeId,
     brokerOrderId: order.brokerOrderId,
@@ -345,9 +404,18 @@ function createFill({ order, tradeId, commissionAsset, commissionAmount, execute
     accountId: order.accountId,
     market: MARKET,
     side: order.side,
-    price: new Money({\n      amount: price,\n      asset: QUOTE_ASSET,\n    }),
-    quantity: new Quantity({\n      amount: quantity,\n      asset: BASE_ASSET,\n    }),
-    quoteQuantity: new Money({\n      amount: quoteQuantity,\n      asset: QUOTE_ASSET,\n    }),
+    price: new Money({
+      amount: price,
+      asset: QUOTE_ASSET,
+    }),
+    quantity: new Quantity({
+      amount: quantity,
+      asset: BASE_ASSET,
+    }),
+    quoteQuantity: new Money({
+      amount: quoteQuantity,
+      asset: QUOTE_ASSET,
+    }),
     commissions: commissionAmount === "0"
       ? []
       : [new Commission({
@@ -373,7 +441,10 @@ async function deliverTerminalFill({ engine, order, tradeId, commissionAsset, co
     event: {
       eventType: "executionReport",
       executionType: "TRADE",
-      executedOrder: createTerminalOrder({\n        order,\n        executedAt,\n      }),
+      executedOrder: createTerminalOrder({
+        order,
+        executedAt,
+      }),
       fill,
     },
   })
@@ -470,7 +541,10 @@ async function executeBuyStage({ runtime, trace, signal }) {
   if (signal?.aborted) {
     throw new Error("Scenario worker was cancelled")
   }
-  return {\n    buyOrder,\n    buyFill,\n  }
+  return {
+    buyOrder,
+    buyFill,
+  }
 }
 
 async function submitRecoverySell({ runtime, trace }) {
@@ -544,7 +618,10 @@ async function executeSellStage({ runtime, trace, signal }) {
   }
   const sellOrder = await submitRecoverySell({ runtime, trace })
   const sellFill = await ingestRecoverySellFill({ runtime, trace, sellOrder })
-  return {\n    sellOrder,\n    sellFill,\n  }
+  return {
+    sellOrder,
+    sellFill,
+  }
 }
 
 function createScenarioExpected() {
@@ -608,7 +685,10 @@ function createScenarioProfitAssertions({ actual, expected, buyFill, sellFill, c
   return [
     createAssertion({
       name: "Independent BUY/SELL fill oracle meets minProfit",
-      actual: compareDecimal({\n        left: independentProfit,\n        right: MIN_PROFIT,\n      }) >= 0,
+      actual: compareDecimal({
+        left: independentProfit,
+        right: MIN_PROFIT,
+      }) >= 0,
       expected: expected.independentProfitMeetsMinProfit,
     }),
     createAssertion({
