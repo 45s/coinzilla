@@ -126,6 +126,10 @@ export const scenarios = [
   defineScenario({
     ...CONSERVATIVE_SCENARIO_DEFAULTS,
     id: "CON-PERSIST-003",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    input: {},
+    execution: { executorId: "conservative.session-isolation" },
+    executable: true,
     title: "Startup history isolates prior-session state while allowing fresh current-session trading",
     category: "persistence-restart-recovery",
     priority: "P0",
