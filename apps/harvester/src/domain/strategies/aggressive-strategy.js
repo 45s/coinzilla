@@ -142,7 +142,9 @@ function resolveAggressiveSellPlanState({
       left: modeState.activeBaseQuantity,
       right: "0",
     }) <= 0) {
-      return { blocker: "AGGRESSIVE_RECOVERY_INVENTORY_EMPTY" }
+      return {
+        blocker: "AGGRESSIVE_RECOVERY_INVENTORY_EMPTY",
+      }
     }
     const recoveryPlan = calculateAggressiveRecoverySellPlan({
       activeBaseQuantity: modeState.activeBaseQuantity,
