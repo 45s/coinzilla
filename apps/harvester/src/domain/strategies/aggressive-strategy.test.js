@@ -177,6 +177,41 @@ test("resolves recovery mode from reconciled per-BUY cost basis", () => {
   assert.equal(decision.enteredRecovery, true)
 })
 
+test("exposes a per-BUY fee-aware SELL plan while keeping execution blocked", () => {
+  const { portfolio } = new Portfolio().applyFill({
+    fill: buyFill,
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+  })
+  const inventoryBasisLedger = applyAggressiveInventoryFill({
+    ledger: createAggressiveInventoryBasisLedger(),
+    fill: buyFill,
+  }).ledger
+  const decision = evaluateAggressiveStrategy({
+    marketPrice,
+    pairConfig: {
+      makerPercent: 0,
+      investment: 9,
+      minProfit: "1",
+    },
+    portfolio,
+    inventoryBasisLedger,
+    feeRate: "0",
+    marketRules: {
+      priceTickSize: "0.01",
+      quantityStepSize: "0.01",
+    },
+  })
+
+  assert.equal(decision.sellPlans.length, 1)
+  assert.equal(decision.sellPlans[0].buyFillId, buyFill.id)
+  assert.equal(decision.sellPlans[0].quantity, "0.5")
+  assert.equal(decision.sellPlans[0].price, "12")
+  assert.equal(decision.sellPlans[0].requiredNetProceeds, "6")
+  assert.ok(decision.blockers.includes("AGGRESSIVE_SELL_EXECUTION_NOT_IMPLEMENTED"))
+  assert.ok(decision.blockers.includes("MAX_PRICE_DROP_FORMULA_UNRESOLVED"))
+  assert.ok(!decision.blockers.includes("SELL_PRICE_FORMULA_UNRESOLVED"))
+})
+
 test("fails closed when the per-BUY basis ledger does not reconcile to Portfolio quantity", () => {
   const { portfolio } = new Portfolio().applyFill({
     fill: buyFill,
