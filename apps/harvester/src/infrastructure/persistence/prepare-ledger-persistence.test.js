@@ -424,3 +424,27 @@ it("cleans up a record when MongoDB create returns an invalid stored representat
     "A record created before response validation must still be deleted.")
   assert.equal(records.size, 0, "Invalid create responses must not leave dummy data behind.")
 })
+
+it("allows bounded MongoDB cleanup to complete when Atlas write latency exceeds 500ms", async () => {
+  const records = new Map()
+  const operations = []
+  const database = createCrudProbeDatabase({
+    operations,
+    records,
+  })
+  const deleteRecord = database.delete
+  database.delete = async (input) => {
+    await new Promise((resolve) => setTimeout(resolve, 600))
+    return deleteRecord(input)
+  }
+  const result = await prepareLedgerPersistence({
+    env: { HARVESTER_LEDGER_MONGODB_URI: "mongodb://localhost:27017" },
+    createDatabase: () => database,
+    createMongoProvider: () => ({}),
+  })
+
+  const status = await result.getStorageStatus()
+  assert.equal(status.state, "connected", "A successful delete taking longer than the old 500ms cleanup limit must not be misreported as a MongoDB outage.")
+  assert.equal(records.size, 0, "The delayed cleanup must still remove the disposable health record.")
+  assert.equal(operations.at(-1)[0], "delete", "The successful probe must finish by deleting its disposable record.")
+})
