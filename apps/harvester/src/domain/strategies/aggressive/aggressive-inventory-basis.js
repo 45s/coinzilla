@@ -4,6 +4,7 @@ import {
   compareDecimal,
   divideDecimal,
   multiplyDecimal,
+  parseDecimal,
   subtractDecimal,
 } from "@coinzilla/utils"
 import { Fill } from "@coinzilla/entities"
@@ -155,15 +156,19 @@ function calculateBasisReduction({ lot, baseDebit } = {}) {
   }) === 0) {
     return lot.remainingQuoteCost
   }
-  const fraction = divideDecimal({
-    left: baseDebit,
-    right: lot.remainingBaseQuantity,
-    scale: BASIS_DIVISION_SCALE,
-    rounding: "toward-zero",
-  })
-  const reduction = multiplyDecimal({
+  const basisTimesDebit = multiplyDecimal({
     left: lot.remainingQuoteCost,
-    right: fraction,
+    right: baseDebit,
+  })
+  const basisScale = parseDecimal({
+    value: lot.remainingQuoteCost,
+    field: "lot.remainingQuoteCost",
+  }).scale
+  const reduction = divideDecimal({
+    left: basisTimesDebit,
+    right: lot.remainingBaseQuantity,
+    scale: basisScale,
+    rounding: "toward-zero",
   })
   return compareDecimal({
     left: reduction,
