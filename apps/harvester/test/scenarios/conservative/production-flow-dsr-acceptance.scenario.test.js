@@ -86,7 +86,11 @@ async function executeScenarioThroughPublicApi({ host, strategyId, scenario }) {
     `Scenario ${scenario.id} must identify its production source.`)
   assert.ok(result.output.trace.length > 0,
     `Scenario ${scenario.id} must return production traces.`)
-  await assertRunHistoryDetail({ host, runId: accepted.runId, scenarioId: scenario.id })
+  await assertRunHistoryDetail({
+    host,
+    runId: accepted.runId,
+    scenarioId: scenario.id,
+  })
 }
 
 async function assertRunHistoryDetail({ host, runId, scenarioId }) {
