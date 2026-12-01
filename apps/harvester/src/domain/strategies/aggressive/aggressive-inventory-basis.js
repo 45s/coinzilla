@@ -268,7 +268,7 @@ function calculateBasisReduction({ lot, baseDebit } = {}) {
   const reduction = divideDecimal({
     left: basisTimesDebit,
     right: lot.remainingBaseQuantity,
-    scale: basisScale,
+    scale: 36,
     rounding: "toward-zero",
   })
   return compareDecimal({

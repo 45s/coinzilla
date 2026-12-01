@@ -2390,7 +2390,8 @@
         "SELL allocations debit exact base quantity plus base commission and assign net quote proceeds after quote/valued third-asset commissions to their originating BUY lots.",
         "Each per-BUY SELL target is original quote cost plus minProfit minus confirmed net SELL proceeds; shared exact-decimal fee and exchange-increment primitives are reused.",
         "The >50% recovery threshold uses reconciled active Aggressive BUY cost basis and remains sticky until authoritative cycle completion.",
-        "These domain functions are not connected to durable operational-state or broker execution; GC-aggressive remains disabled and unselectable."
+        "These domain functions are not connected to durable operational-state or broker execution; GC-aggressive remains disabled and unselectable.",
+        "Partial SELL basis reductions retain high decimal precision independent of the original quote-cost scale; the final full-lot debit clears the exact remaining basis."
       ],
       "limitation": "Domain-only implementation: no durable operational-state/event wiring or broker order submission/cancellation/reconciliation is connected. GC-aggressive remains disabled and unselectable until the bounded grid contract and production-flow DSR acceptance are complete."
     },

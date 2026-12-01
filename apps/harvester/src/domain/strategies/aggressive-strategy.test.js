@@ -190,7 +190,7 @@ test("exposes a per-BUY fee-aware SELL plan while keeping execution blocked", ()
     marketPrice,
     pairConfig: {
       makerPercent: 0,
-      investment: 9,
+      investment: 20,
       minProfit: "1",
     },
     portfolio,
