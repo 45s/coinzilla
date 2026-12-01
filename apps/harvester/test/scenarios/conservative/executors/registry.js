@@ -1,3 +1,12 @@
+import {
+  executeConservativeBalanceScenario,
+  executeConservativeConfigurationScenario,
+  executeConservativeErrorScenario,
+  executeConservativeFeeScenario,
+  executeConservativeFillScenario,
+  executeConservativeMarketScenario,
+  executeConservativeRuntimeScenario,
+} from "./production-contracts.js"
 import { createScenarioExecutorRegistry } from "../../shared/execution-contract.js"
 import { executeAdaRecoveryProfitScenario } from "../sell/ada-recovery-scenario.js"
 import { executeAdaFullRecoveryCycleScenario } from "../sell/ada-full-cycle-scenario.js"
@@ -39,6 +48,34 @@ export const CONSERVATIVE_SCENARIO_EXECUTORS = createScenarioExecutorRegistry({
         caseId: input.caseId,
         signal,
       }),
+    },
+    {
+      executorId: "conservative.account-balance",
+      execute: executeConservativeBalanceScenario,
+    },
+    {
+      executorId: "conservative.configuration-validation",
+      execute: executeConservativeConfigurationScenario,
+    },
+    {
+      executorId: "conservative.exchange-failure-policy",
+      execute: executeConservativeErrorScenario,
+    },
+    {
+      executorId: "conservative.commission-accounting",
+      execute: executeConservativeFeeScenario,
+    },
+    {
+      executorId: "conservative.partial-fill-accounting",
+      execute: executeConservativeFillScenario,
+    },
+    {
+      executorId: "conservative.market-freshness",
+      execute: executeConservativeMarketScenario,
+    },
+    {
+      executorId: "conservative.runtime-readiness",
+      execute: executeConservativeRuntimeScenario,
     },
     {
       executorId: "conservative.filter-lifecycle",
