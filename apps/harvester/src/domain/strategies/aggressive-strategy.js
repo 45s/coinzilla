@@ -161,26 +161,26 @@ function createBaseAggressiveBlockers({ hasInventory, sellPlanState } = {}) {
   return ["SELL_PRICE_FORMULA_UNRESOLVED", "MAX_PRICE_DROP_FORMULA_UNRESOLVED"]
 }
 
-function appendModeBlocker(blockers, modeState) {
+function appendModeBlocker({ blockers, modeState } = {}) {
   if (modeState?.blocker) {
     blockers.push(modeState.blocker)
   }
 }
 
-function appendSellPlanBlocker(blockers, sellPlanState, modeState) {
+function appendSellPlanBlocker({ blockers, sellPlanState, modeState } = {}) {
   const blocker = sellPlanState?.blocker
   if (blocker && blocker !== modeState?.blocker) {
     blockers.push(blocker)
   }
 }
 
-function appendSellDustBlocker(blockers, sellPlanState) {
+function appendSellDustBlocker({ blockers, sellPlanState } = {}) {
   if (sellPlanState?.plans?.some((plan) => plan.quantity === "0")) {
     blockers.push("AGGRESSIVE_SELL_DUST_REQUIRES_COMPLETION")
   }
 }
 
-function appendMakerPriceBlocker(blockers, hasInventory, pairConfig) {
+function appendMakerPriceBlocker({ blockers, hasInventory, pairConfig } = {}) {
   if (!hasInventory && pairConfig.makerPercent !== 0) {
     blockers.push("PRICE_STEP_PERCENTAGE_FORMULA_UNRESOLVED")
   }
@@ -196,10 +196,10 @@ function createAggressiveBlockers({
     hasInventory,
     sellPlanState,
   })
-  appendModeBlocker(blockers, modeState)
-  appendSellPlanBlocker(blockers, sellPlanState, modeState)
-  appendSellDustBlocker(blockers, sellPlanState)
-  appendMakerPriceBlocker(blockers, hasInventory, pairConfig)
+  appendModeBlocker({ blockers, modeState })
+  appendSellPlanBlocker({ blockers, sellPlanState, modeState })
+  appendSellDustBlocker({ blockers, sellPlanState })
+  appendMakerPriceBlocker({ blockers, hasInventory, pairConfig })
   return Object.freeze(blockers)
 }
 
