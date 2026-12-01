@@ -177,6 +177,7 @@ The decomposition is intended to preserve behavior, public exports, strategy/acc
 [Issue #2068](https://github.com/45s/coinzilla/issues/2068) owns the separate `GC-aggressive` grid/recovery implementation; [the Aggressive Domain Specification](docs/domain/AGGRESSIVE_DOMAIN_SPECIFICATION.md) is canonical.
 
 Implemented in draft [PR #2069](https://github.com/45s/coinzilla/pull/2069):
+
 - Distinct strategy identity, disabled-only configuration/metadata registration, and exact-decimal sticky GRID/RECOVERY mode resolver.
 - Aggressive Portfolio ownership is isolated from Conservative CG inventory.
 - A pure immutable per-BUY inventory-basis ledger accounts for net base and commission-inclusive quote cost, canonical fill idempotency/conflict detection, explicit SELL-to-BUY lot allocations, proportional partial-sell basis reduction, and exact final lot clearing.
