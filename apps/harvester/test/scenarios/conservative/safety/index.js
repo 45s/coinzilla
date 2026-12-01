@@ -5,6 +5,14 @@ export const scenarios = [
   defineScenario({
     ...CONSERVATIVE_SCENARIO_DEFAULTS,
     id: "CON-SAFETY-001",
+    inputSchema: {
+      type: "object",
+      properties: {},
+      additionalProperties: false,
+    },
+    input: {},
+    execution: { executorId: "conservative.account-safety-admission" },
+    executable: true,
     title: "Safety pause and shutdown preserve order ownership and prevent new risk",
     category: "safety-risk-controls",
     priority: "P0",
