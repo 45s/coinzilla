@@ -689,7 +689,7 @@ async function ingestRecoverySellFill({
     source: "createUserDataEventHandler.finalizeUserDataEvent",
     label: "Production bootstrap finalizer re-evaluated the market after the terminal SELL and ran the residual dust completion gate",
     outputs: {
-      completionFactCount: runtime.store.records.filter((record) =>
+      completionFactCount: records.filter((record) =>
         record.factType === "RECOVERY_CYCLE_COMPLETED").length,
       activePositionQuantity: runtime.workflow.getPortfolio().getPosition({
         marketId: MARKET.id,
@@ -1026,28 +1026,28 @@ export async function executeAdaFullRecoveryCycleScenario({ runId, scenarioId, s
     throw new Error("Scenario worker was cancelled")
   }
   const store = await createDurableRunStore()
-  await persistProcessStart({ store })
-  const runtime = createAppRuntime({ store })
-  const trace = []
-  const { buyFill } = await executeBuyStage({
-    runtime,
-    trace,
-    signal,
-  })
-  const { sellFill } = await executeSellStage({
-    runtime,
-    trace,
-    signal,
-  })
   try {
+    await persistProcessStart({ store })
+    const runtime = createAppRuntime({ store })
+    const trace = []
+    const { buyFill } = await executeBuyStage({
+      runtime,
+      trace,
+      signal,
+    })
+    const { sellFill } = await executeSellStage({
+      runtime,
+      trace,
+      signal,
+    })
     return await createScenarioResult({
-    runId,
-    scenarioId,
-    runtime,
-    store,
-    trace,
-    buyFill,
-    sellFill,
+      runId,
+      scenarioId,
+      runtime,
+      store,
+      trace,
+      buyFill,
+      sellFill,
     })
   } finally {
     await store.cleanup()
