@@ -173,3 +173,152 @@ test("rejects duplicate or out-of-range occupied levels and invalid fee/filter i
     },
   }), /priceTickSize/)
 })
+
+test("rejects invalid mode, missing configuration, and non-decimal input", () => {
+  assert.throws(() => createAggressiveGridBuyPlan({
+    ...baseInput,
+    mode: "PAUSED",
+  }), /mode/)
+  assert.throws(() => createAggressiveGridBuyPlan({
+    ...baseInput,
+    pairConfig: null,
+  }), /pairConfig/)
+  assert.throws(() => createAggressiveGridBuyPlan({
+    ...baseInput,
+    gridAnchorPrice: "1e-3",
+  }), /decimal/)
+  assert.throws(() => createAggressiveGridBuyPlan({
+    ...baseInput,
+    pairConfig: {
+      ...baseInput.pairConfig,
+      gridDepth: 1.5,
+    },
+  }), /gridDepth/)
+  assert.throws(() => createAggressiveGridBuyPlan({
+    ...baseInput,
+    pairConfig: {
+      ...baseInput.pairConfig,
+      gridDepth: 0,
+    },
+  }), /gridDepth/)
+})
+
+test("rejects non-positive price step, anchor, investment, and order quantity", () => {
+  assert.throws(() => createAggressiveGridBuyPlan({
+    ...baseInput,
+    gridAnchorPrice: "0",
+  }), /gridAnchorPrice/)
+  assert.throws(() => createAggressiveGridBuyPlan({
+    ...baseInput,
+    pairConfig: {
+      ...baseInput.pairConfig,
+      investment: "0",
+    },
+  }), /investment/)
+  assert.throws(() => createAggressiveGridBuyPlan({
+    ...baseInput,
+    pairConfig: {
+      ...baseInput.pairConfig,
+      orderQuantity: "0",
+    },
+  }), /orderQuantity/)
+  assert.throws(() => createAggressiveGridBuyPlan({
+    ...baseInput,
+    pairConfig: {
+      ...baseInput.pairConfig,
+      priceStepPercent: "0",
+    },
+  }), /priceStepPercent/)
+})
+
+test("rejects negative active basis, reservation, and fee rate", () => {
+  assert.throws(() => createAggressiveGridBuyPlan({
+    ...baseInput,
+    activeBuyCostBasis: "-1",
+  }), /cannot be negative/)
+  assert.throws(() => createAggressiveGridBuyPlan({
+    ...baseInput,
+    reservedQuote: "-1",
+  }), /cannot be negative/)
+  assert.throws(() => createAggressiveGridBuyPlan({
+    ...baseInput,
+    feeRate: "-0.001",
+  }), /feeRate/)
+})
+
+test("rejects invalid exchange filters and missing authoritative market rules", () => {
+  assert.throws(() => createAggressiveGridBuyPlan({
+    ...baseInput,
+    marketRules: null,
+  }), /market rules/)
+  assert.throws(() => createAggressiveGridBuyPlan({
+    ...baseInput,
+    marketRules: {
+      ...baseInput.marketRules,
+      quantityStepSize: "0",
+    },
+  }), /quantityStepSize/)
+  assert.throws(() => createAggressiveGridBuyPlan({
+    ...baseInput,
+    marketRules: {
+      ...baseInput.marketRules,
+      minQuantity: "0",
+    },
+  }), /minQuantity/)
+  assert.throws(() => createAggressiveGridBuyPlan({
+    ...baseInput,
+    marketRules: {
+      ...baseInput.marketRules,
+      minNotional: "-1",
+    },
+  }), /minNotional/)
+})
+
+test("blocks an order quantity below the exchange minimum", () => {
+  const plan = createAggressiveGridBuyPlan({
+    ...baseInput,
+    pairConfig: {
+      ...baseInput.pairConfig,
+      orderQuantity: "0.05",
+    },
+    marketRules: {
+      ...baseInput.marketRules,
+      quantityStepSize: "0.1",
+      minQuantity: "0.1",
+    },
+  })
+  assert.deepEqual(plan.orders, [])
+  assert.deepEqual(plan.blockers, ["AGGRESSIVE_GRID_ORDER_QUANTITY_BELOW_MINIMUM"])
+})
+
+test("skips levels that fail minimum notional or round to a zero price", () => {
+  const belowNotional = createAggressiveGridBuyPlan({
+    ...baseInput,
+    pairConfig: {
+      ...baseInput.pairConfig,
+      orderQuantity: "0.1",
+    },
+    marketRules: {
+      ...baseInput.marketRules,
+      minNotional: "100",
+    },
+  })
+  assert.deepEqual(belowNotional.orders, [])
+  assert.equal(belowNotional.skippedLevels[0].reason, "MIN_NOTIONAL")
+
+  const roundedToZero = createAggressiveGridBuyPlan({
+    ...baseInput,
+    gridAnchorPrice: "0.01",
+    pairConfig: {
+      ...baseInput.pairConfig,
+      priceStepPercent: "1",
+      gridDepth: 1,
+    },
+    marketRules: {
+      ...baseInput.marketRules,
+      priceTickSize: "0.1",
+    },
+  })
+  assert.deepEqual(roundedToZero.orders, [])
+  assert.equal(roundedToZero.skippedLevels[0].reason, "PRICE_ROUNDED_TO_ZERO")
+})
