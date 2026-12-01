@@ -175,7 +175,7 @@ The remaining existing executors cover `CON-ACCOUNTING-001`, `CON-DECISION-001`,
 **DSR execution readiness is independent from domain coverage status.** TEST-MAPPED still means named tests are linked; it does not imply VERIFIED domain coverage. Likewise, a successful DSR simulation is not proof of production disk durability, process restart restoration, live broker behavior, exchange acceptance or live trading. All external dependencies and persistence in DSR remain run-local simulations.
 ## Canonical Conservative production-execution audit
 
-This matrix records the production path reviewed for every canonical scenario. DSR status is an execution claim, not a reflection of whether related unit tests exist. Only the nine rows marked **EXECUTABLE** are advertised as launchable. The other fourteen remain **BLOCKED** until a scenario-owned executor drives the missing production path and passes the public DSR API acceptance test.
+This matrix records the production path reviewed for every canonical scenario. DSR status is an execution claim, not a reflection of whether related unit tests exist. All 23 rows are marked **EXECUTABLE** and advertised as launchable because each has a strategy-owned executor binding and validated input schema, and each is exercised through the public DSR API acceptance test. Domain coverage status remains separate and is not promoted merely because DSR execution succeeds.
 
 | Scenario | Production execution reviewed | DSR status | Evidence or remaining gap |
 |---|---|---|---|
