@@ -2388,7 +2388,11 @@
           "name": "blocks per-BUY SELL dust instead of exposing a zero-quantity executable plan",
           "kind": "failure"
         },
-        "uses the current market price for remaining lot quantity after confirmed proceeds meet its target"
+        {
+          "path": "src/domain/strategies/aggressive-strategy.test.js",
+          "name": "uses the current market price for remaining lot quantity after confirmed proceeds meet its target",
+          "kind": "normal"
+        }
       ],
       "runtimeStatus": "offline-only",
       "invariants": [
