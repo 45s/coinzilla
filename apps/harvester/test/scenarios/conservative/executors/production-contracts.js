@@ -9,7 +9,7 @@ import {
   Quantity,
 } from "@coinzilla/entities"
 import { allocateOrderCommitments } from "../../../../src/domain/orders/allocate-order-commitments.js"
-import { selectPairsForTradingMode, resolveRuntimeConfig } from "../../../../src/domain/app-config.js"
+import { selectPairsForTradingMode, resolveRuntimeConfig, validateAppConfig } from "../../../../src/domain/app-config.js"
 import { calculateRecoveryFillAccounting } from "../../../../src/domain/strategies/conservative/recovery-fill-accounting.js"
 import { Portfolio } from "../../../../src/domain/portfolio/portfolio.js"
 import { StrategyId } from "../../../../src/domain/strategies/strategy-ids.js"
@@ -127,47 +127,83 @@ export async function executeConservativeBalanceScenario({ runId, signal } = {})
   })
 }
 
+function createValidScenarioAppConfig() {
+  return {
+    strategies: {
+      CG_coinGrabber: {
+        enabled: true,
+        settings: {
+          conservative: { enabled: true },
+          aggressive: { enabled: false },
+        },
+        pairs: {
+          BASEQUOTE: {
+            enabled: true,
+            tradingEnvironment: "both",
+            enableVolatilityProtection: true,
+            investment: 100,
+            orderQuantity: 5,
+            keepQuantity: 0.01,
+            minProfit: 0.01,
+            priceStepPercent: 0.05,
+            pricePrecision: 3,
+            quantityPrecision: 1,
+            makerPercent: 0,
+            takerPercent: 0.1,
+          },
+        },
+      },
+    },
+  }
+}
+
 export async function executeConservativeConfigurationScenario({ runId, signal } = {}) {
   checkSignal(signal)
   const pairs = {
-    BASEQUOTE: { enabled: true,
-  tradingEnvironment: "testnet" },
-  BASEUSDT: { enabled: true,
-  tradingEnvironment: "live" },
-  BASEFDUSD: { enabled: true,
-  tradingEnvironment: "both" },
+    BASEQUOTE: { enabled: true, tradingEnvironment: "testnet" },
+    BASEUSDT: { enabled: true, tradingEnvironment: "live" },
+    BASEFDUSD: { enabled: true, tradingEnvironment: "both" },
   }
-  const testnet = selectPairsForTradingMode({ pairs,
-  tradingMode: "testnet" })
-  const live = selectPairsForTradingMode({ pairs,
-  tradingMode: "live" })
-  const runtime = resolveRuntimeConfig({ tradingMode: "testnet",
-  environment: "scenario" })
-  let invalidRejected = false
+  const testnet = selectPairsForTradingMode({ pairs, tradingMode: "testnet" })
+  const live = selectPairsForTradingMode({ pairs, tradingMode: "live" })
+  const runtime = resolveRuntimeConfig({ tradingMode: "testnet", environment: "scenario" })
+  const validConfig = createValidScenarioAppConfig()
+  const validConfigAccepted = validateAppConfig(validConfig) === validConfig
+  const invalidConfig = createValidScenarioAppConfig()
+  invalidConfig.strategies.CG_coinGrabber.pairs.BASEQUOTE.minProfit = 0
+  let invalidConfigRejected = false
   try {
-    selectPairsForTradingMode({ pairs: { INVALID: { enabled: true,
-  tradingEnvironment: "unknown" } },
-  tradingMode: "testnet" })
+    validateAppConfig(invalidConfig)
   } catch {
-    invalidRejected = true
+    invalidConfigRejected = true
   }
   const actual = {
     testnetSymbols: Object.keys(testnet).sort(),
-  liveSymbols: Object.keys(live).sort(),
-  runtimeMode: runtime.tradingMode,
-    invalidRejected,
+    liveSymbols: Object.keys(live).sort(),
+    runtimeMode: runtime.tradingMode,
+    validConfigAccepted,
+    invalidConfigRejected,
   }
   const expected = {
     testnetSymbols: ["BASEFDUSD", "BASEQUOTE"],
-  liveSymbols: ["BASEFDUSD", "BASEUSDT"],
-  runtimeMode: "testnet",
-  invalidRejected: true,
+    liveSymbols: ["BASEFDUSD", "BASEUSDT"],
+    runtimeMode: "testnet",
+    validConfigAccepted: true,
+    invalidConfigRejected: true,
   }
   return result({
     runId,
-  output: { configuration: actual },
-  assertions: [assertion({ name: "environment filtering and invalid selector rejection use production configuration rules", actual: actual, expected: expected })],
-  trace: [{ source: "selectPairsForTradingMode" }, { source: "resolveRuntimeConfig" }],
+    output: { configuration: actual },
+    assertions: [assertion({
+      name: "production configuration validation rejects invalid pair economics and filters pairs by trading environment",
+      actual,
+      expected,
+    })],
+    trace: [
+      { source: "validateAppConfig", validConfigAccepted, invalidConfigRejected },
+      { source: "selectPairsForTradingMode" },
+      { source: "resolveRuntimeConfig" },
+    ],
   })
 }
 
