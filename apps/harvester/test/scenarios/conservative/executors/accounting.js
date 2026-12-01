@@ -235,10 +235,12 @@ export async function executeConservativeAccountingScenario({ runId, signal } = 
     signal,
     stage: "before fill application",
   })
-  let portfolio = new Portfolio()
-  let ledger = RecoveryLedger.empty({
-    market: MARKET,
-  })
+  let accountingState = {
+    portfolio: new Portfolio(),
+    ledger: RecoveryLedger.empty({
+      market: MARKET,
+    }),
+  }
   const trace = []
   const snapshots = []
   for (const fill of createAccountingFills()) {
@@ -247,29 +249,26 @@ export async function executeConservativeAccountingScenario({ runId, signal } = 
       stage: "between canonical fills",
     })
     const result = applyCanonicalFill({
-      portfolio,
-      ledger,
+      portfolio: accountingState.portfolio,
+      ledger: accountingState.ledger,
       fill,
     })
-    ;({ portfolio, ledger } = result)
+    accountingState = result
     recordProductionFill({
       trace,
       fill,
       result,
     })
-    snapshots.push(getAccountingSnapshot({
-      portfolio,
-      ledger,
-    }))
+    snapshots.push(getAccountingSnapshot(accountingState))
   }
   const output = {
     afterFirstBuy: snapshots[0],
     afterSecondBuy: snapshots[1],
     afterPartialSell: {
       ...snapshots[2],
-      outstandingRecoveryAmount: ledger.outstandingRecoveryAmount,
-      realizedNetProfit: ledger.realizedNetProfit,
-      appliedFillCount: portfolio.appliedFillIds.length,
+      outstandingRecoveryAmount: accountingState.ledger.outstandingRecoveryAmount,
+      realizedNetProfit: accountingState.ledger.realizedNetProfit,
+      appliedFillCount: accountingState.portfolio.appliedFillIds.length,
     },
   }
   const assertions = createAccountingAssertions({
