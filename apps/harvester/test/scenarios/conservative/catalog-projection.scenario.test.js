@@ -4,16 +4,7 @@ import { getCgConservativeScenarioRegistration } from "./registry/dsr-catalog.js
 import { conservativeScenarioRegistry } from "./registry/index.js"
 import { createScenarioExecutorRegistry } from "../shared/execution-contract.js"
 
-const EXECUTABLE_CONSERVATIVE_SCENARIO_IDS = new Set([
-  "CON-ACCOUNTING-001",
-  "CON-DECISION-001",
-  "CON-FILTER-001",
-  "CON-RECOVERY-002",
-  "CON-RECOVERY-003",
-  "CON-RECOVERY-004",
-  "CON-SELL-001",
-  "CON-SELL-002",
-])
+const EXPECTED_CONSERVATIVE_SCENARIO_COUNT = 23
 
 const INSPECTED_SCENARIO_FIELDS = [
   "id",
@@ -63,7 +54,7 @@ test("publishes every existing Conservative domain scenario under the CG-conserv
     "The public Conservative scenario strategy ID must be CG-conservative, reserving GC for the future aggressive strategy.")
   assert.equal(registration.strategyName, "Conservative",
     "The Dashboard catalogue must display the Conservative strategy name.")
-  assert.equal(registration.scenarios.length, 23,
+  assert.equal(registration.scenarios.length, EXPECTED_CONSERVATIVE_SCENARIO_COUNT,
     "All twenty-three canonical Conservative scenarios must be exposed for inspection.")
   assert.deepEqual(
     registration.scenarios.map((scenario) => scenario.id).sort(),
@@ -79,12 +70,11 @@ test("publishes every existing Conservative domain scenario under the CG-conserv
       `Conservative scenario ${sourceScenario.id} must keep its source registry title.`)
     assert.equal(publicScenario.status, sourceScenario.coverageStatus,
       `Conservative scenario ${sourceScenario.id} must retain its real domain coverage status.`)
-    const shouldExecute = EXECUTABLE_CONSERVATIVE_SCENARIO_IDS.has(sourceScenario.id) || sourceScenario.id === "CON-FILTER-002"
-    assert.equal(publicScenario.executable, shouldExecute,
-      `Conservative scenario ${sourceScenario.id} must expose only the recovery-dust application scenarios backed by the isolated production-flow adapter.`)
-    assert.equal(publicScenario.executionStatus, shouldExecute ? "EXECUTABLE" : "BLOCKED",
-      `Conservative scenario ${sourceScenario.id} must report execution readiness independently from test-mapping status.`)
-    if (shouldExecute) {
+    assert.equal(publicScenario.executable, true,
+      `Every canonical Conservative scenario, including ${sourceScenario.id}, must resolve a production-flow executor and be executable through DSR.`)
+    assert.equal(publicScenario.executionStatus, "EXECUTABLE",
+      `Every canonical Conservative scenario, including ${sourceScenario.id}, must be executable through DSR.`)
+    if (publicScenario.executable) {
       assert.equal(publicScenario.inputSchema?.type, "object",
         `Executable Conservative scenario ${sourceScenario.id} must publish a validated JSON input schema.`)
       assert.deepEqual(publicScenario.input, sourceScenario.input,
