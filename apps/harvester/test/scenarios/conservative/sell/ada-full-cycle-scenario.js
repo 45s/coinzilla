@@ -1049,9 +1049,18 @@ function createScenarioPayload({ runId, scenarioId, actual, expected, assertions
 }
 
 async function calculateCompletionProjection({ store, buyFill, sellFill }) {
-  const sellQuoteCommission = multiplyDecimal({ left: sellFill.quoteQuantity.amount, right: "0.001" })
-  const netSellProceeds = subtractDecimal({ left: sellFill.quoteQuantity.amount, right: sellQuoteCommission })
-  const independentNetProfit = subtractDecimal({ left: netSellProceeds, right: buyFill.quoteQuantity.amount })
+  const sellQuoteCommission = multiplyDecimal({
+    left: sellFill.quoteQuantity.amount,
+    right: "0.001",
+  })
+  const netSellProceeds = subtractDecimal({
+    left: sellFill.quoteQuantity.amount,
+    right: sellQuoteCommission,
+  })
+  const independentNetProfit = subtractDecimal({
+    left: netSellProceeds,
+    right: buyFill.quoteQuantity.amount,
+  })
   const records = await readOperationalStateRecords({ store })
   const verified = await store.verify()
   if (verified?.ok !== true || verified.data?.valid !== true) {
