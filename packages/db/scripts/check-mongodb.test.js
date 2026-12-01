@@ -109,3 +109,38 @@ test("MongoDB diagnostic attempts cleanup when a CRUD step fails", async () => {
   assert.ok(output.includes("OK cleanup: removed the disposable probe record"), "successful failure-path cleanup must be logged")
   assert.equal(errors.length, 0, "successful cleanup must not be logged as a cleanup failure")
 })
+
+
+test("MongoDB diagnostic cleans up when create fails after an ambiguous write", async () => {
+  const calls = []
+  const createFailure = new Error("connection lost after create was sent")
+  const cleanupFailure = new Error("cleanup connection lost")
+  const database = {
+    async create(input) {
+      calls.push(["create", input])
+      throw createFailure
+    },
+    async delete(input) {
+      calls.push(["delete", input])
+      throw cleanupFailure
+    },
+  }
+
+  await assert.rejects(
+    runCrudChecks({
+      database,
+      collection: "db_health_checks",
+      write: () => {},
+      writeError: () => {},
+      createId: () => "probe-ambiguous",
+    }),
+    (error) => error === createFailure,
+    "an ambiguous create failure must remain primary when cleanup also fails",
+  )
+
+  assert.deepEqual(
+    calls.map(([operation]) => operation),
+    ["create", "delete"],
+    "the diagnostic must attempt cleanup even when create rejects after a possible server-side write",
+  )
+})
