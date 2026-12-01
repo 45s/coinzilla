@@ -11,6 +11,7 @@ function resolveAggressiveModeState({
   marketId,
   pairConfig,
   inventoryBasisLedger,
+  marketId,
   currentMode,
   recoveryCycleCompleted,
 } = {}) {
@@ -67,6 +68,7 @@ export function evaluateAggressiveStrategy({
   pairConfig,
   portfolio,
   inventoryBasisLedger,
+  marketId,
   currentMode = "GRID",
   recoveryCycleCompleted = false,
 } = {}) {
@@ -96,9 +98,10 @@ export function evaluateAggressiveStrategy({
 
   const modeState = resolveAggressiveModeState({
     position,
-    marketId: position?.market.id ?? marketPrice.marketId,
+    marketId: marketId ?? position?.market.id ?? marketPrice.marketId,
     pairConfig,
     inventoryBasisLedger,
+    marketId,
     currentMode,
     recoveryCycleCompleted,
   })
