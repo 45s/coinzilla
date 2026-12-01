@@ -285,6 +285,16 @@ function subscribeLedgerLiveFills({ eventBus, accounts, ledgerPersistence, logge
   })
 }
 
+function createLedgerSynchronizationActions({ accounts, synchronization } = {}) {
+  const synchronizationActions = createLedgerSynchronizationActions({
+    accounts,
+    synchronization,
+  })
+  return {
+    ...synchronizationActions,
+  }
+}
+
 function createLedgerFacade({ runtime, ledgerPersistence, eventBus, logger } = {}) {
   if (ledgerPersistence?.available !== true) {
     return createUnavailableLedgerFacade({ ledgerPersistence })
@@ -414,6 +424,35 @@ function createTradingHistoryScenarioRunnerHost({ eventBus, env, platform } = {}
     strategyRegistrations: createScenarioRunnerStrategyRegistrations(),
     sourceRevision: resolveScenarioRunnerSourceRevision({ env }),
   })
+}
+
+function createTradingHistoryApiResources({
+  database,
+  runtime,
+  ledgerPersistence,
+  eventBus,
+  logger,
+  env,
+  platform,
+} = {}) {
+  const {
+    queries,
+    ledger,
+    runnerHost,
+  } = createTradingHistoryApiResources({
+    database,
+    runtime,
+    ledgerPersistence,
+    eventBus,
+    logger,
+    env,
+    platform,
+  })
+  return {
+    queries,
+    ledger,
+    runnerHost,
+  }
 }
 
 export async function startTradingHistoryApi({
