@@ -105,48 +105,75 @@ function checkSignal(signal) {
   }
 }
 
-export async function executeConservativeBalanceScenario({ runId,
-  signal } = {}) {
+export async function executeConservativeBalanceScenario({ runId, signal } = {}) {
   checkSignal(signal)
-  const allocation = allocateOrderCommitments({
+  const pairAllocation = allocateOrderCommitments({
     actions: [
-      { side: "BUY",
-  price: "2",
-  quantity: "4" },
-      { side: "BUY",
-  price: "2",
-  quantity: "4" },
+      { side: "BUY", price: "2", quantity: "4" },
+      { side: "BUY", price: "2", quantity: "4" },
     ],
-  quoteFreeBalance: "20",
-  baseFreeBalance: "0",
-  quoteCashFlow: "0",
-  activeBaseQuantity: "0",
-  portfolioBaseBalance: "0",
-  outstandingRecoveryAmount: "0",
-  committedQuote: "0",
-  committedQuoteBalance: "0",
-  committedBase: "0",
-  committedBaseBalance: "0",
-  investmentLimit: "12",
+    quoteFreeBalance: "20",
+    baseFreeBalance: "0",
+    quoteCashFlow: "0",
+    activeBaseQuantity: "0",
+    portfolioBaseBalance: "0",
+    outstandingRecoveryAmount: "0",
+    committedQuote: "0",
+    committedQuoteBalance: "0",
+    committedBase: "0",
+    committedBaseBalance: "0",
+    investmentLimit: "12",
   })
-  const actual = allocation.ok ? {
-    executableCount: allocation.data.executableActions.length,
-  deferred: allocation.data.deferredActions.map((item) => item.reason),
-  remainingInvestment: allocation.data.remainingInvestment,
-  } : { error: allocation.errors?.[0]?.message }
+  const accountAllocation = allocateOrderCommitments({
+    actions: [{ side: "BUY", price: "2", quantity: "8" }],
+    quoteFreeBalance: "20",
+    baseFreeBalance: "0",
+    quoteCashFlow: "0",
+    activeBaseQuantity: "0",
+    portfolioBaseBalance: "0",
+    outstandingRecoveryAmount: "0",
+    committedQuote: "0",
+    committedQuoteBalance: "5",
+    committedBase: "0",
+    committedBaseBalance: "0",
+    investmentLimit: "30",
+  })
+  const externalOrder = OrderRegistry.empty().applyUpdate({
+    order: createCanonicalOrder({
+      clientOrderId: "manual-external-order",
+      brokerOrderId: "manual-external-broker-order",
+      status: "OPEN",
+      executedQuantity: "0",
+      updatedAt: 104,
+    }),
+  })
+  const actual = {
+    pairExecutableCount: pairAllocation.data?.executableActions.length,
+    pairDeferredReasons: pairAllocation.data?.deferredActions.map((item) => item.reason),
+    remainingInvestment: pairAllocation.data?.remainingInvestment,
+    accountReservedQuoteDeferredReason: accountAllocation.data?.deferredActions[0]?.reason,
+    externalOrderUnowned: externalOrder.unknown,
+  }
   const expected = {
-    executableCount: 1,
-  deferred: ["PAIR_INVESTMENT_LIMIT"],
-  remainingInvestment: "4",
+    pairExecutableCount: 1,
+    pairDeferredReasons: ["PAIR_INVESTMENT_LIMIT"],
+    remainingInvestment: "4",
+    accountReservedQuoteDeferredReason: "INSUFFICIENT_QUOTE_BALANCE",
+    externalOrderUnowned: true,
   }
   return result({
     runId,
-  output: { allocation: actual },
-  assertions: [assertion({ name: "account-wide action allocation enforces the pair investment ceiling",
-  actual,
-  expected })],
-  trace: [{ source: "allocateOrderCommitments",
-  result: actual }],
+    output: { allocation: actual },
+    assertions: [assertion({
+      name: "account-wide reservations, pair investment limits and external-order ownership are enforced",
+      actual,
+      expected,
+    })],
+    trace: [
+      { source: "allocateOrderCommitments", scope: "pair investment", result: pairAllocation.data },
+      { source: "allocateOrderCommitments", scope: "account reservation", result: accountAllocation.data },
+      { source: "OrderRegistry.applyUpdate", scope: "external order", unknown: externalOrder.unknown },
+    ],
   })
 }
 
