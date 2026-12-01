@@ -767,11 +767,13 @@ async function runMongoTransaction({
   transportFactory,
   handshake,
 }) {
-  await ensureMongoTransport({
-    state,
-    transportFactory,
-    handshake,
-  })
+  if (state.lifecycle === "connected") {
+    await ensureMongoTransport({
+      state,
+      transportFactory,
+      handshake,
+    })
+  }
   assertTransactionCanStart({ state,
 transactionScope,
 work })

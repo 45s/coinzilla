@@ -2551,6 +2551,23 @@ test("MongoDB read transactions recover a closed transport before executing the 
 })
 
 
+test("MongoDB provider does not implicitly connect when starting a transaction", async () => {
+  const { provider, transports } = createProviderHarness({
+    topology: "replicaSet",
+    transactionSupported: true,
+    sessionsSupported: true,
+  })
+
+  await assert.rejects(
+    provider.withTransaction(async () => "not-connected"),
+    (error) => error instanceof DatabaseTransactionUnsupportedError,
+    "A transaction must preserve the explicit provider-connect lifecycle",
+  )
+  assert.equal(transports.length, 0,
+    "Starting a transaction before connect must not create a transport implicitly")
+})
+
+
 test("MongoDB transaction commit inherits configured URI write concern", async () => {
   const { provider, calls } = createProviderHarness({
     topology: "replicaSet",
