@@ -2258,7 +2258,7 @@
     },
     {
       "id": "AGGRESSIVE_PER_BUY_SELL_PLANNING",
-      "title": "Aggressive per-BUY inventory basis, mode and SELL target planning",
+      "title": "Aggressive per-BUY inventory basis, Conservative-equivalent SELL economics and recovery planning",
       "sourceModules": [
         "src/domain/strategies/aggressive/resolve-aggressive-mode.js",
         "src/domain/strategies/aggressive/aggressive-inventory-basis.js",
@@ -2387,7 +2387,8 @@
           "path": "src/domain/strategies/aggressive-strategy.test.js",
           "name": "blocks per-BUY SELL dust instead of exposing a zero-quantity executable plan",
           "kind": "failure"
-        }
+        },
+        "uses the current market price for remaining lot quantity after confirmed proceeds meet its target"
       ],
       "runtimeStatus": "offline-only",
       "invariants": [
