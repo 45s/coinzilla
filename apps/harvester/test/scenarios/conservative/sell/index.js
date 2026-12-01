@@ -198,7 +198,7 @@ export const scenarios = [
       liveExchangeAccess: false,
       durableFillFactCount: 2,
       durableCompletionFactCount: 1,
-      projectedCompletedCycleCountAfterRestart: 1,
+      projectedCompletedCycleCountFromFreshProjection: 1,
     },
     invariants: [
       "The scenario calls production Harvester composition and user-data event entry points; it does not inject fills directly into Portfolio accounting.",
