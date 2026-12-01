@@ -751,7 +751,7 @@ async function ingestRecoverySellFill({
   trace.push(createTraceStep({
     id: "ada-recovery-sell-ingested",
     source: "createUserDataEventHandler.processOrderUpdate",
-    label: "Production terminal SELL reconciliation, accounting, completion gate, and durable completion recorder ran",
+    label: "Production terminal SELL reconciliation, accounting, completion gate, and production completion recorder ran and the simulated store accepted the commit",
     outputs: {
       fillId: sellFill.id,
       completionFactCount: records.filter((record) =>
@@ -814,8 +814,8 @@ function createScenarioExpected() {
   return {
     buySubmissionCount: 1,
     sellSubmissionCount: 1,
-    durableFillFactCount: 2,
-    durableCompletionFactCount: 1,
+    simulatedCommittedFillFactCount: 2,
+    simulatedCommittedCompletionFactCount: 1,
     projectedCompletedCycleCountFromFreshProjection: 1,
     activeQuantityAfterCompletion: "0",
     freeQuantityAfterCompletion: "0.1",
@@ -862,16 +862,16 @@ function createScenarioDurabilityAssertions({
   return [
     createAssertion({
       name: "Both exchange fills are durably recorded through recordExecutionFill",
-      actual: actual.durableFillFactCount,
-      expected: expected.durableFillFactCount,
+      actual: actual.simulatedCommittedFillFactCount,
+      expected: expected.simulatedCommittedFillFactCount,
     }),
     createAssertion({
       name: "Recovery completion is durably recorded exactly once",
-      actual: actual.durableCompletionFactCount,
-      expected: expected.durableCompletionFactCount,
+      actual: actual.simulatedCommittedCompletionFactCount,
+      expected: expected.simulatedCommittedCompletionFactCount,
     }),
     createAssertion({
-      name: "A fresh operational-state projection from a fresh durable-fact projection retains the completed ADA cycle",
+      name: "A fresh operational-state projection from a fresh read of simulated committed facts retains the completed ADA cycle",
       actual: actual.projectedCompletedCycleCountFromFreshProjection,
       expected: expected.projectedCompletedCycleCountFromFreshProjection,
     }),
@@ -939,8 +939,8 @@ function createScenarioActual({ runtime, records, projectedCycles, independentNe
   return {
     buySubmissionCount: runtime.brokerState.orders.filter((order) => order.side === "BUY").length,
     sellSubmissionCount: runtime.brokerState.orders.filter((order) => order.side === "SELL").length,
-    durableFillFactCount: fillFacts.length,
-    durableCompletionFactCount: completionFacts.length,
+    simulatedCommittedFillFactCount: fillFacts.length,
+    simulatedCommittedCompletionFactCount: completionFacts.length,
     projectedCompletedCycleCountFromFreshProjection: projectedCycles.length,
     independentlyCalculatedNetProfit: independentNetProfit,
     activeQuantityAfterCompletion: position.baseQuantity.amount,
@@ -976,7 +976,7 @@ function createScenarioPayload({ runId, scenarioId, actual, expected, assertions
     runId,
     strategyId: "CG-conservative",
     scenarioId,
-    scenarioName: "ADA recovery BUY-to-SELL cycle completes through production Harvester orchestration and remains in durable-state projection",
+    scenarioName: "ADA recovery BUY-to-SELL cycle completes through production Harvester orchestration and remains in simulated-fact projection",
     input: Object.freeze({}),
     output: Object.freeze(output),
     expected: Object.freeze(expected),
@@ -1007,24 +1007,24 @@ async function calculateCompletionProjection({ store, buyFill, sellFill }) {
 }
 
 function appendDurableFactTrace({ trace, actual, buyFill, sellFill, completionFact }) {
-  if (actual.durableFillFactCount > 0) {
+  if (actual.simulatedCommittedFillFactCount > 0) {
     trace.push(createTraceStep({
-      id: "ada-fill-facts-persisted",
+      id: "ada-fill-facts-simulated-commit",
       source: "recordExecutionFill",
-      label: "Production accounting callbacks persisted the canonical BUY and SELL fill facts",
+      label: "Production accounting callbacks submitted the canonical BUY and SELL facts to the run-local simulated store",
       outputs: {
-        fillFactCount: actual.durableFillFactCount,
+        fillFactCount: actual.simulatedCommittedFillFactCount,
         fillIds: [buyFill.id, sellFill.id],
       },
     }))
   }
   if (completionFact) {
     trace.push(createTraceStep({
-      id: "ada-completion-fact-persisted",
+      id: "ada-completion-fact-simulated-commit",
       source: "recordRecoveryCycleCompleted",
-      label: "Production completion callback persisted the accepted recovery cycle",
+      label: "Production completion callback submitted the accepted recovery cycle to the run-local simulated store",
       outputs: {
-        completionFactCount: actual.durableCompletionFactCount,
+        completionFactCount: actual.simulatedCommittedCompletionFactCount,
         cycleId: completionFact.data.cycleId ?? null,
         appliedFillIds: actual.productionCompletionFactFillIds,
         realizedNetProfit: actual.productionCompletionFactProfit,
