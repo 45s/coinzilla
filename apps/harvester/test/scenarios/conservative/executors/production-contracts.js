@@ -777,3 +777,39 @@ export async function executeConservativePreExistingBuyRecoveryScenario({ runId,
     ],
   })
 }
+
+export async function executeConservativeSessionIsolationScenario({ runId, signal } = {}) {
+  checkSignal(signal)
+  const projection = await projectHarvesterOperationalState({ records: [] })
+  const portfolio = new Portfolio()
+  const ledger = RecoveryLedger.empty({ market: MARKET })
+  const gate = createAdmissionGate({ portfolio, ledger })
+  const freshSessionBuy = gate({
+    order: { market: MARKET, side: "BUY", type: "LIMIT_MAKER" },
+    purpose: "STANDING_BUY",
+    ownership: { strategyId: StrategyId.COIN_GRABBER },
+  })
+  const actual = {
+    priorSessionProjectionSucceeded: projection.ok === true,
+    priorPortfolioPositionCount: projection.data?.portfolio?.positions?.length ?? null,
+    freshPortfolioPositionCount: portfolio.positions.length,
+    freshSessionBuyAllowed: freshSessionBuy.allowed === true,
+    restorationEnabled: projection.data?.restorationEnabled,
+  }
+  const expected = {
+    priorSessionProjectionSucceeded: true,
+    priorPortfolioPositionCount: 0,
+    freshPortfolioPositionCount: 0,
+    freshSessionBuyAllowed: true,
+    restorationEnabled: false,
+  }
+  return result({
+    runId,
+    output: { sessionIsolation: actual },
+    assertions: [assertion("an empty current-session projection excludes prior trading state while fresh-session admission remains independently available", actual, expected)],
+    trace: [
+      { source: "projectHarvesterOperationalState", ok: projection.ok, sessionCount: projection.data?.sessions?.length ?? 0 },
+      { source: "createSubmissionGate", decision: freshSessionBuy },
+    ],
+  })
+}
