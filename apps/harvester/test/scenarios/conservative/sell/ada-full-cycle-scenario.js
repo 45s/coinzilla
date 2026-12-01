@@ -838,7 +838,7 @@ function createScenarioResult({ runId, scenarioId, runtime, store, trace, buyFil
     independentNetProfit,
   })
   const expected = createScenarioExpected()
-  const completionFact = actual.completionFacts[0]
+  const [completionFact] = actual.completionFacts
   const assertions = [
     ...createScenarioCycleAssertions({
       actual,
