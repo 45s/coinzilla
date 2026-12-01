@@ -246,6 +246,39 @@ describe('LedgerComponent', () => {
     expect(rendered).toContain('Connected');
     expect(rendered).not.toContain('Markets tracked');
   });
+
+  it('refreshes persisted executions while the Ledger page remains open', async () => {
+    vi.useFakeTimers();
+    try {
+      fixture.detectChanges();
+      http.expectOne('http://127.0.0.1:4201/api/v1/trading/ledger').flush({
+        ok: true,
+        data: createSnapshot(),
+      });
+      http.expectOne('http://127.0.0.1:4201/api/v1/trading/ledger/sync-status').flush({
+        ok: true,
+        data: [],
+      });
+      flushStorageStatus(http);
+      await fixture.whenStable();
+
+      await vi.advanceTimersByTimeAsync(5_000);
+      http.expectOne('http://127.0.0.1:4201/api/v1/trading/ledger').flush({
+        ok: true,
+        data: createSnapshot(),
+      });
+      http.expectOne('http://127.0.0.1:4201/api/v1/trading/ledger/sync-status').flush({
+        ok: true,
+        data: [],
+      });
+      await fixture.whenStable();
+
+      expect(fixture.componentInstance.state().phase).toBe('ready');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
 });
 
 
