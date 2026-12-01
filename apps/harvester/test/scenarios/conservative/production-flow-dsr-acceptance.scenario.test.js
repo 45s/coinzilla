@@ -80,10 +80,14 @@ test("every declared Conservative DSR executor completes through the public cata
     assert.ok(apiRegistration,
       "The public Scenario Runner API must publish the canonical Conservative registration.")
 
+    assert.equal(apiRegistration.scenarios.length, registration.scenarios.length,
+      "The public API must expose the complete canonical Conservative inventory.")
+    assert.equal(apiRegistration.scenarios.length, 23,
+      "The public API must expose all twenty-three canonical Conservative scenarios.")
     const executableScenarios = apiRegistration.scenarios.filter((scenario) =>
       scenario.executable === true)
-    assert.ok(executableScenarios.length > 0,
-      "The acceptance test must execute every Conservative scenario currently advertised as executable.")
+    assert.equal(executableScenarios.length, 23,
+      "Every canonical Conservative scenario must be executable; a blocked scenario fails this DSR acceptance.")
 
     for (const scenario of executableScenarios) {
       assert.equal(scenario.executionStatus, "EXECUTABLE",
