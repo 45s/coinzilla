@@ -140,6 +140,28 @@ describe('Ledger dashboard application controller', () => {
     expect(controller.getState().syncResults).toEqual([startResult]);
   });
 
+  it('surfaces an unavailable broker-history sync result instead of silently clearing it', async () => {
+    const unavailableResult = {
+      status: 'unavailable' as const,
+      code: 'LEDGER_BROKER_HISTORY_UNAVAILABLE',
+      environment: 'testnet' as const,
+      providerIdentity: runningStatus.providerIdentity,
+    };
+    const gateway = createGateway({
+      startSynchronization: vi.fn(async () => [unavailableResult]),
+    });
+    const controller = createLedgerDashboardController({
+      gateway,
+      onStateChange: () => {},
+    });
+
+    await controller.synchronize();
+    await controller.refresh({ includeStorageStatus: false });
+
+    expect(controller.getState().syncResults).toEqual([unavailableResult]);
+    expect(controller.getState().errorMessage).toContain('LEDGER_BROKER_HISTORY_UNAVAILABLE');
+  });
+
   it('reports API errors without converting them into a successful empty snapshot', async () => {
     const gateway = createGateway({
       getSnapshot: vi.fn().mockRejectedValue(new Error('Connection refused')),

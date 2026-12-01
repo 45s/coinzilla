@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto"
+import { defaultLogger } from "@coinzilla/utils"
 import { synchronizeAccountHistory } from "../synchronize-account-history/index.js"
 
 const VALID_ENVIRONMENTS = new Set(["testnet", "live"])
@@ -126,6 +127,115 @@ function createFailedStatus({ runId, startedAt, completedAt, counters, errorCode
   })
 }
 
+function describeSynchronizationErrorChain(error) {
+  const pending = [error]
+  const chain = []
+  while (pending.length > 0 && chain.length < 8) {
+    const current = pending.shift()
+    if (!current) {
+      continue
+    }
+    chain.push({
+      name: current.name ?? "Error",
+      code: current.code ?? null,
+    })
+    if (current.cause) {
+      pending.push(current.cause)
+    }
+    if (Array.isArray(current.errors)) {
+      pending.push(...current.errors)
+    }
+  }
+  return chain
+}
+
+function createSynchronizationStatusFields(status = {}) {
+  return {
+    status: status.status ?? "running",
+    marketsAttempted: status.marketsAttempted ?? [],
+    marketsQueried: status.marketsQueried ?? [],
+    marketsFailed: status.marketsFailed ?? [],
+    ordersObserved: status.ordersObserved ?? 0,
+    fillsObserved: status.fillsObserved ?? 0,
+    fillsPersisted: status.fillsPersisted ?? 0,
+    executionsInserted: status.executionsInserted ?? 0,
+    executionsDuplicate: status.executionsDuplicate ?? 0,
+  }
+}
+
+function resolveSynchronizationErrorCode({ status, error } = {}) {
+  return status?.errorCode ?? error?.code ?? null
+}
+
+function logSynchronizationStart({ logger, input, scope, runId, startedAt, now } = {}) {
+  logSynchronizationEvent({
+    logger,
+    level: "info",
+    message: "Ledger history synchronization started",
+    input,
+    scope,
+    status: createRunningStatus({
+      runId,
+      startedAt,
+    }),
+    startedAt,
+    now,
+  })
+}
+
+function createSynchronizationLogEntry({ message, input, scope, status, startedAt, now, error } = {}) {
+  const entry = {
+    message,
+    component: "ledger-history-sync",
+    runId: status?.runId,
+    environment: scope.environment,
+    ...scope.providerIdentity,
+    symbols: [...input.symbols],
+    durationMs: Math.max(0, now() - startedAt),
+    ...createSynchronizationStatusFields(status),
+    errorCode: resolveSynchronizationErrorCode({
+      status,
+      error,
+    }),
+  }
+  if (error !== undefined) {
+    entry.errorName = error?.name ?? "Error"
+    entry.causeChain = describeSynchronizationErrorChain(error)
+  }
+  return entry
+}
+
+function logSynchronizationEvent({ logger, level, ...details } = {}) {
+  try {
+    logger?.[level]?.(createSynchronizationLogEntry(details))
+  } catch {
+    // Ledger diagnostics must never interrupt broker-history synchronization.
+  }
+}
+
+function logSynchronizationOutcome({ logger, input, scope, status, startedAt, now, result } = {}) {
+  let level = "error"
+  let message = "Ledger history synchronization failed"
+  if (status.status === "completed") {
+    level = "info"
+    message = "Ledger history synchronization completed"
+  } else if (status.status === "partially_completed") {
+    level = "warn"
+    message = "Ledger history synchronization partially completed"
+  }
+  logSynchronizationEvent({
+    logger,
+    level,
+    message,
+    input,
+    scope,
+    status,
+    startedAt,
+    now,
+    error: result?.error,
+  })
+}
+
 async function saveStatus({ executionRepository, scope, status } = {}) {
   await executionRepository.saveSyncStatus({
     scope,
@@ -157,7 +267,7 @@ async function runAccountHistorySynchronization({
   })
 }
 
-async function handleSynchronizationFailure({ error, executionRepository, scope, runId, startedAt, counters, now } = {}) {
+async function handleSynchronizationFailure({ error, executionRepository, scope, input, runId, startedAt, counters, now, logger } = {}) {
   const status = createFailedStatus({
     runId,
     startedAt,
@@ -165,15 +275,40 @@ async function handleSynchronizationFailure({ error, executionRepository, scope,
     counters,
     errorCode: error?.code,
   })
+  let statusPersistenceError
   try {
     await saveStatus({
       executionRepository,
       scope,
       status,
     })
-  } catch {
-    // Preserve the original synchronization failure if status persistence is unavailable.
+  } catch (failure) {
+    statusPersistenceError = failure
+    logSynchronizationEvent({
+      logger,
+      level: "error",
+      message: "Ledger synchronization failure status could not be persisted",
+      input,
+      scope,
+      status,
+      startedAt,
+      now,
+      error: failure,
+    })
   }
+  logSynchronizationEvent({
+    logger,
+    level: "error",
+    message: "Ledger history synchronization failed unexpectedly",
+    input,
+    scope,
+    status,
+    startedAt,
+    now,
+    error: statusPersistenceError
+      ? new AggregateError([error, statusPersistenceError], "Ledger synchronization and failure-status persistence failed", { cause: error })
+      : error,
+  })
   return status
 }
 
@@ -193,6 +328,52 @@ function createStatusFromSynchronization({ result, runId, startedAt, counters, n
   })
 }
 
+async function runAndPersistSynchronization({
+  input,
+  scope,
+  runId,
+  startedAt,
+  counters,
+  executionRepository,
+  orderRepository,
+  cursorRepository,
+  synchronizeAccountHistoryUseCase,
+  now,
+  logger,
+} = {}) {
+  const result = await runAccountHistorySynchronization({
+    input,
+    scope,
+    executionRepository,
+    orderRepository,
+    cursorRepository,
+    counters,
+    synchronizeAccountHistoryUseCase,
+  })
+  const status = createStatusFromSynchronization({
+    result,
+    runId,
+    startedAt,
+    counters,
+    now,
+  })
+  await saveStatus({
+    executionRepository,
+    scope,
+    status,
+  })
+  logSynchronizationOutcome({
+    logger,
+    input,
+    scope,
+    status,
+    startedAt,
+    now,
+    result,
+  })
+  return status
+}
+
 async function executeSynchronization({
   input,
   scope,
@@ -202,12 +383,21 @@ async function executeSynchronization({
   cursorRepository,
   synchronizeAccountHistoryUseCase,
   now,
+  logger,
 } = {}) {
   const startedAt = now()
   const counters = {
     executionsInserted: 0,
     executionsDuplicate: 0,
   }
+  logSynchronizationStart({
+    logger,
+    input,
+    scope,
+    runId,
+    startedAt,
+    now,
+  })
   try {
     await saveStatus({
       executionRepository,
@@ -217,37 +407,30 @@ async function executeSynchronization({
         startedAt,
       }),
     })
-    const result = await runAccountHistorySynchronization({
+    return await runAndPersistSynchronization({
       input,
       scope,
-      executionRepository,
-      orderRepository,
-      cursorRepository,
-      counters,
-      synchronizeAccountHistoryUseCase,
-    })
-    const status = createStatusFromSynchronization({
-      result,
       runId,
       startedAt,
       counters,
-      now,
-    })
-    await saveStatus({
       executionRepository,
-      scope,
-      status,
+      orderRepository,
+      cursorRepository,
+      synchronizeAccountHistoryUseCase,
+      now,
+      logger,
     })
-    return status
   } catch (error) {
     return handleSynchronizationFailure({
       error,
       executionRepository,
       scope,
+      input,
       runId,
       startedAt,
       counters,
       now,
+      logger,
     })
   }
 }
@@ -304,6 +487,7 @@ function createSynchronizationStarter({
   synchronizeAccountHistoryUseCase,
   now,
   idFactory,
+  logger,
 } = {}) {
   return function start(input = {}) {
     validateSynchronizationInput({ input })
@@ -326,6 +510,7 @@ function createSynchronizationStarter({
       cursorRepository,
       synchronizeAccountHistoryUseCase,
       now,
+      logger,
     })
     activeRuns.set(key, {
       runId,
@@ -375,6 +560,7 @@ export function createLedgerSynchronization({
   synchronizeAccountHistoryUseCase = synchronizeAccountHistory,
   now = Date.now,
   idFactory = randomUUID,
+  logger = defaultLogger,
 } = {}) {
   assertSynchronizationDependencies({
     executionRepository,
@@ -393,6 +579,7 @@ export function createLedgerSynchronization({
     synchronizeAccountHistoryUseCase,
     now,
     idFactory,
+    logger,
   })
   const synchronize = createSynchronizationWaiter({
     start,

@@ -153,3 +153,15 @@ The pull-request workflow `.github/workflows/mongodb-integration.yml` starts dis
 Both jobs use isolated generated databases and remove their containers even after failure. The integration credentials are test-only values created inside the disposable container.
 
 The provider rejects sharded/mongos servers during handshake. The isolated recovery-token implementation is not reachable through the supported connection path and is not a support guarantee. TLS certificate validation against a real server and other MongoDB server major versions are also unverified. The wire-version gate alone is not evidence of real-server compatibility.
+
+## Local MongoDB CRUD diagnostic
+
+The repository's `packages/db/scripts/check-mongodb.js` command performs a disposable smoke test of the public provider-neutral CRUD API against the configured MongoDB database. Run it from `apps/harvester` so the Harvester development environment file supplies the Ledger connection settings:
+
+```sh
+node --env-file=.env.development ../../packages/db/scripts/check-mongodb.js
+```
+
+The script creates one uniquely identified record in the dedicated `db_health_checks` collection, reads it, updates it, lists it with `readMany`, deletes it, and confirms it can no longer be read. It then probes the same deleted identifier again: `readOne` and `update` must return the documented `null` result. Those two expected missing-record results are logged as `EXPECTED ERROR`; they do not fail the diagnostic. If a step fails before deletion, the script attempts cleanup before closing the connection.
+
+The MongoDB account needs create/read/update/delete permissions on `db_health_checks` and read permissions on the four Ledger collections. The first successful create may create the diagnostic collection. The record is disposable and is deleted; the empty collection may remain. The script does not modify Ledger business records or call a broker. CI tests the diagnostic against a deterministic database double; a successful run against the configured server is the live connectivity/permission verification.

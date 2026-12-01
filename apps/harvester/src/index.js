@@ -1028,6 +1028,7 @@ async function startOptionalTradingHistoryApi({ options, resources, runtime } = 
   }
   const ledgerPersistence = await prepareLedgerPersistenceDefault({
     env: options.env,
+    logger: options.logger,
   })
   if (!ledgerPersistence.available) {
     logOptionalTradingHistoryApi({
