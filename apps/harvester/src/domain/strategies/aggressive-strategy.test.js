@@ -283,6 +283,7 @@ test("exposes one consolidated recovery SELL plan instead of per-BUY grid SELLs"
   assert.equal(decision.sellPlans, undefined,
     "recovery must replace individual grid SELL plans with one consolidated plan")
   assert.ok(decision.blockers.includes("AGGRESSIVE_RECOVERY_SELL_EXECUTION_NOT_IMPLEMENTED"))
+  assert.ok(!decision.blockers.includes("MAX_PRICE_DROP_FORMULA_UNRESOLVED"))
 })
 
 test("blocks a recovery SELL whose reserved quantity rounds to exchange dust", () => {
