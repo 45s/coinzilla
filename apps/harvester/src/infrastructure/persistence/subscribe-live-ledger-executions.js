@@ -215,8 +215,8 @@ export function subscribeLiveLedgerExecutions({
       logger,
     }),
   })
-  if (result?.ok !== true || typeof result.data?.subscription?.unsubscribe !== "function") {
+  if (result?.ok !== true || typeof result.subscription?.unsubscribe !== "function") {
     throw result?.errors?.[0] ?? new Error("Live Ledger fill subscription could not be created")
   }
-  return result.data.subscription
+  return result.subscription
 }
