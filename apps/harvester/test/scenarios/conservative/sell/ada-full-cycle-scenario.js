@@ -32,6 +32,11 @@ import { recordSafetyBlockerRaised, recordStrategyMarketControl } from "../../..
 import { recordProcessStarted } from "../../../../src/use-cases/record-process-started.js"
 import { recordConfigurationBaseline } from "../../../../src/use-cases/record-configuration-baseline.js"
 import { projectHarvesterOperationalState } from "../../../../src/infrastructure/operational-state/project-harvester.js"
+import {
+  canonicalStringifyOperationalStateValue,
+  digestOperationalStateRecord,
+  normalizeOperationalStateRecordedAt,
+} from "../../../../src/infrastructure/operational-state/operational-state-canonical.js"
 
 const BASE_ASSET = new Asset({
   id: "scenario:ADA",
@@ -128,51 +133,85 @@ const QUIET_LOGGER = Object.freeze({
   error: () => undefined,
 })
 
-function createDurableRunStore() {
-  const records = []
-  const factIds = new Map()
-  let sequence = 0
+function createOperationalStateRecord({ fact, records, runtimeSessionId, now }) {
+  const previousRecord = records.at(-1)
+  const body = {
+    formatVersion: 1,
+    schemaVersion: 1,
+    sequence: String(records.length),
+    factId: fact.factId,
+    factType: fact.factType,
+    runtimeSessionId,
+    recordedAt: normalizeOperationalStateRecordedAt(now()),
+    previousDigest: previousRecord?.digest ?? null,
+    data: fact.data,
+  }
   return {
-    runtimeSessionId: "dsr-ada-full-cycle-session",
-    records,
-    append: async (fact) => {
-      const previous = factIds.get(fact.factId)
-      if (previous) {
-        if (JSON.stringify(previous.data) !== JSON.stringify(fact.data) ||
-            previous.factType !== fact.factType) {
-          return {
-            ok: false,
-            errors: [new Error("Scenario store rejected a conflicting duplicate fact ID")],
-          }
-        }
+    ...body,
+    digest: digestOperationalStateRecord(body),
+  }
+}
+
+function createMemoryLedgerAppend({ records, factIds, runtimeSessionId, now }) {
+  return async (fact) => {
+    const existing = factIds.get(fact.factId)
+    if (existing) {
+      const sameData = canonicalStringifyOperationalStateValue(existing.data) ===
+        canonicalStringifyOperationalStateValue(fact.data)
+      if (existing.factType !== fact.factType || !sameData) {
         return {
-          ok: true,
-          data: {
-            durable: true,
-            record: previous,
-          },
+          ok: false,
+          errors: [new Error("Scenario ledger rejected a conflicting duplicate fact ID")],
         }
       }
-      const record = Object.freeze({
-        ...fact,
-        runtimeSessionId: "dsr-ada-full-cycle-session",
-        sequence: String(sequence++),
-      })
-      records.push(record)
-      factIds.set(fact.factId, record)
       return {
         ok: true,
         data: {
           durable: true,
-          record,
+          duplicate: true,
+          record: existing,
         },
       }
-    },
+    }
+    const record = createOperationalStateRecord({
+      fact,
+      records,
+      runtimeSessionId,
+      now,
+    })
+    records.push(record)
+    factIds.set(record.factId, record)
+    return {
+      ok: true,
+      data: {
+        durable: true,
+        duplicate: false,
+        record,
+      },
+    }
+  }
+}
+
+async function createDurableRunStore() {
+  const runtimeSessionId = "dsr-ada-full-cycle-session"
+  const records = []
+  const factIds = new Map()
+  let clock = 0
+  const append = createMemoryLedgerAppend({
+    records,
+    factIds,
+    runtimeSessionId,
+    now: () => new Date(NOW + clock++),
+  })
+  const store = {
+    runtimeSessionId,
+    records,
+    append,
     readAll: async () => ({
       ok: true,
       data: {
-        durableWriteSupported: true,
         records: [...records],
+        durableWriteSupported: true,
       },
     }),
     verify: async () => ({
@@ -180,9 +219,19 @@ function createDurableRunStore() {
       data: {
         valid: true,
         durableWriteSupported: true,
+        recordCount: records.length,
       },
     }),
   }
+  const genesis = await append({
+    factId: "durable-facts:genesis",
+    factType: "LEDGER_INITIALIZED",
+    data: { schemaVersion: 1 },
+  })
+  if (genesis?.ok !== true || genesis.data?.durable !== true) {
+    throw genesis?.errors?.[0] ?? new Error("Scenario operational-state genesis was not durable")
+  }
+  return store
 }
 
 function createEventPublisher() {
@@ -923,7 +972,7 @@ export async function executeAdaFullRecoveryCycleScenario({ runId, scenarioId, s
   if (signal?.aborted) {
     throw new Error("Scenario worker was cancelled")
   }
-  const store = createDurableRunStore()
+  const store = await createDurableRunStore()
   await persistProcessStart({ store })
   const runtime = createAppRuntime({ store })
   const trace = []
