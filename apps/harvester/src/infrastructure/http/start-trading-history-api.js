@@ -286,12 +286,35 @@ function subscribeLedgerLiveFills({ eventBus, accounts, ledgerPersistence, logge
 }
 
 function createLedgerSynchronizationActions({ accounts, synchronization } = {}) {
-  const synchronizationActions = createLedgerSynchronizationActions({
-    accounts,
-    synchronization,
-  })
+  async function startSynchronization() {
+    return accounts.map((account) => {
+      if (!account.broker || account.symbols.length === 0) {
+        return {
+          status: "unavailable",
+          code: "LEDGER_BROKER_HISTORY_UNAVAILABLE",
+          environment: account.environment,
+          providerIdentity: account.providerIdentity,
+        }
+      }
+      return {
+        ...synchronization.start(account),
+        environment: account.environment,
+        providerIdentity: account.providerIdentity,
+      }
+    })
+  }
+
+  async function getSynchronizationStatuses() {
+    return Promise.all(accounts.map(async (account) => ({
+      environment: account.environment,
+      providerIdentity: account.providerIdentity,
+      status: await synchronization.getStatus(account),
+    })))
+  }
+
   return {
-    ...synchronizationActions,
+    startSynchronization,
+    getSynchronizationStatuses,
   }
 }
 
@@ -320,6 +343,10 @@ function createLedgerFacade({ runtime, ledgerPersistence, eventBus, logger } = {
     ledgerPersistence,
     logger,
   })
+  const synchronizationActions = createLedgerSynchronizationActions({
+    accounts,
+    synchronization,
+  })
 
   async function getSnapshot() {
     return queries.getSnapshot({
@@ -327,38 +354,11 @@ function createLedgerFacade({ runtime, ledgerPersistence, eventBus, logger } = {
     })
   }
 
-  async function startSynchronization() {
-    return accounts.map((account) => {
-      if (!account.broker || account.symbols.length === 0) {
-        return {
-          status: "unavailable",
-          code: "LEDGER_BROKER_HISTORY_UNAVAILABLE",
-          environment: account.environment,
-          providerIdentity: account.providerIdentity,
-        }
-      }
-      return {
-        ...synchronization.start(account),
-        environment: account.environment,
-        providerIdentity: account.providerIdentity,
-      }
-    })
-  }
-
-  async function getSynchronizationStatuses() {
-    return Promise.all(accounts.map(async (account) => ({
-      environment: account.environment,
-      providerIdentity: account.providerIdentity,
-      status: await synchronization.getStatus(account),
-    })))
-  }
-
   return Object.freeze({
     available: true,
     getSnapshot,
     getStorageStatus: ledgerPersistence.getStorageStatus,
-    startSynchronization,
-    getSynchronizationStatuses,
+    ...synchronizationActions,
     close: () => liveFillSubscription.unsubscribe(),
   })
 }
@@ -435,16 +435,15 @@ function createTradingHistoryApiResources({
   env,
   platform,
 } = {}) {
-  const {
-    queries,
-    ledger,
-    runnerHost,
-  } = createTradingHistoryApiResources({
-    database,
+  const queries = createQueryFacade({ database })
+  const ledger = createLedgerFacade({
     runtime,
     ledgerPersistence,
     eventBus,
     logger,
+  })
+  const runnerHost = createTradingHistoryScenarioRunnerHost({
+    eventBus,
     env,
     platform,
   })
@@ -479,15 +478,16 @@ export async function startTradingHistoryApi({
     eventBus,
     environment: configuration.environment,
   })
-  const queries = createQueryFacade({ database })
-  const ledger = createLedgerFacade({
+  const {
+    queries,
+    ledger,
+    runnerHost,
+  } = createTradingHistoryApiResources({
+    database,
     runtime,
     ledgerPersistence,
     eventBus,
     logger,
-  })
-  const runnerHost = createTradingHistoryScenarioRunnerHost({
-    eventBus,
     env,
     platform,
   })
