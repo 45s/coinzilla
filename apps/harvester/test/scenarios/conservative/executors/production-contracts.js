@@ -108,8 +108,12 @@ function checkSignal(signal) {
 function createPairInvestmentAllocation() {
   return allocateOrderCommitments({
     actions: [
-      { side: "BUY", price: "2", quantity: "4" },
-      { side: "BUY", price: "2", quantity: "4" },
+      { side: "BUY",
+        price: "2",
+        quantity: "4" },
+      { side: "BUY",
+        price: "2",
+        quantity: "4" },
     ],
     quoteFreeBalance: "20",
     baseFreeBalance: "0",
@@ -127,7 +131,9 @@ function createPairInvestmentAllocation() {
 
 function createAccountReservationAllocation() {
   return allocateOrderCommitments({
-    actions: [{ side: "BUY", price: "2", quantity: "8" }],
+    actions: [{ side: "BUY",
+      price: "2",
+      quantity: "8" }],
     quoteFreeBalance: "20",
     baseFreeBalance: "0",
     quoteCashFlow: "0",
@@ -154,7 +160,8 @@ function createExternalOrderEvidence() {
   })
 }
 
-export async function executeConservativeBalanceScenario({ runId, signal } = {}) {
+export async function executeConservativeBalanceScenario({ runId,
+  signal } = {}) {
   checkSignal(signal)
   const pairAllocation = createPairInvestmentAllocation()
   const accountAllocation = createAccountReservationAllocation()
@@ -182,9 +189,15 @@ export async function executeConservativeBalanceScenario({ runId, signal } = {})
       expected,
     })],
     trace: [
-      { source: "allocateOrderCommitments", scope: "pair investment", result: pairAllocation.data },
-      { source: "allocateOrderCommitments", scope: "account reservation", result: accountAllocation.data },
-      { source: "OrderRegistry.applyUpdate", scope: "external order", unknown: externalOrder.unknown },
+      { source: "allocateOrderCommitments",
+        scope: "pair investment",
+        result: pairAllocation.data },
+      { source: "allocateOrderCommitments",
+        scope: "account reservation",
+        result: accountAllocation.data },
+      { source: "OrderRegistry.applyUpdate",
+        scope: "external order",
+        unknown: externalOrder.unknown },
     ],
   })
 }
@@ -648,7 +661,10 @@ function createReconnectMarketReadiness(identity) {
         source: "WEBSOCKET",
         websocketEventReceived: true,
       },
-      book: { required: true, fresh: true, timestamp: 500, eventReceived: true },
+      book: { required: true,
+        fresh: true,
+        timestamp: 500,
+        eventReceived: true },
       volatility: { enabled: false },
       externalOrdersPolicy: "IGNORE",
       unownedOrderObserved: false,
@@ -658,7 +674,10 @@ function createReconnectMarketReadiness(identity) {
 
 function createReconnectAccountReadiness() {
   return {
-    preflight: { completed: true, durable: true, sourceTime: 490, balanceCount: 0 },
+    preflight: { completed: true,
+      durable: true,
+      sourceTime: 490,
+      balanceCount: 0 },
     openOrders: {
       completed: true,
       durable: true,
@@ -673,8 +692,12 @@ function createReconnectAccountReadiness() {
 
 function createReconnectReadinessInputs(identity) {
   return {
-    configuration: { validated: true, enabledMarkets: ["BASEQUOTE"] },
-    broker: { connected: true, identity, capabilities: { validated: true, missing: [] } },
+    configuration: { validated: true,
+      enabledMarkets: ["BASEQUOTE"] },
+    broker: { connected: true,
+      identity,
+      capabilities: { validated: true,
+      missing: [] } },
     account: createReconnectAccountReadiness(),
     userData: {
       subscriptionEstablished: true,
@@ -710,14 +733,18 @@ function createReconnectReadinessReport() {
       broker: "binance",
       stopping: false,
       startupComplete: true,
-      userData: { ready: true, status: "READY", lastEventAt: 500, ageMs: 0 },
+      userData: { ready: true,
+        status: "READY",
+        lastEventAt: 500,
+        ageMs: 0 },
     },
     readinessInputs: createReconnectReadinessInputs(identity),
     observedAt: 500,
   })
 }
 
-export async function executeConservativeRuntimeScenario({ runId, signal } = {}) {
+export async function executeConservativeRuntimeScenario({ runId,
+  signal } = {}) {
   checkSignal(signal)
   const startup = createHarvesterReadinessReport({
     runtime: {
@@ -752,8 +779,12 @@ export async function executeConservativeRuntimeScenario({ runId, signal } = {})
       expected,
     })],
     trace: [
-      { source: "createHarvesterReadinessReport", stage: "startup", status: startup.status },
-      { source: "createHarvesterReadinessReport", stage: "reconnected", status: reconnected.status },
+      { source: "createHarvesterReadinessReport",
+        stage: "startup",
+        status: startup.status },
+      { source: "createHarvesterReadinessReport",
+        stage: "reconnected",
+        status: reconnected.status },
     ],
   })
 }
@@ -909,7 +940,7 @@ function createCanonicalOrder({ clientOrderId,
   return new CanonicalOrder({
     clientOrderId,
     ...(status === "PENDING" ? {} : {
-      brokerOrderId: brokerOrderId ?? "scenario-broker-order",
+      brokerOrderId ?? "scenario-broker-order",
     }),
     providerInstanceId: "scenario-provider",
     providerType: "binance",
