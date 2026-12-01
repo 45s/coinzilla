@@ -59,6 +59,24 @@ function validateAggressiveRecoverySellPlanInput(values) {
   }
 }
 
+function calculateRequiredRecoveryNetProceeds({
+  activeOriginalBuyCostBasis,
+  activeConfirmedNetSaleProceeds,
+  minProfit,
+} = {}) {
+  const targetNetProceeds = addDecimal({
+    left: activeOriginalBuyCostBasis,
+    right: minProfit,
+  })
+  return maxDecimal({
+    left: "0",
+    right: subtractDecimal({
+      left: targetNetProceeds,
+      right: activeConfirmedNetSaleProceeds,
+    }),
+  })
+}
+
 /**
  * Plan one consolidated recovery SELL from currently active BUY lots only.
  * Fully liquidated historical lots are excluded; partial-sale proceeds from
@@ -91,15 +109,10 @@ export function calculateAggressiveRecoverySellPlan({
     feeRate,
     quantityStepSize,
   })
-  const requiredNetProceeds = maxDecimal({
-    left: "0",
-    right: subtractDecimal({
-      left: addDecimal({
-        left: activeOriginalBuyCostBasis,
-        right: minProfit,
-      }),
-      right: activeConfirmedNetSaleProceeds,
-    }),
+  const requiredNetProceeds = calculateRequiredRecoveryNetProceeds({
+    activeOriginalBuyCostBasis,
+    activeConfirmedNetSaleProceeds,
+    minProfit,
   })
   if (
     compareDecimal({
