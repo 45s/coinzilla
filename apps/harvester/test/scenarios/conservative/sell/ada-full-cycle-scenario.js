@@ -20,6 +20,7 @@ import {
   createOperationalStateCallbacks,
   createHarvesterTradingEngine,
 } from "../../../../src/bootstrap/harvester-runtime-setup.js"
+import { createUserDataEventHandler } from "../../../../src/bootstrap/user-data/create-user-data-event-handler.js"
 import { makeConservativeTradingEngine } from "../../../../src/use-cases/conservative-trading-engine.js"
 import { recordExecutionFill } from "../../../../src/use-cases/record-execution-fill.js"
 import { recordRecoveryCycleCompleted } from "../../../../src/use-cases/record-recovery-cycle-completed.js"
@@ -330,6 +331,43 @@ function createEngine({ accountRuntime, workflow, brokerState, eventPublisher, c
   })
 }
 
+function createUserDataState() {
+  return {
+    ready: true,
+    status: "READY",
+    stopped: false,
+    shutdownRequested: false,
+    streamUnsafe: false,
+    accountingFailed: false,
+    requiresReconciliation: false,
+    safetyHaltRequired: false,
+    initialAccountSnapshotReady: true,
+    recoveryTask: null,
+    recoveryGeneration: 0,
+    retryableRecoveryFailure: null,
+    intakeStopped: false,
+    eventSequence: 0,
+    eventQueue: Promise.resolve(),
+  }
+}
+
+function createApplicationUserDataEventHandler({ engine, workflow, userDataState }) {
+  return createUserDataEventHandler({
+    state: userDataState,
+    getTradingEngine: () => engine,
+    isTradingEnabled: () => true,
+    isStopped: () => false,
+    logger: QUIET_LOGGER,
+    onUserDataEvent: async () => undefined,
+    getPortfolio: workflow.getPortfolio,
+    getRecoveryLedger: workflow.getRecoveryLedger,
+    updatePortfolio: () => undefined,
+    updateTradingAccounting: workflow.updateTradingAccounting,
+    cancelOwnedBuysAfterAccountingFailure: async () => ({ ok: true }),
+    resumeDeferredStrategyEvaluations: () => undefined,
+  })
+}
+
 function createAppRuntime({ store }) {
   const providerIdentity = resolveBinanceProviderIdentity({
     tradingMode: "testnet",
@@ -352,15 +390,7 @@ function createAppRuntime({ store }) {
   })
   const brokerState = createBrokerState({ providerIdentity })
   const eventPublisher = createEventPublisher()
-  const userDataState = {
-    ready: true,
-    stopped: false,
-    shutdownRequested: false,
-    streamUnsafe: false,
-    accountingFailed: false,
-    requiresReconciliation: false,
-    safetyHaltRequired: false,
-  }
+  const userDataState = createUserDataState()
   const accountSnapshotManagerRef = {
     current: {
       hasUnownedOpenOrdersForSymbol: () => false,
@@ -381,6 +411,11 @@ function createAppRuntime({ store }) {
     userDataState,
     accountSnapshotManagerRef,
   })
+  const userDataEventHandler = createApplicationUserDataEventHandler({
+    engine,
+    workflow,
+    userDataState,
+  })
   return {
     engine,
     workflow,
@@ -388,6 +423,8 @@ function createAppRuntime({ store }) {
     store,
     eventPublisher,
     providerIdentity,
+    userDataState,
+    userDataEventHandler,
   }
 }
 
@@ -489,7 +526,7 @@ function createFill({ order, tradeId, commissionAsset, commissionAmount, execute
   })
 }
 
-async function deliverTerminalFill({ engine, order, tradeId, commissionAsset, commissionAmount, executedAt }) {
+async function deliverTerminalFill({ runtime, order, tradeId, commissionAsset, commissionAmount, executedAt }) {
   const fill = createFill({
     order,
     tradeId,
@@ -497,7 +534,7 @@ async function deliverTerminalFill({ engine, order, tradeId, commissionAsset, co
     commissionAmount,
     executedAt,
   })
-  const result = await engine.processUserDataEvent({
+  runtime.userDataEventHandler({
     event: {
       eventType: "executionReport",
       executionType: "TRADE",
@@ -508,8 +545,9 @@ async function deliverTerminalFill({ engine, order, tradeId, commissionAsset, co
       fill,
     },
   })
-  if (result?.ok === false) {
-    throw result.errors?.[0] ?? new Error(`Production fill ingestion failed for ${tradeId}`)
+  await runtime.userDataState.eventQueue
+  if (runtime.userDataState.accountingFailed || runtime.userDataState.safetyHaltRequired) {
+    throw new Error(`Production bootstrap user-data handler failed for ${tradeId}: ${runtime.userDataState.status}`)
   }
   return fill
 }
@@ -575,7 +613,7 @@ function createBuyAdmissionDiagnostic({ runtime, buyEvaluation }) {
 function appendBuyFillTrace({ runtime, trace, buyFill }) {
   trace.push(createTraceStep({
     id: "ada-buy-ingested",
-    source: "createHarvesterTradingEngine.processUserDataEvent",
+    source: "createUserDataEventHandler.processOrderUpdate",
     label: "Production user-data event workflow reconciled and accounted the BUY fill",
     outputs: {
       fillId: buyFill.id,
@@ -624,7 +662,7 @@ async function executeBuyStage({
     right: "0.001",
   })
   const buyFill = await deliverTerminalFill({
-    engine: runtime.engine,
+    runtime,
     order: buyOrder,
     tradeId: "dsr-ada-buy-fill",
     commissionAsset: BASE_ASSET,
