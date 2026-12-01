@@ -51,7 +51,7 @@ const NOW = 1_800_000_000_000
 const MIN_PROFIT = "0.05"
 const PAIR_CONFIG = Object.freeze({
   enabled: true,
-  investment: 15.215,
+  investment: 15.3,
   orderQuantity: 100,
   sellQuantity: 100,
   keepQuantity: 0,
