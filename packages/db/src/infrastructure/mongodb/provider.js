@@ -1151,7 +1151,10 @@ async function executeMongoCommandWithRecovery({
     } catch {
       throw error
     }
-    if (!canReplayMongoCommand({ commandInput, error })) {
+    if (!canReplayMongoCommand({
+      commandInput,
+      error,
+    })) {
       throw error
     }
     return state.transport.command(commandInput)
