@@ -123,7 +123,7 @@ export const scenarios = [
     title: "ADA recovery BUY-to-SELL cycle completes through production Harvester orchestration",
     category: "sell-lifecycle",
     priority: "P0",
-    description: "Launch the production Harvester trading-engine composition with a deterministic simulated broker; ingest canonical BUY and SELL user-data fills, persist execution and completion facts, and verify a fresh operational-state projection retains the completed cycle.",
+    description: "Launch the production Harvester composition with a deterministic simulated broker and the real bootstrap user-data event handler, including its post-fill strategy re-evaluation; persist both fills and completion, then verify a fresh operational-state projection retains the completed cycle.",
     tags: ["ada", "recovery", "full-cycle", "dsr", "durability", "fresh-projection"],
     preconditions: [
       "The scenario uses only deterministic simulated broker/account/persistence ports and no exchange credentials.",
@@ -134,7 +134,7 @@ export const scenarios = [
       portfolio: "empty strategy-owned ADA portfolio",
       recoveryLedger: "empty canonical ADA RecoveryLedger",
       broker: "offline simulated Binance broker with deterministic metadata and balances",
-      operationalState: "fresh run-local durable-fact store with a PROCESS_STARTED record",
+      operationalState: "in-memory persistence adapter with production-format hash-chained CONFIGURATION_BASELINE and PROCESS_STARTED records",
     },
     inputEvents: [
       {
@@ -162,18 +162,22 @@ export const scenarios = [
         sequence: 6,
       },
       {
-        type: "DURABLE_RECOVERY_CYCLE_COMPLETION",
+        type: "BOOTSTRAP_USER_DATA_EVENT_REEVALUATION",
         sequence: 7,
       },
       {
-        type: "FRESH_OPERATIONAL_STATE_PROJECTION",
+        type: "DURABLE_RECOVERY_CYCLE_COMPLETION",
         sequence: 8,
+      },
+      {
+        type: "FRESH_OPERATIONAL_STATE_PROJECTION",
+        sequence: 9,
       },
     ],
     expectedState: {
       orderLifecycle: "one production BUY and one production recovery SELL are acknowledged and terminally filled",
       accounting: "both canonical fills are ingested once through production Portfolio/RecoveryLedger accounting",
-      completion: "production completion gate accepts the profitable cycle and resets active recovery quantity",
+      completion: "the terminal SELL event requests re-evaluation; the production bootstrap handler re-evaluates and the domain dust gate classifies 0.1 ADA as valid MIN_NOTIONAL dust before completing the profitable cycle",
       durability: "both EXECUTION_FILL_APPLIED facts and one RECOVERY_CYCLE_COMPLETED fact are durable",
       freshProjection: "a fresh production operational-state projection maps the durable completion to exactly one completed cycle",
     },
@@ -193,11 +197,14 @@ export const scenarios = [
       independentOracle: "net SELL quote proceeds after actual simulated quote commission minus canonical BUY quote cost",
       minimumProfit: "independently calculated net profit must be at least 0.05 USDT",
       fillIdentity: "completion fact references both canonical BUY and SELL fill IDs",
+      residualDust: "0.1 ADA is retained as free inventory with EXCHANGE_CONSTRAINED_DUST / MIN_NOTIONAL disposition",
     },
     expectedSideEffects: {
       liveExchangeAccess: false,
       durableFillFactCount: 2,
       durableCompletionFactCount: 1,
+      activeQuantityAfterCompletion: "0",
+      freeQuantityAfterCompletion: "0.1",
       projectedCompletedCycleCountFromFreshProjection: 1,
     },
     invariants: [
@@ -205,6 +212,7 @@ export const scenarios = [
       "The simulated broker is the only replaced external order-submission boundary.",
       "Execution-fill facts are persisted before production accounting commits.",
       "Recovery-cycle completion is decided by the production Portfolio workflow and persisted by recordRecoveryCycleCompleted.",
+      "The production bootstrap user-data handler performs the follow-up evaluateLatest call for reevaluate:true; the scenario does not inject inventoryDisposition into completion.",
       "A fresh projection is built from persisted fact records rather than the in-memory projection used during execution.",
       "No scenario-specific implementation is placed in src/infrastructure/scenario-runner.",
     ],
