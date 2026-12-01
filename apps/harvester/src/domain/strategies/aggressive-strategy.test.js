@@ -399,3 +399,143 @@ test("fails closed when the persisted grid reservation state is uncertain", () =
   assert.deepEqual(decision.buyPlans, [])
   assert.ok(decision.blockers.includes("AGGRESSIVE_GRID_RESERVATION_STATE_UNCERTAIN"))
 })
+
+test("rejects missing market price and pair configuration", () => {
+  assert.throws(() => evaluateAggressiveStrategy({
+    marketPrice: null,
+    pairConfig: {},
+    portfolio: new Portfolio(),
+  }), /marketPrice/)
+  assert.throws(() => evaluateAggressiveStrategy({
+    marketPrice,
+    pairConfig: null,
+    portfolio: new Portfolio(),
+  }), /pairConfig/)
+})
+
+test("fails closed when inventory lacks a market identity or basis ledger", () => {
+  const { portfolio } = new Portfolio().applyFill({
+    fill: buyFill,
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+  })
+  const inventoryBasisLedger = applyAggressiveInventoryFill({
+    ledger: createAggressiveInventoryBasisLedger(),
+    fill: buyFill,
+  }).ledger
+  const missingMarket = evaluateAggressiveStrategy({
+    marketPrice,
+    marketId: "",
+    pairConfig: {
+      investment: 20,
+      minProfit: "1",
+    },
+    portfolio,
+    inventoryBasisLedger,
+  })
+  assert.ok(missingMarket.blockers.includes("AGGRESSIVE_MARKET_ID_REQUIRED"))
+
+  const missingBasis = evaluateAggressiveStrategy({
+    marketPrice,
+    pairConfig: {
+      investment: 20,
+      minProfit: "1",
+    },
+    portfolio,
+  })
+  assert.ok(missingBasis.blockers.includes("AGGRESSIVE_INVENTORY_BASIS_REQUIRED"))
+})
+
+test("blocks GRID planning when explicit depth configuration is missing", () => {
+  const decision = evaluateAggressiveStrategy({
+    marketPrice,
+    pairConfig: {
+      investment: 2000,
+      orderQuantity: "0.01",
+      priceStepPercent: "0.5",
+    },
+    portfolio: new Portfolio(),
+    gridState: {
+      gridAnchorPrice: "65000",
+      reservedQuote: "0",
+      reservationStateComplete: true,
+      occupiedLevels: [],
+    },
+    feeRate: "0.001",
+    marketRules: {
+      priceTickSize: "0.01",
+      quantityStepSize: "0.001",
+      minQuantity: "0.001",
+      minNotional: "10",
+    },
+  })
+  assert.deepEqual(decision.buyPlans, [])
+  assert.ok(decision.blockers.includes("AGGRESSIVE_GRID_CONFIGURATION_REQUIRED"))
+})
+
+test("blocks GRID planning when authoritative fee or exchange rules are missing", () => {
+  const decision = evaluateAggressiveStrategy({
+    marketPrice,
+    pairConfig: {
+      investment: 2000,
+      orderQuantity: "0.01",
+      priceStepPercent: "0.5",
+      gridDepth: 3,
+    },
+    portfolio: new Portfolio(),
+    gridState: {
+      gridAnchorPrice: "65000",
+      reservedQuote: "0",
+      reservationStateComplete: true,
+      occupiedLevels: [],
+    },
+  })
+  assert.deepEqual(decision.buyPlans, [])
+  assert.ok(decision.blockers.includes("AGGRESSIVE_GRID_MARKET_RULES_REQUIRED"))
+})
+
+test("blocks per-BUY SELL dust instead of exposing a zero-quantity executable plan", () => {
+  const { portfolio } = new Portfolio().applyFill({
+    fill: buyFill,
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+  })
+  const inventoryBasisLedger = applyAggressiveInventoryFill({
+    ledger: createAggressiveInventoryBasisLedger(),
+    fill: buyFill,
+  }).ledger
+  const decision = evaluateAggressiveStrategy({
+    marketPrice,
+    pairConfig: {
+      investment: 20,
+      minProfit: "1",
+    },
+    portfolio,
+    inventoryBasisLedger,
+    feeRate: "0",
+    marketRules: {
+      priceTickSize: "0.01",
+      quantityStepSize: "1",
+    },
+  })
+  assert.equal(decision.sellPlans[0].quantity, "0")
+  assert.ok(decision.blockers.includes("AGGRESSIVE_SELL_DUST_REQUIRES_COMPLETION"))
+})
+
+test("keeps RECOVERY blocked when Portfolio inventory is empty", () => {
+  const decision = evaluateAggressiveStrategy({
+    marketPrice,
+    pairConfig: {
+      investment: 100,
+      minProfit: "1",
+    },
+    portfolio: new Portfolio(),
+    currentMode: "RECOVERY",
+    recoveryCycleCompleted: false,
+    feeRate: "0",
+    marketRules: {
+      priceTickSize: "0.01",
+      quantityStepSize: "0.01",
+    },
+  })
+  assert.equal(decision.mode, "RECOVERY")
+  assert.ok(decision.blockers.includes("AGGRESSIVE_RECOVERY_INVENTORY_EMPTY"))
+})
