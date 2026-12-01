@@ -2263,7 +2263,8 @@
         "src/domain/strategies/aggressive/resolve-aggressive-mode.js",
         "src/domain/strategies/aggressive/aggressive-inventory-basis.js",
         "src/domain/strategies/aggressive/aggressive-sell-plan.js",
-        "src/domain/strategies/aggressive-strategy.js"
+        "src/domain/strategies/aggressive-strategy.js",
+        "src/domain/strategies/aggressive/aggressive-recovery-sell-plan.js"
       ],
       "tests": [
         {
@@ -2335,6 +2336,51 @@
           "path": "src/domain/strategies/aggressive/aggressive-inventory-basis.test.js",
           "name": "rejects SELL lot allocations that do not sum to canonical net quote proceeds",
           "kind": "failure"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-recovery-sell-plan.test.js",
+          "name": "plans one consolidated recovery SELL against active-lot cost and confirmed proceeds",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-recovery-sell-plan.test.js",
+          "name": "reserves configured keep quantity and exchange fee/filter increments",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-recovery-sell-plan.test.js",
+          "name": "does not require additional proceeds after active lots already meet recovery economics",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-recovery-sell-plan.test.js",
+          "name": "returns a non-executable quantity when keep quantity consumes sellable inventory",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-recovery-sell-plan.test.js",
+          "name": "rejects incomplete, negative or invalid recovery inputs",
+          "kind": "failure"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-inventory-basis.test.js",
+          "name": "recovery snapshot excludes fully liquidated historical lots from active-lot economics",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-strategy.test.js",
+          "name": "exposes one consolidated recovery SELL plan instead of per-BUY grid SELLs",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-strategy.test.js",
+          "name": "blocks a recovery SELL whose reserved quantity rounds to exchange dust",
+          "kind": "failure"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-strategy.test.js",
+          "name": "keeps recovery sticky without authoritative completion",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "offline-only",
@@ -3070,6 +3116,19 @@
         "lines": 90.76,
         "branches": 71.11,
         "functions": 96.97
+      }
+    },
+    {
+      "path": "src/domain/strategies/aggressive/aggressive-recovery-sell-plan.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
       }
     },
     {
@@ -3862,19 +3921,6 @@
         "lines": 100,
         "branches": 100,
         "functions": 100
-      }
-    },
-    {
-      "path": "src/domain/strategies/aggressive/aggressive-recovery-sell-plan.js",
-      "baseline": {
-        "lines": 100,
-        "branches": 100,
-        "functions": 100
-      },
-      "minimum": {
-        "lines": 95,
-        "branches": 95,
-        "functions": 95
       }
     }
   ],
