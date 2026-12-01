@@ -101,14 +101,16 @@ export function calculateAggressiveRecoverySellPlan({
       right: activeConfirmedNetSaleProceeds,
     }),
   })
-  if (compareDecimal({
-    left: quantity,
-    right: "0",
-  }) <= 0 ||
+  if (
     compareDecimal({
-    left: requiredNetProceeds,
-    right: "0",
-  }) === 0) {
+      left: quantity,
+      right: "0",
+    }) <= 0 ||
+    compareDecimal({
+      left: requiredNetProceeds,
+      right: "0",
+    }) === 0
+  ) {
     return Object.freeze({
       quantity,
       price: null,
