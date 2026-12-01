@@ -178,7 +178,7 @@ function createBaseAggressiveBlockers({ hasInventory, sellPlanState } = {}) {
     return ["BUY_GRID_DEPTH_NOT_CONFIGURED"]
   }
   if (sellPlanState?.recoveryPlan) {
-    return ["MAX_PRICE_DROP_FORMULA_UNRESOLVED", "AGGRESSIVE_RECOVERY_SELL_EXECUTION_NOT_IMPLEMENTED"]
+    return ["AGGRESSIVE_RECOVERY_SELL_EXECUTION_NOT_IMPLEMENTED"]
   }
   if (sellPlanState?.plans) {
     return ["MAX_PRICE_DROP_FORMULA_UNRESOLVED", "AGGRESSIVE_SELL_EXECUTION_NOT_IMPLEMENTED"]
