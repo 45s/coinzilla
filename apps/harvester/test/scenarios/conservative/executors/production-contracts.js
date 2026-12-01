@@ -393,34 +393,38 @@ export async function executeConservativeFeeScenario({ runId, signal } = {}) {
 
 // Scenario orchestration deliberately keeps its production call sequence together.
 // eslint-disable-next-line max-lines-per-function
-export async function executeConservativeFillScenario({ runId,
-  signal } = {}) {
-  checkSignal(signal)
+function createPartialFillEvidence() {
   const fill = createFill({
     tradeId: "partial-fill",
-  side: "BUY",
-  quantity: "5",
-  price: "2",
-  quoteQuantity: "10",
+    side: "BUY",
+    quantity: "5",
+    price: "2",
+    quoteQuantity: "10",
   })
-  const portfolioFirst = new Portfolio().applyFill({ fill,
-  strategyId: StrategyId.COIN_GRABBER })
+  const portfolioFirst = new Portfolio().applyFill({
+    fill,
+    strategyId: StrategyId.COIN_GRABBER,
+  })
   const ledgerFirst = RecoveryLedger.empty({ market: MARKET }).applyFill({ fill })
-  const portfolioDuplicate = portfolioFirst.portfolio.applyFill({ fill,
-  strategyId: StrategyId.COIN_GRABBER })
+  const portfolioDuplicate = portfolioFirst.portfolio.applyFill({
+    fill,
+    strategyId: StrategyId.COIN_GRABBER,
+  })
   const ledgerDuplicate = ledgerFirst.ledger.applyFill({ fill })
   const conflictingFill = createFill({
     tradeId: "partial-fill",
-  side: "BUY",
-  quantity: "6",
-  price: "2",
-  quoteQuantity: "12",
+    side: "BUY",
+    quantity: "6",
+    price: "2",
+    quoteQuantity: "12",
   })
   let portfolioConflictRejected = false
   let ledgerConflictRejected = false
   try {
-    portfolioFirst.portfolio.applyFill({ fill: conflictingFill,
-  strategyId: StrategyId.COIN_GRABBER })
+    portfolioFirst.portfolio.applyFill({
+      fill: conflictingFill,
+      strategyId: StrategyId.COIN_GRABBER,
+    })
   } catch {
     portfolioConflictRejected = true
   }
@@ -429,114 +433,122 @@ export async function executeConservativeFillScenario({ runId,
   } catch {
     ledgerConflictRejected = true
   }
-  const position = portfolioFirst.portfolio.getPosition({ marketId: MARKET.id,
-  strategyId: StrategyId.COIN_GRABBER })
-  const actual = {
-    quantityAfterFirstFill: position.quantity.amount,
-  portfolioDuplicateApplied: portfolioDuplicate.applied,
-  ledgerDuplicateApplied: ledgerDuplicate.applied,
+  return {
+    fill,
+    portfolioFirst,
+    ledgerFirst,
+    portfolioDuplicate,
+    ledgerDuplicate,
     portfolioConflictRejected,
     ledgerConflictRejected,
-  acceptedFillCount: portfolioFirst.portfolio.appliedFillIds.length,
+  }
+}
+
+export async function executeConservativeFillScenario({ runId, signal } = {}) {
+  checkSignal(signal)
+  const evidence = createPartialFillEvidence()
+  const position = evidence.portfolioFirst.portfolio.getPosition({
+    marketId: MARKET.id,
+    strategyId: StrategyId.COIN_GRABBER,
+  })
+  const actual = {
+    quantityAfterFirstFill: position.quantity.amount,
+    portfolioDuplicateApplied: evidence.portfolioDuplicate.applied,
+    ledgerDuplicateApplied: evidence.ledgerDuplicate.applied,
+    portfolioConflictRejected: evidence.portfolioConflictRejected,
+    ledgerConflictRejected: evidence.ledgerConflictRejected,
+    acceptedFillCount: evidence.portfolioFirst.portfolio.appliedFillIds.length,
   }
   const expected = {
     quantityAfterFirstFill: "5",
-  portfolioDuplicateApplied: false,
-  ledgerDuplicateApplied: false,
-  portfolioConflictRejected: true,
-  ledgerConflictRejected: true,
-  acceptedFillCount: 1,
+    portfolioDuplicateApplied: false,
+    ledgerDuplicateApplied: false,
+    portfolioConflictRejected: true,
+    ledgerConflictRejected: true,
+    acceptedFillCount: 1,
   }
   return result({
     runId,
-  output: { fillAccounting: actual },
-  assertions: [assertion({ name: "partial fill accounting is idempotent and conflicting execution identity is rejected",
-  actual,
-  expected })],
-  trace: [
-      { source: "Portfolio.applyFill",
-  fillId: fill.id,
-  applied: portfolioFirst.applied },
-      { source: "RecoveryLedger.applyFill",
-  fillId: fill.id,
-  applied: ledgerFirst.applied },
-      { source: "Portfolio.applyFill",
-  fillId: fill.id,
-  applied: portfolioDuplicate.applied },
-      { source: "RecoveryLedger.applyFill",
-  fillId: fill.id,
-  applied: ledgerDuplicate.applied },
+    output: { fillAccounting: actual },
+    assertions: [assertion({
+      name: "partial fill accounting is idempotent and conflicting execution identity is rejected",
+      actual,
+      expected,
+    })],
+    trace: [
+      { source: "Portfolio.applyFill", fillId: evidence.fill.id, applied: evidence.portfolioFirst.applied },
+      { source: "RecoveryLedger.applyFill", fillId: evidence.fill.id, applied: evidence.ledgerFirst.applied },
+      { source: "Portfolio.applyFill", fillId: evidence.fill.id, applied: evidence.portfolioDuplicate.applied },
+      { source: "RecoveryLedger.applyFill", fillId: evidence.fill.id, applied: evidence.ledgerDuplicate.applied },
     ],
   })
 }
 
 // Scenario orchestration deliberately keeps its production call sequence together.
 // eslint-disable-next-line max-lines-per-function
-export async function executeConservativeMarketScenario({ runId,
-  signal } = {}) {
-  checkSignal(signal)
+async function createMarketTransitionEvidence() {
   const state = {
-    prices: new Map([["BASEQUOTE",
-      Object.freeze({ symbol: "BASEQUOTE",
-  price: "1.1",
-  timestamp: 100 })]]),
-  marketPriceEventIds: new Map([["BASEQUOTE",
-    1]]),
-  deferredEvaluations: new Set(),
-  lastBuyPrices: new Map(),
-  buyReferenceOverrides: new Map(),
-  lastAdjustmentPrices: new Map(),
-  paused: new Set(),
-  operatorPausedMarkets: new Set(),
-  trailingBuy: new Map(),
-  registry: { getActiveOrders: () => [],
-  getOwnership: () => undefined },
+    prices: new Map([["BASEQUOTE", Object.freeze({ symbol: "BASEQUOTE", price: "1.1", timestamp: 100 })]]),
+    marketPriceEventIds: new Map([["BASEQUOTE", 1]]),
+    deferredEvaluations: new Set(),
+    lastBuyPrices: new Map(),
+    buyReferenceOverrides: new Map(),
+    lastAdjustmentPrices: new Map(),
+    paused: new Set(),
+    operatorPausedMarkets: new Set(),
+    trailingBuy: new Map(),
+    registry: { getActiveOrders: () => [], getOwnership: () => undefined },
   }
   const trace = []
   const handler = createMarketPriceTransitionHandler({
     state,
-  isMarketPriceFresh: (price) => price.timestamp >= 200,
-  getCurrentMarketMetadata: () => ({ market: { id: MARKET.id } }),
-  logger: { debug: ({ message }) => trace.push(message) },
-  getPortfolio: () => ({ value: {} }),
-  getRecoveryLedger: () => ({ value: {} }),
-  canTrade: () => true,
-  nextMarketPriceEventId: () => 2,
-  maybeReplaceTrailingBuy: async () => ({ ok: true,
-  data: { route: "trailing" } }),
-  evaluateLatestTransition: async () => ({ ok: true,
-  data: { route: "evaluate" } }),
+    isMarketPriceFresh: (price) => price.timestamp >= 200,
+    getCurrentMarketMetadata: () => ({ market: { id: MARKET.id } }),
+    logger: { debug: ({ message }) => trace.push(message) },
+    getPortfolio: () => ({ value: {} }),
+    getRecoveryLedger: () => ({ value: {} }),
+    canTrade: () => true,
+    nextMarketPriceEventId: () => 2,
+    maybeReplaceTrailingBuy: async () => ({ ok: true, data: { route: "trailing" } }),
+    evaluateLatestTransition: async () => ({ ok: true, data: { route: "evaluate" } }),
   })
-  const stale = await handler({ symbol: "BASEQUOTE",
-  priceEvent: { symbol: "BASEQUOTE",
-  price: "1.2",
-  timestamp: 150 } })
-  const accepted = await handler({ symbol: "BASEQUOTE",
-  priceEvent: { symbol: "BASEQUOTE",
-  price: "1.3",
-  timestamp: 250 } })
+  const stale = await handler({
+    symbol: "BASEQUOTE",
+    priceEvent: { symbol: "BASEQUOTE", price: "1.2", timestamp: 150 },
+  })
+  const accepted = await handler({
+    symbol: "BASEQUOTE",
+    priceEvent: { symbol: "BASEQUOTE", price: "1.3", timestamp: 250 },
+  })
+  return { state, trace, stale, accepted }
+}
+
+export async function executeConservativeMarketScenario({ runId, signal } = {}) {
+  checkSignal(signal)
+  const evidence = await createMarketTransitionEvidence()
   const actual = {
-    staleReason: stale.data?.reason,
-  stalePricePreserved: state.prices.get("BASEQUOTE").price === "1.3",
-  acceptedPrice: state.prices.get("BASEQUOTE").price,
-  acceptedEventId: state.marketPriceEventIds.get("BASEQUOTE"),
-  acceptedTransition: accepted.data?.route,
+    staleReason: evidence.stale.data?.reason,
+    stalePricePreserved: evidence.state.prices.get("BASEQUOTE").price === "1.3",
+    acceptedPrice: evidence.state.prices.get("BASEQUOTE").price,
+    acceptedEventId: evidence.state.marketPriceEventIds.get("BASEQUOTE"),
+    acceptedTransition: evidence.accepted.data?.route,
   }
   const expected = {
     staleReason: "STALE_MARKET_PRICE",
-  stalePricePreserved: true,
-  acceptedPrice: "1.3",
-  acceptedEventId: 2,
-  acceptedTransition: "evaluate",
+    stalePricePreserved: true,
+    acceptedPrice: "1.3",
+    acceptedEventId: 2,
+    acceptedTransition: "evaluate",
   }
   return result({
     runId,
-  output: { marketTransition: actual },
-  assertions: [assertion({ name: "stale market data cannot replace the accepted production price snapshot",
-  actual,
-  expected })],
-  trace: [{ source: "createMarketPriceTransitionHandler",
-  events: trace }],
+    output: { marketTransition: actual },
+    assertions: [assertion({
+      name: "stale market data cannot replace the accepted production price snapshot",
+      actual,
+      expected,
+    })],
+    trace: [{ source: "createMarketPriceTransitionHandler", events: evidence.trace }],
   })
 }
 
@@ -615,8 +627,25 @@ function createAdmissionGate({ portfolio,
 
 // Scenario orchestration deliberately keeps its production call sequence together.
 // eslint-disable-next-line max-lines-per-function
-export async function executeConservativeBuyScenario({ runId,
-  signal } = {}) {
+async function verifyCompletedCycleBuyAdmission({ runId, signal }) {
+  const completedCycle = await executeAdaFullRecoveryCycleScenario({
+    runId: `${runId}-completed-cycle`,
+    scenarioId: "CON-SELL-002",
+    signal,
+  })
+  const gate = createAdmissionGate({
+    portfolio: new Portfolio(),
+    ledger: RecoveryLedger.empty({ market: MARKET }),
+  })
+  const decision = gate({
+    order: { market: MARKET, side: "BUY", type: "LIMIT_MAKER" },
+    purpose: "STANDING_BUY",
+    ownership: { strategyId: StrategyId.COIN_GRABBER },
+  })
+  return { completedCycle, decision }
+}
+
+export async function executeConservativeBuyScenario({ runId, signal } = {}) {
   checkSignal(signal)
   const fill = createFill({
     tradeId: "buy-admission-fill",
@@ -635,28 +664,11 @@ export async function executeConservativeBuyScenario({ runId,
     ledger: ledgerResult.ledger,
   })
   const decision = gate({
-    order: { market: MARKET,
-      side: "BUY",
-      type: "LIMIT_MAKER" },
+    order: { market: MARKET, side: "BUY", type: "LIMIT_MAKER" },
     purpose: "STANDING_BUY",
     ownership: { strategyId: StrategyId.COIN_GRABBER },
   })
-  const completedCycle = await executeAdaFullRecoveryCycleScenario({
-    runId: `${runId}-completed-cycle`,
-    scenarioId: "CON-SELL-002",
-    signal,
-  })
-  const postCompletionGate = createAdmissionGate({
-    portfolio: new Portfolio(),
-    ledger: RecoveryLedger.empty({ market: MARKET }),
-  })
-  const postCompletionBuy = postCompletionGate({
-    order: { market: MARKET,
-      side: "BUY",
-      type: "LIMIT_MAKER" },
-    purpose: "STANDING_BUY",
-    ownership: { strategyId: StrategyId.COIN_GRABBER },
-  })
+  const afterCompletion = await verifyCompletedCycleBuyAdmission({ runId, signal })
   const actual = {
     activeInventory: portfolioResult.portfolio.getPosition({
       marketId: MARKET.id,
@@ -665,8 +677,8 @@ export async function executeConservativeBuyScenario({ runId,
     recoveryCost: ledgerResult.ledger.buyCost,
     buyAllowed: decision.allowed === true,
     blockReason: decision.reason,
-    completedCyclePassed: completedCycle.passed === true,
-    postCompletionBuyAllowed: postCompletionBuy.allowed === true,
+    completedCyclePassed: afterCompletion.completedCycle.passed === true,
+    postCompletionBuyAllowed: afterCompletion.decision.allowed === true,
   }
   const expected = {
     activeInventory: "5",
@@ -685,128 +697,92 @@ export async function executeConservativeBuyScenario({ runId,
       expected,
     })],
     trace: [
-      { source: "Portfolio.applyFill",
-        fillId: fill.id,
-        applied: portfolioResult.applied },
-      { source: "RecoveryLedger.applyFill",
-        fillId: fill.id,
-        buyCost: ledgerResult.ledger.buyCost },
-      { source: "createSubmissionGate",
-        stage: "active recovery",
-        decision },
-      { source: "executeAdaFullRecoveryCycleScenario",
-        passed: completedCycle.output?.passed === true },
-      { source: "createSubmissionGate",
-        stage: "after completed cycle",
-        decision: postCompletionBuy },
+      { source: "Portfolio.applyFill", fillId: fill.id, applied: portfolioResult.applied },
+      { source: "RecoveryLedger.applyFill", fillId: fill.id, buyCost: ledgerResult.ledger.buyCost },
+      { source: "createSubmissionGate", stage: "active recovery", decision },
+      { source: "executeAdaFullRecoveryCycleScenario", passed: afterCompletion.completedCycle.passed === true },
+      { source: "createSubmissionGate", stage: "after completed cycle", decision: afterCompletion.decision },
     ],
-  })
-}
-
-function createCanonicalOrder({ clientOrderId,
-  status,
-  executedQuantity,
-  updatedAt } = {}) {
-  return new CanonicalOrder({
-    clientOrderId,
-  ...(status === "PENDING" ? {} : { brokerOrderId: "scenario-broker-order" }),
-  providerInstanceId: "scenario-provider",
-  providerType: "binance",
-  accountId: "scenario-account",
-  market: MARKET,
-  side: "BUY",
-  type: "LIMIT_MAKER",
-  limitPrice: new Money({ amount: "1",
-  asset: QUOTE }),
-  originalQuantity: new Quantity({ amount: "10",
-  asset: BASE }),
-  executedQuantity: new Quantity({ amount: executedQuantity,
-  asset: BASE }),
-    status,
-  createdAt: 100,
-  ...(status === "PENDING" ? {} : { acknowledgedAt: 101 }),
-    updatedAt,
-    ...(["FILLED",
-      "CANCELED",
-      "REJECTED",
-      "EXPIRED"].includes(status) ? { completedAt: updatedAt } : {}),
   })
 }
 
 // Scenario orchestration deliberately keeps its production call sequence together.
 // eslint-disable-next-line max-lines-per-function
-export async function executeConservativeEventScenario({ runId,
-  signal } = {}) {
-  checkSignal(signal)
+function createOrderEventEvidence() {
   const pending = createCanonicalOrder({
     clientOrderId: "scenario-owned-order",
-  status: "PENDING",
-  executedQuantity: "0",
+    status: "PENDING",
+    executedQuantity: "0",
   })
   const registered = OrderRegistry.empty().registerPending({ order: pending })
-  const opened = registered.registry.applyUpdate({
-    order: createCanonicalOrder({
-      clientOrderId: "scenario-owned-order",
-  status: "OPEN",
-  executedQuantity: "0",
-  updatedAt: 102,
-    }),
+  const openOrder = createCanonicalOrder({
+    clientOrderId: "scenario-owned-order",
+    status: "OPEN",
+    executedQuantity: "0",
+    updatedAt: 102,
   })
-  const partial = opened.registry.applyUpdate({
+  const opened = registered.registry.applyUpdate({ order: openOrder })
+  const duplicate = opened.registry.applyUpdate({ order: openOrder })
+  const partial = duplicate.registry.applyUpdate({
     order: createCanonicalOrder({
       clientOrderId: "scenario-owned-order",
-  status: "PARTIALLY_FILLED",
-  executedQuantity: "4",
-  updatedAt: 103,
+      status: "PARTIALLY_FILLED",
+      executedQuantity: "4",
+      updatedAt: 103,
     }),
   })
   const stale = partial.registry.applyUpdate({
     order: createCanonicalOrder({
       clientOrderId: "scenario-owned-order",
-  status: "OPEN",
-  executedQuantity: "0",
-  updatedAt: 99,
+      status: "OPEN",
+      executedQuantity: "0",
+      updatedAt: 99,
     }),
   })
   const external = stale.registry.applyUpdate({
     order: createCanonicalOrder({
       clientOrderId: "manual-external-order",
-  status: "OPEN",
-  executedQuantity: "0",
-  updatedAt: 104,
+      status: "OPEN",
+      executedQuantity: "0",
+      updatedAt: 104,
     }),
   })
+  return { opened, duplicate, partial, stale, external }
+}
+
+export async function executeConservativeEventScenario({ runId, signal } = {}) {
+  checkSignal(signal)
+  const evidence = createOrderEventEvidence()
   const actual = {
-    finalStatus: partial.registry.getOrder({ clientOrderId: "scenario-owned-order" }).status,
-  staleUpdateIgnored: stale.stale,
-  externalOrderUnowned: external.unknown,
-  registeredOrderCount: stale.registry.orders.length,
+    finalStatus: evidence.partial.registry.getOrder({
+      clientOrderId: "scenario-owned-order",
+    }).status,
+    duplicateIgnored: evidence.duplicate.duplicate === true || evidence.duplicate.applied === false,
+    staleUpdateIgnored: evidence.stale.stale,
+    externalOrderUnowned: evidence.external.unknown,
+    registeredOrderCount: evidence.stale.registry.orders.length,
   }
   const expected = {
     finalStatus: "PARTIALLY_FILLED",
-  staleUpdateIgnored: true,
-  externalOrderUnowned: true,
-  registeredOrderCount: 1,
+    duplicateIgnored: true,
+    staleUpdateIgnored: true,
+    externalOrderUnowned: true,
+    registeredOrderCount: 1,
   }
   return result({
     runId,
-  output: { eventOrdering: actual },
-  assertions: [assertion({ name: "the production order registry ignores stale updates and never adopts unknown orders",
-  actual,
-  expected })],
-  trace: [
-      { source: "OrderRegistry.applyUpdate",
-  status: "OPEN",
-  applied: opened.applied },
-      { source: "OrderRegistry.applyUpdate",
-  status: "PARTIALLY_FILLED",
-  applied: partial.applied },
-      { source: "OrderRegistry.applyUpdate",
-  status: "stale OPEN",
-  stale: stale.stale },
-      { source: "OrderRegistry.applyUpdate",
-  status: "external OPEN",
-  unknown: external.unknown },
+    output: { eventOrdering: actual },
+    assertions: [assertion({
+      name: "production order registry handles duplicate and stale events without adopting external orders",
+      actual,
+      expected,
+    })],
+    trace: [
+      { source: "OrderRegistry.applyUpdate", status: "OPEN", applied: evidence.opened.applied },
+      { source: "OrderRegistry.applyUpdate", status: "duplicate OPEN", duplicate: evidence.duplicate.duplicate },
+      { source: "OrderRegistry.applyUpdate", status: "PARTIALLY_FILLED", applied: evidence.partial.applied },
+      { source: "OrderRegistry.applyUpdate", status: "stale OPEN", stale: evidence.stale.stale },
+      { source: "OrderRegistry.applyUpdate", status: "external OPEN", unknown: evidence.external.unknown },
     ],
   })
 }
