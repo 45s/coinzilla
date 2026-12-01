@@ -105,9 +105,8 @@ function checkSignal(signal) {
   }
 }
 
-export async function executeConservativeBalanceScenario({ runId, signal } = {}) {
-  checkSignal(signal)
-  const pairAllocation = allocateOrderCommitments({
+function createPairInvestmentAllocation() {
+  return allocateOrderCommitments({
     actions: [
       { side: "BUY", price: "2", quantity: "4" },
       { side: "BUY", price: "2", quantity: "4" },
@@ -124,7 +123,10 @@ export async function executeConservativeBalanceScenario({ runId, signal } = {})
     committedBaseBalance: "0",
     investmentLimit: "12",
   })
-  const accountAllocation = allocateOrderCommitments({
+}
+
+function createAccountReservationAllocation() {
+  return allocateOrderCommitments({
     actions: [{ side: "BUY", price: "2", quantity: "8" }],
     quoteFreeBalance: "20",
     baseFreeBalance: "0",
@@ -138,7 +140,10 @@ export async function executeConservativeBalanceScenario({ runId, signal } = {})
     committedBaseBalance: "0",
     investmentLimit: "30",
   })
-  const externalOrder = OrderRegistry.empty().applyUpdate({
+}
+
+function createExternalOrderEvidence() {
+  return OrderRegistry.empty().applyUpdate({
     order: createCanonicalOrder({
       clientOrderId: "manual-external-order",
       brokerOrderId: "manual-external-broker-order",
@@ -147,6 +152,13 @@ export async function executeConservativeBalanceScenario({ runId, signal } = {})
       updatedAt: 104,
     }),
   })
+}
+
+export async function executeConservativeBalanceScenario({ runId, signal } = {}) {
+  checkSignal(signal)
+  const pairAllocation = createPairInvestmentAllocation()
+  const accountAllocation = createAccountReservationAllocation()
+  const externalOrder = createExternalOrderEvidence()
   const actual = {
     pairExecutableCount: pairAllocation.data?.executableActions.length,
     pairDeferredReasons: pairAllocation.data?.deferredActions.map((item) => item.reason),
@@ -620,6 +632,69 @@ export async function executeConservativeMarketScenario({ runId,
   })
 }
 
+function createReconnectMarketReadiness(identity) {
+  return {
+    BASEQUOTE: {
+      route: {
+        expected: identity,
+        actual: identity,
+        priceSubscriptionReady: true,
+        bookSubscriptionReady: true,
+      },
+      price: {
+        valid: true,
+        fresh: true,
+        timestamp: 500,
+        source: "WEBSOCKET",
+        websocketEventReceived: true,
+      },
+      book: { required: true, fresh: true, timestamp: 500, eventReceived: true },
+      volatility: { enabled: false },
+      externalOrdersPolicy: "IGNORE",
+      unownedOrderObserved: false,
+    },
+  }
+}
+
+function createReconnectAccountReadiness() {
+  return {
+    preflight: { completed: true, durable: true, sourceTime: 490, balanceCount: 0 },
+    openOrders: {
+      completed: true,
+      durable: true,
+      observedAt: 495,
+      orderCount: 0,
+      readiness: "READY",
+      blockReasons: [],
+      unownedSymbols: [],
+    },
+  }
+}
+
+function createReconnectReadinessInputs(identity) {
+  return {
+    configuration: { validated: true, enabledMarkets: ["BASEQUOTE"] },
+    broker: { connected: true, identity, capabilities: { validated: true, missing: [] } },
+    account: createReconnectAccountReadiness(),
+    userData: {
+      subscriptionEstablished: true,
+      preflightComplete: true,
+      requiresReconciliation: false,
+      accountingFailed: false,
+      streamUnsafe: false,
+      pendingRecovery: false,
+      safetyHaltRequired: false,
+    },
+    processContinuity: {
+      storeConfigured: true,
+      previousProcessStarted: false,
+      recoveryEnabled: false,
+      restorationEnabled: false,
+    },
+    markets: createReconnectMarketReadiness(identity),
+  }
+}
+
 function createReconnectReadinessReport() {
   const identity = {
     providerInstanceId: "scenario-provider",
@@ -637,58 +712,7 @@ function createReconnectReadinessReport() {
       startupComplete: true,
       userData: { ready: true, status: "READY", lastEventAt: 500, ageMs: 0 },
     },
-    readinessInputs: {
-      configuration: { validated: true, enabledMarkets: ["BASEQUOTE"] },
-      broker: { connected: true, identity, capabilities: { validated: true, missing: [] } },
-      account: {
-        preflight: { completed: true, durable: true, sourceTime: 490, balanceCount: 0 },
-        openOrders: {
-          completed: true,
-          durable: true,
-          observedAt: 495,
-          orderCount: 0,
-          readiness: "READY",
-          blockReasons: [],
-          unownedSymbols: [],
-        },
-      },
-      userData: {
-        subscriptionEstablished: true,
-        preflightComplete: true,
-        requiresReconciliation: false,
-        accountingFailed: false,
-        streamUnsafe: false,
-        pendingRecovery: false,
-        safetyHaltRequired: false,
-      },
-      processContinuity: {
-        storeConfigured: true,
-        previousProcessStarted: false,
-        recoveryEnabled: false,
-        restorationEnabled: false,
-      },
-      markets: {
-        BASEQUOTE: {
-          route: {
-            expected: identity,
-            actual: identity,
-            priceSubscriptionReady: true,
-            bookSubscriptionReady: true,
-          },
-          price: {
-            valid: true,
-            fresh: true,
-            timestamp: 500,
-            source: "WEBSOCKET",
-            websocketEventReceived: true,
-          },
-          book: { required: true, fresh: true, timestamp: 500, eventReceived: true },
-          volatility: { enabled: false },
-          externalOrdersPolicy: "IGNORE",
-          unownedOrderObserved: false,
-        },
-      },
-    },
+    readinessInputs: createReconnectReadinessInputs(identity),
     observedAt: 500,
   })
 }
