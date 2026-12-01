@@ -80,9 +80,9 @@ A live Atlas connection remains a separate operational verification. CI does not
 
 **Implementation PR:** [#2066](https://github.com/45s/coinzilla/pull/2066), targeting `develop`.
 
-The provider now has a confirmed stale-transport recovery defect under test: the native transport closes its socket, but the provider can retain the closed transport while its lifecycle remains connected. The fix is being developed test-first. The required contract is single-flight, request-triggered reconnection through existing seed/primary discovery; one replay for initial reads and definitely-unsent CRUD writes only; no replay for ambiguous writes, cursor continuation commands, or interrupted multi-operation transactions. Reconnection failures remain retryable by a later provider operation.
+The provider fix is implemented test-first. It detects a closed native transport before the next operation, performs single-flight reconnection through existing seed/primary discovery, and retries initial reads or definitely-unsent CRUD writes at most once. Ambiguous writes, cursor continuation commands, and interrupted multi-operation transactions are not replayed. A reconnect failure is surfaced for the current operation; a later operation may attempt recovery again. The package README and MongoDB support guide describe the same boundary.
 
-Do not mark this item verified until DB unit/coverage, strict/workspace lint, MongoDB standalone and replica-set integration, and applicable workspace CI pass on the exact PR head. A live Atlas connection remains a separate operational verification.
+**Verification status:** awaiting DB unit/coverage and the complete required workspace CI on the final PR head. A live Atlas connection remains a separate operational verification.
 
 ## Active maintenance
 
