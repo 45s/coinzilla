@@ -35,7 +35,9 @@
     "src/use-cases/restore-harvester-operational-state.js",
     "src/infrastructure/journal/project-harvester-journal-recovery.js",
     "src/use-cases/restore-harvester-journal-state.js",
-    "src/use-cases/audit-recovered-account-state.js"
+    "src/use-cases/audit-recovered-account-state.js",
+    "src/domain/strategies/aggressive/",
+    "src/domain/strategies/aggressive-strategy.js"
   ],
   "behaviors": [
     {
@@ -2253,6 +2255,66 @@
       ],
       "runtimeStatus": "offline-only",
       "limitation": "Offline Journal/account reconciliation only; active or UNKNOWN orders require canonical reconciliation, RS SELL allocation is deferred, and this path cannot resolve STOP or authorize controlled restart."
+    },
+    {
+      "id": "AGGRESSIVE_PER_BUY_SELL_PLANNING",
+      "title": "Aggressive per-BUY inventory basis, mode and SELL target planning",
+      "sourceModules": [
+        "src/domain/strategies/aggressive/resolve-aggressive-mode.js",
+        "src/domain/strategies/aggressive/aggressive-inventory-basis.js",
+        "src/domain/strategies/aggressive/aggressive-sell-plan.js",
+        "src/domain/strategies/aggressive-strategy.js"
+      ],
+      "tests": [
+        {
+          "path": "src/domain/strategies/aggressive/resolve-aggressive-mode.test.js",
+          "name": "keeps grid mode at exactly half of the configured investment budget",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/resolve-aggressive-mode.test.js",
+          "name": "rejects invalid modes and invalid budget or cost-basis inputs",
+          "kind": "failure"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-inventory-basis.test.js",
+          "name": "records BUY net quantity and quote cost including all commission valuations",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-inventory-basis.test.js",
+          "name": "replays a SELL fill exactly once and rejects changed lot allocation",
+          "kind": "failure"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-inventory-basis.test.js",
+          "name": "allocates net SELL proceeds after quote and third-asset fees to the originating BUY lot",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-sell-plan.test.js",
+          "name": "prices remaining per-BUY SELL against total cost and already confirmed net proceeds",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-sell-plan.test.js",
+          "name": "rejects invalid per-BUY basis, proceeds, fee and exchange increments",
+          "kind": "failure"
+        },
+        {
+          "path": "src/domain/strategies/aggressive-strategy.test.js",
+          "name": "exposes a per-BUY fee-aware SELL plan while keeping execution blocked",
+          "kind": "normal"
+        }
+      ],
+      "runtimeStatus": "offline-only",
+      "invariants": [
+        "Only canonical, commission-complete BUY/SELL fills mutate the Aggressive per-BUY basis ledger; replay is idempotent and conflicting identity/allocation facts fail closed.",
+        "SELL allocations debit exact base quantity plus base commission and assign net quote proceeds after quote/valued third-asset commissions to their originating BUY lots.",
+        "Each per-BUY SELL target is original quote cost plus minProfit minus confirmed net SELL proceeds; shared exact-decimal fee and exchange-increment primitives are reused.",
+        "The >50% recovery threshold uses reconciled active Aggressive BUY cost basis and remains sticky until authoritative cycle completion.",
+        "These domain functions are not connected to durable operational-state or broker execution; GC-aggressive remains disabled and unselectable."
+      ]
     }
   ],
   "coverageBaseline": {
