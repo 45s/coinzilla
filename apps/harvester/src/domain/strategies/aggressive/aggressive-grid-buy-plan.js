@@ -83,11 +83,7 @@ function createBlockedPlan({ blocker } = {}) {
   })
 }
 
-function normalizeGridPairAndMarket({
-  gridAnchorPrice,
-  pairConfig,
-  marketRules,
-} = {}) {
+function normalizeGridPairAndMarket({ gridAnchorPrice, pairConfig, marketRules } = {}) {
   if (!pairConfig || typeof pairConfig !== "object" || Array.isArray(pairConfig)) {
     throw new TypeError("Aggressive grid requires pairConfig")
   }
@@ -163,9 +159,9 @@ function normalizeGridLedgerState({
     right: "0",
   }) < 0 ||
     compareDecimal({
-      left: existingReservation,
-      right: "0",
-    }) < 0) {
+    left: existingReservation,
+    right: "0",
+  }) < 0) {
     throw new RangeError("Aggressive grid active basis and reserved quote cannot be negative")
   }
   if (compareDecimal({
@@ -173,9 +169,9 @@ function normalizeGridLedgerState({
     right: "0",
   }) < 0 ||
     compareDecimal({
-      left: normalizedFeeRate,
-      right: "1",
-    }) >= 0) {
+    left: normalizedFeeRate,
+    right: "1",
+  }) >= 0) {
     throw new RangeError("Aggressive grid feeRate must be in the range [0, 1)")
   }
   return Object.freeze({
@@ -202,11 +198,7 @@ function calculateQuoteCommitment({ price, quantity, feeRate } = {}) {
   })
 }
 
-function resolveAvailableBudget({
-  investment,
-  activeBuyCostBasis,
-  reservedQuote,
-} = {}) {
+function resolveAvailableBudget({ investment, activeBuyCostBasis, reservedQuote } = {}) {
   const committedQuote = addDecimal({
     left: activeBuyCostBasis,
     right: reservedQuote,
@@ -278,14 +270,128 @@ function createGridOrderForLevel({
   }
 }
 
-/**
- * Plan successive GC-aggressive BUY levels using the same price-step
- * calculation as Conservative: each next level is calculated from the
- * preceding level's price with pairConfig.priceStepPercent and exchange tick.
- *
- * This is a pure planner. It does not submit orders or persist grid state.
- */
-export function createAggressiveGridBuyPlan({
+function resolveNextGridPrice({ referencePrice, config } = {}) {
+  try {
+    const { price } = calculateInitialBuyPrice({
+      lastTradePrice: referencePrice,
+      priceStepPercent: config.priceStepPercent,
+      priceTickSize: config.rules.priceTickSize,
+    })
+    if (compareDecimal({
+      left: price,
+      right: referencePrice,
+    }) >= 0) {
+      return {
+        stop: true,
+        blocker: "AGGRESSIVE_GRID_PRICE_STEP_BELOW_TICK",
+      }
+    }
+    return {
+      price,
+    }
+  } catch (error) {
+    if (error instanceof RangeError &&
+      error.message === "Calculated initial BUY price is not positive after tick rounding") {
+      return {
+        stop: true,
+      }
+    }
+    throw error
+  }
+}
+
+function createGridLevelResult({ level, price, quantity, config, ledger, availableBudget } = {}) {
+  if (ledger.occupied.has(level)) {
+    return {
+      skipped: Object.freeze({
+        level,
+        reason: "OCCUPIED",
+      }),
+    }
+  }
+  return createGridOrderForLevel({
+    level,
+    price,
+    quantity,
+    rules: config.rules,
+    feeRate: ledger.normalizedFeeRate,
+    availableBudget,
+  })
+}
+
+function createGridPlanState({ initialBudget, anchor } = {}) {
+  return {
+    orders: [],
+    skippedLevels: [],
+    totalReservedQuote: "0",
+    availableBudget: initialBudget,
+    referencePrice: anchor,
+    level: 0,
+    blocker: undefined,
+  }
+}
+
+function appendGridLevelResult({ state, result } = {}) {
+  if (result.skipped) {
+    state.skippedLevels.push(result.skipped)
+    return result.stop === true
+  }
+  state.orders.push(result.order)
+  state.totalReservedQuote = addDecimal({
+    left: state.totalReservedQuote,
+    right: result.order.quoteCommitment,
+  })
+  state.availableBudget = result.nextBudget
+  return false
+}
+
+function planGridLevels({ config, ledger, quantity, initialBudget } = {}) {
+  const state = createGridPlanState({
+    initialBudget,
+    anchor: config.anchor,
+  })
+  while (compareDecimal({
+    left: state.availableBudget,
+    right: "0",
+  }) > 0) {
+    state.level += 1
+    if (!Number.isSafeInteger(state.level)) {
+      throw new RangeError("Aggressive grid level exceeds safe integer range")
+    }
+    const next = resolveNextGridPrice({
+      referencePrice: state.referencePrice,
+      config,
+    })
+    if (next.stop) {
+      state.blocker = next.blocker
+      break
+    }
+    state.referencePrice = next.price
+    const result = createGridLevelResult({
+      level: state.level,
+      price: next.price,
+      quantity,
+      config,
+      ledger,
+      availableBudget: state.availableBudget,
+    })
+    if (appendGridLevelResult({
+      state,
+      result,
+    })) {
+      break
+    }
+  }
+  return Object.freeze({
+    orders: Object.freeze(state.orders),
+    totalReservedQuote: state.totalReservedQuote,
+    remainingBudget: state.availableBudget,
+    skippedLevels: Object.freeze(state.skippedLevels),
+    blockers: Object.freeze(state.blocker ? [state.blocker] : []),
+  })
+}
+
+function resolveAggressiveGridPlanInputs({
   mode,
   gridAnchorPrice,
   pairConfig,
@@ -297,9 +403,11 @@ export function createAggressiveGridBuyPlan({
   marketRules,
 } = {}) {
   if (mode === "RECOVERY") {
-    return createBlockedPlan({
-      blocker: "AGGRESSIVE_RECOVERY_ACTIVE",
-    })
+    return {
+      blockedPlan: createBlockedPlan({
+        blocker: "AGGRESSIVE_RECOVERY_ACTIVE",
+      }),
+    }
   }
   if (mode !== "GRID") {
     throw new TypeError("Aggressive grid planner mode must be GRID or RECOVERY")
@@ -317,17 +425,21 @@ export function createAggressiveGridBuyPlan({
     feeRate,
   })
   if (ledger.blockers) {
-    return ledger
+    return {
+      blockedPlan: ledger,
+    }
   }
-  let availableBudget = resolveAvailableBudget({
+  const initialBudget = resolveAvailableBudget({
     investment: config.investment,
     activeBuyCostBasis: ledger.activeBasis,
     reservedQuote: ledger.existingReservation,
   })
-  if (availableBudget === undefined) {
-    return createBlockedPlan({
-      blocker: "AGGRESSIVE_GRID_BUDGET_RECONCILIATION_REQUIRED",
-    })
+  if (initialBudget === undefined) {
+    return {
+      blockedPlan: createBlockedPlan({
+        blocker: "AGGRESSIVE_GRID_BUDGET_RECONCILIATION_REQUIRED",
+      }),
+    }
   }
   const quantity = roundDecimalToIncrement({
     value: config.orderQuantity,
@@ -338,85 +450,31 @@ export function createAggressiveGridBuyPlan({
     left: quantity,
     right: config.rules.minQuantity,
   }) < 0) {
-    return createBlockedPlan({
-      blocker: "AGGRESSIVE_GRID_ORDER_QUANTITY_BELOW_MINIMUM",
-    })
+    return {
+      blockedPlan: createBlockedPlan({
+        blocker: "AGGRESSIVE_GRID_ORDER_QUANTITY_BELOW_MINIMUM",
+      }),
+    }
   }
-  const orders = []
-  const skippedLevels = []
-  let totalReservedQuote = "0"
-  let referencePrice = config.anchor
-  let level = 0
-  while (compareDecimal({
-    left: availableBudget,
-    right: "0",
-  }) > 0) {
-    level += 1
-    if (!Number.isSafeInteger(level)) {
-      throw new RangeError("Aggressive grid level exceeds safe integer range")
-    }
-    let price
-    try {
-      price = calculateInitialBuyPrice({
-        lastTradePrice: referencePrice,
-        priceStepPercent: config.priceStepPercent,
-        priceTickSize: config.rules.priceTickSize,
-      }).price
-    } catch (error) {
-      if (error instanceof RangeError &&
-        error.message === "Calculated initial BUY price is not positive after tick rounding") {
-        break
-      }
-      throw error
-    }
-    if (compareDecimal({
-      left: price,
-      right: referencePrice,
-    }) >= 0) {
-      return Object.freeze({
-        orders: Object.freeze(orders),
-        totalReservedQuote,
-        remainingBudget: availableBudget,
-        skippedLevels: Object.freeze(skippedLevels),
-        blockers: Object.freeze(["AGGRESSIVE_GRID_PRICE_STEP_BELOW_TICK"]),
-      })
-    }
-    referencePrice = price
-    if (ledger.occupied.has(level)) {
-      skippedLevels.push(Object.freeze({
-        level,
-        reason: "OCCUPIED",
-      }))
-      continue
-    }
-    const result = createGridOrderForLevel({
-      level,
-      price,
-      quantity,
-      rules: config.rules,
-      feeRate: ledger.normalizedFeeRate,
-      availableBudget,
-    })
-    if (result.stop) {
-      skippedLevels.push(result.skipped)
-      break
-    }
-    if (result.skipped) {
-      skippedLevels.push(result.skipped)
-      continue
-    }
-    orders.push(result.order)
-    totalReservedQuote = addDecimal({
-      left: totalReservedQuote,
-      right: result.order.quoteCommitment,
-    })
-    availableBudget = result.nextBudget
+  return {
+    config,
+    ledger,
+    quantity,
+    initialBudget,
   }
-  return Object.freeze({
-    orders: Object.freeze(orders),
-    totalReservedQuote,
-    remainingBudget: availableBudget,
-    skippedLevels: Object.freeze(skippedLevels),
-    blockers: Object.freeze([]),
-  })
+}
+
+/**
+ * Plan successive GC-aggressive BUY levels using the same price-step
+ * calculation as Conservative: each next level is calculated from the
+ * preceding level's price with pairConfig.priceStepPercent and exchange tick.
+ *
+ * This is a pure planner. It does not submit orders or persist grid state.
+ */
+export function createAggressiveGridBuyPlan(input = {}) {
+  const resolved = resolveAggressiveGridPlanInputs(input)
+  if (resolved.blockedPlan) {
+    return resolved.blockedPlan
+  }
+  return planGridLevels(resolved)
 }
