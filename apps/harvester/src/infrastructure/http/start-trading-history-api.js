@@ -8,6 +8,7 @@ import { startTradingHistoryApiServer } from "./trading-history-api.js"
 import { createScenarioRunnerHost } from "./create-scenario-runner-host.js"
 import { createLedgerSynchronization } from "../../use-cases/ledger/synchronize-ledger.js"
 import { createLedgerQueries } from "../../use-cases/ledger/ledger-queries.js"
+import { subscribeLiveLedgerExecutions } from "../persistence/subscribe-live-ledger-executions.js"
 import { createUnavailableScenarioAdapter } from "../scenario-runner/create-unavailable-scenario-adapter.js"
 import { createProcessScenarioAdapter } from "../scenario-runner/create-process-scenario-adapter.js"
 import { createLinuxBubblewrapSandboxLauncher } from "../scenario-runner/create-linux-bubblewrap-sandbox-launcher.js"
@@ -209,6 +210,7 @@ function mapLedgerAccount(accountRuntime) {
     },
     symbols: accountRuntime.executionSymbols ?? [],
     broker: accountRuntime.getBrokerHistoryReader?.(),
+    getMarketMetadata: accountRuntime.getMarketMetadata,
   }
 }
 
@@ -274,7 +276,7 @@ function logLedgerAccountAvailability({ logger, accounts } = {}) {
   }
 }
 
-function createLedgerFacade({ runtime, ledgerPersistence, logger } = {}) {
+function createLedgerFacade({ runtime, ledgerPersistence, eventBus, logger } = {}) {
   if (ledgerPersistence?.available !== true) {
     return createUnavailableLedgerFacade({ ledgerPersistence })
   }
@@ -290,6 +292,12 @@ function createLedgerFacade({ runtime, ledgerPersistence, logger } = {}) {
     logger,
   })
   const queries = createLedgerQueries({
+    executionRepository: ledgerPersistence.executionRepository,
+    logger,
+  })
+  const liveFillSubscription = subscribeLiveLedgerExecutions({
+    eventBus,
+    accounts,
     executionRepository: ledgerPersistence.executionRepository,
     logger,
   })
@@ -332,6 +340,7 @@ function createLedgerFacade({ runtime, ledgerPersistence, logger } = {}) {
     getStorageStatus: ledgerPersistence.getStorageStatus,
     startSynchronization,
     getSynchronizationStatuses,
+    close: () => liveFillSubscription.unsubscribe(),
   })
 }
 
@@ -369,7 +378,7 @@ async function openApiServer({
  * Start the local trading-history HTTP and WebSocket API inside the existing Harvester process.
  * The API owns neither Harvester's shared database nor its EventBus.
  */
-function createStartedApiService({ server, runnerHost, ledgerPersistence } = {}) {
+function createStartedApiService({ server, runnerHost, ledger, ledgerPersistence } = {}) {
   return Object.freeze({
     address: server.address,
     close: async () => {
@@ -413,6 +422,7 @@ export async function startTradingHistoryApi({
   const ledger = createLedgerFacade({
     runtime,
     ledgerPersistence,
+    eventBus,
     logger,
   })
   const runnerHost = createScenarioRunnerHost({
@@ -424,22 +434,29 @@ export async function startTradingHistoryApi({
     strategyRegistrations: createScenarioRunnerStrategyRegistrations(),
     sourceRevision: resolveScenarioRunnerSourceRevision({ env }),
   })
-  const server = await openApiServer({
-    startServer,
-    configuration,
-    queries,
-    logger,
-    eventBus,
-    operator,
-    exchangeAccounts,
-    subscribeExchangeAccountUpdates,
-    marketData,
-    runnerHost,
-    ledger,
-  })
+  let server
+  try {
+    server = await openApiServer({
+      startServer,
+      configuration,
+      queries,
+      logger,
+      eventBus,
+      operator,
+      exchangeAccounts,
+      subscribeExchangeAccountUpdates,
+      marketData,
+      runnerHost,
+      ledger,
+    })
+  } catch (error) {
+    ledger?.close?.()
+    throw error
+  }
   return createStartedApiService({
     server,
     runnerHost,
+    ledger,
     ledgerPersistence,
   })
 }
