@@ -227,19 +227,19 @@ The catalog is a navigation and traceability layer. Domain specifications, accep
 
 - Empty strategy-owned ADA portfolio and RecoveryLedger.
 - Fixed simulated ADA/USDT trading rules and simulated account balances.
-- Production file-backed Operational State Store in a unique temporary directory; a fresh store instance reopens and verifies the committed facts. No exchange credentials or live broker access.
+- Run-local simulated Operational State Store port; a fresh adapter instance reads the same isolated scenario backing. No exchange credentials, live broker, or production persistence.
 
 **Expected output:**
 
 - Exactly one production BUY and one production recovery SELL are submitted and terminally filled.
-- Both canonical fills produce durable `EXECUTION_FILL_APPLIED` facts.
-- Production completion produces exactly one `RECOVERY_CYCLE_COMPLETED` fact referencing both fills.
+- Both canonical fills are submitted by the production recorders to the simulated store, which acknowledges the test commit.
+- Production completion submits exactly one `RECOVERY_CYCLE_COMPLETED` fact referencing both fills to the simulated store.
 - Independent net-profit calculation from canonical fills meets `minProfit`.
 - Active recovery quantity is reset by the production completion workflow.
 - The valid 0.1 ADA residual is retained as free inventory with `EXCHANGE_CONSTRAINED_DUST / MIN_NOTIONAL` disposition; active recovery quantity resets to zero.
-- A fresh `projectHarvesterOperationalState` invocation maps the durable completion to exactly one completed cycle.
+- A fresh adapter read and `projectHarvesterOperationalState` invocation map the simulated committed completion facts to exactly one completed cycle.
 
-**Lifecycle boundary:** This scenario invokes the production bootstrap user-data event handler, including its `reevaluate: true` follow-up. The scenario uses the production file-backed Operational State Store in a unique temporary directory, then creates a fresh store instance to verify and read committed facts. The fresh operational-state projection is candidate-only (`restorationEnabled: false`); this proves persisted completion evidence is projectable, not full Harvester process restart or Portfolio restoration. Startup restoration remains a separate acceptance path.
+**Lifecycle boundary:** This scenario invokes the production bootstrap user-data event handler, including its `reevaluate: true` follow-up. The scenario replaces only the persistence boundary with a run-local simulated Operational State Store port; production fact recorders and the production projector remain in use. A fresh adapter instance reads the isolated backing to exercise projection. This is not proof of production persistence, a real process restart, or Portfolio restoration; those require separate persistence/startup acceptance. Startup restoration remains a separate acceptance path.
 
 **Dashboard Scenario Runner:** `CG-conservative` → `CON-SELL-002` (canonical executable scenario; DSR host acceptance invokes the registered worker).
 
@@ -337,7 +337,7 @@ This map is deliberately incomplete. It gives the reader a starting point across
 | Domain | Scenario families in this initial pass | Current catalog state | Authoritative starting point |
 | --- | --- | --- | --- |
 | Harvester — shared account/order/portfolio | Account-wide commitments, canonical fill identity, exchange filters | TEST-MAPPED | [Harvester domain test inventory](../../apps/harvester/docs/domain/DOMAIN_TEST_INVENTORY.md) |
-| Harvester — Conservative (CG) | Initial BUY, no-new-BUY until cycle completion, pre-existing BUY lifecycle, partial fills, residual/dust completion, ADA production BUY-to-SELL completion and durable fact projection | TEST-MAPPED | [Conservative Domain Specification](../../apps/harvester/docs/domain/CONSERVATIVE_DOMAIN_SPECIFICATION.md) |
+| Harvester — Conservative (CG) | Initial BUY, no-new-BUY until cycle completion, pre-existing BUY lifecycle, partial fills, residual/dust completion, ADA production BUY-to-SELL completion and simulated-fact projection | TEST-MAPPED | [Conservative Domain Specification](../../apps/harvester/docs/domain/CONSERVATIVE_DOMAIN_SPECIFICATION.md) |
 | Harvester — Recovery Seller (RS) | Legacy authorization/custody, BUY accounting, mixed SELL, profitability, one-SELL lifecycle, STOP, concurrency | PARTIAL — RS-003/004/005/006/007 have limited new scenario evidence; RS-001/002/008 MISSING; RS-009 BLOCKED; RS-010 UNSUPPORTED/BLOCKED | [RS scenario issue #1780](https://github.com/45s/coinzilla/issues/1780) and [RS domain specification](../../apps/harvester/docs/domain/recovery-seller-domain-specification.md) |
 | Brokers | Canonical request/response contracts, unknown mutation outcomes, provider capability boundaries | SPECIFIED / mapping incomplete | [Broker API contract](../../packages/brokers/BROKER_API.md) |
 | Entities | Exact financial values, canonical market/order/fill identity, immutable domain contracts | SPECIFIED / mapping incomplete | [Entities roadmap](../../packages/entities/ROADMAP.md) |
