@@ -8,9 +8,18 @@ import {
   getAggressiveInventorySnapshot,
 } from "./aggressive-inventory-basis.js"
 
-const baseAsset = new Asset({ id: "asset:ADA", code: "ADA" })
-const quoteAsset = new Asset({ id: "asset:USDT", code: "USDT" })
-const feeAsset = new Asset({ id: "asset:BNB", code: "BNB" })
+const baseAsset = new Asset({
+  id: "asset:ADA",
+  code: "ADA",
+})
+const quoteAsset = new Asset({
+  id: "asset:USDT",
+  code: "USDT",
+})
+const feeAsset = new Asset({
+  id: "asset:BNB",
+  code: "BNB",
+})
 const market = new Market({
   venue: "binance",
   symbol: "ADAUSDT",
@@ -25,28 +34,52 @@ function createFill({
   quoteQuantity,
   commissions = [],
 } = {}) {
+  const price = divideDecimal({
+    left: quoteQuantity,
+    right: quantity,
+    scale: 18,
+    rounding: "half-up",
+  })
   return new Fill({
     tradeId,
     brokerOrderId: `broker-${tradeId}`,
     market,
     side,
     price: new Money({
-      amount: divideDecimal({ left: quoteQuantity, right: quantity, scale: 18, rounding: "half-up" }),
+      amount: price,
       asset: quoteAsset,
     }),
-    quantity: new Quantity({ amount: quantity, asset: baseAsset }),
-    quoteQuantity: new Money({ amount: quoteQuantity, asset: quoteAsset }),
+    quantity: new Quantity({
+      amount: quantity,
+      asset: baseAsset,
+    }),
+    quoteQuantity: new Money({
+      amount: quoteQuantity,
+      asset: quoteAsset,
+    }),
     commissions,
     commissionStatus: "COMPLETE",
   })
 }
 
-function createCommission({ amount, asset, quoteValue } = {}) {
+function createCommission({
+  amount,
+  asset,
+  quoteValue,
+} = {}) {
   return {
-    amount: new Money({ amount, asset }),
+    amount: new Money({
+      amount,
+      asset,
+    }),
     ...(quoteValue === undefined
       ? {}
-      : { quoteValue: new Money({ amount: quoteValue, asset: quoteAsset }) }),
+      : {
+        quoteValue: new Money({
+          amount: quoteValue,
+          asset: quoteAsset,
+        }),
+      }),
   }
 }
 
@@ -56,9 +89,19 @@ test("records BUY net quantity and quote cost including all commission valuation
     quantity: "1",
     quoteQuantity: "10",
     commissions: [
-      createCommission({ amount: "0.01", asset: baseAsset }),
-      createCommission({ amount: "0.02", asset: quoteAsset }),
-      createCommission({ amount: "0.001", asset: feeAsset, quoteValue: "0.03" }),
+      createCommission({
+        amount: "0.01",
+        asset: baseAsset,
+      }),
+      createCommission({
+        amount: "0.02",
+        asset: quoteAsset,
+      }),
+      createCommission({
+        amount: "0.001",
+        asset: feeAsset,
+        quoteValue: "0.03",
+      }),
     ],
   })
 
@@ -71,13 +114,16 @@ test("records BUY net quantity and quote cost including all commission valuation
   assert.equal(result.ledger.lots[0].buyFillId, fill.id)
   assert.equal(result.ledger.lots[0].remainingBaseQuantity, "0.99")
   assert.equal(result.ledger.lots[0].remainingQuoteCost, "10.05")
-  assert.deepEqual(getAggressiveInventorySnapshot({
-    ledger: result.ledger,
-    marketId: market.id,
-  }), {
-    activeBaseQuantity: "0.99",
-    activeBuyCostBasis: "10.05",
-  })
+  assert.deepEqual(
+    getAggressiveInventorySnapshot({
+      ledger: result.ledger,
+      marketId: market.id,
+    }),
+    {
+      activeBaseQuantity: "0.99",
+      activeBuyCostBasis: "10.05",
+    },
+  )
 })
 
 test("reduces BUY cost basis proportionally across partial SELL fills and clears the final lot", () => {
@@ -99,18 +145,26 @@ test("reduces BUY cost basis proportionally across partial SELL fills and clears
   const partial = applyAggressiveInventoryFill({
     ledger: opened,
     fill: partialSell,
-    allocations: [{ buyFillId: buy.id, baseDebit: "0.25" }],
+    allocations: [
+      {
+        buyFillId: buy.id,
+        baseDebit: "0.25",
+      },
+    ],
   })
 
   assert.equal(partial.ledger.lots[0].remainingBaseQuantity, "0.75")
   assert.equal(partial.ledger.lots[0].remainingQuoteCost, "75")
-  assert.deepEqual(getAggressiveInventorySnapshot({
-    ledger: partial.ledger,
-    marketId: market.id,
-  }), {
-    activeBaseQuantity: "0.75",
-    activeBuyCostBasis: "75",
-  })
+  assert.deepEqual(
+    getAggressiveInventorySnapshot({
+      ledger: partial.ledger,
+      marketId: market.id,
+    }),
+    {
+      activeBaseQuantity: "0.75",
+      activeBuyCostBasis: "75",
+    },
+  )
 
   const finalSell = createFill({
     tradeId: "sell-final",
@@ -121,18 +175,26 @@ test("reduces BUY cost basis proportionally across partial SELL fills and clears
   const completed = applyAggressiveInventoryFill({
     ledger: partial.ledger,
     fill: finalSell,
-    allocations: [{ buyFillId: buy.id, baseDebit: "0.75" }],
+    allocations: [
+      {
+        buyFillId: buy.id,
+        baseDebit: "0.75",
+      },
+    ],
   })
 
   assert.equal(completed.ledger.lots[0].remainingBaseQuantity, "0")
   assert.equal(completed.ledger.lots[0].remainingQuoteCost, "0")
-  assert.deepEqual(getAggressiveInventorySnapshot({
-    ledger: completed.ledger,
-    marketId: market.id,
-  }), {
-    activeBaseQuantity: "0",
-    activeBuyCostBasis: "0",
-  })
+  assert.deepEqual(
+    getAggressiveInventorySnapshot({
+      ledger: completed.ledger,
+      marketId: market.id,
+    }),
+    {
+      activeBaseQuantity: "0",
+      activeBuyCostBasis: "0",
+    },
+  )
 })
 
 test("treats identical fill replay as idempotent and rejects conflicting identity reuse", () => {
@@ -189,7 +251,12 @@ test("rejects SELL allocations that do not exactly cover the base debit", () => 
     () => applyAggressiveInventoryFill({
       ledger: opened,
       fill: sell,
-      allocations: [{ buyFillId: buy.id, baseDebit: "0.49" }],
+      allocations: [
+        {
+          buyFillId: buy.id,
+          baseDebit: "0.49",
+        },
+      ],
     }),
     /must equal SELL quantity plus base commission/,
   )
@@ -197,7 +264,12 @@ test("rejects SELL allocations that do not exactly cover the base debit", () => 
     () => applyAggressiveInventoryFill({
       ledger: opened,
       fill: sell,
-      allocations: [{ buyFillId: buy.id, baseDebit: "1.01" }],
+      allocations: [
+        {
+          buyFillId: buy.id,
+          baseDebit: "1.01",
+        },
+      ],
     }),
     /exceeds remaining BUY allocation quantity/,
   )
@@ -208,7 +280,12 @@ test("requires a complete BUY fill and reliable third-asset commission valuation
     tradeId: "buy-unvalued-fee",
     quantity: "1",
     quoteQuantity: "10",
-    commissions: [createCommission({ amount: "0.001", asset: feeAsset })],
+    commissions: [
+      createCommission({
+        amount: "0.001",
+        asset: feeAsset,
+      }),
+    ],
   })
 
   assert.throws(
