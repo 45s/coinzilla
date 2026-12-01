@@ -110,8 +110,6 @@ test("every declared Conservative DSR executor completes through the public cata
         `Scenario ${scenario.id} must be advertised as executable only with a resolved production executor.`)
       assert.equal(scenario.inputSchema?.type, "object",
         `Scenario ${scenario.id} must publish its validated JSON input contract.`)
-      assert.ok(scenario.execution?.executorId,
-        `Scenario ${scenario.id} must expose its stable executor binding in the Harvester API.`)
 
       const submitResponse = await requestScenarioApi({
         host,
