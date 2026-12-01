@@ -622,7 +622,10 @@ function createAdmissionGate({ portfolio,
   })
 }
 
-export async function executeConservativeBuyScenario({ runId, signal } = {}) {
+// Scenario orchestration deliberately keeps its production call sequence together.
+// eslint-disable-next-line max-lines-per-function
+export async function executeConservativeBuyScenario({ runId,
+  signal } = {}) {
   checkSignal(signal)
   const fill = createFill({
     tradeId: "buy-admission-fill",
@@ -641,7 +644,9 @@ export async function executeConservativeBuyScenario({ runId, signal } = {}) {
     ledger: ledgerResult.ledger,
   })
   const decision = gate({
-    order: { market: MARKET, side: "BUY", type: "LIMIT_MAKER" },
+    order: { market: MARKET,
+      side: "BUY",
+      type: "LIMIT_MAKER" },
     purpose: "STANDING_BUY",
     ownership: { strategyId: StrategyId.COIN_GRABBER },
   })
@@ -655,7 +660,9 @@ export async function executeConservativeBuyScenario({ runId, signal } = {}) {
     ledger: RecoveryLedger.empty({ market: MARKET }),
   })
   const postCompletionBuy = postCompletionGate({
-    order: { market: MARKET, side: "BUY", type: "LIMIT_MAKER" },
+    order: { market: MARKET,
+      side: "BUY",
+      type: "LIMIT_MAKER" },
     purpose: "STANDING_BUY",
     ownership: { strategyId: StrategyId.COIN_GRABBER },
   })
@@ -687,11 +694,20 @@ export async function executeConservativeBuyScenario({ runId, signal } = {}) {
       expected,
     })],
     trace: [
-      { source: "Portfolio.applyFill", fillId: fill.id, applied: portfolioResult.applied },
-      { source: "RecoveryLedger.applyFill", fillId: fill.id, buyCost: ledgerResult.ledger.buyCost },
-      { source: "createSubmissionGate", stage: "active recovery", decision },
-      { source: "executeAdaFullRecoveryCycleScenario", passed: completedCycle.output?.passed === true },
-      { source: "createSubmissionGate", stage: "after completed cycle", decision: postCompletionBuy },
+      { source: "Portfolio.applyFill",
+        fillId: fill.id,
+        applied: portfolioResult.applied },
+      { source: "RecoveryLedger.applyFill",
+        fillId: fill.id,
+        buyCost: ledgerResult.ledger.buyCost },
+      { source: "createSubmissionGate",
+        stage: "active recovery",
+        decision },
+      { source: "executeAdaFullRecoveryCycleScenario",
+        passed: completedCycle.output?.passed === true },
+      { source: "createSubmissionGate",
+        stage: "after completed cycle",
+        decision: postCompletionBuy },
     ],
   })
 }
@@ -1071,10 +1087,18 @@ export async function executeConservativePreExistingBuyRecoveryScenario({ runId,
       orderType: "LIMIT_MAKER",
       tradingRules: {
         constraints: [
-          { type: "PRICE_INCREMENT", status: "SUPPORTED", value: { amount: "0.01" } },
-          { type: "QUANTITY_INCREMENT", status: "SUPPORTED", value: { amount: "0.01" } },
-          { type: "MIN_QUANTITY", status: "SUPPORTED", value: { amount: "0.01" } },
-          { type: "MIN_NOTIONAL", status: "SUPPORTED", value: { amount: "1" } },
+          { type: "PRICE_INCREMENT",
+            status: "SUPPORTED",
+            value: { amount: "0.01" } },
+          { type: "QUANTITY_INCREMENT",
+            status: "SUPPORTED",
+            value: { amount: "0.01" } },
+          { type: "MIN_QUANTITY",
+            status: "SUPPORTED",
+            value: { amount: "0.01" } },
+          { type: "MIN_NOTIONAL",
+            status: "SUPPORTED",
+            value: { amount: "1" } },
         ],
       },
     },
@@ -1124,7 +1148,8 @@ export async function executeConservativePreExistingBuyRecoveryScenario({ runId,
       { source: "Portfolio.applyFill",
   stage: "terminal recovery SELL fill",
   fillId: recoverySellFill.id },
-      { source: "evaluateConservativeStrategy", recoverySell: replacementSell },
+      { source: "evaluateConservativeStrategy",
+        recoverySell: replacementSell },
       { source: "createSubmissionGate",
   decision: buyAdmission },
     ],
@@ -1176,7 +1201,10 @@ export async function executeConservativeSessionIsolationScenario({ runId,
   })
 }
 
-export async function executeConservativeSubmissionPersistenceScenario({ runId, signal } = {}) {
+// Scenario orchestration deliberately keeps its production call sequence together.
+// eslint-disable-next-line max-lines-per-function
+export async function executeConservativeSubmissionPersistenceScenario({ runId,
+  signal } = {}) {
   checkSignal(signal)
   const records = []
   const store = {
@@ -1214,9 +1242,12 @@ export async function executeConservativeSubmissionPersistenceScenario({ runId, 
     market: MARKET,
     side: "BUY",
     type: "LIMIT_MAKER",
-    limitPrice: new Money({ amount: "1", asset: QUOTE }),
-    originalQuantity: new Quantity({ amount: "5", asset: BASE }),
-    executedQuantity: new Quantity({ amount: "0", asset: BASE }),
+    limitPrice: new Money({ amount: "1",
+      asset: QUOTE }),
+    originalQuantity: new Quantity({ amount: "5",
+      asset: BASE }),
+    executedQuantity: new Quantity({ amount: "0",
+      asset: BASE }),
     status: "PENDING",
     createdAt: 100,
   })
@@ -1237,7 +1268,8 @@ export async function executeConservativeSubmissionPersistenceScenario({ runId, 
     type: "LIMIT_MAKER",
     limitPrice: pendingOrder.limitPrice,
     originalQuantity: pendingOrder.originalQuantity,
-    executedQuantity: new Quantity({ amount: "0", asset: BASE }),
+    executedQuantity: new Quantity({ amount: "0",
+      asset: BASE }),
     status: "OPEN",
     createdAt: 100,
     acknowledgedAt: 101,
@@ -1262,7 +1294,8 @@ export async function executeConservativeSubmissionPersistenceScenario({ runId, 
     intentDurablyCommitted: true,
     intentSurvivesSimulatedCrashBoundary: true,
     outcomeDurablyCommitted: true,
-    orderedFacts: ["ORDER_SUBMISSION_INTENT", "ORDER_SUBMISSION_OUTCOME"],
+    orderedFacts: ["ORDER_SUBMISSION_INTENT",
+      "ORDER_SUBMISSION_OUTCOME"],
     committedSequence: 2,
   }
   return result({
@@ -1274,10 +1307,18 @@ export async function executeConservativeSubmissionPersistenceScenario({ runId, 
       expected,
     })],
     trace: [
-      { source: "recordOrderSubmissionIntent", ok: intent.ok, durable: intent.data?.durable },
-      { source: "OperationalStateStore.readAll", stage: "after intent", sequence: afterIntent.data.lastCommittedSequence },
-      { source: "recordOrderSubmissionOutcome", ok: outcome.ok, durable: outcome.data?.durable },
-      { source: "OperationalStateStore.readAll", stage: "after acknowledgement", sequence: finalState.data.lastCommittedSequence },
+      { source: "recordOrderSubmissionIntent",
+        ok: intent.ok,
+        durable: intent.data?.durable },
+      { source: "OperationalStateStore.readAll",
+        stage: "after intent",
+        sequence: afterIntent.data.lastCommittedSequence },
+      { source: "recordOrderSubmissionOutcome",
+        ok: outcome.ok,
+        durable: outcome.data?.durable },
+      { source: "OperationalStateStore.readAll",
+        stage: "after acknowledgement",
+        sequence: finalState.data.lastCommittedSequence },
     ],
   })
 }
