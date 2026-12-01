@@ -206,17 +206,28 @@ export function subscribeLiveLedgerExecutions({
     || typeof executionRepository?.upsertExecution !== "function") {
     throw new TypeError("Live Ledger persistence requires an EventBus, account scopes and execution repository")
   }
+  const pending = new Set()
   const result = eventBus.subscribe({
     name: eventName,
-    handler: (event) => persistLiveFillEvent({
-      event,
-      accounts,
-      executionRepository,
-      logger,
-    }),
+    handler: (event) => {
+      const delivery = persistLiveFillEvent({
+        event,
+        accounts,
+        executionRepository,
+        logger,
+      })
+      pending.add(delivery)
+      void delivery.finally(() => pending.delete(delivery))
+      return delivery
+    },
   })
   if (result?.ok !== true || typeof result.subscription?.unsubscribe !== "function") {
     throw result?.errors?.[0] ?? new Error("Live Ledger fill subscription could not be created")
   }
-  return result.subscription
+  return {
+    unsubscribe: async () => {
+      result.subscription.unsubscribe()
+      await Promise.all([...pending])
+    },
+  }
 }
