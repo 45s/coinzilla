@@ -31,7 +31,13 @@ function createProviderHarness({
         connected: false,
         closed: false,
         get state() {
-          return this.closed ? "closed" : this.connected ? "connected" : "idle"
+          if (this.closed) {
+            return "closed"
+          }
+          if (this.connected) {
+            return "connected"
+          }
+          return "idle"
         },
         async connect() {
           this.connected = true
@@ -46,7 +52,11 @@ function createProviderHarness({
           calls.push(input.body)
           sequenceCalls.push(input.sequences ?? [])
           return commandHandler
-            ? commandHandler(input.body, calls.length, input.sequences ?? [], this)
+            ? commandHandler({
+                body: input.body,
+                callCount: calls.length,
+                transport: this,
+              })
             : { ok: 1,
 n: 1 }
         },
@@ -2255,7 +2265,10 @@ test("MongoDB provider reconnects before reading through a closed transport", as
   const { provider, calls, transports } = createProviderHarness({
     commandHandler: async () => ({
       ok: 1,
-      cursor: { id: 0, firstBatch: [] },
+      cursor: {
+        id: 0,
+        firstBatch: [],
+      },
     }),
   })
   await provider.connect()
@@ -2264,7 +2277,10 @@ test("MongoDB provider reconnects before reading through a closed transport", as
   try {
     const result = await provider.execute({
       operation: "readOne",
-      input: { collection: "people", id: "after-close" },
+      input: {
+        collection: "people",
+        id: "after-close",
+      },
     })
 
     assert.equal(result, null,
@@ -2280,7 +2296,7 @@ test("MongoDB provider reconnects before reading through a closed transport", as
 
 test("MongoDB provider safely retries a read interrupted by transport closure", async () => {
   const { provider, calls, transports } = createProviderHarness({
-    commandHandler: async (body, callCount, sequences, transport) => {
+    commandHandler: async ({ body, callCount, transport }) => {
       if (callCount === 1) {
         transport.closed = true
         const error = new Error("MongoDB connection closed before read completed")
@@ -2289,7 +2305,10 @@ test("MongoDB provider safely retries a read interrupted by transport closure", 
       }
       return {
         ok: 1,
-        cursor: { id: 0, firstBatch: [] },
+        cursor: {
+        id: 0,
+        firstBatch: [],
+      },
       }
     },
   })
@@ -2298,7 +2317,10 @@ test("MongoDB provider safely retries a read interrupted by transport closure", 
   try {
     const result = await provider.execute({
       operation: "readOne",
-      input: { collection: "people", id: "interrupted-read" },
+      input: {
+        collection: "people",
+        id: "interrupted-read",
+      },
     })
 
     assert.equal(result, null,
@@ -2316,7 +2338,10 @@ test("MongoDB concurrent reads share one recovery connection", async () => {
   const { provider, calls, transports } = createProviderHarness({
     commandHandler: async () => ({
       ok: 1,
-      cursor: { id: 0, firstBatch: [] },
+      cursor: {
+        id: 0,
+        firstBatch: [],
+      },
     }),
   })
   await provider.connect()
@@ -2325,7 +2350,10 @@ test("MongoDB concurrent reads share one recovery connection", async () => {
   try {
     const results = await Promise.all(["one", "two"].map((id) => provider.execute({
       operation: "readOne",
-      input: { collection: "people", id },
+      input: {
+        collection: "people",
+        id,
+      },
     })))
 
     assert.deepEqual(results, [null, null],
@@ -2342,7 +2370,7 @@ test("MongoDB concurrent reads share one recovery connection", async () => {
 test("MongoDB provider recovers after an ambiguous write without replaying it", async () => {
   const { provider, calls, transports } = createProviderHarness({
     uri: "mongodb://localhost:27017/app?retryWrites=false",
-    commandHandler: async (body, callCount, sequences, transport) => {
+    commandHandler: async ({ body, callCount, transport }) => {
       if (body.insert) {
         transport.closed = true
         const error = new Error("MongoDB connection closed after write dispatch")
@@ -2351,7 +2379,10 @@ test("MongoDB provider recovers after an ambiguous write without replaying it", 
       }
       return {
         ok: 1,
-        cursor: { id: 0, firstBatch: [] },
+        cursor: {
+        id: 0,
+        firstBatch: [],
+      },
       }
     },
   })
@@ -2376,7 +2407,10 @@ test("MongoDB provider recovers after an ambiguous write without replaying it", 
 
     const result = await provider.execute({
       operation: "readOne",
-      input: { collection: "people", id: "ambiguous-write" },
+      input: {
+        collection: "people",
+        id: "ambiguous-write",
+      },
     })
     assert.equal(result, null,
       "A subsequent read must succeed using the replacement transport")
@@ -2391,7 +2425,10 @@ test("MongoDB read transactions recover a closed transport before executing the 
   const { provider, calls, transports } = createProviderHarness({
     commandHandler: async () => ({
       ok: 1,
-      cursor: { id: 0, firstBatch: [] },
+      cursor: {
+        id: 0,
+        firstBatch: [],
+      },
     }),
   })
   await provider.connect()
