@@ -34,6 +34,7 @@ function createProviderTransport({ options, calls, sequenceCalls, transports, co
       sequenceCalls.push(input.sequences ?? [])
       return commandHandler
         ? commandHandler({
+            ...input.body,
             body: input.body,
             callCount: calls.length,
             transport: this,
@@ -2497,8 +2498,8 @@ test("MongoDB provider can recover on a later operation after reconnection fails
           id: "first-recovery",
         },
       }),
-      /replacement handshake failed/,
-      "A failed reconnect must preserve the connection failure for the attempted operation",
+      (error) => error?.cause?.message.includes("replacement handshake failed"),
+      "A failed reconnect must preserve the connection failure as the provider error cause",
     )
     const result = await provider.execute({
       operation: "readOne",

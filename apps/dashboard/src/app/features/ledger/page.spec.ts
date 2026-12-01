@@ -247,11 +247,7 @@ describe('LedgerComponent', () => {
     expect(rendered).toContain('Connected');
     expect(rendered).not.toContain('Markets tracked');
   });
-
-
-
 });
-
 
 describe('Ledger empty MongoDB state', () => {
   let fixture: ComponentFixture<LedgerComponent>;
