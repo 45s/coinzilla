@@ -343,6 +343,33 @@ test("rejects SELL allocations that do not exactly cover the base debit", () => 
   )
 })
 
+test("rejects SELL lot allocations that do not sum to canonical net quote proceeds", () => {
+  const { buy, ledger } = openBuyLot({
+    tradeId: "buy-proceeds-mismatch",
+  })
+  const sell = createFill({
+    tradeId: "sell-proceeds-mismatch",
+    side: "SELL",
+    quantity: "0.25",
+    quoteQuantity: "30",
+  })
+
+  assert.throws(
+    () => applyAggressiveInventoryFill({
+      ledger,
+      fill: sell,
+      allocations: [
+        {
+          buyFillId: buy.id,
+          baseDebit: "0.25",
+          netQuoteProceeds: "29.99",
+        },
+      ],
+    }),
+    /SELL allocation net proceeds must equal fill net quote proceeds/,
+  )
+})
+
 test("allocates net SELL proceeds after quote and third-asset fees to the originating BUY lot", () => {
   const buy = createFill({
     tradeId: "buy-sell-fees",
