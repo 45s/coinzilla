@@ -940,7 +940,7 @@ function createCanonicalOrder({ clientOrderId,
   return new CanonicalOrder({
     clientOrderId,
     ...(status === "PENDING" ? {} : {
-      brokerOrderId ?? "scenario-broker-order",
+      brokerOrderId: brokerOrderId ?? "scenario-broker-order",
     }),
     providerInstanceId: "scenario-provider",
     providerType: "binance",
