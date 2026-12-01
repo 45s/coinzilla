@@ -241,8 +241,6 @@ export async function executeConservativeConfigurationScenario({ runId,
   })
 }
 
-// Scenario orchestration deliberately keeps its production call sequence together.
-// eslint-disable-next-line max-lines-per-function
 async function reconcileUnavailableTerminalHistory() {
   let pauseReason
   const reconcile = makeReconcileTerminalOrderFills({
@@ -315,8 +313,6 @@ export async function executeConservativeErrorScenario({ runId,
   })
 }
 
-// Scenario orchestration deliberately keeps its production call sequence together.
-// eslint-disable-next-line max-lines-per-function
 function createFeeAccountingEvidence() {
   const fills = [
     createFill({
@@ -411,8 +407,6 @@ export async function executeConservativeFeeScenario({ runId,
   })
 }
 
-// Scenario orchestration deliberately keeps its production call sequence together.
-// eslint-disable-next-line max-lines-per-function
 function createPartialFillEvidence() {
   const fill = createFill({
     tradeId: "partial-fill",
@@ -513,8 +507,6 @@ export async function executeConservativeFillScenario({ runId,
   })
 }
 
-// Scenario orchestration deliberately keeps its production call sequence together.
-// eslint-disable-next-line max-lines-per-function
 async function createMarketTransitionEvidence() {
   const state = {
     prices: new Map([["BASEQUOTE",
@@ -670,8 +662,6 @@ function createAdmissionGate({ portfolio,
   })
 }
 
-// Scenario orchestration deliberately keeps its production call sequence together.
-// eslint-disable-next-line max-lines-per-function
 async function verifyCompletedCycleBuyAdmission({ runId,
   signal }) {
   const completedCycle = await executeAdaFullRecoveryCycleScenario({
@@ -768,8 +758,6 @@ export async function executeConservativeBuyScenario({ runId,
   })
 }
 
-// Scenario orchestration deliberately keeps its production call sequence together.
-// eslint-disable-next-line max-lines-per-function
 function createOrderEventEvidence() {
   const pending = createCanonicalOrder({
     clientOrderId: "scenario-owned-order",
@@ -1008,8 +996,6 @@ export async function executeConservativePersistenceScenario({ runId,
   })
 }
 
-// This orchestration scenario intentionally spans reconciliation, accounting, and admission boundaries.
-// eslint-disable-next-line max-lines-per-function
 function createRecoveryRaceState() {
   const initialBuy = createFill({
     tradeId: "recovery-initial-buy",
@@ -1277,8 +1263,6 @@ export async function executeConservativeSessionIsolationScenario({ runId,
   })
 }
 
-// Scenario orchestration deliberately keeps its production call sequence together.
-// eslint-disable-next-line max-lines-per-function
 function createRunLocalOperationalStateStore() {
   const records = []
   const store = {
