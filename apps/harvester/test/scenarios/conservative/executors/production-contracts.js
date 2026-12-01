@@ -1209,6 +1209,17 @@ export async function executeConservativeSubmissionPersistenceScenario({ runId,
   const records = []
   const store = {
     async append(fact) {
+      const existing = records.find((record) => record.factId === fact.factId)
+      if (existing) {
+        return {
+          ok: true,
+          data: {
+            durable: true,
+            duplicate: true,
+            record: existing,
+          },
+        }
+      }
       const record = Object.freeze({
         ...fact,
         sequence: records.length + 1,
@@ -1257,6 +1268,11 @@ export async function executeConservativeSubmissionPersistenceScenario({ runId,
     purpose: null,
   })
   const afterIntent = await store.readAll()
+  const replayedIntent = await recordOrderSubmissionIntent({
+    operationalStateStore: store,
+    order: pendingOrder,
+    purpose: null,
+  })
   const acknowledgedOrder = new CanonicalOrder({
     clientOrderId: pendingOrder.clientOrderId,
     brokerOrderId: "scenario-acknowledged-order",
@@ -1282,10 +1298,19 @@ export async function executeConservativeSubmissionPersistenceScenario({ runId,
     purpose: null,
   })
   const finalState = await store.readAll()
+  const offlineBoundary = await executeConservativePersistenceScenario({
+    runId: `${runId}-offline-boundary`,
+    signal,
+  })
   const actual = {
     intentDurablyCommitted: intent.ok === true && intent.data?.durable === true,
     intentSurvivesSimulatedCrashBoundary: afterIntent.data.records.length === 1 &&
       afterIntent.data.records[0].factType === "ORDER_SUBMISSION_INTENT",
+    duplicateIntentIsIdempotent: replayedIntent.ok === true &&
+      replayedIntent.data?.durable === true &&
+      replayedIntent.data?.duplicate === true &&
+      afterIntent.data.records.length === 1,
+    offlineProjectionRemainsCandidateOnly: offlineBoundary.passed === true,
     outcomeDurablyCommitted: outcome.ok === true && outcome.data?.durable === true,
     orderedFacts: finalState.data.records.map((record) => record.factType),
     committedSequence: finalState.data.lastCommittedSequence,
@@ -1293,6 +1318,8 @@ export async function executeConservativeSubmissionPersistenceScenario({ runId,
   const expected = {
     intentDurablyCommitted: true,
     intentSurvivesSimulatedCrashBoundary: true,
+    duplicateIntentIsIdempotent: true,
+    offlineProjectionRemainsCandidateOnly: true,
     outcomeDurablyCommitted: true,
     orderedFacts: ["ORDER_SUBMISSION_INTENT",
       "ORDER_SUBMISSION_OUTCOME"],
@@ -1313,6 +1340,10 @@ export async function executeConservativeSubmissionPersistenceScenario({ runId,
       { source: "OperationalStateStore.readAll",
         stage: "after intent",
         sequence: afterIntent.data.lastCommittedSequence },
+      { source: "recordOrderSubmissionIntent",
+        replayed: replayedIntent.data?.duplicate === true },
+      { source: "executeConservativePersistenceScenario",
+        passed: offlineBoundary.passed },
       { source: "recordOrderSubmissionOutcome",
         ok: outcome.ok,
         durable: outcome.data?.durable },
