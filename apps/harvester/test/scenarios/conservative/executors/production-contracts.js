@@ -1375,19 +1375,7 @@ async function persistSubmissionLifecycle({ store,
     finalState }
 }
 
-export async function executeConservativeSubmissionPersistenceScenario({ runId,
-  signal } = {}) {
-  checkSignal(signal)
-  const { store } = createRunLocalOperationalStateStore()
-  const orders = createSubmissionPersistenceOrders()
-  const persisted = await persistSubmissionLifecycle({
-    store,
-    ...orders,
-  })
-  const offlineBoundary = await executeConservativePersistenceScenario({
-    runId: `${runId}-offline-boundary`,
-    signal,
-  })
+function createSubmissionPersistenceEvidence({ persisted, offlineBoundary }) {
   const actual = {
     intentDurablyCommitted: persisted.intent.ok === true && persisted.intent.data?.durable === true,
     intentSurvivesSimulatedCrashBoundary: persisted.afterIntent.data.records.length === 1 &&
@@ -1407,36 +1395,38 @@ export async function executeConservativeSubmissionPersistenceScenario({ runId,
     duplicateIntentIsIdempotent: true,
     offlineProjectionRemainsCandidateOnly: true,
     outcomeDurablyCommitted: true,
-    orderedFacts: ["ORDER_SUBMISSION_INTENT",
-      "ORDER_SUBMISSION_OUTCOME"],
+    orderedFacts: ["ORDER_SUBMISSION_INTENT", "ORDER_SUBMISSION_OUTCOME"],
     committedSequence: 2,
   }
-  return result({
-    runId,
-    output: { durableIntent: actual },
-    assertions: [assertion({
-      name: "production submission intent and outcome use the run-local durable store port in order",
-      actual,
-      expected,
-    })],
-    trace: [
-      { source: "recordOrderSubmissionIntent",
-        ok: persisted.intent.ok,
-        durable: persisted.intent.data?.durable },
-      { source: "OperationalStateStore.readAll",
-        stage: "after intent",
-        sequence: persisted.afterIntent.data.lastCommittedSequence },
-      { source: "recordOrderSubmissionIntent",
-        replayed: persisted.replayedIntent.data?.duplicate === true },
-      { source: "executeConservativePersistenceScenario",
-        passed: offlineBoundary.passed },
-      { source: "recordOrderSubmissionOutcome",
-        ok: persisted.outcome.ok,
-        durable: persisted.outcome.data?.durable },
-      { source: "OperationalStateStore.readAll",
-        stage: "after acknowledgement",
-        sequence: persisted.finalState.data.lastCommittedSequence },
-    ],
-  })
+  const trace = [
+    { source: "recordOrderSubmissionIntent", ok: persisted.intent.ok, durable: persisted.intent.data?.durable },
+    { source: "OperationalStateStore.readAll", stage: "after intent", sequence: persisted.afterIntent.data.lastCommittedSequence },
+    { source: "recordOrderSubmissionIntent", replayed: persisted.replayedIntent.data?.duplicate === true },
+    { source: "executeConservativePersistenceScenario", passed: offlineBoundary.passed },
+    { source: "recordOrderSubmissionOutcome", ok: persisted.outcome.ok, durable: persisted.outcome.data?.durable },
+    { source: "OperationalStateStore.readAll", stage: "after acknowledgement", sequence: persisted.finalState.data.lastCommittedSequence },
+  ]
+  return { actual, expected, trace }
 }
 
+export async function executeConservativeSubmissionPersistenceScenario({ runId, signal } = {}) {
+  checkSignal(signal)
+  const { store } = createRunLocalOperationalStateStore()
+  const orders = createSubmissionPersistenceOrders()
+  const persisted = await persistSubmissionLifecycle({ store, ...orders })
+  const offlineBoundary = await executeConservativePersistenceScenario({
+    runId: `${runId}-offline-boundary`,
+    signal,
+  })
+  const evidence = createSubmissionPersistenceEvidence({ persisted, offlineBoundary })
+  return result({
+    runId,
+    output: { durableIntent: evidence.actual },
+    assertions: [assertion({
+      name: "production submission intent and outcome use the run-local durable store port in order",
+      actual: evidence.actual,
+      expected: evidence.expected,
+    })],
+    trace: evidence.trace,
+  })
+}
