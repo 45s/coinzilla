@@ -8,6 +8,7 @@ const EXECUTABLE_CONSERVATIVE_SCENARIO_IDS = new Set([
   "CON-RECOVERY-003",
   "CON-RECOVERY-004",
   "CON-SELL-001",
+  "CON-SELL-002",
 ])
 
 const INSPECTED_SCENARIO_FIELDS = [
@@ -82,7 +83,7 @@ test("publishes every existing Conservative domain scenario under the CG-conserv
     if (shouldExecute) {
       assert.equal(publicScenario.inputSchema?.type, "object",
         `Executable Conservative scenario ${sourceScenario.id} must publish a validated JSON input schema.`)
-      if (sourceScenario.id === "CON-FILTER-002") {
+      if (sourceScenario.id === "CON-FILTER-002" || sourceScenario.id === "CON-SELL-002") {
         assert.deepEqual(publicScenario.input, {},
           "The filter lifecycle scenario must publish deterministic empty input for its fixed production-function fixture.")
       } else {
