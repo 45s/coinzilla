@@ -230,7 +230,7 @@ export const scenarios = [
     relatedExistingTests: [
       {
         path: "test/scenarios/conservative/sell/ada-full-cycle-dsr.scenario.test.js",
-        name: "CON-SELL-002: DSR host launches the canonical production ADA full-cycle scenario and verifies durable completion projection",
+        name: "CON-SELL-002: DSR executes the full ADA recovery cycle through production Harvester composition and fresh durable-state projection",
       },
     ],
     coverageStatus: "TEST-MAPPED",
