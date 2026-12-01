@@ -11,8 +11,6 @@ import { Fill } from "@coinzilla/entities"
 import { createFillFingerprint } from "../../fills/fill-fingerprint.js"
 import { validateFillCommissions } from "../../fills/validate-fill-commissions.js"
 
-const BASIS_DIVISION_SCALE = 36
-
 function validateLedger({ ledger } = {}) {
   if (!ledger || typeof ledger !== "object" || Array.isArray(ledger) ||
     !Array.isArray(ledger.lots) || !Array.isArray(ledger.appliedFills)) {
