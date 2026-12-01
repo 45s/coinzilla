@@ -58,7 +58,7 @@ test("stops at the investment budget without shrinking a configured order quanti
     { level: 1, price: "99.5", quantity: "2", quoteCommitment: "199.199" },
   ])
   assert.equal(plan.totalReservedQuote, "199.199")
-  assert.equal(plan.remainingBudget, "100.801")
+  assert.equal(plan.remainingBudget, "0.801")
 })
 
 test("rounds configured quantity down to exchange step and enforces minimum notional", () => {
