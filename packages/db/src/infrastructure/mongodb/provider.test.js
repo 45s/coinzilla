@@ -2560,7 +2560,7 @@ test("MongoDB provider does not implicitly connect when starting a transaction",
 
   await assert.rejects(
     provider.withTransaction(async () => "not-connected"),
-    (error) => error instanceof DatabaseTransactionUnsupportedError,
+    (error) => error instanceof Error && error.message.includes("must be connected"),
     "A transaction must preserve the explicit provider-connect lifecycle",
   )
   assert.equal(transports.length, 0,
