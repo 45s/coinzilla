@@ -362,14 +362,11 @@ function createBaseAggressiveBlockers({
       sellPlanState,
     })
   }
-  if (modeState.mode === "GRID") {
-    return createGridModeAggressiveBlockers({
-      hasInventory,
-      sellPlanState,
-      buyPlanState,
-    })
-  }
-  return []
+  return createGridModeAggressiveBlockers({
+    hasInventory,
+    sellPlanState,
+    buyPlanState,
+  })
 }
 
 function appendModeBlocker({ blockers, modeState } = {}) {
