@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { Asset, Fill, Market, Money, Quantity } from "@coinzilla/entities"
+import { Asset, Commission, Fill, Market, Money, Quantity } from "@coinzilla/entities"
 import { divideDecimal } from "@coinzilla/utils"
 import {
   applyAggressiveInventoryFill,
@@ -67,7 +67,7 @@ function createCommission({
   asset,
   quoteValue,
 } = {}) {
-  return {
+  return new Commission({
     amount: new Money({
       amount,
       asset,
@@ -80,7 +80,7 @@ function createCommission({
           asset: quoteAsset,
         }),
       }),
-  }
+  })
 }
 
 test("records BUY net quantity and quote cost including all commission valuations", () => {
@@ -269,10 +269,16 @@ test("rejects SELL allocations that do not exactly cover the base debit", () => 
     }),
     /must equal SELL quantity plus base commission/,
   )
+  const oversell = createFill({
+    tradeId: "sell-oversell",
+    side: "SELL",
+    quantity: "1.01",
+    quoteQuantity: "10.1",
+  })
   assert.throws(
     () => applyAggressiveInventoryFill({
       ledger: opened,
-      fill: sell,
+      fill: oversell,
       allocations: [
         {
           buyFillId: buy.id,
