@@ -2383,9 +2383,9 @@ test("MongoDB provider recovers after an ambiguous write without replaying it", 
       return {
         ok: 1,
         cursor: {
-        id: 0,
-        firstBatch: [],
-      },
+          id: 0,
+          firstBatch: [],
+        },
       }
     },
   })
@@ -2434,7 +2434,10 @@ test("MongoDB provider retries a write only when transport confirms it was not s
         error.outcomeUnknown = false
         throw error
       }
-      return { ok: 1, n: 1 }
+      return {
+        ok: 1,
+        n: 1,
+      }
     },
   })
   await provider.connect()

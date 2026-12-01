@@ -798,7 +798,12 @@ state })
   return result
 }
 
-function createTransactionRunner({ state, randomBytes, transportFactory, handshake }) {
+function createTransactionRunner({
+  state,
+  randomBytes,
+  transportFactory,
+  handshake,
+}) {
   const transactionScope = new AsyncLocalStorage()
   return (work) => runMongoTransaction({
     state,
@@ -1095,7 +1100,7 @@ async function ensureMongoTransport({ state, transportFactory, handshake }) {
   if (state.reconnectPromise) {
     await state.reconnectPromise
   }
-  const transport = state.transport
+  const { transport } = state
   if (!isTransportUnavailable({ transport })) {
     return transport
   }
@@ -1319,6 +1324,24 @@ cause: error })
   await state.closePromise
 }
 
+function createReadTransactionOperations({
+  state,
+  transportFactory,
+  handshake,
+  randomBytes,
+}) {
+  return createMongoRecordOperations({
+    command: (commandInput) => executeMongoProviderCommand({
+      state,
+      commandInput,
+      transportFactory,
+      handshake,
+      randomBytes,
+    }),
+    databaseName: state.options.databaseName,
+  })
+}
+
 async function runReadTransaction({
   state,
   work,
@@ -1331,15 +1354,11 @@ async function runReadTransaction({
   }
   return runTrackedOperation({ state,
 work: async () => {
-    const operations = createMongoRecordOperations({
-      command: (commandInput) => executeMongoProviderCommand({
-        state,
-        commandInput,
-        transportFactory,
-        handshake,
-        randomBytes,
-      }),
-      databaseName: state.options.databaseName,
+    const operations = createReadTransactionOperations({
+      state,
+      transportFactory,
+      handshake,
+      randomBytes,
     })
     let readOperationPromise = null
     const invokeRead = ({ method, input }) => {
