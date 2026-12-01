@@ -933,111 +933,91 @@ export async function executeConservativePersistenceScenario({ runId,
 
 // This orchestration scenario intentionally spans reconciliation, accounting, and admission boundaries.
 // eslint-disable-next-line max-lines-per-function
-export async function executeConservativePreExistingBuyRecoveryScenario({ runId,
-  signal } = {}) {
-  checkSignal(signal)
+function createRecoveryRaceState() {
   const initialBuy = createFill({
     tradeId: "recovery-initial-buy",
-  side: "BUY",
-  quantity: "5",
-  price: "2",
-  quoteQuantity: "10",
+    side: "BUY",
+    quantity: "5",
+    price: "2",
+    quoteQuantity: "10",
   })
   const lateBuy = createFill({
     tradeId: "recovery-late-buy",
-  side: "BUY",
-  quantity: "1",
-  price: "2",
-  quoteQuantity: "2",
+    side: "BUY",
+    quantity: "1",
+    price: "2",
+    quoteQuantity: "2",
   })
   let portfolio = new Portfolio()
   let ledger = RecoveryLedger.empty({ market: MARKET })
-  for (const fill of [initialBuy,
-    lateBuy]) {
-    portfolio = portfolio.applyFill({ fill,
-  strategyId: StrategyId.COIN_GRABBER }).portfolio
+  for (const fill of [initialBuy, lateBuy]) {
+    portfolio = portfolio.applyFill({ fill, strategyId: StrategyId.COIN_GRABBER }).portfolio
     ledger = ledger.applyFill({ fill }).ledger
   }
-  const recoverySellFill = new Fill({
+  const sellFill = new Fill({
     tradeId: "recovery-sell-cancel-race",
-  brokerOrderId: "scenario-recovery-sell-order",
-  market: MARKET,
-  side: "SELL",
-  price: new Money({ amount: "2.5",
-  asset: QUOTE }),
-  quantity: new Quantity({ amount: "2",
-  asset: BASE }),
-  quoteQuantity: new Money({ amount: "5",
-  asset: QUOTE }),
-  commissions: [],
-  commissionStatus: "COMPLETE",
-  executedAt: 1_800_000_000_001,
+    brokerOrderId: "scenario-recovery-sell-order",
+    market: MARKET,
+    side: "SELL",
+    price: new Money({ amount: "2.5", asset: QUOTE }),
+    quantity: new Quantity({ amount: "2", asset: BASE }),
+    quoteQuantity: new Money({ amount: "5", asset: QUOTE }),
+    commissions: [],
+    commissionStatus: "COMPLETE",
+    executedAt: 1_800_000_000_001,
   })
-  const recoverySellOrder = new CanonicalOrder({
+  const sellOrder = new CanonicalOrder({
     clientOrderId: "scenario-recovery-sell-client",
-  brokerOrderId: "scenario-recovery-sell-order",
-  providerInstanceId: "scenario-provider",
-  providerType: "binance",
-  accountId: "scenario-account",
-  market: MARKET,
-  side: "SELL",
-  type: "LIMIT_MAKER",
-  limitPrice: new Money({ amount: "2.5",
-  asset: QUOTE }),
-  originalQuantity: new Quantity({ amount: "5",
-  asset: BASE }),
-  executedQuantity: new Quantity({ amount: "2",
-  asset: BASE }),
-  status: "CANCELED",
-  createdAt: 100,
-  acknowledgedAt: 101,
-  updatedAt: 102,
-  completedAt: 102,
+    brokerOrderId: "scenario-recovery-sell-order",
+    providerInstanceId: "scenario-provider",
+    providerType: "binance",
+    accountId: "scenario-account",
+    market: MARKET,
+    side: "SELL",
+    type: "LIMIT_MAKER",
+    limitPrice: new Money({ amount: "2.5", asset: QUOTE }),
+    originalQuantity: new Quantity({ amount: "5", asset: BASE }),
+    executedQuantity: new Quantity({ amount: "2", asset: BASE }),
+    status: "CANCELED",
+    createdAt: 100,
+    acknowledgedAt: 101,
+    updatedAt: 102,
+    completedAt: 102,
   })
+  return { portfolio, ledger, sellFill, sellOrder }
+}
+
+async function reconcileRecoveryRaceSell({ portfolio, ledger, sellFill, sellOrder }) {
   const appliedFillIds = []
   let terminalReconciled = false
   const reconcile = makeReconcileTerminalOrderFills({
     broker: {
       async getFills() {
-        return { ok: true,
-  data: [recoverySellFill] }
+        return { ok: true, data: [sellFill] }
       },
     },
-  processedFillsByOrder: new Map(),
-  pause: async () => {},
-  processExecutionFillTransition: async ({ fill }) => {
-      const portfolioUpdate = portfolio.applyFill({ fill,
-  strategyId: StrategyId.COIN_GRABBER })
+    processedFillsByOrder: new Map(),
+    pause: async () => {},
+    processExecutionFillTransition: async ({ fill }) => {
+      const portfolioUpdate = portfolio.applyFill({ fill, strategyId: StrategyId.COIN_GRABBER })
       const ledgerUpdate = ledger.applyFill({ fill })
       portfolio = portfolioUpdate.portfolio
       ledger = ledgerUpdate.ledger
       appliedFillIds.push(fill.id)
       return { ok: true }
     },
-  onTerminalOrderReconciled: async ({ canonicalFills }) => {
+    onTerminalOrderReconciled: async ({ canonicalFills }) => {
       terminalReconciled = canonicalFills.length === 1
       return { ok: true }
     },
   })
-  const reconciliation = await reconcile({
-    order: recoverySellOrder,
-  eventFill: recoverySellFill,
-  })
-  const gate = createAdmissionGate({ portfolio,
-    ledger })
-  const buyAdmission = gate({
-    order: { market: MARKET,
-  side: "BUY",
-  type: "LIMIT_MAKER" },
-  purpose: "STANDING_BUY",
-  ownership: { strategyId: StrategyId.COIN_GRABBER },
-  })
-  const replacementDecision = evaluateConservativeStrategy({
-    marketPrice: {
-      symbol: MARKET.symbol,
-      price: "2.5",
-      timestamp: 1_800_000_000_000,
-    },
+  const reconciliation = await reconcile({ order: sellOrder, eventFill: sellFill })
+  return { portfolio, ledger, appliedFillIds, terminalReconciled, reconciliation }
+}
+
+function evaluateReplacementRecoverySell({ portfolio, ledger }) {
+  const decision = evaluateConservativeStrategy({
+    marketPrice: { symbol: MARKET.symbol, price: "2.5", timestamp: 1_800_000_000_000 },
     pairConfig: {
       orderQuantity: 5,
       keepQuantity: 0,
@@ -1054,71 +1034,81 @@ export async function executeConservativePreExistingBuyRecoveryScenario({ runId,
       orderType: "LIMIT_MAKER",
       tradingRules: {
         constraints: [
-          { type: "PRICE_INCREMENT",
-            status: "SUPPORTED",
-            value: { amount: "0.01" } },
-          { type: "QUANTITY_INCREMENT",
-            status: "SUPPORTED",
-            value: { amount: "0.01" } },
-          { type: "MIN_QUANTITY",
-            status: "SUPPORTED",
-            value: { amount: "0.01" } },
-          { type: "MIN_NOTIONAL",
-            status: "SUPPORTED",
-            value: { amount: "1" } },
+          { type: "PRICE_INCREMENT", status: "SUPPORTED", value: { amount: "0.01" } },
+          { type: "QUANTITY_INCREMENT", status: "SUPPORTED", value: { amount: "0.01" } },
+          { type: "MIN_QUANTITY", status: "SUPPORTED", value: { amount: "0.01" } },
+          { type: "MIN_NOTIONAL", status: "SUPPORTED", value: { amount: "1" } },
         ],
       },
     },
     activeOrders: [],
   })
-  const replacementSell = replacementDecision.actions.find((action) =>
-    action.side === "SELL" && action.purpose === "RECOVERY_SELL")
+  return {
+    decision,
+    sell: decision.actions.find((action) =>
+      action.side === "SELL" && action.purpose === "RECOVERY_SELL"),
+  }
+}
+
+export async function executeConservativePreExistingBuyRecoveryScenario({ runId, signal } = {}) {
+  checkSignal(signal)
+  const initial = createRecoveryRaceState()
+  const reconciled = await reconcileRecoveryRaceSell(initial)
+  const admission = createAdmissionGate({
+    portfolio: reconciled.portfolio,
+    ledger: reconciled.ledger,
+  })({
+    order: { market: MARKET, side: "BUY", type: "LIMIT_MAKER" },
+    purpose: "STANDING_BUY",
+    ownership: { strategyId: StrategyId.COIN_GRABBER },
+  })
+  const replacement = evaluateReplacementRecoverySell({
+    portfolio: reconciled.portfolio,
+    ledger: reconciled.ledger,
+  })
   const actual = {
-    replacementRecoverySellCreated: replacementSell !== undefined,
-    replacementSellQuantity: replacementSell?.quantity ?? null,
-    buyActionCreated: replacementDecision.actions.some((action) => action.side === "BUY"),
-    reconciliationSucceeded: reconciliation.ok === true,
-  reconciledFillCount: reconciliation.data?.fillCount,
-  appliedSellFillCount: appliedFillIds.length,
-  duplicateStreamRestFillAppliedOnce: appliedFillIds.length === 1,
-  terminalTransitionConfirmed: terminalReconciled,
-  remainingPositionQuantity: portfolio.getPosition({ marketId: MARKET.id,
-  strategyId: StrategyId.COIN_GRABBER }).quantity.amount,
-  buyAdmissionBlocked: buyAdmission.allowed === false,
-  buyAdmissionReason: buyAdmission.reason,
+    replacementRecoverySellCreated: replacement.sell !== undefined,
+    replacementSellQuantity: replacement.sell?.quantity ?? null,
+    buyActionCreated: replacement.decision.actions.some((action) => action.side === "BUY"),
+    reconciliationSucceeded: reconciled.reconciliation.ok === true,
+    reconciledFillCount: reconciled.reconciliation.data?.fillCount,
+    appliedSellFillCount: reconciled.appliedFillIds.length,
+    duplicateStreamRestFillAppliedOnce: reconciled.appliedFillIds.length === 1,
+    terminalTransitionConfirmed: reconciled.terminalReconciled,
+    remainingPositionQuantity: reconciled.portfolio.getPosition({
+      marketId: MARKET.id,
+      strategyId: StrategyId.COIN_GRABBER,
+    }).quantity.amount,
+    buyAdmissionBlocked: admission.allowed === false,
+    buyAdmissionReason: admission.reason,
   }
   const expected = {
     replacementRecoverySellCreated: true,
     replacementSellQuantity: "4",
     buyActionCreated: false,
     reconciliationSucceeded: true,
-  reconciledFillCount: 1,
-  appliedSellFillCount: 1,
-  duplicateStreamRestFillAppliedOnce: true,
-  terminalTransitionConfirmed: true,
-  remainingPositionQuantity: "4",
-  buyAdmissionBlocked: true,
-  buyAdmissionReason: "CONSERVATIVE_RECOVERY_CYCLE_ACTIVE",
+    reconciledFillCount: 1,
+    appliedSellFillCount: 1,
+    duplicateStreamRestFillAppliedOnce: true,
+    terminalTransitionConfirmed: true,
+    remainingPositionQuantity: "4",
+    buyAdmissionBlocked: true,
+    buyAdmissionReason: "CONSERVATIVE_RECOVERY_CYCLE_ACTIVE",
   }
   return result({
     runId,
-  output: { preExistingBuyRecovery: actual },
-  assertions: [assertion({ name: "cancel-race fills are reconciled once and BUY admission stays closed while recovery inventory remains",
-  actual,
-  expected })],
-  trace: [
-      { source: "Portfolio.applyFill",
-  stage: "initial and late pre-existing BUY fills",
-  quantity: "6" },
-      { source: "makeReconcileTerminalOrderFills",
-  result: reconciliation.data },
-      { source: "Portfolio.applyFill",
-  stage: "terminal recovery SELL fill",
-  fillId: recoverySellFill.id },
-      { source: "evaluateConservativeStrategy",
-        recoverySell: replacementSell },
-      { source: "createSubmissionGate",
-  decision: buyAdmission },
+    output: { preExistingBuyRecovery: actual },
+    assertions: [assertion({
+      name: "cancel-race fills reconcile once, replace the recovery SELL and keep BUY admission closed",
+      actual,
+      expected,
+    })],
+    trace: [
+      { source: "Portfolio.applyFill", stage: "initial and late BUY fills", quantity: "6" },
+      { source: "makeReconcileTerminalOrderFills", result: reconciled.reconciliation.data },
+      { source: "Portfolio.applyFill", stage: "terminal recovery SELL fill", fillId: initial.sellFill.id },
+      { source: "evaluateConservativeStrategy", recoverySell: replacement.sell },
+      { source: "createSubmissionGate", decision: admission },
     ],
   })
 }
@@ -1170,35 +1160,17 @@ export async function executeConservativeSessionIsolationScenario({ runId,
 
 // Scenario orchestration deliberately keeps its production call sequence together.
 // eslint-disable-next-line max-lines-per-function
-export async function executeConservativeSubmissionPersistenceScenario({ runId,
-  signal } = {}) {
-  checkSignal(signal)
+function createRunLocalOperationalStateStore() {
   const records = []
   const store = {
     async append(fact) {
       const existing = records.find((record) => record.factId === fact.factId)
       if (existing) {
-        return {
-          ok: true,
-          data: {
-            durable: true,
-            duplicate: true,
-            record: existing,
-          },
-        }
+        return { ok: true, data: { durable: true, duplicate: true, record: existing } }
       }
-      const record = Object.freeze({
-        ...fact,
-        sequence: records.length + 1,
-      })
+      const record = Object.freeze({ ...fact, sequence: records.length + 1 })
       records.push(record)
-      return {
-        ok: true,
-        data: {
-          durable: true,
-          record,
-        },
-      }
+      return { ok: true, data: { durable: true, record } }
     },
     async readAll() {
       return {
@@ -1212,6 +1184,10 @@ export async function executeConservativeSubmissionPersistenceScenario({ runId,
       }
     },
   }
+  return { store }
+}
+
+function createSubmissionPersistenceOrders() {
   const pendingOrder = new CanonicalOrder({
     clientOrderId: "scenario-persisted-intent",
     providerInstanceId: "scenario-provider",
@@ -1220,25 +1196,11 @@ export async function executeConservativeSubmissionPersistenceScenario({ runId,
     market: MARKET,
     side: "BUY",
     type: "LIMIT_MAKER",
-    limitPrice: new Money({ amount: "1",
-      asset: QUOTE }),
-    originalQuantity: new Quantity({ amount: "5",
-      asset: BASE }),
-    executedQuantity: new Quantity({ amount: "0",
-      asset: BASE }),
+    limitPrice: new Money({ amount: "1", asset: QUOTE }),
+    originalQuantity: new Quantity({ amount: "5", asset: BASE }),
+    executedQuantity: new Quantity({ amount: "0", asset: BASE }),
     status: "PENDING",
     createdAt: 100,
-  })
-  const intent = await recordOrderSubmissionIntent({
-    operationalStateStore: store,
-    order: pendingOrder,
-    purpose: null,
-  })
-  const afterIntent = await store.readAll()
-  const replayedIntent = await recordOrderSubmissionIntent({
-    operationalStateStore: store,
-    order: pendingOrder,
-    purpose: null,
   })
   const acknowledgedOrder = new CanonicalOrder({
     clientOrderId: pendingOrder.clientOrderId,
@@ -1251,12 +1213,26 @@ export async function executeConservativeSubmissionPersistenceScenario({ runId,
     type: "LIMIT_MAKER",
     limitPrice: pendingOrder.limitPrice,
     originalQuantity: pendingOrder.originalQuantity,
-    executedQuantity: new Quantity({ amount: "0",
-      asset: BASE }),
+    executedQuantity: new Quantity({ amount: "0", asset: BASE }),
     status: "OPEN",
     createdAt: 100,
     acknowledgedAt: 101,
     updatedAt: 101,
+  })
+  return { pendingOrder, acknowledgedOrder }
+}
+
+async function persistSubmissionLifecycle({ store, pendingOrder, acknowledgedOrder }) {
+  const intent = await recordOrderSubmissionIntent({
+    operationalStateStore: store,
+    order: pendingOrder,
+    purpose: null,
+  })
+  const afterIntent = await store.readAll()
+  const replayedIntent = await recordOrderSubmissionIntent({
+    operationalStateStore: store,
+    order: pendingOrder,
+    purpose: null,
   })
   const outcome = await recordOrderSubmissionOutcome({
     operationalStateStore: store,
@@ -1265,22 +1241,33 @@ export async function executeConservativeSubmissionPersistenceScenario({ runId,
     purpose: null,
   })
   const finalState = await store.readAll()
+  return { intent, afterIntent, replayedIntent, outcome, finalState }
+}
+
+export async function executeConservativeSubmissionPersistenceScenario({ runId, signal } = {}) {
+  checkSignal(signal)
+  const { store } = createRunLocalOperationalStateStore()
+  const orders = createSubmissionPersistenceOrders()
+  const persisted = await persistSubmissionLifecycle({
+    store,
+    ...orders,
+  })
   const offlineBoundary = await executeConservativePersistenceScenario({
     runId: `${runId}-offline-boundary`,
     signal,
   })
   const actual = {
-    intentDurablyCommitted: intent.ok === true && intent.data?.durable === true,
-    intentSurvivesSimulatedCrashBoundary: afterIntent.data.records.length === 1 &&
-      afterIntent.data.records[0].factType === "ORDER_SUBMISSION_INTENT",
-    duplicateIntentIsIdempotent: replayedIntent.ok === true &&
-      replayedIntent.data?.durable === true &&
-      replayedIntent.data?.duplicate === true &&
-      afterIntent.data.records.length === 1,
+    intentDurablyCommitted: persisted.intent.ok === true && persisted.intent.data?.durable === true,
+    intentSurvivesSimulatedCrashBoundary: persisted.afterIntent.data.records.length === 1 &&
+      persisted.afterIntent.data.records[0].factType === "ORDER_SUBMISSION_INTENT",
+    duplicateIntentIsIdempotent: persisted.replayedIntent.ok === true &&
+      persisted.replayedIntent.data?.durable === true &&
+      persisted.replayedIntent.data?.duplicate === true &&
+      persisted.afterIntent.data.records.length === 1,
     offlineProjectionRemainsCandidateOnly: offlineBoundary.passed === true,
-    outcomeDurablyCommitted: outcome.ok === true && outcome.data?.durable === true,
-    orderedFacts: finalState.data.records.map((record) => record.factType),
-    committedSequence: finalState.data.lastCommittedSequence,
+    outcomeDurablyCommitted: persisted.outcome.ok === true && persisted.outcome.data?.durable === true,
+    orderedFacts: persisted.finalState.data.records.map((record) => record.factType),
+    committedSequence: persisted.finalState.data.lastCommittedSequence,
   }
   const expected = {
     intentDurablyCommitted: true,
@@ -1288,8 +1275,7 @@ export async function executeConservativeSubmissionPersistenceScenario({ runId,
     duplicateIntentIsIdempotent: true,
     offlineProjectionRemainsCandidateOnly: true,
     outcomeDurablyCommitted: true,
-    orderedFacts: ["ORDER_SUBMISSION_INTENT",
-      "ORDER_SUBMISSION_OUTCOME"],
+    orderedFacts: ["ORDER_SUBMISSION_INTENT", "ORDER_SUBMISSION_OUTCOME"],
     committedSequence: 2,
   }
   return result({
@@ -1301,22 +1287,13 @@ export async function executeConservativeSubmissionPersistenceScenario({ runId,
       expected,
     })],
     trace: [
-      { source: "recordOrderSubmissionIntent",
-        ok: intent.ok,
-        durable: intent.data?.durable },
-      { source: "OperationalStateStore.readAll",
-        stage: "after intent",
-        sequence: afterIntent.data.lastCommittedSequence },
-      { source: "recordOrderSubmissionIntent",
-        replayed: replayedIntent.data?.duplicate === true },
-      { source: "executeConservativePersistenceScenario",
-        passed: offlineBoundary.passed },
-      { source: "recordOrderSubmissionOutcome",
-        ok: outcome.ok,
-        durable: outcome.data?.durable },
-      { source: "OperationalStateStore.readAll",
-        stage: "after acknowledgement",
-        sequence: finalState.data.lastCommittedSequence },
+      { source: "recordOrderSubmissionIntent", ok: persisted.intent.ok, durable: persisted.intent.data?.durable },
+      { source: "OperationalStateStore.readAll", stage: "after intent", sequence: persisted.afterIntent.data.lastCommittedSequence },
+      { source: "recordOrderSubmissionIntent", replayed: persisted.replayedIntent.data?.duplicate === true },
+      { source: "executeConservativePersistenceScenario", passed: offlineBoundary.passed },
+      { source: "recordOrderSubmissionOutcome", ok: persisted.outcome.ok, durable: persisted.outcome.data?.durable },
+      { source: "OperationalStateStore.readAll", stage: "after acknowledgement", sequence: persisted.finalState.data.lastCommittedSequence },
     ],
   })
 }
+
