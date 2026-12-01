@@ -15,16 +15,6 @@ function deepFreeze(value) {
   return Object.freeze(value)
 }
 
-function deepFreeze(value) {
-  if (value === null || typeof value !== "object" || Object.isFrozen(value)) {
-    return value
-  }
-  for (const child of Object.values(value)) {
-    deepFreeze(child)
-  }
-  return Object.freeze(value)
-}
-
 function hasRegisteredExecutor({ execution, executorRegistry }) {
   return typeof execution?.executorId === "string" &&
     typeof executorRegistry?.resolve === "function" &&
