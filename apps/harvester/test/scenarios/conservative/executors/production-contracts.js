@@ -211,28 +211,58 @@ export async function executeConservativeErrorScenario({ runId, signal } = {}) {
   checkSignal(signal)
   const definite = classifySubmissionFailure({
     order: { type: "LIMIT_MAKER" },
-  error: { code: "POST_ONLY_WOULD_TAKE" },
+    error: { code: "POST_ONLY_WOULD_TAKE" },
   })
   const unknown = classifySubmissionFailure({
     order: { type: "LIMIT" },
-  error: { code: "ETIMEDOUT",
-  outcomeUnknown: true },
+    error: { code: "ETIMEDOUT", outcomeUnknown: true },
+  })
+  let pauseReason
+  const reconcile = makeReconcileTerminalOrderFills({
+    broker: {
+      async getFills() {
+        return { ok: false, errors: [new Error("broker history unavailable")] }
+      },
+    },
+    processedFillsByOrder: new Map(),
+    pause: async ({ reason }) => {
+      pauseReason = reason
+    },
+    processExecutionFillTransition: async () => ({ ok: true }),
+  })
+  const historyResult = await reconcile({
+    order: createCanonicalOrder({
+      clientOrderId: "scenario-history-incomplete",
+      status: "CANCELED",
+      executedQuantity: "1",
+      updatedAt: 102,
+    }),
   })
   const actual = {
     definiteRejection: definite.definiteRejection,
-  unknownOutcomeIsDefinite: unknown.definiteRejection,
-  unknownOutcomeRemainsUnknown: unknown.definiteRejection === false,
+    unknownOutcomeIsDefinite: unknown.definiteRejection,
+    incompleteHistoryFailsClosed: historyResult.ok === false,
+    incompleteHistoryPauses: pauseReason === "TERMINAL_ORDER_FILL_HISTORY_UNAVAILABLE",
   }
   const expected = {
     definiteRejection: true,
-  unknownOutcomeIsDefinite: false,
-  unknownOutcomeRemainsUnknown: true,
+    unknownOutcomeIsDefinite: false,
+    incompleteHistoryFailsClosed: true,
+    incompleteHistoryPauses: true,
   }
   return result({
     runId,
-  output: { failureClassification: actual },
-  assertions: [assertion({ name: "unknown broker outcomes are never normalized into definite rejection", actual: actual, expected: expected })],
-  trace: [{ source: "classifySubmissionFailure", definite }, { source: "classifySubmissionFailure", unknown }],
+    output: { failureClassification: actual },
+    assertions: [assertion({
+      name: "unknown broker outcomes and incomplete terminal history remain fail-closed",
+      actual,
+      expected,
+    })],
+    trace: [
+      { source: "classifySubmissionFailure", definite },
+      { source: "classifySubmissionFailure", unknown },
+      { source: "makeReconcileTerminalOrderFills", ok: historyResult.ok, pauseReason },
+    ],
   })
 }
 
@@ -596,6 +626,7 @@ function createCanonicalOrder({ clientOrderId, status, executedQuantity, updated
   createdAt: 100,
   acknowledgedAt: 101,
     updatedAt,
+    ...(["FILLED", "CANCELED", "REJECTED", "EXPIRED"].includes(status) ? { completedAt: updatedAt } : {}),
   })
 }
 
