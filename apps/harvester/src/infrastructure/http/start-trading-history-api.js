@@ -503,19 +503,6 @@ export async function startTradingHistoryApi({
     environment: configuration.environment,
   })
   const {
-    queries,
-    ledger,
-    runnerHost,
-  } = createTradingHistoryApiResources({
-    database,
-    runtime,
-    ledgerPersistence,
-    eventBus,
-    logger,
-    env,
-    platform,
-  })
-  const {
     server,
     ledger,
     runnerHost,
