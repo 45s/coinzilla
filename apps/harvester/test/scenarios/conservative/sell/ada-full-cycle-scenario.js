@@ -286,7 +286,7 @@ async function readOperationalStateRecords({ store }) {
   return result.data.records
 }
 
-async function createDurableRunStore() {
+async function createScenarioRunStore() {
   const backing = {
     records: [],
     factIds: new Map(),
@@ -294,7 +294,7 @@ async function createDurableRunStore() {
   const store = createScenarioOperationalStateStore({ backing })
   const initialized = await store.initialize()
   if (initialized?.ok !== true || initialized.data?.durable !== true) {
-    throw initialized?.errors?.[0] ?? new Error("Scenario persistence simulation initialization failed")
+    throw initialized?.errors?.[0] ?? new Error("Scenario persistence simulation initialization was not acknowledged")
   }
   return {
     ...store,
@@ -650,7 +650,7 @@ async function persistProcessStart({ store }) {
     appConfig: APP_CONFIG,
   })
   if (baseline?.ok !== true || baseline.data?.durable !== true) {
-    throw baseline?.errors?.[0] ?? new Error("Scenario configuration baseline was not durable")
+    throw baseline?.errors?.[0] ?? new Error("Scenario configuration baseline simulated commit was not acknowledged")
   }
   const result = await recordProcessStarted({
     operationalStateStore: store,
@@ -660,7 +660,7 @@ async function persistProcessStart({ store }) {
     tradingEnabled: true,
   })
   if (result?.ok !== true || result.data?.durable !== true) {
-    throw result?.errors?.[0] ?? new Error("Scenario process-start fact was not durable")
+    throw result?.errors?.[0] ?? new Error("Scenario process-start simulated commit was not acknowledged")
   }
 }
 
@@ -1073,7 +1073,7 @@ async function calculateCompletionProjection({ store, buyFill, sellFill }) {
   }
 }
 
-function appendDurableFactTrace({ trace, actual, buyFill, sellFill, completionFact }) {
+function appendSimulatedFactTrace({ trace, actual, buyFill, sellFill, completionFact }) {
   if (actual.simulatedCommittedFillFactCount > 0) {
     trace.push(createTraceStep({
       id: "ada-fill-facts-simulated-commit",
@@ -1139,7 +1139,7 @@ async function createScenarioResult({ runId, scenarioId, runtime, store, trace, 
   })
   const expected = createScenarioExpected()
   const [completionFact] = actual.completionFacts
-  appendDurableFactTrace({
+  appendSimulatedFactTrace({
     trace,
     actual,
     buyFill,
@@ -1172,7 +1172,7 @@ export async function executeAdaFullRecoveryCycleScenario({ runId, scenarioId, s
   if (signal?.aborted) {
     throw new Error("Scenario worker was cancelled")
   }
-  const store = await createDurableRunStore()
+  const store = await createScenarioRunStore()
   try {
     await persistProcessStart({ store })
     const runtime = createAppRuntime({ store })
