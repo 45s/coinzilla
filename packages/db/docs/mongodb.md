@@ -12,8 +12,8 @@ The public API remains record-oriented. It does not expose MongoDB collections, 
 | --- | --- | --- |
 | Server protocol | OP_MSG; wire-version overlap 13–25 | Legacy OP_QUERY and unsupported OP_MSG sections/flags are not implemented |
 | Server generations | MongoDB 5.0–8.0 protocol generations | No compatibility claim beyond the wire-version range |
-| Topology | Standalone and replica set are the supported targets; mongos/sharded topology is rejected during handshake | Initial SRV seed discovery is supported; no DNS polling, topology monitoring or transparent failover |
-| Transport | TCP and TLS | One socket per provider; no pool or transparent failover |
+| Topology | Standalone and replica set are the supported targets; mongos/sharded topology is rejected during handshake | Initial SRV seed discovery is supported; no DNS polling, continuous topology monitoring or general transparent failover |
+| Transport | TCP and TLS | One active socket per provider; request-triggered recovery after closure; no pool or general transparent failover |
 | Authentication | No authentication, SCRAM-SHA-256, SCRAM-SHA-1 | No X.509, PLAIN, GSSAPI, AWS or other mechanisms |
 | SCRAM-SHA-256 password preparation | Printable ASCII | Unicode SASLprep is not implemented; non-ASCII/control input is rejected |
 | CRUD | Create, read one/many, shallow update, delete | Only the package's generic record contract |
@@ -120,7 +120,11 @@ An unknown commit outcome is not a rollback. Application code must reconcile the
 - Malformed frames or socket errors fail the connection and reject pending commands.
 - Per-command timeouts reject that command. They do not replay the command.
 - Provider-neutral database shutdown waits for active transactions and in-flight CRUD operations before closing the transport.
-- There is no automatic reconnect, server discovery refresh, heartbeat monitor or transparent failover. On connection loss, treat the operation as failed/ambiguous according to the operation and reconcile before retrying non-idempotent work.
+- When an established transport is closed, the next provider operation reconnects through the configured/discovered seed list and bounded primary redirect. Concurrent operations share one recovery attempt. This is request-triggered recovery, not a heartbeat or topology monitor; DNS records are not refreshed.
+- A read command (`find` or the initial `aggregate`) may be retried once after a transport closure. Internal `getMore` and `killCursors` commands are not replayed because cursor state belongs to the failed server-side cursor.
+- A create/update/delete command is retried only when the transport proves it was not sent (`outcomeUnknown === false`). If the request may have reached MongoDB, the provider reconnects for future operations but surfaces the unknown outcome without replaying the write.
+- Interrupted multi-operation transactions are never resumed or replayed. The transaction caller must reconcile an unknown commit/operation outcome before deciding what to do next.
+- A reconnect failure is surfaced for the current operation; a later operation may make another bounded recovery attempt.
 - Each transaction currently creates a fresh logical session ID. There is no client-side session pool or `endSessions` cleanup; idle sessions are reaped by MongoDB according to `logicalSessionTimeoutMinutes`. A bounded session pool and explicit shutdown cleanup are a documented follow-up for high transaction volume.
 
 ## Testing

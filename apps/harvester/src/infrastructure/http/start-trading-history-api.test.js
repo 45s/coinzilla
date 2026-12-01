@@ -4,6 +4,7 @@ import { resolve } from "node:path"
 import test from "node:test"
 import { EventBus } from "@coinzilla/event-bus"
 import { startTradingHistoryApi } from "./start-trading-history-api.js"
+import { createLedgerExecutionRepository } from "../persistence/ledger-execution-repository.js"
 import { createScenarioRunnerHost } from "./create-scenario-runner-host.js"
 
 const API_TOKEN = "test-token-with-more-than-thirty-two-characters"
@@ -654,4 +655,191 @@ test("logs and returns an explicit empty Ledger state when no active broker acco
     "Harvester must log why the Ledger cannot synchronize when no account runtimes are active.")
   await service.close()
   await eventBus.close()
+})
+
+
+function compareMemoryRecords(...values) {
+  const [left, right, sort] = values
+  let comparison = 0
+  if (left[sort.field] < right[sort.field]) {
+    comparison = -1
+  } else if (left[sort.field] > right[sort.field]) {
+    comparison = 1
+  }
+  return sort.direction === "desc" ? -comparison : comparison
+}
+
+function createMemoryLedgerDatabase() {
+  const collections = new Map()
+  function recordsFor(collection) {
+    if (!collections.has(collection)) {
+      collections.set(collection, new Map())
+    }
+    return collections.get(collection)
+  }
+  return {
+    async create({ collection, record }) {
+      const records = recordsFor(collection)
+      if (records.has(record.id)) {
+        const error = new Error("Duplicate record")
+        error.code = "DB_RECORD_CONFLICT"
+        throw error
+      }
+      records.set(record.id, structuredClone(record))
+      return structuredClone(record)
+    },
+    async readOne({ collection, id }) {
+      const record = recordsFor(collection).get(id)
+      return record ? structuredClone(record) : null
+    },
+    async readMany({ collection, query }) {
+      const filter = query?.filter ?? {}
+      const rows = [...recordsFor(collection).values()]
+        .filter((record) => Object.entries(filter).every(([key, value]) => record[key] === value))
+      for (const sort of [...(query?.sort ?? [])].reverse()) {
+        rows.sort((...values) => compareMemoryRecords(...values, sort))
+      }
+      const offset = query?.offset ?? 0
+      const limit = query?.limit ?? rows.length
+      return structuredClone(rows.slice(offset, offset + limit))
+    },
+    async update({ collection, id, changes }) {
+      const records = recordsFor(collection)
+      const record = {
+        ...records.get(id),
+        ...changes,
+      }
+      records.set(id, record)
+      return structuredClone(record)
+    },
+  }
+}
+
+function createLiveLedgerRuntime({ market }) {
+  return {
+    accountRuntimes: [{
+      tradingMode: "testnet",
+      providerType: "binance",
+      providerInstanceId: "binance-testnet-primary",
+      accountId: "binance-primary",
+      executionSymbols: ["DOGEUSDT"],
+      getMarketMetadata: () => ({ market }),
+    }],
+  }
+}
+
+function createLiveFillEvent({ tradeId = "trade-17" } = {}) {
+  return {
+    name: "execution.fill_applied",
+    source: "test-harvester",
+    data: {
+      fillId: `binance:DOGEUSDT:${tradeId}`,
+      tradeId,
+      brokerOrderId: "order-9",
+      clientOrderId: "client-9",
+      providerType: "binance",
+      providerInstanceId: "binance-testnet-primary",
+      accountId: "binance-primary",
+      symbol: "DOGEUSDT",
+      side: "BUY",
+      price: "0.125",
+      quantity: "10",
+      quoteQuantity: "1.25",
+      liquidityRole: "TAKER",
+      executedAt: 1_795_000_000_000,
+      commissions: [{
+        amount: "0.01",
+        assetId: "asset:BNB",
+        asset: "BNB",
+        quoteValue: {
+          amount: "0.001",
+          assetId: "asset:USDT",
+          asset: "USDT",
+        },
+      }],
+      commissionStatus: "COMPLETE",
+    },
+  }
+}
+
+async function startLiveFillLedgerApi({ eventBus, database, onServerInput }) {
+  const { Asset, Market } = await import("@coinzilla/entities")
+  const canonicalMarket = new Market({
+    venue: "binance",
+    symbol: "DOGEUSDT",
+    baseAsset: new Asset({
+      id: "asset:DOGE",
+      code: "DOGE",
+    }),
+    quoteAsset: new Asset({
+      id: "asset:USDT",
+      code: "USDT",
+    }),
+  })
+  const persistence = createEmptyLedgerPersistence()
+  persistence.executionRepository = createLedgerExecutionRepository({ database })
+  return startTradingHistoryApi({
+    database: createDatabase(),
+    eventBus,
+    ledgerPersistence: persistence,
+    runtime: createLiveLedgerRuntime({
+      market: canonicalMarket,
+    }),
+    env: {
+      TRADING_MODE: "testnet",
+    },
+    logger: {
+      info() {},
+      warn() {},
+      error() {},
+    },
+    startServer: async (input) => {
+      onServerInput(input)
+      return {
+        address: {
+          address: "127.0.0.1",
+          port: 4201,
+        },
+        close: async () => {},
+      }
+    },
+  })
+}
+
+test("persists each broker-confirmed live fill to the MongoDB Ledger without waiting on trading accounting", async () => {
+  const eventBus = new EventBus()
+  const database = createMemoryLedgerDatabase()
+  let serverInput
+  const service = await startLiveFillLedgerApi({
+    eventBus,
+    database,
+    onServerInput: (input) => {
+      serverInput = input
+    },
+  })
+
+  try {
+    const first = eventBus.publish(createLiveFillEvent())
+    const replay = eventBus.publish(createLiveFillEvent())
+    const second = eventBus.publish(createLiveFillEvent({ tradeId: "trade-18" }))
+    assert.equal(first.ok, true)
+    assert.equal(replay.ok, true)
+    assert.equal(second.ok, true)
+    await eventBus.flush()
+    const snapshot = await serverInput.ledger.getSnapshot()
+    assert.equal(snapshot.executions.length, 2,
+      "Every confirmed partial fill must be stored as a distinct MongoDB Ledger execution.")
+    assert.equal(snapshot.marketSummaries.length, 1)
+    assert.equal(snapshot.marketSummaries[0].totalBoughtQuantity, "20")
+    assert.equal(snapshot.marketSummaries[0].remainingQuantity, "20")
+    assert.equal(snapshot.marketSummaries[0].remainingCostBasis, "2.502")
+    assert.equal(snapshot.positions.length, 1)
+    assert.equal(snapshot.positions[0].remainingQuantity, "20")
+    assert.equal(snapshot.positions[0].remainingCostBasis, "2.502")
+    assert.equal(snapshot.executions[0].commissions[0].amount.amount, "0.01")
+    assert.equal(snapshot.executions[0].commissions[0].quoteValue.amount, "0.001")
+  } finally {
+    await service.close()
+    await eventBus.close()
+  }
 })
