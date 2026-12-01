@@ -554,6 +554,41 @@ async function persistProcessStart({ store }) {
   }
 }
 
+function createBuyAdmissionDiagnostic({ runtime, buyEvaluation }) {
+  return JSON.stringify({
+    marketEvaluation: buyEvaluation?.data ?? buyEvaluation,
+    pausedMarkets: runtime.engine.getPausedMarkets(),
+    recoveryIntents: runtime.engine.getRecoveryIntents(),
+    submittedOrders: runtime.brokerState.orders.map((order) => ({
+      side: order.side,
+      price: order.price,
+      quantity: order.quantity,
+    })),
+    publishedEvents: runtime.eventPublisher.events.map((event) => ({
+      name: event.name,
+      data: event.data,
+    })),
+    accountSnapshot: runtime.brokerState.accountSnapshot,
+  })
+}
+
+function appendBuyFillTrace({ runtime, trace, buyFill }) {
+  trace.push(createTraceStep({
+    id: "ada-buy-ingested",
+    source: "createHarvesterTradingEngine.processUserDataEvent",
+    label: "Production user-data event workflow reconciled and accounted the BUY fill",
+    outputs: {
+      fillId: buyFill.id,
+      fillFactCount: runtime.store.records.filter((record) =>
+        record.factType === "EXECUTION_FILL_APPLIED").length,
+      positionQuantity: runtime.workflow.getPortfolio().getPosition({
+        marketId: MARKET.id,
+        strategyId: StrategyId.COIN_GRABBER,
+      }).baseQuantity.amount,
+    },
+  }))
+}
+
 async function executeBuyStage({
     runtime,
     trace,
