@@ -2516,6 +2516,11 @@
         },
         {
           "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
+          "name": "rejects invalid decimal values, missing market rules, and invalid occupied levels",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
           "name": "rejects duplicate occupied levels and invalid fee/filter inputs",
           "kind": "normal"
         },
@@ -2546,8 +2551,8 @@
         },
         {
           "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
-          "name": "uses the existing price-step helper and exchange tick even for a small percentage",
-          "kind": "normal"
+          "name": "stops safely when the next price rounds to zero",
+          "kind": "failure"
         },
         {
           "path": "src/domain/strategies/aggressive-strategy.test.js",
