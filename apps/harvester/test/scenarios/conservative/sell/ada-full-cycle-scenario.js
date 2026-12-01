@@ -79,7 +79,7 @@ const MARKET_METADATA = Object.freeze({
       {
         type: "MIN_QUANTITY",
         status: "SUPPORTED",
-        value: new Quantity({ amount: "0.1", asset: BASE_ASSET }),
+        value: new Quantity({\n          amount: "0.1",\n          asset: BASE_ASSET,\n        }),
       },
       {
         type: "MIN_NOTIONAL",
@@ -127,7 +127,7 @@ function createDurableRunStore() {
             errors: [new Error("Scenario store rejected a conflicting duplicate fact ID")],
           }
         }
-        return {\n          ok: true,\n          data: { durable: true, record: previous },\n        }
+        return {\n          ok: true,\n          data: {\n            durable: true,\n            record: previous,\n          },\n        }
       }
       const record = Object.freeze({
         ...fact,
@@ -136,10 +136,10 @@ function createDurableRunStore() {
       })
       records.push(record)
       factIds.set(fact.factId, record)
-      return {\n        ok: true,\n        data: { durable: true, record },\n      }
+      return {\n        ok: true,\n        data: {\n          durable: true,\n          record,\n        },\n      }
     },
-    readAll: async () => ({\n      ok: true,\n      data: { durableWriteSupported: true, records: [...records] },\n    }),
-    verify: async () => ({\n      ok: true,\n      data: { valid: true, durableWriteSupported: true },\n    }),
+    readAll: async () => ({\n      ok: true,\n      data: {\n        durableWriteSupported: true,\n        records: [...records],\n      },\n    }),
+    verify: async () => ({\n      ok: true,\n      data: {\n        valid: true,\n        durableWriteSupported: true,\n      },\n    }),
   }
 }
 
@@ -234,7 +234,7 @@ function createAppRuntime({ store }) {
   })
   const accountRuntimeRegistry = createAccountRuntimeRegistry({
     providers: [
-      { ...providerIdentity, environment: "testnet" },
+      {\n        ...providerIdentity,\n        environment: "testnet",\n      },
     ],
   })
   const accountRuntime = accountRuntimeRegistry.get(providerIdentity.providerInstanceId)
@@ -256,7 +256,7 @@ function createAppRuntime({ store }) {
       hasUnownedOpenOrdersForSymbol: () => false,
       observeExternalOrder: async () => ({
         ok: true,
-        data: { observed: true },
+        data: {\n          observed: true,\n        },
       }),
     },
   }
@@ -470,13 +470,10 @@ async function executeBuyStage({ runtime, trace, signal }) {
   if (signal?.aborted) {
     throw new Error("Scenario worker was cancelled")
   }
-  return { buyOrder, buyFill }
+  return {\n    buyOrder,\n    buyFill,\n  }
 }
 
-async function executeSellStage({ runtime, trace, signal }) {
-  if (signal?.aborted) {
-    throw new Error("Scenario worker was cancelled")
-  }
+async function submitRecoverySell({ runtime, trace }) {
   await publishMarket({
     engine: runtime.engine,
     price: "0.16",
@@ -499,6 +496,10 @@ async function executeSellStage({ runtime, trace, signal }) {
       brokerSubmissionCount: runtime.brokerState.orders.filter((order) => order.side === "SELL").length,
     },
   }))
+  return sellOrder
+}
+
+async function ingestRecoverySellFill({ runtime, trace, sellOrder }) {
   const sellGross = multiplyDecimal({
     left: sellOrder.limitPrice.amount,
     right: sellOrder.originalQuantity.amount,
@@ -534,7 +535,16 @@ async function executeSellStage({ runtime, trace, signal }) {
       }).freeBaseQuantity.amount,
     },
   }))
-  return { sellOrder, sellFill }
+  return sellFill
+}
+
+async function executeSellStage({ runtime, trace, signal }) {
+  if (signal?.aborted) {
+    throw new Error("Scenario worker was cancelled")
+  }
+  const sellOrder = await submitRecoverySell({ runtime, trace })
+  const sellFill = await ingestRecoverySellFill({ runtime, trace, sellOrder })
+  return {\n    sellOrder,\n    sellFill,\n  }
 }
 
 function createScenarioExpected() {
@@ -598,7 +608,7 @@ function createScenarioProfitAssertions({ actual, expected, buyFill, sellFill, c
   return [
     createAssertion({
       name: "Independent BUY/SELL fill oracle meets minProfit",
-      actual: compareDecimal({ left: independentProfit, right: MIN_PROFIT }) >= 0,
+      actual: compareDecimal({\n        left: independentProfit,\n        right: MIN_PROFIT,\n      }) >= 0,
       expected: expected.independentProfitMeetsMinProfit,
     }),
     createAssertion({
@@ -641,6 +651,38 @@ function createScenarioActual({ runtime, store, buyFill, sellFill, projectedCycl
   }
 }
 
+function appendRestartProjectionTrace({ trace, projected, projectedCycles }) {
+  trace.push(createTraceStep({
+    id: "ada-restart-projection",
+    source: "projectHarvesterOperationalState",
+    label: "A fresh production operational-state projection reconstructed the completed recovery-cycle evidence",
+    outputs: {
+      source: projected.data.source,
+      candidateOnly: projected.data.candidateOnly,
+      recoveryCycles: projectedCycles,
+    },
+  }))
+}
+
+function createScenarioPayload({ runId, scenarioId, actual, expected, assertions, trace }) {
+  const output = { ...actual }
+  delete output.completionFacts
+  return Object.freeze({
+    runId,
+    strategyId: "CG-conservative",
+    scenarioId,
+    scenarioName: "ADA recovery BUY-to-SELL cycle completes through production Harvester orchestration and survives durable-state projection",
+    input: Object.freeze({}),
+    output: Object.freeze(output),
+    expected: Object.freeze(expected),
+    assertions: Object.freeze(assertions),
+    passed: assertions.every((assertion) => assertion.passed),
+    trace: Object.freeze(trace),
+    diagnostics: Object.freeze([]),
+    source: "production-harvester-composition-and-operational-state-projection",
+  })
+}
+
 function createScenarioResult({ runId, scenarioId, runtime, store, trace, buyFill, sellFill }) {
   const sellQuoteCommission = multiplyDecimal({
     left: sellFill.quoteQuantity.amount,
@@ -680,31 +722,14 @@ function createScenarioResult({ runId, scenarioId, runtime, store, trace, buyFil
       completionFact,
     }),
   ]
-  trace.push(createTraceStep({
-    id: "ada-restart-projection",
-    source: "projectHarvesterOperationalState",
-    label: "A fresh production operational-state projection reconstructed the completed recovery-cycle evidence",
-    outputs: {
-      source: projected.data.source,
-      candidateOnly: projected.data.candidateOnly,
-      recoveryCycles: projectedCycles,
-    },
-  }))
-  const output = { ...actual }
-  delete output.completionFacts
-  return Object.freeze({
+  appendRestartProjectionTrace({ trace, projected, projectedCycles })
+  return createScenarioPayload({
     runId,
-    strategyId: "CG-conservative",
     scenarioId,
-    scenarioName: "ADA recovery BUY-to-SELL cycle completes through production Harvester orchestration and survives durable-state projection",
-    input: Object.freeze({}),
-    output: Object.freeze(output),
-    expected: Object.freeze(expected),
-    assertions: Object.freeze(assertions),
-    passed: assertions.every((assertion) => assertion.passed),
-    trace: Object.freeze(trace),
-    diagnostics: Object.freeze([]),
-    source: "production-harvester-composition-and-operational-state-projection",
+    actual,
+    expected,
+    assertions,
+    trace,
   })
 }
 
