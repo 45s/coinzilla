@@ -4,6 +4,10 @@ import assert from "node:assert/strict"
 import { Asset, Fill, Market, Money, Quantity } from "@coinzilla/entities"
 import { Portfolio } from "../portfolio/portfolio.js"
 import { evaluateAggressiveStrategy } from "./aggressive-strategy.js"
+import {
+  applyAggressiveInventoryFill,
+  createAggressiveInventoryBasisLedger,
+} from "./aggressive/aggressive-inventory-basis.js"
 
 const marketPrice = { symbol: "BTCUSDT",
 price: "65000.12",
@@ -112,6 +116,57 @@ test("does not attribute Conservative inventory to the Aggressive strategy", () 
 
   assert.equal(decision.position, undefined)
   assert.deepEqual(decision.blockers, ["BUY_GRID_DEPTH_NOT_CONFIGURED"])
+})
+
+test("resolves recovery mode from reconciled per-BUY cost basis", () => {
+  const portfolio = new Portfolio()
+    .applyFill({ fill: buyFill, strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE })
+    .portfolio
+  const inventoryBasisLedger = applyAggressiveInventoryFill({
+    ledger: createAggressiveInventoryBasisLedger(),
+    fill: buyFill,
+  }).ledger
+  const decision = evaluateAggressiveStrategy({
+    marketPrice,
+    pairConfig: { makerPercent: 0, investment: 9 },
+    portfolio,
+    inventoryBasisLedger,
+  })
+
+  assert.equal(decision.mode, "RECOVERY",
+    "active BUY cost basis of 5 must exceed half of the 9-unit investment budget")
+  assert.equal(decision.modeThreshold, "4.5")
+  assert.equal(decision.activeBuyCostBasis, "5")
+  assert.equal(decision.activeBaseQuantity, "0.5")
+  assert.equal(decision.enteredRecovery, true)
+})
+
+test("fails closed when the per-BUY basis ledger does not reconcile to Portfolio quantity", () => {
+  const portfolio = new Portfolio()
+    .applyFill({ fill: buyFill, strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE })
+    .portfolio
+  const decision = evaluateAggressiveStrategy({
+    marketPrice,
+    pairConfig: { makerPercent: 0, investment: 100 },
+    portfolio,
+    inventoryBasisLedger: createAggressiveInventoryBasisLedger(),
+  })
+
+  assert.ok(decision.blockers.includes("AGGRESSIVE_INVENTORY_BASIS_RECONCILIATION_REQUIRED"))
+  assert.equal(decision.mode, undefined)
+})
+
+test("keeps recovery sticky without authoritative completion", () => {
+  const decision = evaluateAggressiveStrategy({
+    marketPrice,
+    pairConfig: { makerPercent: 0, investment: 100 },
+    portfolio: new Portfolio(),
+    currentMode: "RECOVERY",
+    recoveryCycleCompleted: false,
+  })
+
+  assert.equal(decision.mode, "RECOVERY")
+  assert.equal(decision.resumedGrid, false)
 })
 
 test("requires a Portfolio input", () => {
