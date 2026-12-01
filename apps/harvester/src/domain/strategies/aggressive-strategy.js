@@ -115,6 +115,7 @@ function createSellPlanForLot({ lot, pairConfig, feeRate, marketRules } = {}) {
 
 function createRecoverySellPlanState({
   modeState,
+  marketPrice,
   pairConfig,
   feeRate,
   marketRules,
@@ -129,6 +130,7 @@ function createRecoverySellPlanState({
   }
   const recoveryPlan = calculateAggressiveRecoverySellPlan({
     activeBaseQuantity: modeState.activeBaseQuantity,
+    marketPrice,
     activeOriginalBuyCostBasis: modeState.activeOriginalBuyCostBasis,
     activeConfirmedNetSaleProceeds: modeState.activeConfirmedNetSaleProceeds,
     keepQuantity: String(pairConfig.keepQuantity ?? 0),
@@ -164,6 +166,7 @@ function createGridSellPlanState({
 
 function resolveAggressiveSellPlanState({
   hasInventory,
+  marketPrice,
   marketId,
   pairConfig,
   inventoryBasisLedger,
@@ -191,6 +194,7 @@ function resolveAggressiveSellPlanState({
   if (modeState?.mode === "RECOVERY") {
     return createRecoverySellPlanState({
       modeState,
+      marketPrice,
       pairConfig,
       feeRate,
       marketRules,
@@ -359,6 +363,7 @@ export function evaluateAggressiveStrategy({
   })
   const sellPlanState = resolveAggressiveSellPlanState({
     hasInventory,
+    marketPrice: marketPrice.price,
     marketId: resolvedMarketId,
     pairConfig,
     inventoryBasisLedger,

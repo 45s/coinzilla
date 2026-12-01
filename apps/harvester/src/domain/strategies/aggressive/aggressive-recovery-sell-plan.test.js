@@ -4,6 +4,7 @@ import { calculateAggressiveRecoverySellPlan } from "./aggressive-recovery-sell-
 
 const basePlan = {
   activeBaseQuantity: "2",
+  marketPrice: "45.001",
   activeOriginalBuyCostBasis: "100",
   activeConfirmedNetSaleProceeds: "20",
   keepQuantity: "0",
@@ -41,7 +42,7 @@ test("does not require additional proceeds after active lots already meet recove
     activeConfirmedNetSaleProceeds: "101",
   }), {
     quantity: "2",
-    price: null,
+    price: "45.01",
     requiredNetProceeds: "0",
   })
 })
@@ -62,6 +63,7 @@ test("returns a non-executable quantity when keep quantity consumes sellable inv
 test("rejects incomplete, negative or invalid recovery inputs", () => {
   for (const invalid of [
     { activeBaseQuantity: "0" },
+    { marketPrice: "0" },
     { activeOriginalBuyCostBasis: "-1" },
     { activeConfirmedNetSaleProceeds: "-1" },
     { keepQuantity: "-1" },

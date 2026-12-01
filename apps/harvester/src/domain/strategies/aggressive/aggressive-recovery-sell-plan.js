@@ -3,6 +3,7 @@ import {
   assertDecimalString,
   compareDecimal,
   maxDecimal,
+  roundDecimalToIncrement,
   subtractDecimal,
 } from "@coinzilla/utils"
 import {
@@ -20,6 +21,10 @@ function validateAggressiveRecoverySellPlanInput(values) {
   if (
     compareDecimal({
       left: values.activeBaseQuantity,
+      right: "0",
+    }) <= 0 ||
+    compareDecimal({
+      left: values.marketPrice,
       right: "0",
     }) <= 0 ||
     compareDecimal({
@@ -84,6 +89,7 @@ function calculateRequiredRecoveryNetProceeds({
  */
 export function calculateAggressiveRecoverySellPlan({
   activeBaseQuantity,
+  marketPrice,
   activeOriginalBuyCostBasis,
   activeConfirmedNetSaleProceeds,
   keepQuantity = "0",
@@ -94,6 +100,7 @@ export function calculateAggressiveRecoverySellPlan({
 } = {}) {
   const values = {
     activeBaseQuantity,
+    marketPrice,
     activeOriginalBuyCostBasis,
     activeConfirmedNetSaleProceeds,
     keepQuantity,
@@ -118,15 +125,28 @@ export function calculateAggressiveRecoverySellPlan({
     compareDecimal({
       left: quantity,
       right: "0",
-    }) <= 0 ||
+    }) <= 0
+  ) {
+    return Object.freeze({
+      quantity,
+      price: null,
+      requiredNetProceeds,
+    })
+  }
+  if (
     compareDecimal({
       left: requiredNetProceeds,
       right: "0",
     }) === 0
   ) {
+    const price = roundDecimalToIncrement({
+      value: marketPrice,
+      increment: priceTickSize,
+      direction: "up",
+    })
     return Object.freeze({
       quantity,
-      price: null,
+      price,
       requiredNetProceeds,
     })
   }

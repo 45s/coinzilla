@@ -2427,7 +2427,8 @@
       "invariants": [
         "Consolidated recovery proceeds are computed from active BUY lots only, including their original quote cost and already confirmed net SELL proceeds; fully liquidated historical lots are excluded.",
         "Recovery SELL quantity uses the shared fee-adjusted quantity and exchange-step primitive; price uses the shared minimum-net-proceeds primitive rather than a separate profit or dust engine.",
-        "If keep quantity, fee reserve or quantity-step rounding leaves no executable recovery quantity, the planner emits quantity zero and the strategy remains non-executable with an explicit recovery-dust blocker."
+        "If keep quantity, fee reserve or quantity-step rounding leaves no executable recovery quantity, the planner emits quantity zero and the strategy remains non-executable with an explicit recovery-dust blocker.",
+        "When confirmed prior net proceeds already meet original active-lot cost plus minimum profit, recovery prices remaining inventory at current market price rounded upward to the exchange tick rather than returning an unpriced SELL."
       ],
       "limitation": "Offline-only domain planner: durable fill ingestion/replay, operational-state persistence, runtime mode retention, broker submission/acknowledgement/reconciliation, and DSR production-flow acceptance are not wired. This planner emits a plan only and never submits an order."
     }
