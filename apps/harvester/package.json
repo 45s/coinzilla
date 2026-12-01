@@ -220,7 +220,8 @@
       "test/scenarios/recovery-seller/stop-admission.scenario.test.js",
       "test/scenarios/recovery-seller/production-simple-cycle.scenario.test.js",
       "test/scenarios/conservative/sell/ada-recovery.scenario.test.js",
-      "test/scenarios/conservative/sell/ada-recovery-dsr.scenario.test.js"
+      "test/scenarios/conservative/sell/ada-recovery-dsr.scenario.test.js",
+      "test/scenarios/conservative/sell/ada-full-cycle-dsr.scenario.test.js"
     ]
   },
   "scripts": {
