@@ -38,11 +38,6 @@ import {
   digestOperationalStateRecord,
   normalizeOperationalStateRecordedAt,
 } from "../../../../src/infrastructure/operational-state/operational-state-canonical.js"
-import {
-  canonicalStringifyOperationalStateValue,
-  digestOperationalStateRecord,
-  normalizeOperationalStateRecordedAt,
-} from "../../../../src/infrastructure/operational-state/operational-state-canonical.js"
 
 const BASE_ASSET = new Asset({
   id: "scenario:ADA",
