@@ -64,12 +64,18 @@ test("CON-SELL-002: DSR executes the full ADA recovery cycle through production 
     assert.equal(result.output.output.durableCompletionFactCount, 1)
     assert.equal(result.output.output.projectedCompletedCycleCountFromFreshProjection, 1)
     assert.equal(result.output.output.activeQuantityAfterCompletion, "0")
+    assert.equal(result.output.output.freeQuantityAfterCompletion, "0.1")
+    assert.equal(result.output.output.productionCompletionFactInventoryDisposition.status, "EXCHANGE_CONSTRAINED_DUST")
+    assert.equal(result.output.output.productionCompletionFactInventoryDisposition.reason, "MIN_NOTIONAL")
+    assert.equal(result.output.output.productionCompletionFactInventoryDisposition.quantity, "0.1")
     assert.ok(Number(result.output.output.independentlyCalculatedNetProfit) >= 0.05,
       "The independent fill oracle must meet the configured minProfit")
     assert.ok(result.output.trace.some((step) => step.source === "createHarvesterTradingEngine.processMarketPrice"),
       "The scenario must invoke production market evaluation and order submission")
-    assert.ok(result.output.trace.some((step) => step.source === "createHarvesterTradingEngine.processUserDataEvent"),
+    assert.ok(result.output.trace.some((step) => step.source === "createUserDataEventHandler.processOrderUpdate"),
       "The scenario must deliver fills through the production user-data event workflow")
+    assert.ok(result.output.trace.some((step) => step.source === "createUserDataEventHandler.finalizeUserDataEvent"),
+      "The production bootstrap handler must perform the post-fill strategy re-evaluation")
     assert.ok(result.output.trace.some((step) => step.source === "recordExecutionFill"),
       "The scenario must durably record canonical execution fills")
     assert.ok(result.output.trace.some((step) => step.source === "recordRecoveryCycleCompleted"),
