@@ -63,6 +63,59 @@ function createHost({ registration }) {
   })
 }
 
+async function executeScenarioThroughPublicApi({ host, strategyId, scenario }) {
+  const submitResponse = await requestScenarioApi({
+    host,
+    method: "POST",
+    url: "/api/v1/scenario-runner/runs",
+    body: JSON.stringify({
+      strategyId,
+      scenarioId: scenario.id,
+      input: scenario.defaultInput,
+    }),
+  })
+  assert.equal(submitResponse.status, 202,
+    `Scenario ${scenario.id} must be accepted by the public DSR API: ${submitResponse.body}`)
+  const accepted = JSON.parse(submitResponse.body).data
+  const result = await host.runner.waitForRun(accepted.runId)
+  assert.equal(result.status, "Completed",
+    `Scenario ${scenario.id} must complete: ${JSON.stringify(result)}`)
+  assert.equal(result.output.passed, true,
+    `Scenario ${scenario.id} must pass production assertions: ${JSON.stringify(result.output.assertions)}`)
+  assert.ok(result.output.source.startsWith("production"),
+    `Scenario ${scenario.id} must identify its production source.`)
+  assert.ok(result.output.trace.length > 0,
+    `Scenario ${scenario.id} must return production traces.`)
+  await assertRunHistoryDetail({ host, runId: accepted.runId, scenarioId: scenario.id })
+}
+
+async function assertRunHistoryDetail({ host, runId, scenarioId }) {
+  const response = await requestScenarioApi({
+    host,
+    method: "GET",
+    url: `/api/v1/scenario-runner/runs/${encodeURIComponent(runId)}`,
+  })
+  assert.equal(response.status, 200,
+    `Scenario ${scenarioId} must be retrievable from public run history.`)
+  const historyDetail = JSON.parse(response.body).data
+  assert.equal(historyDetail.status, "Completed")
+  assert.equal(historyDetail.output.passed, true)
+}
+
+async function assertCompleteRunHistory({ host }) {
+  const response = await requestScenarioApi({
+    host,
+    method: "GET",
+    url: "/api/v1/scenario-runner/runs",
+  })
+  assert.equal(response.status, 200, response.body)
+  const history = JSON.parse(response.body).data
+  assert.equal(history.length, 23,
+    "Public DSR history must retain one completed run for every canonical Conservative scenario.")
+  assert.ok(history.every((run) => run.status === "Completed" && run.output?.passed === true),
+    "Every DSR history entry must preserve completed status and passing assertions.")
+}
+
 test("every declared Conservative DSR executor completes through the public catalogue and run API", async () => {
   const registration = getCgConservativeScenarioRegistration()
   const host = createHost({ registration })
@@ -90,60 +143,15 @@ test("every declared Conservative DSR executor completes through the public cata
       "Every canonical Conservative scenario must be executable; a blocked scenario fails this DSR acceptance.")
 
     for (const scenario of executableScenarios) {
-      assert.equal(scenario.executionStatus, "EXECUTABLE",
-        `Scenario ${scenario.id} must be advertised as executable only with a resolved production executor.`)
-      assert.equal(scenario.inputSchema?.type, "object",
-        `Scenario ${scenario.id} must publish its validated JSON input contract.`)
-
-      const submitResponse = await requestScenarioApi({
+      assert.equal(scenario.executionStatus, "EXECUTABLE")
+      assert.equal(scenario.inputSchema?.type, "object")
+      await executeScenarioThroughPublicApi({
         host,
-        method: "POST",
-        url: "/api/v1/scenario-runner/runs",
-        body: JSON.stringify({
-          strategyId: registration.strategyId,
-          scenarioId: scenario.id,
-          input: scenario.defaultInput,
-        }),
+        strategyId: registration.strategyId,
+        scenario,
       })
-      assert.equal(submitResponse.status, 202,
-        `Scenario ${scenario.id} must be accepted by the same API used by DSR: ${submitResponse.body}`)
-
-      const accepted = JSON.parse(submitResponse.body).data
-      const result = await host.runner.waitForRun(accepted.runId)
-      assert.equal(result.status, "Completed",
-        `Scenario ${scenario.id} must complete through the public DSR run API: ${JSON.stringify(result)}`)
-      assert.equal(result.output.passed, true,
-        `Scenario ${scenario.id} must pass its own production-flow assertions: ${JSON.stringify(result.output.assertions)}`)
-      assert.ok(typeof result.output.source === "string" && result.output.source.startsWith("production"),
-        `Scenario ${scenario.id} must identify the production behavior it exercised.`)
-      assert.ok(Array.isArray(result.output.trace) && result.output.trace.length > 0,
-        `Scenario ${scenario.id} must return a production execution trace, not a synthetic success response.`)
-
-      const detailResponse = await requestScenarioApi({
-        host,
-        method: "GET",
-        url: `/api/v1/scenario-runner/runs/${encodeURIComponent(accepted.runId)}`,
-      })
-      assert.equal(detailResponse.status, 200,
-        `Scenario ${scenario.id} must be retrievable through the public DSR run-history detail API.`)
-      const historyDetail = JSON.parse(detailResponse.body).data
-      assert.equal(historyDetail.status, "Completed",
-        `Scenario ${scenario.id} history must preserve its completed status.`)
-      assert.equal(historyDetail.output.passed, true,
-        `Scenario ${scenario.id} history must preserve its passing production assertions.`)
     }
-
-    const historyResponse = await requestScenarioApi({
-      host,
-      method: "GET",
-      url: "/api/v1/scenario-runner/runs",
-    })
-    assert.equal(historyResponse.status, 200, historyResponse.body)
-    const history = JSON.parse(historyResponse.body).data
-    assert.equal(history.length, 23,
-      "The public DSR history API must retain one completed run for every canonical Conservative scenario.")
-    assert.ok(history.every((run) => run.status === "Completed" && run.output?.passed === true),
-      "Every canonical Conservative DSR history entry must retain its completed status and passing assertions.")
+    await assertCompleteRunHistory({ host })
   } finally {
     await host.runner.close()
   }
