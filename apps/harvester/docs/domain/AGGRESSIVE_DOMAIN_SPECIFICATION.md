@@ -35,20 +35,20 @@ Once entered, RECOVERY is sticky. A price change, reduced market valuation or a 
 - Preserve all valid SELL identity and account for every fill exactly once.
 - Return to GRID only after the recovery workflow confirms the recovery cycle is complete.
 
-## 5. Configuration and implementation boundary
+## 5. Bounded grid BUY plan and configuration boundary
 
-A provisional offline-only BUY-grid planner prototype is present, but its depth and level-pricing policy are not approved by the user. The current prototype uses a required `gridDepth` from 1 through 20, linear percentage-point levels from a persisted anchor, fixed configured order quantity rounded down to the exchange step, and fee-inclusive reservations against the investment budget. These are implementation assumptions, not accepted strategy requirements. Do not wire the planner into a runtime or enable GC-aggressive until the user confirms the depth and price-level formula. The planner itself never submits orders; persisting the anchor/reservations, deriving occupied levels from authoritative order/lot state, and placing/reconciling BUY orders remain outstanding.
+The continuation instruction dated 2026-12-01 explicitly authorizes defining and implementing bounded grid depth and price-level interpretation. The following is the accepted GC-aggressive contract, not a provisional assumption:
 
-The pure mode resolver is deterministic and uses exact decimal arithmetic. A pure immutable per-BUY inventory-basis ledger is implemented in `src/domain/strategies/aggressive/aggressive-inventory-basis.js`:
+- `gridDepth` is required and must be an integer from 1 through 20. There is no implicit default.
+- A grid cycle has one persisted `gridAnchorPrice`, captured when entering GRID (including after a completed recovery cycle). Do not re-anchor on every evaluation.
+- Level n price is `anchor * (1 - n * priceStepPercent / 100)`. `priceStepPercent` is percentage points: 0.5 means 0.5%. Each BUY price rounds down to `priceTickSize`. `gridDepth * priceStepPercent` must remain below 100 so all configured levels are positive.
+- Each level has one BUY order using configured `orderQuantity` rounded down to `quantityStepSize`. Do not shrink an order to fit the investment budget; skip that level if it cannot be fully reserved or fails exchange minimums.
+- `feeRate` is a decimal fraction (0.001 means 0.1%), not percentage points. It must come from the applicable exchange fee policy. Quote commitment is `price * quantity * (1 + feeRate)`.
+- Available budget is `investmentBudget - active remaining BUY quote basis - outstanding unfilled BUY reservations`. Open/unfilled BUY commitments do not count toward the 50% recovery threshold, but they do count against the investment cap.
+- Occupied levels are not duplicated. A level remains occupied while it has an outstanding strategy-owned BUY or active inventory/open SELL coverage originating from that level; it may be reused only after its originating SELL is fully reconciled and the lot is closed.
+- If reservation/order state is incomplete or uncertain, do not create new BUY plans. If active basis plus existing reservations already exceed the investment budget, fail closed and require reconciliation.
 
-- Each canonical BUY Fill records net base after base-asset commission and quote cost including quote-asset and reliably valued third-asset commissions.
-- Canonical Fill replay is idempotent; conflicting execution identity or SELL allocation facts fail closed.
-- Each SELL Fill must allocate its complete base debit to explicit originating BUY lots. Partial SELLs reduce each lot's remaining quote basis proportionally using the lot's quote-cost scale; final liquidation clears that lot's remaining basis exactly.
-- The Aggressive evaluator computes the strict recovery threshold from this ledger only when its active base quantity reconciles exactly with the GC-aggressive Portfolio Position. It does not use Conservative `Position.spent`, which intentionally preserves cycle cost on SELLs and would overstate remaining Aggressive inventory basis.
-
-This ledger is currently a pure in-memory domain projection: production durable operational-state persistence, event ingestion/replay, broker order ownership, and runtime mode retention are not yet wired. The evaluator now emits separate per-BUY grid SELL plans in GRID mode and one consolidated recovery SELL plan in RECOVERY mode. The recovery plan uses only currently active BUY lots: their original quote cost and already confirmed net SELL proceeds are included, while fully liquidated historical lots are excluded. It uses the existing fee-adjusted quantity and minimum-net-proceeds price primitives and the configured keep quantity. If confirmed proceeds already meet the cost-plus-profit target, remaining inventory is priced at the current market price rounded upward to the exchange tick, matching the Conservative residual-sale fallback. These are planning outputs only; no order is submitted. If fee reservation, keep quantity or exchange step rounding leaves no executable recovery quantity, the evaluator reports an explicit recovery-dust blocker and remains non-executable.
-
-The evaluator still returns NO_ACTION. The bounded BUY-grid planner now emits exact planned levels and reservation amounts but is not wired to a durable reservation store or broker. Durable ledger persistence/event ingestion, reservation lifecycle, BUY placement, per-fill SELL execution, cancellation/fill reconciliation, sticky recovery persistence, consolidated recovery execution, configuration selection and DSR production-flow execution must be integrated before this strategy can be enabled.
+The pure planner implements this contract and never submits orders. Durable anchor/reservation state, authoritative occupied-level projection, order placement/acceptance, partial-fill reservation release, and cancel/fill race reconciliation remain production integration work. GC-aggressive remains disabled and unselectable until the full runtime and DSR acceptance requirements are complete.
 
 ## 6. Configuration availability
 
