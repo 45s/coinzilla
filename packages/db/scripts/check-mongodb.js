@@ -239,8 +239,8 @@ async function cleanupProbeRecord({ database, collection, id, writeError, write 
 export async function runCrudChecks({
   database,
   collection = probeCollection,
-  write = (message) => process.stdout.write(`${message}\\n`),
-  writeError = (message) => process.stderr.write(`${message}\\n`),
+  write = (message) => process.stdout.write(`${message}\n`),
+  writeError = (message) => process.stderr.write(`${message}\n`),
   createId = randomUUID,
 } = {}) {
   const id = createId()
