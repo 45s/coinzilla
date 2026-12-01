@@ -134,7 +134,7 @@ export const scenarios = [
       portfolio: "empty strategy-owned ADA portfolio",
       recoveryLedger: "empty canonical ADA RecoveryLedger",
       broker: "offline simulated Binance broker with deterministic metadata and balances",
-      operationalState: "in-memory persistence adapter with production-format hash-chained CONFIGURATION_BASELINE and PROCESS_STARTED records",
+      operationalState: "production file-backed Operational State Store in a unique temporary directory; the scenario reopens it with a fresh store instance to verify persisted facts",
     },
     inputEvents: [
       {
