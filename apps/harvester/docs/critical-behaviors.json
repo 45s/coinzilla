@@ -10,15 +10,19 @@
     "src/domain/fills/",
     "src/domain/orders/",
     "src/domain/portfolio/",
+    "src/domain/strategies/aggressive-strategy.js",
+    "src/domain/strategies/aggressive/",
     "src/domain/strategies/conservative/",
     "src/domain/strategies/strategy-ids.js",
     "src/index.js",
     "src/infrastructure/brokers/",
+    "src/infrastructure/journal/project-harvester-journal-recovery.js",
     "src/infrastructure/operational-state/",
     "src/infrastructure/operational-state/project-harvester.js",
     "src/infrastructure/process-lock/",
     "src/infrastructure/process/",
     "src/infrastructure/security/local-operator-identity.js",
+    "src/use-cases/audit-recovered-account-state.js",
     "src/use-cases/collect-owned-order-snapshots.js",
     "src/use-cases/conservative-trading-engine.js",
     "src/use-cases/create-conservative-shutdown-safety.js",
@@ -32,12 +36,8 @@
     "src/use-cases/resolve-recovery-seller-stop.js",
     "src/use-cases/resolve-user-data-account-blockers.helpers.js",
     "src/use-cases/resolve-user-data-account-blockers.js",
-    "src/use-cases/restore-harvester-operational-state.js",
-    "src/infrastructure/journal/project-harvester-journal-recovery.js",
     "src/use-cases/restore-harvester-journal-state.js",
-    "src/use-cases/audit-recovered-account-state.js",
-    "src/domain/strategies/aggressive/",
-    "src/domain/strategies/aggressive-strategy.js"
+    "src/use-cases/restore-harvester-operational-state.js"
   ],
   "behaviors": [
     {
