@@ -1,6 +1,7 @@
 import { compareDecimal } from "@coinzilla/utils"
 import { Portfolio } from "../portfolio/portfolio.js"
 import { getAggressiveInventorySnapshot } from "./aggressive/aggressive-inventory-basis.js"
+import { calculateAggressiveSellPlan } from "./aggressive/aggressive-sell-plan.js"
 import { resolveAggressiveMode } from "./aggressive/resolve-aggressive-mode.js"
 import { StrategyId } from "./strategy-ids.js"
 
@@ -16,6 +17,15 @@ function validateAggressiveInputs({ marketPrice, pairConfig, portfolio } = {}) {
   }
 }
 
+function createEmptyInventorySnapshot() {
+  return Object.freeze({
+    activeBaseQuantity: "0",
+    activeBuyCostBasis: "0",
+    cycleOriginalBuyCostBasis: "0",
+    cycleConfirmedNetSaleProceeds: "0",
+  })
+}
+
 function resolveAggressiveModeState({
   position,
   marketId,
@@ -29,11 +39,17 @@ function resolveAggressiveModeState({
   }
   const activeBaseQuantity = position?.baseQuantity.amount ?? "0"
   let snapshot
-  if (inventoryBasisLedger) {
+  if (inventoryBasisLedger && marketId) {
     snapshot = getAggressiveInventorySnapshot({
       ledger: inventoryBasisLedger,
       marketId,
     })
+  } else if (inventoryBasisLedger && inventoryBasisLedger.lots.length === 0) {
+    snapshot = createEmptyInventorySnapshot()
+  } else if (inventoryBasisLedger) {
+    return {
+      blocker: "AGGRESSIVE_MARKET_ID_REQUIRED",
+    }
   } else if (compareDecimal({
     left: activeBaseQuantity,
     right: "0",
@@ -42,10 +58,7 @@ function resolveAggressiveModeState({
       blocker: "AGGRESSIVE_INVENTORY_BASIS_REQUIRED",
     }
   } else {
-    snapshot = {
-      activeBaseQuantity: "0",
-      activeBuyCostBasis: "0",
-    }
+    snapshot = createEmptyInventorySnapshot()
   }
   if (compareDecimal({
     left: snapshot.activeBaseQuantity,
@@ -65,15 +78,99 @@ function resolveAggressiveModeState({
     ...mode,
     activeBaseQuantity: snapshot.activeBaseQuantity,
     activeBuyCostBasis: snapshot.activeBuyCostBasis,
+    cycleOriginalBuyCostBasis: snapshot.cycleOriginalBuyCostBasis,
+    cycleConfirmedNetSaleProceeds: snapshot.cycleConfirmedNetSaleProceeds,
   })
 }
 
-function createAggressiveBlockers({ hasInventory, pairConfig, modeState } = {}) {
+function hasSellPlanInputs({ pairConfig, feeRate, marketRules } = {}) {
+  return pairConfig.minProfit !== undefined &&
+    feeRate !== undefined &&
+    marketRules &&
+    typeof marketRules === "object" &&
+    typeof marketRules.priceTickSize === "string" &&
+    typeof marketRules.quantityStepSize === "string"
+}
+
+function createSellPlanForLot({ lot, pairConfig, feeRate, marketRules } = {}) {
+  const plan = calculateAggressiveSellPlan({
+    remainingBaseQuantity: lot.remainingBaseQuantity,
+    originalQuoteCost: lot.originalQuoteCost,
+    confirmedNetSaleProceeds: lot.confirmedNetSaleProceeds,
+    minProfit: String(pairConfig.minProfit),
+    feeRate: String(feeRate),
+    priceTickSize: marketRules.priceTickSize,
+    quantityStepSize: marketRules.quantityStepSize,
+  })
+  return Object.freeze({
+    buyFillId: lot.buyFillId,
+    ...plan,
+  })
+}
+
+function resolveAggressiveSellPlanState({
+  hasInventory,
+  marketId,
+  pairConfig,
+  inventoryBasisLedger,
+  modeState,
+  feeRate,
+  marketRules,
+} = {}) {
+  if (!hasInventory) {
+    return undefined
+  }
+  if (modeState?.blocker) {
+    return {
+      blocker: modeState.blocker,
+    }
+  }
+  if (!inventoryBasisLedger || !marketId || !hasSellPlanInputs({
+    pairConfig,
+    feeRate,
+    marketRules,
+  })) {
+    return {
+      blocker: "AGGRESSIVE_SELL_PLAN_INPUTS_REQUIRED",
+    }
+  }
+  const activeLots = inventoryBasisLedger.lots.filter((lot) =>
+    lot.marketId === marketId &&
+    compareDecimal({
+      left: lot.remainingBaseQuantity,
+      right: "0",
+    }) > 0)
+  const plans = activeLots.map((lot) => createSellPlanForLot({
+    lot,
+    pairConfig,
+    feeRate,
+    marketRules,
+  }))
+  return Object.freeze({
+    plans: Object.freeze(plans),
+  })
+}
+
+function createAggressiveBlockers({
+  hasInventory,
+  pairConfig,
+  modeState,
+  sellPlanState,
+} = {}) {
   const blockers = hasInventory
-    ? ["SELL_PRICE_FORMULA_UNRESOLVED", "MAX_PRICE_DROP_FORMULA_UNRESOLVED"]
+    ? sellPlanState?.plans
+      ? ["MAX_PRICE_DROP_FORMULA_UNRESOLVED", "AGGRESSIVE_SELL_EXECUTION_NOT_IMPLEMENTED"]
+      : ["SELL_PRICE_FORMULA_UNRESOLVED", "MAX_PRICE_DROP_FORMULA_UNRESOLVED"]
     : ["BUY_GRID_DEPTH_NOT_CONFIGURED"]
   if (modeState?.blocker) {
     blockers.push(modeState.blocker)
+  }
+  if (sellPlanState?.blocker &&
+    sellPlanState.blocker !== modeState?.blocker) {
+    blockers.push(sellPlanState.blocker)
+  }
+  if (sellPlanState?.plans?.some((plan) => plan.quantity === "0")) {
+    blockers.push("AGGRESSIVE_SELL_DUST_REQUIRES_COMPLETION")
   }
   if (!hasInventory && pairConfig.makerPercent !== 0) {
     blockers.push("PRICE_STEP_PERCENTAGE_FORMULA_UNRESOLVED")
@@ -86,6 +183,7 @@ function createAggressiveDecision({
   position,
   blockers,
   modeState,
+  sellPlanState,
 } = {}) {
   const modeDetails = modeState && !modeState.blocker
     ? {
@@ -101,16 +199,21 @@ function createAggressiveDecision({
     action: "NO_ACTION",
     strategy: "AGGRESSIVE",
     symbol: marketPrice.symbol,
-    reason: "Aggressive order planning is blocked by unresolved strategy rules; no order is requested.",
+    reason: "Aggressive order execution is not wired; no order is requested.",
     blockers,
     ...modeDetails,
+    ...(sellPlanState?.plans
+      ? {
+        sellPlans: sellPlanState.plans,
+      }
+      : {}),
     position: position?.value,
   })
 }
 
 /**
  * Evaluate the currently specified Aggressive policy without side effects.
- * Unresolved order-planning and execution rules remain explicit blockers.
+ * Order execution and unresolved grid/recovery rules remain explicit blockers.
  */
 export function evaluateAggressiveStrategy({
   marketPrice,
@@ -120,6 +223,8 @@ export function evaluateAggressiveStrategy({
   marketId,
   currentMode = "GRID",
   recoveryCycleCompleted = false,
+  feeRate,
+  marketRules,
 } = {}) {
   validateAggressiveInputs({
     marketPrice,
@@ -134,23 +239,35 @@ export function evaluateAggressiveStrategy({
     left: position?.baseQuantity.amount ?? "0",
     right: "0",
   }) > 0
+  const resolvedMarketId = marketId ?? position?.market.id ?? marketPrice.marketId
   const modeState = resolveAggressiveModeState({
     position,
-    marketId: marketId ?? position?.market.id ?? marketPrice.marketId,
+    marketId: resolvedMarketId,
     pairConfig,
     inventoryBasisLedger,
     currentMode,
     recoveryCycleCompleted,
   })
+  const sellPlanState = resolveAggressiveSellPlanState({
+    hasInventory,
+    marketId: resolvedMarketId,
+    pairConfig,
+    inventoryBasisLedger,
+    modeState,
+    feeRate,
+    marketRules,
+  })
   const blockers = createAggressiveBlockers({
     hasInventory,
     pairConfig,
     modeState,
+    sellPlanState,
   })
   return createAggressiveDecision({
     marketPrice,
     position,
     blockers,
     modeState,
+    sellPlanState,
   })
 }
