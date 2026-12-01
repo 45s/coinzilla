@@ -188,6 +188,7 @@
       "src/infrastructure/scenario-runner/scenario-worker-dispatch.test.js",
       "test/scenarios/recovery-seller/runner-adapter.scenario.test.js",
       "test/scenarios/conservative/catalog-projection.scenario.test.js",
+      "test/scenarios/conservative/production-flow-dsr-acceptance.scenario.test.js",
       "src/infrastructure/http/scenario-runner-api.test.js",
       "src/infrastructure/http/scenario-runner-process-acceptance.test.js",
       "src/application/operator/create-harvester-readiness-report.test.js",
