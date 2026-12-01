@@ -830,7 +830,7 @@ function createOrderEventEvidence() {
       clientOrderId: "scenario-owned-order",
       status: "OPEN",
       executedQuantity: "0",
-      updatedAt: 99,
+      updatedAt: 101,
     }),
   })
   const external = stale.registry.applyUpdate({
