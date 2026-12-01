@@ -655,3 +655,80 @@ test("logs and returns an explicit empty Ledger state when no active broker acco
   await service.close()
   await eventBus.close()
 })
+
+
+test("persists each broker-confirmed live fill to the MongoDB Ledger without waiting on trading accounting", async () => {
+  const { Asset, Market } = await import("@coinzilla/entities")
+  const eventBus = new EventBus()
+  const persisted = []
+  const market = new Market({
+    venue: "binance",
+    symbol: "DOGEUSDT",
+    baseAsset: new Asset({ id: "asset:DOGE", code: "DOGE" }),
+    quoteAsset: new Asset({ id: "asset:USDT", code: "USDT" }),
+  })
+  const persistence = createEmptyLedgerPersistence()
+  persistence.executionRepository.upsertExecution = async (input) => {
+    persisted.push(input)
+    return { inserted: true }
+  }
+  const runtime = {
+    accountRuntimes: [{
+      tradingMode: "testnet",
+      providerType: "binance",
+      providerInstanceId: "binance-testnet-primary",
+      accountId: "binance-primary",
+      executionSymbols: ["DOGEUSDT"],
+      getMarketMetadata: () => ({ market }),
+    }],
+  }
+  const service = await startTradingHistoryApi({
+    database: createDatabase(),
+    eventBus,
+    ledgerPersistence: persistence,
+    runtime,
+    env: { TRADING_MODE: "testnet" },
+    logger: { info() {}, warn() {}, error() {} },
+    startServer: async () => ({
+      address: { address: "127.0.0.1", port: 4201 },
+      close: async () => {},
+    }),
+  })
+
+  try {
+    const result = eventBus.publish({
+      name: "execution.fill_applied",
+      source: "test-harvester",
+      data: {
+        fillId: "binance:DOGEUSDT:trade-17",
+        tradeId: "trade-17",
+        brokerOrderId: "order-9",
+        clientOrderId: "client-9",
+        providerType: "binance",
+        providerInstanceId: "binance-testnet-primary",
+        accountId: "binance-primary",
+        symbol: "DOGEUSDT",
+        side: "BUY",
+        price: "0.125",
+        quantity: "10",
+        quoteQuantity: "1.25",
+        liquidityRole: "TAKER",
+        executedAt: 1_795_000_000_000,
+        commissions: [],
+        commissionStatus: "UNKNOWN",
+      },
+    })
+    assert.equal(result.ok, true)
+    await eventBus.flush()
+
+    assert.equal(persisted.length, 1,
+      "A successfully applied exchange fill must be written to the Ledger execution repository.")
+    assert.equal(persisted[0].environment, "testnet")
+    assert.equal(persisted[0].fill.tradeId, "trade-17")
+    assert.equal(persisted[0].fill.market.symbol, "DOGEUSDT")
+    assert.equal(persisted[0].fill.quantity.amount, "10")
+  } finally {
+    await service.close()
+    await eventBus.close()
+  }
+})
