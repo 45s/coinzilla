@@ -695,7 +695,7 @@ function createLiveFillEvent() {
   }
 }
 
-async function startLiveFillLedgerApi({ eventBus, market, persisted }) {
+async function startLiveFillLedgerApi({ eventBus, persisted }) {
   const { Asset, Market } = await import("@coinzilla/entities")
   const canonicalMarket = new Market({
     venue: "binance",
@@ -712,11 +712,22 @@ async function startLiveFillLedgerApi({ eventBus, market, persisted }) {
     database: createDatabase(),
     eventBus,
     ledgerPersistence: persistence,
-    runtime: createLiveLedgerRuntime({ market: market ?? canonicalMarket }),
-    env: { TRADING_MODE: "testnet" },
-    logger: { info() {}, warn() {}, error() {} },
+    runtime: createLiveLedgerRuntime({
+      market: canonicalMarket,
+    }),
+    env: {
+      TRADING_MODE: "testnet",
+    },
+    logger: {
+      info() {},
+      warn() {},
+      error() {},
+    },
     startServer: async () => ({
-      address: { address: "127.0.0.1", port: 4201 },
+      address: {
+        address: "127.0.0.1",
+        port: 4201,
+      },
       close: async () => {},
     }),
   })
@@ -725,7 +736,10 @@ async function startLiveFillLedgerApi({ eventBus, market, persisted }) {
 test("persists each broker-confirmed live fill to the MongoDB Ledger without waiting on trading accounting", async () => {
   const eventBus = new EventBus()
   const persisted = []
-  const service = await startLiveFillLedgerApi({ eventBus, persisted })
+  const service = await startLiveFillLedgerApi({
+    eventBus,
+    persisted,
+  })
 
   try {
     const result = eventBus.publish(createLiveFillEvent())
