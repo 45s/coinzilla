@@ -5,6 +5,14 @@ export const scenarios = [
   defineScenario({
     ...CONSERVATIVE_SCENARIO_DEFAULTS,
     id: "CON-ERROR-001",
+    inputSchema: {
+      type: "object",
+      properties: {},
+      additionalProperties: false,
+    },
+    input: {},
+    execution: { executorId: "conservative.exchange-failure-policy" },
+    executable: true,
     title: "Unknown submission, cancellation, and incomplete broker history remain fail-closed",
     category: "exchange-failures",
     priority: "P0",
