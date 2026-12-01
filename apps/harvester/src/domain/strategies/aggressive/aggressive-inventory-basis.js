@@ -11,40 +11,105 @@ import { Fill } from "@coinzilla/entities"
 import { createFillFingerprint } from "../../fills/fill-fingerprint.js"
 import { validateFillCommissions } from "../../fills/validate-fill-commissions.js"
 
-function validateLedger({ ledger } = {}) {
+function validateLedgerShape({ ledger } = {}) {
   if (!ledger || typeof ledger !== "object" || Array.isArray(ledger) ||
     !Array.isArray(ledger.lots) || !Array.isArray(ledger.appliedFills)) {
     throw new TypeError("Aggressive inventory basis requires a canonical ledger")
   }
+}
+
+function validateLotIdentity({ lot, lotIds } = {}) {
+  if (!lot || typeof lot.buyFillId !== "string" || !lot.buyFillId.trim() ||
+    typeof lot.marketId !== "string" || !lot.marketId.trim()) {
+    throw new TypeError("Aggressive inventory basis lots require BUY fill and market identity")
+  }
+  if (lotIds.has(lot.buyFillId)) {
+    throw new TypeError("Aggressive inventory basis cannot contain duplicate BUY lots")
+  }
+  lotIds.add(lot.buyFillId)
+}
+
+function validateLotAmounts({ lot } = {}) {
+  for (const field of [
+    "originalBaseQuantity",
+    "originalQuoteCost",
+    "remainingBaseQuantity",
+    "remainingQuoteCost",
+  ]) {
+    assertDecimalString({
+      value: lot[field],
+      field: `lot.${field}`,
+    })
+    if (compareDecimal({
+      left: lot[field],
+      right: "0",
+    }) < 0) {
+      throw new RangeError(`lot.${field} must be non-negative`)
+    }
+  }
+  if (compareDecimal({
+    left: lot.remainingBaseQuantity,
+    right: lot.originalBaseQuantity,
+  }) > 0 ||
+    compareDecimal({
+      left: lot.remainingQuoteCost,
+      right: lot.originalQuoteCost,
+    }) > 0) {
+    throw new RangeError("Aggressive inventory basis lot cannot exceed its original BUY allocation")
+  }
+  if (compareDecimal({
+    left: lot.remainingBaseQuantity,
+    right: "0",
+  }) === 0 &&
+    compareDecimal({
+      left: lot.remainingQuoteCost,
+      right: "0",
+    }) !== 0) {
+    throw new RangeError("A fully sold Aggressive BUY lot must have zero remaining cost basis")
+  }
+}
+
+function validateLedgerLots({ lots } = {}) {
   const lotIds = new Set()
-  for (const lot of ledger.lots) {
-    if (!lot || typeof lot.buyFillId !== "string" || !lot.buyFillId.trim() ||
-      typeof lot.marketId !== "string" || !lot.marketId.trim()) {
-      throw new TypeError("Aggressive inventory basis lots require BUY fill and market identity")
-    }
-    if (lotIds.has(lot.buyFillId)) {
-      throw new TypeError("Aggressive inventory basis cannot contain duplicate BUY lots")
-    }
-    lotIds.add(lot.buyFillId)
-    for (const field of ["remainingBaseQuantity", "remainingQuoteCost"]) {
-      assertDecimalString({ value: lot[field], field: `lot.${field}` })
-      if (compareDecimal({ left: lot[field], right: "0" }) < 0) {
-        throw new RangeError(`lot.${field} must be non-negative`)
-      }
-    }
+  for (const lot of lots) {
+    validateLotIdentity({
+      lot,
+      lotIds,
+    })
+    validateLotAmounts({ lot })
   }
+}
+
+function validateAppliedFill({ applied, fillIds } = {}) {
+  if (!applied || typeof applied.fillId !== "string" || !applied.fillId.trim() ||
+    typeof applied.fingerprint !== "string" || !applied.fingerprint ||
+    typeof applied.allocationFingerprint !== "string") {
+    throw new TypeError("Aggressive inventory basis applied fills require canonical identity")
+  }
+  if (fillIds.has(applied.fillId)) {
+    throw new TypeError("Aggressive inventory basis cannot contain duplicate applied fills")
+  }
+  fillIds.add(applied.fillId)
+}
+
+function validateAppliedFills({ appliedFills } = {}) {
   const fillIds = new Set()
-  for (const applied of ledger.appliedFills) {
-    if (!applied || typeof applied.fillId !== "string" || !applied.fillId.trim() ||
-      typeof applied.fingerprint !== "string" || !applied.fingerprint ||
-      typeof applied.allocationFingerprint !== "string") {
-      throw new TypeError("Aggressive inventory basis applied fills require canonical identity")
-    }
-    if (fillIds.has(applied.fillId)) {
-      throw new TypeError("Aggressive inventory basis cannot contain duplicate applied fills")
-    }
-    fillIds.add(applied.fillId)
+  for (const applied of appliedFills) {
+    validateAppliedFill({
+      applied,
+      fillIds,
+    })
   }
+}
+
+function validateLedger({ ledger } = {}) {
+  validateLedgerShape({ ledger })
+  validateLedgerLots({
+    lots: ledger.lots,
+  })
+  validateAppliedFills({
+    appliedFills: ledger.appliedFills,
+  })
 }
 
 export function createAggressiveInventoryBasisLedger() {
@@ -54,44 +119,51 @@ export function createAggressiveInventoryBasisLedger() {
   })
 }
 
+function validateSellAllocation({ allocation, seen } = {}) {
+  if (!allocation || typeof allocation !== "object" || Array.isArray(allocation) ||
+    Object.keys(allocation).some((key) => !["buyFillId", "baseDebit"].includes(key))) {
+    throw new TypeError("Aggressive SELL allocation must contain only buyFillId and baseDebit")
+  }
+  if (typeof allocation.buyFillId !== "string" || !allocation.buyFillId.trim()) {
+    throw new TypeError("Aggressive SELL allocation requires buyFillId")
+  }
+  if (seen.has(allocation.buyFillId)) {
+    throw new TypeError("Aggressive SELL cannot allocate the same BUY lot more than once")
+  }
+  seen.add(allocation.buyFillId)
+  assertDecimalString({
+    value: allocation.baseDebit,
+    field: "Aggressive SELL allocation baseDebit",
+  })
+  if (compareDecimal({
+    left: allocation.baseDebit,
+    right: "0",
+  }) <= 0) {
+    throw new RangeError("Aggressive SELL allocation baseDebit must be positive")
+  }
+  return Object.freeze({
+    buyFillId: allocation.buyFillId,
+    baseDebit: allocation.baseDebit,
+  })
+}
+
 function normalizeSellAllocations({ allocations } = {}) {
   if (!Array.isArray(allocations) || allocations.length === 0) {
     throw new TypeError("Aggressive SELL fill requires explicit BUY-lot allocations")
   }
   const seen = new Set()
-  const normalized = allocations.map((allocation) => {
-    if (!allocation || typeof allocation !== "object" || Array.isArray(allocation) ||
-      Object.keys(allocation).some((key) => !["buyFillId", "baseDebit"].includes(key))) {
-      throw new TypeError("Aggressive SELL allocation must contain only buyFillId and baseDebit")
-    }
-    if (typeof allocation.buyFillId !== "string" || !allocation.buyFillId.trim()) {
-      throw new TypeError("Aggressive SELL allocation requires buyFillId")
-    }
-    if (seen.has(allocation.buyFillId)) {
-      throw new TypeError("Aggressive SELL cannot allocate the same BUY lot more than once")
-    }
-    seen.add(allocation.buyFillId)
-    assertDecimalString({
-      value: allocation.baseDebit,
-      field: "Aggressive SELL allocation baseDebit",
-    })
-    if (compareDecimal({ left: allocation.baseDebit, right: "0" }) <= 0) {
-      throw new RangeError("Aggressive SELL allocation baseDebit must be positive")
-    }
-    return Object.freeze({
-      buyFillId: allocation.buyFillId,
-      baseDebit: allocation.baseDebit,
-    })
-  })
-  normalized.sort((left, right) => left.buyFillId.localeCompare(right.buyFillId))
+  const normalized = allocations.map((allocation) => validateSellAllocation({
+    allocation,
+    seen,
+  }))
   return Object.freeze(normalized)
 }
 
 function createAllocationFingerprint({ allocations } = {}) {
-  return JSON.stringify(allocations.map(({ buyFillId, baseDebit }) => ({
-    buyFillId,
-    baseDebit,
-  })))
+  const keys = allocations.map(({ buyFillId, baseDebit }) =>
+    JSON.stringify([buyFillId, baseDebit]))
+  keys.sort()
+  return JSON.stringify(keys)
 }
 
 function resolveReplay({ ledger, fillId, fingerprint, allocationFingerprint } = {}) {
@@ -112,7 +184,7 @@ function resolveReplay({ ledger, fillId, fingerprint, allocationFingerprint } = 
   })
 }
 
-function applyBuyFill({ ledger, fill, commissionTotals } = {}) {
+function calculateBuyInventoryAmounts({ fill, commissionTotals } = {}) {
   const netBaseQuantity = subtractDecimal({
     left: fill.quantity.amount,
     right: commissionTotals.baseCommission,
@@ -124,22 +196,39 @@ function applyBuyFill({ ledger, fill, commissionTotals } = {}) {
       right: commissionTotals.thirdAssetQuoteValue,
     }),
   })
-  if (compareDecimal({ left: netBaseQuantity, right: "0" }) <= 0) {
+  if (compareDecimal({
+    left: netBaseQuantity,
+    right: "0",
+  }) <= 0) {
     throw new RangeError("Aggressive BUY fill must leave positive net base inventory")
   }
-  if (compareDecimal({ left: quoteCost, right: "0" }) <= 0) {
+  if (compareDecimal({
+    left: quoteCost,
+    right: "0",
+  }) <= 0) {
     throw new RangeError("Aggressive BUY fill must have positive quote cost basis")
   }
+  return Object.freeze({
+    netBaseQuantity,
+    quoteCost,
+  })
+}
+
+function applyBuyFill({ ledger, fill, commissionTotals } = {}) {
+  const amounts = calculateBuyInventoryAmounts({
+    fill,
+    commissionTotals,
+  })
   if (ledger.lots.some((lot) => lot.buyFillId === fill.id)) {
     throw new Error(`Aggressive BUY lot already exists for Fill ID ${fill.id}`)
   }
   const lot = Object.freeze({
     buyFillId: fill.id,
     marketId: fill.market.id,
-    originalBaseQuantity: netBaseQuantity,
-    originalQuoteCost: quoteCost,
-    remainingBaseQuantity: netBaseQuantity,
-    remainingQuoteCost: quoteCost,
+    originalBaseQuantity: amounts.netBaseQuantity,
+    originalQuoteCost: amounts.quoteCost,
+    remainingBaseQuantity: amounts.netBaseQuantity,
+    remainingQuoteCost: amounts.quoteCost,
   })
   return Object.freeze({
     lots: Object.freeze([...ledger.lots, lot]),
@@ -176,20 +265,53 @@ function calculateBasisReduction({ lot, baseDebit } = {}) {
     : reduction
 }
 
-function applySellAllocations({ ledger, fill, allocations, baseCommission } = {}) {
+function validateSellAllocationTotal({ fill, allocations, baseCommission } = {}) {
   const expectedBaseDebit = addDecimal({
     left: fill.quantity.amount,
     right: baseCommission,
   })
-  const allocatedBaseDebit = allocations.reduce((total, allocation) =>
-    addDecimal({ left: total, right: allocation.baseDebit }), "0")
+  let allocatedBaseDebit = "0"
+  for (const allocation of allocations) {
+    allocatedBaseDebit = addDecimal({
+      left: allocatedBaseDebit,
+      right: allocation.baseDebit,
+    })
+  }
   if (compareDecimal({
     left: allocatedBaseDebit,
     right: expectedBaseDebit,
   }) !== 0) {
     throw new RangeError("Aggressive SELL allocation must equal SELL quantity plus base commission")
   }
+}
 
+function applyOneSellAllocation({ lot, nextLot, allocation } = {}) {
+  if (compareDecimal({
+    left: allocation.baseDebit,
+    right: lot.remainingBaseQuantity,
+  }) > 0) {
+    throw new RangeError("Aggressive SELL allocation exceeds remaining BUY allocation quantity")
+  }
+  const basisReduction = calculateBasisReduction({
+    lot,
+    baseDebit: allocation.baseDebit,
+  })
+  nextLot.remainingBaseQuantity = subtractDecimal({
+    left: lot.remainingBaseQuantity,
+    right: allocation.baseDebit,
+  })
+  nextLot.remainingQuoteCost = subtractDecimal({
+    left: lot.remainingQuoteCost,
+    right: basisReduction,
+  })
+}
+
+function applySellAllocations({ ledger, fill, allocations, baseCommission } = {}) {
+  validateSellAllocationTotal({
+    fill,
+    allocations,
+    baseCommission,
+  })
   const lotsById = new Map(ledger.lots.map((lot) => [lot.buyFillId, lot]))
   const nextLots = ledger.lots.map((lot) => ({ ...lot }))
   const nextLotsById = new Map(nextLots.map((lot) => [lot.buyFillId, lot]))
@@ -198,29 +320,83 @@ function applySellAllocations({ ledger, fill, allocations, baseCommission } = {}
     if (!lot || lot.marketId !== fill.market.id) {
       throw new RangeError(`Aggressive SELL allocation references no BUY lot for market: ${allocation.buyFillId}`)
     }
-    if (compareDecimal({
-      left: allocation.baseDebit,
-      right: lot.remainingBaseQuantity,
-    }) > 0) {
-      throw new RangeError("Aggressive SELL allocation exceeds remaining BUY allocation quantity")
-    }
-    const basisReduction = calculateBasisReduction({
+    applyOneSellAllocation({
       lot,
-      baseDebit: allocation.baseDebit,
-    })
-    const nextLot = nextLotsById.get(lot.buyFillId)
-    nextLot.remainingBaseQuantity = subtractDecimal({
-      left: lot.remainingBaseQuantity,
-      right: allocation.baseDebit,
-    })
-    nextLot.remainingQuoteCost = subtractDecimal({
-      left: lot.remainingQuoteCost,
-      right: basisReduction,
+      nextLot: nextLotsById.get(lot.buyFillId),
+      allocation,
     })
   }
   return Object.freeze({
     lots: Object.freeze(nextLots.map((lot) => Object.freeze(lot))),
     appliedFills: ledger.appliedFills,
+  })
+}
+
+function resolveFillContext({ ledger, fill, allocations } = {}) {
+  validateLedger({ ledger })
+  if (!(fill instanceof Fill)) {
+    throw new TypeError("applyAggressiveInventoryFill requires a canonical Fill")
+  }
+  if (fill.side !== "BUY" && fill.side !== "SELL") {
+    throw new TypeError("Aggressive inventory basis accepts BUY or SELL fills only")
+  }
+  const fingerprint = createFillFingerprint({ fill })
+  const normalizedAllocations = fill.side === "SELL"
+    ? normalizeSellAllocations({ allocations })
+    : Object.freeze([])
+  if (fill.side === "BUY" && allocations.length !== 0) {
+    throw new TypeError("Aggressive BUY fill must not include SELL lot allocations")
+  }
+  const allocationFingerprint = createAllocationFingerprint({
+    allocations: normalizedAllocations,
+  })
+  const replay = resolveReplay({
+    ledger,
+    fillId: fill.id,
+    fingerprint,
+    allocationFingerprint,
+  })
+  if (replay) {
+    return Object.freeze({
+      replay,
+    })
+  }
+  return Object.freeze({
+    fingerprint,
+    allocationFingerprint,
+    normalizedAllocations,
+    commissionTotals: validateFillCommissions({
+      market: fill.market,
+      fill,
+    }),
+  })
+}
+
+function applyNewFill({ ledger, fill, context } = {}) {
+  return fill.side === "BUY"
+    ? applyBuyFill({
+      ledger,
+      fill,
+      commissionTotals: context.commissionTotals,
+    })
+    : applySellAllocations({
+      ledger,
+      fill,
+      allocations: context.normalizedAllocations,
+      baseCommission: context.commissionTotals.baseCommission,
+    })
+}
+
+function appendAppliedFill({ nextLedger, fill, context } = {}) {
+  const appliedFill = Object.freeze({
+    fillId: fill.id,
+    fingerprint: context.fingerprint,
+    allocationFingerprint: context.allocationFingerprint,
+    side: fill.side,
+  })
+  return Object.freeze({
+    lots: nextLedger.lots,
+    appliedFills: Object.freeze([...nextLedger.appliedFills, appliedFill]),
   })
 }
 
@@ -235,60 +411,27 @@ export function applyAggressiveInventoryFill({
   fill,
   allocations = [],
 } = {}) {
-  validateLedger({ ledger })
-  if (!(fill instanceof Fill)) {
-    throw new TypeError("applyAggressiveInventoryFill requires a canonical Fill")
-  }
-  const fingerprint = createFillFingerprint({ fill })
-  const normalizedAllocations = fill.side === "SELL"
-    ? normalizeSellAllocations({ allocations })
-    : Object.freeze([])
-  if (fill.side !== "BUY" && fill.side !== "SELL") {
-    throw new TypeError("Aggressive inventory basis accepts BUY or SELL fills only")
-  }
-  if (fill.side === "BUY" && allocations.length !== 0) {
-    throw new TypeError("Aggressive BUY fill must not include SELL lot allocations")
-  }
-  const allocationFingerprint = createAllocationFingerprint({
-    allocations: normalizedAllocations,
-  })
-  const replay = resolveReplay({
+  const context = resolveFillContext({
     ledger,
-    fillId: fill.id,
-    fingerprint,
-    allocationFingerprint,
-  })
-  if (replay) {
-    return replay
-  }
-
-  const commissionTotals = validateFillCommissions({
-    market: fill.market,
     fill,
+    allocations,
   })
-  const nextLedger = fill.side === "BUY"
-    ? applyBuyFill({
-      ledger,
-      fill,
-      commissionTotals,
-    })
-    : applySellAllocations({
-      ledger,
-      fill,
-      allocations: normalizedAllocations,
-      baseCommission: commissionTotals.baseCommission,
-    })
-  const appliedFill = Object.freeze({
-    fillId: fill.id,
-    fingerprint,
-    allocationFingerprint,
-    side: fill.side,
+  if (context.replay) {
+    return context.replay
+  }
+  const nextLedger = applyNewFill({
+    ledger,
+    fill,
+    context,
   })
-  const resultLedger = Object.freeze({
-    lots: nextLedger.lots,
-    appliedFills: Object.freeze([...nextLedger.appliedFills, appliedFill]),
+  const resultLedger = appendAppliedFill({
+    nextLedger,
+    fill,
+    context,
   })
-  validateLedger({ ledger: resultLedger })
+  validateLedger({
+    ledger: resultLedger,
+  })
   return Object.freeze({
     ledger: resultLedger,
     applied: true,
@@ -305,7 +448,10 @@ export function getAggressiveInventorySnapshot({ ledger, marketId } = {}) {
   let activeBuyCostBasis = "0"
   for (const lot of ledger.lots) {
     if (lot.marketId !== marketId ||
-      compareDecimal({ left: lot.remainingBaseQuantity, right: "0" }) <= 0) {
+      compareDecimal({
+        left: lot.remainingBaseQuantity,
+        right: "0",
+      }) <= 0) {
       continue
     }
     activeBaseQuantity = addDecimal({
