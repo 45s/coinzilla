@@ -127,7 +127,7 @@ export const scenarios = [
     tags: ["ada", "recovery", "full-cycle", "dsr", "durability", "fresh-projection"],
     preconditions: [
       "The scenario uses only deterministic simulated broker/account/persistence ports and no exchange credentials.",
-      "Production Harvester trading-engine composition, order-event workflow, Portfolio workflow, and durable fact recorders are used.",
+      "Production Harvester trading-engine composition, order-event workflow, Portfolio workflow, and production fact recorders are used with a run-local simulated persistence port.",
       "ADA exchange metadata is fixed to price tick 0.0001, quantity step 0.1, minimum quantity 0.1, and minimum notional 5 USDT.",
     ],
     initialState: {
