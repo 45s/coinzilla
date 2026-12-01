@@ -219,7 +219,7 @@ function createRuntimeCallbacks({ store }) {
   })
 }
 
-function createPortfolioWorkflowForRuntime({ accountRuntime, callbacks }) {
+function createPortfolioWorkflowForRuntime({\n    accountRuntime,\n    callbacks,\n  }) {
   return createPortfolioWorkflow({
     sharedState: accountRuntime.state,
     evaluateStrategy: evaluateConservativeStrategy,
@@ -489,7 +489,7 @@ async function persistProcessStart({ store }) {
   }
 }
 
-async function executeBuyStage({ runtime, trace, signal }) {
+async function executeBuyStage({\n    runtime,\n    trace,\n    signal,\n  }) {
   await publishMarket({
     engine: runtime.engine,
     price: "0.1524",
@@ -547,7 +547,7 @@ async function executeBuyStage({ runtime, trace, signal }) {
   }
 }
 
-async function submitRecoverySell({ runtime, trace }) {
+async function submitRecoverySell({\n    runtime,\n    trace,\n  }) {
   await publishMarket({
     engine: runtime.engine,
     price: "0.16",
@@ -573,7 +573,7 @@ async function submitRecoverySell({ runtime, trace }) {
   return sellOrder
 }
 
-async function ingestRecoverySellFill({ runtime, trace, sellOrder }) {
+async function ingestRecoverySellFill({\n    runtime,\n    trace,\n    sellOrder,\n  }) {
   const sellGross = multiplyDecimal({
     left: sellOrder.limitPrice.amount,
     right: sellOrder.originalQuantity.amount,
@@ -612,7 +612,7 @@ async function ingestRecoverySellFill({ runtime, trace, sellOrder }) {
   return sellFill
 }
 
-async function executeSellStage({ runtime, trace, signal }) {
+async function executeSellStage({\n    runtime,\n    trace,\n    signal,\n  }) {
   if (signal?.aborted) {
     throw new Error("Scenario worker was cancelled")
   }
@@ -637,7 +637,7 @@ function createScenarioExpected() {
   }
 }
 
-function createScenarioCycleAssertions({ actual, expected }) {
+function createScenarioCycleAssertions({\n      actual,\n      expected,\n    }) {
   return [
     createAssertion({
       name: "Production Harvester composition submits exactly one ADA BUY",
@@ -657,7 +657,7 @@ function createScenarioCycleAssertions({ actual, expected }) {
   ]
 }
 
-function createScenarioDurabilityAssertions({ actual, expected }) {
+function createScenarioDurabilityAssertions({\n      actual,\n      expected,\n    }) {
   return [
     createAssertion({
       name: "Both exchange fills are durably recorded through recordExecutionFill",
@@ -707,7 +707,7 @@ function createScenarioProfitAssertions({ actual, expected, buyFill, sellFill, c
   ]
 }
 
-function createScenarioActual({ runtime, store, buyFill, sellFill, projectedCycles, independentNetProfit }) {
+function createScenarioActual({ runtime, store, projectedCycles, independentNetProfit }) {
   const completionFacts = store.records.filter((record) =>
     record.factType === "RECOVERY_CYCLE_COMPLETED")
   const fillFacts = store.records.filter((record) =>
@@ -731,7 +731,7 @@ function createScenarioActual({ runtime, store, buyFill, sellFill, projectedCycl
   }
 }
 
-function appendRestartProjectionTrace({ trace, projected, projectedCycles }) {
+function appendRestartProjectionTrace({\n    trace,\n    projected,\n    projectedCycles,\n  }) {
   trace.push(createTraceStep({
     id: "ada-restart-projection",
     source: "projectHarvesterOperationalState",
