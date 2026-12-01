@@ -5,10 +5,12 @@ export const scenarios = [
   defineScenario({
     ...CONSERVATIVE_SCENARIO_DEFAULTS,
       id: "CON-PERSIST-001",
-      inputSchema: { type: "object",
-      properties: {},
-      required: [],
-      additionalProperties: false },
+      inputSchema: {
+        type: "object",
+        properties: {},
+        required: [],
+        additionalProperties: false,
+      },
       input: {},
       execution: { executorId: "conservative.durable-submission-intent" },
       executable: true,
