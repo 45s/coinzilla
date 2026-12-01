@@ -151,17 +151,26 @@ function resolveAggressiveSellPlanState({
   })
 }
 
+function createBaseAggressiveBlockers({ hasInventory, sellPlanState } = {}) {
+  if (!hasInventory) {
+    return ["BUY_GRID_DEPTH_NOT_CONFIGURED"]
+  }
+  if (sellPlanState?.plans) {
+    return ["MAX_PRICE_DROP_FORMULA_UNRESOLVED", "AGGRESSIVE_SELL_EXECUTION_NOT_IMPLEMENTED"]
+  }
+  return ["SELL_PRICE_FORMULA_UNRESOLVED", "MAX_PRICE_DROP_FORMULA_UNRESOLVED"]
+}
+
 function createAggressiveBlockers({
   hasInventory,
   pairConfig,
   modeState,
   sellPlanState,
 } = {}) {
-  const blockers = hasInventory
-    ? sellPlanState?.plans
-      ? ["MAX_PRICE_DROP_FORMULA_UNRESOLVED", "AGGRESSIVE_SELL_EXECUTION_NOT_IMPLEMENTED"]
-      : ["SELL_PRICE_FORMULA_UNRESOLVED", "MAX_PRICE_DROP_FORMULA_UNRESOLVED"]
-    : ["BUY_GRID_DEPTH_NOT_CONFIGURED"]
+  const blockers = createBaseAggressiveBlockers({
+    hasInventory,
+    sellPlanState,
+  })
   if (modeState?.blocker) {
     blockers.push(modeState.blocker)
   }
