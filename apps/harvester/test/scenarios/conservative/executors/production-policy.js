@@ -380,6 +380,28 @@ function createDecisionSafetyAssertions({ output }) {
   ]
 }
 
+function createDecisionOutput({ entry, recovery, trailingBuy, safetyGate, emptyPortfolio }) {
+  return {
+    initialBuy: entry.initialBuy,
+    activeBuyDecision: {
+      action: entry.activeBuyDecision.action,
+      actions: [...entry.activeBuyDecision.actions],
+    },
+    investmentCapDecision: {
+      action: entry.investmentCapDecision.action,
+      actions: [...entry.investmentCapDecision.actions],
+    },
+    recoverySell: recovery.sell,
+    trailingBuy,
+    safetyGate: {
+      allowed: safetyGate.allowed,
+      reason: safetyGate.reason,
+    },
+    emptyPortfolioPositionCount: emptyPortfolio.positions.length,
+    recoveryPositionQuantity: recovery.positionQuantity,
+  }
+}
+
 export async function executeConservativeDecisionScenario({ runId, signal } = {}) {
   assertNotCancelled({
     signal,
@@ -406,25 +428,13 @@ export async function executeConservativeDecisionScenario({ runId, signal } = {}
     source: "createSubmissionGate",
     result: safetyGate,
   }))
-  const output = {
-    initialBuy: entry.initialBuy,
-    activeBuyDecision: {
-      action: entry.activeBuyDecision.action,
-      actions: [...entry.activeBuyDecision.actions],
-    },
-    investmentCapDecision: {
-      action: entry.investmentCapDecision.action,
-      actions: [...entry.investmentCapDecision.actions],
-    },
-    recoverySell: recovery.sell,
+  const output = createDecisionOutput({
+    entry,
+    recovery,
     trailingBuy,
-    safetyGate: {
-      allowed: safetyGate.allowed,
-      reason: safetyGate.reason,
-    },
-    emptyPortfolioPositionCount: emptyPortfolio.positions.length,
-    recoveryPositionQuantity: recovery.positionQuantity,
-  }
+    safetyGate,
+    emptyPortfolio,
+  })
   const assertions = [
     ...createDecisionEntryAssertions({
       output,
