@@ -53,6 +53,7 @@ function assertScenarioExecutionCounts(output) {
   assert.equal(output.sellSubmissionCount, 1)
   assert.equal(output.simulatedCommittedFillFactCount, 2)
   assert.equal(output.simulatedCommittedCompletionFactCount, 1)
+  assert.equal(output.simulatedStoreVerified, true)
   assert.equal(output.projectedCompletedCycleCountFromFreshProjection, 1)
 }
 
