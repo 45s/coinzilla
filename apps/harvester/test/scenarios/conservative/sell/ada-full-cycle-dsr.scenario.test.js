@@ -30,7 +30,7 @@ function createTestSandboxLauncher() {
   return launcher
 }
 
-test("CON-SELL-002: DSR executes the full ADA recovery cycle through production Harvester composition and durable restart projection", async () => {
+test("CON-SELL-002: DSR executes the full ADA recovery cycle through production Harvester composition and fresh durable-state projection", async () => {
   const registration = getCgConservativeScenarioRegistration()
   const scenario = registration.scenarios.find((item) => item.id === "CON-SELL-002")
   assert.ok(scenario, "The ADA full-cycle scenario must be in the canonical Conservative registry")
