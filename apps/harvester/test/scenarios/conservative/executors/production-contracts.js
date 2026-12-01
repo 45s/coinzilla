@@ -776,7 +776,9 @@ function createCanonicalOrder({ clientOrderId,
   updatedAt } = {}) {
   return new CanonicalOrder({
     clientOrderId,
-    ...(status === "PENDING" ? {} : { brokerOrderId: "scenario-broker-order" }),
+    ...(status === "PENDING" ? {} : {
+      brokerOrderId: brokerOrderId ?? "scenario-broker-order",
+    }),
     providerInstanceId: "scenario-provider",
     providerType: "binance",
     accountId: "scenario-account",
@@ -836,6 +838,7 @@ function createOrderEventEvidence() {
   const external = stale.registry.applyUpdate({
     order: createCanonicalOrder({
       clientOrderId: "manual-external-order",
+      brokerOrderId: "manual-external-broker-order",
       status: "OPEN",
       executedQuantity: "0",
       updatedAt: 104,
