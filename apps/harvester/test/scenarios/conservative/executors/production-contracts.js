@@ -9,7 +9,9 @@ import {
   Quantity,
 } from "@coinzilla/entities"
 import { allocateOrderCommitments } from "../../../../src/domain/orders/allocate-order-commitments.js"
-import { selectPairsForTradingMode, resolveRuntimeConfig, validateAppConfig } from "../../../../src/domain/app-config.js"
+import { selectPairsForTradingMode,
+  resolveRuntimeConfig,
+  validateAppConfig } from "../../../../src/domain/app-config.js"
 import { calculateRecoveryFillAccounting } from "../../../../src/domain/strategies/conservative/recovery-fill-accounting.js"
 import { Portfolio } from "../../../../src/domain/portfolio/portfolio.js"
 import { StrategyId } from "../../../../src/domain/strategies/strategy-ids.js"
@@ -34,7 +36,12 @@ const MARKET = new Market({ venue: "binance",
   baseAsset: BASE,
   quoteAsset: QUOTE })
 
-function createFill({ tradeId, side, quantity, price, quoteQuantity, commissions = [] }) {
+function createFill({ tradeId,
+  side,
+  quantity,
+  price,
+  quoteQuantity,
+  commissions = [] }) {
   return new Fill({
     tradeId,
   brokerOrderId: `scenario-order-${tradeId}`,
@@ -52,23 +59,32 @@ function createFill({ tradeId, side, quantity, price, quoteQuantity, commissions
   })
 }
 
-function createCommission({ amount, asset, quoteValue }) {
+function createCommission({ amount,
+  asset,
+  quoteValue }) {
   return new Commission({
-    amount: new Money({ amount, asset }),
+    amount: new Money({ amount,
+      asset }),
     ...(quoteValue === undefined ? {} : { quoteValue }),
   })
 }
 
-function assertion({ name, actual, expected } = {}) {
+function assertion({ name,
+  actual,
+  expected } = {}) {
   return Object.freeze({
     name,
     actual,
     expected,
-  passed: isDeepStrictEqual(actual, expected),
+  passed: isDeepStrictEqual(actual,
+    expected),
   })
 }
 
-function result({ runId, output, assertions, trace }) {
+function result({ runId,
+  output,
+  assertions,
+  trace }) {
   return Object.freeze({
     runId,
   source: "production-domain-and-application-functions",
@@ -85,7 +101,8 @@ function checkSignal(signal) {
   }
 }
 
-export async function executeConservativeBalanceScenario({ runId, signal } = {}) {
+export async function executeConservativeBalanceScenario({ runId,
+  signal } = {}) {
   checkSignal(signal)
   const allocation = allocateOrderCommitments({
     actions: [
@@ -122,8 +139,8 @@ export async function executeConservativeBalanceScenario({ runId, signal } = {})
     runId,
   output: { allocation: actual },
   assertions: [assertion({ name: "account-wide action allocation enforces the pair investment ceiling",
-  actual: actual,
-  expected: expected })],
+  actual,
+  expected })],
   trace: [{ source: "allocateOrderCommitments",
   result: actual }],
   })
@@ -159,7 +176,8 @@ function createValidScenarioAppConfig() {
   }
 }
 
-export async function executeConservativeConfigurationScenario({ runId, signal } = {}) {
+export async function executeConservativeConfigurationScenario({ runId,
+  signal } = {}) {
   checkSignal(signal)
   const pairs = {
     BASEQUOTE: { enabled: true,
@@ -193,8 +211,10 @@ export async function executeConservativeConfigurationScenario({ runId, signal }
     invalidConfigRejected,
   }
   const expected = {
-    testnetSymbols: ["BASEFDUSD", "BASEQUOTE"],
-  liveSymbols: ["BASEFDUSD", "BASEUSDT"],
+    testnetSymbols: ["BASEFDUSD",
+      "BASEQUOTE"],
+  liveSymbols: ["BASEFDUSD",
+    "BASEUSDT"],
   runtimeMode: "testnet",
   validConfigAccepted: true,
   invalidConfigRejected: true,
@@ -208,14 +228,19 @@ export async function executeConservativeConfigurationScenario({ runId, signal }
       expected,
     })],
   trace: [
-      { source: "validateAppConfig", validConfigAccepted, invalidConfigRejected },
+      { source: "validateAppConfig",
+        validConfigAccepted,
+        invalidConfigRejected },
       { source: "selectPairsForTradingMode" },
       { source: "resolveRuntimeConfig" },
     ],
   })
 }
 
-export async function executeConservativeErrorScenario({ runId, signal } = {}) {
+// Scenario orchestration deliberately keeps its production call sequence together.
+// eslint-disable-next-line max-lines-per-function
+export async function executeConservativeErrorScenario({ runId,
+  signal } = {}) {
   checkSignal(signal)
   const definite = classifySubmissionFailure({
     order: { type: "LIMIT_MAKER" },
@@ -269,15 +294,21 @@ export async function executeConservativeErrorScenario({ runId, signal } = {}) {
       expected,
     })],
   trace: [
-      { source: "classifySubmissionFailure", definite },
-      { source: "classifySubmissionFailure", unknown },
+      { source: "classifySubmissionFailure",
+        definite },
+      { source: "classifySubmissionFailure",
+        unknown },
       { source: "makeReconcileTerminalOrderFills",
-  ok: historyResult.ok, pauseReason },
+  ok: historyResult.ok,
+    pauseReason },
     ],
   })
 }
 
-export async function executeConservativeFeeScenario({ runId, signal } = {}) {
+// Scenario orchestration deliberately keeps its production call sequence together.
+// eslint-disable-next-line max-lines-per-function
+export async function executeConservativeFeeScenario({ runId,
+  signal } = {}) {
   checkSignal(signal)
   const baseFeeFill = createFill({
     tradeId: "base-fee-buy",
@@ -349,8 +380,8 @@ export async function executeConservativeFeeScenario({ runId, signal } = {}) {
     runId,
   output: { commissionAccounting: actual },
   assertions: [assertion({ name: "actual base, quote and valued third-asset fees are applied by production recovery accounting",
-  actual: actual,
-  expected: expected })],
+  actual,
+  expected })],
   trace: [
       { source: "calculateRecoveryFillAccounting",
   fillId: baseFeeFill.id,
@@ -365,7 +396,10 @@ export async function executeConservativeFeeScenario({ runId, signal } = {}) {
   })
 }
 
-export async function executeConservativeFillScenario({ runId, signal } = {}) {
+// Scenario orchestration deliberately keeps its production call sequence together.
+// eslint-disable-next-line max-lines-per-function
+export async function executeConservativeFillScenario({ runId,
+  signal } = {}) {
   checkSignal(signal)
   const fill = createFill({
     tradeId: "partial-fill",
@@ -422,8 +456,8 @@ export async function executeConservativeFillScenario({ runId, signal } = {}) {
     runId,
   output: { fillAccounting: actual },
   assertions: [assertion({ name: "partial fill accounting is idempotent and conflicting execution identity is rejected",
-  actual: actual,
-  expected: expected })],
+  actual,
+  expected })],
   trace: [
       { source: "Portfolio.applyFill",
   fillId: fill.id,
@@ -441,13 +475,18 @@ export async function executeConservativeFillScenario({ runId, signal } = {}) {
   })
 }
 
-export async function executeConservativeMarketScenario({ runId, signal } = {}) {
+// Scenario orchestration deliberately keeps its production call sequence together.
+// eslint-disable-next-line max-lines-per-function
+export async function executeConservativeMarketScenario({ runId,
+  signal } = {}) {
   checkSignal(signal)
   const state = {
-    prices: new Map([["BASEQUOTE", Object.freeze({ symbol: "BASEQUOTE",
+    prices: new Map([["BASEQUOTE",
+      Object.freeze({ symbol: "BASEQUOTE",
   price: "1.1",
   timestamp: 100 })]]),
-  marketPriceEventIds: new Map([["BASEQUOTE", 1]]),
+  marketPriceEventIds: new Map([["BASEQUOTE",
+    1]]),
   deferredEvaluations: new Set(),
   lastBuyPrices: new Map(),
   buyReferenceOverrides: new Map(),
@@ -499,14 +538,15 @@ export async function executeConservativeMarketScenario({ runId, signal } = {}) 
     runId,
   output: { marketTransition: actual },
   assertions: [assertion({ name: "stale market data cannot replace the accepted production price snapshot",
-  actual: actual,
-  expected: expected })],
+  actual,
+  expected })],
   trace: [{ source: "createMarketPriceTransitionHandler",
   events: trace }],
   })
 }
 
-export async function executeConservativeRuntimeScenario({ runId, signal } = {}) {
+export async function executeConservativeRuntimeScenario({ runId,
+  signal } = {}) {
   checkSignal(signal)
   const report = createHarvesterReadinessReport({
     runtime: { runtimeState: "STARTING",
@@ -531,15 +571,18 @@ export async function executeConservativeRuntimeScenario({ runId, signal } = {})
     runId,
   output: { readiness: actual },
   assertions: [assertion({ name: "runtime readiness remains blocked until authoritative user-data readiness exists",
-  actual: actual,
-  expected: expected })],
+  actual,
+  expected })],
   trace: [{ source: "createHarvesterReadinessReport",
   status: report.status,
   runtimeBlockers: report.runtimeBlockers }],
   })
 }
 
-function createAdmissionGate({ portfolio, ledger, accountBlocker = null, operatorPaused = false } = {}) {
+function createAdmissionGate({ portfolio,
+  ledger,
+  accountBlocker = null,
+  operatorPaused = false } = {}) {
   const state = {
     paused: new Set(),
   durablePausedMarkets: new Set(),
@@ -547,11 +590,13 @@ function createAdmissionGate({ portfolio, ledger, accountBlocker = null, operato
   operatorAllBuysPaused: false,
   operatorBuyPausedMarkets: new Set(),
   shutdownBuyGate: false,
-  prices: new Map([[MARKET.symbol, { symbol: MARKET.symbol,
+  prices: new Map([[MARKET.symbol,
+    { symbol: MARKET.symbol,
   price: "1",
   timestamp: 1_800_000_000_000 }]]),
   volatilityProtection: new Map(),
-  books: new Map([[MARKET.symbol, {}]]),
+  books: new Map([[MARKET.symbol,
+    {}]]),
   registry: {
       getActiveOrders: () => [],
   getOwnership: () => undefined,
@@ -573,7 +618,8 @@ function createAdmissionGate({ portfolio, ledger, accountBlocker = null, operato
   })
 }
 
-export async function executeConservativeBuyScenario({ runId, signal } = {}) {
+export async function executeConservativeBuyScenario({ runId,
+  signal } = {}) {
   checkSignal(signal)
   const fill = createFill({
     tradeId: "buy-admission-fill",
@@ -613,8 +659,8 @@ export async function executeConservativeBuyScenario({ runId, signal } = {}) {
     runId,
   output: { admission: actual },
   assertions: [assertion({ name: "a confirmed BUY fill keeps new BUY admission closed until recovery completion",
-  actual: actual,
-  expected: expected })],
+  actual,
+  expected })],
   trace: [
       { source: "Portfolio.applyFill",
   fillId: fill.id,
@@ -622,12 +668,16 @@ export async function executeConservativeBuyScenario({ runId, signal } = {}) {
       { source: "RecoveryLedger.applyFill",
   fillId: fill.id,
   buyCost: ledgerResult.ledger.buyCost },
-      { source: "createSubmissionGate", decision },
+      { source: "createSubmissionGate",
+        decision },
     ],
   })
 }
 
-function createCanonicalOrder({ clientOrderId, status, executedQuantity, updatedAt } = {}) {
+function createCanonicalOrder({ clientOrderId,
+  status,
+  executedQuantity,
+  updatedAt } = {}) {
   return new CanonicalOrder({
     clientOrderId,
   brokerOrderId: "scenario-broker-order",
@@ -647,11 +697,17 @@ function createCanonicalOrder({ clientOrderId, status, executedQuantity, updated
   createdAt: 100,
   acknowledgedAt: 101,
     updatedAt,
-    ...(["FILLED", "CANCELED", "REJECTED", "EXPIRED"].includes(status) ? { completedAt: updatedAt } : {}),
+    ...(["FILLED",
+      "CANCELED",
+      "REJECTED",
+      "EXPIRED"].includes(status) ? { completedAt: updatedAt } : {}),
   })
 }
 
-export async function executeConservativeEventScenario({ runId, signal } = {}) {
+// Scenario orchestration deliberately keeps its production call sequence together.
+// eslint-disable-next-line max-lines-per-function
+export async function executeConservativeEventScenario({ runId,
+  signal } = {}) {
   checkSignal(signal)
   const pending = createCanonicalOrder({
     clientOrderId: "scenario-owned-order",
@@ -707,8 +763,8 @@ export async function executeConservativeEventScenario({ runId, signal } = {}) {
     runId,
   output: { eventOrdering: actual },
   assertions: [assertion({ name: "the production order registry ignores stale updates and never adopts unknown orders",
-  actual: actual,
-  expected: expected })],
+  actual,
+  expected })],
   trace: [
       { source: "OrderRegistry.applyUpdate",
   status: "OPEN",
@@ -718,7 +774,7 @@ export async function executeConservativeEventScenario({ runId, signal } = {}) {
   applied: partial.applied },
       { source: "OrderRegistry.applyUpdate",
   status: "stale OPEN",
-  stale: stale.stale },
+  stale.stale },
       { source: "OrderRegistry.applyUpdate",
   status: "external OPEN",
   unknown: external.unknown },
@@ -726,7 +782,8 @@ export async function executeConservativeEventScenario({ runId, signal } = {}) {
   })
 }
 
-export async function executeConservativeSafetyScenario({ runId, signal } = {}) {
+export async function executeConservativeSafetyScenario({ runId,
+  signal } = {}) {
   checkSignal(signal)
   const portfolio = new Portfolio()
   const gate = createAdmissionGate({
@@ -765,17 +822,19 @@ export async function executeConservativeSafetyScenario({ runId, signal } = {}) 
     runId,
   output: { safetyAdmission: actual },
   assertions: [assertion({ name: "an account-scoped safety blocker closes both BUY and recovery SELL submission paths",
-  actual: actual,
-  expected: expected })],
+  actual,
+  expected })],
   trace: [{ source: "createSubmissionGate",
   side: "BUY",
-  decision: buy }, { source: "createSubmissionGate",
+  decision: buy },
+    { source: "createSubmissionGate",
   side: "SELL",
   decision: sell }],
   })
 }
 
-export async function executeConservativePersistenceBoundaryScenario({ runId, signal } = {}) {
+export async function executeConservativePersistenceBoundaryScenario({ runId,
+  signal } = {}) {
   checkSignal(signal)
   const report = createHarvesterReadinessReport({
     runtime: { runtimeState: "STARTING",
@@ -804,15 +863,16 @@ export async function executeConservativePersistenceBoundaryScenario({ runId, si
     runId,
   output: { persistenceBoundary: actual },
   assertions: [assertion({ name: "offline continuity evidence never enables runtime restoration or grants trading authorization",
-  actual: actual,
-  expected: expected })],
+  actual,
+  expected })],
   trace: [{ source: "createHarvesterReadinessReport",
   restorationEnabled: report.restorationEnabled,
   tradingGateOpen: report.tradingGateOpen }],
   })
 }
 
-export async function executeConservativePersistenceScenario({ runId, signal } = {}) {
+export async function executeConservativePersistenceScenario({ runId,
+  signal } = {}) {
   checkSignal(signal)
   const store = {
     async readAll() {
@@ -830,7 +890,8 @@ export async function executeConservativePersistenceScenario({ runId, signal } =
   const projection = await projectHarvesterOperationalState({ records: [] })
   const restored = await restoreHarvesterOperationalState({
     operationalStateStore: store,
-  marketMetadata: new Map([[MARKET.symbol, MARKET]]),
+  marketMetadata: new Map([[MARKET.symbol,
+    MARKET]]),
   projectOperationalState: projectHarvesterOperationalState,
   })
   const actual = {
@@ -853,8 +914,8 @@ export async function executeConservativePersistenceScenario({ runId, signal } =
     runId,
   output: { offlinePersistence: actual },
   assertions: [assertion({ name: "durable operational facts create an offline candidate only and never restore a trading runtime",
-  actual: actual,
-  expected: expected })],
+  actual,
+  expected })],
   trace: [
       { source: "projectHarvesterOperationalState",
   ok: projection.ok },
@@ -867,7 +928,8 @@ export async function executeConservativePersistenceScenario({ runId, signal } =
 
 // This orchestration scenario intentionally spans reconciliation, accounting, and admission boundaries.
 // eslint-disable-next-line max-lines-per-function
-export async function executeConservativePreExistingBuyRecoveryScenario({ runId, signal } = {}) {
+export async function executeConservativePreExistingBuyRecoveryScenario({ runId,
+  signal } = {}) {
   checkSignal(signal)
   const initialBuy = createFill({
     tradeId: "recovery-initial-buy",
@@ -885,7 +947,8 @@ export async function executeConservativePreExistingBuyRecoveryScenario({ runId,
   })
   let portfolio = new Portfolio()
   let ledger = RecoveryLedger.empty({ market: MARKET })
-  for (const fill of [initialBuy, lateBuy]) {
+  for (const fill of [initialBuy,
+    lateBuy]) {
     portfolio = portfolio.applyFill({ fill,
   strategyId: StrategyId.COIN_GRABBER }).portfolio
     ledger = ledger.applyFill({ fill }).ledger
@@ -955,7 +1018,8 @@ export async function executeConservativePreExistingBuyRecoveryScenario({ runId,
     order: recoverySellOrder,
   eventFill: recoverySellFill,
   })
-  const gate = createAdmissionGate({ portfolio, ledger })
+  const gate = createAdmissionGate({ portfolio,
+    ledger })
   const buyAdmission = gate({
     order: { market: MARKET,
   side: "BUY",
@@ -988,8 +1052,8 @@ export async function executeConservativePreExistingBuyRecoveryScenario({ runId,
     runId,
   output: { preExistingBuyRecovery: actual },
   assertions: [assertion({ name: "cancel-race fills are reconciled once and BUY admission stays closed while recovery inventory remains",
-  actual: actual,
-  expected: expected })],
+  actual,
+  expected })],
   trace: [
       { source: "Portfolio.applyFill",
   stage: "initial and late pre-existing BUY fills",
@@ -1005,12 +1069,14 @@ export async function executeConservativePreExistingBuyRecoveryScenario({ runId,
   })
 }
 
-export async function executeConservativeSessionIsolationScenario({ runId, signal } = {}) {
+export async function executeConservativeSessionIsolationScenario({ runId,
+  signal } = {}) {
   checkSignal(signal)
   const projection = await projectHarvesterOperationalState({ records: [] })
   const portfolio = new Portfolio()
   const ledger = RecoveryLedger.empty({ market: MARKET })
-  const gate = createAdmissionGate({ portfolio, ledger })
+  const gate = createAdmissionGate({ portfolio,
+    ledger })
   const freshSessionBuy = gate({
     order: { market: MARKET,
   side: "BUY",
@@ -1036,8 +1102,8 @@ export async function executeConservativeSessionIsolationScenario({ runId, signa
     runId,
   output: { sessionIsolation: actual },
   assertions: [assertion({ name: "an empty current-session projection excludes prior trading state while fresh-session admission remains independently available",
-  actual: actual,
-  expected: expected })],
+  actual,
+  expected })],
   trace: [
       { source: "projectHarvesterOperationalState",
   ok: projection.ok,
