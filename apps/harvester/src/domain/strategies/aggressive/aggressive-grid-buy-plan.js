@@ -391,6 +391,40 @@ function planGridLevels({ config, ledger, quantity, initialBudget } = {}) {
   })
 }
 
+function resolveGridBudgetAndQuantity({ config, ledger } = {}) {
+  const initialBudget = resolveAvailableBudget({
+    investment: config.investment,
+    activeBuyCostBasis: ledger.activeBasis,
+    reservedQuote: ledger.existingReservation,
+  })
+  if (initialBudget === undefined) {
+    return {
+      blockedPlan: createBlockedPlan({
+        blocker: "AGGRESSIVE_GRID_BUDGET_RECONCILIATION_REQUIRED",
+      }),
+    }
+  }
+  const quantity = roundDecimalToIncrement({
+    value: config.orderQuantity,
+    increment: config.rules.quantityStepSize,
+    direction: "down",
+  })
+  if (compareDecimal({
+    left: quantity,
+    right: config.rules.minQuantity,
+  }) < 0) {
+    return {
+      blockedPlan: createBlockedPlan({
+        blocker: "AGGRESSIVE_GRID_ORDER_QUANTITY_BELOW_MINIMUM",
+      }),
+    }
+  }
+  return {
+    initialBudget,
+    quantity,
+  }
+}
+
 function resolveAggressiveGridPlanInputs({
   mode,
   gridAnchorPrice,
@@ -429,41 +463,15 @@ function resolveAggressiveGridPlanInputs({
       blockedPlan: ledger,
     }
   }
-  const initialBudget = resolveAvailableBudget({
-    investment: config.investment,
-    activeBuyCostBasis: ledger.activeBasis,
-    reservedQuote: ledger.existingReservation,
-  })
-  if (initialBudget === undefined) {
-    return {
-      blockedPlan: createBlockedPlan({
-        blocker: "AGGRESSIVE_GRID_BUDGET_RECONCILIATION_REQUIRED",
-      }),
-    }
-  }
-  const quantity = roundDecimalToIncrement({
-    value: config.orderQuantity,
-    increment: config.rules.quantityStepSize,
-    direction: "down",
-  })
-  if (compareDecimal({
-    left: quantity,
-    right: config.rules.minQuantity,
-  }) < 0) {
-    return {
-      blockedPlan: createBlockedPlan({
-        blocker: "AGGRESSIVE_GRID_ORDER_QUANTITY_BELOW_MINIMUM",
-      }),
-    }
-  }
   return {
     config,
     ledger,
-    quantity,
-    initialBudget,
+    ...resolveGridBudgetAndQuantity({
+      config,
+      ledger,
+    }),
   }
 }
-
 /**
  * Plan successive GC-aggressive BUY levels using the same price-step
  * calculation as Conservative: each next level is calculated from the
