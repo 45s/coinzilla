@@ -102,6 +102,10 @@ function createAdaDsrHost() {
     strategyId: "CG-conservative",
     spawnSandboxedWorker: createTestSandboxLauncher(),
   })
+  assert.equal(adapter.simulationBoundaryVerified, false,
+    "A plain fork launcher must not be trusted as guarded simulation.")
+  assert.equal(adapter.osSandboxVerified, false,
+    "A plain fork launcher must never attest OS sandbox isolation.")
   const host = createScenarioRunnerHost({
     adapters: [adapter],
     strategyRegistrations: [registration],
