@@ -5,6 +5,14 @@ export const scenarios = [
   defineScenario({
     ...CONSERVATIVE_SCENARIO_DEFAULTS,
     id: "CON-CONFIG-001",
+    inputSchema: {
+      type: "object",
+      properties: {},
+      additionalProperties: false,
+    },
+    input: {},
+    execution: { executorId: "conservative.configuration-validation" },
+    executable: true,
     title: "Invalid Conservative pair configuration fails before trading side effects",
     category: "configuration",
     priority: "P1",
