@@ -5,6 +5,10 @@ export const scenarios = [
   defineScenario({
     ...CONSERVATIVE_SCENARIO_DEFAULTS,
     id: "CON-PERSIST-001",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    input: {},
+    execution: { executorId: "conservative.offline-persistence-boundary" },
+    executable: true,
     title: "Offline operational-state persistence preserves durable intent and crash-boundary integrity",
     category: "persistence-restart-recovery",
     priority: "P1",
@@ -54,6 +58,10 @@ export const scenarios = [
   defineScenario({
     ...CONSERVATIVE_SCENARIO_DEFAULTS,
     id: "CON-PERSIST-002",
+    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    input: {},
+    execution: { executorId: "conservative.offline-persistence-boundary" },
+    executable: true,
     title: "Runtime restart and state restoration remain explicitly unsupported",
     category: "persistence-restart-recovery",
     priority: "P1",
