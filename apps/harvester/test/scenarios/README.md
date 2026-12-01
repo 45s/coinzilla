@@ -79,6 +79,20 @@ Tests must prove common factory validation and caller-safe deep immutability; st
 
 A scenario that lacks a faithful production-flow executor or verified isolation remains explicitly BLOCKED, with the exact missing proof recorded in its canonical definition. Never advertise a blocked scenario as executable.
 
+## Conservative Dashboard Scenario Runner acceptance
+
+The canonical Conservative inventory contains 23 scenarios. DSR readiness is an execution contract, not a test-mapping label:
+
+- All 23 canonical IDs must have strategy-owned executor bindings and validated input schemas.
+- The public catalogue must expose all 23 as `EXECUTABLE`; a missing binding or invalid schema is a test failure, not a reason to silently omit a scenario.
+- `production-flow-dsr-acceptance.scenario.test.js` must be part of `apps/harvester/package.json` `config.targetedTestFiles`.
+- Acceptance submits every scenario through the public Harvester API, waits for its production executor, checks independent assertions and production traces, then reads each run through the public history detail endpoint and verifies the complete 23-run history list.
+- Every executor must call real production domain/application functions. Do not satisfy this contract with test-only handlers, copied business rules, synthetic success results, or scenario-runner infrastructure.
+- External dependencies and persistence are run-local simulations only. A simulated durable acknowledgement is not proof of disk durability, process restart, or OS-level isolation.
+- Scenario definitions and executors remain under the strategy-owned `test/scenarios` tree. `src/infrastructure/scenario-runner` remains generic execution infrastructure only.
+
+The exact public API acceptance is the source of truth for DSR executability. A catalogue projection test or a suite of mapped unit tests is not a substitute for running all 23 scenarios through DSR.
+
 ## DSR and infrastructure boundary
 
 DSR discovers canonical definitions through the Harvester Scenario Runner API. The catalogue is derived from those definitions; no independent IDs, metadata, input schemas, expected outcomes or readiness lists are maintained in Dashboard or infrastructure.
