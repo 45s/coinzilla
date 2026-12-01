@@ -202,6 +202,8 @@ test("exposes a per-BUY fee-aware SELL plan while keeping execution blocked", ()
     },
   })
 
+  assert.equal(decision.mode, "GRID",
+    "current active basis below the strict recovery threshold must remain in grid mode")
   assert.equal(decision.sellPlans.length, 1)
   assert.equal(decision.sellPlans[0].buyFillId, buyFill.id)
   assert.equal(decision.sellPlans[0].quantity, "0.5")
