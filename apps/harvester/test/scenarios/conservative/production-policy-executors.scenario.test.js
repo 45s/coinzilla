@@ -13,6 +13,53 @@ function findScenario({ registration, scenarioId }) {
   return scenario
 }
 
+
+test("CON-ACCOUNTING-001 reconciles multi-price BUYs and a partial SELL from canonical fills", async () => {
+  const registration = getCgConservativeScenarioRegistration()
+  findScenario({
+    registration,
+    scenarioId: "CON-ACCOUNTING-001",
+  })
+
+  const result = await executeConservativeScenario({
+    runId: "run-con-accounting-001",
+    scenarioId: "CON-ACCOUNTING-001",
+  })
+
+  assert.equal(result.passed, true,
+    `Portfolio and RecoveryLedger must agree after each canonical fill: ${JSON.stringify(result.assertions)}`)
+  assert.equal(result.source, "production-domain-function",
+    "The accounting scenario must call production Portfolio and RecoveryLedger projections.")
+  assert.deepEqual(result.output.afterFirstBuy, {
+    quantity: "10",
+    spent: "20.2",
+    quoteNetCashFlow: "-20.2",
+    buyCost: "20.2",
+    netSellProceeds: "0",
+  }, "The first BUY must include its actual quote commission in both accounting projections.")
+  assert.deepEqual(result.output.afterSecondBuy, {
+    quantity: "14.9",
+    spent: "35.2",
+    quoteNetCashFlow: "-35.2",
+    buyCost: "35.2",
+    netSellProceeds: "0",
+  }, "The second BUY must subtract its actual base commission from inventory without changing quote cost.")
+  assert.deepEqual(result.output.afterPartialSell, {
+    quantity: "10.9",
+    spent: "35.2",
+    quoteNetCashFlow: "-19.36",
+    buyCost: "35.2",
+    netSellProceeds: "15.84",
+    outstandingRecoveryAmount: "19.36",
+    realizedNetProfit: "-19.36",
+    appliedFillCount: 3,
+  }, "The partial SELL must use actual net proceeds while preserving the authoritative cycle cost basis.")
+  assert.ok(result.trace.some((step) => step.source === "Portfolio.applyFill"),
+    "The scenario trace must identify the production Portfolio fill projection.")
+  assert.ok(result.trace.some((step) => step.source === "RecoveryLedger.applyFill"),
+    "The scenario trace must identify the production RecoveryLedger fill projection.")
+})
+
 test("CON-DECISION-001 executes permitted BUY, blocked duplicate BUY, and recovery SELL decisions through the production policy", async () => {
   const registration = getCgConservativeScenarioRegistration()
   findScenario({
