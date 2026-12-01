@@ -269,7 +269,9 @@ function createEngine({ accountRuntime, workflow, brokerState, eventPublisher, c
     volatilityPairs: [],
     logger: QUIET_LOGGER,
     sharedAccountState: accountRuntime.state,
-    recoveredState: {},
+    recoveredState: {
+      orderRegistry: accountRuntime.state.orderRegistry,
+    },
     userDataState,
     accountSnapshotManagerRef,
     requireOperationalStateSubmissionDurability: true,
