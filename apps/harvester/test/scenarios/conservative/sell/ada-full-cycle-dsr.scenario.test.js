@@ -2,8 +2,56 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import { fork } from "node:child_process"
 import { createScenarioRunnerHost } from "../../../../src/infrastructure/http/create-scenario-runner-host.js"
+import { handleScenarioRunnerRequest } from "../../../../src/infrastructure/http/scenario-runner-api.js"
 import { createProcessScenarioAdapter } from "../../../../src/infrastructure/scenario-runner/create-process-scenario-adapter.js"
 import { getCgConservativeScenarioRegistration } from "../registry/dsr-catalog.js"
+
+function createApiResponse() {
+  return {
+    status: null,
+    body: "",
+    writeHead(status) {
+      this.status = status
+    },
+    end(body) {
+      this.body = body
+    },
+  }
+}
+
+function createApiRequest({ method, url, body = "" }) {
+  return {
+    method,
+    url,
+    headers: {},
+    async *[Symbol.asyncIterator]() {
+      if (body) {
+        yield Buffer.from(body)
+      }
+    },
+  }
+}
+
+async function submitScenarioThroughApi({ host, scenarioId, input }) {
+  const response = createApiResponse()
+  await handleScenarioRunnerRequest({
+    request: createApiRequest({
+      method: "POST",
+      url: "/api/v1/scenario-runner/runs",
+      body: JSON.stringify({
+        strategyId: "CG-conservative",
+        scenarioId,
+        input,
+      }),
+    }),
+    response,
+    pathname: "/api/v1/scenario-runner/runs",
+    runner: host.runner,
+    catalog: host.catalog,
+  })
+  assert.equal(response.status, 202, response.body)
+  return JSON.parse(response.body).data
+}
 
 function createTestSandboxLauncher() {
   // Test-only attestation exercises the DSR host gate; it does not apply an OS sandbox.
@@ -98,8 +146,8 @@ test("CON-SELL-002: DSR executes the full ADA recovery cycle through production 
     assert.equal(catalogScenario.executable, true,
       "The canonical ADA full-cycle scenario must be launchable from DSR")
     assert.deepEqual(catalogScenario.defaultInput, {})
-    const accepted = host.runner.submit({
-      strategyId: "CG-conservative",
+    const accepted = await submitScenarioThroughApi({
+      host,
       scenarioId: scenario.id,
       input: catalogScenario.defaultInput,
     })
