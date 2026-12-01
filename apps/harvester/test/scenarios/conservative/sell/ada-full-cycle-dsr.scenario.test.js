@@ -51,8 +51,8 @@ function createAdaDsrHost() {
 function assertScenarioExecutionCounts(output) {
   assert.equal(output.buySubmissionCount, 1)
   assert.equal(output.sellSubmissionCount, 1)
-  assert.equal(output.durableFillFactCount, 2)
-  assert.equal(output.durableCompletionFactCount, 1)
+  assert.equal(output.simulatedCommittedFillFactCount, 2)
+  assert.equal(output.simulatedCommittedCompletionFactCount, 1)
   assert.equal(output.projectedCompletedCycleCountFromFreshProjection, 1)
 }
 
@@ -90,7 +90,7 @@ function assertAdaDsrResult(result) {
   assertScenarioProductionTrace(result.output)
 }
 
-test("CON-SELL-002: DSR executes the full ADA recovery cycle through production Harvester composition and fresh durable-state projection", async () => {
+test("CON-SELL-002: DSR executes the full ADA recovery cycle through production Harvester composition and fresh projection of simulated committed facts", async () => {
   const { scenario, host } = createAdaDsrHost()
   try {
     const catalogScenario = host.catalog[0].scenarios.find((item) => item.id === scenario.id)
