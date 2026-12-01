@@ -426,7 +426,9 @@ function createTradingHistoryScenarioRunnerHost({ eventBus, env, platform } = {}
   })
 }
 
-function createTradingHistoryApiResources({
+async function openConfiguredTradingHistoryApi({
+  configuration,
+  startServer,
   database,
   runtime,
   ledgerPersistence,
@@ -434,6 +436,10 @@ function createTradingHistoryApiResources({
   logger,
   env,
   platform,
+  operator,
+  exchangeAccounts,
+  subscribeExchangeAccountUpdates,
+  marketData,
 } = {}) {
   const queries = createQueryFacade({ database })
   const ledger = createLedgerFacade({
@@ -447,10 +453,28 @@ function createTradingHistoryApiResources({
     env,
     platform,
   })
-  return {
-    queries,
-    ledger,
-    runnerHost,
+  try {
+    const server = await openApiServer({
+      startServer,
+      configuration,
+      queries,
+      logger,
+      eventBus,
+      operator,
+      exchangeAccounts,
+      subscribeExchangeAccountUpdates,
+      marketData,
+      runnerHost,
+      ledger,
+    })
+    return {
+      server,
+      ledger,
+      runnerHost,
+    }
+  } catch (error) {
+    ledger?.close?.()
+    throw error
   }
 }
 
@@ -491,25 +515,25 @@ export async function startTradingHistoryApi({
     env,
     platform,
   })
-  let server
-  try {
-    server = await openApiServer({
-      startServer,
-      configuration,
-      queries,
-      logger,
-      eventBus,
-      operator,
-      exchangeAccounts,
-      subscribeExchangeAccountUpdates,
-      marketData,
-      runnerHost,
-      ledger,
-    })
-  } catch (error) {
-    ledger?.close?.()
-    throw error
-  }
+  const {
+    server,
+    ledger,
+    runnerHost,
+  } = await openConfiguredTradingHistoryApi({
+    configuration,
+    startServer,
+    database,
+    runtime,
+    ledgerPersistence,
+    eventBus,
+    logger,
+    env,
+    platform,
+    operator,
+    exchangeAccounts,
+    subscribeExchangeAccountUpdates,
+    marketData,
+  })
   return createStartedApiService({
     server,
     runnerHost,
