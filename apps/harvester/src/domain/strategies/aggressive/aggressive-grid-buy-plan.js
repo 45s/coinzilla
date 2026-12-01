@@ -280,7 +280,7 @@ function resolveNextGridPrice({ referencePrice, config } = {}) {
     return {
       price,
     }
-  } catch (error) {
+  } catch {
     return {
       stop: true,
     }
