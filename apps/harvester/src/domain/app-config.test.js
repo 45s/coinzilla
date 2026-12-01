@@ -99,7 +99,7 @@ test("registers GC-aggressive as disabled and rejects early runtime enablement",
   const enabledConfig = {
     ...effectiveConfig,
     strategies: {
-      ...appConfig.strategies,
+      ...effectiveConfig.strategies,
       [StrategyId.COIN_GRABBER_AGGRESSIVE]: {
         enabled: true,
         pairs: {},
