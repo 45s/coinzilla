@@ -1,4 +1,5 @@
 import { Asset, Commission, Fill, Money, Quantity } from "@coinzilla/entities"
+import { HARVESTER_EVENT_NAMES } from "../../application/events/event-names.js"
 
 function createAsset({ id, code, baseAsset, quoteAsset } = {}) {
   if (id === baseAsset.id) {
@@ -27,6 +28,11 @@ function createCommission({ commission, market } = {}) {
     amount: commission.amount,
     asset,
   })
+  if (commission.quoteValue !== undefined &&
+    (commission.quoteValue.assetId !== market.quoteAsset.id ||
+      commission.quoteValue.asset !== market.quoteAsset.code)) {
+    throw new TypeError("Live Ledger commission quote valuation does not match the market quote asset")
+  }
   const quoteValue = commission.quoteValue === undefined
     ? undefined
     : new Money({
@@ -128,7 +134,7 @@ export function subscribeLiveLedgerExecutions({
   accounts,
   executionRepository,
   logger,
-  eventName = "execution.fill_applied",
+  eventName = HARVESTER_EVENT_NAMES.FILL_APPLIED,
 } = {}) {
   if (typeof eventBus?.subscribe !== "function"
     || !Array.isArray(accounts)
