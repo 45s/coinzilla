@@ -726,7 +726,7 @@ async function ingestRecoverySellFill({
     right: "0.001",
   })
   const sellFill = await deliverTerminalFill({
-    engine: runtime.engine,
+    runtime,
     order: sellOrder,
     tradeId: "dsr-ada-recovery-sell-fill",
     commissionAsset: QUOTE_ASSET,
@@ -735,13 +735,30 @@ async function ingestRecoverySellFill({
   })
   trace.push(createTraceStep({
     id: "ada-recovery-sell-ingested",
-    source: "createHarvesterTradingEngine.processUserDataEvent",
+    source: "createUserDataEventHandler.processOrderUpdate",
     label: "Production terminal SELL reconciliation, accounting, completion gate, and durable completion recorder ran",
     outputs: {
       fillId: sellFill.id,
       completionFactCount: runtime.store.records.filter((record) =>
         record.factType === "RECOVERY_CYCLE_COMPLETED").length,
       activeOrders: runtime.engine.getActiveOrders().length,
+      activePositionQuantity: runtime.workflow.getPortfolio().getPosition({
+        marketId: MARKET.id,
+        strategyId: StrategyId.COIN_GRABBER,
+      }).baseQuantity.amount,
+      freePositionQuantity: runtime.workflow.getPortfolio().getPosition({
+        marketId: MARKET.id,
+        strategyId: StrategyId.COIN_GRABBER,
+      }).freeBaseQuantity.amount,
+    },
+  }))
+  trace.push(createTraceStep({
+    id: "ada-bootstrap-user-data-reevaluation",
+    source: "createUserDataEventHandler.finalizeUserDataEvent",
+    label: "Production bootstrap finalizer re-evaluated the market after the terminal SELL and ran the residual dust completion gate",
+    outputs: {
+      completionFactCount: runtime.store.records.filter((record) =>
+        record.factType === "RECOVERY_CYCLE_COMPLETED").length,
       activePositionQuantity: runtime.workflow.getPortfolio().getPosition({
         marketId: MARKET.id,
         strategyId: StrategyId.COIN_GRABBER,
@@ -786,6 +803,10 @@ function createScenarioExpected() {
     durableCompletionFactCount: 1,
     projectedCompletedCycleCountFromFreshProjection: 1,
     activeQuantityAfterCompletion: "0",
+    freeQuantityAfterCompletion: "0.1",
+    completionFactDustStatus: "EXCHANGE_CONSTRAINED_DUST",
+    completionFactDustReason: "MIN_NOTIONAL",
+    completionFactDustQuantity: "0.1",
     independentProfitMeetsMinProfit: true,
     completionFactContainsBothFills: true,
   }
@@ -811,6 +832,11 @@ function createScenarioCycleAssertions({
       actual: actual.activeQuantityAfterCompletion,
       expected: expected.activeQuantityAfterCompletion,
     }),
+    createAssertion({
+      name: "Production completion retains the validated 0.1 ADA dust as free quantity",
+      actual: actual.freeQuantityAfterCompletion,
+      expected: expected.freeQuantityAfterCompletion,
+    }),
   ]
 }
 
@@ -833,6 +859,27 @@ function createScenarioDurabilityAssertions({
       name: "A fresh operational-state projection from a fresh durable-fact projection retains the completed ADA cycle",
       actual: actual.projectedCompletedCycleCountFromFreshProjection,
       expected: expected.projectedCompletedCycleCountFromFreshProjection,
+    }),
+  ]
+}
+
+function createScenarioDustAssertions({ actual, expected }) {
+  const disposition = actual.productionCompletionFactInventoryDisposition
+  return [
+    createAssertion({
+      name: "Production completion classifies residual as exchange-constrained dust",
+      actual: disposition?.status ?? null,
+      expected: expected.completionFactDustStatus,
+    }),
+    createAssertion({
+      name: "Production completion identifies MIN_NOTIONAL as the limiting filter",
+      actual: disposition?.reason ?? null,
+      expected: expected.completionFactDustReason,
+    }),
+    createAssertion({
+      name: "Production completion retains exactly the residual 0.1 ADA",
+      actual: disposition?.quantity ?? null,
+      expected: expected.completionFactDustQuantity,
     }),
   ]
 }
@@ -886,6 +933,7 @@ function createScenarioActual({ runtime, store, projectedCycles, independentNetP
     activeQuantityAfterCompletion: position.baseQuantity.amount,
     freeQuantityAfterCompletion: position.freeBaseQuantity.amount,
     productionCompletionFactProfit: completionFacts[0]?.data.realizedNetProfit ?? null,
+    productionCompletionFactInventoryDisposition: completionFacts[0]?.data.inventoryDisposition ?? null,
     productionCompletionFactFillIds: completionFacts[0]?.data.appliedFillIds ?? [],
     completionFacts,
   }
@@ -985,6 +1033,10 @@ function createScenarioAssertions({ actual, expected, buyFill, sellFill, complet
       expected,
     }),
     ...createScenarioDurabilityAssertions({
+      actual,
+      expected,
+    }),
+    ...createScenarioDustAssertions({
       actual,
       expected,
     }),
