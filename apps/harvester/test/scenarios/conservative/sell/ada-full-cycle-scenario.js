@@ -293,7 +293,10 @@ function createAppRuntime({ store }) {
   })
   const accountRuntime = accountRuntimeRegistry.get(providerIdentity.providerInstanceId)
   const callbacks = createRuntimeCallbacks({ store })
-  const workflow = createPortfolioWorkflowForRuntime({ accountRuntime, callbacks })
+  const workflow = createPortfolioWorkflowForRuntime({
+    accountRuntime,
+    callbacks,
+  })
   const brokerState = createBrokerState({ providerIdentity })
   const eventPublisher = createEventPublisher()
   const userDataState = {
@@ -634,8 +637,15 @@ async function executeSellStage({
   if (signal?.aborted) {
     throw new Error("Scenario worker was cancelled")
   }
-  const sellOrder = await submitRecoverySell({ runtime, trace })
-  const sellFill = await ingestRecoverySellFill({ runtime, trace, sellOrder })
+  const sellOrder = await submitRecoverySell({
+    runtime,
+    trace,
+  })
+  const sellFill = await ingestRecoverySellFill({
+    runtime,
+    trace,
+    sellOrder,
+  })
   return {
     sellOrder,
     sellFill,
@@ -648,7 +658,7 @@ function createScenarioExpected() {
     sellSubmissionCount: 1,
     durableFillFactCount: 2,
     durableCompletionFactCount: 1,
-    projectedCompletedCycleCountAfterRestart: 1,
+    projectedCompletedCycleCountFromFreshProjection: 1,
     activeQuantityAfterCompletion: "0",
     independentProfitMeetsMinProfit: true,
     completionFactContainsBothFills: true,
@@ -694,9 +704,9 @@ function createScenarioDurabilityAssertions({
       expected: expected.durableCompletionFactCount,
     }),
     createAssertion({
-      name: "A fresh operational-state projection after restart retains the completed ADA cycle",
-      actual: actual.projectedCompletedCycleCountAfterRestart,
-      expected: expected.projectedCompletedCycleCountAfterRestart,
+      name: "A fresh operational-state projection from a fresh durable-fact projection retains the completed ADA cycle",
+      actual: actual.projectedCompletedCycleCountFromFreshProjection,
+      expected: expected.projectedCompletedCycleCountFromFreshProjection,
     }),
   ]
 }
@@ -745,7 +755,7 @@ function createScenarioActual({ runtime, store, projectedCycles, independentNetP
     sellSubmissionCount: runtime.brokerState.orders.filter((order) => order.side === "SELL").length,
     durableFillFactCount: fillFacts.length,
     durableCompletionFactCount: completionFacts.length,
-    projectedCompletedCycleCountAfterRestart: projectedCycles.length,
+    projectedCompletedCycleCountFromFreshProjection: projectedCycles.length,
     independentlyCalculatedNetProfit: independentNetProfit,
     activeQuantityAfterCompletion: position.baseQuantity.amount,
     freeQuantityAfterCompletion: position.freeBaseQuantity.amount,
@@ -779,7 +789,7 @@ function createScenarioPayload({ runId, scenarioId, actual, expected, assertions
     runId,
     strategyId: "CG-conservative",
     scenarioId,
-    scenarioName: "ADA recovery BUY-to-SELL cycle completes through production Harvester orchestration and survives durable-state projection",
+    scenarioName: "ADA recovery BUY-to-SELL cycle completes through production Harvester orchestration and remains in durable-state projection",
     input: Object.freeze({}),
     output: Object.freeze(output),
     expected: Object.freeze(expected),
@@ -820,8 +830,14 @@ function createScenarioResult({ runId, scenarioId, runtime, store, trace, buyFil
   const expected = createScenarioExpected()
   const completionFact = actual.completionFacts[0]
   const assertions = [
-    ...createScenarioCycleAssertions({ actual, expected }),
-    ...createScenarioDurabilityAssertions({ actual, expected }),
+    ...createScenarioCycleAssertions({
+      actual,
+      expected,
+    }),
+    ...createScenarioDurabilityAssertions({
+      actual,
+      expected,
+    }),
     ...createScenarioProfitAssertions({
       actual,
       expected,
@@ -830,7 +846,11 @@ function createScenarioResult({ runId, scenarioId, runtime, store, trace, buyFil
       completionFact,
     }),
   ]
-  appendRestartProjectionTrace({ trace, projected, projectedCycles })
+  appendRestartProjectionTrace({
+    trace,
+    projected,
+    projectedCycles,
+  })
   return createScenarioPayload({
     runId,
     scenarioId,
@@ -849,8 +869,16 @@ export async function executeAdaFullRecoveryCycleScenario({ runId, scenarioId, s
   await persistProcessStart({ store })
   const runtime = createAppRuntime({ store })
   const trace = []
-  const { buyFill } = await executeBuyStage({ runtime, trace, signal })
-  const { sellFill } = await executeSellStage({ runtime, trace, signal })
+  const { buyFill } = await executeBuyStage({
+    runtime,
+    trace,
+    signal,
+  })
+  const { sellFill } = await executeSellStage({
+    runtime,
+    trace,
+    signal,
+  })
   return createScenarioResult({
     runId,
     scenarioId,
