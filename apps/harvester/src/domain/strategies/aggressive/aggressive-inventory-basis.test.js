@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { Asset, Fill, Market, Money, Quantity } from "@coinzilla/entities"
+import { divideDecimal } from "@coinzilla/utils"
 import {
   applyAggressiveInventoryFill,
   createAggressiveInventoryBasisLedger,
@@ -29,7 +30,10 @@ function createFill({
     brokerOrderId: `broker-${tradeId}`,
     market,
     side,
-    price: new Money({ amount: quoteQuantity, asset: quoteAsset }),
+    price: new Money({
+      amount: divideDecimal({ left: quoteQuantity, right: quantity, scale: 18, rounding: "half-up" }),
+      asset: quoteAsset,
+    }),
     quantity: new Quantity({ amount: quantity, asset: baseAsset }),
     quoteQuantity: new Money({ amount: quoteQuantity, asset: quoteAsset }),
     commissions,
