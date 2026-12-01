@@ -185,3 +185,60 @@ test("shared execution rejects invalid executor results", async () => {
     /must return a plain result object/,
   )
 })
+
+
+function freezeScenarioTree(value) {
+  if (value !== null && typeof value === "object" && !Object.isFrozen(value)) {
+    for (const child of Object.values(value)) {
+      freezeScenarioTree(child)
+    }
+    Object.freeze(value)
+  }
+  return value
+}
+
+test("shared execution rejects a shallow-frozen lookalike with mutable nested definition data", async () => {
+  const canonical = definition()
+  const lookalike = Object.freeze({
+    ...canonical,
+    given: {
+      nested: {
+        mutable: true,
+      },
+    },
+  })
+  const executorRegistry = createScenarioExecutorRegistry({
+    bindings: [{
+      executorId: "recovery-seller.test-executor",
+      execute: () => ({ accepted: true }),
+    }],
+  })
+  await assert.rejects(
+    executeScenario({
+      definition: lookalike,
+      executorRegistry,
+      runId: "run-shallow-lookalike",
+    }),
+    /canonical definition with execution.executorId/,
+    "A shallow-frozen scenario lookalike must not cross the canonical immutable-definition boundary.",
+  )
+})
+
+test("shared execution rejects a deeply frozen object that was not created by defineScenario", async () => {
+  const forgedDefinition = freezeScenarioTree(structuredClone(definition()))
+  const executorRegistry = createScenarioExecutorRegistry({
+    bindings: [{
+      executorId: "recovery-seller.test-executor",
+      execute: () => ({ accepted: true }),
+    }],
+  })
+  await assert.rejects(
+    executeScenario({
+      definition: forgedDefinition,
+      executorRegistry,
+      runId: "run-forged-definition",
+    }),
+    /canonical definition with execution.executorId/,
+    "Deep freezing alone must not allow a hand-built object to impersonate a canonical factory definition.",
+  )
+})

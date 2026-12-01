@@ -9,6 +9,7 @@ import { recoverySellerScenarioRegistry } from "./registry/index.js"
 import { executeScenario } from "../shared/execution-contract.js"
 import { RECOVERY_SELLER_SCENARIO_EXECUTORS } from "./executors/registry.js"
 import { validateScenarioInput } from "../../../src/application/scenario-runner/validate-scenario-input.js"
+import { createScenarioExecutorRegistry } from "../shared/execution-contract.js"
 
 test("RS profitability helper uses the shared executor contract without claiming DSR readiness", async () => {
   const definition = recoverySellerScenarioRegistry.find((scenario) => scenario.id === "RS-004-011")
@@ -517,4 +518,23 @@ test("production RS runtime fails closed when sole-SELL reservation callback fai
     "RS BUY admission must remain blocked after reservation failure.")
   assert.equal(result.output.sellAdmissionBlocked, false,
     "A durable STOP must leave the first recovery SELL gate available.")
+})
+
+
+test("Recovery Seller DSR projection blocks executable declarations without registered executor bindings", () => {
+  const registration = getRecoverySellerRunnerCatalog({
+    executorRegistry: createScenarioExecutorRegistry(),
+  })
+  const executableDeclarations = recoverySellerScenarioRegistry.filter((scenario) => scenario.executable === true)
+  assert.ok(executableDeclarations.length > 0,
+    "The regression must exercise at least one canonical Recovery Seller executable declaration.")
+  for (const definition of executableDeclarations) {
+    const projected = registration.find((scenario) => scenario.id === definition.id)
+    assert.equal(projected.executable, false,
+      `Recovery Seller scenario ${definition.id} must not be advertised as executable when its declared executor is unresolved.`)
+    assert.equal(projected.executionStatus, "BLOCKED",
+      `Recovery Seller scenario ${definition.id} must fail closed in the public DSR catalogue when its executor is missing.`)
+    assert.ok(projected.readinessReasons.some((reason) => reason.includes("executor")),
+      `Recovery Seller scenario ${definition.id} must explain that its executor binding is unavailable.`)
+  }
 })

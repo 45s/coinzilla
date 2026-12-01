@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { getCgConservativeScenarioRegistration } from "./registry/dsr-catalog.js"
 import { conservativeScenarioRegistry } from "./registry/index.js"
+import { createScenarioExecutorRegistry } from "../shared/execution-contract.js"
 
 const EXECUTABLE_CONSERVATIVE_SCENARIO_IDS = new Set([
   "CON-RECOVERY-002",
@@ -102,5 +103,24 @@ test("publishes every existing Conservative domain scenario under the CG-conserv
       .map((field) => [field, sourceScenario[field]]))
     assert.deepEqual(publicScenario.details, expectedDetails,
       `Conservative scenario ${sourceScenario.id} must preserve its declared domain inputs, expected outcomes, invariants and coverage notes.`)
+  }
+})
+
+
+test("Conservative DSR projection blocks definitions whose executor ID has no registered binding", () => {
+  const registration = getCgConservativeScenarioRegistration({
+    executorRegistry: createScenarioExecutorRegistry(),
+  })
+  const executableDeclarations = conservativeScenarioRegistry.filter((scenario) => scenario.executable === true)
+  assert.ok(executableDeclarations.length > 0,
+    "The regression must exercise at least one canonical Conservative executable declaration.")
+  for (const definition of executableDeclarations) {
+    const projected = registration.scenarios.find((scenario) => scenario.id === definition.id)
+    assert.equal(projected.executable, false,
+      `Conservative scenario ${definition.id} must not be advertised as executable when its declared executor is unresolved.`)
+    assert.equal(projected.executionStatus, "BLOCKED",
+      `Conservative scenario ${definition.id} must fail closed in the public DSR catalogue when its executor is missing.`)
+    assert.ok(projected.readinessReasons.some((reason) => reason.includes("executor")),
+      `Conservative scenario ${definition.id} must explain that its executor binding is unavailable.`)
   }
 })
