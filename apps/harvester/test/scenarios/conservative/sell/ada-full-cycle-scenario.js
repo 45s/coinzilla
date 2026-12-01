@@ -945,7 +945,7 @@ function createScenarioProfitAssertions({ actual, expected, buyFill, sellFill, c
   ]
 }
 
-function createScenarioActual({ runtime, records, projectedCycles, independentNetProfit }) {
+function createScenarioActual({ runtime, records, projectedCycles, independentNetProfit, simulatedStoreVerified }) {
   const completionFacts = records.filter((record) => record.factType === "RECOVERY_CYCLE_COMPLETED")
   const fillFacts = records.filter((record) => record.factType === "EXECUTION_FILL_APPLIED")
   const position = runtime.workflow.getPortfolio().getPosition({
@@ -958,6 +958,7 @@ function createScenarioActual({ runtime, records, projectedCycles, independentNe
     simulatedCommittedFillFactCount: fillFacts.length,
     simulatedCommittedCompletionFactCount: completionFacts.length,
     projectedCompletedCycleCountFromFreshProjection: projectedCycles.length,
+    simulatedStoreVerified,
     independentlyCalculatedNetProfit: independentNetProfit,
     activeQuantityAfterCompletion: position.baseQuantity.amount,
     freeQuantityAfterCompletion: position.freeBaseQuantity.amount,
@@ -1019,7 +1020,14 @@ async function calculateCompletionProjection({ store, buyFill, sellFill }) {
   if (projected?.ok !== true) {
     throw projected?.errors?.[0] ?? new Error("Fresh production projection rejected the ADA recovery facts")
   }
-  return { projected, projectedCycles: projected.data.recoveryCycles, independentNetProfit, records, restartedRecords }
+  return {
+    projected,
+    projectedCycles: projected.data.recoveryCycles,
+    independentNetProfit,
+    records,
+    restartedRecords,
+    simulatedStoreVerified: verified.data.valid,
+  }
 }
 
 function appendDurableFactTrace({ trace, actual, buyFill, sellFill, completionFact }) {
