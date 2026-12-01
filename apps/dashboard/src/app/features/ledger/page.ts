@@ -44,9 +44,9 @@ export class LedgerComponent implements OnInit, OnDestroy {
     gateway: this.api,
     onStateChange: (state) => this.state.set(state),
   });
-  private readonly statusPolling = this.zone.runOutsideAngular(() => createIntervalTimer({
+  private readonly liveRefreshTimer = this.zone.runOutsideAngular(() => createIntervalTimer({
     callback: () => void this.refreshWhileRunning(),
-    intervalMs: 2_000,
+    intervalMs: 5_000,
   }));
 
   readonly snapshot = computed(() => this.state().snapshot);
@@ -75,25 +75,23 @@ export class LedgerComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     void this.load();
+    this.liveRefreshTimer.start();
   }
 
   ngOnDestroy(): void {
-    this.statusPolling.stop();
+    this.liveRefreshTimer.stop();
   }
 
   async load(): Promise<void> {
     await this.controller.refresh();
-    this.updatePolling();
   }
 
   async refresh(): Promise<void> {
     await this.controller.refresh();
-    this.updatePolling();
   }
 
   async synchronizeHistory(): Promise<void> {
     await this.controller.synchronize();
-    this.updatePolling();
   }
 
   formatCommissionSummary(execution: import('./contracts').LedgerExecution): string {
@@ -154,14 +152,6 @@ export class LedgerComponent implements OnInit, OnDestroy {
 
   private async refreshWhileRunning(): Promise<void> {
     await this.controller.refresh({ includeStorageStatus: false });
-    this.zone.run(() => this.updatePolling());
-  }
-
-  private updatePolling(): void {
-    if (this.syncRunning()) {
-      this.statusPolling.start();
-      return;
-    }
-    this.statusPolling.stop();
+    this.zone.run(() => this.state.set(this.controller.getState()));
   }
 }
