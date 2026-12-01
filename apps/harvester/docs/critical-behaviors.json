@@ -655,7 +655,8 @@
       "title": "Recovery SELL quantity, price, fee reserve and retained inventory",
       "sourceModules": [
         "src/domain/strategies/conservative/recovery-sell-plan.js",
-        "src/domain/strategies/conservative/recovery-completion.js"
+        "src/domain/strategies/conservative/recovery-completion.js",
+        "src/domain/orders/sell-price.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -708,6 +709,31 @@
           "path": "src/use-cases/create-portfolio-workflow.operational-state-cycles.test.js",
           "name": "completes and durably restores a recovery cycle with exchange-constrained dust through the Portfolio workflow",
           "kind": "integration"
+        },
+        {
+          "path": "src/domain/orders/sell-price.test.js",
+          "name": "reserves base-asset fee and rounds SELL quantity down to the exchange step",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/orders/sell-price.test.js",
+          "name": "returns zero when the fee-adjusted residual is below one quantity step",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/orders/sell-price.test.js",
+          "name": "calculates the minimum net-proceeds price and rounds upward only when needed",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/orders/sell-price.test.js",
+          "name": "protects net quote proceeds against the configured SELL fee rate",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/orders/sell-price.test.js",
+          "name": "rejects invalid quantity, proceeds, fee rate, and exchange increments",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
