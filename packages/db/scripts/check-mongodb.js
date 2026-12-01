@@ -59,7 +59,10 @@ function logRecord({ operation, record, write }) {
 async function createProbeRecord({ database, collection, id }) {
   return database.create({
     collection,
-    record: { id, status: "created" },
+    record: {
+      id,
+      status: "created",
+    },
   })
 }
 
@@ -269,23 +272,24 @@ export async function runCrudChecks({
     })
   } catch (error) {
     failure = error
-    throw error
-  } finally {
-    if (state.createAttempted && !state.deleted) {
-      try {
-        await cleanupProbeRecord({
-          database,
-          collection,
-          id,
-          writeError,
-          write,
-        })
-      } catch (cleanupError) {
-        if (!failure) {
-          throw cleanupError
-        }
-      }
+  }
+
+  if (state.createAttempted && !state.deleted) {
+    try {
+      await cleanupProbeRecord({
+        database,
+        collection,
+        id,
+        writeError,
+        write,
+      })
+    } catch (cleanupError) {
+      failure ??= cleanupError
     }
+  }
+
+  if (failure) {
+    throw failure
   }
 }
 
