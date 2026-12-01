@@ -124,7 +124,7 @@ export const scenarios = [
     category: "sell-lifecycle",
     priority: "P0",
     description: "Launch the production Harvester trading-engine composition with a deterministic simulated broker; ingest canonical BUY and SELL user-data fills, persist execution and completion facts, and verify a fresh operational-state projection retains the completed cycle.",
-    tags: ["ada", "recovery", "full-cycle", "dsr", "durability", "restart-projection"],
+    tags: ["ada", "recovery", "full-cycle", "dsr", "durability", "fresh-projection"],
     preconditions: [
       "The scenario uses only deterministic simulated broker/account/persistence ports and no exchange credentials.",
       "Production Harvester trading-engine composition, order-event workflow, Portfolio workflow, and durable fact recorders are used.",
@@ -166,7 +166,7 @@ export const scenarios = [
         sequence: 7,
       },
       {
-        type: "RESTART_OPERATIONAL_STATE_PROJECTION",
+        type: "FRESH_OPERATIONAL_STATE_PROJECTION",
         sequence: 8,
       },
     ],
@@ -175,7 +175,7 @@ export const scenarios = [
       accounting: "both canonical fills are ingested once through production Portfolio/RecoveryLedger accounting",
       completion: "production completion gate accepts the profitable cycle and resets active recovery quantity",
       durability: "both EXECUTION_FILL_APPLIED facts and one RECOVERY_CYCLE_COMPLETED fact are durable",
-      restart: "a fresh production operational-state projection maps the durable completion to exactly one completed cycle",
+      freshProjection: "a fresh production operational-state projection maps the durable completion to exactly one completed cycle",
     },
     expectedOrders: [
       {
