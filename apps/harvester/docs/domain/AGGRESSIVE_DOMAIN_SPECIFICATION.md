@@ -39,7 +39,13 @@ Once entered, RECOVERY is sticky. A price change, reduced market valuation or a 
 
 The existing pair configuration already contains an investment budget, order quantity, price-step percentage, maker fee and minimum-profit settings. Their exact Aggressive grid interpretation and any additional grid-depth setting must be implemented only where supported by the approved runtime contract; do not silently infer an unbounded grid or bypass the configured investment cap.
 
-The pure mode resolver is deterministic and uses exact decimal arithmetic. Runtime composition must supply actual active Position cost basis and retain the returned mode across evaluations. This resolver alone is not a complete trading implementation: BUY-grid placement, per-fill SELL execution, cancellation/reconciliation, consolidated recovery execution, configuration selection and DSR production-flow execution must be integrated before this strategy can be enabled.
+The pure mode resolver is deterministic and uses exact decimal arithmetic. A pure immutable per-BUY inventory-basis ledger is implemented in `src/domain/strategies/aggressive/aggressive-inventory-basis.js`:
+- Each canonical BUY Fill records net base after base-asset commission and quote cost including quote-asset and reliably valued third-asset commissions.
+- Canonical Fill replay is idempotent; conflicting execution identity or SELL allocation facts fail closed.
+- Each SELL Fill must allocate its complete base debit to explicit originating BUY lots. Partial SELLs reduce each lot's remaining quote basis proportionally using the lot's quote-cost scale; final liquidation clears that lot's remaining basis exactly.
+- The Aggressive evaluator computes the strict recovery threshold from this ledger only when its active base quantity reconciles exactly with the GC-aggressive Portfolio Position. It does not use Conservative `Position.spent`, which intentionally preserves cycle cost on SELLs and would overstate remaining Aggressive inventory basis.
+
+This ledger is currently a pure in-memory domain projection: production durable operational-state persistence, event ingestion/replay, broker order ownership, and runtime mode retention are not yet wired. The evaluator still returns NO_ACTION while grid/order rules are unresolved. BUY-grid planning/reservations, per-fill SELL execution, cancellation/fill reconciliation, consolidated recovery execution, configuration selection and DSR production-flow execution must be integrated before this strategy can be enabled.
 
 ## 6. Configuration availability
 
