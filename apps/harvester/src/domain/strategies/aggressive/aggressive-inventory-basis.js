@@ -35,6 +35,7 @@ function validateLotAmounts({ lot } = {}) {
     "originalQuoteCost",
     "remainingBaseQuantity",
     "remainingQuoteCost",
+    "confirmedNetSaleProceeds",
   ]) {
     assertDecimalString({
       value: lot[field],
@@ -121,8 +122,9 @@ export function createAggressiveInventoryBasisLedger() {
 
 function validateSellAllocation({ allocation, seen } = {}) {
   if (!allocation || typeof allocation !== "object" || Array.isArray(allocation) ||
-    Object.keys(allocation).some((key) => !["buyFillId", "baseDebit"].includes(key))) {
-    throw new TypeError("Aggressive SELL allocation must contain only buyFillId and baseDebit")
+    Object.keys(allocation).some((key) =>
+      !["buyFillId", "baseDebit", "netQuoteProceeds"].includes(key))) {
+    throw new TypeError("Aggressive SELL allocation must contain only buyFillId, baseDebit and netQuoteProceeds")
   }
   if (typeof allocation.buyFillId !== "string" || !allocation.buyFillId.trim()) {
     throw new TypeError("Aggressive SELL allocation requires buyFillId")
@@ -141,9 +143,20 @@ function validateSellAllocation({ allocation, seen } = {}) {
   }) <= 0) {
     throw new RangeError("Aggressive SELL allocation baseDebit must be positive")
   }
+  assertDecimalString({
+    value: allocation.netQuoteProceeds,
+    field: "Aggressive SELL allocation netQuoteProceeds",
+  })
+  if (compareDecimal({
+    left: allocation.netQuoteProceeds,
+    right: "0",
+  }) <= 0) {
+    throw new RangeError("Aggressive SELL allocation netQuoteProceeds must be positive")
+  }
   return Object.freeze({
     buyFillId: allocation.buyFillId,
     baseDebit: allocation.baseDebit,
+    netQuoteProceeds: allocation.netQuoteProceeds,
   })
 }
 
@@ -160,8 +173,8 @@ function normalizeSellAllocations({ allocations } = {}) {
 }
 
 function createAllocationFingerprint({ allocations } = {}) {
-  const keys = allocations.map(({ buyFillId, baseDebit }) =>
-    JSON.stringify([buyFillId, baseDebit]))
+  const keys = allocations.map(({ buyFillId, baseDebit, netQuoteProceeds }) =>
+    JSON.stringify([buyFillId, baseDebit, netQuoteProceeds]))
   keys.sort()
   return JSON.stringify(keys)
 }
@@ -229,6 +242,7 @@ function applyBuyFill({ ledger, fill, commissionTotals } = {}) {
     originalQuoteCost: amounts.quoteCost,
     remainingBaseQuantity: amounts.netBaseQuantity,
     remainingQuoteCost: amounts.quoteCost,
+    confirmedNetSaleProceeds: "0",
   })
   return Object.freeze({
     lots: Object.freeze([...ledger.lots, lot]),
@@ -265,16 +279,44 @@ function calculateBasisReduction({ lot, baseDebit } = {}) {
     : reduction
 }
 
-function validateSellAllocationTotal({ fill, allocations, baseCommission } = {}) {
+function calculateNetSellProceeds({ fill, commissionTotals } = {}) {
+  const sellFees = addDecimal({
+    left: commissionTotals.quoteCommission,
+    right: commissionTotals.thirdAssetQuoteValue,
+  })
+  const netQuoteProceeds = subtractDecimal({
+    left: fill.quoteQuantity.amount,
+    right: sellFees,
+  })
+  if (compareDecimal({
+    left: netQuoteProceeds,
+    right: "0",
+  }) <= 0) {
+    throw new RangeError("Aggressive SELL fill must have positive net quote proceeds")
+  }
+  return netQuoteProceeds
+}
+
+function validateSellAllocationTotal({
+  fill,
+  allocations,
+  baseCommission,
+  netQuoteProceeds,
+} = {}) {
   const expectedBaseDebit = addDecimal({
     left: fill.quantity.amount,
     right: baseCommission,
   })
   let allocatedBaseDebit = "0"
+  let allocatedNetQuoteProceeds = "0"
   for (const allocation of allocations) {
     allocatedBaseDebit = addDecimal({
       left: allocatedBaseDebit,
       right: allocation.baseDebit,
+    })
+    allocatedNetQuoteProceeds = addDecimal({
+      left: allocatedNetQuoteProceeds,
+      right: allocation.netQuoteProceeds,
     })
   }
   if (compareDecimal({
@@ -282,6 +324,12 @@ function validateSellAllocationTotal({ fill, allocations, baseCommission } = {})
     right: expectedBaseDebit,
   }) !== 0) {
     throw new RangeError("Aggressive SELL allocation must equal SELL quantity plus base commission")
+  }
+  if (compareDecimal({
+    left: allocatedNetQuoteProceeds,
+    right: netQuoteProceeds,
+  }) !== 0) {
+    throw new RangeError("Aggressive SELL allocation net proceeds must equal fill net quote proceeds")
   }
 }
 
@@ -304,13 +352,22 @@ function applyOneSellAllocation({ lot, nextLot, allocation } = {}) {
     left: lot.remainingQuoteCost,
     right: basisReduction,
   })
+  nextLot.confirmedNetSaleProceeds = addDecimal({
+    left: lot.confirmedNetSaleProceeds,
+    right: allocation.netQuoteProceeds,
+  })
 }
 
-function applySellAllocations({ ledger, fill, allocations, baseCommission } = {}) {
+function applySellAllocations({ ledger, fill, allocations, commissionTotals } = {}) {
+  const netQuoteProceeds = calculateNetSellProceeds({
+    fill,
+    commissionTotals,
+  })
   validateSellAllocationTotal({
     fill,
     allocations,
-    baseCommission,
+    baseCommission: commissionTotals.baseCommission,
+    netQuoteProceeds,
   })
   const lotsById = new Map(ledger.lots.map((lot) => [lot.buyFillId, lot]))
   const nextLots = ledger.lots.map((lot) => ({ ...lot }))
@@ -383,7 +440,7 @@ function applyNewFill({ ledger, fill, context } = {}) {
       ledger,
       fill,
       allocations: context.normalizedAllocations,
-      baseCommission: context.commissionTotals.baseCommission,
+      commissionTotals: context.commissionTotals,
     })
 }
 
@@ -446,12 +503,24 @@ export function getAggressiveInventorySnapshot({ ledger, marketId } = {}) {
   }
   let activeBaseQuantity = "0"
   let activeBuyCostBasis = "0"
+  let cycleOriginalBuyCostBasis = "0"
+  let cycleConfirmedNetSaleProceeds = "0"
   for (const lot of ledger.lots) {
-    if (lot.marketId !== marketId ||
-      compareDecimal({
-        left: lot.remainingBaseQuantity,
-        right: "0",
-      }) <= 0) {
+    if (lot.marketId !== marketId) {
+      continue
+    }
+    cycleOriginalBuyCostBasis = addDecimal({
+      left: cycleOriginalBuyCostBasis,
+      right: lot.originalQuoteCost,
+    })
+    cycleConfirmedNetSaleProceeds = addDecimal({
+      left: cycleConfirmedNetSaleProceeds,
+      right: lot.confirmedNetSaleProceeds,
+    })
+    if (compareDecimal({
+      left: lot.remainingBaseQuantity,
+      right: "0",
+    }) <= 0) {
       continue
     }
     activeBaseQuantity = addDecimal({
@@ -466,5 +535,7 @@ export function getAggressiveInventorySnapshot({ ledger, marketId } = {}) {
   return Object.freeze({
     activeBaseQuantity,
     activeBuyCostBasis,
+    cycleOriginalBuyCostBasis,
+    cycleConfirmedNetSaleProceeds,
   })
 }
