@@ -1,34 +1,10 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { fork } from "node:child_process"
 import { createScenarioRunnerHost } from "../../../src/infrastructure/http/create-scenario-runner-host.js"
 import { handleScenarioRunnerRequest } from "../../../src/infrastructure/http/scenario-runner-api.js"
 import { createProcessScenarioAdapter } from "../../../src/infrastructure/scenario-runner/create-process-scenario-adapter.js"
+import { createNodeGuardedSimulationLauncher } from "../../../src/infrastructure/scenario-runner/create-node-guarded-simulation-launcher.js"
 import { getCgConservativeScenarioRegistration } from "./registry/dsr-catalog.js"
-
-function createTestSandboxLauncher() {
-  const launcher = ({ workerPath, env, execArgv, stdio }) => fork(workerPath, [], {
-    env,
-    execArgv,
-    stdio,
-  })
-  launcher.isolationAttestation = {
-    level: "os",
-    networkAccess: "deny",
-    filesystemAccess: "read-only-allowlisted-runtime",
-    processExecution: "deny-child-processes",
-    memoryLimitBytes: 268_435_456,
-    cpuTimeLimitMs: 30_000,
-    wallTimeLimitMs: 30_000,
-    maxOutputBytes: 1_048_576,
-    bwrapSha256: "a".repeat(64),
-    prlimitSha256: "b".repeat(64),
-    shellSha256: "c".repeat(64),
-    nodeRuntimeSha256: "d".repeat(64),
-    cgroupV2Verified: true,
-  }
-  return launcher
-}
 
 function createApiResponse() {
   return {
@@ -75,8 +51,12 @@ async function requestScenarioApi({ host, method, url, body }) {
 function createHost({ registration }) {
   const adapter = createProcessScenarioAdapter({
     strategyId: "CG-conservative",
-    spawnSandboxedWorker: createTestSandboxLauncher(),
+    spawnSandboxedWorker: createNodeGuardedSimulationLauncher(),
   })
+  assert.equal(adapter.simulationBoundaryVerified, true,
+    "The API acceptance must use the repository's trusted guarded-simulation launcher.")
+  assert.equal(adapter.osSandboxVerified, false,
+    "Node guards must never be represented as OS-level sandbox isolation.")
   return createScenarioRunnerHost({
     adapters: [adapter],
     strategyRegistrations: [registration],
