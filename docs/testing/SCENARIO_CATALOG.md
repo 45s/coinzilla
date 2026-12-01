@@ -227,7 +227,7 @@ The catalog is a navigation and traceability layer. Domain specifications, accep
 
 - Empty strategy-owned ADA portfolio and RecoveryLedger.
 - Fixed simulated ADA/USDT trading rules and simulated account balances.
-- Deterministic in-memory persistence adapter emitting production-format hash-chained operational-state records; no exchange credentials or live broker access.
+- Production file-backed Operational State Store in a unique temporary directory; a fresh store instance reopens and verifies the committed facts. No exchange credentials or live broker access.
 
 **Expected output:**
 
@@ -239,7 +239,7 @@ The catalog is a navigation and traceability layer. Domain specifications, accep
 - The valid 0.1 ADA residual is retained as free inventory with `EXCHANGE_CONSTRAINED_DUST / MIN_NOTIONAL` disposition; active recovery quantity resets to zero.
 - A fresh `projectHarvesterOperationalState` invocation maps the durable completion to exactly one completed cycle.
 
-**Lifecycle boundary:** This scenario invokes the production bootstrap user-data event handler, including its `reevaluate: true` follow-up. The persistence port is deterministic in-memory simulation with production-format hash-chained records. The fresh operational-state projection is candidate-only (`restorationEnabled: false`); this proves durable completion evidence is projectable, not full process restart or Portfolio restoration. Startup restoration remains a separate acceptance path.
+**Lifecycle boundary:** This scenario invokes the production bootstrap user-data event handler, including its `reevaluate: true` follow-up. The scenario uses the production file-backed Operational State Store in a unique temporary directory, then creates a fresh store instance to verify and read committed facts. The fresh operational-state projection is candidate-only (`restorationEnabled: false`); this proves persisted completion evidence is projectable, not full Harvester process restart or Portfolio restoration. Startup restoration remains a separate acceptance path.
 
 **Dashboard Scenario Runner:** `CG-conservative` → `CON-SELL-002` (canonical executable scenario; DSR host acceptance invokes the registered worker).
 
