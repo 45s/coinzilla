@@ -82,6 +82,37 @@ function calculateRequiredRecoveryNetProceeds({
   })
 }
 
+function calculateAggressiveRecoverySellPrice({
+  quantity,
+  requiredNetProceeds,
+  marketPrice,
+  feeRate,
+  priceTickSize,
+} = {}) {
+  if (compareDecimal({
+    left: quantity,
+    right: "0",
+  }) <= 0) {
+    return null
+  }
+  if (compareDecimal({
+    left: requiredNetProceeds,
+    right: "0",
+  }) === 0) {
+    return roundDecimalToIncrement({
+      value: marketPrice,
+      increment: priceTickSize,
+      direction: "up",
+    })
+  }
+  return calculateMinimumSellPrice({
+    quantity,
+    requiredNetProceeds,
+    feeRate,
+    priceTickSize,
+  })
+}
+
 /**
  * Plan one consolidated recovery SELL from currently active BUY lots only.
  * Fully liquidated historical lots are excluded; partial-sale proceeds from
@@ -121,38 +152,10 @@ export function calculateAggressiveRecoverySellPlan({
     activeConfirmedNetSaleProceeds,
     minProfit,
   })
-  if (
-    compareDecimal({
-      left: quantity,
-      right: "0",
-    }) <= 0
-  ) {
-    return Object.freeze({
-      quantity,
-      price: null,
-      requiredNetProceeds,
-    })
-  }
-  if (
-    compareDecimal({
-      left: requiredNetProceeds,
-      right: "0",
-    }) === 0
-  ) {
-    const price = roundDecimalToIncrement({
-      value: marketPrice,
-      increment: priceTickSize,
-      direction: "up",
-    })
-    return Object.freeze({
-      quantity,
-      price,
-      requiredNetProceeds,
-    })
-  }
-  const price = calculateMinimumSellPrice({
+  const price = calculateAggressiveRecoverySellPrice({
     quantity,
     requiredNetProceeds,
+    marketPrice,
     feeRate,
     priceTickSize,
   })
