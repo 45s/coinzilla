@@ -76,6 +76,14 @@ The implementation is dependency-free and adapts algorithms from the pinned offi
 
 A live Atlas connection remains a separate operational verification. CI does not establish the user's Atlas credentials, DNS or network access; run the Harvester-local diagnostic after merge.
 
+## MongoDB transport recovery — #2065
+
+**Implementation PR:** [#2066](https://github.com/45s/coinzilla/pull/2066), targeting `develop`.
+
+The provider now has a confirmed stale-transport recovery defect under test: the native transport closes its socket, but the provider can retain the closed transport while its lifecycle remains connected. The fix is being developed test-first. The required contract is single-flight, request-triggered reconnection through existing seed/primary discovery; one replay for initial reads and definitely-unsent CRUD writes only; no replay for ambiguous writes, cursor continuation commands, or interrupted multi-operation transactions. Reconnection failures remain retryable by a later provider operation.
+
+Do not mark this item verified until DB unit/coverage, strict/workspace lint, MongoDB standalone and replica-set integration, and applicable workspace CI pass on the exact PR head. A live Atlas connection remains a separate operational verification.
+
 ## Active maintenance
 
 - Keep schema ownership with consuming applications; this package supplies infrastructure, not application-specific schema or trading policy.

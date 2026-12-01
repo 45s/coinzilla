@@ -55,6 +55,12 @@ function createProviderHarness({
   sessionsSupported = transactionSupported,
   uri = "mongodb://localhost:27017/app",
   commandHandler,
+  handshake = async () => ({
+    topology,
+    transactionSupported,
+    sessionsSupported,
+    primary: null,
+  }),
 } = {}) {
   const calls = []
   const sequenceCalls = []
@@ -69,12 +75,7 @@ function createProviderHarness({
       transports,
       commandHandler,
     }),
-    handshake: async () => ({
-      topology,
-      transactionSupported,
-      sessionsSupported,
-      primary: null,
-    }),
+    handshake,
     randomBytes: (length) => Buffer.alloc(length, ++randomValue),
   })
   return { provider,
@@ -2308,9 +2309,9 @@ test("MongoDB provider safely retries a read interrupted by transport closure", 
       return {
         ok: 1,
         cursor: {
-        id: 0,
-        firstBatch: [],
-      },
+          id: 0,
+          firstBatch: [],
+        },
       }
     },
   })
@@ -2422,6 +2423,99 @@ test("MongoDB provider recovers after an ambiguous write without replaying it", 
     await provider.close()
   }
 })
+
+test("MongoDB provider retries a write only when transport confirms it was not sent", async () => {
+  const { provider, calls, transports } = createProviderHarness({
+    uri: "mongodb://localhost:27017/app?retryWrites=false",
+    commandHandler: async ({ callCount, transport }) => {
+      if (callCount === 1) {
+        transport.closed = true
+        const error = new Error("MongoDB socket rejected the command before dispatch")
+        error.outcomeUnknown = false
+        throw error
+      }
+      return { ok: 1, n: 1 }
+    },
+  })
+  await provider.connect()
+
+  try {
+    const result = await provider.execute({
+      operation: "create",
+      input: {
+        collection: "people",
+        record: { id: "definitely-unsent" },
+      },
+    })
+
+    assert.deepEqual(result, { id: "definitely-unsent" },
+      "A definitely-unsent create must return the normal created record after one safe retry")
+    assert.equal(calls.length, 2,
+      "A definitely-unsent write may be replayed exactly once after reconnecting")
+    assert.equal(transports.length, 2,
+      "A definitely-unsent write must use one replacement transport")
+  } finally {
+    await provider.close()
+  }
+})
+
+test("MongoDB provider can recover on a later operation after reconnection fails", async () => {
+  let handshakeCount = 0
+  const { provider, transports } = createProviderHarness({
+    handshake: async () => {
+      handshakeCount += 1
+      if (handshakeCount === 2) {
+        throw new Error("replacement handshake failed")
+      }
+      return {
+        topology: "standalone",
+        transactionSupported: false,
+        sessionsSupported: false,
+        primary: null,
+      }
+    },
+    commandHandler: async () => ({
+      ok: 1,
+      cursor: {
+        id: 0,
+        firstBatch: [],
+      },
+    }),
+  })
+  await provider.connect()
+  transports[0].closed = true
+
+  try {
+    await assert.rejects(
+      provider.execute({
+        operation: "readOne",
+        input: {
+          collection: "people",
+          id: "first-recovery",
+        },
+      }),
+      /replacement handshake failed/,
+      "A failed reconnect must preserve the connection failure for the attempted operation",
+    )
+    const result = await provider.execute({
+      operation: "readOne",
+      input: {
+        collection: "people",
+        id: "second-recovery",
+      },
+    })
+
+    assert.equal(result, null,
+      "A later operation must be able to retry recovery after the first reconnect failed")
+    assert.equal(handshakeCount, 3,
+      "The provider must attempt a fresh handshake on the later operation")
+    assert.equal(transports.length, 3,
+      "A failed replacement transport must be discarded before another recovery attempt")
+  } finally {
+    await provider.close()
+  }
+})
+
 
 test("MongoDB read transactions recover a closed transport before executing the read", async () => {
   const { provider, calls, transports } = createProviderHarness({

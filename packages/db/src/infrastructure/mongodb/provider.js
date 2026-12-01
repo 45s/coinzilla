@@ -759,10 +759,19 @@ writeConcern: state.options.writeConcern })
   }
 }
 
-async function runMongoTransaction({ state, randomBytes, transactionScope, work }) {
-  if (state.reconnectPromise) {
-    await state.reconnectPromise
-  }
+async function runMongoTransaction({
+  state,
+  randomBytes,
+  transactionScope,
+  work,
+  transportFactory,
+  handshake,
+}) {
+  await ensureMongoTransport({
+    state,
+    transportFactory,
+    handshake,
+  })
   assertTransactionCanStart({ state,
 transactionScope,
 work })
@@ -789,13 +798,15 @@ state })
   return result
 }
 
-function createTransactionRunner({ state, randomBytes }) {
+function createTransactionRunner({ state, randomBytes, transportFactory, handshake }) {
   const transactionScope = new AsyncLocalStorage()
   return (work) => runMongoTransaction({
     state,
     randomBytes,
     transactionScope,
     work,
+    transportFactory,
+    handshake,
   })
 }
 
@@ -992,6 +1003,11 @@ async function connectToPrimary({ state, transportFactory, handshake }) {
 
 async function connectProvider({ state, transportFactory, handshake }) {
   if (state.lifecycle === "connected") {
+    await ensureMongoTransport({
+      state,
+      transportFactory,
+      handshake,
+    })
     return
   }
   if (state.lifecycle === "connecting") {
@@ -1064,7 +1080,6 @@ async function reconnectProvider({ state, failedTransport, transportFactory, han
   } catch (error) {
     state.transport = null
     state.handshake = null
-    state.lifecycle = "idle"
     throw error
   } finally {
     if (state.reconnectPromise === reconnectPromise) {
@@ -1072,6 +1087,72 @@ async function reconnectProvider({ state, failedTransport, transportFactory, han
     }
   }
 }
+function isTransportUnavailable({ transport }) {
+  return !transport || transport.state === "closed" || transport.state === "closing"
+}
+
+async function ensureMongoTransport({ state, transportFactory, handshake }) {
+  if (state.reconnectPromise) {
+    await state.reconnectPromise
+  }
+  const transport = state.transport
+  if (!isTransportUnavailable({ transport })) {
+    return transport
+  }
+  await reconnectProvider({
+    state,
+    failedTransport: transport,
+    transportFactory,
+    handshake,
+  })
+  return state.transport
+}
+
+function canReplayMongoCommand({ commandInput, error }) {
+  const { operation } = commandInput
+  const { body } = commandInput
+  if (body.getMore !== undefined || body.killCursors !== undefined) {
+    return false
+  }
+  if (operation === "readOne" || operation === "readMany") {
+    return true
+  }
+  return ["create", "update", "delete"].includes(operation)
+    && error?.outcomeUnknown === false
+}
+
+async function executeMongoCommandWithRecovery({
+  state,
+  transport,
+  commandInput,
+  transportFactory,
+  handshake,
+}) {
+  try {
+    return await transport.command(commandInput)
+  } catch (error) {
+    const transportUnavailable = isTransportUnavailable({ transport })
+      || state.transport !== transport
+    if (!transportUnavailable) {
+      throw error
+    }
+    try {
+      await reconnectProvider({
+        state,
+        failedTransport: transport,
+        transportFactory,
+        handshake,
+      })
+    } catch {
+      throw error
+    }
+    if (!canReplayMongoCommand({ commandInput, error })) {
+      throw error
+    }
+    return state.transport.command(commandInput)
+  }
+}
+
 
 function hasErrorLabelInResponse({ value, label }) {
   return Array.isArray(value?.errorLabels) && value.errorLabels.includes(label)
@@ -1173,23 +1254,31 @@ async function executeMongoProviderCommand({
   handshake,
   randomBytes,
 }) {
-  if (state.reconnectPromise) {
-    await state.reconnectPromise
-  }
+  const transport = await ensureMongoTransport({
+    state,
+    transportFactory,
+    handshake,
+  })
   const isSingleDocumentWrite = ["create", "update", "delete"].includes(commandInput.operation)
   const canRetry = isSingleDocumentWrite
     && state.options.retryWrites
     && state.handshake?.sessionsSupported === true
     && state.handshake.topology !== "standalone"
-  if (!canRetry) {
-    return state.transport.command(commandInput)
+  if (canRetry) {
+    return executeRetryableWrite({
+      state,
+      commandInput,
+      transportFactory,
+      handshake,
+      randomBytes,
+    })
   }
-  return executeRetryableWrite({
+  return executeMongoCommandWithRecovery({
     state,
+    transport,
     commandInput,
     transportFactory,
     handshake,
-    randomBytes,
   })
 }
 
@@ -1230,17 +1319,26 @@ cause: error })
   await state.closePromise
 }
 
-async function runReadTransaction({ state, work }) {
+async function runReadTransaction({
+  state,
+  work,
+  transportFactory,
+  handshake,
+  randomBytes,
+}) {
   if (typeof work !== "function") {
     throw new TypeError("A MongoDB read transaction callback is required")
   }
   return runTrackedOperation({ state,
 work: async () => {
-    if (state.reconnectPromise) {
-      await state.reconnectPromise
-    }
     const operations = createMongoRecordOperations({
-      command: (commandInput) => state.transport.command(commandInput),
+      command: (commandInput) => executeMongoProviderCommand({
+        state,
+        commandInput,
+        transportFactory,
+        handshake,
+        randomBytes,
+      }),
       databaseName: state.options.databaseName,
     })
     let readOperationPromise = null
@@ -1353,8 +1451,12 @@ export function createMongoProvider(options = {}) {
   const handshake = options.handshake ?? performMongoHandshake
   const randomBytes = options.randomBytes ?? nativeRandomBytes
   const state = createProviderState(resolvedOptions)
-  const runTransaction = createTransactionRunner({ state,
-randomBytes })
+  const runTransaction = createTransactionRunner({
+    state,
+    randomBytes,
+    transportFactory,
+    handshake,
+  })
   return Object.freeze({
     connect: () => connectProvider({ state,
 transportFactory,
@@ -1364,8 +1466,13 @@ handshake }),
       state,
       work: () => runTransaction(work),
     }),
-    withReadTransaction: (work) => runReadTransaction({ state,
-work }),
+    withReadTransaction: (work) => runReadTransaction({
+      state,
+      work,
+      transportFactory,
+      handshake,
+      randomBytes,
+    }),
     execute: (input) => executeProviderOperation({
       state,
       transportFactory,
