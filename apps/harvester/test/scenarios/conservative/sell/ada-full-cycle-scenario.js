@@ -517,6 +517,24 @@ function appendBuyFillTrace({ runtime, trace, buyFill }) {
   }))
 }
 
+function createBuyAdmissionDiagnostic({ runtime, buyEvaluation }) {
+  return JSON.stringify({
+    marketEvaluation: buyEvaluation?.data ?? buyEvaluation,
+    pausedMarkets: runtime.engine.getPausedMarkets(),
+    recoveryIntents: runtime.engine.getRecoveryIntents(),
+    submittedOrders: runtime.brokerState.orders.map((order) => ({
+      side: order.side,
+      price: order.price,
+      quantity: order.quantity,
+    })),
+    publishedEvents: runtime.eventPublisher.events.map((event) => ({
+      name: event.name,
+      data: event.data,
+    })),
+    accountSnapshot: runtime.brokerState.accountSnapshot,
+  })
+}
+
 async function executeBuyStage({
     runtime,
     trace,
@@ -530,22 +548,10 @@ async function executeBuyStage({
   })
   const buyOrder = runtime.engine.getOrders().find((order) => order.side === "BUY")
   if (!buyOrder) {
-    const diagnostics = {
-      marketEvaluation: buyEvaluation?.data ?? buyEvaluation,
-      pausedMarkets: runtime.engine.getPausedMarkets(),
-      recoveryIntents: runtime.engine.getRecoveryIntents(),
-      submittedOrders: runtime.brokerState.orders.map((order) => ({
-        side: order.side,
-        price: order.price,
-        quantity: order.quantity,
-      })),
-      publishedEvents: runtime.eventPublisher.events.map((event) => ({
-        name: event.name,
-        data: event.data,
-      })),
-      accountSnapshot: runtime.brokerState.accountSnapshot,
-    }
-    throw new Error(`Production Conservative engine did not submit the ADA BUY: ${JSON.stringify(diagnostics)}`)
+    throw new Error(createBuyAdmissionDiagnostic({
+      runtime,
+      buyEvaluation,
+    }))
   }
   trace.push(createTraceStep({
     id: "ada-buy-submitted",
@@ -829,7 +835,7 @@ function createScenarioPayload({ runId, scenarioId, actual, expected, assertions
   })
 }
 
-function createScenarioResult({ runId, scenarioId, runtime, store, trace, buyFill, sellFill }) {
+function calculateCompletionProjection({ store, buyFill, sellFill }) {
   const sellQuoteCommission = multiplyDecimal({
     left: sellFill.quoteQuantity.amount,
     right: "0.001",
@@ -844,19 +850,16 @@ function createScenarioResult({ runId, scenarioId, runtime, store, trace, buyFil
   })
   const projected = projectHarvesterOperationalState({ records: store.records })
   if (projected?.ok !== true) {
-    throw projected?.errors?.[0] ?? new Error("Restart projection rejected the durable ADA recovery facts")
+    throw projected?.errors?.[0] ?? new Error("Fresh projection rejected the durable ADA recovery facts")
   }
-  const projectedCycles = projected.data.recoveryCycles
-  const actual = createScenarioActual({
-    runtime,
-    store,
-    buyFill,
-    sellFill,
-    projectedCycles,
+  return {
+    projected,
+    projectedCycles: projected.data.recoveryCycles,
     independentNetProfit,
-  })
-  const expected = createScenarioExpected()
-  const [completionFact] = actual.completionFacts
+  }
+}
+
+function appendDurableFactTrace({ trace, actual, buyFill, sellFill, completionFact }) {
   if (actual.durableFillFactCount > 0) {
     trace.push(createTraceStep({
       id: "ada-fill-facts-persisted",
@@ -881,7 +884,10 @@ function createScenarioResult({ runId, scenarioId, runtime, store, trace, buyFil
       },
     }))
   }
-  const assertions = [
+}
+
+function createScenarioAssertions({ actual, expected, buyFill, sellFill, completionFact }) {
+  return [
     ...createScenarioCycleAssertions({
       actual,
       expected,
@@ -898,10 +904,40 @@ function createScenarioResult({ runId, scenarioId, runtime, store, trace, buyFil
       completionFact,
     }),
   ]
+}
+
+function createScenarioResult({ runId, scenarioId, runtime, store, trace, buyFill, sellFill }) {
+  const projection = calculateCompletionProjection({
+    store,
+    buyFill,
+    sellFill,
+  })
+  const actual = createScenarioActual({
+    runtime,
+    store,
+    projectedCycles: projection.projectedCycles,
+    independentNetProfit: projection.independentNetProfit,
+  })
+  const expected = createScenarioExpected()
+  const [completionFact] = actual.completionFacts
+  appendDurableFactTrace({
+    trace,
+    actual,
+    buyFill,
+    sellFill,
+    completionFact,
+  })
+  const assertions = createScenarioAssertions({
+    actual,
+    expected,
+    buyFill,
+    sellFill,
+    completionFact,
+  })
   appendRestartProjectionTrace({
     trace,
-    projected,
-    projectedCycles,
+    projected: projection.projected,
+    projectedCycles: projection.projectedCycles,
   })
   return createScenarioPayload({
     runId,
