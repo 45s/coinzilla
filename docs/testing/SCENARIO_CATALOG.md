@@ -221,13 +221,13 @@ The catalog is a navigation and traceability layer. Domain specifications, accep
 
 **Scenario registry:** `CG-conservative` → `CON-SELL-002`.
 
-**Behavior:** The production Harvester trading-engine composition submits an ADA BUY and recovery SELL through a deterministic simulated broker. Terminal fills enter through the production user-data event workflow, production Portfolio/RecoveryLedger accounting runs, and the production completion gate persists the cycle completion fact.
+**Behavior:** The production Harvester trading-engine composition submits an ADA BUY and recovery SELL through a deterministic simulated broker. Terminal fills enter through the actual bootstrap user-data event handler; after a terminal SELL returns `reevaluate: true`, the handler calls `engine.evaluateLatest`, which runs the production `completeDustRecoveryIfNeeded` gate with the domain strategy's `inventoryDisposition`. Production Portfolio/RecoveryLedger accounting and the completion recorder run.
 
 **Given / preconditions:**
 
 - Empty strategy-owned ADA portfolio and RecoveryLedger.
 - Fixed simulated ADA/USDT trading rules and simulated account balances.
-- Run-local operational-state store; no exchange credentials or live broker access.
+- Deterministic in-memory persistence adapter emitting production-format hash-chained operational-state records; no exchange credentials or live broker access.
 
 **Expected output:**
 
@@ -236,9 +236,10 @@ The catalog is a navigation and traceability layer. Domain specifications, accep
 - Production completion produces exactly one `RECOVERY_CYCLE_COMPLETED` fact referencing both fills.
 - Independent net-profit calculation from canonical fills meets `minProfit`.
 - Active recovery quantity is reset by the production completion workflow.
+- The valid 0.1 ADA residual is retained as free inventory with `EXCHANGE_CONSTRAINED_DUST / MIN_NOTIONAL` disposition; active recovery quantity resets to zero.
 - A fresh `projectHarvesterOperationalState` invocation maps the durable completion to exactly one completed cycle.
 
-**Durability boundary:** The fresh operational-state projection is candidate-only (`restorationEnabled: false`). This scenario proves durable completion evidence is projectable; it does **not** claim to prove full Harvester process restart or Portfolio restoration. Startup restoration remains a separate acceptance path.
+**Lifecycle boundary:** This scenario invokes the production bootstrap user-data event handler, including its `reevaluate: true` follow-up. The persistence port is deterministic in-memory simulation with production-format hash-chained records. The fresh operational-state projection is candidate-only (`restorationEnabled: false`); this proves durable completion evidence is projectable, not full process restart or Portfolio restoration. Startup restoration remains a separate acceptance path.
 
 **Dashboard Scenario Runner:** `CG-conservative` → `CON-SELL-002` (canonical executable scenario; DSR host acceptance invokes the registered worker).
 
