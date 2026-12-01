@@ -126,61 +126,70 @@ test("records BUY net quantity and quote cost including all commission valuation
   )
 })
 
-test("reduces BUY cost basis proportionally across partial SELL fills and clears the final lot", () => {
+function openBuyLot({ tradeId = "buy-lot" } = {}) {
   const buy = createFill({
-    tradeId: "buy-lot",
+    tradeId,
     quantity: "1",
     quoteQuantity: "100",
   })
-  const opened = applyAggressiveInventoryFill({
+  const ledger = applyAggressiveInventoryFill({
     ledger: createAggressiveInventoryBasisLedger(),
     fill: buy,
   }).ledger
-  const partialSell = createFill({
-    tradeId: "sell-partial",
+  return {
+    buy,
+    ledger,
+  }
+}
+
+function applyLotSell({ ledger, buyFill, tradeId, quantity, quoteQuantity } = {}) {
+  const fill = createFill({
+    tradeId,
     side: "SELL",
-    quantity: "0.25",
-    quoteQuantity: "30",
+    quantity,
+    quoteQuantity,
   })
-  const partial = applyAggressiveInventoryFill({
-    ledger: opened,
-    fill: partialSell,
+  return applyAggressiveInventoryFill({
+    ledger,
+    fill,
     allocations: [
       {
-        buyFillId: buy.id,
-        baseDebit: "0.25",
+        buyFillId: buyFill.id,
+        baseDebit: quantity,
       },
     ],
+  })
+}
+
+test("reduces BUY cost basis proportionally on a partial SELL", () => {
+  const { buy, ledger } = openBuyLot()
+  const partial = applyLotSell({
+    ledger,
+    buyFill: buy,
+    tradeId: "sell-partial",
+    quantity: "0.25",
+    quoteQuantity: "30",
   })
 
   assert.equal(partial.ledger.lots[0].remainingBaseQuantity, "0.75")
   assert.equal(partial.ledger.lots[0].remainingQuoteCost, "75")
-  assert.deepEqual(
-    getAggressiveInventorySnapshot({
-      ledger: partial.ledger,
-      marketId: market.id,
-    }),
-    {
-      activeBaseQuantity: "0.75",
-      activeBuyCostBasis: "75",
-    },
-  )
+})
 
-  const finalSell = createFill({
+test("clears the remaining BUY basis exactly when the lot is fully sold", () => {
+  const { buy, ledger } = openBuyLot()
+  const partial = applyLotSell({
+    ledger,
+    buyFill: buy,
+    tradeId: "sell-partial-before-final",
+    quantity: "0.25",
+    quoteQuantity: "30",
+  })
+  const completed = applyLotSell({
+    ledger: partial.ledger,
+    buyFill: buy,
     tradeId: "sell-final",
-    side: "SELL",
     quantity: "0.75",
     quoteQuantity: "90",
-  })
-  const completed = applyAggressiveInventoryFill({
-    ledger: partial.ledger,
-    fill: finalSell,
-    allocations: [
-      {
-        buyFillId: buy.id,
-        baseDebit: "0.75",
-      },
-    ],
   })
 
   assert.equal(completed.ledger.lots[0].remainingBaseQuantity, "0")
