@@ -118,7 +118,32 @@ test("every declared Conservative DSR executor completes through the public cata
         `Scenario ${scenario.id} must identify the production behavior it exercised.`)
       assert.ok(Array.isArray(result.output.trace) && result.output.trace.length > 0,
         `Scenario ${scenario.id} must return a production execution trace, not a synthetic success response.`)
+
+      const detailResponse = await requestScenarioApi({
+        host,
+        method: "GET",
+        url: `/api/v1/scenario-runner/runs/${encodeURIComponent(accepted.runId)}`,
+      })
+      assert.equal(detailResponse.status, 200,
+        `Scenario ${scenario.id} must be retrievable through the public DSR run-history detail API.`)
+      const historyDetail = JSON.parse(detailResponse.body).data
+      assert.equal(historyDetail.status, "Completed",
+        `Scenario ${scenario.id} history must preserve its completed status.`)
+      assert.equal(historyDetail.output.passed, true,
+        `Scenario ${scenario.id} history must preserve its passing production assertions.`)
     }
+
+    const historyResponse = await requestScenarioApi({
+      host,
+      method: "GET",
+      url: "/api/v1/scenario-runner/runs",
+    })
+    assert.equal(historyResponse.status, 200, historyResponse.body)
+    const history = JSON.parse(historyResponse.body).data
+    assert.equal(history.length, 23,
+      "The public DSR history API must retain one completed run for every canonical Conservative scenario.")
+    assert.ok(history.every((run) => run.status === "Completed" && run.output?.passed === true),
+      "Every canonical Conservative DSR history entry must retain its completed status and passing assertions.")
   } finally {
     await host.runner.close()
   }
