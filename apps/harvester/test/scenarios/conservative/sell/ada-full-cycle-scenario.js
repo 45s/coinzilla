@@ -855,6 +855,30 @@ function createScenarioResult({ runId, scenarioId, runtime, store, trace, buyFil
   })
   const expected = createScenarioExpected()
   const [completionFact] = actual.completionFacts
+  if (actual.durableFillFactCount > 0) {
+    trace.push(createTraceStep({
+      id: "ada-fill-facts-persisted",
+      source: "recordExecutionFill",
+      label: "Production accounting callbacks persisted the canonical BUY and SELL fill facts",
+      outputs: {
+        fillFactCount: actual.durableFillFactCount,
+        fillIds: [buyFill.id, sellFill.id],
+      },
+    }))
+  }
+  if (completionFact) {
+    trace.push(createTraceStep({
+      id: "ada-completion-fact-persisted",
+      source: "recordRecoveryCycleCompleted",
+      label: "Production completion callback persisted the accepted recovery cycle",
+      outputs: {
+        completionFactCount: actual.durableCompletionFactCount,
+        cycleId: completionFact.data.cycleId ?? null,
+        appliedFillIds: actual.productionCompletionFactFillIds,
+        realizedNetProfit: actual.productionCompletionFactProfit,
+      },
+    }))
+  }
   const assertions = [
     ...createScenarioCycleAssertions({
       actual,
