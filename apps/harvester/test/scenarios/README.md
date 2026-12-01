@@ -89,6 +89,8 @@ The generic runner owns worker lifecycle, scheduling, cancellation, timeout, iso
 
 A scenario test imports and runs the canonical scenario definition. It may add layer-specific checks, but must not maintain a second sequence or oracle for the same behavior. Every scenario advertised as executable must also have an API-level DSR acceptance test that obtains it from the public catalogue, submits it through the public run endpoint, and verifies its production trace and independent assertions. Direct executor or adapter tests are supplemental and cannot establish DSR launchability. Executor IDs remain server-side Harvester bindings; the public DTO exposes readiness and input contracts, not internal executor implementation details. Promotion from BLOCKED requires a scenario-owned executor, a validated input contract, test-first production-flow assertions, and that same API-level acceptance.
 
+**DSR acceptance isolation is part of the proof.** API acceptance tests must use the repository's trusted guarded-simulation launcher or a genuinely verified OS sandbox launcher. Never attach a fabricated `isolationAttestation`, invent binary digests, or claim cgroup verification for a plain child-process launcher. The Node guarded-simulation boundary is sufficient for repository-owned, simulation-only scenario execution, but it is not OS-level isolation; tests and evidence must report those two states separately.
+
 ## Safety
 
 All DSR scenario execution is offline and isolated. Never use live broker credentials, live account state, production persistence, or LIVE/TESTNET order placement. Fail closed if a scenario lacks a safe executable entry or cannot resolve its required production composition.
