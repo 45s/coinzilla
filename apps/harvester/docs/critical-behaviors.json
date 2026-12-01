@@ -2264,7 +2264,8 @@
         "src/domain/strategies/aggressive/aggressive-inventory-basis.js",
         "src/domain/strategies/aggressive/aggressive-sell-plan.js",
         "src/domain/strategies/aggressive-strategy.js",
-        "src/domain/strategies/aggressive/aggressive-recovery-sell-plan.js"
+        "src/domain/strategies/aggressive/aggressive-recovery-sell-plan.js",
+        "src/domain/orders/sell-price.js"
       ],
       "tests": [
         {
@@ -2368,17 +2369,17 @@
           "kind": "normal"
         },
         {
-          "path": "src/domain/strategies/aggressive/aggressive-strategy.test.js",
+          "path": "src/domain/strategies/aggressive-strategy.test.js",
           "name": "exposes one consolidated recovery SELL plan instead of per-BUY grid SELLs",
           "kind": "normal"
         },
         {
-          "path": "src/domain/strategies/aggressive/aggressive-strategy.test.js",
+          "path": "src/domain/strategies/aggressive-strategy.test.js",
           "name": "blocks a recovery SELL whose reserved quantity rounds to exchange dust",
           "kind": "failure"
         },
         {
-          "path": "src/domain/strategies/aggressive/aggressive-strategy.test.js",
+          "path": "src/domain/strategies/aggressive-strategy.test.js",
           "name": "keeps recovery sticky without authoritative completion",
           "kind": "normal"
         }
