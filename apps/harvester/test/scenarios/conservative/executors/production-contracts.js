@@ -22,6 +22,8 @@ import { createHarvesterReadinessReport } from "../../../../src/application/oper
 import { projectHarvesterOperationalState } from "../../../../src/infrastructure/operational-state/project-harvester.js"
 import { restoreHarvesterOperationalState } from "../../../../src/use-cases/restore-harvester-operational-state.js"
 import { makeReconcileTerminalOrderFills } from "../../../../src/use-cases/reconcile-terminal-order-fills.js"
+import { recordOrderSubmissionIntent } from "../../../../src/use-cases/record-order-submission-intent.js"
+import { recordOrderSubmissionOutcome } from "../../../../src/use-cases/record-order-submission-outcome.js"
 import { createSubmissionGate } from "../../../../src/use-cases/create-submission-gate.js"
 import { OrderRegistry } from "../../../../src/domain/orders/order-registry.js"
 
@@ -1110,6 +1112,112 @@ export async function executeConservativeSessionIsolationScenario({ runId,
   sessionCount: projection.data?.sessions?.length ?? 0 },
       { source: "createSubmissionGate",
   decision: freshSessionBuy },
+    ],
+  })
+}
+
+export async function executeConservativeSubmissionPersistenceScenario({ runId, signal } = {}) {
+  checkSignal(signal)
+  const records = []
+  const store = {
+    async append(fact) {
+      const record = Object.freeze({
+        ...fact,
+        sequence: records.length + 1,
+      })
+      records.push(record)
+      return {
+        ok: true,
+        data: {
+          durable: true,
+          record,
+        },
+      }
+    },
+    async readAll() {
+      return {
+        ok: true,
+        data: {
+          durableWriteSupported: true,
+          records: [...records],
+          lastCommittedSequence: records.length,
+          lastCommittedDigest: "a".repeat(64),
+        },
+      }
+    },
+  }
+  const pendingOrder = new CanonicalOrder({
+    clientOrderId: "scenario-persisted-intent",
+    providerInstanceId: "scenario-provider",
+    providerType: "binance",
+    accountId: "scenario-account",
+    market: MARKET,
+    side: "BUY",
+    type: "LIMIT_MAKER",
+    limitPrice: new Money({ amount: "1", asset: QUOTE }),
+    originalQuantity: new Quantity({ amount: "5", asset: BASE }),
+    executedQuantity: new Quantity({ amount: "0", asset: BASE }),
+    status: "PENDING",
+    createdAt: 100,
+  })
+  const intent = await recordOrderSubmissionIntent({
+    operationalStateStore: store,
+    order: pendingOrder,
+    purpose: null,
+  })
+  const afterIntent = await store.readAll()
+  const acknowledgedOrder = new CanonicalOrder({
+    clientOrderId: pendingOrder.clientOrderId,
+    brokerOrderId: "scenario-acknowledged-order",
+    providerInstanceId: pendingOrder.providerInstanceId,
+    providerType: pendingOrder.providerType,
+    accountId: pendingOrder.accountId,
+    market: MARKET,
+    side: "BUY",
+    type: "LIMIT_MAKER",
+    limitPrice: pendingOrder.limitPrice,
+    originalQuantity: pendingOrder.originalQuantity,
+    executedQuantity: new Quantity({ amount: "0", asset: BASE }),
+    status: "OPEN",
+    createdAt: 100,
+    acknowledgedAt: 101,
+    updatedAt: 101,
+  })
+  const outcome = await recordOrderSubmissionOutcome({
+    operationalStateStore: store,
+    order: acknowledgedOrder,
+    outcome: "ACKNOWLEDGED",
+    purpose: null,
+  })
+  const finalState = await store.readAll()
+  const actual = {
+    intentDurablyCommitted: intent.ok === true && intent.data?.durable === true,
+    intentSurvivesSimulatedCrashBoundary: afterIntent.data.records.length === 1 &&
+      afterIntent.data.records[0].factType === "ORDER_SUBMISSION_INTENT",
+    outcomeDurablyCommitted: outcome.ok === true && outcome.data?.durable === true,
+    orderedFacts: finalState.data.records.map((record) => record.factType),
+    committedSequence: finalState.data.lastCommittedSequence,
+  }
+  const expected = {
+    intentDurablyCommitted: true,
+    intentSurvivesSimulatedCrashBoundary: true,
+    outcomeDurablyCommitted: true,
+    orderedFacts: ["ORDER_SUBMISSION_INTENT", "ORDER_SUBMISSION_OUTCOME"],
+    committedSequence: 2,
+  }
+  return result({
+    runId,
+    output: { durableIntent: actual },
+    assertions: [assertion({
+      name: "production submission intent and outcome use the run-local durable store port in order",
+      actual,
+      expected,
+    })],
+    trace: [
+      { source: "recordOrderSubmissionIntent", ok: intent.ok, durable: intent.data?.durable },
+      { source: "OperationalStateStore.readAll", stage: "after intent", sequence: afterIntent.data.lastCommittedSequence },
+      { source: "recordOrderSubmissionOutcome", ok: outcome.ok, durable: outcome.data?.durable },
+      { source: "OperationalStateStore.readAll", stage: "after acknowledgement", sequence: finalState.data.lastCommittedSequence },
     ],
   })
 }
