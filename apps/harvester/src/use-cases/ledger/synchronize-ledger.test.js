@@ -13,6 +13,21 @@ const scope = Object.freeze({
 
 function createDependencies({ synchronizeAccountHistoryUseCase } = {}) {
   const savedStatuses = []
+  const logEntries = []
+  const logger = {
+    info: (entry) => logEntries.push({
+      level: "info",
+      ...entry,
+    }),
+    warn: (entry) => logEntries.push({
+      level: "warn",
+      ...entry,
+    }),
+    error: (entry) => logEntries.push({
+      level: "error",
+      ...entry,
+    }),
+  }
   const savedExecutions = []
   const executionRepository = {
     upsertExecution: async (input) => {
@@ -43,6 +58,7 @@ function createDependencies({ synchronizeAccountHistoryUseCase } = {}) {
     orderRepository,
     cursorRepository,
     synchronizeAccountHistoryUseCase,
+    logger,
     now: () => 1_800_000_000_000,
     idFactory: () => "ledger-run-1",
   })
@@ -50,6 +66,7 @@ function createDependencies({ synchronizeAccountHistoryUseCase } = {}) {
     service,
     savedStatuses,
     savedExecutions,
+    logEntries,
   }
 }
 
@@ -149,6 +166,12 @@ it("reports failure when no market history was imported", async () => {
   const result = await dependencies.service.synchronize(createSyncInput())
 
   assert.equal(result.status, "failed", "A synchronization with no successfully queried markets must be reported as failed.")
+  const failureLog = dependencies.logEntries.find((entry) =>
+    entry.message === "Ledger history synchronization failed")
+  assert.equal(failureLog.errorCode, "BROKER_HISTORY_UNAVAILABLE",
+    "A failed broker-history result must retain its stable error code in Harvester logs.")
+  assert.deepEqual(failureLog.marketsFailed, ["DOGEUSDT"],
+    "A failed sync log must identify the market that did not import.")
 })
 
 it("prevents concurrent synchronizations for the same provider account", async () => {

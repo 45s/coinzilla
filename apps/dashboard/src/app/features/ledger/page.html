@@ -22,7 +22,7 @@
   <div class="panel-heading">
     <div>
       <h2>MongoDB storage</h2>
-      <p>Live read-only health check against the Ledger collections. Independent from broker sync status.</p>
+      <p>Live CRUD round-trip against an isolated probe record, plus Ledger collection presence. Independent from broker sync status.</p>
     </div>
     <span class="status-tag"
       [class.connected]="storageStatus()?.state === 'connected'"
@@ -111,7 +111,7 @@
         }
       </div>
       @if (syncStatuses().length === 0) {
-        <div class="empty-state">No configured broker accounts are available to synchronize.</div>
+        <div class="empty-state">Harvester did not provide any active broker account scopes. Check its startup logs and configured accounts.</div>
       } @else {
         <div class="account-list">
           @for (entry of syncStatuses(); track entry.environment + entry.providerIdentity.providerInstanceId + entry.providerIdentity.accountId) {

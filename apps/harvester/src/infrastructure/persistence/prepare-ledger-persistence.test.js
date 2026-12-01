@@ -2,13 +2,56 @@ import assert from "node:assert/strict"
 import { it } from "node:test"
 import { prepareLedgerPersistence } from "./prepare-ledger-persistence.js"
 
+function createStoredRecordOperations(storedRecords) {
+  const keyFor = ({ collection, id }) => [collection, id].join(":")
+  return {
+    async create({ collection, record }) {
+      storedRecords.set(keyFor({
+        collection,
+        id: record.id,
+      }), { ...record })
+      return { ...record }
+    },
+    async readOne({ collection, id }) {
+      const record = storedRecords.get(keyFor({
+        collection,
+        id,
+      }))
+      return record ? { ...record } : null
+    },
+    async update({ collection, id, changes }) {
+      const key = keyFor({
+        collection,
+        id,
+      })
+      const record = storedRecords.get(key)
+      if (!record) {
+        return null
+      }
+      const updated = {
+        ...record,
+        ...changes,
+      }
+      storedRecords.set(key, updated)
+      return { ...updated }
+    },
+    async delete({ collection, id }) {
+      return storedRecords.delete(keyFor({
+        collection,
+        id,
+      }))
+    },
+  }
+}
+
 function createDatabaseDouble({ connectError } = {}) {
   const calls = {
     connected: false,
     closed: false,
     records: {},
   }
-  const database = {
+  const storedRecords = new Map()
+  return {
     calls,
     async connect() {
       if (connectError) {
@@ -19,12 +62,14 @@ function createDatabaseDouble({ connectError } = {}) {
     async close() {
       calls.closed = true
     },
-    async create() {},
-    async readOne() {},
-    async readMany({ collection }) { return calls.readFailure === collection ? Promise.reject(new Error("private driver detail")) : (calls.records?.[collection] ?? []) },
-    async update() {},
+    async readMany({ collection }) {
+      if (calls.readFailure === collection) {
+        throw new Error("private driver detail")
+      }
+      return calls.records?.[collection] ?? []
+    },
+    ...createStoredRecordOperations(storedRecords),
   }
-  return database
 }
 
 it("reports an explicit unavailable state when MongoDB is not configured", async () => {
@@ -161,4 +206,221 @@ it("preserves the original MongoDB connection failure internally without exposin
   assert.equal(status.errorCode, "LEDGER_MONGODB_UNAVAILABLE", "The health DTO must retain its stable safe error code")
   assert.equal(JSON.stringify(status).includes("SRV lookup failed"), false, "The health DTO must not expose internal DNS failure details")
   assert.equal(JSON.stringify(status).includes("secret"), false, "The health DTO must never expose MongoDB credentials")
+})
+
+
+function createCrudProbeDatabase({ operations, records } = {}) {
+  const database = createDatabaseDouble()
+  database.create = async ({ collection, record }) => {
+    operations.push(["create", collection, record.id])
+    records.set(record.id, { ...record })
+    return { ...record }
+  }
+  database.readOne = async ({ collection, id }) => {
+    operations.push(["read", collection, id])
+    return records.has(id) ? { ...records.get(id) } : null
+  }
+  database.update = async ({ collection, id, changes }) => {
+    operations.push(["update", collection, id])
+    const updated = {
+      ...records.get(id),
+      ...changes,
+    }
+    records.set(id, updated)
+    return { ...updated }
+  }
+  database.delete = async ({ collection, id }) => {
+    operations.push(["delete", collection, id])
+    return records.delete(id)
+  }
+  return database
+}
+
+it("proves MongoDB CRUD with a disposable probe record and logs the successful round-trip", async () => {
+  const records = new Map()
+  const operations = []
+  const logs = []
+  const database = createCrudProbeDatabase({
+    operations,
+    records,
+  })
+  const logger = {
+    info: (entry) => logs.push({
+      level: "info",
+      ...entry,
+    }),
+    error: (entry) => logs.push({
+      level: "error",
+      ...entry,
+    }),
+  }
+  const result = await prepareLedgerPersistence({
+    env: { HARVESTER_LEDGER_MONGODB_URI: "mongodb://localhost:27017" },
+    createDatabase: () => database,
+    createMongoProvider: () => ({}),
+    logger,
+  })
+  const status = await result.getStorageStatus()
+
+  assert.equal(status.state, "connected", "A successful CRUD probe must report MongoDB connected.")
+  assert.deepEqual(operations.map(([operation]) => operation),
+    ["create", "read", "update", "read", "delete"],
+    "The health probe must verify all CRUD operations in order.")
+  assert.equal(operations[0][1], "ledger_health_probes",
+    "Disposable health records must use an isolated collection.")
+  assert.equal(records.size, 0, "A successful health probe must leave no synthetic record behind.")
+  const successLog = logs.find((entry) =>
+    entry.message === "Ledger MongoDB CRUD health probe succeeded")
+  assert.equal(successLog.operation, "create-read-update-read-delete",
+    "The success log must identify the CRUD round-trip that was verified.")
+  assert.equal(successLog.probeCollection, "ledger_health_probes",
+    "The success log must identify the isolated probe collection.")
+  assert.deepEqual(successLog.collections, {
+    executions: false,
+    orders: false,
+    syncCursors: false,
+    syncStatuses: false,
+  }, "The success log must include the observed Ledger collection-presence result.")
+})
+
+
+it("logs the failed CRUD operation with a redacted cause and still removes the probe record", async () => {
+  const records = new Map()
+  const operations = []
+  const logs = []
+  const database = createCrudProbeDatabase({
+    operations,
+    records,
+  })
+  database.update = async () => {
+    operations.push(["update", "ledger_health_probes"])
+    throw Object.assign(
+      new Error("write failed for mongodb+srv://user:super-secret@cluster.example/ledger"),
+      { code: "MONGO_WRITE_FAILED" },
+    )
+  }
+  const result = await prepareLedgerPersistence({
+    env: { HARVESTER_LEDGER_MONGODB_URI: "mongodb://localhost:27017" },
+    createDatabase: () => database,
+    createMongoProvider: () => ({}),
+    logger: {
+      info: (entry) => logs.push(entry),
+      error: (entry) => logs.push(entry),
+    },
+  })
+
+  const status = await result.getStorageStatus()
+  const failure = logs.find((entry) => entry.message === "Ledger MongoDB CRUD health probe failed")
+  assert.equal(status.state, "unavailable", "A failed MongoDB update must make the health probe unavailable.")
+  assert.ok(operations.some(([operation]) => operation === "delete"),
+    "The health probe must attempt cleanup after an earlier CRUD failure.")
+  assert.equal(records.size, 0, "A failed CRUD step must not leave its disposable record behind when cleanup succeeds.")
+  assert.equal(failure.operation, "update", "The error log must identify the exact failed CRUD operation.")
+  assert.ok(JSON.stringify(failure).includes("MONGO_WRITE_FAILED"),
+    "The error log must retain the provider's stable failure code in its cause chain.")
+  assert.equal(JSON.stringify(failure).includes("super-secret"), false,
+    "The error log must redact credentials embedded in a MongoDB URI.")
+})
+
+it("logs cleanup failure and preserves both the probe and cleanup causes", async () => {
+  const records = new Map()
+  const operations = []
+  const logs = []
+  const database = createCrudProbeDatabase({
+    operations,
+    records,
+  })
+  database.update = async () => {
+    operations.push(["update", "ledger_health_probes"])
+    throw Object.assign(new Error("update denied"), { code: "MONGO_UPDATE_DENIED" })
+  }
+  database.delete = async () => {
+    operations.push(["delete", "ledger_health_probes"])
+    throw Object.assign(new Error("delete denied"), { code: "MONGO_DELETE_DENIED" })
+  }
+  const result = await prepareLedgerPersistence({
+    env: { HARVESTER_LEDGER_MONGODB_URI: "mongodb://localhost:27017" },
+    createDatabase: () => database,
+    createMongoProvider: () => ({}),
+    logger: {
+      info: (entry) => logs.push(entry),
+      error: (entry) => logs.push(entry),
+    },
+  })
+
+  const status = await result.getStorageStatus()
+  const failure = logs.find((entry) => entry.message === "Ledger MongoDB CRUD health probe failed")
+  assert.equal(status.state, "unavailable", "A cleanup failure must not report MongoDB health as successful.")
+  assert.equal(operations.at(-1)[0], "delete", "The probe must attempt deletion after verifying the record.")
+  assert.equal(records.size, 1, "A failed delete must remain visible as a cleanup failure instead of being reported as cleaned.")
+  assert.equal(failure.operation, "delete", "The error log must identify the cleanup operation that failed.")
+  assert.equal(failure.errorCode, "LEDGER_MONGODB_HEALTH_PROBE_CLEANUP_FAILED",
+    "Cleanup failures must have a stable structured error code.")
+  assert.ok(JSON.stringify(failure).includes("MONGO_UPDATE_DENIED"),
+    "The error log must preserve the original CRUD provider cause.")
+  assert.ok(JSON.stringify(failure).includes("MONGO_DELETE_DENIED"),
+    "The error log must also preserve the cleanup provider cause.")
+})
+
+
+it("attempts cleanup when a CRUD operation exceeds the health deadline", async () => {
+  const records = new Map()
+  const operations = []
+  const database = createCrudProbeDatabase({
+    operations,
+    records,
+  })
+  database.readOne = async () => {
+    operations.push(["read", "ledger_health_probes"])
+    return new Promise(() => {})
+  }
+  const result = await prepareLedgerPersistence({
+    env: { HARVESTER_LEDGER_MONGODB_URI: "mongodb://localhost:27017" },
+    createDatabase: () => database,
+    createMongoProvider: () => ({}),
+    healthCheckTimeoutMs: 5,
+    logger: {
+      info() {},
+      error() {},
+    },
+  })
+
+  const status = await result.getStorageStatus()
+  assert.equal(status.state, "unavailable", "A CRUD operation that exceeds the shared health deadline must fail the probe.")
+  assert.equal(operations.at(-1)[0], "delete",
+    "The probe must attempt bounded cleanup even after an earlier CRUD operation times out.")
+  assert.equal(records.size, 0, "The timed-out probe must not leave a record when cleanup succeeds.")
+})
+
+
+it("cleans up a record when MongoDB create returns an invalid stored representation", async () => {
+  const records = new Map()
+  const operations = []
+  const database = createCrudProbeDatabase({
+    operations,
+    records,
+  })
+  database.create = async ({ collection, record }) => {
+    operations.push(["create", collection, record.id])
+    records.set(record.id, { ...record })
+    return {
+      id: record.id,
+      status: "invalid",
+    }
+  }
+  const result = await prepareLedgerPersistence({
+    env: { HARVESTER_LEDGER_MONGODB_URI: "mongodb://localhost:27017" },
+    createDatabase: () => database,
+    createMongoProvider: () => ({}),
+    logger: {
+      info() {},
+      error() {},
+    },
+  })
+
+  const status = await result.getStorageStatus()
+  assert.equal(status.state, "unavailable", "An invalid create response must fail the health probe.")
+  assert.equal(operations.at(-1)[0], "delete",
+    "A record created before response validation must still be deleted.")
+  assert.equal(records.size, 0, "Invalid create responses must not leave dummy data behind.")
 })

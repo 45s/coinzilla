@@ -8,6 +8,7 @@ import { createLedgerLoader } from './load-ledger';
 import { createLedgerSynchronizer } from './start-ledger-sync';
 import type { LedgerGateway } from './ports';
 import { describeLedgerRequestError } from './describe-error';
+import { describeLedgerSyncStartResults } from './describe-sync-start-results';
 
 export interface LedgerDashboardState {
   readonly phase: 'idle' | 'loading' | 'ready' | 'error';
@@ -111,6 +112,7 @@ export function createLedgerDashboardController({
       const snapshot = await loader.load();
       const storageStatus = await storageStatusRequest;
       const syncResults = reconcileStartResults(state.syncResults, snapshot.syncStatuses);
+      const syncStartErrorMessage = describeLedgerSyncStartResults(syncResults);
       publish({
         phase: 'ready',
         snapshot,
@@ -119,17 +121,19 @@ export function createLedgerDashboardController({
         syncStatuses: snapshot.syncStatuses,
         syncResults,
         loading: false,
-        errorMessage: null,
+        errorMessage: syncStartErrorMessage,
         updatedAt: now(),
       });
     } catch (error) {
       const storageStatus = await storageStatusRequest;
+      const syncStartErrorMessage = describeLedgerSyncStartResults(state.syncResults);
+      const requestError = describeLedgerRequestError(error);
       publish({
         phase: 'error',
         storageStatus: storageStatus.storageStatus,
         storageStatusErrorMessage: storageStatus.errorMessage,
         loading: false,
-        errorMessage: describeLedgerRequestError(error),
+        errorMessage: [requestError, syncStartErrorMessage].filter(Boolean).join(' · '),
       });
     }
   }
