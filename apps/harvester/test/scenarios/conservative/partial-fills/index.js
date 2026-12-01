@@ -5,6 +5,14 @@ export const scenarios = [
   defineScenario({
     ...CONSERVATIVE_SCENARIO_DEFAULTS,
     id: "CON-FILL-001",
+    inputSchema: {
+      type: "object",
+      properties: {},
+      additionalProperties: false,
+    },
+    input: {},
+    execution: { executorId: "conservative.partial-fill-accounting" },
+    executable: true,
     title: "Partial and repeated fills change inventory only by accepted execution facts",
     category: "partial-fills",
     priority: "P0",
