@@ -138,7 +138,10 @@ function resolveAggressiveSellPlanState({
     }
   }
   if (modeState?.mode === "RECOVERY") {
-    if (compareDecimal({ left: modeState.activeBaseQuantity, right: "0" }) <= 0) {
+    if (compareDecimal({
+      left: modeState.activeBaseQuantity,
+      right: "0",
+    }) <= 0) {
       return { blocker: "AGGRESSIVE_RECOVERY_INVENTORY_EMPTY" }
     }
     const recoveryPlan = calculateAggressiveRecoverySellPlan({
@@ -155,8 +158,16 @@ function resolveAggressiveSellPlanState({
   }
   const activeLots = inventoryBasisLedger.lots.filter((lot) =>
     lot.marketId === marketId &&
-    compareDecimal({ left: lot.remainingBaseQuantity, right: "0" }) > 0)
-  const plans = activeLots.map((lot) => createSellPlanForLot({ lot, pairConfig, feeRate, marketRules }))
+    compareDecimal({
+      left: lot.remainingBaseQuantity,
+      right: "0",
+    }) > 0)
+  const plans = activeLots.map((lot) => createSellPlanForLot({
+    lot,
+    pairConfig,
+    feeRate,
+    marketRules,
+  }))
   return Object.freeze({ plans: Object.freeze(plans) })
 }
 
