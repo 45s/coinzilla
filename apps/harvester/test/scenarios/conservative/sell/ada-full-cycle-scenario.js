@@ -497,6 +497,23 @@ async function persistProcessStart({ store }) {
   }
 }
 
+function appendBuyFillTrace({ runtime, trace, buyFill }) {
+  trace.push(createTraceStep({
+    id: "ada-buy-ingested",
+    source: "createHarvesterTradingEngine.processUserDataEvent",
+    label: "Production user-data event workflow reconciled and accounted the BUY fill",
+    outputs: {
+      fillId: buyFill.id,
+      fillFactCount: runtime.store.records.filter((record) =>
+        record.factType === "EXECUTION_FILL_APPLIED").length,
+      positionQuantity: runtime.workflow.getPortfolio().getPosition({
+        marketId: MARKET.id,
+        strategyId: StrategyId.COIN_GRABBER,
+      }).baseQuantity.amount,
+    },
+  }))
+}
+
 async function executeBuyStage({
     runtime,
     trace,
@@ -536,20 +553,11 @@ async function executeBuyStage({
     commissionAmount: buyBaseCommission,
     executedAt: NOW + 1,
   })
-  trace.push(createTraceStep({
-    id: "ada-buy-ingested",
-    source: "createHarvesterTradingEngine.processUserDataEvent",
-    label: "Production user-data event workflow reconciled and accounted the BUY fill",
-    outputs: {
-      fillId: buyFill.id,
-      fillFactCount: runtime.store.records.filter((record) =>
-        record.factType === "EXECUTION_FILL_APPLIED").length,
-      positionQuantity: runtime.workflow.getPortfolio().getPosition({
-        marketId: MARKET.id,
-        strategyId: StrategyId.COIN_GRABBER,
-      }).baseQuantity.amount,
-    },
-  }))
+  appendBuyFillTrace({
+    runtime,
+    trace,
+    buyFill,
+  })
   if (signal?.aborted) {
     throw new Error("Scenario worker was cancelled")
   }
