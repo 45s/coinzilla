@@ -40,6 +40,7 @@ Once entered, RECOVERY is sticky. A price change, reduced market valuation or a 
 The existing pair configuration already contains an investment budget, order quantity, price-step percentage, maker fee and minimum-profit settings. Their exact Aggressive grid interpretation and any additional grid-depth setting must be implemented only where supported by the approved runtime contract; do not silently infer an unbounded grid or bypass the configured investment cap.
 
 The pure mode resolver is deterministic and uses exact decimal arithmetic. A pure immutable per-BUY inventory-basis ledger is implemented in `src/domain/strategies/aggressive/aggressive-inventory-basis.js`:
+
 - Each canonical BUY Fill records net base after base-asset commission and quote cost including quote-asset and reliably valued third-asset commissions.
 - Canonical Fill replay is idempotent; conflicting execution identity or SELL allocation facts fail closed.
 - Each SELL Fill must allocate its complete base debit to explicit originating BUY lots. Partial SELLs reduce each lot's remaining quote basis proportionally using the lot's quote-cost scale; final liquidation clears that lot's remaining basis exactly.
