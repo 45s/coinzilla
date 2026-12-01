@@ -5,6 +5,17 @@ export const scenarios = [
   defineScenario({
     ...CONSERVATIVE_SCENARIO_DEFAULTS,
     id: "CON-DECISION-001",
+    inputSchema: {
+      type: "object",
+      required: [],
+      additionalProperties: false,
+      properties: {},
+    },
+    input: {},
+    execution: {
+      executorId: "conservative.strategy-decisions",
+    },
+    executable: true,
     title: "Conservative decisions emit only permitted BUY and recovery SELL intents",
     category: "strategy-decisions",
     priority: "P0",
@@ -56,7 +67,19 @@ export const scenarios = [
     ],
     relatedRequirements: ["CON-SPEC-3.1", "CON-SPEC-3.2", "CON-SPEC-3.7", "CON-SPEC-8.1"],
     relatedCriticalBehaviors: ["STRATEGY_BUY_SELL_SAFETY_GATES"],
+    relatedSourceFiles: [
+      "src/domain/strategies/conservative/strategy.js",
+      "src/domain/strategies/conservative/trailing-buy-repricing.js",
+      "src/use-cases/create-submission-gate.js",
+    ],
+    relatedExistingTests: [
+      {
+        path: "test/scenarios/conservative/production-policy-executors.scenario.test.js",
+        name: "CON-DECISION-001 executes permitted BUY, blocked duplicate BUY, and recovery SELL decisions through the production policy",
+        kind: "normal",
+      },
+    ],
     coverageStatus: "TEST-MAPPED",
-    coverageReason: "Existing policy tests are linked; the full decision equivalence classes still need assertion-by-assertion review.",
+    coverageReason: "The canonical executor covers initial BUY, active-order suppression, investment cap, trailing threshold, recovery SELL and final operator submission gate through production functions.",
   }),
 ]

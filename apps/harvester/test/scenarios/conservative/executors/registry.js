@@ -3,9 +3,21 @@ import { executeAdaRecoveryProfitScenario } from "../sell/ada-recovery-scenario.
 import { executeAdaFullRecoveryCycleScenario } from "../sell/ada-full-cycle-scenario.js"
 import { executeRecoveryDustScenario } from "./recovery-dust.js"
 import { executeConservativeRunnerScenario } from "./filter-lifecycle.js"
+import {
+  executeConservativeDecisionScenario,
+  executeConservativeFilterScenario,
+} from "./production-policy.js"
 
 export const CONSERVATIVE_SCENARIO_EXECUTORS = createScenarioExecutorRegistry({
   bindings: [
+    {
+      executorId: "conservative.strategy-decisions",
+      execute: executeConservativeDecisionScenario,
+    },
+    {
+      executorId: "conservative.exchange-filters",
+      execute: executeConservativeFilterScenario,
+    },
     {
       executorId: "conservative.recovery-dust",
       execute: executeRecoveryDustScenario,

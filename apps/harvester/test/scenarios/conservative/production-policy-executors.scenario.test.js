@@ -46,9 +46,28 @@ test("CON-DECISION-001 executes permitted BUY, blocked duplicate BUY, and recove
     quantity: "99",
     reason: "RECOVER_INVESTED_CAPITAL_AND_MIN_PROFIT",
   }, "An active recovery Position must produce only the correctly priced recovery SELL and never a new BUY.")
+  assert.deepEqual(result.output.trailingBuy, {
+    belowThreshold: {
+      shouldReplace: false,
+      adjustmentThreshold: "100.05",
+    },
+    atThreshold: {
+      shouldReplace: true,
+      adjustmentThreshold: "100.05",
+    },
+  }, "Trailing BUY repricing must wait for one full configured price step.")
+  assert.deepEqual(result.output.investmentCapDecision, {
+    action: "NO_ACTION",
+    actions: [],
+  }, "The investment cap must prevent an unaffordable initial BUY.")
+  assert.deepEqual(result.output.safetyGate, {
+    allowed: false,
+    reason: "OPERATOR_MARKET_PAUSED",
+  }, "The final production submission gate must block BUY while the market is operator-paused.")
   assert.ok(result.trace.some((step) => step.source === "evaluateConservativeStrategy"),
     "The scenario trace must identify the production Conservative strategy evaluator.")
 })
+
 
 test("CON-FILTER-001 executes price, quantity, minimum and maximum filter decisions through the production policy", async () => {
   const registration = getCgConservativeScenarioRegistration()
@@ -82,6 +101,14 @@ test("CON-FILTER-001 executes price, quantity, minimum and maximum filter decisi
     "A candidate below minimum quantity must be rejected with the exact minimum-quantity reason.")
   assert.equal(result.output.minimumNotionalDisposition.reason, "MIN_NOTIONAL",
     "A quantity-valid candidate below minimum notional must be rejected with the exact minimum-notional reason.")
+  assert.deepEqual(result.output.minimumPriceSell, {
+    quantity: "99",
+    price: "0.103",
+  }, "MIN_PRICE must be rounded upward to a valid tick.")
+  assert.deepEqual(result.output.maximumPriceDisposition, {
+    status: "PRICE_FILTER_BLOCKED",
+    reason: "MAX_PRICE",
+  }, "MAX_PRICE must block an unplaceable recovery SELL.")
   assert.ok(result.trace.some((step) => step.source === "evaluateConservativeStrategy"),
     "The scenario trace must identify the production Conservative strategy evaluator.")
 })

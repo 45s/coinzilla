@@ -5,6 +5,8 @@ import { conservativeScenarioRegistry } from "./registry/index.js"
 import { createScenarioExecutorRegistry } from "../shared/execution-contract.js"
 
 const EXECUTABLE_CONSERVATIVE_SCENARIO_IDS = new Set([
+  "CON-DECISION-001",
+  "CON-FILTER-001",
   "CON-RECOVERY-002",
   "CON-RECOVERY-003",
   "CON-RECOVERY-004",
@@ -61,7 +63,7 @@ test("publishes every existing Conservative domain scenario under the CG-conserv
   assert.equal(registration.strategyName, "Conservative",
     "The Dashboard catalogue must display the Conservative strategy name.")
   assert.equal(registration.scenarios.length, 23,
-    "All twenty-two registry-backed scenarios plus the reviewed filter-lifecycle scenario must be exposed for inspection.")
+    "All twenty-three canonical Conservative scenarios must be exposed for inspection.")
   assert.deepEqual(
     registration.scenarios.map((scenario) => scenario.id).sort(),
     conservativeScenarioRegistry.map((scenario) => scenario.id).sort(),
@@ -84,13 +86,8 @@ test("publishes every existing Conservative domain scenario under the CG-conserv
     if (shouldExecute) {
       assert.equal(publicScenario.inputSchema?.type, "object",
         `Executable Conservative scenario ${sourceScenario.id} must publish a validated JSON input schema.`)
-      if (sourceScenario.id === "CON-FILTER-002" || sourceScenario.id === "CON-SELL-002") {
-        assert.deepEqual(publicScenario.input, {},
-          "The filter lifecycle scenario must publish deterministic empty input for its fixed production-function fixture.")
-      } else {
-        assert.equal(typeof publicScenario.input?.caseId, "string",
-          `Executable Conservative scenario ${sourceScenario.id} must publish a default subcase for Dashboard execution.`)
-      }
+      assert.deepEqual(publicScenario.input, sourceScenario.input,
+        `Executable Conservative scenario ${sourceScenario.id} must publish the canonical validated default input.`)
       assert.deepEqual(publicScenario.readinessReasons, [],
         `Executable Conservative scenario ${sourceScenario.id} must not retain stale inspection-only blockers.`)
     } else {
