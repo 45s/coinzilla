@@ -10,6 +10,8 @@ import {
   executeConservativeEventScenario,
   executeConservativeSafetyScenario,
   executeConservativePersistenceScenario,
+  executeConservativePreExistingBuyRecoveryScenario,
+  executeConservativeSessionIsolationScenario,
 } from "./production-contracts.js"
 import { createScenarioExecutorRegistry } from "../../shared/execution-contract.js"
 import { executeAdaRecoveryProfitScenario } from "../sell/ada-recovery-scenario.js"
@@ -96,6 +98,14 @@ export const CONSERVATIVE_SCENARIO_EXECUTORS = createScenarioExecutorRegistry({
     {
       executorId: "conservative.offline-persistence-boundary",
       execute: executeConservativePersistenceScenario,
+    },
+    {
+      executorId: "conservative.pre-existing-buy-recovery",
+      execute: executeConservativePreExistingBuyRecoveryScenario,
+    },
+    {
+      executorId: "conservative.session-isolation",
+      execute: executeConservativeSessionIsolationScenario,
     },
     {
       executorId: "conservative.filter-lifecycle",
