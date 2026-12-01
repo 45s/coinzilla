@@ -658,6 +658,17 @@ test("logs and returns an explicit empty Ledger state when no active broker acco
 })
 
 
+function compareMemoryRecords(...values) {
+  const [left, right, sort] = values
+  let comparison = 0
+  if (left[sort.field] < right[sort.field]) {
+    comparison = -1
+  } else if (left[sort.field] > right[sort.field]) {
+    comparison = 1
+  }
+  return sort.direction === "desc" ? -comparison : comparison
+}
+
 function createMemoryLedgerDatabase() {
   const collections = new Map()
   function recordsFor(collection) {
@@ -686,11 +697,7 @@ function createMemoryLedgerDatabase() {
       const rows = [...recordsFor(collection).values()]
         .filter((record) => Object.entries(filter).every(([key, value]) => record[key] === value))
       for (const sort of [...(query?.sort ?? [])].reverse()) {
-        rows.sort((left, right) => {
-          const comparison = left[sort.field] < right[sort.field] ? -1
-            : left[sort.field] > right[sort.field] ? 1 : 0
-          return sort.direction === "desc" ? -comparison : comparison
-        })
+        rows.sort((...values) => compareMemoryRecords(...values, sort))
       }
       const offset = query?.offset ?? 0
       const limit = query?.limit ?? rows.length
@@ -698,7 +705,10 @@ function createMemoryLedgerDatabase() {
     },
     async update({ collection, id, changes }) {
       const records = recordsFor(collection)
-      const record = { ...records.get(id), ...changes }
+      const record = {
+        ...records.get(id),
+        ...changes,
+      }
       records.set(id, record)
       return structuredClone(record)
     },
