@@ -36,6 +36,7 @@ function createProviderTransport({ options, calls, sequenceCalls, transports, co
         ? commandHandler({
             ...input.body,
             body: input.body,
+            sequences: input.sequences ?? [],
             callCount: calls.length,
             transport: this,
           })
@@ -1553,8 +1554,7 @@ test("MongoDB transactions serialize commands and wait for all transaction CRUD 
   const { provider } = createProviderHarness({
     topology: "replicaSet",
     transactionSupported: true,
-    commandHandler: async (...argumentsList) => {
-      const [body, , sequences] = argumentsList
+    commandHandler: async ({ body, sequences }) => {
       if (body.insert) {
         activeCommands += 1
         maximumConcurrentCommands = Math.max(maximumConcurrentCommands, activeCommands)
