@@ -31,6 +31,12 @@ function getReadinessReasons({ declaredExecutable, executorId, hasExecutorBindin
   return []
 }
 
+function assertDeclaredExecutionContract({ definition, hasExecutionContract, hasInputContract }) {
+  if (definition.executable === true && (!hasExecutionContract || !hasInputContract)) {
+    throw new Error(`Conservative scenario "${definition.id}" is marked executable without a complete executor/input contract`)
+  }
+}
+
 function projectScenario({ definition, executorRegistry }) {
   const {
     inputSchema,
@@ -42,9 +48,11 @@ function projectScenario({ definition, executorRegistry }) {
   const hasExecutionContract = typeof execution?.executorId === "string" &&
     execution.executorId.trim().length > 0
   const hasInputContract = inputSchema !== undefined && input !== undefined
-  if (declaredExecutable === true && (!hasExecutionContract || !hasInputContract)) {
-    throw new Error(`Conservative scenario "${definition.id}" is marked executable without a complete executor/input contract`)
-  }
+  assertDeclaredExecutionContract({
+    definition,
+    hasExecutionContract,
+    hasInputContract,
+  })
   const hasExecutorBinding = hasRegisteredExecutor({
     execution,
     executorRegistry,
