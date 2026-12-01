@@ -59,7 +59,11 @@ function createApiRequest({ method, url, body = "" }) {
 async function requestScenarioApi({ host, method, url, body }) {
   const response = createApiResponse()
   await handleScenarioRunnerRequest({
-    request: createApiRequest({ method, url, body }),
+    request: createApiRequest({
+      method,
+      url,
+      body,
+    }),
     response,
     pathname: url,
     runner: host.runner,

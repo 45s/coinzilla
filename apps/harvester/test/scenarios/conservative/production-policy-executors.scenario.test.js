@@ -15,7 +15,10 @@ function findScenario({ registration, scenarioId }) {
 
 test("CON-DECISION-001 executes permitted BUY, blocked duplicate BUY, and recovery SELL decisions through the production policy", async () => {
   const registration = getCgConservativeScenarioRegistration()
-  findScenario({ registration, scenarioId: "CON-DECISION-001" })
+  findScenario({
+    registration,
+    scenarioId: "CON-DECISION-001",
+  })
 
   const result = await executeConservativeScenario({
     runId: "run-con-decision-001",
@@ -49,7 +52,10 @@ test("CON-DECISION-001 executes permitted BUY, blocked duplicate BUY, and recove
 
 test("CON-FILTER-001 executes price, quantity, minimum and maximum filter decisions through the production policy", async () => {
   const registration = getCgConservativeScenarioRegistration()
-  findScenario({ registration, scenarioId: "CON-FILTER-001" })
+  findScenario({
+    registration,
+    scenarioId: "CON-FILTER-001",
+  })
 
   const result = await executeConservativeScenario({
     runId: "run-con-filter-001",
