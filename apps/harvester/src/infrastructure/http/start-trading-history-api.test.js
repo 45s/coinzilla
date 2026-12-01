@@ -810,8 +810,10 @@ test("persists each broker-confirmed live fill to the MongoDB Ledger without wai
 
   try {
     const first = eventBus.publish(createLiveFillEvent())
+    const replay = eventBus.publish(createLiveFillEvent())
     const second = eventBus.publish(createLiveFillEvent({ tradeId: "trade-18" }))
     assert.equal(first.ok, true)
+    assert.equal(replay.ok, true)
     assert.equal(second.ok, true)
     await eventBus.flush()
     const snapshot = await serverInput.ledger.getSnapshot()
