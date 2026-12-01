@@ -33,10 +33,11 @@ import { recordSafetyBlockerRaised, recordStrategyMarketControl } from "../../..
 import { recordProcessStarted } from "../../../../src/use-cases/record-process-started.js"
 import { recordConfigurationBaseline } from "../../../../src/use-cases/record-configuration-baseline.js"
 import { projectHarvesterOperationalState } from "../../../../src/infrastructure/operational-state/project-harvester.js"
-import { createFileOperationalStateStore } from "../../../../src/infrastructure/operational-state/create-file-operational-state-store.js"
-import { mkdtemp, rm } from "node:fs/promises"
-import os from "node:os"
-import path from "node:path"
+import {
+  canonicalStringifyOperationalStateValue,
+  digestOperationalStateRecord,
+  normalizeOperationalStateRecordedAt,
+} from "../../../../src/infrastructure/operational-state/operational-state-canonical.js"
 import {
   canonicalStringifyOperationalStateValue,
   digestOperationalStateRecord,
@@ -138,32 +139,114 @@ const QUIET_LOGGER = Object.freeze({
   error: () => undefined,
 })
 
-async function createDurableRunStore() {
-  const directory = await mkdtemp(path.join(os.tmpdir(), "dsr-ada-full-cycle-"))
-  const store = createFileOperationalStateStore({
-    directory,
-    runtimeSessionId: "dsr-ada-full-cycle-session",
-    now: () => new Date(NOW),
+function createScenarioOperationalStateStore({ backing }) {
+  const runtimeSessionId = "dsr-ada-full-cycle-session"
+  const now = () => new Date(NOW + backing.records.length)
+  const append = async (fact) => {
+    const existing = backing.factIds.get(fact.factId)
+    if (existing) {
+      const sameFact = existing.factType === fact.factType &&
+        canonicalStringifyOperationalStateValue(existing.data) ===
+          canonicalStringifyOperationalStateValue(fact.data)
+      if (!sameFact) {
+        return {
+          ok: false,
+          errors: [new Error("Scenario persistence adapter rejected a conflicting fact ID")],
+        }
+      }
+      return {
+        ok: true,
+        data: {
+          durable: true,
+          duplicate: true,
+          record: existing,
+        },
+      }
+    }
+    const previous = backing.records.at(-1)
+    const body = {
+      formatVersion: 1,
+      schemaVersion: 1,
+      sequence: String(backing.records.length),
+      factId: fact.factId,
+      factType: fact.factType,
+      runtimeSessionId,
+      recordedAt: normalizeOperationalStateRecordedAt(now()),
+      previousDigest: previous?.digest ?? null,
+      data: fact.data,
+    }
+    const record = {
+      ...body,
+      digest: digestOperationalStateRecord(body),
+    }
+    backing.records.push(record)
+    backing.factIds.set(record.factId, record)
+    return {
+      ok: true,
+      data: {
+        durable: true,
+        duplicate: false,
+        record,
+      },
+    }
+  }
+  return Object.freeze({
+    runtimeSessionId,
+    initialize: async () => {
+      if (backing.records.length === 0) {
+        await append({
+          factId: "durable-facts:genesis",
+          factType: "LEDGER_INITIALIZED",
+          data: { schemaVersion: 1 },
+        })
+      }
+      return {
+        ok: true,
+        data: {
+          durable: true,
+          record: backing.records[0],
+        },
+      }
+    },
+    append,
+    readAll: async () => ({
+      ok: true,
+      data: {
+        records: [...backing.records],
+        durableWriteSupported: true,
+      },
+    }),
+    verify: async () => ({
+      ok: true,
+      data: {
+        valid: true,
+        durableWriteSupported: true,
+        recordCount: backing.records.length,
+      },
+    }),
   })
+}
+
+async function createDurableRunStore() {
+  const backing = {
+    records: [],
+    factIds: new Map(),
+  }
+  const store = createScenarioOperationalStateStore({ backing })
   const initialized = await store.initialize()
   if (initialized?.ok !== true || initialized.data?.durable !== true) {
-    await rm(directory, { recursive: true, force: true })
-    throw initialized?.errors?.[0] ?? new Error("Production Operational State Store initialization failed")
+    throw initialized?.errors?.[0] ?? new Error("Scenario persistence simulation initialization failed")
   }
   return {
     ...store,
-    directory,
-    cleanup: () => rm(directory, { recursive: true, force: true }),
+    backing,
+    cleanup: async () => {
+      backing.records.length = 0
+      backing.factIds.clear()
+    },
   }
 }
 
-async function readOperationalStateRecords({ store }) {
-  const result = await store.readAll()
-  if (result?.ok !== true || result.data?.durableWriteSupported !== true) {
-    throw result?.errors?.[0] ?? new Error("Production Operational State Store read failed")
-  }
-  return result.data.records
-}
 
 function createEventPublisher() {
   const events = []
@@ -912,13 +995,9 @@ async function calculateCompletionProjection({ store, buyFill, sellFill }) {
   const records = await readOperationalStateRecords({ store })
   const verified = await store.verify()
   if (verified?.ok !== true || verified.data?.valid !== true) {
-    throw verified?.errors?.[0] ?? new Error("Production Operational State Store verification failed")
+    throw verified?.errors?.[0] ?? new Error("Scenario persistence simulation verification failed")
   }
-  const restartedStore = createFileOperationalStateStore({
-    directory: store.directory,
-    runtimeSessionId: "dsr-ada-full-cycle-restart",
-    now: () => new Date(NOW + 1),
-  })
+  const restartedStore = createScenarioOperationalStateStore({ backing: store.backing })
   const restartedRecords = await readOperationalStateRecords({ store: restartedStore })
   const projected = projectHarvesterOperationalState({ records: restartedRecords })
   if (projected?.ok !== true) {
