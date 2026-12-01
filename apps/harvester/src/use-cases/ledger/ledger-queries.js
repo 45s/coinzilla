@@ -7,6 +7,7 @@ import {
   Quantity,
 } from "@coinzilla/entities"
 import {
+  defaultLogger,
   multiplyDecimal,
   subtractDecimal,
 } from "@coinzilla/utils"
@@ -14,6 +15,46 @@ import { calculateMarketLedger } from "../../domain/ledger/calculate-market-ledg
 
 const EXECUTION_PAGE_SIZE = 10_000
 const DEFAULT_HISTORY_LIMIT = 100
+
+function describeLedgerQueryErrorChain(error) {
+  const pending = [error]
+  const chain = []
+  while (pending.length > 0 && chain.length < 8) {
+    const current = pending.shift()
+    if (!current) {
+      continue
+    }
+    chain.push({
+      name: current.name ?? "Error",
+      code: current.code ?? null,
+    })
+    if (current.cause) {
+      pending.push(current.cause)
+    }
+    if (Array.isArray(current.errors)) {
+      pending.push(...current.errors)
+    }
+  }
+  return chain
+}
+
+function logLedgerQueryFailure({ logger, level = "error", message, scope, market, error } = {}) {
+  try {
+    logger?.[level]?.({
+      message,
+      component: "ledger-query",
+      environment: scope?.environment,
+      ...scope?.providerIdentity,
+      marketId: market?.id,
+      symbol: market?.symbol,
+      errorName: error?.name ?? "Error",
+      errorCode: error?.code ?? "LEDGER_QUERY_FAILED",
+      causeChain: describeLedgerQueryErrorChain(error),
+    })
+  } catch {
+    // Read-model diagnostics must not interrupt Dashboard queries.
+  }
+}
 
 function createAsset(record) {
   return new Asset({
@@ -131,7 +172,7 @@ function createUnavailableSummary({ record, records, scope, error } = {}) {
   })
 }
 
-async function resolvePositionValuation({ currentPriceReader, market, scope, summary } = {}) {
+async function resolvePositionValuation({ currentPriceReader, market, scope, summary, logger } = {}) {
   if (typeof currentPriceReader !== "function") {
     return {
       currentPrice: null,
@@ -164,7 +205,15 @@ async function resolvePositionValuation({ currentPriceReader, market, scope, sum
       }),
       valuationStatus: "available",
     }
-  } catch {
+  } catch (error) {
+    logLedgerQueryFailure({
+      logger,
+      level: "warn",
+      message: "Ledger position valuation is unavailable",
+      scope,
+      market,
+      error,
+    })
     return {
       currentPrice: null,
       unrealizedProfitLoss: null,
@@ -173,7 +222,52 @@ async function resolvePositionValuation({ currentPriceReader, market, scope, sum
   }
 }
 
-async function createMarketProjection({ records, scope, currentPriceReader } = {}) {
+function createMarketSummary({ records, scope, market, summary } = {}) {
+  return Object.freeze({
+    ...createScopeMetadata(scope),
+    symbol: market.symbol,
+    baseAssetCode: market.baseAsset.code,
+    quoteAssetCode: market.quoteAsset.code,
+    accountingStatus: "available",
+    ...createExecutionCounts(records),
+    ...summary,
+  })
+}
+
+function createMarketPosition({ scope, market, summary, valuation } = {}) {
+  return Object.freeze({
+    ...createScopeMetadata(scope),
+    marketId: summary.marketId,
+    symbol: market.symbol,
+    baseAssetCode: market.baseAsset.code,
+    quoteAssetCode: market.quoteAsset.code,
+    remainingQuantity: summary.remainingQuantity,
+    averageEntryPrice: summary.averageEntryPrice,
+    remainingCostBasis: summary.remainingCostBasis,
+    ...valuation,
+  })
+}
+
+function createUnavailableMarketProjection({ firstRecord, records, scope, market, error, logger } = {}) {
+  logLedgerQueryFailure({
+    logger,
+    message: "Ledger market accounting projection is unavailable",
+    scope,
+    market,
+    error,
+  })
+  return {
+    marketSummary: createUnavailableSummary({
+      record: firstRecord,
+      records,
+      scope,
+      error,
+    }),
+    position: null,
+  }
+}
+
+async function createMarketProjection({ records, scope, currentPriceReader, logger } = {}) {
   const [firstRecord] = records
   const market = createMarket(firstRecord.market)
   const fills = records.map((record) => createFill({
@@ -185,14 +279,11 @@ async function createMarketProjection({ records, scope, currentPriceReader } = {
       market,
       fills,
     })
-    const marketSummary = Object.freeze({
-      ...createScopeMetadata(scope),
-      symbol: market.symbol,
-      baseAssetCode: market.baseAsset.code,
-      quoteAssetCode: market.quoteAsset.code,
-      accountingStatus: "available",
-      ...createExecutionCounts(records),
-      ...summary,
+    const marketSummary = createMarketSummary({
+      records,
+      scope,
+      market,
+      summary,
     })
     if (!summary.hasActivePosition) {
       return {
@@ -205,31 +296,26 @@ async function createMarketProjection({ records, scope, currentPriceReader } = {
       market,
       scope,
       summary,
+      logger,
     })
     return {
       marketSummary,
-      position: Object.freeze({
-        ...createScopeMetadata(scope),
-        marketId: summary.marketId,
-        symbol: market.symbol,
-        baseAssetCode: market.baseAsset.code,
-        quoteAssetCode: market.quoteAsset.code,
-        remainingQuantity: summary.remainingQuantity,
-        averageEntryPrice: summary.averageEntryPrice,
-        remainingCostBasis: summary.remainingCostBasis,
-        ...valuation,
+      position: createMarketPosition({
+        scope,
+        market,
+        summary,
+        valuation,
       }),
     }
   } catch (error) {
-    return {
-      marketSummary: createUnavailableSummary({
-        record: firstRecord,
-        records,
-        scope,
-        error,
-      }),
-      position: null,
-    }
+    return createUnavailableMarketProjection({
+      firstRecord,
+      records,
+      scope,
+      market,
+      error,
+      logger,
+    })
   }
 }
 
@@ -242,7 +328,7 @@ async function listRecentExecutions({ executionRepository, scope, historyLimit }
   })
 }
 
-async function createAccountSnapshot({ account, executionRepository, currentPriceReader, historyLimit } = {}) {
+async function createAccountSnapshot({ account, executionRepository, currentPriceReader, historyLimit, logger } = {}) {
   const scope = {
     environment: account.environment,
     providerIdentity: account.providerIdentity,
@@ -265,6 +351,7 @@ async function createAccountSnapshot({ account, executionRepository, currentPric
       records,
       scope,
       currentPriceReader,
+      logger,
     })))
   return {
     executions: recentExecutions,
@@ -278,7 +365,7 @@ async function createAccountSnapshot({ account, executionRepository, currentPric
   }
 }
 
-export function createLedgerQueries({ executionRepository, currentPriceReader } = {}) {
+export function createLedgerQueries({ executionRepository, currentPriceReader, logger = defaultLogger } = {}) {
   if (typeof executionRepository?.listExecutions !== "function"
     || typeof executionRepository?.getSyncStatus !== "function") {
     throw new TypeError("Ledger queries require an execution repository")
@@ -297,6 +384,7 @@ export function createLedgerQueries({ executionRepository, currentPriceReader } 
           executionRepository,
           currentPriceReader,
           historyLimit,
+          logger,
         })))
       return Object.freeze({
         marketSummaries: Object.freeze(snapshots.flatMap((snapshot) => snapshot.marketSummaries)),
