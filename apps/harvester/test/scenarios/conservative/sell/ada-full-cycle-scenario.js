@@ -370,6 +370,7 @@ async function publishMarket({ engine, price, bid, ask }) {
   if (result?.ok === false) {
     throw result.errors?.[0] ?? new Error("Production Conservative market evaluation failed")
   }
+  return result
 }
 
 function createTerminalOrder({ order, executedAt }) {
@@ -519,7 +520,7 @@ async function executeBuyStage({
     trace,
     signal,
   }) {
-  await publishMarket({
+  const buyEvaluation = await publishMarket({
     engine: runtime.engine,
     price: "0.1524",
     bid: "0.1523",
@@ -527,7 +528,22 @@ async function executeBuyStage({
   })
   const buyOrder = runtime.engine.getOrders().find((order) => order.side === "BUY")
   if (!buyOrder) {
-    throw new Error("Production Conservative engine did not submit the ADA BUY")
+    const diagnostics = {
+      marketEvaluation: buyEvaluation?.data ?? buyEvaluation,
+      pausedMarkets: runtime.engine.getPausedMarkets(),
+      recoveryIntents: runtime.engine.getRecoveryIntents(),
+      submittedOrders: runtime.brokerState.orders.map((order) => ({
+        side: order.side,
+        price: order.price,
+        quantity: order.quantity,
+      })),
+      publishedEvents: runtime.eventPublisher.events.map((event) => ({
+        name: event.name,
+        data: event.data,
+      })),
+      accountSnapshot: runtime.brokerState.accountSnapshot,
+    }
+    throw new Error(`Production Conservative engine did not submit the ADA BUY: ${JSON.stringify(diagnostics)}`)
   }
   trace.push(createTraceStep({
     id: "ada-buy-submitted",
