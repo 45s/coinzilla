@@ -64,7 +64,7 @@ function assertion({ name, actual, expected } = {}) {
     name,
     actual,
     expected,
-    passed: isDeepStrictEqual(actual, expected),
+  passed: isDeepStrictEqual(actual, expected),
   })
 }
 
@@ -121,7 +121,9 @@ export async function executeConservativeBalanceScenario({ runId, signal } = {})
   return result({
     runId,
   output: { allocation: actual },
-  assertions: [assertion({ name: "account-wide action allocation enforces the pair investment ceiling", actual: actual, expected: expected })],
+  assertions: [assertion({ name: "account-wide action allocation enforces the pair investment ceiling",
+  actual: actual,
+  expected: expected })],
   trace: [{ source: "allocateOrderCommitments",
   result: actual }],
   })
@@ -132,24 +134,24 @@ function createValidScenarioAppConfig() {
     strategies: {
       CG_coinGrabber: {
         enabled: true,
-        settings: {
+  settings: {
           conservative: { enabled: true },
-          aggressive: { enabled: false },
+  aggressive: { enabled: false },
         },
-        pairs: {
+  pairs: {
           BASEQUOTE: {
             enabled: true,
-            tradingEnvironment: "both",
-            enableVolatilityProtection: true,
-            investment: 100,
-            orderQuantity: 5,
-            keepQuantity: 0.01,
-            minProfit: 0.01,
-            priceStepPercent: 0.05,
-            pricePrecision: 3,
-            quantityPrecision: 1,
-            makerPercent: 0,
-            takerPercent: 0.1,
+  tradingEnvironment: "both",
+  enableVolatilityProtection: true,
+  investment: 100,
+  orderQuantity: 5,
+  keepQuantity: 0.01,
+  minProfit: 0.01,
+  priceStepPercent: 0.05,
+  pricePrecision: 3,
+  quantityPrecision: 1,
+  makerPercent: 0,
+  takerPercent: 0.1,
           },
         },
       },
@@ -160,13 +162,19 @@ function createValidScenarioAppConfig() {
 export async function executeConservativeConfigurationScenario({ runId, signal } = {}) {
   checkSignal(signal)
   const pairs = {
-    BASEQUOTE: { enabled: true, tradingEnvironment: "testnet" },
-    BASEUSDT: { enabled: true, tradingEnvironment: "live" },
-    BASEFDUSD: { enabled: true, tradingEnvironment: "both" },
+    BASEQUOTE: { enabled: true,
+  tradingEnvironment: "testnet" },
+  BASEUSDT: { enabled: true,
+  tradingEnvironment: "live" },
+  BASEFDUSD: { enabled: true,
+  tradingEnvironment: "both" },
   }
-  const testnet = selectPairsForTradingMode({ pairs, tradingMode: "testnet" })
-  const live = selectPairsForTradingMode({ pairs, tradingMode: "live" })
-  const runtime = resolveRuntimeConfig({ tradingMode: "testnet", environment: "scenario" })
+  const testnet = selectPairsForTradingMode({ pairs,
+  tradingMode: "testnet" })
+  const live = selectPairsForTradingMode({ pairs,
+  tradingMode: "live" })
+  const runtime = resolveRuntimeConfig({ tradingMode: "testnet",
+  environment: "scenario" })
   const validConfig = createValidScenarioAppConfig()
   const validConfigAccepted = validateAppConfig(validConfig) === validConfig
   const invalidConfig = createValidScenarioAppConfig()
@@ -179,27 +187,27 @@ export async function executeConservativeConfigurationScenario({ runId, signal }
   }
   const actual = {
     testnetSymbols: Object.keys(testnet).sort(),
-    liveSymbols: Object.keys(live).sort(),
-    runtimeMode: runtime.tradingMode,
+  liveSymbols: Object.keys(live).sort(),
+  runtimeMode: runtime.tradingMode,
     validConfigAccepted,
     invalidConfigRejected,
   }
   const expected = {
     testnetSymbols: ["BASEFDUSD", "BASEQUOTE"],
-    liveSymbols: ["BASEFDUSD", "BASEUSDT"],
-    runtimeMode: "testnet",
-    validConfigAccepted: true,
-    invalidConfigRejected: true,
+  liveSymbols: ["BASEFDUSD", "BASEUSDT"],
+  runtimeMode: "testnet",
+  validConfigAccepted: true,
+  invalidConfigRejected: true,
   }
   return result({
     runId,
-    output: { configuration: actual },
-    assertions: [assertion({
+  output: { configuration: actual },
+  assertions: [assertion({
       name: "production configuration validation rejects invalid pair economics and filters pairs by trading environment",
       actual,
       expected,
     })],
-    trace: [
+  trace: [
       { source: "validateAppConfig", validConfigAccepted, invalidConfigRejected },
       { source: "selectPairsForTradingMode" },
       { source: "resolveRuntimeConfig" },
@@ -211,57 +219,60 @@ export async function executeConservativeErrorScenario({ runId, signal } = {}) {
   checkSignal(signal)
   const definite = classifySubmissionFailure({
     order: { type: "LIMIT_MAKER" },
-    error: { code: "POST_ONLY_WOULD_TAKE" },
+  error: { code: "POST_ONLY_WOULD_TAKE" },
   })
   const unknown = classifySubmissionFailure({
     order: { type: "LIMIT" },
-    error: { code: "ETIMEDOUT", outcomeUnknown: true },
+  error: { code: "ETIMEDOUT",
+  outcomeUnknown: true },
   })
   let pauseReason
   const reconcile = makeReconcileTerminalOrderFills({
     broker: {
       async getFills() {
-        return { ok: false, errors: [new Error("broker history unavailable")] }
+        return { ok: false,
+  errors: [new Error("broker history unavailable")] }
       },
     },
-    processedFillsByOrder: new Map(),
-    pause: async ({ reason }) => {
+  processedFillsByOrder: new Map(),
+  pause: async ({ reason }) => {
       pauseReason = reason
     },
-    processExecutionFillTransition: async () => ({ ok: true }),
+  processExecutionFillTransition: async () => ({ ok: true }),
   })
   const historyResult = await reconcile({
     order: createCanonicalOrder({
       clientOrderId: "scenario-history-incomplete",
-      status: "CANCELED",
-      executedQuantity: "1",
-      updatedAt: 102,
+  status: "CANCELED",
+  executedQuantity: "1",
+  updatedAt: 102,
     }),
   })
   const actual = {
     definiteRejection: definite.definiteRejection,
-    unknownOutcomeIsDefinite: unknown.definiteRejection,
-    incompleteHistoryFailsClosed: historyResult.ok === false,
-    incompleteHistoryPauses: pauseReason === "TERMINAL_ORDER_FILL_HISTORY_UNAVAILABLE",
+  unknownOutcomeIsDefinite: unknown.definiteRejection,
+  incompleteHistoryFailsClosed: historyResult.ok === false,
+  incompleteHistoryPauses: pauseReason === "TERMINAL_ORDER_FILL_HISTORY_UNAVAILABLE",
   }
   const expected = {
     definiteRejection: true,
-    unknownOutcomeIsDefinite: false,
-    incompleteHistoryFailsClosed: true,
-    incompleteHistoryPauses: true,
+  unknownOutcomeIsDefinite: false,
+  incompleteHistoryFailsClosed: true,
+  incompleteHistoryPauses: true,
   }
   return result({
     runId,
-    output: { failureClassification: actual },
-    assertions: [assertion({
+  output: { failureClassification: actual },
+  assertions: [assertion({
       name: "unknown broker outcomes and incomplete terminal history remain fail-closed",
       actual,
       expected,
     })],
-    trace: [
+  trace: [
       { source: "classifySubmissionFailure", definite },
       { source: "classifySubmissionFailure", unknown },
-      { source: "makeReconcileTerminalOrderFills", ok: historyResult.ok, pauseReason },
+      { source: "makeReconcileTerminalOrderFills",
+  ok: historyResult.ok, pauseReason },
     ],
   })
 }
@@ -337,7 +348,9 @@ export async function executeConservativeFeeScenario({ runId, signal } = {}) {
   return result({
     runId,
   output: { commissionAccounting: actual },
-  assertions: [assertion({ name: "actual base, quote and valued third-asset fees are applied by production recovery accounting", actual: actual, expected: expected })],
+  assertions: [assertion({ name: "actual base, quote and valued third-asset fees are applied by production recovery accounting",
+  actual: actual,
+  expected: expected })],
   trace: [
       { source: "calculateRecoveryFillAccounting",
   fillId: baseFeeFill.id,
@@ -408,7 +421,9 @@ export async function executeConservativeFillScenario({ runId, signal } = {}) {
   return result({
     runId,
   output: { fillAccounting: actual },
-  assertions: [assertion({ name: "partial fill accounting is idempotent and conflicting execution identity is rejected", actual: actual, expected: expected })],
+  assertions: [assertion({ name: "partial fill accounting is idempotent and conflicting execution identity is rejected",
+  actual: actual,
+  expected: expected })],
   trace: [
       { source: "Portfolio.applyFill",
   fillId: fill.id,
@@ -483,7 +498,9 @@ export async function executeConservativeMarketScenario({ runId, signal } = {}) 
   return result({
     runId,
   output: { marketTransition: actual },
-  assertions: [assertion({ name: "stale market data cannot replace the accepted production price snapshot", actual: actual, expected: expected })],
+  assertions: [assertion({ name: "stale market data cannot replace the accepted production price snapshot",
+  actual: actual,
+  expected: expected })],
   trace: [{ source: "createMarketPriceTransitionHandler",
   events: trace }],
   })
@@ -513,7 +530,9 @@ export async function executeConservativeRuntimeScenario({ runId, signal } = {})
   return result({
     runId,
   output: { readiness: actual },
-  assertions: [assertion({ name: "runtime readiness remains blocked until authoritative user-data readiness exists", actual: actual, expected: expected })],
+  assertions: [assertion({ name: "runtime readiness remains blocked until authoritative user-data readiness exists",
+  actual: actual,
+  expected: expected })],
   trace: [{ source: "createHarvesterReadinessReport",
   status: report.status,
   runtimeBlockers: report.runtimeBlockers }],
@@ -593,7 +612,9 @@ export async function executeConservativeBuyScenario({ runId, signal } = {}) {
   return result({
     runId,
   output: { admission: actual },
-  assertions: [assertion({ name: "a confirmed BUY fill keeps new BUY admission closed until recovery completion", actual: actual, expected: expected })],
+  assertions: [assertion({ name: "a confirmed BUY fill keeps new BUY admission closed until recovery completion",
+  actual: actual,
+  expected: expected })],
   trace: [
       { source: "Portfolio.applyFill",
   fillId: fill.id,
@@ -685,7 +706,9 @@ export async function executeConservativeEventScenario({ runId, signal } = {}) {
   return result({
     runId,
   output: { eventOrdering: actual },
-  assertions: [assertion({ name: "the production order registry ignores stale updates and never adopts unknown orders", actual: actual, expected: expected })],
+  assertions: [assertion({ name: "the production order registry ignores stale updates and never adopts unknown orders",
+  actual: actual,
+  expected: expected })],
   trace: [
       { source: "OrderRegistry.applyUpdate",
   status: "OPEN",
@@ -741,7 +764,9 @@ export async function executeConservativeSafetyScenario({ runId, signal } = {}) 
   return result({
     runId,
   output: { safetyAdmission: actual },
-  assertions: [assertion({ name: "an account-scoped safety blocker closes both BUY and recovery SELL submission paths", actual: actual, expected: expected })],
+  assertions: [assertion({ name: "an account-scoped safety blocker closes both BUY and recovery SELL submission paths",
+  actual: actual,
+  expected: expected })],
   trace: [{ source: "createSubmissionGate",
   side: "BUY",
   decision: buy }, { source: "createSubmissionGate",
@@ -778,7 +803,9 @@ export async function executeConservativePersistenceBoundaryScenario({ runId, si
   return result({
     runId,
   output: { persistenceBoundary: actual },
-  assertions: [assertion({ name: "offline continuity evidence never enables runtime restoration or grants trading authorization", actual: actual, expected: expected })],
+  assertions: [assertion({ name: "offline continuity evidence never enables runtime restoration or grants trading authorization",
+  actual: actual,
+  expected: expected })],
   trace: [{ source: "createHarvesterReadinessReport",
   restorationEnabled: report.restorationEnabled,
   tradingGateOpen: report.tradingGateOpen }],
@@ -825,7 +852,9 @@ export async function executeConservativePersistenceScenario({ runId, signal } =
   return result({
     runId,
   output: { offlinePersistence: actual },
-  assertions: [assertion({ name: "durable operational facts create an offline candidate only and never restore a trading runtime", actual: actual, expected: expected })],
+  assertions: [assertion({ name: "durable operational facts create an offline candidate only and never restore a trading runtime",
+  actual: actual,
+  expected: expected })],
   trace: [
       { source: "projectHarvesterOperationalState",
   ok: projection.ok },
@@ -958,7 +987,9 @@ export async function executeConservativePreExistingBuyRecoveryScenario({ runId,
   return result({
     runId,
   output: { preExistingBuyRecovery: actual },
-  assertions: [assertion({ name: "cancel-race fills are reconciled once and BUY admission stays closed while recovery inventory remains", actual: actual, expected: expected })],
+  assertions: [assertion({ name: "cancel-race fills are reconciled once and BUY admission stays closed while recovery inventory remains",
+  actual: actual,
+  expected: expected })],
   trace: [
       { source: "Portfolio.applyFill",
   stage: "initial and late pre-existing BUY fills",
@@ -1004,7 +1035,9 @@ export async function executeConservativeSessionIsolationScenario({ runId, signa
   return result({
     runId,
   output: { sessionIsolation: actual },
-  assertions: [assertion({ name: "an empty current-session projection excludes prior trading state while fresh-session admission remains independently available", actual: actual, expected: expected })],
+  assertions: [assertion({ name: "an empty current-session projection excludes prior trading state while fresh-session admission remains independently available",
+  actual: actual,
+  expected: expected })],
   trace: [
       { source: "projectHarvesterOperationalState",
   ok: projection.ok,
