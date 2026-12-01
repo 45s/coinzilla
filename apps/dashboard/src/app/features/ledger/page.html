@@ -16,7 +16,7 @@
     </div>
   </header>
 
-  <p class="page-description">Synchronization imports historical broker orders and fills only. It never submits or changes trading orders.</p>
+  <p class="page-description">New broker-confirmed fills are saved automatically. Sync history imports earlier broker orders and fills only; it never submits or changes trading orders.</p>
 
 <section class="ledger-panel storage-panel" aria-label="Database status">
   <div class="panel-heading">
@@ -42,7 +42,7 @@
     } @else if (storage.state === 'unavailable') {
       <div class="storage-message failure-detail">MongoDB could not be reached. Check the Harvester logs and connection settings. {{ storage.errorCode }}</div>
     } @else if (!storage.collections?.executions) {
-      <div class="storage-message">MongoDB is connected, but no executions have been imported yet. Use Sync history to load broker-confirmed trades.</div>
+      <div class="storage-message">MongoDB is connected, but no executions have been recorded yet. New live fills appear automatically; use Sync history to import earlier broker-confirmed trades.</div>
     }
     @if (storage.collections; as collections) {
       <div class="collection-indicators">
@@ -147,7 +147,7 @@
         </div>
       </div>
       @if (marketSummaries().length === 0) {
-        <div class="empty-state">No broker executions have been synchronized yet.</div>
+        <div class="empty-state">No broker executions have been recorded yet. Live fills are saved automatically; use Sync history to import earlier trades.</div>
       } @else {
         <div class="table-scroll">
           <table>
@@ -253,7 +253,7 @@
         <span class="record-count">{{ executions().length }} shown</span>
       </div>
       @if (executions().length === 0) {
-        <div class="empty-state">No execution records are available. Start a history synchronization to import broker fills.</div>
+        <div class="empty-state">No execution records are available yet. New live fills are saved automatically; use Sync history to import earlier broker fills.</div>
       } @else {
         <div class="table-scroll">
           <table>
