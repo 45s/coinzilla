@@ -175,7 +175,7 @@ function normalizeGridPairAndMarket({
   if (!pairConfig || typeof pairConfig !== "object" || Array.isArray(pairConfig)) {
     throw new TypeError("Aggressive grid requires pairConfig")
   }
-  const gridDepth = pairConfig.gridDepth
+  const { gridDepth } = pairConfig
   const anchor = normalizeDecimal({
     value: gridAnchorPrice,
     field: "gridAnchorPrice",
