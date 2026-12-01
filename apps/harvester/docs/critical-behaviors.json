@@ -2467,7 +2467,7 @@
     },
     {
       "id": "AGGRESSIVE_GRID_BUY_PLANNING",
-      "title": "GC-aggressive bounded GRID BUY planning and budget reservation",
+      "title": "GC-aggressive GRID BUY planning using existing priceStepPercent",
       "sourceModules": [
         "src/domain/strategies/aggressive/aggressive-grid-buy-plan.js",
         "src/domain/strategies/aggressive-strategy.js"
@@ -2476,7 +2476,12 @@
       "tests": [
         {
           "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
-          "name": "plans bounded linear percentage-point BUY levels from the persisted grid anchor",
+          "name": "plans successive BUY levels with the existing Conservative price-step calculation",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
+          "name": "applies priceStepPercent successively rather than introducing another grid formula",
           "kind": "normal"
         },
         {
@@ -2486,7 +2491,7 @@
         },
         {
           "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
-          "name": "stops at the investment budget without shrinking a configured order quantity",
+          "name": "does not exceed investment and never shrinks configured order quantity",
           "kind": "normal"
         },
         {
@@ -2511,33 +2516,23 @@
         },
         {
           "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
-          "name": "rejects grid depth beyond the explicit bound and non-positive grid prices",
-          "kind": "failure"
-        },
-        {
-          "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
-          "name": "rejects duplicate or out-of-range occupied levels and invalid fee/filter inputs",
-          "kind": "failure"
+          "name": "rejects duplicate occupied levels and invalid fee/filter inputs",
+          "kind": "normal"
         },
         {
           "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
           "name": "rejects invalid mode, missing configuration, and non-decimal input",
-          "kind": "failure"
+          "kind": "normal"
         },
         {
           "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
           "name": "rejects non-positive price step, anchor, investment, and order quantity",
-          "kind": "failure"
+          "kind": "normal"
         },
         {
           "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
           "name": "rejects negative active basis, reservation, and fee rate",
-          "kind": "failure"
-        },
-        {
-          "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
-          "name": "rejects invalid exchange filters and missing authoritative market rules",
-          "kind": "failure"
+          "kind": "normal"
         },
         {
           "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
@@ -2546,12 +2541,17 @@
         },
         {
           "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
-          "name": "skips levels that fail minimum notional or round to a zero price",
+          "name": "stops adding lower levels when exchange minimum notional is no longer met",
           "kind": "failure"
         },
         {
+          "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
+          "name": "uses the existing price-step helper and exchange tick even for a small percentage",
+          "kind": "normal"
+        },
+        {
           "path": "src/domain/strategies/aggressive-strategy.test.js",
-          "name": "exposes bounded GRID BUY plans while keeping broker execution blocked",
+          "name": "exposes GRID BUY plans using the configured priceStepPercent while keeping broker execution blocked",
           "kind": "normal"
         },
         {
@@ -2561,17 +2561,7 @@
         },
         {
           "path": "src/domain/strategies/aggressive-strategy.test.js",
-          "name": "rejects missing market price and pair configuration",
-          "kind": "failure"
-        },
-        {
-          "path": "src/domain/strategies/aggressive-strategy.test.js",
-          "name": "fails closed when inventory lacks a market identity or basis ledger",
-          "kind": "failure"
-        },
-        {
-          "path": "src/domain/strategies/aggressive-strategy.test.js",
-          "name": "blocks GRID planning when explicit depth configuration is missing",
+          "name": "blocks GRID planning when existing priceStepPercent configuration is missing",
           "kind": "failure"
         },
         {
@@ -2582,11 +2572,12 @@
       ],
       "runtimeStatus": "offline-only",
       "invariants": [
-        "gridDepth is explicit, has no default, and is bounded to 1..20. The persisted grid anchor remains fixed for the grid cycle; level n is anchor * (1 - n * priceStepPercent / 100), where priceStepPercent is percentage points and price rounds down to priceTickSize.",
+        "GC-aggressive reuses the existing pairConfig.priceStepPercent; no separate grid-step setting or gridDepth configuration is introduced.",
+        "The first BUY level uses the persisted grid anchor; each subsequent level is calculated from the preceding rounded level with the same calculateInitialBuyPrice helper used by Conservative and the exchange price tick.",
         "Each level uses configured orderQuantity rounded down to quantityStepSize. The planner never shrinks a configured order to bypass the investment budget and rejects quantities below exchange minimums.",
         "Quote commitment is limit-price notional plus the supplied quote-equivalent fee reserve. Available investment subtracts active remaining BUY basis and authoritative outstanding unfilled BUY reservations before allocating new levels.",
         "Occupied levels are not duplicated. RECOVERY mode creates no BUY plan. Incomplete reservation state or active basis plus existing reservations above investment fails closed.",
-        "The module is a pure planner and never submits a broker order."
+        "The planner is pure and never submits a broker order; the number of planned levels is naturally limited by remaining investment and exchange minimums, not a new gridDepth setting."
       ],
       "limitation": "Offline-only planner: persisted grid anchor, durable BUY reservation lifecycle, level ownership transitions, broker BUY placement/acceptance, partial-fill reservation release, and cancellation/fill race reconciliation are not connected."
     }

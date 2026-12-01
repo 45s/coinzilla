@@ -361,7 +361,7 @@ test("exposes GRID BUY plans using the configured priceStepPercent while keeping
   assert.deepEqual(decision.buyPlans.map((plan) => plan.level), [1, 2, 3])
   assert.equal(decision.buyPlans[0].price, "64675")
   assert.equal(decision.buyPlans[0].quantity, "0.01")
-  assert.equal(decision.buyPlanSummary.totalReservedQuote, "1932.4305")
+  assert.equal(decision.buyPlanSummary.totalReservedQuote, "1932.4953648")
   assert.ok(decision.blockers.includes("AGGRESSIVE_BUY_EXECUTION_NOT_IMPLEMENTED"))
   assert.ok(!decision.blockers.includes("PRICE_STEP_PERCENTAGE_FORMULA_UNRESOLVED"))
 })
@@ -448,7 +448,6 @@ test("blocks GRID planning when existing priceStepPercent configuration is missi
     pairConfig: {
       investment: 2000,
       orderQuantity: "0.01",
-      priceStepPercent: "0.5",
     },
     portfolio: new Portfolio(),
     gridState: {

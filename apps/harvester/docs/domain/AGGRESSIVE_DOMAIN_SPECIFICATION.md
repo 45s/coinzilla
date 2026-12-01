@@ -35,20 +35,20 @@ Once entered, RECOVERY is sticky. A price change, reduced market valuation or a 
 - Preserve all valid SELL identity and account for every fill exactly once.
 - Return to GRID only after the recovery workflow confirms the recovery cycle is complete.
 
-## 5. Bounded grid BUY plan and configuration boundary
+## 5. BUY levels and investment reservation
 
-The continuation instruction dated 2026-12-01 explicitly authorizes defining and implementing bounded grid depth and price-level interpretation. The following is the accepted GC-aggressive contract, not a provisional assumption:
+GC-aggressive reuses the existing pair-level `priceStepPercent` configuration. It does not add a second grid-step setting, a separate percentage formula, or a configurable `gridDepth`.
 
-- `gridDepth` is required and must be an integer from 1 through 20. There is no implicit default.
-- A grid cycle has one persisted `gridAnchorPrice`, captured when entering GRID (including after a completed recovery cycle). Do not re-anchor on every evaluation.
-- Level n price is `anchor * (1 - n * priceStepPercent / 100)`. `priceStepPercent` is percentage points: 0.5 means 0.5%. Each BUY price rounds down to `priceTickSize`. `gridDepth * priceStepPercent` must remain below 100 so all configured levels are positive.
-- Each level has one BUY order using configured `orderQuantity` rounded down to `quantityStepSize`. Do not shrink an order to fit the investment budget; skip that level if it cannot be fully reserved or fails exchange minimums.
+- A grid cycle uses its persisted `gridAnchorPrice` as the first reference price. Each next BUY level is calculated from the preceding level's rounded price by the existing `calculateInitialBuyPrice` helper used by Conservative, passing the same pair `priceStepPercent` and exchange `priceTickSize`. This preserves the existing percentage-point semantics (for example, 0.05 means 0.05%) and downward tick rounding.
+- Each level uses the configured `orderQuantity` rounded down to `quantityStepSize`. Do not shrink an order to fit the investment budget.
+- The number of BUY levels is not a new operator setting. Planning stops when the next level cannot be reserved within the remaining investment budget, or when exchange minimum-notional constraints prevent further lower levels.
+
 - `feeRate` is a decimal fraction (0.001 means 0.1%), not percentage points. It must come from the applicable exchange fee policy. Quote commitment is `price * quantity * (1 + feeRate)`.
 - Available budget is `investmentBudget - active remaining BUY quote basis - outstanding unfilled BUY reservations`. Open/unfilled BUY commitments do not count toward the 50% recovery threshold, but they do count against the investment cap.
 - Occupied levels are not duplicated. A level remains occupied while it has an outstanding strategy-owned BUY or active inventory/open SELL coverage originating from that level; it may be reused only after its originating SELL is fully reconciled and the lot is closed.
 - If reservation/order state is incomplete or uncertain, do not create new BUY plans. If active basis plus existing reservations already exceed the investment budget, fail closed and require reconciliation.
 
-The pure planner implements this contract and never submits orders. Durable anchor/reservation state, authoritative occupied-level projection, order placement/acceptance, partial-fill reservation release, and cancel/fill race reconciliation remain production integration work. GC-aggressive remains disabled and unselectable until the full runtime and DSR acceptance requirements are complete.
+The pure planner reuses the existing Conservative BUY price calculation and never submits orders. Durable anchor/reservation state, authoritative occupied-level projection, order placement/acceptance, partial-fill reservation release, and cancel/fill race reconciliation remain production integration work. GC-aggressive remains disabled and unselectable until the full runtime and DSR acceptance requirements are complete.
 
 ## 6. Configuration availability
 
