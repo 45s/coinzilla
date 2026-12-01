@@ -5,6 +5,14 @@ export const scenarios = [
   defineScenario({
     ...CONSERVATIVE_SCENARIO_DEFAULTS,
     id: "CON-BALANCE-001",
+    inputSchema: {
+      type: "object",
+      properties: {},
+      additionalProperties: false,
+    },
+    input: {},
+    execution: { executorId: "conservative.account-balance" },
+    executable: true,
     title: "Account-wide reservations and strategy-owned inventory prevent overspending or external-order adoption",
     category: "balance-inventory",
     priority: "P0",
