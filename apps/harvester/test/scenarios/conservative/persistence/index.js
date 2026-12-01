@@ -10,7 +10,7 @@ export const scenarios = [
       required: [],
       additionalProperties: false },
       input: {},
-      execution: { executorId: "conservative.offline-persistence-boundary" },
+      execution: { executorId: "conservative.durable-submission-intent" },
       executable: true,
       title: "Offline operational-state persistence preserves durable intent and crash-boundary integrity",
       category: "persistence-restart-recovery",
