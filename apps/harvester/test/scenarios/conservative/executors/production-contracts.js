@@ -19,6 +19,7 @@ import { classifySubmissionFailure } from "../../../../src/use-cases/submission-
 import { createHarvesterReadinessReport } from "../../../../src/application/operator/create-harvester-readiness-report.js"
 import { projectHarvesterOperationalState } from "../../../../src/infrastructure/operational-state/project-harvester.js"
 import { restoreHarvesterOperationalState } from "../../../../src/use-cases/restore-harvester-operational-state.js"
+import { makeReconcileTerminalOrderFills } from "../../../../src/use-cases/reconcile-terminal-order-fills.js"
 import { createSubmissionGate } from "../../../../src/use-cases/create-submission-gate.js"
 import { OrderRegistry } from "../../../../src/domain/orders/order-registry.js"
 
@@ -655,6 +656,124 @@ export async function executeConservativePersistenceScenario({ runId, signal } =
     trace: [
       { source: "projectHarvesterOperationalState", ok: projection.ok },
       { source: "restoreHarvesterOperationalState", ok: restored.ok, candidateOnly: restored.data?.candidateOnly },
+    ],
+  })
+}
+
+export async function executeConservativePreExistingBuyRecoveryScenario({ runId, signal } = {}) {
+  checkSignal(signal)
+  const initialBuy = createFill({
+    tradeId: "recovery-initial-buy",
+    side: "BUY",
+    quantity: "5",
+    price: "2",
+    quoteQuantity: "10",
+  })
+  const lateBuy = createFill({
+    tradeId: "recovery-late-buy",
+    side: "BUY",
+    quantity: "1",
+    price: "2",
+    quoteQuantity: "2",
+  })
+  let portfolio = new Portfolio()
+  let ledger = RecoveryLedger.empty({ market: MARKET })
+  for (const fill of [initialBuy, lateBuy]) {
+    portfolio = portfolio.applyFill({ fill, strategyId: StrategyId.COIN_GRABBER }).portfolio
+    ledger = ledger.applyFill({ fill }).ledger
+  }
+  const recoverySellFill = new Fill({
+    tradeId: "recovery-sell-cancel-race",
+    brokerOrderId: "scenario-recovery-sell-order",
+    market: MARKET,
+    side: "SELL",
+    price: new Money({ amount: "2.5", asset: QUOTE }),
+    quantity: new Quantity({ amount: "2", asset: BASE }),
+    quoteQuantity: new Money({ amount: "5", asset: QUOTE }),
+    commissions: [],
+    commissionStatus: "COMPLETE",
+    executedAt: 1_800_000_000_001,
+  })
+  const recoverySellOrder = new CanonicalOrder({
+    clientOrderId: "scenario-recovery-sell-client",
+    brokerOrderId: "scenario-recovery-sell-order",
+    providerInstanceId: "scenario-provider",
+    providerType: "binance",
+    accountId: "scenario-account",
+    market: MARKET,
+    side: "SELL",
+    type: "LIMIT_MAKER",
+    limitPrice: new Money({ amount: "2.5", asset: QUOTE }),
+    originalQuantity: new Quantity({ amount: "5", asset: BASE }),
+    executedQuantity: new Quantity({ amount: "2", asset: BASE }),
+    status: "CANCELED",
+    createdAt: 100,
+    acknowledgedAt: 101,
+    updatedAt: 102,
+    completedAt: 102,
+  })
+  const appliedFillIds = []
+  let terminalReconciled = false
+  const reconcile = makeReconcileTerminalOrderFills({
+    broker: {
+      async getFills() {
+        return { ok: true, data: [recoverySellFill] }
+      },
+    },
+    processedFillsByOrder: new Map(),
+    pause: async () => {},
+    processExecutionFillTransition: async ({ fill }) => {
+      const portfolioUpdate = portfolio.applyFill({ fill, strategyId: StrategyId.COIN_GRABBER })
+      const ledgerUpdate = ledger.applyFill({ fill })
+      portfolio = portfolioUpdate.portfolio
+      ledger = ledgerUpdate.ledger
+      appliedFillIds.push(fill.id)
+      return { ok: true }
+    },
+    onTerminalOrderReconciled: async ({ canonicalFills }) => {
+      terminalReconciled = canonicalFills.length === 1
+      return { ok: true }
+    },
+  })
+  const reconciliation = await reconcile({
+    order: recoverySellOrder,
+    eventFill: recoverySellFill,
+  })
+  const gate = createAdmissionGate({ portfolio, ledger })
+  const buyAdmission = gate({
+    order: { market: MARKET, side: "BUY", type: "LIMIT_MAKER" },
+    purpose: "STANDING_BUY",
+    ownership: { strategyId: StrategyId.COIN_GRABBER },
+  })
+  const actual = {
+    reconciliationSucceeded: reconciliation.ok === true,
+    reconciledFillCount: reconciliation.data?.fillCount,
+    appliedSellFillCount: appliedFillIds.length,
+    duplicateStreamRestFillAppliedOnce: appliedFillIds.length === 1,
+    terminalTransitionConfirmed: terminalReconciled,
+    remainingPositionQuantity: portfolio.getPosition({ marketId: MARKET.id, strategyId: StrategyId.COIN_GRABBER }).quantity.amount,
+    buyAdmissionBlocked: buyAdmission.allowed === false,
+    buyAdmissionReason: buyAdmission.reason,
+  }
+  const expected = {
+    reconciliationSucceeded: true,
+    reconciledFillCount: 1,
+    appliedSellFillCount: 1,
+    duplicateStreamRestFillAppliedOnce: true,
+    terminalTransitionConfirmed: true,
+    remainingPositionQuantity: "4",
+    buyAdmissionBlocked: true,
+    buyAdmissionReason: "CONSERVATIVE_RECOVERY_CYCLE_ACTIVE",
+  }
+  return result({
+    runId,
+    output: { preExistingBuyRecovery: actual },
+    assertions: [assertion("cancel-race fills are reconciled once and BUY admission stays closed while recovery inventory remains", actual, expected)],
+    trace: [
+      { source: "Portfolio.applyFill", stage: "initial and late pre-existing BUY fills", quantity: "6" },
+      { source: "makeReconcileTerminalOrderFills", result: reconciliation.data },
+      { source: "Portfolio.applyFill", stage: "terminal recovery SELL fill", fillId: recoverySellFill.id },
+      { source: "createSubmissionGate", decision: buyAdmission },
     ],
   })
 }
