@@ -139,6 +139,24 @@ const QUIET_LOGGER = Object.freeze({
   error: () => undefined,
 })
 
+function verifyScenarioOperationalStateBacking({ records }) {
+  let previousDigest = null
+  const factIds = new Set()
+  for (let index = 0; index < records.length; index += 1) {
+    const record = records[index]
+    const { digest, ...body } = record
+    if (record.sequence !== String(index) || record.previousDigest !== previousDigest) {
+      return { valid: false, reason: "sequence-or-chain-link-mismatch" }
+    }
+    if (factIds.has(record.factId) || digestOperationalStateRecord(body) !== digest) {
+      return { valid: false, reason: "duplicate-fact-or-digest-mismatch" }
+    }
+    factIds.add(record.factId)
+    previousDigest = digest
+  }
+  return { valid: true, recordCount: records.length }
+}
+
 function createScenarioOperationalStateStore({ backing }) {
   const runtimeSessionId = "dsr-ada-full-cycle-session"
   const now = () => new Date(NOW + backing.records.length)
@@ -216,14 +234,12 @@ function createScenarioOperationalStateStore({ backing }) {
         durableWriteSupported: true,
       },
     }),
-    verify: async () => ({
-      ok: true,
-      data: {
-        valid: true,
-        durableWriteSupported: true,
-        recordCount: backing.records.length,
-      },
-    }),
+    verify: async () => {
+      const verification = verifyScenarioOperationalStateBacking({ records: backing.records })
+      return verification.valid
+        ? { ok: true, data: { valid: true, simulatedCommit: true, recordCount: verification.recordCount } }
+        : { ok: false, errors: [new Error(`Scenario persistence simulation integrity failure: ${verification.reason}`)] }
+    },
   })
 }
 
@@ -1067,6 +1083,7 @@ async function createScenarioResult({ runId, scenarioId, runtime, store, trace, 
     runtime,
     records: projection.restartedRecords,
     projectedCycles: projection.projectedCycles,
+    simulatedStoreVerified: projection.simulatedStoreVerified,
     independentNetProfit: projection.independentNetProfit,
   })
   const expected = createScenarioExpected()
