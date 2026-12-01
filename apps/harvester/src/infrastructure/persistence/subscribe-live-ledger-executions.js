@@ -227,6 +227,7 @@ export function subscribeLiveLedgerExecutions({
   return {
     unsubscribe: async () => {
       result.subscription.unsubscribe()
+      await eventBus.flush()
       await Promise.all([...pending])
     },
   }
