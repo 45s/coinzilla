@@ -1301,14 +1301,16 @@ export async function executeConservativeSessionIsolationScenario({ runId,
   })
   const actual = {
     priorSessionProjectionSucceeded: projection.ok === true,
-  priorPortfolioPositionCount: projection.data?.portfolio?.positions?.length ?? null,
+  priorSessionCount: projection.data?.sessions?.length ?? 0,
+  priorRecoveryCycleCount: projection.data?.recoveryCycles?.length ?? 0,
   freshPortfolioPositionCount: portfolio.positions.length,
   freshSessionBuyAllowed: freshSessionBuy.allowed === true,
   restorationEnabled: projection.data?.restorationEnabled,
   }
   const expected = {
     priorSessionProjectionSucceeded: true,
-  priorPortfolioPositionCount: 0,
+  priorSessionCount: 0,
+  priorRecoveryCycleCount: 0,
   freshPortfolioPositionCount: 0,
   freshSessionBuyAllowed: true,
   restorationEnabled: false,
