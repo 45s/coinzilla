@@ -7,6 +7,7 @@ import {
 } from "./app-config.js"
 import { EXTERNAL_ORDERS_POLICIES } from "./external-orders-policy.js"
 import { TRADING_ENVIRONMENTS } from "./trading-environment.js"
+import { StrategyId } from "./strategies/strategy-ids.js"
 import { OPERATOR_CONTROL_CONFIG } from "../../config/operator-control.js"
 import { appConfig } from "../../config/index.js"
 import { loadAppConfig } from "../infrastructure/config/load-app-config.js"
@@ -75,6 +76,42 @@ test("validates strategy-owned pairs without requiring exchange-mode configurati
   assert.equal(validateAppConfig(config), config, "Strategy and pair settings must remain valid without a runtime profile block.")
   assert.equal(Object.hasOwn(config, "runtime"), false, "Exchange selection must not be stored in config/index.js.")
   assert.equal(config.strategies.CG_coinGrabber.pairs.ZROFDUSD.investment, 100, "The pair investment setting must remain part of strategy configuration.")
+})
+
+test("registers GC-aggressive as disabled and rejects early runtime enablement", async () => {
+  assert.equal(
+    appConfig.strategies[StrategyId.COIN_GRABBER_AGGRESSIVE].enabled,
+    false,
+    "GC-aggressive must remain disabled until its independent runtime lifecycle is accepted",
+  )
+  assert.deepEqual(
+    appConfig.strategies[StrategyId.COIN_GRABBER_AGGRESSIVE].pairs,
+    {},
+    "GC-aggressive must not receive markets before its independent runtime is available",
+  )
+  const effectiveConfig = await loadAppConfig()
+  assert.equal(
+    validateAppConfig(effectiveConfig),
+    effectiveConfig,
+    "the disabled strategy identity may be registered after exchange-derived pair precision is resolved",
+  )
+
+  const enabledConfig = {
+    ...effectiveConfig,
+    strategies: {
+      ...appConfig.strategies,
+      [StrategyId.COIN_GRABBER_AGGRESSIVE]: {
+        enabled: true,
+        pairs: {},
+      },
+    },
+  }
+  assert.throws(
+    () => validateAppConfig(enabledConfig),
+    (error) => error instanceof ConfigValidationError &&
+      error.path === `strategies.${StrategyId.COIN_GRABBER_AGGRESSIVE}.enabled`,
+    "GC-aggressive must fail closed until its independent order lifecycle and recovery runtime are accepted",
+  )
 })
 
 test("accepts disabled process-restart recovery and rejects enabling the unfinished feature", () => {

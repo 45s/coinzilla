@@ -45,7 +45,7 @@ orderQuantity: 0.01 },
 
 test("exposes the current Position and blocks unresolved SELL pricing", () => {
   const {portfolio} = new Portfolio().applyFill({ fill: buyFill,
-strategyId: StrategyId.COIN_GRABBER })
+strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE })
   const decision = evaluateAggressiveStrategy({
     marketPrice,
     pairConfig: { makerPercent: 0 },
@@ -59,11 +59,11 @@ strategyId: StrategyId.COIN_GRABBER })
 test("treats zero active quantity with retained free inventory as no active Position", () => {
   const portfolioWithFreeInventory = new Portfolio()
     .applyFill({ fill: buyFill,
-strategyId: StrategyId.COIN_GRABBER })
+strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE })
     .portfolio
     .allocateFreeQuantity({ marketId: market.id,
 quantity: "0.5",
-strategyId: StrategyId.COIN_GRABBER })
+strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE })
 
   const decision = evaluateAggressiveStrategy({
     marketPrice,
@@ -81,11 +81,11 @@ orderQuantity: 0.01 },
 test("uses exact decimal active-quantity comparison for Aggressive inventory gating", () => {
   const zeroQuantityPosition = new Portfolio()
     .applyFill({ fill: buyFill,
-strategyId: StrategyId.COIN_GRABBER })
+strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE })
     .portfolio
     .allocateFreeQuantity({ marketId: market.id,
 quantity: "0.5",
-strategyId: StrategyId.COIN_GRABBER })
+strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE })
   const decision = evaluateAggressiveStrategy({
     marketPrice,
     pairConfig: { makerPercent: 0 },
@@ -95,6 +95,23 @@ strategyId: StrategyId.COIN_GRABBER })
   assert.equal(decision.position.baseQuantity.amount, "0")
   assert.ok(!decision.blockers.includes("SELL_PRICE_FORMULA_UNRESOLVED"))
   assert.ok(decision.blockers.includes("BUY_GRID_DEPTH_NOT_CONFIGURED"))
+})
+
+test("does not attribute Conservative inventory to the Aggressive strategy", () => {
+  const conservativePortfolio = new Portfolio()
+    .applyFill({
+      fill: buyFill,
+      strategyId: StrategyId.COIN_GRABBER,
+    })
+    .portfolio
+  const decision = evaluateAggressiveStrategy({
+    marketPrice,
+    pairConfig: { makerPercent: 0 },
+    portfolio: conservativePortfolio,
+  })
+
+  assert.equal(decision.position, undefined)
+  assert.deepEqual(decision.blockers, ["BUY_GRID_DEPTH_NOT_CONFIGURED"])
 })
 
 test("requires a Portfolio input", () => {

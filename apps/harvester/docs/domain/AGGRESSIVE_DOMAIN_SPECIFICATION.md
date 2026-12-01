@@ -1,0 +1,50 @@
+# GC-aggressive Strategy — Domain Specification
+
+**Authority:** owner-approved strategy contract, tracked by [#2068](https://github.com/45s/coinzilla/issues/2068).
+
+## 1. Strategy identity and isolation
+
+`GC-aggressive` is a separate Coin Grabber strategy from `CG-conservative`. It owns its policy, configuration, runtime lifecycle, order attribution and scenarios. It may reuse strategy-neutral Portfolio, canonical order/fill, exchange-filter, fee, broker, reconciliation and submission-safety primitives. It must not reuse Conservative policy decisions or let Dashboard depend on strategy semantics.
+
+The implementation must not change the existing `CG_coinGrabber` or `RS_recoverySeller` identifiers or their behavior.
+
+## 2. Aggressive grid mode
+
+- Each confirmed BUY fill creates one corresponding SELL for the same net sellable base quantity.
+- Multiple BUY/SELL pairs may coexist.
+- Each SELL is linked to its originating BUY order/fill allocation and preserves that allocation's own cost basis and profitability/commission requirements.
+- Partial fills create SELL coverage only for the confirmed, net sellable quantity. Repeated or reordered delivery must not duplicate coverage.
+- Unknown broker outcomes, incomplete fill history, conflicting execution identity, insufficient free balance, unsupported commission valuation, stale prices and exchange-filter failures remain fail-closed.
+
+## 3. Recovery threshold and sticky mode
+
+The threshold is strictly greater than 50% of configured pair investment budget, calculated from actual confirmed BUY cost basis of current active inventory:
+
+`recoveryThreshold = investmentBudget × 0.5`
+
+Open/unfilled BUY commitments do not count. Current market valuation and unrealized price changes do not count. At exactly 50%, the strategy remains in grid mode; only a value greater than 50% enters recovery.
+
+Once entered, RECOVERY is sticky. A price change, reduced market valuation or a changed interim cost-basis observation cannot return the strategy to grid mode. Only authoritative successful completion of the consolidated recovery cycle may resume grid mode.
+
+## 4. Recovery mode
+
+- Cancel all strategy-owned outstanding SELL orders.
+- Reconcile each cancellation result against authoritative order state and complete execution history, including cancel/fill races.
+- Do not replace or consolidate while any cancellation/fill outcome is unknown or incomplete.
+- After reconciliation, submit one recovery SELL for the remaining eligible active inventory, using the established Conservative recovery economics, fee treatment, market filters and profitability requirements without importing Conservative strategy ownership or policy lifecycle.
+- Preserve all valid SELL identity and account for every fill exactly once.
+- Return to GRID only after the recovery workflow confirms the recovery cycle is complete.
+
+## 5. Configuration and implementation boundary
+
+The existing pair configuration already contains an investment budget, order quantity, price-step percentage, maker fee and minimum-profit settings. Their exact Aggressive grid interpretation and any additional grid-depth setting must be implemented only where supported by the approved runtime contract; do not silently infer an unbounded grid or bypass the configured investment cap.
+
+The pure mode resolver is deterministic and uses exact decimal arithmetic. Runtime composition must supply actual active Position cost basis and retain the returned mode across evaluations. This resolver alone is not a complete trading implementation: BUY-grid placement, per-fill SELL execution, cancellation/reconciliation, consolidated recovery execution, configuration selection and DSR production-flow execution must be integrated before this strategy can be enabled.
+
+## 6. Configuration availability
+
+The canonical identifier and application metadata may be registered before runtime completion, but configuration must keep `enabled: false` and `pairs: {}`. Configuration validation rejects enabling the strategy or assigning markets until the independent production runtime, lifecycle and DSR acceptance are complete. The existing CG and RS runtime route selection remains unchanged.
+
+## 7. Safety and verification
+
+No external account balances or unrelated strategy inventory may be attributed to GC-aggressive. No LIVE/TESTNET exchange writes are part of implementation or automated verification. The strategy must remain disabled/unselectable until the full production lifecycle and isolated DSR scenarios are accepted.
