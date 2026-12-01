@@ -78,7 +78,7 @@ test("validates strategy-owned pairs without requiring exchange-mode configurati
   assert.equal(config.strategies.CG_coinGrabber.pairs.ZROFDUSD.investment, 100, "The pair investment setting must remain part of strategy configuration.")
 })
 
-test("registers GC-aggressive as disabled and rejects early runtime enablement", () => {
+test("registers GC-aggressive as disabled and rejects early runtime enablement", async () => {
   assert.equal(
     appConfig.strategies[StrategyId.COIN_GRABBER_AGGRESSIVE].enabled,
     false,
@@ -89,14 +89,15 @@ test("registers GC-aggressive as disabled and rejects early runtime enablement",
     {},
     "GC-aggressive must not receive markets before its independent runtime is available",
   )
+  const effectiveConfig = await loadAppConfig()
   assert.equal(
-    validateAppConfig(appConfig),
-    appConfig,
-    "the disabled strategy identity may be registered without changing existing CG/RS validation",
+    validateAppConfig(effectiveConfig),
+    effectiveConfig,
+    "the disabled strategy identity may be registered after exchange-derived pair precision is resolved",
   )
 
   const enabledConfig = {
-    ...appConfig,
+    ...effectiveConfig,
     strategies: {
       ...appConfig.strategies,
       [StrategyId.COIN_GRABBER_AGGRESSIVE]: {
