@@ -503,7 +503,9 @@ test("executes Conservative recovery-dust subcases and filter lifecycle through 
     const registration = catalogEnvelope.data.find((strategy) => strategy.strategyId === "CG-conservative")
     assert.ok(registration,
       "The Dashboard API must publish the Conservative scenario registration.")
-    const scenarios = registration.scenarios.filter((scenario) => scenario.executable === true && scenario.id.startsWith("CON-RECOVERY-"))
+    const recoveryDustScenarioIds = new Set(["CON-RECOVERY-002", "CON-RECOVERY-003", "CON-RECOVERY-004"])
+    const scenarios = registration.scenarios.filter((scenario) =>
+      scenario.executable === true && recoveryDustScenarioIds.has(scenario.id))
     assert.equal(scenarios.length, 3,
       "The three recovery-dust application scenarios must be executable through the local Windows runner.")
 
