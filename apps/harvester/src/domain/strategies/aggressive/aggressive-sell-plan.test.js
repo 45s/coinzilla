@@ -40,7 +40,7 @@ test("reserves base and quote SELL fees and rounds to exchange increments", () =
   })
 })
 
-test("uses market reference price when confirmed proceeds already cover the lot target", () => {
+test("leaves market-price fallback to the strategy evaluator when confirmed proceeds cover the lot target", () => {
   const plan = calculateAggressiveSellPlan({
     ...basePlan,
     confirmedNetSaleProceeds: "101",
@@ -83,6 +83,10 @@ test("rejects invalid per-BUY basis, proceeds, fee and exchange increments", () 
   assert.throws(() => calculateAggressiveSellPlan({
     ...basePlan,
     confirmedNetSaleProceeds: "-1",
+  }))
+  assert.throws(() => calculateAggressiveSellPlan({
+    ...basePlan,
+    minProfit: "0",
   }))
   assert.throws(() => calculateAggressiveSellPlan({
     ...basePlan,

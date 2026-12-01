@@ -68,6 +68,7 @@ test("rejects incomplete, negative or invalid recovery inputs", () => {
     { activeConfirmedNetSaleProceeds: "-1" },
     { keepQuantity: "-1" },
     { minProfit: "-1" },
+    { minProfit: "0" },
     { feeRate: "1" },
     { priceTickSize: "0" },
     { quantityStepSize: "0" },

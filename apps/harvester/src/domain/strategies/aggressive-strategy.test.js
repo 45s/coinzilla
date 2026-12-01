@@ -214,6 +214,69 @@ test("exposes a per-BUY fee-aware SELL plan while keeping execution blocked", ()
   assert.ok(!decision.blockers.includes("SELL_PRICE_FORMULA_UNRESOLVED"))
 })
 
+test("uses the current market price for remaining lot quantity after confirmed proceeds meet its target", () => {
+  const sellFill = new Fill({
+    tradeId: "trade-2",
+    brokerOrderId: "order-2",
+    market,
+    side: "SELL",
+    price: new Money({
+      amount: "20",
+      asset: quoteAsset,
+    }),
+    quantity: new Quantity({
+      amount: "0.3",
+      asset: baseAsset,
+    }),
+    quoteQuantity: new Money({
+      amount: "6",
+      asset: quoteAsset,
+    }),
+    commissions: [],
+    commissionStatus: "COMPLETE",
+  })
+  const portfolioWithPartialSell = new Portfolio()
+    .applyFill({
+      fill: buyFill,
+      strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+    })
+    .portfolio
+    .applyFill({
+      fill: sellFill,
+      strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+    }).portfolio
+  const initialLedger = applyAggressiveInventoryFill({
+    ledger: createAggressiveInventoryBasisLedger(),
+    fill: buyFill,
+  }).ledger
+  const inventoryBasisLedger = applyAggressiveInventoryFill({
+    ledger: initialLedger,
+    fill: sellFill,
+    allocations: [{
+      buyFillId: buyFill.id,
+      baseDebit: "0.3",
+      netQuoteProceeds: "6",
+    }],
+  }).ledger
+  const decision = evaluateAggressiveStrategy({
+    marketPrice,
+    pairConfig: {
+      investment: 20,
+      minProfit: "1",
+    },
+    portfolio: portfolioWithPartialSell,
+    inventoryBasisLedger,
+    feeRate: "0",
+    marketRules: {
+      priceTickSize: "0.01",
+      quantityStepSize: "0.01",
+    },
+  })
+  assert.equal(decision.sellPlans[0].quantity, "0.2")
+  assert.equal(decision.sellPlans[0].requiredNetProceeds, "0")
+  assert.equal(decision.sellPlans[0].price, "65000.12")
+})
+
 test("fails closed when the per-BUY basis ledger does not reconcile to Portfolio quantity", () => {
   const { portfolio } = new Portfolio().applyFill({
     fill: buyFill,

@@ -45,7 +45,7 @@ function validateAggressiveSellPlanInput({
   }) < 0 ||
     compareDecimal({
     left: minProfit,
-    right: "0",
+    right: "0.01",
   }) < 0 ||
     compareDecimal({
     left: priceTickSize,

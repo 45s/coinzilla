@@ -41,7 +41,7 @@ function validateAggressiveRecoverySellPlanInput(values) {
     }) < 0 ||
     compareDecimal({
       left: values.minProfit,
-      right: "0",
+      right: "0.01",
     }) < 0 ||
     compareDecimal({
       left: values.feeRate,

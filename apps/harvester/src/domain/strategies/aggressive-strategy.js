@@ -1,4 +1,4 @@
-import { compareDecimal } from "@coinzilla/utils"
+import { compareDecimal, roundDecimalToIncrement } from "@coinzilla/utils"
 import { Portfolio } from "../portfolio/portfolio.js"
 import { getAggressiveInventorySnapshot } from "./aggressive/aggressive-inventory-basis.js"
 import { calculateAggressiveSellPlan } from "./aggressive/aggressive-sell-plan.js"
@@ -98,7 +98,7 @@ function hasSellPlanInputs({ pairConfig, feeRate, marketRules } = {}) {
     typeof marketRules.quantityStepSize === "string"
 }
 
-function createSellPlanForLot({ lot, pairConfig, feeRate, marketRules } = {}) {
+function createSellPlanForLot({ lot, pairConfig, feeRate, marketRules, marketPrice } = {}) {
   const plan = calculateAggressiveSellPlan({
     remainingBaseQuantity: lot.remainingBaseQuantity,
     originalQuoteCost: lot.originalQuoteCost,
@@ -108,9 +108,20 @@ function createSellPlanForLot({ lot, pairConfig, feeRate, marketRules } = {}) {
     priceTickSize: marketRules.priceTickSize,
     quantityStepSize: marketRules.quantityStepSize,
   })
+  const price = plan.price ?? (compareDecimal({
+    left: plan.quantity,
+    right: "0",
+  }) > 0
+    ? roundDecimalToIncrement({
+      value: marketPrice,
+      increment: marketRules.priceTickSize,
+      direction: "up",
+    })
+    : null)
   return Object.freeze({
     buyFillId: lot.buyFillId,
     ...plan,
+    price,
   })
 }
 
@@ -145,6 +156,7 @@ function createRecoverySellPlanState({
 
 function createGridSellPlanState({
   marketId,
+  marketPrice,
   pairConfig,
   inventoryBasisLedger,
   feeRate,
@@ -161,6 +173,7 @@ function createGridSellPlanState({
     pairConfig,
     feeRate,
     marketRules,
+    marketPrice,
   }))
   return Object.freeze({ plans: Object.freeze(plans) })
 }
@@ -203,6 +216,7 @@ function resolveAggressiveSellPlanState({
   }
   return createGridSellPlanState({
     marketId,
+    marketPrice,
     pairConfig,
     inventoryBasisLedger,
     feeRate,
