@@ -95,7 +95,6 @@ function createCanonicalLiveFill({ data, account } = {}) {
 
 function resolveAccount({ accounts, data } = {}) {
   return accounts.find((account) =>
-    account.environment === data.environment &&
     account.providerIdentity.providerType === data.providerType &&
     account.providerIdentity.providerInstanceId === data.providerInstanceId &&
     account.providerIdentity.accountId === data.accountId)
