@@ -12,8 +12,8 @@ The public API remains record-oriented. It does not expose MongoDB collections, 
 | --- | --- | --- |
 | Server protocol | OP_MSG; wire-version overlap 13–25 | Legacy OP_QUERY and unsupported OP_MSG sections/flags are not implemented |
 | Server generations | MongoDB 5.0–8.0 protocol generations | No compatibility claim beyond the wire-version range |
-| Topology | Standalone and replica set are the supported targets; mongos/sharded topology is rejected during handshake | Initial SRV seed discovery is supported; no DNS polling, topology monitoring or transparent failover |
-| Transport | TCP and TLS | One socket per provider; no pool or transparent failover |
+| Topology | Standalone and replica set are the supported targets; mongos/sharded topology is rejected during handshake | Initial SRV seed discovery is supported; no DNS polling, continuous topology monitoring or general transparent failover |
+| Transport | TCP and TLS | One active socket per provider; request-triggered recovery after closure; no pool or general transparent failover |
 | Authentication | No authentication, SCRAM-SHA-256, SCRAM-SHA-1 | No X.509, PLAIN, GSSAPI, AWS or other mechanisms |
 | SCRAM-SHA-256 password preparation | Printable ASCII | Unicode SASLprep is not implemented; non-ASCII/control input is rejected |
 | CRUD | Create, read one/many, shallow update, delete | Only the package's generic record contract |
