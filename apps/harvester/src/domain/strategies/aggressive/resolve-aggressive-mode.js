@@ -41,10 +41,16 @@ export function resolveAggressiveMode({
     value: normalizedBudget,
     field: "Aggressive investmentBudget",
   })
-  if (compareDecimal({ left: activeBuyCostBasis, right: "0" }) < 0) {
+  if (compareDecimal({
+    left: activeBuyCostBasis,
+    right: "0",
+  }) < 0) {
     throw new RangeError("Aggressive active BUY cost basis cannot be negative")
   }
-  if (compareDecimal({ left: normalizedBudget, right: "0" }) <= 0) {
+  if (compareDecimal({
+    left: normalizedBudget,
+    right: "0",
+  }) <= 0) {
     throw new RangeError("Aggressive investment budget must be greater than zero")
   }
 
@@ -57,7 +63,10 @@ export function resolveAggressiveMode({
     if (recoveryCycleCompleted) {
       mode = AGGRESSIVE_MODES.GRID
     }
-  } else if (compareDecimal({ left: activeBuyCostBasis, right: threshold }) > 0) {
+  } else if (compareDecimal({
+    left: activeBuyCostBasis,
+    right: threshold,
+  }) > 0) {
     mode = AGGRESSIVE_MODES.RECOVERY
   }
 

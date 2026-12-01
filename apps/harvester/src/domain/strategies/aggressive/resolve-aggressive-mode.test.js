@@ -11,8 +11,11 @@ test("keeps grid mode at exactly half of the configured investment budget", () =
 
   assert.equal(result.mode, AGGRESSIVE_MODES.GRID,
     "the recovery threshold is strictly greater than 50%, not greater than or equal")
-  assert.equal(compareDecimal({ left: result.threshold, right: "50" }), 0,
-    "the threshold is exactly half of the configured quote budget")
+  assert.equal(compareDecimal({
+    left: result.threshold,
+    right: "50",
+  }), 0,
+  "the threshold is exactly half of the configured quote budget")
   assert.equal(result.enteredRecovery, false,
     "the strategy must not enter recovery at the exact boundary")
 })
