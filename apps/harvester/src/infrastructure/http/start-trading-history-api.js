@@ -276,6 +276,15 @@ function logLedgerAccountAvailability({ logger, accounts } = {}) {
   }
 }
 
+function subscribeLedgerLiveFills({ eventBus, accounts, ledgerPersistence, logger } = {}) {
+  return subscribeLiveLedgerExecutions({
+    eventBus,
+    accounts,
+    executionRepository: ledgerPersistence.executionRepository,
+    logger,
+  })
+}
+
 function createLedgerFacade({ runtime, ledgerPersistence, eventBus, logger } = {}) {
   if (ledgerPersistence?.available !== true) {
     return createUnavailableLedgerFacade({ ledgerPersistence })
@@ -295,10 +304,10 @@ function createLedgerFacade({ runtime, ledgerPersistence, eventBus, logger } = {
     executionRepository: ledgerPersistence.executionRepository,
     logger,
   })
-  const liveFillSubscription = subscribeLiveLedgerExecutions({
+  const liveFillSubscription = subscribeLedgerLiveFills({
     eventBus,
     accounts,
-    executionRepository: ledgerPersistence.executionRepository,
+    ledgerPersistence,
     logger,
   })
 
@@ -395,6 +404,18 @@ function createStartedApiService({ server, runnerHost, ledger, ledgerPersistence
     },
   })
 }
+function createTradingHistoryScenarioRunnerHost({ eventBus, env, platform } = {}) {
+  return createScenarioRunnerHost({
+    eventBus,
+    adapters: createScenarioRunnerAdapters({
+      env,
+      platform,
+    }),
+    strategyRegistrations: createScenarioRunnerStrategyRegistrations(),
+    sourceRevision: resolveScenarioRunnerSourceRevision({ env }),
+  })
+}
+
 export async function startTradingHistoryApi({
   database,
   ledgerPersistence,
@@ -426,14 +447,10 @@ export async function startTradingHistoryApi({
     eventBus,
     logger,
   })
-  const runnerHost = createScenarioRunnerHost({
+  const runnerHost = createTradingHistoryScenarioRunnerHost({
     eventBus,
-    adapters: createScenarioRunnerAdapters({
-      env,
-      platform,
-    }),
-    strategyRegistrations: createScenarioRunnerStrategyRegistrations(),
-    sourceRevision: resolveScenarioRunnerSourceRevision({ env }),
+    env,
+    platform,
   })
   let server
   try {
