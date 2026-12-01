@@ -738,6 +738,13 @@ function createReconnectReadinessReport() {
         lastEventAt: 500,
         ageMs: 0 },
     },
+    markets: [{
+      symbol: "BASEQUOTE",
+      enabled: true,
+      marketMetadataReady: true,
+      orderType: "LIMIT_MAKER",
+      volatilityProtection: null,
+    }],
     readinessInputs: createReconnectReadinessInputs(identity),
     observedAt: 500,
   })
