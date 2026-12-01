@@ -5,6 +5,14 @@ export const scenarios = [
   defineScenario({
     ...CONSERVATIVE_SCENARIO_DEFAULTS,
     id: "CON-RUNTIME-001",
+    inputSchema: {
+      type: "object",
+      properties: {},
+      additionalProperties: false,
+    },
+    input: {},
+    execution: { executorId: "conservative.runtime-readiness" },
+    executable: true,
     title: "Coordinator startup, account readiness, reconnect, and shutdown preserve Conservative ownership",
     category: "runtime-coordinator-integration",
     priority: "P1",
