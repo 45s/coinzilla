@@ -22,8 +22,10 @@ export function evaluateAggressiveStrategy({
     throw new TypeError("Aggressive strategy requires a Portfolio")
   }
 
-  const position = portfolio.getPosition({ symbol: marketPrice.symbol,
-strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE })
+  const position = portfolio.getPosition({
+    symbol: marketPrice.symbol,
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+  })
   // Active strategy inventory is the only inventory that blocks a new BUY
   // cycle. Retained freeBaseQuantity is deliberately excluded. Any future
   // Aggressive grid repricing must apply this same Portfolio gate before
