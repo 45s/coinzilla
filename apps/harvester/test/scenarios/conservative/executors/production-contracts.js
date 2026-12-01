@@ -59,9 +59,13 @@ function createCommission({ amount, asset, quoteValue }) {
   })
 }
 
-function assertion(name, actual, expected) {
-  return Object.freeze({ name, actual, expected,
-  passed: isDeepStrictEqual(actual, expected) })
+function assertion({ name, actual, expected } = {}) {
+  return Object.freeze({
+    name,
+    actual,
+    expected,
+    passed: isDeepStrictEqual(actual, expected),
+  })
 }
 
 function result({ runId, output, assertions, trace }) {
