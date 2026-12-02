@@ -11,7 +11,6 @@
     "src/domain/orders/",
     "src/domain/portfolio/",
     "src/domain/strategies/aggressive-strategy.js",
-    "src/domain/strategies/aggressive/",
     "src/domain/strategies/conservative/",
     "src/domain/strategies/strategy-ids.js",
     "src/index.js",
@@ -37,7 +36,12 @@
     "src/use-cases/resolve-user-data-account-blockers.helpers.js",
     "src/use-cases/resolve-user-data-account-blockers.js",
     "src/use-cases/restore-harvester-journal-state.js",
-    "src/use-cases/restore-harvester-operational-state.js"
+    "src/use-cases/restore-harvester-operational-state.js",
+    "src/domain/strategies/aggressive/aggressive-grid-buy-plan.js",
+    "src/domain/strategies/aggressive/aggressive-inventory-basis.js",
+    "src/domain/strategies/aggressive/aggressive-recovery-sell-plan.js",
+    "src/domain/strategies/aggressive/aggressive-sell-plan.js",
+    "src/domain/strategies/aggressive/resolve-aggressive-mode.js"
   ],
   "behaviors": [
     {
