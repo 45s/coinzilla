@@ -100,6 +100,17 @@ function createDashboardRuntimeFixtureFiles() {
       "",
     ].join("\n"),
     "apps/dashboard/src/typescript-worker.ts": "export const typescriptWorkerReady = true\n",
+    "apps/dashboard/src/unused.ts": [
+      "export const unused = true",
+      "const load = (name: string) => import(name)",
+      'const remoteUrl = new URL("https://example.com/worker.js")',
+      "",
+    ].join("\n"),
+    "apps/dashboard/src/unused.test.js": [
+      'import { unused } from "./unused.ts"',
+      "void unused",
+      "",
+    ].join("\n"),
   }
 }
 
