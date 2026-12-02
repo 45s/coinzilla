@@ -1,4 +1,5 @@
 import { Linter } from "eslint"
+import { posix } from "node:path"
 
 import { extractModuleImports } from "./module-import-analysis.js"
 import { resolveSourcePath } from "./source-reachability-discovery.js"
@@ -194,7 +195,10 @@ function resolveImport({ importer, specifier, sourceFiles, packageByName }) {
     return null
   }
   if (isRelativeSpecifier({ specifier })) {
-    const base = new URL(specifier, `file:///${importer}`).pathname.replace(/^\//, "")
+    const base = posix.normalize(posix.join(posix.dirname(importer), specifier))
+    if (base === ".." || base.startsWith("../") || base.startsWith("/")) {
+      return null
+    }
     return resolveSourcePath({
       base,
       sourceFiles,

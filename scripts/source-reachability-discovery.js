@@ -48,7 +48,11 @@ function walkSourceFiles({ root, relativeDirectory, files }) {
     const path = `${relativeDirectory}/${entry.name}`
     if (entry.isDirectory()) {
       if (!EXCLUDED_DIRECTORIES.has(entry.name.toLowerCase())) {
-        walkSourceFiles({ root, relativeDirectory: path, files })
+        walkSourceFiles({
+          root,
+          relativeDirectory: path,
+          files,
+        })
       }
     } else if (entry.isFile() && isSourceFile({ path })) {
       files.push(path)
@@ -135,7 +139,10 @@ function collectExportTargets({ value }) {
 function addEntryPoint({ entryPoints, sourceFiles, base, kind, source, command }) {
   const target = normalizePath({ path: base })
   entryPoints.push({
-    file: resolveSourcePath({ base: target, sourceFiles }),
+    file: resolveSourcePath({
+      base: target,
+      sourceFiles,
+    }),
     target,
     kind,
     source,
@@ -147,7 +154,8 @@ function collectNodeCommandTargets({ command }) {
   const targets = []
   const pattern = new RegExp(NODE_COMMAND_PATTERN.source, "g")
   for (const match of command.matchAll(pattern)) {
-    const target = match[1] ?? match[2] ?? match[3]
+    const [, doubleQuoted, singleQuoted, unquoted] = match
+    const target = doubleQuoted ?? singleQuoted ?? unquoted
     if (target && !target.startsWith("-") && !target.includes("*")) {
       targets.push(target.replaceAll("\\", "/").replace(/^\.\//, ""))
     }
@@ -262,13 +270,35 @@ export function collectEntryPoints({ repositoryRoot, sourceFiles, packages }) {
   const packageByName = new Map()
   for (const { directory, manifest } of packages) {
     if (manifest.name) {
-      packageByName.set(manifest.name, { directory, manifest })
+      packageByName.set(manifest.name, {
+        directory,
+        manifest,
+      })
     }
-    addPackageEntryPoints({ entryPoints, sourceFiles, directory, manifest })
-    addPackageScriptEntryPoints({ entryPoints, sourceFiles, directory, manifest })
-    addAngularEntryPoints({ entryPoints, sourceFiles, repositoryRoot, directory })
+    addPackageEntryPoints({
+      entryPoints,
+      sourceFiles,
+      directory,
+      manifest,
+    })
+    addPackageScriptEntryPoints({
+      entryPoints,
+      sourceFiles,
+      directory,
+      manifest,
+    })
+    addAngularEntryPoints({
+      entryPoints,
+      sourceFiles,
+      repositoryRoot,
+      directory,
+    })
   }
-  addWorkflowEntryPoints({ entryPoints, sourceFiles, repositoryRoot })
+  addWorkflowEntryPoints({
+    entryPoints,
+    sourceFiles,
+    repositoryRoot,
+  })
   const unique = new Map()
   for (const entryPoint of entryPoints) {
     unique.set(JSON.stringify(entryPoint), entryPoint)
