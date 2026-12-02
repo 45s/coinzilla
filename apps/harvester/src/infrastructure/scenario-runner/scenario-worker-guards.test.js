@@ -35,6 +35,8 @@ function assertGuardedWorkerResults({ result }) {
   assert.equal(result.callbackReadBlocked, true)
   assert.equal(result.streamReadBlocked, true)
   assert.equal(result.allowedSourceRead, true)
+  assert.equal(result.allowedPersistenceSourceRead, true,
+    "The worker must allow reading application persistence source code while denying persistence data.")
   assert.equal(result.fetchBlocked, true)
 }
 
