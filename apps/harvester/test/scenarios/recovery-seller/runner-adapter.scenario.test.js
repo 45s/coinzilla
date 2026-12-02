@@ -27,7 +27,7 @@ test("RS profitability domain scenario executes its production function through 
   assert.equal(result.passed, true)
   assert.equal(result.output.recovery.netProfit, "0.01")
   assert.equal(result.output.legacy.netProfit, "0")
-  assert.equal(result.trace.length, 2)
+  assert.equal(result.trace.length, 3)
 })
 
 test("RS scenario adapter blocks unsupported scenario IDs", async () => {

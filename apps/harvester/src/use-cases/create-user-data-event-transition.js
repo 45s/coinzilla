@@ -832,12 +832,6 @@ async function handleRecoverySellerOrderStatus({ dependencies, order, symbol } =
     })
   }
 
-  if (order.side === "SELL" && order.status === "FILLED") {
-    // Mixed-fill accounting is already committed; continue to the normal
-    // filled-SELL handler so it can complete and publish the recovery cycle.
-    return null
-  }
-
   if (order.side === "BUY" &&
       ["CANCELED", "EXPIRED", "REJECTED"].includes(order.status) &&
       compareDecimal({

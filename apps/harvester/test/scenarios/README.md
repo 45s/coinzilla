@@ -112,6 +112,6 @@ All DSR scenario execution is offline and isolated. Never use live broker creden
 
 ### Recovery Seller terminal SELL event handling
 
-The offline production-cycle scenario must reconcile the terminal SELL's canonical fills and commit mixed accounting before the user-data event transition proceeds to the existing filled-SELL completion handler. The scenario asserts durable accounting, cycle closure, reservation release and next-cycle admission; it must not stop at the generic Recovery Seller ownership acknowledgement.
+The offline production-cycle scenario reconciles the terminal SELL's canonical fills and commits mixed accounting before the user-data event status handler runs. A committed Recovery Seller terminal SELL is acknowledged by the RS-specific handler; it must short-circuit the generic Conservative filled-SELL completion path. The scenario asserts durable accounting, cycle closure, reservation release and next-cycle admission.
 
-For `EXECUTION_FILL_APPLIED`, the operational-state callback envelope is `{ fill, order, ownership }`. Scenario assertions must inspect canonical Fill details under `record.data.fill` rather than assuming a flattened Fill payload.
+For `EXECUTION_FILL_APPLIED`, the operational-state callback envelope is `{ fill, order, ownership }`. The durable Operational State Store record contains the canonical Fill fields in `record.data`; ownership and order context are handled by their own lifecycle facts.
