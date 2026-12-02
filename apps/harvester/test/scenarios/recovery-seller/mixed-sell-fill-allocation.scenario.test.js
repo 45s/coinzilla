@@ -1,4 +1,6 @@
-import test from "node:test"
+import nodeTest from "node:test"
+import { resolve } from "node:path"
+import { fileURLToPath } from "node:url"
 import assert from "node:assert/strict"
 import { addDecimal } from "@coinzilla/utils"
 import {
@@ -27,6 +29,15 @@ import {
   stageMixedSellFillAllocation,
 } from "../../../src/domain/strategies/recovery-seller/mixed-sell-fill-reconciliation.js"
 import { createRecoverySellerAccountingWorkflow } from "../../../src/use-cases/create-recovery-seller-accounting-workflow.js"
+
+const isDirectTestExecution = process.env.NODE_TEST_CONTEXT !== undefined &&
+  resolve(process.argv[1] ?? "") === fileURLToPath(import.meta.url)
+
+function registerScenarioTest(...args) {
+  if (isDirectTestExecution) {
+    nodeTest(...args)
+  }
+}
 
 function createMarket({ input }) {
   const baseAsset = new Asset({
@@ -149,7 +160,7 @@ function createMixedSellAllocationFixture({ input }) {
   }
 }
 
-function evaluateMixedSellFillAllocation({ input }) {
+export function evaluateMixedSellFillAllocation({ input }) {
   const { fill, allocation } = createMixedSellAllocationFixture({ input })
   const [recoveryCommission] = allocation.recovery.commissions
   const [legacyCommission] = allocation.legacy.commissions
@@ -178,7 +189,7 @@ function evaluateMixedSellFillAllocation({ input }) {
   }
 }
 
-test("RS-003-008: one canonical SELL Fill is split exactly between recovery and legacy with quantity conservation", async () => {
+registerScenarioTest("RS-003-008: one canonical SELL Fill is split exactly between recovery and legacy with quantity conservation", async () => {
   const scenario = recoverySellerMixedSellPlanningScenarios.find((item) => item.id === "RS-003-008")
   assert.ok(scenario,
     "RS-003-008 must exist as a declarative exact recovery/legacy allocation scenario.")
@@ -523,7 +534,7 @@ async function commitMultiFillAccountingScenario(fixture) {
   })
 }
 
-test("RS-006-003-A: multiple partial SELL fills are accumulated and reconciled exactly", async () => {
+registerScenarioTest("RS-006-003-A: multiple partial SELL fills are accumulated and reconciled exactly", async () => {
   const fixture = createMultiFillAccountingScenarioFixture()
   const result = await commitMultiFillAccountingScenario(fixture)
 
@@ -557,7 +568,7 @@ test("RS-006-003-A: multiple partial SELL fills are accumulated and reconciled e
     "The durable mixed-SELL reconciliation boundary must be acknowledged once for the complete Fill set.")
 })
 
-test("RS-006-003-B: duplicate terminal mixed-SELL replay is an exact no-op", async () => {
+registerScenarioTest("RS-006-003-B: duplicate terminal mixed-SELL replay is an exact no-op", async () => {
   const fixture = createMultiFillAccountingScenarioFixture()
   const first = await commitMultiFillAccountingScenario(fixture)
   assert.equal(first.ok, true,
@@ -592,7 +603,7 @@ test("RS-006-003-B: duplicate terminal mixed-SELL replay is an exact no-op", asy
 })
 
 
-test("RS-006-012-A: failed durable terminal fact append leaves both accounting projections and SELL reservation unchanged", async () => {
+registerScenarioTest("RS-006-012-A: failed durable terminal fact append leaves both accounting projections and SELL reservation unchanged", async () => {
   const fixture = createMultiFillAccountingScenarioFixture({
     failDurableCommit: true,
   })
@@ -635,7 +646,7 @@ test("RS-006-012-A: failed durable terminal fact append leaves both accounting p
     "The failed durable boundary must be attempted once and must not be retried implicitly.")
 })
 
-test("RS-006-016-A: incomplete canonical SELL fill history keeps both projections and reservation unchanged", async () => {
+registerScenarioTest("RS-006-016-A: incomplete canonical SELL fill history keeps both projections and reservation unchanged", async () => {
   const fixture = createMultiFillAccountingScenarioFixture({
     stageCount: 1,
   })
@@ -674,7 +685,7 @@ test("RS-006-016-A: incomplete canonical SELL fill history keeps both projection
     "Incomplete terminal history must be rejected before the durable reconciliation append.")
 })
 
-test("RS-006-018-A: confirmed mixed SELL fills are committed even when realized profitability misses minProfit", async () => {
+registerScenarioTest("RS-006-018-A: confirmed mixed SELL fills are committed even when realized profitability misses minProfit", async () => {
   const fixture = createMultiFillAccountingScenarioFixture()
   const reservation = await fixture.workflow.reserveSellCycle({
     order: fixture.openSellOrder,
@@ -712,7 +723,7 @@ test("RS-006-018-A: confirmed mixed SELL fills are committed even when realized 
 })
 
 
-test("RS-006-014-A: identical canonical SELL Fill replay from REST and stream stages once", () => {
+registerScenarioTest("RS-006-014-A: identical canonical SELL Fill replay from REST and stream stages once", () => {
   const fixture = createMultiFillAccountingScenarioFixture({
     stageCount: 1,
   })
@@ -734,7 +745,7 @@ test("RS-006-014-A: identical canonical SELL Fill replay from REST and stream st
     "Duplicate delivery must not inflate the staged base quantity.")
 })
 
-test("RS-006-015-A: conflicting canonical SELL Fill replay is rejected without changing staged history", () => {
+registerScenarioTest("RS-006-015-A: conflicting canonical SELL Fill replay is rejected without changing staged history", () => {
   const fixture = createMultiFillAccountingScenarioFixture({
     stageCount: 1,
   })

@@ -880,7 +880,7 @@ const missingFilterScenario = defineScenario({
   evidence: null,
 })
 
-export const recoverySellerMixedSellPlanningScenarios = Object.freeze([
+const mixedSellPlanningDefinitions = [
   ...recoverySellerMixedSellPlanningScenariosWithoutReservations,
   createAccountWideReservationScenario(),
   createReservationScenario({
@@ -922,5 +922,29 @@ export const recoverySellerMixedSellPlanningScenarios = Object.freeze([
   exchangeFilterScenario,
   missingFilterScenario,
   createMixedSellFillAllocationScenario(),
+]
 
-])
+const DSR_INPUT_SCHEMA = Object.freeze({
+  type: "object",
+  required: [],
+  properties: Object.freeze({}),
+  additionalProperties: false,
+})
+
+export const recoverySellerMixedSellPlanningScenarios = Object.freeze(
+  mixedSellPlanningDefinitions.map((definition) => defineScenario({
+    ...definition,
+    inputSchema: DSR_INPUT_SCHEMA,
+    input: Object.freeze({}),
+    execution: { executorId: "recovery-seller.mixed-sell-planning" },
+    executable: definition.status !== "BLOCKED" && definition.status !== "UNSUPPORTED",
+    executionStatus: definition.status === "BLOCKED" || definition.status === "UNSUPPORTED"
+      ? "BLOCKED"
+      : "EXECUTABLE",
+    readinessReasons: Object.freeze(
+      definition.status === "BLOCKED" || definition.status === "UNSUPPORTED"
+        ? ["This scenario is not approved for DSR execution."]
+        : [],
+    ),
+  })),
+)
