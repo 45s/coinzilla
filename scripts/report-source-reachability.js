@@ -11,7 +11,10 @@ const identityOptions = {
   scriptName: "report:source-reachability",
 }
 
-printCliIdentity(identityOptions)
+printCliIdentity({
+  ...identityOptions,
+  stdout: process.argv.includes("--json") ? process.stderr : process.stdout,
+})
 
 if (!process.argv.includes("--version")) {
   const report = createSourceReachabilityReport({ repositoryRoot })
