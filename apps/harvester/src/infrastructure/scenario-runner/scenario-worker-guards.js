@@ -13,7 +13,7 @@ const SCENARIO_REPOSITORY_ROOT = filesystem.realpathSync(
 )
 const SENSITIVE_PATH_SEGMENTS = new Set([
   ".aws", ".config", ".docker", ".env", ".ssh", "account-data", "account-state",
-  "accounts-data", "credentials", "database-data", "journal-data", "persistence",
+  "accounts-data", "credentials", "database-data", "journal-data",
   "recovery-facts", "secrets", "sync-history", "trading-history-data", "user-data",
   "wallet-data", "wallet-state",
 ])
