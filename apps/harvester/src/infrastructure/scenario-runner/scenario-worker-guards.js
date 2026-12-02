@@ -66,7 +66,8 @@ function isPersistenceSourcePath({ identifier } = {}) {
     normalized.includes("/node_modules/@coinzilla/db/") ||
     normalized.includes("/node_modules/@coinzilla/journal/") ||
     normalized.includes("/apps/harvester/src/infrastructure/persistence/") ||
-    normalized.includes("/apps/harvester/src/infrastructure/journal/")
+    normalized.includes("/apps/harvester/src/infrastructure/journal/") ||
+    normalized.includes("/apps/harvester/src/infrastructure/operational-state/create-file-store.js")
 }
 
 
