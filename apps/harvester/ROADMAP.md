@@ -174,20 +174,18 @@ The decomposition is intended to preserve behavior, public exports, strategy/acc
 - DSR launchability is distinct from domain coverage status. TEST-MAPPED/PARTIAL rows remain so until their independent assertions, named tests, and exact merged-head evidence meet the RS playbook. No scenario is promoted to VERIFIED merely because its DSR executor runs.
 - All scenario workers use run-local simulated external ports. This does not prove production disk durability, process-restart restoration, live broker behavior, exchange acceptance, or live trading. Keep PR #2060 open/unmerged for owner review; no LIVE/TESTNET exchange operations are authorized.
 
-## GC-aggressive strategy — in-process accounting integration
+## GC-aggressive strategy — in-process runtime implementation
 
-[Issue #2068](https://github.com/45s/coinzilla/issues/2068) owns the separate `GC-aggressive` grid/recovery implementation; [the Aggressive Domain Specification](docs/domain/AGGRESSIVE_DOMAIN_SPECIFICATION.md) is canonical.
+[Issue #2068](https://github.com/45s/coinzilla/issues/2068) owns the separate `GC-aggressive` grid/recovery implementation. The canonical behavior is in [the Aggressive Domain Specification](docs/domain/AGGRESSIVE_DOMAIN_SPECIFICATION.md); the complete visual walkthrough is in [GC-aggressive Runtime Flows](docs/domain/AGGRESSIVE_RUNTIME_FLOWS.md).
 
 The domain/planner foundation from [PR #2069](https://github.com/45s/coinzilla/pull/2069) is continued in draft [PR #2075](https://github.com/45s/coinzilla/pull/2075).
 
-Implemented in this increment:
+Implemented in PR #2075:
+- Account-local in-memory `aggressiveInventoryBasisLedgers` beside the shared account Portfolio and order registry.
+- Atomic immutable GC Portfolio + per-BUY basis accounting, with duplicate identity parity and exact active-base-quantity reconciliation.
+- Account-scoped serialized GC accounting workflow and canonical GC-owned fill routing, isolated from Conservative Position and `RecoveryLedger`.
+- One-lot grid SELL ownership/allocation via application-owned `inventoryLotId`, with net base debit and commission-adjusted quote proceeds derived from canonical Fill facts.
 
-- Added account-local in-memory `aggressiveInventoryBasisLedgers` alongside the shared account Portfolio and order registry.
-- Added `updateAggressiveTradingAccounting()`, which stages the Aggressive Portfolio Position and per-BUY basis ledger as immutable projections, checks replay parity, and verifies exact active-base-quantity reconciliation before publishing either projection.
-- Exposed the GC accounting workflow through the account-scoped Portfolio workflow and Harvester runtime API. It shares the existing account serialization queue with CG and RS transitions.
-- Routed registered `GC-aggressive` canonical user-data fills to the GC accounting workflow instead of the Conservative `RecoveryLedger` path. The workflow never attributes GC fills to `StrategyId.COIN_GRABBER`.
-- Regression tests cover account isolation, BUY accounting, explicit SELL-to-BUY allocations, duplicate delivery, failure atomicity and GC-owned user-data routing.
+**Not yet runnable:** `evaluateAggressiveStrategy` still returns `NO_ACTION`; the production BUY/SELL lifecycle is not connected. Remaining in-process work: grid anchor and BUY-reservation/occupied-level state; GC-owned BUY/SELL intents and safe submission/acknowledgement; partial-fill reservation release and cancel/fill reconciliation; explicit multi-lot consolidated recovery allocation/execution; independent GC STOP/shutdown protection; and canonical GC scenarios with real production-flow executors and DSR acceptance.
 
-**This is not yet a runnable trading strategy.** `evaluateAggressiveStrategy` still returns `NO_ACTION`; no GC grid BUY or per-BUY SELL actions are submitted. A grid SELL can now carry one explicit `inventoryLotId` in registered order ownership; the fill router derives exact base debit and commission-adjusted net quote proceeds from the canonical Fill. A consolidated recovery SELL still lacks an explicit multi-lot allocation plan and therefore fails closed. The following in-process work remains: strategy-specific order intents and ownership metadata, exact partial-fill allocation mapping, BUY reservations and occupied-level state, submission/cancellation/reconciliation, consolidated RECOVERY SELL allocation/execution, independent strategy shutdown safety, and production-flow DSR scenarios.
-
-Durable grid-anchor/reservation persistence, operational-state fill replay and process-restart recovery are explicitly deferred to the final phase by the owner. They must not block the working in-process application, but restart safety must not be claimed and GC must remain disabled/unselectable until the full runtime and DSR acceptance is complete.
+GC remains disabled and unselectable until the in-process lifecycle and DSR acceptance are complete. Durable anchor/reservation persistence, operational-state fill replay and process-restart recovery are explicitly the final phase; they must not block the working in-process application and must not be claimed as complete.
