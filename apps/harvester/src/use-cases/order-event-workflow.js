@@ -748,6 +748,18 @@ async function resolveExecutionFillAccounting({ dependencies, order, fill }) {
       }),
     }
   }
+  return resolveConservativeFillAccounting({
+    updateTradingAccounting,
+    fill,
+    isRecoverySellerOwned,
+  })
+}
+
+async function resolveConservativeFillAccounting({
+  updateTradingAccounting,
+  fill,
+  isRecoverySellerOwned,
+} = {}) {
   return {
     isRecoverySellerOwned,
     accounting: await updateTradingAccounting({ fill }),
