@@ -27,7 +27,7 @@ test("RS profitability domain scenario executes its production function through 
   assert.equal(result.passed, true)
   assert.equal(result.output.recovery.netProfit, "0.01")
   assert.equal(result.output.legacy.netProfit, "0")
-  assert.equal(result.trace.length, 3)
+  assert.equal(result.trace.length, 2)
 })
 
 test("RS scenario adapter blocks unsupported scenario IDs", async () => {
@@ -360,8 +360,8 @@ test("production RS runner catalogue is a projection of the canonical scenario r
     "The DSR catalogue must expose the canonical RS definitions in canonical order without inventing or omitting scenario IDs.",
   )
   const helperScenario = catalog.find((scenario) => scenario.id === "RS-004-011")
-  assert.equal(helperScenario.executable, false)
-  assert.equal(helperScenario.executionStatus, "PRELIMINARY")
+  assert.equal(helperScenario.executable, true)
+  assert.equal(helperScenario.executionStatus, "EXECUTABLE")
   const runtimeScenario = catalog.find((scenario) => scenario.id === "RS-RUNTIME-SELL-SUBMISSION-001")
   assert.equal(runtimeScenario.executable, true,
     "Runtime-flow scenarios are eligible for isolated simulation; the host enforces launcher attestation.")

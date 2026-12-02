@@ -109,3 +109,9 @@ A scenario test imports and runs the canonical scenario definition. It may add l
 ## Safety
 
 All DSR scenario execution is offline and isolated. Never use live broker credentials, live account state, production persistence, or LIVE/TESTNET order placement. Fail closed if a scenario lacks a safe executable entry or cannot resolve its required production composition.
+
+### Recovery Seller terminal SELL event handling
+
+The offline production-cycle scenario must reconcile the terminal SELL's canonical fills and commit mixed accounting before the user-data event transition proceeds to the existing filled-SELL completion handler. The scenario asserts durable accounting, cycle closure, reservation release and next-cycle admission; it must not stop at the generic Recovery Seller ownership acknowledgement.
+
+For `EXECUTION_FILL_APPLIED`, the operational-state callback envelope is `{ fill, order, ownership }`. Scenario assertions must inspect canonical Fill details under `record.data.fill` rather than assuming a flattened Fill payload.

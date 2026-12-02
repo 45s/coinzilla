@@ -2,6 +2,8 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import { handleScenarioRunnerRequest } from "./scenario-runner-api.js"
 import { createScenarioRunnerHost } from "./create-scenario-runner-host.js"
+import { createNodeGuardedSimulationLauncher } from "../scenario-runner/create-node-guarded-simulation-launcher.js"
+import { createProcessScenarioAdapter } from "../scenario-runner/create-process-scenario-adapter.js"
 import { getRecoverySellerRunnerCatalog } from "../../../test/scenarios/recovery-seller/runner-adapter.js"
 import { getCgConservativeScenarioRegistration } from "../../../test/scenarios/conservative/registry/dsr-catalog.js"
 
@@ -61,7 +63,12 @@ function createRunnerFake() {
 }
 
 function createRecoverySellerScenarioRunnerHost() {
+  const adapter = createProcessScenarioAdapter({
+    strategyId: "RS",
+    spawnSandboxedWorker: createNodeGuardedSimulationLauncher(),
+  })
   return createScenarioRunnerHost({
+    adapters: [adapter],
     strategyRegistrations: [{
       strategyId: "RS",
       strategyName: "Recovery Seller",
