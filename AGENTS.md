@@ -45,3 +45,7 @@ Use this file as a short repository map, not a reading checklist.
 - Bitunix Spot implementation workflow and reference audit: [Brokers AGENTS.md](packages/brokers/AGENTS.md) and [BITUNIX_WORKFLOW.md](packages/brokers/docs/BITUNIX_WORKFLOW.md).
 
 Keep this file limited to repository-wide navigation and invariants. Put detailed rules in their canonical standards and link to them rather than copying them here.
+
+## Agent communication — mandatory
+
+Keep user-facing updates short, concrete and factual. Report decisions, completed work, exact status, blockers and verified results; avoid routine tool narration and unsupported claims.
