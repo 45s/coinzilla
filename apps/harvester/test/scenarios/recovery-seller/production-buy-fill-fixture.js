@@ -13,6 +13,7 @@ import {
 import { StrategyId } from "../../../src/domain/strategies/strategy-ids.js"
 import { createOrderOwnership } from "../../../src/domain/orders/order-ownership.js"
 import { resolveBinanceProviderIdentity } from "../../../src/domain/provider-identity.js"
+import { createInMemoryOperationalStateFileSystem } from "./executors/in-memory-operational-state-file-system.js"
 import {
   appConfig,
   binanceEnv,
@@ -260,13 +261,22 @@ function createCanonicalBuyFill({ market, providerIdentity, orders }) {
   })
 }
 
-export async function createProductionBuyFillFixture({ persistenceFailure = false } = {}) {
-  const directory = await mkdtemp(path.join(os.tmpdir(), "rs-production-buy-scenario-"))
+export async function createProductionBuyFillFixture({
+  persistenceFailure = false,
+  inMemory = false,
+} = {}) {
+  const runtimeSessionId = persistenceFailure
+    ? "rs-production-buy-failure-session"
+    : "rs-production-buy-success-session"
+  const directory = inMemory
+    ? path.join(os.tmpdir(), runtimeSessionId)
+    : await mkdtemp(path.join(os.tmpdir(), "rs-production-buy-scenario-"))
   const fileStore = createFileOperationalStateStore({
     directory,
-    runtimeSessionId: persistenceFailure
-      ? "rs-production-buy-failure-session"
-      : "rs-production-buy-success-session",
+    runtimeSessionId,
+    ...(inMemory
+      ? { fileSystem: createInMemoryOperationalStateFileSystem() }
+      : {}),
   })
   const initialized = await fileStore.initialize()
   assert.equal(initialized.ok, true, "The production scenario requires an initialized durable Operational State Store.")
@@ -307,6 +317,7 @@ export async function createProductionBuyFillFixture({ persistenceFailure = fals
   })
   return {
     directory,
+    inMemory,
     store,
     context,
     fill,

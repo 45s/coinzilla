@@ -1,6 +1,25 @@
 import { defineScenario } from "../../shared/define-scenario.js"
 
 const testFile = "apps/harvester/test/scenarios/recovery-seller/production-buy-fill.scenario.test.js"
+
+const DSR_INPUT_SCHEMA = Object.freeze({
+  type: "object",
+  required: [],
+  properties: Object.freeze({}),
+  additionalProperties: false,
+})
+
+function createProductionBuyFillDsrExecutionContract() {
+  return {
+    inputSchema: DSR_INPUT_SCHEMA,
+    input: Object.freeze({}),
+    execution: { executorId: "recovery-seller.production-buy-fill" },
+    executable: true,
+    executionStatus: "EXECUTABLE",
+    readinessReasons: Object.freeze([]),
+  }
+}
+
 const implementation = [
   "apps/harvester/src/bootstrap/start-harvester.js",
   "apps/harvester/src/use-cases/create-recovery-seller-accounting-workflow.js",
@@ -63,6 +82,7 @@ function makeScenario({ id, name, input, expected, mustNot }) {
     },
     status: "TEST-MAPPED",
     evidence: null,
+    ...createProductionBuyFillDsrExecutionContract(),
   })
 }
 

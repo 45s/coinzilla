@@ -1,4 +1,6 @@
-import test from "node:test"
+import nodeTest from "node:test"
+import { resolve } from "node:path"
+import { fileURLToPath } from "node:url"
 import assert from "node:assert/strict"
 import { rm } from "node:fs/promises"
 import {
@@ -9,6 +11,15 @@ import {
 import { createProductionBuyFillFixture } from "./production-buy-fill-fixture.js"
 import { runRecoverySellerApplicationScenario } from "./runners/run-application-scenario.js"
 import { recoverySellerProductionBuyFillScenarios } from "./scenarios/production-buy-fill.js"
+
+const isDirectTestExecution = process.env.NODE_TEST_CONTEXT !== undefined &&
+  resolve(process.argv[1] ?? "") === fileURLToPath(import.meta.url)
+
+function registerScenarioTest(...args) {
+  if (isDirectTestExecution) {
+    nodeTest(...args)
+  }
+}
 
 function createConflictingFill({ fill, market }) {
   return new Fill({
@@ -87,8 +98,8 @@ function createProductionBuyFillResult({ facts, fixture, first, duplicate, confl
   }
 }
 
-async function runProductionBuyFill({ input }) {
-  const fixture = await createProductionBuyFillFixture()
+export async function runProductionBuyFill({ input, inMemory = false }) {
+  const fixture = await createProductionBuyFillFixture({ inMemory })
   try {
     assertScenarioInput({
       input,
@@ -134,16 +145,19 @@ async function runProductionBuyFill({ input }) {
       fillFact,
     })
   } finally {
-    await rm(fixture.directory, {
-      recursive: true,
-      force: true,
-    })
+    if (!fixture.inMemory) {
+      await rm(fixture.directory, {
+        recursive: true,
+        force: true,
+      })
+    }
   }
 }
 
-async function runProductionBuyFillFailure() {
+export async function runProductionBuyFillFailure({ inMemory = false } = {}) {
   const fixture = await createProductionBuyFillFixture({
     persistenceFailure: true,
+    inMemory,
   })
   try {
     const workflow = fixture.context.recoverySellerWorkflow
@@ -182,7 +196,7 @@ async function executeScenario({ scenario, handler }) {
   return execution.results[0]
 }
 
-test("RS-002-022: production composition durably records an owned BUY Fill before committing exact net inventory", async () => {
+registerScenarioTest("RS-002-022: production composition durably records an owned BUY Fill before committing exact net inventory", async () => {
   const scenario = recoverySellerProductionBuyFillScenarios.find(({ id }) => id === "RS-002-022")
   const actual = await executeScenario({
     scenario,
@@ -191,7 +205,7 @@ test("RS-002-022: production composition durably records an owned BUY Fill befor
   assert.deepEqual(actual, scenario.then, "The production RS BUY scenario must preserve ownership, commission evidence, exact accounting, and durable-before-projection ordering.")
 })
 
-test("RS-002-023: a failed durable BUY Fill append leaves the RS Portfolio unchanged", async () => {
+registerScenarioTest("RS-002-023: a failed durable BUY Fill append leaves the RS Portfolio unchanged", async () => {
   const scenario = recoverySellerProductionBuyFillScenarios.find(({ id }) => id === "RS-002-023")
   const actual = await executeScenario({
     scenario,

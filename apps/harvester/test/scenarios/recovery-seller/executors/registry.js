@@ -7,6 +7,7 @@ import { executeStopAdmissionScenario } from "./stop-admission.js"
 import { executeMixedSellPlanningScenario } from "./mixed-sell-planning.js"
 import { executeMixedSellFillAccountingScenario } from "./mixed-sell-fill-accounting.js"
 import { executeBuyAccountingScenario } from "./buy-accounting.js"
+import { executeProductionBuyFillScenario } from "./production-buy-fill.js"
 import { executeProductionSimpleCycleScenario } from "./production-simple-cycle.js"
 
 function createAssertion({ name, actual, expected }) {
@@ -90,6 +91,10 @@ export const RECOVERY_SELLER_SCENARIO_EXECUTORS = createScenarioExecutorRegistry
     {
       executorId: "recovery-seller.buy-accounting",
       execute: executeBuyAccountingScenario,
+    },
+    {
+      executorId: "recovery-seller.production-buy-fill",
+      execute: executeProductionBuyFillScenario,
     },
     {
       executorId: "recovery-seller.profitability",
