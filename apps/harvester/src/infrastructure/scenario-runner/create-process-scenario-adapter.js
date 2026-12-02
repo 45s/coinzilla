@@ -6,6 +6,7 @@ import { isNodeGuardedSimulationLauncher } from "./create-node-guarded-simulatio
 const DEFAULT_TERMINATION_GRACE_MS = 250
 const DEFAULT_MAX_OUTPUT_BYTES = 1_048_576
 const TERMINATION_PROMISES = new WeakMap()
+const TRUSTED_PROCESS_ADAPTERS = new WeakSet()
 const DEFAULT_WORKER_PATH = fileURLToPath(new URL("../../../test/scenarios/shared/scenario-worker-entry.js", import.meta.url))
 const WORKER_DIRECTORIES = [
   realpathSync(fileURLToPath(new URL(".", import.meta.url))),
@@ -845,7 +846,7 @@ export function createProcessScenarioAdapter(options = {}) {
   const simulationBoundaryVerified = isNodeGuardedSimulationLauncher({
     launcher: validatedOptions.spawnSandboxedWorker,
   })
-  return Object.freeze({
+  const adapter = Object.freeze({
     strategyId: validatedOptions.strategyId,
     executionMode: "simulation-only",
     osSandboxVerified,
@@ -861,4 +862,11 @@ export function createProcessScenarioAdapter(options = {}) {
       terminationGraceMs: validatedOptions.terminationGraceMs,
     }),
   })
+  TRUSTED_PROCESS_ADAPTERS.add(adapter)
+  return adapter
+}
+
+export function isTrustedProcessScenarioAdapter({ adapter } = {}) {
+  return adapter !== null && typeof adapter === "object" &&
+    TRUSTED_PROCESS_ADAPTERS.has(adapter)
 }
