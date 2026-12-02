@@ -141,7 +141,6 @@ Proving that trading is correct, safe, and reliable is first-class engineering w
 - If a concrete dependency prevents one test, state that dependency and continue with every independent scenario, audit, and test that can be completed. Do not invent blockers or confuse prioritization with technical impossibility.
 - Never claim trading is solid, safe, or proven solely because tests exist, pass selectively, or report high coverage. Evidence must trace to business contracts, independently derived assertions, relevant scenarios, and exact validation results; mark unproven areas honestly.
 
-
 ### Test placement and boundaries
 
 - Keep a module's focused unit tests beside the module as `.test.js` or `.spec.js`. The [Modularity Standard](docs/engineering/MODULARITY_STANDARD.md) additionally requires every production helper to have a directly colocated unit test.
