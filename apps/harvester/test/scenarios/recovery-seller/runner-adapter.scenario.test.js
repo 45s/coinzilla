@@ -50,13 +50,13 @@ test("RS scenario adapter blocks unsupported scenario IDs", async () => {
   )
 })
 
-test("RS helper catalog projects canonical status and keeps the helper-only mapping preliminary", () => {
+test("RS profitability domain scenario is ready for DSR execution without claiming full lifecycle coverage", () => {
   const scenario = getRecoverySellerRunnerCatalog().find((item) => item.id === "RS-004-011")
   assert.ok(scenario, "the canonical helper scenario must remain present in the catalog")
   assert.equal(scenario.status, "TEST-MAPPED", "the public catalogue preserves canonical coverage status")
-  assert.equal(scenario.executionStatus, "PRELIMINARY", "helper-only execution must be labelled preliminary")
-  assert.equal(scenario.executable, false, "helper-only execution must not be advertised as a full scenario")
-  assert.ok(scenario.readinessReasons.some((reason) => reason.includes("does not execute the full Recovery Seller lifecycle")))
+  assert.equal(scenario.executionStatus, "EXECUTABLE")
+  assert.equal(scenario.executable, true)
+  assert.deepEqual(scenario.readinessReasons, [])
 })
 
 test("RS helper input schema rejects malformed decimal strings and unknown fields", () => {

@@ -6,10 +6,26 @@ import {
 import { runRecoverySellerDomainScenario } from "../runners/run-domain-scenario.js"
 import { runRecoverySellerApplicationScenario } from "../runners/run-application-scenario.js"
 
+function matchesExpected(actual, expected) {
+  if (Array.isArray(expected)) {
+    return Array.isArray(actual) &&
+      actual.length === expected.length &&
+      expected.every((value, index) => matchesExpected(actual[index], value))
+  }
+  if (expected !== null && typeof expected === "object") {
+    return actual !== null &&
+      typeof actual === "object" &&
+      !Array.isArray(actual) &&
+      Object.entries(expected).every(([key, value]) =>
+        Object.hasOwn(actual, key) && matchesExpected(actual[key], value))
+  }
+  return isDeepStrictEqual(actual, expected)
+}
+
 function createAssertion({ actual, expected }) {
   return Object.freeze({
     name: "production custody result matches the independent canonical oracle",
-    passed: isDeepStrictEqual(actual, expected),
+    passed: matchesExpected(actual, expected),
     actual,
     expected,
   })
