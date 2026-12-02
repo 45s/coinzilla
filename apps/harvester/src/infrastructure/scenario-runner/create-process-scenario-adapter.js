@@ -407,7 +407,11 @@ function registerWorkerMessageHandler({
       })
       return
     }
-    if (handleReadyWorkerMessage({ message, readiness, onReady })) {
+    if (handleReadyWorkerMessage({
+      message,
+      readiness,
+      onReady,
+    })) {
       return
     }
     if (message?.type === "started" && readiness.received && !startedReceived && message.runId === runId) {
