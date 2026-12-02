@@ -357,7 +357,12 @@ async function executeScenarioThroughApi({ apiBase, scenario, strategyId = "RS",
 function assertScenarioRunSucceeded({ scenario, result }) {
   assert.ok(result, `Scenario ${scenario.id} must reach a terminal state.`)
   assert.equal(result.status, "Completed",
-    `Scenario ${scenario.id} must complete its production-flow simulation.`)
+    `Scenario ${scenario.id} must complete its production-flow simulation: ${JSON.stringify({
+      status: result.status,
+      error: result.error,
+      diagnostics: result.diagnostics,
+      output: result.output,
+    })}`)
   assert.equal(result.output.passed, true,
     `Scenario ${scenario.id} must satisfy its expected assertions.`)
   assert.ok(result.output.assertions.length > 0,
