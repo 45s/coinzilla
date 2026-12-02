@@ -38,70 +38,67 @@ function getBlockedModules() {
   return blockedModules
 }
 
+function isReadBlocked({ read }) {
+  try {
+    read()
+    return false
+  } catch (error) {
+    return error.code === "SCENARIO_READ_BLOCKED"
+  }
+}
+
+async function isPromiseReadBlocked({ read }) {
+  try {
+    await read()
+    return false
+  } catch (error) {
+    return error.code === "SCENARIO_READ_BLOCKED"
+  }
+}
+
+function isCallbackReadBlocked({ path }) {
+  return new Promise((resolve) => {
+    filesystem.readFile(path, (error) => {
+      resolve(error?.code === "SCENARIO_READ_BLOCKED")
+    })
+  })
+}
+
+function isStreamReadBlocked({ path }) {
+  return new Promise((resolve) => {
+    const stream = filesystem.createReadStream(path)
+    stream.once("error", (error) => resolve(error.code === "SCENARIO_READ_BLOCKED"))
+    stream.once("end", () => resolve(false))
+    stream.resume()
+  })
+}
+
 async function getSensitiveReadResults() {
   const databasePath = fileURLToPath(new URL("../../../../../apps/harvester/test/scenarios/fixtures/hsr-account-state.sqlite", import.meta.url))
   const environmentPath = fileURLToPath(new URL("../../../../../apps/harvester/.env.hsr-test", import.meta.url))
-  let outsideReadBlocked = false
-  try {
-    filesystem.readFileSync("/etc/passwd")
-  } catch (error) {
-    outsideReadBlocked = error.code === "SCENARIO_READ_BLOCKED"
-  }
-  let sensitiveDbReadBlocked = false
-  try {
-    filesystem.readFileSync(databasePath)
-  } catch (error) {
-    sensitiveDbReadBlocked = error.code === "SCENARIO_READ_BLOCKED"
-  }
-  let promiseSensitiveReadBlocked = false
-  try {
-    await filesystemPromises.readFile(environmentPath)
-  } catch (error) {
-    promiseSensitiveReadBlocked = error.code === "SCENARIO_READ_BLOCKED"
-  }
-  let readOpenBlocked = false
-  try {
-    filesystem.openSync(databasePath, "r")
-  } catch (error) {
-    readOpenBlocked = error.code === "SCENARIO_READ_BLOCKED"
-  }
-  let promiseReadOpenBlocked = false
-  try {
-    await filesystemPromises.open(databasePath, "r")
-  } catch (error) {
-    promiseReadOpenBlocked = error.code === "SCENARIO_READ_BLOCKED"
-  }
-  let callbackReadBlocked = false
-  await new Promise((resolve) => {
-    filesystem.readFile(environmentPath, (error) => {
-      callbackReadBlocked = error?.code === "SCENARIO_READ_BLOCKED"
-      resolve()
-    })
-  })
-  let streamReadBlocked = false
-  try {
-    const stream = filesystem.createReadStream(databasePath)
-    await new Promise((resolve) => {
-      stream.once("error", (error) => {
-        streamReadBlocked = error.code === "SCENARIO_READ_BLOCKED"
-        resolve()
-      })
-      stream.once("end", resolve)
-      stream.resume()
-    })
-  } catch (error) {
-    streamReadBlocked = error.code === "SCENARIO_READ_BLOCKED"
-  }
-  const allowedSourceRead = filesystem.readFileSync(fileURLToPath(import.meta.url), "utf8").length > 0
   return {
-    outsideReadBlocked,
-    sensitiveDbReadBlocked,
-    promiseSensitiveReadBlocked,
-    readOpenBlocked,
-    promiseReadOpenBlocked,
-    callbackReadBlocked,
-    streamReadBlocked,
-    allowedSourceRead,
+    outsideReadBlocked: isReadBlocked({
+      read: () => filesystem.readFileSync("/etc/passwd"),
+    }),
+    sensitiveDbReadBlocked: isReadBlocked({
+      read: () => filesystem.readFileSync(databasePath),
+    }),
+    promiseSensitiveReadBlocked: await isPromiseReadBlocked({
+      read: () => filesystemPromises.readFile(environmentPath),
+    }),
+    readOpenBlocked: isReadBlocked({
+      read: () => filesystem.openSync(databasePath, "r"),
+    }),
+    promiseReadOpenBlocked: await isPromiseReadBlocked({
+      read: () => filesystemPromises.open(databasePath, "r"),
+    }),
+    callbackReadBlocked: await isCallbackReadBlocked({
+      path: environmentPath,
+    }),
+    streamReadBlocked: await isStreamReadBlocked({
+      path: databasePath,
+    }),
+    allowedSourceRead: filesystem.readFileSync(fileURLToPath(import.meta.url), "utf8").length > 0,
   }
 }
 
