@@ -152,64 +152,66 @@ function createAccountSnapshot() {
   }
 }
 
+function createOfflineAcknowledgedOrder({ order, brokerOrderId }) {
+  return new CanonicalOrder({
+    clientOrderId: order.clientOrderId,
+    brokerOrderId,
+    providerInstanceId: "binance-offline-integration",
+    providerType: "binance",
+    accountId: "offline-integration-account",
+    market,
+    side: order.side,
+    type: order.type,
+    limitPrice: new Money({
+      amount: order.price,
+      asset: quoteAsset,
+    }),
+    originalQuantity: new Quantity({
+      amount: order.quantity,
+      asset: baseAsset,
+    }),
+    executedQuantity: new Quantity({
+      amount: "0",
+      asset: baseAsset,
+    }),
+    status: "OPEN",
+    createdAt: 1,
+    acknowledgedAt: 2,
+    updatedAt: 2,
+  })
+}
+
 function createOfflineBroker({ placeOrderFailure = false } = {}) {
   let acknowledgedOrder
   let nextBrokerOrderId = 0
   let fills = []
-  const calls = {
-    placeOrder: 0,
-    getFills: 0,
+  const calls = { placeOrder: 0, getFills: 0 }
+  const broker = {
+    providerInstanceId: "binance-offline-integration",
+    providerType: "binance",
+    accountId: "offline-integration-account",
+    getFills: async () => {
+      calls.getFills += 1
+      return toResult({ data: fills })
+    },
+    placeOrder: async ({ order }) => {
+      calls.placeOrder += 1
+      acknowledgedOrder = createOfflineAcknowledgedOrder({
+        order,
+        brokerOrderId: `offline-broker-order-${++nextBrokerOrderId}`,
+      })
+      if (placeOrderFailure) {
+        throw new Error("offline simulated acknowledgement timeout")
+      }
+      return { ok: true, data: acknowledgedOrder }
+    },
   }
   return {
     calls,
+    broker,
     getAcknowledgedOrder: () => acknowledgedOrder,
     setFills: (nextFills) => {
       fills = nextFills
-    },
-    broker: {
-      providerInstanceId: "binance-offline-integration",
-      providerType: "binance",
-      accountId: "offline-integration-account",
-      getFills: async () => {
-        calls.getFills += 1
-        return toResult({ data: fills })
-      },
-      placeOrder: async ({ order }) => {
-        calls.placeOrder += 1
-        acknowledgedOrder = new CanonicalOrder({
-          clientOrderId: order.clientOrderId,
-          brokerOrderId: `offline-broker-order-${++nextBrokerOrderId}`,
-          providerInstanceId: "binance-offline-integration",
-          providerType: "binance",
-          accountId: "offline-integration-account",
-          market,
-          side: order.side,
-          type: order.type,
-          limitPrice: new Money({
-            amount: order.price,
-            asset: quoteAsset,
-          }),
-          originalQuantity: new Quantity({
-            amount: order.quantity,
-            asset: baseAsset,
-          }),
-          executedQuantity: new Quantity({
-            amount: "0",
-            asset: baseAsset,
-          }),
-          status: "OPEN",
-          createdAt: 1,
-          acknowledgedAt: 2,
-          updatedAt: 2,
-        })
-        if (placeOrderFailure) {
-          throw new Error("offline simulated acknowledgement timeout")
-        }
-        return {
-          ok: true,
-          data: acknowledgedOrder,
-        }
-      },
     },
   }
 }
@@ -301,21 +303,43 @@ function createOrderEventState({ sharedState }) {
   }
 }
 
-function createOrderEventWorkflow({
+function createMixedSellEventReconciler({ accounting, sharedState }) {
+  return async ({ order, canonicalFills }) => {
+    const reconciliation = createMixedSellFillReconciliation({
+      order,
+      orderRegistry: sharedState.orderRegistry,
+    })
+    const allocations = canonicalFills.map((fill) =>
+      createMixedSellFillAllocation({
+        fill,
+        orderRegistry: sharedState.orderRegistry,
+        recoveryQuantity: "5",
+        legacyQuantity: "50",
+      }))
+    let staged = reconciliation
+    for (const allocation of allocations) {
+      staged = stageMixedSellFillAllocation({
+        reconciliation: staged,
+        allocation,
+      }).reconciliation
+    }
+    return accounting.reconcileTerminalMixedSell({
+      reconciliation: staged,
+      terminalOrder: order,
+      canonicalFills,
+      canonicalFillAllocations: allocations,
+      minProfit: "0.01",
+    })
+  }
+}
+
+function createOrderEventCallbacks({
   accounting,
   stopWorkflow,
   sharedState,
-  offlineBroker,
+  pauseCalls,
 }) {
-  const pauseCalls = []
-  const state = createOrderEventState({ sharedState })
-  const workflow = makeOrderEventWorkflow({
-    state,
-    broker: offlineBroker.broker,
-    eventPublisher: {
-      publish: async () => toResult({ data: { published: true } }),
-      flush: async () => toResult({ data: { flushed: true } }),
-    },
+  return {
     updateTradingAccounting: async () => toResult({ data: { applied: true } }),
     updateRecoverySellerAccounting: ({ fill }) =>
       accounting.applyBuyFill({ fill }),
@@ -325,46 +349,11 @@ function createOrderEventWorkflow({
       pauseCalls.push(reason)
       return toResult({ data: { paused: true } })
     },
-    requireProviderProvenance: true,
-    reconcileRecoverySellerMixedSell: async ({ order, canonicalFills }) => {
-      const reconciliation = createMixedSellFillReconciliation({
-        order,
-        orderRegistry: sharedState.orderRegistry,
-      })
-      const allocations = canonicalFills.map((fill) =>
-        createMixedSellFillAllocation({
-          fill,
-          orderRegistry: sharedState.orderRegistry,
-          recoveryQuantity: "5",
-          legacyQuantity: "50",
-        }))
-      let staged = reconciliation
-      for (const allocation of allocations) {
-        staged = stageMixedSellFillAllocation({
-          reconciliation: staged,
-          allocation,
-        }).reconciliation
-      }
-      return accounting.reconcileTerminalMixedSell({
-        reconciliation: staged,
-        terminalOrder: order,
-        canonicalFills,
-        canonicalFillAllocations: allocations,
-        minProfit: "0.01",
-      })
-    },
+    reconcileRecoverySellerMixedSell: createMixedSellEventReconciler({
+      accounting,
+      sharedState,
+    }),
     latchRecoverySellerStop: stopWorkflow.latch,
-    pairs: {
-      [market.symbol]: {
-        minProfit: "0.01",
-        keepQuantity: "0",
-      },
-    },
-    logger: {
-      info() {},
-      warn() {},
-      error() {},
-    },
     resolveRecoveryManagedCancellation: () => false,
     cancelAndReconcileRecoverySells: async () =>
       toResult({ data: { reconciled: true } }),
@@ -378,6 +367,41 @@ function createOrderEventWorkflow({
     isStopping: () => false,
     onUnownedExternalOrderObserved: async () => {},
     isCurrentProcessClientOrderId: () => true,
+  }
+}
+
+function createOrderEventWorkflow({
+  accounting,
+  stopWorkflow,
+  sharedState,
+  offlineBroker,
+}) {
+  const pauseCalls = []
+  const workflow = makeOrderEventWorkflow({
+    state: createOrderEventState({ sharedState }),
+    broker: offlineBroker.broker,
+    eventPublisher: {
+      publish: async () => toResult({ data: { published: true } }),
+      flush: async () => toResult({ data: { flushed: true } }),
+    },
+    requireProviderProvenance: true,
+    pairs: {
+      [market.symbol]: {
+        minProfit: "0.01",
+        keepQuantity: "0",
+      },
+    },
+    logger: {
+      info() {},
+      warn() {},
+      error() {},
+    },
+    ...createOrderEventCallbacks({
+      accounting,
+      stopWorkflow,
+      sharedState,
+      pauseCalls,
+    }),
   })
   const events = []
   return {
@@ -390,26 +414,23 @@ function createOrderEventWorkflow({
   }
 }
 
-async function createIntegrationFixture({ placeOrderFailure = false } = {}) {
-  const store = createStore()
-  const stopResult = await createRecoverySellerStopWorkflow({
-    operationalStateStore: store,
-  })
-  assert.equal(stopResult.ok, true, stopResult.errors?.[0]?.message)
-  const stopWorkflow = stopResult.data
-  const sharedState = createSharedState()
-  const fillAppendSnapshots = []
-  const mixedSellAppendSnapshots = []
-  let initialBuyPositionId
+function createAccountingFixture({
+  store,
+  sharedState,
+  market,
+  fillAppendSnapshots,
+  mixedSellAppendSnapshots,
+  initialBuyPositionIdRef,
+}) {
+  const accountingRef = { current: null }
   let cycleSequence = 0
-  let accounting
-  accounting = createRecoverySellerAccountingWorkflow({
+  const accounting = createRecoverySellerAccountingWorkflow({
     sharedState,
     createCycleId: () => `integration-cycle-${++cycleSequence}`,
     onOperationalStateExecutionFill: async (fact) => {
-      const position = accounting.getPortfolio().getPosition({
+      const position = accountingRef.current.getPortfolio().getPosition({
         marketId: market.id,
-        positionId: initialBuyPositionId ?? fact.positionId,
+        positionId: initialBuyPositionIdRef.current ?? fact.positionId,
       })
       fillAppendSnapshots.push({
         positionExists: Boolean(position),
@@ -421,16 +442,13 @@ async function createIntegrationFixture({ placeOrderFailure = false } = {}) {
       })
     },
     onOperationalStateRecoverySellerMixedSellReconciled: async (fact) => {
-      const cycle = accounting.getCycleStateForMarket({
-        marketId: market.id,
-      })
-      const recoveryPosition = accounting.getPortfolio().getPosition({
+      const current = accountingRef.current
+      const cycle = current.getCycleStateForMarket({ marketId: market.id })
+      const recoveryPosition = current.getPortfolio().getPosition({
         marketId: market.id,
         positionId: cycle.positionId,
       })
-      const legacyPosition = accounting.getLegacyPosition({
-        marketId: market.id,
-      })
+      const legacyPosition = current.getLegacyPosition({ marketId: market.id })
       mixedSellAppendSnapshots.push({
         recoveryBaseQuantity: recoveryPosition?.baseQuantity.amount ?? "0",
         legacyRemainingQuantity: legacyPosition?.remainingQuantity ?? "0",
@@ -442,19 +460,31 @@ async function createIntegrationFixture({ placeOrderFailure = false } = {}) {
       })
     },
   })
-  const legacyInitialized = await accounting.initializeLegacyPositions({
-    records: [
-      {
-        market,
-        position: createLegacyPosition({
-          invested: "100",
-          quantity: "50",
-        }),
-        accounting: createLegacyPositionAccounting(),
-      },
-    ],
+  accountingRef.current = accounting
+  return accounting
+}
+
+async function initializeLegacyInventory({ accounting }) {
+  const result = await accounting.initializeLegacyPositions({
+    records: [{
+      market,
+      position: createLegacyPosition({
+        invested: "100",
+        quantity: "50",
+      }),
+      accounting: createLegacyPositionAccounting(),
+    }],
   })
-  assert.equal(legacyInitialized.ok, true, legacyInitialized.errors?.[0]?.message)
+  assert.equal(result.ok, true, result.errors?.[0]?.message)
+}
+
+function createIntegrationRuntime({
+  store,
+  accounting,
+  stopWorkflow,
+  sharedState,
+  placeOrderFailure,
+}) {
   const offlineBroker = createOfflineBroker({ placeOrderFailure })
   const submitter = createSubmitterFixture({
     store,
@@ -473,18 +503,50 @@ async function createIntegrationFixture({ placeOrderFailure = false } = {}) {
     offlineBroker,
   })
   return {
-    store,
-    stopWorkflow,
-    accounting,
-    sharedState,
     offlineBroker,
     submitter,
     dispatch,
     orderEvents,
+  }
+}
+
+async function createIntegrationFixture({ placeOrderFailure = false } = {}) {
+  const store = createStore()
+  const stopResult = await createRecoverySellerStopWorkflow({
+    operationalStateStore: store,
+  })
+  assert.equal(stopResult.ok, true, stopResult.errors?.[0]?.message)
+  const stopWorkflow = stopResult.data
+  const sharedState = createSharedState()
+  const fillAppendSnapshots = []
+  const mixedSellAppendSnapshots = []
+  const initialBuyPositionIdRef = { current: undefined }
+  const accounting = createAccountingFixture({
+    store,
+    sharedState,
+    market,
+    fillAppendSnapshots,
+    mixedSellAppendSnapshots,
+    initialBuyPositionIdRef,
+  })
+  await initializeLegacyInventory({ accounting })
+  const runtime = createIntegrationRuntime({
+    store,
+    accounting,
+    stopWorkflow,
+    sharedState,
+    placeOrderFailure,
+  })
+  return {
+    store,
+    stopWorkflow,
+    accounting,
+    sharedState,
+    ...runtime,
     fillAppendSnapshots,
     mixedSellAppendSnapshots,
     setInitialBuyPositionId: (positionId) => {
-      initialBuyPositionId = positionId
+      initialBuyPositionIdRef.current = positionId
     },
   }
 }
