@@ -81,9 +81,15 @@ function createDashboardFixtureFiles() {
       "export function start() { return utility() && event() && feature() && strategyRegistry.size && pluginRegistry.size && Object.keys(plugins).length && loadLegacyPlugin() && loadLazy() && workerPath.length }",
       "",
     ].join("\n"),
+
+  }
+}
+
+function createDashboardRuntimeFixtureFiles() {
+  return {
     "apps/dashboard/src/app/app.config.ts": "export const appConfig = Object.freeze({})\n",
     "apps/dashboard/src/app/features/scenario-runner/json-tree.component.ts": "export class JsonTreeComponent {}\n",
-    "apps/dashboard/src/jsdoc-types.js": "export class RuntimeType {}\\n",
+    "apps/dashboard/src/jsdoc-types.js": "export class RuntimeType {}\n",
     "apps/dashboard/src/worker-launcher.js": [
       'export const workerPath = new URL("./scenario-worker.js", import.meta.url).href',
       "",
@@ -94,24 +100,6 @@ function createDashboardFixtureFiles() {
       "",
     ].join("\n"),
     "apps/dashboard/src/typescript-worker.ts": "export const typescriptWorkerReady = true\n",
-    "apps/dashboard/src/lazy.js": "export const lazy = true\n",
-    "apps/dashboard/src/legacy-loader.js": [
-      'const legacyPlugin = require("./legacy-plugin.js")',
-      "export function loadLegacyPlugin() { return legacyPlugin.legacyPlugin() }",
-      "",
-    ].join("\n"),
-    "apps/dashboard/src/legacy-plugin.js": "export const legacyPlugin = () => true\n",
-    "apps/dashboard/src/unused.ts": [
-      "export const unused = true",
-      "const load = (name: string) => import(name)",
-      'const remoteUrl = new URL("https://example.com/worker.js")',
-      "",
-    ].join("\n"),
-    "apps/dashboard/src/unused.test.js": [
-      'import { unused } from "./unused.ts"',
-      "void unused",
-      "",
-    ].join("\n"),
   }
 }
 
@@ -190,6 +178,7 @@ function createFixtureFiles() {
   return {
     ...createRootFixtureFiles(),
     ...createDashboardFixtureFiles(),
+    ...createDashboardRuntimeFixtureFiles(),
     ...createRegistryFixtureFiles(),
     ...createWorkspacePackageFixtureFiles(),
     ...createWorkflowFixtureFiles(),
