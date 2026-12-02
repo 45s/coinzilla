@@ -66,6 +66,20 @@
       ],
       "disposition": "removed",
       "evidence": "Uncomposed duplicate wrapper. The runtime updatePortfolio method is supplied by create-portfolio-workflow.js and delegates to the serialized updateTradingAccounting workflow; it does not import this module. Only this wrapper's own test consumed the export. Active Portfolio accounting remains unchanged."
+    },
+    {
+      "paths": [
+        "apps/harvester/src/use-cases/operator-control/pause-market.js"
+      ],
+      "disposition": "removed",
+      "evidence": "No production or test consumer exists. The active operator facade composes createPauseBuys/createResumeBuys from buy-controls.js and targets engine.pauseBuys/resumeBuys with BUY-specific durable facts; this old factory targets obsolete engine.pauseMarket/resumeMarket boundaries and old OPERATOR_MARKET_PAUSED/RESUMED facts."
+    },
+    {
+      "paths": [
+        "apps/harvester/src/use-cases/operator-control/resume-market.js"
+      ],
+      "disposition": "removed",
+      "evidence": "No production or test consumer exists. The active operator facade composes createPauseBuys/createResumeBuys from buy-controls.js and targets engine.pauseBuys/resumeBuys with BUY-specific durable facts; this old factory targets obsolete engine.pauseMarket/resumeMarket boundaries and old OPERATOR_MARKET_PAUSED/RESUMED facts."
     }
   ],
   "preservedContracts": [
@@ -227,13 +241,15 @@
     },
     {
       "path": "apps/harvester/src/use-cases/operator-control/pause-market.js",
-      "disposition": "retain-unresolved",
-      "reviewHint": "Unresolved: the report establishes only absence from the modeled static production graph; retain until a domain owner verifies all runtime, test, CLI, package and external consumers."
+      "disposition": "removed",
+      "reviewHint": "Unresolved: the report establishes only absence from the modeled static production graph; retain until a domain owner verifies all runtime, test, CLI, package and external consumers.",
+      "evidence": "No production or test consumer exists. The active operator facade composes createPauseBuys/createResumeBuys from buy-controls.js and targets engine.pauseBuys/resumeBuys with BUY-specific durable facts; this old factory targets obsolete engine.pauseMarket/resumeMarket boundaries and old OPERATOR_MARKET_PAUSED/RESUMED facts."
     },
     {
       "path": "apps/harvester/src/use-cases/operator-control/resume-market.js",
-      "disposition": "retain-unresolved",
-      "reviewHint": "Unresolved: the report establishes only absence from the modeled static production graph; retain until a domain owner verifies all runtime, test, CLI, package and external consumers."
+      "disposition": "removed",
+      "reviewHint": "Unresolved: the report establishes only absence from the modeled static production graph; retain until a domain owner verifies all runtime, test, CLI, package and external consumers.",
+      "evidence": "No production or test consumer exists. The active operator facade composes createPauseBuys/createResumeBuys from buy-controls.js and targets engine.pauseBuys/resumeBuys with BUY-specific durable facts; this old factory targets obsolete engine.pauseMarket/resumeMarket boundaries and old OPERATOR_MARKET_PAUSED/RESUMED facts."
     },
     {
       "path": "apps/harvester/src/use-cases/place-order.js",
@@ -648,14 +664,14 @@
     {
       "file": "apps/harvester/src/use-cases/operator-control/pause-market.js",
       "name": "createPauseMarket",
-      "disposition": "retain-unresolved",
-      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+      "disposition": "removed-with-module",
+      "reason": "The entire uncomposed obsolete operator use-case module was removed after confirming there are no source/test consumers; current BUY-specific operator controls remain active."
     },
     {
       "file": "apps/harvester/src/use-cases/operator-control/resume-market.js",
       "name": "createResumeMarket",
-      "disposition": "retain-unresolved",
-      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+      "disposition": "removed-with-module",
+      "reason": "The entire uncomposed obsolete operator use-case module was removed after confirming there are no source/test consumers; current BUY-specific operator controls remain active."
     },
     {
       "file": "apps/harvester/src/use-cases/recovery-seller-order-callbacks.js",
@@ -783,10 +799,10 @@
     "date": "2026-12-02",
     "report": "docs/engineering/SOURCE_REACHABILITY_PHASE7_REVIEW_2026-12-02.md",
     "reviewedBranchHead": "c73f41f905e263a715c0519764d487ee831455f8",
-    "removedPrivateWrappers": 3,
-    "remainingUnreachableModuleCandidates": 32,
-    "remainingUnusedNamedExportCandidates": 67,
-    "outcome": "Three uncomposed private Harvester use-case wrappers were removed with their wrapper-only tests; 10 same-module-only helpers were made private; one export narrowing was reverted because strict changed-file ESLint exposed unrelated existing complexity violations; a missed relocated-fixture consumer import was found by CI and corrected.",
+    "removedPrivateWrappers": 5,
+    "remainingUnreachableModuleCandidates": 30,
+    "remainingUnusedNamedExportCandidates": 65,
+    "outcome": "Five uncomposed private Harvester use-case wrappers, including obsolete operator pause/resume factories, were removed with their wrapper-only tests where present; 10 same-module-only helpers were made private; one export narrowing was reverted after strict ESLint exposed unrelated complexity; the missed relocated-fixture import was corrected.",
     "removedWrapperTestFiles": 3,
     "unexportedInternalHelpers": 10
   }

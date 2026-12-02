@@ -92,3 +92,13 @@ The helpers' behavior and call sites are unchanged. Two nearby exports were deli
 The named-export candidate ledger now records these 11 as `unexported-internal-helper`. The remaining 66 candidates are retained pending their own consumer/API evidence; no package-facing broker/database API was changed.
 
 The attempted export narrowing for `createOrderLifecycleLogData` was reverted after the strict changed-file ESLint check exposed pre-existing complexity violations in its defining module. No unrelated complexity refactor was mixed into this cleanup. That export remains unresolved; the other ten internal-helper export changes remain.
+
+
+### Obsolete operator-pause use cases
+
+Two further production-module candidates were confirmed obsolete and removed:
+
+- `src/use-cases/operator-control/pause-market.js` (`createPauseMarket`)
+- `src/use-cases/operator-control/resume-market.js` (`createResumeMarket`)
+
+Workspace search found no production or test consumer for either factory. Their contracts targeted `engine.pauseMarket/resumeMarket` and emitted the older `OPERATOR_MARKET_PAUSED/RESUMED` facts. The active operator facade instead composes `createPauseBuys` / `createResumeBuys` from `buy-controls.js`, routes to the current engine `pauseBuys/resumeBuys` boundaries, and records the current BUY-specific fact types. The old factories were therefore uncomposed duplicates with stale semantics, not alternate runtime paths. The active operator implementation, authorization, durable append barrier and BUY pause/resume behavior were not changed.
