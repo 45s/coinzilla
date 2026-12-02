@@ -63,9 +63,12 @@ function createDashboardFixtureFiles() {
       'import { utility } from "@coinzilla/utils"',
       'import { event } from "@coinzilla/events"',
       'import { feature } from "@coinzilla/events/feature"',
+      'import { strategyRegistry } from "./strategy-registry.js"',
+      'import { pluginRegistry } from "./plugin-registry.js"',
+      "const plugins = import.meta.glob(\"./plugins/*.js\")",
       "const loader = (name) => import(name)",
       'const loadLazy = () => import("./lazy.js")',
-      "export function start() { return utility() && event() && feature() && loadLazy() }",
+      "export function start() { return utility() && event() && feature() && strategyRegistry.size && pluginRegistry.size && Object.keys(plugins).length && loadLazy() }",
       "",
     ].join("\n"),
     "apps/dashboard/src/lazy.js": "export const lazy = true\n",
@@ -176,6 +179,15 @@ test("discovers app, package, CLI, binary and workflow entry points and traces T
     )))
     assert.ok(report.reachableModules.includes("apps/dashboard/src/app.js"))
     assert.ok(report.reachableModules.includes("apps/dashboard/src/lazy.js"))
+    assert.ok(report.reachableModules.includes("apps/dashboard/src/strategy-registry.js"))
+    assert.ok(report.reachableModules.includes("apps/dashboard/src/strategies/conservative.js"))
+    assert.ok(report.reachableModules.includes("apps/dashboard/src/strategies/recovery-seller.js"))
+    assert.ok(report.reachableModules.includes("apps/dashboard/src/plugin-registry.js"))
+    assert.ok(report.reachableModules.includes("apps/dashboard/src/plugins/binance.js"))
+    assert.ok(report.reachableModules.includes("apps/dashboard/src/plugins/bitunix.js"))
+    assert.ok(report.uncertainties.some(({ file, kind }) => (
+      file === "apps/dashboard/src/app.js" && kind === "bundler-glob-loading"
+    )))
     assert.ok(report.reachableModules.includes("packages/utils/src/index.js"))
     assert.ok(report.reachableModules.includes("packages/events/src/index.js"))
     assert.ok(report.reachableModules.includes("packages/events/src/feature.js"))

@@ -171,10 +171,10 @@ function collectUsedNamedImports({ modules, analyses, packageByName }) {
   return usedImports
 }
 
-function collectUnusedNamedExports({ modules, analyses, usedImports, publicEntryFiles }) {
+function collectUnusedNamedExports({ modules, analyses, usedImports, publicEntryFiles, dynamicallyLoadedModules }) {
   const candidates = []
   for (const { file } of modules) {
-    if (publicEntryFiles.has(file)) {
+    if (publicEntryFiles.has(file) || dynamicallyLoadedModules.has(file)) {
       continue
     }
     const used = usedImports.get(file) ?? new Set()
@@ -226,11 +226,28 @@ export function createReachabilityAnalysis({ modules, testModules = [], entryPoi
     analyses: consumerAnalyses,
     packageByName,
   })
+  const dynamicallyLoadedModules = new Set()
+  for (const { file } of modules) {
+    for (const { specifier, kind } of analyses.get(file).imports) {
+      if (kind === "dynamic-import") {
+        const target = resolveImport({
+          importer: file,
+          specifier,
+          sourceFiles,
+          packageByName,
+        })
+        if (target) {
+          dynamicallyLoadedModules.add(target)
+        }
+      }
+    }
+  }
   const unusedNamedExportCandidates = collectUnusedNamedExports({
     modules,
     analyses,
     usedImports,
     publicEntryFiles,
+    dynamicallyLoadedModules,
   })
   const sourceFiles = modules.map(({ file }) => file)
   return {
