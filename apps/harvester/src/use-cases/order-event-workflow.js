@@ -741,18 +741,28 @@ async function resolveExecutionFillAccounting({ dependencies, order, fill }) {
     })
   }
   if (ownership && ownership.strategyId !== StrategyId.COIN_GRABBER) {
-    return {
+    return resolveUnsupportedStrategyFillAccounting({
+      ownership,
       isRecoverySellerOwned,
-      accounting: toResult({
-        error: new Error(`Execution fill has unsupported registered strategy ownership: ${ownership.strategyId}`),
-      }),
-    }
+    })
   }
   return resolveConservativeFillAccounting({
     updateTradingAccounting,
     fill,
     isRecoverySellerOwned,
   })
+}
+
+function resolveUnsupportedStrategyFillAccounting({
+  ownership,
+  isRecoverySellerOwned,
+} = {}) {
+  return {
+    isRecoverySellerOwned,
+    accounting: toResult({
+      error: new Error(`Execution fill has unsupported registered strategy ownership: ${ownership.strategyId}`),
+    }),
+  }
 }
 
 async function resolveConservativeFillAccounting({
