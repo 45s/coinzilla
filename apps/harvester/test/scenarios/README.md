@@ -116,7 +116,6 @@ The offline production-cycle scenario reconciles the terminal SELL's canonical f
 
 For `EXECUTION_FILL_APPLIED`, the operational-state callback envelope is `{ fill, order, ownership }`. The durable Operational State Store record contains the canonical Fill fields in `record.data`; ownership and order context are handled by their own lifecycle facts.
 
-
 ## Recovery Seller Dashboard Scenario Runner acceptance
 
 The canonical Recovery Seller inventory contains 71 scenarios. The public API acceptance must discover all 71 from the strategy-owned registry, validate their published input schemas, submit every scenario through the public Harvester run API, verify completion and independent production-function assertions, and check each run through public history detail/list routes. The Windows local Scenario Runner integration must exercise the same complete inventory. DSR executability is not domain verification: TEST-MAPPED/PARTIAL statuses remain unchanged until their named business evidence meets the Recovery Seller scenario-testing playbook. The process worker uses guarded run-local simulation; it does not claim OS-level sandbox isolation, production disk durability, process restart restoration or live exchange behavior.
