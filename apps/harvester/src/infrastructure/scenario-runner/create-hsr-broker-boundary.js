@@ -11,13 +11,16 @@ const EMPTY_ARGUMENTS = Object.freeze([])
 
 export class HsrBrokerOperationBlockedError extends SystemCustomError {
   constructor({ operation } = {}) {
-    super(`NOT_ALLOWED_IN_HSR: Harvester Scenario Runner blocked broker operation "${operation}".`, {
-      code: "NOT_ALLOWED_IN_HSR",
-      context: {
-        operation,
-        boundary: "hsr-broker",
+    super(
+      `NOT_ALLOWED_IN_HSR: Harvester Scenario Runner blocked broker operation "${operation}".`,
+      {
+        code: "NOT_ALLOWED_IN_HSR",
+        context: {
+          operation,
+          boundary: "hsr-broker",
+        },
       },
-    })
+    )
     this.name = "HsrBrokerOperationBlockedError"
     this.operation = operation
   }
@@ -86,7 +89,8 @@ function createGuardedBroker({ broker, onBlocked, blockedOperations, trace }) {
   })
   const target = Object.create(null)
   const guardedBroker = new Proxy(target, {
-    get(_target, property) {
+    get(...argumentsList) {
+      const [, property] = argumentsList
       if (property === "then") {
         return undefined
       }
