@@ -26,7 +26,7 @@ The remaining production candidates not covered by this increment stay `retain-u
 
 ## Phase 9 — move the remaining confirmed test-only broker harness
 
-The `conservative-trading-engine-harness.js` module constructs a deterministic fake broker and account snapshot for tests. Four direct consumers were identified: `conservative-trading-engine.test.js`, `conservative-strategy-safety-pause.integration.test.js`, `conservative-submission-durability.integration.test.js`, and the canonical `ada-full-cycle.js` scenario executor. All four imports now resolve to `apps/harvester/test-support/conservative-trading-engine-harness.js`; no runtime composition imports the harness. The implementation was moved unchanged. The fake broker behavior and all existing test assertions remain intact. The test-support ownership README now lists the helper.
+The `conservative-trading-engine-harness.js` module constructs a deterministic fake broker and account snapshot for tests. Five direct consumers were identified: `conservative-trading-engine.test.js`, `conservative-strategy-safety-pause.integration.test.js`, `conservative-submission-durability.integration.test.js`, `shared-order-registry.integration.test.js`, and the canonical `ada-full-cycle.js` scenario executor. All five imports now resolve to `apps/harvester/test-support/conservative-trading-engine-harness.js`; no runtime composition imports the harness. The implementation was moved unchanged. The fake broker behavior and all existing test assertions remain intact. The test-support ownership README now lists the helper.
 
 ## Safety and verification
 
