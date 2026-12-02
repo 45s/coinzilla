@@ -69,6 +69,48 @@ function createRsOnlyStartupConfig() {
   }
 }
 
+function createRunLocalOperationalStateStore({ runtimeSessionId }) {
+  const records = []
+  return {
+    runtimeSessionId,
+    async initialize() {
+      return { ok: true, data: { ready: true } }
+    },
+    async verify() {
+      return {
+        ok: true,
+        data: {
+          valid: true,
+          durableWriteSupported: true,
+        },
+      }
+    },
+    async readAll() {
+      return {
+        ok: true,
+        data: {
+          records: [...records],
+          durableWriteSupported: true,
+        },
+      }
+    },
+    async append(fact) {
+      const record = Object.freeze({
+        ...fact,
+        sequence: records.length + 1,
+      })
+      records.push(record)
+      return {
+        ok: true,
+        data: {
+          durable: true,
+          record,
+        },
+      }
+    },
+  }
+}
+
 function createDurableStore({ persistenceFailure, fileStore, portfolioRef }) {
   return {
     runtimeSessionId: fileStore.runtimeSessionId,
@@ -260,14 +302,22 @@ function createCanonicalBuyFill({ market, providerIdentity, orders }) {
   })
 }
 
-export async function createProductionBuyFillFixture({ persistenceFailure = false } = {}) {
-  const directory = await mkdtemp(path.join(os.tmpdir(), "rs-production-buy-scenario-"))
-  const fileStore = createFileOperationalStateStore({
-    directory,
-    runtimeSessionId: persistenceFailure
-      ? "rs-production-buy-failure-session"
-      : "rs-production-buy-success-session",
-  })
+export async function createProductionBuyFillFixture({
+  persistenceFailure = false,
+  runLocalSimulation = false,
+} = {}) {
+  const runtimeSessionId = persistenceFailure
+    ? "rs-production-buy-failure-session"
+    : "rs-production-buy-success-session"
+  const directory = runLocalSimulation
+    ? undefined
+    : await mkdtemp(path.join(os.tmpdir(), "rs-production-buy-scenario-"))
+  const fileStore = runLocalSimulation
+    ? createRunLocalOperationalStateStore({ runtimeSessionId })
+    : createFileOperationalStateStore({
+      directory,
+      runtimeSessionId,
+    })
   const initialized = await fileStore.initialize()
   assert.equal(initialized.ok, true, "The production scenario requires an initialized durable Operational State Store.")
   const portfolioRef = {

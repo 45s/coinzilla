@@ -148,7 +148,10 @@ export async function executeProductionBuyFillScenario({
     ...(input ?? {}),
   }
   const persistenceFailure = scenarioInput.persistenceFailure === true
-  const fixture = await createProductionBuyFillFixture({ persistenceFailure })
+  const fixture = await createProductionBuyFillFixture({
+    persistenceFailure,
+    runLocalSimulation: true,
+  })
   try {
     const actual = persistenceFailure
       ? await executeFailedProductionBuyFill({ fixture, input: scenarioInput })
@@ -198,9 +201,11 @@ export async function executeProductionBuyFillScenario({
       source: "production-application-workflow",
     })
   } finally {
-    await rm(fixture.directory, {
-      recursive: true,
-      force: true,
-    })
+    if (fixture.directory) {
+      await rm(fixture.directory, {
+        recursive: true,
+        force: true,
+      })
+    }
   }
 }
