@@ -53,7 +53,11 @@ test("host executes the registered production RS runtime scenario in a child pro
     "The test launcher attestation must satisfy the process adapter profile for this host-to-worker plumbing test.")
   const host = createScenarioRunnerHost({
     adapters: [adapter],
-    scenarioCatalog: [scenario],
+    strategyRegistrations: [{
+      strategyId: "RS",
+      strategyName: "Recovery Seller",
+      scenarios: [scenario],
+    }],
     eventBus: {
       publish: (event) => updates.push(event),
     },

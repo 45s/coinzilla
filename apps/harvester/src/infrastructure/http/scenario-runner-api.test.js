@@ -62,6 +62,14 @@ function createRunnerFake() {
   }
 }
 
+function createRecoverySellerTestRegistration({ scenarios }) {
+  return {
+    strategyId: "RS",
+    strategyName: "Recovery Seller",
+    scenarios,
+  }
+}
+
 function createRecoverySellerScenarioRunnerHost() {
   const adapter = createProcessScenarioAdapter({
     strategyId: "RS",
@@ -69,11 +77,9 @@ function createRecoverySellerScenarioRunnerHost() {
   })
   return createScenarioRunnerHost({
     adapters: [adapter],
-    strategyRegistrations: [{
-      strategyId: "RS",
-      strategyName: "Recovery Seller",
+    strategyRegistrations: [createRecoverySellerTestRegistration({
       scenarios: getRecoverySellerRunnerCatalog(),
-    }],
+    })],
   })
 }
 
@@ -274,7 +280,7 @@ test("host exposes an executable scenario only when its strategy adapter is regi
   }
   const host = createScenarioRunnerHost({
     adapters: [adapter],
-    scenarioCatalog,
+    strategyRegistrations: [createRecoverySellerTestRegistration({ scenarios: scenarioCatalog })],
   })
   const scenario = host.catalog.find((strategy) => strategy.strategyId === "RS")
     .scenarios.find((item) => item.id === "RS-SIM-001")
@@ -361,7 +367,7 @@ test("host validates executable scenario input before the adapter receives it", 
       },
       cancel: async () => true,
     }],
-    scenarioCatalog: [{
+    strategyRegistrations: [createRecoverySellerTestRegistration({ scenarios: [{
       id: "RS-SIM-INPUT",
       name: "Validated simulation input",
       layer: "application",
@@ -382,7 +388,7 @@ test("host validates executable scenario input before the adapter receives it", 
       input: {
         minProfit: "0.01",
       },
-    }],
+    }] })],
   })
   const response = responseRecorder()
 
@@ -418,7 +424,7 @@ test("host blocks source-approved scenarios with invalid input schemas", () => {
       execute: async () => ({ output: "must not execute" }),
       cancel: async () => true,
     }],
-    scenarioCatalog: [{
+    strategyRegistrations: [createRecoverySellerTestRegistration({ scenarios: [{
       id: "RS-SIM-BAD-SCHEMA",
       name: "Invalid schema",
       layer: "application",
@@ -436,7 +442,7 @@ test("host blocks source-approved scenarios with invalid input schemas", () => {
           },
         },
       },
-    }],
+    }] })],
   })
   const [scenario] = host.catalog[0].scenarios
 
@@ -447,7 +453,7 @@ test("host blocks source-approved scenarios with invalid input schemas", () => {
 
 test("host blocks an executable source mapping when its strategy adapter is absent", () => {
   const host = createScenarioRunnerHost({
-    scenarioCatalog: [{
+    strategyRegistrations: [createRecoverySellerTestRegistration({ scenarios: [{
       id: "RS-SIM-002",
       name: "Adapter missing",
       layer: "application",
@@ -455,7 +461,7 @@ test("host blocks an executable source mapping when its strategy adapter is abse
       executionStatus: "EXECUTABLE",
       executable: true,
       input: {},
-    }],
+    }] })],
   })
   const [scenario] = host.catalog[0].scenarios
 
