@@ -1,4 +1,6 @@
-import test from "node:test"
+import nodeTest from "node:test"
+import { resolve } from "node:path"
+import { fileURLToPath } from "node:url"
 import assert from "node:assert/strict"
 import { divideDecimal } from "@coinzilla/utils"
 import { Asset, Balance, CanonicalOrder, Fill, Market, Money, Quantity, TradingRules } from "@coinzilla/entities"
@@ -18,6 +20,17 @@ import {
 } from "./registry/index.js"
 import { recoverySellerMixedSellPlanningScenarios } from "./scenarios/mixed-sell-planning.js"
 import { runRecoverySellerDomainScenario } from "./runners/run-domain-scenario.js"
+
+const isDirectTestExecution = process.env.NODE_TEST_CONTEXT !== undefined &&
+  resolve(process.argv[1] ?? "") === fileURLToPath(import.meta.url)
+const test = (...args) => {
+  if (isDirectTestExecution) {
+    nodeTest(...args)
+  }
+}
+
+
+
 
 function calculatePlan({ input }) {
   const legacyAverageCost = divideDecimal({
@@ -1126,3 +1139,31 @@ test("RS-003-011-A: missing required MIN_NOTIONAL metadata blocks SELL", async (
   )
 })
 
+
+
+export const recoverySellerMixedSellPlanningHandlers = Object.freeze({
+  "calculate-mixed-sell-plan": ({ input }) => selectPlan(calculatePlan({ input })),
+  "calculate-verified-legacy-spot-allocation": ({ input }) => {
+    if (Array.isArray(input.cases)) {
+      return {
+        cases: input.cases.map(({ id, ...caseInput }) => ({
+          id,
+          allocations: calculateSpotAllocation({ input: caseInput }),
+        })),
+      }
+    }
+    return {
+      allocations: calculateSpotAllocation({ input }),
+    }
+  },
+  "calculate-same-cross-market-sell-reservation": ({ input }) => ({
+    cases: input.cases.map(({ id, ...caseInput }) => ({
+      id,
+      ...evaluateReservationScenario({ input: caseInput }),
+    })),
+  }),
+  "calculate-account-wide-sell-reservation": () => evaluateAccountWideReservationScenario(),
+  "calculate-post-snapshot-sell-reservation": () => evaluateConcurrentReservationScenario(),
+  "evaluate-exchange-filter-block": createExchangeFilterScenarioDecision,
+  "evaluate-missing-required-filter": createExchangeFilterScenarioDecision,
+})

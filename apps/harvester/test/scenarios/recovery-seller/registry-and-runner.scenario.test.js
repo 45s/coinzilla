@@ -5,7 +5,7 @@ import { resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { calculateRecoverySellerProfitability } from "../../../src/domain/strategies/recovery-seller/calculate-profitability.js"
 import {
-  defineRecoverySellerScenario,
+  defineScenario,
   recoverySellerScenarioRegistry,
   validateRecoverySellerScenarioRegistry,
 } from "./registry/index.js"
@@ -401,7 +401,45 @@ test("the shared registry includes every mapped RS-001 and RS-002 family record"
   )
 })
 
-test("scenario records are deeply immutable and reject non-record inputs", () => {
+function createImmutableScenario({ preFrozenChild, cyclicFacts }) {
+  return defineScenario({
+    id: "RS-TEST-IMMUTABLE",
+    family: "RS-TEST",
+    name: "immutable Recovery Seller scenario fixture",
+    priority: "P1",
+    authority: ["test/domain-contract.md"],
+    layer: "APPLICATION",
+    configFields: [],
+    covers: {
+      rules: [],
+      decisions: [],
+      states: [],
+      transitions: [],
+      invariants: [],
+    },
+    given: {
+      custody: {
+        available: "1",
+      },
+    },
+    when: [{
+      type: "inspect-custody",
+    }],
+    then: {
+      custodyAccepted: true,
+    },
+    mustNot: ["mutate the original custody facts"],
+    subcases: [],
+    implementation: [],
+    test: null,
+    status: "SPECIFIED",
+    evidence: null,
+    preFrozenChild,
+    cyclicFacts,
+  })
+}
+
+test("Deep freezing handles already-frozen ancestors and cyclic input without mutating caller data", () => {
   const preFrozenChild = {
     nested: {
       mutable: true,
@@ -410,19 +448,10 @@ test("scenario records are deeply immutable and reject non-record inputs", () =>
   Object.freeze(preFrozenChild)
   const cyclicFacts = {}
   cyclicFacts.self = cyclicFacts
-  let scenario
-  assert.doesNotThrow(() => {
-    scenario = defineRecoverySellerScenario({
-      id: "RS-TEST-IMMUTABLE",
-      given: {
-        custody: {
-          available: "1",
-        },
-      },
-      preFrozenChild,
-      cyclicFacts,
-    })
-  }, "Deep freezing must handle already-frozen ancestors and cyclic input without throwing.")
+  const scenario = createImmutableScenario({
+    preFrozenChild,
+    cyclicFacts,
+  })
 
   assert.equal(Object.isFrozen(scenario), true,
     "A registered scenario record must not be mutable after declaration.")
@@ -430,12 +459,16 @@ test("scenario records are deeply immutable and reject non-record inputs", () =>
     "Nested Given facts must also be immutable so fixtures cannot drift during execution.")
   assert.equal(Object.isFrozen(scenario.given.custody), true,
     "Deeply nested business facts must remain immutable.")
-  assert.equal(Object.isFrozen(preFrozenChild.nested), true,
-    "An already-frozen ancestor must not prevent its nested objects from being frozen.")
-  assert.equal(Object.isFrozen(cyclicFacts), true,
-    "Cyclic scenario facts must still be frozen.")
+  assert.equal(Object.isFrozen(scenario.preFrozenChild.nested), true,
+    "The cloned nested object must be frozen even when its caller-owned ancestor was already frozen.")
+  assert.equal(Object.isFrozen(preFrozenChild.nested), false,
+    "Definition creation must not freeze nested caller-owned input.")
+  assert.equal(Object.isFrozen(scenario.cyclicFacts), true,
+    "Cloned cyclic scenario facts must still be frozen.")
+  assert.equal(Object.isFrozen(cyclicFacts), false,
+    "Definition creation must not freeze caller-owned cyclic input.")
   assert.throws(
-    () => defineRecoverySellerScenario(null),
+    () => defineScenario(null),
     TypeError,
     "The scenario definition helper must reject null instead of accepting a malformed registry record.",
   )

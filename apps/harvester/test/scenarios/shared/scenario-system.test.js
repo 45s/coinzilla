@@ -7,7 +7,8 @@ import {
 } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { createScenarioDefinition } from "./factories.js"
+import { defineScenario } from "./define-scenario.js"
+import { CONSERVATIVE_SCENARIO_DEFAULTS } from "../conservative/registry/defaults.js"
 import { loadConservativeScenarios } from "./loader.js"
 import {
   buildScenarioReports,
@@ -27,7 +28,8 @@ const mappedTest = {
 }
 
 function createScenarioFixture(overrides = {}) {
-  return createScenarioDefinition({
+  return defineScenario({
+    ...CONSERVATIVE_SCENARIO_DEFAULTS,
     id: "CON-TEST-001",
     title: "A mapped Conservative scenario",
     category: "buy-lifecycle",

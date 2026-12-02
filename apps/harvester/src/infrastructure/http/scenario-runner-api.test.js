@@ -2,6 +2,10 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import { handleScenarioRunnerRequest } from "./scenario-runner-api.js"
 import { createScenarioRunnerHost } from "./create-scenario-runner-host.js"
+import { createNodeGuardedSimulationLauncher } from "../scenario-runner/create-node-guarded-simulation-launcher.js"
+import { createProcessScenarioAdapter } from "../scenario-runner/create-process-scenario-adapter.js"
+import { getRecoverySellerRunnerCatalog } from "../../../test/scenarios/recovery-seller/runner-adapter.js"
+import { getCgConservativeScenarioRegistration } from "../../../test/scenarios/conservative/registry/dsr-catalog.js"
 
 function responseRecorder() {
   return {
@@ -57,6 +61,60 @@ function createRunnerFake() {
     },
   }
 }
+
+function createRecoverySellerTestRegistration({ scenarios }) {
+  return {
+    strategyId: "RS",
+    strategyName: "Recovery Seller",
+    scenarios,
+  }
+}
+
+function createRecoverySellerScenarioRunnerHost() {
+  const adapter = createProcessScenarioAdapter({
+    strategyId: "RS",
+    spawnSandboxedWorker: createNodeGuardedSimulationLauncher(),
+  })
+  return createScenarioRunnerHost({
+    adapters: [adapter],
+    strategyRegistrations: [createRecoverySellerTestRegistration({
+      scenarios: getRecoverySellerRunnerCatalog(),
+    })],
+  })
+}
+
+
+test("generic Scenario Runner host requires explicit strategy composition", () => {
+  assert.throws(
+    () => createScenarioRunnerHost(),
+    /requires canonical strategyRegistrations/,
+  )
+  assert.throws(
+    () => createScenarioRunnerHost({ scenarioCatalog: [] }),
+    /requires canonical strategyRegistrations/,
+    "The generic host must not infer Recovery Seller or any other strategy from a legacy catalogue argument.",
+  )
+})
+
+test("generic Scenario Runner host projects both supplied canonical strategy registries", async () => {
+  const host = createScenarioRunnerHost({
+    strategyRegistrations: [
+      {
+        strategyId: "RS",
+        strategyName: "Recovery Seller",
+        scenarios: getRecoverySellerRunnerCatalog(),
+      },
+      getCgConservativeScenarioRegistration(),
+    ],
+  })
+  assert.deepEqual(
+    host.catalog.map((strategy) => strategy.strategyId),
+    ["RS", "CG-conservative"],
+  )
+  assert.ok(host.catalog[0].scenarios.some((scenario) => scenario.id === "RS-005-016"))
+  assert.ok(host.catalog[1].scenarios.some((scenario) => scenario.id === "CON-SELL-001"))
+  await host.runner.close()
+})
 
 test("Scenario Runner API exposes catalog and history through REST", async () => {
   const runner = createRunnerFake()
@@ -222,9 +280,10 @@ test("host exposes an executable scenario only when its strategy adapter is regi
   }
   const host = createScenarioRunnerHost({
     adapters: [adapter],
-    scenarioCatalog,
+    strategyRegistrations: [createRecoverySellerTestRegistration({ scenarios: scenarioCatalog })],
   })
-  const [scenario] = host.catalog[0].scenarios
+  const scenario = host.catalog.find((strategy) => strategy.strategyId === "RS")
+    .scenarios.find((item) => item.id === "RS-SIM-001")
 
   assert.equal(scenario.executable, true,
     "The catalog must expose a source-approved scenario when its strategy adapter is registered.")
@@ -278,7 +337,7 @@ test("host blocks live and unverified adapters even when a scenario is source-ap
   for (const adapter of unsafeAdapters) {
     const host = createScenarioRunnerHost({
       adapters: [adapter],
-      scenarioCatalog,
+      strategyRegistrations: [createRecoverySellerTestRegistration({ scenarios: scenarioCatalog })],
     })
     const [scenario] = host.catalog[0].scenarios
     assert.equal(scenario.executable, false,
@@ -308,7 +367,7 @@ test("host validates executable scenario input before the adapter receives it", 
       },
       cancel: async () => true,
     }],
-    scenarioCatalog: [{
+    strategyRegistrations: [createRecoverySellerTestRegistration({ scenarios: [{
       id: "RS-SIM-INPUT",
       name: "Validated simulation input",
       layer: "application",
@@ -329,7 +388,7 @@ test("host validates executable scenario input before the adapter receives it", 
       input: {
         minProfit: "0.01",
       },
-    }],
+    }] })],
   })
   const response = responseRecorder()
 
@@ -365,7 +424,7 @@ test("host blocks source-approved scenarios with invalid input schemas", () => {
       execute: async () => ({ output: "must not execute" }),
       cancel: async () => true,
     }],
-    scenarioCatalog: [{
+    strategyRegistrations: [createRecoverySellerTestRegistration({ scenarios: [{
       id: "RS-SIM-BAD-SCHEMA",
       name: "Invalid schema",
       layer: "application",
@@ -383,7 +442,7 @@ test("host blocks source-approved scenarios with invalid input schemas", () => {
           },
         },
       },
-    }],
+    }] })],
   })
   const [scenario] = host.catalog[0].scenarios
 
@@ -394,7 +453,7 @@ test("host blocks source-approved scenarios with invalid input schemas", () => {
 
 test("host blocks an executable source mapping when its strategy adapter is absent", () => {
   const host = createScenarioRunnerHost({
-    scenarioCatalog: [{
+    strategyRegistrations: [createRecoverySellerTestRegistration({ scenarios: [{
       id: "RS-SIM-002",
       name: "Adapter missing",
       layer: "application",
@@ -402,7 +461,7 @@ test("host blocks an executable source mapping when its strategy adapter is abse
       executionStatus: "EXECUTABLE",
       executable: true,
       input: {},
-    }],
+    }] })],
   })
   const [scenario] = host.catalog[0].scenarios
 
@@ -417,20 +476,29 @@ test("host blocks an executable source mapping when its strategy adapter is abse
   assert.equal(run.status, "Blocked")
 })
 
-test("host does not expose a profitability-helper scaffold as an executable RS scenario", () => {
-  const host = createScenarioRunnerHost()
-  const [scenario] = host.catalog[0].scenarios
-  assert.equal(scenario.executable, false, "a mapped profitability helper is not a complete production scenario")
-  assert.equal(scenario.executionStatus, "PRELIMINARY", "the catalog must identify the helper as preliminary")
-  const run = host.runner.submit({
+test("host exposes the canonical profitability domain scenario through DSR", async () => {
+  const host = createRecoverySellerScenarioRunnerHost()
+  const scenario = host.catalog.find((strategy) => strategy.strategyId === "RS")
+    .scenarios.find((item) => item.id === "RS-004-011")
+  assert.equal(scenario.executable, true,
+    "The canonical profitability scenario must be launchable through the public DSR contract.")
+  assert.equal(scenario.status, "TEST-MAPPED",
+    "DSR execution must preserve the canonical scenario coverage status.")
+  assert.equal(scenario.executionStatus, "EXECUTABLE",
+    "The production profitability function must be registered as the scenario executor.")
+  const accepted = host.runner.submit({
     strategyId: "RS",
     scenarioId: scenario.id,
     input: scenario.defaultInput,
   })
-  assert.equal(run.status, "Blocked", "the runner must fail closed until a full production-flow adapter is registered")
+  assert.ok(["Starting", "Running", "Completed"].includes(accepted.status),
+    "The host must accept and start the canonical profitability scenario.")
+  const completed = await host.runner.waitForRun(accepted.runId)
+  assert.equal(completed.status, "Completed",
+    "The real production profitability scenario must complete through DSR.")
+  assert.equal(completed.output.passed, true,
+    "The production profitability result must match the independent scenario oracle.")
 })
-
-
 test("host discovers strategy registrations without an RS-specific catalog branch", async () => {
   const scenario = {
     id: "GRID-SIM-001",
@@ -671,7 +739,7 @@ test("Scenario Runner API sanitizes unexpected internal failures as server error
 })
 
 test("Scenario Runner API identifies malformed runner submissions as client errors", async () => {
-  const host = createScenarioRunnerHost()
+  const host = createRecoverySellerScenarioRunnerHost()
   const response = responseRecorder()
 
   await handleScenarioRunnerRequest({

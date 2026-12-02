@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { fork } from "node:child_process"
 import { createScenarioRunnerHost } from "../../../../src/infrastructure/http/create-scenario-runner-host.js"
 import { createProcessScenarioAdapter } from "../../../../src/infrastructure/scenario-runner/create-process-scenario-adapter.js"
-import { getCgConservativeScenarioRegistration } from "../../../../src/infrastructure/scenario-runner/cg-conservative-scenario-catalog.js"
+import { getCgConservativeScenarioRegistration } from "../registry/dsr-catalog.js"
 
 function createTestSandboxLauncher() {
   // Test-only attestation exercises the host gate; it does not apply an OS sandbox.

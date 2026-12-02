@@ -11,7 +11,7 @@ import {
   createLinuxBubblewrapSandboxLauncher,
 } from "./create-linux-bubblewrap-sandbox-launcher.js"
 
-const defaultWorker = fileURLToPath(new URL("./scenario-worker.js", import.meta.url))
+const defaultWorker = fileURLToPath(new URL("../../../test/scenarios/shared/scenario-worker-entry.js", import.meta.url))
 
 function spawnTestWorker({ workerPath, env, execArgv }) {
   const child = fork(workerPath, [], {
@@ -68,7 +68,7 @@ function createSimulatedSandboxLauncher({
 }
 
 
-test("process adapter returns a helper result from a test-only child launcher", async () => {
+test("process adapter returns a canonical runtime result from a test-only child launcher", async () => {
   const adapter = createProcessScenarioAdapter({
     strategyId: "RS",
     spawnSandboxedWorker: createSimulatedSandboxLauncher(),
@@ -76,8 +76,10 @@ test("process adapter returns a helper result from a test-only child launcher", 
   let workerStarted = false
   const result = await adapter.execute({
     runId: "run-worker-1",
-    scenarioId: "RS-004-011",
-    input: null,
+    scenarioId: "RS-RUNTIME-SELL-SUBMISSION-001",
+    input: {
+      marketPrice: "12.3",
+    },
     onStarted: () => {
       workerStarted = true
     },
@@ -109,7 +111,7 @@ test("process adapter terminates its worker when the run is cancelled", async ()
   const controller = new AbortController()
   const execution = adapter.execute({
     runId: "run-worker-cancel",
-    scenarioId: "RS-004-011",
+    scenarioId: "RS-RUNTIME-SELL-SUBMISSION-001",
     input: null,
     signal: controller.signal,
   })
@@ -173,8 +175,10 @@ test("process adapter passes a restrictive sandbox profile to its trusted launch
   })
   const result = await adapter.execute({
     runId: "run-worker-profile",
-    scenarioId: "RS-004-011",
-    input: null,
+    scenarioId: "RS-RUNTIME-SELL-SUBMISSION-001",
+    input: {
+      marketPrice: "12.3",
+    },
   })
   assert.equal(result.passed, true)
   assert.deepEqual(receivedProfile, {
@@ -242,7 +246,7 @@ test("process adapter rejects worker output above its configured size limit", as
   })
   await assert.rejects(adapter.execute({
     runId: "run-worker-large-output",
-    scenarioId: "RS-004-011",
+    scenarioId: "RS-RUNTIME-SELL-SUBMISSION-001",
     input: null,
   }), /maximum output size/)
 })
@@ -287,7 +291,7 @@ test("process adapter fails closed when worker termination cannot be confirmed",
 
   await assert.rejects(adapter.execute({
     runId: "run-worker-cleanup-failure",
-    scenarioId: "RS-004-011",
+    scenarioId: "RS-RUNTIME-SELL-SUBMISSION-001",
     input: null,
   }), /cleanup could not be confirmed/)
   assert.equal(killCalls, 2)
@@ -311,7 +315,7 @@ test("process adapter refuses direct execution without verified OS sandbox attes
   assert.equal(adapter.osSandboxVerified, false)
   await assert.rejects(adapter.execute({
     runId: "run-worker-unverified",
-    scenarioId: "RS-004-011",
+    scenarioId: "RS-RUNTIME-SELL-SUBMISSION-001",
     input: null,
   }), /OS-level sandbox isolation has not been verified/)
   assert.equal(spawnCalls, 0, "an unverified launcher must not spawn a worker")
@@ -358,7 +362,7 @@ test("process adapter requests cooperative cancellation before forced terminatio
   const controller = new AbortController()
   const execution = adapter.execute({
     runId: "run-cooperative-cancel",
-    scenarioId: "RS-004-011",
+    scenarioId: "RS-RUNTIME-SELL-SUBMISSION-001",
     input: null,
     signal: controller.signal,
   })
@@ -403,7 +407,7 @@ test("process adapter does not dispatch work when cancellation races worker crea
 
   await assert.rejects(adapter.execute({
     runId: "run-cancel-during-spawn",
-    scenarioId: "RS-004-011",
+    scenarioId: "RS-RUNTIME-SELL-SUBMISSION-001",
     input: null,
     signal: controller.signal,
   }), /cancelled/)
@@ -840,7 +844,7 @@ test("process adapter fails the run when sandbox cgroup cleanup cannot be confir
 
   await assert.rejects(adapter.execute({
     runId: "run-worker-cgroup-cleanup-failure",
-    scenarioId: "RS-004-011",
+    scenarioId: "RS-RUNTIME-SELL-SUBMISSION-001",
     input: null,
   }), (error) => {
     assert.match(error.message, /sandbox cgroup cleanup could not be confirmed/i,
@@ -900,7 +904,7 @@ test("process adapter retains cleanup handle when sandbox setup fails after spaw
 
   await assert.rejects(adapter.execute({
     runId: "run-worker-setup-cleanup-failure",
-    scenarioId: "RS-004-011",
+    scenarioId: "RS-RUNTIME-SELL-SUBMISSION-001",
     input: null,
   }), /cgroup cleanup could not be confirmed/)
   await assert.rejects(adapter.cancel({

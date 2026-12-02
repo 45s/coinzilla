@@ -2,7 +2,7 @@ import nodeTest from "node:test"
 
 const test = (...args) => nodeTest(`[recovery-dust.scenario.test.js] ${args[0]}`, ...args.slice(1))
 import assert from "node:assert/strict"
-import { executeConservativeScenario } from "../../../../src/infrastructure/scenario-runner/cg-conservative-scenario-adapter.js"
+import { executeConservativeScenario } from "../runner-adapter.js"
 
 async function runApplicationScenario({ scenarioId, caseId }) {
   const result = await executeConservativeScenario({
