@@ -13,7 +13,7 @@ This index is the entry point for maintained repository documentation. The gover
 - [Documentation Governance](DOCUMENTATION_GOVERNANCE.md) — the documentation vision and maintenance contract
 - [Repository governance drift review](engineering/REPOSITORY_GOVERNANCE_REVIEW.md) — monthly evidence-based review of rulesets, CI, workflow supply chain, security and package matrices
 - [Markdown style standard](MARKDOWN_STYLE.md) — consistent formatting and authoring conventions
-- [Repository documentation inventory](REPOSITORY_DOCUMENTATION_INVENTORY.md) — current canonical-source map; 228 tracked Markdown files on `develop` at `ed18e0e` (2026-12-02): 189 maintained, 36 historical and 3 GitHub templates
+- [Repository documentation inventory](REPOSITORY_DOCUMENTATION_INVENTORY.md) — current canonical-source map; 228 tracked Markdown files on `develop` at `8bdbdfd` (2026-12-02): 189 maintained, 36 historical and 3 GitHub templates
 
 ## Repository-wide engineering
 
@@ -39,7 +39,8 @@ This index is the entry point for maintained repository documentation. The gover
 
 - [Domain Scenario Testing Methodology](testing/DOMAIN_SCENARIO_TESTING.md) — strategy-neutral guidance for designing readable behavior scenarios, exact accounting oracles, lifecycle proofs, fixtures and evidence.
 - [Repository test scenario catalog](testing/SCENARIO_CATALOG.md) — human-readable behavior scenarios, concrete inputs/outputs, subcases, implementation paths, and named automated tests across the workspace.
-- [Source reachability report](../scripts/report-source-reachability.js) — report-only entry-point graph for application bootstraps, package exports, CLI commands, CI scripts, JavaScript/TypeScript imports and uncertainty.
+- [Source reachability report](../scripts/report-source-reachability.js) — report-only entry-point graph for application bootstraps, package exports, CLI commands, CI scripts, JavaScript/TypeScript imports, module-relative URLs, JSDoc type imports and uncertainty.
+- [Phase 4 source candidate dispositions](engineering/source-reachability-disposition.json) — individually recorded retain/unresolved decisions for every remaining unreachable-module and unused-export candidate.
 
 ## Operational and reference guides
 
