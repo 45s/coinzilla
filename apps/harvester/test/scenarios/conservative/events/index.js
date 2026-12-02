@@ -1,8 +1,19 @@
-import { createScenarioDefinition } from "../../shared/factories.js"
+import { defineScenario } from "../../shared/define-scenario.js"
+import { CONSERVATIVE_SCENARIO_DEFAULTS } from "../registry/defaults.js"
 
 export const scenarios = [
-  createScenarioDefinition({
+  defineScenario({
+    ...CONSERVATIVE_SCENARIO_DEFAULTS,
     id: "CON-EVENT-001",
+    inputSchema: {
+      type: "object",
+      properties: {},
+      required: [],
+      additionalProperties: false,
+    },
+    input: {},
+    execution: { executorId: "conservative.order-event-ordering" },
+    executable: true,
     title: "Duplicate, delayed, conflicting, and reordered exchange events cannot corrupt order state",
     category: "event-reliability",
     priority: "P0",

@@ -1,0 +1,319 @@
+import assert from "node:assert/strict"
+import test from "node:test"
+import { defineScenario } from "./define-scenario.js"
+
+function validScenario(overrides = {}) {
+  return {
+    id: "RS-TEST-FACTORY-001",
+    family: "RS-TEST",
+    name: "a valid shared scenario definition",
+    priority: "P1",
+    authority: [
+      "test/domain-contract.md",
+    ],
+    layer: "APPLICATION",
+    configFields: [
+      "RS_PAIR.orderQuantity",
+    ],
+    covers: {
+      rules: ["RS_TEST_RULE"],
+      decisions: [],
+      states: [],
+      transitions: [],
+      invariants: [],
+    },
+    given: {
+      startingBalance: "10",
+    },
+    when: [{
+      type: "evaluate",
+      inputKey: "startingBalance",
+    }],
+    then: {
+      accepted: true,
+    },
+    mustNot: [
+      "mutate authoritative state during a pure evaluation",
+    ],
+    subcases: [],
+    implementation: [
+      "src/example.js",
+    ],
+    test: {
+      file: "test/example.test.js",
+      title: "runs the example",
+    },
+    status: "TEST-MAPPED",
+    evidence: null,
+    ...overrides,
+  }
+}
+
+test("defineScenario returns a deeply immutable plain definition without freezing caller input", () => {
+  const source = validScenario({
+    nested: {
+      facts: ["one"],
+    },
+  })
+  const definition = defineScenario(source)
+  assert.equal(Object.isFrozen(definition), true)
+  assert.equal(Object.isFrozen(definition.given), true)
+  assert.equal(Object.isFrozen(definition.when), true)
+  assert.equal(Object.isFrozen(definition.when[0]), true)
+  assert.equal(Object.isFrozen(definition.nested.facts), true)
+  assert.equal(Object.isFrozen(source), false)
+  assert.equal(Object.isFrozen(source.nested), false)
+  source.nested.facts.push("two")
+  assert.deepEqual(definition.nested.facts, ["one"])
+})
+
+test("defineScenario preserves own __proto__ data properties without mutating cloned prototypes", () => {
+  const nested = {}
+  Object.defineProperty(nested, "__proto__", {
+    value: {
+      isDeclarativeData: true,
+    },
+    enumerable: true,
+  })
+  const definition = defineScenario(validScenario({
+    nested,
+  }))
+
+  assert.equal(Object.hasOwn(definition.nested, "__proto__"), true)
+  const protoData = Object.getOwnPropertyDescriptor(definition.nested, "__proto__").value
+  assert.deepEqual(protoData, {
+    isDeclarativeData: true,
+  })
+  assert.equal(Object.getPrototypeOf(definition.nested), Object.prototype)
+  assert.equal(Object.isFrozen(protoData), true)
+  assert.equal(Object.getPrototypeOf(nested), Object.prototype)
+})
+
+test("defineScenario normalizes Conservative aliases into the shared canonical envelope", () => {
+  const coverage = {
+    requirements: [],
+    criticalBehaviors: [],
+    rules: [],
+    decisions: [],
+    states: [],
+    transitions: [],
+    invariants: [],
+  }
+  const definition = defineScenario({
+    id: "CON-TEST-001",
+    family: "CG-conservative",
+    title: "a Conservative definition using the shared contract",
+    priority: "P0",
+    authority: [
+      "apps/harvester/docs/domain/CONSERVATIVE_DOMAIN_SPECIFICATION.md",
+    ],
+    layer: "APPLICATION",
+    configFields: [],
+    covers: coverage,
+    category: "test",
+    preconditions: ["the market is available"],
+    initialState: {
+      portfolio: "empty",
+    },
+    inputEvents: [{
+      eventType: "MARKET_SNAPSHOT",
+    }],
+    expectedState: {
+      portfolio: "unchanged",
+    },
+    expectedSideEffects: {
+      brokerSubmission: false,
+    },
+    invariants: [
+      "evaluation is side-effect free",
+    ],
+    subcases: [],
+    implementation: [],
+    test: null,
+    evidence: null,
+    status: "SPECIFIED",
+  })
+  assert.equal(definition.id, "CON-TEST-001")
+  assert.equal(definition.name, definition.title)
+  assert.deepEqual(definition.given, definition.initialState)
+  assert.deepEqual(definition.when, definition.inputEvents)
+  assert.deepEqual(definition.then, definition.expectedState)
+  assert.deepEqual(definition.mustNot, definition.invariants)
+  assert.equal(Object.isFrozen(definition), true)
+})
+
+test("defineScenario rejects malformed identity, metadata and behavior contract", () => {
+  const duplicateSubcases = [
+    {
+      id: "duplicate",
+      description: "first case",
+    },
+    {
+      id: "duplicate",
+      description: "second case",
+    },
+  ]
+  const duplicateCoverage = {
+    rules: ["DUPLICATE", "DUPLICATE"],
+  }
+  assert.throws(() => defineScenario(null), /plain object/)
+  assert.throws(() => defineScenario([]), /plain object/)
+  assert.throws(() => defineScenario(validScenario({ id: "bad id" })), /stable uppercase identifier/)
+  assert.throws(() => defineScenario(validScenario({ name: "" })), /non-empty name/)
+  assert.throws(() => defineScenario(validScenario({ family: "" })), /family identifier/)
+  assert.throws(() => defineScenario(validScenario({ authority: [] })), /authority/)
+  assert.throws(() => defineScenario(validScenario({ layer: "application" })), /layer/)
+  assert.throws(() => defineScenario(validScenario({ priority: "P9" })), /priority/)
+  assert.throws(() => defineScenario(validScenario({ when: [] })), /non-empty When/)
+  assert.throws(() => defineScenario(validScenario({ then: null })), /Then object/)
+  assert.throws(() => defineScenario(validScenario({ mustNot: [""] })), /mustNot/)
+  const invalidCoverage = {
+    rules: ["bad id"],
+  }
+  assert.throws(() => defineScenario(validScenario({ covers: invalidCoverage })), /covers.rules/)
+  assert.throws(() => defineScenario(validScenario({ covers: duplicateCoverage })), /duplicate identifiers/)
+  assert.throws(() => defineScenario(validScenario({ subcases: duplicateSubcases })), /unique valid id/)
+})
+
+test("defineScenario validates execution declarations and readiness consistency", () => {
+  const blockedReadiness = [
+    "missing isolated persistence adapter",
+  ]
+  assert.throws(() => defineScenario(validScenario({ executable: true })), /resolved executor/)
+  const invalidExecutor = {
+    executorId: "",
+  }
+  assert.throws(() => defineScenario(validScenario({ execution: invalidExecutor })), /valid executorId/)
+  const extraExecutorField = {
+    executorId: "valid.id",
+    extra: true,
+  }
+  assert.throws(() => defineScenario(validScenario({
+    execution: extraExecutorField,
+  })), /only a valid executorId/)
+  assert.throws(() => defineScenario(validScenario({ executable: false })), /readinessReasons/)
+  const executableWithCaveats = defineScenario(validScenario({
+    executable: true,
+    execution: {
+      executorId: "example.executor",
+    },
+    readinessReasons: ["the offline fixture does not prove durable production persistence"],
+  }))
+  assert.equal(executableWithCaveats.executable, true)
+  assert.throws(() => defineScenario(validScenario({
+    executable: true,
+    status: "BLOCKED",
+    execution: {
+      executorId: "example.executor",
+    },
+  })), /EXECUTABLE readiness/)
+  const blocked = defineScenario(validScenario({
+    executable: false,
+    execution: {
+      executorId: "example.executor",
+    },
+    readinessReasons: blockedReadiness,
+  }))
+  assert.equal(blocked.executable, false)
+})
+
+function createQuantitySchema() {
+  return {
+    type: "object",
+    required: ["quantity"],
+    additionalProperties: false,
+    properties: {
+      quantity: {
+        type: "string",
+        pattern: "^[0-9]+$",
+      },
+    },
+  }
+}
+
+test("defineScenario validates supported JSON Schema shape", () => {
+  const invalidSchema = {
+    type: "object",
+    required: [],
+    additionalProperties: false,
+    properties: {
+      quantity: {
+        type: "string",
+        pattern: "[",
+      },
+    },
+  }
+  assert.throws(() => defineScenario(validScenario({
+    inputSchema: {
+      type: "object",
+    },
+  })), /inputSchema is invalid/)
+  assert.throws(() => defineScenario(validScenario({
+    inputSchema: invalidSchema,
+  })), /inputSchema is invalid/)
+})
+
+test("defineScenario validates input and default input against its schema", () => {
+  const schema = createQuantitySchema()
+  assert.throws(() => defineScenario(validScenario({
+    inputSchema: schema,
+    defaultInput: {
+      quantity: "x",
+    },
+  })), /input\/defaultInput is invalid/)
+  assert.throws(() => defineScenario(validScenario({
+    input: {
+      quantity: "x",
+    },
+  })), /require inputSchema/)
+  assert.throws(() => defineScenario(validScenario({
+    defaultInput: {
+      quantity: "1",
+    },
+  })), /require inputSchema/)
+  const valid = defineScenario(validScenario({
+    inputSchema: schema,
+    input: {
+      quantity: "10",
+    },
+    defaultInput: {
+      quantity: "20",
+    },
+  }))
+  assert.deepEqual(valid.input, {
+    quantity: "10",
+  })
+  assert.deepEqual(valid.defaultInput, {
+    quantity: "20",
+  })
+})
+
+test("defineScenario rejects executable values, accessors and non-plain nested objects", () => {
+  const accessor = validScenario()
+  Object.defineProperty(accessor, "computed", {
+    enumerable: true,
+    get: () => "unsafe",
+  })
+  assert.throws(() => defineScenario(validScenario({
+    nested: {
+      callback() {},
+    },
+  })), /declarative data/)
+  assert.throws(() => defineScenario(validScenario({
+    nested: new Date(),
+  })), /plain objects and arrays/)
+  assert.throws(() => defineScenario(accessor), /data properties/)
+})
+
+test("defineScenario preserves optional undefined facts and safely clones cyclic declarative facts", () => {
+  const facts = {}
+  facts.self = facts
+  const definition = defineScenario(validScenario({
+    optionalFact: undefined,
+    facts,
+  }))
+  assert.equal(Object.hasOwn(definition, "optionalFact"), true)
+  assert.equal(definition.optionalFact, undefined)
+  assert.equal(Object.isFrozen(definition.facts), true)
+  assert.equal(definition.facts.self, definition.facts)
+})

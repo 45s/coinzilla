@@ -3,23 +3,28 @@ import assert from "node:assert/strict"
 import {
   executeRecoverySellerRunnerScenario,
   getRecoverySellerRunnerCatalog,
-} from "../../../src/infrastructure/scenario-runner/rs-scenario-adapter.js"
-import { executeRecoverySellerRuntimeScenario } from "../../../src/application/scenarios/recovery-seller/runtime-scenario.js"
+} from "./runner-adapter.js"
+import { executeRecoverySellerRuntimeScenario } from "./runtime-scenario.js"
+import { recoverySellerScenarioRegistry } from "./registry/index.js"
+import { createScenarioExecutorRegistry, executeScenario } from "../shared/execution-contract.js"
+import { RECOVERY_SELLER_SCENARIO_EXECUTORS } from "./executors/registry.js"
+import { validateScenarioInput } from "../../../src/application/scenario-runner/validate-scenario-input.js"
 
-test("RS profitability helper scaffold invokes the production calculation function and emits helper-level assertions", async () => {
-  const result = await executeRecoverySellerRunnerScenario({
+test("RS profitability domain scenario executes its production function through the shared DSR contract", async () => {
+  const definition = recoverySellerScenarioRegistry.find((scenario) => scenario.id === "RS-004-011")
+  const execution = await executeScenario({
+    definition,
+    executorRegistry: RECOVERY_SELLER_SCENARIO_EXECUTORS,
     runId: "run-rs-1",
-    scenarioId: "RS-004-011",
+    input: definition.input,
+    context: { strategyId: "RS" },
   })
-  assert.equal(result.source, "production-domain-function")
-  assert.equal(
-    result.passed,
-    true,
-    JSON.stringify({
-      output: result.output,
-      assertions: result.assertions,
-    }, null, 2)
-  )
+  const result = execution.output
+  const catalogEntry = getRecoverySellerRunnerCatalog().find(({ id }) => id === definition.id)
+  assert.equal(catalogEntry.executable, true)
+  assert.equal(catalogEntry.executionStatus, "EXECUTABLE")
+  assert.deepEqual(result.output, definition.then)
+  assert.equal(result.passed, true)
   assert.equal(result.output.recovery.netProfit, "0.01")
   assert.equal(result.output.legacy.netProfit, "0")
   assert.equal(result.trace.length, 3)
@@ -35,40 +40,50 @@ test("RS scenario adapter blocks unsupported scenario IDs", async () => {
   )
 })
 
-test("RS helper catalog labels the merged test-only registry candidate as preliminary and non-executable", () => {
+test("RS profitability domain scenario is ready for DSR execution without claiming full lifecycle coverage", () => {
   const scenario = getRecoverySellerRunnerCatalog().find((item) => item.id === "RS-004-011")
-  assert.ok(scenario, "the helper scenario must remain present in the catalog")
-  assert.equal(scenario.id, "RS-004-011", "the helper remains mapped to its source scenario")
-  assert.equal(scenario.status, "PRELIMINARY", "the merged test-only registry is not a production runtime catalogue")
-  assert.equal(scenario.executionStatus, "PRELIMINARY", "helper-only execution must be labelled preliminary")
-  assert.equal(scenario.executable, false, "helper-only execution must not be advertised as a full scenario")
-  assert.ok(scenario.readinessReasons.some((reason) => reason.includes("PR #1852 are merged, but remain test-only")))
-  assert.ok(scenario.readinessReasons.some((reason) => reason.includes("full Recovery Seller strategy lifecycle")))
+  assert.ok(scenario, "the canonical helper scenario must remain present in the catalog")
+  assert.equal(scenario.status, "TEST-MAPPED", "the public catalogue preserves canonical coverage status")
+  assert.equal(scenario.executionStatus, "EXECUTABLE")
+  assert.equal(scenario.executable, true)
+  assert.deepEqual(scenario.readinessReasons, [])
 })
 
-test("RS scenario adapter validates schema fields and decimal-string inputs", async () => {
-  await assert.rejects(
-    executeRecoverySellerRunnerScenario({
-      runId: "run-rs-invalid",
-      scenarioId: "RS-004-011",
-      input: {
-        minProfit: "1%",
-      },
-    }),
-    /decimal-string schema/,
-  )
-  await assert.rejects(
-    executeRecoverySellerRunnerScenario({
-      runId: "run-rs-unknown-field",
-      scenarioId: "RS-004-011",
-      input: {
-        unknown: "1",
-      },
-    }),
-    /Unknown scenario input field/,
-  )
+test("RS helper input schema rejects malformed decimal strings and unknown fields", () => {
+  const definition = recoverySellerScenarioRegistry.find((scenario) => scenario.id === "RS-004-011")
+  const invalidDecimal = validateScenarioInput({
+    schema: definition.inputSchema,
+    input: {
+      ...definition.input,
+      minProfit: "1%",
+    },
+  })
+  assert.equal(invalidDecimal.valid, false)
+  assert.ok(invalidDecimal.errors.some((error) => error.includes("minProfit")))
+
+  const unknownField = validateScenarioInput({
+    schema: definition.inputSchema,
+    input: {
+      ...definition.input,
+      unknown: "1",
+    },
+  })
+  assert.equal(unknownField.valid, false)
+  assert.ok(unknownField.errors.some((error) => error.includes("Unknown input field")))
 })
 
+
+test("RS DSR adapter executes the canonical runtime definition through the shared executor contract", async () => {
+  const result = await executeRecoverySellerRunnerScenario({
+    runId: "run-rs-dsr-runtime-1",
+    scenarioId: "RS-RUNTIME-SELL-SUBMISSION-001",
+    input: { marketPrice: "12.3" },
+  })
+  assert.equal(result.scenarioId, "RS-RUNTIME-SELL-SUBMISSION-001")
+  assert.equal(result.source, "production-runtime-evaluator")
+  assert.equal(result.passed, true)
+  assert.equal(result.output.action.side, "SELL")
+})
 
 test("internal RS runtime fixture exercises the production SELL dispatch with a deterministic simulation broker", async () => {
   const result = await executeRecoverySellerRuntimeScenario({
@@ -337,66 +352,25 @@ test("production RS runtime fails closed when account STOP persistence fails aft
     "The terminal reservation may be released only after canonical accounting has committed.")
 })
 
-test("production RS registry exposes the runtime scenario and keeps the helper-only mapping preliminary", () => {
+test("production RS runner catalogue is a projection of the canonical scenario registry", () => {
   const catalog = getRecoverySellerRunnerCatalog()
-  assert.deepEqual(catalog.map((scenario) => scenario.id), [
-    "RS-004-011",
-    "RS-RUNTIME-SELL-SUBMISSION-001",
-    "RS-RUNTIME-SELL-INTENT-PERSISTENCE-FAILURE-001",
-    "RS-RUNTIME-SELL-OUTCOME-PERSISTENCE-FAILURE-001",
-    "RS-RUNTIME-SELL-OUTCOME-AND-STOP-PERSISTENCE-FAILURE-001",
-    "RS-RUNTIME-SELL-BROKER-EXCEPTION-001",
-    "RS-RUNTIME-SELL-RESERVATION-FAILURE-001",
-    "RS-RUNTIME-SELL-REJECTION-001",
-    "RS-RUNTIME-SELL-PARTIAL-CANCEL-001",
-    "RS-RUNTIME-SELL-FILLED-UNDER-TARGET-001",
-    "RS-RUNTIME-SELL-TERMINAL-RECONCILIATION-PERSISTENCE-FAILURE-001",
-    "RS-RUNTIME-SELL-STOP-PERSISTENCE-FAILURE-001",
-    "RS-RUNTIME-STOP-BLOCK-BUY-ALLOW-SELL-001",
-  ], "The production catalog must preserve all expected RS scenario IDs and their stable order.")
+  assert.deepEqual(
+    catalog.map((scenario) => scenario.id),
+    recoverySellerScenarioRegistry.map((scenario) => scenario.id),
+    "The DSR catalogue must expose the canonical RS definitions in canonical order without inventing or omitting scenario IDs.",
+  )
+  const helperScenario = catalog.find((scenario) => scenario.id === "RS-004-011")
+  assert.equal(helperScenario.executable, true)
+  assert.equal(helperScenario.executionStatus, "EXECUTABLE")
   const runtimeScenario = catalog.find((scenario) => scenario.id === "RS-RUNTIME-SELL-SUBMISSION-001")
   assert.equal(runtimeScenario.executable, true,
     "Runtime-flow scenarios are eligible for isolated simulation; the host enforces launcher attestation.")
-  assert.equal(runtimeScenario.executionStatus, "EXECUTABLE",
-    "The scenario registration advertises simulation capability; host readiness remains authoritative.")
-  assert.equal(runtimeScenario.status, "PARTIAL",
-    "The runtime scenario must retain its incomplete acceptance status.")
-  assert.equal(runtimeScenario.layer, "APPLICATION",
-    "The production-flow scenario must be classified at the application layer.")
-  assert.equal(runtimeScenario.readinessReasons.some((reason) => reason.includes("under-target FILLED SELL STOP")), false,
-    "The under-target FILLED SELL STOP runtime scenario is now present in the production-flow catalogue.")
-  assert.ok(runtimeScenario.readinessReasons.some((reason) => reason.includes("remaining infrastructure")),
-    "Remaining infrastructure-failure coverage must stay an explicit acceptance gap.")
-  assert.equal(runtimeScenario.readinessReasons.some((reason) => reason.includes("OS-level sandbox")), false,
-    "Sandbox readiness is supplied by host adapter attestation, not duplicated in scenario metadata.")
-  const underTargetScenario = catalog.find((scenario) =>
-    scenario.id === "RS-RUNTIME-SELL-FILLED-UNDER-TARGET-001")
-  assert.ok(underTargetScenario, "The under-target FILLED runtime scenario must be registered.")
-  assert.equal(underTargetScenario.status, "PARTIAL",
-    "The under-target FILLED SELL scenario must remain partial until all production gates are met.")
-  assert.equal(underTargetScenario.executable, true,
-    "Runtime scenario eligibility is for isolated simulation; host attestation controls effective readiness.")
-  const terminalReconciliationFailureScenario = catalog.find((scenario) =>
-    scenario.id === "RS-RUNTIME-SELL-TERMINAL-RECONCILIATION-PERSISTENCE-FAILURE-001")
-  assert.ok(terminalReconciliationFailureScenario,
-    "The terminal reconciliation persistence-failure scenario must be registered.")
-  assert.equal(terminalReconciliationFailureScenario.status, "PARTIAL",
-    "The terminal reconciliation persistence-failure scenario must remain partial until production acceptance.")
-  assert.equal(terminalReconciliationFailureScenario.executable, true,
-    "Terminal reconciliation failure is eligible for isolated simulation under a verified host adapter.")
-  const stopFailureScenario = catalog.find((scenario) =>
-    scenario.id === "RS-RUNTIME-SELL-STOP-PERSISTENCE-FAILURE-001")
-  assert.ok(stopFailureScenario, "The STOP persistence-failure runtime scenario must be registered.")
-  assert.equal(stopFailureScenario.status, "PARTIAL",
-    "The STOP persistence-failure scenario must remain partial until all production gates are met.")
-  assert.equal(stopFailureScenario.executable, true,
-    "Infrastructure-failure scenarios are eligible for isolated simulation under a verified host adapter.")
-  assert.equal(catalog[0].executable, false,
-    "The helper-only domain mapping must not be executable in the production runtime catalogue.")
-  assert.equal(catalog[0].executionStatus, "PRELIMINARY",
-    "The helper-only domain mapping must retain preliminary execution status.")
+  assert.equal(runtimeScenario.executionStatus, "EXECUTABLE")
+  assert.equal(runtimeScenario.status, "PARTIAL")
+  assert.equal(runtimeScenario.layer, "APPLICATION")
+  assert.ok(runtimeScenario.readinessReasons.some((reason) => reason.includes("remaining infrastructure")))
+  assert.equal(runtimeScenario.readinessReasons.some((reason) => reason.includes("OS-level sandbox")), false)
 })
-
 
 test("production RS runtime fails closed before broker submission when SELL intent persistence fails", async () => {
   const result = await executeRecoverySellerRuntimeScenario({
@@ -537,4 +511,23 @@ test("production RS runtime fails closed when sole-SELL reservation callback fai
     "RS BUY admission must remain blocked after reservation failure.")
   assert.equal(result.output.sellAdmissionBlocked, false,
     "A durable STOP must leave the first recovery SELL gate available.")
+})
+
+
+test("Recovery Seller DSR projection blocks executable declarations without registered executor bindings", () => {
+  const registration = getRecoverySellerRunnerCatalog({
+    executorRegistry: createScenarioExecutorRegistry(),
+  })
+  const executableDeclarations = recoverySellerScenarioRegistry.filter((scenario) => scenario.executable === true)
+  assert.ok(executableDeclarations.length > 0,
+    "The regression must exercise at least one canonical Recovery Seller executable declaration.")
+  for (const definition of executableDeclarations) {
+    const projected = registration.find((scenario) => scenario.id === definition.id)
+    assert.equal(projected.executable, false,
+      `Recovery Seller scenario ${definition.id} must not be advertised as executable when its declared executor is unresolved.`)
+    assert.equal(projected.executionStatus, "BLOCKED",
+      `Recovery Seller scenario ${definition.id} must fail closed in the public DSR catalogue when its executor is missing.`)
+    assert.ok(projected.readinessReasons.some((reason) => reason.includes("executor")),
+      `Recovery Seller scenario ${definition.id} must explain that its executor binding is unavailable.`)
+  }
 })

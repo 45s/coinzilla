@@ -14,7 +14,7 @@ created: 2026-11-24
 
 ## Scenario ownership and runner boundary
 
-Follow the repository-wide [scenario ownership and scenario-runner contract](../../../../docs/testing/DOMAIN_SCENARIO_TESTING.md#harvester-canonical-scenario-source-and-dsr-contract). This playbook defines the RS-specific scenario suite, directory layout, fixtures, executors, and evidence requirements; it does not redefine the repository-wide runner boundary.
+Follow the repository-wide [scenario ownership and scenario-runner contract](../../../../docs/testing/DOMAIN_SCENARIO_TESTING.md#harvester-canonical-scenario-source-and-dsr-contract) and the [canonical Harvester scenario source contract](../../test/scenarios/README.md). RS definitions are plain immutable objects created only with the shared `defineScenario({...})` factory; never add a `Scenario` class, `defineRecoverySellerScenario`, a second factory, or a second RS catalogue. The canonical RS registry includes the runtime definitions, and the DSR catalogue is only a projection of that registry. The RS executor registry binds executor IDs and invokes the shared execution contract; it does not own scenario metadata.
 
 **This document does not change RS trading behavior.** The draft [Recovery Seller Domain Specification](recovery-seller-domain-specification.md), its accepted decisions, and the owning issue remain the authority for business behavior. This playbook explains how to prove that behavior. It must never invent retry, replacement, automatic STOP clearing, liquidation, dust, restart, or recovery policy.
 
@@ -2822,3 +2822,11 @@ PR #2019 merged into `develop` at `f679eceda59942c1aede96341c09ca14c60e8083` fro
 ### Zero-balance Position after a profitable closed cycle
 
 When a mixed SELL closes a profitable cycle, the accounting workflow resets that Position's recovery cost basis while preserving its quantity and fill history. A fully sold Position remains in Portfolio with zero quantity and zero spend. The next cycle's runtime transition snapshot treats that zero-quantity, zero-spend Position as **no active recovery Position**. If quantity is zero but spent basis is non-zero, preserve the Position snapshot and fail closed until the inconsistency is resolved.
+
+## 2026-12-02 — canonical DSR fixture boundary
+
+Recovery Seller DSR executors must call the same production bootstrap/domain/application composition as Harvester. Replace only external boundaries with run-local simulation. For BUY-fill scenarios, the shared production fixture supports two persistence modes: file-backed Operational State Store for focused integration tests, and a run-local in-memory simulated store for DSR workers. The DSR mode must not call `mkdtemp`, write to the host filesystem, reuse production persistence, or claim disk durability. Both modes exercise the same production startup composition, order ownership, durable-append callback contract, and Portfolio accounting workflow; only the persistence port differs. The canonical scenario test invokes the same DSR executor so it cannot maintain a second BUY-fill algorithm or oracle.
+
+## 2026-12-02 — Recovery Seller DSR inventory execution
+
+The public Recovery Seller Scenario Runner API acceptance discovers the complete canonical inventory (71 scenarios), validates each published input contract, submits every scenario through the process-backed DSR API, waits for completion, and verifies independent assertions and production-function traces. The acceptance also verifies run history through the public detail/list routes. The full 71-scenario inventory and Windows local Scenario Runner integration passed on source head `e588db2e7dc7db2cec952a18d085f0dd9457993e`; exact PR-head workflow evidence is recorded in PR #2060. This proves DSR launchability only. TEST-MAPPED/PARTIAL domain coverage statuses remain unchanged until their independent business assertions and named evidence satisfy this playbook. The DSR worker uses guarded simulation, not OS-level sandboxing, and run-local persistence; it does not prove production disk durability, process-restart restoration, live broker behavior or exchange acceptance.

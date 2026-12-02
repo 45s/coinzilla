@@ -1,8 +1,19 @@
-import { createScenarioDefinition } from "../../shared/factories.js"
+import { defineScenario } from "../../shared/define-scenario.js"
+import { CONSERVATIVE_SCENARIO_DEFAULTS } from "../registry/defaults.js"
 
 export const scenarios = [
-  createScenarioDefinition({
+  defineScenario({
+    ...CONSERVATIVE_SCENARIO_DEFAULTS,
     id: "CON-BUY-001",
+    inputSchema: {
+      type: "object",
+      properties: {},
+      required: [],
+      additionalProperties: false,
+    },
+    input: {},
+    execution: { executorId: "conservative.buy-cycle-admission" },
+    executable: true,
     title: "A completed BUY keeps BUY admission closed until the recovery cycle is fully reconciled",
     category: "buy-lifecycle",
     priority: "P0",

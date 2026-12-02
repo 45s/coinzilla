@@ -69,6 +69,53 @@ function createRsOnlyStartupConfig() {
   }
 }
 
+function createRunLocalOperationalStateStore({ runtimeSessionId }) {
+  const records = []
+  return {
+    runtimeSessionId,
+    async initialize() {
+      return {
+        ok: true,
+        data: {
+          ready: true,
+        },
+      }
+    },
+    async verify() {
+      return {
+        ok: true,
+        data: {
+          valid: true,
+          durableWriteSupported: true,
+        },
+      }
+    },
+    async readAll() {
+      return {
+        ok: true,
+        data: {
+          records: [...records],
+          durableWriteSupported: true,
+        },
+      }
+    },
+    async append(fact) {
+      const record = Object.freeze({
+        ...fact,
+        sequence: records.length + 1,
+      })
+      records.push(record)
+      return {
+        ok: true,
+        data: {
+          durable: true,
+          record,
+        },
+      }
+    },
+  }
+}
+
 function createDurableStore({ persistenceFailure, fileStore, portfolioRef }) {
   return {
     runtimeSessionId: fileStore.runtimeSessionId,
@@ -260,13 +307,44 @@ function createCanonicalBuyFill({ market, providerIdentity, orders }) {
   })
 }
 
-export async function createProductionBuyFillFixture({ persistenceFailure = false } = {}) {
+function createProductionBuyFillProviderIdentity({ startup }) {
+  return resolveBinanceProviderIdentity({
+    tradingMode: startup.tradingMode,
+    providerInstanceId: startup.env.BINANCE_PROVIDER_INSTANCE_ID,
+    accountId: startup.env.BINANCE_ACCOUNT_ID,
+  })
+}
+
+async function createProductionBuyFillStore({ runLocalSimulation, runtimeSessionId }) {
+  if (runLocalSimulation) {
+    return {
+      directory: undefined,
+      fileStore: createRunLocalOperationalStateStore({ runtimeSessionId }),
+    }
+  }
   const directory = await mkdtemp(path.join(os.tmpdir(), "rs-production-buy-scenario-"))
-  const fileStore = createFileOperationalStateStore({
+  return {
     directory,
-    runtimeSessionId: persistenceFailure
-      ? "rs-production-buy-failure-session"
-      : "rs-production-buy-success-session",
+    fileStore: createFileOperationalStateStore({
+      directory,
+      runtimeSessionId,
+    }),
+  }
+}
+
+export async function createProductionBuyFillFixture({
+  persistenceFailure = false,
+  runLocalSimulation = false,
+} = {}) {
+  const runtimeSessionId = persistenceFailure
+    ? "rs-production-buy-failure-session"
+    : "rs-production-buy-success-session"
+  const {
+    directory,
+    fileStore,
+  } = await createProductionBuyFillStore({
+    runLocalSimulation,
+    runtimeSessionId,
   })
   const initialized = await fileStore.initialize()
   assert.equal(initialized.ok, true, "The production scenario requires an initialized durable Operational State Store.")
@@ -286,11 +364,7 @@ export async function createProductionBuyFillFixture({ persistenceFailure = fals
   const context = createHarvesterPortfolioContext({ startup })
   portfolioRef.context = context
   const { market } = createMarketMetadata("LINEAUSDT")
-  const providerIdentity = resolveBinanceProviderIdentity({
-    tradingMode: startup.tradingMode,
-    providerInstanceId: startup.env.BINANCE_PROVIDER_INSTANCE_ID,
-    accountId: startup.env.BINANCE_ACCOUNT_ID,
-  })
+  const providerIdentity = createProductionBuyFillProviderIdentity({ startup })
   const orders = createOwnedOrders({
     market,
     providerIdentity,

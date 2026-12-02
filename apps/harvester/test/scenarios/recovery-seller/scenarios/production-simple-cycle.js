@@ -1,9 +1,39 @@
-import { defineRecoverySellerScenario } from "../registry/define-scenario.js"
+import { defineScenario } from "../../shared/define-scenario.js"
 
 const testFile = "apps/harvester/test/scenarios/recovery-seller/production-simple-cycle.scenario.test.js"
-const testTitle = "RS-005-016: the real production path completes BUY, mixed SELL reconciliation, and a distinct next BUY cycle offline"
+const testTitle = "RS-005-016 executes the full production cycle through user-data event reconciliation"
 
-export const recoverySellerSimpleCycleScenario = defineRecoverySellerScenario({
+const simpleCycleInput = Object.freeze({
+  market: "ZROUSDT",
+  execution: "offline deterministic broker",
+  initialBuyQuantity: "5",
+  legacyQuantity: "50",
+  marketPriceAtSell: "2.1",
+  minProfit: "0.01",
+})
+
+const simpleCycleInputSchema = Object.freeze({
+  type: "object",
+  required: [
+    "market",
+    "execution",
+    "initialBuyQuantity",
+    "legacyQuantity",
+    "marketPriceAtSell",
+    "minProfit",
+  ],
+  properties: Object.freeze({
+    market: Object.freeze({ type: "string" }),
+    execution: Object.freeze({ type: "string" }),
+    initialBuyQuantity: Object.freeze({ type: "string" }),
+    legacyQuantity: Object.freeze({ type: "string" }),
+    marketPriceAtSell: Object.freeze({ type: "string" }),
+    minProfit: Object.freeze({ type: "string" }),
+  }),
+  additionalProperties: false,
+})
+
+export const recoverySellerSimpleCycleScenario = defineScenario({
   id: "RS-005-016",
   family: "RS-005",
   name: "the production RS runtime completes one simple BUY-to-SELL-to-next-BUY cycle",
@@ -36,7 +66,11 @@ export const recoverySellerSimpleCycleScenario = defineRecoverySellerScenario({
       "RS_SELL_PLAN",
       "RS_TERMINAL_RECONCILIATION",
     ],
-    states: ["ACCUMULATING", "SELL_SUBMITTED", "CLOSED"],
+    states: [
+      "ACCUMULATING",
+      "SELL_SUBMITTED",
+      "CLOSED",
+    ],
     transitions: [
       "RS_ACCUMULATING_TO_SELL_SUBMITTED",
       "RS_RECONCILED_FILLED_TO_CLOSED",
@@ -53,15 +87,10 @@ export const recoverySellerSimpleCycleScenario = defineRecoverySellerScenario({
     ],
   },
   given: {
-    input: {
-      market: "ZROUSDT",
-      execution: "offline deterministic broker",
-      initialBuyQuantity: "5",
-      legacyQuantity: "50",
-      marketPriceAtSell: "2.1",
-      minProfit: "0.01",
-    },
+    input: simpleCycleInput,
   },
+  inputSchema: simpleCycleInputSchema,
+  input: simpleCycleInput,
   when: [{
     type: "execute-real-production-rs-simple-cycle",
     inputKey: "input",
@@ -99,6 +128,7 @@ export const recoverySellerSimpleCycleScenario = defineRecoverySellerScenario({
     evidence: null,
   }],
   implementation: [
+    "apps/harvester/test/scenarios/recovery-seller/executors/production-simple-cycle.js",
     "apps/harvester/src/bootstrap/create-recovery-seller-runtime-dispatch.js",
     "apps/harvester/src/use-cases/create-recovery-seller-runtime-evaluator.js",
     "apps/harvester/src/use-cases/create-recovery-seller-transition-evaluator.js",
@@ -111,4 +141,8 @@ export const recoverySellerSimpleCycleScenario = defineRecoverySellerScenario({
   },
   status: "TEST-MAPPED",
   evidence: null,
+  executable: true,
+  executionStatus: "EXECUTABLE",
+  readinessReasons: Object.freeze([]),
+  execution: { executorId: "recovery-seller.production-simple-cycle" },
 })

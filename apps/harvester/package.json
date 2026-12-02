@@ -22,6 +22,8 @@
       "scripts/archive-debug-session.test.js",
       "scripts/archive-debug-publication.test.js",
       "scripts/assert-harvester-process-stopped.test.js",
+      "test/scenarios/shared/define-scenario.test.js",
+      "test/scenarios/shared/execution-contract.test.js",
       "scripts/archive-testnet-session.test.js",
       "scripts/capture-harvester-archive-process-identity.test.js",
       "scripts/reset-operational-state.test.js",
@@ -30,6 +32,7 @@
       "src/infrastructure/persistence/harvester-database-isolation.test.js",
       "config/strategies/rs-recovery-seller.test.js",
       "test/critical-module-coverage.test.js",
+      "test/scenarios/scenario-ownership-boundary.test.js",
       "test/critical-behavior-contract.test.js",
       "src/domain/order-history/order-history-record.test.js",
       "src/domain/order-history/order-history-transition.test.js",
@@ -185,6 +188,7 @@
       "src/infrastructure/scenario-runner/scenario-worker-dispatch.test.js",
       "test/scenarios/recovery-seller/runner-adapter.scenario.test.js",
       "test/scenarios/conservative/catalog-projection.scenario.test.js",
+      "test/scenarios/conservative/production-flow-dsr-acceptance.scenario.test.js",
       "src/infrastructure/http/scenario-runner-api.test.js",
       "src/infrastructure/http/scenario-runner-process-acceptance.test.js",
       "src/application/operator/create-harvester-readiness-report.test.js",
@@ -217,7 +221,8 @@
       "test/scenarios/recovery-seller/stop-admission.scenario.test.js",
       "test/scenarios/recovery-seller/production-simple-cycle.scenario.test.js",
       "test/scenarios/conservative/sell/ada-recovery.scenario.test.js",
-      "test/scenarios/conservative/sell/ada-recovery-dsr.scenario.test.js"
+      "test/scenarios/conservative/sell/ada-recovery-dsr.scenario.test.js",
+      "test/scenarios/conservative/sell/ada-full-cycle-dsr.scenario.test.js"
     ]
   },
   "scripts": {

@@ -1,4 +1,11 @@
-import { defineRecoverySellerScenario } from "../registry/define-scenario.js"
+import { defineScenario } from "../../shared/define-scenario.js"
+
+const DSR_INPUT_SCHEMA = Object.freeze({
+  type: "object",
+  required: [],
+  properties: Object.freeze({}),
+  additionalProperties: false,
+})
 
 const testFile = "apps/harvester/test/bootstrap/market-evaluation.test.js"
 const testTitle = "rejects conflicting CG/RS volatility settings for the same enabled market"
@@ -7,7 +14,7 @@ const disabledProtectionTestTitle = "RS-008-017-C: disabled volatility protectio
 const recoverySellTestTitle = "RS-008-017-D: recovery SELL bypasses volatility only and retains other submission gates"
 const cancellationTestTitle = "RS-008-017-E: volatility cancellation cancels CG/RS owned BUYs but never SELL or external orders"
 
-export const recoverySellerSharedMarketVolatilityScenario = defineRecoverySellerScenario({
+export const recoverySellerSharedMarketVolatilityScenario = defineScenario({
   id: "RS-008-017",
   family: "RS-008",
   name: "same-market CG and RS volatility protection settings must agree",
@@ -105,4 +112,10 @@ export const recoverySellerSharedMarketVolatilityScenario = defineRecoverySeller
   },
   status: "TEST-MAPPED",
   evidence: null,
+  inputSchema: DSR_INPUT_SCHEMA,
+  input: Object.freeze({}),
+  execution: { executorId: "recovery-seller.shared-market-volatility" },
+  executable: true,
+  executionStatus: "EXECUTABLE",
+  readinessReasons: Object.freeze([]),
 })

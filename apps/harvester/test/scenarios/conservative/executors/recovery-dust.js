@@ -8,9 +8,8 @@ import {
   Money,
   Quantity,
 } from "@coinzilla/entities"
-import { createPortfolioWorkflow } from "../../../use-cases/create-portfolio-workflow.js"
-import { recordRecoveryCycleCompleted } from "../../../use-cases/record-recovery-cycle-completed.js"
-import { getConservativeScenarioExecutor } from "./index.js"
+import { createPortfolioWorkflow } from "../../../../src/use-cases/create-portfolio-workflow.js"
+import { recordRecoveryCycleCompleted } from "../../../../src/use-cases/record-recovery-cycle-completed.js"
 
 const STRATEGY_ID = "CG-conservative"
 const BASE_ASSET = new Asset({
@@ -513,7 +512,7 @@ function createScenarioTrace({ scenario, caseId, caseData, actual, assertions })
     {
       id: "assertions-1",
       kind: "assertion",
-      label: `Verify ${scenario.name} — ${caseId}`,
+      label: `Verify ${(scenario.name ?? scenario.title)} — ${caseId}`,
       outputs: assertions,
     },
   ]
@@ -631,7 +630,7 @@ function createScenarioResult({ runId, scenario, caseId, caseData, actual, expec
     runId,
     strategyId: STRATEGY_ID,
     scenarioId: scenario.id,
-    scenarioName: scenario.name,
+    scenarioName: (scenario.name ?? scenario.title),
     input: Object.freeze({ caseId }),
     output: Object.freeze(actual),
     expected: Object.freeze(expected),
@@ -694,32 +693,24 @@ async function executeCase({ runId, scenario, caseId, caseData, signal }) {
   })
 }
 
-export async function executeConservativeScenario({
+export async function executeRecoveryDustScenario({
+  definition,
   runId,
-  scenario,
-  caseId,
+  input,
   signal,
 } = {}) {
   assertNotAborted({ signal })
-  if (!scenario || typeof scenario.id !== "string") {
-    throw new TypeError("A resolved Conservative scenario is required")
+  if (!definition || typeof definition.id !== "string") {
+    throw new TypeError("A canonical Conservative scenario definition is required")
   }
-  const scenarioExecutor = getConservativeScenarioExecutor({ scenarioId: scenario.id })
-  if (scenarioExecutor) {
-    return scenarioExecutor({
-      runId,
-      scenarioId: scenario.id,
-      caseId,
-      signal,
-    })
-  }
-  const caseData = CASES_BY_SCENARIO[scenario.id]?.[caseId]
+  const caseId = input?.caseId
+  const caseData = CASES_BY_SCENARIO[definition.id]?.[caseId]
   if (!caseData) {
-    throw new TypeError(`Conservative scenario "${scenario.id}" does not define case "${caseId}"`)
+    throw new TypeError(`Conservative scenario "${definition.id}" does not define case "${caseId}"`)
   }
   return executeCase({
     runId,
-    scenario,
+    scenario: definition,
     caseId,
     caseData,
     signal,

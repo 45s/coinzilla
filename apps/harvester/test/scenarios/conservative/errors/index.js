@@ -1,8 +1,19 @@
-import { createScenarioDefinition } from "../../shared/factories.js"
+import { defineScenario } from "../../shared/define-scenario.js"
+import { CONSERVATIVE_SCENARIO_DEFAULTS } from "../registry/defaults.js"
 
 export const scenarios = [
-  createScenarioDefinition({
+  defineScenario({
+    ...CONSERVATIVE_SCENARIO_DEFAULTS,
     id: "CON-ERROR-001",
+    inputSchema: {
+      type: "object",
+      properties: {},
+      required: [],
+      additionalProperties: false,
+    },
+    input: {},
+    execution: { executorId: "conservative.exchange-failure-policy" },
+    executable: true,
     title: "Unknown submission, cancellation, and incomplete broker history remain fail-closed",
     category: "exchange-failures",
     priority: "P0",

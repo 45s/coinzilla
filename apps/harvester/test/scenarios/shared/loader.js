@@ -6,9 +6,9 @@ import { resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { ADDITIONAL_TEST_MAPPINGS } from "./additional-test-mappings.js"
 import { CONSERVATIVE_REQUIREMENTS } from "./requirements.js"
+import { defineScenario } from "./define-scenario.js"
 import {
   conservativeScenarioRegistry,
-  defineConservativeScenario,
   validateConservativeScenarioRegistry,
 } from "../conservative/registry/index.js"
 
@@ -62,7 +62,7 @@ function resolveScenarioEvidence({
     keyOf: (testCase) => `${testCase.path}::${testCase.name}`,
   })
 
-  return defineConservativeScenario({
+  return defineScenario({
     ...scenario,
     relatedSourceFiles,
     relatedExistingTests,

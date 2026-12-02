@@ -1,7 +1,46 @@
-import { defineRecoverySellerScenario } from "../registry/define-scenario.js"
+import { defineScenario } from "../../shared/define-scenario.js"
 
-export const recoverySellerProfitabilityAllGatesScenario = defineRecoverySellerScenario({
+const DECIMAL_STRING_SCHEMA = Object.freeze({
+  type: "string",
+  pattern: "^(?:0|[1-9][0-9]*)(?:[.][0-9]+)?$",
+  exclusiveMinimum: "0",
+  description: "Non-negative decimal represented as a string; minProfit is absolute quote-asset profit.",
+})
+
+export const recoverySellerProfitabilityAllGatesScenario = defineScenario({
   id: "RS-004-011",
+  inputSchema: Object.freeze({
+    type: "object",
+    required: [
+      "recoveryCostBasis",
+      "recoveryNetQuoteProceeds",
+      "minProfit",
+      "legacyAverageCost",
+      "legacyBaseDebit",
+      "legacyNetQuoteProceeds",
+    ],
+    additionalProperties: false,
+    properties: Object.freeze({
+      recoveryCostBasis: DECIMAL_STRING_SCHEMA,
+      recoveryNetQuoteProceeds: DECIMAL_STRING_SCHEMA,
+      minProfit: DECIMAL_STRING_SCHEMA,
+      legacyAverageCost: DECIMAL_STRING_SCHEMA,
+      legacyBaseDebit: DECIMAL_STRING_SCHEMA,
+      legacyNetQuoteProceeds: DECIMAL_STRING_SCHEMA,
+    }),
+  }),
+  input: Object.freeze({
+    recoveryCostBasis: "10",
+    recoveryNetQuoteProceeds: "10.01",
+    minProfit: "0.01",
+    legacyAverageCost: "2",
+    legacyBaseDebit: "0.1",
+    legacyNetQuoteProceeds: "0.2",
+  }),
+  execution: { executorId: "recovery-seller.profitability" },
+  executable: true,
+  executionStatus: "EXECUTABLE",
+  readinessReasons: Object.freeze([]),
   family: "RS-004",
   name: "recovery, legacy and combined profitability gates all pass independently",
   priority: "P0",
