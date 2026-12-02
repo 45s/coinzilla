@@ -320,11 +320,7 @@ function createNoModeAggressiveBlockers({
   hasInventory,
   buyPlanState,
 } = {}) {
-  const blockers = [...(buyPlanState?.blockers ?? ["AGGRESSIVE_GRID_STATE_REQUIRED"])]
-  if (hasInventory) {
-    blockers.push("SELL_PRICE_FORMULA_UNRESOLVED", "MAX_PRICE_DROP_FORMULA_UNRESOLVED")
-  }
-  return blockers
+  return [...(buyPlanState?.blockers ?? ["AGGRESSIVE_GRID_STATE_REQUIRED"])]
 }
 
 function createRecoveryModeAggressiveBlockers({ sellPlanState } = {}) {
@@ -344,13 +340,8 @@ function createGridModeAggressiveBlockers({
   if (buyPlanState?.orders?.length) {
     blockers.push("AGGRESSIVE_BUY_EXECUTION_NOT_IMPLEMENTED")
   }
-  if (hasInventory) {
-    blockers.push(
-      sellPlanState?.plans
-        ? "AGGRESSIVE_SELL_EXECUTION_NOT_IMPLEMENTED"
-        : "SELL_PRICE_FORMULA_UNRESOLVED",
-      "MAX_PRICE_DROP_FORMULA_UNRESOLVED",
-    )
+  if (hasInventory && sellPlanState?.plans) {
+    blockers.push("AGGRESSIVE_SELL_EXECUTION_NOT_IMPLEMENTED")
   }
   return blockers
 }
