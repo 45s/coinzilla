@@ -316,6 +316,56 @@ function registerWorkerErrorHandler({ child, terminationGraceMs, finish }) {
   })
 }
 
+function createBootstrapFailureMessage({ message, runId }) {
+  return {
+    runId,
+    ok: false,
+    error: typeof message.error === "string"
+      ? message.error
+      : "Scenario worker bootstrap failed before readiness.",
+    ...(typeof message.errorCode === "string" ? { errorCode: message.errorCode } : {}),
+    ...(typeof message.errorOperation === "string" ? { errorOperation: message.errorOperation } : {}),
+  }
+}
+
+function createPrematureWorkerResultMessage({ message, runId, readyReceived }) {
+  if (readyReceived) {
+    return {
+      runId,
+      ok: false,
+      error: "Scenario worker returned a result before confirming execution start",
+    }
+  }
+  return {
+    runId,
+    ok: false,
+    error: "Scenario worker returned a result before confirming readiness",
+  }
+}
+
+function dispatchTerminalWorkerMessage({
+  message,
+  runId,
+  child,
+  terminationGraceMs,
+  maxOutputBytes,
+  finish,
+  setMessageReceived,
+  signal,
+}) {
+  child.off("message", dispatchTerminalWorkerMessage)
+  setMessageReceived()
+  void handleWorkerMessage({
+    message,
+    runId,
+    child,
+    terminationGraceMs,
+    maxOutputBytes,
+    finish,
+    signal,
+  })
+}
+
 function registerWorkerMessageHandler({
   child,
   runId,
@@ -332,22 +382,14 @@ function registerWorkerMessageHandler({
   const handleMessage = (message) => {
     if (message?.type === "bootstrap-failed") {
       child.off("message", handleMessage)
-      setMessageReceived()
-      void handleWorkerMessage({
-        message: {
-          runId,
-          ok: false,
-          error: typeof message.error === "string"
-            ? message.error
-            : "Scenario worker bootstrap failed before readiness.",
-          ...(typeof message.errorCode === "string" ? { errorCode: message.errorCode } : {}),
-          ...(typeof message.errorOperation === "string" ? { errorOperation: message.errorOperation } : {}),
-        },
+      dispatchTerminalWorkerMessage({
+        message: createBootstrapFailureMessage({ message, runId }),
         runId,
         child,
         terminationGraceMs,
         maxOutputBytes,
         finish,
+        setMessageReceived,
         signal,
       })
       return
@@ -361,27 +403,19 @@ function registerWorkerMessageHandler({
     }
     if (message?.type === "started" && readyReceived && !startedReceived && message.runId === runId) {
       startedReceived = true
-      // Bootstrap readiness is not execution; only this acknowledgement advances lifecycle.
       onStarted()
       return
     }
-    child.off("message", handleMessage)
-    setMessageReceived()
-    void handleWorkerMessage({
+    dispatchTerminalWorkerMessage({
       message: startedReceived
         ? message
-        : {
-          runId,
-          ok: false,
-          error: readyReceived
-            ? "Scenario worker returned a result before confirming execution start"
-            : "Scenario worker returned a result before confirming readiness",
-        },
+        : createPrematureWorkerResultMessage({ message, runId, readyReceived }),
       runId,
       child,
       terminationGraceMs,
       maxOutputBytes,
       finish,
+      setMessageReceived,
       signal,
     })
   }
