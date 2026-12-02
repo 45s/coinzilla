@@ -49,7 +49,7 @@ GC-aggressive reuses the existing pair-level `priceStepPercent` configuration. I
 - Occupied levels are not duplicated. A level remains occupied while it has an outstanding strategy-owned BUY or active inventory/open SELL coverage originating from that level; it may be reused only after its originating SELL is fully reconciled and the lot is closed.
 - If reservation/order state is incomplete or uncertain, do not create new BUY plans. If active basis plus existing reservations already exceed the investment budget, fail closed and require reconciliation.
 
-The pure planner reuses the existing Conservative BUY price calculation and never submits orders. Durable anchor/reservation state, authoritative occupied-level projection, order placement/acceptance, partial-fill reservation release, and cancel/fill race reconciliation remain production integration work. GC-aggressive remains disabled and unselectable until the full runtime and DSR acceptance requirements are complete.
+The pure planner reuses the existing Conservative BUY price calculation and never submits orders. In-process grid-anchor/reservation state, authoritative occupied-level projection, order placement/acceptance, partial-fill reservation release, and cancel/fill race reconciliation remain production integration work. Durable persistence of those facts and process-restart replay are deferred to the final phase by the owner and must not block the working in-process application. GC-aggressive remains disabled and unselectable until the full runtime and DSR acceptance requirements are complete.
 
 ## 6. Configuration availability
 
