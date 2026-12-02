@@ -62,7 +62,7 @@ export async function executeBuyAccountingScenario({
   if (signal?.aborted) {
     throw new Error("Scenario worker was cancelled")
   }
-  const actual = execution.results[0]
+  const [actual] = execution.results
   const passed = isDeepStrictEqual(actual, definition.then)
   const assertion = Object.freeze({
     name: "production BUY accounting result matches the independent canonical oracle",

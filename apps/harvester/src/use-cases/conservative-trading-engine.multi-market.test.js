@@ -2,7 +2,13 @@ import { StrategyId } from "../domain/strategies/strategy-ids.js"
 import nodeTest from "node:test"
 import { resolve } from "node:path"
 import { fileURLToPath } from "node:url"
-const test = (...[name, ...args]) => nodeTest(`[conservative-trading-engine.multi-market.test.js] ${  name}`, ...args)
+const isDirectTestExecution = process.env.NODE_TEST_CONTEXT !== undefined &&
+  resolve(process.argv[1] ?? "") === fileURLToPath(import.meta.url)
+const test = (...[name, ...args]) => {
+  if (isDirectTestExecution) {
+    nodeTest(`[conservative-trading-engine.multi-market.test.js] ${name}`, ...args)
+  }
+}
 import assert from "node:assert/strict"
 import {
   Asset,

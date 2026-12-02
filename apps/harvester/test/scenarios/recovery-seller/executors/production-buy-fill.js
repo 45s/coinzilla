@@ -298,7 +298,10 @@ function assertInputMatchesFixture({ input, fixture }) {
 
 async function executeSuccessfulBuyFill({ input }) {
   const fixture = await createProductionBuyFillFixture()
-  assertInputMatchesFixture({ input, fixture })
+  assertInputMatchesFixture({
+    input,
+    fixture,
+  })
   const first = await fixture.workflow.applyBuyFill({
     fill: fixture.fill,
   })
@@ -316,12 +319,12 @@ async function executeSuccessfulBuyFill({ input }) {
     positionId: POSITION_ID,
   })
   const readback = await fixture.store.readAll()
-  const records = readback.data.records
+  const { records } = readback.data
   const intents = records.filter(({ factType }) => factType === "ORDER_SUBMISSION_INTENT")
   const acknowledgements = records.filter(({ factType }) =>
     factType === "ORDER_SUBMISSION_OUTCOME")
   const fills = records.filter(({ factType }) => factType === "EXECUTION_FILL_APPLIED")
-  const fillFact = fills[0]
+  const [fillFact] = fills
   return {
     durableIntentCount: intents.length,
     durableAcknowledgementCount: acknowledgements.length,

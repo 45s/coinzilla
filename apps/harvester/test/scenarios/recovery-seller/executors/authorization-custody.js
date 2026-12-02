@@ -37,7 +37,10 @@ function matchesExpected({ actual, expected }) {
 function createAssertion({ actual, expected }) {
   return Object.freeze({
     name: "production custody result matches the independent canonical oracle",
-    passed: matchesExpected({ actual, expected }),
+    passed: matchesExpected({
+      actual,
+      expected,
+    }),
     actual,
     expected,
   })
