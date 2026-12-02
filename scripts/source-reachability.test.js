@@ -144,7 +144,12 @@ function createWorkspacePackageFixtureFiles() {
       name: "@coinzilla/utils",
       main: "src/index.js",
     }),
-    "packages/utils/src/index.js": "export function utility() { return true }\n",
+    "packages/utils/src/index.js": [
+      "export function utility() { return true }",
+      'export * from "./public-api.js"',
+      "",
+    ].join("\n"),
+    "packages/utils/src/public-api.js": "export const externalApi = true\n",
     "packages/events/package.json": JSON.stringify({
       name: "@coinzilla/events",
       exports: {
@@ -238,6 +243,7 @@ function assertReachableRegistries({ report }) {
     "apps/dashboard/src/typescript-worker-launcher.ts",
     "apps/dashboard/src/typescript-worker.ts",
     "packages/utils/src/index.js",
+    "packages/utils/src/public-api.js",
     "packages/events/src/index.js",
     "packages/events/src/feature.js",
   ]) {
@@ -250,7 +256,8 @@ function assertReachableRegistries({ report }) {
   assert.ok(!report.unusedNamedExportCandidates.some(({ file }) => (
     file === "apps/dashboard/src/lazy.js" || file === "apps/dashboard/src/legacy-plugin.js" ||
     file === "apps/dashboard/src/app/app.config.ts" ||
-    file === "apps/dashboard/src/app/features/scenario-runner/json-tree.component.ts"
+    file === "apps/dashboard/src/app/features/scenario-runner/json-tree.component.ts" ||
+    file === "packages/utils/src/public-api.js"
   )))
 }
 
