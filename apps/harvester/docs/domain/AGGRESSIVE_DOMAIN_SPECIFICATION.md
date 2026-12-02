@@ -14,6 +14,7 @@ The implementation must not change the existing `CG_coinGrabber` or `RS_recovery
 - Multiple BUY/SELL pairs may coexist.
 - Each SELL is linked to its originating BUY order/fill allocation and preserves that allocation's own cost basis and profitability/commission requirements.
 - Partial fills create SELL coverage only for the confirmed, net sellable quantity. Repeated or reordered delivery must not duplicate coverage.
+- Every SELL Fill must carry explicit allocations to its originating BUY fill lot(s). Allocation quantities must reconcile exactly with the actual net base debit and net quote proceeds. Missing, incomplete or contradictory allocations fail closed; the runtime must never guess FIFO/pro-rata attribution.
 - Unknown broker outcomes, incomplete fill history, conflicting execution identity, insufficient free balance, unsupported commission valuation, stale prices and exchange-filter failures remain fail-closed.
 
 ## 3. Recovery threshold and sticky mode
@@ -57,3 +58,17 @@ The canonical identifier and application metadata may be registered before runti
 ## 7. Safety and verification
 
 No external account balances or unrelated strategy inventory may be attributed to GC-aggressive. No LIVE/TESTNET exchange writes are part of implementation or automated verification. The strategy must remain disabled/unselectable until the full production lifecycle and isolated DSR scenarios are accepted.
+
+## 8. In-process accounting integration status — 2026-12-02
+
+The in-process accounting boundary is now present:
+
+- The account runtime owns an account-local in-memory map of Aggressive per-BUY inventory-basis ledgers alongside the shared Portfolio and OrderRegistry.
+- `updateAggressiveTradingAccounting()` stages the Aggressive Portfolio Position and per-BUY basis ledger immutably, requires both projections to agree on duplicate execution identity, and verifies that their active base quantities reconcile exactly before returning the next state.
+- The account-scoped Portfolio workflow serializes GC accounting on the same account queue used by CG and RS.
+- Registered GC-owned canonical user-data fills route to this GC accounting workflow; they are not applied to the Conservative `RecoveryLedger` or Conservative Position.
+- BUY accounting and explicitly allocated SELL accounting are supported by the application use case. The current user-data route does not yet supply SELL lot allocations, so a GC SELL received without them is rejected and the market is paused through the existing accounting-failure path.
+
+This does **not** complete the trading runtime. The Aggressive evaluator still produces `NO_ACTION`; GC BUY/SELL order creation, ownership metadata carrying exact lot allocations, reservations, order submission/acknowledgement, cancellation/fill reconciliation, consolidated recovery execution, independent shutdown safety and production-flow DSR scenarios remain outstanding. GC stays disabled and unselectable.
+
+**Owner-directed delivery order:** first complete and prove the working in-process application and trading lifecycle. Durable grid-anchor/reservation persistence, operational-state fill replay and process-restart recovery are the final phase and must not block that work. No restart-safety claim is permitted before that final phase is complete.
