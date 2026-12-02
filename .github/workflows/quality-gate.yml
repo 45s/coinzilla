@@ -76,6 +76,8 @@ jobs:
 
       - name: Test AST module dependency analysis
         run: pnpm run test:module-dependency-analysis
+      - name: Report entry-point-aware source reachability (report-only)
+        run: pnpm run report:source-reachability
       - name: Report repository source dependency graph baseline (report-only)
         run: pnpm run report:module-graph
       - name: Enforce workspace package dependency and public-import policy

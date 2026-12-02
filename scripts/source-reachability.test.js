@@ -100,6 +100,7 @@ test("discovers app, package, root CLI and workflow entry points and traces Type
     })
 
     assert.equal(report.mode, "report-only")
+    assert.ok(report.testConsumerCount > 0)
     assert.ok(report.entryPoints.some(({ file }) => file === "apps/dashboard/src/main.ts"))
     assert.ok(report.entryPoints.some(({ file }) => file === "packages/utils/src/index.js"))
     assert.ok(report.entryPoints.some(({ file }) => file === "packages/events/src/index.js"))
