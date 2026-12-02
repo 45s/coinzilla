@@ -31,7 +31,10 @@ function createHost({ scenarios }) {
       strategyId: "HSR-default-input-test",
       executionMode: "simulation-only",
       simulationBoundaryVerified: true,
-      execute: async () => ({ passed: true, trace: [] }),
+      execute: async () => ({
+        passed: true,
+        trace: [],
+      }),
       cancel: async () => true,
     }],
     strategyRegistrations: [{
