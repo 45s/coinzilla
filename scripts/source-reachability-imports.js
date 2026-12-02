@@ -166,11 +166,8 @@ function extractTypeScriptImports({ file, source, typescript }) {
     uncertainties,
   }
 }
-function extractJavaScriptUncertainties({ file, source }) {
-  const uncertainties = []
-  const moduleUrlImports = []
-  const linter = new Linter()
-  const rule = {
+function createJavaScriptUncertaintyRule({ file, uncertainties, moduleUrlImports }) {
+  return {
     create() {
       return {
         NewExpression(node) {
@@ -215,6 +212,12 @@ function extractJavaScriptUncertainties({ file, source }) {
       }
     },
   }
+}
+
+function extractJavaScriptUncertainties({ file, source }) {
+  const uncertainties = []
+  const moduleUrlImports = []
+  const linter = new Linter()
   const messages = linter.verify(source, {
     languageOptions: {
       ecmaVersion: "latest",
@@ -223,7 +226,11 @@ function extractJavaScriptUncertainties({ file, source }) {
     plugins: {
       reachability: {
         rules: {
-          uncertainty: rule,
+          uncertainty: createJavaScriptUncertaintyRule({
+            file,
+            uncertainties,
+            moduleUrlImports,
+          }),
         },
       },
     },
@@ -233,7 +240,7 @@ function extractJavaScriptUncertainties({ file, source }) {
   })
   const parseError = messages.find(({ fatal }) => fatal)
   if (parseError) {
-    throw new SyntaxError(`${file}:${parseError.line}:${parseError.column} ${parseError.message}`)
+    throw new SyntaxError(file + ":" + parseError.line + ":" + parseError.column + " " + parseError.message)
   }
   return {
     imports: moduleUrlImports,
@@ -374,66 +381,83 @@ function collectJavaScriptBindings({ source }) {
 }
 
 
+function appendJSDocImports({ analysis, bindings, source }) {
+  const jsDocImports = extractJSDocImports({ source })
+  analysis.imports.push(...jsDocImports.map(({ specifier }) => ({
+    specifier,
+    kind: "jsdoc-import",
+  })))
+  bindings.imports.push(...jsDocImports
+    .filter(({ name }) => name)
+    .map(({ specifier, name }) => ({
+      specifier,
+      name,
+    })))
+}
+
+function analyzeModule({ file, source, typescript }) {
+  const isTypeScript = file.endsWith(".ts") || file.endsWith(".tsx")
+  let analysis = {
+    imports: [],
+    uncertainties: [],
+  }
+  let bindings = {
+    imports: [],
+    exports: [],
+  }
+  if (isTypeScript && typescript) {
+    analysis = extractTypeScriptImports({
+      file,
+      source,
+      typescript,
+    })
+    bindings = collectTypeScriptBindings({
+      file,
+      source,
+      typescript,
+    })
+  } else if (isTypeScript) {
+    analysis.uncertainties.push({
+      file,
+      kind: "typescript-parser-unavailable",
+      detail: "Dashboard TypeScript compiler API could not be loaded",
+    })
+  } else {
+    const javascriptAnalysis = extractJavaScriptUncertainties({
+      file,
+      source,
+    })
+    analysis.imports = [
+      ...extractModuleImports({
+        file,
+        source,
+      }),
+      ...javascriptAnalysis.imports,
+    ]
+    analysis.uncertainties = javascriptAnalysis.uncertainties
+    bindings = collectJavaScriptBindings({ source })
+  }
+  appendJSDocImports({
+    analysis,
+    bindings,
+    source,
+  })
+  return {
+    ...analysis,
+    bindings,
+  }
+}
+
 export function analyzeModules({ modules, typescript }) {
   const analyses = new Map()
   const uncertainties = []
   for (const { file, source } of modules) {
-    const isTypeScript = file.endsWith(".ts") || file.endsWith(".tsx")
-    let analysis = {
-      imports: [],
-      uncertainties: [],
-    }
-    let bindings = {
-      imports: [],
-      exports: [],
-    }
-    if (isTypeScript && typescript) {
-      analysis = extractTypeScriptImports({
-        file,
-        source,
-        typescript,
-      })
-      bindings = collectTypeScriptBindings({
-        file,
-        source,
-        typescript,
-      })
-    } else if (isTypeScript) {
-      analysis.uncertainties.push({
-        file,
-        kind: "typescript-parser-unavailable",
-        detail: "Dashboard TypeScript compiler API could not be loaded",
-      })
-    } else {
-      const javascriptAnalysis = extractJavaScriptUncertainties({
-        file,
-        source,
-      })
-      analysis.imports = [
-        ...extractModuleImports({
-          file,
-          source,
-        }),
-        ...javascriptAnalysis.imports,
-      ]
-      analysis.uncertainties = javascriptAnalysis.uncertainties
-      bindings = collectJavaScriptBindings({ source })
-    }
-    const jsDocImports = extractJSDocImports({ source })
-    analysis.imports.push(...jsDocImports.map(({ specifier }) => ({
-      specifier,
-      kind: "jsdoc-import",
-    })))
-    bindings.imports.push(...jsDocImports
-      .filter(({ name }) => name)
-      .map(({ specifier, name }) => ({
-        specifier,
-        name,
-      })))
-    analyses.set(file, {
-      ...analysis,
-      bindings,
+    const analysis = analyzeModule({
+      file,
+      source,
+      typescript,
     })
+    analyses.set(file, analysis)
     uncertainties.push(...analysis.uncertainties)
   }
   return {
