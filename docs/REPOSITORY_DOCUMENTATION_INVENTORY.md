@@ -52,6 +52,15 @@ Implemented in [PR #2074](https://github.com/45s/coinzilla/pull/2074), the new `
 
 The existing `pnpm run report:module-graph` remains the narrower JavaScript relative-import/cycle baseline. The new report complements it rather than silently changing its existing output contract.
 
+### Phase 5 workspace dependency, script and configuration audit — 2026-12-02
+
+The Phase 5 inventory is recorded in [Workspace artifact audit](engineering/WORKSPACE_ARTIFACT_AUDIT_2026-12-02.md) for [issue #2081](https://github.com/45s/coinzilla/issues/2081).
+
+- Rechecked all 11 root/workspace package manifests on `develop` after Phase 4 merged: 32 direct dependencies (16 workspace edges and 16 external dependencies) and 95 declared package scripts.
+- Every literal local JavaScript target found in package scripts resolves to a tracked file. The Harvester targeted-test list contains 204 unique paths, all present in the tree; its runner is exercised by the targeted-tests workflow.
+- Dashboard Angular build metadata and Harvester targeted-test configuration are active inputs. Existing workspace dependency-policy and dependency-audit workflows remain in place.
+- No dependency, script, configuration or asset was proven obsolete, so none was removed. Uncertain external/operator entry points remain retained; this is not a claim that static inspection proves every possible external invocation.
+
 ## Canonical sources by information type
 
 | Information | Single source of truth |
