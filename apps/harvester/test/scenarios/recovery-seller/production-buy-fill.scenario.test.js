@@ -72,11 +72,14 @@ function createProductionBuyFillResult({ facts, fixture, first, duplicate, confl
     durableIntentCount: facts.intents.length,
     durableAcknowledgementCount: facts.acknowledgements.length,
     durableFillCount: facts.fills.length,
-    fillAppendBeforePortfolioCommit: fixture.positionAtFillAppend() === undefined,
+    fillAppendBeforePortfolioCommit:
+      fixture.positionAtFillAppend() === undefined,
     applied: first.data.applied,
     duplicateApplied: duplicate.data.applied,
     conflictingDeliveryRejected: !conflict.ok,
-    portfolioUnchangedAfterConflict: fixture.context.recoverySellerWorkflow.getPortfolio() === portfolioBeforeConflict,
+    portfolioUnchangedAfterConflict:
+      fixture.context.recoverySellerWorkflow.getPortfolio() ===
+      portfolioBeforeConflict,
     netBase: position.baseQuantity.amount,
     spentQuote: position.spent.amount,
     commissionAmount: fillFact.data.commissions[0].amount,

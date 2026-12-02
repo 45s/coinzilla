@@ -1,5 +1,7 @@
 import { isDeepStrictEqual } from "node:util"
 import { resolveHarvesterOptions } from "../../../src/bootstrap/config/resolve-harvester-options.js"
+import { runRecoverySellerApplicationScenario } from "../runners/run-application-scenario.js"
+
 const appConfig = {
   strategies: {
     CG_coinGrabber: {
@@ -49,10 +51,8 @@ const binanceEnv = {
   BINANCE_API_SECRET_KEY: "secret",
 }
 
-import { runRecoverySellerApplicationScenario } from "../runners/run-application-scenario.js"
-
-function resolveConflictingSharedMarketVolatilityConfig({ input }) {
-  const conflictingConfig = {
+function createConflictingSharedMarketConfig({ input }) {
+  return {
     ...appConfig,
     strategies: {
       ...appConfig.strategies,
@@ -73,10 +73,7 @@ function resolveConflictingSharedMarketVolatilityConfig({ input }) {
             enabled: true,
             tradingEnvironment: "testnet",
             enableVolatilityProtection: input.rsProtectionEnabled,
-            legacyPosition: {
-              invested: 10,
-              quantity: 1,
-            },
+            legacyPosition: { invested: 10, quantity: 1 },
             sellQuantity: 1,
             investment: 10,
             orderQuantity: 1,
@@ -89,20 +86,54 @@ function resolveConflictingSharedMarketVolatilityConfig({ input }) {
       },
     },
   }
+}
+
+function resolveConflictingSharedMarketVolatilityConfig({ input }) {
   return resolveHarvesterOptions({
-    appConfig: conflictingConfig,
+    appConfig: createConflictingSharedMarketConfig({ input }),
     env: binanceEnv,
     executionRoutes: [
-      {
-        strategyId: "CG_coinGrabber",
-        symbol: input.marketSymbol,
-      },
-      {
-        strategyId: "RS_recoverySeller",
-        symbol: input.marketSymbol,
-      },
+      { strategyId: "CG_coinGrabber", symbol: input.marketSymbol },
+      { strategyId: "RS_recoverySeller", symbol: input.marketSymbol },
     ],
   })
+}
+
+async function resolveScenarioOutcome({ definition }) {
+  try {
+    await runRecoverySellerApplicationScenario({
+      scenario: definition,
+      handlers: {
+        "resolve-shared-market-volatility-config":
+          resolveConflictingSharedMarketVolatilityConfig,
+      },
+    })
+    return { configurationRejected: false, error: null }
+  } catch (error) {
+    return { configurationRejected: true, error: error.message }
+  }
+}
+
+function createVolatilityAssertion({ actual, expected }) {
+  return Object.freeze({
+    name: "production configuration resolver rejects conflicting shared-market volatility settings",
+    passed: isDeepStrictEqual(actual, expected),
+    actual,
+    expected,
+  })
+}
+
+function createVolatilityTrace({ definition, actual }) {
+  return Object.freeze([
+    Object.freeze({
+      id: "shared-market-volatility-config",
+      kind: "production-configuration",
+      label: "Resolve CG/RS shared-market volatility settings before startup",
+      source: "resolveHarvesterOptions",
+      inputs: definition.given.input,
+      outputs: actual,
+    }),
+  ])
 }
 
 export async function executeSharedMarketVolatilityScenario({
@@ -114,32 +145,11 @@ export async function executeSharedMarketVolatilityScenario({
   if (signal?.aborted) {
     throw new Error("Scenario worker was cancelled")
   }
-  let actual
-  try {
-    await runRecoverySellerApplicationScenario({
-      scenario: definition,
-      handlers: {
-        "resolve-shared-market-volatility-config":
-          resolveConflictingSharedMarketVolatilityConfig,
-      },
-    })
-    actual = {
-      configurationRejected: false,
-      error: null,
-    }
-  } catch (error) {
-    actual = {
-      configurationRejected: true,
-      error: error.message,
-    }
-  }
+  const actual = await resolveScenarioOutcome({ definition })
   if (signal?.aborted) {
     throw new Error("Scenario worker was cancelled")
   }
-  const passed = isDeepStrictEqual(actual, definition.then)
-  const assertion = Object.freeze({
-    name: "production configuration resolver rejects conflicting shared-market volatility settings",
-    passed,
+  const assertion = createVolatilityAssertion({
     actual,
     expected: definition.then,
   })
@@ -152,17 +162,8 @@ export async function executeSharedMarketVolatilityScenario({
     output: actual,
     expected: definition.then,
     assertions: Object.freeze([assertion]),
-    passed,
-    trace: Object.freeze([
-      Object.freeze({
-        id: "shared-market-volatility-config",
-        kind: "production-configuration",
-        label: "Resolve CG/RS shared-market volatility settings before startup",
-        source: "resolveHarvesterOptions",
-        inputs: definition.given.input,
-        outputs: actual,
-      }),
-    ]),
+    passed: assertion.passed,
+    trace: createVolatilityTrace({ definition, actual }),
     diagnostics: Object.freeze([]),
     source: "production-application-configuration",
   })
