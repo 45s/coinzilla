@@ -1,8 +1,11 @@
 import { createRequire } from "node:module"
+import { fileURLToPath } from "node:url"
 import { installScenarioWorkerGuards } from "./scenario-worker-guards.js"
 
 const require = createRequire(import.meta.url)
 installScenarioWorkerGuards()
+const filesystem = require("node:fs")
+const filesystemPromises = require("node:fs/promises")
 
 async function isEsmImportBlocked() {
   try {
@@ -32,6 +35,34 @@ function getBlockedModules() {
     }
   }
   return blockedModules
+}
+
+async function getSensitiveReadResults() {
+  let outsideReadBlocked = false
+  try {
+    filesystem.readFileSync("/etc/passwd")
+  } catch (error) {
+    outsideReadBlocked = error.code === "SCENARIO_READ_BLOCKED"
+  }
+  let sensitiveDbReadBlocked = false
+  try {
+    filesystem.readFileSync("/tmp/hsr-account-state.sqlite")
+  } catch (error) {
+    sensitiveDbReadBlocked = error.code === "SCENARIO_READ_BLOCKED"
+  }
+  let promiseSensitiveReadBlocked = false
+  try {
+    await filesystemPromises.readFile("/tmp/.env.development")
+  } catch (error) {
+    promiseSensitiveReadBlocked = error.code === "SCENARIO_READ_BLOCKED"
+  }
+  const allowedSourceRead = filesystem.readFileSync(fileURLToPath(import.meta.url), "utf8").length > 0
+  return {
+    outsideReadBlocked,
+    sensitiveDbReadBlocked,
+    promiseSensitiveReadBlocked,
+    allowedSourceRead,
+  }
 }
 
 async function isFetchBlocked() {
@@ -124,6 +155,7 @@ async function collectGuardResults({ writePath }) {
     directBrokerSourceImportBlocked: await isDirectBrokerSourceImportBlocked(),
     harvesterBrokerAdapterImportBlocked: await isHarvesterBrokerAdapterImportBlocked(),
     blockedPersistenceSourceImports: await getBlockedPersistenceSourceImports(),
+    ...await getSensitiveReadResults(),
     secretInherited: process.env.COINZILLA_SCENARIO_TEST_SECRET !== undefined,
   }
 }

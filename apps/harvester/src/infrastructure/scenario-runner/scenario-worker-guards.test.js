@@ -49,6 +49,14 @@ test("guarded HSR worker cannot import or construct the production broker packag
       "The HSR worker must block ESM named filesystem-write imports.")
     assert.equal(result.writeOpenBlocked, true,
       "The HSR worker must block writable filesystem handles.")
+    assert.equal(result.outsideReadBlocked, true,
+      "The HSR worker must not read files outside the repository runtime.")
+    assert.equal(result.sensitiveDbReadBlocked, true,
+      "The HSR worker must block account/database file reads.")
+    assert.equal(result.promiseSensitiveReadBlocked, true,
+      "The HSR worker must block promise-based environment/credential file reads.")
+    assert.equal(result.allowedSourceRead, true,
+      "The HSR worker must retain read access to its allowlisted source runtime.")
     assert.equal(result.fetchBlocked, true,
       "The HSR worker must retain its global network guard alongside the broker-package import guard.")
   } finally {
