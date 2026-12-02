@@ -1466,3 +1466,33 @@ test("tracks current-process client IDs explicitly without encoding ownership in
   assert.equal(execute.isCurrentProcessClientOrderId("h-legacy-prior-process-id"), false,
     "Legacy ID spelling must not confer current-process ownership.")
 })
+
+test("propagates GC originating BUY lot identity through canonical order ownership", async () => {
+  const observed = []
+  let brokerOrder
+  const ownership = {
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+    positionId: "gc-position-doge",
+    purpose: "GRID_SELL",
+    inventoryLotId: "gc-buy-fill-1",
+  }
+  const execute = createOwnershipRecordingExecutor({
+    observed,
+    setBrokerOrder: (order) => {
+      brokerOrder = order
+    },
+  })
+
+  const result = await execute({
+    decision: createOwnedDecision({ ownership }),
+    marketMetadata,
+  })
+
+  assert.equal(result.ok, true)
+  assert.ok(observed.length > 0)
+  for (const callback of observed) {
+    assert.equal(callback.ownership.inventoryLotId, "gc-buy-fill-1")
+  }
+  assert.equal(Object.hasOwn(brokerOrder, "inventoryLotId"), false,
+    "Application-only lot attribution must not leak into the broker order request.")
+})
