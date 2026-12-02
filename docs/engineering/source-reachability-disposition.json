@@ -86,7 +86,7 @@
     "No trading, broker, order-submission, persistence, or runtime execution behavior changed.",
     "No dependency, package public API, or executable CLI was removed.",
     "The Harvester critical-behavior path inventory was narrowed from the broad process directory to the two remaining process-safety source files; the safety modules themselves were not changed.",
-    "The remaining 28 production-module candidates and 65 named-export candidates are retained where no safe deletion proof exists; candidate status is not deletion authorization."
+    "The remaining 29 production-module candidates and 65 named-export candidates are retained where no safe deletion proof exists; candidate status is not deletion authorization."
   ],
   "unreachableModuleCandidates": [
     {
@@ -820,6 +820,7 @@
       "apps/harvester/src/use-cases/conservative-trading-engine.test.js"
     ],
     "outcome": "The harness constructs a deterministic fake broker and account snapshot exclusively for tests. Its only direct test import was updated; the implementation and assertions were preserved. No production composition imports the harness.",
-    "reviewedBranchHead": "6c4b1cd22d78c35b73b45342fcfd5a72ed59e475"
+    "reviewedBranchHead": "a9f949721aa5ee7a912efb856adab35e13afcdb9",
+    "remainingUnreachableModuleCandidates": 29
   }
 }
