@@ -2,12 +2,13 @@ import {
   addDecimal,
   assertDecimalString,
   compareDecimal,
-  divideDecimal,
   maxDecimal,
-  multiplyDecimal,
-  roundDecimalToIncrement,
   subtractDecimal,
 } from "@coinzilla/utils"
+import {
+  calculateFeeAdjustedSellQuantity,
+  calculateMinimumSellPrice,
+} from "../../orders/sell-price.js"
 
 /**
  * Calculate a Conservative recovery SELL plan using exact decimal arithmetic.
@@ -57,26 +58,6 @@ right: "0" }) <= 0
   }
 }
 
-function calculateSellQuantity({ activeQuantity, keepQuantity, feeRate, quantityStepSize }) {
-  const sellableQuantity = maxDecimal({
-    left: "0",
-    right: subtractDecimal({ left: activeQuantity,
-right: keepQuantity }),
-  })
-  const quantityBeforeStep = divideDecimal({
-    left: sellableQuantity,
-    right: addDecimal({ left: "1",
-right: feeRate }),
-    scale: 36,
-    rounding: "toward-zero",
-  })
-  return roundDecimalToIncrement({
-    value: quantityBeforeStep,
-    increment: quantityStepSize,
-    direction: "down",
-  })
-}
-
 function calculateRequiredNetProceeds({ positionSpent, minProfit, saleProceeds }) {
   return maxDecimal({
     left: "0",
@@ -85,26 +66,6 @@ function calculateRequiredNetProceeds({ positionSpent, minProfit, saleProceeds }
 right: minProfit }),
       right: saleProceeds,
     }),
-  })
-}
-
-function calculateMinimumSellPrice({ quantity, requiredNetProceeds, feeRate, priceTickSize }) {
-  const netSellRate = subtractDecimal({ left: "1",
-right: feeRate })
-  const netQuotePerBase = multiplyDecimal({
-    left: quantity,
-    right: netSellRate,
-  })
-  const minimumPrice = divideDecimal({
-    left: requiredNetProceeds,
-    right: netQuotePerBase,
-    scale: 36,
-    rounding: "away-from-zero",
-  })
-  return roundDecimalToIncrement({
-    value: minimumPrice,
-    increment: priceTickSize,
-    direction: "up",
   })
 }
 
@@ -149,7 +110,7 @@ export function calculateRecoverySellPlan({
   }
   validateRecoverySellPlanInput({ values })
 
-  const quantity = calculateSellQuantity({
+  const quantity = calculateFeeAdjustedSellQuantity({
     activeQuantity,
     keepQuantity,
     feeRate,
