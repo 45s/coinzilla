@@ -34,7 +34,7 @@ The helper is imported by four backup test suites. It creates isolated SQLite so
 
 ### Brokers Futures mutation test support
 
-The fixture exports a fake private WebSocket client and a helper that connects, subscribes and acknowledges user-data reconciliation. It is used by five Futures order, cancellation, modification and private-WebSocket test suites. It now lives under package-owned `test-support/`; it is not part of the public package exports and no production module imports it.
+The fixture exports a fake private WebSocket client and a helper that connects, subscribes and acknowledges user-data reconciliation. It is used by six Futures order, position, cancellation, modification and private-WebSocket test suites, including `broker.positions.test.js`. It now lives under package-owned `test-support/`; it is not part of the public package exports and no production module imports it.
 
 ## Phase 4 disposition update
 
@@ -51,6 +51,6 @@ The remaining 35 module candidates and all 77 named-export candidates are not ch
 
 ## Verification
 
-Exact-head package tests, coverage and repository CI are pending PR verification. No local test execution is claimed.
+The first exact-head coverage run exposed one missed consumer import in `broker.positions.test.js`; the import was corrected to the new package `test-support/` path. The updated head is undergoing CI again. No local test execution is claimed.
 
 No trading, broker, order-submission, persistence, runtime or public API behavior changed.

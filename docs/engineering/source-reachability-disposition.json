@@ -292,7 +292,8 @@
         "packages/brokers/src/infrastructure/bitunix/futures/broker.futures-order-modification.test.js:4",
         "packages/brokers/src/infrastructure/bitunix/futures/broker.futures-orders.test.js:4",
         "packages/brokers/src/infrastructure/bitunix/futures/broker.orders.test.js:9",
-        "packages/brokers/src/infrastructure/bitunix/futures/broker.private-websocket.test.js:5"
+        "packages/brokers/src/infrastructure/bitunix/futures/broker.private-websocket.test.js:5",
+        "packages/brokers/src/infrastructure/bitunix/futures/broker.positions.test.js"
       ]
     },
     {
@@ -781,11 +782,11 @@
   "phase8Review": {
     "date": "2026-12-02",
     "report": "docs/engineering/SOURCE_REACHABILITY_PHASE7_REVIEW_2026-12-02.md",
-    "reviewedBranchHead": "648e017d2a5ac41fa16bd97e8437134b188f3ca4",
+    "reviewedBranchHead": "c73f41f905e263a715c0519764d487ee831455f8",
     "removedPrivateWrappers": 3,
     "remainingUnreachableModuleCandidates": 32,
     "remainingUnusedNamedExportCandidates": 66,
-    "outcome": "Three uncomposed private Harvester use-case wrappers were removed with their wrapper-only tests; active engine, broker, order-registry and serialized fill-accounting paths remain unchanged. Remaining candidates retained pending owner/API evidence.",
+    "outcome": "Three uncomposed private Harvester use-case wrappers were removed with their wrapper-only tests; 11 same-module-only helpers were made private; one missed relocated-fixture consumer import was found by CI and corrected. Active engine, broker, order-registry and serialized fill-accounting paths remain unchanged.",
     "removedWrapperTestFiles": 3,
     "unexportedInternalHelpers": 11
   }
