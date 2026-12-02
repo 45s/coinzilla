@@ -136,3 +136,56 @@ test("rejects a GC SELL when quote commission exceeds actual proceeds", () => {
     inventoryLotId: "gc-buy-fill-1",
   }), /Quote commission exceeds SELL quote proceeds/)
 })
+
+test("rejects non-Fill and non-SELL inputs", () => {
+  assert.throws(() => resolveAggressiveSellFillAllocations({
+    fill: {},
+    inventoryLotId: "gc-buy-fill-1",
+  }), /requires a canonical Fill/)
+  assert.throws(() => resolveAggressiveSellFillAllocations({
+    fill: new Fill({
+      tradeId: "gc-buy-not-sell",
+      brokerOrderId: "gc-buy-order",
+      market,
+      side: "BUY",
+      price: new Money({
+        amount: "0.2",
+        asset: quoteAsset,
+      }),
+      quantity: new Quantity({
+        amount: "10",
+        asset: baseAsset,
+      }),
+      quoteQuantity: new Money({
+        amount: "2",
+        asset: quoteAsset,
+      }),
+      commissions: [],
+      commissionStatus: "COMPLETE",
+    }),
+    inventoryLotId: "gc-buy-fill-1",
+  }), /requires a SELL Fill/)
+})
+
+test("rejects a GC SELL when third-asset commission value exceeds its quote proceeds", () => {
+  const fill = makeSellFill({
+    quoteQuantity: "0.2",
+    commissions: [
+      new Commission({
+        amount: new Money({
+          amount: "0.05",
+          asset: feeAsset,
+        }),
+        quoteValue: new Money({
+          amount: "0.3",
+          asset: quoteAsset,
+        }),
+      }),
+    ],
+  })
+
+  assert.throws(() => resolveAggressiveSellFillAllocations({
+    fill,
+    inventoryLotId: "gc-buy-fill-1",
+  }), /net quote proceeds cannot be negative/)
+})
