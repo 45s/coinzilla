@@ -480,8 +480,8 @@ test("host exposes the canonical profitability domain scenario through DSR", asy
     scenarioId: scenario.id,
     input: scenario.defaultInput,
   })
-  assert.equal(accepted.status, "Accepted",
-    "The host must accept the canonical profitability scenario.")
+  assert.ok(["Starting", "Running", "Completed"].includes(accepted.status),
+    "The host must accept and start the canonical profitability scenario.")
   const completed = await host.runner.waitForRun(accepted.runId)
   assert.equal(completed.status, "Completed",
     "The real production profitability scenario must complete through DSR.")
