@@ -72,7 +72,7 @@
     "No trading, broker, order-submission, persistence, or runtime execution behavior changed.",
     "No dependency, package public API, or executable CLI was removed.",
     "The Harvester critical-behavior path inventory was narrowed from the broad process directory to the two remaining process-safety source files; the safety modules themselves were not changed.",
-    "The 40 unreachable module candidates and 77 unused named-export candidates below are retained; candidate status is not deletion authorization."
+    "The remaining 32 unresolved production module candidates and 77 named-export candidates are retained; candidate status is not deletion authorization."
   ],
   "unreachableModuleCandidates": [
     {
@@ -783,9 +783,9 @@
     "report": "docs/engineering/SOURCE_REACHABILITY_PHASE7_REVIEW_2026-12-02.md",
     "reviewedBranchHead": "648e017d2a5ac41fa16bd97e8437134b188f3ca4",
     "removedPrivateWrappers": 3,
-    "removedWrapperTests": 3,
     "remainingUnreachableModuleCandidates": 32,
     "remainingUnusedNamedExportCandidates": 77,
-    "outcome": "Three uncomposed private Harvester use-case wrappers were removed with their wrapper-only tests; active engine, broker, order-registry and serialized fill-accounting paths remain unchanged. Remaining candidates retained pending owner/API evidence."
+    "outcome": "Three uncomposed private Harvester use-case wrappers were removed with their wrapper-only tests; active engine, broker, order-registry and serialized fill-accounting paths remain unchanged. Remaining candidates retained pending owner/API evidence.",
+    "removedWrapperTestFiles": 3
   }
 }
