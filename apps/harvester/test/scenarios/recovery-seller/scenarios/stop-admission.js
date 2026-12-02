@@ -239,4 +239,15 @@ export const recoverySellerStopAdmissionScenario = defineScenario({
   test: scenarioTest,
   status: "TEST-MAPPED",
   evidence: null,
+  inputSchema: Object.freeze({
+    type: "object",
+    required: [],
+    properties: Object.freeze({}),
+    additionalProperties: false,
+  }),
+  input: Object.freeze({}),
+  execution: { executorId: "recovery-seller.stop-admission" },
+  executable: true,
+  executionStatus: "EXECUTABLE",
+  readinessReasons: Object.freeze([]),
 })

@@ -10,7 +10,7 @@ import { createScenarioExecutorRegistry, executeScenario } from "../shared/execu
 import { RECOVERY_SELLER_SCENARIO_EXECUTORS } from "./executors/registry.js"
 import { validateScenarioInput } from "../../../src/application/scenario-runner/validate-scenario-input.js"
 
-test("RS profitability helper uses the shared executor contract without claiming DSR readiness", async () => {
+test("RS profitability domain scenario is executable through the shared DSR contract", async () => {
   const definition = recoverySellerScenarioRegistry.find((scenario) => scenario.id === "RS-004-011")
   const execution = await executeScenario({
     definition,
@@ -22,6 +22,10 @@ test("RS profitability helper uses the shared executor contract without claiming
     },
   })
   const result = execution.output
+  const catalogEntry = getRecoverySellerRunnerCatalog().find(({ id }) => id === definition.id)
+  assert.equal(catalogEntry.executable, true)
+  assert.equal(catalogEntry.executionStatus, "EXECUTABLE")
+  assert.deepEqual(catalogEntry.readinessReasons, [])
   assert.equal(result.source, "production-domain-function")
   assert.equal(
     result.passed,

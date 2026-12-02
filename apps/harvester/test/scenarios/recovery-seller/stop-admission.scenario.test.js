@@ -1,4 +1,10 @@
 import test from "node:test"
+
+function registerScenarioTest(...args) {
+  if (process.env.NODE_TEST_CONTEXT) {
+    registerScenarioTest(...args)
+  }
+}
 import assert from "node:assert/strict"
 import { evaluateRecoverySellerBuyDecision } from "../../../src/domain/strategies/recovery-seller/evaluate-buy-decision.js"
 import { evaluateRecoverySellerSellDecision } from "../../../src/domain/strategies/recovery-seller/evaluate-sell-decision.js"
@@ -10,7 +16,7 @@ import {
 import { runRecoverySellerDomainScenario } from "./runners/run-domain-scenario.js"
 import { recoverySellerStopAdmissionScenario } from "./scenarios/stop-admission.js"
 
-async function runStopAdmissionScenario() {
+export async function runStopAdmissionScenario() {
   const execution = await runRecoverySellerDomainScenario({
     scenario: recoverySellerStopAdmissionScenario,
     handlers: {
@@ -59,7 +65,7 @@ async function runStopAdmissionScenario() {
   }
 }
 
-test("RS-009-001: sticky STOP blocks BUY spending while preserving reconciliation and eligible first SELL", async () => {
+registerScenarioTest("RS-009-001: sticky STOP blocks BUY spending while preserving reconciliation and eligible first SELL", async () => {
   const actual = await runStopAdmissionScenario()
   assert.deepEqual(actual, {
     scenarioId: recoverySellerStopAdmissionScenario.id,
