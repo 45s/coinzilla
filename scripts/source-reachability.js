@@ -1,5 +1,5 @@
+import { collectEntryPoints } from "./source-reachability-entry-points.js"
 import {
-  collectEntryPoints,
   collectPackages,
   collectSourceFiles,
   collectTestConsumerFiles,
