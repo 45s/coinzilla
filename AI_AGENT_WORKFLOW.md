@@ -17,7 +17,8 @@ This document owns branch, commit, PR, synchronization, handoff, CI-verification
 For detailed requirements, follow the relevant sections below. Do not create extra preflight ceremonies, duplicate task logs or status documents when the Issue, branch, PR and canonical docs already provide the needed context.
 
 Before implementing a shared helper, follow the [Shared Utilities Policy](docs/engineering/SHARED_UTILITIES_POLICY.md). For refactoring or code-audit work, follow the [AI Refactoring and Code Audit Standard](docs/engineering/AI_REFACTORING_AUDIT_STANDARD.md) and the applicable checklist.
-## 1.1 Incremental commits and resumable task handoffs — mandatory
+
+## 1. Task continuity and incremental commits — mandatory
 
 The task must remain understandable and safely resumable throughout implementation, not only when the PR is finished. The GitHub task issue is the live task contract; the branch and commit history are the implementation record; the roadmap is the concise priority/status index; canonical documentation owns durable rules and contracts. Do not create a parallel private task log or rely on chat history.
 
