@@ -3,6 +3,7 @@ import { join, posix } from "node:path"
 import { resolveSourcePath } from "./source-reachability-discovery.js"
 
 const normalizePath = ({ path }) => path.replaceAll("\\", "/")
+const NODE_COMMAND_PATTERN = /(?:^|[\s;&|])node(?:\.exe)?\s+(?:(?:--[^\s]+)\s+)*(?:"([^"]+)"|'([^']+)'|([^\s;&|]+))/g
 
 function collectExportTargets({ value }) {
   if (typeof value === "string") {
