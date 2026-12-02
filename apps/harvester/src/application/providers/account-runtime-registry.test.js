@@ -180,11 +180,6 @@ test("shares one account Portfolio, OrderRegistry, and serialized queue across C
   })
   assertSharedMapProperty({
     state,
-    property: "aggressiveInventoryBasisLedgers",
-    value: new Map(),
-  })
-  assertSharedMapProperty({
-    state,
     property: "recoverySellerBuyExecutionByCycle",
     value: new Map(),
   })
