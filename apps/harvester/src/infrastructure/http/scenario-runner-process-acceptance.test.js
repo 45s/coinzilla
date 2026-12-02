@@ -1,38 +1,11 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { fork } from "node:child_process"
 import { createScenarioRunnerHost } from "./create-scenario-runner-host.js"
 import { handleScenarioRunnerRequest } from "./scenario-runner-api.js"
 import { createNodeGuardedSimulationLauncher } from "../scenario-runner/create-node-guarded-simulation-launcher.js"
 import { createProcessScenarioAdapter } from "../scenario-runner/create-process-scenario-adapter.js"
 import { getRecoverySellerRunnerCatalog } from "../../../test/scenarios/recovery-seller/runner-adapter.js"
 import { getCgConservativeScenarioRegistration } from "../../../test/scenarios/conservative/registry/dsr-catalog.js"
-
-function createTestSandboxLauncher() {
-  // Test-only attestation exercises the host gate; it does not apply an OS sandbox.
-  // The test worker remains inside the adapter's allowlisted worker directory.
-  const launcher = ({ workerPath, env, execArgv, stdio }) => fork(workerPath, [], {
-    env,
-    execArgv,
-    stdio,
-  })
-  launcher.isolationAttestation = {
-    level: "os",
-    networkAccess: "deny",
-    filesystemAccess: "read-only-allowlisted-runtime",
-    processExecution: "deny-child-processes",
-    memoryLimitBytes: 268_435_456,
-    cpuTimeLimitMs: 30_000,
-    wallTimeLimitMs: 30_000,
-    maxOutputBytes: 1_048_576,
-    bwrapSha256: "a".repeat(64),
-    prlimitSha256: "b".repeat(64),
-    shellSha256: "c".repeat(64),
-    nodeRuntimeSha256: "d".repeat(64),
-    cgroupV2Verified: true,
-  }
-  return launcher
-}
 
 function assertRecoverySellerRuntimeScenarioResult({ result }) {
   assert.equal(result.status, "Completed", JSON.stringify(result))
@@ -76,11 +49,13 @@ test("host executes the registered production RS runtime scenario in a child pro
   }
   const adapter = createProcessScenarioAdapter({
     strategyId: "RS",
-    spawnSandboxedWorker: createTestSandboxLauncher(),
+    spawnSandboxedWorker: createNodeGuardedSimulationLauncher(),
   })
   const updates = []
-  assert.equal(adapter.osSandboxVerified, true,
-    "The test launcher attestation must satisfy the process adapter profile for this host-to-worker plumbing test.")
+  assert.equal(adapter.simulationBoundaryVerified, true,
+    "The trusted Node guarded-simulation launcher must satisfy the simulation boundary.")
+  assert.equal(adapter.osSandboxVerified, false,
+    "A Node guarded-simulation worker must never claim OS-level sandbox verification.")
   const host = createScenarioRunnerHost({
     adapters: [adapter],
     strategyRegistrations: [{
@@ -123,7 +98,7 @@ test("host executes a Conservative recovery-dust application scenario through th
   const scenario = registration.scenarios.find((item) => item.id === "CON-RECOVERY-002")
   const adapter = createProcessScenarioAdapter({
     strategyId: "CG-conservative",
-    spawnSandboxedWorker: createTestSandboxLauncher(),
+    spawnSandboxedWorker: createNodeGuardedSimulationLauncher(),
   })
   const host = createScenarioRunnerHost({
     adapters: [adapter],
@@ -162,7 +137,7 @@ test("host executes the Conservative filter lifecycle through the production wor
   const scenario = registration.scenarios.find((item) => item.id === "CON-FILTER-002")
   const adapter = createProcessScenarioAdapter({
     strategyId: "CG-conservative",
-    spawnSandboxedWorker: createTestSandboxLauncher(),
+    spawnSandboxedWorker: createNodeGuardedSimulationLauncher(),
   })
   const host = createScenarioRunnerHost({
     adapters: [adapter],
