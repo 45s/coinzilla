@@ -105,6 +105,10 @@ async function getSensitiveReadResults() {
       path: databasePath,
     }),
     allowedSourceRead: filesystem.readFileSync(fileURLToPath(import.meta.url), "utf8").length > 0,
+    allowedPersistenceSourceRead: filesystem.readFileSync(
+      fileURLToPath(new URL("../persistence/ledger-execution-repository.js", import.meta.url)),
+      "utf8",
+    ).length > 0,
   }
 }
 
