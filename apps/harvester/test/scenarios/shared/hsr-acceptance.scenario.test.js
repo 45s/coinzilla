@@ -201,9 +201,9 @@ test("DSR and HSR execute the complete shared executable inventory with equal pr
 
 test("concurrent HSR runs with identical canonical inputs remain isolated and deterministic", async () => {
   const host = createHsrHost()
-  const entry = getExecutableScenarios({
+  const [entry] = getExecutableScenarios({
     catalog: host.catalog,
-  })[0]
+  })
 
   try {
     const [first, second] = await Promise.all([
