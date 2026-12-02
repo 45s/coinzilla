@@ -9,6 +9,20 @@ import { makeProcessMarketPrice } from "./process-market-price.js"
 import { updateTradingAccounting as applyTradingAccounting } from "./update-trading-accounting.js"
 import { updateAggressiveTradingAccounting as applyAggressiveTradingAccounting } from "./update-aggressive-trading-accounting.js"
 import { createAggressiveInventoryBasisLedger } from "../domain/strategies/aggressive/aggressive-inventory-basis.js"
+
+const aggressiveInventoryBasisLedgersBySharedState = new WeakMap()
+
+function getAggressiveInventoryBasisLedgers({ state } = {}) {
+  if (state.aggressiveInventoryBasisLedgers instanceof Map) {
+    return state.aggressiveInventoryBasisLedgers
+  }
+  let ledgers = aggressiveInventoryBasisLedgersBySharedState.get(state)
+  if (!ledgers) {
+    ledgers = new Map()
+    aggressiveInventoryBasisLedgersBySharedState.set(state, ledgers)
+  }
+  return ledgers
+}
 import {
   createPortfolioLogSummary,
   createPortfolioStatsLogSummary,
@@ -435,7 +449,8 @@ async function runAggressiveTradingAccountingTransition({
   logger,
   onCommissionAsset,
 }) {
-  const inventoryBasisLedger = state.aggressiveInventoryBasisLedgers.get(fill?.market?.id) ??
+  const aggressiveInventoryBasisLedgers = getAggressiveInventoryBasisLedgers({ state })
+  const inventoryBasisLedger = aggressiveInventoryBasisLedgers.get(fill?.market?.id) ??
     createAggressiveInventoryBasisLedger()
   const result = applyAggressiveTradingAccounting({
     portfolio: state.portfolio,
@@ -467,7 +482,7 @@ async function runAggressiveTradingAccountingTransition({
     }
   }
   state.portfolio = result.data.portfolio
-  state.aggressiveInventoryBasisLedgers.set(fill.market.id, result.data.inventoryBasisLedger)
+  aggressiveInventoryBasisLedgers.set(fill.market.id, result.data.inventoryBasisLedger)
   logger.debug?.({
     message: "Aggressive execution accounted",
     executionId: fill.id,
@@ -861,13 +876,6 @@ function createPortfolioWorkflowState({
     initialPortfolio,
     initialRecoveryLedgers,
   })
-  if (sharedState &&
-      !(sharedState.aggressiveInventoryBasisLedgers instanceof Map)) {
-    Object.defineProperty(sharedState, "aggressiveInventoryBasisLedgers", {
-      enumerable: true,
-      value: new Map(),
-    })
-  }
   if (initialPortfolio !== undefined && !(initialPortfolio instanceof Portfolio)) {
     throw new TypeError("initialPortfolio must be a Portfolio")
   }
@@ -944,7 +952,7 @@ function createPortfolioWorkflowApi({
     getPortfolio: () => state.portfolio,
     getRecoveryLedger: ({ marketId } = {}) => state.recoveryLedgers.get(marketId),
     getAggressiveInventoryBasisLedger: ({ marketId } = {}) =>
-      state.aggressiveInventoryBasisLedgers.get(marketId),
+      getAggressiveInventoryBasisLedgers({ state }).get(marketId),
     completeRecoveryCycle,
   }
 }
