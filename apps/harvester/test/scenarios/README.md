@@ -125,6 +125,8 @@ The canonical Recovery Seller inventory contains 71 scenarios. The public API ac
 
 The implementation for [#2076](https://github.com/45s/coinzilla/issues/2076) reuses the canonical DSR scenario definitions and production-flow executors. HSR is an automated server-side/CI execution host; it is not a second scenario catalogue or a strategy-specific runner implementation.
 
+Run the complete HSR acceptance independently with `pnpm --filter @coinzilla/harvester test:hsr`. This executes the shared DSR/HSR full-inventory parity checks and deterministic concurrent-run acceptance; it does not require or invoke a live broker.
+
 ### Shared composition
 
 - DSR API composition and HSR derive strategy IDs, canonical registrations and worker executors from the single binding list in `test/scenarios/shared/worker-adapters.js`.
