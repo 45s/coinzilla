@@ -121,7 +121,6 @@ Additional active roadmap pages were reduced to concise owner/status/next-action
 
 The active pages now point to canonical READMEs, contracts, tests, issues, or feature roadmaps instead of repeating completed phase histories. The consolidated archive preserves provenance but is not current task-status authority. The original 214-file `develop` base had 178 maintained, 33 historical, and 3 GitHub templates. Current `develop` at `fcfc11107ea077f96ee4af635ed66db8e01a4ea8` has 215 files (178 maintained, 34 historical, 3 templates), including the new dated Harvester reliability report. The synchronized cleanup PR tree has 216 files (178 maintained, 35 historical, 3 templates); the consolidated roadmap archive is the one additional historical file.
 
-
 ### Phase 4 verified source cleanup and candidate dispositions — 2026-12-02
 
 Implemented in [PR #2078](https://github.com/45s/coinzilla/pull/2078), tracked by [issue #2077](https://github.com/45s/coinzilla/issues/2077). The report was generated from commit `3ac0fb767a585b9fde02e70ad71865c182dbb094` against `develop` base `8bdbdfd502beba3cd1b96134649e130d7dc85da6`.
