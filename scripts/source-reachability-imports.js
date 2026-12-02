@@ -240,7 +240,7 @@ function extractJavaScriptUncertainties({ file, source }) {
   })
   const parseError = messages.find(({ fatal }) => fatal)
   if (parseError) {
-    throw new SyntaxError(file + ":" + parseError.line + ":" + parseError.column + " " + parseError.message)
+    throw new SyntaxError(`${file}:${parseError.line}:${parseError.column} ${parseError.message}`)
   }
   return {
     imports: moduleUrlImports,
