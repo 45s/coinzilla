@@ -458,22 +458,29 @@ test("host blocks an executable source mapping when its strategy adapter is abse
   assert.equal(run.status, "Blocked")
 })
 
-test("host does not expose a profitability-helper scaffold as an executable RS scenario", async () => {
+test("host exposes the canonical profitability domain scenario through DSR", async () => {
   const host = createRecoverySellerScenarioRunnerHost()
   const scenario = host.catalog.find((strategy) => strategy.strategyId === "RS")
     .scenarios.find((item) => item.id === "RS-004-011")
-  assert.equal(scenario.executable, false, "a mapped profitability helper is not a complete production scenario")
-  assert.equal(scenario.status, "TEST-MAPPED", "the catalogue must preserve canonical coverage status")
-  assert.equal(scenario.executionStatus, "PRELIMINARY", "the catalog must identify the helper as preliminary")
-  const run = host.runner.submit({
+  assert.equal(scenario.executable, true,
+    "The canonical profitability scenario must be launchable through the public DSR contract.")
+  assert.equal(scenario.status, "TEST-MAPPED",
+    "DSR execution must preserve the canonical scenario coverage status.")
+  assert.equal(scenario.executionStatus, "EXECUTABLE",
+    "The production profitability function must be registered as the scenario executor.")
+  const accepted = host.runner.submit({
     strategyId: "RS",
     scenarioId: scenario.id,
     input: scenario.defaultInput,
   })
-  assert.equal(run.status, "Blocked", "the runner must fail closed until a full production-flow adapter is registered")
+  assert.equal(accepted.accepted, true,
+    "The host must accept the canonical profitability scenario.")
+  const completed = await host.runner.waitForRun(accepted.runId)
+  assert.equal(completed.status, "Completed",
+    "The real production profitability scenario must complete through DSR.")
+  assert.equal(completed.output.passed, true,
+    "The production profitability result must match the independent scenario oracle.")
 })
-
-
 test("host discovers strategy registrations without an RS-specific catalog branch", async () => {
   const scenario = {
     id: "GRID-SIM-001",

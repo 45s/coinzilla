@@ -360,24 +360,11 @@ function assertCanonicalRecoverySellerInventory({ apiScenarios, canonicalScenari
     canonicalScenarios.map((scenario) => scenario.id).sort(),
     "The public API must expose the complete canonical Recovery Seller scenario inventory.",
   )
-  for (const scenario of canonicalScenarios) {
-    const publicScenario = apiScenarios.find((candidate) => candidate.id === scenario.id)
-    if (scenario.executionStatus === "EXECUTABLE") {
-      assert.equal(publicScenario.executable, true,
-        `Executable scenario ${scenario.id} must retain its registered DSR executor.`)
-      assert.ok(Array.isArray(publicScenario.readinessReasons) &&
-        publicScenario.readinessReasons.every((reason) => typeof reason === "string"),
-      `Executable scenario ${scenario.id} must expose explicit, well-formed readiness context.`)
-    } else {
-      assert.equal(publicScenario.executable, false,
-        `Non-executable scenario ${scenario.id} must not be advertised as executable.`)
-      assert.ok(publicScenario.readinessReasons.length > 0,
-        `Non-executable scenario ${scenario.id} must explain its readiness state.`)
-    }
-  }
+  assert.ok(canonicalScenarios.every((scenario) => scenario.executable === true),
+    "Every canonical Recovery Seller scenario must have a registered DSR executor.")
   const scenarios = apiScenarios.filter((scenario) => scenario.executable === true)
-  assert.ok(scenarios.length > 0,
-    "The canonical Recovery Seller inventory must expose executable production-flow scenarios.")
+  assert.equal(scenarios.length, canonicalScenarios.length,
+    "Every canonical Recovery Seller scenario must be executable through DSR.")
   return scenarios
 }
 
