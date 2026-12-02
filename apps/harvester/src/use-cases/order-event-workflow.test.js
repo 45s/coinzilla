@@ -1551,3 +1551,51 @@ test("routes a GC-owned canonical fill to the GC accounting workflow", async () 
   assert.equal(calls[0].ownership, ownership, "the immutable registered ownership must be preserved")
   assert.deepEqual(calls[0].allocations, [], "BUY execution must not invent SELL lot allocations")
 })
+
+test("routes a GC grid SELL with its registered originating BUY lot allocation", async () => {
+  const order = makeOrder({
+    side: "SELL",
+    clientOrderId: "h-dogeusdt-gc-grid-sell",
+  })
+  const fill = makeFill({
+    side: "SELL",
+    tradeId: "gc-grid-sell-fill",
+    quantity: "0.5",
+    quoteQuantity: "50",
+    clientOrderId: order.clientOrderId,
+    brokerOrderId: order.brokerOrderId,
+  })
+  const ownership = {
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+    positionId: "gc-position-doge",
+    purpose: "GRID_SELL",
+    inventoryLotId: "gc-buy-fill-1",
+  }
+  const calls = []
+  const workflow = makeWorkflow({
+    registry: {
+      getOwnership: () => ownership,
+    },
+    updateAggressiveTradingAccounting: async (input) => {
+      calls.push(input)
+      return toResult({
+        data: {
+          applied: true,
+          duplicate: false,
+        },
+      })
+    },
+  })
+
+  const result = await workflow.workflow.processExecutionFillTransition({
+    order,
+    fill,
+  })
+
+  assert.equal(result.ok, true, "a registered GC grid SELL must reach GC accounting")
+  assert.deepEqual(calls[0].allocations, [{
+    buyFillId: "gc-buy-fill-1",
+    baseDebit: "0.5",
+    netQuoteProceeds: "50",
+  }], "actual net execution facts must be attributed to the originating BUY lot")
+})
