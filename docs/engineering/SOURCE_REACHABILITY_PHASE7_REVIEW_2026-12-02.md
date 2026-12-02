@@ -29,3 +29,18 @@ The remaining production candidates not covered by this increment stay `retain-u
 - No production implementation, trading behavior, broker behavior, order submission, persistence behavior, shutdown behavior, package API, dependency, or test assertion changed.
 - This is an evidence/documentation-only audit increment; no runtime test is applicable to the report itself.
 - No local tests or GitHub Actions results are claimed. PR #2085's exact-head CI remains a separate outstanding gate.
+
+
+## Additional candidate checks
+
+The review also inspected these candidates and their existing evidence:
+
+| Candidate | Evidence inspected | Disposition |
+| --- | --- | --- |
+| `fetch-account-trade-history.js` | Dedicated use-case test plus historical Harvester recovery audit/session records that cite the complete account-trade-history workflow. | Retain. Historical recovery and reconciliation workflows are not obsolete merely because they are not on the ordinary startup path. |
+| `summarize-harvester-journal-history.js` | Dedicated test verifies prior order/fill/session history detection. Its contract explicitly prevents treating prior Journal history as reconstructed trading state. | Retain. This is restart-safety diagnostic logic. |
+| `reconcile-harvester-operational-state-candidate.js` and `restore-harvester-operational-state.js` | Dedicated use-case tests, the operational-state crash matrix, and ADR-0001's durable-fact candidate-projection contract. The restore path explicitly remains offline and candidate-only. | Retain. These are safety/recovery proof paths, not dead application code. |
+| `recovery-seller-stop.js` | Candidate is a direct operator CLI; absence of a package-script entry is not evidence that an operator-invoked command is obsolete. | Retain pending operator-workflow owner review. |
+| Binance user-data event deduplication | Inspected the bounded deduplicator implementation and adapter boundary. The exact candidate path and current-branch production consumer relationship still require a complete trace before any disposition change. | Retain unresolved. Event identity/order handling is broker-sensitive. |
+
+These findings do not change the Phase 7 outcome: no production file is authorized for deletion by this increment.
