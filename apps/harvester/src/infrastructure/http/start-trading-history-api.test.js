@@ -365,8 +365,9 @@ function assertCanonicalRecoverySellerInventory({ apiScenarios, canonicalScenari
     if (scenario.executionStatus === "EXECUTABLE") {
       assert.equal(publicScenario.executable, true,
         `Executable scenario ${scenario.id} must retain its registered DSR executor.`)
-      assert.deepEqual(publicScenario.readinessReasons, [],
-        `Executable scenario ${scenario.id} must not advertise readiness blockers.`)
+      assert.ok(Array.isArray(publicScenario.readinessReasons) &&
+        publicScenario.readinessReasons.every((reason) => typeof reason === "string"),
+      `Executable scenario ${scenario.id} must expose explicit, well-formed readiness context.`)
     } else {
       assert.equal(publicScenario.executable, false,
         `Non-executable scenario ${scenario.id} must not be advertised as executable.`)

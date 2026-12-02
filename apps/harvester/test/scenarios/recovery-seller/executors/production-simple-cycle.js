@@ -778,7 +778,7 @@ async function reconcileRecoverySellFill({
     },
   })
   assert.equal(result.ok, true, result.errors?.[0]?.message)
-  assert.equal(result.data.applied, true)
+  assert.equal(result.data.recoverySellerOrder, true)
   const cycleOutcome = fixture.accounting.getCycleOutcome({ cycleId })
   const reservation = fixture.accounting.getReservedSellCycle({ cycleId })
   const durableMixedSellRecorded = fixture.store.records.some(({ factType }) =>

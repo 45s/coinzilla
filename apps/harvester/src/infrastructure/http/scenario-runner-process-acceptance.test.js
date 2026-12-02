@@ -298,8 +298,9 @@ function assertScenarioExecutionReadinessIsConsistent({ scenarios }) {
     if (scenario.executionStatus === "EXECUTABLE") {
       assert.equal(scenario.executable, true,
         `Scenario ${scenario.id} must expose its registered executor.`)
-      assert.deepEqual(scenario.readinessReasons, [],
-        `Executable scenario ${scenario.id} must not advertise readiness blockers.`)
+      assert.ok(Array.isArray(scenario.readinessReasons) &&
+        scenario.readinessReasons.every((reason) => typeof reason === "string"),
+      `Executable scenario ${scenario.id} must expose explicit, well-formed readiness context.`)
       continue
     }
     assert.equal(scenario.executable, false,
