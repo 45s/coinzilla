@@ -189,7 +189,8 @@ export function resolveSourcePath({ base, sourceFiles }) {
   const normalized = normalizePath({ path: base })
   const available = new Set(sourceFiles)
   const extension = posix.extname(normalized)
-  const candidates = extension
+  const hasSourceExtension = SOURCE_EXTENSIONS.includes(extension)
+  const candidates = hasSourceExtension
     ? [normalized]
     : [
         ...SOURCE_EXTENSIONS.map((item) => `${normalized}${item}`),
