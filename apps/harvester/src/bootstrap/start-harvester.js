@@ -706,7 +706,22 @@ function configureRecoverySellerRuntimeDispatch({
   })
 }
 
-export function createHarvesterPortfolioContext({ startup } = {}) {
+export function attachPortfolioWorkflowApi({ context } = {}) {
+  context.processMarketPrice = (...args) => context.portfolioWorkflow.processMarketPrice(...args)
+  context.processMarketBook = () => toResult({ data: { skipped: true,
+reason: "TRADING_ENGINE_NOT_READY" } })
+  context.updatePortfolio = (...args) => context.portfolioWorkflow.updatePortfolio(...args)
+  context.updateTradingAccounting = (...args) => context.portfolioWorkflow.updateTradingAccounting(...args)
+  context.updateAggressiveTradingAccounting = (...args) =>
+    context.portfolioWorkflow.updateAggressiveTradingAccounting(...args)
+  context.getPortfolio = (...args) => context.portfolioWorkflow.getPortfolio(...args)
+  context.getRecoveryLedger = (...args) => context.portfolioWorkflow.getRecoveryLedger(...args)
+  context.getAggressiveInventoryBasisLedger = (...args) =>
+    context.portfolioWorkflow.getAggressiveInventoryBasisLedger(...args)
+  context.completeRecoveryCycle = (...args) => context.portfolioWorkflow.completeRecoveryCycle(...args)
+}
+
+function createHarvesterPortfolioContext({ startup } = {}) {
   const providerIdentity = startup.providerIdentity ?? resolveBinanceProviderIdentity({
     tradingMode: startup.tradingMode,
     providerInstanceId: startup.env.BINANCE_PROVIDER_INSTANCE_ID,
@@ -747,18 +762,7 @@ export function createHarvesterPortfolioContext({ startup } = {}) {
     recoveredState: accountRuntime.state,
     marketMetadata: accountRuntime.marketMetadata,
   }
-  context.processMarketPrice = (...args) => context.portfolioWorkflow.processMarketPrice(...args)
-  context.processMarketBook = () => toResult({ data: { skipped: true,
-reason: "TRADING_ENGINE_NOT_READY" } })
-  context.updatePortfolio = (...args) => context.portfolioWorkflow.updatePortfolio(...args)
-  context.updateTradingAccounting = (...args) => context.portfolioWorkflow.updateTradingAccounting(...args)
-  context.updateAggressiveTradingAccounting = (...args) =>
-    context.portfolioWorkflow.updateAggressiveTradingAccounting(...args)
-  context.getPortfolio = (...args) => context.portfolioWorkflow.getPortfolio(...args)
-  context.getRecoveryLedger = (...args) => context.portfolioWorkflow.getRecoveryLedger(...args)
-  context.getAggressiveInventoryBasisLedger = (...args) =>
-    context.portfolioWorkflow.getAggressiveInventoryBasisLedger(...args)
-  context.completeRecoveryCycle = (...args) => context.portfolioWorkflow.completeRecoveryCycle(...args)
+  attachPortfolioWorkflowApi({ context })
   context.getMarketMetadata = ({ symbol } = {}) => context.marketMetadata.get(symbol)
   context.getAccountSnapshot = () => startup.accountSnapshotManagerRef.current?.getAccountSnapshot()
   configureRecoverySellerRuntimeDispatch({
