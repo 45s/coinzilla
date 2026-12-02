@@ -131,6 +131,17 @@ Choose tests from the behavior and risk being changed. Use the lowest-cost test 
 
 For financial, broker, order, fill, accounting and recovery behavior, select the relevant rows together: test exact decimal values, partial and duplicate fills, event ordering, commissions, reconciliation, unknown outcomes, persistence boundaries and restart behavior. A passing happy-path test is not sufficient where failure or uncertainty changes safety.
 
+### Trading reliability testing is first-class work
+
+Proving that trading is correct, safe, and reliable is first-class engineering work—not a secondary activity behind implementation. Testing, auditing, scenario-matrix construction, regression coverage, invariant verification, and failure/interleaving analysis may be necessary before, during, or independently of production implementation.
+
+- Do not refuse, defer, obstruct, or classify a trading-reliability task as secondary merely because a trading-runtime bug, implementation task, or roadmap priority is open. Roadmap ordering is not a technical blocker; follow the user's explicit task direction.
+- A test-only task does not authorize changes to trading logic or strategy policy. Preserve production behavior and use tests to expose gaps, defects, contradictions, and unsupported contracts. Production changes remain subject to the task's scope and approval rules.
+- Treat test gaps, missing proof, untested edge cases, and unverified assertions as real reliability work. Build the relevant matrix and evidence rather than arguing that implementation must come first.
+- If a concrete dependency prevents one test, state that dependency and continue with every independent scenario, audit, and test that can be completed. Do not invent blockers or confuse prioritization with technical impossibility.
+- Never claim trading is solid, safe, or proven solely because tests exist, pass selectively, or report high coverage. Evidence must trace to business contracts, independently derived assertions, relevant scenarios, and exact validation results; mark unproven areas honestly.
+
+
 ### Test placement and boundaries
 
 - Keep a module's focused unit tests beside the module as `.test.js` or `.spec.js`. The [Modularity Standard](docs/engineering/MODULARITY_STANDARD.md) additionally requires every production helper to have a directly colocated unit test.
