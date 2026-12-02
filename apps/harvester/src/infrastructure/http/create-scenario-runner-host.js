@@ -156,7 +156,8 @@ function resolveAdapterReadiness({ adapter }) {
   if (adapter.osSandboxVerified !== true && adapter.simulationBoundaryVerified !== true) {
     return {
       executable: false,
-      reason: "OS-level sandbox isolation has not been verified and no trusted guarded-simulation worker is registered for the adapter.",
+      reason: adapter.readinessReason ??
+        "OS-level sandbox isolation has not been verified and no trusted guarded-simulation worker is registered for the adapter.",
     }
   }
   return {
