@@ -2652,6 +2652,11 @@
           "path": "src/use-cases/order-event-workflow.test.js",
           "name": "routes a GC grid SELL with its registered originating BUY lot allocation",
           "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/harvester-trading-engine-composition.test.js",
+          "name": "forwards the GC accounting workflow into the composed trading engine",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "active",
