@@ -61,6 +61,15 @@ The Phase 5 inventory is recorded in [Workspace artifact audit](engineering/WORK
 - Dashboard Angular build metadata and Harvester targeted-test configuration are active inputs. Existing workspace dependency-policy and dependency-audit workflows remain in place.
 - No dependency, script, configuration or asset was proven obsolete, so none was removed. Uncertain external/operator entry points remain retained; this is not a claim that static inspection proves every possible external invocation.
 
+### Phase 6 test-fixture ownership audit — 2026-12-02
+
+The Phase 6 audit is recorded in [Test-fixture ownership audit](engineering/TEST_FIXTURE_OWNERSHIP_AUDIT_2026-12-02.md) for [issue #2084](https://github.com/45s/coinzilla/issues/2084).
+
+- Audited the five test-only candidates retained from Phase 4 and verified their consumers: three scenario-runner worker processes, Harvester trading-history backup support, and Brokers Bitunix Futures mutation fixtures.
+- All five are active test support, not dead code. Relocated them out of production `src` trees into the owning test-support areas; preserved all tests/assertions and updated only test imports/worker paths.
+- The worker fixtures remain under the existing `test/scenarios/shared` worker allowlist. No worker allowlist, isolation policy, production implementation, package export or runtime behavior changed.
+- Updated the five Phase 4 candidate dispositions with new paths and consumer evidence. The other 35 module candidates and 77 export candidates remain unresolved.
+
 ## Canonical sources by information type
 
 | Information | Single source of truth |

@@ -5,7 +5,7 @@ import { Broker } from "../../../index.js"
 import {
   connectAndAcknowledgeUserDataReconciliation,
   FakePrivateWebSocketClient,
-} from "./futures-mutation-fixtures.js"
+} from "../../../../test-support/bitunix/futures/mutation-fixtures.js"
 
 const credentials = {
   apiKey: "bitunix-futures-cancellation-test-key",

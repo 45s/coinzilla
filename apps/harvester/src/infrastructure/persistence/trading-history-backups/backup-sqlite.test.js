@@ -10,7 +10,7 @@ import { createSqliteDatabase } from "@coinzilla/db"
 import {
   createRelationalSource,
   LEGACY_RECORD,
-} from "./test-support.js"
+} from "../../../../test-support/trading-history-backups.js"
 import {
   createOnlineBackup,
   restoreAndValidate,

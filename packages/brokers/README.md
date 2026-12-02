@@ -614,3 +614,7 @@ The acknowledgement is a consumer attestation only. Private observations are not
 - Order-level TP/SL place/modify and isolated-position-margin adjustment remain unsupported for the documented reasons above.
 
 No LIVE Futures mutation was performed by implementation work or ordinary CI. Keep this provider out of production execution and Harvester routing until external recovery guarantees and final acceptance are complete; no TESTNET prerequisite exists for this LIVE-only provider.
+
+## Test support
+
+Reusable deterministic fakes and fixtures shared by package tests live under `test-support/`. They are test-only helpers, are not part of the package's public exports, and must not be imported by production modules.

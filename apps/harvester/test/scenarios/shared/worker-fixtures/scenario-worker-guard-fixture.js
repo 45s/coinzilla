@@ -1,5 +1,5 @@
 import { createRequire } from "node:module"
-import { installScenarioWorkerGuards } from "./scenario-worker-guards.js"
+import { installScenarioWorkerGuards } from "../../../../src/infrastructure/scenario-runner/scenario-worker-guards.js"
 
 const require = createRequire(import.meta.url)
 installScenarioWorkerGuards()

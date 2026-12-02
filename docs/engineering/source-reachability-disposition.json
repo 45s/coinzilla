@@ -143,8 +143,14 @@
     },
     {
       "path": "apps/harvester/src/infrastructure/persistence/trading-history-backups/test-support.js",
-      "disposition": "retain-unresolved",
-      "reviewHint": "Test support or fixture: retain unless its owning test suite and fixture contract are deliberately retired."
+      "disposition": "relocated-active-test-support",
+      "resolvedPath": "apps/harvester/test-support/trading-history-backups.js",
+      "consumerEvidence": [
+        "apps/harvester/src/infrastructure/persistence/trading-history-backups/backup-sqlite.test.js",
+        "apps/harvester/src/infrastructure/persistence/trading-history-backups/create-backup.test.js",
+        "apps/harvester/src/infrastructure/persistence/trading-history-backups/rotate-backups.test.js",
+        "apps/harvester/src/infrastructure/persistence/trading-history-backups/verify-backup.test.js"
+      ]
     },
     {
       "path": "apps/harvester/src/infrastructure/persistence/trading-session-repository.js",
@@ -153,18 +159,27 @@
     },
     {
       "path": "apps/harvester/src/infrastructure/scenario-runner/sandbox-isolation-probe-worker.js",
-      "disposition": "retain-unresolved",
-      "reviewHint": "Scenario/worker isolation support: process and worker entrypoints are not all represented by static imports."
+      "disposition": "relocated-active-test-support",
+      "resolvedPath": "apps/harvester/test/scenarios/shared/worker-fixtures/sandbox-isolation-probe-worker.js",
+      "consumerEvidence": [
+        "apps/harvester/src/infrastructure/scenario-runner/linux-sandbox-e2e.test.js"
+      ]
     },
     {
       "path": "apps/harvester/src/infrastructure/scenario-runner/scenario-worker-guard-fixture.js",
-      "disposition": "retain-unresolved",
-      "reviewHint": "Test support or fixture: retain unless its owning test suite and fixture contract are deliberately retired."
+      "disposition": "relocated-active-test-support",
+      "resolvedPath": "apps/harvester/test/scenarios/shared/worker-fixtures/scenario-worker-guard-fixture.js",
+      "consumerEvidence": [
+        "apps/harvester/src/infrastructure/scenario-runner/create-process-scenario-adapter.test.js"
+      ]
     },
     {
       "path": "apps/harvester/src/infrastructure/scenario-runner/scenario-worker-lifecycle-fixture.js",
-      "disposition": "retain-unresolved",
-      "reviewHint": "Test support or fixture: retain unless its owning test suite and fixture contract are deliberately retired."
+      "disposition": "relocated-active-test-support",
+      "resolvedPath": "apps/harvester/test/scenarios/shared/worker-fixtures/scenario-worker-lifecycle-fixture.js",
+      "consumerEvidence": [
+        "apps/harvester/src/infrastructure/scenario-runner/create-process-scenario-adapter.test.js"
+      ]
     },
     {
       "path": "apps/harvester/src/use-cases/conservative-trading-engine-harness.js",
@@ -243,8 +258,15 @@
     },
     {
       "path": "packages/brokers/src/infrastructure/bitunix/futures/futures-mutation-fixtures.js",
-      "disposition": "retain-unresolved",
-      "reviewHint": "Test support or fixture: retain unless its owning test suite and fixture contract are deliberately retired."
+      "disposition": "relocated-active-test-support",
+      "resolvedPath": "packages/brokers/test-support/bitunix/futures/mutation-fixtures.js",
+      "consumerEvidence": [
+        "packages/brokers/src/infrastructure/bitunix/futures/broker.futures-order-cancellation.test.js",
+        "packages/brokers/src/infrastructure/bitunix/futures/broker.futures-order-modification.test.js",
+        "packages/brokers/src/infrastructure/bitunix/futures/broker.futures-orders.test.js",
+        "packages/brokers/src/infrastructure/bitunix/futures/broker.orders.test.js",
+        "packages/brokers/src/infrastructure/bitunix/futures/broker.private-websocket.test.js"
+      ]
     },
     {
       "path": "packages/db/scripts/check-mongodb.js",
@@ -715,5 +737,10 @@
       "disposition": "retain-unresolved",
       "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
     }
-  ]
+  ],
+  "phase6Disposition": {
+    "issue": 2084,
+    "baseCommit": "690a622948da30a621d19f7366c02c0e464a8a49",
+    "outcome": "Five Phase 4 test-support candidates were verified as active and relocated out of production source; no fixture or test was deleted."
+  }
 }
