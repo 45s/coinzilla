@@ -83,7 +83,12 @@ function cloneCapabilities({ capabilities }) {
   }
 }
 
-function createGuardedBroker({ broker, onBlocked, blockedOperations, trace }) {
+function createGuardedBroker({
+  broker,
+  onBlocked,
+  blockedOperations,
+  trace,
+}) {
   const capabilities = cloneCapabilities({
     capabilities: getOwnBrokerMethod({
       broker,
