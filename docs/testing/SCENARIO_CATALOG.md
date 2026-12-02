@@ -245,7 +245,7 @@ The catalog is a navigation and traceability layer. Domain specifications, accep
 
 **Implementation:**
 
-- `apps/harvester/test/scenarios/conservative/sell/ada-full-cycle-scenario.js`
+- `apps/harvester/test/scenarios/conservative/sell/ada-recovery-scenario.js`
 - `apps/harvester/test/scenarios/conservative/sell/ada-full-cycle-dsr.scenario.test.js`
 - `apps/harvester/src/bootstrap/harvester-trading-engine-composition.js`
 - `apps/harvester/src/use-cases/order-event-workflow.js`
