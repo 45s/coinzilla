@@ -274,11 +274,26 @@ function isAllowedScenarioReadPath({ path }) {
     !sensitiveExtension.test(fileName)
 }
 
+function describeBlockedScenarioRead({ path }) {
+  const resolved = resolveScenarioReadPath({ path })
+  if (resolved === null) {
+    return "<unresolved-path>"
+  }
+  if (!isWithinScenarioRepository({ path: resolved })) {
+    return "<outside-repository>"
+  }
+  return relative(SCENARIO_REPOSITORY_ROOT, resolved) || "."
+}
+
 function assertScenarioReadAllowed({ path }) {
   if (!isAllowedScenarioReadPath({ path })) {
+    const blockedPath = describeBlockedScenarioRead({ path })
     throw Object.assign(
-      new Error("Scenario isolation policy blocked a filesystem read outside the scenario runtime or to sensitive data"),
-      { code: "SCENARIO_READ_BLOCKED" },
+      new Error(`Scenario isolation policy blocked filesystem read: ${blockedPath}`),
+      {
+        code: "SCENARIO_READ_BLOCKED",
+        blockedPath,
+      },
     )
   }
 }
