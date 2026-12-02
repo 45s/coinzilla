@@ -193,6 +193,35 @@ function collectIndirectlyConsumedModules({ modules, analyses, sourceFiles, pack
   return dynamicallyLoadedModules
 }
 
+function collectPublicEntryFiles({ entryPoints, edges }) {
+  const publicEntryFiles = collectPublicEntryFiles({
+    entryPoints,
+    edges,
+  })
+  const reExports = new Map()
+  for (const edge of edges) {
+    if (edge.kind !== "re-export") {
+      continue
+    }
+    const targets = reExports.get(edge.from) ?? []
+    targets.push(edge.to)
+    reExports.set(edge.from, targets)
+  }
+  const queue = [...publicEntryFiles]
+  let nextIndex = 0
+  while (nextIndex < queue.length) {
+    const current = queue[nextIndex]
+    nextIndex += 1
+    for (const target of reExports.get(current) ?? []) {
+      if (!publicEntryFiles.has(target)) {
+        publicEntryFiles.add(target)
+        queue.push(target)
+      }
+    }
+  }
+  return publicEntryFiles
+}
+
 function collectUnusedNamedExports({ modules, analyses, usedImports, publicEntryFiles, dynamicallyLoadedModules }) {
   const candidates = []
   for (const { file } of modules) {
