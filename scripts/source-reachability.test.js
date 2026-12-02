@@ -65,13 +65,20 @@ function createDashboardFixtureFiles() {
       'import { feature } from "@coinzilla/events/feature"',
       'import { strategyRegistry } from "./strategy-registry.js"',
       'import { pluginRegistry } from "./plugin-registry.js"',
+      'import { loadLegacyPlugin } from "./legacy-loader.js"',
       "const plugins = import.meta.glob(\"./plugins/*.js\")",
       "const loader = (name) => import(name)",
       'const loadLazy = () => import("./lazy.js")',
-      "export function start() { return utility() && event() && feature() && strategyRegistry.size && pluginRegistry.size && Object.keys(plugins).length && loadLazy() }",
+      "export function start() { return utility() && event() && feature() && strategyRegistry.size && pluginRegistry.size && Object.keys(plugins).length && loadLegacyPlugin() && loadLazy() }",
       "",
     ].join("\n"),
     "apps/dashboard/src/lazy.js": "export const lazy = true\n",
+    "apps/dashboard/src/legacy-loader.js": [
+      'const legacyPlugin = require("./legacy-plugin.js")',
+      "export function loadLegacyPlugin() { return legacyPlugin.legacyPlugin() }",
+      "",
+    ].join("\n"),
+    "apps/dashboard/src/legacy-plugin.js": "export const legacyPlugin = () => true\n",
     "apps/dashboard/src/unused.ts": [
       "export const unused = true",
       "const load = (name: string) => import(name)",
@@ -197,6 +204,8 @@ function assertReachableRegistries({ report }) {
   for (const file of [
     "apps/dashboard/src/app.js",
     "apps/dashboard/src/lazy.js",
+    "apps/dashboard/src/legacy-loader.js",
+    "apps/dashboard/src/legacy-plugin.js",
     "apps/dashboard/src/strategy-registry.js",
     "apps/dashboard/src/strategies/conservative.js",
     "apps/dashboard/src/strategies/recovery-seller.js",
@@ -213,7 +222,9 @@ function assertReachableRegistries({ report }) {
   assert.ok(report.uncertainties.some(({ file, kind }) => (
     file === "apps/dashboard/src/app.js" && kind === "bundler-glob-loading"
   )))
-  assert.ok(!report.unusedNamedExportCandidates.some(({ file }) => file === "apps/dashboard/src/lazy.js"))
+  assert.ok(!report.unusedNamedExportCandidates.some(({ file }) => (
+    file === "apps/dashboard/src/lazy.js" || file === "apps/dashboard/src/legacy-plugin.js"
+  )))
 }
 
 test("discovers app, package, CLI, binary and workflow entry points and traces TypeScript and workspace imports", () => {

@@ -171,12 +171,12 @@ function collectUsedNamedImports({ modules, analyses, packageByName }) {
   return usedImports
 }
 
-function collectDynamicallyLoadedModules({ modules, analyses, sourceFiles, packageByName }) {
+function collectIndirectlyConsumedModules({ modules, analyses, sourceFiles, packageByName }) {
   const dynamicallyLoadedModules = new Set()
   for (const { file } of modules) {
     const { imports } = analyses.get(file)
     for (const imported of imports) {
-      if (imported.kind !== "dynamic-import") {
+      if (imported.kind !== "dynamic-import" && imported.kind !== "require") {
         continue
       }
       const target = resolveImport({
@@ -248,7 +248,7 @@ export function createReachabilityAnalysis({ modules, testModules = [], entryPoi
     analyses: consumerAnalyses,
     packageByName,
   })
-  const dynamicallyLoadedModules = collectDynamicallyLoadedModules({
+  const dynamicallyLoadedModules = collectIndirectlyConsumedModules({
     modules,
     analyses,
     sourceFiles,
