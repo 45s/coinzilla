@@ -2,7 +2,7 @@
 
 **Scope:** package dependencies, package scripts, executable script targets and configuration.
 **Audited base:** `develop` at `78b78041f9d90c709d1490f5dc33607220a4c07d`.
-**Task:** [#2081](https://github.com/45s/coinzilla), Phase 5 of [#2071](https://github.com/45s/coinzilla/issues/2071).
+**Task:** [#2081](https://github.com/45s/coinzilla/issues/2081), Phase 5 of [#2071](https://github.com/45s/coinzilla/issues/2071).
 
 ## Result
 
