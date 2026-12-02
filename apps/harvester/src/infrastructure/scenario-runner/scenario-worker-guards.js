@@ -11,9 +11,10 @@ const SCENARIO_REPOSITORY_ROOT = filesystem.realpathSync(
   resolvePath(fileURLToPath(new URL("../../../../../", import.meta.url))),
 )
 const SENSITIVE_PATH_SEGMENTS = new Set([
-  ".aws", ".config", ".docker", ".ssh", "account", "accounts", "credentials",
-  "database", "journal", "persistence", "recovery-facts", "secrets", "sync-history",
-  "trading-history", "wallet", "wallets",
+  ".aws", ".config", ".docker", ".env", ".ssh", "account-data", "account-state",
+  "accounts-data", "credentials", "database-data", "journal-data", "persistence",
+  "recovery-facts", "secrets", "sync-history", "trading-history-data", "user-data",
+  "wallet-data", "wallet-state",
 ])
 const forbiddenModules = new Set([
   "child_process",
@@ -236,7 +237,7 @@ function isAllowedScenarioReadPath({ path }) {
   const normalized = resolved.split(sep).join("/").toLowerCase()
   const segments = normalized.split("/")
   const fileName = segments.at(-1) ?? ""
-  const sensitiveExtension = /\\.(?:db|sqlite|sqlite3|wal|journal|key|pem|p12|pfx|secret|credential)$/i
+  const sensitiveExtension = /\.(?:db(?:-wal|-shm)?|sqlite(?:3)?(?:-wal|-shm)?|wal|journal|key|pem|p12|pfx|secret|credential)$/i
   return !segments.some((segment) => SENSITIVE_PATH_SEGMENTS.has(segment)) &&
     !fileName.startsWith(".env") &&
     fileName !== ".npmrc" &&
