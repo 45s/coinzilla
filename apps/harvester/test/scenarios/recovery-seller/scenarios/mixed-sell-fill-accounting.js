@@ -4,7 +4,7 @@ const testFile = "apps/harvester/test/scenarios/recovery-seller/mixed-sell-fill-
 const multiFillTestTitle = "RS-006-003-A: multiple partial SELL fills are accumulated and reconciled exactly"
 const replayTestTitle = "RS-006-003-B: duplicate terminal mixed-SELL replay is an exact no-op"
 
-export const recoverySellerMixedSellFillAccountingScenarios = Object.freeze([
+const mixedSellFillAccountingDefinitions = [
   defineScenario({
     id: "RS-006-003",
     family: "RS-006",
@@ -397,4 +397,29 @@ export const recoverySellerMixedSellFillAccountingScenarios = Object.freeze([
     status: "PARTIAL",
     evidence: null,
   }),
-])
+]
+
+const DSR_INPUT_SCHEMA = Object.freeze({
+  type: "object",
+  required: [],
+  properties: Object.freeze({}),
+  additionalProperties: false,
+})
+
+export const recoverySellerMixedSellFillAccountingScenarios = Object.freeze(
+  mixedSellFillAccountingDefinitions.map((definition) => defineScenario({
+    ...definition,
+    inputSchema: DSR_INPUT_SCHEMA,
+    input: Object.freeze({}),
+    execution: { executorId: "recovery-seller.mixed-sell-fill-accounting" },
+    executable: definition.status !== "BLOCKED" && definition.status !== "UNSUPPORTED",
+    executionStatus: definition.status === "BLOCKED" || definition.status === "UNSUPPORTED"
+      ? "BLOCKED"
+      : "EXECUTABLE",
+    readinessReasons: Object.freeze(
+      definition.status === "BLOCKED" || definition.status === "UNSUPPORTED"
+        ? ["This scenario is not approved for DSR execution."]
+        : [],
+    ),
+  })),
+)

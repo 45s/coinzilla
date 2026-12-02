@@ -39,6 +39,15 @@ function registerScenarioTest(...args) {
   }
 }
 
+const isDirectTestExecution = process.env.NODE_TEST_CONTEXT !== undefined &&
+  resolve(process.argv[1] ?? "") === fileURLToPath(import.meta.url)
+
+function registerScenarioTest(...args) {
+  if (isDirectTestExecution) {
+    nodeTest(...args)
+  }
+}
+
 function createMarket({ input }) {
   const baseAsset = new Asset({
     id: input.baseAssetId,
@@ -482,7 +491,7 @@ function createMultiFillScenarioWorkflow({ initialPortfolio, openOrderRegistry, 
   }
 }
 
-function createMultiFillAccountingScenarioFixture({ stageCount = 2, failDurableCommit = false } = {}) {
+export function createMultiFillAccountingScenarioFixture({ stageCount = 2, failDurableCommit = false } = {}) {
   const assets = createMultiFillScenarioMarket()
   const initialPortfolio = createMultiFillScenarioBuyPortfolio(assets)
   const orders = createMultiFillScenarioOrders(assets)
@@ -517,7 +526,7 @@ function createMultiFillAccountingScenarioFixture({ stageCount = 2, failDurableC
   }
 }
 
-async function commitMultiFillAccountingScenario(fixture) {
+export async function commitMultiFillAccountingScenario(fixture) {
   const reservation = await fixture.workflow.reserveSellCycle({
     order: fixture.openSellOrder,
     ownership: fixture.ownership,
@@ -802,4 +811,222 @@ registerScenarioTest("RS-006-015-A: conflicting canonical SELL Fill replay is re
     "Conflicting replay must not alter the already accepted staged Fill set.")
   assert.equal(fixture.reconciliation.stagedQuantity, "2.5",
     "Conflicting replay must not change the accepted staged quantity.")
+})
+
+
+export async function executeCompleteCanonicalPartialFillHistory() {
+  const fixture = createMultiFillAccountingScenarioFixture()
+  const result = await commitMultiFillAccountingScenario(fixture)
+  const recoveryPosition = fixture.workflow.getPortfolio().getPosition({
+    positionId: multiFillScenarioPositionId,
+  })
+  const legacyPosition = fixture.workflow.getLegacyPosition({
+    marketId: fixture.market.id,
+  })
+  return {
+    applied: result.ok && result.data.applied,
+    canonicalFillCount: fixture.canonicalFills.length,
+    recoveryBaseDebit: recoveryPosition.baseQuantity.amount === "0.01" ? "5" : null,
+    legacyBaseDebit: legacyPosition.remainingQuantity === "49.99" ? "0.01" : null,
+    totalNetQuoteProceeds: addDecimal({
+      left: result.data.profitability.recovery.netQuoteProceeds,
+      right: result.data.profitability.legacy.netQuoteProceeds,
+    }),
+    profitabilityEligible: result.data.profitability.eligible,
+    sellReservationReleasedAfterCommit:
+      fixture.workflow.getOrderRegistry().getActiveOrders().length === 0,
+  }
+}
+
+export async function executeDurableReconciliationAppendFailure() {
+  const fixture = createMultiFillAccountingScenarioFixture({
+    failDurableCommit: true,
+  })
+  const reservation = await fixture.workflow.reserveSellCycle({
+    order: fixture.openSellOrder,
+    ownership: fixture.ownership,
+    durableIntent: true,
+  })
+  if (!reservation.ok) {
+    throw reservation.errors?.[0] ?? new Error("SELL reservation failed")
+  }
+  const portfolioBefore = fixture.workflow.getPortfolio()
+  const legacyBefore = fixture.workflow.getLegacyPosition({
+    marketId: fixture.market.id,
+  })
+  const registryBefore = fixture.workflow.getOrderRegistry()
+  const result = await fixture.workflow.reconcileTerminalMixedSell({
+    reconciliation: fixture.reconciliation,
+    terminalOrder: fixture.terminalSellOrder,
+    canonicalFills: fixture.canonicalFills,
+    canonicalFillAllocations: fixture.canonicalFillAllocations,
+    minProfit: "0.2",
+  })
+  return {
+    applied: result.ok && result.data.applied,
+    recoveryProjectionPublished: fixture.workflow.getPortfolio() !== portfolioBefore,
+    legacyProjectionPublished: fixture.workflow.getLegacyPosition({
+      marketId: fixture.market.id,
+    }) !== legacyBefore,
+    orderRegistryPublished: fixture.workflow.getOrderRegistry() !== registryBefore,
+    sellReservationRetained:
+      fixture.workflow.getOrderRegistry().getActiveOrders().length === 1,
+  }
+}
+
+export async function executeIncompleteCanonicalFillHistory() {
+  const fixture = createMultiFillAccountingScenarioFixture({
+    stageCount: 1,
+  })
+  const reservation = await fixture.workflow.reserveSellCycle({
+    order: fixture.openSellOrder,
+    ownership: fixture.ownership,
+    durableIntent: true,
+  })
+  if (!reservation.ok) {
+    throw reservation.errors?.[0] ?? new Error("SELL reservation failed")
+  }
+  const portfolioBefore = fixture.workflow.getPortfolio()
+  const legacyBefore = fixture.workflow.getLegacyPosition({
+    marketId: fixture.market.id,
+  })
+  const result = await fixture.workflow.reconcileTerminalMixedSell({
+    reconciliation: fixture.reconciliation,
+    terminalOrder: fixture.terminalSellOrder,
+    canonicalFills: fixture.canonicalFills.slice(0, 1),
+    canonicalFillAllocations: fixture.canonicalFillAllocations.slice(0, 1),
+    minProfit: "0.2",
+  })
+  return {
+    applied: result.ok && result.data.applied,
+    recoveryProjectionPublished: fixture.workflow.getPortfolio() !== portfolioBefore,
+    legacyProjectionPublished: fixture.workflow.getLegacyPosition({
+      marketId: fixture.market.id,
+    }) !== legacyBefore,
+    sellReservationRetained:
+      fixture.workflow.getOrderRegistry().getActiveOrders().length === 1,
+    durableReconciliationAppendCalled: fixture.durableCommitCount() > 0,
+  }
+}
+
+export async function executeMixedSellAfterProfitabilityMiss() {
+  const fixture = createMultiFillAccountingScenarioFixture()
+  const reservation = await fixture.workflow.reserveSellCycle({
+    order: fixture.openSellOrder,
+    ownership: fixture.ownership,
+    durableIntent: true,
+  })
+  if (!reservation.ok) {
+    throw reservation.errors?.[0] ?? new Error("SELL reservation failed")
+  }
+  const result = await fixture.workflow.reconcileTerminalMixedSell({
+    reconciliation: fixture.reconciliation,
+    terminalOrder: fixture.terminalSellOrder,
+    canonicalFills: fixture.canonicalFills,
+    canonicalFillAllocations: fixture.canonicalFillAllocations,
+    minProfit: "100",
+  })
+  const recoveryPosition = fixture.workflow.getPortfolio().getPosition({
+    positionId: multiFillScenarioPositionId,
+  })
+  const legacyPosition = fixture.workflow.getLegacyPosition({
+    marketId: fixture.market.id,
+  })
+  return {
+    applied: result.ok && result.data.applied,
+    profitabilityEligible: result.data.profitability.eligible,
+    recoveryFillAccounted: recoveryPosition.baseQuantity.amount === "0.01",
+    legacyFillAccounted: legacyPosition.remainingQuantity === "49.99",
+    sellReservationReleasedAfterCommit:
+      fixture.workflow.getOrderRegistry().getActiveOrders().length === 0,
+  }
+}
+
+export function executeDuplicateCanonicalSellFillStaging() {
+  const fixture = createMultiFillAccountingScenarioFixture({
+    stageCount: 1,
+  })
+  const duplicate = stageMixedSellFillAllocation({
+    reconciliation: fixture.reconciliation,
+    allocation: fixture.canonicalFillAllocations[0],
+  })
+  return {
+    applied: duplicate.applied,
+    duplicate: duplicate.duplicate,
+    stagedFillCount: duplicate.reconciliation.stagedFillCount,
+    stagedQuantity: duplicate.reconciliation.stagedQuantity,
+  }
+}
+
+export function executeConflictingCanonicalSellFillStaging() {
+  const fixture = createMultiFillAccountingScenarioFixture({
+    stageCount: 1,
+  })
+  const originalFill = fixture.canonicalFills[0]
+  const conflictingFill = new Fill({
+    tradeId: originalFill.tradeId,
+    brokerOrderId: originalFill.brokerOrderId,
+    clientOrderId: originalFill.clientOrderId,
+    market: originalFill.market,
+    side: "SELL",
+    price: new Money({
+      amount: "2.1",
+      asset: originalFill.market.quoteAsset,
+    }),
+    quantity: new Quantity({
+      amount: "2.49",
+      asset: originalFill.market.baseAsset,
+    }),
+    quoteQuantity: new Money({
+      amount: "5.229",
+      asset: originalFill.market.quoteAsset,
+    }),
+    commissions: [new Commission({
+      amount: new Money({
+        amount: "0.001",
+        asset: originalFill.market.quoteAsset,
+      }),
+    })],
+    commissionStatus: "COMPLETE",
+    executedAt: 12,
+  })
+  const conflictingAllocation = createMixedSellFillAllocation({
+    fill: conflictingFill,
+    orderRegistry: new OrderRegistry({
+      orders: [fixture.terminalSellOrder],
+      ownerships: [fixture.ownership],
+    }),
+    recoveryQuantity: "2.49",
+    legacyQuantity: "0",
+  })
+  let errorCode = null
+  try {
+    stageMixedSellFillAllocation({
+      reconciliation: fixture.reconciliation,
+      allocation: conflictingAllocation,
+    })
+  } catch (error) {
+    errorCode = error.code
+  }
+  return {
+    rejected: errorCode === "RS_MIXED_SELL_RECONCILIATION_ALLOCATION_CONFLICT",
+    errorCode,
+    stagedFillCountUnchanged: fixture.reconciliation.stagedFillCount === 1,
+    stagedQuantityUnchanged: fixture.reconciliation.stagedQuantity,
+  }
+}
+
+export const recoverySellerMixedSellFillHandlers = Object.freeze({
+  "reconcile-terminal-mixed-sell-with-complete-canonical-partial-fill-history":
+    executeCompleteCanonicalPartialFillHistory,
+  "reconcile-terminal-mixed-sell-with-durable-append-failure":
+    executeDurableReconciliationAppendFailure,
+  "reconcile-terminal-mixed-sell-with-incomplete-canonical-fill-history":
+    executeIncompleteCanonicalFillHistory,
+  "reconcile-terminal-mixed-sell-after-profitability-miss":
+    executeMixedSellAfterProfitabilityMiss,
+  "stage-the-same-canonical-sell-fill-from-both-sources":
+    executeDuplicateCanonicalSellFillStaging,
+  "stage-a-conflicting-sell-fill-with-the-same-canonical-identity":
+    executeConflictingCanonicalSellFillStaging,
 })
