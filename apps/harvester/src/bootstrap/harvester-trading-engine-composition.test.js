@@ -4,6 +4,7 @@ import {
   assertRecoverySellerRuntimeAcceptance,
   assertRecoverySellerEvaluatorConfigured,
   getHarvesterAccountSafetyBlocker,
+  createHarvesterTradingEngine,
 } from "./harvester-trading-engine-composition.js"
 
 const test = (...args) => nodeTest(
@@ -53,4 +54,26 @@ test("preserves account-wide reconciliation blockers", () => {
     },
     "A failed account reconciliation must continue to block the account independently of strategy-specific STOP state.",
   )
+})
+
+test("forwards the GC accounting workflow into the composed trading engine", () => {
+  const updateAggressiveTradingAccounting = async () => ({ ok: true })
+  const engine = createHarvesterTradingEngine({
+    makeConservativeTradingEngine: (options) => options,
+    updateAggressiveTradingAccounting,
+    userDataState: {
+      ready: true,
+    },
+    accountSnapshotManagerRef: {
+      current: {
+        hasUnownedOpenOrdersForSymbol: () => false,
+      },
+    },
+    candleHistoryService: {
+      getSnapshot: () => undefined,
+    },
+    logger: {},
+  })
+
+  assert.equal(engine.updateAggressiveTradingAccounting, updateAggressiveTradingAccounting)
 })
