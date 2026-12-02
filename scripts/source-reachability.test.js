@@ -100,6 +100,13 @@ function createDashboardRuntimeFixtureFiles() {
       "",
     ].join("\n"),
     "apps/dashboard/src/typescript-worker.ts": "export const typescriptWorkerReady = true\n",
+    "apps/dashboard/src/lazy.js": "export const lazy = true\n",
+    "apps/dashboard/src/legacy-loader.js": [
+      'const legacyPlugin = require("./legacy-plugin.js")',
+      "export function loadLegacyPlugin() { return legacyPlugin.legacyPlugin() }",
+      "",
+    ].join("\n"),
+    "apps/dashboard/src/legacy-plugin.js": "export const legacyPlugin = () => true\n",
     "apps/dashboard/src/unused.ts": [
       "export const unused = true",
       "const load = (name: string) => import(name)",
