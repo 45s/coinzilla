@@ -80,3 +80,23 @@ test("rejects a GC SELL without explicit allocations without changing either pro
   assert.equal(bought.data.portfolio.getPosition({ marketId: market.id, strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE }).baseQuantity.amount, "100", "the original immutable Portfolio must remain unchanged")
   assert.equal(getAggressiveInventorySnapshot({ ledger: bought.data.inventoryBasisLedger, marketId: market.id }).activeBaseQuantity, "100", "the original immutable basis ledger must remain unchanged")
 })
+
+test("keeps repeated GC BUY execution delivery idempotent across both projections", () => {
+  const fill = makeFill({ tradeId: "gc-buy-duplicate" })
+  const first = updateAggressiveTradingAccounting({
+    portfolio: new Portfolio(),
+    inventoryBasisLedger: createAggressiveInventoryBasisLedger(),
+    fill,
+  })
+  const duplicate = updateAggressiveTradingAccounting({
+    portfolio: first.data.portfolio,
+    inventoryBasisLedger: first.data.inventoryBasisLedger,
+    fill,
+  })
+
+  assert.equal(duplicate.ok, true, "an identical canonical execution replay must be accepted as a duplicate")
+  assert.equal(duplicate.data.applied, false, "a duplicate GC execution must not be applied twice")
+  assert.equal(duplicate.data.duplicate, true, "both accounting projections must report the duplicate consistently")
+  assert.equal(duplicate.data.portfolio, first.data.portfolio, "duplicate replay must preserve the immutable Portfolio instance")
+  assert.equal(duplicate.data.inventoryBasisLedger, first.data.inventoryBasisLedger, "duplicate replay must preserve the immutable basis ledger instance")
+})
