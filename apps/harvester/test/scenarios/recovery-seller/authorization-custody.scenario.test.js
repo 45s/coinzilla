@@ -1,8 +1,13 @@
-import test from "node:test"
+import nodeTest from "node:test"
+import { resolve } from "node:path"
+import { fileURLToPath } from "node:url"
+
+const isDirectTestExecution = process.env.NODE_TEST_CONTEXT !== undefined &&
+  resolve(process.argv[1] ?? "") === fileURLToPath(import.meta.url)
 
 function registerScenarioTest(...args) {
-  if (process.env.NODE_TEST_CONTEXT) {
-    registerScenarioTest(...args)
+  if (isDirectTestExecution) {
+    nodeTest(...args)
   }
 }
 import assert from "node:assert/strict"
