@@ -337,7 +337,7 @@ test("host blocks live and unverified adapters even when a scenario is source-ap
   for (const adapter of unsafeAdapters) {
     const host = createScenarioRunnerHost({
       adapters: [adapter],
-      scenarioCatalog,
+      strategyRegistrations: [createRecoverySellerTestRegistration({ scenarios: scenarioCatalog })],
     })
     const [scenario] = host.catalog[0].scenarios
     assert.equal(scenario.executable, false,
