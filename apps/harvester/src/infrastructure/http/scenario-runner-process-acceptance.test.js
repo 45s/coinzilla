@@ -34,6 +34,36 @@ function createTestSandboxLauncher() {
   return launcher
 }
 
+function assertRecoverySellerRuntimeScenarioResult({ result }) {
+  assert.equal(result.status, "Completed", JSON.stringify(result))
+  assert.equal(result.output.source, "production-runtime-evaluator")
+  assert.equal(result.output.scenarioId, "RS-RUNTIME-SELL-SUBMISSION-001")
+  assert.equal(result.output.passed, true)
+  assert.equal(result.replayProvenance.verified, false,
+    "The test-only launcher must not fabricate trusted build provenance.")
+  assert.ok(result.replayProvenance.missing.includes("verified build artifact provenance is unavailable"),
+    "The run must report that immutable build-artifact provenance is not available.")
+  assert.equal(result.output.output.decision.outcome, "SUBMIT")
+  assert.equal(result.output.output.submitted, true)
+  assert.ok(result.output.trace.some((step) => step.source === "createRecoverySellerRuntimeDispatch"))
+  assert.ok(result.output.trace.some((step) => step.kind === "simulated-broker"))
+}
+
+function assertRecoverySellerRuntimeReplayBlocked({ host, runId }) {
+  const blockedReplay = host.runner.replay(runId)
+  assert.equal(blockedReplay.status, "Blocked",
+    "Matching source revision alone must not enable exact replay.")
+  assert.match(blockedReplay.diagnostics[0], /verified build artifact provenance/)
+}
+
+function assertRecoverySellerRuntimeStatusEvents({ updates, runId }) {
+  const statuses = updates
+    .filter((event) => event.data.runId === runId)
+    .map((event) => event.data.status)
+  assert.ok(statuses.indexOf("Running") > statuses.indexOf("Starting"))
+  assert.equal(statuses.at(-1), "Completed")
+}
+
 test("host executes the registered production RS runtime scenario in a child process with simulation-only ports", async () => {
   const registeredScenario = getRecoverySellerRunnerCatalog().find((item) =>
     item.id === "RS-RUNTIME-SELL-SUBMISSION-001")
@@ -73,28 +103,15 @@ test("host executes the registered production RS runtime scenario in a child pro
     })
     const result = await host.runner.waitForRun(accepted.runId)
 
-    assert.equal(result.status, "Completed", JSON.stringify(result))
-    assert.equal(result.output.source, "production-runtime-evaluator")
-    assert.equal(result.output.scenarioId, "RS-RUNTIME-SELL-SUBMISSION-001")
-    assert.equal(result.output.passed, true)
-    assert.equal(result.replayProvenance.verified, false,
-      "The test-only launcher must not fabricate trusted build provenance.")
-    assert.ok(result.replayProvenance.missing.includes("verified build artifact provenance is unavailable"),
-      "The run must report that immutable build-artifact provenance is not available.")
-    const blockedReplay = host.runner.replay(accepted.runId)
-    assert.equal(blockedReplay.status, "Blocked",
-      "Matching source revision alone must not enable exact replay.")
-    assert.match(blockedReplay.diagnostics[0], /verified build artifact provenance/)
-    assert.equal(result.output.output.decision.outcome, "SUBMIT")
-    assert.equal(result.output.output.submitted, true)
-    assert.ok(result.output.trace.some((step) => step.source === "createRecoverySellerRuntimeDispatch"))
-    assert.ok(result.output.trace.some((step) => step.kind === "simulated-broker"))
-
-    const statuses = updates
-      .filter((event) => event.data.runId === accepted.runId)
-      .map((event) => event.data.status)
-    assert.ok(statuses.indexOf("Running") > statuses.indexOf("Starting"))
-    assert.equal(statuses.at(-1), "Completed")
+    assertRecoverySellerRuntimeScenarioResult({ result })
+    assertRecoverySellerRuntimeReplayBlocked({
+      host,
+      runId: accepted.runId,
+    })
+    assertRecoverySellerRuntimeStatusEvents({
+      updates,
+      runId: accepted.runId,
+    })
   } finally {
     await host.runner.close()
   }
