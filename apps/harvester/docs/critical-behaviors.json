@@ -41,7 +41,15 @@
     "src/domain/strategies/aggressive/aggressive-inventory-basis.js",
     "src/domain/strategies/aggressive/aggressive-recovery-sell-plan.js",
     "src/domain/strategies/aggressive/aggressive-sell-plan.js",
-    "src/domain/strategies/aggressive/resolve-aggressive-mode.js"
+    "src/domain/strategies/aggressive/resolve-aggressive-mode.js",
+    "src/application/providers/account-runtime-registry.js",
+    "src/bootstrap/harvester-trading-engine-composition.js",
+    "src/domain/orders/order-ownership.js",
+    "src/domain/strategies/aggressive/resolve-aggressive-sell-fill-allocations.js",
+    "src/use-cases/create-portfolio-workflow.js",
+    "src/use-cases/execute-strategy-decision.js",
+    "src/use-cases/order-event-workflow.js",
+    "src/use-cases/update-aggressive-trading-accounting.js"
   ],
   "behaviors": [
     {
@@ -2599,8 +2607,15 @@
       "id": "AGGRESSIVE_IN_PROCESS_FILL_ACCOUNTING",
       "title": "GC-aggressive account-scoped fill accounting and strategy ownership",
       "sourceModules": [
+        "src/application/providers/account-runtime-registry.js",
+        "src/bootstrap/harvester-trading-engine-composition.js",
+        "src/domain/orders/order-ownership.js",
         "src/domain/strategies/aggressive/aggressive-inventory-basis.js",
-        "src/domain/orders/order-ownership.js"
+        "src/domain/strategies/aggressive/resolve-aggressive-sell-fill-allocations.js",
+        "src/use-cases/create-portfolio-workflow.js",
+        "src/use-cases/execute-strategy-decision.js",
+        "src/use-cases/order-event-workflow.js",
+        "src/use-cases/update-aggressive-trading-accounting.js"
       ],
       "tests": [
         {
@@ -2657,6 +2672,26 @@
           "path": "src/bootstrap/harvester-trading-engine-composition.test.js",
           "name": "forwards the GC accounting workflow into the composed trading engine",
           "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/update-aggressive-trading-accounting.test.js",
+          "name": "rejects invalid accounting inputs before creating either projection",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/update-aggressive-trading-accounting.test.js",
+          "name": "rejects a GC Portfolio whose active quantity disagrees with the per-BUY basis ledger",
+          "kind": "failure"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/resolve-aggressive-sell-fill-allocations.test.js",
+          "name": "rejects non-Fill and non-SELL inputs",
+          "kind": "failure"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/resolve-aggressive-sell-fill-allocations.test.js",
+          "name": "rejects a GC SELL when third-asset commission value exceeds its quote proceeds",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
@@ -2705,6 +2740,24 @@
       }
     },
     {
+      "path": "src/application/providers/account-runtime-registry.js",
+      "baseline": {
+        "lines": 98.18,
+        "branches": 95.77,
+        "functions": 86.54
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 91,
+        "functions": 85
+      },
+      "latestObserved": {
+        "lines": 98.18,
+        "branches": 95.77,
+        "functions": 86.54
+      }
+    },
+    {
       "path": "src/bootstrap/account/create-account-snapshot-manager.js",
       "baseline": {
         "lines": 83.47,
@@ -2720,6 +2773,24 @@
         "lines": 83.47,
         "branches": 81.54,
         "functions": 95.18
+      }
+    },
+    {
+      "path": "src/bootstrap/harvester-trading-engine-composition.js",
+      "baseline": {
+        "lines": 97.33,
+        "branches": 87.5,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 85,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 97.33,
+        "branches": 87.5,
+        "functions": 100
       }
     },
     {
@@ -3198,13 +3269,13 @@
     {
       "path": "src/domain/orders/order-ownership.js",
       "baseline": {
-        "lines": 86.5,
-        "branches": 81.03,
+        "lines": 100,
+        "branches": 100,
         "functions": 100
       },
       "minimum": {
-        "lines": 85,
-        "branches": 80,
+        "lines": 95,
+        "branches": 95,
         "functions": 95
       },
       "latestObserved": {
@@ -3340,6 +3411,19 @@
       }
     },
     {
+      "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.js",
+      "baseline": {
+        "lines": 99.23,
+        "branches": 96.39,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      }
+    },
+    {
       "path": "src/domain/strategies/aggressive/aggressive-inventory-basis.js",
       "baseline": {
         "lines": 90.76,
@@ -3403,6 +3487,24 @@
       "latestObserved": {
         "lines": 97.53,
         "branches": 94.12,
+        "functions": 100
+      }
+    },
+    {
+      "path": "src/domain/strategies/aggressive/resolve-aggressive-sell-fill-allocations.js",
+      "baseline": {
+        "lines": 91.3,
+        "branches": 70,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 65,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 91.3,
+        "branches": 70,
         "functions": 100
       }
     },
@@ -3947,6 +4049,24 @@
       }
     },
     {
+      "path": "src/use-cases/create-portfolio-workflow.js",
+      "baseline": {
+        "lines": 86.63,
+        "branches": 81.41,
+        "functions": 87.72
+      },
+      "minimum": {
+        "lines": 85,
+        "branches": 80,
+        "functions": 85
+      },
+      "latestObserved": {
+        "lines": 86.63,
+        "branches": 81.41,
+        "functions": 87.72
+      }
+    },
+    {
       "path": "src/use-cases/create-recovery-seller-stop-workflow.js",
       "baseline": {
         "lines": 96.59,
@@ -4001,6 +4121,24 @@
       }
     },
     {
+      "path": "src/use-cases/execute-strategy-decision.js",
+      "baseline": {
+        "lines": 88.68,
+        "branches": 88.3,
+        "functions": 97.62
+      },
+      "minimum": {
+        "lines": 85,
+        "branches": 85,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 88.68,
+        "branches": 88.3,
+        "functions": 97.62
+      }
+    },
+    {
       "path": "src/use-cases/fetch-account-trade-history.js",
       "baseline": {
         "lines": 90,
@@ -4016,6 +4154,24 @@
         "lines": 90,
         "branches": 81.82,
         "functions": 90.91
+      }
+    },
+    {
+      "path": "src/use-cases/order-event-workflow.js",
+      "baseline": {
+        "lines": 93.74,
+        "branches": 88.54,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 85,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 93.74,
+        "branches": 88.54,
+        "functions": 100
       }
     },
     {
@@ -4163,16 +4319,21 @@
       }
     },
     {
-      "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.js",
+      "path": "src/use-cases/update-aggressive-trading-accounting.js",
       "baseline": {
-        "lines": 99.23,
-        "branches": 96.39,
+        "lines": 92.25,
+        "branches": 53.85,
         "functions": 100
       },
       "minimum": {
-        "lines": 95,
-        "branches": 95,
+        "lines": 90,
+        "branches": 50,
         "functions": 95
+      },
+      "latestObserved": {
+        "lines": 92.25,
+        "branches": 53.85,
+        "functions": 100
       }
     }
   ],
