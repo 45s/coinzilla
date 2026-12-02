@@ -1,0 +1,31 @@
+# Source reachability Phase 7 — candidate ownership review
+
+**Date:** 2026-12-02  
+**Pull request:** [#2085](https://github.com/45s/coinzilla/pull/2085)  
+**Audited base:** `develop` at `690a622948da30a621d19f7366c02c0e464a8a49`  
+**Scope:** initial owner/consumer review of the 35 remaining production-source module candidates from the Phase 4 static report.
+
+## Outcome
+
+This increment reviewed the highest-risk Harvester candidate groups: strategy policy, market-readiness errors, trading-session history/persistence, and shutdown lifecycle compatibility. **No production module was deleted or moved.** The inspected code is either covered by existing domain tests and documentation, participates in safety/lifecycle contracts, or lacks sufficient evidence to prove that removing it is safe.
+
+Static reachability is a lead for investigation, not a deletion authorization. In particular, feature-gated strategy code, history projections, shutdown compatibility surfaces, and error types must not be removed solely because the current production-root graph does not reach them.
+
+## Candidate findings
+
+| Candidate group | Evidence inspected | Disposition |
+| --- | --- | --- |
+| Aggressive strategy: `aggressive-strategy.js` and its planning/mode modules | Strategy implementation and its domain test; Harvester architecture and historical roadmap describe the strategy/evaluator and explicitly document that execution is not wired. The evaluator returns a no-action decision with explicit blockers rather than submitting orders. | Retain. Dormant/incomplete is not equivalent to retired; preserve policy and its tests until the strategy owner explicitly deprecates it. |
+| Trading-session history: application port/input, domain model, repository, create/transition use cases and history observer | Repository, domain and observer implementations; dedicated domain/repository/observer tests; persistence documentation describes the session record and lifecycle projection. Current composition evidence is incomplete, so the projection's live activation status is not established by this review. | Retain pending owner decision. Do not delete a documented persistence contract or its tests based on graph reachability alone. |
+| Market-readiness error: `unvalidated-market-exchange-constraints-error.js` | Error contract and constructor validation; market-readiness regression tests and startup diagnostic references. | Retain pending full current-branch caller trace. This is part of fail-closed market readiness diagnostics, not a safe cleanup target. |
+| Shutdown compatibility re-exports: `create-shutdown-phase-runner.js`, `shutdown-diagnostics.js`, `shutdown-phase-errors.js` | Re-export targets contain shutdown phase execution, pending-operation tracking, bounded error summaries and explicit timeout/pending error types. No removal is authorized without a complete current-branch consumer and compatibility review. | Retain unresolved. Shutdown timeout and pending-operation semantics are safety-sensitive. |
+
+## Remaining work
+
+The remaining production candidates not covered by this increment stay `retain-unresolved`. The 77 named-export candidates also remain unchanged. Follow-up review must continue package/domain by package/domain, inspect current-branch consumers and tests, and obtain owner/deprecation evidence before any safety-sensitive deletion.
+
+## Safety and verification
+
+- No production implementation, trading behavior, broker behavior, order submission, persistence behavior, shutdown behavior, package API, dependency, or test assertion changed.
+- This is an evidence/documentation-only audit increment; no runtime test is applicable to the report itself.
+- No local tests or GitHub Actions results are claimed. PR #2085's exact-head CI remains a separate outstanding gate.
