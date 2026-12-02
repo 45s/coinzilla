@@ -1,8 +1,8 @@
 # Source reachability Phase 7 — candidate ownership review
 
-**Date:** 2026-12-02  
-**Pull request:** [#2085](https://github.com/45s/coinzilla/pull/2085)  
-**Audited base:** `develop` at `690a622948da30a621d19f7366c02c0e464a8a49`  
+**Date:** 2026-12-02
+**Pull request:** [#2085](https://github.com/45s/coinzilla/pull/2085)
+**Audited base:** `develop` at `690a622948da30a621d19f7366c02c0e464a8a49`
 **Scope:** initial owner/consumer review of the 35 remaining production-source module candidates from the Phase 4 static report.
 
 ## Outcome
@@ -30,7 +30,6 @@ The remaining production candidates not covered by this increment stay `retain-u
 - This is an evidence/documentation-only audit increment; no runtime test is applicable to the report itself.
 - No local tests or GitHub Actions results are claimed. PR #2085's exact-head CI remains a separate outstanding gate.
 
-
 ## Additional candidate checks
 
 The review also inspected these candidates and their existing evidence:
@@ -45,10 +44,9 @@ The review also inspected these candidates and their existing evidence:
 
 These findings do not change the Phase 7 outcome: no production file is authorized for deletion by this increment.
 
-
 ## Phase 8 — current-branch consumer reconciliation
 
-**Date:** 2026-12-02  
+**Date:** 2026-12-02
 **Branch head reviewed:** `648e017d2a5ac41fa16bd97e8437134b188f3ca4`
 
 This pass traced the three Harvester use-case candidates whose implementation and test files had no production caller. It distinguished similarly named runtime APIs from those candidate modules rather than treating a name match as proof of module usage.
@@ -77,7 +75,6 @@ The three confirmed removals above reduce the unresolved production-module candi
 
 The change is limited to deleting three uncomposed use-case wrappers and their wrapper-only tests, plus correcting two affected living documents and the audit disposition. No local test runner is available through the repository connector. GitHub Actions must verify the exact resulting PR head; no test or CI success is claimed here.
 
-
 ### Internal export-surface cleanup
 
 A focused review of the 77 named-export candidates identified 10 Harvester helpers that were used only within their defining module. Their declarations remain in place, but their unnecessary `export` modifiers were removed so module-local implementation details are no longer exposed:
@@ -92,7 +89,6 @@ The helpers' behavior and call sites are unchanged. Two nearby exports were deli
 The named-export candidate ledger now records these 11 as `unexported-internal-helper`. The remaining 66 candidates are retained pending their own consumer/API evidence; no package-facing broker/database API was changed.
 
 The attempted export narrowing for `createOrderLifecycleLogData` was reverted after the strict changed-file ESLint check exposed pre-existing complexity violations in its defining module. No unrelated complexity refactor was mixed into this cleanup. That export remains unresolved; the other ten internal-helper export changes remain.
-
 
 ### Obsolete operator-pause use cases
 
