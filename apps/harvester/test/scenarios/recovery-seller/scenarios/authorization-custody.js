@@ -6,6 +6,27 @@ const custodySource = "apps/harvester/src/domain/strategies/recovery-seller/lega
 const workflowSource = "apps/harvester/src/use-cases/create-recovery-seller-accounting-workflow.js"
 const allocatorSource = "apps/harvester/src/domain/orders/allocate-order-commitments.js"
 
+const DSR_INPUT_SCHEMA = Object.freeze({
+  type: "object",
+  required: [],
+  properties: Object.freeze({}),
+  additionalProperties: false,
+})
+
+function createDsrExecutionContract({ status }) {
+  const executable = status !== "BLOCKED" && status !== "UNSUPPORTED"
+  return {
+    inputSchema: DSR_INPUT_SCHEMA,
+    input: Object.freeze({}),
+    execution: { executorId: "recovery-seller.authorization-custody" },
+    executable,
+    executionStatus: executable ? "EXECUTABLE" : "BLOCKED",
+    readinessReasons: Object.freeze(
+      executable ? [] : ["This scenario has no approved executable contract."],
+    ),
+  }
+}
+
 function createScenarioCoverage() {
   return {
     rules: [
