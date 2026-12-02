@@ -840,9 +840,6 @@ function validateSharedPortfolioWorkflowState({
   if (!(sharedState.recoveryLedgers instanceof Map)) {
     throw new TypeError("sharedState.recoveryLedgers must be a Map")
   }
-  if (!(sharedState.aggressiveInventoryBasisLedgers instanceof Map)) {
-    throw new TypeError("sharedState.aggressiveInventoryBasisLedgers must be a Map")
-  }
   if (typeof sharedState.updateQueue?.then !== "function") {
     throw new TypeError("sharedState.updateQueue must be a Promise-like queue")
   }
@@ -864,6 +861,13 @@ function createPortfolioWorkflowState({
     initialPortfolio,
     initialRecoveryLedgers,
   })
+  if (sharedState &&
+      !(sharedState.aggressiveInventoryBasisLedgers instanceof Map)) {
+    Object.defineProperty(sharedState, "aggressiveInventoryBasisLedgers", {
+      enumerable: true,
+      value: new Map(),
+    })
+  }
   if (initialPortfolio !== undefined && !(initialPortfolio instanceof Portfolio)) {
     throw new TypeError("initialPortfolio must be a Portfolio")
   }
