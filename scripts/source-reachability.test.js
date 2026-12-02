@@ -55,8 +55,10 @@ function createFixture() {
     ].join("\n"),
     "apps/dashboard/src/app.js": [
       'import { utility } from "@coinzilla/utils"',
+      'import { event } from "@coinzilla/events"',
       "const loader = (name) => import(name)",
-      "export function start() { return utility() }",
+      'const loadLazy = () => import("./lazy.js")',
+      "export function start() { return utility() && event() && loadLazy() }",
       "",
     ].join("\n"),
     "apps/dashboard/src/unused.ts": "export const unused = true\n",
@@ -100,11 +102,19 @@ test("discovers app, package, root CLI and workflow entry points and traces Type
     assert.equal(report.mode, "report-only")
     assert.ok(report.entryPoints.some(({ file }) => file === "apps/dashboard/src/main.ts"))
     assert.ok(report.entryPoints.some(({ file }) => file === "packages/utils/src/index.js"))
+    assert.ok(report.entryPoints.some(({ file }) => file === "packages/events/src/index.js"))
+    assert.ok(report.entryPoints.some(({ file }) => file === "packages/events/src/feature.js"))
     assert.ok(report.entryPoints.some(({ file }) => file === "scripts/audit.js"))
     assert.ok(report.entryPoints.some(({ file }) => file === "apps/harvester/scripts/cli.js"))
     assert.ok(report.entryPoints.some(({ file }) => file === "scripts/ci-only.js"))
     assert.ok(report.reachableModules.includes("apps/dashboard/src/app.js"))
     assert.ok(report.reachableModules.includes("packages/utils/src/index.js"))
+    assert.ok(report.reachableModules.includes("packages/events/src/index.js"))
+    assert.ok(report.reachableModules.includes("apps/dashboard/src/lazy.js"))
+    assert.ok(report.reachablePaths["apps/dashboard/src/app.js"].includes("apps/dashboard/src/main.ts"))
+    assert.ok(report.entryPoints.some(({ kind, source }) => (
+      kind === "package-script-command" && source.endsWith("apps/dashboard/package.json#scripts.build")
+    )))
     assert.ok(report.unreachableCandidates.includes("apps/dashboard/src/unused.ts"))
   } finally {
     rmSync(repositoryRoot, {
@@ -127,6 +137,9 @@ test("surfaces computed dynamic loading as uncertainty and never promotes it to 
     )))
     assert.equal(report.mode, "report-only")
     assert.ok(Array.isArray(report.unreachableCandidates))
+    assert.ok(report.uncertainties.some(({ file, kind }) => (
+      file === "apps/dashboard/src/unused.ts" && kind === "computed-dynamic-import"
+    )))
   } finally {
     rmSync(repositoryRoot, {
       recursive: true,

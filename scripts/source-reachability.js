@@ -386,7 +386,7 @@ function resolveWorkspaceSpecifier({ specifier, packageByName, sourceFiles }) {
     return null
   }
   const { directory, manifest } = workspacePackage
-  let target = manifest.main
+  let target = manifest.main ? `./${manifest.main}` : null
   if (manifest.exports) {
     if (subpath && typeof manifest.exports === "object") {
       target = manifest.exports[`.${subpath}`]
@@ -525,9 +525,12 @@ function collectModuleAnalysis({ modules, typescript }) {
           imports: extractModuleImports({ file, source }),
           uncertainties: extractJavaScriptUncertainties({ file, source }),
         }
-    const bindings = isTypeScript && typescript
-      ? collectTypeScriptBindings({ file, source, typescript })
-      : collectJavaScriptBindings({ source })
+    let bindings = { imports: [], exports: [] }
+    if (isTypeScript && typescript) {
+      bindings = collectTypeScriptBindings({ file, source, typescript })
+    } else if (!isTypeScript) {
+      bindings = collectJavaScriptBindings({ source })
+    }
     analyses.set(file, { ...analysis, bindings })
     uncertainties.push(...analysis.uncertainties)
   }
