@@ -371,6 +371,13 @@ async function executeFailedBuyFill({ input }) {
   }
 }
 
+function resolveProductionBuyFillInput({ definition, input }) {
+  return {
+    ...definition.given.input,
+    ...(input ?? {}),
+  }
+}
+
 export async function executeProductionBuyFillScenario({
   definition,
   runId,
@@ -380,10 +387,7 @@ export async function executeProductionBuyFillScenario({
   if (signal?.aborted) {
     throw new Error("Scenario worker was cancelled")
   }
-  const scenarioInput = {
-    ...definition.given.input,
-    ...(input ?? {}),
-  }
+  const scenarioInput = resolveProductionBuyFillInput({ definition, input })
   const actual = scenarioInput.persistenceFailure === true
     ? await executeFailedBuyFill({ input: scenarioInput })
     : await executeSuccessfulBuyFill({ input: scenarioInput })
