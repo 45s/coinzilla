@@ -105,6 +105,12 @@ test("discovers app, package, root CLI and workflow entry points and traces Type
     assert.ok(report.entryPoints.some(({ file }) => file === "packages/utils/src/index.js"))
     assert.ok(report.entryPoints.some(({ file }) => file === "packages/events/src/index.js"))
     assert.ok(report.entryPoints.some(({ file }) => file === "packages/events/src/feature.js"))
+    assert.ok(report.entryPoints.some(({ file, kind }) => (
+      file === "packages/events/scripts/events-cli.js" && kind === "package-bin"
+    )))
+    assert.ok(report.entryPoints.some(({ kind, source }) => (
+      kind === "workflow-command" && source === ".github/workflows/quality.yml"
+    )))
     assert.ok(report.entryPoints.some(({ file }) => file === "scripts/audit.js"))
     assert.ok(report.entryPoints.some(({ file }) => file === "apps/harvester/scripts/cli.js"))
     assert.ok(report.entryPoints.some(({ file }) => file === "scripts/ci-only.js"))

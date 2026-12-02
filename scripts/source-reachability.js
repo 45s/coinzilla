@@ -48,7 +48,8 @@ export function createSourceReachabilityReport({ repositoryRoot, typescript: sup
       "Only workspace package imports are resolved. External dependencies and Node built-ins are outside this source graph.",
       "Named-export usage is static-import based; reflection, string-keyed registries and dynamically accessed exports may be missed.",
       "Commands without a directly identifiable Node source file remain represented as command entry points with file=null.",
-      "Test files are excluded from production reachability; their package test commands remain represented as entry points.",
+      "Test files and scenario suites are scanned as named-export consumers, not production roots.",
+      "Package script declarations, package binaries, and workflow run commands are represented even when no single source file can be resolved.",
     ],
   }
 }

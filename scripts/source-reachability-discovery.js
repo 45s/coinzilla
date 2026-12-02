@@ -257,6 +257,18 @@ function addPackageEntryPoints({ entryPoints, sourceFiles, directory, manifest }
       })
     }
   }
+  const bins = typeof manifest.bin === "string"
+    ? { [manifest.name ?? "cli"]: manifest.bin }
+    : manifest.bin ?? {}
+  for (const target of Object.values(bins)) {
+    addEntryPoint({
+      entryPoints,
+      sourceFiles,
+      base: posix.join(directory, target),
+      kind: "package-bin",
+      source: `${directory}/package.json#bin`,
+    })
+  }
 }
 
 function addPackageScriptEntryPoints({ entryPoints, sourceFiles, directory, manifest }) {
@@ -307,6 +319,16 @@ function addAngularEntryPoints({ entryPoints, sourceFiles, repositoryRoot, direc
   }
 }
 
+function addWorkflowCommand({ entryPoints, source, command }) {
+  entryPoints.push({
+    file: null,
+    target: null,
+    kind: "workflow-command",
+    source,
+    command,
+  })
+}
+
 function addWorkflowEntryPoints({ entryPoints, sourceFiles, repositoryRoot }) {
   const directory = join(repositoryRoot, ".github", "workflows")
   if (!existsSync(directory)) {
@@ -316,7 +338,29 @@ function addWorkflowEntryPoints({ entryPoints, sourceFiles, repositoryRoot }) {
   for (const name of workflowFiles) {
     const source = `.github/workflows/${name}`
     const content = readFileSync(join(directory, name), "utf8")
+    let runBlockIndent = -1
     for (const line of content.split("\n")) {
+      const runMatch = line.match(/^(\\s*)(?:-\\s*)?run:\\s*(.*)$/)
+      const command = runMatch?.[2]?.trim() ?? ""
+      if (runMatch) {
+        addWorkflowCommand({
+          entryPoints,
+          source,
+          command,
+        })
+        runBlockIndent = ["|", "|-", "|+", ">", ">-", ">+"].includes(command) ? runMatch[1].length : -1
+      } else if (runBlockIndent >= 0 && line.trim().length > 0) {
+        const indent = line.match(/^\\s*/)[0].length
+        if (indent > runBlockIndent) {
+          addWorkflowCommand({
+            entryPoints,
+            source,
+            command: line.trim(),
+          })
+        } else {
+          runBlockIndent = -1
+        }
+      }
       const targets = collectNodeCommandTargets({ command: line })
       for (const target of targets) {
         addEntryPoint({
