@@ -742,5 +742,13 @@
     "issue": 2084,
     "baseCommit": "690a622948da30a621d19f7366c02c0e464a8a49",
     "outcome": "Five Phase 4 test-support candidates were verified as active and relocated out of production source; no fixture or test was deleted."
+  },
+  "phase7Review": {
+    "date": "2026-12-02",
+    "report": "docs/engineering/SOURCE_REACHABILITY_PHASE7_REVIEW_2026-12-02.md",
+    "scope": "Initial ownership review of aggressive strategy, trading-session history/persistence, market-readiness error and shutdown lifecycle compatibility candidates.",
+    "outcome": "No production files removed. Reviewed candidates retained because they are safety-sensitive, documented, covered by domain tests, or lack complete current-branch consumer/deprecation evidence.",
+    "remainingUnreachableModuleCandidates": 35,
+    "remainingUnusedNamedExportCandidates": 77
   }
 }
