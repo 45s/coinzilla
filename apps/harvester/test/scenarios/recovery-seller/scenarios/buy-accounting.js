@@ -54,6 +54,27 @@ function createBuyCaseCoverage({ rules, invariants }) {
   }
 }
 
+const DSR_INPUT_SCHEMA = Object.freeze({
+  type: "object",
+  required: [],
+  properties: Object.freeze({}),
+  additionalProperties: false,
+})
+
+function createBuyDsrExecutionContract({ status }) {
+  const executable = status !== "BLOCKED" && status !== "UNSUPPORTED"
+  return {
+    inputSchema: DSR_INPUT_SCHEMA,
+    input: Object.freeze({}),
+    execution: { executorId: "recovery-seller.buy-accounting" },
+    executable,
+    executionStatus: executable ? "EXECUTABLE" : "BLOCKED",
+    readinessReasons: Object.freeze(
+      executable ? [] : ["This BUY scenario has no approved DSR execution contract."],
+    ),
+  }
+}
+
 const BUY_ACCOUNTING_MUST_NOT = Object.freeze([
   "create recovery inventory from a submitted or acknowledged BUY without a confirmed canonical Fill",
   "derive invested quote cost from the limit price when actual Fill quote quantity is available",
@@ -115,6 +136,7 @@ function createBuyCaseDefinition({
     status,
     evidence: null,
     ...(status === "BLOCKED" ? { blocker } : {}),
+    ...createBuyDsrExecutionContract({ status }),
   })
 }
 
