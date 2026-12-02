@@ -82,6 +82,11 @@ async function executeScenarioThroughPublicApi({ host, strategyId, scenario }) {
     `Scenario ${scenario.id} must complete: ${JSON.stringify(result)}`)
   assert.equal(result.output.passed, true,
     `Scenario ${scenario.id} must pass production assertions: ${JSON.stringify(result.output.assertions)}`)
+  assert.ok(Array.isArray(result.output.assertions) && result.output.assertions.length > 0,
+    `Scenario ${scenario.id} must return independent assertion evidence.`)
+  assert.ok(result.output.assertions.every((assertion) =>
+    assertion.passed === true && typeof assertion.name === "string" && assertion.name.trim().length > 0),
+  `Every independent assertion for ${scenario.id} must be named and pass.`)
   assert.ok(result.output.source.startsWith("production"),
     `Scenario ${scenario.id} must identify its production source.`)
   assert.ok(result.output.trace.length > 0,
@@ -104,6 +109,8 @@ async function assertRunHistoryDetail({ host, runId, scenarioId }) {
   const historyDetail = JSON.parse(response.body).data
   assert.equal(historyDetail.status, "Completed")
   assert.equal(historyDetail.output.passed, true)
+  assert.ok(historyDetail.output.assertions?.length > 0,
+    `Scenario ${scenarioId} history must retain independent assertions.`)
 }
 
 async function assertCompleteRunHistory({ host }) {

@@ -80,11 +80,12 @@ test("defineScenario preserves own __proto__ data properties without mutating cl
   }))
 
   assert.equal(Object.hasOwn(definition.nested, "__proto__"), true)
-  assert.deepEqual(definition.nested.__proto__, {
+  const protoData = Object.getOwnPropertyDescriptor(definition.nested, "__proto__").value
+  assert.deepEqual(protoData, {
     isDeclarativeData: true,
   })
   assert.equal(Object.getPrototypeOf(definition.nested), Object.prototype)
-  assert.equal(Object.isFrozen(definition.nested.__proto__), true)
+  assert.equal(Object.isFrozen(protoData), true)
   assert.equal(Object.getPrototypeOf(nested), Object.prototype)
 })
 
