@@ -4,6 +4,7 @@ import assert from "node:assert/strict"
 import { Asset, CanonicalOrder, Commission, Fill, Market, Money, Quantity } from "@coinzilla/entities"
 import { Portfolio } from "../domain/portfolio/portfolio.js"
 import { RecoveryLedger } from "../domain/strategies/conservative/recovery-ledger.js"
+import { getAggressiveInventorySnapshot } from "../domain/strategies/aggressive/aggressive-inventory-basis.js"
 import { createPortfolioWorkflow } from "./create-portfolio-workflow.js"
 
 const createMarket = () => {
@@ -806,4 +807,47 @@ test("serializes recovery completion behind an in-flight durable fill", async ()
   assert.equal(finalPosition.spent.amount, "195000", "The concurrent BUY fill must remain included in the full recovery cost basis.")
   assert.equal(finalPosition.freeBaseQuantity.amount, "0", "No retained inventory may be allocated from a cycle invalidated by the queued BUY fill.")
   assert.equal(workflow.getRecoveryLedger({ marketId: market.id }).buyCost, "195000", "The RecoveryLedger cost must stay aligned with Portfolio after the serialized BUY fill.")
+})
+
+test("serializes GC and Conservative fills through one account Portfolio without cross-attribution", async () => {
+  const workflow = createWorkflow()
+  const gcFill = createFill({
+    tradeId: "gc-shared-queue-buy",
+    quantity: "0.02",
+    quoteQuantity: "1300",
+  })
+  const conservativeFill = createFill({
+    tradeId: "cg-shared-queue-buy",
+    quantity: "0.03",
+    quoteQuantity: "1950",
+  })
+
+  const [gcResult, conservativeResult] = await Promise.all([
+    workflow.updateAggressiveTradingAccounting({
+      fill: gcFill,
+    }),
+    workflow.updateTradingAccounting({
+      fill: conservativeFill,
+    }),
+  ])
+
+  assert.equal(gcResult.ok, true, gcResult.errors?.[0]?.message)
+  assert.equal(conservativeResult.ok, true, conservativeResult.errors?.[0]?.message)
+  assert.equal(workflow.getPortfolio().getPosition({
+    marketId: market.id,
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+  }).baseQuantity.amount, "0.02")
+  assert.equal(workflow.getPortfolio().getPosition({
+    marketId: market.id,
+    strategyId: StrategyId.COIN_GRABBER,
+  }).baseQuantity.amount, "0.03")
+  assert.equal(workflow.getRecoveryLedger({
+    marketId: market.id,
+  }).buyCost, "1950")
+  assert.deepEqual(getAggressiveInventorySnapshot({
+    ledger: workflow.getAggressiveInventoryBasisLedger({
+      marketId: market.id,
+    }),
+    marketId: market.id,
+  }).activeBaseQuantity, "0.02")
 })
