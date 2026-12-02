@@ -111,7 +111,7 @@ test("is the active Aggressive policy and blocks unsafe initial grid assumptions
   assert.deepEqual(decision.blockers, ["AGGRESSIVE_GRID_STATE_REQUIRED"])
 })
 
-test("exposes the current Position and blocks unresolved SELL pricing", () => {
+test("exposes the current Position and requires complete SELL plan inputs", () => {
   const { portfolio } = new Portfolio().applyFill({
     fill: buyFill,
     strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
@@ -125,7 +125,7 @@ test("exposes the current Position and blocks unresolved SELL pricing", () => {
   })
   assert.equal(decision.action, "NO_ACTION")
   assert.equal(decision.position.baseQuantity.amount, "0.5")
-  assert.ok(decision.blockers.includes("SELL_PRICE_FORMULA_UNRESOLVED"))
+  assert.ok(decision.blockers.includes("AGGRESSIVE_SELL_PLAN_INPUTS_REQUIRED"))
 })
 
 test("treats zero active quantity with retained free inventory as no active Position", () => {
@@ -258,7 +258,7 @@ test("exposes a per-BUY fee-aware SELL plan while keeping execution blocked", ()
   assert.equal(decision.sellPlans[0].price, "12")
   assert.equal(decision.sellPlans[0].requiredNetProceeds, "6")
   assert.ok(decision.blockers.includes("AGGRESSIVE_SELL_EXECUTION_NOT_IMPLEMENTED"))
-  assert.ok(decision.blockers.includes("MAX_PRICE_DROP_FORMULA_UNRESOLVED"))
+  assert.ok(!decision.blockers.includes("MAX_PRICE_DROP_FORMULA_UNRESOLVED"))
   assert.ok(!decision.blockers.includes("SELL_PRICE_FORMULA_UNRESOLVED"))
 })
 
