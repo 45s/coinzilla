@@ -48,8 +48,10 @@ function createBroker({ calls }) {
 test("HSR broker boundary blocks every contract method except explicitly safe market-data reads", async () => {
   const calls = []
   const blocked = []
+  const trace = []
   const boundary = createHsrBrokerBoundary({
     broker: createBroker({ calls }),
+    trace,
     onBlocked: (entry) => blocked.push(entry),
   })
 
@@ -66,6 +68,11 @@ test("HSR broker boundary blocks every contract method except explicitly safe ma
     "No blocked broker method may reach the underlying simulation broker.")
   assert.deepEqual(blocked.map((entry) => entry.operation), BLOCKED_METHODS,
     "Every blocked contract method must be recorded in execution evidence in invocation order.")
+  assert.deepEqual(trace, BLOCKED_METHODS.map((operation) => ({
+    type: "BROKER_OPERATION_BLOCKED",
+    operation,
+    code: "NOT_ALLOWED_IN_HSR",
+  })), "Every blocked broker operation must be appended to the supplied scenario trace.");
   assert.deepEqual(boundary.getBlockedOperations().map((entry) => entry.operation), BLOCKED_METHODS,
     "The boundary must retain blocked-operation evidence even when no external trace callback consumes it.")
 })
