@@ -1,6 +1,30 @@
 import { Linter } from "eslint"
 import { extractModuleImports } from "./module-import-analysis.js"
 
+const SOURCE_MODULE_SPECIFIER_PATTERN = /\\.(?:[cm]?js|tsx?)$/i
+
+function isSupportedModuleUrlSpecifier(specifier) {
+  return SOURCE_MODULE_SPECIFIER_PATTERN.test(specifier)
+}
+
+function isTypeScriptImportMetaUrl({ node, typescript }) {
+  return typescript.isPropertyAccessExpression(node) &&
+    node.name.text === "url" &&
+    typescript.isMetaProperty(node.expression) &&
+    node.expression.keywordToken === typescript.SyntaxKind.ImportKeyword &&
+    node.expression.name.text === "meta"
+}
+
+function isJavaScriptImportMetaUrl(node) {
+  return node?.type === "MemberExpression" &&
+    node.computed === false &&
+    node.property.type === "Identifier" &&
+    node.property.name === "url" &&
+    node.object.type === "MetaProperty" &&
+    node.object.meta.name === "import" &&
+    node.object.property.name === "meta"
+}
+
 function createTypeScriptImportVisitor({ file, imports, uncertainties, typescript }) {
   return function visit(node) {
     if ((typescript.isImportDeclaration(node) || typescript.isExportDeclaration(node)) &&
@@ -9,6 +33,18 @@ function createTypeScriptImportVisitor({ file, imports, uncertainties, typescrip
         specifier: node.moduleSpecifier.text,
         kind: typescript.isImportDeclaration(node) ? "import" : "re-export",
       })
+    }
+    if (typescript.isNewExpression(node) && typescript.isIdentifier(node.expression) &&
+      node.expression.text === "URL") {
+      const [specifier, base] = node.arguments ?? []
+      if (specifier && typescript.isStringLiteral(specifier) &&
+        isTypeScriptImportMetaUrl({ node: base, typescript }) &&
+        isSupportedModuleUrlSpecifier(specifier.text)) {
+        imports.push({
+          specifier: specifier.text,
+          kind: "module-url",
+        })
+      }
     }
     if (typescript.isCallExpression(node) && node.expression.kind === typescript.SyntaxKind.ImportKeyword) {
       const [argument] = node.arguments
@@ -82,10 +118,23 @@ function extractTypeScriptImports({ file, source, typescript }) {
 }
 function extractJavaScriptUncertainties({ file, source }) {
   const uncertainties = []
+  const moduleUrlImports = []
   const linter = new Linter()
   const rule = {
     create() {
       return {
+        NewExpression(node) {
+          if (node.callee.type === "Identifier" && node.callee.name === "URL") {
+            const [specifier, base] = node.arguments
+            if (specifier?.type === "Literal" && typeof specifier.value === "string" &&
+              isJavaScriptImportMetaUrl(base) && isSupportedModuleUrlSpecifier(specifier.value)) {
+              moduleUrlImports.push({
+                specifier: specifier.value,
+                kind: "module-url",
+              })
+            }
+          }
+        },
         ImportExpression(node) {
           if (node.source.type !== "Literal" || typeof node.source.value !== "string") {
             uncertainties.push({
@@ -136,7 +185,10 @@ function extractJavaScriptUncertainties({ file, source }) {
   if (parseError) {
     throw new SyntaxError(`${file}:${parseError.line}:${parseError.column} ${parseError.message}`)
   }
-  return uncertainties
+  return {
+    imports: moduleUrlImports,
+    uncertainties,
+  }
 }
 
 
@@ -303,14 +355,18 @@ export function analyzeModules({ modules, typescript }) {
         detail: "Dashboard TypeScript compiler API could not be loaded",
       })
     } else {
-      analysis.imports = extractModuleImports({
+      const javascriptAnalysis = extractJavaScriptUncertainties({
         file,
         source,
       })
-      analysis.uncertainties = extractJavaScriptUncertainties({
-        file,
-        source,
-      })
+      analysis.imports = [
+        ...extractModuleImports({
+          file,
+          source,
+        }),
+        ...javascriptAnalysis.imports,
+      ]
+      analysis.uncertainties = javascriptAnalysis.uncertainties
       bindings = collectJavaScriptBindings({ source })
     }
     analyses.set(file, {
