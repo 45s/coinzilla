@@ -1,6 +1,6 @@
 import { Fill } from "@coinzilla/entities"
 import { addDecimal, compareDecimal, subtractDecimal } from "@coinzilla/utils"
-import { validateFillCommissions } from "../fills/validate-fill-commissions.js"
+import { validateFillCommissions } from "../../fills/validate-fill-commissions.js"
 
 function validateAggressiveSellAllocationInput({ fill } = {}) {
   if (!(fill instanceof Fill)) {
