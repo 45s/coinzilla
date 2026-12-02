@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util"
-import { resolveHarvesterOptions } from "../../../src/bootstrap/config/resolve-harvester-options.js"
+import { resolveHarvesterOptions } from "../../../../src/bootstrap/config/resolve-harvester-options.js"
 import { runRecoverySellerApplicationScenario } from "../runners/run-application-scenario.js"
 
 const appConfig = {

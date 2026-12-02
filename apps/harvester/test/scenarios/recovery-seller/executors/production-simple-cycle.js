@@ -627,7 +627,7 @@ async function assertAppliedBuyFill({ fixture, order, ownership }) {
     },
   })
   assert.equal(applied.ok, true, applied.errors?.[0]?.message)
-  assert.equal(applied.data.applied, true)
+  assert.equal(applied.data.recoverySellerOrder, true)
   assert.equal(fixture.accounting.getBuyExecutionQuantity({
     cycleId: "integration-cycle-1",
   }), "5")

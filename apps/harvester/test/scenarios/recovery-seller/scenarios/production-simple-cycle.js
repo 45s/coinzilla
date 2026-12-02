@@ -1,7 +1,7 @@
 import { defineScenario } from "../../shared/define-scenario.js"
 
 const testFile = "apps/harvester/test/scenarios/recovery-seller/production-simple-cycle.scenario.test.js"
-const testTitle = "RS-005-016 executes the full production BUY-to-SELL-to-next-BUY event path"
+const testTitle = "RS-005-016 executes the full production cycle through user-data event reconciliation"
 
 const simpleCycleInput = Object.freeze({
   market: "ZROUSDT",
