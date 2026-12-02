@@ -38,6 +38,8 @@ function getBlockedModules() {
 }
 
 async function getSensitiveReadResults() {
+  const databasePath = fileURLToPath(new URL("../../../../../apps/harvester/test/scenarios/fixtures/hsr-account-state.sqlite", import.meta.url))
+  const environmentPath = fileURLToPath(new URL("../../../../../apps/harvester/.env.hsr-test", import.meta.url))
   let outsideReadBlocked = false
   try {
     filesystem.readFileSync("/etc/passwd")
@@ -46,38 +48,38 @@ async function getSensitiveReadResults() {
   }
   let sensitiveDbReadBlocked = false
   try {
-    filesystem.readFileSync("/tmp/hsr-account-state.sqlite")
+    filesystem.readFileSync(databasePath)
   } catch (error) {
     sensitiveDbReadBlocked = error.code === "SCENARIO_READ_BLOCKED"
   }
   let promiseSensitiveReadBlocked = false
   try {
-    await filesystemPromises.readFile("/tmp/.env.development")
+    await filesystemPromises.readFile(environmentPath)
   } catch (error) {
     promiseSensitiveReadBlocked = error.code === "SCENARIO_READ_BLOCKED"
   }
   let readOpenBlocked = false
   try {
-    filesystem.openSync("/tmp/hsr-account-state.sqlite", "r")
+    filesystem.openSync(databasePath, "r")
   } catch (error) {
     readOpenBlocked = error.code === "SCENARIO_READ_BLOCKED"
   }
   let promiseReadOpenBlocked = false
   try {
-    await filesystemPromises.open("/tmp/hsr-account-state.sqlite", "r")
+    await filesystemPromises.open(databasePath, "r")
   } catch (error) {
     promiseReadOpenBlocked = error.code === "SCENARIO_READ_BLOCKED"
   }
   let callbackReadBlocked = false
   await new Promise((resolve) => {
-    filesystem.readFile("/tmp/.env.development", (error) => {
+    filesystem.readFile(environmentPath, (error) => {
       callbackReadBlocked = error?.code === "SCENARIO_READ_BLOCKED"
       resolve()
     })
   })
   let streamReadBlocked = false
   try {
-    const stream = filesystem.createReadStream("/tmp/hsr-account-state.sqlite")
+    const stream = filesystem.createReadStream(databasePath)
     await new Promise((resolve) => {
       stream.once("error", (error) => {
         streamReadBlocked = error.code === "SCENARIO_READ_BLOCKED"
