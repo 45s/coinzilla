@@ -819,6 +819,7 @@
     "consumerEvidence": [
       "apps/harvester/src/use-cases/conservative-trading-engine.test.js"
     ],
-    "outcome": "The harness constructs a deterministic fake broker and account snapshot exclusively for tests. Its only direct test import was updated; the implementation and assertions were preserved. No production composition imports the harness."
+    "outcome": "The harness constructs a deterministic fake broker and account snapshot exclusively for tests. Its only direct test import was updated; the implementation and assertions were preserved. No production composition imports the harness.",
+    "reviewedBranchHead": "6c4b1cd22d78c35b73b45342fcfd5a72ed59e475"
   }
 }
