@@ -62,7 +62,17 @@ function createFixture() {
       "export function start() { return utility() && event() && feature() && loadLazy() }",
       "",
     ].join("\n"),
-    "apps/dashboard/src/unused.ts": "export const unused = true\n",
+    "apps/dashboard/src/lazy.js": "export const lazy = true\n",
+    "apps/dashboard/src/unused.ts": [
+      "export const unused = true",
+      "const load = (name: string) => import(name)",
+      "",
+    ].join("\n"),
+    "apps/dashboard/src/unused.test.js": [
+      'import { unused } from "./unused.ts"',
+      "void unused",
+      "",
+    ].join("\n"),
     "apps/harvester/package.json": JSON.stringify({
       name: "@coinzilla/harvester",
       scripts: {
@@ -75,9 +85,32 @@ function createFixture() {
       main: "src/index.js",
     }),
     "packages/utils/src/index.js": "export function utility() { return true }\n",
+    "packages/events/package.json": JSON.stringify({
+      name: "@coinzilla/events",
+      exports: {
+        ".": {
+          import: "./src/index.js",
+          default: "./src/index.js",
+        },
+        "./feature": "./src/feature.js",
+      },
+      bin: {
+        "events-cli": "./scripts/events-cli.js",
+      },
+    }),
+    "packages/events/src/index.js": "export function event() { return true }\n",
+    "packages/events/src/feature.js": "export function feature() { return true }\n",
+    "packages/events/scripts/events-cli.js": "process.exitCode = 0\n",
     "scripts/audit.js": "process.exitCode = 0\n",
     "scripts/ci-only.js": "process.exitCode = 0\n",
-    ".github/workflows/quality.yml": "name: quality\njobs:\n  test:\n    steps:\n      - run: node scripts/ci-only.js\n",
+    ".github/workflows/quality.yml": [
+      "name: quality",
+      "jobs:",
+      "  test:",
+      "    steps:",
+      "      - run: node scripts/ci-only.js",
+      "",
+    ].join("\n"),
   }
 
   for (const [path, content] of Object.entries(files)) {
@@ -91,7 +124,7 @@ function createFixture() {
   return root
 }
 
-test("discovers app, package, root CLI and workflow entry points and traces TypeScript and workspace imports", () => {
+test("discovers app, package, CLI, binary and workflow entry points and traces TypeScript and workspace imports", () => {
   const repositoryRoot = createFixture()
 
   try {
@@ -109,16 +142,17 @@ test("discovers app, package, root CLI and workflow entry points and traces Type
     assert.ok(report.entryPoints.some(({ file, kind }) => (
       file === "packages/events/scripts/events-cli.js" && kind === "package-bin"
     )))
-    assert.ok(report.entryPoints.some(({ kind, source }) => (
-      kind === "workflow-command" && source === ".github/workflows/quality.yml"
-    )))
     assert.ok(report.entryPoints.some(({ file }) => file === "scripts/audit.js"))
     assert.ok(report.entryPoints.some(({ file }) => file === "apps/harvester/scripts/cli.js"))
     assert.ok(report.entryPoints.some(({ file }) => file === "scripts/ci-only.js"))
+    assert.ok(report.entryPoints.some(({ kind, source }) => (
+      kind === "workflow-command" && source === ".github/workflows/quality.yml"
+    )))
     assert.ok(report.reachableModules.includes("apps/dashboard/src/app.js"))
+    assert.ok(report.reachableModules.includes("apps/dashboard/src/lazy.js"))
     assert.ok(report.reachableModules.includes("packages/utils/src/index.js"))
     assert.ok(report.reachableModules.includes("packages/events/src/index.js"))
-    assert.ok(report.reachableModules.includes("apps/dashboard/src/lazy.js"))
+    assert.ok(report.reachableModules.includes("packages/events/src/feature.js"))
     assert.ok(report.reachablePaths["apps/dashboard/src/app.js"].includes("apps/dashboard/src/main.ts"))
     assert.ok(report.entryPoints.some(({ kind, source }) => (
       kind === "package-script-command" && source.endsWith("apps/dashboard/package.json#scripts.build")
@@ -135,7 +169,7 @@ test("discovers app, package, root CLI and workflow entry points and traces Type
   }
 })
 
-test("surfaces computed dynamic loading as uncertainty and never promotes it to a deletion", () => {
+test("surfaces computed JavaScript and TypeScript loading as uncertainty, not deletion proof", () => {
   const repositoryRoot = createFixture()
 
   try {
@@ -146,11 +180,11 @@ test("surfaces computed dynamic loading as uncertainty and never promotes it to 
     assert.ok(report.uncertainties.some(({ file, kind }) => (
       file === "apps/dashboard/src/app.js" && kind === "computed-dynamic-import"
     )))
-    assert.equal(report.mode, "report-only")
-    assert.ok(Array.isArray(report.unreachableCandidates))
     assert.ok(report.uncertainties.some(({ file, kind }) => (
       file === "apps/dashboard/src/unused.ts" && kind === "computed-dynamic-import"
     )))
+    assert.equal(report.mode, "report-only")
+    assert.ok(Array.isArray(report.unreachableCandidates))
   } finally {
     rmSync(repositoryRoot, {
       recursive: true,
