@@ -423,7 +423,7 @@ function createOrderEventWorkflow({
 function createAccountingFixture({
   store,
   sharedState,
-  scenarioMarket,
+  market: scenarioMarket,
   fillAppendSnapshots,
   mixedSellAppendSnapshots,
   initialBuyPositionIdRef,
