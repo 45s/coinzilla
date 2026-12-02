@@ -40,7 +40,6 @@ const EXCLUDED_TEST_DIRECTORIES = new Set([
   "__fixtures__",
   "__mocks__",
 ])
-const NODE_COMMAND_PATTERN = /(?:^|[\s;&|])node(?:\.exe)?\s+(?:(?:--[^\s]+)\s+)*(?:"([^"]+)"|'([^']+)'|([^\s;&|]+))/g
 
 const normalizePath = ({ path }) => path.replaceAll("\\", "/")
 
