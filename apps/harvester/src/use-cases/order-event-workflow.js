@@ -280,6 +280,7 @@ function createProcessExecutionFillTransition({
   state,
   eventPublisher,
   updateTradingAccounting,
+  updateAggressiveTradingAccounting,
   updateRecoverySellerAccounting,
   recordBuyExecutionFill,
   recordSellExecutionFill,
@@ -290,6 +291,7 @@ function createProcessExecutionFillTransition({
     state,
     eventPublisher,
     updateTradingAccounting,
+    updateAggressiveTradingAccounting,
     updateRecoverySellerAccounting,
     recordBuyExecutionFill,
     recordSellExecutionFill,
@@ -359,6 +361,7 @@ export function makeOrderEventWorkflow(options = {}) {
     broker,
     eventPublisher,
     updateTradingAccounting,
+    updateAggressiveTradingAccounting,
     updateRecoverySellerAccounting,
     recordBuyExecutionFill,
     recordSellExecutionFill,
@@ -376,6 +379,7 @@ export function makeOrderEventWorkflow(options = {}) {
     state,
     eventPublisher,
     updateTradingAccounting,
+    updateAggressiveTradingAccounting,
     updateRecoverySellerAccounting,
     recordBuyExecutionFill,
     recordSellExecutionFill,
@@ -665,6 +669,7 @@ async function resolveExecutionFillAccounting({ dependencies, order, fill }) {
   const {
     state,
     updateTradingAccounting,
+    updateAggressiveTradingAccounting,
     updateRecoverySellerAccounting,
   } = dependencies
   const ownership = state.registry?.getOwnership?.({
@@ -697,6 +702,25 @@ async function resolveExecutionFillAccounting({ dependencies, order, fill }) {
         fill,
         order,
         ownership,
+      }),
+    }
+  }
+  if (ownership?.strategyId === StrategyId.COIN_GRABBER_AGGRESSIVE) {
+    if (typeof updateAggressiveTradingAccounting !== "function") {
+      return {
+        isRecoverySellerOwned,
+        accounting: toResult({
+          error: new Error("GC-aggressive accounting workflow is unavailable for a GC-owned fill"),
+        }),
+      }
+    }
+    return {
+      isRecoverySellerOwned,
+      accounting: await updateAggressiveTradingAccounting({
+        fill,
+        order,
+        ownership,
+        allocations: [],
       }),
     }
   }
