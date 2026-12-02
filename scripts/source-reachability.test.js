@@ -101,6 +101,7 @@ function createDashboardFixtureFiles() {
     "apps/dashboard/src/unused.ts": [
       "export const unused = true",
       "const load = (name: string) => import(name)",
+      'const remoteUrl = new URL("https://example.com/worker.js")',
       "",
     ].join("\n"),
     "apps/dashboard/src/unused.test.js": [
