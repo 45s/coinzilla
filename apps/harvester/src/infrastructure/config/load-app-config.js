@@ -78,7 +78,7 @@ function resolveConfiguredStrategies({ strategies, tokenSpecifications, tokenSpe
     return strategies
   }
   const resolvedStrategies = { ...strategies }
-  for (const strategyId of ["CG_coinGrabber", "RS_recoverySeller"]) {
+  for (const strategyId of ["CG_coinGrabber", "GC-aggressive", "RS_recoverySeller"]) {
     const strategy = strategies[strategyId]
     const pairs = strategy?.pairs
     if (!pairs || typeof pairs !== "object" || Array.isArray(pairs) || Object.keys(pairs).length === 0) {

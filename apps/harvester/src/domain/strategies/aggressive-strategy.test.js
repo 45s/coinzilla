@@ -4,51 +4,123 @@ import assert from "node:assert/strict"
 import { Asset, Fill, Market, Money, Quantity } from "@coinzilla/entities"
 import { Portfolio } from "../portfolio/portfolio.js"
 import { evaluateAggressiveStrategy } from "./aggressive-strategy.js"
+import {
+  applyAggressiveInventoryFill,
+  createAggressiveInventoryBasisLedger,
+} from "./aggressive/aggressive-inventory-basis.js"
 
-const marketPrice = { symbol: "BTCUSDT",
-price: "65000.12",
-timestamp: 123 }
-const baseAsset = new Asset({ id: "asset:BTC",
-code: "BTC" })
-const quoteAsset = new Asset({ id: "asset:USDT",
-code: "USDT" })
-const market = new Market({ venue: "binance",
-symbol: "BTCUSDT",
-baseAsset,
-quoteAsset })
+const marketPrice = {
+  symbol: "BTCUSDT",
+  price: "65000.12",
+  timestamp: 123,
+}
+const baseAsset = new Asset({
+  id: "asset:BTC",
+  code: "BTC",
+})
+const quoteAsset = new Asset({
+  id: "asset:USDT",
+  code: "USDT",
+})
+const market = new Market({
+  venue: "binance",
+  symbol: "BTCUSDT",
+  baseAsset,
+  quoteAsset,
+})
 const buyFill = new Fill({
   tradeId: "trade-1",
   brokerOrderId: "order-1",
   market,
   side: "BUY",
-  price: new Money({ amount: "10",
-asset: quoteAsset }),
-  quantity: new Quantity({ amount: "0.5",
-asset: baseAsset }),
-  quoteQuantity: new Money({ amount: "5",
-asset: quoteAsset }),
+  price: new Money({
+    amount: "10",
+    asset: quoteAsset,
+  }),
+  quantity: new Quantity({
+    amount: "0.5",
+    asset: baseAsset,
+  }),
+  quoteQuantity: new Money({
+    amount: "5",
+    asset: quoteAsset,
+  }),
   commissions: [],
   commissionStatus: "COMPLETE",
 })
 
+function createPartiallySoldAggressiveInventory() {
+  const sellFill = new Fill({
+    tradeId: "trade-2",
+    brokerOrderId: "order-2",
+    market,
+    side: "SELL",
+    price: new Money({
+      amount: "20",
+      asset: quoteAsset,
+    }),
+    quantity: new Quantity({
+      amount: "0.3",
+      asset: baseAsset,
+    }),
+    quoteQuantity: new Money({
+      amount: "6",
+      asset: quoteAsset,
+    }),
+    commissions: [],
+    commissionStatus: "COMPLETE",
+  })
+  const { portfolio: portfolioAfterBuy } = new Portfolio().applyFill({
+    fill: buyFill,
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+  })
+  const { portfolio } = portfolioAfterBuy.applyFill({
+    fill: sellFill,
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+  })
+  const initialLedger = applyAggressiveInventoryFill({
+    ledger: createAggressiveInventoryBasisLedger(),
+    fill: buyFill,
+  }).ledger
+  const inventoryBasisLedger = applyAggressiveInventoryFill({
+    ledger: initialLedger,
+    fill: sellFill,
+    allocations: [{
+      buyFillId: buyFill.id,
+      baseDebit: "0.3",
+      netQuoteProceeds: "6",
+    }],
+  }).ledger
+  return {
+    portfolio,
+    inventoryBasisLedger,
+  }
+}
+
 test("is the active Aggressive policy and blocks unsafe initial grid assumptions", () => {
   const decision = evaluateAggressiveStrategy({
     marketPrice,
-    pairConfig: { makerPercent: 0,
-orderQuantity: 0.01 },
+    pairConfig: {
+      makerPercent: 0,
+      orderQuantity: 0.01,
+    },
     portfolio: new Portfolio(),
   })
   assert.equal(decision.strategy, "AGGRESSIVE")
   assert.equal(decision.action, "NO_ACTION")
-  assert.deepEqual(decision.blockers, ["BUY_GRID_DEPTH_NOT_CONFIGURED"])
+  assert.deepEqual(decision.blockers, ["AGGRESSIVE_GRID_STATE_REQUIRED"])
 })
 
 test("exposes the current Position and blocks unresolved SELL pricing", () => {
-  const {portfolio} = new Portfolio().applyFill({ fill: buyFill,
-strategyId: StrategyId.COIN_GRABBER })
+  const { portfolio } = new Portfolio().applyFill({
+    fill: buyFill,
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+  })
   const decision = evaluateAggressiveStrategy({
     marketPrice,
-    pairConfig: { makerPercent: 0 },
+    pairConfig: {
+      makerPercent: 0,
+    },
     portfolio,
   })
   assert.equal(decision.action, "NO_ACTION")
@@ -58,50 +130,481 @@ strategyId: StrategyId.COIN_GRABBER })
 
 test("treats zero active quantity with retained free inventory as no active Position", () => {
   const portfolioWithFreeInventory = new Portfolio()
-    .applyFill({ fill: buyFill,
-strategyId: StrategyId.COIN_GRABBER })
+    .applyFill({
+      fill: buyFill,
+      strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+    })
     .portfolio
-    .allocateFreeQuantity({ marketId: market.id,
-quantity: "0.5",
-strategyId: StrategyId.COIN_GRABBER })
+    .allocateFreeQuantity({
+      marketId: market.id,
+      quantity: "0.5",
+      strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+    })
 
   const decision = evaluateAggressiveStrategy({
     marketPrice,
-    pairConfig: { makerPercent: 0,
-orderQuantity: 0.01 },
+    pairConfig: {
+      makerPercent: 0,
+      orderQuantity: 0.01,
+    },
     portfolio: portfolioWithFreeInventory,
   })
 
   assert.equal(decision.action, "NO_ACTION")
   assert.equal(decision.position.baseQuantity.amount, "0")
   assert.equal(decision.position.freeBaseQuantity.amount, "0.5")
-  assert.deepEqual(decision.blockers, ["BUY_GRID_DEPTH_NOT_CONFIGURED"])
+  assert.deepEqual(decision.blockers, ["AGGRESSIVE_GRID_STATE_REQUIRED"])
 })
 
 test("uses exact decimal active-quantity comparison for Aggressive inventory gating", () => {
   const zeroQuantityPosition = new Portfolio()
-    .applyFill({ fill: buyFill,
-strategyId: StrategyId.COIN_GRABBER })
+    .applyFill({
+      fill: buyFill,
+      strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+    })
     .portfolio
-    .allocateFreeQuantity({ marketId: market.id,
-quantity: "0.5",
-strategyId: StrategyId.COIN_GRABBER })
+    .allocateFreeQuantity({
+      marketId: market.id,
+      quantity: "0.5",
+      strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+    })
   const decision = evaluateAggressiveStrategy({
     marketPrice,
-    pairConfig: { makerPercent: 0 },
+    pairConfig: {
+      makerPercent: 0,
+    },
     portfolio: zeroQuantityPosition,
   })
 
   assert.equal(decision.position.baseQuantity.amount, "0")
   assert.ok(!decision.blockers.includes("SELL_PRICE_FORMULA_UNRESOLVED"))
-  assert.ok(decision.blockers.includes("BUY_GRID_DEPTH_NOT_CONFIGURED"))
+  assert.ok(decision.blockers.includes("AGGRESSIVE_GRID_STATE_REQUIRED"))
+})
+
+test("does not attribute Conservative inventory to the Aggressive strategy", () => {
+  const { portfolio: conservativePortfolio } = new Portfolio().applyFill({
+    fill: buyFill,
+    strategyId: StrategyId.COIN_GRABBER,
+  })
+  const decision = evaluateAggressiveStrategy({
+    marketPrice,
+    pairConfig: {
+      makerPercent: 0,
+    },
+    portfolio: conservativePortfolio,
+  })
+
+  assert.equal(decision.position, undefined)
+  assert.deepEqual(decision.blockers, ["AGGRESSIVE_GRID_STATE_REQUIRED"])
+})
+
+test("resolves recovery mode from reconciled per-BUY cost basis", () => {
+  const { portfolio } = new Portfolio().applyFill({
+    fill: buyFill,
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+  })
+  const inventoryBasisLedger = applyAggressiveInventoryFill({
+    ledger: createAggressiveInventoryBasisLedger(),
+    fill: buyFill,
+  }).ledger
+  const decision = evaluateAggressiveStrategy({
+    marketPrice,
+    pairConfig: {
+      makerPercent: 0,
+      investment: 9,
+    },
+    portfolio,
+    inventoryBasisLedger,
+  })
+
+  assert.equal(decision.mode, "RECOVERY",
+    "active BUY cost basis of 5 must exceed half of the 9-unit investment budget")
+  assert.equal(decision.modeThreshold, "4.5")
+  assert.equal(decision.activeBuyCostBasis, "5")
+  assert.equal(decision.activeBaseQuantity, "0.5")
+  assert.equal(decision.enteredRecovery, true)
+})
+
+test("exposes a per-BUY fee-aware SELL plan while keeping execution blocked", () => {
+  const { portfolio } = new Portfolio().applyFill({
+    fill: buyFill,
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+  })
+  const inventoryBasisLedger = applyAggressiveInventoryFill({
+    ledger: createAggressiveInventoryBasisLedger(),
+    fill: buyFill,
+  }).ledger
+  const decision = evaluateAggressiveStrategy({
+    marketPrice,
+    pairConfig: {
+      makerPercent: 0,
+      investment: 20,
+      minProfit: "1",
+    },
+    portfolio,
+    inventoryBasisLedger,
+    feeRate: "0",
+    marketRules: {
+      priceTickSize: "0.01",
+      quantityStepSize: "0.01",
+    },
+  })
+
+  assert.equal(decision.mode, "GRID",
+    "current active basis below the strict recovery threshold must remain in grid mode")
+  assert.equal(decision.sellPlans.length, 1)
+  assert.equal(decision.sellPlans[0].buyFillId, buyFill.id)
+  assert.equal(decision.sellPlans[0].quantity, "0.5")
+  assert.equal(decision.sellPlans[0].price, "12")
+  assert.equal(decision.sellPlans[0].requiredNetProceeds, "6")
+  assert.ok(decision.blockers.includes("AGGRESSIVE_SELL_EXECUTION_NOT_IMPLEMENTED"))
+  assert.ok(decision.blockers.includes("MAX_PRICE_DROP_FORMULA_UNRESOLVED"))
+  assert.ok(!decision.blockers.includes("SELL_PRICE_FORMULA_UNRESOLVED"))
+})
+
+test("uses the current market price for remaining lot quantity after confirmed proceeds meet its target", () => {
+  const {
+    portfolio,
+    inventoryBasisLedger,
+  } = createPartiallySoldAggressiveInventory()
+  const decision = evaluateAggressiveStrategy({
+    marketPrice,
+    pairConfig: {
+      investment: 20,
+      minProfit: "1",
+    },
+    portfolio,
+    inventoryBasisLedger,
+    feeRate: "0",
+    marketRules: {
+      priceTickSize: "0.01",
+      quantityStepSize: "0.01",
+    },
+  })
+  assert.equal(decision.sellPlans[0].quantity, "0.2")
+  assert.equal(decision.sellPlans[0].requiredNetProceeds, "0")
+  assert.equal(decision.sellPlans[0].price, "65000.12")
+})
+
+test("fails closed when the per-BUY basis ledger does not reconcile to Portfolio quantity", () => {
+  const { portfolio } = new Portfolio().applyFill({
+    fill: buyFill,
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+  })
+  const decision = evaluateAggressiveStrategy({
+    marketPrice,
+    pairConfig: {
+      makerPercent: 0,
+      investment: 100,
+    },
+    portfolio,
+    inventoryBasisLedger: createAggressiveInventoryBasisLedger(),
+  })
+
+  assert.ok(decision.blockers.includes("AGGRESSIVE_INVENTORY_BASIS_RECONCILIATION_REQUIRED"))
+  assert.equal(decision.mode, undefined)
+})
+
+test("keeps recovery sticky without authoritative completion", () => {
+  const decision = evaluateAggressiveStrategy({
+    marketPrice,
+    pairConfig: {
+      makerPercent: 0,
+      investment: 100,
+    },
+    portfolio: new Portfolio(),
+    currentMode: "RECOVERY",
+    recoveryCycleCompleted: false,
+  })
+
+  assert.equal(decision.mode, "RECOVERY")
+  assert.equal(decision.resumedGrid, false)
+})
+
+test("exposes one consolidated recovery SELL plan instead of per-BUY grid SELLs", () => {
+  const { portfolio } = new Portfolio().applyFill({
+    fill: buyFill,
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+  })
+  const inventoryBasisLedger = applyAggressiveInventoryFill({
+    ledger: createAggressiveInventoryBasisLedger(),
+    fill: buyFill,
+  }).ledger
+  const decision = evaluateAggressiveStrategy({
+    marketPrice,
+    pairConfig: {
+      makerPercent: 0,
+      investment: 9,
+      minProfit: "1",
+      keepQuantity: 0,
+    },
+    portfolio,
+    inventoryBasisLedger,
+    currentMode: "RECOVERY",
+    feeRate: "0",
+    marketRules: {
+      priceTickSize: "0.01",
+      quantityStepSize: "0.01",
+    },
+  })
+
+  assert.equal(decision.mode, "RECOVERY")
+  assert.deepEqual(decision.recoverySellPlan, {
+    quantity: "0.5",
+    price: "12",
+    requiredNetProceeds: "6",
+  })
+  assert.equal(decision.sellPlans, undefined,
+    "recovery must replace individual grid SELL plans with one consolidated plan")
+  assert.ok(decision.blockers.includes("AGGRESSIVE_RECOVERY_SELL_EXECUTION_NOT_IMPLEMENTED"))
+  assert.ok(!decision.blockers.includes("MAX_PRICE_DROP_FORMULA_UNRESOLVED"))
+})
+
+test("blocks a recovery SELL whose reserved quantity rounds to exchange dust", () => {
+  const { portfolio } = new Portfolio().applyFill({
+    fill: buyFill,
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+  })
+  const inventoryBasisLedger = applyAggressiveInventoryFill({
+    ledger: createAggressiveInventoryBasisLedger(),
+    fill: buyFill,
+  }).ledger
+  const decision = evaluateAggressiveStrategy({
+    marketPrice,
+    pairConfig: {
+      makerPercent: 0,
+      investment: 9,
+      minProfit: "1",
+      keepQuantity: 0.5,
+    },
+    portfolio,
+    inventoryBasisLedger,
+    currentMode: "RECOVERY",
+    feeRate: "0",
+    marketRules: {
+      priceTickSize: "0.01",
+      quantityStepSize: "0.01",
+    },
+  })
+
+  assert.equal(decision.recoverySellPlan.quantity, "0")
+  assert.ok(decision.blockers.includes("AGGRESSIVE_RECOVERY_SELL_DUST_REQUIRES_COMPLETION"))
 })
 
 test("requires a Portfolio input", () => {
   assert.throws(
-    () => evaluateAggressiveStrategy({ marketPrice,
-pairConfig: {},
-portfolio: {} }),
+    () => evaluateAggressiveStrategy({
+      marketPrice,
+      pairConfig: {},
+      portfolio: {},
+    }),
     /requires a Portfolio/,
   )
+})
+
+test("exposes GRID BUY plans using the configured priceStepPercent while keeping broker execution blocked", () => {
+  const decision = evaluateAggressiveStrategy({
+    marketPrice,
+    pairConfig: {
+      investment: 2000,
+      orderQuantity: "0.01",
+      priceStepPercent: "0.5",
+      minProfit: "1",
+    },
+    portfolio: new Portfolio(),
+    inventoryBasisLedger: createAggressiveInventoryBasisLedger(),
+    gridState: {
+      gridAnchorPrice: "65000",
+      reservedQuote: "0",
+      reservationStateComplete: true,
+      occupiedLevels: [],
+    },
+    feeRate: "0.001",
+    marketRules: {
+      priceTickSize: "0.01",
+      quantityStepSize: "0.001",
+      minQuantity: "0.001",
+      minNotional: "10",
+    },
+  })
+
+  assert.equal(decision.action, "NO_ACTION")
+  assert.equal(decision.mode, "GRID")
+  assert.deepEqual(decision.buyPlans.map((plan) => plan.level), [1, 2, 3])
+  assert.equal(decision.buyPlans[0].price, "64675")
+  assert.equal(decision.buyPlans[0].quantity, "0.01")
+  assert.equal(decision.buyPlanSummary.totalReservedQuote, "1932.4953648")
+  assert.ok(decision.blockers.includes("AGGRESSIVE_BUY_EXECUTION_NOT_IMPLEMENTED"))
+  assert.ok(!decision.blockers.includes("PRICE_STEP_PERCENTAGE_FORMULA_UNRESOLVED"))
+})
+
+test("fails closed when the persisted grid reservation state is uncertain", () => {
+  const decision = evaluateAggressiveStrategy({
+    marketPrice,
+    pairConfig: {
+      investment: 2000,
+      orderQuantity: "0.01",
+      priceStepPercent: "0.5",
+      minProfit: "1",
+    },
+    portfolio: new Portfolio(),
+    inventoryBasisLedger: createAggressiveInventoryBasisLedger(),
+    gridState: {
+      gridAnchorPrice: "65000",
+      reservedQuote: "0",
+      reservationStateComplete: false,
+      occupiedLevels: [],
+    },
+    feeRate: "0.001",
+    marketRules: {
+      priceTickSize: "0.01",
+      quantityStepSize: "0.001",
+      minQuantity: "0.001",
+      minNotional: "10",
+    },
+  })
+
+  assert.equal(decision.action, "NO_ACTION")
+  assert.deepEqual(decision.buyPlans, [])
+  assert.ok(decision.blockers.includes("AGGRESSIVE_GRID_RESERVATION_STATE_UNCERTAIN"))
+})
+
+test("rejects missing market price and pair configuration", () => {
+  assert.throws(() => evaluateAggressiveStrategy({
+    marketPrice: null,
+    pairConfig: {},
+    portfolio: new Portfolio(),
+  }), /marketPrice/)
+  assert.throws(() => evaluateAggressiveStrategy({
+    marketPrice,
+    pairConfig: null,
+    portfolio: new Portfolio(),
+  }), /pairConfig/)
+})
+
+test("fails closed when inventory lacks a market identity or basis ledger", () => {
+  const { portfolio } = new Portfolio().applyFill({
+    fill: buyFill,
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+  })
+  const inventoryBasisLedger = applyAggressiveInventoryFill({
+    ledger: createAggressiveInventoryBasisLedger(),
+    fill: buyFill,
+  }).ledger
+  const missingMarket = evaluateAggressiveStrategy({
+    marketPrice,
+    marketId: "",
+    pairConfig: {
+      investment: 20,
+      minProfit: "1",
+    },
+    portfolio,
+    inventoryBasisLedger,
+  })
+  assert.ok(missingMarket.blockers.includes("AGGRESSIVE_MARKET_ID_REQUIRED"))
+
+  const missingBasis = evaluateAggressiveStrategy({
+    marketPrice,
+    pairConfig: {
+      investment: 20,
+      minProfit: "1",
+    },
+    portfolio,
+  })
+  assert.ok(missingBasis.blockers.includes("AGGRESSIVE_INVENTORY_BASIS_REQUIRED"))
+})
+
+test("blocks GRID planning when existing priceStepPercent configuration is missing", () => {
+  const decision = evaluateAggressiveStrategy({
+    marketPrice,
+    pairConfig: {
+      investment: 2000,
+      orderQuantity: "0.01",
+    },
+    portfolio: new Portfolio(),
+    gridState: {
+      gridAnchorPrice: "65000",
+      reservedQuote: "0",
+      reservationStateComplete: true,
+      occupiedLevels: [],
+    },
+    feeRate: "0.001",
+    marketRules: {
+      priceTickSize: "0.01",
+      quantityStepSize: "0.001",
+      minQuantity: "0.001",
+      minNotional: "10",
+    },
+  })
+  assert.deepEqual(decision.buyPlans, [])
+  assert.ok(decision.blockers.includes("AGGRESSIVE_GRID_CONFIGURATION_REQUIRED"))
+})
+
+test("blocks GRID planning when authoritative fee or exchange rules are missing", () => {
+  const decision = evaluateAggressiveStrategy({
+    marketPrice,
+    pairConfig: {
+      investment: 2000,
+      orderQuantity: "0.01",
+      priceStepPercent: "0.5",
+    },
+    portfolio: new Portfolio(),
+    gridState: {
+      gridAnchorPrice: "65000",
+      reservedQuote: "0",
+      reservationStateComplete: true,
+      occupiedLevels: [],
+    },
+  })
+  assert.deepEqual(decision.buyPlans, [])
+  assert.ok(decision.blockers.includes("AGGRESSIVE_GRID_MARKET_RULES_REQUIRED"))
+})
+
+test("blocks per-BUY SELL dust instead of exposing a zero-quantity executable plan", () => {
+  const { portfolio } = new Portfolio().applyFill({
+    fill: buyFill,
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+  })
+  const inventoryBasisLedger = applyAggressiveInventoryFill({
+    ledger: createAggressiveInventoryBasisLedger(),
+    fill: buyFill,
+  }).ledger
+  const decision = evaluateAggressiveStrategy({
+    marketPrice,
+    pairConfig: {
+      investment: 20,
+      minProfit: "1",
+    },
+    portfolio,
+    inventoryBasisLedger,
+    feeRate: "0",
+    marketRules: {
+      priceTickSize: "0.01",
+      quantityStepSize: "1",
+    },
+  })
+  assert.equal(decision.sellPlans[0].quantity, "0")
+  assert.ok(decision.blockers.includes("AGGRESSIVE_SELL_DUST_REQUIRES_COMPLETION"))
+})
+
+test("keeps RECOVERY blocked when Portfolio inventory is empty", () => {
+  const decision = evaluateAggressiveStrategy({
+    marketPrice,
+    pairConfig: {
+      investment: 100,
+      minProfit: "1",
+    },
+    portfolio: new Portfolio(),
+    inventoryBasisLedger: createAggressiveInventoryBasisLedger(),
+    marketId: "BTCUSDT",
+    currentMode: "RECOVERY",
+    recoveryCycleCompleted: false,
+    feeRate: "0",
+    marketRules: {
+      priceTickSize: "0.01",
+      quantityStepSize: "0.01",
+    },
+  })
+  assert.equal(decision.mode, "RECOVERY")
+  assert.ok(decision.blockers.includes("AGGRESSIVE_RECOVERY_INVENTORY_EMPTY"))
 })

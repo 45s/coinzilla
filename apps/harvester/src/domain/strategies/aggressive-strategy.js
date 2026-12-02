@@ -1,17 +1,13 @@
-import { compareDecimal } from "@coinzilla/utils"
+import { compareDecimal, roundDecimalToIncrement } from "@coinzilla/utils"
 import { Portfolio } from "../portfolio/portfolio.js"
+import { getAggressiveInventorySnapshot } from "./aggressive/aggressive-inventory-basis.js"
+import { calculateAggressiveSellPlan } from "./aggressive/aggressive-sell-plan.js"
+import { calculateAggressiveRecoverySellPlan } from "./aggressive/aggressive-recovery-sell-plan.js"
+import { resolveAggressiveMode } from "./aggressive/resolve-aggressive-mode.js"
+import { createAggressiveGridBuyPlan } from "./aggressive/aggressive-grid-buy-plan.js"
 import { StrategyId } from "./strategy-ids.js"
 
-/**
- * Evaluate the currently specified Aggressive policy without side effects.
- * Unresolved strategy rules remain explicit blockers; this function never
- * creates broker requests or performs I/O.
- */
-export function evaluateAggressiveStrategy({
-  marketPrice,
-  pairConfig,
-  portfolio,
-} = {}) {
+function validateAggressiveInputs({ marketPrice, pairConfig, portfolio } = {}) {
   if (!marketPrice || typeof marketPrice.symbol !== "string") {
     throw new TypeError("Aggressive strategy requires a validated marketPrice")
   }
@@ -21,31 +17,579 @@ export function evaluateAggressiveStrategy({
   if (!(portfolio instanceof Portfolio)) {
     throw new TypeError("Aggressive strategy requires a Portfolio")
   }
+}
 
-  const position = portfolio.getPosition({ symbol: marketPrice.symbol,
-strategyId: StrategyId.COIN_GRABBER })
-  // Active strategy inventory is the only inventory that blocks a new BUY
-  // cycle. Retained freeBaseQuantity is deliberately excluded. Any future
-  // Aggressive grid repricing must apply this same Portfolio gate before
-  // evaluating thresholds or canceling/replacing BUY orders.
-  const hasInventory = compareDecimal({
-    left: position?.baseQuantity.amount ?? "0",
+function createEmptyInventorySnapshot() {
+  return Object.freeze({
+    activeBaseQuantity: "0",
+    activeBuyCostBasis: "0",
+    cycleOriginalBuyCostBasis: "0",
+    cycleConfirmedNetSaleProceeds: "0",
+    activeOriginalBuyCostBasis: "0",
+    activeConfirmedNetSaleProceeds: "0",
+  })
+}
+
+function resolveAggressiveModeState({
+  position,
+  marketId,
+  pairConfig,
+  inventoryBasisLedger,
+  currentMode,
+  recoveryCycleCompleted,
+} = {}) {
+  if (pairConfig.investment === undefined) {
+    return undefined
+  }
+  const activeBaseQuantity = position?.baseQuantity.amount ?? "0"
+  let snapshot
+  if (inventoryBasisLedger && marketId) {
+    snapshot = getAggressiveInventorySnapshot({
+      ledger: inventoryBasisLedger,
+      marketId,
+    })
+  } else if (inventoryBasisLedger && inventoryBasisLedger.lots.length === 0) {
+    snapshot = createEmptyInventorySnapshot()
+  } else if (inventoryBasisLedger) {
+    return {
+      blocker: "AGGRESSIVE_MARKET_ID_REQUIRED",
+    }
+  } else if (compareDecimal({
+    left: activeBaseQuantity,
+    right: "0",
+  }) > 0) {
+    return {
+      blocker: "AGGRESSIVE_INVENTORY_BASIS_REQUIRED",
+    }
+  } else {
+    snapshot = createEmptyInventorySnapshot()
+  }
+  if (compareDecimal({
+    left: snapshot.activeBaseQuantity,
+    right: activeBaseQuantity,
+  }) !== 0) {
+    return {
+      blocker: "AGGRESSIVE_INVENTORY_BASIS_RECONCILIATION_REQUIRED",
+    }
+  }
+  const mode = resolveAggressiveMode({
+    currentMode,
+    activeBuyCostBasis: snapshot.activeBuyCostBasis,
+    investmentBudget: pairConfig.investment,
+    recoveryCycleCompleted,
+  })
+  return Object.freeze({
+    ...mode,
+    activeBaseQuantity: snapshot.activeBaseQuantity,
+    activeBuyCostBasis: snapshot.activeBuyCostBasis,
+    cycleOriginalBuyCostBasis: snapshot.cycleOriginalBuyCostBasis,
+    cycleConfirmedNetSaleProceeds: snapshot.cycleConfirmedNetSaleProceeds,
+    activeOriginalBuyCostBasis: snapshot.activeOriginalBuyCostBasis,
+    activeConfirmedNetSaleProceeds: snapshot.activeConfirmedNetSaleProceeds,
+  })
+}
+
+function hasSellPlanInputs({ pairConfig, feeRate, marketRules } = {}) {
+  return pairConfig.minProfit !== undefined &&
+    feeRate !== undefined &&
+    marketRules &&
+    typeof marketRules === "object" &&
+    typeof marketRules.priceTickSize === "string" &&
+    typeof marketRules.quantityStepSize === "string"
+}
+
+function createSellPlanForLot({ lot, pairConfig, feeRate, marketRules, marketPrice } = {}) {
+  const plan = calculateAggressiveSellPlan({
+    remainingBaseQuantity: lot.remainingBaseQuantity,
+    originalQuoteCost: lot.originalQuoteCost,
+    confirmedNetSaleProceeds: lot.confirmedNetSaleProceeds,
+    minProfit: String(pairConfig.minProfit),
+    feeRate: String(feeRate),
+    priceTickSize: marketRules.priceTickSize,
+    quantityStepSize: marketRules.quantityStepSize,
+  })
+  const price = plan.price ?? (compareDecimal({
+    left: plan.quantity,
     right: "0",
   }) > 0
-  const blockers = hasInventory
-    ? ["SELL_PRICE_FORMULA_UNRESOLVED", "MAX_PRICE_DROP_FORMULA_UNRESOLVED"]
-    : ["BUY_GRID_DEPTH_NOT_CONFIGURED"]
+    ? roundDecimalToIncrement({
+      value: marketPrice,
+      increment: marketRules.priceTickSize,
+      direction: "up",
+    })
+    : null)
+  return Object.freeze({
+    buyFillId: lot.buyFillId,
+    ...plan,
+    price,
+  })
+}
 
-  if (!hasInventory && pairConfig.makerPercent !== 0) {
-    blockers.push("PRICE_STEP_PERCENTAGE_FORMULA_UNRESOLVED")
+function createRecoverySellPlanState({
+  modeState,
+  marketPrice,
+  pairConfig,
+  feeRate,
+  marketRules,
+} = {}) {
+  if (compareDecimal({
+    left: modeState.activeBaseQuantity,
+    right: "0",
+  }) <= 0) {
+    return {
+      blocker: "AGGRESSIVE_RECOVERY_INVENTORY_EMPTY",
+    }
   }
+  const recoveryPlan = calculateAggressiveRecoverySellPlan({
+    activeBaseQuantity: modeState.activeBaseQuantity,
+    marketPrice,
+    activeOriginalBuyCostBasis: modeState.activeOriginalBuyCostBasis,
+    activeConfirmedNetSaleProceeds: modeState.activeConfirmedNetSaleProceeds,
+    keepQuantity: String(pairConfig.keepQuantity ?? 0),
+    minProfit: String(pairConfig.minProfit),
+    feeRate: String(feeRate),
+    priceTickSize: marketRules.priceTickSize,
+    quantityStepSize: marketRules.quantityStepSize,
+  })
+  return Object.freeze({ recoveryPlan })
+}
 
+function createGridSellPlanState({
+  marketId,
+  marketPrice,
+  pairConfig,
+  inventoryBasisLedger,
+  feeRate,
+  marketRules,
+} = {}) {
+  const activeLots = inventoryBasisLedger.lots.filter((lot) =>
+    lot.marketId === marketId &&
+    compareDecimal({
+      left: lot.remainingBaseQuantity,
+      right: "0",
+    }) > 0)
+  const plans = activeLots.map((lot) => createSellPlanForLot({
+    lot,
+    pairConfig,
+    feeRate,
+    marketRules,
+    marketPrice,
+  }))
+  return Object.freeze({ plans: Object.freeze(plans) })
+}
+
+function resolveAggressiveSellPlanState({
+  hasInventory,
+  marketPrice,
+  marketId,
+  pairConfig,
+  inventoryBasisLedger,
+  modeState,
+  feeRate,
+  marketRules,
+} = {}) {
+  if (!hasInventory && modeState?.mode !== "RECOVERY") {
+    return undefined
+  }
+  if (modeState?.blocker) {
+    return {
+      blocker: modeState.blocker,
+    }
+  }
+  if (!inventoryBasisLedger || !marketId || !hasSellPlanInputs({
+    pairConfig,
+    feeRate,
+    marketRules,
+  })) {
+    return {
+      blocker: "AGGRESSIVE_SELL_PLAN_INPUTS_REQUIRED",
+    }
+  }
+  if (modeState?.mode === "RECOVERY") {
+    return createRecoverySellPlanState({
+      modeState,
+      marketPrice,
+      pairConfig,
+      feeRate,
+      marketRules,
+    })
+  }
+  return createGridSellPlanState({
+    marketId,
+    marketPrice,
+    pairConfig,
+    inventoryBasisLedger,
+    feeRate,
+    marketRules,
+  })
+}
+
+function createAggressiveBuyPlanBlocker({ blocker } = {}) {
+  return Object.freeze({
+    orders: Object.freeze([]),
+    totalReservedQuote: "0",
+    remainingBudget: "0",
+    skippedLevels: Object.freeze([]),
+    blockers: Object.freeze([blocker]),
+  })
+}
+
+function createEmptyAggressiveBuyPlanState() {
+  return Object.freeze({
+    orders: Object.freeze([]),
+    totalReservedQuote: "0",
+    remainingBudget: "0",
+    skippedLevels: Object.freeze([]),
+    blockers: Object.freeze([]),
+  })
+}
+
+function resolveAggressiveGridBuyPlanBlocker({
+  gridState,
+  pairConfig,
+  feeRate,
+  marketRules,
+} = {}) {
+  if (
+    !gridState ||
+    typeof gridState !== "object" ||
+    gridState.gridAnchorPrice === undefined ||
+    gridState.reservedQuote === undefined ||
+    !Array.isArray(gridState.occupiedLevels)
+  ) {
+    return "AGGRESSIVE_GRID_STATE_REQUIRED"
+  }
+  if (
+    pairConfig.priceStepPercent === undefined ||
+    pairConfig.orderQuantity === undefined ||
+    pairConfig.investment === undefined
+  ) {
+    return "AGGRESSIVE_GRID_CONFIGURATION_REQUIRED"
+  }
+  if (feeRate === undefined || !marketRules || typeof marketRules !== "object") {
+    return "AGGRESSIVE_GRID_MARKET_RULES_REQUIRED"
+  }
+  return undefined
+}
+
+function resolveAggressiveBuyPlanState({
+  modeState,
+  gridState,
+  pairConfig,
+  feeRate,
+  marketRules,
+} = {}) {
+  if (!modeState) {
+    return createAggressiveBuyPlanBlocker({
+      blocker: "AGGRESSIVE_GRID_STATE_REQUIRED",
+    })
+  }
+  if (modeState.blocker) {
+    return createAggressiveBuyPlanBlocker({
+      blocker: modeState.blocker,
+    })
+  }
+  if (modeState.mode === "RECOVERY") {
+    return createEmptyAggressiveBuyPlanState()
+  }
+  const blocker = resolveAggressiveGridBuyPlanBlocker({
+    gridState,
+    pairConfig,
+    feeRate,
+    marketRules,
+  })
+  if (blocker) {
+    return createAggressiveBuyPlanBlocker({
+      blocker,
+    })
+  }
+  return createAggressiveGridBuyPlan({
+    mode: modeState.mode,
+    gridAnchorPrice: gridState.gridAnchorPrice,
+    pairConfig,
+    activeBuyCostBasis: modeState.activeBuyCostBasis,
+    reservedQuote: gridState.reservedQuote,
+    reservationStateComplete: gridState.reservationStateComplete,
+    occupiedLevels: gridState.occupiedLevels,
+    feeRate,
+    marketRules,
+  })
+}
+
+function createNoModeAggressiveBlockers({
+  hasInventory,
+  buyPlanState,
+} = {}) {
+  const blockers = [...(buyPlanState?.blockers ?? ["AGGRESSIVE_GRID_STATE_REQUIRED"])]
+  if (hasInventory) {
+    blockers.push("SELL_PRICE_FORMULA_UNRESOLVED", "MAX_PRICE_DROP_FORMULA_UNRESOLVED")
+  }
+  return blockers
+}
+
+function createRecoveryModeAggressiveBlockers({ sellPlanState } = {}) {
+  return [
+    sellPlanState?.recoveryPlan
+      ? "AGGRESSIVE_RECOVERY_SELL_EXECUTION_NOT_IMPLEMENTED"
+      : "AGGRESSIVE_RECOVERY_PLAN_UNAVAILABLE",
+  ]
+}
+
+function createGridModeAggressiveBlockers({
+  hasInventory,
+  sellPlanState,
+  buyPlanState,
+} = {}) {
+  const blockers = [...(buyPlanState?.blockers ?? [])]
+  if (buyPlanState?.orders?.length) {
+    blockers.push("AGGRESSIVE_BUY_EXECUTION_NOT_IMPLEMENTED")
+  }
+  if (hasInventory) {
+    blockers.push(
+      sellPlanState?.plans
+        ? "AGGRESSIVE_SELL_EXECUTION_NOT_IMPLEMENTED"
+        : "SELL_PRICE_FORMULA_UNRESOLVED",
+      "MAX_PRICE_DROP_FORMULA_UNRESOLVED",
+    )
+  }
+  return blockers
+}
+
+function createBaseAggressiveBlockers({
+  hasInventory,
+  modeState,
+  sellPlanState,
+  buyPlanState,
+} = {}) {
+  if (modeState?.blocker) {
+    return []
+  }
+  if (!modeState) {
+    return createNoModeAggressiveBlockers({
+      hasInventory,
+      buyPlanState,
+    })
+  }
+  if (modeState.mode === "RECOVERY") {
+    return createRecoveryModeAggressiveBlockers({
+      sellPlanState,
+    })
+  }
+  return createGridModeAggressiveBlockers({
+    hasInventory,
+    sellPlanState,
+    buyPlanState,
+  })
+}
+
+function appendModeBlocker({ blockers, modeState } = {}) {
+  if (modeState?.blocker) {
+    blockers.push(modeState.blocker)
+  }
+}
+
+function appendSellPlanBlocker({
+  blockers,
+  sellPlanState,
+  modeState,
+  hasInventory,
+} = {}) {
+  const blocker = sellPlanState?.blocker
+  const emptyInventory = blocker === "AGGRESSIVE_INVENTORY_EMPTY" && !hasInventory
+  if (blocker && blocker !== modeState?.blocker && !emptyInventory) {
+    blockers.push(blocker)
+  }
+}
+
+function appendSellDustBlocker({ blockers, sellPlanState } = {}) {
+  if (sellPlanState?.plans?.some((plan) => plan.quantity === "0")) {
+    blockers.push("AGGRESSIVE_SELL_DUST_REQUIRES_COMPLETION")
+  }
+  if (sellPlanState?.recoveryPlan?.quantity === "0") {
+    blockers.push("AGGRESSIVE_RECOVERY_SELL_DUST_REQUIRES_COMPLETION")
+  }
+}
+
+function createAggressiveBlockers({
+  hasInventory,
+  modeState,
+  sellPlanState,
+  buyPlanState,
+} = {}) {
+  const blockers = createBaseAggressiveBlockers({
+    hasInventory,
+    modeState,
+    sellPlanState,
+    buyPlanState,
+  })
+  appendModeBlocker({
+    blockers,
+    modeState,
+  })
+  appendSellPlanBlocker({
+    blockers,
+    sellPlanState,
+    modeState,
+    hasInventory,
+  })
+  appendSellDustBlocker({
+    blockers,
+    sellPlanState,
+  })
+  return Object.freeze([...new Set(blockers)])
+}
+
+function createAggressiveModeDetails(modeState) {
+  if (!modeState || modeState.blocker) {
+    return {}
+  }
+  return {
+    mode: modeState.mode,
+    modeThreshold: modeState.threshold,
+    activeBuyCostBasis: modeState.activeBuyCostBasis,
+    activeBaseQuantity: modeState.activeBaseQuantity,
+    enteredRecovery: modeState.enteredRecovery,
+    resumedGrid: modeState.resumedGrid,
+  }
+}
+
+function createAggressiveDecision({
+  marketPrice,
+  position,
+  blockers,
+  modeState,
+  sellPlanState,
+  buyPlanState,
+} = {}) {
+  const modeDetails = createAggressiveModeDetails(modeState)
   return Object.freeze({
     action: "NO_ACTION",
     strategy: "AGGRESSIVE",
     symbol: marketPrice.symbol,
-    reason: "Aggressive order planning is blocked by unresolved strategy rules; no order is requested.",
-    blockers: Object.freeze(blockers),
+    reason: "Aggressive order execution is not wired; no order is requested.",
+    blockers,
+    ...modeDetails,
+    ...(buyPlanState
+      ? {
+        buyPlans: buyPlanState.orders,
+        buyPlanSummary: Object.freeze({
+          totalReservedQuote: buyPlanState.totalReservedQuote,
+          remainingBudget: buyPlanState.remainingBudget,
+          skippedLevels: buyPlanState.skippedLevels,
+        }),
+      }
+      : {}),
+    ...(sellPlanState?.plans
+      ? {
+        sellPlans: sellPlanState.plans,
+      }
+      : {}),
+    ...(sellPlanState?.recoveryPlan
+      ? {
+        recoverySellPlan: sellPlanState.recoveryPlan,
+      }
+      : {}),
     position: position?.value,
+  })
+}
+
+function resolveAggressivePlanState({
+  marketPrice,
+  position,
+  pairConfig,
+  inventoryBasisLedger,
+  marketId,
+  currentMode,
+  recoveryCycleCompleted,
+  feeRate,
+  marketRules,
+  gridState,
+} = {}) {
+  const resolvedMarketId = marketId ?? position?.market.id ?? marketPrice.marketId
+  const modeState = resolveAggressiveModeState({
+    position,
+    marketId: resolvedMarketId,
+    pairConfig,
+    inventoryBasisLedger,
+    currentMode,
+    recoveryCycleCompleted,
+  })
+  const sellPlanState = resolveAggressiveSellPlanState({
+    hasInventory: compareDecimal({
+      left: position?.baseQuantity.amount ?? "0",
+      right: "0",
+    }) > 0,
+    marketPrice: marketPrice.price,
+    marketId: resolvedMarketId,
+    pairConfig,
+    inventoryBasisLedger,
+    modeState,
+    feeRate,
+    marketRules,
+  })
+  const buyPlanState = resolveAggressiveBuyPlanState({
+    modeState,
+    gridState,
+    pairConfig,
+    feeRate,
+    marketRules,
+  })
+  return {
+    modeState,
+    sellPlanState,
+    buyPlanState,
+  }
+}
+
+export function evaluateAggressiveStrategy({
+  marketPrice,
+  pairConfig,
+  portfolio,
+  inventoryBasisLedger,
+  marketId,
+  currentMode = "GRID",
+  recoveryCycleCompleted = false,
+  feeRate,
+  marketRules,
+  gridState,
+} = {}) {
+  validateAggressiveInputs({
+    marketPrice,
+    pairConfig,
+    portfolio,
+  })
+  const position = portfolio.getPosition({
+    symbol: marketPrice.symbol,
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+  })
+  const hasInventory = compareDecimal({
+    left: position?.baseQuantity.amount ?? "0",
+    right: "0",
+  }) > 0
+  const planState = resolveAggressivePlanState({
+    marketPrice,
+    position,
+    pairConfig,
+    inventoryBasisLedger,
+    marketId,
+    currentMode,
+    recoveryCycleCompleted,
+    feeRate,
+    marketRules,
+    gridState,
+  })
+  const blockers = createAggressiveBlockers({
+    hasInventory,
+    modeState: planState.modeState,
+    sellPlanState: planState.sellPlanState,
+    buyPlanState: planState.buyPlanState,
+  })
+  return createAggressiveDecision({
+    marketPrice,
+    position,
+    blockers,
+    modeState: planState.modeState,
+    sellPlanState: planState.sellPlanState,
+    buyPlanState: planState.buyPlanState,
   })
 }

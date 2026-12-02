@@ -1,0 +1,59 @@
+# GC-aggressive Strategy — Domain Specification
+
+**Authority:** owner-approved strategy contract, tracked by [#2068](https://github.com/45s/coinzilla/issues/2068).
+
+## 1. Strategy identity and isolation
+
+`GC-aggressive` is a separate Coin Grabber strategy from `CG-conservative`. It owns its policy, configuration, runtime lifecycle, order attribution and scenarios. It may reuse strategy-neutral Portfolio, canonical order/fill, exchange-filter, fee, broker, reconciliation and submission-safety primitives. It must not reuse Conservative policy decisions or let Dashboard depend on strategy semantics.
+
+The implementation must not change the existing `CG_coinGrabber` or `RS_recoverySeller` identifiers or their behavior.
+
+## 2. Aggressive grid mode
+
+- Each confirmed BUY fill creates one corresponding SELL for the same net sellable base quantity.
+- Multiple BUY/SELL pairs may coexist.
+- Each SELL is linked to its originating BUY order/fill allocation and preserves that allocation's own cost basis and profitability/commission requirements.
+- Partial fills create SELL coverage only for the confirmed, net sellable quantity. Repeated or reordered delivery must not duplicate coverage.
+- Unknown broker outcomes, incomplete fill history, conflicting execution identity, insufficient free balance, unsupported commission valuation, stale prices and exchange-filter failures remain fail-closed.
+
+## 3. Recovery threshold and sticky mode
+
+The threshold is strictly greater than 50% of configured pair investment budget, calculated from actual confirmed BUY cost basis of current active inventory:
+
+`recoveryThreshold = investmentBudget × 0.5`
+
+Open/unfilled BUY commitments do not count. Current market valuation and unrealized price changes do not count. At exactly 50%, the strategy remains in grid mode; only a value greater than 50% enters recovery.
+
+Once entered, RECOVERY is sticky. A price change, reduced market valuation or a changed interim cost-basis observation cannot return the strategy to grid mode. Only authoritative successful completion of the consolidated recovery cycle may resume grid mode.
+
+## 4. Recovery mode
+
+- Cancel all strategy-owned outstanding SELL orders.
+- Reconcile each cancellation result against authoritative order state and complete execution history, including cancel/fill races.
+- Do not replace or consolidate while any cancellation/fill outcome is unknown or incomplete.
+- After reconciliation, submit one recovery SELL for the remaining eligible active inventory, using the established Conservative recovery economics, fee treatment, market filters and profitability requirements without importing Conservative strategy ownership or policy lifecycle.
+- Preserve all valid SELL identity and account for every fill exactly once.
+- Return to GRID only after the recovery workflow confirms the recovery cycle is complete.
+
+## 5. BUY levels and investment reservation
+
+GC-aggressive reuses the existing pair-level `priceStepPercent` configuration. It does not add a second grid-step setting, a separate percentage formula, or a configurable `gridDepth`.
+
+- A grid cycle uses its persisted `gridAnchorPrice` as the first reference price. Each next BUY level is calculated from the preceding level's rounded price by the existing `calculateInitialBuyPrice` helper used by Conservative, passing the same pair `priceStepPercent` and exchange `priceTickSize`. This preserves the existing percentage-point semantics (for example, 0.05 means 0.05%) and downward tick rounding.
+- Each level uses the configured `orderQuantity` rounded down to `quantityStepSize`. Do not shrink an order to fit the investment budget.
+- The number of BUY levels is not a new operator setting. Planning stops when the next level cannot be reserved within the remaining investment budget, or when exchange minimum-notional constraints prevent further lower levels.
+
+- `feeRate` is a decimal fraction (0.001 means 0.1%), not percentage points. It must come from the applicable exchange fee policy. Quote commitment is `price * quantity * (1 + feeRate)`.
+- Available budget is `investmentBudget - active remaining BUY quote basis - outstanding unfilled BUY reservations`. Open/unfilled BUY commitments do not count toward the 50% recovery threshold, but they do count against the investment cap.
+- Occupied levels are not duplicated. A level remains occupied while it has an outstanding strategy-owned BUY or active inventory/open SELL coverage originating from that level; it may be reused only after its originating SELL is fully reconciled and the lot is closed.
+- If reservation/order state is incomplete or uncertain, do not create new BUY plans. If active basis plus existing reservations already exceed the investment budget, fail closed and require reconciliation.
+
+The pure planner reuses the existing Conservative BUY price calculation and never submits orders. Durable anchor/reservation state, authoritative occupied-level projection, order placement/acceptance, partial-fill reservation release, and cancel/fill race reconciliation remain production integration work. GC-aggressive remains disabled and unselectable until the full runtime and DSR acceptance requirements are complete.
+
+## 6. Configuration availability
+
+The canonical identifier and application metadata may be registered before runtime completion, but configuration must keep `enabled: false` and `pairs: {}`. Configuration validation rejects enabling the strategy or assigning markets until the independent production runtime, lifecycle and DSR acceptance are complete. The existing CG and RS runtime route selection remains unchanged.
+
+## 7. Safety and verification
+
+No external account balances or unrelated strategy inventory may be attributed to GC-aggressive. No LIVE/TESTNET exchange writes are part of implementation or automated verification. The strategy must remain disabled/unselectable until the full production lifecycle and isolated DSR scenarios are accepted.

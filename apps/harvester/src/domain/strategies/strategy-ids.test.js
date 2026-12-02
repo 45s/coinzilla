@@ -5,6 +5,7 @@ import { StrategyId } from "./strategy-ids.js"
 test("StrategyId exposes stable identifiers for registered strategies", () => {
   assert.deepEqual(StrategyId, {
     COIN_GRABBER: "CG_coinGrabber",
+    COIN_GRABBER_AGGRESSIVE: "GC-aggressive",
     RECOVERY_SELLER: "RS_recoverySeller",
   })
 })
