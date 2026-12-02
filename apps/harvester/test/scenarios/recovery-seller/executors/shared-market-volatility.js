@@ -96,8 +96,14 @@ function resolveConflictingSharedMarketVolatilityConfig({ input }) {
     appConfig: createConflictingSharedMarketConfig({ input }),
     env: binanceEnv,
     executionRoutes: [
-      { strategyId: "CG_coinGrabber", symbol: input.marketSymbol },
-      { strategyId: "RS_recoverySeller", symbol: input.marketSymbol },
+      {
+        strategyId: "CG_coinGrabber",
+        symbol: input.marketSymbol,
+      },
+      {
+        strategyId: "RS_recoverySeller",
+        symbol: input.marketSymbol,
+      },
     ],
   })
 }
@@ -111,9 +117,15 @@ async function resolveScenarioOutcome({ definition }) {
           resolveConflictingSharedMarketVolatilityConfig,
       },
     })
-    return { configurationRejected: false, error: null }
+    return {
+      configurationRejected: false,
+      error: null,
+    }
   } catch (error) {
-    return { configurationRejected: true, error: error.message }
+    return {
+      configurationRejected: true,
+      error: error.message,
+    }
   }
 }
 
@@ -166,7 +178,10 @@ export async function executeSharedMarketVolatilityScenario({
     expected: definition.then,
     assertions: Object.freeze([assertion]),
     passed: assertion.passed,
-    trace: createVolatilityTrace({ definition, actual }),
+    trace: createVolatilityTrace({
+      definition,
+      actual,
+    }),
     diagnostics: Object.freeze([]),
     source: "production-application-configuration",
   })

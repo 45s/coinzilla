@@ -75,7 +75,10 @@ export async function executeSharedAccountQuoteReservationScenario({
     expected: definition.then,
     assertions: Object.freeze([assertion]),
     passed: assertion.passed,
-    trace: createQuoteReservationTrace({ definition, actual }),
+    trace: createQuoteReservationTrace({
+      definition,
+      actual,
+    }),
     diagnostics: Object.freeze([]),
     source: "production-application-workflow",
   })

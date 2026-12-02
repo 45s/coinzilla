@@ -423,7 +423,7 @@ function createOrderEventWorkflow({
 function createAccountingFixture({
   store,
   sharedState,
-  market,
+  scenarioMarket,
   fillAppendSnapshots,
   mixedSellAppendSnapshots,
   initialBuyPositionIdRef,
@@ -435,7 +435,7 @@ function createAccountingFixture({
     createCycleId: () => `integration-cycle-${++cycleSequence}`,
     onOperationalStateExecutionFill: async (fact) => {
       const position = accountingRef.current.getPortfolio().getPosition({
-        marketId: market.id,
+        marketId: scenarioMarket.id,
         positionId: initialBuyPositionIdRef.current ?? fact.positionId,
       })
       fillAppendSnapshots.push({
@@ -448,13 +448,13 @@ function createAccountingFixture({
       })
     },
     onOperationalStateRecoverySellerMixedSellReconciled: async (fact) => {
-      const current = accountingRef.current
-      const cycle = current.getCycleStateForMarket({ marketId: market.id })
+      const { current } = accountingRef
+      const cycle = current.getCycleStateForMarket({ marketId: scenarioMarket.id })
       const recoveryPosition = current.getPortfolio().getPosition({
-        marketId: market.id,
+        marketId: scenarioMarket.id,
         positionId: cycle.positionId,
       })
-      const legacyPosition = current.getLegacyPosition({ marketId: market.id })
+      const legacyPosition = current.getLegacyPosition({ marketId: scenarioMarket.id })
       mixedSellAppendSnapshots.push({
         recoveryBaseQuantity: recoveryPosition?.baseQuantity.amount ?? "0",
         legacyRemainingQuantity: legacyPosition?.remainingQuantity ?? "0",

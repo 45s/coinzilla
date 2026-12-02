@@ -350,7 +350,10 @@ async function executeFailedBuyFill({ input }) {
   const fixture = await createProductionBuyFillFixture({
     persistenceFailure: true,
   })
-  assertInputMatchesFixture({ input, fixture })
+  assertInputMatchesFixture({
+    input,
+    fixture,
+  })
   const initialPortfolio = fixture.workflow.getPortfolio()
   const result = await fixture.workflow.applyBuyFill({
     fill: fixture.fill,
