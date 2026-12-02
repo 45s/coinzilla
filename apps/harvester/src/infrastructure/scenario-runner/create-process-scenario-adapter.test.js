@@ -442,9 +442,14 @@ test("process worker rejects dangerous Node APIs and does not inherit Harvester 
     assert.deepEqual(result.blockedModules, [
       "node:child_process",
       "node:worker_threads",
+      "node:sqlite",
       "node:http2",
       "node:net",
-    ], "the worker must reject process creation, extra threads and network modules")
+      "@coinzilla/brokers",
+      "@coinzilla/db",
+      "@coinzilla/journal",
+      "../../../../../packages/brokers/src/index.js",
+    ], "the worker must reject process creation, database access, broker packages and network modules")
     assert.equal(result.esmImportBlocked, true, "the worker must reject ESM imports of forbidden built-ins")
     assert.equal(result.fetchBlocked, true, "the worker must reject the global fetch API")
     assert.equal(result.syncWriteBlocked, true, "the worker must reject synchronous filesystem writes")
