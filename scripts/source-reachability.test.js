@@ -1,6 +1,11 @@
 import assert from "node:assert/strict"
 import { createRequire } from "node:module"
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs"
+import {
+  mkdtempSync,
+  mkdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs"
 import { dirname, join } from "node:path"
 import { tmpdir } from "node:os"
 import test from "node:test"
@@ -10,7 +15,7 @@ import { createSourceReachabilityReport } from "./source-reachability.js"
 const dashboardRequire = createRequire(new URL("../apps/dashboard/package.json", import.meta.url))
 const typescript = dashboardRequire("typescript")
 
-function writeFile(root, path, content) {
+function writeFixtureFile({ root, path, content }) {
   const absolutePath = join(root, ...path.split("/"))
   mkdirSync(dirname(absolutePath), { recursive: true })
   writeFileSync(absolutePath, content)
@@ -26,13 +31,19 @@ function createFixture() {
     }),
     "apps/dashboard/package.json": JSON.stringify({
       name: "@coinzilla/dashboard",
-      scripts: { build: "ng build" },
+      scripts: {
+        build: "ng build",
+      },
     }),
     "apps/dashboard/angular.json": JSON.stringify({
       projects: {
         dashboard: {
           architect: {
-            build: { options: { browser: "src/main.ts" } },
+            build: {
+              options: {
+                browser: "src/main.ts",
+              },
+            },
           },
         },
       },
@@ -44,14 +55,16 @@ function createFixture() {
     ].join("\n"),
     "apps/dashboard/src/app.js": [
       'import { utility } from "@coinzilla/utils"',
-      'const loader = (name) => import(name)',
+      "const loader = (name) => import(name)",
       "export function start() { return utility() }",
       "",
     ].join("\n"),
     "apps/dashboard/src/unused.ts": "export const unused = true\n",
     "apps/harvester/package.json": JSON.stringify({
       name: "@coinzilla/harvester",
-      scripts: { cli: "node scripts/cli.js" },
+      scripts: {
+        cli: "node scripts/cli.js",
+      },
     }),
     "apps/harvester/scripts/cli.js": "process.exitCode = 0\n",
     "packages/utils/package.json": JSON.stringify({
@@ -65,7 +78,7 @@ function createFixture() {
   }
 
   for (const [path, content] of Object.entries(files)) {
-    writeFile(root, path, content)
+    writeFixtureFile({ root, path, content })
   }
 
   return root
@@ -75,7 +88,10 @@ test("discovers app, package, root CLI and workflow entry points and traces Type
   const repositoryRoot = createFixture()
 
   try {
-    const report = createSourceReachabilityReport({ repositoryRoot, typescript })
+    const report = createSourceReachabilityReport({
+      repositoryRoot,
+      typescript,
+    })
 
     assert.equal(report.mode, "report-only")
     assert.ok(report.entryPoints.some(({ file }) => file === "apps/dashboard/src/main.ts"))
@@ -87,7 +103,10 @@ test("discovers app, package, root CLI and workflow entry points and traces Type
     assert.ok(report.reachableModules.includes("packages/utils/src/index.js"))
     assert.ok(report.unreachableCandidates.includes("apps/dashboard/src/unused.ts"))
   } finally {
-    rmSync(repositoryRoot, { recursive: true, force: true })
+    rmSync(repositoryRoot, {
+      recursive: true,
+      force: true,
+    })
   }
 })
 
@@ -95,14 +114,20 @@ test("surfaces computed dynamic loading as uncertainty and never promotes it to 
   const repositoryRoot = createFixture()
 
   try {
-    const report = createSourceReachabilityReport({ repositoryRoot, typescript })
+    const report = createSourceReachabilityReport({
+      repositoryRoot,
+      typescript,
+    })
     assert.ok(report.uncertainties.some(({ file, kind }) => (
       file === "apps/dashboard/src/app.js" && kind === "computed-dynamic-import"
     )))
     assert.equal(report.mode, "report-only")
     assert.ok(Array.isArray(report.unreachableCandidates))
   } finally {
-    rmSync(repositoryRoot, { recursive: true, force: true })
+    rmSync(repositoryRoot, {
+      recursive: true,
+      force: true,
+    })
   }
 })
 
@@ -110,10 +135,16 @@ test("does not classify a package public entry point as unreachable", () => {
   const repositoryRoot = createFixture()
 
   try {
-    const report = createSourceReachabilityReport({ repositoryRoot, typescript })
+    const report = createSourceReachabilityReport({
+      repositoryRoot,
+      typescript,
+    })
     assert.ok(report.reachableModules.includes("packages/utils/src/index.js"))
     assert.ok(!report.unreachableCandidates.includes("packages/utils/src/index.js"))
   } finally {
-    rmSync(repositoryRoot, { recursive: true, force: true })
+    rmSync(repositoryRoot, {
+      recursive: true,
+      force: true,
+    })
   }
 })
