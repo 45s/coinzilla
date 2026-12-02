@@ -89,8 +89,9 @@ test("HSR worker installs broker import guards before loading strategy adapters"
       scenarioId: "broker-bootstrap-import-guard",
       input: {},
     }),
-    /NOT_ALLOWED_IN_HSR.*packages\/brokers/,
-    "A broker import during adapter loading must fail with NOT_ALLOWED_IN_HSR before worker readiness.",
+    (error) => error.code === "NOT_ALLOWED_IN_HSR" &&
+      typeof error.operation === "string" && error.operation.includes("packages/brokers"),
+    "A broker import during adapter loading must preserve its typed safety code and attempted module path.",
   )
   assert.equal(await adapter.cancel({ runId: "hsr-bootstrap-broker-import-guard" }), false,
     "The bootstrap-failed HSR worker must be terminated and removed before the failed run is returned.")

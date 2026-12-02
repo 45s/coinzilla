@@ -145,7 +145,7 @@ HSR/DSR parity compares every executor-evidence field, including business output
 
 ### Isolation and broker safety
 
-- The worker installs isolation guards before dynamically importing strategy-owned executors.
+- The worker installs isolation guards before dynamically importing strategy-owned executors. Bootstrap denials preserve the typed safety code and attempted module path in the failed run diagnostic.
 - The worker denies the production `@coinzilla/brokers` package, direct broker implementation and Harvester adapter source imports, production database/journal packages, direct persistence/journal source imports, and the production Operational State file store.
 - Network modules/APIs, filesystem writes and writable handles are denied. Filesystem reads are limited to the repository runtime; paths outside it and sensitive environment files, database snapshots and credential/key material are blocked across synchronous, callback, promise, open-handle and stream APIs, even when the path is inside the checkout. The worker environment is allowlisted and does not inherit caller credentials or account secrets.
 - Each HSR run receives its own worker process and run-local simulated dependencies. Existing worker cancellation, timeout, termination and cleanup controls remain authoritative.
