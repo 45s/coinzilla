@@ -307,6 +307,14 @@ function createCanonicalBuyFill({ market, providerIdentity, orders }) {
   })
 }
 
+function createProductionBuyFillProviderIdentity({ startup }) {
+  return resolveBinanceProviderIdentity({
+    tradingMode: startup.tradingMode,
+    providerInstanceId: startup.env.BINANCE_PROVIDER_INSTANCE_ID,
+    accountId: startup.env.BINANCE_ACCOUNT_ID,
+  })
+}
+
 async function createProductionBuyFillStore({ runLocalSimulation, runtimeSessionId }) {
   if (runLocalSimulation) {
     return {
@@ -356,11 +364,7 @@ export async function createProductionBuyFillFixture({
   const context = createHarvesterPortfolioContext({ startup })
   portfolioRef.context = context
   const { market } = createMarketMetadata("LINEAUSDT")
-  const providerIdentity = resolveBinanceProviderIdentity({
-    tradingMode: startup.tradingMode,
-    providerInstanceId: startup.env.BINANCE_PROVIDER_INSTANCE_ID,
-    accountId: startup.env.BINANCE_ACCOUNT_ID,
-  })
+  const providerIdentity = createProductionBuyFillProviderIdentity({ startup })
   const orders = createOwnedOrders({
     market,
     providerIdentity,
