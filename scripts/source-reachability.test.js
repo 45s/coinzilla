@@ -78,7 +78,11 @@ function createFixture() {
   }
 
   for (const [path, content] of Object.entries(files)) {
-    writeFixtureFile({ root, path, content })
+    writeFixtureFile({
+      root,
+      path,
+      content,
+    })
   }
 
   return root
