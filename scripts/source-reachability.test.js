@@ -207,7 +207,7 @@ function assertReachableRegistries({ report }) {
     "packages/events/src/index.js",
     "packages/events/src/feature.js",
   ]) {
-    assert.ok(report.reachableModules.includes(file), \`Expected \${file} to be reachable\`)
+    assert.ok(report.reachableModules.includes(file), `Expected ${file} to be reachable`)
   }
   assert.ok(report.reachablePaths["apps/dashboard/src/app.js"].includes("apps/dashboard/src/main.ts"))
   assert.ok(report.uncertainties.some(({ file, kind }) => (
