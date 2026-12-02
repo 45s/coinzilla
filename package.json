@@ -55,6 +55,6 @@
     "app:prod": "node scripts/run-apps.js app:prod",
     "task:preflight": "node scripts/task-preflight.js",
     "test:task-preflight": "node --test scripts/task-preflight.test.js",
-    "report:source-reachability": "node scripts/report-source-reachability.js --verbose"
+    "report:source-reachability": "node scripts/report-source-reachability.js"
   }
 }
