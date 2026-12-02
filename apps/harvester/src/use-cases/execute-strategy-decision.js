@@ -177,12 +177,14 @@ function createPendingOrderCandidate({ action, marketMetadata, clientOrderId, pr
   const ownership = action.strategyId !== undefined ||
     action.positionId !== undefined ||
     action.purpose !== undefined ||
-    action.cycleId !== undefined
+    action.cycleId !== undefined ||
+    action.inventoryLotId !== undefined
     ? Object.freeze({
       strategyId: action.strategyId,
       positionId: action.positionId,
       purpose: action.purpose,
       cycleId: action.cycleId,
+      inventoryLotId: action.inventoryLotId,
     })
     : undefined
   return Object.freeze({
