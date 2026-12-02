@@ -185,7 +185,10 @@ function createOfflineBroker({ placeOrderFailure = false } = {}) {
   let acknowledgedOrder
   let nextBrokerOrderId = 0
   let fills = []
-  const calls = { placeOrder: 0, getFills: 0 }
+  const calls = {
+    placeOrder: 0,
+    getFills: 0,
+  }
   const broker = {
     providerInstanceId: "binance-offline-integration",
     providerType: "binance",
@@ -203,7 +206,10 @@ function createOfflineBroker({ placeOrderFailure = false } = {}) {
       if (placeOrderFailure) {
         throw new Error("offline simulated acknowledgement timeout")
       }
-      return { ok: true, data: acknowledgedOrder }
+      return {
+        ok: true,
+        data: acknowledgedOrder,
+      }
     },
   }
   return {
@@ -965,7 +971,10 @@ function createScenarioAssertions({ output, evidence }) {
     passed: evidence.offlineBrokerCalls.placeOrder === 3 &&
       evidence.offlineBrokerCalls.getFills === 2,
     actual: evidence.offlineBrokerCalls,
-    expected: { placeOrder: 3, getFills: 2 },
+    expected: {
+      placeOrder: 3,
+      getFills: 2,
+    },
   }))
   assertions.push(Object.freeze({
     name: "the event workflow does not request an emergency pause",
