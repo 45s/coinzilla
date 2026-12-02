@@ -119,3 +119,19 @@ For `EXECUTION_FILL_APPLIED`, the operational-state callback envelope is `{ fill
 ## Recovery Seller Dashboard Scenario Runner acceptance
 
 The canonical Recovery Seller inventory contains 71 scenarios. The public API acceptance must discover all 71 from the strategy-owned registry, validate their published input schemas, submit every scenario through the public Harvester run API, verify completion and independent production-function assertions, and check each run through public history detail/list routes. The Windows local Scenario Runner integration must exercise the same complete inventory. DSR executability is not domain verification: TEST-MAPPED/PARTIAL statuses remain unchanged until their named business evidence meets the Recovery Seller scenario-testing playbook. The process worker uses guarded run-local simulation; it does not claim OS-level sandbox isolation, production disk durability, process restart restoration or live exchange behavior.
+
+
+## Harvester Scenario Runner (HSR) — implementation in progress
+
+Authoritative requirements are tracked by [#2076](https://github.com/45s/coinzilla/issues/2076). HSR must execute the same canonical definitions and production-flow executors as DSR; it must not create a second scenario catalogue, strategy implementation, or expected-result set.
+
+The test-first increment adds acceptance coverage for:
+
+- Discovering the executable inventory from the public DSR catalogue.
+- Executing each canonical scenario through the DSR API and the HSR direct-runner host, then comparing the complete business result, independent assertions and production trace.
+- Repeating identical inputs concurrently to detect run-state leakage and nondeterminism.
+- Preserving canonical `defaultInput` in the public catalogue, with `input` as the compatibility fallback.
+- Blocking production broker/database/journal imports, network access, filesystem persistence and inherited credentials before strategy-owned worker modules load.
+- Rejecting every broker method except explicitly permitted simulated market-data reads, including unknown future methods, without success-shaped fake acknowledgements.
+
+**This section describes the acceptance contract, not completed functionality.** Do not mark HSR complete or promote scenario verification statuses until the implementation exists and the exact-head Harvester tests and required CI pass.

@@ -20,6 +20,10 @@ function getBlockedModules() {
     "node:worker_threads",
     "node:http2",
     "node:net",
+    "@coinzilla/brokers",
+    "@coinzilla/db",
+    "@coinzilla/journal",
+    "../../../../../packages/brokers/src/index.js",
   ]) {
     try {
       require(moduleName)
@@ -33,6 +37,39 @@ function getBlockedModules() {
 async function isFetchBlocked() {
   try {
     await globalThis.fetch("http://127.0.0.1/")
+    return false
+  } catch {
+    return true
+  }
+}
+
+async function isHarvesterBrokerAdapterImportBlocked() {
+  try {
+    await import("../brokers/binance-broker-adapter.js")
+    return false
+  } catch {
+    return true
+  }
+}
+
+async function getBlockedPersistenceSourceImports() {
+  const blocked = []
+  for (const moduleName of [
+    "../../../../../packages/db/src/index.js",
+    "../../../../../packages/journal/src/index.js",
+  ]) {
+    try {
+      await import(moduleName)
+    } catch {
+      blocked.push(moduleName)
+    }
+  }
+  return blocked
+}
+
+async function isDirectBrokerSourceImportBlocked() {
+  try {
+    await import("../../../../../packages/brokers/src/index.js")
     return false
   } catch {
     return true
@@ -83,6 +120,9 @@ async function collectGuardResults({ writePath }) {
     fetchBlocked: await isFetchBlocked(),
     syncWriteBlocked: isSyncWriteBlocked({ writePath }),
     ...await getPromiseWriteResults({ writePath }),
+    directBrokerSourceImportBlocked: await isDirectBrokerSourceImportBlocked(),
+    harvesterBrokerAdapterImportBlocked: await isHarvesterBrokerAdapterImportBlocked(),
+    blockedPersistenceSourceImports: await getBlockedPersistenceSourceImports(),
     secretInherited: process.env.COINZILLA_SCENARIO_TEST_SECRET !== undefined,
   }
 }

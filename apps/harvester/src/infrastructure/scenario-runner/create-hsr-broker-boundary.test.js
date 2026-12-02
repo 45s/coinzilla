@@ -1,0 +1,173 @@
+import test from "node:test"
+import assert from "node:assert/strict"
+import { BROKER_METHODS, BROKER_COMPATIBILITY_METHODS } from "@coinzilla/brokers"
+import { BROKER_PORT_METHODS } from "../../application/ports/broker.port.js"
+import { createHsrBrokerBoundary } from "./create-hsr-broker-boundary.js"
+
+const SAFE_METHODS = Object.freeze([
+  "getExchangeMarkets",
+  "getPrices",
+  "getCandles",
+  "getSymbolFilters",
+])
+
+const UNKNOWN_METHODS = Object.freeze([
+  "amendOrder",
+  "replaceOrder",
+  "editOrder",
+  "cancelOrders",
+  "batchCancelOrders",
+])
+
+const ALL_BROKER_METHODS = Object.freeze([...new Set([
+  ...BROKER_METHODS,
+  ...BROKER_COMPATIBILITY_METHODS,
+  ...BROKER_PORT_METHODS,
+  ...UNKNOWN_METHODS,
+])])
+
+const BLOCKED_METHODS = Object.freeze(ALL_BROKER_METHODS.filter((method) =>
+  !SAFE_METHODS.includes(method)))
+
+function createBroker({ calls }) {
+  const broker = Object.fromEntries(ALL_BROKER_METHODS.map((method) => [
+    method,
+    async () => {
+      calls.push(method)
+      return {
+        ok: true,
+        data: { accepted: true },
+      }
+    },
+  ]))
+  broker.simulationOnly = true
+  broker.capabilities = Object.freeze({ provider: "simulation" })
+  return broker
+}
+
+test("HSR broker boundary blocks every contract method except explicitly safe market-data reads", async () => {
+  const calls = []
+  const blocked = []
+  const boundary = createHsrBrokerBoundary({
+    broker: createBroker({ calls }),
+    onBlocked: (entry) => blocked.push(entry),
+  })
+
+  for (const method of BLOCKED_METHODS) {
+    await assert.rejects(
+      boundary.broker[method]({ symbol: "BTCUSDT" }),
+      (error) => error.code === "NOT_ALLOWED_IN_HSR" &&
+        error.operation === method,
+      `HSR must reject broker method ${method} with a typed safety error instead of exposing an operation.`,
+    )
+  }
+
+  assert.deepEqual(calls, [],
+    "No blocked broker method may reach the underlying simulation broker.")
+  assert.deepEqual(blocked.map((entry) => entry.operation), BLOCKED_METHODS,
+    "Every blocked contract method must be recorded in execution evidence in invocation order.")
+  assert.deepEqual(boundary.getBlockedOperations().map((entry) => entry.operation), BLOCKED_METHODS,
+    "The boundary must retain blocked-operation evidence even when no external trace callback consumes it.")
+})
+
+test("HSR broker boundary rejects unrecognized methods and exposes no original broker escape hatch", async () => {
+  const calls = []
+  const boundary = createHsrBrokerBoundary({
+    broker: createBroker({ calls }),
+  })
+
+  await assert.rejects(
+    boundary.broker.futureMutationMethod({}),
+    (error) => error.code === "NOT_ALLOWED_IN_HSR" &&
+      error.operation === "futureMutationMethod",
+    "A future or provider-specific mutation method must be blocked by default, not accidentally exposed.",
+  )
+
+  assert.equal(Object.getPrototypeOf(boundary.broker), null,
+    "The guarded broker must not expose the concrete broker prototype as an alternate method route.")
+  assert.equal(boundary.originalBroker, undefined,
+    "The boundary must never return the unguarded broker instance.")
+  assert.deepEqual(calls, [],
+    "Unknown methods must fail before reaching the underlying broker.")
+})
+
+test("HSR broker boundary permits only explicitly safe market-data reads", async () => {
+  const calls = []
+  const simulationBroker = createBroker({ calls })
+  const boundary = createHsrBrokerBoundary({
+    broker: simulationBroker,
+  })
+
+  for (const method of SAFE_METHODS) {
+    const result = await boundary.broker[method]({ symbol: "BTCUSDT" })
+    assert.deepEqual(result, {
+      ok: true,
+      data: { accepted: true },
+    },
+      `The guarded port must preserve the result of the explicitly permitted read ${method}.`)
+  }
+
+  assert.notStrictEqual(boundary.broker.capabilities, simulationBroker.capabilities,
+    "The guarded port must return a cloned capabilities snapshot rather than the source object's mutable reference.")
+  assert.deepEqual(calls, SAFE_METHODS,
+    "Only explicitly allowed market-data reads may reach the supplied simulation broker.")
+  assert.deepEqual(boundary.getBlockedOperations(), [],
+    "Permitted market-data reads must not create false blocked-operation evidence.")
+})
+
+test("HSR broker boundary remains fail-closed when its optional evidence callback fails", async () => {
+  const boundary = createHsrBrokerBoundary({
+    broker: createBroker({ calls: [] }),
+    onBlocked: () => {
+      throw new Error("trace sink unavailable")
+    },
+  })
+
+  await assert.rejects(
+    boundary.broker.placeOrder({}),
+    (error) => error.code === "NOT_ALLOWED_IN_HSR" &&
+      error.cause?.message === "trace sink unavailable",
+    "A broken trace callback must not convert a blocked broker mutation into a success-shaped result.",
+  )
+  assert.deepEqual(boundary.getBlockedOperations(), [{
+    operation: "placeOrder",
+    code: "NOT_ALLOWED_IN_HSR",
+  }], "The boundary must retain its own blocked-operation evidence when the external trace sink fails.")
+})
+
+test("HSR broker boundary refuses untrusted broker instances and simulation markers", () => {
+  const broker = createBroker({ calls: [] })
+  broker.simulationOnly = false
+
+  assert.throws(
+    () => createHsrBrokerBoundary({ broker }),
+    /plain-object simulation/,
+    "The HSR boundary must fail closed when the simulation-only declaration is missing or false.",
+  )
+
+  class BrokerInstance {
+    constructor() {
+      this.simulationOnly = true
+    }
+  }
+  assert.throws(
+    () => createHsrBrokerBoundary({ broker: new BrokerInstance() }),
+    /plain-object simulation/,
+    "A concrete broker class instance must not be admitted even if it forges a simulation-only flag.",
+  )
+
+  let getterCalls = 0
+  const accessorBroker = Object.create(null)
+  Object.defineProperty(accessorBroker, "simulationOnly", {
+    get() {
+      getterCalls += 1
+      return true
+    },
+  })
+  assert.throws(
+    () => createHsrBrokerBoundary({ broker: accessorBroker }),
+    /plain-object simulation/,
+    "A broker cannot claim simulation-only status through an accessor with executable behavior.",
+  )
+  assert.equal(getterCalls, 0, "Simulation-only validation must inspect a data descriptor without invoking getters.")
+})

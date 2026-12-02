@@ -43,6 +43,12 @@ The P0 gate is resolved; secondary work may proceed according to its owning issu
 | Reliability engineering baseline | [#1639](https://github.com/45s/coinzilla/issues/1639) | R0 baseline and incident triage; use the dated report for findings and evidence gaps. |
 | Volatility protection calibration | [#1016](https://github.com/45s/coinzilla/issues/1016) | Multi-symbol synthetic CLI regression is in PR #1871; historical threshold calibration remains outstanding. |
 
+## Harvester Scenario Runner — issue #2076
+
+Implementation is in progress in [PR #2080](https://github.com/45s/coinzilla/pull/2080), based on the canonical DSR architecture merged by [PR #2060](https://github.com/45s/coinzilla/pull/2060). The current test-first increment adds acceptance coverage for full-inventory DSR/HSR parity, deterministic run-local execution, canonical default-input projection, and fail-closed broker/persistence isolation.
+
+**Implementation is not complete yet.** The first RED run must fail for the intended missing behavior with no test/lint setup defects. Follow-up work must implement the shared host composition and safety boundary, then verify exact-head Harvester tests, coverage and CI. Keep scenario verification statuses evidence-based.
+
 ## Shutdown safety acceptance — issue #1186
 
 The current `develop` shutdown composition includes a durable account-wide `CLOSING` open-orders audit followed by the filtered `CLOSING` balance audit, before market/user-data/shared-service teardown. The TESTNET validation runbook is synchronized with this source behavior. PR #2027 decomposes the runtime into a thin handler, lifecycle coordinator, independently owned lifecycle steps, phase execution/timeout tracking, and bounded diagnostics. Every top-level shutdown step now emits correlated STARTED and terminal records; phase-level records continue to identify each bounded operation. Offline acceptance remains distinct from historical process/lock/exchange outcomes; keep #1186 open until its full safety matrix and operator evidence are accepted. No exchange operations are authorized by this work.
