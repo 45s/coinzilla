@@ -67,6 +67,27 @@ test("defineScenario returns a deeply immutable plain definition without freezin
   assert.deepEqual(definition.nested.facts, ["one"])
 })
 
+test("defineScenario preserves own __proto__ data properties without mutating cloned prototypes", () => {
+  const nested = {}
+  Object.defineProperty(nested, "__proto__", {
+    value: {
+      isDeclarativeData: true,
+    },
+    enumerable: true,
+  })
+  const definition = defineScenario(validScenario({
+    nested,
+  }))
+
+  assert.equal(Object.hasOwn(definition.nested, "__proto__"), true)
+  assert.deepEqual(definition.nested.__proto__, {
+    isDeclarativeData: true,
+  })
+  assert.equal(Object.getPrototypeOf(definition.nested), Object.prototype)
+  assert.equal(Object.isFrozen(definition.nested.__proto__), true)
+  assert.equal(Object.getPrototypeOf(nested), Object.prototype)
+})
+
 test("defineScenario normalizes Conservative aliases into the shared canonical envelope", () => {
   const coverage = {
     requirements: [],
