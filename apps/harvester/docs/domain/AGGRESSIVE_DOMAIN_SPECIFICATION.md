@@ -13,6 +13,7 @@ The implementation must not change the existing `CG_coinGrabber` or `RS_recovery
 - Each confirmed BUY fill creates one corresponding SELL for the same net sellable base quantity.
 - Multiple BUY/SELL pairs may coexist.
 - Each SELL is linked to its originating BUY order/fill allocation and preserves that allocation's own cost basis and profitability/commission requirements.
+- A one-lot grid SELL carries the originating BUY Fill ID as `inventoryLotId` in registered application-owned order ownership. This attribution must not be encoded in or sent as a broker order field; resolve it only from the registered canonical order.
 - Partial fills create SELL coverage only for the confirmed, net sellable quantity. Repeated or reordered delivery must not duplicate coverage.
 - Every SELL Fill must carry explicit allocations to its originating BUY fill lot(s). Allocation quantities must reconcile exactly with the actual net base debit and net quote proceeds. Missing, incomplete or contradictory allocations fail closed; the runtime must never guess FIFO/pro-rata attribution.
 - Unknown broker outcomes, incomplete fill history, conflicting execution identity, insufficient free balance, unsupported commission valuation, stale prices and exchange-filter failures remain fail-closed.
@@ -33,6 +34,7 @@ Once entered, RECOVERY is sticky. A price change, reduced market valuation or a 
 - Reconcile each cancellation result against authoritative order state and complete execution history, including cancel/fill races.
 - Do not replace or consolidate while any cancellation/fill outcome is unknown or incomplete.
 - After reconciliation, submit one recovery SELL for the remaining eligible active inventory, using the established Conservative recovery economics, fee treatment, market filters and profitability requirements without importing Conservative strategy ownership or policy lifecycle.
+- The consolidated recovery SELL must carry a complete explicit multi-lot allocation plan for every originating BUY lot. If that plan cannot be reconciled to actual partial-fill base debit and net quote proceeds, fail closed; do not invent FIFO or proportional allocation.
 - Preserve all valid SELL identity and account for every fill exactly once.
 - Return to GRID only after the recovery workflow confirms the recovery cycle is complete.
 
