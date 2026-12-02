@@ -86,7 +86,7 @@
     "No trading, broker, order-submission, persistence, or runtime execution behavior changed.",
     "No dependency, package public API, or executable CLI was removed.",
     "The Harvester critical-behavior path inventory was narrowed from the broad process directory to the two remaining process-safety source files; the safety modules themselves were not changed.",
-    "The remaining 32 unresolved production module candidates and 77 named-export candidates are retained; candidate status is not deletion authorization."
+    "The remaining 28 production-module candidates and 65 named-export candidates are retained where no safe deletion proof exists; candidate status is not deletion authorization."
   ],
   "unreachableModuleCandidates": [
     {
@@ -221,8 +221,12 @@
     },
     {
       "path": "apps/harvester/src/use-cases/conservative-trading-engine-harness.js",
-      "disposition": "retain-unresolved",
-      "reviewHint": "Unresolved: the report establishes only absence from the modeled static production graph; retain until a domain owner verifies all runtime, test, CLI, package and external consumers."
+      "disposition": "relocated-active-test-support",
+      "reviewHint": "Unresolved: the report establishes only absence from the modeled static production graph; retain until a domain owner verifies all runtime, test, CLI, package and external consumers.",
+      "resolvedPath": "apps/harvester/test-support/conservative-trading-engine-harness.js",
+      "consumerEvidence": [
+        "apps/harvester/src/use-cases/conservative-trading-engine.test.js: import of createHarnessBroker"
+      ]
     },
     {
       "path": "apps/harvester/src/use-cases/create-trading-session.js",
@@ -805,5 +809,16 @@
     "outcome": "Five uncomposed private Harvester use-case wrappers, including obsolete operator pause/resume factories, were removed with their wrapper-only tests where present; 10 same-module-only helpers were made private; one export narrowing was reverted after strict ESLint exposed unrelated complexity; the missed relocated-fixture import was corrected.",
     "removedWrapperTestFiles": 3,
     "unexportedInternalHelpers": 10
+  },
+  "phase9Review": {
+    "date": "2026-12-02",
+    "scope": "Move the remaining confirmed test-only broker harness out of Harvester production source.",
+    "relocatedFixtures": 1,
+    "sourcePath": "apps/harvester/src/use-cases/conservative-trading-engine-harness.js",
+    "resolvedPath": "apps/harvester/test-support/conservative-trading-engine-harness.js",
+    "consumerEvidence": [
+      "apps/harvester/src/use-cases/conservative-trading-engine.test.js"
+    ],
+    "outcome": "The harness constructs a deterministic fake broker and account snapshot exclusively for tests. Its only direct test import was updated; the implementation and assertions were preserved. No production composition imports the harness."
   }
 }
