@@ -198,3 +198,60 @@ test("keeps repeated GC BUY execution delivery idempotent across both projection
   assert.equal(duplicate.data.inventoryBasisLedger, first.data.inventoryBasisLedger,
     "duplicate replay must preserve the immutable basis ledger instance")
 })
+
+test("rejects invalid accounting inputs before creating either projection", () => {
+  const fill = makeFill({
+    tradeId: "gc-invalid-input",
+  })
+  const validLedger = createAggressiveInventoryBasisLedger()
+
+  const invalidPortfolio = updateAggressiveTradingAccounting({
+    portfolio: {},
+    inventoryBasisLedger: validLedger,
+    fill,
+  })
+  const invalidLedger = updateAggressiveTradingAccounting({
+    portfolio: new Portfolio(),
+    inventoryBasisLedger: null,
+    fill,
+  })
+  const invalidFill = updateAggressiveTradingAccounting({
+    portfolio: new Portfolio(),
+    inventoryBasisLedger: validLedger,
+    fill: {},
+  })
+
+  assert.equal(invalidPortfolio.ok, false)
+  assert.match(invalidPortfolio.errors[0].message, /requires a Portfolio/)
+  assert.equal(invalidLedger.ok, false)
+  assert.match(invalidLedger.errors[0].message, /requires an Aggressive inventory basis ledger/)
+  assert.equal(invalidFill.ok, false)
+  assert.match(invalidFill.errors[0].message, /requires a canonical Fill/)
+})
+
+test("rejects a GC Portfolio whose active quantity disagrees with the per-BUY basis ledger", () => {
+  const existingFill = makeFill({
+    tradeId: "gc-preexisting-position",
+  })
+  const seededPortfolio = new Portfolio().applyFill({
+    fill: existingFill,
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+  }).portfolio
+  const nextFill = makeFill({
+    tradeId: "gc-inconsistent-next-fill",
+    quantity: "10",
+    quoteQuantity: "1",
+  })
+  const result = updateAggressiveTradingAccounting({
+    portfolio: seededPortfolio,
+    inventoryBasisLedger: createAggressiveInventoryBasisLedger(),
+    fill: nextFill,
+  })
+
+  assert.equal(result.ok, false)
+  assert.match(result.errors[0].message, /Portfolio quantity and per-BUY inventory basis are inconsistent/)
+  assert.equal(seededPortfolio.getPosition({
+    marketId: market.id,
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+  }).baseQuantity.amount, "100")
+})
