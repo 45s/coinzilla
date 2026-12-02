@@ -24,6 +24,10 @@ Static reachability is a lead for investigation, not a deletion authorization. I
 
 The remaining production candidates not covered by this increment stay `retain-unresolved`. The 77 named-export candidates also remain unchanged. Follow-up review must continue package/domain by package/domain, inspect current-branch consumers and tests, and obtain owner/deprecation evidence before any safety-sensitive deletion.
 
+## Phase 9 — move the remaining confirmed test-only broker harness
+
+The `conservative-trading-engine-harness.js` module constructs a deterministic fake broker and account snapshot for tests. Its only direct consumer is `conservative-trading-engine.test.js`; no runtime composition imports it. The implementation was moved unchanged to `apps/harvester/test-support/conservative-trading-engine-harness.js`, and the test import was updated. The fake broker behavior and all existing test assertions remain intact. The test-support ownership README now lists the helper.
+
 ## Safety and verification
 
 - No production implementation, trading behavior, broker behavior, order submission, persistence behavior, shutdown behavior, package API, dependency, or test assertion changed.
