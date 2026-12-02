@@ -37,7 +37,11 @@
     "src/use-cases/resolve-user-data-account-blockers.helpers.js",
     "src/use-cases/resolve-user-data-account-blockers.js",
     "src/use-cases/restore-harvester-journal-state.js",
-    "src/use-cases/restore-harvester-operational-state.js"
+    "src/use-cases/restore-harvester-operational-state.js",
+    "src/application/providers/account-runtime-registry.js",
+    "src/use-cases/create-portfolio-workflow.js",
+    "src/use-cases/order-event-workflow.js",
+    "src/use-cases/update-aggressive-trading-accounting.js"
   ],
   "behaviors": [
     {
@@ -2590,6 +2594,52 @@
         "The planner is pure and never submits a broker order; the number of planned levels is naturally limited by remaining investment and exchange minimums, not a new gridDepth setting."
       ],
       "limitation": "Offline-only planner: persisted grid anchor, durable BUY reservation lifecycle, level ownership transitions, broker BUY placement/acceptance, partial-fill reservation release, and cancellation/fill race reconciliation are not connected."
+    },
+    {
+      "id": "AGGRESSIVE_IN_PROCESS_FILL_ACCOUNTING",
+      "title": "GC-aggressive account-scoped fill accounting and strategy ownership",
+      "sourceModules": [
+        "src/application/providers/account-runtime-registry.js",
+        "src/use-cases/create-portfolio-workflow.js",
+        "src/use-cases/order-event-workflow.js",
+        "src/use-cases/update-aggressive-trading-accounting.js"
+      ],
+      "tests": [
+        {
+          "path": "src/application/providers/account-runtime-registry.test.js",
+          "name": "creates independent in-memory trading state for each provider account",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/update-aggressive-trading-accounting.test.js",
+          "name": "applies a GC BUY fill to its own Portfolio position and per-BUY basis ledger atomically",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/update-aggressive-trading-accounting.test.js",
+          "name": "rejects a GC SELL without explicit allocations without changing either projection",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/order-event-workflow.test.js",
+          "name": "routes a GC-owned canonical fill to the GC accounting workflow",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/create-portfolio-workflow.test.js",
+          "name": "serializes GC and Conservative fills through one account Portfolio without cross-attribution",
+          "kind": "normal"
+        }
+      ],
+      "runtimeStatus": "active",
+      "invariants": [
+        "Resolve GC fill ownership only from the registered canonical order; never infer ownership from client-order-ID prefixes.",
+        "Apply GC fills only to StrategyId.COIN_GRABBER_AGGRESSIVE and the GC per-BUY inventory-basis ledger; never mutate the Conservative RecoveryLedger or Position.",
+        "Stage Portfolio and per-BUY basis projections immutably and publish them together only after execution-identity parity and exact active-base-quantity reconciliation pass.",
+        "Serialize GC accounting through the same account-level transition queue used by the other strategies.",
+        "Reject GC SELL fills without explicit originating-BUY allocations; never invent FIFO or proportional allocation rules.",
+        "This in-process accounting behavior does not establish a runnable strategy, order-submission safety, or restart durability."
+      ]
     }
   ],
   "coverageBaseline": {
