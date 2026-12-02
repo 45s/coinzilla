@@ -444,8 +444,8 @@
     {
       "file": "apps/harvester/src/application/logging/order-lifecycle-log.js",
       "name": "createOrderLifecycleLogData",
-      "disposition": "unexported-internal-helper",
-      "reason": "The declaration remains in its defining module but is now module-local. Current workspace search found no external source/test consumer; source inspection confirmed only same-module internal use. Behavior and internal call sites are unchanged."
+      "disposition": "retain-unresolved",
+      "reason": "The helper is consumed within its defining module, but narrowing this export caused the strict changed-file ESLint workflow to surface existing complexity violations in the same file. The export change was reverted rather than expanding this cleanup into an unrelated refactor."
     },
     {
       "file": "apps/harvester/src/application/ports/operational-state.port.js",
@@ -785,9 +785,9 @@
     "reviewedBranchHead": "c73f41f905e263a715c0519764d487ee831455f8",
     "removedPrivateWrappers": 3,
     "remainingUnreachableModuleCandidates": 32,
-    "remainingUnusedNamedExportCandidates": 66,
-    "outcome": "Three uncomposed private Harvester use-case wrappers were removed with their wrapper-only tests; 11 same-module-only helpers were made private; one missed relocated-fixture consumer import was found by CI and corrected. Active engine, broker, order-registry and serialized fill-accounting paths remain unchanged.",
+    "remainingUnusedNamedExportCandidates": 67,
+    "outcome": "Three uncomposed private Harvester use-case wrappers were removed with their wrapper-only tests; 10 same-module-only helpers were made private; one export narrowing was reverted because strict changed-file ESLint exposed unrelated existing complexity violations; a missed relocated-fixture consumer import was found by CI and corrected.",
     "removedWrapperTestFiles": 3,
-    "unexportedInternalHelpers": 11
+    "unexportedInternalHelpers": 10
   }
 }
