@@ -72,6 +72,19 @@ test("forwards the GC accounting workflow into the composed trading engine", () 
     candleHistoryService: {
       getSnapshot: () => undefined,
     },
+    recoveredState: {
+      orderRegistry: {},
+      journalFills: [],
+      pausedMarkets: new Set(),
+      durablePausedMarkets: new Set(),
+      recoveryManagedPausedMarkets: new Set(),
+      recoveryManagedCancellationClientOrderIds: new Set(),
+      unrequestedTerminalOrderClientIds: new Set(),
+      replacementIntents: new Map(),
+      trailingBuyRepriceIntents: new Map(),
+      completedOrderClientIds: new Set(),
+      trailingBuySymbols: new Set(),
+    },
     logger: {},
   })
 
