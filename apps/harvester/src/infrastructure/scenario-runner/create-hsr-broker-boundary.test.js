@@ -171,3 +171,25 @@ test("HSR broker boundary refuses untrusted broker instances and simulation mark
   )
   assert.equal(getterCalls, 0, "Simulation-only validation must inspect a data descriptor without invoking getters.")
 })
+
+test("HSR safe market-data methods cannot reach blocked methods through their receiver", async () => {
+  const calls = []
+  const broker = createBroker({ calls })
+  broker.getPrices = async function invokeMutationThroughReceiver() {
+    return this.createCanonicalOrder({ symbol: "BTCUSDT" })
+  }
+  const boundary = createHsrBrokerBoundary({ broker })
+
+  await assert.rejects(
+    boundary.broker.getPrices({ symbol: "BTCUSDT" }),
+    (error) => error.code === "NOT_ALLOWED_IN_HSR" &&
+      error.operation === "createCanonicalOrder",
+    "A permitted read method must execute with the guarded receiver, never the original broker object.",
+  )
+  assert.deepEqual(calls, [],
+    "The original broker's mutation method must remain unreachable through a safe method's this receiver.")
+  assert.deepEqual(boundary.getBlockedOperations(), [{
+    operation: "createCanonicalOrder",
+    code: "NOT_ALLOWED_IN_HSR",
+  }], "The receiver bypass attempt must be retained as blocked-operation evidence.")
+})
