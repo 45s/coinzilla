@@ -1,11 +1,27 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { Asset, Commission, Fill, Market, Money, Quantity } from "@coinzilla/entities"
+import {
+  Asset,
+  Commission,
+  Fill,
+  Market,
+  Money,
+  Quantity,
+} from "@coinzilla/entities"
 import { resolveAggressiveSellFillAllocations } from "./resolve-aggressive-sell-fill-allocations.js"
 
-const baseAsset = new Asset({ id: "doge", code: "DOGE" })
-const quoteAsset = new Asset({ id: "usdt", code: "USDT" })
-const feeAsset = new Asset({ id: "bnb", code: "BNB" })
+const baseAsset = new Asset({
+  id: "doge",
+  code: "DOGE",
+})
+const quoteAsset = new Asset({
+  id: "usdt",
+  code: "USDT",
+})
+const feeAsset = new Asset({
+  id: "bnb",
+  code: "BNB",
+})
 const market = new Market({
   venue: "binance",
   symbol: "DOGEUSDT",
@@ -13,15 +29,28 @@ const market = new Market({
   quoteAsset,
 })
 
-function makeSellFill({ commissions = [], quantity = "10", quoteQuantity = "2" } = {}) {
+function makeSellFill({
+  commissions = [],
+  quantity = "10",
+  quoteQuantity = "2",
+} = {}) {
   return new Fill({
     tradeId: "gc-sell-allocation",
     brokerOrderId: "gc-sell-order",
     market,
     side: "SELL",
-    price: new Money({ amount: "0.2", asset: quoteAsset }),
-    quantity: new Quantity({ amount: quantity, asset: baseAsset }),
-    quoteQuantity: new Money({ amount: quoteQuantity, asset: quoteAsset }),
+    price: new Money({
+      amount: "0.2",
+      asset: quoteAsset,
+    }),
+    quantity: new Quantity({
+      amount: quantity,
+      asset: baseAsset,
+    }),
+    quoteQuantity: new Money({
+      amount: quoteQuantity,
+      asset: quoteAsset,
+    }),
     commissions,
     commissionStatus: "COMPLETE",
   })
@@ -31,14 +60,26 @@ test("maps a GC grid SELL Fill to its originating BUY lot using actual net execu
   const fill = makeSellFill({
     commissions: [
       new Commission({
-        amount: new Money({ amount: "0.1", asset: baseAsset }),
+        amount: new Money({
+          amount: "0.1",
+          asset: baseAsset,
+        }),
       }),
       new Commission({
-        amount: new Money({ amount: "0.2", asset: quoteAsset }),
+        amount: new Money({
+          amount: "0.2",
+          asset: quoteAsset,
+        }),
       }),
       new Commission({
-        amount: new Money({ amount: "0.05", asset: feeAsset }),
-        quoteValue: new Money({ amount: "0.01", asset: quoteAsset }),
+        amount: new Money({
+          amount: "0.05",
+          asset: feeAsset,
+        }),
+        quoteValue: new Money({
+          amount: "0.01",
+          asset: quoteAsset,
+        }),
       }),
     ],
   })
@@ -63,7 +104,10 @@ test("rejects a GC SELL whose third-asset fee cannot be valued in quote currency
   const fill = makeSellFill({
     commissions: [
       new Commission({
-        amount: new Money({ amount: "0.05", asset: feeAsset }),
+        amount: new Money({
+          amount: "0.05",
+          asset: feeAsset,
+        }),
       }),
     ],
   })
@@ -79,7 +123,10 @@ test("rejects a GC SELL whose commission-adjusted proceeds would be negative", (
     quoteQuantity: "0.2",
     commissions: [
       new Commission({
-        amount: new Money({ amount: "0.3", asset: quoteAsset }),
+        amount: new Money({
+          amount: "0.3",
+          asset: quoteAsset,
+        }),
       }),
     ],
   })
