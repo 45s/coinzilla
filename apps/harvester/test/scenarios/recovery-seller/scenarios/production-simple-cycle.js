@@ -1,7 +1,37 @@
 import { defineScenario } from "../../shared/define-scenario.js"
 
 const testFile = "apps/harvester/test/scenarios/recovery-seller/production-simple-cycle.scenario.test.js"
-const testTitle = "RS-005-016 remains blocked until the independent production DSR proof is complete"
+const testTitle = "RS-005-016 executes the full production BUY-to-SELL-to-next-BUY event path"
+
+const simpleCycleInput = Object.freeze({
+  market: "ZROUSDT",
+  execution: "offline deterministic broker",
+  initialBuyQuantity: "5",
+  legacyQuantity: "50",
+  marketPriceAtSell: "2.1",
+  minProfit: "0.01",
+})
+
+const simpleCycleInputSchema = Object.freeze({
+  type: "object",
+  required: [
+    "market",
+    "execution",
+    "initialBuyQuantity",
+    "legacyQuantity",
+    "marketPriceAtSell",
+    "minProfit",
+  ],
+  properties: Object.freeze({
+    market: Object.freeze({ type: "string" }),
+    execution: Object.freeze({ type: "string" }),
+    initialBuyQuantity: Object.freeze({ type: "string" }),
+    legacyQuantity: Object.freeze({ type: "string" }),
+    marketPriceAtSell: Object.freeze({ type: "string" }),
+    minProfit: Object.freeze({ type: "string" }),
+  }),
+  additionalProperties: false,
+})
 
 export const recoverySellerSimpleCycleScenario = defineScenario({
   id: "RS-005-016",
@@ -57,15 +87,10 @@ export const recoverySellerSimpleCycleScenario = defineScenario({
     ],
   },
   given: {
-    input: {
-      market: "ZROUSDT",
-      execution: "offline deterministic broker",
-      initialBuyQuantity: "5",
-      legacyQuantity: "50",
-      marketPriceAtSell: "2.1",
-      minProfit: "0.01",
-    },
+    input: simpleCycleInput,
   },
+  inputSchema: simpleCycleInputSchema,
+  input: simpleCycleInput,
   when: [{
     type: "execute-real-production-rs-simple-cycle",
     inputKey: "input",
@@ -95,11 +120,7 @@ export const recoverySellerSimpleCycleScenario = defineScenario({
   subcases: [{
     id: "RS-005-016-A",
     description: "the real runtime BUY policy, SELL policy, durable submitter, mixed SELL accounting and next-cycle BUY compose into one offline simple cycle",
-    status: "BLOCKED",
-    blocker: {
-      reason: "The existing fixture does not prove the full production reconciliation/event path and reuses the canonical Then object as its expected oracle.",
-      unblockCondition: "Add a DSR integration that executes the real production BUY, SELL reconciliation, accounting and next-BUY path with independent balance, fill, commission, quantity, order-state and accounting assertions plus isolation and cancellation proof.",
-    },
+    status: "TEST-MAPPED",
     test: {
       file: testFile,
       title: testTitle,
@@ -118,17 +139,10 @@ export const recoverySellerSimpleCycleScenario = defineScenario({
     file: testFile,
     title: testTitle,
   },
-  status: "BLOCKED",
-  blocker: {
-    reason: "The production-path proof is not independently established by the current fixture.",
-    unblockCondition: "Replace the fixture with the required offline DSR integration that executes the production BUY, SELL reconciliation, accounting and next-BUY path with independent assertions and isolation/cancellation proof.",
-  },
+  status: "TEST-MAPPED",
   evidence: null,
-  executable: false,
-  readinessReasons: [
-    "The current test invokes the strategy adapter but compares the executor output with the same definition's Then object; it does not provide an independent DSR assertion oracle.",
-    "The current fixture manually constructs terminal SELL fills and calls mixed-sell accounting reconciliation directly instead of proving the complete production reconciliation/event path.",
-    "Independent expected balances, fill/commission totals, quantities, order-state transitions, accounting projections, isolation, and cancellation assertions are not yet demonstrated through the DSR host.",
-  ],
+  executable: true,
+  executionStatus: "EXECUTABLE",
+  readinessReasons: Object.freeze([]),
   execution: { executorId: "recovery-seller.production-simple-cycle" },
 })

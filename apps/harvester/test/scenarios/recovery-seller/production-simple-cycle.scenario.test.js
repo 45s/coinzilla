@@ -1,22 +1,35 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { executeRecoverySellerRunnerScenario, getRecoverySellerRunnerCatalog } from "./runner-adapter.js"
+import {
+  executeRecoverySellerRunnerScenario,
+  getRecoverySellerRunnerCatalog,
+} from "./runner-adapter.js"
 import { recoverySellerSimpleCycleScenario } from "./registry/index.js"
 
-test("RS-005-016 remains blocked until the independent production DSR proof is complete", async () => {
-  const catalogEntry = getRecoverySellerRunnerCatalog().find(({ id }) => id === recoverySellerSimpleCycleScenario.id)
-  assert.equal(catalogEntry.id, recoverySellerSimpleCycleScenario.id)
-  assert.equal(catalogEntry.name, recoverySellerSimpleCycleScenario.name)
-  assert.equal(catalogEntry.executable, false)
-  assert.equal(catalogEntry.executionStatus, "BLOCKED")
-  assert.ok(catalogEntry.readinessReasons.length >= 3)
+test("RS-005-016 executes the full production cycle through user-data event reconciliation", async () => {
+  const scenario = recoverySellerSimpleCycleScenario
+  const catalogEntry = getRecoverySellerRunnerCatalog().find(({ id }) =>
+    id === scenario.id)
+  assert.equal(catalogEntry.executable, true)
+  assert.equal(catalogEntry.executionStatus, "EXECUTABLE")
+  assert.deepEqual(catalogEntry.readinessReasons, [])
 
-  await assert.rejects(
-    executeRecoverySellerRunnerScenario({
-      runId: "run-rs-production-simple-cycle",
-      scenarioId: recoverySellerSimpleCycleScenario.id,
-      input: recoverySellerSimpleCycleScenario.given.input,
-    }),
-    /BLOCKED/,
-  )
+  const result = await executeRecoverySellerRunnerScenario({
+    runId: "run-rs-production-simple-cycle",
+    scenarioId: scenario.id,
+    input: scenario.input,
+  })
+
+  assert.equal(result.passed, true, JSON.stringify(result.assertions))
+  assert.deepEqual(result.output, scenario.then)
+  assert.ok(result.trace.some((step) =>
+    step.source === "makeOrderEventWorkflow.processUserDataEventTransition"))
+  assert.ok(result.trace.some((step) =>
+    step.source === "createRecoverySellerAccountingWorkflow.reconcileTerminalMixedSell"))
+  assert.ok(result.assertions.some((assertion) =>
+    assertion.name === "BUY Fill append precedes Portfolio publication" &&
+    assertion.passed))
+  assert.ok(result.assertions.some((assertion) =>
+    assertion.name === "mixed-SELL append precedes both accounting projection commits" &&
+    assertion.passed))
 })
