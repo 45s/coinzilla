@@ -181,6 +181,7 @@ The decomposition is intended to preserve behavior, public exports, strategy/acc
 The domain/planner foundation from [PR #2069](https://github.com/45s/coinzilla/pull/2069) is continued in draft [PR #2075](https://github.com/45s/coinzilla/pull/2075).
 
 Implemented in PR #2075:
+
 - Account-local in-memory `aggressiveInventoryBasisLedgers` beside the shared account Portfolio and order registry.
 - Atomic immutable GC Portfolio + per-BUY basis accounting, with duplicate identity parity and exact active-base-quantity reconciliation.
 - Account-scoped serialized GC accounting workflow and canonical GC-owned fill routing, isolated from Conservative Position and `RecoveryLedger`.
