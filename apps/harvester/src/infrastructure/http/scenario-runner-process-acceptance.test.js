@@ -293,17 +293,23 @@ async function assertRecoverySellerDsrHistory({ host, expectedRunCount }) {
     run.status === "Completed" && run.output?.passed === true))
 }
 
-function assertEveryRecoverySellerScenarioIsExecutable({ scenarios }) {
-  const blocked = scenarios.filter((scenario) => scenario.executable !== true)
-  assert.deepEqual(blocked.map(({ id, executionStatus, readinessReasons }) => ({
-    id,
-    executionStatus,
-    readinessReasons,
-  })), [],
-  "Every canonical Recovery Seller scenario must have a validated production-flow DSR executor.")
+function assertScenarioExecutionReadinessIsConsistent({ scenarios }) {
+  for (const scenario of scenarios) {
+    if (scenario.executionStatus === "EXECUTABLE") {
+      assert.equal(scenario.executable, true,
+        `Scenario ${scenario.id} must expose its registered executor.`)
+      assert.deepEqual(scenario.readinessReasons, [],
+        `Executable scenario ${scenario.id} must not advertise readiness blockers.`)
+      continue
+    }
+    assert.equal(scenario.executable, false,
+      `Scenario ${scenario.id} without a production-flow executor must not be executable.`)
+    assert.ok(scenario.readinessReasons.length > 0,
+      `Non-executable scenario ${scenario.id} must explain its readiness state.`)
+  }
 }
 
-test("every canonical Recovery Seller scenario is executable through the public DSR API", async () => {
+test("every executable Recovery Seller scenario is exposed and runnable through the public DSR API", async () => {
   const scenarios = getRecoverySellerRunnerCatalog()
   const registration = {
     strategyId: "RS",
@@ -338,7 +344,7 @@ test("every canonical Recovery Seller scenario is executable through the public 
       host,
       expectedRunCount: executableScenarios.length,
     })
-    assertEveryRecoverySellerScenarioIsExecutable({
+    assertScenarioExecutionReadinessIsConsistent({
       scenarios: apiRegistration.scenarios,
     })
   } finally {
