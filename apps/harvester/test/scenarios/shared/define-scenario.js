@@ -118,9 +118,17 @@ function cloneDeclarativeValue({
     : Object.create(Object.getPrototypeOf(value))
   seen.set(value, clone)
   for (const key of Reflect.ownKeys(value)) {
-    clone[key] = cloneDeclarativeValue({
-      value: value[key],
-      seen,
+    if (Array.isArray(value) && key === "length") {
+      continue
+    }
+    Object.defineProperty(clone, key, {
+      value: cloneDeclarativeValue({
+        value: value[key],
+        seen,
+      }),
+      enumerable: true,
+      configurable: true,
+      writable: true,
     })
   }
   return clone
