@@ -85,7 +85,10 @@ function cloneCapabilities({ capabilities }) {
 
 function createGuardedBroker({ broker, onBlocked, blockedOperations, trace }) {
   const capabilities = cloneCapabilities({
-    capabilities: getOwnBrokerMethod({ broker, method: "capabilities" }),
+    capabilities: getOwnBrokerMethod({
+      broker,
+      method: "capabilities",
+    }),
   })
   const target = Object.create(null)
   const guardedBroker = new Proxy(target, {
@@ -101,7 +104,10 @@ function createGuardedBroker({ broker, onBlocked, blockedOperations, trace }) {
         return undefined
       }
       if (SAFE_MARKET_DATA_METHODS.has(property)) {
-        const operation = getOwnBrokerMethod({ broker, method: property })
+        const operation = getOwnBrokerMethod({
+          broker,
+          method: property,
+        })
         if (typeof operation !== "function") {
           throw new TypeError(`HSR simulation broker is missing safe market-data method "${property}".`)
         }
