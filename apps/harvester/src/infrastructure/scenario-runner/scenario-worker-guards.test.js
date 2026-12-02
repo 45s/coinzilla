@@ -23,6 +23,8 @@ test("guarded HSR worker cannot import or construct the production broker packag
         writePath: "/tmp/hsr-broker-import-guard",
       },
     })
+    assert.ok(result.blockedModules.includes("node:sqlite"),
+      "The HSR worker must block Node's built-in SQLite API because it bypasses guarded filesystem methods.")
     assert.ok(result.blockedModules.includes("@coinzilla/db") &&
       result.blockedModules.includes("@coinzilla/journal"),
     "The isolated HSR worker must block production database and journal packages.")

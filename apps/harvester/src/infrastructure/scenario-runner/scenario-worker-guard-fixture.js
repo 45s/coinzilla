@@ -21,6 +21,7 @@ function getBlockedModules() {
   for (const moduleName of [
     "node:child_process",
     "node:worker_threads",
+    "node:sqlite",
     "node:http2",
     "node:net",
     "@coinzilla/brokers",
