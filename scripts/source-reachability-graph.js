@@ -2,6 +2,12 @@ import { posix } from "node:path"
 import { resolveSourcePath } from "./source-reachability-discovery.js"
 import { analyzeModules } from "./source-reachability-imports.js"
 
+const isRelativeSpecifier = ({ specifier }) => (
+  specifier === "." || specifier === ".." ||
+  specifier.startsWith("./") || specifier.startsWith("../")
+)
+const isNodeBuiltin = ({ specifier }) => (
+  specifier.startsWith("node:") ||
   ["assert", "buffer", "crypto", "events", "fs", "http", "https", "module", "os", "path", "process", "stream", "url", "util", "worker_threads"].includes(specifier)
 )
 

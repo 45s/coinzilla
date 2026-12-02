@@ -251,7 +251,7 @@ function collectJavaScriptBindings({ source }) {
 }
 
 
-function analyzeModules({ modules, typescript }) {
+export function analyzeModules({ modules, typescript }) {
   const analyses = new Map()
   const uncertainties = []
   for (const { file, source } of modules) {
