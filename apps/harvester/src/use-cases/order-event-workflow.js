@@ -691,6 +691,17 @@ async function resolveAggressiveFillAccounting({
   }
 }
 
+function createStagedRecoverySellerSellAccounting({ isRecoverySellerOwned } = {}) {
+  return {
+    isRecoverySellerOwned,
+    accounting: toResult({
+      data: {
+        stagedForTerminalReconciliation: true,
+      },
+    }),
+  }
+}
+
 async function resolveExecutionFillAccounting({ dependencies, order, fill }) {
   const {
     state,
@@ -704,14 +715,7 @@ async function resolveExecutionFillAccounting({ dependencies, order, fill }) {
   })
   const isRecoverySellerOwned = ownership?.strategyId === StrategyId.RECOVERY_SELLER
   if (isRecoverySellerOwned && fill.side === "SELL") {
-    return {
-      isRecoverySellerOwned,
-      accounting: toResult({
-        data: {
-          stagedForTerminalReconciliation: true,
-        },
-      }),
-    }
+    return createStagedRecoverySellerSellAccounting({ isRecoverySellerOwned })
   }
   if (isRecoverySellerOwned && typeof updateRecoverySellerAccounting !== "function") {
     return {
