@@ -1484,7 +1484,13 @@ test("propagates GC originating BUY lot identity through canonical order ownersh
   })
 
   const result = await execute({
-    decision: createOwnedDecision({ ownership }),
+    decision: {
+      actions: [{
+        ...decision.actions[0],
+        side: "SELL",
+        ...ownership,
+      }],
+    },
     marketMetadata,
   })
 
