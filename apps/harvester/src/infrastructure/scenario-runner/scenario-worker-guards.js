@@ -1,10 +1,20 @@
 import { createRequire, syncBuiltinESMExports } from "node:module"
 import { HsrBrokerOperationBlockedError } from "./create-hsr-broker-boundary.js"
+import { isAbsolute, relative, resolve as resolvePath, sep } from "node:path"
+import { fileURLToPath } from "node:url"
 
 const require = createRequire(import.meta.url)
 const Module = require("node:module")
 const filesystem = require("node:fs")
 const filesystemPromises = require("node:fs/promises")
+const SCENARIO_REPOSITORY_ROOT = filesystem.realpathSync(
+  resolvePath(fileURLToPath(new URL("../../../../../", import.meta.url))),
+)
+const SENSITIVE_PATH_SEGMENTS = new Set([
+  ".aws", ".config", ".docker", ".ssh", "account", "accounts", "credentials",
+  "database", "journal", "persistence", "recovery-facts", "secrets", "sync-history",
+  "trading-history", "wallet", "wallets",
+])
 const forbiddenModules = new Set([
   "child_process",
   "cluster",
@@ -193,7 +203,94 @@ function installModuleGuards() {
   }
 }
 
+function resolveScenarioReadPath({ path }) {
+  let candidate
+  if (typeof path === "string") {
+    candidate = path
+  } else if (Buffer.isBuffer(path)) {
+    candidate = path.toString()
+  } else if (path instanceof URL) {
+    candidate = fileURLToPath(path)
+  } else {
+    return null
+  }
+  const resolved = resolvePath(candidate)
+  try {
+    return filesystem.realpathSync(resolved)
+  } catch {
+    return resolved
+  }
+}
+
+function isWithinScenarioRepository({ path }) {
+  const relativePath = relative(SCENARIO_REPOSITORY_ROOT, path)
+  return relativePath === "" ||
+    (relativePath !== ".." && !relativePath.startsWith(`..${sep}`) && !isAbsolute(relativePath))
+}
+
+function isAllowedScenarioReadPath({ path }) {
+  const resolved = resolveScenarioReadPath({ path })
+  if (resolved === null || !isWithinScenarioRepository({ path: resolved })) {
+    return false
+  }
+  const normalized = resolved.split(sep).join("/").toLowerCase()
+  const segments = normalized.split("/")
+  const fileName = segments.at(-1) ?? ""
+  const sensitiveExtension = /\\.(?:db|sqlite|sqlite3|wal|journal|key|pem|p12|pfx|secret|credential)$/i
+  return !segments.some((segment) => SENSITIVE_PATH_SEGMENTS.has(segment)) &&
+    !fileName.startsWith(".env") &&
+    fileName !== ".npmrc" &&
+    fileName !== ".netrc" &&
+    !sensitiveExtension.test(fileName)
+}
+
+function assertScenarioReadAllowed({ path }) {
+  if (!isAllowedScenarioReadPath({ path })) {
+    throw Object.assign(
+      new Error("Scenario isolation policy blocked a filesystem read outside the scenario runtime or to sensitive data"),
+      { code: "SCENARIO_READ_BLOCKED" },
+    )
+  }
+}
+
 function installFilesystemGuards() {
+  const originalReadFile = filesystem.readFile
+  filesystem.readFile = function guardedReadFile(...readArguments) {
+    try {
+      assertScenarioReadAllowed({
+        path: readArguments[0],
+      })
+    } catch (error) {
+      const callback = readArguments.at(-1)
+      if (typeof callback === "function") {
+        process.nextTick(callback, error)
+        return
+      }
+      throw error
+    }
+    return originalReadFile.apply(this, readArguments)
+  }
+  const originalReadFileSync = filesystem.readFileSync
+  filesystem.readFileSync = function guardedReadFileSync(...readArguments) {
+    assertScenarioReadAllowed({
+      path: readArguments[0],
+    })
+    return originalReadFileSync.apply(this, readArguments)
+  }
+  const originalCreateReadStream = filesystem.createReadStream
+  filesystem.createReadStream = function guardedCreateReadStream(...readArguments) {
+    assertScenarioReadAllowed({
+      path: readArguments[0],
+    })
+    return originalCreateReadStream.apply(this, readArguments)
+  }
+  const originalPromiseReadFile = filesystemPromises.readFile
+  filesystemPromises.readFile = async function guardedPromiseReadFile(...readArguments) {
+    assertScenarioReadAllowed({
+      path: readArguments[0],
+    })
+    return originalPromiseReadFile.apply(this, readArguments)
+  }
   const synchronousMutations = [
     "writeFile", "writeFileSync", "appendFile", "appendFileSync",
     "createWriteStream", "mkdir", "mkdirSync", "mkdtemp", "mkdtempSync",
@@ -228,6 +325,7 @@ function installFilesystemGuards() {
     if (isWritableOpenFlags({ flags: openArguments[1] })) {
       throw new Error("Scenario isolation policy blocked writable filesystem handles")
     }
+    assertScenarioReadAllowed({ path: openArguments[0] })
     return originalOpen.apply(this, openArguments)
   }
   const originalOpenSync = filesystem.openSync
@@ -235,6 +333,7 @@ function installFilesystemGuards() {
     if (isWritableOpenFlags({ flags: openArguments[1] })) {
       throw new Error("Scenario isolation policy blocked writable filesystem handles")
     }
+    assertScenarioReadAllowed({ path: openArguments[0] })
     return originalOpenSync.apply(this, openArguments)
   }
   const originalPromiseOpen = filesystemPromises.open
@@ -242,6 +341,7 @@ function installFilesystemGuards() {
     if (isWritableOpenFlags({ flags: openArguments[1] })) {
       throw new Error("Scenario isolation policy blocked writable filesystem handles")
     }
+    assertScenarioReadAllowed({ path: openArguments[0] })
     return originalPromiseOpen.apply(this, openArguments)
   }
   syncBuiltinESMExports()
