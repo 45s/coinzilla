@@ -752,8 +752,12 @@ export function createHarvesterPortfolioContext({ startup } = {}) {
 reason: "TRADING_ENGINE_NOT_READY" } })
   context.updatePortfolio = (...args) => context.portfolioWorkflow.updatePortfolio(...args)
   context.updateTradingAccounting = (...args) => context.portfolioWorkflow.updateTradingAccounting(...args)
+  context.updateAggressiveTradingAccounting = (...args) =>
+    context.portfolioWorkflow.updateAggressiveTradingAccounting(...args)
   context.getPortfolio = (...args) => context.portfolioWorkflow.getPortfolio(...args)
   context.getRecoveryLedger = (...args) => context.portfolioWorkflow.getRecoveryLedger(...args)
+  context.getAggressiveInventoryBasisLedger = (...args) =>
+    context.portfolioWorkflow.getAggressiveInventoryBasisLedger(...args)
   context.completeRecoveryCycle = (...args) => context.portfolioWorkflow.completeRecoveryCycle(...args)
   context.getMarketMetadata = ({ symbol } = {}) => context.marketMetadata.get(symbol)
   context.getAccountSnapshot = () => startup.accountSnapshotManagerRef.current?.getAccountSnapshot()
@@ -2181,7 +2185,9 @@ function createHarvesterRuntimeResult({
     processMarketPrice: portfolio.processMarketPrice,
     updatePortfolio: portfolio.updatePortfolio,
     updateTradingAccounting: portfolio.updateTradingAccounting,
+    updateAggressiveTradingAccounting: portfolio.updateAggressiveTradingAccounting,
     getRecoveryLedger: portfolio.getRecoveryLedger,
+    getAggressiveInventoryBasisLedger: portfolio.getAggressiveInventoryBasisLedger,
     getMarketMetadata: portfolio.getMarketMetadata,
     getAccountSnapshot: portfolio.getAccountSnapshot,
     connected: true,
