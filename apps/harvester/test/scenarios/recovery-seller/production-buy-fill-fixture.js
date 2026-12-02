@@ -307,7 +307,7 @@ function createCanonicalBuyFill({ market, providerIdentity, orders }) {
   })
 }
 
-async function createProductionBuyFillStore({ persistenceFailure, runLocalSimulation, runtimeSessionId }) {
+async function createProductionBuyFillStore({ runLocalSimulation, runtimeSessionId }) {
   if (runLocalSimulation) {
     return {
       directory: undefined,
@@ -335,7 +335,6 @@ export async function createProductionBuyFillFixture({
     directory,
     fileStore,
   } = await createProductionBuyFillStore({
-    persistenceFailure,
     runLocalSimulation,
     runtimeSessionId,
   })
