@@ -182,7 +182,7 @@ function addWorkflowEntryPoints({ entryPoints, sourceFiles, repositoryRoot }) {
   }
   const workflowFiles = readdirSync(directory).filter((name) => /\.ya?ml$/i.test(name)).sort()
   for (const name of workflowFiles) {
-    const source = \`.github/workflows/\${name}\`
+    const source = `.github/workflows/${name}`
     const content = readFileSync(join(directory, name), "utf8")
     let runBlockIndent = -1
     for (const line of content.split("\n")) {

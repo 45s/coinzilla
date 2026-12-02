@@ -51,7 +51,7 @@ function throwTypeScriptParseError({ file, sourceFile, typescript }) {
   }
   const [diagnostic] = sourceFile.parseDiagnostics
   const location = sourceFile.getLineAndCharacterOfPosition(diagnostic.start ?? 0)
-  throw new SyntaxError(\`\${file}:\${location.line + 1}:\${location.character + 1} TypeScript parse error\`)
+  throw new SyntaxError(`${file}:${location.line + 1}:${location.character + 1} TypeScript parse error`)
 }
 
 function extractTypeScriptImports({ file, source, typescript }) {
