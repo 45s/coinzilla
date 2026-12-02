@@ -1,6 +1,54 @@
 import { isDeepStrictEqual } from "node:util"
-import { appConfig, binanceEnv } from "../../../bootstrap/start-harvester-test-support.js"
 import { resolveHarvesterOptions } from "../../../src/bootstrap/config/resolve-harvester-options.js"
+const appConfig = {
+  strategies: {
+    CG_coinGrabber: {
+      enabled: true,
+      settings: {
+        conservative: { enabled: true },
+        aggressive: { enabled: false },
+      },
+      pairs: {
+        BTCUSDT: {
+          enabled: true,
+          tradingEnvironment: "both",
+          enableVolatilityProtection: true,
+          investment: 100,
+          orderQuantity: 0.01,
+          keepQuantity: 0.001,
+          minProfit: 0.01,
+          priceStepPercent: 0.05,
+          pricePrecision: 2,
+          quantityPrecision: 3,
+          makerPercent: 0,
+          takerPercent: 0,
+        },
+        ETHUSDT: {
+          enabled: false,
+          tradingEnvironment: "both",
+          enableVolatilityProtection: true,
+          investment: 100,
+          orderQuantity: 0.1,
+          keepQuantity: 0.001,
+          minProfit: 0.01,
+          priceStepPercent: 0.05,
+          pricePrecision: 2,
+          quantityPrecision: 3,
+          makerPercent: 0,
+          takerPercent: 0,
+        },
+      },
+    },
+  },
+}
+
+const binanceEnv = {
+  NODE_ENV: "test",
+  TRADING_MODE: "testnet",
+  BINANCE_API_KEY: "key",
+  BINANCE_API_SECRET_KEY: "secret",
+}
+
 import { runRecoverySellerApplicationScenario } from "../runners/run-application-scenario.js"
 
 function resolveConflictingSharedMarketVolatilityConfig({ input }) {
