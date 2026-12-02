@@ -171,6 +171,28 @@ function collectUsedNamedImports({ modules, analyses, packageByName }) {
   return usedImports
 }
 
+function collectDynamicallyLoadedModules({ modules, analyses, sourceFiles, packageByName }) {
+  const dynamicallyLoadedModules = new Set()
+  for (const { file } of modules) {
+    const imports = analyses.get(file).imports
+    for (const imported of imports) {
+      if (imported.kind !== "dynamic-import") {
+        continue
+      }
+      const target = resolveImport({
+        importer: file,
+        specifier: imported.specifier,
+        sourceFiles,
+        packageByName,
+      })
+      if (target) {
+        dynamicallyLoadedModules.add(target)
+      }
+    }
+  }
+  return dynamicallyLoadedModules
+}
+
 function collectUnusedNamedExports({ modules, analyses, usedImports, publicEntryFiles, dynamicallyLoadedModules }) {
   const candidates = []
   for (const { file } of modules) {
@@ -191,7 +213,6 @@ function collectUnusedNamedExports({ modules, analyses, usedImports, publicEntry
   }
   return candidates
 }
-
 /**
  * Trace modules and static named-export use from discovered entry points.
  *
@@ -208,6 +229,7 @@ export function createReachabilityAnalysis({ modules, testModules = [], entryPoi
     typescript,
   })
   const consumerAnalyses = new Map([...analyses, ...testAnalyses])
+  const sourceFiles = modules.map(({ file }) => file)
   const edges = buildEdges({
     modules,
     analyses,
@@ -226,22 +248,12 @@ export function createReachabilityAnalysis({ modules, testModules = [], entryPoi
     analyses: consumerAnalyses,
     packageByName,
   })
-  const dynamicallyLoadedModules = new Set()
-  for (const { file } of modules) {
-    for (const { specifier, kind } of analyses.get(file).imports) {
-      if (kind === "dynamic-import") {
-        const target = resolveImport({
-          importer: file,
-          specifier,
-          sourceFiles,
-          packageByName,
-        })
-        if (target) {
-          dynamicallyLoadedModules.add(target)
-        }
-      }
-    }
-  }
+  const dynamicallyLoadedModules = collectDynamicallyLoadedModules({
+    modules,
+    analyses,
+    sourceFiles,
+    packageByName,
+  })
   const unusedNamedExportCandidates = collectUnusedNamedExports({
     modules,
     analyses,
@@ -249,7 +261,6 @@ export function createReachabilityAnalysis({ modules, testModules = [], entryPoi
     publicEntryFiles,
     dynamicallyLoadedModules,
   })
-  const sourceFiles = modules.map(({ file }) => file)
   return {
     reachableModules: [...reachable].sort(),
     reachablePaths: Object.fromEntries(paths),

@@ -45,7 +45,7 @@ function createTypeScriptImportVisitor({ file, imports, uncertainties, typescrip
   }
 }
 
-function throwTypeScriptParseError({ file, sourceFile, typescript }) {
+function throwTypeScriptParseError({ file, sourceFile }) {
   if (sourceFile.parseDiagnostics.length === 0) {
     return
   }
@@ -74,7 +74,6 @@ function extractTypeScriptImports({ file, source, typescript }) {
   throwTypeScriptParseError({
     file,
     sourceFile,
-    typescript,
   })
   return {
     imports,
