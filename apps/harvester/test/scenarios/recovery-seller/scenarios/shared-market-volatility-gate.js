@@ -1,5 +1,12 @@
 import { defineScenario } from "../../shared/define-scenario.js"
 
+const DSR_INPUT_SCHEMA = Object.freeze({
+  type: "object",
+  required: [],
+  properties: Object.freeze({}),
+  additionalProperties: false,
+})
+
 const testFile = "apps/harvester/test/bootstrap/market-evaluation.test.js"
 const testTitle = "rejects conflicting CG/RS volatility settings for the same enabled market"
 const rsOnlyTestTitle = "RS-008-017-A: RS-only market receives the shared market-owned volatility submission gate"
@@ -105,4 +112,10 @@ export const recoverySellerSharedMarketVolatilityScenario = defineScenario({
   },
   status: "TEST-MAPPED",
   evidence: null,
+  inputSchema: DSR_INPUT_SCHEMA,
+  input: Object.freeze({}),
+  execution: { executorId: "recovery-seller.shared-market-volatility" },
+  executable: true,
+  executionStatus: "EXECUTABLE",
+  readinessReasons: Object.freeze([]),
 })

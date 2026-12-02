@@ -1,5 +1,13 @@
 import { defineScenario } from "../../shared/define-scenario.js"
 
+const DSR_INPUT_SCHEMA = Object.freeze({
+  type: "object",
+  required: [],
+  properties: Object.freeze({}),
+  additionalProperties: false,
+})
+
+
 const testFile = "apps/harvester/src/use-cases/conservative-trading-engine.multi-market.test.js"
 const testTitle = "RS-008-018-A: RS-owned quote reservation blocks CG BUY across markets"
 
@@ -116,4 +124,10 @@ export const recoverySellerSharedQuoteReservationScenario = defineScenario({
   },
   status: "TEST-MAPPED",
   evidence: null,
+  inputSchema: DSR_INPUT_SCHEMA,
+  input: Object.freeze({}),
+  execution: { executorId: "recovery-seller.shared-account-quote-reservation" },
+  executable: true,
+  executionStatus: "EXECUTABLE",
+  readinessReasons: Object.freeze([]),
 })

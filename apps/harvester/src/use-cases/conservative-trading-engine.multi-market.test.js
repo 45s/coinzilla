@@ -1,5 +1,7 @@
 import { StrategyId } from "../domain/strategies/strategy-ids.js"
 import nodeTest from "node:test"
+import { resolve } from "node:path"
+import { fileURLToPath } from "node:url"
 const test = (...[name, ...args]) => nodeTest(`[conservative-trading-engine.multi-market.test.js] ${  name}`, ...args)
 import assert from "node:assert/strict"
 import {
@@ -346,7 +348,7 @@ async function initializeHarnessBooks({ engine, symbols = ["DOGEUSDT", "SOLUSDT"
   }
 }
 
-async function createHarness({
+export async function createHarness({
   quoteFreeBalance = "10000",
   baseFreeBalance = "10000",
   portfolio: initialPortfolio,
@@ -2313,7 +2315,7 @@ function createVolatilityCancellationOrder({ market, clientOrderId, brokerOrderI
   })
 }
 
-function createRecoverySellerSharedQuoteReservationRegistry() {
+export function createRecoverySellerSharedQuoteReservationRegistry() {
   const market = marketsBySymbol.get("DOGEUSDT")
   const order = createVolatilityCancellationOrder({
     market,
