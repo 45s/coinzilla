@@ -219,6 +219,7 @@ function createWorkflowDependencies({
   externalOrdersPolicy,
   isStopping,
   accountingResult,
+  updateAggressiveTradingAccounting,
   updateRecoverySellerAccounting,
   reconcileRecoverySellerMixedSell,
   latchRecoverySellerStop,
@@ -241,6 +242,7 @@ function createWorkflowDependencies({
       accountedFillIds,
       accountingResult,
     }),
+    updateAggressiveTradingAccounting,
     updateRecoverySellerAccounting,
     reconcileRecoverySellerMixedSell,
     latchRecoverySellerStop,
@@ -290,6 +292,7 @@ duplicate: false } }),
   logger,
   registry,
   requireProviderProvenance = false,
+  updateAggressiveTradingAccounting,
   updateRecoverySellerAccounting,
   reconcileRecoverySellerMixedSell,
   latchRecoverySellerStop,
@@ -309,6 +312,7 @@ activeOrders })
     externalOrdersPolicy,
     isStopping,
     accountingResult,
+    updateAggressiveTradingAccounting,
     updateRecoverySellerAccounting,
     reconcileRecoverySellerMixedSell,
     latchRecoverySellerStop,
@@ -1508,4 +1512,42 @@ test("routes a zero-fill REJECTED RS SELL through terminal mixed accounting with
   assert.deepEqual(mixedSellReconciliations[0].canonicalFills, [])
   assert.deepEqual(calls.completedCycles, [])
   assert.deepEqual(calls.sellFills, [])
+})
+
+test("routes a GC-owned canonical fill to the GC accounting workflow", async () => {
+  const order = makeOrder()
+  const fill = makeFill()
+  const ownership = {
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+    positionId: "gc-position-doge",
+    purpose: "GRID_BUY",
+  }
+  const calls = []
+  const registry = {
+    getOwnership: () => ownership,
+  }
+  const workflow = makeWorkflow({
+    registry,
+    updateAggressiveTradingAccounting: async (input) => {
+      calls.push(input)
+      return toResult({
+        data: {
+          applied: true,
+          duplicate: false,
+        },
+      })
+    },
+  })
+
+  const result = await workflow.processExecutionFillTransition({
+    order,
+    fill,
+  })
+
+  assert.equal(result.ok, true, "a valid GC-owned execution must reach the GC accounting workflow")
+  assert.equal(calls.length, 1, "the GC accounting workflow must receive the execution exactly once")
+  assert.equal(calls[0].fill, fill, "the canonical Fill must be preserved")
+  assert.equal(calls[0].order, order, "the registered canonical order must be preserved")
+  assert.equal(calls[0].ownership, ownership, "the immutable registered ownership must be preserved")
+  assert.deepEqual(calls[0].allocations, [], "BUY execution must not invent SELL lot allocations")
 })
