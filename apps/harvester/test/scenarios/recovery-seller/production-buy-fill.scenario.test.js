@@ -37,15 +37,35 @@ function createConflictingFill({ fill, market }) {
 }
 
 function assertScenarioInput({ input, fixture }) {
-  assert.equal(input.market, fixture.market.symbol, "The scenario input must select the production fixture market.")
-  assert.equal(input.grossBase, fixture.fill.quantity.amount, "The scenario gross quantity must match the canonical Fill.")
-  assert.equal(input.baseCommission, fixture.fill.commissions[0].amount.amount, "The scenario commission must match the canonical Fill.")
-  assert.equal(input.actualQuoteCost, fixture.fill.quoteQuantity.amount, "The scenario quote cost must match actual executed quote quantity.")
+  assert.equal(
+    input.market,
+    fixture.market.symbol,
+    "The scenario input must select the production fixture market.",
+  )
+  assert.equal(
+    input.grossBase,
+    fixture.fill.quantity.amount,
+    "The scenario gross quantity must match the canonical Fill.",
+  )
+  assert.equal(
+    input.baseCommission,
+    fixture.fill.commissions[0].amount.amount,
+    "The scenario commission must match the canonical Fill.",
+  )
+  assert.equal(
+    input.actualQuoteCost,
+    fixture.fill.quoteQuantity.amount,
+    "The scenario quote cost must match actual executed quote quantity.",
+  )
 }
 
 async function readDurableFillFacts({ store }) {
   const readback = await store.readAll()
-  assert.equal(readback.ok, true, readback.errors?.[0]?.message ?? "Durable scenario facts must be readable.")
+  assert.equal(
+    readback.ok,
+    true,
+    readback.errors?.[0]?.message ?? "Durable scenario facts must be readable.",
+  )
   const { records } = readback.data
   return {
     intents: records.filter(({ factType }) => factType === "ORDER_SUBMISSION_INTENT"),
@@ -57,10 +77,26 @@ async function readDurableFillFacts({ store }) {
 function assertPersistedFillEvidence({ facts, input }) {
   const [intentFact] = facts.intents
   const [fillFact] = facts.fills
-  assert.equal(fillFact.data.quoteQuantity, input.actualQuoteCost, "The durable Fill fact must retain actual executed quote quantity.")
-  assert.equal(intentFact.data.strategyId, input.strategyId, "The durable submission intent must retain RS strategy ownership.")
-  assert.equal(intentFact.data.positionId, input.positionId, "The durable submission intent must retain RS Position ownership.")
-  assert.equal(intentFact.data.cycleId, input.cycleId, "The durable submission intent must retain RS cycle ownership.")
+  assert.equal(
+    fillFact.data.quoteQuantity,
+    input.actualQuoteCost,
+    "The durable Fill fact must retain actual executed quote quantity.",
+  )
+  assert.equal(
+    intentFact.data.strategyId,
+    input.strategyId,
+    "The durable submission intent must retain RS strategy ownership.",
+  )
+  assert.equal(
+    intentFact.data.positionId,
+    input.positionId,
+    "The durable submission intent must retain RS Position ownership.",
+  )
+  assert.equal(
+    intentFact.data.cycleId,
+    input.cycleId,
+    "The durable submission intent must retain RS cycle ownership.",
+  )
   return {
     intentFact,
     fillFact,

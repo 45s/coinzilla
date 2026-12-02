@@ -73,7 +73,10 @@ function createConflictingSharedMarketConfig({ input }) {
             enabled: true,
             tradingEnvironment: "testnet",
             enableVolatilityProtection: input.rsProtectionEnabled,
-            legacyPosition: { invested: 10, quantity: 1 },
+            legacyPosition: {
+              invested: 10,
+              quantity: 1,
+            },
             sellQuantity: 1,
             investment: 10,
             orderQuantity: 1,
