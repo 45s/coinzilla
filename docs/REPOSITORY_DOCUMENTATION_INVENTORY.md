@@ -1,12 +1,43 @@
 # Repository documentation inventory
 
 **Purpose:** current navigation and cleanup register—not a historical checkpoint ledger.
-**Last tree audit:** `develop` at `fcfc11107ea077f96ee4af635ed66db8e01a4ea8` (2026-11-26); recursive tree verified before synchronizing PR #1864.
-**Tracked Markdown files:** 215 on current `develop`; 216 on the synchronized cleanup PR tree, including its consolidated archive.
-**Path-policy classification:** current `develop`: 178 maintained, 34 historical, 3 GitHub templates; synchronized cleanup PR: 178 maintained, 35 historical, 3 GitHub templates.
+**Last tree audit:** `develop` at `ed18e0ead62e0bd265888680d29d8d41623434b7` (2026-12-02); complete recursive Git tree (`truncated: false`).
+**Tracked Markdown files:** 228 on `develop` at the audited commit.
+**Path-policy classification:** 189 maintained, 36 historical, 3 GitHub templates (228 total), using `scripts/markdown-path-policy.js`.
 **Policy:** [Documentation Governance](DOCUMENTATION_GOVERNANCE.md).
 
 > The previous detailed inventory and dated recursive checkpoints are preserved in [REPOSITORY_DOCUMENTATION_INVENTORY_2026-11-26](archive/roadmap-history-2026-11-26.md#inventory). This page is the current entry point; counts must be refreshed from the recursive Git tree when the inventory is audited again.
+
+## 2026-12-02 AI-context and dead-content follow-up
+
+This follow-up reduces repeated instruction loading without changing domain behavior:
+
+- Root `AGENTS.md` is now a short navigation/invariants page; detailed scenario, engineering, documentation and workflow rules remain in their canonical documents.
+- The workflow introduction now points to progressive context loading and summarizes delivery once; the detailed branch, commit, synchronization, handoff and release procedures remain below it.
+- Repeated repository-preflight boilerplate was removed from the Journal, Entities, Utils, Database, Notifiers and Brokers package instructions. The Event Bus instructions now follow the repository's GitHub Issue task-contract rule instead of contradicting it.
+- Historical audit reports, task briefs, ADRs, incident evidence and dated roadmap archives were retained. Age or length alone is not a deletion criterion.
+
+### Source-code disposition
+
+The repository already has a report-only static module graph (`pnpm run report:module-graph`) that inventories production JavaScript modules, resolves literal relative imports and reports dependency cycles. It does **not** establish reachability from all runtime/package/CLI entry points, identify unused named exports, or resolve computed dynamic imports. The large-module report is also advisory, not a dead-code detector.
+
+No production source file, export, package dependency or executable script was deleted in this pass: the available evidence is insufficient to prove any such item is unused across package exports, runtime composition, scripts, tests, CI and dynamic loading. Those candidates must remain until a complete entry-point-aware usage audit can prove they are dead. This is an intentional safety disposition, not an assertion that no dead code exists.
+
+### Phase 2 entry-point coverage review — 2026-12-02
+
+The complete recursive Git tree at the audited commit contains 1,954 tracked files, including 228 Markdown/MDX documents. Under `apps/`, `packages/` and `scripts/`, the tree contains 1,513 JavaScript files and 142 TypeScript files (these raw counts include tests and fixtures).
+
+The current `pnpm run report:module-graph` implementation is not an unused-code proof:
+
+- `scripts/repository-module-discovery.js` inventories only production `.js` files under `apps/`, `packages/` and `scripts/`; it intentionally excludes test, fixture, generated, mock, vendor and support directories.
+- Dashboard production code is TypeScript; the 142 `.ts` files are outside this graph.
+- `scripts/module-import-analysis.js` records static imports, re-exports, literal dynamic imports and literal CommonJS `require`, while `scripts/module-import-resolution.js` resolves only relative JavaScript paths.
+- The graph reports modules, resolved relative edges and cycles. It does not compute reachability from application bootstraps, package `main`/`exports`, package scripts, workspace commands or CI workflows; it does not identify unused named exports or resolve computed dynamic imports and package/bare specifiers.
+- Package manifests were reviewed for their declared public entry points and executable scripts. In particular, Harvester exposes many operational scripts that must be treated as entry points even when no source file imports them.
+
+Therefore no production module, export, script or dependency is classified as confirmed dead by this phase. Absence of an inbound relative import is not sufficient evidence. The next source-analysis phase must model TypeScript/Angular bootstraps, package public exports, every workspace/package CLI command, CI references and dynamic-loading registries before it can produce safe deletion candidates.
+
+The 2026-12-02 counts above replace the prior 2026-11-26 checkpoint. They were recalculated from the complete recursive Git tree at the exact audited `develop` commit using the repository's current Markdown path-classification rules.
 
 ## Canonical sources by information type
 

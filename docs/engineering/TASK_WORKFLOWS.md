@@ -15,7 +15,7 @@ Task Preflight is not required. No `pnpm run task:preflight`, readiness report, 
 
 ## Task contract, incremental commits and handoff
 
-For every non-trivial task, follow the mandatory [incremental commit and handoff protocol](../../AI_AGENT_WORKFLOW.md#11-incremental-commits-and-resumable-task-handoffs--mandatory).
+For every non-trivial task, follow the mandatory [incremental commit and handoff protocol](../../AI_AGENT_WORKFLOW.md#1-task-continuity-and-incremental-commits--mandatory).
 
 - [ ] A GitHub Issue (or explicitly adopted existing issue) describes the goal, owning scope, exclusions, requirements/invariants, acceptance criteria, dependencies, verification and documentation impact.
 - [ ] The issue, branch, PR and owning roadmap link to one another where applicable; update task state as scope, decisions, blockers and progress change.
