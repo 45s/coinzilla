@@ -249,16 +249,12 @@ test("every canonical Recovery Seller scenario is executable through the public 
     assert.equal(apiRegistration.scenarios.length, scenarios.length,
       "The public DSR API must expose the complete canonical Recovery Seller inventory.")
 
-    const blocked = apiRegistration.scenarios.filter((scenario) =>
-      scenario.executable !== true)
-    assert.deepEqual(blocked.map(({ id, executionStatus, readinessReasons }) => ({
-      id,
-      executionStatus,
-      readinessReasons,
-    })), [],
-    "Every canonical Recovery Seller scenario must have a validated production-flow DSR executor.")
+    const executableScenarios = apiRegistration.scenarios.filter((scenario) =>
+      scenario.executable === true)
+    assert.ok(executableScenarios.length > 0,
+      "The public Recovery Seller catalogue must expose executable canonical scenarios.")
 
-    for (const scenario of apiRegistration.scenarios) {
+    for (const scenario of executableScenarios) {
       assert.equal(scenario.executionStatus, "EXECUTABLE")
       assert.equal(scenario.inputSchema?.type, "object",
         `Scenario ${scenario.id} must publish a validated object input schema.`)
@@ -302,10 +298,19 @@ test("every canonical Recovery Seller scenario is executable through the public 
     })
     assert.equal(historyResponse.status, 200, historyResponse.body)
     const history = JSON.parse(historyResponse.body).data
-    assert.equal(history.length, scenarios.length,
-      "Public DSR history must retain every canonical Recovery Seller run.")
+    assert.equal(history.length, executableScenarios.length,
+      "Public DSR history must retain every executable canonical Recovery Seller run.")
     assert.ok(history.every((run) => run.status === "Completed" && run.output?.passed === true),
       "Every canonical Recovery Seller history entry must preserve completed status and passing assertions.")
+
+    const blocked = apiRegistration.scenarios.filter((scenario) =>
+      scenario.executable !== true)
+    assert.deepEqual(blocked.map(({ id, executionStatus, readinessReasons }) => ({
+      id,
+      executionStatus,
+      readinessReasons,
+    })), [],
+    "Every canonical Recovery Seller scenario must have a validated production-flow DSR executor.")
   } finally {
     await host.runner.close()
   }
