@@ -38,7 +38,7 @@ This index is the entry point for maintained repository documentation. The gover
 ## Testing and quality
 
 - [Domain Scenario Testing Methodology](testing/DOMAIN_SCENARIO_TESTING.md) — strategy-neutral guidance for designing readable behavior scenarios, exact accounting oracles, lifecycle proofs, fixtures and evidence.
-- [Repository test scenario catalog](testing/SCENARIO_CATALOG.md) — human-readable behavior scenarios, concrete inputs/outputs, subcases, implementation paths, and named automated tests across the workspace.
+- [Repository test scenario catalog](testing/SCENARIO_CATALOG.md) — human-readable behavior scenarios, concrete inputs/outputs, subcases, implementation paths, and named automated tests across the workspace.\n- [Source reachability report](../scripts/source-reachability.js) — report-only entry-point graph for application bootstraps, package exports, CLI commands, CI scripts, JavaScript/TypeScript imports and uncertainty.
 
 ## Operational and reference guides
 

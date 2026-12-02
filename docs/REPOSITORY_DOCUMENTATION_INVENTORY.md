@@ -39,6 +39,19 @@ Therefore no production module, export, script or dependency is classified as co
 
 The 2026-12-02 counts above replace the prior 2026-11-26 checkpoint. They were recalculated from the complete recursive Git tree at the exact audited `develop` commit using the repository's current Markdown path-classification rules.
 
+### Phase 3 entry-point-aware reachability analyzer — 2026-12-02
+
+Implemented in [PR #2074](https://github.com/45s/coinzilla/pull/2074), the new `pnpm run report:source-reachability` command provides a deterministic, report-only source reachability and named-export candidate report.
+
+- Entry points are derived from root/workspace package `main` and `exports`, Angular `angular.json` browser bootstraps, every root/package script declaration, and direct Node script commands in GitHub Actions workflows. Commands that cannot be mapped to one source file remain visible as command-only entry points.
+- The source inventory covers production JavaScript and TypeScript/TSX under `apps/`, `packages/` and `scripts/`, excluding tests, fixtures, generated output, vendor and support folders.
+- Static relative imports, re-exports, literal dynamic imports, literal CommonJS `require`, TypeScript imports, and workspace package imports are traced without executing application code.
+- Computed `import()`/`require()` and `import.meta.glob` are emitted as uncertainty. External dependencies and Node built-ins are outside the workspace source graph.
+- Unreachable modules and named exports with no static named-import consumer are candidates only. Reflection, registries, computed loading, test-only consumers, and other runtime composition can invalidate static conclusions; manual verification remains mandatory.
+- The report never deletes files, edits package manifests, or blocks CI. It is a discovery aid, not proof that any candidate is safe to remove.
+
+The existing `pnpm run report:module-graph` remains the narrower JavaScript relative-import/cycle baseline. The new report complements it rather than silently changing its existing output contract.
+
 ## Canonical sources by information type
 
 | Information | Single source of truth |
