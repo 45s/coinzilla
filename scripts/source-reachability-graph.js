@@ -194,10 +194,10 @@ function collectIndirectlyConsumedModules({ modules, analyses, sourceFiles, pack
 }
 
 function collectPublicEntryFiles({ entryPoints, edges }) {
-  const publicEntryFiles = collectPublicEntryFiles({
-    entryPoints,
-    edges,
-  })
+  const publicEntryFiles = new Set(entryPoints
+    .filter(({ kind }) => kind === "package-main" || kind === "package-export")
+    .map(({ file }) => file)
+    .filter(Boolean))
   const reExports = new Map()
   for (const edge of edges) {
     if (edge.kind !== "re-export") {
@@ -268,10 +268,10 @@ export function createReachabilityAnalysis({ modules, testModules = [], entryPoi
     entryPoints,
     edges,
   })
-  const publicEntryFiles = new Set(entryPoints
-    .filter(({ kind }) => kind === "package-main" || kind === "package-export")
-    .map(({ file }) => file)
-    .filter(Boolean))
+  const publicEntryFiles = collectPublicEntryFiles({
+    entryPoints,
+    edges,
+  })
   const usedImports = collectUsedNamedImports({
     modules: [...modules, ...testModules],
     analyses: consumerAnalyses,
