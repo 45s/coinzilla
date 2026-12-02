@@ -665,6 +665,32 @@ function attachOrderProviderIdentity({
   })
 }
 
+async function resolveAggressiveFillAccounting({
+  updateAggressiveTradingAccounting,
+  fill,
+  order,
+  ownership,
+  isRecoverySellerOwned,
+} = {}) {
+  if (typeof updateAggressiveTradingAccounting !== "function") {
+    return {
+      isRecoverySellerOwned,
+      accounting: toResult({
+        error: new Error("GC-aggressive accounting workflow is unavailable for a GC-owned fill"),
+      }),
+    }
+  }
+  return {
+    isRecoverySellerOwned,
+    accounting: await updateAggressiveTradingAccounting({
+      fill,
+      order,
+      ownership,
+      allocations: [],
+    }),
+  }
+}
+
 async function resolveExecutionFillAccounting({ dependencies, order, fill }) {
   const {
     state,
@@ -706,23 +732,13 @@ async function resolveExecutionFillAccounting({ dependencies, order, fill }) {
     }
   }
   if (ownership?.strategyId === StrategyId.COIN_GRABBER_AGGRESSIVE) {
-    if (typeof updateAggressiveTradingAccounting !== "function") {
-      return {
-        isRecoverySellerOwned,
-        accounting: toResult({
-          error: new Error("GC-aggressive accounting workflow is unavailable for a GC-owned fill"),
-        }),
-      }
-    }
-    return {
+    return resolveAggressiveFillAccounting({
+      updateAggressiveTradingAccounting,
+      fill,
+      order,
+      ownership,
       isRecoverySellerOwned,
-      accounting: await updateAggressiveTradingAccounting({
-        fill,
-        order,
-        ownership,
-        allocations: [],
-      }),
-    }
+    })
   }
   if (ownership && ownership.strategyId !== StrategyId.COIN_GRABBER) {
     return {
