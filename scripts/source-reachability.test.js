@@ -73,6 +73,8 @@ function createDashboardFixtureFiles() {
       'import { pluginRegistry } from "./plugin-registry.js"',
       'import { loadLegacyPlugin } from "./legacy-loader.js"',
       'import { workerPath } from "./worker-launcher.js"',
+      "/** @param {import('./jsdoc-types.js').RuntimeType} value */",
+      "export function useRuntimeType(value) { return value }",
       "const plugins = import.meta.glob(\"./plugins/*.js\")",
       "const loader = (name) => import(name)",
       'const loadLazy = () => import("./lazy.js")',
@@ -81,6 +83,7 @@ function createDashboardFixtureFiles() {
     ].join("\n"),
     "apps/dashboard/src/app/app.config.ts": "export const appConfig = Object.freeze({})\n",
     "apps/dashboard/src/app/features/scenario-runner/json-tree.component.ts": "export class JsonTreeComponent {}\n",
+    "apps/dashboard/src/jsdoc-types.js": "export class RuntimeType {}\\n",
     "apps/dashboard/src/worker-launcher.js": [
       'export const workerPath = new URL("./scenario-worker.js", import.meta.url).href',
       "",
@@ -241,6 +244,7 @@ function assertReachableRegistries({ report }) {
     "apps/dashboard/src/app/features/scenario-runner/json-tree.component.ts",
     "apps/dashboard/src/worker-launcher.js",
     "apps/dashboard/src/scenario-worker.js",
+    "apps/dashboard/src/jsdoc-types.js",
     "apps/dashboard/src/typescript-worker-launcher.ts",
     "apps/dashboard/src/typescript-worker.ts",
     "packages/utils/src/index.js",
@@ -258,6 +262,7 @@ function assertReachableRegistries({ report }) {
     file === "apps/dashboard/src/lazy.js" || file === "apps/dashboard/src/legacy-plugin.js" ||
     file === "apps/dashboard/src/app/app.config.ts" ||
     file === "apps/dashboard/src/app/features/scenario-runner/json-tree.component.ts" ||
+    file === "apps/dashboard/src/jsdoc-types.js" ||
     file === "packages/utils/src/public-api.js"
   )))
 }
