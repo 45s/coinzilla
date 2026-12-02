@@ -23,6 +23,20 @@ The repository already has a report-only static module graph (`pnpm run report:m
 
 No production source file, export, package dependency or executable script was deleted in this pass: the available evidence is insufficient to prove any such item is unused across package exports, runtime composition, scripts, tests, CI and dynamic loading. Those candidates must remain until a complete entry-point-aware usage audit can prove they are dead. This is an intentional safety disposition, not an assertion that no dead code exists.
 
+### Phase 2 entry-point coverage review — 2026-12-02
+
+The complete recursive Git tree at the audited commit contains 1,954 tracked files, including 228 Markdown/MDX documents. Under `apps/`, `packages/` and `scripts/`, the tree contains 1,513 JavaScript files and 142 TypeScript files (these raw counts include tests and fixtures).
+
+The current `pnpm run report:module-graph` implementation is not an unused-code proof:
+
+- `scripts/repository-module-discovery.js` inventories only production `.js` files under `apps/`, `packages/` and `scripts/`; it intentionally excludes test, fixture, generated, mock, vendor and support directories.
+- Dashboard production code is TypeScript; the 142 `.ts` files are outside this graph.
+- `scripts/module-import-analysis.js` records static imports, re-exports, literal dynamic imports and literal CommonJS `require`, while `scripts/module-import-resolution.js` resolves only relative JavaScript paths.
+- The graph reports modules, resolved relative edges and cycles. It does not compute reachability from application bootstraps, package `main`/`exports`, package scripts, workspace commands or CI workflows; it does not identify unused named exports or resolve computed dynamic imports and package/bare specifiers.
+- Package manifests were reviewed for their declared public entry points and executable scripts. In particular, Harvester exposes many operational scripts that must be treated as entry points even when no source file imports them.
+
+Therefore no production module, export, script or dependency is classified as confirmed dead by this phase. Absence of an inbound relative import is not sufficient evidence. The next source-analysis phase must model TypeScript/Angular bootstraps, package public exports, every workspace/package CLI command, CI references and dynamic-loading registries before it can produce safe deletion candidates.
+
 The 2026-12-02 counts above replace the prior 2026-11-26 checkpoint. They were recalculated from the complete recursive Git tree at the exact audited `develop` commit using the repository's current Markdown path-classification rules.
 
 ## Canonical sources by information type
