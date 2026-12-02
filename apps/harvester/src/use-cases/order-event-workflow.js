@@ -2,6 +2,7 @@ import { CanonicalOrder, Fill } from "@coinzilla/entities"
 import { assertProviderIdentityMatches, hasProviderIdentity } from "../domain/orders/provider-provenance.js"
 import { toResult } from "@coinzilla/utils"
 import { StrategyId } from "../domain/strategies/strategy-ids.js"
+import { resolveAggressiveSellFillAllocations } from "../domain/strategies/aggressive/resolve-aggressive-sell-fill-allocations.js"
 import { HARVESTER_EVENT_NAMES } from "../application/events/event-names.js"
 import {
   mapExecutionInvalidFillData,
@@ -680,13 +681,27 @@ async function resolveAggressiveFillAccounting({
       }),
     }
   }
+  let allocations = []
+  try {
+    if (fill.side === "SELL") {
+      allocations = resolveAggressiveSellFillAllocations({
+        fill,
+        inventoryLotId: ownership.inventoryLotId,
+      })
+    }
+  } catch (error) {
+    return {
+      isRecoverySellerOwned,
+      accounting: toResult({ error }),
+    }
+  }
   return {
     isRecoverySellerOwned,
     accounting: await updateAggressiveTradingAccounting({
       fill,
       order,
       ownership,
-      allocations: [],
+      allocations,
     }),
   }
 }
