@@ -953,7 +953,7 @@ export function executeConflictingCanonicalSellFillStaging() {
   const fixture = createMultiFillAccountingScenarioFixture({
     stageCount: 1,
   })
-  const originalFill = fixture.canonicalFills[0]
+  const [originalFill] = fixture.canonicalFills
   const conflictingFill = new Fill({
     tradeId: originalFill.tradeId,
     brokerOrderId: originalFill.brokerOrderId,

@@ -30,14 +30,18 @@ function createAssertion({ actual, expected }) {
 }
 
 function createTrace({ definition, actual }) {
-  return Object.freeze(definition.when.map((step, index) => Object.freeze({
-    id: `step-${index + 1}`,
-    kind: "production-domain-function",
-    label: step.type,
-    source: TRACE_SOURCES[step.type],
-    inputs: definition.given[step.inputKey],
-    outputs: actual,
-  })))
+  const trace = []
+  for (const step of definition.when) {
+    trace.push(Object.freeze({
+      id: `step-${trace.length + 1}`,
+      kind: "production-domain-function",
+      label: step.type,
+      source: TRACE_SOURCES[step.type],
+      inputs: definition.given[step.inputKey] ?? definition.given,
+      outputs: actual,
+    }))
+  }
+  return Object.freeze(trace)
 }
 
 export async function executeMixedSellPlanningScenario({
@@ -73,7 +77,10 @@ export async function executeMixedSellPlanningScenario({
     expected: definition.then,
     assertions: Object.freeze([assertion]),
     passed: assertion.passed,
-    trace: createTrace({ definition, actual }),
+    trace: createTrace({
+      definition,
+      actual,
+    }),
     diagnostics: Object.freeze([]),
     source: "production-domain-functions",
   })

@@ -97,23 +97,7 @@ function makeCase({
     },
     status,
     evidence: null,
-    inputSchema: Object.freeze({
-      type: "object",
-      required: [],
-      properties: Object.freeze({}),
-      additionalProperties: false,
-    }),
-    input: Object.freeze({}),
-    execution: { executorId: "recovery-seller.authorization-custody" },
-    executable: status !== "BLOCKED" && status !== "UNSUPPORTED",
-    executionStatus: status === "BLOCKED" || status === "UNSUPPORTED"
-      ? "BLOCKED"
-      : "EXECUTABLE",
-    readinessReasons: Object.freeze(
-      status === "BLOCKED" || status === "UNSUPPORTED"
-        ? ["This scenario has no approved executable contract."]
-        : [],
-    ),
+    ...createDsrExecutionContract({ status }),
   })
 }
 

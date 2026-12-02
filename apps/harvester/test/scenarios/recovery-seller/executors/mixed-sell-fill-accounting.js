@@ -12,20 +12,34 @@ function createAssertion({ actual, expected }) {
   })
 }
 
+const TRACE_SOURCES = Object.freeze({
+  "stage-the-same-canonical-sell-fill-from-both-sources": "stageMixedSellFillAllocation",
+  "stage-a-conflicting-sell-fill-with-the-same-canonical-identity": "stageMixedSellFillAllocation",
+  "allocate-mixed-sell-fill": "createMixedSellFillAllocation",
+  "reconcile-terminal-mixed-sell-with-complete-canonical-partial-fill-history":
+    "createRecoverySellerAccountingWorkflow.reconcileTerminalMixedSell",
+  "reconcile-terminal-mixed-sell-with-durable-append-failure":
+    "createRecoverySellerAccountingWorkflow.reconcileTerminalMixedSell",
+  "reconcile-terminal-mixed-sell-with-incomplete-canonical-fill-history":
+    "createRecoverySellerAccountingWorkflow.reconcileTerminalMixedSell",
+  "reconcile-terminal-mixed-sell-after-profitability-miss":
+    "createRecoverySellerAccountingWorkflow.reconcileTerminalMixedSell",
+})
+
 function createTrace({ definition, actual }) {
-  return Object.freeze(definition.when.map((step, index) => Object.freeze({
-    id: `step-${index + 1}`,
-    kind: definition.layer === "DOMAIN"
-      ? "production-domain-function"
-      : "production-application-workflow",
-    label: step.type,
-    source: step.type.includes("stage-")
-      ? "stageMixedSellFillAllocation"
-      : step.type === "allocate-mixed-sell-fill"
-        ? "createMixedSellFillAllocation"
-        : "createRecoverySellerAccountingWorkflow.reconcileTerminalMixedSell",
-    outputs: actual,
-  })))
+  const trace = []
+  for (const step of definition.when) {
+    trace.push(Object.freeze({
+      id: `step-${trace.length + 1}`,
+      kind: definition.layer === "DOMAIN"
+        ? "production-domain-function"
+        : "production-application-workflow",
+      label: step.type,
+      source: TRACE_SOURCES[step.type],
+      outputs: actual,
+    }))
+  }
+  return Object.freeze(trace)
 }
 
 export async function executeMixedSellFillAccountingScenario({
@@ -64,7 +78,10 @@ export async function executeMixedSellFillAccountingScenario({
     expected: definition.then,
     assertions: Object.freeze([assertion]),
     passed: assertion.passed,
-    trace: createTrace({ definition, actual }),
+    trace: createTrace({
+      definition,
+      actual,
+    }),
     diagnostics: Object.freeze([]),
     source: definition.layer === "DOMAIN"
       ? "production-domain-functions"

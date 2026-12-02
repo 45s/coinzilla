@@ -206,13 +206,101 @@ function createDsrApiRequest({ method, url, body = "" }) {
 async function requestDsrApi({ host, method, url, body }) {
   const response = createDsrApiResponse()
   await handleScenarioRunnerRequest({
-    request: createDsrApiRequest({ method, url, body }),
+    request: createDsrApiRequest({
+      method,
+      url,
+      body,
+    }),
     response,
     pathname: url,
     runner: host.runner,
     catalog: host.catalog,
   })
   return response
+}
+
+async function getRecoverySellerApiRegistration({ host, registration, scenarioCount }) {
+  const response = await requestDsrApi({
+    host,
+    method: "GET",
+    url: "/api/v1/scenario-runner/catalog",
+  })
+  assert.equal(response.status, 200, response.body)
+  const apiRegistration = JSON.parse(response.body).data.find((item) =>
+    item.strategyId === registration.strategyId)
+  assert.ok(apiRegistration,
+    "The public DSR API must publish the canonical Recovery Seller registration.")
+  assert.equal(apiRegistration.scenarios.length, scenarioCount,
+    "The public DSR API must expose the complete canonical Recovery Seller inventory.")
+  return apiRegistration
+}
+
+async function executeRecoverySellerDsrScenario({ host, registration, scenario }) {
+  assert.equal(scenario.executionStatus, "EXECUTABLE")
+  assert.equal(scenario.inputSchema?.type, "object",
+    `Scenario ${scenario.id} must publish a validated object input schema.`)
+  const response = await requestDsrApi({
+    host,
+    method: "POST",
+    url: "/api/v1/scenario-runner/runs",
+    body: JSON.stringify({
+      strategyId: registration.strategyId,
+      scenarioId: scenario.id,
+      input: scenario.defaultInput,
+    }),
+  })
+  assert.equal(response.status, 202,
+    `Scenario ${scenario.id} must be accepted: ${response.body}`)
+  const accepted = JSON.parse(response.body).data
+  const result = await host.runner.waitForRun(accepted.runId)
+  assert.equal(result.status, "Completed",
+    `Scenario ${scenario.id} must complete: ${JSON.stringify(result)}`)
+  assert.equal(result.output.passed, true,
+    `Scenario ${scenario.id} must pass its independent assertions.`)
+  assert.ok(result.output.source?.startsWith("production"))
+  assert.ok(result.output.trace?.length > 0)
+  const detail = await requestDsrApi({
+    host,
+    method: "GET",
+    url: `/api/v1/scenario-runner/runs/${encodeURIComponent(accepted.runId)}`,
+  })
+  assert.equal(detail.status, 200, detail.body)
+  const detailData = JSON.parse(detail.body).data
+  assert.equal(detailData.status, "Completed")
+  assert.equal(detailData.output.passed, true)
+}
+
+async function executeRecoverySellerDsrInventory({ host, registration, scenarios }) {
+  for (const scenario of scenarios) {
+    await executeRecoverySellerDsrScenario({
+      host,
+      registration,
+      scenario,
+    })
+  }
+}
+
+async function assertRecoverySellerDsrHistory({ host, expectedRunCount }) {
+  const response = await requestDsrApi({
+    host,
+    method: "GET",
+    url: "/api/v1/scenario-runner/runs",
+  })
+  assert.equal(response.status, 200, response.body)
+  const history = JSON.parse(response.body).data
+  assert.equal(history.length, expectedRunCount)
+  assert.ok(history.every((run) =>
+    run.status === "Completed" && run.output?.passed === true))
+}
+
+function assertEveryRecoverySellerScenarioIsExecutable({ scenarios }) {
+  const blocked = scenarios.filter((scenario) => scenario.executable !== true)
+  assert.deepEqual(blocked.map(({ id, executionStatus, readinessReasons }) => ({
+    id,
+    executionStatus,
+    readinessReasons,
+  })), [],
+  "Every canonical Recovery Seller scenario must have a validated production-flow DSR executor.")
 }
 
 test("every canonical Recovery Seller scenario is executable through the public DSR API", async () => {
@@ -226,91 +314,33 @@ test("every canonical Recovery Seller scenario is executable through the public 
     strategyId: "RS",
     spawnSandboxedWorker: createNodeGuardedSimulationLauncher(),
   })
-  assert.equal(adapter.simulationBoundaryVerified, true,
-    "Recovery Seller DSR must use the trusted guarded-simulation launcher.")
-  assert.equal(adapter.osSandboxVerified, false,
-    "Node guards must not be represented as OS-level sandbox isolation.")
+  assert.equal(adapter.simulationBoundaryVerified, true)
+  assert.equal(adapter.osSandboxVerified, false)
   const host = createScenarioRunnerHost({
     adapters: [adapter],
     strategyRegistrations: [registration],
   })
-
   try {
-    const catalogResponse = await requestDsrApi({
+    const apiRegistration = await getRecoverySellerApiRegistration({
       host,
-      method: "GET",
-      url: "/api/v1/scenario-runner/catalog",
+      registration,
+      scenarioCount: scenarios.length,
     })
-    assert.equal(catalogResponse.status, 200, catalogResponse.body)
-    const apiRegistration = JSON.parse(catalogResponse.body).data.find((item) =>
-      item.strategyId === registration.strategyId)
-    assert.ok(apiRegistration,
-      "The public DSR API must publish the canonical Recovery Seller registration.")
-    assert.equal(apiRegistration.scenarios.length, scenarios.length,
-      "The public DSR API must expose the complete canonical Recovery Seller inventory.")
-
     const executableScenarios = apiRegistration.scenarios.filter((scenario) =>
       scenario.executable === true)
-    assert.ok(executableScenarios.length > 0,
-      "The public Recovery Seller catalogue must expose executable canonical scenarios.")
-
-    for (const scenario of executableScenarios) {
-      assert.equal(scenario.executionStatus, "EXECUTABLE")
-      assert.equal(scenario.inputSchema?.type, "object",
-        `Scenario ${scenario.id} must publish a validated object input schema.`)
-      const acceptedResponse = await requestDsrApi({
-        host,
-        method: "POST",
-        url: "/api/v1/scenario-runner/runs",
-        body: JSON.stringify({
-          strategyId: registration.strategyId,
-          scenarioId: scenario.id,
-          input: scenario.defaultInput,
-        }),
-      })
-      assert.equal(acceptedResponse.status, 202,
-        `Scenario ${scenario.id} must be accepted: ${acceptedResponse.body}`)
-      const accepted = JSON.parse(acceptedResponse.body).data
-      const result = await host.runner.waitForRun(accepted.runId)
-      assert.equal(result.status, "Completed",
-        `Scenario ${scenario.id} must complete: ${JSON.stringify(result)}`)
-      assert.equal(result.output.passed, true,
-        `Scenario ${scenario.id} must pass its independent production assertions: ${JSON.stringify(result.output.assertions)}`)
-      assert.ok(result.output.source?.startsWith("production"),
-        `Scenario ${scenario.id} must identify the production function/composition it executed.`)
-      assert.ok(result.output.trace?.length > 0,
-        `Scenario ${scenario.id} must return a production execution trace.`)
-      const detailResponse = await requestDsrApi({
-        host,
-        method: "GET",
-        url: `/api/v1/scenario-runner/runs/${encodeURIComponent(accepted.runId)}`,
-      })
-      assert.equal(detailResponse.status, 200, detailResponse.body)
-      const detail = JSON.parse(detailResponse.body).data
-      assert.equal(detail.status, "Completed")
-      assert.equal(detail.output.passed, true)
-    }
-
-    const historyResponse = await requestDsrApi({
+    assert.ok(executableScenarios.length > 0)
+    await executeRecoverySellerDsrInventory({
       host,
-      method: "GET",
-      url: "/api/v1/scenario-runner/runs",
+      registration,
+      scenarios: executableScenarios,
     })
-    assert.equal(historyResponse.status, 200, historyResponse.body)
-    const history = JSON.parse(historyResponse.body).data
-    assert.equal(history.length, executableScenarios.length,
-      "Public DSR history must retain every executable canonical Recovery Seller run.")
-    assert.ok(history.every((run) => run.status === "Completed" && run.output?.passed === true),
-      "Every canonical Recovery Seller history entry must preserve completed status and passing assertions.")
-
-    const blocked = apiRegistration.scenarios.filter((scenario) =>
-      scenario.executable !== true)
-    assert.deepEqual(blocked.map(({ id, executionStatus, readinessReasons }) => ({
-      id,
-      executionStatus,
-      readinessReasons,
-    })), [],
-    "Every canonical Recovery Seller scenario must have a validated production-flow DSR executor.")
+    await assertRecoverySellerDsrHistory({
+      host,
+      expectedRunCount: executableScenarios.length,
+    })
+    assertEveryRecoverySellerScenarioIsExecutable({
+      scenarios: apiRegistration.scenarios,
+    })
   } finally {
     await host.runner.close()
   }
