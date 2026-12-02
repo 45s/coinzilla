@@ -36,12 +36,14 @@ import { recoverySellerBuyAccountingScenarios } from "./scenarios/buy-accounting
 
 const isDirectTestExecution = process.env.NODE_TEST_CONTEXT !== undefined &&
   resolve(process.argv[1] ?? "") === fileURLToPath(import.meta.url)
-
-function registerScenarioTest(...args) {
+const test = (...args) => {
   if (isDirectTestExecution) {
     nodeTest(...args)
   }
 }
+
+
+
 
 const baseAsset = new Asset({
   id: "binance:ZRO",
@@ -1282,7 +1284,7 @@ export const recoverySellerBuyDomainHandlers = {
 }
 
 for (const scenario of recoverySellerBuyAccountingScenarios.filter((item) => item.status !== "BLOCKED")) {
-  registerScenarioTest(scenario.test.title, async () => {
+  test(scenario.test.title, async () => {
     const result = scenario.layer === "DOMAIN"
       ? await runRecoverySellerDomainScenario({
           scenario,

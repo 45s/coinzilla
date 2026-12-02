@@ -23,12 +23,14 @@ import { runRecoverySellerDomainScenario } from "./runners/run-domain-scenario.j
 
 const isDirectTestExecution = process.env.NODE_TEST_CONTEXT !== undefined &&
   resolve(process.argv[1] ?? "") === fileURLToPath(import.meta.url)
-
-function registerScenarioTest(...args) {
+const test = (...args) => {
   if (isDirectTestExecution) {
     nodeTest(...args)
   }
 }
+
+
+
 
 function calculatePlan({ input }) {
   const legacyAverageCost = divideDecimal({
@@ -88,19 +90,19 @@ async function assertRegisteredScenario({ id }) {
   )
 }
 
-registerScenarioTest("RS-003-001: the mixed SELL adds the authorized legacy slice to canonical recovery inventory", async () => {
+test("RS-003-001: the mixed SELL adds the authorized legacy slice to canonical recovery inventory", async () => {
   await assertRegisteredScenario({ id: "RS-003-001" })
 })
 
-registerScenarioTest("RS-003-002: the mixed SELL uses only the smaller authorized legacy remainder", async () => {
+test("RS-003-002: the mixed SELL uses only the smaller authorized legacy remainder", async () => {
   await assertRegisteredScenario({ id: "RS-003-002" })
 })
 
-registerScenarioTest("RS-003-003: exhausted legacy inventory produces a recovery-only SELL plan", async () => {
+test("RS-003-003: exhausted legacy inventory produces a recovery-only SELL plan", async () => {
   await assertRegisteredScenario({ id: "RS-003-003" })
 })
 
-registerScenarioTest("the shared RS registry includes the first eight RS-003 planning, custody, reservation and Fill-allocation scenarios", () => {
+test("the shared RS registry includes the first eight RS-003 planning, custody, reservation and Fill-allocation scenarios", () => {
   const actualIds = recoverySellerScenarioRegistry
     .filter((scenario) => scenario.family === "RS-003")
     .map((scenario) => scenario.id)
@@ -225,7 +227,7 @@ function calculateSpotAllocation({ input }) {
   }))
 }
 
-registerScenarioTest("verified Spot availability below, equal to, and above the required legacy slice is capped exactly", () => {
+test("verified Spot availability below, equal to, and above the required legacy slice is capped exactly", () => {
   const cases = [
     {
       spotFreeQuantity: "1.005",
@@ -272,7 +274,7 @@ registerScenarioTest("verified Spot availability below, equal to, and above the 
   }
 })
 
-registerScenarioTest("verified Spot allocation subtracts every shared Portfolio position across markets and strategies", () => {
+test("verified Spot allocation subtracts every shared Portfolio position across markets and strategies", () => {
   const allocations = calculateSpotAllocation({
     input: {
       spotFreeQuantity: "5",
@@ -355,11 +357,11 @@ async function assertRegisteredSpotScenario({ id }) {
   )
 }
 
-registerScenarioTest("RS-003-004: verified Spot availability below, equal to, and above the required legacy slice is capped exactly", async () => {
+test("RS-003-004: verified Spot availability below, equal to, and above the required legacy slice is capped exactly", async () => {
   await assertRegisteredSpotScenario({ id: "RS-003-004" })
 })
 
-registerScenarioTest("RS-003-005: verified Spot allocation subtracts every shared Portfolio position across markets and strategies", async () => {
+test("RS-003-005: verified Spot allocation subtracts every shared Portfolio position across markets and strategies", async () => {
   await assertRegisteredSpotScenario({ id: "RS-003-005" })
 })
 
@@ -806,7 +808,7 @@ function assertReservationBoundary({ input }) {
   assert.equal(actual.overLimit.reason, input.expectedFailure)
 }
 
-registerScenarioTest("RS-003-007-A: a same-market RS reservation reduces owned active SELL inventory exactly once", () => {
+test("RS-003-007-A: a same-market RS reservation reduces owned active SELL inventory exactly once", () => {
   assertReservationBoundary({
     input: {
       reservationId: "rs-same-market-sell",
@@ -822,7 +824,7 @@ registerScenarioTest("RS-003-007-A: a same-market RS reservation reduces owned a
   })
 })
 
-registerScenarioTest("RS-003-007-B: a same-market CG reservation reduces shared account base availability", () => {
+test("RS-003-007-B: a same-market CG reservation reduces shared account base availability", () => {
   assertReservationBoundary({
     input: {
       reservationId: "cg-same-market-sell",
@@ -838,7 +840,7 @@ registerScenarioTest("RS-003-007-B: a same-market CG reservation reduces shared 
   })
 })
 
-registerScenarioTest("RS-003-007-C: a cross-market CG reservation reduces shared base availability after the account snapshot", () => {
+test("RS-003-007-C: a cross-market CG reservation reduces shared base availability after the account snapshot", () => {
   assertReservationBoundary({
     input: {
       reservationId: "cg-cross-market-sell",
@@ -879,7 +881,7 @@ async function assertRegisteredReservationScenario() {
   )
 }
 
-registerScenarioTest("RS-003-007: cross-market reservations and same-market CG/RS reservations cannot double-sell the same physical base inventory", async () => {
+test("RS-003-007: cross-market reservations and same-market CG/RS reservations cannot double-sell the same physical base inventory", async () => {
   await assertRegisteredReservationScenario()
 })
 
@@ -921,7 +923,7 @@ async function assertRegisteredAccountWideReservationScenario() {
 }
 
 
-registerScenarioTest("RS-003-009: a SELL commitment created after the account snapshot is subtracted once at the exact shared-base boundary", () => {
+test("RS-003-009: a SELL commitment created after the account snapshot is subtracted once at the exact shared-base boundary", () => {
   const actual = evaluateConcurrentReservationScenario()
   assert.equal(actual.atLimit.ok, true,
     "The free base remaining after a post-snapshot account-wide SELL commitment must be executable at its exact boundary.")
@@ -941,7 +943,7 @@ registerScenarioTest("RS-003-009: a SELL commitment created after the account sn
 })
 
 
-registerScenarioTest("RS-003-009: registered post-snapshot SELL reservation reduces shared base availability exactly once", async () => {
+test("RS-003-009: registered post-snapshot SELL reservation reduces shared base availability exactly once", async () => {
   const scenario = recoverySellerMixedSellPlanningScenarios.find((item) => item.id === "RS-003-009")
   assert.ok(scenario,
     "RS-003-009 must exist as a declarative post-snapshot account commitment scenario.")
@@ -961,7 +963,7 @@ registerScenarioTest("RS-003-009: registered post-snapshot SELL reservation redu
 })
 
 
-registerScenarioTest("RS-003-009-A: tiny exponent-notation quantities preserve exact TradingRules quantity and price increments", () => {
+test("RS-003-009-A: tiny exponent-notation quantities preserve exact TradingRules quantity and price increments", () => {
   const plan = calculatePlan({
     input: {
       recoveryQuantity: "1e-8",
@@ -1094,7 +1096,7 @@ function createExchangeFilterScenarioDecision({ input }) {
   })
 }
 
-registerScenarioTest("RS-003-010-A: a supported MIN_NOTIONAL violation blocks SELL without adjustment", async () => {
+test("RS-003-010-A: a supported MIN_NOTIONAL violation blocks SELL without adjustment", async () => {
   const scenario = recoverySellerMixedSellPlanningScenarios.find((item) => item.id === "RS-003-010")
   assert.ok(scenario,
     "RS-003-010 must be a declarative exchange-filter business scenario.")
@@ -1113,12 +1115,12 @@ registerScenarioTest("RS-003-010-A: a supported MIN_NOTIONAL violation blocks SE
   )
 })
 
-registerScenarioTest("RS-003-006: account-wide SELL reservations across markets are summed and snapshot commitments are not double-counted", async () => {
+test("RS-003-006: account-wide SELL reservations across markets are summed and snapshot commitments are not double-counted", async () => {
   assertAccountWideReservationBoundary()
   await assertRegisteredAccountWideReservationScenario()
 })
 
-registerScenarioTest("RS-003-011-A: missing required MIN_NOTIONAL metadata blocks SELL", async () => {
+test("RS-003-011-A: missing required MIN_NOTIONAL metadata blocks SELL", async () => {
   const scenario = recoverySellerMixedSellPlanningScenarios.find((item) => item.id === "RS-003-011")
   assert.ok(scenario,
     "RS-003-011 must be a declarative missing-filter business scenario.")

@@ -1,37 +1,33 @@
 import { isDeepStrictEqual } from "node:util"
-import { calculateRecoverySellerProfitability } from "../../../../src/domain/strategies/recovery-seller/calculate-profitability.js"
 import { createScenarioExecutorRegistry } from "../../shared/execution-contract.js"
-import { executeRecoverySellerRuntimeScenario } from "../runtime-scenario.js"
-import { executeAuthorizationCustodyScenario } from "./authorization-custody.js"
-import { executeStopAdmissionScenario } from "./stop-admission.js"
-import { executeMixedSellPlanningScenario } from "./mixed-sell-planning.js"
-import { executeMixedSellFillAccountingScenario } from "./mixed-sell-fill-accounting.js"
-import { executeBuyAccountingScenario } from "./buy-accounting.js"
-import { executeProductionBuyFillScenario } from "./production-buy-fill.js"
-import { executeSharedMarketVolatilityScenario } from "./shared-market-volatility.js"
-import { executeSharedAccountQuoteReservationScenario } from "./shared-account-quote-reservation.js"
-import { executeProductionSimpleCycleScenario } from "./production-simple-cycle.js"
 
-function createAssertion({ name, actual, expected }) {
-  return Object.freeze({
-    name,
-    passed: isDeepStrictEqual(actual, expected),
-    actual,
-    expected,
-  })
+function createLazyExecutor({ modulePath, exportName }) {
+  return async (input = {}) => {
+    const executorModule = await import(modulePath)
+    return executorModule[exportName](input)
+  }
 }
 
-async function executeProfitabilityScenario({ definition, runId, input, signal }) {
+async function executeProfitabilityScenario({
+  definition,
+  runId,
+  input,
+  signal,
+}) {
   if (signal?.aborted) {
     throw new Error("Scenario worker was cancelled")
   }
+  const { calculateRecoverySellerProfitability } = await import(
+    "../../../../src/domain/strategies/recovery-seller/calculate-profitability.js"
+  )
   const actual = calculateRecoverySellerProfitability(input)
   if (signal?.aborted) {
     throw new Error("Scenario worker was cancelled")
   }
   const expected = definition.then
-  const assertion = createAssertion({
+  const assertion = Object.freeze({
     name: "independent profitability gates match the canonical scenario outcome",
+    passed: isDeepStrictEqual(actual, expected),
     actual,
     expected,
   })
@@ -60,12 +56,6 @@ async function executeProfitabilityScenario({ definition, runId, input, signal }
         inputs: input,
         outputs: actual,
       }),
-      Object.freeze({
-        id: "assertion-1",
-        kind: "assertion",
-        label: assertion.name,
-        outputs: assertion,
-      }),
     ]),
     diagnostics: Object.freeze([]),
     source: "production-domain-function",
@@ -76,35 +66,59 @@ export const RECOVERY_SELLER_SCENARIO_EXECUTORS = createScenarioExecutorRegistry
   bindings: [
     {
       executorId: "recovery-seller.authorization-custody",
-      execute: executeAuthorizationCustodyScenario,
+      execute: createLazyExecutor({
+        modulePath: "./authorization-custody.js",
+        exportName: "executeAuthorizationCustodyScenario",
+      }),
     },
     {
       executorId: "recovery-seller.stop-admission",
-      execute: executeStopAdmissionScenario,
+      execute: createLazyExecutor({
+        modulePath: "./stop-admission.js",
+        exportName: "executeStopAdmissionScenario",
+      }),
     },
     {
       executorId: "recovery-seller.mixed-sell-planning",
-      execute: executeMixedSellPlanningScenario,
+      execute: createLazyExecutor({
+        modulePath: "./mixed-sell-planning.js",
+        exportName: "executeMixedSellPlanningScenario",
+      }),
     },
     {
       executorId: "recovery-seller.mixed-sell-fill-accounting",
-      execute: executeMixedSellFillAccountingScenario,
+      execute: createLazyExecutor({
+        modulePath: "./mixed-sell-fill-accounting.js",
+        exportName: "executeMixedSellFillAccountingScenario",
+      }),
     },
     {
       executorId: "recovery-seller.buy-accounting",
-      execute: executeBuyAccountingScenario,
+      execute: createLazyExecutor({
+        modulePath: "./buy-accounting.js",
+        exportName: "executeBuyAccountingScenario",
+      }),
     },
     {
       executorId: "recovery-seller.production-buy-fill",
-      execute: executeProductionBuyFillScenario,
+      execute: createLazyExecutor({
+        modulePath: "./production-buy-fill.js",
+        exportName: "executeProductionBuyFillScenario",
+      }),
     },
     {
       executorId: "recovery-seller.shared-market-volatility",
-      execute: executeSharedMarketVolatilityScenario,
+      execute: createLazyExecutor({
+        modulePath: "./shared-market-volatility.js",
+        exportName: "executeSharedMarketVolatilityScenario",
+      }),
     },
     {
       executorId: "recovery-seller.shared-account-quote-reservation",
-      execute: executeSharedAccountQuoteReservationScenario,
+      execute: createLazyExecutor({
+        modulePath: "./shared-account-quote-reservation.js",
+        exportName: "executeSharedAccountQuoteReservationScenario",
+      }),
     },
     {
       executorId: "recovery-seller.profitability",
@@ -112,15 +126,16 @@ export const RECOVERY_SELLER_SCENARIO_EXECUTORS = createScenarioExecutorRegistry
     },
     {
       executorId: "recovery-seller.production-simple-cycle",
-      execute: executeProductionSimpleCycleScenario,
+      execute: createLazyExecutor({
+        modulePath: "./production-simple-cycle.js",
+        exportName: "executeProductionSimpleCycleScenario",
+      }),
     },
     {
       executorId: "recovery-seller.production-runtime",
-      execute: ({ definition, runId, input, signal }) => executeRecoverySellerRuntimeScenario({
-        runId,
-        scenarioId: definition.id,
-        input,
-        signal,
+      execute: createLazyExecutor({
+        modulePath: "../runtime-scenario.js",
+        exportName: "executeRecoverySellerRuntimeScenario",
       }),
     },
   ],

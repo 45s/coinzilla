@@ -2,14 +2,7 @@ import nodeTest from "node:test"
 import { resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
-const isDirectTestExecution = process.env.NODE_TEST_CONTEXT !== undefined &&
-  resolve(process.argv[1] ?? "") === fileURLToPath(import.meta.url)
 
-function registerScenarioTest(...args) {
-  if (isDirectTestExecution) {
-    nodeTest(...args)
-  }
-}
 import assert from "node:assert/strict"
 import { evaluateRecoverySellerBuyDecision } from "../../../src/domain/strategies/recovery-seller/evaluate-buy-decision.js"
 import { evaluateRecoverySellerSellDecision } from "../../../src/domain/strategies/recovery-seller/evaluate-sell-decision.js"
@@ -20,6 +13,15 @@ import {
 } from "../../../src/domain/strategies/recovery-seller/stop-decision.js"
 import { runRecoverySellerDomainScenario } from "./runners/run-domain-scenario.js"
 import { recoverySellerStopAdmissionScenario } from "./scenarios/stop-admission.js"
+
+const isDirectTestExecution = process.env.NODE_TEST_CONTEXT !== undefined &&
+  resolve(process.argv[1] ?? "") === fileURLToPath(import.meta.url)
+const test = (...args) => {
+  if (isDirectTestExecution) {
+    nodeTest(...args)
+  }
+}
+
 
 export async function runStopAdmissionScenario() {
   const execution = await runRecoverySellerDomainScenario({
@@ -70,7 +72,7 @@ export async function runStopAdmissionScenario() {
   }
 }
 
-registerScenarioTest("RS-009-001: sticky STOP blocks BUY spending while preserving reconciliation and eligible first SELL", async () => {
+test("RS-009-001: sticky STOP blocks BUY spending while preserving reconciliation and eligible first SELL", async () => {
   const actual = await runStopAdmissionScenario()
   assert.deepEqual(actual, {
     scenarioId: recoverySellerStopAdmissionScenario.id,
