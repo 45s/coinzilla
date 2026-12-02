@@ -354,6 +354,20 @@ async function executeScenarioThroughApi({ apiBase, scenario, strategyId = "RS",
   })
 }
 
+function assertCanonicalRecoverySellerInventory({ apiScenarios, canonicalScenarios }) {
+  assert.deepEqual(
+    apiScenarios.map((scenario) => scenario.id).sort(),
+    canonicalScenarios.map((scenario) => scenario.id).sort(),
+    "The public API must expose the complete canonical Recovery Seller scenario inventory.",
+  )
+  assert.ok(canonicalScenarios.every((scenario) => scenario.executable === true),
+    "Every canonical Recovery Seller scenario must have a registered production-flow executor.")
+  const scenarios = apiScenarios.filter((scenario) => scenario.executable === true)
+  assert.equal(scenarios.length, canonicalScenarios.length,
+    "Every canonical Recovery Seller scenario must be executable through DSR.")
+  return scenarios
+}
+
 function assertScenarioRunSucceeded({ scenario, result }) {
   assert.ok(result, `Scenario ${scenario.id} must reach a terminal state.`)
   assert.equal(result.status, "Completed",
@@ -404,16 +418,10 @@ test("executes every executable RS production-flow scenario through the local Ha
     assert.ok(apiRegistration,
       "The public RS catalogue must expose its canonical strategy registration.")
     const apiScenarios = apiRegistration.scenarios
-    assert.deepEqual(
-      apiScenarios.map((scenario) => scenario.id).sort(),
-      canonicalScenarios.map((scenario) => scenario.id).sort(),
-      "The public API must expose the complete canonical Recovery Seller scenario inventory.",
-    )
-    assert.ok(canonicalScenarios.every((scenario) => scenario.executable === true),
-      "Every canonical Recovery Seller scenario must have a registered production-flow executor.")
-    const scenarios = apiScenarios.filter((scenario) => scenario.executable === true)
-    assert.equal(scenarios.length, canonicalScenarios.length,
-      "Every canonical Recovery Seller scenario must be executable through DSR.")
+    const scenarios = assertCanonicalRecoverySellerInventory({
+      apiScenarios,
+      canonicalScenarios,
+    })
     const completedRuns = []
     for (const scenario of scenarios) {
       const result = await executeScenarioThroughApi({
