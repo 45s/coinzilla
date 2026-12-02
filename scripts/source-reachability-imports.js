@@ -86,8 +86,8 @@ function addTypeScriptRequire({ node, file, imports, uncertainties, typescript }
 
 function extractJSDocImports({ source }) {
   const imports = []
-  const comments = source.matchAll(/\\/\\*\\*[\\s\\S]*?\\*\\//g)
-  const importPattern = /\\bimport\\(\\s*["']([^"']+)["']\\s*\\)(?:\\.\\s*([A-Za-z_$][\\w$]*))?/g
+  const comments = source.matchAll(/\/\*\*[\s\S]*?\*\//g)
+  const importPattern = /\bimport\(\s*["']([^"']+)["']\s*\)(?:\.\s*([A-Za-z_$][\w$]*))?/g
   for (const [comment] of comments) {
     for (const match of comment.matchAll(importPattern)) {
       imports.push({
