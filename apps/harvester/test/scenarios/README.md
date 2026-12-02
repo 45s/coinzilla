@@ -146,7 +146,7 @@ HSR/DSR parity compares every executor-evidence field, including business output
 ### Isolation and broker safety
 
 - The worker installs isolation guards before dynamically importing strategy-owned executors.
-- The worker denies the production `@coinzilla/brokers` package, direct broker implementation and Harvester adapter source imports, production database/journal packages and direct persistence/journal source imports.
+- The worker denies the production `@coinzilla/brokers` package, direct broker implementation and Harvester adapter source imports, production database/journal packages, direct persistence/journal source imports, and the production Operational State file store.
 - Network modules/APIs, filesystem writes and writable handles are denied. The worker environment is allowlisted and does not inherit caller credentials or account secrets.
 - Each HSR run receives its own worker process and run-local simulated dependencies. Existing worker cancellation, timeout, termination and cleanup controls remain authoritative.
 - `createHsrBrokerBoundary()` admits only plain-object simulation brokers with an explicit data-property `simulationOnly: true` marker. It permits only explicit public market-data reads. All other BrokerPort/package Broker methods, compatibility aliases and unknown/future methods fail with `HsrBrokerOperationBlockedError` / `NOT_ALLOWED_IN_HSR`.

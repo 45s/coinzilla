@@ -29,6 +29,7 @@ test("guarded HSR worker cannot import or construct the production broker packag
     assert.deepEqual(result.blockedPersistenceSourceImports, [
       "../../../../../packages/db/src/index.js",
       "../../../../../packages/journal/src/index.js",
+      "../operational-state/create-file-store.js",
     ], "Direct source imports must not bypass production persistence package restrictions.")
     assert.ok(result.blockedModules.includes("@coinzilla/brokers"),
       "HSR must block the production broker package before an exchange adapter can be constructed.")
