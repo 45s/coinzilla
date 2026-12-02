@@ -44,3 +44,35 @@ The review also inspected these candidates and their existing evidence:
 | Binance user-data event deduplication | Inspected the bounded deduplicator implementation and adapter boundary. The exact candidate path and current-branch production consumer relationship still require a complete trace before any disposition change. | Retain unresolved. Event identity/order handling is broker-sensitive. |
 
 These findings do not change the Phase 7 outcome: no production file is authorized for deletion by this increment.
+
+
+## Phase 8 — current-branch consumer reconciliation
+
+**Date:** 2026-12-02  
+**Branch head reviewed:** `648e017d2a5ac41fa16bd97e8437134b188f3ca4`
+
+This pass traced the three Harvester use-case candidates whose implementation and test files had no production caller. It distinguished similarly named runtime APIs from those candidate modules rather than treating a name match as proof of module usage.
+
+| Removed candidate | Consumer evidence | Change |
+| --- | --- | --- |
+| `apps/harvester/src/use-cases/place-order.js` | `makePlaceOrder` was referenced only by its own test and stale broker-port documentation. Bootstrap did not import or compose it; the documentation's claim that it returned `runtime.placeOrder` was incorrect. | Removed the unused wrapper and its four tests; corrected the broker-port documentation to describe the actual engine-owned submission path. |
+| `apps/harvester/src/use-cases/update-order-registry.js` | `updateOrderRegistry` was referenced only by its own test. The domain `OrderRegistry` and its runtime consumers remain untouched. | Removed the unused wrapper and its three tests; retained the domain registry and all engine behavior. |
+| `apps/harvester/src/use-cases/update-portfolio.js` | The module's `updatePortfolio` export was referenced only by its own test. The runtime's similarly named `updatePortfolio` is instead provided by `create-portfolio-workflow.js` as an alias to the serialized `updateTradingAccounting` workflow. | Removed the duplicate wrapper and its three tests; corrected the architecture documentation to identify the actual runtime accounting workflow. |
+
+These are private, uncomposed use-case wrappers, not package exports or runtime entry points. Their tests asserted only the wrappers' isolated behavior; removing the dead wrappers and those wrapper-only tests does not weaken coverage of the active trading engine, order registry, Portfolio accounting, or broker adapter. No order-submission, order-lifecycle, fill-accounting, persistence, or financial behavior changed.
+
+### Additional consumer-trace outcomes
+
+- **Active application/operator paths retained:** market pause/resume factories are consumed by the operator buy-control composition; shutdown lifecycle helpers feed the shutdown handler; Recovery Seller lifecycle state is consumed by its buy/sell decision flow.
+- **Documented/tested recovery paths retained:** trading-session contracts/repository/observer, account trade-history retrieval, Journal history summarization, and operational-state candidate/restore workflows have dedicated tests and/or accepted architecture/operations records. They are not ordinary startup roots, but their offline recovery and audit contracts remain intentional.
+- **Strategy and scenario support retained:** Aggressive strategy policy and read-only Conservative/scenario harness modules remain documented or test-backed; dormant or scenario-only is not proof of retirement.
+- **Operational tools and package boundaries retained:** the Recovery Seller STOP script is an operator-invoked CLI; MongoDB health-check is an explicit diagnostic CLI; the Bitunix Futures API barrel and Binance event-deduplication candidate remain pending complete branch-local API/consumer reconciliation.
+- **Market-readiness and shutdown error contracts retained:** tests and startup/shutdown diagnostics exercise these fail-closed contracts; no error type or shutdown behavior was removed.
+
+### Remaining candidate status
+
+The three confirmed removals above reduce the unresolved production-module candidate count from 35 to 32. The other 32 module candidates remain retained because the available evidence identifies tests, documentation, operational entry points, safety-sensitive contracts, or incomplete consumer/deprecation proof. The 77 named-export candidates remain unchanged: this pass did not establish a safe, complete caller map for every export, so no export was removed speculatively.
+
+### Verification
+
+The change is limited to deleting three uncomposed use-case wrappers and their wrapper-only tests, plus correcting two affected living documents and the audit disposition. No local test runner is available through the repository connector. GitHub Actions must verify the exact resulting PR head; no test or CI success is claimed here.

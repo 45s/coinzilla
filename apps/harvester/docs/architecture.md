@@ -403,17 +403,13 @@ const makePlaceOrder = ({ broker, validateOrderRequest }) => {
 
 The example deliberately shows dependency injection and orchestration only. Do not add a new `validateOrderRequest`, `broker.placeOrder`, or result shape if equivalent contracts already exist. Preserve actionable errors and follow the app's established error/result semantics; never catch an error only to disguise it as success.
 
-### Example: applying an actual fill to Portfolio
+### Actual fill accounting workflow
 
-`update-portfolio` is a different use case with a different trigger and invariant:
+The runtime Portfolio workflow is composed by `src/use-cases/create-portfolio-workflow.js`. It serializes canonical fill-accounting transitions, delegates the accounting operation to `src/use-cases/update-trading-accounting.js`, and exposes `runtime.updatePortfolio({ fill })` as an alias of that workflow.
 
-1. An adapter/event boundary normalizes an exchange execution into the shared Fill contract.
-2. The `updatePortfolio({ portfolio, fill, positionId, strategyId })` workflow receives that normalized fill and its resolved owner; it does not parse a raw Binance event.
-3. The use case supplies the originating stable `positionId` and `strategyId` from order ownership; Portfolio applies the fill to exactly that Position and records the attribution with its global fill identity.
-4. It persists or publishes the resulting state only through explicit ports, according to the implemented persistence contract.
-5. Duplicate fills, partial fills, invalid quantities, and third-asset commissions must follow the canonical domain rules—not be silently discarded. A third-asset commission requires reliable quote-currency valuation; otherwise the affected accounting transition fails closed. See [Conservative Domain Specification](./domain/CONSERVATIVE_DOMAIN_SPECIFICATION.md).
+The separate `src/use-cases/update-portfolio.js` module was an uncomposed test-only wrapper around `Portfolio.applyFill()`; it did not implement the runtime accounting contract above and had no production consumer. The wrapper and its isolated tests have been removed to avoid maintaining a misleading duplicate entry point.
 
-**Critical accounting rule:** order submission, acknowledgement, cancellation, rejection, and market-price updates do not change holdings. Only actual normalized fills change Portfolio state, including partial fills and actual commissions. See [Portfolio Domain](./domain/portfolio.md).
+**Critical accounting rule:** order submission, acknowledgement, cancellation, rejection, expiration, and market-price updates do not change holdings. Only actual normalized fills change Portfolio state, including partial fills and actual commissions. A third-asset commission requires reliable quote-currency valuation; otherwise the affected accounting transition fails closed. See [Portfolio Domain](./domain/portfolio.md) and [Conservative Domain Specification](./domain/CONSERVATIVE_DOMAIN_SPECIFICATION.md).
 
 ### Where responsibilities belong
 

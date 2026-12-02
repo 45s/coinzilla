@@ -170,48 +170,15 @@ The package-specific `createOrder` name stays inside the adapter. A simulator or
 
 **Trading-rule freshness and completeness:** each Harvester `getSymbolFilters({ symbol })` call fetches public Binance `exchangeInfo` and authenticated, symbol-scoped `myFilters`; the broker adapter itself does not retain a process-lifetime filter cache. Harvester fetches exchange metadata once for every configured symbol at startup, validates order-readiness constraints for enabled markets, and caches each per-symbol snapshot for the process lifetime. Disabled markets retain canonical metadata without order-readiness validation. Normal recovery SELL evaluation, active-order management, and trailing-BUY replacement do not perform time-based or pre-emptive filter refreshes. Only a definite `DEFINITE_EXCHANGE_FILTER_REJECTED` broker response triggers one forced `getSymbolFilters({ symbol })` request for the rejected symbol. The refreshed response is checked against the active market identity and replaces the cached snapshot for subsequent eligible evaluation. Concurrent rejection signals for the same symbol share one in-flight refresh request. The rejected order is not blindly retried; a new order can be planned only by a later normal strategy evaluation using the refreshed rules. If refresh fails or returns mismatched metadata, Harvester preserves the typed error/cause and pauses the affected market. Transport failures and UNKNOWN submission outcomes do not trigger filter refresh and remain on their existing reconciliation path. The adapter returns supported static canonical rules plus an explicit `unvalidatedConstraints` inventory. Harvester locally validates the required price/quantity/notional rules, the configured order type, market identity, and pair sizing inputs. Additional dynamic, account-level, exchange-wide, and unknown constraints remain immutable diagnostics; their presence alone does not block an enabled market. Binance remains authoritative for those constraints and may definitively reject a submitted order. Missing or malformed private filter data is still a metadata failure, not an empty constraint set. See [Exchange trading constraints](../exchange-trading-constraints.md) for the full contract and current Binance mapping.
 
-## Implemented application use case
+## Order submission ownership
 
-The application workflow is implemented in `src/use-cases/place-order.js`. It receives an order request and calls only the Harvester broker port. It does not construct a broker, apply strategy policy, or convert a thrown state-changing transport error into a definite failure result.
+Production order submission is coordinated by the Conservative Trading Engine through its broker-port dependency. Bootstrap composes the broker adapter with the trading runtime; there is no standalone `runtime.placeOrder` API or active `makePlaceOrder` use case.
 
-```js
-import { toResult } from "@coinzilla/utils"
+The former `src/use-cases/place-order.js` wrapper had no production consumer. Its only code consumers were its own unit tests, while this document incorrectly described it as an active bootstrap composition. The unused wrapper and its tests have been removed. The broker-port and adapter boundary remains unchanged.
 
-export function makePlaceOrder({ broker } = {}) {
-  if (broker === null || typeof broker?.placeOrder !== "function") {
-    throw new TypeError("makePlaceOrder requires a broker port with placeOrder()")
-  }
+A timeout or disconnect during a state-changing submission can mean the exchange accepted the operation but its response was lost. Treat the outcome as unknown; reconcile by client order ID, order status, open orders, and available history before retrying. Never blindly resubmit. Strategy policy and submission safety remain owned by the trading engine, not by a thin pass-through use case.
 
-  return async function placeOrder({ order } = {}) {
-    if (order === null || typeof order !== "object" || Array.isArray(order)) {
-      return toResult({
-        error: new TypeError("placeOrder requires an order object"),
-      })
-    }
-
-    return broker.placeOrder({ order })
-  }
-}
-```
-
-The use case is composed by bootstrap and returned as `runtime.placeOrder` when the Binance broker is explicitly enabled. The broker result is preserved. A thrown timeout/disconnect error propagates because a state-changing request may have an unknown exchange outcome; callers must reconcile before retrying.
-
-This is the execution boundary only. The strategy/engine must still construct and approve a valid order request after applying domain rules and safety checks. The CLI does not automatically submit orders.
-
-## Example: bootstrap composition
-
-```js
-import { createBinanceBrokerAdapter } from "../infrastructure/brokers/binance-broker-adapter.js"
-import { makePlaceOrder } from "../use-cases/place-order.js"
-
-export const createHarvesterServices = ({ config, logger }) => {
-  const broker = createBinanceBrokerAdapter({ config, logger })
-  const placeOrder = makePlaceOrder({ broker })
-  return { broker, placeOrder }
-}
-```
-
-Bootstrap always selects Binance, requires `TRADING_MODE` to be exactly `testnet` or `live`, and requires `BINANCE_API_KEY` and `BINANCE_API_SECRET_KEY`. `testnet` selects Binance Spot TESTNET; `live` selects Binance Spot LIVE and permits real order execution. Trading is enabled in either mode; missing or invalid mode fails startup. `.env.development` supplies `TRADING_MODE=testnet`, while production `.env` supplies `TRADING_MODE=live`. `NODE_ENV` does not select the exchange. Host-shared process locks are scoped by provider and trading mode, allowing Testnet and LIVE to coexist while preserving one writer per environment. Bootstrap connects once and exposes an idempotent `stop()` used by the CLI SIGINT/SIGTERM handlers. The `@coinzilla/brokers` workspace dependency is declared in Harvester and the lockfile.
+See `src/use-cases/conservative-trading-engine.js`, `src/bootstrap/start-harvester.js`, and `src/infrastructure/brokers/binance-broker-adapter.js` for the active execution path.
 
 ## Reliability rules
 

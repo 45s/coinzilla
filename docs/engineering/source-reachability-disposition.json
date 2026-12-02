@@ -42,6 +42,30 @@
       ],
       "disposition": "removed",
       "evidence": "Duplicate diagnostic implementation with no production consumer. Harvester startup already uses infrastructure/logging/describe-process-error.js. AggregateError, non-Error rejection and stack-diagnostic coverage was consolidated into the active logging helper tests."
+    },
+    {
+      "paths": [
+        "apps/harvester/src/use-cases/place-order.js",
+        "apps/harvester/src/use-cases/place-order.test.js"
+      ],
+      "disposition": "removed",
+      "evidence": "Uncomposed private wrapper. makePlaceOrder had no production caller; its only code consumer was its own unit test. The broker-port documentation incorrectly claimed it was composed as runtime.placeOrder; that stale claim and example were corrected. Active engine submission and broker adapter remain unchanged."
+    },
+    {
+      "paths": [
+        "apps/harvester/src/use-cases/update-order-registry.js",
+        "apps/harvester/src/use-cases/update-order-registry.test.js"
+      ],
+      "disposition": "removed",
+      "evidence": "Uncomposed private wrapper. updateOrderRegistry had no production caller; its only code consumer was its own unit test. The domain OrderRegistry and active engine lifecycle remain unchanged."
+    },
+    {
+      "paths": [
+        "apps/harvester/src/use-cases/update-portfolio.js",
+        "apps/harvester/src/use-cases/update-portfolio.test.js"
+      ],
+      "disposition": "removed",
+      "evidence": "Uncomposed duplicate wrapper. The runtime updatePortfolio method is supplied by create-portfolio-workflow.js and delegates to the serialized updateTradingAccounting workflow; it does not import this module. Only this wrapper's own test consumed the export. Active Portfolio accounting remains unchanged."
     }
   ],
   "preservedContracts": [
@@ -213,8 +237,9 @@
     },
     {
       "path": "apps/harvester/src/use-cases/place-order.js",
-      "disposition": "retain-unresolved",
-      "reviewHint": "Unresolved: the report establishes only absence from the modeled static production graph; retain until a domain owner verifies all runtime, test, CLI, package and external consumers."
+      "disposition": "removed",
+      "reviewHint": "Unresolved: the report establishes only absence from the modeled static production graph; retain until a domain owner verifies all runtime, test, CLI, package and external consumers.",
+      "evidence": "No production source consumer or bootstrap composition exists. Workspace search found only the module's own test and, for place-order, a stale documentation claim corrected in this PR. The runtime Portfolio update is a different serialized workflow in create-portfolio-workflow.js."
     },
     {
       "path": "apps/harvester/src/use-cases/reconcile-harvester-operational-state-candidate.js",
@@ -238,13 +263,15 @@
     },
     {
       "path": "apps/harvester/src/use-cases/update-order-registry.js",
-      "disposition": "retain-unresolved",
-      "reviewHint": "Unresolved: the report establishes only absence from the modeled static production graph; retain until a domain owner verifies all runtime, test, CLI, package and external consumers."
+      "disposition": "removed",
+      "reviewHint": "Unresolved: the report establishes only absence from the modeled static production graph; retain until a domain owner verifies all runtime, test, CLI, package and external consumers.",
+      "evidence": "No production source consumer or bootstrap composition exists. Workspace search found only the module's own test and, for place-order, a stale documentation claim corrected in this PR. The runtime Portfolio update is a different serialized workflow in create-portfolio-workflow.js."
     },
     {
       "path": "apps/harvester/src/use-cases/update-portfolio.js",
-      "disposition": "retain-unresolved",
-      "reviewHint": "Unresolved: the report establishes only absence from the modeled static production graph; retain until a domain owner verifies all runtime, test, CLI, package and external consumers."
+      "disposition": "removed",
+      "reviewHint": "Unresolved: the report establishes only absence from the modeled static production graph; retain until a domain owner verifies all runtime, test, CLI, package and external consumers.",
+      "evidence": "No production source consumer or bootstrap composition exists. Workspace search found only the module's own test and, for place-order, a stale documentation claim corrected in this PR. The runtime Portfolio update is a different serialized workflow in create-portfolio-workflow.js."
     },
     {
       "path": "packages/brokers/src/infrastructure/binance/spot/broker-websocket/user-data-event-deduplicator.js",
@@ -750,5 +777,15 @@
     "outcome": "No production files removed. Reviewed candidates are safety-sensitive, documented/tested, or lack complete current-branch consumer and deprecation evidence. Further package/domain review remains open.",
     "remainingUnreachableModuleCandidates": 35,
     "remainingUnusedNamedExportCandidates": 77
+  },
+  "phase8Review": {
+    "date": "2026-12-02",
+    "report": "docs/engineering/SOURCE_REACHABILITY_PHASE7_REVIEW_2026-12-02.md",
+    "reviewedBranchHead": "648e017d2a5ac41fa16bd97e8437134b188f3ca4",
+    "removedPrivateWrappers": 3,
+    "removedWrapperTests": 3,
+    "remainingUnreachableModuleCandidates": 32,
+    "remainingUnusedNamedExportCandidates": 77,
+    "outcome": "Three uncomposed private Harvester use-case wrappers were removed with their wrapper-only tests; active engine, broker, order-registry and serialized fill-accounting paths remain unchanged. Remaining candidates retained pending owner/API evidence."
   }
 }
