@@ -40,7 +40,15 @@ export const CONSERVATIVE_SCENARIO_EXECUTORS = createScenarioExecutorRegistry({
       execute: executeConservativeFilterScenario,
     },
     {
-      executorId: "conservative.recovery-dust",
+      executorId: "conservative.recovery-dust.quantity-step",
+      execute: executeRecoveryDustScenario,
+    },
+    {
+      executorId: "conservative.recovery-dust.minimum-constraints",
+      execute: executeRecoveryDustScenario,
+    },
+    {
+      executorId: "conservative.recovery-dust.completion-gates",
       execute: executeRecoveryDustScenario,
     },
     {

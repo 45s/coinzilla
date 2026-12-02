@@ -146,7 +146,7 @@ export const scenarios = [
       caseId: "zro-quantity-step",
     },
       execution: {
-      executorId: "conservative.recovery-dust",
+      executorId: "conservative.recovery-dust.quantity-step",
     },
       executable: true,
       title: "A profitable recovery cycle retains validated quantity-step dust as bonus inventory",
@@ -250,7 +250,7 @@ export const scenarios = [
       caseId: "minimum-quantity",
     },
       execution: {
-      executorId: "conservative.recovery-dust",
+      executorId: "conservative.recovery-dust.minimum-constraints",
     },
       executable: true,
       title: "Minimum-quantity and minimum-notional dust require distinct matching filter evidence",
@@ -345,7 +345,7 @@ export const scenarios = [
       caseId: "sellable-residual",
     },
       execution: {
-      executorId: "conservative.recovery-dust",
+      executorId: "conservative.recovery-dust.completion-gates",
     },
       executable: true,
       title: "Residual dust never bypasses recovery completion gates or hides sellable inventory",

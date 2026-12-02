@@ -5,6 +5,7 @@ import { handleScenarioRunnerRequest } from "../../../src/infrastructure/http/sc
 import { createProcessScenarioAdapter } from "../../../src/infrastructure/scenario-runner/create-process-scenario-adapter.js"
 import { createNodeGuardedSimulationLauncher } from "../../../src/infrastructure/scenario-runner/create-node-guarded-simulation-launcher.js"
 import { getCgConservativeScenarioRegistration } from "./registry/dsr-catalog.js"
+import { CONSERVATIVE_SCENARIO_EXECUTORS } from "./executors/registry.js"
 
 function createApiResponse() {
   return {
@@ -129,6 +130,18 @@ async function assertCompleteRunHistory({ host }) {
 
 test("every declared Conservative DSR executor completes through the public catalogue and run API", async () => {
   const registration = getCgConservativeScenarioRegistration()
+  const scenarioExecutorIds = registration.scenarios.map((scenario) => scenario.execution.executorId)
+  assert.equal(scenarioExecutorIds.length, 23,
+    "Every canonical Conservative scenario must declare its own executor ID.")
+  assert.equal(new Set(scenarioExecutorIds).size, 23,
+    "The 23 canonical Conservative scenarios must resolve to 23 distinct executor registrations.")
+  assert.equal(CONSERVATIVE_SCENARIO_EXECUTORS.list().length, 23,
+    "The strategy-owned executor registry must contain exactly 23 unique bindings.")
+  assert.deepEqual(
+    [...CONSERVATIVE_SCENARIO_EXECUTORS.list()].sort(),
+    [...scenarioExecutorIds].sort(),
+    "Every canonical Conservative scenario must resolve to exactly one registered executor binding.",
+  )
   const host = createHost({ registration })
 
   try {
