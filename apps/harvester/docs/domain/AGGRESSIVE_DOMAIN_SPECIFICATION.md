@@ -67,7 +67,7 @@ The in-process accounting boundary is now present:
 - `updateAggressiveTradingAccounting()` stages the Aggressive Portfolio Position and per-BUY basis ledger immutably, requires both projections to agree on duplicate execution identity, and verifies that their active base quantities reconcile exactly before returning the next state.
 - The account-scoped Portfolio workflow serializes GC accounting on the same account queue used by CG and RS.
 - Registered GC-owned canonical user-data fills route to this GC accounting workflow; they are not applied to the Conservative `RecoveryLedger` or Conservative Position.
-- BUY accounting and explicitly allocated SELL accounting are supported by the application use case. The current user-data route does not yet supply SELL lot allocations, so a GC SELL received without them is rejected and the market is paused through the existing accounting-failure path.
+- BUY accounting and explicitly allocated SELL accounting are supported by the application use case. Grid SELL orders carry one `inventoryLotId` in registered order ownership; the fill router calculates base debit and net quote proceeds from actual canonical Fill commission facts. A SELL without a lot ID is rejected. Consolidated recovery SELLs still require a complete explicit multi-lot allocation plan and are rejected until that plan is available.
 
 This does **not** complete the trading runtime. The Aggressive evaluator still produces `NO_ACTION`; GC BUY/SELL order creation, ownership metadata carrying exact lot allocations, reservations, order submission/acknowledgement, cancellation/fill reconciliation, consolidated recovery execution, independent shutdown safety and production-flow DSR scenarios remain outstanding. GC stays disabled and unselectable.
 
