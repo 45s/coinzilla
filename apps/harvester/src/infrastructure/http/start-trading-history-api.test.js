@@ -362,8 +362,15 @@ function assertScenarioRunSucceeded({ scenario, result }) {
     `Scenario ${scenario.id} must satisfy its expected assertions.`)
   assert.ok(result.output.assertions.length > 0,
     `Scenario ${scenario.id} must return its assertion evidence.`)
+  assert.ok(result.output.assertions.every((assertion) =>
+    assertion.passed === true && typeof assertion.name === "string" && assertion.name.trim().length > 0),
+  `Scenario ${scenario.id} must return named passing assertions.`)
   assert.ok(result.output.trace.length > 0,
     `Scenario ${scenario.id} must return its execution trace.`)
+  assert.ok(result.output.trace.some((step) =>
+    typeof step.kind === "string" && step.kind.startsWith("production") &&
+    typeof step.source === "string" && step.source.trim().length > 0),
+  `Scenario ${scenario.id} must identify a real production function in its trace.`)
   assert.equal(result.replayProvenance.verified, false,
     "Local simulation must not imply trusted exact-replay provenance.")
 }
@@ -387,11 +394,21 @@ test("executes every executable RS production-flow scenario through the local Ha
     assert.equal(catalogResponse.status, 200,
       "The local Harvester API must expose the scenario catalogue on Windows.")
     const catalogEnvelope = await catalogResponse.json()
-    const scenarios = catalogEnvelope.data
-      .find((strategy) => strategy.strategyId === "RS")
-      .scenarios.filter((scenario) => scenario.executable === true)
-    assert.ok(scenarios.length > 0,
-      "The public RS catalogue must expose executable production-flow scenarios in local Windows simulation.")
+    const canonicalScenarios = getRecoverySellerRunnerCatalog()
+    const apiRegistration = catalogEnvelope.data.find((strategy) => strategy.strategyId === "RS")
+    assert.ok(apiRegistration,
+      "The public RS catalogue must expose its canonical strategy registration.")
+    const apiScenarios = apiRegistration.scenarios
+    assert.deepEqual(
+      apiScenarios.map((scenario) => scenario.id).sort(),
+      canonicalScenarios.map((scenario) => scenario.id).sort(),
+      "The public API must expose the complete canonical Recovery Seller scenario inventory.",
+    )
+    assert.ok(canonicalScenarios.every((scenario) => scenario.executable === true),
+      "Every canonical Recovery Seller scenario must have a registered production-flow executor.")
+    const scenarios = apiScenarios.filter((scenario) => scenario.executable === true)
+    assert.equal(scenarios.length, canonicalScenarios.length,
+      "Every canonical Recovery Seller scenario must be executable through DSR.")
     const completedRuns = []
     for (const scenario of scenarios) {
       const result = await executeScenarioThroughApi({
