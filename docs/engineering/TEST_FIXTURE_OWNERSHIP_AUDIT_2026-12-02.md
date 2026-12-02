@@ -6,19 +6,19 @@
 
 ## Result
 
-All five candidates are active test support with concrete test consumers. None is orphaned and none was deleted. They were relocated out of production `src` trees so the production source inventory no longer mixes test-only worker processes and fixture builders with runtime modules.
+All five candidates are active test support with concrete test consumers. The table records the import or worker-path reference lines at the audited base commit. None is orphaned and none was deleted. They were relocated out of production `src` trees so the production source inventory no longer mixes test-only worker processes and fixture builders with runtime modules.
 
 No test, assertion, scenario, package export, dependency, lockfile entry, worker allowlist, sandbox policy, broker behavior, trading behavior, or runtime implementation was removed or changed. Test imports and worker paths were updated only.
 
 ## Candidate dispositions
 
-| Previous production-source path | New test-support path | Verified consumers |
+| Previous production-source path | New test-support path | Verified consumers (base-commit import/path reference) |
 | --- | --- | --- |
-| `apps/harvester/src/infrastructure/scenario-runner/scenario-worker-guard-fixture.js` | `apps/harvester/test/scenarios/shared/worker-fixtures/scenario-worker-guard-fixture.js` | `create-process-scenario-adapter.test.js` |
-| `apps/harvester/src/infrastructure/scenario-runner/scenario-worker-lifecycle-fixture.js` | `apps/harvester/test/scenarios/shared/worker-fixtures/scenario-worker-lifecycle-fixture.js` | `create-process-scenario-adapter.test.js` |
-| `apps/harvester/src/infrastructure/scenario-runner/sandbox-isolation-probe-worker.js` | `apps/harvester/test/scenarios/shared/worker-fixtures/sandbox-isolation-probe-worker.js` | `linux-sandbox-e2e.test.js` |
-| `apps/harvester/src/infrastructure/persistence/trading-history-backups/test-support.js` | `apps/harvester/test-support/trading-history-backups.js` | `backup-sqlite.test.js`, `create-backup.test.js`, `rotate-backups.test.js`, `verify-backup.test.js` |
-| `packages/brokers/src/infrastructure/bitunix/futures/futures-mutation-fixtures.js` | `packages/brokers/test-support/bitunix/futures/mutation-fixtures.js` | `broker.futures-order-cancellation.test.js`, `broker.futures-order-modification.test.js`, `broker.futures-orders.test.js`, `broker.orders.test.js`, `broker.private-websocket.test.js` |
+| `apps/harvester/src/infrastructure/scenario-runner/scenario-worker-guard-fixture.js` | `apps/harvester/test/scenarios/shared/worker-fixtures/scenario-worker-guard-fixture.js` | `create-process-scenario-adapter.test.js:420` |
+| `apps/harvester/src/infrastructure/scenario-runner/scenario-worker-lifecycle-fixture.js` | `apps/harvester/test/scenarios/shared/worker-fixtures/scenario-worker-lifecycle-fixture.js` | `create-process-scenario-adapter.test.js:123` |
+| `apps/harvester/src/infrastructure/scenario-runner/sandbox-isolation-probe-worker.js` | `apps/harvester/test/scenarios/shared/worker-fixtures/sandbox-isolation-probe-worker.js` | `linux-sandbox-e2e.test.js:161` |
+| `apps/harvester/src/infrastructure/persistence/trading-history-backups/test-support.js` | `apps/harvester/test-support/trading-history-backups.js` | `backup-sqlite.test.js:13`, `create-backup.test.js:13`, `rotate-backups.test.js:7`, `verify-backup.test.js:8` |
+| `packages/brokers/src/infrastructure/bitunix/futures/futures-mutation-fixtures.js` | `packages/brokers/test-support/bitunix/futures/mutation-fixtures.js` | `broker.futures-order-cancellation.test.js:8`, `broker.futures-order-modification.test.js:4`, `broker.futures-orders.test.js:4`, `broker.orders.test.js:9`, `broker.private-websocket.test.js:5` |
 
 ### Scenario-runner worker fixtures
 
