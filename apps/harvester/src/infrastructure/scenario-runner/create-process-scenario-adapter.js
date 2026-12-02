@@ -328,7 +328,7 @@ function createBootstrapFailureMessage({ message, runId }) {
   }
 }
 
-function createPrematureWorkerResultMessage({ message, runId, readyReceived }) {
+function createPrematureWorkerResultMessage({ runId, readyReceived }) {
   if (readyReceived) {
     return {
       runId,
@@ -409,7 +409,7 @@ function registerWorkerMessageHandler({
     dispatchTerminalWorkerMessage({
       message: startedReceived
         ? message
-        : createPrematureWorkerResultMessage({ message, runId, readyReceived }),
+        : createPrematureWorkerResultMessage({ runId, readyReceived }),
       runId,
       child,
       terminationGraceMs,
