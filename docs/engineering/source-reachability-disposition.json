@@ -146,10 +146,10 @@
       "disposition": "relocated-active-test-support",
       "resolvedPath": "apps/harvester/test-support/trading-history-backups.js",
       "consumerEvidence": [
-        "apps/harvester/src/infrastructure/persistence/trading-history-backups/backup-sqlite.test.js",
-        "apps/harvester/src/infrastructure/persistence/trading-history-backups/create-backup.test.js",
-        "apps/harvester/src/infrastructure/persistence/trading-history-backups/rotate-backups.test.js",
-        "apps/harvester/src/infrastructure/persistence/trading-history-backups/verify-backup.test.js"
+        "apps/harvester/src/infrastructure/persistence/trading-history-backups/backup-sqlite.test.js:13",
+        "apps/harvester/src/infrastructure/persistence/trading-history-backups/create-backup.test.js:13",
+        "apps/harvester/src/infrastructure/persistence/trading-history-backups/rotate-backups.test.js:7",
+        "apps/harvester/src/infrastructure/persistence/trading-history-backups/verify-backup.test.js:8"
       ]
     },
     {
@@ -162,7 +162,7 @@
       "disposition": "relocated-active-test-support",
       "resolvedPath": "apps/harvester/test/scenarios/shared/worker-fixtures/sandbox-isolation-probe-worker.js",
       "consumerEvidence": [
-        "apps/harvester/src/infrastructure/scenario-runner/linux-sandbox-e2e.test.js"
+        "apps/harvester/src/infrastructure/scenario-runner/linux-sandbox-e2e.test.js:161"
       ]
     },
     {
@@ -170,7 +170,7 @@
       "disposition": "relocated-active-test-support",
       "resolvedPath": "apps/harvester/test/scenarios/shared/worker-fixtures/scenario-worker-guard-fixture.js",
       "consumerEvidence": [
-        "apps/harvester/src/infrastructure/scenario-runner/create-process-scenario-adapter.test.js"
+        "apps/harvester/src/infrastructure/scenario-runner/create-process-scenario-adapter.test.js:420"
       ]
     },
     {
@@ -178,7 +178,7 @@
       "disposition": "relocated-active-test-support",
       "resolvedPath": "apps/harvester/test/scenarios/shared/worker-fixtures/scenario-worker-lifecycle-fixture.js",
       "consumerEvidence": [
-        "apps/harvester/src/infrastructure/scenario-runner/create-process-scenario-adapter.test.js"
+        "apps/harvester/src/infrastructure/scenario-runner/create-process-scenario-adapter.test.js:123"
       ]
     },
     {
@@ -261,11 +261,11 @@
       "disposition": "relocated-active-test-support",
       "resolvedPath": "packages/brokers/test-support/bitunix/futures/mutation-fixtures.js",
       "consumerEvidence": [
-        "packages/brokers/src/infrastructure/bitunix/futures/broker.futures-order-cancellation.test.js",
-        "packages/brokers/src/infrastructure/bitunix/futures/broker.futures-order-modification.test.js",
-        "packages/brokers/src/infrastructure/bitunix/futures/broker.futures-orders.test.js",
-        "packages/brokers/src/infrastructure/bitunix/futures/broker.orders.test.js",
-        "packages/brokers/src/infrastructure/bitunix/futures/broker.private-websocket.test.js"
+        "packages/brokers/src/infrastructure/bitunix/futures/broker.futures-order-cancellation.test.js:8",
+        "packages/brokers/src/infrastructure/bitunix/futures/broker.futures-order-modification.test.js:4",
+        "packages/brokers/src/infrastructure/bitunix/futures/broker.futures-orders.test.js:4",
+        "packages/brokers/src/infrastructure/bitunix/futures/broker.orders.test.js:9",
+        "packages/brokers/src/infrastructure/bitunix/futures/broker.private-websocket.test.js:5"
       ]
     },
     {
