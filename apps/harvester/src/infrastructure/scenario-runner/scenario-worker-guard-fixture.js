@@ -56,11 +56,48 @@ async function getSensitiveReadResults() {
   } catch (error) {
     promiseSensitiveReadBlocked = error.code === "SCENARIO_READ_BLOCKED"
   }
+  let readOpenBlocked = false
+  try {
+    filesystem.openSync("/tmp/hsr-account-state.sqlite", "r")
+  } catch (error) {
+    readOpenBlocked = error.code === "SCENARIO_READ_BLOCKED"
+  }
+  let promiseReadOpenBlocked = false
+  try {
+    await filesystemPromises.open("/tmp/hsr-account-state.sqlite", "r")
+  } catch (error) {
+    promiseReadOpenBlocked = error.code === "SCENARIO_READ_BLOCKED"
+  }
+  let callbackReadBlocked = false
+  await new Promise((resolve) => {
+    filesystem.readFile("/tmp/.env.development", (error) => {
+      callbackReadBlocked = error?.code === "SCENARIO_READ_BLOCKED"
+      resolve()
+    })
+  })
+  let streamReadBlocked = false
+  try {
+    const stream = filesystem.createReadStream("/tmp/hsr-account-state.sqlite")
+    await new Promise((resolve) => {
+      stream.once("error", (error) => {
+        streamReadBlocked = error.code === "SCENARIO_READ_BLOCKED"
+        resolve()
+      })
+      stream.once("end", resolve)
+      stream.resume()
+    })
+  } catch (error) {
+    streamReadBlocked = error.code === "SCENARIO_READ_BLOCKED"
+  }
   const allowedSourceRead = filesystem.readFileSync(fileURLToPath(import.meta.url), "utf8").length > 0
   return {
     outsideReadBlocked,
     sensitiveDbReadBlocked,
     promiseSensitiveReadBlocked,
+    readOpenBlocked,
+    promiseReadOpenBlocked,
+    callbackReadBlocked,
+    streamReadBlocked,
     allowedSourceRead,
   }
 }

@@ -55,6 +55,14 @@ test("guarded HSR worker cannot import or construct the production broker packag
       "The HSR worker must block account/database file reads.")
     assert.equal(result.promiseSensitiveReadBlocked, true,
       "The HSR worker must block promise-based environment/credential file reads.")
+    assert.equal(result.readOpenBlocked, true,
+      "The HSR worker must block read-only file handles outside the runtime.")
+    assert.equal(result.promiseReadOpenBlocked, true,
+      "The HSR worker must block promise-based read-only file handles outside the runtime.")
+    assert.equal(result.callbackReadBlocked, true,
+      "The HSR worker must block callback-based reads of credential paths.")
+    assert.equal(result.streamReadBlocked, true,
+      "The HSR worker must block read streams for account/database paths.")
     assert.equal(result.allowedSourceRead, true,
       "The HSR worker must retain read access to its allowlisted source runtime.")
     assert.equal(result.fetchBlocked, true,
