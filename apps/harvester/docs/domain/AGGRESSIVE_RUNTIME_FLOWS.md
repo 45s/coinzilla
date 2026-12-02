@@ -60,6 +60,7 @@ flowchart TD
 ```
 
 Rules:
+
 - `feeRate` is a decimal fraction; quote commitment is `price × quantity × (1 + feeRate)`.
 - Never shrink the configured `orderQuantity` to fit the remaining budget.
 - Open/unfilled BUY reservations count against the investment cap but do not count toward the recovery threshold.
@@ -196,6 +197,7 @@ Use immutable plain objects created by the shared `defineScenario({...})` factor
 The diagrams above describe the approved target behavior, not a claim that the runtime is complete.
 
 Already present on the current GC branch:
+
 - Separate GC strategy identity and disabled-only configuration/registration.
 - Pure mode, BUY-grid and SELL planning; per-BUY inventory-basis accounting.
 - Account-local in-memory GC basis ledgers and shared account-level Portfolio serialization.
@@ -203,6 +205,7 @@ Already present on the current GC branch:
 - Fail-closed handling where a GC SELL lacks explicit lot allocation.
 
 Still required before GC can run:
+
 - In-process grid-anchor, BUY-reservation and authoritative occupied-level lifecycle.
 - Production GC decision/execution path and strategy-owned BUY/SELL order intents.
 - Broker submission/acknowledgement, partial-fill reservation release, cancel/fill reconciliation and replacement.
