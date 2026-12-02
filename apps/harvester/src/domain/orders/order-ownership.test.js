@@ -447,3 +447,21 @@ test("compares ownership and attaches broker identity immutably", () => {
     current,
   })
 })
+
+test("preserves and validates optional originating inventory lot identity", () => {
+  const ownership = createOrderOwnership({
+    ownership: makeOwnership({
+      inventoryLotId: " gc-buy-fill-1 ",
+    }),
+    clientOrderId: "client-1",
+  })
+
+  assert.equal(ownership.inventoryLotId, "gc-buy-fill-1")
+  assert.equal(Object.isFrozen(ownership), true)
+  assert.throws(() => createOrderOwnership({
+    ownership: makeOwnership({
+      inventoryLotId: " ",
+    }),
+    clientOrderId: "client-1",
+  }), /inventoryLotId must be a non-empty string/)
+})
