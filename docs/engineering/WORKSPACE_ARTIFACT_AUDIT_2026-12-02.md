@@ -74,6 +74,10 @@ Root dependency-policy, syntax, module-analysis, helper-policy, test-matrix and 
 - `pnpm-workspace.yaml`, package manifests, lockfile importers and the dependency-policy allowlist define the active workspace graph.
 - No configuration or asset was deleted. Files not individually proven unused remain retained.
 
+## Post-Phase-4 revalidation
+
+After Phase 4 merged as `78b78041f9d90c709d1490f5dc33607220a4c07`, the manifest/script audit was repeated against that exact `develop` tree. The totals remained 11 manifests, 32 direct dependencies and 95 package scripts; every literal local JavaScript target still resolved, and all 204 Harvester targeted-test paths remained unique and present. The Phase 5 PR branch was synchronized to include the merged Phase 4 base.
+
 ## Verification boundaries
 
 This phase is an inventory/disposition audit, not a replacement dependency checker. The repository already has a required workspace dependency-policy check and a production dependency vulnerability audit. Neither is an unused-dependency proof. Dynamic framework/plugin loading and external operator invocation remain reasons to retain uncertain candidates.
