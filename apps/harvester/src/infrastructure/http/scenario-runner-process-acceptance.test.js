@@ -2,6 +2,8 @@ import test from "node:test"
 import assert from "node:assert/strict"
 import { fork } from "node:child_process"
 import { createScenarioRunnerHost } from "./create-scenario-runner-host.js"
+import { handleScenarioRunnerRequest } from "./scenario-runner-api.js"
+import { createNodeGuardedSimulationLauncher } from "../scenario-runner/create-node-guarded-simulation-launcher.js"
 import { createProcessScenarioAdapter } from "../scenario-runner/create-process-scenario-adapter.js"
 import { getRecoverySellerRunnerCatalog } from "../../../test/scenarios/recovery-seller/runner-adapter.js"
 import { getCgConservativeScenarioRegistration } from "../../../test/scenarios/conservative/registry/dsr-catalog.js"
@@ -169,6 +171,141 @@ test("host executes the Conservative filter lifecycle through the production wor
       "The isolated worker must use the production broker-rejection classifier.")
     assert.ok(result.output.trace.some((step) => step.source === "refreshFiltersAfterDefiniteBrokerRejection"),
       "The isolated worker must use the production rejection-triggered filter refresh handler.")
+  } finally {
+    await host.runner.close()
+  }
+})
+
+
+function createDsrApiResponse() {
+  return {
+    status: null,
+    body: "",
+    writeHead(status) {
+      this.status = status
+    },
+    end(body) {
+      this.body = body
+    },
+  }
+}
+
+function createDsrApiRequest({ method, url, body = "" }) {
+  return {
+    method,
+    url,
+    headers: {},
+    async *[Symbol.asyncIterator]() {
+      if (body) {
+        yield Buffer.from(body)
+      }
+    },
+  }
+}
+
+async function requestDsrApi({ host, method, url, body }) {
+  const response = createDsrApiResponse()
+  await handleScenarioRunnerRequest({
+    request: createDsrApiRequest({ method, url, body }),
+    response,
+    pathname: url,
+    runner: host.runner,
+    catalog: host.catalog,
+  })
+  return response
+}
+
+test("every canonical Recovery Seller scenario is executable through the public DSR API", async () => {
+  const scenarios = getRecoverySellerRunnerCatalog()
+  const registration = {
+    strategyId: "RS",
+    strategyName: "Recovery Seller",
+    scenarios,
+  }
+  const adapter = createProcessScenarioAdapter({
+    strategyId: "RS",
+    spawnSandboxedWorker: createNodeGuardedSimulationLauncher(),
+  })
+  assert.equal(adapter.simulationBoundaryVerified, true,
+    "Recovery Seller DSR must use the trusted guarded-simulation launcher.")
+  assert.equal(adapter.osSandboxVerified, false,
+    "Node guards must not be represented as OS-level sandbox isolation.")
+  const host = createScenarioRunnerHost({
+    adapters: [adapter],
+    strategyRegistrations: [registration],
+  })
+
+  try {
+    const catalogResponse = await requestDsrApi({
+      host,
+      method: "GET",
+      url: "/api/v1/scenario-runner/catalog",
+    })
+    assert.equal(catalogResponse.status, 200, catalogResponse.body)
+    const apiRegistration = JSON.parse(catalogResponse.body).data.find((item) =>
+      item.strategyId === registration.strategyId)
+    assert.ok(apiRegistration,
+      "The public DSR API must publish the canonical Recovery Seller registration.")
+    assert.equal(apiRegistration.scenarios.length, scenarios.length,
+      "The public DSR API must expose the complete canonical Recovery Seller inventory.")
+
+    const blocked = apiRegistration.scenarios.filter((scenario) =>
+      scenario.executable !== true)
+    assert.deepEqual(blocked.map(({ id, executionStatus, readinessReasons }) => ({
+      id,
+      executionStatus,
+      readinessReasons,
+    })), [],
+    "Every canonical Recovery Seller scenario must have a validated production-flow DSR executor.")
+
+    for (const scenario of apiRegistration.scenarios) {
+      assert.equal(scenario.executionStatus, "EXECUTABLE")
+      assert.equal(scenario.inputSchema?.type, "object",
+        `Scenario ${scenario.id} must publish a validated object input schema.`)
+      const acceptedResponse = await requestDsrApi({
+        host,
+        method: "POST",
+        url: "/api/v1/scenario-runner/runs",
+        body: JSON.stringify({
+          strategyId: registration.strategyId,
+          scenarioId: scenario.id,
+          input: scenario.defaultInput,
+        }),
+      })
+      assert.equal(acceptedResponse.status, 202,
+        `Scenario ${scenario.id} must be accepted: ${acceptedResponse.body}`)
+      const accepted = JSON.parse(acceptedResponse.body).data
+      const result = await host.runner.waitForRun(accepted.runId)
+      assert.equal(result.status, "Completed",
+        `Scenario ${scenario.id} must complete: ${JSON.stringify(result)}`)
+      assert.equal(result.output.passed, true,
+        `Scenario ${scenario.id} must pass its independent production assertions: ${JSON.stringify(result.output.assertions)}`)
+      assert.ok(result.output.source?.startsWith("production"),
+        `Scenario ${scenario.id} must identify the production function/composition it executed.`)
+      assert.ok(result.output.trace?.length > 0,
+        `Scenario ${scenario.id} must return a production execution trace.`)
+      const detailResponse = await requestDsrApi({
+        host,
+        method: "GET",
+        url: `/api/v1/scenario-runner/runs/${encodeURIComponent(accepted.runId)}`,
+      })
+      assert.equal(detailResponse.status, 200, detailResponse.body)
+      const detail = JSON.parse(detailResponse.body).data
+      assert.equal(detail.status, "Completed")
+      assert.equal(detail.output.passed, true)
+    }
+
+    const historyResponse = await requestDsrApi({
+      host,
+      method: "GET",
+      url: "/api/v1/scenario-runner/runs",
+    })
+    assert.equal(historyResponse.status, 200, historyResponse.body)
+    const history = JSON.parse(historyResponse.body).data
+    assert.equal(history.length, scenarios.length,
+      "Public DSR history must retain every canonical Recovery Seller run.")
+    assert.ok(history.every((run) => run.status === "Completed" && run.output?.passed === true),
+      "Every canonical Recovery Seller history entry must preserve completed status and passing assertions.")
   } finally {
     await host.runner.close()
   }
