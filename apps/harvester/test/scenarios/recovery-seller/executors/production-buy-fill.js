@@ -380,13 +380,17 @@ export async function executeProductionBuyFillScenario({
   if (signal?.aborted) {
     throw new Error("Scenario worker was cancelled")
   }
-  const actual = definition.given.input.persistenceFailure === true
-    ? await executeFailedBuyFill({ input })
-    : await executeSuccessfulBuyFill({ input })
+  const scenarioInput = {
+    ...definition.given.input,
+    ...(input ?? {}),
+  }
+  const actual = scenarioInput.persistenceFailure === true
+    ? await executeFailedBuyFill({ input: scenarioInput })
+    : await executeSuccessfulBuyFill({ input: scenarioInput })
   if (signal?.aborted) {
     throw new Error("Scenario worker was cancelled")
   }
-  const expected = definition.given.input.persistenceFailure === true
+  const expected = scenarioInput.persistenceFailure === true
     ? EXPECTED_FAILURE
     : EXPECTED_SUCCESS
   const assertions = Object.entries(expected).map(([name, value]) =>
@@ -401,7 +405,7 @@ export async function executeProductionBuyFillScenario({
     strategyId: "RS",
     scenarioId: definition.id,
     scenarioName: definition.name,
-    input,
+    input: scenarioInput,
     output: actual,
     expected,
     assertions: Object.freeze(assertions),
