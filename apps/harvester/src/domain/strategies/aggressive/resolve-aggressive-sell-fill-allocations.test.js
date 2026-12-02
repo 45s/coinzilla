@@ -118,7 +118,7 @@ test("rejects a GC SELL whose third-asset fee cannot be valued in quote currency
   }), /Third-asset commission requires reliable quote-currency valuation/)
 })
 
-test("rejects a GC SELL whose commission-adjusted proceeds would be negative", () => {
+test("rejects a GC SELL when quote commission exceeds actual proceeds", () => {
   const fill = makeSellFill({
     quoteQuantity: "0.2",
     commissions: [
@@ -134,5 +134,5 @@ test("rejects a GC SELL whose commission-adjusted proceeds would be negative", (
   assert.throws(() => resolveAggressiveSellFillAllocations({
     fill,
     inventoryLotId: "gc-buy-fill-1",
-  }), /net quote proceeds cannot be negative/)
+  }), /Quote commission exceeds SELL quote proceeds/)
 })
