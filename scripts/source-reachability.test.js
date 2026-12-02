@@ -72,6 +72,22 @@ function createDashboardFixtureFiles() {
       "",
     ].join("\n"),
     "apps/dashboard/src/lazy.js": "export const lazy = true\n",
+    "apps/dashboard/src/strategy-registry.js": [
+      'import { conservative } from "./strategies/conservative.js"',
+      'import { recoverySeller } from "./strategies/recovery-seller.js"',
+      'export const strategyRegistry = new Map([["conservative", conservative], ["recoverySeller", recoverySeller]])',
+      "",
+    ].join("\n"),
+    "apps/dashboard/src/strategies/conservative.js": "export const conservative = () => true\n",
+    "apps/dashboard/src/strategies/recovery-seller.js": "export const recoverySeller = () => true\n",
+    "apps/dashboard/src/plugin-registry.js": [
+      'import { binance } from "./plugins/binance.js"',
+      'import { bitunix } from "./plugins/bitunix.js"',
+      'export const pluginRegistry = new Map([["binance", binance], ["bitunix", bitunix]])',
+      "",
+    ].join("\n"),
+    "apps/dashboard/src/plugins/binance.js": "export const binance = () => true\n",
+    "apps/dashboard/src/plugins/bitunix.js": "export const bitunix = () => true\n",
     "apps/dashboard/src/unused.ts": [
       "export const unused = true",
       "const load = (name: string) => import(name)",
@@ -179,6 +195,9 @@ test("discovers app, package, CLI, binary and workflow entry points and traces T
     )))
     assert.ok(report.reachableModules.includes("apps/dashboard/src/app.js"))
     assert.ok(report.reachableModules.includes("apps/dashboard/src/lazy.js"))
+    assert.ok(!report.unusedNamedExportCandidates.some(({ file }) => (
+      file === "apps/dashboard/src/lazy.js"
+    )))
     assert.ok(report.reachableModules.includes("apps/dashboard/src/strategy-registry.js"))
     assert.ok(report.reachableModules.includes("apps/dashboard/src/strategies/conservative.js"))
     assert.ok(report.reachableModules.includes("apps/dashboard/src/strategies/recovery-seller.js"))
