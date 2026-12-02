@@ -1,4 +1,6 @@
-import test from "node:test"
+import nodeTest from "node:test"
+import { resolve } from "node:path"
+import { fileURLToPath } from "node:url"
 import assert from "node:assert/strict"
 import {
   Asset,
@@ -31,6 +33,17 @@ import { createRecoverySellerStopWorkflow } from "../../../src/use-cases/create-
 import { runRecoverySellerApplicationScenario } from "./runners/run-application-scenario.js"
 import { runRecoverySellerDomainScenario } from "./runners/run-domain-scenario.js"
 import { recoverySellerBuyAccountingScenarios } from "./scenarios/buy-accounting.js"
+
+const isDirectTestExecution = process.env.NODE_TEST_CONTEXT !== undefined &&
+  resolve(process.argv[1] ?? "") === fileURLToPath(import.meta.url)
+const test = (...args) => {
+  if (isDirectTestExecution) {
+    nodeTest(...args)
+  }
+}
+
+
+
 
 const baseAsset = new Asset({
   id: "binance:ZRO",
@@ -1256,7 +1269,7 @@ async function runBuyOrderEventOrderingScenario({ input }) {
   return { cases }
 }
 
-const applicationHandlers = {
+export const recoverySellerBuyApplicationHandlers = {
   "apply-recovery-buy-scenario": runBuyScenario,
   "apply-recovery-buy-fee-record-scenarios": runBuyFeeRecordScenario,
   "evaluate-initial-buy-and-accounting-scenario": runInitialBuyScenario,
@@ -1266,7 +1279,7 @@ const applicationHandlers = {
   "submit-recovery-buy-with-unknown-outcome": runUnknownBuySubmissionScenario,
   "evaluate-recovery-buy-budget-isolation": runBuyBudgetIsolationScenario,
 }
-const domainHandlers = {
+export const recoverySellerBuyDomainHandlers = {
   "evaluate-recovery-buy-policy-scenario": evaluateBuyPolicyScenario,
 }
 
@@ -1275,11 +1288,11 @@ for (const scenario of recoverySellerBuyAccountingScenarios.filter((item) => ite
     const result = scenario.layer === "DOMAIN"
       ? await runRecoverySellerDomainScenario({
           scenario,
-          handlers: domainHandlers,
+          handlers: recoverySellerBuyDomainHandlers,
         })
       : await runRecoverySellerApplicationScenario({
           scenario,
-          handlers: applicationHandlers,
+          handlers: recoverySellerBuyApplicationHandlers,
         })
     assert.deepEqual(result.results[0], scenario.then,
       `${scenario.id} must match its independent BUY accounting oracle.`)

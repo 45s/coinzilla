@@ -1,4 +1,8 @@
-import test from "node:test"
+import nodeTest from "node:test"
+import { resolve } from "node:path"
+import { fileURLToPath } from "node:url"
+
+
 import assert from "node:assert/strict"
 import { addDecimal } from "@coinzilla/utils"
 import {
@@ -29,6 +33,15 @@ import { createRecoverySellerAccountingWorkflow } from "../../../src/use-cases/c
 import { runRecoverySellerDomainScenario } from "./runners/run-domain-scenario.js"
 import { runRecoverySellerApplicationScenario } from "./runners/run-application-scenario.js"
 import { authorizationCustodyScenarios } from "./scenarios/authorization-custody.js"
+
+const isDirectTestExecution = process.env.NODE_TEST_CONTEXT !== undefined &&
+  resolve(process.argv[1] ?? "") === fileURLToPath(import.meta.url)
+const test = (...args) => {
+  if (isDirectTestExecution) {
+    nodeTest(...args)
+  }
+}
+
 
 const baseAsset = new Asset({
   id: "binance:ZRO",
@@ -210,7 +223,7 @@ function createExternalBuyOrder({ clientOrderId }) {
   })
 }
 
-const domainHandlers = {
+export const authorizationCustodyDomainHandlers = {
   "create-legacy-position": ({ input }) => {
     if (!Array.isArray(input.cases)) {
       return createLegacyPosition(input)
@@ -441,7 +454,7 @@ const domainHandlers = {
   },
 }
 
-const applicationHandlers = {
+export const authorizationCustodyApplicationHandlers = {
   "reject-external-buy-fill": async ({ input }) => {
     const order = createExternalBuyOrder({
       clientOrderId: input.externalOrderClientId,
@@ -480,14 +493,14 @@ const applicationHandlers = {
 function runDomain(scenario) {
   return runRecoverySellerDomainScenario({
     scenario,
-    handlers: domainHandlers,
+    handlers: authorizationCustodyDomainHandlers,
   })
 }
 
 function runApplication(scenario) {
   return runRecoverySellerApplicationScenario({
     scenario,
-    handlers: applicationHandlers,
+    handlers: authorizationCustodyApplicationHandlers,
   })
 }
 

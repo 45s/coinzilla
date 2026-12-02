@@ -6,8 +6,11 @@ import { isNodeGuardedSimulationLauncher } from "./create-node-guarded-simulatio
 const DEFAULT_TERMINATION_GRACE_MS = 250
 const DEFAULT_MAX_OUTPUT_BYTES = 1_048_576
 const TERMINATION_PROMISES = new WeakMap()
-const DEFAULT_WORKER_PATH = fileURLToPath(new URL("./scenario-worker.js", import.meta.url))
-const WORKER_DIRECTORY = realpathSync(fileURLToPath(new URL(".", import.meta.url)))
+const DEFAULT_WORKER_PATH = fileURLToPath(new URL("../../../test/scenarios/shared/scenario-worker-entry.js", import.meta.url))
+const WORKER_DIRECTORIES = [
+  realpathSync(fileURLToPath(new URL(".", import.meta.url))),
+  realpathSync(fileURLToPath(new URL("../../../test/scenarios/shared/", import.meta.url))),
+]
 const REQUIRED_SANDBOX_PROFILE = Object.freeze({
   networkAccess: "deny",
   filesystemAccess: "read-only-allowlisted-runtime",
@@ -486,6 +489,13 @@ function createExecutionPromise({
  */
 
 
+function isWorkerInsideAllowedDirectory({ directory, workerPath }) {
+  const relativeWorkerPath = relative(directory, workerPath)
+  return relativeWorkerPath !== ".." &&
+    !relativeWorkerPath.startsWith(`..${sep}`) &&
+    !isAbsolute(relativeWorkerPath)
+}
+
 function resolveWorkerScriptPath({ workerPath }) {
   let resolvedWorkerPath
   try {
@@ -493,14 +503,15 @@ function resolveWorkerScriptPath({ workerPath }) {
   } catch {
     throw new TypeError("Process scenario worker path must resolve inside the scenario worker directory")
   }
-  const relativeWorkerPath = relative(WORKER_DIRECTORY, resolvedWorkerPath)
-  const outsideWorkerDirectory = relativeWorkerPath === ".." ||
-    relativeWorkerPath.startsWith(`..${sep}`) ||
-    isAbsolute(relativeWorkerPath)
+  const insideAllowedDirectory = WORKER_DIRECTORIES.some((directory) =>
+    isWorkerInsideAllowedDirectory({
+      directory,
+      workerPath: resolvedWorkerPath,
+    }))
   const regularJavaScriptFile = extname(resolvedWorkerPath) === ".js" &&
     statSync(resolvedWorkerPath).isFile()
-  if (outsideWorkerDirectory || !regularJavaScriptFile) {
-    throw new TypeError("Process scenario worker path must be inside the scenario worker directory and use .js")
+  if (!insideAllowedDirectory || !regularJavaScriptFile) {
+    throw new TypeError("Process scenario worker path must be inside the scenario worker directory or canonical scenario composition directory and use .js")
   }
   return resolvedWorkerPath
 }

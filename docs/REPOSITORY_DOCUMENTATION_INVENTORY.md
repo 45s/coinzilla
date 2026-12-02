@@ -1,7 +1,7 @@
 # Repository documentation inventory
 
 **Purpose:** current navigation and cleanup register—not a historical checkpoint ledger.
-**Last tree audit:** `develop` at `ed18e0ead62e0bd265888680d29d8d41623434b7` (2026-12-02); complete recursive Git tree (`truncated: false`).
+**Last tree audit:** `develop` at `8bdbdfd502beba3cd1b96134649e130d7dc85da6` (2026-12-02); complete recursive Git tree (`truncated: false`).
 **Tracked Markdown files:** 228 on `develop` at the audited commit.
 **Path-policy classification:** 189 maintained, 36 historical, 3 GitHub templates (228 total), using `scripts/markdown-path-policy.js`.
 **Policy:** [Documentation Governance](DOCUMENTATION_GOVERNANCE.md).
@@ -19,9 +19,9 @@ This follow-up reduces repeated instruction loading without changing domain beha
 
 ### Source-code disposition
 
-The repository already has a report-only static module graph (`pnpm run report:module-graph`) that inventories production JavaScript modules, resolves literal relative imports and reports dependency cycles. It does **not** establish reachability from all runtime/package/CLI entry points, identify unused named exports, or resolve computed dynamic imports. The large-module report is also advisory, not a dead-code detector.
+The report-only entry-point-aware source graph introduced in Phase 3 and corrected in Phase 4 is the current discovery tool; the older `report:module-graph` remains a dependency/cycle report. Phase 4 removed only three files with direct evidence of obsolescence: one unreferenced SQLite migration re-export and one duplicate Harvester process-error helper plus its superseded test. The active logging helper retains the consolidated diagnostic tests. No trading, broker, order-submission, persistence or runtime execution behavior changed.
 
-No production source file, export, package dependency or executable script was deleted in this pass: the available evidence is insufficient to prove any such item is unused across package exports, runtime composition, scripts, tests, CI and dynamic loading. Those candidates must remain until a complete entry-point-aware usage audit can prove they are dead. This is an intentional safety disposition, not an assertion that no dead code exists.
+The final report still identifies 40 unreachable-module candidates and 77 unused named-export candidates. Every remaining candidate is explicitly recorded as `retain-unresolved` in the [Phase 4 source reachability disposition](engineering/source-reachability-disposition.json). Static absence is not deletion authorization; these items remain until their runtime, CLI, test, package, compatibility and domain-owner contracts are individually proven obsolete.
 
 ### Phase 2 entry-point coverage review — 2026-12-02
 
@@ -35,9 +35,31 @@ The current `pnpm run report:module-graph` implementation is not an unused-code 
 - The graph reports modules, resolved relative edges and cycles. It does not compute reachability from application bootstraps, package `main`/`exports`, package scripts, workspace commands or CI workflows; it does not identify unused named exports or resolve computed dynamic imports and package/bare specifiers.
 - Package manifests were reviewed for their declared public entry points and executable scripts. In particular, Harvester exposes many operational scripts that must be treated as entry points even when no source file imports them.
 
-Therefore no production module, export, script or dependency is classified as confirmed dead by this phase. Absence of an inbound relative import is not sufficient evidence. The next source-analysis phase must model TypeScript/Angular bootstraps, package public exports, every workspace/package CLI command, CI references and dynamic-loading registries before it can produce safe deletion candidates.
+At the Phase 2 baseline no production module, export, script or dependency was classified as confirmed dead. Phases 3 and 4 subsequently added application/package/CLI/workflow entry points, TypeScript/Angular bootstrap tracing, workspace package imports, module-relative worker/config URLs, JSDoc type imports and public re-export propagation. Remaining static candidates are still advisory and must not be deleted without owner and consumer verification.
 
 The 2026-12-02 counts above replace the prior 2026-11-26 checkpoint. They were recalculated from the complete recursive Git tree at the exact audited `develop` commit using the repository's current Markdown path-classification rules.
+
+### Phase 3 entry-point-aware reachability analyzer — 2026-12-02
+
+Implemented in [PR #2074](https://github.com/45s/coinzilla/pull/2074), the new `pnpm run report:source-reachability` command provides a deterministic, report-only source reachability and named-export candidate report.
+
+- Entry points are derived from root/workspace package `main` and `exports`, Angular `angular.json` browser bootstraps, every root/package script declaration, and direct Node script commands in GitHub Actions workflows. Commands that cannot be mapped to one source file remain visible as command-only entry points.
+- The source inventory covers production JavaScript and TypeScript/TSX under `apps/`, `packages/` and `scripts/`, excluding tests, fixtures, generated output, vendor and support folders.
+- Static relative imports, re-exports, literal dynamic imports, literal CommonJS `require`, TypeScript imports, and workspace package imports are traced without executing application code. Phase 4 also resolves dotted extensionless TypeScript paths, local `new URL("./module.js", import.meta.url)` targets, JSDoc `import()` type references, and package re-export chains.
+- Computed `import()`/`require()` and `import.meta.glob` are emitted as uncertainty. External dependencies and Node built-ins are outside the workspace source graph.
+- Unreachable modules and named exports with no static named-import consumer are candidates only. Reflection, registries, computed loading, test-only consumers, and other runtime composition can invalidate static conclusions; manual verification remains mandatory.
+- The report never deletes files, edits package manifests, or blocks CI. It is a discovery aid, not proof that any candidate is safe to remove. Test files and scenario suites are scanned as named-export consumers but are not production roots.
+
+The existing `pnpm run report:module-graph` remains the narrower JavaScript relative-import/cycle baseline. The new report complements it rather than silently changing its existing output contract.
+
+### Phase 5 workspace dependency, script and configuration audit — 2026-12-02
+
+The Phase 5 inventory is recorded in [Workspace artifact audit](engineering/WORKSPACE_ARTIFACT_AUDIT_2026-12-02.md) for [issue #2081](https://github.com/45s/coinzilla/issues/2081).
+
+- Rechecked all 11 root/workspace package manifests on `develop` after Phase 4 merged: 32 direct dependencies (16 workspace edges and 16 external dependencies) and 95 declared package scripts.
+- Every literal local JavaScript target found in package scripts resolves to a tracked file. The Harvester targeted-test list contains 204 unique paths, all present in the tree; its runner is exercised by the targeted-tests workflow.
+- Dashboard Angular build metadata and Harvester targeted-test configuration are active inputs. Existing workspace dependency-policy and dependency-audit workflows remain in place.
+- No dependency, script, configuration or asset was proven obsolete, so none was removed. Uncertain external/operator entry points remain retained; this is not a claim that static inspection proves every possible external invocation.
 
 ## Canonical sources by information type
 
@@ -107,3 +129,17 @@ Additional active roadmap pages were reduced to concise owner/status/next-action
 - [Harvester Journal integration history](archive/roadmap-history-2026-11-26.md#harvester-journal-integration) — staged PR-by-PR integration evidence; Step 8 closeout remains open.
 
 The active pages now point to canonical READMEs, contracts, tests, issues, or feature roadmaps instead of repeating completed phase histories. The consolidated archive preserves provenance but is not current task-status authority. The original 214-file `develop` base had 178 maintained, 33 historical, and 3 GitHub templates. Current `develop` at `fcfc11107ea077f96ee4af635ed66db8e01a4ea8` has 215 files (178 maintained, 34 historical, 3 templates), including the new dated Harvester reliability report. The synchronized cleanup PR tree has 216 files (178 maintained, 35 historical, 3 templates); the consolidated roadmap archive is the one additional historical file.
+
+### Phase 4 verified source cleanup and candidate dispositions — 2026-12-02
+
+Implemented in [PR #2078](https://github.com/45s/coinzilla/pull/2078), tracked by [issue #2077](https://github.com/45s/coinzilla/issues/2077). The report was generated from commit `3ac0fb767a585b9fde02e70ad71865c182dbb094` against `develop` base `8bdbdfd502beba3cd1b96134649e130d7dc85da6`.
+
+- Production source modules: 785; test consumers analyzed: 861; declared entry points: 308.
+- Reachable modules: 745; unreachable-module candidates: 40; unused named-export candidates: 77.
+- Dynamic-loading uncertainties: 2; resolved source edges: 1,733.
+- Removed: `packages/db/src/sqlite-migrations.js` (unreferenced, non-exported compatibility re-export); `apps/harvester/src/infrastructure/process/describe-process-error.js` and its test (duplicate, production-unreferenced helper; tests consolidated into the active logging helper).
+- Updated the Harvester critical-behavior path inventory to protect the two actual process-safety modules rather than treating the entire directory as critical.
+- Added regression tests for dotted TypeScript import paths, module-relative worker/config URLs, JSDoc type imports, package re-exported APIs, and CLI entrypoint exports.
+- All 40 remaining module candidates and all 77 remaining named-export candidates are recorded individually with a `retain-unresolved` disposition and review rationale in [source-reachability-disposition.json](engineering/source-reachability-disposition.json). No candidate was removed solely because the static report could not find a consumer.
+
+The report remains advisory and non-blocking. The final PR restores the normal concise report command; verbose output was used only to capture this disposition inventory.

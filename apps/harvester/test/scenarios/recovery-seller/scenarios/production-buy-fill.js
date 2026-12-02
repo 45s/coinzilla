@@ -1,6 +1,44 @@
-import { defineRecoverySellerScenario } from "../registry/define-scenario.js"
+import { defineScenario } from "../../shared/define-scenario.js"
 
 const testFile = "apps/harvester/test/scenarios/recovery-seller/production-buy-fill.scenario.test.js"
+
+const DSR_INPUT_SCHEMA = Object.freeze({
+  type: "object",
+  required: [
+    "market",
+    "grossBase",
+    "baseCommission",
+    "netBase",
+    "actualQuoteCost",
+    "strategyId",
+    "positionId",
+    "cycleId",
+  ],
+  properties: Object.freeze({
+    market: Object.freeze({ type: "string" }),
+    grossBase: Object.freeze({ type: "string" }),
+    baseCommission: Object.freeze({ type: "string" }),
+    netBase: Object.freeze({ type: "string" }),
+    actualQuoteCost: Object.freeze({ type: "string" }),
+    strategyId: Object.freeze({ type: "string" }),
+    positionId: Object.freeze({ type: "string" }),
+    cycleId: Object.freeze({ type: "string" }),
+    persistenceFailure: Object.freeze({ type: "boolean" }),
+  }),
+  additionalProperties: false,
+})
+
+function createProductionBuyFillDsrExecutionContract({ input }) {
+  return {
+    inputSchema: DSR_INPUT_SCHEMA,
+    input: Object.freeze({ ...input }),
+    execution: { executorId: "recovery-seller.production-buy-fill" },
+    executable: true,
+    executionStatus: "EXECUTABLE",
+    readinessReasons: Object.freeze([]),
+  }
+}
+
 const implementation = [
   "apps/harvester/src/bootstrap/start-harvester.js",
   "apps/harvester/src/use-cases/create-recovery-seller-accounting-workflow.js",
@@ -8,9 +46,9 @@ const implementation = [
   "apps/harvester/src/domain/orders/order-ownership.js",
 ]
 
-function makeScenario({ id, name, input, expected, mustNot }) {
-  const title = `${id}: ${name}`
-  return defineRecoverySellerScenario({
+function makeScenario({ id, name, input, expected, mustNot, testTitle = `${id}: ${name}` }) {
+  const title = testTitle
+  return defineScenario({
     id,
     family: "RS-002",
     name,
@@ -63,6 +101,7 @@ function makeScenario({ id, name, input, expected, mustNot }) {
     },
     status: "TEST-MAPPED",
     evidence: null,
+    ...createProductionBuyFillDsrExecutionContract({ input }),
   })
 }
 
@@ -70,6 +109,7 @@ export const recoverySellerProductionBuyFillScenarios = Object.freeze([
   makeScenario({
     id: "RS-002-022",
     name: "production composition durably records an owned BUY Fill before committing exact net inventory",
+    testTitle: "RS-002-022: the canonical DSR scenario durably records an owned BUY Fill before Portfolio commit",
     input: {
       market: "LINEAUSDT",
       grossBase: "7000",
@@ -109,6 +149,7 @@ export const recoverySellerProductionBuyFillScenarios = Object.freeze([
   makeScenario({
     id: "RS-002-023",
     name: "a failed durable BUY Fill append leaves the RS Portfolio unchanged",
+    testTitle: "RS-002-023: the canonical DSR scenario keeps Portfolio unchanged when durable BUY Fill append fails",
     input: {
       market: "LINEAUSDT",
       grossBase: "7000",

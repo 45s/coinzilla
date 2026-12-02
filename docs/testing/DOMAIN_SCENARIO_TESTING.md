@@ -34,7 +34,7 @@ Dashboard Scenario Runner (DSR) must discover and launch every canonical Harvest
 
 A standalone test may invoke the canonical scenario and add focused assertions, but it must not redefine the same business sequence or oracle. Scenario execution must compose real production domain/application functions and replace only external side-effect ports with run-local simulation. A test-only, metadata-only, blocked or separately implemented scenario is not DSR-executable and is not complete.
 
-Repository-wide migration and regression acceptance are tracked in [#2043](https://github.com/45s/coinzilla/issues/2043). Existing split catalogues/adapters are legacy implementation to migrate, not an allowed exception.
+Repository-wide architecture and regression acceptance are tracked in [#2043](https://github.com/45s/coinzilla/issues/2043). The former source/catalogue split has been removed. All strategies use the shared `defineScenario({...})` factory and execution contract documented in the [canonical Harvester scenario contract](../../apps/harvester/test/scenarios/README.md); no `Scenario` class, strategy-specific factory, duplicate catalogue, or scenario-specific runner infrastructure is permitted.
 
 ## What a domain scenario test proves
 

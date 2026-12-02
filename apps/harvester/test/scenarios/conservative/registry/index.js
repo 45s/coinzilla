@@ -25,7 +25,6 @@ export {
   CONSERVATIVE_SCENARIO_PRIORITIES,
   CONSERVATIVE_SCENARIO_STATUSES,
 }
-export { defineConservativeScenario } from "./define-scenario.js"
 export { validateConservativeScenarioRegistry } from "./validate-registry.js"
 
 export const conservativeScenarioRegistry = Object.freeze([

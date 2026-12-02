@@ -129,11 +129,13 @@ function validateRequiredFields({ scenario, path, errors }) {
 }
 
 function validateScenarioIdentity({ scenario, path, ids, errors }) {
-  if (!/^RS-\d{3}-\d{3}$/.test(scenario.id || "")) {
+  const isRuntimeScenario = /^RS-RUNTIME-[A-Z0-9]+(?:-[A-Z0-9]+)*-\d{3}$/.test(scenario.id || "")
+  const isDomainScenario = /^RS-\d{3}-\d{3}$/.test(scenario.id || "")
+  if (!isRuntimeScenario && !isDomainScenario) {
     addError({
       errors,
       path: `${path}.id`,
-      message: "must use stable RS-NNN-NNN format",
+      message: "must use RS-NNN-NNN or RS-RUNTIME-NAME-NNN format",
     })
   } else if (ids.has(scenario.id)) {
     addError({
@@ -145,6 +147,16 @@ function validateScenarioIdentity({ scenario, path, ids, errors }) {
     ids.add(scenario.id)
   }
 
+  if (isRuntimeScenario) {
+    if (scenario.family !== "RS-RUNTIME") {
+      addError({
+        errors,
+        path: `${path}.family`,
+        message: "runtime scenarios must use the RS-RUNTIME family",
+      })
+    }
+    return
+  }
   if (!FAMILY_IDS.has(scenario.family)) {
     addError({
       errors,
@@ -152,8 +164,7 @@ function validateScenarioIdentity({ scenario, path, ids, errors }) {
       message: "must be one of RS-001 through RS-010",
     })
   }
-  if (typeof scenario.id === "string" && scenario.id.startsWith("RS-") &&
-      scenario.id.slice(0, 6) !== scenario.family) {
+  if (isDomainScenario && scenario.id.slice(0, 6) !== scenario.family) {
     addError({
       errors,
       path: `${path}.family`,

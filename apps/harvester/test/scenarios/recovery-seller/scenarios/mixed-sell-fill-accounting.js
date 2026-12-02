@@ -1,11 +1,11 @@
-import { defineRecoverySellerScenario } from "../registry/define-scenario.js"
+import { defineScenario } from "../../shared/define-scenario.js"
 
 const testFile = "apps/harvester/test/scenarios/recovery-seller/mixed-sell-fill-allocation.scenario.test.js"
 const multiFillTestTitle = "RS-006-003-A: multiple partial SELL fills are accumulated and reconciled exactly"
 const replayTestTitle = "RS-006-003-B: duplicate terminal mixed-SELL replay is an exact no-op"
 
-export const recoverySellerMixedSellFillAccountingScenarios = Object.freeze([
-  defineRecoverySellerScenario({
+const mixedSellFillAccountingDefinitions = [
+  defineScenario({
     id: "RS-006-003",
     family: "RS-006",
     name: "multiple canonical partial SELL fills are accumulated into one exact atomic recovery/legacy accounting commit",
@@ -102,7 +102,7 @@ export const recoverySellerMixedSellFillAccountingScenarios = Object.freeze([
     evidence: null,
   }),
 
-  defineRecoverySellerScenario({
+  defineScenario({
     id: "RS-006-012",
     family: "RS-006",
     name: "durable mixed SELL reconciliation failure does not publish either accounting projection or release the sole SELL reservation",
@@ -161,7 +161,7 @@ export const recoverySellerMixedSellFillAccountingScenarios = Object.freeze([
     status: "TEST-MAPPED",
     evidence: null,
   }),
-  defineRecoverySellerScenario({
+  defineScenario({
     id: "RS-006-016",
     family: "RS-006",
     name: "terminal SELL accounting fails closed until canonical Fill history covers the full executed quantity",
@@ -220,7 +220,7 @@ export const recoverySellerMixedSellFillAccountingScenarios = Object.freeze([
     status: "TEST-MAPPED",
     evidence: null,
   }),
-  defineRecoverySellerScenario({
+  defineScenario({
     id: "RS-006-018",
     family: "RS-006",
     name: "confirmed terminal SELL executions are accounted even when realized profitability misses minProfit",
@@ -280,7 +280,7 @@ export const recoverySellerMixedSellFillAccountingScenarios = Object.freeze([
     evidence: null,
   }),
 
-  defineRecoverySellerScenario({
+  defineScenario({
     id: "RS-006-014",
     family: "RS-006",
     name: "identical canonical SELL Fill deliveries from independent sources are staged once",
@@ -338,7 +338,7 @@ export const recoverySellerMixedSellFillAccountingScenarios = Object.freeze([
     status: "PARTIAL",
     evidence: null,
   }),
-  defineRecoverySellerScenario({
+  defineScenario({
     id: "RS-006-015",
     family: "RS-006",
     name: "conflicting canonical SELL Fill facts from independent sources are rejected without changing staged accounting",
@@ -397,4 +397,29 @@ export const recoverySellerMixedSellFillAccountingScenarios = Object.freeze([
     status: "PARTIAL",
     evidence: null,
   }),
-])
+]
+
+const DSR_INPUT_SCHEMA = Object.freeze({
+  type: "object",
+  required: [],
+  properties: Object.freeze({}),
+  additionalProperties: false,
+})
+
+export const recoverySellerMixedSellFillAccountingScenarios = Object.freeze(
+  mixedSellFillAccountingDefinitions.map((definition) => defineScenario({
+    ...definition,
+    inputSchema: DSR_INPUT_SCHEMA,
+    input: Object.freeze({}),
+    execution: { executorId: "recovery-seller.mixed-sell-fill-accounting" },
+    executable: definition.status !== "BLOCKED" && definition.status !== "UNSUPPORTED",
+    executionStatus: definition.status === "BLOCKED" || definition.status === "UNSUPPORTED"
+      ? "BLOCKED"
+      : "EXECUTABLE",
+    readinessReasons: Object.freeze(
+      definition.status === "BLOCKED" || definition.status === "UNSUPPORTED"
+        ? ["This scenario is not approved for DSR execution."]
+        : [],
+    ),
+  })),
+)

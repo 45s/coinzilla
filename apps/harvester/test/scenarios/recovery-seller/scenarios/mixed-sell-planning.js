@@ -1,4 +1,4 @@
-import { defineRecoverySellerScenario } from "../registry/define-scenario.js"
+import { defineScenario } from "../../shared/define-scenario.js"
 
 const testFile = "apps/harvester/test/scenarios/recovery-seller/mixed-sell-planning.scenario.test.js"
 const mixedSellFillTestFile = "apps/harvester/test/scenarios/recovery-seller/mixed-sell-fill-allocation.scenario.test.js"
@@ -71,7 +71,7 @@ const mixedSellFillImplementation = [
 ]
 
 function createMixedSellFillAllocationScenario() {
-  return defineRecoverySellerScenario({
+  return defineScenario({
     id: "RS-003-008",
     family: "RS-003",
     name: "one canonical SELL Fill is split exactly between recovery and legacy with quantity conservation",
@@ -125,7 +125,7 @@ const implementation = [
 
 function createSellPlanScenario({ id, name, input, expected, rules }) {
   const title = `${id}: ${name}`
-  return defineRecoverySellerScenario({
+  return defineScenario({
     id,
     family: "RS-003",
     name,
@@ -277,7 +277,7 @@ function createSpotAllocationScenario({
   subcases,
 }) {
   const title = `${id}: ${name}`
-  return defineRecoverySellerScenario({
+  return defineScenario({
     id,
     family: "RS-003",
     name,
@@ -468,7 +468,7 @@ const recoverySellerMixedSellPlanningScenariosWithoutReservations = Object.freez
 
 function createReservationScenario({ id, name, input, expected, subcases }) {
   const title = `${id}: ${name}`
-  return defineRecoverySellerScenario({
+  return defineScenario({
     id,
     family: "RS-003",
     name,
@@ -604,7 +604,7 @@ const accountWideReservationImplementation = [
 ]
 
 function createAccountWideReservationScenario() {
-  return defineRecoverySellerScenario({
+  return defineScenario({
     id: "RS-003-006",
     family: "RS-003",
     name: "account-wide active SELL reservations and shared base commitments are respected",
@@ -735,11 +735,11 @@ const concurrentReservationScenarioRecord = {
 }
 
 function createConcurrentReservationScenario() {
-  return defineRecoverySellerScenario(concurrentReservationScenarioRecord)
+  return defineScenario(concurrentReservationScenarioRecord)
 }
 
 
-const exchangeFilterScenario = defineRecoverySellerScenario({
+const exchangeFilterScenario = defineScenario({
   id: "RS-003-010",
   family: "RS-003",
   name: "a SELL violating a supported exchange filter is blocked without quantity or price adjustment",
@@ -810,7 +810,7 @@ const exchangeFilterScenario = defineRecoverySellerScenario({
 })
 
 
-const missingFilterScenario = defineRecoverySellerScenario({
+const missingFilterScenario = defineScenario({
   id: "RS-003-011",
   family: "RS-003",
   name: "missing required TradingRules metadata fails closed and latches STOP",
@@ -880,7 +880,7 @@ const missingFilterScenario = defineRecoverySellerScenario({
   evidence: null,
 })
 
-export const recoverySellerMixedSellPlanningScenarios = Object.freeze([
+const mixedSellPlanningDefinitions = [
   ...recoverySellerMixedSellPlanningScenariosWithoutReservations,
   createAccountWideReservationScenario(),
   createReservationScenario({
@@ -922,5 +922,29 @@ export const recoverySellerMixedSellPlanningScenarios = Object.freeze([
   exchangeFilterScenario,
   missingFilterScenario,
   createMixedSellFillAllocationScenario(),
+]
 
-])
+const DSR_INPUT_SCHEMA = Object.freeze({
+  type: "object",
+  required: [],
+  properties: Object.freeze({}),
+  additionalProperties: false,
+})
+
+export const recoverySellerMixedSellPlanningScenarios = Object.freeze(
+  mixedSellPlanningDefinitions.map((definition) => defineScenario({
+    ...definition,
+    inputSchema: DSR_INPUT_SCHEMA,
+    input: Object.freeze({}),
+    execution: { executorId: "recovery-seller.mixed-sell-planning" },
+    executable: definition.status !== "BLOCKED" && definition.status !== "UNSUPPORTED",
+    executionStatus: definition.status === "BLOCKED" || definition.status === "UNSUPPORTED"
+      ? "BLOCKED"
+      : "EXECUTABLE",
+    readinessReasons: Object.freeze(
+      definition.status === "BLOCKED" || definition.status === "UNSUPPORTED"
+        ? ["This scenario is not approved for DSR execution."]
+        : [],
+    ),
+  })),
+)

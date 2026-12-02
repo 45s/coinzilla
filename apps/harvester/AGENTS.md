@@ -34,12 +34,19 @@ Follow the canonical [ENGINEERING_STANDARDS.md](../../ENGINEERING_STANDARDS.md) 
 
 Follow [the canonical Harvester scenario source contract](./test/scenarios/README.md) and [#2043](https://github.com/45s/coinzilla/issues/2043).
 
-- Every Harvester scenario is defined once under `test/scenarios`, including its DSR execution entry, input contract, setup/event sequence and expected assertions.
-- Every scenario in that canonical inventory must be discoverable and launchable from Dashboard Scenario Runner (DSR).
+- Every Harvester scenario is defined once under `test/scenarios`, including its DSR execution entry, input contract, setup/event sequence and expected assertions. Follow the scenario-vs-test classification in the canonical contract: ordinary unit/integration tests do not belong in the scenario inventory merely because they describe a behavior.
+- Every scenario in that canonical inventory must be discoverable by Dashboard Scenario Runner (DSR). It is launchable only when its canonical definition resolves a faithful production-flow executor and the host verifies the required isolation; otherwise it must remain explicitly BLOCKED and incomplete.
+- Scenario-specific definitions, executors, fixtures, case routing, expected values, financial oracles, traces and assertions belong under `test/scenarios`; do not add them to `src/application/scenarios`, `src/bootstrap`, or `src/infrastructure/scenario-runner`. Do not create test-folder re-export shims that point back into source-owned scenario implementations. There are no approved source-tree exceptions or allowlists; the architecture guard rejects any scenario-specific file under `src/application/scenarios`.
 - Scenario-specific behavior and scenario catalogs do not belong in `src/infrastructure/scenario-runner`; that directory is generic runner infrastructure only.
 - DSR execution must call the same production domain/application functions and composition as the running Harvester. Replace only external ports with isolated run-local simulation.
 - Standalone tests are supplemental. A scenario test must reference/execute the canonical scenario definition, not maintain a second behavior or expected-outcome copy.
 - Do not mark a scenario complete while it is test-only, metadata-only, blocked, or requires a parallel implementation in runner infrastructure.
+
+## Canonical scenario definition and execution architecture — mandatory
+
+Follow the complete, strategy-neutral [Harvester scenario source contract](./test/scenarios/README.md). Its shared `defineScenario({...})` factory, shared execution contract, strategy-specific validators/executors, canonical discovery, and DSR acceptance rules apply to Recovery Seller, Conservative, and every future strategy. Use plain immutable objects only; never introduce a `Scenario` class or strategy-specific definition factory.
+
+Scenario definitions and scenario-specific executors belong under `test/scenarios`; executor bindings must not create a duplicate scenario catalogue. DSR and every runner must consume the same canonical definitions. `src/infrastructure/scenario-runner` remains generic lifecycle/isolation/cancellation/result infrastructure only. No strategy-specific adapter, catalogue, dispatch, or business logic belongs there. A test-only handler is not proof of DSR execution. Migrate legacy paths rather than adding allowlist exceptions.
 
 ## Scenario definitions and scenario-runner infrastructure — mandatory for every AI agent
 

@@ -1,8 +1,21 @@
-import { createScenarioDefinition } from "../../shared/factories.js"
+import { defineScenario } from "../../shared/define-scenario.js"
+import { CONSERVATIVE_SCENARIO_DEFAULTS } from "../registry/defaults.js"
 
 export const scenarios = [
-  createScenarioDefinition({
+  defineScenario({
+    ...CONSERVATIVE_SCENARIO_DEFAULTS,
     id: "CON-FILTER-001",
+    inputSchema: {
+      type: "object",
+      required: [],
+      additionalProperties: false,
+      properties: {},
+    },
+    input: {},
+    execution: {
+      executorId: "conservative.exchange-filters",
+    },
+    executable: true,
     title: "Recovery SELL planning enforces exact exchange precision with validated filters",
     category: "precision-exchange-filters",
     priority: "P1",
@@ -10,7 +23,6 @@ export const scenarios = [
     tags: ["precision", "filters", "min-notional", "tick-size", "step-size"],
     preconditions: [
       "The validated startup or rejection-refreshed filter snapshot belongs to the exact market being evaluated.",
-      "A forced filter refresh is allowed only after a definite broker filter rejection for this market.",
     ],
     initialState: {
       marketFilters: "validated startup snapshot, complete and exact market identity",
@@ -35,7 +47,6 @@ export const scenarios = [
       price: "rounded up to valid tick size",
       residual: "not submitted when minimum quantity or notional is not met",
       maximumFilters: "MAX_QUANTITY and MAX_NOTIONAL cap each order and leave remaining inventory for later sell-through",
-      refreshPolicy: "reuses validated startup filters for normal evaluation; refreshes only after a definite broker filter rejection",
     },
     expectedOrders: [
       {
@@ -50,12 +61,16 @@ export const scenarios = [
     },
     invariants: [
       "Decimal quantities and prices are not converted through binary floating point.",
-      "Recovery SELL filters are checked against the validated cached market metadata; only a definite broker filter rejection triggers a refresh.",
+      "Recovery SELL filters are evaluated against the validated market metadata supplied to the production strategy.",
       "An untradeable residual is retained rather than rounded into an invalid order.",
       "A quantity or notional maximum does not silently discard the remaining sellable inventory.",
     ],
     relatedRequirements: ["CON-SPEC-4.5", "CON-SPEC-4.8"],
     relatedCriticalBehaviors: ["RECOVERY_SELL_MARKET_METADATA_FRESHNESS", "RECOVERY_SELL_ECONOMICS"],
+    relatedSourceFiles: [
+      "src/domain/strategies/conservative/strategy.js",
+      "src/domain/strategies/conservative/recovery-sell-plan.js",
+    ],
     relatedExistingTests: [
       {
         path: "src/domain/strategies/conservative/recovery-sell-plan.test.js",
@@ -68,31 +83,26 @@ export const scenarios = [
         kind: "normal",
       },
       {
-        path: "src/domain/strategies/conservative/recovery-completion.dust.test.js",
-        name: "validates exact MIN_NOTIONAL evidence before retaining dust",
-        kind: "normal",
-      },
-      {
-        path: "src/domain/strategies/conservative/recovery-completion.dust.test.js",
-        name: "rejects dust when its claimed MIN_NOTIONAL filter is not limiting",
-        kind: "failure",
-      },
-      {
-        path: "src/domain/strategies/conservative/recovery-completion.dust.test.js",
-        name: "preserves decision-time price and notional when normalizing quantity-step dust",
-        kind: "normal",
-      },
-      {
-        path: "src/domain/strategies/conservative/recovery-completion.dust.test.js",
-        name: "accepts a positive fee-adjusted quantity below one exchange step",
+        path: "test/scenarios/conservative/production-policy-executors.scenario.test.js",
+        name: "CON-FILTER-001 executes price, quantity, minimum and maximum filter decisions through the production policy",
         kind: "normal",
       },
     ],
     coverageStatus: "TEST-MAPPED",
     coverageReason: "Recovery SELL precision and startup-filter reuse tests are linked; all exchange filter combinations remain a broader matrix.",
   }),
-  createScenarioDefinition({
+  defineScenario({
+    ...CONSERVATIVE_SCENARIO_DEFAULTS,
     id: "CON-FILTER-002",
+    inputSchema: {
+      type: "object",
+      required: [],
+      additionalProperties: false,
+      properties: {},
+    },
+    input: {},
+    execution: { executorId: "conservative.filter-lifecycle" },
+    executable: true,
     title: "Startup exchange filters refresh only after a definite broker filter rejection",
     category: "precision-exchange-filters",
     priority: "P1",
@@ -254,6 +264,6 @@ export const scenarios = [
       },
     ],
     coverageStatus: "TEST-MAPPED",
-    coverageReason: "Deterministic cache and engine regressions map startup reuse, symbol-scoped rejection refresh, concurrent request coalescing, failure pause, market-identity validation, and no-preflight-request behavior; exact-head CI is pending.",
+    coverageReason: "The canonical executor asserts valid tick/step precision, minimum and maximum quantity/notional, and min/max price boundaries through the production Conservative evaluator.",
   }),
 ]

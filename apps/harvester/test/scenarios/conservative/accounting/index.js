@@ -1,8 +1,21 @@
-import { createScenarioDefinition } from "../../shared/factories.js"
+import { defineScenario } from "../../shared/define-scenario.js"
+import { CONSERVATIVE_SCENARIO_DEFAULTS } from "../registry/defaults.js"
 
 export const scenarios = [
-  createScenarioDefinition({
+  defineScenario({
+    ...CONSERVATIVE_SCENARIO_DEFAULTS,
     id: "CON-ACCOUNTING-001",
+    inputSchema: {
+      type: "object",
+      required: [],
+      additionalProperties: false,
+      properties: {},
+    },
+    input: {},
+    execution: {
+      executorId: "conservative.accounting-reconciliation",
+    },
+    executable: true,
     title: "Portfolio and RecoveryLedger reconcile exact cost, proceeds, fees, and realized PnL",
     category: "accounting-pnl",
     priority: "P0",
@@ -51,7 +64,31 @@ export const scenarios = [
     ],
     relatedRequirements: ["CON-SPEC-2.1", "CON-SPEC-2.2"],
     relatedCriticalBehaviors: ["EXACT_FINANCIAL_ACCOUNTING", "PORTFOLIO_RECOVERY_LEDGER_ALIGNMENT"],
+    relatedSourceFiles: [
+      "src/domain/portfolio/portfolio.js",
+      "src/domain/portfolio/position-accounting.js",
+      "src/domain/strategies/conservative/recovery-ledger.js",
+      "src/domain/strategies/conservative/recovery-fill-accounting.js",
+      "src/domain/fills/validate-fill-commissions.js",
+    ],
+    relatedExistingTests: [
+      {
+        path: "src/domain/portfolio/portfolio.test.js",
+        name: "creates a Position from a fill without mutating the original Portfolio",
+        kind: "normal",
+      },
+      {
+        path: "src/domain/strategies/conservative/recovery-ledger.test.js",
+        name: "accumulates BUY costs and confirmed net SELL proceeds across replacement orders",
+        kind: "normal",
+      },
+      {
+        path: "test/scenarios/conservative/production-policy-executors.scenario.test.js",
+        name: "CON-ACCOUNTING-001 reconciles multi-price BUYs and a partial SELL from canonical fills",
+        kind: "normal",
+      },
+    ],
     coverageStatus: "TEST-MAPPED",
-    coverageReason: "Exact accounting and projection-alignment tests are linked; every fee asset and cycle boundary still requires separate evidence review.",
+    coverageReason: "The canonical executor applies two differently priced BUY fills and a partial SELL through production Portfolio and RecoveryLedger projections, asserting exact quote costs, proceeds, base/quote commissions, remaining inventory and independent accounting totals; third-asset fee cases remain in CON-FEE-001.",
   }),
 ]

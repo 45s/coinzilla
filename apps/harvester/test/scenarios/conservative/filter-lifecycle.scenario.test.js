@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { executeConservativeRunnerScenario } from "../../../src/infrastructure/scenario-runner/cg-conservative-filter-scenario-adapter.js"
-import { getCgConservativeScenarioRegistration } from "../../../src/infrastructure/scenario-runner/cg-conservative-scenario-catalog.js"
+import { executeConservativeScenario } from "./runner-adapter.js"
+import { getCgConservativeScenarioRegistration } from "./registry/dsr-catalog.js"
 
 test("CON-FILTER-002 executes the production Conservative strategy and metadata cache", async () => {
   const registration = getCgConservativeScenarioRegistration()
@@ -14,7 +14,7 @@ test("CON-FILTER-002 executes the production Conservative strategy and metadata 
   assert.ok(scenario.inputSchema,
     "The executable scenario must publish the schema used by Dashboard and the Harvester runner.")
 
-  const result = await executeConservativeRunnerScenario({
+  const result = await executeConservativeScenario({
     runId: "run-cg-filter-002",
     scenarioId: "CON-FILTER-002",
   })
@@ -52,7 +52,7 @@ test("CON-FILTER-002 executes the production Conservative strategy and metadata 
 
 test("CG Conservative adapter rejects unknown scenario IDs and input fields", async () => {
   await assert.rejects(
-    executeConservativeRunnerScenario({
+    executeConservativeScenario({
       runId: "run-cg-unknown",
       scenarioId: "CON-UNKNOWN-999",
     }),
@@ -60,12 +60,12 @@ test("CG Conservative adapter rejects unknown scenario IDs and input fields", as
     "The strategy adapter must not silently route unknown IDs through another scenario.",
   )
   await assert.rejects(
-    executeConservativeRunnerScenario({
+    executeConservativeScenario({
       runId: "run-cg-filter-invalid",
       scenarioId: "CON-FILTER-002",
       input: { untrusted: true },
     }),
-    /Unknown scenario input field/,
+    /Unknown input field/,
     "The adapter must reject input fields that are not declared by the scenario schema.",
   )
 })

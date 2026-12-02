@@ -1,4 +1,4 @@
-import { defineRecoverySellerScenario } from "../registry/define-scenario.js"
+import { defineScenario } from "../../shared/define-scenario.js"
 
 const testFile = "apps/harvester/test/scenarios/recovery-seller/buy-accounting.scenario.test.js"
 const workflowSource = "apps/harvester/src/use-cases/create-recovery-seller-accounting-workflow.js"
@@ -44,11 +44,34 @@ function createBuyCaseCoverage({ rules, invariants }) {
     states: ["ACCUMULATING"],
     transitions: [],
     invariants: [
-      "RS_STABLE_OWNERSHIP",
-      "RS_EXACT_ONCE",
-      "RS_FINANCIAL_CONSERVATION",
-      ...invariants,
+      ...new Set([
+        "RS_STABLE_OWNERSHIP",
+        "RS_EXACT_ONCE",
+        "RS_FINANCIAL_CONSERVATION",
+        ...invariants,
+      ]),
     ],
+  }
+}
+
+const DSR_INPUT_SCHEMA = Object.freeze({
+  type: "object",
+  required: [],
+  properties: Object.freeze({}),
+  additionalProperties: false,
+})
+
+function createBuyDsrExecutionContract({ status }) {
+  const executable = status !== "BLOCKED" && status !== "UNSUPPORTED"
+  return {
+    inputSchema: DSR_INPUT_SCHEMA,
+    input: Object.freeze({}),
+    execution: { executorId: "recovery-seller.buy-accounting" },
+    executable,
+    executionStatus: executable ? "EXECUTABLE" : "BLOCKED",
+    readinessReasons: Object.freeze(
+      executable ? [] : ["This BUY scenario has no approved DSR execution contract."],
+    ),
   }
 }
 
@@ -74,7 +97,7 @@ function createBuyCaseDefinition({
   configFields,
   implementation = [],
 }) {
-  return defineRecoverySellerScenario({
+  return defineScenario({
     id,
     family: "RS-002",
     name,
@@ -113,6 +136,7 @@ function createBuyCaseDefinition({
     status,
     evidence: null,
     ...(status === "BLOCKED" ? { blocker } : {}),
+    ...createBuyDsrExecutionContract({ status }),
   })
 }
 
