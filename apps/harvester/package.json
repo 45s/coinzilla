@@ -26,6 +26,7 @@
       "test/scenarios/shared/execution-contract.test.js",
       "src/infrastructure/http/create-scenario-runner-host.test.js",
       "src/infrastructure/scenario-runner/create-hsr-broker-boundary.test.js",
+      "src/infrastructure/scenario-runner/create-linux-bubblewrap-sandbox-launcher.test.js",
       "src/infrastructure/scenario-runner/scenario-worker-guards.test.js",
       "test/scenarios/shared/hsr-acceptance.scenario.test.js",
       "test/scenarios/shared/worker-adapters.test.js",

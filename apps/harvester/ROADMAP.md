@@ -49,7 +49,7 @@ Implementation is tracked by [#2076](https://github.com/45s/coinzilla/issues/207
 
 The implementation now provides:
 - one shared DSR/HSR strategy-binding and registration composition;
-- full executable-inventory DSR API versus HSR direct-runner parity tests;
+- full executable-inventory DSR API versus HSR direct-runner parity tests and targeted OS-sandbox profile verification;
 - canonical default-input projection and host-neutral result/evidence assertions;
 - concurrent repeat-run isolation/determinism coverage;
 - a fail-closed broker boundary and worker bootstrap isolation with preserved typed denial diagnostics for broker imports, database/journal, Operational State file-store, network, repository-bounded filesystem reads, filesystem writes and credentials.
