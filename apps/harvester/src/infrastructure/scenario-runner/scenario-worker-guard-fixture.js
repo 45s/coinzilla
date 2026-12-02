@@ -66,7 +66,13 @@ function isCallbackReadBlocked({ path }) {
 
 function isStreamReadBlocked({ path }) {
   return new Promise((resolve) => {
-    const stream = filesystem.createReadStream(path)
+    let stream
+    try {
+      stream = filesystem.createReadStream(path)
+    } catch (error) {
+      resolve(error.code === "SCENARIO_READ_BLOCKED")
+      return
+    }
     stream.once("error", (error) => resolve(error.code === "SCENARIO_READ_BLOCKED"))
     stream.once("end", () => resolve(false))
     stream.resume()
