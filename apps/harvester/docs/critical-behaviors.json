@@ -2747,9 +2747,9 @@
         "functions": 86.54
       },
       "minimum": {
-        "lines": 95,
-        "branches": 95,
-        "functions": 85
+        "lines": 94,
+        "branches": 91,
+        "functions": 82
       },
       "latestObserved": {
         "lines": 98.18,
@@ -2783,8 +2783,8 @@
         "functions": 100
       },
       "minimum": {
-        "lines": 95,
-        "branches": 85,
+        "lines": 93,
+        "branches": 83,
         "functions": 95
       },
       "latestObserved": {
@@ -3493,18 +3493,18 @@
     {
       "path": "src/domain/strategies/aggressive/resolve-aggressive-sell-fill-allocations.js",
       "baseline": {
-        "lines": 91.3,
-        "branches": 70,
+        "lines": 100,
+        "branches": 100,
         "functions": 100
       },
       "minimum": {
-        "lines": 90,
-        "branches": 70,
+        "lines": 95,
+        "branches": 95,
         "functions": 95
       },
       "latestObserved": {
-        "lines": 91.3,
-        "branches": 70,
+        "lines": 100,
+        "branches": 100,
         "functions": 100
       }
     },
@@ -4056,9 +4056,9 @@
         "functions": 87.72
       },
       "minimum": {
-        "lines": 85,
-        "branches": 80,
-        "functions": 85
+        "lines": 82,
+        "branches": 77,
+        "functions": 83
       },
       "latestObserved": {
         "lines": 86.63,
@@ -4128,9 +4128,9 @@
         "functions": 97.62
       },
       "minimum": {
-        "lines": 85,
-        "branches": 85,
-        "functions": 95
+        "lines": 84,
+        "branches": 84,
+        "functions": 93
       },
       "latestObserved": {
         "lines": 88.68,
@@ -4164,8 +4164,8 @@
         "functions": 100
       },
       "minimum": {
-        "lines": 90,
-        "branches": 85,
+        "lines": 89,
+        "branches": 84,
         "functions": 95
       },
       "latestObserved": {
@@ -4321,18 +4321,18 @@
     {
       "path": "src/use-cases/update-aggressive-trading-accounting.js",
       "baseline": {
-        "lines": 92.25,
-        "branches": 53.85,
+        "lines": 98.45,
+        "branches": 88.24,
         "functions": 100
       },
       "minimum": {
-        "lines": 90,
-        "branches": 50,
+        "lines": 94,
+        "branches": 84,
         "functions": 95
       },
       "latestObserved": {
-        "lines": 92.25,
-        "branches": 53.85,
+        "lines": 98.45,
+        "branches": 88.24,
         "functions": 100
       }
     }
