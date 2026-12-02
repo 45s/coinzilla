@@ -105,6 +105,98 @@ assetCode: feeAsset.code }])
   assert.equal(workflow.getRecoveryLedger({ marketId: market.id }).buyCost, "650.1")
 })
 
+function createLiveThirdAssetBuyFillOne() {
+  return createFill({
+    tradeId: "live-third-fee-buy-1",
+    quantity: "100",
+    quoteQuantity: "10",
+    commissions: [
+      new Commission({
+        amount: new Money({
+          amount: "0.001",
+          asset: feeAsset,
+        }),
+        quoteValue: new Money({
+          amount: "0.02",
+          asset: market.quoteAsset,
+        }),
+      }),
+      new Commission({
+        amount: new Money({
+          amount: "0.002",
+          asset: feeAsset,
+        }),
+        quoteValue: new Money({
+          amount: "0.01",
+          asset: market.quoteAsset,
+        }),
+      }),
+    ],
+  })
+}
+
+function createLiveThirdAssetBuyFillTwo() {
+  return createFill({
+    tradeId: "live-third-fee-buy-2",
+    quantity: "50",
+    quoteQuantity: "5",
+    commissions: [
+      new Commission({
+        amount: new Money({
+          amount: "0.002",
+          asset: feeAsset,
+        }),
+        quoteValue: new Money({
+          amount: "0.03",
+          asset: market.quoteAsset,
+        }),
+      }),
+    ],
+  })
+}
+
+function createLiveThirdAssetSellFillOne() {
+  return createFill({
+    tradeId: "live-third-fee-sell-1",
+    side: "SELL",
+    quantity: "40",
+    quoteQuantity: "4.4",
+    commissions: [
+      new Commission({
+        amount: new Money({
+          amount: "0.001",
+          asset: feeAsset,
+        }),
+        quoteValue: new Money({
+          amount: "0.02",
+          asset: market.quoteAsset,
+        }),
+      }),
+    ],
+  })
+}
+
+function createLiveThirdAssetSellFillTwo() {
+  return createFill({
+    tradeId: "live-third-fee-sell-2",
+    side: "SELL",
+    quantity: "50",
+    quoteQuantity: "5.5",
+    commissions: [
+      new Commission({
+        amount: new Money({
+          amount: "0.001",
+          asset: feeAsset,
+        }),
+        quoteValue: new Money({
+          amount: "0.01",
+          asset: market.quoteAsset,
+        }),
+      }),
+    ],
+  })
+}
+
 test("keeps live third-asset BUY and SELL multi-fill accounting in parity", async () => {
   const baselineCalls = []
   const workflow = createPortfolioWorkflow({
@@ -112,61 +204,19 @@ test("keeps live third-asset BUY and SELL multi-fill accounting in parity", asyn
     logger: {},
     onCommissionAsset: async (asset) => {
       baselineCalls.push(asset)
-      return { ok: true,
-data: { sourceTime: 100 } }
+      return {
+        ok: true,
+        data: {
+          sourceTime: 100,
+        },
+      }
     },
   })
   const fills = [
-    createFill({
-      tradeId: "live-third-fee-buy-1",
-      quantity: "100",
-      quoteQuantity: "10",
-      commissions: [
-        new Commission({ amount: new Money({ amount: "0.001",
-asset: feeAsset }),
-quoteValue: new Money({ amount: "0.02",
-asset: market.quoteAsset }) }),
-        new Commission({ amount: new Money({ amount: "0.002",
-asset: feeAsset }),
-quoteValue: new Money({ amount: "0.01",
-asset: market.quoteAsset }) }),
-      ],
-    }),
-    createFill({
-      tradeId: "live-third-fee-buy-2",
-      quantity: "50",
-      quoteQuantity: "5",
-      commissions: [
-        new Commission({ amount: new Money({ amount: "0.002",
-asset: feeAsset }),
-quoteValue: new Money({ amount: "0.03",
-asset: market.quoteAsset }) }),
-      ],
-    }),
-    createFill({
-      tradeId: "live-third-fee-sell-1",
-      side: "SELL",
-      quantity: "40",
-      quoteQuantity: "4.4",
-      commissions: [
-        new Commission({ amount: new Money({ amount: "0.001",
-asset: feeAsset }),
-quoteValue: new Money({ amount: "0.02",
-asset: market.quoteAsset }) }),
-      ],
-    }),
-    createFill({
-      tradeId: "live-third-fee-sell-2",
-      side: "SELL",
-      quantity: "50",
-      quoteQuantity: "5.5",
-      commissions: [
-        new Commission({ amount: new Money({ amount: "0.001",
-asset: feeAsset }),
-quoteValue: new Money({ amount: "0.01",
-asset: market.quoteAsset }) }),
-      ],
-    }),
+    createLiveThirdAssetBuyFillOne(),
+    createLiveThirdAssetBuyFillTwo(),
+    createLiveThirdAssetSellFillOne(),
+    createLiveThirdAssetSellFillTwo(),
   ]
 
   for (const fill of fills) {
@@ -183,9 +233,11 @@ asset: market.quoteAsset }) }),
   assert.equal(ledger.buyCost, "15.06")
   assert.equal(ledger.netSellProceeds, "9.87")
   assert.equal(ledger.outstandingRecoveryAmount, "5.19")
-  assert.equal(position.quoteNetCashFlow.amount, `-${  ledger.outstandingRecoveryAmount}`)
-  assert.deepEqual(baselineCalls, Array(4).fill({ assetId: feeAsset.id,
-assetCode: feeAsset.code }))
+  assert.equal(position.quoteNetCashFlow.amount, `-${ledger.outstandingRecoveryAmount}`)
+  assert.deepEqual(baselineCalls, Array(4).fill({
+    assetId: feeAsset.id,
+    assetCode: feeAsset.code,
+  }))
 })
 
 test("does not persist a commission baseline or mutate live accounting for contradictory fee identity", async () => {
