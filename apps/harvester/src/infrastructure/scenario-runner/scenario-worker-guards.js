@@ -1,5 +1,5 @@
 import { createRequire, syncBuiltinESMExports } from "node:module"
-import { HsrBrokerOperationBlockedError } from "./create-hsr-broker-boundary.js"
+import { SystemCustomError } from "@coinzilla/utils"
 import { isAbsolute, relative, resolve as resolvePath, sep } from "node:path"
 import { fileURLToPath } from "node:url"
 
@@ -40,6 +40,23 @@ const forbiddenModules = new Set([
   "@coinzilla/journal",
 ])
 const GUARDED_LOAD = Symbol.for("coinzilla.scenario-worker.guarded-load")
+
+class HsrIsolationOperationBlockedError extends SystemCustomError {
+  constructor({ operation, kind } = {}) {
+    const operationValue = String(operation)
+    super(`NOT_ALLOWED_IN_HSR: Harvester Scenario Runner blocked ${kind}: ${operationValue}.`, {
+      code: "NOT_ALLOWED_IN_HSR",
+      context: {
+        operation: operationValue,
+        kind,
+        boundary: "hsr-isolation",
+      },
+    })
+    this.name = "HsrIsolationOperationBlockedError"
+    this.operation = operationValue
+    this.kind = kind
+  }
+}
 
 function isBrokerSourcePath({ identifier } = {}) {
   if (typeof identifier !== "string") {
@@ -108,7 +125,7 @@ function isForbiddenPersistenceModule({ request, parent } = {}) {
 
 function createBlockedOperation({ operation, kind }) {
   return function blockScenarioOperation() {
-    throw new Error(`Scenario isolation policy blocked ${kind}: ${operation}`)
+    throw new HsrIsolationOperationBlockedError({ operation, kind })
   }
 }
 
