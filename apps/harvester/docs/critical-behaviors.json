@@ -37,11 +37,7 @@
     "src/use-cases/resolve-user-data-account-blockers.helpers.js",
     "src/use-cases/resolve-user-data-account-blockers.js",
     "src/use-cases/restore-harvester-journal-state.js",
-    "src/use-cases/restore-harvester-operational-state.js",
-    "src/application/providers/account-runtime-registry.js",
-    "src/use-cases/create-portfolio-workflow.js",
-    "src/use-cases/order-event-workflow.js",
-    "src/use-cases/update-aggressive-trading-accounting.js"
+    "src/use-cases/restore-harvester-operational-state.js"
   ],
   "behaviors": [
     {
@@ -2599,10 +2595,8 @@
       "id": "AGGRESSIVE_IN_PROCESS_FILL_ACCOUNTING",
       "title": "GC-aggressive account-scoped fill accounting and strategy ownership",
       "sourceModules": [
-        "src/application/providers/account-runtime-registry.js",
-        "src/use-cases/create-portfolio-workflow.js",
-        "src/use-cases/order-event-workflow.js",
-        "src/use-cases/update-aggressive-trading-accounting.js"
+        "src/domain/strategies/aggressive/aggressive-inventory-basis.js",
+        "src/domain/orders/order-ownership.js"
       ],
       "tests": [
         {
@@ -2628,6 +2622,31 @@
         {
           "path": "src/use-cases/create-portfolio-workflow.test.js",
           "name": "serializes GC and Conservative fills through one account Portfolio without cross-attribution",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/resolve-aggressive-sell-fill-allocations.test.js",
+          "name": "maps a GC grid SELL Fill to its originating BUY lot using actual net execution and fee facts",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/resolve-aggressive-sell-fill-allocations.test.js",
+          "name": "rejects a GC SELL whose third-asset fee cannot be valued in quote currency",
+          "kind": "failure"
+        },
+        {
+          "path": "src/domain/orders/order-ownership.test.js",
+          "name": "preserves and validates optional originating inventory lot identity",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/execute-strategy-decision.test.js",
+          "name": "propagates GC originating BUY lot identity through canonical order ownership",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/order-event-workflow.test.js",
+          "name": "routes a GC grid SELL with its registered originating BUY lot allocation",
           "kind": "normal"
         }
       ],
