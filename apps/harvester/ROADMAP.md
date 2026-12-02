@@ -45,7 +45,7 @@ The P0 gate is resolved; secondary work may proceed according to its owning issu
 
 ## Harvester Scenario Runner — issue #2076
 
-Implementation is in [PR #2080](https://github.com/45s/coinzilla/pull/2080), based on the canonical scenario architecture merged by [PR #2060](https://github.com/45s/coinzilla/pull/2060).
+Implementation is tracked by [#2076](https://github.com/45s/coinzilla/issues/2076), based on the canonical scenario architecture merged by [PR #2060](https://github.com/45s/coinzilla/pull/2060).
 
 The implementation now provides:
 - one shared DSR/HSR strategy-binding and registration composition;
