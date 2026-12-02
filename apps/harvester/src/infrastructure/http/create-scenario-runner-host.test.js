@@ -1,6 +1,8 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { createScenarioRunnerHost } from "./create-scenario-runner-host.js"
+import { createProcessScenarioAdapter } from "../scenario-runner/create-process-scenario-adapter.js"
+import { createNodeGuardedSimulationLauncher } from "../scenario-runner/create-node-guarded-simulation-launcher.js"
 
 const INPUT_SCHEMA = Object.freeze({
   type: "object",
@@ -27,16 +29,10 @@ function createScenario({ id, defaultInput, input }) {
 
 function createHost({ scenarios }) {
   return createScenarioRunnerHost({
-    adapters: [{
+    adapters: [createProcessScenarioAdapter({
       strategyId: "HSR-default-input-test",
-      executionMode: "simulation-only",
-      simulationBoundaryVerified: true,
-      execute: async () => ({
-        passed: true,
-        trace: [],
-      }),
-      cancel: async () => true,
-    }],
+      spawnSandboxedWorker: createNodeGuardedSimulationLauncher(),
+    })],
     strategyRegistrations: [{
       strategyId: "HSR-default-input-test",
       strategyName: "HSR default input test",
@@ -75,6 +71,40 @@ test("Scenario Runner catalog preserves canonical defaultInput and falls back to
       "Existing Conservative-style input fields must remain supported as the default input.")
     assert.notStrictEqual(fallback.defaultInput, fallbackInput,
       "Fallback input must also be cloned before it is exposed.")
+  } finally {
+    await host.runner.close()
+  }
+})
+
+
+test("Scenario Runner host does not trust caller-supplied isolation booleans", async () => {
+  const host = createScenarioRunnerHost({
+    adapters: [{
+      strategyId: "HSR-forged-isolation-test",
+      executionMode: "simulation-only",
+      osSandboxVerified: true,
+      simulationBoundaryVerified: true,
+      execute: async () => ({
+        passed: true,
+        trace: [],
+      }),
+      cancel: async () => true,
+    }],
+    strategyRegistrations: [{
+      strategyId: "HSR-forged-isolation-test",
+      strategyName: "Forged isolation test",
+      scenarios: [createScenario({ id: "MUST-REMAIN-BLOCKED", defaultInput: { symbol: "BTCUSDT" } })],
+    }],
+  })
+
+  try {
+    const [scenario] = host.catalog[0].scenarios
+    assert.equal(scenario.executable, false,
+      "A plain adapter must not become executable by setting public isolation booleans.")
+    assert.equal(scenario.executionStatus, "BLOCKED",
+      "Unverified adapter isolation must be represented as a blocked scenario.")
+    assert.ok(scenario.readinessReasons.some((reason) => /trusted process-adapter factory/i.test(reason)),
+      "The catalogue must explain that the adapter has no factory-verified isolation proof.")
   } finally {
     await host.runner.close()
   }
