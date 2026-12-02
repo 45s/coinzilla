@@ -135,6 +135,46 @@ function addWorkflowCommand({ entryPoints, source, command }) {
   })
 }
 
+function addWorkflowRunCommand({ line, runBlockIndent, entryPoints, source }) {
+  const runMatch = line.match(/^(\s*)(?:-\s*)?run:\s*(.*)$/)
+  if (runMatch) {
+    const command = runMatch[2].trim()
+    addWorkflowCommand({
+      entryPoints,
+      source,
+      command,
+    })
+    return ["|", "|-", "|+", ">", ">-", ">+"].includes(command) ? runMatch[1].length : -1
+  }
+  if (runBlockIndent < 0 || line.trim().length === 0) {
+    return runBlockIndent
+  }
+  const indent = line.match(/^\s*/)[0].length
+  if (indent > runBlockIndent) {
+    addWorkflowCommand({
+      entryPoints,
+      source,
+      command: line.trim(),
+    })
+    return runBlockIndent
+  }
+  return -1
+}
+
+function addWorkflowScriptEntryPoints({ line, entryPoints, sourceFiles, source }) {
+  const targets = collectNodeCommandTargets({ command: line })
+  for (const target of targets) {
+    addEntryPoint({
+      entryPoints,
+      sourceFiles,
+      base: target,
+      kind: "workflow-script",
+      source,
+      command: line.trim(),
+    })
+  }
+}
+
 function addWorkflowEntryPoints({ entryPoints, sourceFiles, repositoryRoot }) {
   const directory = join(repositoryRoot, ".github", "workflows")
   if (!existsSync(directory)) {
@@ -142,46 +182,25 @@ function addWorkflowEntryPoints({ entryPoints, sourceFiles, repositoryRoot }) {
   }
   const workflowFiles = readdirSync(directory).filter((name) => /\.ya?ml$/i.test(name)).sort()
   for (const name of workflowFiles) {
-    const source = `.github/workflows/${name}`
+    const source = \`.github/workflows/\${name}\`
     const content = readFileSync(join(directory, name), "utf8")
     let runBlockIndent = -1
     for (const line of content.split("\n")) {
-      const runMatch = line.match(/^(\\s*)(?:-\\s*)?run:\\s*(.*)$/)
-      const command = runMatch?.[2]?.trim() ?? ""
-      if (runMatch) {
-        addWorkflowCommand({
-          entryPoints,
-          source,
-          command,
-        })
-        runBlockIndent = ["|", "|-", "|+", ">", ">-", ">+"].includes(command) ? runMatch[1].length : -1
-      } else if (runBlockIndent >= 0 && line.trim().length > 0) {
-        const indent = line.match(/^\\s*/)[0].length
-        if (indent > runBlockIndent) {
-          addWorkflowCommand({
-            entryPoints,
-            source,
-            command: line.trim(),
-          })
-        } else {
-          runBlockIndent = -1
-        }
-      }
-      const targets = collectNodeCommandTargets({ command: line })
-      for (const target of targets) {
-        addEntryPoint({
-          entryPoints,
-          sourceFiles,
-          base: target,
-          kind: "workflow-script",
-          source,
-          command: line.trim(),
-        })
-      }
+      runBlockIndent = addWorkflowRunCommand({
+        line,
+        runBlockIndent,
+        entryPoints,
+        source,
+      })
+      addWorkflowScriptEntryPoints({
+        line,
+        entryPoints,
+        sourceFiles,
+        source,
+      })
     }
   }
 }
-
 /**
  * Derive package, application, CLI and CI entry points from repository metadata.
  *

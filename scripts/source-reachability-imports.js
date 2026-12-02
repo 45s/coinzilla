@@ -1,23 +1,13 @@
 import { Linter } from "eslint"
 import { extractModuleImports } from "./module-import-analysis.js"
 
-function extractTypeScriptImports({ file, source, typescript }) {
-  const sourceFile = typescript.createSourceFile(
-    file,
-    source,
-    typescript.ScriptTarget.Latest,
-    true,
-    file.endsWith(".tsx") ? typescript.ScriptKind.TSX : typescript.ScriptKind.TS,
-  )
-  const imports = []
-  const uncertainties = []
-  function visit(node) {
+function createTypeScriptImportVisitor({ file, imports, uncertainties, typescript }) {
+  return function visit(node) {
     if ((typescript.isImportDeclaration(node) || typescript.isExportDeclaration(node)) &&
       node.moduleSpecifier && typescript.isStringLiteral(node.moduleSpecifier)) {
-      const kind = typescript.isImportDeclaration(node) ? "import" : "re-export"
       imports.push({
         specifier: node.moduleSpecifier.text,
-        kind,
+        kind: typescript.isImportDeclaration(node) ? "import" : "re-export",
       })
     }
     if (typescript.isCallExpression(node) && node.expression.kind === typescript.SyntaxKind.ImportKeyword) {
@@ -53,18 +43,44 @@ function extractTypeScriptImports({ file, source, typescript }) {
     }
     typescript.forEachChild(node, visit)
   }
-  visit(sourceFile)
-  if (sourceFile.parseDiagnostics.length > 0) {
-    const [diagnostic] = sourceFile.parseDiagnostics
-    const location = sourceFile.getLineAndCharacterOfPosition(diagnostic.start ?? 0)
-    throw new SyntaxError(`${file}:${location.line + 1}:${location.character + 1} TypeScript parse error`)
+}
+
+function throwTypeScriptParseError({ file, sourceFile, typescript }) {
+  if (sourceFile.parseDiagnostics.length === 0) {
+    return
   }
+  const [diagnostic] = sourceFile.parseDiagnostics
+  const location = sourceFile.getLineAndCharacterOfPosition(diagnostic.start ?? 0)
+  throw new SyntaxError(\`\${file}:\${location.line + 1}:\${location.character + 1} TypeScript parse error\`)
+}
+
+function extractTypeScriptImports({ file, source, typescript }) {
+  const sourceFile = typescript.createSourceFile(
+    file,
+    source,
+    typescript.ScriptTarget.Latest,
+    true,
+    file.endsWith(".tsx") ? typescript.ScriptKind.TSX : typescript.ScriptKind.TS,
+  )
+  const imports = []
+  const uncertainties = []
+  const visit = createTypeScriptImportVisitor({
+    file,
+    imports,
+    uncertainties,
+    typescript,
+  })
+  visit(sourceFile)
+  throwTypeScriptParseError({
+    file,
+    sourceFile,
+    typescript,
+  })
   return {
     imports,
     uncertainties,
   }
 }
-
 function extractJavaScriptUncertainties({ file, source }) {
   const uncertainties = []
   const linter = new Linter()
@@ -187,11 +203,8 @@ function collectTypeScriptBindings({ file, source, typescript }) {
 }
 
 
-function collectJavaScriptBindings({ source }) {
-  const imports = []
-  const exports = []
-  const linter = new Linter()
-  const rule = {
+function createJavaScriptBindingRule({ imports, exports }) {
+  return {
     create() {
       return {
         ImportDeclaration(node) {
@@ -228,6 +241,12 @@ function collectJavaScriptBindings({ source }) {
       }
     },
   }
+}
+
+function collectJavaScriptBindings({ source }) {
+  const imports = []
+  const exports = []
+  const linter = new Linter()
   linter.verify(source, {
     languageOptions: {
       ecmaVersion: "latest",
@@ -236,7 +255,10 @@ function collectJavaScriptBindings({ source }) {
     plugins: {
       bindings: {
         rules: {
-          collect: rule,
+          collect: createJavaScriptBindingRule({
+            imports,
+            exports,
+          }),
         },
       },
     },
