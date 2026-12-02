@@ -1,202 +1,31 @@
-import { isDeepStrictEqual } from "node:util"
+import assert from "node:assert/strict"
+import { rm } from "node:fs/promises"
 import {
-  Asset,
-  CanonicalOrder,
-  Commission,
   Fill,
-  Market,
   Money,
   Quantity,
 } from "@coinzilla/entities"
-import { toResult } from "@coinzilla/utils"
-import { Portfolio } from "../../../../src/domain/portfolio/portfolio.js"
-import { OrderRegistry } from "../../../../src/domain/orders/order-registry.js"
-import { createOrderOwnership } from "../../../../src/domain/orders/order-ownership.js"
 import { StrategyId } from "../../../../src/domain/strategies/strategy-ids.js"
-import { createRecoverySellerAccountingWorkflow } from "../../../../src/use-cases/create-recovery-seller-accounting-workflow.js"
-import { recordOrderSubmissionIntent } from "../../../../src/use-cases/record-order-submission-intent.js"
-import { recordOrderSubmissionOutcome } from "../../../../src/use-cases/record-order-submission-outcome.js"
+import { createProductionBuyFillFixture } from "../production-buy-fill-fixture.js"
 
-const POSITION_ID = "rs-position-linea-1"
-const CYCLE_ID = "rs-cycle-linea-1"
-const CLIENT_ORDER_ID = "rs-linea-scenario-buy-743878"
-const BROKER_ORDER_ID = "743878"
-const PROVIDER_IDENTITY = Object.freeze({
-  providerInstanceId: "rs-scenario-success",
-  providerType: "binance",
-  accountId: "offline-rs-account",
-})
-
-const EXPECTED_SUCCESS = Object.freeze({
-  durableIntentCount: 1,
-  durableAcknowledgementCount: 1,
-  durableFillCount: 1,
-  fillAppendBeforePortfolioCommit: true,
-  applied: true,
-  duplicateApplied: false,
-  conflictingDeliveryRejected: true,
-  portfolioUnchangedAfterConflict: true,
-  netBase: "6993",
-  spentQuote: "11.494",
-  commissionAmount: "7",
-  commissionAsset: "LINEA",
-  strategyId: "RS_recoverySeller",
-  positionId: POSITION_ID,
-  cycleId: CYCLE_ID,
-})
-
-const EXPECTED_FAILURE = Object.freeze({
-  durableFillCount: 0,
-  applied: false,
-  positionExists: false,
-  portfolioUnchanged: true,
-})
-
-function createMarket() {
-  const baseAsset = new Asset({
-    id: "asset:LINEA",
-    code: "LINEA",
-  })
-  const quoteAsset = new Asset({
-    id: "asset:USDT",
-    code: "USDT",
-  })
-  return new Market({
-    venue: "binance",
-    symbol: "LINEAUSDT",
-    baseAsset,
-    quoteAsset,
-  })
-}
-
-function createInMemoryStore({ workflowRef, persistenceFailure }) {
-  const records = []
-  let positionAtFillAppend
-  return {
-    records,
-    positionAtFillAppend: () => positionAtFillAppend,
-    async append({ factType, data }) {
-      if (factType === "EXECUTION_FILL_APPLIED") {
-        positionAtFillAppend = workflowRef.workflow?.getPortfolio().getPosition({
-          positionId: POSITION_ID,
-        })
-        if (persistenceFailure) {
-          return toResult({
-            error: new Error("scenario execution-fill durable append failed"),
-          })
-        }
-      }
-      const record = Object.freeze({
-        factType,
-        data,
-        sequence: records.length + 1,
-      })
-      records.push(record)
-      return toResult({
-        data: {
-          durable: true,
-          record,
-        },
-      })
-    },
-    async readAll() {
-      return toResult({
-        data: {
-          records: [...records],
-        },
-      })
-    },
+function assertScenarioInputMatchesProductionFixture({ input, fixture }) {
+  const expected = {
+    market: fixture.market.symbol,
+    grossBase: fixture.fill.quantity.amount,
+    baseCommission: fixture.fill.commissions[0].amount.amount,
+    netBase: "6993",
+    actualQuoteCost: fixture.fill.quoteQuantity.amount,
+    strategyId: StrategyId.RECOVERY_SELLER,
+    positionId: fixture.ownership.positionId,
+    cycleId: fixture.ownership.cycleId,
+  }
+  for (const [key, value] of Object.entries(expected)) {
+    assert.equal(input[key], value,
+      `Canonical RS BUY scenario input ${key} must match the real production Fill fixture.`)
   }
 }
 
-function createOrders({ market }) {
-  const ownership = createOrderOwnership({
-    ownership: {
-      strategyId: StrategyId.RECOVERY_SELLER,
-      positionId: POSITION_ID,
-      purpose: "RECOVERY_BUY",
-      cycleId: CYCLE_ID,
-    },
-    clientOrderId: CLIENT_ORDER_ID,
-  })
-  const limitPrice = new Money({
-    amount: "0.001642",
-    asset: market.quoteAsset,
-  })
-  const originalQuantity = new Quantity({
-    amount: "7000",
-    asset: market.baseAsset,
-  })
-  const pendingOrder = new CanonicalOrder({
-    clientOrderId: CLIENT_ORDER_ID,
-    ...PROVIDER_IDENTITY,
-    market,
-    side: "BUY",
-    type: "LIMIT_MAKER",
-    limitPrice,
-    originalQuantity,
-    executedQuantity: new Quantity({
-      amount: "0",
-      asset: market.baseAsset,
-    }),
-    status: "PENDING",
-    createdAt: 1795866524000,
-    updatedAt: 1795866524000,
-  })
-  const acknowledgedOrder = new CanonicalOrder({
-    clientOrderId: CLIENT_ORDER_ID,
-    brokerOrderId: BROKER_ORDER_ID,
-    ...PROVIDER_IDENTITY,
-    market,
-    side: "BUY",
-    type: "LIMIT_MAKER",
-    limitPrice,
-    originalQuantity,
-    executedQuantity: new Quantity({
-      amount: "0",
-      asset: market.baseAsset,
-    }),
-    status: "OPEN",
-    createdAt: 1795866524000,
-    acknowledgedAt: 1795866524100,
-    updatedAt: 1795866524100,
-  })
-  return {
-    ownership,
-    pendingOrder,
-    acknowledgedOrder,
-    limitPrice,
-    originalQuantity,
-  }
-}
-
-function createCanonicalBuyFill({ market, orders }) {
-  return new Fill({
-    tradeId: "1773",
-    brokerOrderId: BROKER_ORDER_ID,
-    clientOrderId: CLIENT_ORDER_ID,
-    ...PROVIDER_IDENTITY,
-    market,
-    side: "BUY",
-    price: orders.limitPrice,
-    quantity: orders.originalQuantity,
-    quoteQuantity: new Money({
-      amount: "11.494",
-      asset: market.quoteAsset,
-    }),
-    liquidityRole: "TAKER",
-    executedAt: Date.parse("2026-11-28T11:48:44.282Z"),
-    commissions: [new Commission({
-      amount: new Money({
-        amount: "7",
-        asset: market.baseAsset,
-      }),
-    })],
-    commissionStatus: "COMPLETE",
-  })
-}
-
-function createConflictingFill({ fill, market }) {
+function createConflictingBuyFill({ fill, market }) {
   return new Fill({
     tradeId: fill.tradeId,
     brokerOrderId: fill.brokerOrderId,
@@ -222,159 +51,83 @@ function createConflictingFill({ fill, market }) {
   })
 }
 
-async function createProductionBuyFillFixture({ persistenceFailure = false } = {}) {
-  const market = createMarket()
-  const workflowRef = { workflow: null }
-  const store = createInMemoryStore({
-    workflowRef,
-    persistenceFailure,
-  })
-  const workflow = createRecoverySellerAccountingWorkflow({
-    initialPortfolio: new Portfolio({ positions: [] }),
-    initialOrderRegistry: new OrderRegistry(),
-    onOperationalStateExecutionFill: (fact) => store.append({
-      factType: "EXECUTION_FILL_APPLIED",
-      data: fact,
-    }),
-  })
-  workflowRef.workflow = workflow
-  const orders = createOrders({ market })
-  const intent = await recordOrderSubmissionIntent({
-    operationalStateStore: store,
-    order: orders.pendingOrder,
-    purpose: "RECOVERY_BUY",
-    ownership: orders.ownership,
-  })
-  if (!intent.ok) {
-    throw intent.errors?.[0] ?? new Error("BUY intent persistence failed")
-  }
-  const acknowledgement = await recordOrderSubmissionOutcome({
-    operationalStateStore: store,
-    order: orders.acknowledgedOrder,
-    outcome: "ACKNOWLEDGED",
-    purpose: "RECOVERY_BUY",
-    ownership: orders.ownership,
-  })
-  if (!acknowledgement.ok) {
-    throw acknowledgement.errors?.[0] ?? new Error("BUY acknowledgement persistence failed")
-  }
-  const callbacks = workflow.getExecutionCallbacks()
-  callbacks.onPendingOrder({
-    order: orders.pendingOrder,
-    ownership: orders.ownership,
-  })
-  callbacks.onAcknowledgedOrder({
-    order: orders.acknowledgedOrder,
-  })
-  return {
-    market,
-    orders,
-    store,
-    workflow,
-    fill: createCanonicalBuyFill({
-      market,
-      orders,
-    }),
-  }
+async function readDurableBuyFillRecords({ store }) {
+  const readback = await store.readAll()
+  assert.equal(readback.ok, true,
+    readback.errors?.[0]?.message ?? "The production BUY scenario must read back durable facts.")
+  return readback.data.records
 }
 
-function assertInputMatchesFixture({ input, fixture }) {
-  const expected = {
-    market: fixture.market.symbol,
-    grossBase: fixture.fill.quantity.amount,
-    baseCommission: fixture.fill.commissions[0].amount.amount,
-    netBase: "6993",
-    actualQuoteCost: fixture.fill.quoteQuantity.amount,
-    strategyId: StrategyId.RECOVERY_SELLER,
-    positionId: POSITION_ID,
-    cycleId: CYCLE_ID,
-  }
-  for (const [key, value] of Object.entries(expected)) {
-    if (input[key] !== value) {
-      throw new Error(`BUY scenario input ${key} does not match its canonical Fill fixture`)
-    }
-  }
-}
-
-async function executeSuccessfulBuyFill({ input }) {
-  const fixture = await createProductionBuyFillFixture()
-  assertInputMatchesFixture({
-    input,
-    fixture,
-  })
-  const first = await fixture.workflow.applyBuyFill({
-    fill: fixture.fill,
-  })
-  const duplicate = await fixture.workflow.applyBuyFill({
-    fill: fixture.fill,
-  })
-  const portfolioBeforeConflict = fixture.workflow.getPortfolio()
-  const conflict = await fixture.workflow.applyBuyFill({
-    fill: createConflictingFill({
+async function executeSuccessfulProductionBuyFill({ fixture, input }) {
+  assertScenarioInputMatchesProductionFixture({ input, fixture })
+  const workflow = fixture.context.recoverySellerWorkflow
+  const first = await workflow.applyBuyFill({ fill: fixture.fill })
+  assert.equal(first.ok, true,
+    first.errors?.[0]?.message ?? "The production RS BUY Fill must apply after its durable append.")
+  const duplicate = await workflow.applyBuyFill({ fill: fixture.fill })
+  assert.equal(duplicate.ok, true,
+    duplicate.errors?.[0]?.message ?? "An identical canonical BUY Fill must be accepted idempotently.")
+  const portfolioBeforeConflict = workflow.getPortfolio()
+  const conflict = await workflow.applyBuyFill({
+    fill: createConflictingBuyFill({
       fill: fixture.fill,
       market: fixture.market,
     }),
   })
-  const position = fixture.workflow.getPortfolio().getPosition({
-    positionId: POSITION_ID,
+  assert.equal(conflict.ok, false,
+    "A conflicting delivery under an accepted canonical Fill identity must be rejected.")
+  assert.equal(workflow.getPortfolio(), portfolioBeforeConflict,
+    "A conflicting Fill delivery must leave the accepted Portfolio projection unchanged.")
+
+  const position = workflow.getPortfolio().getPosition({
+    positionId: fixture.ownership.positionId,
   })
-  const readback = await fixture.store.readAll()
-  const { records } = readback.data
+  const records = await readDurableBuyFillRecords({ store: fixture.store })
   const intents = records.filter(({ factType }) => factType === "ORDER_SUBMISSION_INTENT")
   const acknowledgements = records.filter(({ factType }) =>
     factType === "ORDER_SUBMISSION_OUTCOME")
   const fills = records.filter(({ factType }) => factType === "EXECUTION_FILL_APPLIED")
+  const [intentFact] = intents
   const [fillFact] = fills
+  assert.ok(intentFact, "The production fixture must durably record the owned BUY intent.")
+  assert.ok(acknowledgements[0], "The production fixture must durably record the broker acknowledgement.")
+  assert.ok(fillFact, "The production workflow must durably record the canonical BUY Fill.")
+
   return {
     durableIntentCount: intents.length,
     durableAcknowledgementCount: acknowledgements.length,
     durableFillCount: fills.length,
-    fillAppendBeforePortfolioCommit:
-      fixture.store.positionAtFillAppend() === undefined,
-    applied: first.ok && first.data.applied,
-    duplicateApplied: duplicate.ok && duplicate.data.applied,
+    fillAppendBeforePortfolioCommit: fixture.positionAtFillAppend() === undefined,
+    applied: first.data.applied,
+    duplicateApplied: duplicate.data.applied,
     conflictingDeliveryRejected: !conflict.ok,
-    portfolioUnchangedAfterConflict:
-      fixture.workflow.getPortfolio() === portfolioBeforeConflict,
+    portfolioUnchangedAfterConflict: workflow.getPortfolio() === portfolioBeforeConflict,
     netBase: position.baseQuantity.amount,
     spentQuote: position.spent.amount,
     commissionAmount: fillFact.data.commissions[0].amount,
     commissionAsset: fillFact.data.commissions[0].assetCode,
-    strategyId: intents[0].data.strategyId,
-    positionId: intents[0].data.positionId,
-    cycleId: intents[0].data.cycleId,
+    strategyId: intentFact.data.strategyId,
+    positionId: intentFact.data.positionId,
+    cycleId: intentFact.data.cycleId,
   }
 }
 
-async function executeFailedBuyFill({ input }) {
-  const fixture = await createProductionBuyFillFixture({
-    persistenceFailure: true,
-  })
-  assertInputMatchesFixture({
-    input,
-    fixture,
-  })
-  const initialPortfolio = fixture.workflow.getPortfolio()
-  const result = await fixture.workflow.applyBuyFill({
-    fill: fixture.fill,
-  })
-  const readback = await fixture.store.readAll()
-  const fills = readback.data.records.filter(({ factType }) =>
-    factType === "EXECUTION_FILL_APPLIED")
+async function executeFailedProductionBuyFill({ fixture, input }) {
+  assertScenarioInputMatchesProductionFixture({ input, fixture })
+  const workflow = fixture.context.recoverySellerWorkflow
+  const initialPortfolio = workflow.getPortfolio()
+  const result = await workflow.applyBuyFill({ fill: fixture.fill })
+  assert.equal(result.ok, false,
+    "A failed durable BUY Fill append must reject accounting before Portfolio publication.")
+  const records = await readDurableBuyFillRecords({ store: fixture.store })
+  const fills = records.filter(({ factType }) => factType === "EXECUTION_FILL_APPLIED")
   return {
     durableFillCount: fills.length,
-    applied: result.ok && result.data.applied,
-    positionExists: Boolean(fixture.workflow.getPortfolio().getPosition({
-      positionId: POSITION_ID,
+    applied: result.ok && result.data?.applied === true,
+    positionExists: Boolean(workflow.getPortfolio().getPosition({
+      positionId: fixture.ownership.positionId,
     })),
-    portfolioUnchanged: fixture.workflow.getPortfolio() === initialPortfolio,
-  }
-}
-
-function resolveProductionBuyFillInput({ definition, input }) {
-  return {
-    ...definition.given.input,
-    ...(input ?? {}),
+    portfolioUnchanged: workflow.getPortfolio() === initialPortfolio,
   }
 }
 
@@ -387,54 +140,67 @@ export async function executeProductionBuyFillScenario({
   if (signal?.aborted) {
     throw new Error("Scenario worker was cancelled")
   }
-  const scenarioInput = resolveProductionBuyFillInput({ definition, input })
-  const actual = scenarioInput.persistenceFailure === true
-    ? await executeFailedBuyFill({ input: scenarioInput })
-    : await executeSuccessfulBuyFill({ input: scenarioInput })
-  if (signal?.aborted) {
-    throw new Error("Scenario worker was cancelled")
+  if (!definition || typeof definition.id !== "string") {
+    throw new TypeError("A canonical Recovery Seller BUY scenario definition is required")
   }
-  const expected = scenarioInput.persistenceFailure === true
-    ? EXPECTED_FAILURE
-    : EXPECTED_SUCCESS
-  const assertions = Object.entries(expected).map(([name, value]) =>
-    Object.freeze({
-      name,
-      passed: isDeepStrictEqual(actual[name], value),
-      actual: actual[name],
-      expected: value,
-    }))
-  return Object.freeze({
-    runId,
-    strategyId: "RS",
-    scenarioId: definition.id,
-    scenarioName: definition.name,
-    input: scenarioInput,
-    output: actual,
-    expected,
-    assertions: Object.freeze(assertions),
-    passed: assertions.every((assertion) => assertion.passed),
-    trace: Object.freeze([
+  const scenarioInput = {
+    ...definition.given.input,
+    ...(input ?? {}),
+  }
+  const persistenceFailure = scenarioInput.persistenceFailure === true
+  const fixture = await createProductionBuyFillFixture({ persistenceFailure })
+  try {
+    const actual = persistenceFailure
+      ? await executeFailedProductionBuyFill({ fixture, input: scenarioInput })
+      : await executeSuccessfulProductionBuyFill({ fixture, input: scenarioInput })
+    if (signal?.aborted) {
+      throw new Error("Scenario worker was cancelled")
+    }
+    const expected = definition.then
+    const assertions = Object.entries(expected).map(([name, value]) =>
       Object.freeze({
-        id: "submission-intent",
-        kind: "production-application",
-        label: "Persist the canonical RS BUY submission intent",
-        source: "recordOrderSubmissionIntent",
-      }),
-      Object.freeze({
-        id: "submission-acknowledgement",
-        kind: "production-application",
-        label: "Persist the canonical broker acknowledgement",
-        source: "recordOrderSubmissionOutcome",
-      }),
-      Object.freeze({
-        id: "buy-fill",
-        kind: "production-application",
-        label: "Apply the canonical BUY Fill only after the durable append succeeds",
-        source: "createRecoverySellerAccountingWorkflow.applyBuyFill",
-      }),
-    ]),
-    diagnostics: Object.freeze([]),
-    source: "production-application-workflow",
-  })
+        name,
+        passed: Object.is(actual[name], value),
+        actual: actual[name],
+        expected: value,
+      }))
+    return Object.freeze({
+      runId,
+      strategyId: "RS",
+      scenarioId: definition.id,
+      scenarioName: definition.name,
+      input: scenarioInput,
+      output: actual,
+      expected,
+      assertions: Object.freeze(assertions),
+      passed: assertions.every((assertion) => assertion.passed),
+      trace: Object.freeze([
+        Object.freeze({
+          id: "production-startup",
+          kind: "production-application",
+          label: "Compose the real Harvester RS runtime and durable Operational State Store",
+          source: "createHarvesterStartupContext",
+        }),
+        Object.freeze({
+          id: "submission-lifecycle",
+          kind: "production-application",
+          label: "Record owned BUY submission intent and broker acknowledgement",
+          source: "onOperationalStateSubmissionIntent/onOperationalStateSubmissionOutcome",
+        }),
+        Object.freeze({
+          id: "canonical-buy-fill",
+          kind: "production-application",
+          label: "Persist canonical BUY Fill before applying Portfolio accounting",
+          source: "createRecoverySellerAccountingWorkflow.applyBuyFill",
+        }),
+      ]),
+      diagnostics: Object.freeze([]),
+      source: "production-application-workflow",
+    })
+  } finally {
+    await rm(fixture.directory, {
+      recursive: true,
+      force: true,
+    })
+  }
 }
