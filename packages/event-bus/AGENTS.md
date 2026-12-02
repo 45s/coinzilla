@@ -1,9 +1,6 @@
 # Event Bus Agent Instructions
 
-Before making any change anywhere in this package:
-
-1. Read ROADMAP.md completely and follow the repository-level AGENTS.md and ENGINEERING_STANDARDS.md.
-2. Inspect the complete implementation, package metadata/scripts, existing tests, and all relevant consumers before changing behavior.
+For this package, follow the repository's [AI Task Compliance Standard](../../docs/engineering/AI_TASK_COMPLIANCE_STANDARD.md) and load this roadmap only when its current priorities affect the task. Inspect the relevant implementation, package metadata/scripts, tests, and consumers before changing behavior.
 3. Treat comprehensive deterministic testing as mandatory. Every behavior change needs tests; every bug fix needs a regression test that reproduces the defect. Cover boundary values, malformed inputs, error/rejection paths, re-entrancy, concurrency, lifecycle, and cleanup where relevant.
 4. Run pnpm --filter @coinzilla/event-bus test and pnpm --filter @coinzilla/event-bus test:coverage. Review uncovered lines and branches; do not rely on the percentage alone. Run relevant repository checks too.
 5. Never claim a test or check passed unless it was actually executed and passed. Report commands, outcomes, and any checks not run.
@@ -12,4 +9,4 @@ Before making any change anywhere in this package:
 8. Follow the package's functional-core/imperative-shell guidance: use pure functions for deterministic validation, transformations, and policy decisions wherever practical; isolate I/O, time, randomness, scheduling, logging, and mutable lifecycle state.
 9. Update ROADMAP.md when implementation status, guarantees, test coverage, or architectural decisions change.
 
-Do not create GitHub issues as a substitute for tracking this package's work. Keep the roadmap and focused pull requests as the source of truth.
+Use GitHub Issues as the live task contract for non-trivial work, as required by the repository workflow. Keep this roadmap as a concise package-priority index; do not copy issue histories into it.
