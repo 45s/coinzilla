@@ -25,7 +25,7 @@ function getLifecycleDetail({ order, status, executedQuantity, remainingQuantity
   return undefined
 }
 
-export function createOrderLifecycleLogData({
+function createOrderLifecycleLogData({
   order,
   ownership,
   status,

@@ -26,7 +26,7 @@ const GLOBAL_BUY_COMMAND_TYPES = Object.freeze({
 })
 const MARKET_SYMBOL_PATTERN = /^[A-Za-z0-9]{2,30}$/
 
-export function parseEntryCommand({ command, argumentsList }) {
+function parseEntryCommand({ command, argumentsList }) {
   const type = ENTRY_COMMAND_TYPES[command]
   if (!type) { return undefined }
   if (argumentsList.length !== 0) { return Object.freeze({ type: "INVALID" }) }

@@ -443,8 +443,8 @@
     {
       "file": "apps/harvester/src/application/logging/order-lifecycle-log.js",
       "name": "createOrderLifecycleLogData",
-      "disposition": "retain-unresolved",
-      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+      "disposition": "unexported-internal-helper",
+      "reason": "The declaration remains in its defining module but is now module-local. Current workspace search found no external source/test consumer; source inspection confirmed only same-module internal use. Behavior and internal call sites are unchanged."
     },
     {
       "file": "apps/harvester/src/application/ports/operational-state.port.js",
@@ -461,8 +461,8 @@
     {
       "file": "apps/harvester/src/application/providers/provider-registry.js",
       "name": "ProviderRegistryError",
-      "disposition": "retain-unresolved",
-      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+      "disposition": "unexported-internal-helper",
+      "reason": "The declaration remains in its defining module but is now module-local. Current workspace search found no external source/test consumer; source inspection confirmed only same-module internal use. Behavior and internal call sites are unchanged."
     },
     {
       "file": "apps/harvester/src/application/scenarios/recovery-seller/scenario-adapter.js",
@@ -587,56 +587,56 @@
     {
       "file": "apps/harvester/src/infrastructure/telegram/operator/commands.js",
       "name": "parseEntryCommand",
-      "disposition": "retain-unresolved",
-      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+      "disposition": "unexported-internal-helper",
+      "reason": "The declaration remains in its defining module but is now module-local. Current workspace search found no external source/test consumer; source inspection confirmed only same-module internal use. Behavior and internal call sites are unchanged."
     },
     {
       "file": "apps/harvester/src/infrastructure/telegram/operator/controls.js",
       "name": "buildControlFailureReply",
-      "disposition": "retain-unresolved",
-      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+      "disposition": "unexported-internal-helper",
+      "reason": "The declaration remains in its defining module but is now module-local. Current workspace search found no external source/test consumer; source inspection confirmed only same-module internal use. Behavior and internal call sites are unchanged."
     },
     {
       "file": "apps/harvester/src/infrastructure/telegram/operator/controls.js",
       "name": "buildPauseBuySuccessReply",
-      "disposition": "retain-unresolved",
-      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+      "disposition": "unexported-internal-helper",
+      "reason": "The declaration remains in its defining module but is now module-local. Current workspace search found no external source/test consumer; source inspection confirmed only same-module internal use. Behavior and internal call sites are unchanged."
     },
     {
       "file": "apps/harvester/src/infrastructure/telegram/operator/controls.js",
       "name": "buildResumeBuySuccessReply",
-      "disposition": "retain-unresolved",
-      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+      "disposition": "unexported-internal-helper",
+      "reason": "The declaration remains in its defining module but is now module-local. Current workspace search found no external source/test consumer; source inspection confirmed only same-module internal use. Behavior and internal call sites are unchanged."
     },
     {
       "file": "apps/harvester/src/infrastructure/telegram/operator/controls.js",
       "name": "buildBuyControlSuccessReply",
-      "disposition": "retain-unresolved",
-      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+      "disposition": "unexported-internal-helper",
+      "reason": "The declaration remains in its defining module but is now module-local. Current workspace search found no external source/test consumer; source inspection confirmed only same-module internal use. Behavior and internal call sites are unchanged."
     },
     {
       "file": "apps/harvester/src/infrastructure/telegram/operator/controls.js",
       "name": "buildLegacyControlSuccessReply",
-      "disposition": "retain-unresolved",
-      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+      "disposition": "unexported-internal-helper",
+      "reason": "The declaration remains in its defining module but is now module-local. Current workspace search found no external source/test consumer; source inspection confirmed only same-module internal use. Behavior and internal call sites are unchanged."
     },
     {
       "file": "apps/harvester/src/infrastructure/telegram/operator/controls.js",
       "name": "buildControlSuccessReply",
-      "disposition": "retain-unresolved",
-      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+      "disposition": "unexported-internal-helper",
+      "reason": "The declaration remains in its defining module but is now module-local. Current workspace search found no external source/test consumer; source inspection confirmed only same-module internal use. Behavior and internal call sites are unchanged."
     },
     {
       "file": "apps/harvester/src/infrastructure/telegram/operator/pages.js",
       "name": "resolveMarketAction",
-      "disposition": "retain-unresolved",
-      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+      "disposition": "unexported-internal-helper",
+      "reason": "The declaration remains in its defining module but is now module-local. Current workspace search found no external source/test consumer; source inspection confirmed only same-module internal use. Behavior and internal call sites are unchanged."
     },
     {
       "file": "apps/harvester/src/infrastructure/telegram/operator/pages.js",
       "name": "formatMarketActionPrompt",
-      "disposition": "retain-unresolved",
-      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+      "disposition": "unexported-internal-helper",
+      "reason": "The declaration remains in its defining module but is now module-local. Current workspace search found no external source/test consumer; source inspection confirmed only same-module internal use. Behavior and internal call sites are unchanged."
     },
     {
       "file": "apps/harvester/src/use-cases/create-latest-transition-evaluator.js",
@@ -784,8 +784,9 @@
     "reviewedBranchHead": "648e017d2a5ac41fa16bd97e8437134b188f3ca4",
     "removedPrivateWrappers": 3,
     "remainingUnreachableModuleCandidates": 32,
-    "remainingUnusedNamedExportCandidates": 77,
+    "remainingUnusedNamedExportCandidates": 66,
     "outcome": "Three uncomposed private Harvester use-case wrappers were removed with their wrapper-only tests; active engine, broker, order-registry and serialized fill-accounting paths remain unchanged. Remaining candidates retained pending owner/API evidence.",
-    "removedWrapperTestFiles": 3
+    "removedWrapperTestFiles": 3,
+    "unexportedInternalHelpers": 11
   }
 }

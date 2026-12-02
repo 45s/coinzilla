@@ -76,3 +76,18 @@ The three confirmed removals above reduce the unresolved production-module candi
 ### Verification
 
 The change is limited to deleting three uncomposed use-case wrappers and their wrapper-only tests, plus correcting two affected living documents and the audit disposition. No local test runner is available through the repository connector. GitHub Actions must verify the exact resulting PR head; no test or CI success is claimed here.
+
+
+### Internal export-surface cleanup
+
+A focused review of the 77 named-export candidates identified 11 Harvester helpers that were used only within their defining module. Their declarations remain in place, but their unnecessary `export` modifiers were removed so module-local implementation details are no longer exposed:
+
+- `createOrderLifecycleLogData` — consumed by `logOrderLifecycle` in the same module.
+- `parseEntryCommand` — consumed by `parseTelegramOperatorCommand` in the same module.
+- `buildControlFailureReply`, `buildPauseBuySuccessReply`, `buildResumeBuySuccessReply`, `buildBuyControlSuccessReply`, `buildLegacyControlSuccessReply`, and `buildControlSuccessReply` — consumed by the same operator-controls module.
+- `resolveMarketAction` and `formatMarketActionPrompt` — consumed by the same operator-pages module.
+- `ProviderRegistryError` — used internally by the provider-registry implementation; no external workspace consumer was found.
+
+The helpers' behavior and call sites are unchanged. Two nearby exports were deliberately retained because evidence showed real consumers: `getInvalidCommandUsage` is used by `operator/messages.js`, and `selectMarketsForAction` is imported by its focused test. This avoids broad or test-breaking API cleanup.
+
+The named-export candidate ledger now records these 11 as `unexported-internal-helper`. The remaining 66 candidates are retained pending their own consumer/API evidence; no package-facing broker/database API was changed.
