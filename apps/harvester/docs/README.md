@@ -144,3 +144,4 @@ Historical reports are snapshots, not current implementation authority. Use thei
 ## Strategy specifications
 
 - [GC-aggressive Domain Specification](domain/AGGRESSIVE_DOMAIN_SPECIFICATION.md) — separate grid strategy, per-BUY SELL ownership and 50% cost-basis recovery contract; implementation status is tracked in [#2068](https://github.com/45s/coinzilla/issues/2068).
+- [GC-aggressive Runtime Flows](domain/AGGRESSIVE_RUNTIME_FLOWS.md) — Mermaid diagrams for GRID planning, per-BUY inventory/SELL lifecycle, sticky recovery, cancellation races, shutdown protection and DSR proof boundaries.
