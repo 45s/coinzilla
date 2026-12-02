@@ -29,6 +29,8 @@ test("creates independent in-memory trading state for each provider account", ()
   assert.notEqual(first.state.portfolio, second.state.portfolio, "Accounts must not share Portfolio instances.")
   assert.notEqual(first.state.orderRegistry, second.state.orderRegistry, "Accounts must not share OrderRegistry instances.")
   assert.notEqual(first.state.recoveryLedgers, second.state.recoveryLedgers, "Strategy accounting ledgers must remain account-local.")
+  assert.notEqual(first.state.aggressiveInventoryBasisLedgers, second.state.aggressiveInventoryBasisLedgers, "GC inventory basis ledgers must remain account-local.")
+  assert.equal(first.state.aggressiveInventoryBasisLedgers instanceof Map, true, "GC inventory basis ledgers must be an account-local Map.")
   assert.notEqual(first.state.recoverySellerBuyExecutionByCycle, second.state.recoverySellerBuyExecutionByCycle, "RS BUY execution accumulators must remain account-local.")
   assert.equal(first.state.recoverySellerBuyExecutionByCycle instanceof Map, true, "RS BUY execution state must be an account-local Map.")
   assert.equal(first.state.recoverySellerSellReservations instanceof Map, true, "RS SELL reservations must be an account-local Map.")
@@ -174,6 +176,11 @@ test("shares one account Portfolio, OrderRegistry, and serialized queue across C
   assertSharedMapProperty({
     state,
     property: "recoveryLedgers",
+    value: new Map(),
+  })
+  assertSharedMapProperty({
+    state,
+    property: "aggressiveInventoryBasisLedgers",
     value: new Map(),
   })
   assertSharedMapProperty({
