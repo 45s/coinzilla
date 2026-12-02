@@ -44,7 +44,7 @@ function getOwnBrokerMethod({ broker, method }) {
     : undefined
 }
 
-function createBlockedMethod({ operation, onBlocked, blockedOperations }) {
+function createBlockedMethod({ operation, onBlocked, blockedOperations, trace }) {
   return async function rejectHsrBrokerMutation() {
     const error = new HsrBrokerOperationBlockedError({ operation })
     const evidence = Object.freeze({
@@ -53,9 +53,17 @@ function createBlockedMethod({ operation, onBlocked, blockedOperations }) {
     })
     blockedOperations.push(evidence)
     try {
+      trace.push(Object.freeze({
+        type: "BROKER_OPERATION_BLOCKED",
+        ...evidence,
+      }))
+    } catch (traceError) {
+      error.cause = traceError
+    }
+    try {
       onBlocked?.(evidence)
     } catch (diagnosticError) {
-      error.cause = diagnosticError
+      error.cause ??= diagnosticError
     }
     throw error
   }
@@ -72,7 +80,7 @@ function cloneCapabilities({ capabilities }) {
   }
 }
 
-function createGuardedBroker({ broker, onBlocked, blockedOperations }) {
+function createGuardedBroker({ broker, onBlocked, blockedOperations, trace }) {
   const capabilities = cloneCapabilities({
     capabilities: getOwnBrokerMethod({ broker, method: "capabilities" }),
   })
@@ -99,6 +107,7 @@ function createGuardedBroker({ broker, onBlocked, blockedOperations }) {
         operation: property,
         onBlocked,
         blockedOperations,
+        trace,
       })
     },
     getPrototypeOf() {
@@ -125,11 +134,14 @@ function createGuardedBroker({ broker, onBlocked, blockedOperations }) {
  * method—including current mutations, compatibility aliases and future methods—
  * is a typed fail-closed rejection. The concrete broker is never returned.
  *
- * @param {{broker: object, onBlocked?: (entry: {operation: string, code: string}) => void}} options
- * @returns {{broker: object, getBlockedOperations: () => Array<{operation: string, code: string}>}}
+ * @param {{broker: object, trace?: object[], onBlocked?: (entry: {operation: string, code: string}) => void}} options
+ * @returns {{broker: object, getBlockedOperations: () => Array<{operation: string, code: string}>, getTrace: () => object[]}}
  */
-export function createHsrBrokerBoundary({ broker, onBlocked } = {}) {
+export function createHsrBrokerBoundary({ broker, trace = [], onBlocked } = {}) {
   validateSimulationBroker({ broker })
+  if (!Array.isArray(trace)) {
+    throw new TypeError("HSR broker boundary trace must be an array")
+  }
   if (onBlocked !== undefined && typeof onBlocked !== "function") {
     throw new TypeError("HSR broker boundary onBlocked must be a function")
   }
@@ -139,7 +151,9 @@ export function createHsrBrokerBoundary({ broker, onBlocked } = {}) {
       broker,
       onBlocked,
       blockedOperations,
+      trace,
     }),
     getBlockedOperations: () => Object.freeze([...blockedOperations]),
+    getTrace: () => Object.freeze([...trace]),
   })
 }
