@@ -1539,7 +1539,7 @@ test("routes a GC-owned canonical fill to the GC accounting workflow", async () 
     },
   })
 
-  const result = await workflow.processExecutionFillTransition({
+  const result = await workflow.workflow.processExecutionFillTransition({
     order,
     fill,
   })
