@@ -365,6 +365,17 @@ function dispatchTerminalWorkerMessage({
   })
 }
 
+function handleReadyWorkerMessage({ message, readiness, onReady }) {
+  if (message?.type !== "ready") {
+    return false
+  }
+  if (!readiness.received) {
+    readiness.received = true
+    onReady()
+  }
+  return true
+}
+
 function registerWorkerMessageHandler({
   child,
   runId,
@@ -376,7 +387,7 @@ function registerWorkerMessageHandler({
   onReady,
   onStarted,
 }) {
-  let readyReceived = false
+  const readiness = { received: false }
   let startedReceived = false
   const handleMessage = (message) => {
     if (message?.type === "bootstrap-failed") {
@@ -396,14 +407,10 @@ function registerWorkerMessageHandler({
       })
       return
     }
-    if (message?.type === "ready") {
-      if (!readyReceived) {
-        readyReceived = true
-        onReady()
-      }
+    if (handleReadyWorkerMessage({ message, readiness, onReady })) {
       return
     }
-    if (message?.type === "started" && readyReceived && !startedReceived && message.runId === runId) {
+    if (message?.type === "started" && readiness.received && !startedReceived && message.runId === runId) {
       startedReceived = true
       onStarted()
       return
@@ -414,7 +421,7 @@ function registerWorkerMessageHandler({
         ? message
         : createPrematureWorkerResultMessage({
             runId,
-            readyReceived,
+            readyReceived: readiness.received,
           }),
       runId,
       child,
