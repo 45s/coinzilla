@@ -121,17 +121,39 @@ For `EXECUTION_FILL_APPLIED`, the operational-state callback envelope is `{ fill
 The canonical Recovery Seller inventory contains 71 scenarios. The public API acceptance must discover all 71 from the strategy-owned registry, validate their published input schemas, submit every scenario through the public Harvester run API, verify completion and independent production-function assertions, and check each run through public history detail/list routes. The Windows local Scenario Runner integration must exercise the same complete inventory. DSR executability is not domain verification: TEST-MAPPED/PARTIAL statuses remain unchanged until their named business evidence meets the Recovery Seller scenario-testing playbook. The process worker uses guarded run-local simulation; it does not claim OS-level sandbox isolation, production disk durability, process restart restoration or live exchange behavior.
 
 
-## Harvester Scenario Runner (HSR) — implementation in progress
+## Harvester Scenario Runner (HSR)
 
-Authoritative requirements are tracked by [#2076](https://github.com/45s/coinzilla/issues/2076). HSR must execute the same canonical definitions and production-flow executors as DSR; it must not create a second scenario catalogue, strategy implementation, or expected-result set.
+The implementation for [#2076](https://github.com/45s/coinzilla/issues/2076) reuses the canonical DSR scenario definitions and production-flow executors. HSR is an automated server-side/CI execution host; it is not a second scenario catalogue or a strategy-specific runner implementation.
 
-The test-first increment adds acceptance coverage for:
+### Shared composition
 
-- Discovering the executable inventory from the public DSR catalogue.
-- Executing each canonical scenario through the DSR API and the HSR direct-runner host, then comparing the complete business result, independent assertions and production trace.
-- Repeating identical inputs concurrently to detect run-state leakage and nondeterminism.
-- Preserving canonical `defaultInput` in the public catalogue, with `input` as the compatibility fallback.
-- Blocking production broker/database/journal imports, network access, filesystem persistence and inherited credentials before strategy-owned worker modules load.
-- Rejecting every broker method except explicitly permitted simulated market-data reads, including unknown future methods, without success-shaped fake acknowledgements.
+- DSR API composition and HSR derive strategy IDs, canonical registrations and worker executors from the single binding list in `test/scenarios/shared/worker-adapters.js`.
+- Both hosts receive the same `getScenarioRunnerStrategyRegistrations()` result and execute through the shared `executeScenario()` contract.
+- The public catalogue is a projection of canonical definitions. The host preserves canonical `defaultInput` first and falls back to legacy `input`, cloning and freezing the exposed value.
+- HSR discovers its executable inventory from the actual DSR catalogue. Blocked scenarios must carry a concrete readiness reason; preliminary scenarios are not misreported as executable or blocked.
 
-**This section describes the acceptance contract, not completed functionality.** Do not mark HSR complete or promote scenario verification statuses until the implementation exists and the exact-head Harvester tests and required CI pass.
+### Result and evidence contract
+
+Every executable scenario result is a serializable plain object containing:
+- `source`: production composition/source identifier;
+- `passed`: independent-oracle outcome;
+- `output`: business result/state object;
+- `assertions`: non-empty independent assertions, each with an explicit pass/fail outcome;
+- `trace`: ordered production execution evidence.
+
+HSR/DSR parity compares every executor-evidence field, including business output, assertions and trace. It excludes only the top-level host-generated `runId`; business timestamps, generated identifiers and nested evidence are not normalized away. Concurrent identical-input HSR runs must retain distinct run identities and equal business results.
+
+### Isolation and broker safety
+
+- The worker installs isolation guards before dynamically importing strategy-owned executors.
+- The worker denies the production `@coinzilla/brokers` package, direct broker implementation and Harvester adapter source imports, production database/journal packages and direct persistence/journal source imports.
+- Network modules/APIs, filesystem writes and writable handles are denied. The worker environment is allowlisted and does not inherit caller credentials or account secrets.
+- Each HSR run receives its own worker process and run-local simulated dependencies. Existing worker cancellation, timeout, termination and cleanup controls remain authoritative.
+- `createHsrBrokerBoundary()` admits only plain-object simulation brokers with an explicit data-property `simulationOnly: true` marker. It permits only explicit public market-data reads. All other BrokerPort/package Broker methods, compatibility aliases and unknown/future methods fail with `HsrBrokerOperationBlockedError` / `NOT_ALLOWED_IN_HSR`.
+- Safe reads execute with the guarded facade as their receiver; they cannot reach blocked methods through `this`. A blocked operation is retained by `getBlockedOperations()` and can be forwarded to the scenario trace through `onBlocked`. The boundary never returns the original broker, exposes its prototype, or fabricates a successful order acknowledgement.
+
+The Node guarded-simulation launcher is not an OS sandbox; its simulation-boundary evidence must not be represented as OS-sandbox attestation.
+
+### DSR presentation
+
+The DSR remains strategy-neutral. Its existing generic presentation renders backend status, independent assertions, ordered trace, diagnostics and the raw result payload. It must not recreate strategy logic or derive expected outcomes in the Dashboard.

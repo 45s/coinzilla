@@ -1,0 +1,145 @@
+import { SystemCustomError } from "@coinzilla/utils"
+
+const SAFE_MARKET_DATA_METHODS = new Set([
+  "getExchangeMarkets",
+  "getPrices",
+  "getCandles",
+  "getSymbolFilters",
+])
+
+const EMPTY_ARGUMENTS = Object.freeze([])
+
+export class HsrBrokerOperationBlockedError extends SystemCustomError {
+  constructor({ operation } = {}) {
+    super(`NOT_ALLOWED_IN_HSR: Harvester Scenario Runner blocked broker operation "${operation}".`, {
+      code: "NOT_ALLOWED_IN_HSR",
+      context: {
+        operation,
+        boundary: "hsr-broker",
+      },
+    })
+    this.name = "HsrBrokerOperationBlockedError"
+    this.operation = operation
+  }
+}
+
+function validateSimulationBroker({ broker }) {
+  if (broker === null || typeof broker !== "object" || Array.isArray(broker)) {
+    throw new TypeError("HSR broker boundary requires a simulation broker object")
+  }
+  const prototype = Object.getPrototypeOf(broker)
+  const simulationOnly = Object.getOwnPropertyDescriptor(broker, "simulationOnly")
+  if ((prototype !== Object.prototype && prototype !== null) ||
+      simulationOnly?.value !== true ||
+      typeof simulationOnly.get === "function" ||
+      typeof simulationOnly.set === "function") {
+    throw new TypeError("HSR broker boundary refuses a broker that is not an explicit plain-object simulation")
+  }
+}
+
+function getOwnBrokerMethod({ broker, method }) {
+  const descriptor = Object.getOwnPropertyDescriptor(broker, method)
+  return descriptor && Object.hasOwn(descriptor, "value")
+    ? descriptor.value
+    : undefined
+}
+
+function createBlockedMethod({ operation, onBlocked, blockedOperations }) {
+  return async function rejectHsrBrokerMutation() {
+    const error = new HsrBrokerOperationBlockedError({ operation })
+    const evidence = Object.freeze({
+      operation,
+      code: error.code,
+    })
+    blockedOperations.push(evidence)
+    try {
+      onBlocked?.(evidence)
+    } catch (diagnosticError) {
+      error.cause = diagnosticError
+    }
+    throw error
+  }
+}
+
+function cloneCapabilities({ capabilities }) {
+  if (capabilities === undefined) {
+    return undefined
+  }
+  try {
+    return Object.freeze(structuredClone(capabilities))
+  } catch {
+    throw new TypeError("HSR simulation broker capabilities must be serializable data")
+  }
+}
+
+function createGuardedBroker({ broker, onBlocked, blockedOperations }) {
+  const capabilities = cloneCapabilities({
+    capabilities: getOwnBrokerMethod({ broker, method: "capabilities" }),
+  })
+  const target = Object.create(null)
+  const guardedBroker = new Proxy(target, {
+    get(_target, property) {
+      if (property === "then") {
+        return undefined
+      }
+      if (property === "capabilities") {
+        return capabilities
+      }
+      if (typeof property !== "string") {
+        return undefined
+      }
+      if (SAFE_MARKET_DATA_METHODS.has(property)) {
+        const operation = getOwnBrokerMethod({ broker, method: property })
+        if (typeof operation !== "function") {
+          throw new TypeError(`HSR simulation broker is missing safe market-data method "${property}".`)
+        }
+        return (...arguments_) => Reflect.apply(operation, guardedBroker, arguments_)
+      }
+      return createBlockedMethod({
+        operation: property,
+        onBlocked,
+        blockedOperations,
+      })
+    },
+    getPrototypeOf() {
+      return null
+    },
+    set() {
+      return false
+    },
+    defineProperty() {
+      return false
+    },
+    deleteProperty() {
+      return false
+    },
+    ownKeys() {
+      return EMPTY_ARGUMENTS
+    },
+  })
+  return guardedBroker
+}
+
+/**
+ * Expose only run-local simulated public market-data reads. Every other broker
+ * method—including current mutations, compatibility aliases and future methods—
+ * is a typed fail-closed rejection. The concrete broker is never returned.
+ *
+ * @param {{broker: object, onBlocked?: (entry: {operation: string, code: string}) => void}} options
+ * @returns {{broker: object, getBlockedOperations: () => Array<{operation: string, code: string}>}}
+ */
+export function createHsrBrokerBoundary({ broker, onBlocked } = {}) {
+  validateSimulationBroker({ broker })
+  if (onBlocked !== undefined && typeof onBlocked !== "function") {
+    throw new TypeError("HSR broker boundary onBlocked must be a function")
+  }
+  const blockedOperations = []
+  return Object.freeze({
+    broker: createGuardedBroker({
+      broker,
+      onBlocked,
+      blockedOperations,
+    }),
+    getBlockedOperations: () => Object.freeze([...blockedOperations]),
+  })
+}

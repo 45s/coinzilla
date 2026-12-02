@@ -1,4 +1,5 @@
 import { createRequire, syncBuiltinESMExports } from "node:module"
+import { HsrBrokerOperationBlockedError } from "./create-hsr-broker-boundary.js"
 
 const require = createRequire(import.meta.url)
 const Module = require("node:module")
@@ -23,8 +24,75 @@ const forbiddenModules = new Set([
   "ws",
   "websocket",
   "node-fetch",
+  "@coinzilla/brokers",
+  "@coinzilla/db",
+  "@coinzilla/journal",
 ])
 const GUARDED_LOAD = Symbol.for("coinzilla.scenario-worker.guarded-load")
+
+function isBrokerSourcePath({ identifier } = {}) {
+  if (typeof identifier !== "string") {
+    return false
+  }
+  const normalized = identifier.split(String.fromCharCode(92)).join("/")
+  return normalized.includes("/packages/brokers/") ||
+    normalized.includes("/node_modules/@coinzilla/brokers/") ||
+    normalized.includes("/apps/harvester/src/infrastructure/brokers/")
+}
+
+function isForbiddenBrokerModule({ request, parent } = {}) {
+  if (typeof request !== "string") {
+    return false
+  }
+  if (request === "@coinzilla/brokers" || request.startsWith("@coinzilla/brokers/")) {
+    return true
+  }
+  try {
+    return isBrokerSourcePath({
+      identifier: Module._resolveFilename(request, parent),
+    })
+  } catch {
+    return false
+  }
+}
+
+function isPersistenceSourcePath({ identifier } = {}) {
+  if (typeof identifier !== "string") {
+    return false
+  }
+  const normalized = identifier.split(String.fromCharCode(92)).join("/")
+  return normalized.includes("/packages/db/") ||
+    normalized.includes("/packages/journal/") ||
+    normalized.includes("/node_modules/@coinzilla/db/") ||
+    normalized.includes("/node_modules/@coinzilla/journal/") ||
+    normalized.includes("/apps/harvester/src/infrastructure/persistence/") ||
+    normalized.includes("/apps/harvester/src/infrastructure/journal/")
+}
+
+
+function isPersistenceModuleSpecifier({ specifier }) {
+  return specifier === "@coinzilla/db" ||
+    specifier.startsWith("@coinzilla/db/") ||
+    specifier === "@coinzilla/journal" ||
+    specifier.startsWith("@coinzilla/journal/")
+}
+
+function isForbiddenPersistenceModule({ request, parent } = {}) {
+  if (typeof request !== "string") {
+    return false
+  }
+  if (request === "@coinzilla/db" || request.startsWith("@coinzilla/db/") ||
+      request === "@coinzilla/journal" || request.startsWith("@coinzilla/journal/")) {
+    return true
+  }
+  try {
+    return isPersistenceSourcePath({
+      identifier: Module._resolveFilename(request, parent),
+    })
+  } catch {
+    return false
+  }
+}
 
 function createBlockedOperation({ operation, kind }) {
   return function blockScenarioOperation() {
@@ -56,9 +124,26 @@ function installModuleGuards() {
       const [request, parent] = loadArguments
       const normalized = typeof request === "string" ? request.replace(/^node:/, "") : ""
       const parentIdentifier = parent?.id ?? parent?.filename
-      if (forbiddenModules.has(normalized) && !isNodeInternalParent({
+      const internalParent = isNodeInternalParent({
         identifier: parentIdentifier,
-      })) {
+      })
+      const forbiddenBrokerImport = isForbiddenBrokerModule({
+        request,
+        parent,
+      })
+      const forbiddenPersistenceImport = isForbiddenPersistenceModule({
+        request,
+        parent,
+      })
+      if (forbiddenBrokerImport && !internalParent) {
+        throw new HsrBrokerOperationBlockedError({
+          operation: request,
+        })
+      }
+      if (forbiddenPersistenceImport && !internalParent) {
+        throw new Error("Scenario isolation policy blocked production persistence module access: " + request)
+      }
+      if (forbiddenModules.has(normalized) && !internalParent) {
         throw new Error(`Scenario isolation policy blocked module access: ${normalized}`)
       }
       return originalLoad.apply(this, loadArguments)
@@ -73,12 +158,35 @@ function installModuleGuards() {
       resolve(...hookArguments) {
         const [specifier, context, nextResolve] = hookArguments
         const normalized = specifier.replace(/^node:/, "")
-        if (forbiddenModules.has(normalized) && !isNodeInternalParent({
+        const internalParent = isNodeInternalParent({
           identifier: context.parentURL,
-        })) {
-          throw new Error(`Scenario isolation policy blocked module access: ${normalized}`)
+        })
+        if ((specifier === "@coinzilla/brokers" || specifier.startsWith("@coinzilla/brokers/")) &&
+            !internalParent) {
+          throw new HsrBrokerOperationBlockedError({
+            operation: specifier,
+          })
         }
-        return nextResolve(specifier, context)
+        if (isPersistenceModuleSpecifier({ specifier }) && !internalParent) {
+          throw new Error("Scenario isolation policy blocked production persistence module access: " + specifier)
+        }
+        if (forbiddenModules.has(normalized) && !internalParent) {
+          throw new Error("Scenario isolation policy blocked module access: " + normalized)
+        }
+        const resolution = nextResolve(specifier, context)
+        if (isBrokerSourcePath({
+          identifier: resolution.url,
+        })) {
+          throw new HsrBrokerOperationBlockedError({
+            operation: specifier,
+          })
+        }
+        if (isPersistenceSourcePath({
+          identifier: resolution.url,
+        })) {
+          throw new Error("Scenario isolation policy blocked direct production persistence source import: " + specifier)
+        }
+        return resolution
       },
     })
   }

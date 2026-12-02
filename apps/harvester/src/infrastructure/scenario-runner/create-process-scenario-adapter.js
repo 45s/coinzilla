@@ -321,6 +321,26 @@ function registerWorkerMessageHandler({
   let readyReceived = false
   let startedReceived = false
   const handleMessage = (message) => {
+    if (message?.type === "bootstrap-failed") {
+      child.off("message", handleMessage)
+      setMessageReceived()
+      void handleWorkerMessage({
+        message: {
+          runId,
+          ok: false,
+          error: typeof message.error === "string"
+            ? message.error
+            : "Scenario worker bootstrap failed before readiness.",
+        },
+        runId,
+        child,
+        terminationGraceMs,
+        maxOutputBytes,
+        finish,
+        signal,
+      })
+      return
+    }
     if (message?.type === "ready") {
       if (!readyReceived) {
         readyReceived = true

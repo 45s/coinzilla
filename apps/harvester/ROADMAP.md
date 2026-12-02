@@ -45,9 +45,16 @@ The P0 gate is resolved; secondary work may proceed according to its owning issu
 
 ## Harvester Scenario Runner — issue #2076
 
-Implementation is in progress in [PR #2080](https://github.com/45s/coinzilla/pull/2080), based on the canonical DSR architecture merged by [PR #2060](https://github.com/45s/coinzilla/pull/2060). The current test-first increment adds acceptance coverage for full-inventory DSR/HSR parity, deterministic run-local execution, canonical default-input projection, and fail-closed broker/persistence isolation.
+Implementation is in [PR #2080](https://github.com/45s/coinzilla/pull/2080), based on the canonical scenario architecture merged by [PR #2060](https://github.com/45s/coinzilla/pull/2060).
 
-**Implementation is not complete yet.** The first RED run must fail for the intended missing behavior with no test/lint setup defects. Follow-up work must implement the shared host composition and safety boundary, then verify exact-head Harvester tests, coverage and CI. Keep scenario verification statuses evidence-based.
+The implementation now provides:
+- one shared DSR/HSR strategy-binding and registration composition;
+- full executable-inventory DSR API versus HSR direct-runner parity tests;
+- canonical default-input projection and host-neutral result/evidence assertions;
+- concurrent repeat-run isolation/determinism coverage;
+- a fail-closed broker boundary and worker bootstrap isolation for broker, persistence, network, filesystem and credentials.
+
+**Acceptance is still pending exact-head verification.** The implementation must not be marked complete until the targeted Harvester suite, package tests, lint, coverage and required CI pass on the final PR head. Scenario verification statuses remain evidence-based.
 
 ## Shutdown safety acceptance — issue #1186
 

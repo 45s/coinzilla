@@ -251,7 +251,8 @@ function createStrategyCatalogEntry({ registration, adapters }) {
     strategyName: registration.strategyName,
     scenarios: Object.freeze(registration.scenarios.map((scenario) => {
       const inputSchema = cloneAndFreeze(scenario.inputSchema)
-      const defaultInput = scenario.input === undefined ? undefined : cloneAndFreeze(scenario.input)
+      const sourceDefaultInput = scenario.defaultInput ?? scenario.input
+      const defaultInput = sourceDefaultInput === undefined ? undefined : cloneAndFreeze(sourceDefaultInput)
       const hasInputSchema = inputSchema !== undefined
       const schemaValid = hasInputSchema && isValidScenarioInputSchema({
         schema: inputSchema,

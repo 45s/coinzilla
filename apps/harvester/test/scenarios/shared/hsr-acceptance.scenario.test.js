@@ -8,23 +8,18 @@ import {
 import {
   createProcessScenarioAdapter,
 } from "../../../src/infrastructure/scenario-runner/create-process-scenario-adapter.js"
-import { getRecoverySellerRunnerCatalog } from "../recovery-seller/runner-adapter.js"
-import { getCgConservativeScenarioRegistration } from "../conservative/registry/dsr-catalog.js"
+import {
+  SCENARIO_WORKER_ADAPTERS,
+  getScenarioRunnerStrategyRegistrations,
+} from "./worker-adapters.js"
 
 function createCanonicalRegistrations() {
-  return [
-    {
-      strategyId: "RS",
-      strategyName: "Recovery Seller",
-      scenarios: getRecoverySellerRunnerCatalog(),
-    },
-    getCgConservativeScenarioRegistration(),
-  ]
+  return getScenarioRunnerStrategyRegistrations()
 }
 
 function createHsrHost() {
   const spawnSandboxedWorker = createNodeGuardedSimulationLauncher()
-  const adapters = ["RS", "CG-conservative"].map((strategyId) =>
+  const adapters = SCENARIO_WORKER_ADAPTERS.map(({ strategyId }) =>
     createProcessScenarioAdapter({
       strategyId,
       spawnSandboxedWorker,
