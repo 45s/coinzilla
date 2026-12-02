@@ -353,7 +353,6 @@ function dispatchTerminalWorkerMessage({
   setMessageReceived,
   signal,
 }) {
-  child.off("message", dispatchTerminalWorkerMessage)
   setMessageReceived()
   void handleWorkerMessage({
     message,
@@ -406,6 +405,7 @@ function registerWorkerMessageHandler({
       onStarted()
       return
     }
+    child.off("message", handleMessage)
     dispatchTerminalWorkerMessage({
       message: startedReceived
         ? message
