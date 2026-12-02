@@ -33,7 +33,7 @@ function extractTypeScriptImports({ file, source, typescript }) {
       })
     }
     if (typescript.isCallExpression(node) && node.expression.kind === typescript.SyntaxKind.ImportKeyword) {
-      const argument = node.arguments[0]
+      const [argument] = node.arguments
       if (argument && typescript.isStringLiteral(argument)) {
         imports.push({
           specifier: argument.text,
@@ -49,7 +49,7 @@ function extractTypeScriptImports({ file, source, typescript }) {
     }
     if (typescript.isCallExpression(node) && typescript.isIdentifier(node.expression) &&
       node.expression.text === "require") {
-      const argument = node.arguments[0]
+      const [argument] = node.arguments
       if (argument && typescript.isStringLiteral(argument)) {
         imports.push({
           specifier: argument.text,
