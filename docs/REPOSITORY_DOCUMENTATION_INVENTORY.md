@@ -48,7 +48,7 @@ Implemented in [PR #2074](https://github.com/45s/coinzilla/pull/2074), the new `
 - Static relative imports, re-exports, literal dynamic imports, literal CommonJS `require`, TypeScript imports, and workspace package imports are traced without executing application code.
 - Computed `import()`/`require()` and `import.meta.glob` are emitted as uncertainty. External dependencies and Node built-ins are outside the workspace source graph.
 - Unreachable modules and named exports with no static named-import consumer are candidates only. Reflection, registries, computed loading, test-only consumers, and other runtime composition can invalidate static conclusions; manual verification remains mandatory.
-- The report never deletes files, edits package manifests, or blocks CI. It is a discovery aid, not proof that any candidate is safe to remove.
+- The report never deletes files, edits package manifests, or blocks CI. It is a discovery aid, not proof that any candidate is safe to remove. Test files and scenario suites are scanned as named-export consumers but are not production roots.
 
 The existing `pnpm run report:module-graph` remains the narrower JavaScript relative-import/cycle baseline. The new report complements it rather than silently changing its existing output contract.
 

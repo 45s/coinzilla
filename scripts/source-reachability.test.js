@@ -56,9 +56,10 @@ function createFixture() {
     "apps/dashboard/src/app.js": [
       'import { utility } from "@coinzilla/utils"',
       'import { event } from "@coinzilla/events"',
+      'import { feature } from "@coinzilla/events/feature"',
       "const loader = (name) => import(name)",
       'const loadLazy = () => import("./lazy.js")',
-      "export function start() { return utility() && event() && loadLazy() }",
+      "export function start() { return utility() && event() && feature() && loadLazy() }",
       "",
     ].join("\n"),
     "apps/dashboard/src/unused.ts": "export const unused = true\n",
