@@ -8,7 +8,8 @@ function isSupportedModuleUrlSpecifier(specifier) {
 }
 
 function isTypeScriptImportMetaUrl({ node, typescript }) {
-  return typescript.isPropertyAccessExpression(node) &&
+  return Boolean(node) &&
+    typescript.isPropertyAccessExpression(node) &&
     node.name.text === "url" &&
     typescript.isMetaProperty(node.expression) &&
     node.expression.keywordToken === typescript.SyntaxKind.ImportKeyword &&
