@@ -130,7 +130,10 @@ function isForbiddenPersistenceModule({ request, parent } = {}) {
 
 function createBlockedOperation({ operation, kind }) {
   return function blockScenarioOperation() {
-    throw new HsrIsolationOperationBlockedError({ operation, kind })
+    throw new HsrIsolationOperationBlockedError({
+      operation,
+      kind,
+    })
   }
 }
 
@@ -163,12 +166,18 @@ function installCommonJsModuleGuard() {
     const internalParent = isNodeInternalParent({
       identifier: parentIdentifier,
     })
-    if (!internalParent && isForbiddenBrokerModule({ request, parent })) {
+    if (!internalParent && isForbiddenBrokerModule({
+      request,
+      parent,
+    })) {
       throw new HsrBrokerOperationBlockedError({
         operation: request,
       })
     }
-    if (!internalParent && isForbiddenPersistenceModule({ request, parent })) {
+    if (!internalParent && isForbiddenPersistenceModule({
+      request,
+      parent,
+    })) {
       throw new Error(`Scenario isolation policy blocked production persistence module access: ${request}`)
     }
     if (!internalParent && forbiddenModules.has(normalized)) {
