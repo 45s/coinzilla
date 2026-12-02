@@ -98,7 +98,7 @@ The exact public API acceptance is the source of truth for DSR executability. A 
 
 DSR discovers canonical definitions through the Harvester Scenario Runner API. The catalogue is derived from those definitions; no independent IDs, metadata, input schemas, expected outcomes or readiness lists are maintained in Dashboard or infrastructure.
 
-The generic runner owns worker lifecycle, scheduling, cancellation, timeout, isolation, generic transport, and result handling only. Strategy-specific worker bindings belong to strategy-owned scenario code and are supplied through composition, not imported by generic infrastructure.
+The generic runner owns worker lifecycle, scheduling, cancellation, timeout, isolation, generic transport, and result handling only. Strategy-specific worker bindings belong to strategy-owned scenario code and are supplied through composition, not imported by generic infrastructure. The HTTP host requires explicit canonical `strategyRegistrations`; it does not infer a default strategy from a legacy scenario catalogue.
 
 ## Tests
 

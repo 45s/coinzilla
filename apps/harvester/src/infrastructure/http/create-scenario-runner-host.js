@@ -300,21 +300,11 @@ function createCatalog({ adapters, strategyRegistrations }) {
     })))
 }
 
-function resolveStrategyRegistrations({ strategyRegistrations, scenarioCatalog }) {
-  if (strategyRegistrations !== undefined) {
-    return strategyRegistrations
+function resolveStrategyRegistrations({ strategyRegistrations }) {
+  if (strategyRegistrations === undefined) {
+    throw new TypeError("Scenario Runner host requires canonical strategyRegistrations")
   }
-  if (scenarioCatalog !== undefined) {
-    if (!Array.isArray(scenarioCatalog)) {
-      throw new TypeError("Scenario Runner host requires a strategy scenario catalog")
-    }
-    return [{
-      strategyId: "RS",
-      strategyName: "Recovery Seller",
-      scenarios: scenarioCatalog,
-    }]
-  }
-  throw new TypeError("Scenario Runner host requires canonical strategyRegistrations or a strategy scenarioCatalog")
+  return strategyRegistrations
 }
 
 function canExecuteCatalogScenario({
@@ -377,7 +367,6 @@ function createRunner({ adapters, catalog, replayProvenance, eventBus }) {
 export function createScenarioRunnerHost({
   eventBus,
   adapters = [],
-  scenarioCatalog,
   strategyRegistrations,
   sourceRevision = null,
   buildProvenance,
@@ -390,7 +379,6 @@ export function createScenarioRunnerHost({
     Object.freeze({ ...adapter })))
   const resolvedRegistrations = resolveStrategyRegistrations({
     strategyRegistrations,
-    scenarioCatalog,
   })
   const catalog = createCatalog({
     adapters: registeredAdapters,

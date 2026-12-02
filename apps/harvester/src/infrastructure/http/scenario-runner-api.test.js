@@ -83,6 +83,11 @@ test("generic Scenario Runner host requires explicit strategy composition", () =
     () => createScenarioRunnerHost(),
     /requires canonical strategyRegistrations/,
   )
+  assert.throws(
+    () => createScenarioRunnerHost({ scenarioCatalog: [] }),
+    /requires canonical strategyRegistrations/,
+    "The generic host must not infer Recovery Seller or any other strategy from a legacy catalogue argument.",
+  )
 })
 
 test("generic Scenario Runner host projects both supplied canonical strategy registries", async () => {
