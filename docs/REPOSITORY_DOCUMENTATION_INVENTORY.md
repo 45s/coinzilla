@@ -1,9 +1,9 @@
 # Repository documentation inventory
 
 **Purpose:** current navigation and cleanup register—not a historical checkpoint ledger.
-**Last tree audit:** `develop` at `fcfc11107ea077f96ee4af635ed66db8e01a4ea8` (2026-11-26); recursive tree verified before synchronizing PR #1864.
-**Tracked Markdown files:** 215 on current `develop`; 216 on the synchronized cleanup PR tree, including its consolidated archive.
-**Path-policy classification:** current `develop`: 178 maintained, 34 historical, 3 GitHub templates; synchronized cleanup PR: 178 maintained, 35 historical, 3 GitHub templates.
+**Last tree audit:** `develop` at `ed18e0ead62e0bd265888680d29d8d41623434b7` (2026-12-02); complete recursive Git tree (`truncated: false`).
+**Tracked Markdown files:** 228 on `develop` at the audited commit.
+**Path-policy classification:** 189 maintained, 36 historical, 3 GitHub templates (228 total), using `scripts/markdown-path-policy.js`.
 **Policy:** [Documentation Governance](DOCUMENTATION_GOVERNANCE.md).
 
 > The previous detailed inventory and dated recursive checkpoints are preserved in [REPOSITORY_DOCUMENTATION_INVENTORY_2026-11-26](archive/roadmap-history-2026-11-26.md#inventory). This page is the current entry point; counts must be refreshed from the recursive Git tree when the inventory is audited again.
@@ -23,7 +23,7 @@ The repository already has a report-only static module graph (`pnpm run report:m
 
 No production source file, export, package dependency or executable script was deleted in this pass: the available evidence is insufficient to prove any such item is unused across package exports, runtime composition, scripts, tests, CI and dynamic loading. Those candidates must remain until a complete entry-point-aware usage audit can prove they are dead. This is an intentional safety disposition, not an assertion that no dead code exists.
 
-The 2026-11-26 Markdown tree counts above remain the last verified recursive inventory snapshot; this follow-up did not obtain a complete current Git tree listing and therefore does not fabricate replacement counts.
+The 2026-12-02 counts above replace the prior 2026-11-26 checkpoint. They were recalculated from the complete recursive Git tree at the exact audited `develop` commit using the repository's current Markdown path-classification rules.
 
 ## Canonical sources by information type
 
