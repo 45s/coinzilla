@@ -1,6 +1,104 @@
 import { Linter } from "eslint"
 import { extractModuleImports } from "./module-import-analysis.js"
 
+const SOURCE_MODULE_SPECIFIER_PATTERN = /\.(?:[cm]?js|tsx?)$/i
+
+function isSupportedModuleUrlSpecifier(specifier) {
+  return SOURCE_MODULE_SPECIFIER_PATTERN.test(specifier)
+}
+
+function isTypeScriptImportMetaUrl({ node, typescript }) {
+  return Boolean(node) &&
+    typescript.isPropertyAccessExpression(node) &&
+    node.name.text === "url" &&
+    typescript.isMetaProperty(node.expression) &&
+    node.expression.keywordToken === typescript.SyntaxKind.ImportKeyword &&
+    node.expression.name.text === "meta"
+}
+
+function isJavaScriptImportMetaUrl(node) {
+  return node?.type === "MemberExpression" &&
+    node.computed === false &&
+    node.property.type === "Identifier" &&
+    node.property.name === "url" &&
+    node.object.type === "MetaProperty" &&
+    node.object.meta.name === "import" &&
+    node.object.property.name === "meta"
+}
+
+function addTypeScriptModuleUrlImport({ node, imports, typescript }) {
+  if (!typescript.isNewExpression(node) || !typescript.isIdentifier(node.expression) ||
+    node.expression.text !== "URL") {
+    return
+  }
+  const [specifier, base] = node.arguments ?? []
+  if (specifier && typescript.isStringLiteral(specifier) &&
+    isTypeScriptImportMetaUrl({
+      node: base,
+      typescript,
+    }) &&
+    isSupportedModuleUrlSpecifier(specifier.text)) {
+    imports.push({
+      specifier: specifier.text,
+      kind: "module-url",
+    })
+  }
+}
+
+function addTypeScriptDynamicImport({ node, file, imports, uncertainties, typescript }) {
+  if (!typescript.isCallExpression(node) || node.expression.kind !== typescript.SyntaxKind.ImportKeyword) {
+    return
+  }
+  const [argument] = node.arguments
+  if (argument && typescript.isStringLiteral(argument)) {
+    imports.push({
+      specifier: argument.text,
+      kind: "dynamic-import",
+    })
+    return
+  }
+  uncertainties.push({
+    file,
+    kind: "computed-dynamic-import",
+    detail: "Non-literal TypeScript import() target",
+  })
+}
+
+function addTypeScriptRequire({ node, file, imports, uncertainties, typescript }) {
+  if (!typescript.isCallExpression(node) || !typescript.isIdentifier(node.expression) ||
+    node.expression.text !== "require") {
+    return
+  }
+  const [argument] = node.arguments
+  if (argument && typescript.isStringLiteral(argument)) {
+    imports.push({
+      specifier: argument.text,
+      kind: "require",
+    })
+    return
+  }
+  uncertainties.push({
+    file,
+    kind: "computed-require",
+    detail: "Non-literal TypeScript require() target",
+  })
+}
+
+function extractJSDocImports({ source }) {
+  const imports = []
+  const comments = source.matchAll(/\/\*\*[\s\S]*?\*\//g)
+  const importPattern = /\bimport\(\s*["']([^"']+)["']\s*\)(?:\.\s*([A-Za-z_$][\w$]*))?/g
+  for (const [comment] of comments) {
+    for (const match of comment.matchAll(importPattern)) {
+      imports.push({
+        specifier: match[1],
+        name: match[2] ?? null,
+      })
+    }
+  }
+  return imports
+}
+
 function createTypeScriptImportVisitor({ file, imports, uncertainties, typescript }) {
   return function visit(node) {
     if ((typescript.isImportDeclaration(node) || typescript.isExportDeclaration(node)) &&
@@ -10,37 +108,25 @@ function createTypeScriptImportVisitor({ file, imports, uncertainties, typescrip
         kind: typescript.isImportDeclaration(node) ? "import" : "re-export",
       })
     }
-    if (typescript.isCallExpression(node) && node.expression.kind === typescript.SyntaxKind.ImportKeyword) {
-      const [argument] = node.arguments
-      if (argument && typescript.isStringLiteral(argument)) {
-        imports.push({
-          specifier: argument.text,
-          kind: "dynamic-import",
-        })
-      } else {
-        uncertainties.push({
-          file,
-          kind: "computed-dynamic-import",
-          detail: "Non-literal TypeScript import() target",
-        })
-      }
-    }
-    if (typescript.isCallExpression(node) && typescript.isIdentifier(node.expression) &&
-      node.expression.text === "require") {
-      const [argument] = node.arguments
-      if (argument && typescript.isStringLiteral(argument)) {
-        imports.push({
-          specifier: argument.text,
-          kind: "require",
-        })
-      } else {
-        uncertainties.push({
-          file,
-          kind: "computed-require",
-          detail: "Non-literal TypeScript require() target",
-        })
-      }
-    }
+    addTypeScriptModuleUrlImport({
+      node,
+      imports,
+      typescript,
+    })
+    addTypeScriptDynamicImport({
+      node,
+      file,
+      imports,
+      uncertainties,
+      typescript,
+    })
+    addTypeScriptRequire({
+      node,
+      file,
+      imports,
+      uncertainties,
+      typescript,
+    })
     typescript.forEachChild(node, visit)
   }
 }
@@ -80,12 +166,22 @@ function extractTypeScriptImports({ file, source, typescript }) {
     uncertainties,
   }
 }
-function extractJavaScriptUncertainties({ file, source }) {
-  const uncertainties = []
-  const linter = new Linter()
-  const rule = {
+function createJavaScriptUncertaintyRule({ file, uncertainties, moduleUrlImports }) {
+  return {
     create() {
       return {
+        NewExpression(node) {
+          if (node.callee.type === "Identifier" && node.callee.name === "URL") {
+            const [specifier, base] = node.arguments
+            if (specifier?.type === "Literal" && typeof specifier.value === "string" &&
+              isJavaScriptImportMetaUrl(base) && isSupportedModuleUrlSpecifier(specifier.value)) {
+              moduleUrlImports.push({
+                specifier: specifier.value,
+                kind: "module-url",
+              })
+            }
+          }
+        },
         ImportExpression(node) {
           if (node.source.type !== "Literal" || typeof node.source.value !== "string") {
             uncertainties.push({
@@ -116,6 +212,12 @@ function extractJavaScriptUncertainties({ file, source }) {
       }
     },
   }
+}
+
+function extractJavaScriptUncertainties({ file, source }) {
+  const uncertainties = []
+  const moduleUrlImports = []
+  const linter = new Linter()
   const messages = linter.verify(source, {
     languageOptions: {
       ecmaVersion: "latest",
@@ -124,7 +226,11 @@ function extractJavaScriptUncertainties({ file, source }) {
     plugins: {
       reachability: {
         rules: {
-          uncertainty: rule,
+          uncertainty: createJavaScriptUncertaintyRule({
+            file,
+            uncertainties,
+            moduleUrlImports,
+          }),
         },
       },
     },
@@ -136,7 +242,10 @@ function extractJavaScriptUncertainties({ file, source }) {
   if (parseError) {
     throw new SyntaxError(`${file}:${parseError.line}:${parseError.column} ${parseError.message}`)
   }
-  return uncertainties
+  return {
+    imports: moduleUrlImports,
+    uncertainties,
+  }
 }
 
 
@@ -272,51 +381,83 @@ function collectJavaScriptBindings({ source }) {
 }
 
 
+function appendJSDocImports({ analysis, bindings, source }) {
+  const jsDocImports = extractJSDocImports({ source })
+  analysis.imports.push(...jsDocImports.map(({ specifier }) => ({
+    specifier,
+    kind: "jsdoc-import",
+  })))
+  bindings.imports.push(...jsDocImports
+    .filter(({ name }) => name)
+    .map(({ specifier, name }) => ({
+      specifier,
+      name,
+    })))
+}
+
+function analyzeModule({ file, source, typescript }) {
+  const isTypeScript = file.endsWith(".ts") || file.endsWith(".tsx")
+  let analysis = {
+    imports: [],
+    uncertainties: [],
+  }
+  let bindings = {
+    imports: [],
+    exports: [],
+  }
+  if (isTypeScript && typescript) {
+    analysis = extractTypeScriptImports({
+      file,
+      source,
+      typescript,
+    })
+    bindings = collectTypeScriptBindings({
+      file,
+      source,
+      typescript,
+    })
+  } else if (isTypeScript) {
+    analysis.uncertainties.push({
+      file,
+      kind: "typescript-parser-unavailable",
+      detail: "Dashboard TypeScript compiler API could not be loaded",
+    })
+  } else {
+    const javascriptAnalysis = extractJavaScriptUncertainties({
+      file,
+      source,
+    })
+    analysis.imports = [
+      ...extractModuleImports({
+        file,
+        source,
+      }),
+      ...javascriptAnalysis.imports,
+    ]
+    analysis.uncertainties = javascriptAnalysis.uncertainties
+    bindings = collectJavaScriptBindings({ source })
+  }
+  appendJSDocImports({
+    analysis,
+    bindings,
+    source,
+  })
+  return {
+    ...analysis,
+    bindings,
+  }
+}
+
 export function analyzeModules({ modules, typescript }) {
   const analyses = new Map()
   const uncertainties = []
   for (const { file, source } of modules) {
-    const isTypeScript = file.endsWith(".ts") || file.endsWith(".tsx")
-    let analysis = {
-      imports: [],
-      uncertainties: [],
-    }
-    let bindings = {
-      imports: [],
-      exports: [],
-    }
-    if (isTypeScript && typescript) {
-      analysis = extractTypeScriptImports({
-        file,
-        source,
-        typescript,
-      })
-      bindings = collectTypeScriptBindings({
-        file,
-        source,
-        typescript,
-      })
-    } else if (isTypeScript) {
-      analysis.uncertainties.push({
-        file,
-        kind: "typescript-parser-unavailable",
-        detail: "Dashboard TypeScript compiler API could not be loaded",
-      })
-    } else {
-      analysis.imports = extractModuleImports({
-        file,
-        source,
-      })
-      analysis.uncertainties = extractJavaScriptUncertainties({
-        file,
-        source,
-      })
-      bindings = collectJavaScriptBindings({ source })
-    }
-    analyses.set(file, {
-      ...analysis,
-      bindings,
+    const analysis = analyzeModule({
+      file,
+      source,
+      typescript,
     })
+    analyses.set(file, analysis)
     uncertainties.push(...analysis.uncertainties)
   }
   return {

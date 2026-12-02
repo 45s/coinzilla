@@ -1,0 +1,719 @@
+{
+  "schemaVersion": 1,
+  "audit": {
+    "issue": 2077,
+    "pullRequest": 2078,
+    "parentIssue": 2071,
+    "baseBranch": "develop",
+    "baseCommit": "8bdbdfd502beba3cd1b96134649e130d7dc85da6",
+    "reportCommit": "3ac0fb767a585b9fde02e70ad71865c182dbb094",
+    "reportTimestampUtc": "2026-12-02T15:31:56Z",
+    "mode": "report-only",
+    "counts": {
+      "productionSourceModules": 785,
+      "testConsumersAnalyzed": 861,
+      "declaredEntryPoints": 308,
+      "reachableModules": 745,
+      "unreachableModuleCandidates": 40,
+      "unusedNamedExportCandidates": 77,
+      "dynamicLoadingUncertainties": 2,
+      "resolvedSourceEdges": 1733
+    }
+  },
+  "analyzerCorrections": [
+    "Resolve extensionless TypeScript imports when the basename itself contains dots (for example app.config and json-tree.component).",
+    "Trace local source-module URLs created with new URL('./module.js', import.meta.url), including runtime config and worker targets.",
+    "Trace JSDoc import() type references as module edges and named type consumers.",
+    "Propagate package public API status through export-star and named re-export chains.",
+    "Exclude all declared entrypoint files, including CLI and workflow commands, from unused-export candidates."
+  ],
+  "confirmedRemovals": [
+    {
+      "paths": [
+        "packages/db/src/sqlite-migrations.js"
+      ],
+      "disposition": "removed",
+      "evidence": "Unreferenced compatibility re-export; not declared by the package exports map or root package entry point, and no workspace source/test consumer was found. The underlying SQLite migration implementation remains unchanged."
+    },
+    {
+      "paths": [
+        "apps/harvester/src/infrastructure/process/describe-process-error.js",
+        "apps/harvester/src/infrastructure/process/describe-process-error.test.js"
+      ],
+      "disposition": "removed",
+      "evidence": "Duplicate diagnostic implementation with no production consumer. Harvester startup already uses infrastructure/logging/describe-process-error.js. AggregateError, non-Error rejection and stack-diagnostic coverage was consolidated into the active logging helper tests."
+    }
+  ],
+  "preservedContracts": [
+    "No trading, broker, order-submission, persistence, or runtime execution behavior changed.",
+    "No dependency, package public API, or executable CLI was removed.",
+    "The Harvester critical-behavior path inventory was narrowed from the broad process directory to the two remaining process-safety source files; the safety modules themselves were not changed.",
+    "The 40 unreachable module candidates and 77 unused named-export candidates below are retained; candidate status is not deletion authorization."
+  ],
+  "unreachableModuleCandidates": [
+    {
+      "path": "apps/harvester/scripts/recovery-seller-stop.js",
+      "disposition": "retain-unresolved",
+      "reviewHint": "Manual operator CLI: lack of a package-script declaration does not establish that direct invocation is obsolete."
+    },
+    {
+      "path": "apps/harvester/src/application/ports/operational-state.port.js",
+      "disposition": "retain-unresolved",
+      "reviewHint": "Recovery/operational-state path: retain the safety and recovery implementation until its owner explicitly retires the capability."
+    },
+    {
+      "path": "apps/harvester/src/application/ports/trading-session-repository.js",
+      "disposition": "retain-unresolved",
+      "reviewHint": "Trading-session workflow or persistence contract: tests and optional workflow ownership require explicit deprecation evidence."
+    },
+    {
+      "path": "apps/harvester/src/application/trading-session/trading-session-input.js",
+      "disposition": "retain-unresolved",
+      "reviewHint": "Trading-session workflow or persistence contract: tests and optional workflow ownership require explicit deprecation evidence."
+    },
+    {
+      "path": "apps/harvester/src/bootstrap/shutdown/create-shutdown-phase-runner.js",
+      "disposition": "retain-unresolved",
+      "reviewHint": "Shutdown compatibility surface: preserve until all compatibility and test consumers are reconciled."
+    },
+    {
+      "path": "apps/harvester/src/bootstrap/shutdown/shutdown-diagnostics.js",
+      "disposition": "retain-unresolved",
+      "reviewHint": "Shutdown compatibility surface: preserve until all compatibility and test consumers are reconciled."
+    },
+    {
+      "path": "apps/harvester/src/bootstrap/shutdown/shutdown-phase-errors.js",
+      "disposition": "retain-unresolved",
+      "reviewHint": "Shutdown compatibility surface: preserve until all compatibility and test consumers are reconciled."
+    },
+    {
+      "path": "apps/harvester/src/domain/market/errors/unvalidated-market-exchange-constraints-error.js",
+      "disposition": "retain-unresolved",
+      "reviewHint": "Unresolved: the report establishes only absence from the modeled static production graph; retain until a domain owner verifies all runtime, test, CLI, package and external consumers."
+    },
+    {
+      "path": "apps/harvester/src/domain/strategies/aggressive-strategy.js",
+      "disposition": "retain-unresolved",
+      "reviewHint": "Feature-gated strategy implementation: inactivity in the current runtime graph is not evidence that the strategy is retired."
+    },
+    {
+      "path": "apps/harvester/src/domain/strategies/aggressive/aggressive-grid-buy-plan.js",
+      "disposition": "retain-unresolved",
+      "reviewHint": "Feature-gated strategy implementation: inactivity in the current runtime graph is not evidence that the strategy is retired."
+    },
+    {
+      "path": "apps/harvester/src/domain/strategies/aggressive/aggressive-inventory-basis.js",
+      "disposition": "retain-unresolved",
+      "reviewHint": "Feature-gated strategy implementation: inactivity in the current runtime graph is not evidence that the strategy is retired."
+    },
+    {
+      "path": "apps/harvester/src/domain/strategies/aggressive/aggressive-recovery-sell-plan.js",
+      "disposition": "retain-unresolved",
+      "reviewHint": "Feature-gated strategy implementation: inactivity in the current runtime graph is not evidence that the strategy is retired."
+    },
+    {
+      "path": "apps/harvester/src/domain/strategies/aggressive/aggressive-sell-plan.js",
+      "disposition": "retain-unresolved",
+      "reviewHint": "Feature-gated strategy implementation: inactivity in the current runtime graph is not evidence that the strategy is retired."
+    },
+    {
+      "path": "apps/harvester/src/domain/strategies/aggressive/resolve-aggressive-mode.js",
+      "disposition": "retain-unresolved",
+      "reviewHint": "Feature-gated strategy implementation: inactivity in the current runtime graph is not evidence that the strategy is retired."
+    },
+    {
+      "path": "apps/harvester/src/domain/strategies/recovery-seller/lifecycle-state.js",
+      "disposition": "retain-unresolved",
+      "reviewHint": "Recovery/operational-state path: retain the safety and recovery implementation until its owner explicitly retires the capability."
+    },
+    {
+      "path": "apps/harvester/src/domain/trading-session/trading-session.js",
+      "disposition": "retain-unresolved",
+      "reviewHint": "Trading-session workflow or persistence contract: tests and optional workflow ownership require explicit deprecation evidence."
+    },
+    {
+      "path": "apps/harvester/src/infrastructure/journal/summarize-harvester-journal-history.js",
+      "disposition": "retain-unresolved",
+      "reviewHint": "Journal history/diagnostic support: retain pending an explicit owner review."
+    },
+    {
+      "path": "apps/harvester/src/infrastructure/persistence/create-trading-session-history-observer.js",
+      "disposition": "retain-unresolved",
+      "reviewHint": "Trading-session workflow or persistence contract: tests and optional workflow ownership require explicit deprecation evidence."
+    },
+    {
+      "path": "apps/harvester/src/infrastructure/persistence/trading-history-backups/test-support.js",
+      "disposition": "retain-unresolved",
+      "reviewHint": "Test support or fixture: retain unless its owning test suite and fixture contract are deliberately retired."
+    },
+    {
+      "path": "apps/harvester/src/infrastructure/persistence/trading-session-repository.js",
+      "disposition": "retain-unresolved",
+      "reviewHint": "Trading-session workflow or persistence contract: tests and optional workflow ownership require explicit deprecation evidence."
+    },
+    {
+      "path": "apps/harvester/src/infrastructure/scenario-runner/sandbox-isolation-probe-worker.js",
+      "disposition": "retain-unresolved",
+      "reviewHint": "Scenario/worker isolation support: process and worker entrypoints are not all represented by static imports."
+    },
+    {
+      "path": "apps/harvester/src/infrastructure/scenario-runner/scenario-worker-guard-fixture.js",
+      "disposition": "retain-unresolved",
+      "reviewHint": "Test support or fixture: retain unless its owning test suite and fixture contract are deliberately retired."
+    },
+    {
+      "path": "apps/harvester/src/infrastructure/scenario-runner/scenario-worker-lifecycle-fixture.js",
+      "disposition": "retain-unresolved",
+      "reviewHint": "Test support or fixture: retain unless its owning test suite and fixture contract are deliberately retired."
+    },
+    {
+      "path": "apps/harvester/src/use-cases/conservative-trading-engine-harness.js",
+      "disposition": "retain-unresolved",
+      "reviewHint": "Unresolved: the report establishes only absence from the modeled static production graph; retain until a domain owner verifies all runtime, test, CLI, package and external consumers."
+    },
+    {
+      "path": "apps/harvester/src/use-cases/create-trading-session.js",
+      "disposition": "retain-unresolved",
+      "reviewHint": "Trading-session workflow or persistence contract: tests and optional workflow ownership require explicit deprecation evidence."
+    },
+    {
+      "path": "apps/harvester/src/use-cases/evaluate-read-only-conservative-strategy.js",
+      "disposition": "retain-unresolved",
+      "reviewHint": "Unresolved: the report establishes only absence from the modeled static production graph; retain until a domain owner verifies all runtime, test, CLI, package and external consumers."
+    },
+    {
+      "path": "apps/harvester/src/use-cases/fetch-account-trade-history.js",
+      "disposition": "retain-unresolved",
+      "reviewHint": "Trading-history workflow: absence from the modeled root graph does not establish that the feature is retired."
+    },
+    {
+      "path": "apps/harvester/src/use-cases/operator-control/pause-market.js",
+      "disposition": "retain-unresolved",
+      "reviewHint": "Unresolved: the report establishes only absence from the modeled static production graph; retain until a domain owner verifies all runtime, test, CLI, package and external consumers."
+    },
+    {
+      "path": "apps/harvester/src/use-cases/operator-control/resume-market.js",
+      "disposition": "retain-unresolved",
+      "reviewHint": "Unresolved: the report establishes only absence from the modeled static production graph; retain until a domain owner verifies all runtime, test, CLI, package and external consumers."
+    },
+    {
+      "path": "apps/harvester/src/use-cases/place-order.js",
+      "disposition": "retain-unresolved",
+      "reviewHint": "Unresolved: the report establishes only absence from the modeled static production graph; retain until a domain owner verifies all runtime, test, CLI, package and external consumers."
+    },
+    {
+      "path": "apps/harvester/src/use-cases/reconcile-harvester-operational-state-candidate.js",
+      "disposition": "retain-unresolved",
+      "reviewHint": "Recovery/operational-state path: retain the safety and recovery implementation until its owner explicitly retires the capability."
+    },
+    {
+      "path": "apps/harvester/src/use-cases/recovery-seller-submission-ownership.js",
+      "disposition": "retain-unresolved",
+      "reviewHint": "Recovery/operational-state path: retain the safety and recovery implementation until its owner explicitly retires the capability."
+    },
+    {
+      "path": "apps/harvester/src/use-cases/restore-harvester-operational-state.js",
+      "disposition": "retain-unresolved",
+      "reviewHint": "Recovery/operational-state path: retain the safety and recovery implementation until its owner explicitly retires the capability."
+    },
+    {
+      "path": "apps/harvester/src/use-cases/transition-trading-session.js",
+      "disposition": "retain-unresolved",
+      "reviewHint": "Trading-session workflow or persistence contract: tests and optional workflow ownership require explicit deprecation evidence."
+    },
+    {
+      "path": "apps/harvester/src/use-cases/update-order-registry.js",
+      "disposition": "retain-unresolved",
+      "reviewHint": "Unresolved: the report establishes only absence from the modeled static production graph; retain until a domain owner verifies all runtime, test, CLI, package and external consumers."
+    },
+    {
+      "path": "apps/harvester/src/use-cases/update-portfolio.js",
+      "disposition": "retain-unresolved",
+      "reviewHint": "Unresolved: the report establishes only absence from the modeled static production graph; retain until a domain owner verifies all runtime, test, CLI, package and external consumers."
+    },
+    {
+      "path": "packages/brokers/src/infrastructure/binance/spot/broker-websocket/user-data-event-deduplicator.js",
+      "disposition": "retain-unresolved",
+      "reviewHint": "Broker WebSocket event handling: preserve event ordering, deduplication and broker-contract behavior."
+    },
+    {
+      "path": "packages/brokers/src/infrastructure/bitunix/futures/api/index.js",
+      "disposition": "retain-unresolved",
+      "reviewHint": "Broker API barrel: package-boundary and external consumer usage are not proven absent."
+    },
+    {
+      "path": "packages/brokers/src/infrastructure/bitunix/futures/futures-mutation-fixtures.js",
+      "disposition": "retain-unresolved",
+      "reviewHint": "Test support or fixture: retain unless its owning test suite and fixture contract are deliberately retired."
+    },
+    {
+      "path": "packages/db/scripts/check-mongodb.js",
+      "disposition": "retain-unresolved",
+      "reviewHint": "MongoDB diagnostic CLI: explicitly retained operational check with its own smoke-test coverage."
+    }
+  ],
+  "unusedNamedExportCandidates": [
+    {
+      "file": "apps/dashboard/src/app/features/exchanges/api.ts",
+      "name": "ExchangeAccountData",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/dashboard/src/app/features/exchanges/api.ts",
+      "name": "ExchangeAccountMetadata",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/dashboard/src/app/features/exchanges/api.ts",
+      "name": "ExchangeAccountReadErrors",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/dashboard/src/app/features/exchanges/api.ts",
+      "name": "ExchangeAccountSnapshot",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/dashboard/src/app/features/github-prs/api.ts",
+      "name": "GitHubMergedPullRequestsSnapshot",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/dashboard/src/app/features/github-prs/api.ts",
+      "name": "GitHubPullRequestsSnapshot",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/dashboard/src/app/features/github-prs/label-store.ts",
+      "name": "LABEL_STORAGE_KEY",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/dashboard/src/app/features/github-prs/label-store.ts",
+      "name": "DEFAULT_LABEL_COLOR",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/dashboard/src/app/features/operator/api.ts",
+      "name": "OperatorCommandRequest",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/dashboard/src/app/features/operator/api.ts",
+      "name": "OperatorEnvelope",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/dashboard/src/app/features/operator/application/submit-operator-command.ts",
+      "name": "createOperatorCommandRequestId",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/dashboard/src/app/features/trading-history/api.ts",
+      "name": "CommissionRecord",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/dashboard/src/app/features/trading-history/api.ts",
+      "name": "FillCommission",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/dashboard/src/app/features/trading-history/api.ts",
+      "name": "TradingEnvironment",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/dashboard/src/app/features/trading-history/api.ts",
+      "name": "TradingHistoryDetail",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/dashboard/src/app/features/trading-history/api.ts",
+      "name": "TradingHistoryMetadata",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/dashboard/src/app/features/trading-history/api.ts",
+      "name": "TradingHistoryPage",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/dashboard/src/app/features/trading-history/api.ts",
+      "name": "TradingHistoryRecord",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/dashboard/src/app/features/trading-history/api.ts",
+      "name": "TradingHistoryResource",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/dashboard/src/app/features/trading-history/api.ts",
+      "name": "TradingHistoryPagination",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/dashboard/src/app/features/trading-history/api.ts",
+      "name": "OrderRecord",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/dashboard/src/app/features/trading-history/api.ts",
+      "name": "FillRecord",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/dashboard/src/app/features/trading-history/api.ts",
+      "name": "FillDetail",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/harvester/src/application/logging/order-lifecycle-log.js",
+      "name": "createOrderLifecycleLogData",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/harvester/src/application/ports/operational-state.port.js",
+      "name": "assertOperationalStatePort",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/harvester/src/application/ports/trading-session-repository.js",
+      "name": "TRADING_SESSION_REPOSITORY_METHODS",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/harvester/src/application/providers/provider-registry.js",
+      "name": "ProviderRegistryError",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/harvester/src/application/scenarios/recovery-seller/scenario-adapter.js",
+      "name": "validateScenarioInput",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/harvester/src/bootstrap/operational-state/prepare-process-operational-state-store.js",
+      "name": "ProcessOperationalStateStartupError",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/harvester/src/bootstrap/operator-control/prepare-telegram-operator-control.js",
+      "name": "OperatorControlStartupError",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/harvester/src/bootstrap/shutdown/create-shutdown-coordinator.js",
+      "name": "runShutdownLifecycle",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/harvester/src/bootstrap/shutdown/create-shutdown-phase-runner.js",
+      "name": "DEFAULT_SHUTDOWN_PHASE_TIMEOUT_MS",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/harvester/src/bootstrap/shutdown/lifecycle/begin-shutdown.js",
+      "name": "createShutdownRequestContext",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/harvester/src/bootstrap/shutdown/lifecycle/begin-shutdown.js",
+      "name": "createShutdownContext",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/harvester/src/bootstrap/shutdown/lifecycle/begin-shutdown.js",
+      "name": "establishShutdownState",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/harvester/src/bootstrap/shutdown/lifecycle/publish-closing-audit.js",
+      "name": "publishClosingAudit",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/harvester/src/bootstrap/shutdown/phases/phase-timeout.js",
+      "name": "createPhaseTimeoutError",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/harvester/src/bootstrap/shutdown/shutdown-diagnostics.js",
+      "name": "summarizeUnresolvedOrder",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/harvester/src/domain/configuration/create-effective-strategy-configuration-fingerprint.js",
+      "name": "createEffectiveStrategyConfigurationFingerprint",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/harvester/src/domain/market/is-market-data-fresh.js",
+      "name": "MARKET_DATA_MAX_FUTURE_SKEW_MS",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/harvester/src/domain/strategies/recovery-seller/legacy-accounting-state.js",
+      "name": "createLegacySpotPositions",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/harvester/src/domain/strategies/recovery-seller/legacy-position.js",
+      "name": "calculateLegacySellQuantity",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/harvester/src/domain/trading-session/trading-session.js",
+      "name": "TradingSessionTransitionError",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/harvester/src/infrastructure/http/start-trading-history-api.js",
+      "name": "TradingHistoryApiStartupError",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/harvester/src/infrastructure/persistence/trading-history-backups/test-support.js",
+      "name": "CREATED_AT",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/harvester/src/infrastructure/persistence/trading-history-backups/test-support.js",
+      "name": "BACKUP_ID",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/harvester/src/infrastructure/scenario-runner/cg-conservative-filter-scenario-adapter.js",
+      "name": "getConservativeRunnerCatalog",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/harvester/src/infrastructure/telegram/operator/commands.js",
+      "name": "parseEntryCommand",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/harvester/src/infrastructure/telegram/operator/controls.js",
+      "name": "buildControlFailureReply",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/harvester/src/infrastructure/telegram/operator/controls.js",
+      "name": "buildPauseBuySuccessReply",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/harvester/src/infrastructure/telegram/operator/controls.js",
+      "name": "buildResumeBuySuccessReply",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/harvester/src/infrastructure/telegram/operator/controls.js",
+      "name": "buildBuyControlSuccessReply",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/harvester/src/infrastructure/telegram/operator/controls.js",
+      "name": "buildLegacyControlSuccessReply",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/harvester/src/infrastructure/telegram/operator/controls.js",
+      "name": "buildControlSuccessReply",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/harvester/src/infrastructure/telegram/operator/pages.js",
+      "name": "resolveMarketAction",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/harvester/src/infrastructure/telegram/operator/pages.js",
+      "name": "formatMarketActionPrompt",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/harvester/src/use-cases/create-latest-transition-evaluator.js",
+      "name": "allocateStrategyOrderCommitments",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/harvester/src/use-cases/operator-control/pause-market.js",
+      "name": "createPauseMarket",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/harvester/src/use-cases/operator-control/resume-market.js",
+      "name": "createResumeMarket",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/harvester/src/use-cases/recovery-seller-order-callbacks.js",
+      "name": "createRecoverySellerPendingOrderCallback",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/harvester/src/use-cases/recovery-seller-order-callbacks.js",
+      "name": "createRecoverySellerAcknowledgedOrderCallback",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/harvester/src/use-cases/recovery-seller-order-callbacks.js",
+      "name": "createRecoverySellerSubmissionFailureCallback",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/harvester/src/use-cases/recovery-seller-order-callbacks.js",
+      "name": "createRecoverySellerSubmissionDeferredCallback",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/harvester/src/use-cases/recovery-seller-submission-ownership.js",
+      "name": "validateRecoverySellerSubmissionOwnership",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "apps/harvester/src/use-cases/resolve-user-data-account-blockers.helpers.js",
+      "name": "canonicalizeAccountResolutionEvidence",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "packages/brokers/scripts/bitunix/diagnostics/run-diagnostics.js",
+      "name": "WEBSOCKET_OPERATIONS",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "packages/brokers/scripts/bitunix/helpers/format-order-attempt.js",
+      "name": "formatOrderMutationError",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "packages/brokers/src/infrastructure/binance/spot/broker-websocket/helpers/adapters/adapt-binance-websocket-event.js",
+      "name": "BINANCE_WEBSOCKET_EVENT_TYPES",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "packages/brokers/src/infrastructure/binance/spot/broker-websocket/helpers/adapters/order-history.js",
+      "name": "validateCanonicalOrderHistoryItems",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "packages/brokers/src/infrastructure/binance/spot/broker-websocket/utils/rpc-client.js",
+      "name": "BinanceRpcTimeoutError",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "packages/brokers/src/infrastructure/binance/spot/broker-websocket/utils/rpc-client.js",
+      "name": "BinanceRpcConnectionError",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "packages/brokers/src/infrastructure/binance/spot/broker-websocket/utils/rpc-client.js",
+      "name": "BinanceRpcProtocolError",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "packages/brokers/src/infrastructure/bitunix/futures/api/index.js",
+      "name": "BitunixFuturesRestClient",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "packages/brokers/src/infrastructure/bitunix/futures/api/index.js",
+      "name": "BitunixFuturesRestError",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "packages/brokers/src/infrastructure/bitunix/spot/api/rest-client.js",
+      "name": "DEFAULT_BASE_URL",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "packages/brokers/src/infrastructure/bitunix/spot/api/rest-client.js",
+      "name": "DEFAULT_REQUEST_TIMEOUT",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    },
+    {
+      "file": "packages/db/src/infrastructure/mongodb/commands.js",
+      "name": "MongoCommandError",
+      "disposition": "retain-unresolved",
+      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+    }
+  ]
+}

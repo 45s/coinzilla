@@ -28,7 +28,11 @@ function createRootFixtureFiles() {
         audit: "node scripts/audit.js",
       },
     }),
-    "scripts/audit.js": "process.exitCode = 0\n",
+    "scripts/audit.js": [
+      "export function runAudit() { return true }",
+      "runAudit()",
+      "",
+    ].join("\n"),
     "scripts/ci-only.js": "process.exitCode = 0\n",
   }
 }
@@ -56,7 +60,13 @@ function createDashboardFixtureFiles() {
     }),
     "apps/dashboard/src/main.ts": [
       'import { start } from "./app.js"',
+      'import { appConfig } from "./app/app.config"',
+      'import { JsonTreeComponent } from "./app/features/scenario-runner/json-tree.component"',
+      'import { typescriptWorkerUrl } from "./typescript-worker-launcher"',
       "start()",
+      "void appConfig",
+      "void JsonTreeComponent",
+      "void typescriptWorkerUrl",
       "",
     ].join("\n"),
     "apps/dashboard/src/app.js": [
@@ -66,12 +76,34 @@ function createDashboardFixtureFiles() {
       'import { strategyRegistry } from "./strategy-registry.js"',
       'import { pluginRegistry } from "./plugin-registry.js"',
       'import { loadLegacyPlugin } from "./legacy-loader.js"',
+      'import { workerPath } from "./worker-launcher.js"',
+      "/** @param {import('./jsdoc-types.js').RuntimeType} value */",
+      "export function useRuntimeType(value) { return value }",
       "const plugins = import.meta.glob(\"./plugins/*.js\")",
       "const loader = (name) => import(name)",
       'const loadLazy = () => import("./lazy.js")',
-      "export function start() { return utility() && event() && feature() && strategyRegistry.size && pluginRegistry.size && Object.keys(plugins).length && loadLegacyPlugin() && loadLazy() }",
+      "export function start() { return utility() && event() && feature() && strategyRegistry.size && pluginRegistry.size && Object.keys(plugins).length && loadLegacyPlugin() && loadLazy() && workerPath.length }",
       "",
     ].join("\n"),
+
+  }
+}
+
+function createDashboardRuntimeFixtureFiles() {
+  return {
+    "apps/dashboard/src/app/app.config.ts": "export const appConfig = Object.freeze({})\n",
+    "apps/dashboard/src/app/features/scenario-runner/json-tree.component.ts": "export class JsonTreeComponent {}\n",
+    "apps/dashboard/src/jsdoc-types.js": "export class RuntimeType {}\n",
+    "apps/dashboard/src/worker-launcher.js": [
+      'export const workerPath = new URL("./scenario-worker.js", import.meta.url).href',
+      "",
+    ].join("\n"),
+    "apps/dashboard/src/scenario-worker.js": "export const scenarioWorkerReady = true\n",
+    "apps/dashboard/src/typescript-worker-launcher.ts": [
+      'export const typescriptWorkerUrl = new URL("./typescript-worker.ts", import.meta.url)',
+      "",
+    ].join("\n"),
+    "apps/dashboard/src/typescript-worker.ts": "export const typescriptWorkerReady = true\n",
     "apps/dashboard/src/lazy.js": "export const lazy = true\n",
     "apps/dashboard/src/legacy-loader.js": [
       'const legacyPlugin = require("./legacy-plugin.js")',
@@ -82,6 +114,7 @@ function createDashboardFixtureFiles() {
     "apps/dashboard/src/unused.ts": [
       "export const unused = true",
       "const load = (name: string) => import(name)",
+      'const remoteUrl = new URL("https://example.com/worker.js")',
       "",
     ].join("\n"),
     "apps/dashboard/src/unused.test.js": [
@@ -125,7 +158,12 @@ function createWorkspacePackageFixtureFiles() {
       name: "@coinzilla/utils",
       main: "src/index.js",
     }),
-    "packages/utils/src/index.js": "export function utility() { return true }\n",
+    "packages/utils/src/index.js": [
+      "export function utility() { return true }",
+      'export * from "./public-api.js"',
+      "",
+    ].join("\n"),
+    "packages/utils/src/public-api.js": "export const externalApi = true\n",
     "packages/events/package.json": JSON.stringify({
       name: "@coinzilla/events",
       exports: {
@@ -162,6 +200,7 @@ function createFixtureFiles() {
   return {
     ...createRootFixtureFiles(),
     ...createDashboardFixtureFiles(),
+    ...createDashboardRuntimeFixtureFiles(),
     ...createRegistryFixtureFiles(),
     ...createWorkspacePackageFixtureFiles(),
     ...createWorkflowFixtureFiles(),
@@ -212,7 +251,15 @@ function assertReachableRegistries({ report }) {
     "apps/dashboard/src/plugin-registry.js",
     "apps/dashboard/src/plugins/binance.js",
     "apps/dashboard/src/plugins/bitunix.js",
+    "apps/dashboard/src/app/app.config.ts",
+    "apps/dashboard/src/app/features/scenario-runner/json-tree.component.ts",
+    "apps/dashboard/src/worker-launcher.js",
+    "apps/dashboard/src/scenario-worker.js",
+    "apps/dashboard/src/jsdoc-types.js",
+    "apps/dashboard/src/typescript-worker-launcher.ts",
+    "apps/dashboard/src/typescript-worker.ts",
     "packages/utils/src/index.js",
+    "packages/utils/src/public-api.js",
     "packages/events/src/index.js",
     "packages/events/src/feature.js",
   ]) {
@@ -223,7 +270,11 @@ function assertReachableRegistries({ report }) {
     file === "apps/dashboard/src/app.js" && kind === "bundler-glob-loading"
   )))
   assert.ok(!report.unusedNamedExportCandidates.some(({ file }) => (
-    file === "apps/dashboard/src/lazy.js" || file === "apps/dashboard/src/legacy-plugin.js"
+    file === "apps/dashboard/src/lazy.js" || file === "apps/dashboard/src/legacy-plugin.js" ||
+    file === "apps/dashboard/src/app/app.config.ts" ||
+    file === "apps/dashboard/src/app/features/scenario-runner/json-tree.component.ts" ||
+    file === "apps/dashboard/src/jsdoc-types.js" ||
+    file === "packages/utils/src/public-api.js"
   )))
 }
 
@@ -239,6 +290,9 @@ test("discovers app, package, CLI, binary and workflow entry points and traces T
     assert.ok(report.testConsumerCount > 0)
     assertDiscoveredEntryPoints({ report })
     assertReachableRegistries({ report })
+    assert.ok(!report.unusedNamedExportCandidates.some(({ file, name }) => (
+      file === "scripts/audit.js" && name === "runAudit"
+    )))
     assert.ok(report.unreachableCandidates.includes("apps/dashboard/src/unused.ts"))
     assert.ok(!report.unusedNamedExportCandidates.some(({ file, name }) => (
       file === "apps/dashboard/src/unused.ts" && name === "unused"
