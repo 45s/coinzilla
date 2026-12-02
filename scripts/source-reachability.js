@@ -2,6 +2,7 @@ import {
   collectEntryPoints,
   collectPackages,
   collectSourceFiles,
+  collectTestConsumerFiles,
   loadTypeScript,
 } from "./source-reachability-discovery.js"
 import { createReachabilityAnalysis } from "./source-reachability-analysis.js"
@@ -17,6 +18,7 @@ import { createReachabilityAnalysis } from "./source-reachability-analysis.js"
  */
 export function createSourceReachabilityReport({ repositoryRoot, typescript: suppliedTypeScript }) {
   const modules = collectSourceFiles({ repositoryRoot })
+  const testModules = collectTestConsumerFiles({ repositoryRoot })
   const sourceFiles = modules.map(({ file }) => file)
   const packages = collectPackages({ repositoryRoot })
   const { entryPoints, packageByName } = collectEntryPoints({
@@ -30,6 +32,7 @@ export function createSourceReachabilityReport({ repositoryRoot, typescript: sup
   })
   const analysis = createReachabilityAnalysis({
     modules,
+    testModules,
     entryPoints,
     packageByName,
     typescript,
@@ -37,6 +40,7 @@ export function createSourceReachabilityReport({ repositoryRoot, typescript: sup
   return {
     mode: "report-only",
     moduleCount: modules.length,
+    testConsumerCount: testModules.length,
     entryPoints,
     ...analysis,
     limitations: [

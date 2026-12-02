@@ -116,6 +116,9 @@ test("discovers app, package, root CLI and workflow entry points and traces Type
       kind === "package-script-command" && source.endsWith("apps/dashboard/package.json#scripts.build")
     )))
     assert.ok(report.unreachableCandidates.includes("apps/dashboard/src/unused.ts"))
+    assert.ok(!report.unusedNamedExportCandidates.some(({ file, name }) => (
+      file === "apps/dashboard/src/unused.ts" && name === "unused"
+    )))
   } finally {
     rmSync(repositoryRoot, {
       recursive: true,

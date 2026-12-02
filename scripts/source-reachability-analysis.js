@@ -498,11 +498,16 @@ function collectUnusedNamedExports({ modules, analyses, usedImports, publicEntry
  * @param {{modules: Array<object>, entryPoints: Array<object>, packageByName: Map<string, object>, typescript: object|null}} options
  * @returns {object}
  */
-export function createReachabilityAnalysis({ modules, entryPoints, packageByName, typescript }) {
+export function createReachabilityAnalysis({ modules, testModules = [], entryPoints, packageByName, typescript }) {
   const { analyses, uncertainties } = analyzeModules({
     modules,
     typescript,
   })
+  const { analyses: testAnalyses } = analyzeModules({
+    modules: testModules,
+    typescript,
+  })
+  const consumerAnalyses = new Map([...analyses, ...testAnalyses])
   const edges = buildEdges({
     modules,
     analyses,
@@ -517,8 +522,8 @@ export function createReachabilityAnalysis({ modules, entryPoints, packageByName
     .map(({ file }) => file)
     .filter(Boolean))
   const usedImports = collectUsedNamedImports({
-    modules,
-    analyses,
+    modules: [...modules, ...testModules],
+    analyses: consumerAnalyses,
     packageByName,
   })
   const unusedNamedExportCandidates = collectUnusedNamedExports({

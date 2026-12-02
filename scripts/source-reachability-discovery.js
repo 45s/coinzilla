@@ -23,6 +23,23 @@ const EXCLUDED_DIRECTORIES = new Set([
   "__tests__",
 ])
 const TEST_FILE_PATTERN = /\.(?:bench|fixture|generated|mock|spec|stories|test)\.(?:[cm]?js|tsx?)$/
+const TEST_CONSUMER_PATTERN = /\.(?:test|spec|integration|scenario)\.(?:[cm]?js|tsx?)$/
+const TEST_DIRECTORY_NAMES = new Set(["test", "tests", "__tests__"])
+const EXCLUDED_TEST_DIRECTORIES = new Set([
+  ".git",
+  "build",
+  "coverage",
+  "dist",
+  "fixtures",
+  "generated",
+  "mocks",
+  "node_modules",
+  "test-helpers",
+  "test-support",
+  "vendor",
+  "__fixtures__",
+  "__mocks__",
+])
 const NODE_COMMAND_PATTERN = /(?:^|[\s;&|])node(?:\.exe)?\s+(?:(?:--[^\s]+)\s+)*(?:"([^"]+)"|'([^']+)'|([^\s;&|]+))/g
 
 const normalizePath = ({ path }) => path.replaceAll("\\", "/")
@@ -73,6 +90,62 @@ export function collectSourceFiles({ repositoryRoot }) {
       throw new Error(`Required source root is missing: ${sourceRoot}`)
     }
     walkSourceFiles({
+      root: repositoryRoot,
+      relativeDirectory: sourceRoot,
+      files: paths,
+    })
+  }
+  return paths.sort().map((file) => ({
+    file,
+    source: readFileSync(join(repositoryRoot, ...file.split("/")), "utf8"),
+  }))
+}
+
+
+function isTestConsumerFile({ file }) {
+  const normalized = normalizePath({ path: file })
+  const segments = normalized.split("/")
+  const hasTestDirectory = segments.some((segment) => TEST_DIRECTORY_NAMES.has(segment.toLowerCase()))
+  const hasTestFilename = TEST_CONSUMER_PATTERN.test(normalized)
+  const hasSupportedExtension = SOURCE_EXTENSIONS.some((extension) => normalized.endsWith(extension))
+  const hasExcludedDirectory = segments.some((segment) => EXCLUDED_TEST_DIRECTORIES.has(segment.toLowerCase()))
+  return SOURCE_ROOTS.includes(segments[0]) &&
+    hasSupportedExtension &&
+    (hasTestDirectory || hasTestFilename) &&
+    !hasExcludedDirectory &&
+    !normalized.endsWith(".d.ts") &&
+    !normalized.startsWith("/") &&
+    !segments.includes("..")
+}
+
+function walkTestConsumerFiles({ root, relativeDirectory, files }) {
+  const directory = join(root, ...relativeDirectory.split("/"))
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    const path = `${relativeDirectory}/${entry.name}`
+    if (entry.isDirectory()) {
+      if (!EXCLUDED_TEST_DIRECTORIES.has(entry.name.toLowerCase())) {
+        walkTestConsumerFiles({
+          root,
+          relativeDirectory: path,
+          files,
+        })
+      }
+    } else if (entry.isFile() && isTestConsumerFile({ file: path })) {
+      files.push(path)
+    }
+  }
+}
+
+/**
+ * Collect tests and scenarios as named-export consumers, never as production roots.
+ *
+ * @param {{repositoryRoot: string}} options
+ * @returns {Array<{file: string, source: string}>}
+ */
+export function collectTestConsumerFiles({ repositoryRoot }) {
+  const paths = []
+  for (const sourceRoot of SOURCE_ROOTS) {
+    walkTestConsumerFiles({
       root: repositoryRoot,
       relativeDirectory: sourceRoot,
       files: paths,
