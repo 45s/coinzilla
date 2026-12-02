@@ -174,7 +174,7 @@ function collectUsedNamedImports({ modules, analyses, packageByName }) {
 function collectDynamicallyLoadedModules({ modules, analyses, sourceFiles, packageByName }) {
   const dynamicallyLoadedModules = new Set()
   for (const { file } of modules) {
-    const imports = analyses.get(file).imports
+    const { imports } = analyses.get(file)
     for (const imported of imports) {
       if (imported.kind !== "dynamic-import") {
         continue
