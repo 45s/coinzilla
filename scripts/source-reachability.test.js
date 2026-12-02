@@ -21,14 +21,20 @@ function writeFixtureFile({ root, path, content }) {
   writeFileSync(absolutePath, content)
 }
 
-function createFixture() {
-  const root = mkdtempSync(join(tmpdir(), "coinzilla-reachability-"))
-  const files = {
+function createRootFixtureFiles() {
+  return {
     "package.json": JSON.stringify({
       scripts: {
         audit: "node scripts/audit.js",
       },
     }),
+    "scripts/audit.js": "process.exitCode = 0\n",
+    "scripts/ci-only.js": "process.exitCode = 0\n",
+  }
+}
+
+function createDashboardFixtureFiles() {
+  return {
     "apps/dashboard/package.json": JSON.stringify({
       name: "@coinzilla/dashboard",
       scripts: {
@@ -73,6 +79,11 @@ function createFixture() {
       "void unused",
       "",
     ].join("\n"),
+  }
+}
+
+function createWorkspacePackageFixtureFiles() {
+  return {
     "apps/harvester/package.json": JSON.stringify({
       name: "@coinzilla/harvester",
       scripts: {
@@ -101,8 +112,11 @@ function createFixture() {
     "packages/events/src/index.js": "export function event() { return true }\n",
     "packages/events/src/feature.js": "export function feature() { return true }\n",
     "packages/events/scripts/events-cli.js": "process.exitCode = 0\n",
-    "scripts/audit.js": "process.exitCode = 0\n",
-    "scripts/ci-only.js": "process.exitCode = 0\n",
+  }
+}
+
+function createWorkflowFixtureFiles() {
+  return {
     ".github/workflows/quality.yml": [
       "name: quality",
       "jobs:",
@@ -112,7 +126,20 @@ function createFixture() {
       "",
     ].join("\n"),
   }
+}
 
+function createFixtureFiles() {
+  return {
+    ...createRootFixtureFiles(),
+    ...createDashboardFixtureFiles(),
+    ...createWorkspacePackageFixtureFiles(),
+    ...createWorkflowFixtureFiles(),
+  }
+}
+
+function createFixture() {
+  const root = mkdtempSync(join(tmpdir(), "coinzilla-reachability-"))
+  const files = createFixtureFiles()
   for (const [path, content] of Object.entries(files)) {
     writeFixtureFile({
       root,
@@ -120,7 +147,6 @@ function createFixture() {
       content,
     })
   }
-
   return root
 }
 
