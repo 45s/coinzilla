@@ -193,8 +193,9 @@ function collectIndirectlyConsumedModules({ modules, analyses, sourceFiles, pack
   return dynamicallyLoadedModules
 }
 
-function collectPublicEntryFiles({ entryPoints, edges }) {
-  const publicEntryFiles = new Set(entryPoints
+function collectConsumedEntryFiles({ entryPoints, edges }) {
+  const consumedEntryFiles = new Set(entryPoints.map(({ file }) => file).filter(Boolean))
+  const packageEntryFiles = new Set(entryPoints
     .filter(({ kind }) => kind === "package-main" || kind === "package-export")
     .map(({ file }) => file)
     .filter(Boolean))
@@ -207,25 +208,26 @@ function collectPublicEntryFiles({ entryPoints, edges }) {
     targets.push(edge.to)
     reExports.set(edge.from, targets)
   }
-  const queue = [...publicEntryFiles]
+  const queue = [...packageEntryFiles]
   let nextIndex = 0
   while (nextIndex < queue.length) {
     const current = queue[nextIndex]
     nextIndex += 1
     for (const target of reExports.get(current) ?? []) {
-      if (!publicEntryFiles.has(target)) {
-        publicEntryFiles.add(target)
+      if (!packageEntryFiles.has(target)) {
+        packageEntryFiles.add(target)
+        consumedEntryFiles.add(target)
         queue.push(target)
       }
     }
   }
-  return publicEntryFiles
+  return consumedEntryFiles
 }
 
-function collectUnusedNamedExports({ modules, analyses, usedImports, publicEntryFiles, dynamicallyLoadedModules }) {
+function collectUnusedNamedExports({ modules, analyses, usedImports, consumedEntryFiles, dynamicallyLoadedModules }) {
   const candidates = []
   for (const { file } of modules) {
-    if (publicEntryFiles.has(file) || dynamicallyLoadedModules.has(file)) {
+    if (consumedEntryFiles.has(file) || dynamicallyLoadedModules.has(file)) {
       continue
     }
     const used = usedImports.get(file) ?? new Set()
@@ -268,7 +270,7 @@ export function createReachabilityAnalysis({ modules, testModules = [], entryPoi
     entryPoints,
     edges,
   })
-  const publicEntryFiles = collectPublicEntryFiles({
+  const consumedEntryFiles = collectConsumedEntryFiles({
     entryPoints,
     edges,
   })
@@ -287,7 +289,7 @@ export function createReachabilityAnalysis({ modules, testModules = [], entryPoi
     modules,
     analyses,
     usedImports,
-    publicEntryFiles,
+    consumedEntryFiles,
     dynamicallyLoadedModules,
   })
   return {
