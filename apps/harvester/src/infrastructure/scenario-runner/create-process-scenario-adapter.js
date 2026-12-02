@@ -222,8 +222,17 @@ async function handleWorkerMessage({
       output: message.output,
     }
   } else {
+    const error = new Error(
+      typeof message.error === "string" ? message.error : "Scenario worker failed",
+    )
+    if (typeof message.errorCode === "string") {
+      error.code = message.errorCode
+    }
+    if (typeof message.errorOperation === "string") {
+      error.operation = message.errorOperation
+    }
     result = {
-      error: new Error(typeof message.error === "string" ? message.error : "Scenario worker failed"),
+      error,
     }
   }
   try {
@@ -331,6 +340,8 @@ function registerWorkerMessageHandler({
           error: typeof message.error === "string"
             ? message.error
             : "Scenario worker bootstrap failed before readiness.",
+          ...(typeof message.errorCode === "string" ? { errorCode: message.errorCode } : {}),
+          ...(typeof message.errorOperation === "string" ? { errorOperation: message.errorOperation } : {}),
         },
         runId,
         child,

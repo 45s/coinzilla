@@ -52,7 +52,7 @@ The implementation now provides:
 - full executable-inventory DSR API versus HSR direct-runner parity tests;
 - canonical default-input projection and host-neutral result/evidence assertions;
 - concurrent repeat-run isolation/determinism coverage;
-- a fail-closed broker boundary and worker bootstrap isolation for broker, database/journal, Operational State file-store, network, repository-bounded filesystem reads, filesystem writes and credentials.
+- a fail-closed broker boundary and worker bootstrap isolation with preserved typed denial diagnostics for broker imports, database/journal, Operational State file-store, network, repository-bounded filesystem reads, filesystem writes and credentials.
 
 **Acceptance is still pending exact-head verification.** The implementation must not be marked complete until the targeted Harvester suite, package tests, lint, coverage and required CI pass on the final PR head. Scenario verification statuses remain evidence-based.
 
