@@ -1,7 +1,7 @@
 import { Linter } from "eslint"
 import { extractModuleImports } from "./module-import-analysis.js"
 
-const SOURCE_MODULE_SPECIFIER_PATTERN = /\\.(?:[cm]?js|tsx?)$/i
+const SOURCE_MODULE_SPECIFIER_PATTERN = /\.(?:[cm]?js|tsx?)$/i
 
 function isSupportedModuleUrlSpecifier(specifier) {
   return SOURCE_MODULE_SPECIFIER_PATTERN.test(specifier)
@@ -25,6 +25,64 @@ function isJavaScriptImportMetaUrl(node) {
     node.object.property.name === "meta"
 }
 
+function addTypeScriptModuleUrlImport({ node, imports, typescript }) {
+  if (!typescript.isNewExpression(node) || !typescript.isIdentifier(node.expression) ||
+    node.expression.text !== "URL") {
+    return
+  }
+  const [specifier, base] = node.arguments ?? []
+  if (specifier && typescript.isStringLiteral(specifier) &&
+    isTypeScriptImportMetaUrl({
+      node: base,
+      typescript,
+    }) &&
+    isSupportedModuleUrlSpecifier(specifier.text)) {
+    imports.push({
+      specifier: specifier.text,
+      kind: "module-url",
+    })
+  }
+}
+
+function addTypeScriptDynamicImport({ node, file, imports, uncertainties, typescript }) {
+  if (!typescript.isCallExpression(node) || node.expression.kind !== typescript.SyntaxKind.ImportKeyword) {
+    return
+  }
+  const [argument] = node.arguments
+  if (argument && typescript.isStringLiteral(argument)) {
+    imports.push({
+      specifier: argument.text,
+      kind: "dynamic-import",
+    })
+    return
+  }
+  uncertainties.push({
+    file,
+    kind: "computed-dynamic-import",
+    detail: "Non-literal TypeScript import() target",
+  })
+}
+
+function addTypeScriptRequire({ node, file, imports, uncertainties, typescript }) {
+  if (!typescript.isCallExpression(node) || !typescript.isIdentifier(node.expression) ||
+    node.expression.text !== "require") {
+    return
+  }
+  const [argument] = node.arguments
+  if (argument && typescript.isStringLiteral(argument)) {
+    imports.push({
+      specifier: argument.text,
+      kind: "require",
+    })
+    return
+  }
+  uncertainties.push({
+    file,
+    kind: "computed-require",
+    detail: "Non-literal TypeScript require() target",
+  })
+}
+
 function createTypeScriptImportVisitor({ file, imports, uncertainties, typescript }) {
   return function visit(node) {
     if ((typescript.isImportDeclaration(node) || typescript.isExportDeclaration(node)) &&
@@ -34,49 +92,25 @@ function createTypeScriptImportVisitor({ file, imports, uncertainties, typescrip
         kind: typescript.isImportDeclaration(node) ? "import" : "re-export",
       })
     }
-    if (typescript.isNewExpression(node) && typescript.isIdentifier(node.expression) &&
-      node.expression.text === "URL") {
-      const [specifier, base] = node.arguments ?? []
-      if (specifier && typescript.isStringLiteral(specifier) &&
-        isTypeScriptImportMetaUrl({ node: base, typescript }) &&
-        isSupportedModuleUrlSpecifier(specifier.text)) {
-        imports.push({
-          specifier: specifier.text,
-          kind: "module-url",
-        })
-      }
-    }
-    if (typescript.isCallExpression(node) && node.expression.kind === typescript.SyntaxKind.ImportKeyword) {
-      const [argument] = node.arguments
-      if (argument && typescript.isStringLiteral(argument)) {
-        imports.push({
-          specifier: argument.text,
-          kind: "dynamic-import",
-        })
-      } else {
-        uncertainties.push({
-          file,
-          kind: "computed-dynamic-import",
-          detail: "Non-literal TypeScript import() target",
-        })
-      }
-    }
-    if (typescript.isCallExpression(node) && typescript.isIdentifier(node.expression) &&
-      node.expression.text === "require") {
-      const [argument] = node.arguments
-      if (argument && typescript.isStringLiteral(argument)) {
-        imports.push({
-          specifier: argument.text,
-          kind: "require",
-        })
-      } else {
-        uncertainties.push({
-          file,
-          kind: "computed-require",
-          detail: "Non-literal TypeScript require() target",
-        })
-      }
-    }
+    addTypeScriptModuleUrlImport({
+      node,
+      imports,
+      typescript,
+    })
+    addTypeScriptDynamicImport({
+      node,
+      file,
+      imports,
+      uncertainties,
+      typescript,
+    })
+    addTypeScriptRequire({
+      node,
+      file,
+      imports,
+      uncertainties,
+      typescript,
+    })
     typescript.forEachChild(node, visit)
   }
 }
