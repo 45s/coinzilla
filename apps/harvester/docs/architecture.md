@@ -263,7 +263,7 @@ Bootstrap composes the plain pure function `evaluateAggressiveStrategy`, the sha
 
 The GC accounting workflow is in-process only. It does not persist grid anchors, BUY reservations, fill replay state or restart recovery. GC SELL fills require explicit originating-BUY lot allocations; until the order-ownership and partial-fill allocation path supplies those facts, the runtime accounting workflow fails closed rather than guessing an allocation. The Aggressive evaluator still returns `NO_ACTION`, so this accounting integration does not yet submit GC BUY/SELL orders or make GC a runnable strategy.
 
-The Aggressive policy currently returns NO_ACTION with explicit blocker codes. It does not submit orders. This is deliberate until grid depth, percentage-step arithmetic, maximum-price-drop calculation, and SELL price/fee/rounding rules are agreed. This is not a claim that Aggressive trading is live or fully implemented.
+The Aggressive evaluator still returns `NO_ACTION` with explicit blocker codes and does not submit orders. The pure BUY planner now reuses the existing pair-level `priceStepPercent` and Conservative `calculateInitialBuyPrice()` helper; the pure per-BUY and consolidated recovery SELL planners apply the agreed fee, exchange-step and minimum-profit rules. These domain planners are not a production order lifecycle. In-process BUY reservations/occupied-level state, order ownership and submission, exact partial-fill lot allocations, cancellation/fill reconciliation, consolidated recovery execution, independent shutdown safety and production-flow DSR scenarios remain outstanding. Durable anchor/reservation persistence and restart replay are deferred to the final phase by the owner. GC remains disabled and unselectable.
 
 ## Use cases
 
