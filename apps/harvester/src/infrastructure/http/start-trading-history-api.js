@@ -127,20 +127,26 @@ function createScenarioRunnerAdapters({ env, platform }) {
   let launcher
   let unavailableReason
 
-  if (platform === "win32") {
+  if (platform === "linux") {
+    if (env.HARVESTER_SCENARIO_SANDBOX !== "linux-bubblewrap") {
+      unavailableReason = "The verified Linux OS sandbox is not configured; set HARVESTER_SCENARIO_SANDBOX=linux-bubblewrap."
+    } else {
+      try {
+        launcher = createLinuxBubblewrapSandboxLauncher()
+      } catch {
+        unavailableReason = "The configured Linux Bubblewrap/prlimit sandbox failed verification."
+      }
+    }
+  } else if (platform === "win32" && env.NODE_ENV !== "production") {
     try {
       launcher = createNodeGuardedSimulationLauncher()
     } catch {
-      unavailableReason = "The Windows guarded-simulation worker could not be initialized."
+      unavailableReason = "The Windows development guarded-simulation worker could not be initialized."
     }
-  } else if (env.HARVESTER_SCENARIO_SANDBOX !== "linux-bubblewrap") {
-    unavailableReason = "No local simulation worker is configured for this host platform; Linux OS hardening remains optional."
+  } else if (platform === "win32") {
+    unavailableReason = "Windows production requires a verified OS sandbox; the Node guarded-simulation launcher is development-only."
   } else {
-    try {
-      launcher = createLinuxBubblewrapSandboxLauncher()
-    } catch {
-      unavailableReason = "The configured Linux Bubblewrap/prlimit sandbox failed verification."
-    }
+    unavailableReason = "No verified OS sandbox is available on this host platform."
   }
 
   return SCENARIO_WORKER_ADAPTERS.map(({ strategyId }) => {
