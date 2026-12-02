@@ -74,7 +74,12 @@ function createRunLocalOperationalStateStore({ runtimeSessionId }) {
   return {
     runtimeSessionId,
     async initialize() {
-      return { ok: true, data: { ready: true } }
+      return {
+        ok: true,
+        data: {
+          ready: true,
+        },
+      }
     },
     async verify() {
       return {
@@ -302,6 +307,23 @@ function createCanonicalBuyFill({ market, providerIdentity, orders }) {
   })
 }
 
+async function createProductionBuyFillStore({ persistenceFailure, runLocalSimulation, runtimeSessionId }) {
+  if (runLocalSimulation) {
+    return {
+      directory: undefined,
+      fileStore: createRunLocalOperationalStateStore({ runtimeSessionId }),
+    }
+  }
+  const directory = await mkdtemp(path.join(os.tmpdir(), "rs-production-buy-scenario-"))
+  return {
+    directory,
+    fileStore: createFileOperationalStateStore({
+      directory,
+      runtimeSessionId,
+    }),
+  }
+}
+
 export async function createProductionBuyFillFixture({
   persistenceFailure = false,
   runLocalSimulation = false,
@@ -309,15 +331,14 @@ export async function createProductionBuyFillFixture({
   const runtimeSessionId = persistenceFailure
     ? "rs-production-buy-failure-session"
     : "rs-production-buy-success-session"
-  const directory = runLocalSimulation
-    ? undefined
-    : await mkdtemp(path.join(os.tmpdir(), "rs-production-buy-scenario-"))
-  const fileStore = runLocalSimulation
-    ? createRunLocalOperationalStateStore({ runtimeSessionId })
-    : createFileOperationalStateStore({
-      directory,
-      runtimeSessionId,
-    })
+  const {
+    directory,
+    fileStore,
+  } = await createProductionBuyFillStore({
+    persistenceFailure,
+    runLocalSimulation,
+    runtimeSessionId,
+  })
   const initialized = await fileStore.initialize()
   assert.equal(initialized.ok, true, "The production scenario requires an initialized durable Operational State Store.")
   const portfolioRef = {

@@ -59,7 +59,10 @@ async function readDurableBuyFillRecords({ store }) {
 }
 
 async function executeSuccessfulProductionBuyFill({ fixture, input }) {
-  assertScenarioInputMatchesProductionFixture({ input, fixture })
+  assertScenarioInputMatchesProductionFixture({
+    input,
+    fixture,
+  })
   const workflow = fixture.context.recoverySellerWorkflow
   const first = await workflow.applyBuyFill({ fill: fixture.fill })
   assert.equal(first.ok, true,
@@ -113,7 +116,10 @@ async function executeSuccessfulProductionBuyFill({ fixture, input }) {
 }
 
 async function executeFailedProductionBuyFill({ fixture, input }) {
-  assertScenarioInputMatchesProductionFixture({ input, fixture })
+  assertScenarioInputMatchesProductionFixture({
+    input,
+    fixture,
+  })
   const workflow = fixture.context.recoverySellerWorkflow
   const initialPortfolio = workflow.getPortfolio()
   const result = await workflow.applyBuyFill({ fill: fixture.fill })
@@ -128,6 +134,70 @@ async function executeFailedProductionBuyFill({ fixture, input }) {
       positionId: fixture.ownership.positionId,
     })),
     portfolioUnchanged: workflow.getPortfolio() === initialPortfolio,
+  }
+}
+
+function createProductionBuyFillAssertions({ actual, expected }) {
+  return Object.entries(expected).map(([name, value]) =>
+    Object.freeze({
+      name,
+      passed: Object.is(actual[name], value),
+      actual: actual[name],
+      expected: value,
+    }))
+}
+
+function createProductionBuyFillTrace() {
+  return Object.freeze([
+    Object.freeze({
+      id: "production-startup",
+      kind: "production-application",
+      label: "Compose the real Harvester RS runtime and run-local Operational State Store",
+      source: "createHarvesterStartupContext",
+    }),
+    Object.freeze({
+      id: "submission-lifecycle",
+      kind: "production-application",
+      label: "Record owned BUY submission intent and broker acknowledgement",
+      source: "onOperationalStateSubmissionIntent/onOperationalStateSubmissionOutcome",
+    }),
+    Object.freeze({
+      id: "canonical-buy-fill",
+      kind: "production-application",
+      label: "Persist canonical BUY Fill before applying Portfolio accounting",
+      source: "createRecoverySellerAccountingWorkflow.applyBuyFill",
+    }),
+  ])
+}
+
+function createProductionBuyFillResult({ definition, runId, input, actual }) {
+  const expected = definition.then
+  const assertions = createProductionBuyFillAssertions({
+    actual,
+    expected,
+  })
+  return Object.freeze({
+    runId,
+    strategyId: "RS",
+    scenarioId: definition.id,
+    scenarioName: definition.name,
+    input,
+    output: actual,
+    expected,
+    assertions: Object.freeze(assertions),
+    passed: assertions.every((assertion) => assertion.passed),
+    trace: createProductionBuyFillTrace(),
+    diagnostics: Object.freeze([]),
+    source: "production-application-workflow",
+  })
+}
+
+async function cleanupProductionBuyFillFixture({ fixture }) {
+  if (fixture.directory) {
+    await rm(fixture.directory, {
+      recursive: true,
+      force: true,
+    })
   }
 }
 
@@ -154,58 +224,24 @@ export async function executeProductionBuyFillScenario({
   })
   try {
     const actual = persistenceFailure
-      ? await executeFailedProductionBuyFill({ fixture, input: scenarioInput })
-      : await executeSuccessfulProductionBuyFill({ fixture, input: scenarioInput })
+      ? await executeFailedProductionBuyFill({
+        fixture,
+        input: scenarioInput,
+      })
+      : await executeSuccessfulProductionBuyFill({
+        fixture,
+        input: scenarioInput,
+      })
     if (signal?.aborted) {
       throw new Error("Scenario worker was cancelled")
     }
-    const expected = definition.then
-    const assertions = Object.entries(expected).map(([name, value]) =>
-      Object.freeze({
-        name,
-        passed: Object.is(actual[name], value),
-        actual: actual[name],
-        expected: value,
-      }))
-    return Object.freeze({
+    return createProductionBuyFillResult({
+      definition,
       runId,
-      strategyId: "RS",
-      scenarioId: definition.id,
-      scenarioName: definition.name,
       input: scenarioInput,
-      output: actual,
-      expected,
-      assertions: Object.freeze(assertions),
-      passed: assertions.every((assertion) => assertion.passed),
-      trace: Object.freeze([
-        Object.freeze({
-          id: "production-startup",
-          kind: "production-application",
-          label: "Compose the real Harvester RS runtime and durable Operational State Store",
-          source: "createHarvesterStartupContext",
-        }),
-        Object.freeze({
-          id: "submission-lifecycle",
-          kind: "production-application",
-          label: "Record owned BUY submission intent and broker acknowledgement",
-          source: "onOperationalStateSubmissionIntent/onOperationalStateSubmissionOutcome",
-        }),
-        Object.freeze({
-          id: "canonical-buy-fill",
-          kind: "production-application",
-          label: "Persist canonical BUY Fill before applying Portfolio accounting",
-          source: "createRecoverySellerAccountingWorkflow.applyBuyFill",
-        }),
-      ]),
-      diagnostics: Object.freeze([]),
-      source: "production-application-workflow",
+      actual,
     })
   } finally {
-    if (fixture.directory) {
-      await rm(fixture.directory, {
-        recursive: true,
-        force: true,
-      })
-    }
+    await cleanupProductionBuyFillFixture({ fixture })
   }
 }
