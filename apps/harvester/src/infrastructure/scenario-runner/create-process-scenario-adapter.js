@@ -382,7 +382,10 @@ function registerWorkerMessageHandler({
     if (message?.type === "bootstrap-failed") {
       child.off("message", handleMessage)
       dispatchTerminalWorkerMessage({
-        message: createBootstrapFailureMessage({ message, runId }),
+        message: createBootstrapFailureMessage({
+          message,
+          runId,
+        }),
         runId,
         child,
         terminationGraceMs,
@@ -409,7 +412,10 @@ function registerWorkerMessageHandler({
     dispatchTerminalWorkerMessage({
       message: startedReceived
         ? message
-        : createPrematureWorkerResultMessage({ runId, readyReceived }),
+        : createPrematureWorkerResultMessage({
+            runId,
+            readyReceived,
+          }),
       runId,
       child,
       terminationGraceMs,
