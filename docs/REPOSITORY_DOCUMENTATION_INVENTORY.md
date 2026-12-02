@@ -8,6 +8,23 @@
 
 > The previous detailed inventory and dated recursive checkpoints are preserved in [REPOSITORY_DOCUMENTATION_INVENTORY_2026-11-26](archive/roadmap-history-2026-11-26.md#inventory). This page is the current entry point; counts must be refreshed from the recursive Git tree when the inventory is audited again.
 
+## 2026-12-02 AI-context and dead-content follow-up
+
+This follow-up reduces repeated instruction loading without changing domain behavior:
+
+- Root `AGENTS.md` is now a short navigation/invariants page; detailed scenario, engineering, documentation and workflow rules remain in their canonical documents.
+- The workflow introduction now points to progressive context loading and summarizes delivery once; the detailed branch, commit, synchronization, handoff and release procedures remain below it.
+- Repeated repository-preflight boilerplate was removed from the Journal, Entities, Utils, Database, Notifiers and Brokers package instructions. The Event Bus instructions now follow the repository's GitHub Issue task-contract rule instead of contradicting it.
+- Historical audit reports, task briefs, ADRs, incident evidence and dated roadmap archives were retained. Age or length alone is not a deletion criterion.
+
+### Source-code disposition
+
+The repository already has a report-only static module graph (`pnpm run report:module-graph`) that inventories production JavaScript modules, resolves literal relative imports and reports dependency cycles. It does **not** establish reachability from all runtime/package/CLI entry points, identify unused named exports, or resolve computed dynamic imports. The large-module report is also advisory, not a dead-code detector.
+
+No production source file, export, package dependency or executable script was deleted in this pass: the available evidence is insufficient to prove any such item is unused across package exports, runtime composition, scripts, tests, CI and dynamic loading. Those candidates must remain until a complete entry-point-aware usage audit can prove they are dead. This is an intentional safety disposition, not an assertion that no dead code exists.
+
+The 2026-11-26 Markdown tree counts above remain the last verified recursive inventory snapshot; this follow-up did not obtain a complete current Git tree listing and therefore does not fabricate replacement counts.
+
 ## Canonical sources by information type
 
 | Information | Single source of truth |
