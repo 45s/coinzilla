@@ -225,7 +225,10 @@
       "reviewHint": "Unresolved: the report establishes only absence from the modeled static production graph; retain until a domain owner verifies all runtime, test, CLI, package and external consumers.",
       "resolvedPath": "apps/harvester/test-support/conservative-trading-engine-harness.js",
       "consumerEvidence": [
-        "apps/harvester/src/use-cases/conservative-trading-engine.test.js: import of createHarnessBroker"
+        "apps/harvester/src/use-cases/conservative-trading-engine.test.js",
+        "apps/harvester/src/use-cases/conservative-strategy-safety-pause.integration.test.js",
+        "apps/harvester/src/use-cases/conservative-submission-durability.integration.test.js",
+        "apps/harvester/test/scenarios/conservative/executors/ada-full-cycle.js"
       ]
     },
     {
@@ -817,9 +820,12 @@
     "sourcePath": "apps/harvester/src/use-cases/conservative-trading-engine-harness.js",
     "resolvedPath": "apps/harvester/test-support/conservative-trading-engine-harness.js",
     "consumerEvidence": [
-      "apps/harvester/src/use-cases/conservative-trading-engine.test.js"
+      "apps/harvester/src/use-cases/conservative-trading-engine.test.js",
+      "apps/harvester/src/use-cases/conservative-strategy-safety-pause.integration.test.js",
+      "apps/harvester/src/use-cases/conservative-submission-durability.integration.test.js",
+      "apps/harvester/test/scenarios/conservative/executors/ada-full-cycle.js"
     ],
-    "outcome": "The harness constructs a deterministic fake broker and account snapshot exclusively for tests. Its only direct test import was updated; the implementation and assertions were preserved. No production composition imports the harness.",
+    "outcome": "The harness constructs a deterministic fake broker and account snapshot exclusively for tests. Four direct test/scenario consumers were updated; the implementation and all assertions were preserved. No production composition imports the harness.",
     "reviewedBranchHead": "a9f949721aa5ee7a912efb856adab35e13afcdb9",
     "remainingUnreachableModuleCandidates": 29
   }
