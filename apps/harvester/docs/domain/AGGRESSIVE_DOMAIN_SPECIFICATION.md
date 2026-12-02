@@ -2,6 +2,8 @@
 
 **Authority:** owner-approved strategy contract, tracked by [#2068](https://github.com/45s/coinzilla/issues/2068).
 
+**Runtime flow diagrams:** [GC-aggressive Runtime Flows](./AGGRESSIVE_RUNTIME_FLOWS.md) visualizes the GRID, per-BUY lot, recovery takeover, order-race, STOP/shutdown and DSR contracts. The specification below remains authoritative for exact rules.
+
 ## 1. Strategy identity and isolation
 
 `GC-aggressive` is a separate Coin Grabber strategy from `CG-conservative`. It owns its policy, configuration, runtime lifecycle, order attribution and scenarios. It may reuse strategy-neutral Portfolio, canonical order/fill, exchange-filter, fee, broker, reconciliation and submission-safety primitives. It must not reuse Conservative policy decisions or let Dashboard depend on strategy semantics.
