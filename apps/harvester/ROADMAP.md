@@ -166,14 +166,13 @@ The decomposition is intended to preserve behavior, public exports, strategy/acc
 - Added `RS-009-001` as a from-scratch DOMAIN scenario: one sticky STOP blocks new BUY spending, preserves identity-based reconciliation for an owned UNKNOWN BUY, and allows an otherwise-eligible first SELL while retaining STOP. The exact SELL oracle is 1 DOGE at 10.01 USDT with no legacy debit and zero reserved maker/base fee.
 - The scenario is TEST-MAPPED only. It does not prove runtime dispatch, durable terminal-order reconciliation, or administrator STOP resolution. RS-009 remains PARTIAL; no RS scenario is marked VERIFIED by this increment.
 
-### Single-source Harvester scenarios and DSR (#2043) — 2026-11-30
+### Single-source Harvester scenarios and DSR (#2043) — 2026-12-02
 
-- Consolidation work is in draft PR [#2052](https://github.com/45s/coinzilla/pull/2052); the PR reconciles RS-009-001, ADA recovery (profitable + historical below-minProfit), the MIN_NOTIONAL/sell-through proposals, and RS-005-016 accounting.
-- PR #2060 consolidates canonical scenario ownership and the shared `defineScenario` / executor contract. It is up to date with `develop` (129 commits ahead, 0 behind) at head `0713d834a5ced67de0878dfc4cd8c3e4fd0060fe`.
-- Conservative inventory: 23 canonical definitions; all 23 resolve to registered production-flow executors and validated input schemas and are advertised EXECUTABLE. The canonical audit matrix records each executor's production path and domain-coverage status.
-- The public DSR API acceptance discovers and executes all 23 canonical scenarios and verifies Completed status, independent assertions, production traces, per-run history detail and the complete 23-run history list. The exact-head Harvester Targeted Tests result is the DSR execution evidence; the 23/23 mapped-test report remains separate domain-coverage evidence.
-- The API acceptance harness now uses `createNodeGuardedSimulationLauncher()` and asserts the guarded simulation boundary without claiming OS-level isolation; fabricated OS attestations and invented sandbox digests are forbidden by the canonical scenario contract.
-- Recovery Seller has separate remaining coverage in #1780/#1836; RS-009-001 and RS-005-016 must not be conflated with the 23-scenario Conservative count. See #2043 for the repository-wide scope. Do not treat architecture consolidation or green CI as completion of the scenario-execution goal.
+- PR [#2060](https://github.com/45s/coinzilla/pull/2060) is the active consolidation PR. It owns the shared immutable `defineScenario` contract, strategy-owned registries/executors, public Harvester DSR projection, and migration of strategy-specific implementations out of `src/infrastructure/scenario-runner`.
+- The Conservative inventory is 23 canonical scenarios. All 23 have strategy-owned production-flow executors and validated DSR input schemas; the public API acceptance discovers, submits, and verifies all 23, including history detail/list evidence. The previously verified checkpoint was `e3c7c8c8df98bd53ff88bbf4831ca99f7af4db45`; exact-head verification for the current PR revision is pending.
+- Recovery Seller's canonical registry is also being exercised through the public DSR API. Its profitability calculation is a real production domain function and is registered as a DOMAIN scenario, not a metadata-only scaffold. RS-002-022/023 and RS-005-016 use the canonical executor path. The full Recovery Seller inventory run and exact-head CI remain pending.
+- DSR launchability is distinct from domain coverage status. TEST-MAPPED/PARTIAL rows remain so until their independent assertions, named tests, and exact merged-head evidence meet the RS playbook. No scenario is promoted to VERIFIED merely because its DSR executor runs.
+- All scenario workers use run-local simulated external ports. This does not prove production disk durability, process-restart restoration, live broker behavior, exchange acceptance, or live trading. Keep PR #2060 open/unmerged for owner review; no LIVE/TESTNET exchange operations are authorized.
 
 ## GC-aggressive strategy — implementation increment 2026-12-01
 

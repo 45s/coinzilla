@@ -2822,3 +2822,8 @@ PR #2019 merged into `develop` at `f679eceda59942c1aede96341c09ca14c60e8083` fro
 ### Zero-balance Position after a profitable closed cycle
 
 When a mixed SELL closes a profitable cycle, the accounting workflow resets that Position's recovery cost basis while preserving its quantity and fill history. A fully sold Position remains in Portfolio with zero quantity and zero spend. The next cycle's runtime transition snapshot treats that zero-quantity, zero-spend Position as **no active recovery Position**. If quantity is zero but spent basis is non-zero, preserve the Position snapshot and fail closed until the inconsistency is resolved.
+
+
+## 2026-12-02 — canonical DSR fixture boundary
+
+Recovery Seller DSR executors must call the same production bootstrap/domain/application composition as Harvester. Replace only external boundaries with run-local simulation. For BUY-fill scenarios, the shared production fixture supports two persistence modes: file-backed Operational State Store for focused integration tests, and a run-local in-memory simulated store for DSR workers. The DSR mode must not call `mkdtemp`, write to the host filesystem, reuse production persistence, or claim disk durability. Both modes exercise the same production startup composition, order ownership, durable-append callback contract, and Portfolio accounting workflow; only the persistence port differs. The canonical scenario test invokes the same DSR executor so it cannot maintain a second BUY-fill algorithm or oracle.
