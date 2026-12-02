@@ -7,6 +7,8 @@ import { assertTerminalRecoverySellOrder } from "../domain/orders/assert-termina
 import { evaluateRecoveryCompletion } from "../domain/strategies/conservative/recovery-completion.js"
 import { makeProcessMarketPrice } from "./process-market-price.js"
 import { updateTradingAccounting as applyTradingAccounting } from "./update-trading-accounting.js"
+import { updateAggressiveTradingAccounting as applyAggressiveTradingAccounting } from "./update-aggressive-trading-accounting.js"
+import { createAggressiveInventoryBasisLedger } from "../domain/strategies/aggressive/aggressive-inventory-basis.js"
 import {
   createPortfolioLogSummary,
   createPortfolioStatsLogSummary,
@@ -426,6 +428,70 @@ async function runUpdateTradingAccounting(input = {}) {
   })
 }
 
+async function runAggressiveTradingAccountingTransition({
+  state,
+  fill,
+  allocations = [],
+  logger,
+  onCommissionAsset,
+}) {
+  const inventoryBasisLedger = state.aggressiveInventoryBasisLedgers.get(fill?.market?.id) ??
+    createAggressiveInventoryBasisLedger()
+  const result = applyAggressiveTradingAccounting({
+    portfolio: state.portfolio,
+    inventoryBasisLedger,
+    fill,
+    allocations,
+  })
+  if (!result.ok) {
+    logger.error?.({
+      message: "Aggressive execution accounting rejected",
+      executionId: fill?.id,
+      symbol: fill?.market?.symbol,
+      errors: (result.errors ?? []).map((error) => ({
+        name: error?.name,
+        message: error?.message ?? String(error),
+      })),
+    })
+    return result
+  }
+  if (result.data.applied === true) {
+    const thirdAssetCommissions = collectThirdAssetCommissions({ fill })
+    if (thirdAssetCommissions instanceof Map) {
+      await captureThirdAssetCommissionBaselines({
+        onCommissionAsset,
+        logger,
+        fill,
+        commissions: thirdAssetCommissions,
+      })
+    }
+  }
+  state.portfolio = result.data.portfolio
+  state.aggressiveInventoryBasisLedgers.set(fill.market.id, result.data.inventoryBasisLedger)
+  logger.debug?.({
+    message: "Aggressive execution accounted",
+    executionId: fill.id,
+    tradeId: fill.tradeId,
+    symbol: fill.market.symbol,
+    applied: result.data.applied,
+    duplicate: result.data.duplicate,
+    position: createPositionLogSummary({
+      position: state.portfolio.getPosition({
+        marketId: fill.market.id,
+        strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+      }),
+    }),
+  })
+  return result
+}
+
+function runUpdateAggressiveTradingAccounting(input = {}) {
+  return enqueueAccountingTransition({
+    state: input.state,
+    transition: () => runAggressiveTradingAccountingTransition(input),
+  })
+}
+
 function createRecoveryCompletionInput({ position, recoveryLedger, keepQuantity, minProfit, inventoryDisposition }) {
   return {
     sellOrderFullyFilled: true,
@@ -774,6 +840,9 @@ function validateSharedPortfolioWorkflowState({
   if (!(sharedState.recoveryLedgers instanceof Map)) {
     throw new TypeError("sharedState.recoveryLedgers must be a Map")
   }
+  if (!(sharedState.aggressiveInventoryBasisLedgers instanceof Map)) {
+    throw new TypeError("sharedState.aggressiveInventoryBasisLedgers must be a Map")
+  }
   if (typeof sharedState.updateQueue?.then !== "function") {
     throw new TypeError("sharedState.updateQueue must be a Promise-like queue")
   }
@@ -804,6 +873,7 @@ function createPortfolioWorkflowState({
   return sharedState ?? {
     portfolio: initialPortfolio ?? new Portfolio(),
     recoveryLedgers: new Map(initialRecoveryLedgers ?? []),
+    aggressiveInventoryBasisLedgers: new Map(),
     updateQueue: Promise.resolve(),
   }
 }
@@ -843,6 +913,14 @@ function createPortfolioWorkflowApi({
     onCommissionAsset,
     onOperationalStateExecutionFill,
   })
+  const updateAggressiveTradingAccounting = ({ fill, allocations } = {}) =>
+    runUpdateAggressiveTradingAccounting({
+      state,
+      fill,
+      allocations,
+      logger,
+      onCommissionAsset,
+    })
   const completeRecoveryCycle = (input = {}) => enqueueAccountingTransition({
     state,
     transition: () => runCompleteRecoveryCycle({
@@ -856,10 +934,13 @@ function createPortfolioWorkflowApi({
   return {
     updatePortfolio: updateTradingAccounting,
     updateTradingAccounting,
+    updateAggressiveTradingAccounting,
     processMarketPrice: (input = {}) => processMarketPrice({ ...input,
       portfolio: state.portfolio }),
     getPortfolio: () => state.portfolio,
     getRecoveryLedger: ({ marketId } = {}) => state.recoveryLedgers.get(marketId),
+    getAggressiveInventoryBasisLedger: ({ marketId } = {}) =>
+      state.aggressiveInventoryBasisLedgers.get(marketId),
     completeRecoveryCycle,
   }
 }
