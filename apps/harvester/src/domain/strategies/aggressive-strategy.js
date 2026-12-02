@@ -317,7 +317,6 @@ function resolveAggressiveBuyPlanState({
 }
 
 function createNoModeAggressiveBlockers({
-  hasInventory,
   buyPlanState,
 } = {}) {
   return [...(buyPlanState?.blockers ?? ["AGGRESSIVE_GRID_STATE_REQUIRED"])]
