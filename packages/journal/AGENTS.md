@@ -1,6 +1,6 @@
 # Journal agent instructions
 
-This directory is owned by the **Journal domain**. Read the repository-root `AGENTS.md`, `ENGINEERING_STANDARDS.md`, and `AI_AGENT_WORKFLOW.md` before working here. These local instructions add constraints but cannot weaken repository-wide rules.
+This file contains domain-specific instructions for this package. Follow the repository's progressive context-loading rules in [AI Task Compliance Standard](../../docs/engineering/AI_TASK_COMPLIANCE_STANDARD.md); this file adds only package-owned constraints.
 
 ## Ownership
 Owned path: `packages/journal/**`.

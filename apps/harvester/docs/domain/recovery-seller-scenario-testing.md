@@ -14,7 +14,7 @@ created: 2026-11-24
 
 ## Scenario ownership and runner boundary
 
-Follow the repository-wide [scenario ownership and scenario-runner contract](../../../../AGENTS.md#scenario-definitions-and-scenario-runner-infrastructure--mandatory-for-every-ai-agent). This playbook defines the RS-specific scenario suite, directory layout, fixtures, executors, and evidence requirements; it does not redefine the repository-wide runner boundary.
+Follow the repository-wide [scenario ownership and scenario-runner contract](../../../../docs/testing/DOMAIN_SCENARIO_TESTING.md#harvester-canonical-scenario-source-and-dsr-contract). This playbook defines the RS-specific scenario suite, directory layout, fixtures, executors, and evidence requirements; it does not redefine the repository-wide runner boundary.
 
 **This document does not change RS trading behavior.** The draft [Recovery Seller Domain Specification](recovery-seller-domain-specification.md), its accepted decisions, and the owning issue remain the authority for business behavior. This playbook explains how to prove that behavior. It must never invent retry, replacement, automatic STOP clearing, liquidation, dust, restart, or recovery policy.
 

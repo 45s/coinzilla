@@ -2,50 +2,23 @@
 
 **Status:** Required for every AI agent and automated coding contributor.
 
-This document defines how independent AI workstreams collaborate in the Coinzilla monorepo. The goal is to keep domain ownership clear, integration safe, and human process overhead low. These rules are mandatory; do not invent a different workflow for an individual task.
+This document owns branch, commit, PR, synchronization, handoff, CI-verification and release procedures. Use the [AI Task Compliance Standard](docs/engineering/AI_TASK_COMPLIANCE_STANDARD.md) for progressive context loading; do not treat every link as mandatory reading.
 
-## Harvester priority
+## Task start and delivery summary
 
-Harvester's mandatory execution order is defined only in [TRADING_FIRST.md](apps/harvester/docs/TRADING_FIRST.md). Harvester agents must read and follow that document; do not duplicate its product priorities here.
+1. Understand the requested outcome, scope, acceptance criteria, ownership and safety constraints. For non-trivial work, create or adopt one GitHub Issue as the live task contract.
+2. Read only the owning domain's instructions/roadmap and standards relevant to the task. Harvester priorities live in [TRADING_FIRST.md](apps/harvester/docs/TRADING_FIRST.md).
+3. Create one short-lived branch from the latest `develop`; implement one coherent task in one PR targeting `develop`.
+4. Use test-first development for behavior changes. Include implementation, regression tests and affected living documentation in the same PR.
+5. Use GitHub Actions on the exact PR head as required verification. Local execution is useful when available but is not a prerequisite when supported remote checks can verify the work.
+6. Keep the issue, commits, PR and owning roadmap accurate as scope or verification changes. Synchronize the branch with `develop` before updates and handoff.
+7. Leave the PR open for user review and merge. Never merge, enable auto-merge or target a task PR at `main`.
 
-Visual workflow diagrams follow the canonical [visual documentation and workflow schemas standard](ENGINEERING_STANDARDS.md#visual-documentation-and-workflow-schemas). Consider flowcharts and sequence diagrams for complex work, and keep them aligned with source code and tests.
+For detailed requirements, follow the relevant sections below. Do not create extra preflight ceremonies, duplicate task logs or status documents when the Issue, branch, PR and canonical docs already provide the needed context.
 
-## 0. Understand the task and relevant standards
+Before implementing a shared helper, follow the [Shared Utilities Policy](docs/engineering/SHARED_UTILITIES_POLICY.md). For refactoring or code-audit work, follow the [AI Refactoring and Code Audit Standard](docs/engineering/AI_REFACTORING_AUDIT_STANDARD.md) and the applicable checklist.
 
-Read the root `AGENTS.md`, this workflow, `ENGINEERING_STANDARDS.md`, and the [AI Task Compliance Standard](docs/engineering/AI_TASK_COMPLIANCE_STANDARD.md). Select the smallest relevant task checklist and read the owning domain's `AGENTS.md` and `ROADMAP.md` when the task affects an application or package. Use the compliance guide's progressive context-loading procedure: linked standards are conditional unless the task touches their subject or they explicitly apply. Do not read every linked document or unrelated domain internals by default. Understand scope and acceptance criteria; inspect relevant source, consumers, documentation, and tests before editing.
-
-Task Preflight is not a required development step. Agents are not required to run `pnpm run task:preflight`, create readiness reports, attest to document reading, or record Preflight evidence on an issue. The validator is optional developer tooling. Independent engineering, security, testing, and documentation requirements remain in force.
-
-Revisit applicable instructions and requirements if the task scope materially changes. Resolve genuine conflicts or blockers without replacing this practical workflow with another generic gate.
-
-Before implementing a shared helper or cross-cutting capability, follow the [Shared Utilities Policy](docs/engineering/SHARED_UTILITIES_POLICY.md).
-
-For refactoring or code-audit work, follow the canonical [AI Refactoring and Code Audit Standard](docs/engineering/AI_REFACTORING_AUDIT_STANDARD.md) and the applicable task checklist, including its scope, test-first, compatibility, verification, and reporting requirements.
-
-## 1. The short version
-
-1. Read the repository-root `AGENTS.md`, `ENGINEERING_STANDARDS.md`, and this document. Read the owning domain's `AGENTS.md` and `ROADMAP.md` when the task affects that application or package; do not load unrelated domain instructions.
-2. Identify one owning domain and one focused task.
-3. Create a short-lived task branch from the latest `develop`.
-4. Change only files owned by that domain, unless a coordinated cross-domain task explicitly authorizes otherwise.
-5. Add tests and follow the [documentation-impact policy](ENGINEERING_STANDARDS.md#documentation-impact).
-6. Commit the implementation, strong regression tests, and documentation, then open a PR targeting `develop`. GitHub Actions is the required verification runner; run local checks when a working local environment is available, but local execution is not a prerequisite for implementation or PR creation. **A missing local checkout, unavailable local dependencies, or inability to run commands locally is not by itself a blocker or a reason to stop implementation.** Use the supported remote GitHub workflow (repository file reads, Git-data commits, PR updates, and GitHub Actions) to continue whenever repository permissions and APIs allow it.
-7. The responsible agent synchronizes, verifies, and prepares the task PR for review. The user reviews and merges every task PR; agents must never merge or enable auto-merge.
-8. Never merge any task or release PR on the user's behalf. Never merge task work directly into `main`.
-9. When the agreed milestone is ready, prepare one release PR from `develop` to `main`. The user reviews and approves that release PR.
-
-### Local execution is optional — remote implementation remains mandatory
-
-Local tooling is a convenience, not an authorization or execution gate. When a task can be implemented and reviewed through the GitHub repository APIs, an agent MUST continue using remote file inspection and Git-data operations even if it has no local checkout, shell, package manager, dependencies, or runnable local environment. Do not report any of those missing local facilities as a task blocker, and do not ask the user to provide a checkout merely to avoid using the supported remote workflow.
-
-- Read the exact branch/base files and current head before editing; preserve unrelated changes and use expected-head checks when updating refs.
-- Make focused, reviewable commits containing implementation, regression tests, and required documentation. Preserve RED → GREEN evidence where the workflow supports separate test-first commits.
-- Use GitHub Actions on the exact pushed head as the required verification evidence. Inspect workflow results and logs, fix failures, and re-run checks on the resulting head.
-- If a particular check genuinely cannot run in GitHub Actions, identify that exact check and why; use another supported verification method or record the limitation. Do not generalize it into a local-environment blocker.
-- A genuine blocker is a concrete missing permission, inaccessible required source, conflicting requirement, unavailable remote API, or an acceptance criterion that cannot safely be verified. State the exact evidence and the smallest required resolution.
-- Never claim local tests passed when they were not run. Report remote CI and skipped local checks separately and truthfully.
-
-## 1.1 Incremental commits and resumable task handoffs — mandatory
+## 1. Task continuity and incremental commits — mandatory
 
 The task must remain understandable and safely resumable throughout implementation, not only when the PR is finished. The GitHub task issue is the live task contract; the branch and commit history are the implementation record; the roadmap is the concise priority/status index; canonical documentation owns durable rules and contracts. Do not create a parallel private task log or rely on chat history.
 
