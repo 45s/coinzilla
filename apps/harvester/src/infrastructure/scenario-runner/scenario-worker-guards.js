@@ -267,7 +267,10 @@ function isAllowedScenarioReadPath({ path }) {
   const segments = normalized.split("/")
   const fileName = segments.at(-1) ?? ""
   const sensitiveExtension = /\.(?:db(?:-wal|-shm)?|sqlite(?:3)?(?:-wal|-shm)?|wal|journal|key|pem|p12|pfx|secret|credential)$/i
-  return !segments.some((segment) => SENSITIVE_PATH_SEGMENTS.has(segment)) &&
+  const isUserDataProductionSource = normalized.includes("/apps/harvester/src/bootstrap/user-data/") &&
+    /\.(?:c|m)?js$/i.test(fileName)
+  return !segments.some((segment) => SENSITIVE_PATH_SEGMENTS.has(segment) &&
+    !(segment === "user-data" && isUserDataProductionSource)) &&
     !fileName.startsWith(".env") &&
     fileName !== ".npmrc" &&
     fileName !== ".netrc" &&
