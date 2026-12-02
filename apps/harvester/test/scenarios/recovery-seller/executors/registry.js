@@ -1,4 +1,3 @@
-import { isDeepStrictEqual } from "node:util"
 import { createScenarioExecutorRegistry } from "../../shared/execution-contract.js"
 
 function createLazyExecutor({ modulePath, exportName }) {
@@ -8,59 +7,6 @@ function createLazyExecutor({ modulePath, exportName }) {
   }
 }
 
-async function executeProfitabilityScenario({
-  definition,
-  runId,
-  input,
-  signal,
-}) {
-  if (signal?.aborted) {
-    throw new Error("Scenario worker was cancelled")
-  }
-  const { calculateRecoverySellerProfitability } = await import(
-    "../../../../src/domain/strategies/recovery-seller/calculate-profitability.js"
-  )
-  const actual = calculateRecoverySellerProfitability(input)
-  if (signal?.aborted) {
-    throw new Error("Scenario worker was cancelled")
-  }
-  const expected = definition.then
-  const assertion = Object.freeze({
-    name: "independent profitability gates match the canonical scenario outcome",
-    passed: isDeepStrictEqual(actual, expected),
-    actual,
-    expected,
-  })
-  return Object.freeze({
-    runId,
-    strategyId: "RS",
-    scenarioId: definition.id,
-    scenarioName: definition.name,
-    input,
-    output: actual,
-    expected,
-    assertions: Object.freeze([assertion]),
-    passed: assertion.passed,
-    trace: Object.freeze([
-      Object.freeze({
-        id: "input-1",
-        kind: "input",
-        label: "Canonical scenario profitability inputs",
-        inputs: input,
-      }),
-      Object.freeze({
-        id: "decision-1",
-        kind: "production-domain-function",
-        label: "Recovery Seller profitability calculation",
-        source: "calculateRecoverySellerProfitability",
-        inputs: input,
-        outputs: actual,
-      }),
-    ]),
-    diagnostics: Object.freeze([]),
-    source: "production-domain-function",
-  })
-}
 
 export const RECOVERY_SELLER_SCENARIO_EXECUTORS = createScenarioExecutorRegistry({
   bindings: [
@@ -120,10 +66,7 @@ export const RECOVERY_SELLER_SCENARIO_EXECUTORS = createScenarioExecutorRegistry
         exportName: "executeSharedAccountQuoteReservationScenario",
       }),
     },
-    {
-      executorId: "recovery-seller.profitability",
-      execute: executeProfitabilityScenario,
-    },
+
     {
       executorId: "recovery-seller.production-simple-cycle",
       execute: createLazyExecutor({

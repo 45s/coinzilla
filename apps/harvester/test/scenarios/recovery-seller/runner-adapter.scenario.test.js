@@ -6,38 +6,19 @@ import {
 } from "./runner-adapter.js"
 import { executeRecoverySellerRuntimeScenario } from "./runtime-scenario.js"
 import { recoverySellerScenarioRegistry } from "./registry/index.js"
-import { createScenarioExecutorRegistry, executeScenario } from "../shared/execution-contract.js"
+import { createScenarioExecutorRegistry } from "../shared/execution-contract.js"
 import { RECOVERY_SELLER_SCENARIO_EXECUTORS } from "./executors/registry.js"
 import { validateScenarioInput } from "../../../src/application/scenario-runner/validate-scenario-input.js"
 
-test("RS profitability domain scenario is executable through the shared DSR contract", async () => {
+test("RS profitability helper remains preliminary in DSR and is verified by the domain runner", () => {
   const definition = recoverySellerScenarioRegistry.find((scenario) => scenario.id === "RS-004-011")
-  const execution = await executeScenario({
-    definition,
-    executorRegistry: RECOVERY_SELLER_SCENARIO_EXECUTORS,
-    runId: "run-rs-1",
-    input: definition.input,
-    context: {
-      strategyId: "RS",
-    },
-  })
-  const result = execution.output
+  const actual = calculateRecoverySellerProfitability(definition.given.profitabilityInput)
   const catalogEntry = getRecoverySellerRunnerCatalog().find(({ id }) => id === definition.id)
-  assert.equal(catalogEntry.executable, true)
-  assert.equal(catalogEntry.executionStatus, "EXECUTABLE")
-  assert.deepEqual(catalogEntry.readinessReasons, [])
-  assert.equal(result.source, "production-domain-function")
-  assert.equal(
-    result.passed,
-    true,
-    JSON.stringify({
-      output: result.output,
-      assertions: result.assertions,
-    }, null, 2)
-  )
-  assert.equal(result.output.recovery.netProfit, "0.01")
-  assert.equal(result.output.legacy.netProfit, "0")
-  assert.equal(result.trace.length, 3)
+  assert.equal(catalogEntry.executable, false)
+  assert.equal(catalogEntry.executionStatus, "PRELIMINARY")
+  assert.deepEqual(actual, definition.then)
+  assert.equal(actual.recovery.netProfit, "0.01")
+  assert.equal(actual.legacy.netProfit, "0")
 })
 
 test("RS scenario adapter blocks unsupported scenario IDs", async () => {
@@ -54,9 +35,9 @@ test("RS profitability domain scenario is ready for DSR execution without claimi
   const scenario = getRecoverySellerRunnerCatalog().find((item) => item.id === "RS-004-011")
   assert.ok(scenario, "the canonical helper scenario must remain present in the catalog")
   assert.equal(scenario.status, "TEST-MAPPED", "the public catalogue preserves canonical coverage status")
-  assert.equal(scenario.executionStatus, "EXECUTABLE")
-  assert.equal(scenario.executable, true)
-  assert.deepEqual(scenario.readinessReasons, [])
+  assert.equal(scenario.executionStatus, "PRELIMINARY")
+  assert.equal(scenario.executable, false)
+  assert.ok(scenario.readinessReasons.length > 0)
 })
 
 test("RS helper input schema rejects malformed decimal strings and unknown fields", () => {
