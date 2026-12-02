@@ -84,6 +84,21 @@ function addTypeScriptRequire({ node, file, imports, uncertainties, typescript }
   })
 }
 
+function extractJSDocImports({ source }) {
+  const imports = []
+  const comments = source.matchAll(/\\/\\*\\*[\\s\\S]*?\\*\\//g)
+  const importPattern = /\\bimport\\(\\s*["']([^"']+)["']\\s*\\)(?:\\.\\s*([A-Za-z_$][\\w$]*))?/g
+  for (const [comment] of comments) {
+    for (const match of comment.matchAll(importPattern)) {
+      imports.push({
+        specifier: match[1],
+        name: match[2] ?? null,
+      })
+    }
+  }
+  return imports
+}
+
 function createTypeScriptImportVisitor({ file, imports, uncertainties, typescript }) {
   return function visit(node) {
     if ((typescript.isImportDeclaration(node) || typescript.isExportDeclaration(node)) &&
@@ -404,6 +419,17 @@ export function analyzeModules({ modules, typescript }) {
       analysis.uncertainties = javascriptAnalysis.uncertainties
       bindings = collectJavaScriptBindings({ source })
     }
+    const jsDocImports = extractJSDocImports({ source })
+    analysis.imports.push(...jsDocImports.map(({ specifier }) => ({
+      specifier,
+      kind: "jsdoc-import",
+    })))
+    bindings.imports.push(...jsDocImports
+      .filter(({ name }) => name)
+      .map(({ specifier, name }) => ({
+        specifier,
+        name,
+      })))
     analyses.set(file, {
       ...analysis,
       bindings,
