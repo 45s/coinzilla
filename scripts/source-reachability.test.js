@@ -28,7 +28,11 @@ function createRootFixtureFiles() {
         audit: "node scripts/audit.js",
       },
     }),
-    "scripts/audit.js": "process.exitCode = 0\n",
+    "scripts/audit.js": [
+      "export function runAudit() { return true }",
+      "runAudit()",
+      "",
+    ].join("\n"),
     "scripts/ci-only.js": "process.exitCode = 0\n",
   }
 }
@@ -286,6 +290,9 @@ test("discovers app, package, CLI, binary and workflow entry points and traces T
     assert.ok(report.testConsumerCount > 0)
     assertDiscoveredEntryPoints({ report })
     assertReachableRegistries({ report })
+    assert.ok(!report.unusedNamedExportCandidates.some(({ file, name }) => (
+      file === "scripts/audit.js" && name === "runAudit"
+    )))
     assert.ok(report.unreachableCandidates.includes("apps/dashboard/src/unused.ts"))
     assert.ok(!report.unusedNamedExportCandidates.some(({ file, name }) => (
       file === "apps/dashboard/src/unused.ts" && name === "unused"
