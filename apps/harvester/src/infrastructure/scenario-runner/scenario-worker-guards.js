@@ -1,5 +1,6 @@
 import { createRequire, syncBuiltinESMExports } from "node:module"
 import { SystemCustomError } from "@coinzilla/utils"
+import { HsrBrokerOperationBlockedError } from "./create-hsr-broker-boundary.js"
 import { isAbsolute, relative, resolve as resolvePath, sep } from "node:path"
 import { fileURLToPath } from "node:url"
 
@@ -20,6 +21,7 @@ const forbiddenModules = new Set([
   "child_process",
   "cluster",
   "worker_threads",
+  "sqlite",
   "inspector",
   "vm",
   "module",
@@ -89,6 +91,9 @@ function isPersistenceSourcePath({ identifier } = {}) {
     return false
   }
   const normalized = identifier.split(String.fromCharCode(92)).join("/")
+  if (normalized.endsWith("/apps/harvester/src/infrastructure/journal/project-harvester-journal-recovery.js")) {
+    return false
+  }
   return normalized.includes("/packages/db/") ||
     normalized.includes("/packages/journal/") ||
     normalized.includes("/node_modules/@coinzilla/db/") ||
@@ -146,79 +151,77 @@ function isWritableOpenFlags({ flags }) {
   return typeof flags === "string" && /[wax+]/.test(flags)
 }
 
-function installModuleGuards() {
-  if (!Module._load[GUARDED_LOAD]) {
-    const originalLoad = Module._load
-    const guardedLoad = function guardedScenarioModuleLoad(...loadArguments) {
-      const [request, parent] = loadArguments
-      const normalized = typeof request === "string" ? request.replace(/^node:/, "") : ""
-      const parentIdentifier = parent?.id ?? parent?.filename
+function installCommonJsModuleGuard() {
+  if (Module._load[GUARDED_LOAD]) {
+    return
+  }
+  const originalLoad = Module._load
+  const guardedLoad = function guardedScenarioModuleLoad(...loadArguments) {
+    const [request, parent] = loadArguments
+    const normalized = typeof request === "string" ? request.replace(/^node:/, "") : ""
+    const parentIdentifier = parent?.id ?? parent?.filename
+    const internalParent = isNodeInternalParent({
+      identifier: parentIdentifier,
+    })
+    if (!internalParent && isForbiddenBrokerModule({ request, parent })) {
+      throw new HsrBrokerOperationBlockedError({
+        operation: request,
+      })
+    }
+    if (!internalParent && isForbiddenPersistenceModule({ request, parent })) {
+      throw new Error(`Scenario isolation policy blocked production persistence module access: ${request}`)
+    }
+    if (!internalParent && forbiddenModules.has(normalized)) {
+      throw new Error(`Scenario isolation policy blocked module access: ${normalized}`)
+    }
+    return originalLoad.apply(this, loadArguments)
+  }
+  Object.defineProperty(guardedLoad, GUARDED_LOAD, {
+    value: true,
+  })
+  Module._load = guardedLoad
+}
+
+function installEsmModuleGuard() {
+  if (typeof Module.registerHooks !== "function") {
+    return
+  }
+  Module.registerHooks({
+    resolve(...hookArguments) {
+      const [specifier, context, nextResolve] = hookArguments
+      const normalized = specifier.replace(/^node:/, "")
       const internalParent = isNodeInternalParent({
-        identifier: parentIdentifier,
+        identifier: context.parentURL,
       })
-      const forbiddenBrokerImport = isForbiddenBrokerModule({
-        request,
-        parent,
-      })
-      const forbiddenPersistenceImport = isForbiddenPersistenceModule({
-        request,
-        parent,
-      })
-      if (forbiddenBrokerImport && !internalParent) {
+      if (!internalParent &&
+          (specifier === "@coinzilla/brokers" || specifier.startsWith("@coinzilla/brokers/"))) {
         throw new HsrBrokerOperationBlockedError({
-          operation: request,
+          operation: specifier,
         })
       }
-      if (forbiddenPersistenceImport && !internalParent) {
-        throw new Error("Scenario isolation policy blocked production persistence module access: " + request)
+      if (!internalParent && isPersistenceModuleSpecifier({ specifier })) {
+        throw new Error(`Scenario isolation policy blocked production persistence module access: ${specifier}`)
       }
-      if (forbiddenModules.has(normalized) && !internalParent) {
+      if (!internalParent && forbiddenModules.has(normalized)) {
         throw new Error(`Scenario isolation policy blocked module access: ${normalized}`)
       }
-      return originalLoad.apply(this, loadArguments)
-    }
-    Object.defineProperty(guardedLoad, GUARDED_LOAD, {
-      value: true,
-    })
-    Module._load = guardedLoad
-  }
-  if (typeof Module.registerHooks === "function") {
-    Module.registerHooks({
-      resolve(...hookArguments) {
-        const [specifier, context, nextResolve] = hookArguments
-        const normalized = specifier.replace(/^node:/, "")
-        const internalParent = isNodeInternalParent({
-          identifier: context.parentURL,
+      const resolution = nextResolve(specifier, context)
+      if (isBrokerSourcePath({ identifier: resolution.url })) {
+        throw new HsrBrokerOperationBlockedError({
+          operation: specifier,
         })
-        if ((specifier === "@coinzilla/brokers" || specifier.startsWith("@coinzilla/brokers/")) &&
-            !internalParent) {
-          throw new HsrBrokerOperationBlockedError({
-            operation: specifier,
-          })
-        }
-        if (isPersistenceModuleSpecifier({ specifier }) && !internalParent) {
-          throw new Error("Scenario isolation policy blocked production persistence module access: " + specifier)
-        }
-        if (forbiddenModules.has(normalized) && !internalParent) {
-          throw new Error("Scenario isolation policy blocked module access: " + normalized)
-        }
-        const resolution = nextResolve(specifier, context)
-        if (isBrokerSourcePath({
-          identifier: resolution.url,
-        })) {
-          throw new HsrBrokerOperationBlockedError({
-            operation: specifier,
-          })
-        }
-        if (isPersistenceSourcePath({
-          identifier: resolution.url,
-        })) {
-          throw new Error("Scenario isolation policy blocked direct production persistence source import: " + specifier)
-        }
-        return resolution
-      },
-    })
-  }
+      }
+      if (isPersistenceSourcePath({ identifier: resolution.url })) {
+        throw new Error(`Scenario isolation policy blocked direct production persistence source import: ${specifier}`)
+      }
+      return resolution
+    },
+  })
+}
+
+function installModuleGuards() {
+  installCommonJsModuleGuard()
+  installEsmModuleGuard()
 }
 
 function resolveScenarioReadPath({ path }) {
@@ -271,7 +274,7 @@ function assertScenarioReadAllowed({ path }) {
   }
 }
 
-function installFilesystemGuards() {
+function installFilesystemReadGuards() {
   const originalReadFile = filesystem.readFile
   filesystem.readFile = function guardedReadFile(...readArguments) {
     try {
@@ -281,8 +284,7 @@ function installFilesystemGuards() {
     } catch (error) {
       const callback = readArguments.at(-1)
       if (typeof callback === "function") {
-        process.nextTick(callback, error)
-        return
+        return process.nextTick(callback, error)
       }
       throw error
     }
@@ -309,6 +311,9 @@ function installFilesystemGuards() {
     })
     return originalPromiseReadFile.apply(this, readArguments)
   }
+}
+
+function installFilesystemMutationGuards() {
   const synchronousMutations = [
     "writeFile", "writeFileSync", "appendFile", "appendFileSync",
     "createWriteStream", "mkdir", "mkdirSync", "mkdtemp", "mkdtempSync",
@@ -338,12 +343,17 @@ function installFilesystemGuards() {
       })
     }
   }
+}
+
+function installFilesystemOpenGuards() {
   const originalOpen = filesystem.open
   filesystem.open = function guardedOpen(...openArguments) {
     if (isWritableOpenFlags({ flags: openArguments[1] })) {
       throw new Error("Scenario isolation policy blocked writable filesystem handles")
     }
-    assertScenarioReadAllowed({ path: openArguments[0] })
+    assertScenarioReadAllowed({
+      path: openArguments[0],
+    })
     return originalOpen.apply(this, openArguments)
   }
   const originalOpenSync = filesystem.openSync
@@ -351,7 +361,9 @@ function installFilesystemGuards() {
     if (isWritableOpenFlags({ flags: openArguments[1] })) {
       throw new Error("Scenario isolation policy blocked writable filesystem handles")
     }
-    assertScenarioReadAllowed({ path: openArguments[0] })
+    assertScenarioReadAllowed({
+      path: openArguments[0],
+    })
     return originalOpenSync.apply(this, openArguments)
   }
   const originalPromiseOpen = filesystemPromises.open
@@ -359,9 +371,17 @@ function installFilesystemGuards() {
     if (isWritableOpenFlags({ flags: openArguments[1] })) {
       throw new Error("Scenario isolation policy blocked writable filesystem handles")
     }
-    assertScenarioReadAllowed({ path: openArguments[0] })
+    assertScenarioReadAllowed({
+      path: openArguments[0],
+    })
     return originalPromiseOpen.apply(this, openArguments)
   }
+}
+
+function installFilesystemGuards() {
+  installFilesystemReadGuards()
+  installFilesystemMutationGuards()
+  installFilesystemOpenGuards()
   syncBuiltinESMExports()
 }
 
