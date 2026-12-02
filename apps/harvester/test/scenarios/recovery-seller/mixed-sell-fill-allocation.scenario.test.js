@@ -39,15 +39,6 @@ function registerScenarioTest(...args) {
   }
 }
 
-const isDirectTestExecution = process.env.NODE_TEST_CONTEXT !== undefined &&
-  resolve(process.argv[1] ?? "") === fileURLToPath(import.meta.url)
-
-function registerScenarioTest(...args) {
-  if (isDirectTestExecution) {
-    nodeTest(...args)
-  }
-}
-
 function createMarket({ input }) {
   const baseAsset = new Asset({
     id: input.baseAssetId,
