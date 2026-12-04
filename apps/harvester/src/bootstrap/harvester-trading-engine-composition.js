@@ -116,6 +116,7 @@ function createHarvesterTradingEngineCoreOptions(options = {}) {
     aggressivePairs: options.aggressivePairs ?? {},
     aggressiveAcceptanceComplete: options.aggressiveAcceptanceComplete === true,
     getAggressiveGridState: options.getAggressiveGridState,
+    transitionAggressiveGridState: options.transitionAggressiveGridState,
     getAggressiveInventoryBasisLedger: options.getAggressiveInventoryBasisLedger,
     evaluateAggressiveStrategy: options.evaluateAggressiveStrategy,
     recoverySellerWorkflow: options.recoverySellerWorkflow,
