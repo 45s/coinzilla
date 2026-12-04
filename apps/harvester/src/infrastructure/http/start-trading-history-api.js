@@ -13,10 +13,8 @@ import { createUnavailableScenarioAdapter } from "../scenario-runner/create-unav
 import { createProcessScenarioAdapter } from "../scenario-runner/create-process-scenario-adapter.js"
 import { createLinuxBubblewrapSandboxLauncher } from "../scenario-runner/create-linux-bubblewrap-sandbox-launcher.js"
 import { createNodeGuardedSimulationLauncher } from "../scenario-runner/create-node-guarded-simulation-launcher.js"
-import {
-  SCENARIO_WORKER_ADAPTERS,
-  getScenarioRunnerStrategyRegistrations,
-} from "../../../test/scenarios/shared/worker-adapters.js"
+import { SCENARIO_WORKER_ADAPTERS } from "../../../test/scenarios/shared/worker-adapters.js"
+import { getScenarioRunnerStrategyRegistrations } from "../../../test/scenarios/shared/scenario-runner-strategy-registrations.js"
 
 const DEFAULT_API_HOST = "127.0.0.1"
 const DEFAULT_API_PORT = 4201
@@ -410,14 +408,14 @@ function createStartedApiService({ server, runnerHost, ledger, ledgerPersistence
     },
   })
 }
-function createTradingHistoryScenarioRunnerHost({ eventBus, env, platform } = {}) {
+async function createTradingHistoryScenarioRunnerHost({ eventBus, env, platform } = {}) {
   return createScenarioRunnerHost({
     eventBus,
     adapters: createScenarioRunnerAdapters({
       env,
       platform,
     }),
-    strategyRegistrations: getScenarioRunnerStrategyRegistrations(),
+    strategyRegistrations: await getScenarioRunnerStrategyRegistrations(),
     sourceRevision: resolveScenarioRunnerSourceRevision({ env }),
   })
 }
@@ -444,7 +442,7 @@ async function openConfiguredTradingHistoryApi({
     eventBus,
     logger,
   })
-  const runnerHost = createTradingHistoryScenarioRunnerHost({
+  const runnerHost = await createTradingHistoryScenarioRunnerHost({
     eventBus,
     env,
     platform,
