@@ -6,6 +6,8 @@ import { EventBus } from "@coinzilla/event-bus"
 import { startTradingHistoryApi } from "./start-trading-history-api.js"
 import { createLedgerExecutionRepository } from "../persistence/ledger-execution-repository.js"
 import { createScenarioRunnerHost } from "./create-scenario-runner-host.js"
+import { createNodeGuardedSimulationLauncher } from "../scenario-runner/create-node-guarded-simulation-launcher.js"
+import { createProcessScenarioAdapter } from "../scenario-runner/create-process-scenario-adapter.js"
 import { getRecoverySellerRunnerCatalog } from "../../../test/scenarios/recovery-seller/runner-adapter.js"
 
 const API_TOKEN = "test-token-with-more-than-thirty-two-characters"
@@ -364,8 +366,12 @@ test("derives the source revision from a clean Git checkout when build metadata 
   await eventBus.close()
 })
 
-test("Scenario Runner host marks runtime simulation executable only with a verified adapter", async () => {
+test("Scenario Runner host marks runtime simulation executable only with a factory-verified adapter", async () => {
   const eventBus = new EventBus()
+  const adapter = createProcessScenarioAdapter({
+    strategyId: "RS",
+    spawnSandboxedWorker: createNodeGuardedSimulationLauncher(),
+  })
   const host = createScenarioRunnerHost({
     eventBus,
     sourceRevision: "c".repeat(40),
@@ -374,19 +380,7 @@ test("Scenario Runner host marks runtime simulation executable only with a verif
       strategyName: "Recovery Seller",
       scenarios: getRecoverySellerRunnerCatalog(),
     }],
-    adapters: [{
-      strategyId: "RS",
-      executionMode: "simulation-only",
-      osSandboxVerified: true,
-      execute: async () => ({
-        ok: true,
-        data: {},
-      }),
-      cancel: async () => ({
-        ok: true,
-        data: {},
-      }),
-    }],
+    adapters: [adapter],
   })
   const registration = host.catalog.find((item) => item.strategyId === "RS")
   const runtimeScenario = registration.scenarios.find((item) =>
