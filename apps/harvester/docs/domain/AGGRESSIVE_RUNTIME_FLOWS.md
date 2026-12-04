@@ -37,6 +37,24 @@ flowchart TD
 
 The engine must distinguish a decision/plan from an exchange action. An accepted order acknowledgement is not a fill and must not create inventory. Portfolio and per-BUY basis change only from canonical confirmed fills. Unknown or contradictory outcomes block unsafe follow-on actions.
 
+## 1.1 Current evaluator wiring (GC remains disabled)
+
+The latest-transition engine has an independent GC evaluator branch. Engine composition rejects configured GC pairs until explicit runtime acceptance is complete. The current configuration keeps both `GC_AGGRESSIVE_CONFIG.enabled` and `acceptanceComplete` false and its pair map empty.
+
+```mermaid
+flowchart TD
+    A["Market-price event"] --> B{"GC pair route configured and accepted?"}
+    B -->|No| C["No GC evaluation; CG / RS routes remain unchanged"]
+    B -->|Yes| D["Reject any CG / RS symbol overlap"]
+    D --> E["Apply account readiness, pause, open-order and freshness gates"]
+    E --> F["Read account-local grid state and per-BUY basis ledger"]
+    F --> G["Evaluate with evaluateAggressiveStrategy"]
+    G --> H["Return GC decision and blockers"]
+    H --> I["No broker submission; BUY / SELL lifecycle is not wired"]
+```
+
+This is dispatch plumbing only. No GC market-data subscription or broker order route is enabled.
+
 ## 2. GRID: anchor, levels, budget and reservations
 
 The cycle captures one fixed `gridAnchorPrice`. Required `gridDepth` is an integer from 1 through 20. Level n is calculated from that same anchor as `anchor × (1 − n × priceStepPercent / 100)`; do not compound from the preceding rounded level. Require `gridDepth × priceStepPercent < 100`.
@@ -44,8 +62,8 @@ The cycle captures one fixed `gridAnchorPrice`. Required `gridDepth` is an integ
 ```mermaid
 flowchart TD
     A["GRID cycle begins"] --> B["Capture one gridAnchorPrice"]
-    B --> C["Use anchor as first reference"]
-    C --> D["Calculate next level from previous rounded level"]
+    B --> C["Use same fixed anchor for every level"]
+    C --> D["Calculate level n from fixed anchor and priceStepPercent"]
     D --> E["Round each level down to price tick"]
     E --> F["Round configured orderQuantity down to quantity step"]
     F --> G["Check occupied level"]
@@ -200,18 +218,21 @@ The diagrams above describe the approved target behavior, not a claim that the r
 Already present on the current GC branch:
 
 - Separate GC strategy identity and disabled-only configuration/registration.
-- Pure mode, BUY-grid and SELL planning; per-BUY inventory-basis accounting.
-- Account-local in-memory GC basis ledgers and shared account-level Portfolio serialization.
-- Canonical GC fill routing and one-lot grid SELL ownership/allocation.
-- Fail-closed handling where a GC SELL lacks explicit lot allocation.
+- Pure mode, fixed-anchor bounded BUY-grid and SELL planning; per-BUY inventory-basis accounting.
+- Immutable in-process grid state transitions for anchor capture, reservations, canonical broker IDs, partial fills, fill replay deduplication, occupied levels, authoritative reconciliation and sticky recovery.
+- Account-local GC basis/grid maps; serialized grid transitions on the same account queue as Portfolio accounting; state access exposed through the Harvester context.
+- Independent latest-transition GC evaluator dispatch behind the disabled configuration, with account readiness, pause, unowned-open-order and fresh-price gates; GC-owned order filtering and no CG/RS overlap.
+- Composition-time acceptance gate rejects configured GC routes until explicit runtime acceptance.
+- Canonical GC fill routing and one-lot grid SELL ownership/allocation; fail-closed handling where a GC SELL lacks explicit lot allocation.
 
 Still required before GC can run:
 
-- In-process grid-anchor, BUY-reservation and authoritative occupied-level lifecycle.
-- Production GC decision/execution path and strategy-owned BUY/SELL order intents.
-- Broker submission/acknowledgement, partial-fill reservation release, cancel/fill reconciliation and replacement.
+- GC market-data subscription and pair-configuration route, kept disabled until acceptance.
+- Connect grid-state transitions to real production market-price, BUY order, user-data fill and order-reconciliation events.
+- Strategy-owned BUY/SELL order intents, broker submission/acknowledgement and full partial-fill reservation lifecycle.
+- Cancel/fill race reconciliation, safe replacement and per-BUY SELL management.
 - Explicit multi-lot allocation plan and consolidated recovery SELL execution.
-- Independent GC STOP/shutdown protection.
+- Independent GC STOP/shutdown protection and safe service handoff.
 - Canonical GC domain scenarios with real production-flow executors and DSR acceptance.
 
 Durable anchor/reservation persistence, operational-state fill replay and process-restart recovery are explicitly deferred to the final phase. They must not block proving the working in-process application. GC remains disabled and unselectable until the in-process runtime and DSR acceptance are complete.

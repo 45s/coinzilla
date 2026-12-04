@@ -1,5 +1,6 @@
 import { toResult } from "@coinzilla/utils"
 import { StrategyId } from "../domain/strategies/strategy-ids.js"
+import { evaluateAggressiveStrategy } from "../domain/strategies/aggressive-strategy.js"
 import { getPortfolioBalanceContext } from "./strategy-account-balance-context.js"
 import { completeDustRecoveryIfNeeded } from "./complete-conservative-dust-recovery.js"
 import {
@@ -486,6 +487,159 @@ function handleRecoverySellerTransitionResult({
   })
 }
 
+function getAggressiveMarketRuleAmount({ tradingRules, type } = {}) {
+  return tradingRules?.constraints?.find((constraint) =>
+    constraint.type === type && constraint.status === "SUPPORTED")?.value?.amount
+}
+
+function createAggressiveMarketRules({ metadata } = {}) {
+  const tradingRules = metadata.tradingRules
+  return {
+    priceTickSize: getAggressiveMarketRuleAmount({ tradingRules, type: "PRICE_INCREMENT" }),
+    quantityStepSize: getAggressiveMarketRuleAmount({ tradingRules, type: "QUANTITY_INCREMENT" }),
+    minQuantity: getAggressiveMarketRuleAmount({ tradingRules, type: "MIN_QUANTITY" }),
+    minNotional: getAggressiveMarketRuleAmount({ tradingRules, type: "MIN_NOTIONAL" }),
+  }
+}
+
+function getAggressiveOwnedActiveOrders({ state, marketId } = {}) {
+  return state.registry.getActiveOrders({ marketId }).filter((order) =>
+    state.registry.getOwnership?.({
+      clientOrderId: order.clientOrderId,
+      brokerOrderId: order.brokerOrderId,
+    })?.strategyId === StrategyId.COIN_GRABBER_AGGRESSIVE)
+}
+
+function createAggressiveEvaluationInput({
+  dependencies,
+  symbol,
+  pairConfig,
+  marketPrice,
+  metadata,
+  evaluationId,
+  shutdownRecoveryOnly,
+} = {}) {
+  const marketId = metadata.market.id
+  const gridState = dependencies.getAggressiveGridState?.({ marketId })
+  return {
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+    evaluationId,
+    symbol,
+    marketId,
+    marketPrice,
+    pairConfig,
+    settings: dependencies.settings,
+    portfolio: dependencies.getPortfolio(),
+    inventoryBasisLedger: dependencies.getAggressiveInventoryBasisLedger?.({ marketId }),
+    marketMetadata: metadata,
+    marketRules: createAggressiveMarketRules({ metadata }),
+    feeRate: pairConfig.feeRate ?? dependencies.settings?.feeRate,
+    gridState,
+    currentMode: gridState?.mode,
+    recoveryCycleCompleted: false,
+    activeOrders: getAggressiveOwnedActiveOrders({
+      state: dependencies.state,
+      marketId,
+    }),
+    shutdownRecoveryOnly,
+  }
+}
+
+async function runAggressiveStrategyEvaluation({
+  dependencies,
+  options,
+  pairConfig,
+  marketPrice,
+} = {}) {
+  const { symbol, shutdownRecoveryOnly = false } = options
+  const metadata = dependencies.getCurrentMarketMetadata({ symbol })
+  if (!metadata?.market?.id) {
+    throw new Error("GC-aggressive evaluation requires authoritative market metadata")
+  }
+  const evaluationId = dependencies.nextEvaluationId()
+  const evaluationInput = createAggressiveEvaluationInput({
+    dependencies,
+    symbol,
+    pairConfig,
+    marketPrice,
+    metadata,
+    evaluationId,
+    shutdownRecoveryOnly,
+  })
+  const evaluate = dependencies.evaluateAggressiveStrategy ?? evaluateAggressiveStrategy
+  const decision = await evaluate(evaluationInput)
+  dependencies.logger?.debug?.({
+    message: "Harvester GC-aggressive evaluation completed",
+    evaluationId,
+    symbol,
+    marketId: metadata.market.id,
+    action: decision?.action ?? null,
+    blockers: decision?.blockers ?? [],
+    gridMode: evaluationInput.gridState?.mode ?? null,
+    gridStateComplete: evaluationInput.gridState?.reservationStateComplete === true,
+    activeOrders: evaluationInput.activeOrders.map((order) => order.value ?? order),
+  })
+  return toResult({
+    data: {
+      strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+      symbol,
+      evaluationId,
+      decision,
+    },
+  })
+}
+
+function createAggressiveLatestTransitionEvaluator(dependencies = {}) {
+  return async function evaluateAggressiveLatestTransition(options = {}) {
+    const { symbol, shutdownRecoveryOnly = false } = options
+    const pairConfig = dependencies.aggressivePairs?.[symbol]
+    if (!pairConfig || pairConfig.enabled !== true) {
+      return toResult({
+        data: {
+          skipped: true,
+          reason: "NO_AGGRESSIVE_EXECUTION_ROUTE",
+        },
+      })
+    }
+    if (dependencies.pairs?.[symbol] || dependencies.recoverySellerPairs?.[symbol]) {
+      return toResult({
+        error: new Error("GC-aggressive execution routes cannot overlap CG or RS routes"),
+      })
+    }
+    if (options.preflightOnly === true) {
+      return toResult({
+        data: {
+          skipped: true,
+          reason: "PREFLIGHT_ONLY",
+        },
+      })
+    }
+    const gateResult = getEvaluationGateResult({
+      dependencies,
+      symbol,
+      shutdownRecoveryOnly,
+    })
+    if (gateResult.data || gateResult.errors) {
+      return gateResult
+    }
+    try {
+      return await runAggressiveStrategyEvaluation({
+        dependencies,
+        options,
+        pairConfig,
+        marketPrice: gateResult.marketPrice,
+      })
+    } catch (error) {
+      dependencies.logger?.error?.({
+        message: "Harvester GC-aggressive evaluation failed",
+        symbol,
+        error,
+      })
+      return toResult({ error })
+    }
+  }
+}
+
 async function evaluateRecoverySellerTransitionForMarket({
   dependencies,
   options,
@@ -526,11 +680,15 @@ async function evaluateRecoverySellerTransitionForMarket({
 }
 
 export function createLatestTransitionEvaluator(dependencies = {}) {
+  const evaluateAggressiveLatestTransition = createAggressiveLatestTransitionEvaluator(dependencies)
   const evaluateConservativeLatestTransition = createConservativeLatestTransitionEvaluator({
     ...dependencies,
     evaluateLatestTransition: (options) => evaluateConservativeLatestTransition(options),
   })
   return async function evaluateLatestTransition(options = {}) {
+    if (dependencies.aggressivePairs?.[options.symbol]?.enabled === true) {
+      return evaluateAggressiveLatestTransition(options)
+    }
     const conservativeResult = await evaluateConservativeLatestTransition(options)
     return evaluateRecoverySellerTransitionForMarket({
       dependencies,

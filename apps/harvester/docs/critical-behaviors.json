@@ -2702,7 +2702,10 @@
       "sourceModules": [
         "src/domain/strategies/aggressive/aggressive-grid-runtime-state.js",
         "src/use-cases/create-portfolio-workflow.js",
-        "src/bootstrap/start-harvester.js"
+        "src/bootstrap/start-harvester.js",
+        "src/use-cases/create-latest-transition-evaluator.js",
+        "src/use-cases/conservative-trading-engine.js",
+        "src/bootstrap/harvester-trading-engine-composition.js"
       ],
       "integrationRequired": false,
       "tests": [
@@ -2820,6 +2823,36 @@
           "path": "src/bootstrap/start-harvester.test.js",
           "name": "exposes account-local GC grid state operations through the Harvester portfolio context",
           "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/create-latest-transition-evaluator.test.js",
+          "name": "routes GC symbols through an isolated evaluator with GC-owned orders and account grid state",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/create-latest-transition-evaluator.test.js",
+          "name": "keeps GC shutdown recovery evaluation available behind the normal BUY shutdown gate",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/create-latest-transition-evaluator.test.js",
+          "name": "rejects GC execution routes that overlap Conservative or Recovery Seller",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/harvester-trading-engine-composition.test.js",
+          "name": "rejects configured GC routes before independent runtime and DSR acceptance",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/harvester-trading-engine-composition.test.js",
+          "name": "allows GC composition only after explicit acceptance",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/harvester-trading-engine-composition.test.js",
+          "name": "blocks the composed trading engine before broker composition when GC acceptance is incomplete",
+          "kind": "failure"
         }
       ],
       "invariants": [
@@ -2831,9 +2864,13 @@
         "Incomplete snapshots preserve last-known state but set reservationStateComplete=false, blocking new BUY reservations until a complete authoritative snapshot replaces it.",
         "RECOVERY mode is sticky. A new GRID cycle and anchor are allowed only after authoritative recovery completion with no active lots or BUY reservations.",
         "BUY fill replay is idempotent only when the reservation, canonical brokerOrderId, lot identity and remaining quote commitment facts match; unseen fills after terminal release fail closed.",
-        "The Portfolio workflow reads and transitions GC grid state through an account-local Map, serializing every transition on the same account updateQueue as Portfolio accounting."
+        "The Portfolio workflow reads and transitions GC grid state through an account-local Map, serializing every transition on the same account updateQueue as Portfolio accounting.",
+        "An enabled GC pair is dispatched through an independent latest-transition evaluator before CG or RS evaluation; a symbol cannot overlap GC with CG or RS routes.",
+        "The GC evaluator receives only GC-owned active orders, the account-local grid state and per-BUY inventory basis ledger, plus supported exchange market rules.",
+        "The GC evaluator reuses account readiness, pause, unowned-open-order, fresh-price and shutdown-recovery gates. It returns a GC decision only and never submits broker orders.",
+        "Engine composition rejects non-empty GC pair routes until the explicit runtime acceptance flag is true; canonical GC enabled and acceptance flags remain false."
       ],
-      "limitation": "Pure in-process domain transitions and an account-local state container are implemented and tested. Production market-price, order-submission, user-data fill and reconciliation workflows do not yet populate or transition this state; durable persistence and restart replay remain deferred to the final phase.",
+      "limitation": "Immutable in-process domain transitions, account-local serialized storage and an independent latest-transition evaluator dispatch are implemented and tested. GC configuration and acceptance remain disabled; no GC market-data subscription is active, and production BUY/SELL order, user-data fill, cancellation or reconciliation workflows do not yet transition this state. Durable persistence and restart replay remain deferred to the final phase.",
       "runtimeStatus": "offline-only"
     }
   ],

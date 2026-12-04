@@ -64,11 +64,23 @@ The canonical identifier and application metadata may be registered before runti
 
 No external account balances or unrelated strategy inventory may be attributed to GC-aggressive. No LIVE/TESTNET exchange writes are part of implementation or automated verification. The strategy must remain disabled/unselectable until the full production lifecycle and isolated DSR scenarios are accepted.
 
+## 7.1 Production evaluator dispatch status
+
+The latest-transition engine has an independent GC evaluator branch behind the explicit `aggressivePairs` dependency:
+
+- GC-routed symbols are dispatched before CG/RS evaluation and cannot overlap either strategy route.
+- The evaluator applies existing account readiness, pause, unowned-open-order, fresh-price and shutdown-recovery gates.
+- It reads only GC-owned active orders and receives the account-local GC grid state and per-BUY inventory-basis ledger.
+- Supported exchange trading rules are projected into the GC planner input. Planner blockers are preserved in the returned decision.
+- The evaluator does not submit broker orders; its decision remains `NO_ACTION` until the order lifecycle is implemented.
+
+The canonical `GC_AGGRESSIVE_CONFIG.enabled` and `acceptanceComplete` remain false. Engine composition rejects non-empty GC pair routes unless explicit runtime acceptance is complete. No GC market-data subscription is activated.
+
 ## 8. In-process accounting integration status — 2026-12-02
 
 The in-process accounting boundary is now present:
 
-- The account runtime owns account-local in-memory maps for Aggressive per-BUY inventory-basis ledgers and GC grid runtime state alongside the shared Portfolio and OrderRegistry. The Portfolio workflow exposes `getAggressiveGridState` and `transitionAggressiveGridState`; transitions run on the same account `updateQueue` as Portfolio accounting and must return immutable GC grid-state values. Harvester startup exposes these operations on its account portfolio context for the future GC runtime dispatch. Production market-price, order and fill workflows do not yet call these operations.
+- The account runtime owns account-local in-memory maps for Aggressive per-BUY inventory-basis ledgers and GC grid runtime state alongside the shared Portfolio and OrderRegistry. The Portfolio workflow exposes `getAggressiveGridState` and `transitionAggressiveGridState`; transitions run on the same account `updateQueue` as Portfolio accounting and must return immutable GC grid-state values. Harvester startup exposes these operations on its account portfolio context. The latest-transition evaluator can read the grid state when a GC pair route is supplied, but canonical config and acceptance remain disabled and no GC market-data subscription is active; production order and fill workflows do not yet transition the state.
 - `updateAggressiveTradingAccounting()` stages the Aggressive Portfolio Position and per-BUY basis ledger immutably, requires both projections to agree on duplicate execution identity, and verifies that their active base quantities reconcile exactly before returning the next state.
 - The account-scoped Portfolio workflow serializes GC accounting on the same account queue used by CG and RS.
 - Registered GC-owned canonical user-data fills route to this GC accounting workflow; they are not applied to the Conservative `RecoveryLedger` or Conservative Position.

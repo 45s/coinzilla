@@ -2,6 +2,8 @@ import assert from "node:assert/strict"
 import nodeTest from "node:test"
 
 import { createLatestTransitionEvaluator } from "./create-latest-transition-evaluator.js"
+import { createAggressiveGridRuntimeState, enterAggressiveGridRecovery } from "../domain/strategies/aggressive/aggressive-grid-runtime-state.js"
+import { StrategyId } from "../domain/strategies/strategy-ids.js"
 import { createStrategyLogger } from "../application/logging/create-strategy-logger.js"
 import { StrategyId } from "../domain/strategies/strategy-ids.js"
 import { HARVESTER_EVENT_NAMES } from "../application/events/event-names.js"
@@ -1004,4 +1006,137 @@ test("does not refresh startup filters by elapsed time before recovery SELL and 
   assert.equal(result.ok, true)
   assert.equal(refreshCalls, 0, "An old metadata capture must not cause a broker request before recovery SELL/dust planning.")
   assert.equal(policyEvaluated, true, "Recovery policy must use the startup snapshot without an elapsed-time freshness gate.")
+})
+
+
+test("routes GC symbols through an isolated evaluator with GC-owned orders and account grid state", async () => {
+  const dependencies = createDependencies()
+  const symbol = "DOGEUSDT"
+  dependencies.state.shutdownBuyGate = false
+  dependencies.state.paused.delete(symbol)
+  dependencies.state.recoveryManagedPausedMarkets.delete(symbol)
+  dependencies.isStopping = () => false
+  dependencies.canTrade = () => true
+  dependencies.pairs = {}
+  const aggressivePair = {
+    enabled: true,
+    feeRate: "0.001",
+  }
+  dependencies.aggressivePairs = {
+    [symbol]: aggressivePair,
+  }
+  const gcOrder = {
+    clientOrderId: "gc-buy-1",
+    brokerOrderId: "gc-broker-1",
+    value: "GC order",
+  }
+  const cgOrder = {
+    clientOrderId: "cg-buy-1",
+    brokerOrderId: "cg-broker-1",
+    value: "CG order",
+  }
+  dependencies.state.registry.getActiveOrders = () => [gcOrder, cgOrder]
+  dependencies.state.registry.getOwnership = ({ clientOrderId }) => ({
+    strategyId: clientOrderId === "gc-buy-1"
+      ? StrategyId.COIN_GRABBER_AGGRESSIVE
+      : StrategyId.COIN_GRABBER,
+  })
+  const gridState = createAggressiveGridRuntimeState({
+    gridDepth: 3,
+  })
+  const inventoryBasisLedger = {
+    marketId: symbol,
+  }
+  dependencies.getAggressiveGridState = ({ marketId }) => {
+    assert.equal(marketId, symbol)
+    return gridState
+  }
+  dependencies.getAggressiveInventoryBasisLedger = () => inventoryBasisLedger
+  let receivedInput
+  let conservativeCalls = 0
+  dependencies.evaluateAggressiveStrategy = (input) => {
+    receivedInput = input
+    return {
+      action: "NO_ACTION",
+      blockers: [],
+      reason: "GC evaluator test",
+    }
+  }
+  dependencies.strategyPolicy.evaluate = () => {
+    conservativeCalls += 1
+    return {
+      actions: [],
+      reason: "SHOULD_NOT_RUN",
+    }
+  }
+  const evaluate = createLatestTransitionEvaluator(dependencies)
+  const result = await evaluate({
+    symbol,
+  })
+  assert.equal(result.ok, true)
+  assert.equal(result.data.strategyId, StrategyId.COIN_GRABBER_AGGRESSIVE)
+  assert.equal(receivedInput.pairConfig, aggressivePair)
+  assert.equal(receivedInput.gridState, gridState)
+  assert.equal(receivedInput.inventoryBasisLedger, inventoryBasisLedger)
+  assert.deepEqual(receivedInput.activeOrders, [gcOrder])
+  assert.equal(receivedInput.marketId, symbol)
+  assert.equal(conservativeCalls, 0)
+})
+
+test("keeps GC shutdown recovery evaluation available behind the normal BUY shutdown gate", async () => {
+  const dependencies = createDependencies()
+  const symbol = "DOGEUSDT"
+  dependencies.aggressivePairs = {
+    [symbol]: {
+      enabled: true,
+      feeRate: "0.001",
+    },
+  }
+  dependencies.pairs = {}
+  dependencies.state.shutdownBuyGate = true
+  dependencies.isStopping = () => true
+  dependencies.canTrade = () => false
+  const gridState = enterAggressiveGridRecovery({
+    state: createAggressiveGridRuntimeState({
+      gridDepth: 3,
+    }),
+  })
+  dependencies.getAggressiveGridState = () => gridState
+  let receivedInput
+  dependencies.evaluateAggressiveStrategy = (input) => {
+    receivedInput = input
+    return {
+      action: "NO_ACTION",
+      blockers: [],
+    }
+  }
+  const evaluate = createLatestTransitionEvaluator(dependencies)
+  const result = await evaluate({
+    symbol,
+    shutdownRecoveryOnly: true,
+  })
+  assert.equal(result.ok, true)
+  assert.equal(receivedInput.shutdownRecoveryOnly, true)
+  assert.equal(receivedInput.currentMode, "RECOVERY")
+})
+
+test("rejects GC execution routes that overlap Conservative or Recovery Seller", async () => {
+  const dependencies = createDependencies()
+  const symbol = "DOGEUSDT"
+  dependencies.aggressivePairs = {
+    [symbol]: {
+      enabled: true,
+    },
+  }
+  dependencies.pairs = {
+    [symbol]: {
+      enabled: true,
+    },
+  }
+  const evaluate = createLatestTransitionEvaluator(dependencies)
+  const result = await evaluate({
+    symbol,
+  })
+  assert.equal(result.ok, false)
+  assert.match(result.errors[0].message, /cannot overlap CG or RS/)
 })

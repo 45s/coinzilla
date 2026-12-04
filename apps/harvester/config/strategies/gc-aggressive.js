@@ -4,5 +4,6 @@
  */
 export const GC_AGGRESSIVE_CONFIG = Object.freeze({
   enabled: false,
+  acceptanceComplete: false,
   pairs: Object.freeze({}),
 })
