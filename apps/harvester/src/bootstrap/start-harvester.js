@@ -9,7 +9,6 @@ import { makeConservativeTradingEngine } from "../use-cases/conservative-trading
 import { createCandleHistoryService } from "../use-cases/create-candle-history-service.js"
 import { conservativeStrategyPolicy } from "../domain/strategies/conservative/strategy-policy.js"
 import { loadAppConfig } from "../infrastructure/config/load-app-config.js"
-import { createBinanceBrokerAdapter } from "../infrastructure/brokers/binance-broker-adapter.js"
 import { createPortfolioWorkflow } from "../use-cases/create-portfolio-workflow.js"
 import { createRecoverySellerAccountingWorkflow } from "../use-cases/create-recovery-seller-accounting-workflow.js"
 import { createRecoverySellerStopWorkflow } from "../use-cases/create-recovery-seller-stop-workflow.js"
@@ -581,6 +580,11 @@ export async function prepareHarvesterStartupState({ dependencies, resolved } = 
   }
 }
 
+async function createDefaultBinanceBrokerAdapter(options) {
+  const { createBinanceBrokerAdapter } = await import("../infrastructure/brokers/binance-broker-adapter.js")
+  return createBinanceBrokerAdapter(options)
+}
+
 function resolveHarvesterStartupDependencies({ options = {} } = {}) {
   const logger = options.logger ?? defaultLogger
   return {
@@ -588,7 +592,7 @@ function resolveHarvesterStartupDependencies({ options = {} } = {}) {
     suppliedAppConfig: options.appConfig,
     loadConfig: options.loadConfig ?? loadAppConfig,
     env: options.env ?? process.env,
-    brokerAdapterFactory: options.brokerAdapterFactory ?? createBinanceBrokerAdapter,
+    brokerAdapterFactory: options.brokerAdapterFactory ?? createDefaultBinanceBrokerAdapter,
     evaluateStrategy: options.evaluateStrategy ?? conservativeStrategyPolicy.evaluate,
     logger,
     onMarketPriceError: options.onMarketPriceError,
