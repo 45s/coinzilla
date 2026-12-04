@@ -523,6 +523,22 @@ function createScenarioBrokerInstance({
   }
 }
 
+function createScenarioBalanceUpdater({ account }) {
+  return (fill) => {
+    const isBuy = fill.side === "BUY"
+    const baseOperation = isBuy ? addDecimal : subtractDecimal
+    const quoteOperation = isBuy ? subtractDecimal : addDecimal
+    account.baseFree = baseOperation({
+      left: account.baseFree,
+      right: fill.quantity.amount,
+    })
+    account.quoteFree = quoteOperation({
+      left: account.quoteFree,
+      right: fill.quoteQuantity.amount,
+    })
+  }
+}
+
 function createScenarioBroker({
   input,
   market,
@@ -566,27 +582,9 @@ function createScenarioBroker({
     setCurrentPrice: (price) => {
       priceState.value = String(price)
     },
-    applyFillToBalances: (fill) => {
-      if (fill.side === "BUY") {
-        account.baseFree = addDecimal({
-          left: account.baseFree,
-          right: fill.quantity.amount,
-        })
-        account.quoteFree = subtractDecimal({
-          left: account.quoteFree,
-          right: fill.quoteQuantity.amount,
-        })
-        return
-      }
-      account.baseFree = subtractDecimal({
-        left: account.baseFree,
-        right: fill.quantity.amount,
-      })
-      account.quoteFree = addDecimal({
-        left: account.quoteFree,
-        right: fill.quoteQuantity.amount,
-      })
-    },
+    applyFillToBalances: createScenarioBalanceUpdater({
+      account,
+    }),
   })
 }
 
