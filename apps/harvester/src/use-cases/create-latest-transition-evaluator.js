@@ -542,7 +542,7 @@ function hasAggressiveActiveExposure({ dependencies, marketId } = {}) {
     marketId,
     strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
   })
-  if (hasPositiveAggressiveQuantity(position?.baseQuantity)) {
+  if (hasPositiveAggressiveQuantity(position?.totalBaseQuantity ?? position?.baseQuantity)) {
     return true
   }
   const ledger = dependencies.getAggressiveInventoryBasisLedger?.({ marketId })
