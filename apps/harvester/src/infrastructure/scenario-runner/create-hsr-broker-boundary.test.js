@@ -5,10 +5,21 @@ import { BROKER_PORT_METHODS } from "../../application/ports/broker.port.js"
 import { createHsrBrokerBoundary } from "./create-hsr-broker-boundary.js"
 
 const SAFE_METHODS = Object.freeze([
+  "connect",
+  "disconnect",
   "getExchangeMarkets",
   "getPrices",
   "getCandles",
   "getSymbolFilters",
+  "getAccountSnapshot",
+  "getOpenOrders",
+  "getOrder",
+  "getFills",
+  "getCanonicalOrderHistory",
+  "subscribeForPrices",
+  "subscribeForBookTicker",
+  "subscribeForUserData",
+  "placeOrder",
 ])
 
 const UNKNOWN_METHODS = Object.freeze([
@@ -45,7 +56,7 @@ function createBroker({ calls }) {
   return broker
 }
 
-test("HSR broker boundary blocks every contract method except explicitly safe market-data reads", async () => {
+test("HSR broker boundary blocks exchange mutations and unknown methods outside the explicit simulation broker contract", async () => {
   const calls = []
   const blocked = []
   const trace = []
@@ -98,7 +109,7 @@ test("HSR broker boundary rejects unrecognized methods and exposes no original b
     "Unknown methods must fail before reaching the underlying broker.")
 })
 
-test("HSR broker boundary permits only explicitly safe market-data reads", async () => {
+test("HSR broker boundary permits only explicitly safe simulation broker operations", async () => {
   const calls = []
   const simulationBroker = createBroker({ calls })
   const boundary = createHsrBrokerBoundary({
@@ -117,9 +128,13 @@ test("HSR broker boundary permits only explicitly safe market-data reads", async
   assert.notStrictEqual(boundary.broker.capabilities, simulationBroker.capabilities,
     "The guarded port must return a cloned capabilities snapshot rather than the source object's mutable reference.")
   assert.deepEqual(calls, SAFE_METHODS,
-    "Only explicitly allowed market-data reads may reach the supplied simulation broker.")
+    "Only explicitly allowed simulation operations may reach the supplied in-memory broker.")
   assert.deepEqual(boundary.getBlockedOperations(), [],
-    "Permitted market-data reads must not create false blocked-operation evidence.")
+    "Permitted simulation operations must not create false blocked-operation evidence.")
+  assert.deepEqual(boundary.getTrace(), [{
+    type: "SIMULATED_BROKER_OPERATION",
+    operation: "placeOrder",
+  }], "Simulated order placement must be visible as an in-memory operation, not an exchange mutation.")
 })
 
 test("HSR broker boundary remains fail-closed when its optional evidence callback fails", async () => {
@@ -131,13 +146,13 @@ test("HSR broker boundary remains fail-closed when its optional evidence callbac
   })
 
   await assert.rejects(
-    boundary.broker.placeOrder({}),
+    boundary.broker.cancelOrder({}),
     (error) => error.code === "NOT_ALLOWED_IN_HSR" &&
       error.cause?.message === "trace sink unavailable",
-    "A broken trace callback must not convert a blocked broker mutation into a success-shaped result.",
+    "A broken trace callback must not convert a blocked exchange mutation into a success-shaped result.",
   )
   assert.deepEqual(boundary.getBlockedOperations(), [{
-    operation: "placeOrder",
+    operation: "cancelOrder",
     code: "NOT_ALLOWED_IN_HSR",
   }], "The boundary must retain its own blocked-operation evidence when the external trace sink fails.")
 })

@@ -1,10 +1,31 @@
 import { SystemCustomError } from "@coinzilla/utils"
 
-const SAFE_MARKET_DATA_METHODS = new Set([
+const SAFE_SIMULATION_METHODS = new Set([
+  "connect",
+  "disconnect",
   "getExchangeMarkets",
   "getPrices",
   "getCandles",
   "getSymbolFilters",
+  "getAccountSnapshot",
+  "getOpenOrders",
+  "getOrder",
+  "getFills",
+  "getCanonicalOrderHistory",
+  "subscribeForPrices",
+  "subscribeForBookTicker",
+  "subscribeForUserData",
+  "placeOrder",
+])
+const SAFE_BROKER_PROPERTIES = new Set([
+  "simulationOnly",
+  "providerInstanceId",
+  "providerType",
+  "accountId",
+  "environment",
+])
+const SIMULATED_MUTATION_METHODS = new Set([
+  "placeOrder",
 ])
 
 const EMPTY_ARGUMENTS = Object.freeze([])
@@ -108,15 +129,29 @@ function createGuardedBroker({
       if (typeof property !== "string") {
         return undefined
       }
-      if (SAFE_MARKET_DATA_METHODS.has(property)) {
+      if (SAFE_BROKER_PROPERTIES.has(property)) {
+        return getOwnBrokerMethod({
+          broker,
+          method: property,
+        })
+      }
+      if (SAFE_SIMULATION_METHODS.has(property)) {
         const operation = getOwnBrokerMethod({
           broker,
           method: property,
         })
         if (typeof operation !== "function") {
-          throw new TypeError(`HSR simulation broker is missing safe market-data method "${property}".`)
+          throw new TypeError(`HSR simulation broker is missing permitted simulation method "${property}".`)
         }
-        return (...arguments_) => Reflect.apply(operation, guardedBroker, arguments_)
+        return (...arguments_) => {
+          if (SIMULATED_MUTATION_METHODS.has(property)) {
+            trace.push(Object.freeze({
+              type: "SIMULATED_BROKER_OPERATION",
+              operation: property,
+            }))
+          }
+          return Reflect.apply(operation, guardedBroker, arguments_)
+        }
       }
       return createBlockedMethod({
         operation: property,
