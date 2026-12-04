@@ -48,12 +48,24 @@ flowchart TD
     B -->|Yes| D["Reject any CG / RS symbol overlap"]
     D --> E["Apply account readiness, pause, open-order and freshness gates"]
     E --> F["Read account-local grid state and per-BUY basis ledger"]
-    F --> G["Evaluate with evaluateAggressiveStrategy"]
-    G --> H["Return GC decision and blockers"]
-    H --> I["No broker submission; BUY / SELL lifecycle is not wired"]
+    F --> G{"Grid state present?"}
+    G -->|No| H["Verify zero GC inventory and no active market orders"]
+    H -->|Clear| I["Reconcile empty in-process state, then capture fixed anchor"]
+    H -->|Exposure or unknown| J["Fail closed; never reset or adopt existing exposure"]
+    G -->|Yes| K{"Complete empty GRID needs new anchor?"}
+    K -->|Yes| L["Capture once through account transition queue"]
+    K -->|No| M["Preserve existing state"]
+    I --> N["Evaluate with evaluateAggressiveStrategy"]
+    L --> N
+    M --> N
+    J --> O["Return blocked decision"]
+    N --> P["Return GC decision and blockers"]
+    P --> Q["No broker submission; BUY / SELL lifecycle is not wired"]
 ```
 
-This is dispatch plumbing only. No GC market-data subscription or broker order route is enabled.
+Fresh in-process initialization is deliberately narrow: when no grid state exists, the evaluator may create an empty reconciled state only after confirming the GC Portfolio Position has zero base inventory, the GC basis ledger has no remaining lot quantity, and the market has no active orders. It then captures the current fresh market price once as the fixed anchor through the serialized account transition queue. If any exposure exists or required evidence is unavailable, it leaves state missing and fails closed; it never adopts orders or resets inventory. A completed recovery may capture the next anchor only from a complete empty GRID state. These are in-process transitions only; durable persistence and restart replay remain the final phase.
+
+This is dispatch and anchor initialization plumbing only. No GC market-data subscription or broker order route is enabled.
 
 ## 2. GRID: anchor, levels, budget and reservations
 
