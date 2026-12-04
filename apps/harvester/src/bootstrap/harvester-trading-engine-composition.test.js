@@ -57,11 +57,13 @@ test("preserves account-wide reconciliation blockers", () => {
   )
 })
 
-test("forwards the GC accounting workflow into the composed trading engine", () => {
+test("forwards GC accounting and grid-state workflows into the composed trading engine", () => {
   const updateAggressiveTradingAccounting = async () => ({ ok: true })
+  const transitionAggressiveGridState = async () => ({})
   const engine = createHarvesterTradingEngine({
     makeConservativeTradingEngine: (options) => options,
     updateAggressiveTradingAccounting,
+    transitionAggressiveGridState,
     userDataState: {
       ready: true,
     },
@@ -90,6 +92,7 @@ test("forwards the GC accounting workflow into the composed trading engine", () 
   })
 
   assert.equal(engine.updateAggressiveTradingAccounting, updateAggressiveTradingAccounting)
+  assert.equal(engine.transitionAggressiveGridState, transitionAggressiveGridState)
 })
 
 
