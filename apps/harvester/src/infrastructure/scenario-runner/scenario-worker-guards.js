@@ -215,6 +215,13 @@ function installEsmModuleGuard() {
         throw new Error(`Scenario isolation policy blocked module access: ${normalized}`)
       }
       const resolution = nextResolve(specifier, context)
+      const normalizedResolutionUrl = resolution.url.replaceAll(String.fromCharCode(92), "/")
+      if (normalizedResolutionUrl.endsWith("/apps/harvester/src/bootstrap/start-harvester.js") ||
+          normalizedResolutionUrl.endsWith("/apps/harvester/src/index.js")) {
+        throw new HsrBrokerOperationBlockedError({
+          operation: `${specifier} (production bootstrap imported by ${context.parentURL ?? "<unknown>"})`,
+        })
+      }
       if (isBrokerSourcePath({ identifier: resolution.url })) {
         throw new HsrBrokerOperationBlockedError({
           operation: `${specifier} (imported by ${context.parentURL ?? "<unknown>"})`,
