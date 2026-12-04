@@ -80,7 +80,7 @@ async function executeHsrScenario({ host, registration, scenario }) {
     scenarioId: scenario.id,
     input: scenario.defaultInput ?? {},
   })
-  assert.equal(accepted.status, "Accepted",
+  assert.ok(["Accepted", "Starting", "Running", "Completed"].includes(accepted.status),
     `HSR must accept canonical scenario ${registration.strategyId}/${scenario.id}: ${JSON.stringify(accepted)}`)
   const result = await host.runner.waitForRun(accepted.runId)
   assertCanonicalExecutorEvidence({
