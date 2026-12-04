@@ -54,7 +54,7 @@ GC-aggressive uses the pair-level `priceStepPercent` and a required bounded `gri
 - Occupied levels are not duplicated. A level remains occupied while it has an outstanding strategy-owned BUY or active inventory/open SELL coverage originating from that level; it may be reused only after its originating SELL is fully reconciled and the lot is closed.
 - If reservation/order state is incomplete or uncertain, do not create new BUY plans. If active basis plus existing reservations already exceed the investment budget, fail closed and require reconciliation.
 
-The pure planner implements the fixed-anchor linear level formula and required bounded `gridDepth`; it is deterministic and never submits orders. In-process grid-anchor/reservation state, authoritative occupied-level projection, order placement/acceptance, partial-fill reservation release, and cancel/fill race reconciliation remain production integration work. Durable persistence of those facts and process-restart replay are deferred to the final phase by the owner and must not block the working in-process application. GC-aggressive remains disabled and unselectable until the full runtime and DSR acceptance requirements are complete.
+The pure planner implements the fixed-anchor linear level formula and required bounded `gridDepth`; it is deterministic and never submits orders. The immutable in-process grid-state domain now supports one-time anchor capture, bounded level reservations, canonical broker-order identity, partial-fill reservation reduction, active-lot occupancy, terminal release, authoritative reconciliation and sticky recovery. These transitions are not yet wired into the production order/fill lifecycle. Durable persistence of those facts and process-restart replay are deferred to the final phase by the owner and must not block the working in-process application. GC-aggressive remains disabled and unselectable until the full runtime and DSR acceptance requirements are complete.
 
 ## 6. Configuration availability
 
@@ -68,7 +68,7 @@ No external account balances or unrelated strategy inventory may be attributed t
 
 The in-process accounting boundary is now present:
 
-- The account runtime owns account-local in-memory maps for Aggressive per-BUY inventory-basis ledgers and GC grid runtime state alongside the shared Portfolio and OrderRegistry. The grid-state map is currently an isolated empty container; anchor, reservation and occupied-level transitions are not yet wired.
+- The account runtime owns account-local in-memory maps for Aggressive per-BUY inventory-basis ledgers and GC grid runtime state alongside the shared Portfolio and OrderRegistry. The grid-state map stores immutable values created by the GC grid-state domain; production market-price, order and fill workflows do not yet populate or transition it.
 - `updateAggressiveTradingAccounting()` stages the Aggressive Portfolio Position and per-BUY basis ledger immutably, requires both projections to agree on duplicate execution identity, and verifies that their active base quantities reconcile exactly before returning the next state.
 - The account-scoped Portfolio workflow serializes GC accounting on the same account queue used by CG and RS.
 - Registered GC-owned canonical user-data fills route to this GC accounting workflow; they are not applied to the Conservative `RecoveryLedger` or Conservative Position.

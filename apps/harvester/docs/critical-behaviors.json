@@ -2694,6 +2694,61 @@
         "Reject GC SELL fills without explicit originating-BUY allocations; never invent FIFO or proportional allocation rules.",
         "This in-process accounting behavior does not establish a runnable strategy, order-submission safety, or restart durability."
       ]
+    },
+    {
+      "id": "AGGRESSIVE_GRID_RUNTIME_STATE",
+      "title": "GC-aggressive immutable in-process grid state, reservations and reconciliation",
+      "sourceModules": [
+        "src/domain/strategies/aggressive/aggressive-grid-runtime-state.js"
+      ],
+      "integrationRequired": false,
+      "tests": [
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "name": "creates isolated immutable GRID state with an incomplete initial reservation snapshot",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "name": "captures one fixed anchor only after a complete empty GRID reconciliation",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "name": "reserves a level once and derives exact quote commitment and occupied levels",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "name": "binds broker acknowledgement and out-of-order fill only to canonical brokerOrderId",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "name": "releases a canceled partial BUY reservation but keeps its level occupied until SELL reconciliation",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "name": "requires terminal order and complete fill evidence before releasing a reservation",
+          "kind": "failure"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "name": "incomplete snapshots preserve last known reservations but fail closed; complete snapshots replace them",
+          "kind": "failure"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "name": "keeps RECOVERY sticky and resets the anchor only after authoritative empty completion",
+          "kind": "failure"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "name": "partial BUY fills reduce only the unfilled quote reservation and reject commitment increases",
+          "kind": "normal"
+        }
+      ]
     }
   ],
   "coverageBaseline": {
