@@ -184,7 +184,7 @@ export const RECOVERY_SELLER_RUNTIME_SCENARIOS = Object.freeze([
       "persist to a real account or durable operational store",
     ],
     subcases: [],
-    implementation: ["apps/harvester/test/scenarios/recovery-seller/runtime-scenario.js"],
+    implementation: ["apps/harvester/test/scenarios/recovery-seller/executors/production-harvester-runtime.js"],
     test: {
       file: "apps/harvester/test/scenarios/recovery-seller/runner-adapter.scenario.test.js",
       title: "RS DSR adapter executes the canonical runtime definition through the shared executor contract",
@@ -196,7 +196,7 @@ export const RECOVERY_SELLER_RUNTIME_SCENARIOS = Object.freeze([
     readinessReasons: RUNTIME_SCENARIO_READINESS_REASONS,
     inputSchema: RUNTIME_FIXTURE.inputSchema,
     input: RUNTIME_FIXTURE.input,
-    execution: { executorId: "recovery-seller.production-runtime" },
+    execution: { executorId: "recovery-seller.production-harvester-runtime" },
   }),
   defineScenario({
     id: "RS-RUNTIME-SELL-INTENT-PERSISTENCE-FAILURE-001",

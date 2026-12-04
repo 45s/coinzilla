@@ -80,9 +80,12 @@ test("RS DSR adapter executes the canonical runtime definition through the share
     input: { marketPrice: "12.3" },
   })
   assert.equal(result.scenarioId, "RS-RUNTIME-SELL-SUBMISSION-001")
-  assert.equal(result.source, "production-runtime-evaluator")
+  assert.equal(result.source, "production-harvester-runtime")
   assert.equal(result.passed, true)
+  assert.equal(result.output.productionAssertionsPass, true)
   assert.equal(result.output.action.side, "SELL")
+  assert.ok(result.trace.some((step) => step.source === "startHarvester"))
+  assert.ok(result.trace.some((step) => step.source === "HarvesterUserDataEventHandler"))
 })
 
 test("internal RS runtime fixture exercises the production SELL dispatch with a deterministic simulation broker", async () => {

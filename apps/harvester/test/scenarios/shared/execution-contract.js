@@ -172,14 +172,7 @@ function assertExecutorOutput({ output, executorId }) {
  * responsibility of the caller; this function defines only the shared
  * definition-to-executor contract.
  */
-export async function executeScenario({
-  definition,
-  executorRegistry,
-  runId,
-  input = null,
-  context = {},
-  signal,
-} = {}) {
+export async function executeScenario({ definition, executorRegistry, runId, input = null, context = {}, signal } = {}) {
   validateExecutionRequest({
     definition,
     executorRegistry,

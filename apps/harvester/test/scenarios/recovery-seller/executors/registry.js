@@ -1,5 +1,9 @@
 import { isDeepStrictEqual } from "node:util"
 import { createScenarioExecutorRegistry } from "../../shared/execution-contract.js"
+import {
+  createRecoverySellerHarvesterOptions,
+  executeRecoverySellerHarvesterRuntimeScenario,
+} from "./production-harvester-runtime.js"
 
 function createLazyExecutor({ modulePath, exportName }) {
   return async (input = {}) => {
@@ -139,6 +143,11 @@ export const RECOVERY_SELLER_SCENARIO_EXECUTORS = createScenarioExecutorRegistry
         modulePath: "./production-simple-cycle.js",
         exportName: "executeProductionSimpleCycleScenario",
       }),
+    },
+    {
+      executorId: "recovery-seller.production-harvester-runtime",
+      createHarvesterOptions: createRecoverySellerHarvesterOptions,
+      execute: executeRecoverySellerHarvesterRuntimeScenario,
     },
     {
       executorId: "recovery-seller.production-runtime",

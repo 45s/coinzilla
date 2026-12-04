@@ -38,7 +38,7 @@ test("executes a canonical scenario inside one production Harvester runtime and 
   assert.deepEqual(result, { passed: true },
     "The orchestrator must return the canonical scenario result unchanged.")
   assert.deepEqual(lifecycle, [
-    ["start", harvesterOptions],
+    ["start", { runtimeSessionId: "hsr-run-001" }],
     "execute",
     "stop",
   ], "The production runtime must start once, execute once, and stop before completion.")
