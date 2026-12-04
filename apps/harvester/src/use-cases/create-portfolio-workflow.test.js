@@ -5,6 +5,7 @@ import { Asset, CanonicalOrder, Commission, Fill, Market, Money, Quantity } from
 import { Portfolio } from "../domain/portfolio/portfolio.js"
 import { RecoveryLedger } from "../domain/strategies/conservative/recovery-ledger.js"
 import { getAggressiveInventorySnapshot } from "../domain/strategies/aggressive/aggressive-inventory-basis.js"
+import { captureAggressiveGridAnchor, reconcileAggressiveGridRuntimeState, reserveAggressiveGridBuy } from "../domain/strategies/aggressive/aggressive-grid-runtime-state.js"
 import { createPortfolioWorkflow } from "./create-portfolio-workflow.js"
 
 const createMarket = () => {
@@ -902,4 +903,85 @@ test("serializes GC and Conservative fills through one account Portfolio without
     }),
     marketId: market.id,
   }).activeBaseQuantity, "0.02")
+})
+
+
+test("serializes immutable GC grid state transitions per account and isolates markets and workflows", async () => {
+  const workflow = createWorkflow()
+  const marketId = market.id
+  const first = workflow.transitionAggressiveGridState({
+    marketId,
+    gridDepth: 3,
+    transition: (state) => reconcileAggressiveGridRuntimeState({
+      state,
+      snapshot: {
+        complete: true,
+        buyReservations: [],
+        activeLots: [],
+      },
+    }),
+  })
+  const second = workflow.transitionAggressiveGridState({
+    marketId,
+    gridDepth: 3,
+    transition: (state) => captureAggressiveGridAnchor({
+      state,
+      gridAnchorPrice: "100",
+    }),
+  })
+  await Promise.all([first, second])
+  const anchored = workflow.getAggressiveGridState({
+    marketId,
+  })
+  assert.equal(anchored.gridAnchorPrice, "100")
+  const reserved = await workflow.transitionAggressiveGridState({
+    marketId,
+    gridDepth: 3,
+    transition: (state) => reserveAggressiveGridBuy({
+      state,
+      reservation: {
+        reservationId: "workflow-grid-buy",
+        level: 1,
+        quoteCommitment: "25",
+      },
+    }),
+  })
+  assert.equal(reserved.reservedQuote, "25")
+  assert.deepEqual(reserved.occupiedLevels, [1])
+  const otherMarket = await workflow.transitionAggressiveGridState({
+    marketId: "market:ETHUSDT",
+    gridDepth: 3,
+    transition: (state) => state,
+  })
+  assert.equal(otherMarket.gridAnchorPrice, null)
+  assert.equal(otherMarket.occupiedLevels.length, 0)
+  assert.equal(createWorkflow().getAggressiveGridState({
+    marketId,
+  }), undefined)
+})
+
+test("rejects GC grid workflow transitions that return mutable or mismatched state", async () => {
+  const workflow = createWorkflow()
+  await assert.rejects(workflow.transitionAggressiveGridState({
+    marketId: market.id,
+    gridDepth: 3,
+    transition: () => ({}),
+  }), /immutable state/)
+  await assert.rejects(workflow.transitionAggressiveGridState({
+    marketId: market.id,
+    gridDepth: 3,
+    transition: () => Promise.resolve({}),
+  }), /immutable state/)
+  await assert.rejects(workflow.transitionAggressiveGridState({
+    marketId: market.id,
+    gridDepth: 3,
+    transition: (state) => state,
+  }).then(() => workflow.transitionAggressiveGridState({
+    marketId: market.id,
+    gridDepth: 4,
+    transition: (state) => state,
+  })), /gridDepth cannot change/)
+  assert.throws(() => workflow.getAggressiveGridState({
+    marketId: "",
+  }), /requires marketId/)
 })

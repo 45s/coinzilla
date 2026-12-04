@@ -52,6 +52,7 @@ function createAccountStateCollections() {
   return {
     journalFills: [],
     aggressiveInventoryBasisLedgers: new Map(),
+    aggressiveGridStates: new Map(),
     pausedMarkets: new Set(),
     durablePausedMarkets: new Set(),
     recoveryManagedPausedMarkets: new Set(),

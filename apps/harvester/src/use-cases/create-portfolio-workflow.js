@@ -9,8 +9,10 @@ import { makeProcessMarketPrice } from "./process-market-price.js"
 import { updateTradingAccounting as applyTradingAccounting } from "./update-trading-accounting.js"
 import { updateAggressiveTradingAccounting as applyAggressiveTradingAccounting } from "./update-aggressive-trading-accounting.js"
 import { createAggressiveInventoryBasisLedger } from "../domain/strategies/aggressive/aggressive-inventory-basis.js"
+import { createAggressiveGridRuntimeState } from "../domain/strategies/aggressive/aggressive-grid-runtime-state.js"
 
 const aggressiveInventoryBasisLedgersBySharedState = new WeakMap()
+const aggressiveGridStatesBySharedState = new WeakMap()
 
 function getAggressiveInventoryBasisLedgers({ state } = {}) {
   if (state.aggressiveInventoryBasisLedgers instanceof Map) {
@@ -22,6 +24,30 @@ function getAggressiveInventoryBasisLedgers({ state } = {}) {
     aggressiveInventoryBasisLedgersBySharedState.set(state, ledgers)
   }
   return ledgers
+}
+
+function getAggressiveGridStates({ state } = {}) {
+  if (state.aggressiveGridStates instanceof Map) {
+    return state.aggressiveGridStates
+  }
+  let gridStates = aggressiveGridStatesBySharedState.get(state)
+  if (!gridStates) {
+    gridStates = new Map()
+    aggressiveGridStatesBySharedState.set(state, gridStates)
+  }
+  return gridStates
+}
+
+function validateAggressiveGridTransitionInput({ marketId, gridDepth, transition } = {}) {
+  if (typeof marketId !== "string" || !marketId.trim()) {
+    throw new TypeError("Aggressive grid state transition requires marketId")
+  }
+  if (!Number.isSafeInteger(gridDepth) || gridDepth < 1 || gridDepth > 20) {
+    throw new RangeError("Aggressive grid state transition gridDepth must be an integer from 1 to 20")
+  }
+  if (typeof transition !== "function") {
+    throw new TypeError("Aggressive grid state transition requires a transition function")
+  }
 }
 import {
   createPortfolioLogSummary,
@@ -886,6 +912,7 @@ function createPortfolioWorkflowState({
     portfolio: initialPortfolio ?? new Portfolio(),
     recoveryLedgers: new Map(initialRecoveryLedgers ?? []),
     aggressiveInventoryBasisLedgers: new Map(),
+    aggressiveGridStates: new Map(),
     updateQueue: Promise.resolve(),
   }
 }
@@ -933,6 +960,47 @@ function createPortfolioWorkflowApi({
       logger,
       onCommissionAsset,
     })
+  const transitionAggressiveGridState = ({
+    marketId,
+    gridDepth,
+    transition,
+  } = {}) => {
+    validateAggressiveGridTransitionInput({
+      marketId,
+      gridDepth,
+      transition,
+    })
+    return enqueueAccountingTransition({
+      state,
+      transition: () => {
+        const gridStates = getAggressiveGridStates({
+          state,
+        })
+        const currentState = gridStates.get(marketId) ??
+          createAggressiveGridRuntimeState({
+            gridDepth,
+          })
+        if (currentState.gridDepth !== gridDepth) {
+          throw new Error("Aggressive grid state gridDepth cannot change during an active account market state")
+        }
+        const nextState = transition(currentState)
+        if (!nextState || typeof nextState !== "object" ||
+          !Object.isFrozen(nextState) || nextState.gridDepth !== gridDepth) {
+          throw new TypeError("Aggressive grid state transition must return an immutable state with matching gridDepth")
+        }
+        gridStates.set(marketId, nextState)
+        return nextState
+      },
+    })
+  }
+  const getAggressiveGridState = ({ marketId } = {}) => {
+    if (typeof marketId !== "string" || !marketId.trim()) {
+      throw new TypeError("Aggressive grid state lookup requires marketId")
+    }
+    return getAggressiveGridStates({
+      state,
+    }).get(marketId)
+  }
   const completeRecoveryCycle = (input = {}) => enqueueAccountingTransition({
     state,
     transition: () => runCompleteRecoveryCycle({
@@ -953,6 +1021,8 @@ function createPortfolioWorkflowApi({
     getRecoveryLedger: ({ marketId } = {}) => state.recoveryLedgers.get(marketId),
     getAggressiveInventoryBasisLedger: ({ marketId } = {}) =>
       getAggressiveInventoryBasisLedgers({ state }).get(marketId),
+    getAggressiveGridState,
+    transitionAggressiveGridState,
     completeRecoveryCycle,
   }
 }

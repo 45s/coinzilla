@@ -2700,7 +2700,8 @@
       "id": "AGGRESSIVE_GRID_RUNTIME_STATE",
       "title": "GC-aggressive immutable in-process grid state, reservations and reconciliation",
       "sourceModules": [
-        "src/domain/strategies/aggressive/aggressive-grid-runtime-state.js"
+        "src/domain/strategies/aggressive/aggressive-grid-runtime-state.js",
+        "src/use-cases/create-portfolio-workflow.js"
       ],
       "integrationRequired": false,
       "tests": [
@@ -2803,6 +2804,16 @@
           "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
           "name": "rejects contradictory terminal outcomes and requires SELL reconciliation to free a level",
           "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/create-portfolio-workflow.test.js",
+          "name": "serializes immutable GC grid state transitions per account and isolates markets and workflows",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/create-portfolio-workflow.test.js",
+          "name": "rejects GC grid workflow transitions that return mutable or mismatched state",
+          "kind": "failure"
         }
       ],
       "invariants": [
@@ -2813,7 +2824,8 @@
         "Partial BUY fills reduce only the unfilled quote commitment. A terminal reservation is released only after complete fill reconciliation; an active BUY lot keeps its level occupied until its SELL is fully reconciled.",
         "Incomplete snapshots preserve last-known state but set reservationStateComplete=false, blocking new BUY reservations until a complete authoritative snapshot replaces it.",
         "RECOVERY mode is sticky. A new GRID cycle and anchor are allowed only after authoritative recovery completion with no active lots or BUY reservations.",
-        "BUY fill replay is idempotent only when the reservation, canonical brokerOrderId, lot identity and remaining quote commitment facts match; unseen fills after terminal release fail closed."
+        "BUY fill replay is idempotent only when the reservation, canonical brokerOrderId, lot identity and remaining quote commitment facts match; unseen fills after terminal release fail closed.",
+        "The Portfolio workflow reads and transitions GC grid state through an account-local Map, serializing every transition on the same account updateQueue as Portfolio accounting."
       ],
       "limitation": "Pure in-process domain transitions and an account-local state container are implemented and tested. Production market-price, order-submission, user-data fill and reconciliation workflows do not yet populate or transition this state; durable persistence and restart replay remain deferred to the final phase.",
       "runtimeStatus": "offline-only"

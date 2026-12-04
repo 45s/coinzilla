@@ -68,7 +68,7 @@ No external account balances or unrelated strategy inventory may be attributed t
 
 The in-process accounting boundary is now present:
 
-- The account runtime owns account-local in-memory maps for Aggressive per-BUY inventory-basis ledgers and GC grid runtime state alongside the shared Portfolio and OrderRegistry. The grid-state map stores immutable values created by the GC grid-state domain; production market-price, order and fill workflows do not yet populate or transition it.
+- The account runtime owns account-local in-memory maps for Aggressive per-BUY inventory-basis ledgers and GC grid runtime state alongside the shared Portfolio and OrderRegistry. The Portfolio workflow exposes `getAggressiveGridState` and `transitionAggressiveGridState`; transitions run on the same account `updateQueue` as Portfolio accounting and must return immutable GC grid-state values. Production market-price, order and fill workflows do not yet call these operations.
 - `updateAggressiveTradingAccounting()` stages the Aggressive Portfolio Position and per-BUY basis ledger immutably, requires both projections to agree on duplicate execution identity, and verifies that their active base quantities reconcile exactly before returning the next state.
 - The account-scoped Portfolio workflow serializes GC accounting on the same account queue used by CG and RS.
 - Registered GC-owned canonical user-data fills route to this GC accounting workflow; they are not applied to the Conservative `RecoveryLedger` or Conservative Position.
