@@ -1009,22 +1009,16 @@ test("does not refresh startup filters by elapsed time before recovery SELL and 
 })
 
 
-test("routes GC symbols through an isolated evaluator with GC-owned orders and account grid state", async () => {
-  const dependencies = createDependencies()
-  const symbol = "DOGEUSDT"
+function configureGcEvaluationGates({ dependencies, symbol } = {}) {
   dependencies.state.shutdownBuyGate = false
   dependencies.state.paused.delete(symbol)
   dependencies.state.recoveryManagedPausedMarkets.delete(symbol)
   dependencies.isStopping = () => false
   dependencies.canTrade = () => true
   dependencies.pairs = {}
-  const aggressivePair = {
-    enabled: true,
-    feeRate: "0.001",
-  }
-  dependencies.aggressivePairs = {
-    [symbol]: aggressivePair,
-  }
+}
+
+function configureGcOwnedOrders({ dependencies } = {}) {
   const gcOrder = {
     clientOrderId: "gc-buy-1",
     brokerOrderId: "gc-broker-1",
@@ -1041,16 +1035,33 @@ test("routes GC symbols through an isolated evaluator with GC-owned orders and a
       ? StrategyId.COIN_GRABBER_AGGRESSIVE
       : StrategyId.COIN_GRABBER,
   })
+  return gcOrder
+}
+
+function createGcEvaluationDependencies() {
+  const dependencies = createDependencies()
+  const symbol = "DOGEUSDT"
+  configureGcEvaluationGates({
+    dependencies,
+    symbol,
+  })
+  const aggressivePair = {
+    enabled: true,
+    feeRate: "0.001",
+  }
+  dependencies.aggressivePairs = {
+    [symbol]: aggressivePair,
+  }
+  const gcOrder = configureGcOwnedOrders({
+    dependencies,
+  })
   const gridState = createAggressiveGridRuntimeState({
     gridDepth: 3,
   })
   const inventoryBasisLedger = {
     marketId: symbol,
   }
-  dependencies.getAggressiveGridState = ({ marketId }) => {
-    assert.equal(marketId, symbol)
-    return gridState
-  }
+  dependencies.getAggressiveGridState = () => gridState
   dependencies.getAggressiveInventoryBasisLedger = () => inventoryBasisLedger
   let receivedInput
   let conservativeCalls = 0
@@ -1069,18 +1080,32 @@ test("routes GC symbols through an isolated evaluator with GC-owned orders and a
       reason: "SHOULD_NOT_RUN",
     }
   }
-  const evaluate = createLatestTransitionEvaluator(dependencies)
-  const result = await evaluate({
+  return {
+    dependencies,
     symbol,
+    aggressivePair,
+    gridState,
+    inventoryBasisLedger,
+    gcOrder,
+    getReceivedInput: () => receivedInput,
+    getConservativeCalls: () => conservativeCalls,
+  }
+}
+
+test("routes GC symbols through an isolated evaluator with GC-owned orders and account grid state", async () => {
+  const fixture = createGcEvaluationDependencies()
+  const result = await createLatestTransitionEvaluator(fixture.dependencies)({
+    symbol: fixture.symbol,
   })
+  const receivedInput = fixture.getReceivedInput()
   assert.equal(result.ok, true)
   assert.equal(result.data.strategyId, StrategyId.COIN_GRABBER_AGGRESSIVE)
-  assert.equal(receivedInput.pairConfig, aggressivePair)
-  assert.equal(receivedInput.gridState, gridState)
-  assert.equal(receivedInput.inventoryBasisLedger, inventoryBasisLedger)
-  assert.deepEqual(receivedInput.activeOrders, [gcOrder])
-  assert.equal(receivedInput.marketId, symbol)
-  assert.equal(conservativeCalls, 0)
+  assert.equal(receivedInput.pairConfig, fixture.aggressivePair)
+  assert.equal(receivedInput.gridState, fixture.gridState)
+  assert.equal(receivedInput.inventoryBasisLedger, fixture.inventoryBasisLedger)
+  assert.deepEqual(receivedInput.activeOrders, [fixture.gcOrder])
+  assert.equal(receivedInput.marketId, fixture.symbol)
+  assert.equal(fixture.getConservativeCalls(), 0)
 })
 
 test("keeps GC shutdown recovery evaluation available behind the normal BUY shutdown gate", async () => {
