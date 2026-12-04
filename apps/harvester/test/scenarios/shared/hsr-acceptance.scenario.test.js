@@ -8,10 +8,8 @@ import {
 import {
   createProcessScenarioAdapter,
 } from "../../../src/infrastructure/scenario-runner/create-process-scenario-adapter.js"
-import {
-  SCENARIO_WORKER_ADAPTERS,
-  getScenarioRunnerStrategyRegistrations,
-} from "./worker-adapters.js"
+import { SCENARIO_WORKER_ADAPTERS } from "./worker-adapters.js"
+import { getScenarioRunnerStrategyRegistrations } from "./scenario-runner-strategy-registrations.js"
 
 function createCanonicalRegistrations() {
   return getScenarioRunnerStrategyRegistrations()
