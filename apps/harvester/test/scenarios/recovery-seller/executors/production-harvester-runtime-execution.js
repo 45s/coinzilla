@@ -109,7 +109,13 @@ function createBuyFill({ order, quoteAsset, baseAsset }) {
 }
 
 async function processInitialBuyFill({ scenarioContext, buyOrder }) {
-  const { broker, now, baseAsset, quoteAsset, applyFillToBalances } = scenarioContext
+  const {
+    broker,
+    now,
+    baseAsset,
+    quoteAsset,
+    applyFillToBalances,
+  } = scenarioContext
   const fill = createBuyFill({
     order: buyOrder,
     quoteAsset,
@@ -133,7 +139,14 @@ async function processInitialBuyFill({ scenarioContext, buyOrder }) {
 }
 
 async function submitRecoverySell({ harvester, scenarioContext }) {
-  const { broker, market, input, advanceClock, setCurrentPrice, now } = scenarioContext
+  const {
+    broker,
+    market,
+    input,
+    advanceClock,
+    setCurrentPrice,
+    now,
+  } = scenarioContext
   advanceClock(1_000)
   setCurrentPrice(input.marketPrice)
   await broker.emitBookTicker(market.symbol, createBookTicker({
@@ -187,6 +200,7 @@ function collectSellEvidence({ scenarioContext }) {
     sellIntent,
     sellOutcome,
     sellSubmissions,
+    submissionCount: scenarioContext.submissions.length,
     expectedSellQuantity,
   }
 }
@@ -267,18 +281,14 @@ function createScenarioOutput({ definition, sellOrder, evidence, assertions }) {
     }),
     submitted: true,
     submittedOrders: Object.freeze(evidence.sellSubmissions.map((submission) =>
-      projectSubmittedOrder({ order: submission.acknowledgedOrder }))),
-    brokerSubmissionCallCount: scenarioSubmissionCount(evidence),
+      projectSubmittedOrder({
+        order: submission.acknowledgedOrder,
+      }))),
+    brokerSubmissionCallCount: evidence.submissionCount,
     reservedSellCycle: evidence.sellIntent !== undefined,
     stopFactAppended: evidence.records.some((record) => record.factType.includes("STOP")),
     simulationFacts: Object.freeze(evidence.records.map((record) => record.factType)),
   })
-}
-
-function scenarioSubmissionCount({ records, sellSubmissions }) {
-  const intentCount = records.filter((record) =>
-    record.factType === "ORDER_SUBMISSION_INTENT").length
-  return Math.max(intentCount, sellSubmissions.length)
 }
 
 function createScenarioTrace({
