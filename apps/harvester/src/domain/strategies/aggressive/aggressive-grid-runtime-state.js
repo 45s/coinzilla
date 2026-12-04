@@ -37,12 +37,15 @@ function normalizeAnchor({ gridAnchorPrice } = {}) {
   return gridAnchorPrice
 }
 
-function normalizeBuyReservation({ reservation, gridDepth } = {}) {
+function validateBuyReservationShape({ reservation } = {}) {
   if (!reservation || typeof reservation !== "object" || Array.isArray(reservation) ||
     Object.keys(reservation).some((key) =>
       !["reservationId", "level", "quoteCommitment", "status", "brokerOrderId"].includes(key))) {
     throw new TypeError("Aggressive grid BUY reservation contains unsupported fields")
   }
+}
+
+function validateBuyReservationIdentity({ reservation, gridDepth } = {}) {
   if (typeof reservation.reservationId !== "string" || !reservation.reservationId.trim()) {
     throw new TypeError("Aggressive grid BUY reservation requires reservationId")
   }
@@ -50,6 +53,9 @@ function normalizeBuyReservation({ reservation, gridDepth } = {}) {
     level: reservation.level,
     gridDepth,
   })
+}
+
+function validateBuyReservationCommitment({ reservation } = {}) {
   assertDecimalString({
     value: reservation.quoteCommitment,
     field: "reservation.quoteCommitment",
@@ -60,10 +66,17 @@ function normalizeBuyReservation({ reservation, gridDepth } = {}) {
   }) < 0) {
     throw new RangeError("Aggressive grid BUY reservation quoteCommitment must be non-negative")
   }
+}
+
+function normalizeBuyReservationStatus({ reservation } = {}) {
   const status = reservation.status ?? "RESERVED"
   if (!RESERVATION_STATUSES.has(status)) {
     throw new TypeError("Aggressive grid BUY reservation status is invalid")
   }
+  return status
+}
+
+function validateBuyReservationBrokerIdentity({ reservation, status } = {}) {
   if (status === "SUBMITTED" &&
     (typeof reservation.brokerOrderId !== "string" || !reservation.brokerOrderId.trim())) {
     throw new TypeError("Submitted Aggressive grid BUY reservation requires canonical brokerOrderId")
@@ -71,6 +84,30 @@ function normalizeBuyReservation({ reservation, gridDepth } = {}) {
   if (status === "RESERVED" && reservation.brokerOrderId !== undefined) {
     throw new TypeError("Unsubmitted Aggressive grid BUY reservation cannot claim brokerOrderId")
   }
+  if (reservation.brokerOrderId !== undefined &&
+    (typeof reservation.brokerOrderId !== "string" || !reservation.brokerOrderId.trim())) {
+    throw new TypeError("Aggressive grid BUY reservation brokerOrderId must be non-empty")
+  }
+}
+
+function normalizeBuyReservation({ reservation, gridDepth } = {}) {
+  validateBuyReservationShape({
+    reservation,
+  })
+  validateBuyReservationIdentity({
+    reservation,
+    gridDepth,
+  })
+  validateBuyReservationCommitment({
+    reservation,
+  })
+  const status = normalizeBuyReservationStatus({
+    reservation,
+  })
+  validateBuyReservationBrokerIdentity({
+    reservation,
+    status,
+  })
   return Object.freeze({
     reservationId: reservation.reservationId,
     level: reservation.level,
@@ -161,6 +198,10 @@ function normalizeUniqueActiveLots({ activeLots, gridDepth } = {}) {
   }))
 }
 
+function compareGridLevels(...[left, right]) {
+  return left - right
+}
+
 function createRuntimeState({
   mode,
   gridDepth,
@@ -199,7 +240,7 @@ function createRuntimeState({
   const occupiedLevels = [...new Set([
     ...reservations.map(({ level }) => level),
     ...lots.map(({ level }) => level),
-  ])].sort((left, right) => left - right)
+  ])].sort(compareGridLevels)
   return Object.freeze({
     mode,
     gridDepth,
@@ -365,16 +406,11 @@ export function markAggressiveGridBuySubmitted({ state, reservationId, brokerOrd
   })
 }
 
-export function recordAggressiveGridBuyFill({
-  state,
-  reservationId,
-  brokerOrderId,
+function validateAggressiveGridBuyFillInput({
   lotId,
+  brokerOrderId,
   remainingQuoteCommitment,
 } = {}) {
-  assertRuntimeState({
-    state,
-  })
   if (typeof lotId !== "string" || !lotId.trim() ||
     typeof brokerOrderId !== "string" || !brokerOrderId.trim()) {
     throw new TypeError("Aggressive grid BUY fill requires lotId and canonical brokerOrderId")
@@ -389,8 +425,17 @@ export function recordAggressiveGridBuyFill({
   }) < 0) {
     throw new RangeError("Aggressive grid remainingQuoteCommitment must be non-negative")
   }
-  const reservation = state.buyReservations.find((item) => item.reservationId === reservationId)
-  const existingLot = state.activeLots.find((lot) => lot.lotId === lotId)
+}
+
+function resolveAggressiveGridBuyFillReplay({
+  state,
+  reservation,
+  existingLot,
+  reservationId,
+  brokerOrderId,
+  lotId,
+  remainingQuoteCommitment,
+} = {}) {
   if (!reservation) {
     if (existingLot &&
       existingLot.reservationId === reservationId &&
@@ -418,6 +463,17 @@ export function recordAggressiveGridBuyFill({
   }) > 0) {
     throw new Error("Aggressive grid BUY fill cannot increase its remaining quote reservation")
   }
+  return undefined
+}
+
+function applyAggressiveGridBuyFill({
+  state,
+  reservation,
+  reservationId,
+  brokerOrderId,
+  lotId,
+  remainingQuoteCommitment,
+} = {}) {
   const buyReservations = state.buyReservations.map((item) =>
     item.reservationId === reservationId
       ? Object.freeze({
@@ -442,6 +498,68 @@ export function recordAggressiveGridBuyFill({
   })
 }
 
+export function recordAggressiveGridBuyFill(input = {}) {
+  const {
+    state,
+    reservationId,
+    brokerOrderId,
+    lotId,
+    remainingQuoteCommitment,
+  } = input
+  assertRuntimeState({
+    state,
+  })
+  validateAggressiveGridBuyFillInput({
+    lotId,
+    brokerOrderId,
+    remainingQuoteCommitment,
+  })
+  const reservation = state.buyReservations.find((item) => item.reservationId === reservationId)
+  const existingLot = state.activeLots.find((lot) => lot.lotId === lotId)
+  const replay = resolveAggressiveGridBuyFillReplay({
+    state,
+    reservation,
+    existingLot,
+    reservationId,
+    brokerOrderId,
+    lotId,
+    remainingQuoteCommitment,
+  })
+  if (replay) {
+    return replay
+  }
+  return applyAggressiveGridBuyFill({
+    state,
+    reservation,
+    reservationId,
+    brokerOrderId,
+    lotId,
+    remainingQuoteCommitment,
+  })
+}
+
+function validateAggressiveGridReservationTerminalOutcome({
+  state,
+  reservation,
+  terminalOutcome,
+} = {}) {
+  const levelHasLots = state.activeLots.some((lot) => lot.level === reservation.level)
+  if (terminalOutcome === "NOT_SENT" &&
+    (reservation.status !== "RESERVED" || reservation.brokerOrderId !== undefined || levelHasLots)) {
+    throw new Error("Aggressive grid NOT_SENT release cannot have broker identity or fills")
+  }
+  if (terminalOutcome === "REJECTED" && levelHasLots) {
+    throw new Error("Rejected Aggressive grid BUY cannot retain attributed fills")
+  }
+  if (["CANCELED", "EXPIRED", "FILLED"].includes(terminalOutcome) && !reservation.brokerOrderId) {
+    throw new Error("Aggressive grid accepted-order terminal release requires canonical brokerOrderId")
+  }
+  if (terminalOutcome === "FILLED" &&
+    (reservation.quoteCommitment !== "0" || !levelHasLots)) {
+    throw new Error("A fully filled Aggressive grid BUY must reconcile zero remaining commitment and an attributed active lot")
+  }
+}
+
 export function releaseAggressiveGridBuyReservation({
   state,
   reservationId,
@@ -458,24 +576,11 @@ export function releaseAggressiveGridBuyReservation({
   if (!reservation) {
     throw new Error("Aggressive grid reservation release does not match an active reservation")
   }
-  if (terminalOutcome === "NOT_SENT" &&
-    (reservation.status !== "RESERVED" || reservation.brokerOrderId !== undefined ||
-      state.activeLots.some((lot) => lot.level === reservation.level))) {
-    throw new Error("Aggressive grid NOT_SENT release cannot have broker identity or fills")
-  }
-  if (terminalOutcome === "REJECTED" &&
-    state.activeLots.some((lot) => lot.level === reservation.level)) {
-    throw new Error("Rejected Aggressive grid BUY cannot retain attributed fills")
-  }
-  if (["CANCELED", "EXPIRED", "FILLED"].includes(terminalOutcome) && !reservation.brokerOrderId) {
-    throw new Error("Aggressive grid accepted-order terminal release requires canonical brokerOrderId")
-  }
-  if (terminalOutcome === "FILLED" && (
-    reservation.quoteCommitment !== "0" ||
-    !state.activeLots.some((lot) => lot.level === reservation.level)
-  )) {
-    throw new Error("A fully filled Aggressive grid BUY must reconcile zero remaining commitment and an attributed active lot")
-  }
+  validateAggressiveGridReservationTerminalOutcome({
+    state,
+    reservation,
+    terminalOutcome,
+  })
   return createNextState({
     state,
     changes: {

@@ -2737,12 +2737,12 @@
         {
           "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
           "name": "incomplete snapshots preserve last known reservations but fail closed; complete snapshots replace them",
-          "kind": "failure"
+          "kind": "normal"
         },
         {
           "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
           "name": "keeps RECOVERY sticky and resets the anchor only after authoritative empty completion",
-          "kind": "failure"
+          "kind": "normal"
         },
         {
           "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
@@ -2761,17 +2761,47 @@
         },
         {
           "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
-          "name": "rejects malformed reservation and active-lot facts during authoritative reconciliation",
+          "name": "rejects malformed reservation records during authoritative reconciliation",
           "kind": "failure"
         },
         {
           "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
-          "name": "rejects malformed snapshots, mutable states, missing anchors and invalid reservation transitions",
+          "name": "rejects duplicate reservation IDs, levels and broker order identities",
           "kind": "failure"
         },
         {
           "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
-          "name": "rejects uncorrelated BUY fills and unsafe terminal reservation release",
+          "name": "rejects malformed active lots and duplicate lot identities",
+          "kind": "failure"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "name": "rejects malformed snapshots and mutable runtime states",
+          "kind": "failure"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "name": "rejects new BUYs without a fixed anchor and in RECOVERY mode",
+          "kind": "failure"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "name": "rejects invalid reservation and broker submission transitions",
+          "kind": "failure"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "name": "rejects malformed and uncorrelated BUY fill facts",
+          "kind": "failure"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "name": "requires terminal fill evidence before releasing a BUY reservation",
+          "kind": "failure"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "name": "rejects contradictory terminal outcomes and requires SELL reconciliation to free a level",
           "kind": "failure"
         }
       ],

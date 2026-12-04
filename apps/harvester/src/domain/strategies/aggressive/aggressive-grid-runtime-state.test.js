@@ -369,46 +369,84 @@ test("deduplicates a late fill replay after its terminal BUY reservation has bee
 })
 
 
-test("rejects malformed reservation and active-lot facts during authoritative reconciliation", () => {
-  const base = createAggressiveGridRuntimeState({ gridDepth: 3 })
-  const reconcile = ({ buyReservations = [], activeLots = [] } = {}) =>
+function createSnapshotReconciler() {
+  const state = createAggressiveGridRuntimeState({
+    gridDepth: 3,
+  })
+  return ({ buyReservations = [], activeLots = [] } = {}) =>
     reconcileAggressiveGridRuntimeState({
-      state: base,
+      state,
       snapshot: {
         complete: true,
         buyReservations,
         activeLots,
       },
     })
+}
+
+function assertInvalidBuyReservations(reconcile) {
   const invalidReservations = [
     null,
-    { reservationId: "", level: 1, quoteCommitment: "1" },
-    { reservationId: "bad-level", level: 0, quoteCommitment: "1" },
-    { reservationId: "bad-quote", level: 1, quoteCommitment: "invalid" },
-    { reservationId: "negative-quote", level: 1, quoteCommitment: "-1" },
-    { reservationId: "bad-status", level: 1, quoteCommitment: "1", status: "PENDING" },
-    { reservationId: "missing-broker-id", level: 1, quoteCommitment: "1", status: "SUBMITTED" },
-    { reservationId: "reserved-with-broker-id", level: 1, quoteCommitment: "1", brokerOrderId: "broker-1" },
-    { reservationId: "submitted-empty-broker-id", level: 1, quoteCommitment: "1", status: "SUBMITTED", brokerOrderId: "" },
-    { reservationId: "unknown-field", level: 1, quoteCommitment: "1", clientOrderId: "client-1" },
+    {
+      reservationId: "",
+      level: 1,
+      quoteCommitment: "1",
+    },
+    {
+      reservationId: "bad-level",
+      level: 0,
+      quoteCommitment: "1",
+    },
+    {
+      reservationId: "bad-quote",
+      level: 1,
+      quoteCommitment: "invalid",
+    },
+    {
+      reservationId: "negative-quote",
+      level: 1,
+      quoteCommitment: "-1",
+    },
+    {
+      reservationId: "bad-status",
+      level: 1,
+      quoteCommitment: "1",
+      status: "PENDING",
+    },
+    {
+      reservationId: "missing-broker-id",
+      level: 1,
+      quoteCommitment: "1",
+      status: "SUBMITTED",
+    },
+    {
+      reservationId: "reserved-with-broker-id",
+      level: 1,
+      quoteCommitment: "1",
+      brokerOrderId: "broker-1",
+    },
+    {
+      reservationId: "submitted-empty-broker-id",
+      level: 1,
+      quoteCommitment: "1",
+      status: "SUBMITTED",
+      brokerOrderId: "",
+    },
+    {
+      reservationId: "unknown-field",
+      level: 1,
+      quoteCommitment: "1",
+      clientOrderId: "client-1",
+    },
   ]
   for (const reservation of invalidReservations) {
     assert.throws(() => reconcile({
       buyReservations: [reservation],
     }))
   }
-  assert.throws(() => reconcile({
-    buyReservations: [
-      { reservationId: "duplicate", level: 1, quoteCommitment: "1" },
-      { reservationId: "duplicate", level: 2, quoteCommitment: "1" },
-    ],
-  }), /unique identities and levels/)
-  assert.throws(() => reconcile({
-    buyReservations: [
-      { reservationId: "broker-one", level: 1, quoteCommitment: "1", status: "SUBMITTED", brokerOrderId: "same-broker" },
-      { reservationId: "broker-two", level: 2, quoteCommitment: "1", status: "SUBMITTED", brokerOrderId: "same-broker" },
-    ],
-  }), /cannot share brokerOrderId/)
+}
+
+function assertInvalidActiveLots(reconcile) {
   const validActiveLot = {
     lotId: "lot-1",
     reservationId: "reservation-1",
@@ -416,33 +454,106 @@ test("rejects malformed reservation and active-lot facts during authoritative re
     brokerOrderId: "broker-1",
     remainingQuoteCommitmentAfterFill: "0",
   }
-  for (const activeLot of [
+  const invalidLots = [
     null,
-    { ...validActiveLot, lotId: "" },
-    { ...validActiveLot, reservationId: "" },
-    { ...validActiveLot, brokerOrderId: "" },
-    { ...validActiveLot, level: 0 },
-    { ...validActiveLot, remainingQuoteCommitmentAfterFill: "invalid" },
-    { ...validActiveLot, remainingQuoteCommitmentAfterFill: "-1" },
-    { ...validActiveLot, clientOrderId: "client-1" },
-  ]) {
+    {
+      ...validActiveLot,
+      lotId: "",
+    },
+    {
+      ...validActiveLot,
+      reservationId: "",
+    },
+    {
+      ...validActiveLot,
+      brokerOrderId: "",
+    },
+    {
+      ...validActiveLot,
+      level: 0,
+    },
+    {
+      ...validActiveLot,
+      remainingQuoteCommitmentAfterFill: "invalid",
+    },
+    {
+      ...validActiveLot,
+      remainingQuoteCommitmentAfterFill: "-1",
+    },
+    {
+      ...validActiveLot,
+      clientOrderId: "client-1",
+    },
+  ]
+  for (const activeLot of invalidLots) {
     assert.throws(() => reconcile({
       activeLots: [activeLot],
     }))
   }
+  return validActiveLot
+}
+
+test("rejects malformed reservation records during authoritative reconciliation", () => {
+  assertInvalidBuyReservations(createSnapshotReconciler())
+})
+
+test("rejects duplicate reservation IDs, levels and broker order identities", () => {
+  const reconcile = createSnapshotReconciler()
   assert.throws(() => reconcile({
-    activeLots: [validActiveLot, validActiveLot],
+    buyReservations: [
+      {
+        reservationId: "duplicate",
+        level: 1,
+        quoteCommitment: "1",
+      },
+      {
+        reservationId: "duplicate",
+        level: 2,
+        quoteCommitment: "1",
+      },
+    ],
+  }), /unique identities and levels/)
+  assert.throws(() => reconcile({
+    buyReservations: [
+      {
+        reservationId: "broker-one",
+        level: 1,
+        quoteCommitment: "1",
+        status: "SUBMITTED",
+        brokerOrderId: "same-broker",
+      },
+      {
+        reservationId: "broker-two",
+        level: 2,
+        quoteCommitment: "1",
+        status: "SUBMITTED",
+        brokerOrderId: "same-broker",
+      },
+    ],
+  }), /cannot share brokerOrderId/)
+})
+
+test("rejects malformed active lots and duplicate lot identities", () => {
+  const reconcile = createSnapshotReconciler()
+  const validActiveLot = assertInvalidActiveLots(reconcile)
+  assert.throws(() => reconcile({
+    activeLots: [
+      validActiveLot,
+      validActiveLot,
+    ],
   }), /duplicate lotId/)
 })
 
-test("rejects malformed snapshots, mutable states, missing anchors and invalid reservation transitions", () => {
-  const initial = createAggressiveGridRuntimeState({ gridDepth: 3 })
+test("rejects malformed snapshots and mutable runtime states", () => {
+  const state = createAggressiveGridRuntimeState({
+    gridDepth: 3,
+  })
   assert.throws(() => reconcileAggressiveGridRuntimeState({
-    state: initial,
+    state,
     snapshot: null,
   }), /authoritative snapshot/)
   assert.throws(() => reconcileAggressiveGridRuntimeState({
-    state: initial,
+    state,
     snapshot: {
       complete: true,
     },
@@ -451,43 +562,43 @@ test("rejects malformed snapshots, mutable states, missing anchors and invalid r
     state: {},
     gridAnchorPrice: "100",
   }), /immutable state/)
+})
+
+test("rejects new BUYs without a fixed anchor and in RECOVERY mode", () => {
   const complete = reconcileAggressiveGridRuntimeState({
-    state: initial,
+    state: createAggressiveGridRuntimeState({
+      gridDepth: 3,
+    }),
     snapshot: {
       complete: true,
       buyReservations: [],
       activeLots: [],
     },
   })
+  const reservation = {
+    reservationId: "without-anchor",
+    level: 1,
+    quoteCommitment: "1",
+  }
   assert.throws(() => reserveAggressiveGridBuy({
     state: complete,
-    reservation: {
-      reservationId: "without-anchor",
-      level: 1,
-      quoteCommitment: "1",
-    },
+    reservation,
   }), /reconciled anchored GRID state/)
   const anchored = captureAggressiveGridAnchor({
     state: complete,
     gridAnchorPrice: "100",
   })
-  const recovery = enterAggressiveGridRecovery({ state: anchored })
   assert.throws(() => reserveAggressiveGridBuy({
-    state: recovery,
-    reservation: {
-      reservationId: "recovery-buy",
-      level: 1,
-      quoteCommitment: "1",
-    },
+    state: enterAggressiveGridRecovery({
+      state: anchored,
+    }),
+    reservation,
   }), /reconciled anchored GRID state/)
-  const reserved = reserveAggressiveGridBuy({
-    state: anchored,
-    reservation: {
-      reservationId: "first",
-      level: 1,
-      quoteCommitment: "1",
-    },
-  })
+})
+
+test("rejects invalid reservation and broker submission transitions", () => {
+  const anchored = createReconciledGridState()
+  const reserved = reserveFirstLevel(anchored)
   assert.throws(() => reserveAggressiveGridBuy({
     state: reserved,
     reservation: {
@@ -516,7 +627,7 @@ test("rejects malformed snapshots, mutable states, missing anchors and invalid r
   })
   const firstSubmitted = markAggressiveGridBuySubmitted({
     state: second,
-    reservationId: "first",
+    reservationId: "grid-buy-1",
     brokerOrderId: "shared-broker",
   })
   assert.throws(() => markAggressiveGridBuySubmitted({
@@ -526,7 +637,7 @@ test("rejects malformed snapshots, mutable states, missing anchors and invalid r
   }), /conflicts/)
 })
 
-test("rejects uncorrelated BUY fills and unsafe terminal reservation release", () => {
+test("rejects malformed and uncorrelated BUY fill facts", () => {
   const reserved = reserveFirstLevel()
   assert.throws(() => recordAggressiveGridBuyFill({
     state: reserved,
@@ -568,11 +679,15 @@ test("rejects uncorrelated BUY fills and unsafe terminal reservation release", (
     lotId: "conflicting-broker",
     remainingQuoteCommitment: "0",
   }), /conflicts with canonical brokerOrderId/)
+})
+
+test("requires terminal fill evidence before releasing a BUY reservation", () => {
+  const reserved = reserveFirstLevel()
   assert.throws(() => releaseAggressiveGridBuyReservation({
     state: reserved,
     reservationId: "grid-buy-1",
-    terminalOutcome: "UNKNOWN",
-    fillReconciled: true,
+    terminalOutcome: "CANCELED",
+    fillReconciled: false,
   }), /terminal outcome and reconciled fills/)
   assert.throws(() => releaseAggressiveGridBuyReservation({
     state: reserved,
@@ -580,6 +695,26 @@ test("rejects uncorrelated BUY fills and unsafe terminal reservation release", (
     terminalOutcome: "NOT_SENT",
     fillReconciled: true,
   }), /does not match an active reservation/)
+  assert.throws(() => releaseAggressiveGridBuyReservation({
+    state: reserved,
+    reservationId: "grid-buy-1",
+    terminalOutcome: "CANCELED",
+    fillReconciled: true,
+  }), /requires canonical brokerOrderId/)
+  assert.throws(() => releaseAggressiveGridBuyReservation({
+    state: reserved,
+    reservationId: "grid-buy-1",
+    terminalOutcome: "UNKNOWN",
+    fillReconciled: true,
+  }), /terminal outcome and reconciled fills/)
+})
+
+test("rejects contradictory terminal outcomes and requires SELL reconciliation to free a level", () => {
+  const submitted = markAggressiveGridBuySubmitted({
+    state: reserveFirstLevel(),
+    reservationId: "grid-buy-1",
+    brokerOrderId: "broker-1",
+  })
   const filled = recordAggressiveGridBuyFill({
     state: submitted,
     reservationId: "grid-buy-1",
@@ -600,11 +735,16 @@ test("rejects uncorrelated BUY fills and unsafe terminal reservation release", (
     fillReconciled: true,
   }), /cannot retain attributed fills/)
   assert.throws(() => releaseAggressiveGridBuyReservation({
-    state: reserveFirstLevel(),
+    state: filled,
     reservationId: "grid-buy-1",
-    terminalOutcome: "CANCELED",
+    terminalOutcome: "FILLED",
     fillReconciled: true,
-  }), /requires canonical brokerOrderId/)
+  }), /zero remaining commitment and an attributed active lot/)
+  assert.throws(() => closeAggressiveGridActiveLot({
+    state: filled,
+    lotId: "filled-lot",
+    sellReconciled: false,
+  }), /fully reconciled/)
   assert.throws(() => closeAggressiveGridActiveLot({
     state: filled,
     lotId: "missing-lot",
