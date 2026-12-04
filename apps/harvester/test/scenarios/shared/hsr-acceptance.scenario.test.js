@@ -47,7 +47,12 @@ function getGeneratedIdentifierKind({ field }) {
 function collectGeneratedIdentifiers({ value, mappings, replacements, counters }) {
   if (Array.isArray(value)) {
     for (const item of value) {
-      collectGeneratedIdentifiers({ value: item, mappings, replacements, counters })
+      collectGeneratedIdentifiers({
+        value: item,
+        mappings,
+        replacements,
+        counters,
+      })
     }
     return
   }
@@ -67,16 +72,28 @@ function collectGeneratedIdentifiers({ value, mappings, replacements, counters }
         counters.set(kind, sequence)
         const token = `${kind}#${sequence}`
         kindMappings.set(nestedValue, token)
-        replacements.push({ value: nestedValue, token })
+        replacements.push({
+          value: nestedValue,
+          token,
+        })
       }
     }
-    collectGeneratedIdentifiers({ value: nestedValue, mappings, replacements, counters })
+    collectGeneratedIdentifiers({
+      value: nestedValue,
+      mappings,
+      replacements,
+      counters,
+    })
   }
 }
 
 function normalizeGeneratedIdentifiers({ value, mappings, replacements }) {
   if (Array.isArray(value)) {
-    return value.map((item) => normalizeGeneratedIdentifiers({ value: item, mappings, replacements }))
+    return value.map((item) => normalizeGeneratedIdentifiers({
+      value: item,
+      mappings,
+      replacements,
+    }))
   }
   if (value && typeof value === "object") {
     return Object.fromEntries(Object.entries(value).map(([field, nestedValue]) => {
@@ -85,12 +102,19 @@ function normalizeGeneratedIdentifiers({ value, mappings, replacements }) {
       if (kindMappings && typeof nestedValue === "string") {
         return [field, kindMappings.get(nestedValue)]
       }
-      return [field, normalizeGeneratedIdentifiers({ value: nestedValue, mappings, replacements })]
+      return [field, normalizeGeneratedIdentifiers({
+        value: nestedValue,
+        mappings,
+        replacements,
+      })]
     }))
   }
   if (typeof value === "string") {
-    return replacements.reduce((normalized, replacement) =>
-      normalized.replaceAll(replacement.value, replacement.token), value)
+    let normalized = value
+    for (const replacement of replacements) {
+      normalized = normalized.replaceAll(replacement.value, replacement.token)
+    }
+    return normalized
   }
   return value
 }
