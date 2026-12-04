@@ -3,9 +3,9 @@ import { access, mkdtemp, mkdir, readFile, readdir, rm } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
 import { createSqliteDatabase } from "@coinzilla/db"
-import { resolveHarvesterDatabaseFilename } from "../resolve-harvester-database-filename.js"
-import { HARVESTER_RELATIONAL_MIGRATIONS } from "../relational-migrations.js"
-import * as backupOperations from "./index.js"
+import { resolveHarvesterDatabaseFilename } from "../src/infrastructure/persistence/resolve-harvester-database-filename.js"
+import { HARVESTER_RELATIONAL_MIGRATIONS } from "../src/infrastructure/persistence/relational-migrations.js"
+import * as backupOperations from "../src/infrastructure/persistence/trading-history-backups/index.js"
 
 export const CREATED_AT = new Date("2026-11-20T04:15:30.000Z")
 export const BACKUP_ID = "00000000-0000-4000-8000-000000000001"

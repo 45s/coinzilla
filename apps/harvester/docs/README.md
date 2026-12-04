@@ -14,6 +14,8 @@ This is the entry point for Harvester-specific documentation. Repository-wide ru
 
 ## Start here
 
+- [Harvester test-support layout](../test-support/README.md) — ownership and location rules for shared test helpers and scenario-runner worker fixtures.
+
 - [Repository test scenario catalog](../../../docs/testing/SCENARIO_CATALOG.md) — cross-workspace human-readable scenarios with business inputs/outputs, subcases, implementation links, and named test mappings.
 - [Recovery Seller scenario testing playbook](domain/recovery-seller-scenario-testing.md) — implementation contract for RS scenario design, registry, test mapping, evidence and coverage gaps. RS entries intentionally start without scenario-coverage credit from existing tests; see [#1780](https://github.com/45s/coinzilla/issues/1780).
 
@@ -144,4 +146,4 @@ Historical reports are snapshots, not current implementation authority. Use thei
 ## Strategy specifications
 
 - [GC-aggressive Domain Specification](domain/AGGRESSIVE_DOMAIN_SPECIFICATION.md) — separate grid strategy, per-BUY SELL ownership and 50% cost-basis recovery contract; implementation status is tracked in [#2068](https://github.com/45s/coinzilla/issues/2068).
-- [GC-aggressive Runtime Flows](domain/AGGRESSIVE_RUNTIME_FLOWS.md) — Mermaid diagrams for GRID planning, per-BUY inventory/SELL lifecycle, sticky recovery, cancellation races, shutdown protection and DSR proof boundaries.
+- [GC-aggressive Runtime Flows](domain/AGGRESSIVE_RUNTIME_FLOWS.md) — Mermaid diagrams for fixed-anchor bounded GRID planning, per-BUY inventory/SELL lifecycle, sticky recovery, cancellation races, shutdown protection and DSR proof boundaries.

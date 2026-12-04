@@ -6,7 +6,7 @@ import {
   connectAndAcknowledgeUserDataReconciliation,
   createFakePrivateWebSocketClientFactory,
   FakePrivateWebSocketClient,
-} from "./futures-mutation-fixtures.js"
+} from "../../../../test-support/bitunix/futures/mutation-fixtures.js"
 import { CanonicalOrder } from "@coinzilla/entities"
 
 const credentials = {

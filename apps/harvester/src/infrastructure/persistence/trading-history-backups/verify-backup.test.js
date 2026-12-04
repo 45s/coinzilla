@@ -5,7 +5,7 @@ import {
   createBackupService,
   createFixture,
   readManifest,
-} from "./test-support.js"
+} from "../../../../test-support/trading-history-backups.js"
 
 test("rejects a TESTNET backup when the verifier selects LIVE", async (t) => {
   const fixture = await createFixture({ testContext: t })

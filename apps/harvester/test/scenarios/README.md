@@ -46,6 +46,8 @@ Scenario-specific behavior may be split into cohesive modules inside this direct
 
 Do not add a one-line re-export in `test/scenarios` that points to a scenario implementation under `src`. That only hides the ownership violation. Move the scenario-specific implementation into the owning scenario directory and import production behavior from `src`.
 
+Generic worker-process fixtures used only to test scenario-runner infrastructure live in `test/scenarios/shared/worker-fixtures`. They exercise isolation, guard and lifecycle boundaries; they are not business scenarios and must not contain strategy-specific behavior. The production worker, launcher and guard implementations remain under `src/infrastructure/scenario-runner`.
+
 There are no temporary allowlists or legacy exceptions. The ownership guard must fail if any scenario-specific source remains under `src/application/scenarios` or any strategy-specific adapter, catalogue, dispatch, or business logic is placed under `src/infrastructure/scenario-runner`. Remove legacy files rather than preserving an exception.
 
 ## Shared definition and execution contract — mandatory for every strategy

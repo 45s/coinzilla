@@ -15,7 +15,7 @@ import { evaluateConservativeStrategy } from "../../../../src/domain/strategies/
 import { resolveBinanceProviderIdentity } from "../../../../src/domain/provider-identity.js"
 import { createAccountRuntimeRegistry } from "../../../../src/application/providers/account-runtime-registry.js"
 import { createPortfolioWorkflow } from "../../../../src/use-cases/create-portfolio-workflow.js"
-import { createHarnessBroker } from "../../../../src/use-cases/conservative-trading-engine-harness.js"
+import { createHarnessBroker } from "../../../../test-support/conservative-trading-engine-harness.js"
 import {
   createOperationalStateCallbacks,
   createHarvesterTradingEngine,
