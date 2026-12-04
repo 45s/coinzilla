@@ -2,7 +2,12 @@ import assert from "node:assert/strict"
 import nodeTest from "node:test"
 
 import { createLatestTransitionEvaluator } from "./create-latest-transition-evaluator.js"
-import { createAggressiveGridRuntimeState, enterAggressiveGridRecovery } from "../domain/strategies/aggressive/aggressive-grid-runtime-state.js"
+import {
+  captureAggressiveGridAnchor,
+  createAggressiveGridRuntimeState,
+  enterAggressiveGridRecovery,
+  reconcileAggressiveGridRuntimeState,
+} from "../domain/strategies/aggressive/aggressive-grid-runtime-state.js"
 import { StrategyId } from "../domain/strategies/strategy-ids.js"
 import { createStrategyLogger } from "../application/logging/create-strategy-logger.js"
 import { HARVESTER_EVENT_NAMES } from "../application/events/event-names.js"
@@ -1163,4 +1168,40 @@ test("rejects GC execution routes that overlap Conservative or Recovery Seller",
   })
   assert.equal(result.ok, false)
   assert.match(result.errors[0].message, /cannot overlap CG or RS/)
+})
+
+
+test("initializes a fresh in-process GC grid from empty reconciled state and captures one market-price anchor", async () => {
+  const fixture = createGcEvaluationDependencies()
+  const transitions = []
+  fixture.aggressivePair.gridDepth = 3
+  fixture.dependencies.getAggressiveGridState = () => undefined
+  fixture.dependencies.getPortfolio = () => ({
+    getPosition: () => undefined,
+  })
+  fixture.dependencies.state.registry.getActiveOrders = () => []
+  fixture.dependencies.transitionAggressiveGridState = async ({
+    marketId,
+    gridDepth,
+    transition,
+  }) => {
+    assert.equal(marketId, fixture.symbol)
+    let state = transitions.at(-1) ?? createAggressiveGridRuntimeState({ gridDepth })
+    state = transition(state)
+    transitions.push(state)
+    return state
+  }
+
+  const result = await createLatestTransitionEvaluator(fixture.dependencies)({
+    symbol: fixture.symbol,
+  })
+
+  assert.equal(result.ok, true, "A genuinely fresh empty GC market must be initialized before planning.")
+  assert.equal(transitions.length, 2, "Fresh state must be reconciled before its anchor is captured.")
+  assert.equal(transitions[0].reservationStateComplete, true,
+    "A new in-process state has no prior BUY reservations or active lots to recover.")
+  assert.equal(transitions[1].gridAnchorPrice, "100",
+    "The first validated market price becomes the fixed anchor for this grid cycle.")
+  assert.equal(fixture.getReceivedInput().gridState, transitions[1],
+    "The strategy evaluator must receive the reconciled and anchored state.")
 })
