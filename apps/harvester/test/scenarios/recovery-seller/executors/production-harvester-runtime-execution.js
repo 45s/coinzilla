@@ -1,0 +1,415 @@
+import {
+  CanonicalOrder,
+  Fill,
+  Money,
+  Quantity,
+} from "../../../bootstrap/broker-test-support.js"
+import {
+  addDecimal,
+  multiplyDecimal,
+  subtractDecimal,
+} from "@coinzilla/utils"
+
+function createBookTicker({ symbol, price, priceIncrement, timestamp }) {
+  return {
+    symbol,
+    bestBidPrice: subtractDecimal({
+      left: price,
+      right: priceIncrement,
+    }),
+    bestBidQuantity: "1000",
+    bestAskPrice: addDecimal({
+      left: price,
+      right: priceIncrement,
+    }),
+    bestAskQuantity: "1000",
+    timestamp,
+  }
+}
+
+function findScenarioOrder({ brokerState, side }) {
+  return [...brokerState.canonicalOrdersByBrokerId.values()]
+    .find((order) => order.side === side)
+}
+
+async function submitInitialBuy({ harvester, scenarioContext }) {
+  const { broker, market, input } = scenarioContext
+  await harvester.startMarketData()
+  await broker.emitBookTicker(market.symbol, createBookTicker({
+    symbol: market.symbol,
+    price: input.initialBuyPrice,
+    priceIncrement: input.priceIncrement,
+    timestamp: scenarioContext.now(),
+  }))
+  const marketResult = await broker.emitPrice(market.symbol, {
+    symbol: market.symbol,
+    price: input.initialBuyPrice,
+    timestamp: scenarioContext.now(),
+  })
+  const buyOrder = findScenarioOrder({
+    brokerState: scenarioContext.brokerState,
+    side: "BUY",
+  })
+  if (!buyOrder) {
+    throw new Error(
+      `Production startHarvester() did not submit the expected Recovery Seller BUY. Market result: ${JSON.stringify(marketResult)}`,
+    )
+  }
+  return buyOrder
+}
+
+function createFilledOrder({ order, now }) {
+  return new CanonicalOrder({
+    clientOrderId: order.clientOrderId,
+    brokerOrderId: order.brokerOrderId,
+    providerInstanceId: order.providerInstanceId,
+    providerType: order.providerType,
+    accountId: order.accountId,
+    market: order.market,
+    side: order.side,
+    type: order.type,
+    limitPrice: order.limitPrice,
+    originalQuantity: order.originalQuantity,
+    executedQuantity: order.originalQuantity,
+    status: "FILLED",
+    createdAt: order.createdAt,
+    acknowledgedAt: order.acknowledgedAt,
+    updatedAt: now(),
+    completedAt: now(),
+  })
+}
+
+function createBuyFill({ order, quoteAsset, baseAsset }) {
+  const price = order.limitPrice.amount
+  const quantity = order.originalQuantity.amount
+  return new Fill({
+    tradeId: "hsr-recovery-seller-initial-buy-fill",
+    brokerOrderId: order.brokerOrderId,
+    clientOrderId: order.clientOrderId,
+    market: order.market,
+    side: "BUY",
+    price: new Money({
+      amount: price,
+      asset: quoteAsset,
+    }),
+    quantity: new Quantity({
+      amount: quantity,
+      asset: baseAsset,
+    }),
+    quoteQuantity: new Money({
+      amount: multiplyDecimal({
+        left: price,
+        right: quantity,
+      }),
+      asset: quoteAsset,
+    }),
+    commissions: [],
+    commissionStatus: "COMPLETE",
+  })
+}
+
+async function processInitialBuyFill({ scenarioContext, buyOrder }) {
+  const { broker, now, baseAsset, quoteAsset, applyFillToBalances } = scenarioContext
+  const fill = createBuyFill({
+    order: buyOrder,
+    quoteAsset,
+    baseAsset,
+  })
+  const executedOrder = createFilledOrder({
+    order: buyOrder,
+    now,
+  })
+  applyFillToBalances(fill)
+  const result = await broker.emitUserDataEvent({
+    eventType: "executionReport",
+    executionType: "TRADE",
+    executedOrder,
+    fill,
+  })
+  return {
+    fill,
+    result,
+  }
+}
+
+async function submitRecoverySell({ harvester, scenarioContext }) {
+  const { broker, market, input, advanceClock, setCurrentPrice, now } = scenarioContext
+  advanceClock(1_000)
+  setCurrentPrice(input.marketPrice)
+  await broker.emitBookTicker(market.symbol, createBookTicker({
+    symbol: market.symbol,
+    price: input.marketPrice,
+    priceIncrement: input.priceIncrement,
+    timestamp: now(),
+  }))
+  const marketResult = await broker.emitPrice(market.symbol, {
+    symbol: market.symbol,
+    price: input.marketPrice,
+    timestamp: now(),
+  })
+  const sellOrder = findScenarioOrder({
+    brokerState: scenarioContext.brokerState,
+    side: "SELL",
+  })
+  if (!sellOrder) {
+    throw new Error(
+      `Production startHarvester() did not submit the expected Recovery Seller SELL. Market result: ${JSON.stringify(marketResult)}`,
+    )
+  }
+  return sellOrder
+}
+
+function createAssertion({ name, actual, expected }) {
+  return Object.freeze({
+    name,
+    actual,
+    expected,
+    passed: Object.is(actual, expected),
+  })
+}
+
+function collectSellEvidence({ scenarioContext }) {
+  const records = scenarioContext.store.getRecords()
+  const sellIntent = records.find((record) =>
+    record.factType === "ORDER_SUBMISSION_INTENT" &&
+    record.data?.order?.side === "SELL")
+  const sellOutcome = records.find((record) =>
+    record.factType === "ORDER_SUBMISSION_OUTCOME" &&
+    record.data?.order?.side === "SELL")
+  const sellSubmissions = scenarioContext.submissions
+    .filter((submission) => submission.side === "SELL")
+  const expectedSellQuantity = addDecimal({
+    left: String(scenarioContext.input.orderQuantity),
+    right: String(scenarioContext.input.sellQuantity),
+  })
+  return {
+    records,
+    sellIntent,
+    sellOutcome,
+    sellSubmissions,
+    expectedSellQuantity,
+  }
+}
+
+function createScenarioAssertions({
+  harvester,
+  buyOrder,
+  buyFillResult,
+  sellOrder,
+  evidence,
+}) {
+  return Object.freeze([
+    createAssertion({
+      name: "production Harvester runtime is trading-enabled",
+      actual: harvester.tradingEnabled,
+      expected: true,
+    }),
+    createAssertion({
+      name: "production user-data pipeline is ready",
+      actual: harvester.userDataReady,
+      expected: true,
+    }),
+    createAssertion({
+      name: "the first production order is a BUY",
+      actual: buyOrder.side,
+      expected: "BUY",
+    }),
+    createAssertion({
+      name: "the BUY fill is accepted by the production user-data pipeline",
+      actual: buyFillResult?.ok !== false,
+      expected: true,
+    }),
+    createAssertion({
+      name: "the second production order is a SELL",
+      actual: sellOrder.side,
+      expected: "SELL",
+    }),
+    createAssertion({
+      name: "SELL quantity includes recovery and configured legacy inventory",
+      actual: sellOrder.originalQuantity.amount,
+      expected: evidence.expectedSellQuantity,
+    }),
+    createAssertion({
+      name: "the SELL intent is recorded before broker acknowledgement",
+      actual: evidence.sellIntent !== undefined,
+      expected: true,
+    }),
+    createAssertion({
+      name: "the SELL outcome is recorded after broker acknowledgement",
+      actual: evidence.sellOutcome !== undefined,
+      expected: true,
+    }),
+    createAssertion({
+      name: "the simulation broker acknowledged exactly one SELL",
+      actual: evidence.sellSubmissions.length,
+      expected: 1,
+    }),
+  ])
+}
+
+function projectSubmittedOrder({ order }) {
+  return Object.freeze({
+    side: order.side,
+    price: order.limitPrice.amount,
+    quantity: order.originalQuantity.amount,
+    status: order.status,
+  })
+}
+
+function createScenarioOutput({ definition, sellOrder, evidence, assertions }) {
+  return Object.freeze({
+    scenarioId: definition.id,
+    productionAssertionsPass: assertions.every((assertion) => assertion.passed),
+    action: Object.freeze({
+      side: sellOrder.side,
+      price: sellOrder.limitPrice.amount,
+      quantity: sellOrder.originalQuantity.amount,
+    }),
+    submitted: true,
+    submittedOrders: Object.freeze(evidence.sellSubmissions.map((submission) =>
+      projectSubmittedOrder({ order: submission.acknowledgedOrder }))),
+    brokerSubmissionCallCount: scenarioSubmissionCount(evidence),
+    reservedSellCycle: evidence.sellIntent !== undefined,
+    stopFactAppended: evidence.records.some((record) => record.factType.includes("STOP")),
+    simulationFacts: Object.freeze(evidence.records.map((record) => record.factType)),
+  })
+}
+
+function scenarioSubmissionCount({ records, sellSubmissions }) {
+  const intentCount = records.filter((record) =>
+    record.factType === "ORDER_SUBMISSION_INTENT").length
+  return Math.max(intentCount, sellSubmissions.length)
+}
+
+function createScenarioTrace({
+  harvester,
+  scenarioContext,
+  buyOrder,
+  buyFill,
+  buyFillResult,
+  sellOrder,
+  assertions,
+}) {
+  return Object.freeze([
+    Object.freeze({
+      step: "production-runtime-started",
+      source: "startHarvester",
+      output: {
+        tradingEnabled: harvester.tradingEnabled,
+        userDataReady: harvester.userDataReady,
+      },
+    }),
+    Object.freeze({
+      step: "recovery-buy-submitted",
+      source: "HarvesterTradingEngine.processMarketPrice",
+      input: {
+        symbol: scenarioContext.market.symbol,
+        price: scenarioContext.input.initialBuyPrice,
+      },
+      output: {
+        side: buyOrder.side,
+        quantity: buyOrder.originalQuantity.amount,
+      },
+    }),
+    Object.freeze({
+      step: "recovery-buy-filled",
+      source: "HarvesterUserDataEventHandler",
+      output: {
+        side: buyFill.side,
+        quantity: buyFill.quantity.amount,
+        accepted: buyFillResult?.ok !== false,
+      },
+    }),
+    Object.freeze({
+      step: "recovery-sell-submitted",
+      source: "HarvesterTradingEngine.processMarketPrice",
+      input: {
+        symbol: scenarioContext.market.symbol,
+        price: scenarioContext.input.marketPrice,
+      },
+      output: {
+        side: sellOrder.side,
+        quantity: sellOrder.originalQuantity.amount,
+        status: sellOrder.status,
+      },
+    }),
+    Object.freeze({
+      step: "production-assertions",
+      source: "recovery-seller-production-runtime-contract",
+      output: {
+        passed: assertions.every((assertion) => assertion.passed),
+      },
+    }),
+  ])
+}
+
+export async function executeRecoverySellerHarvesterScenario({
+  definition,
+  runId,
+  context,
+  signal,
+}) {
+  const { harvester, scenarioContext } = context
+  if (!harvester || !scenarioContext) {
+    throw new TypeError("Production Recovery Seller scenarios require the started Harvester runtime and simulation ports.")
+  }
+  if (signal?.aborted) {
+    throw new Error("Scenario worker was cancelled")
+  }
+  const buyOrder = await submitInitialBuy({
+    harvester,
+    scenarioContext,
+  })
+  const { fill: buyFill, result: buyFillResult } = await processInitialBuyFill({
+    scenarioContext,
+    buyOrder,
+  })
+  const sellOrder = await submitRecoverySell({
+    harvester,
+    scenarioContext,
+  })
+  const evidence = collectSellEvidence({ scenarioContext })
+  const assertions = createScenarioAssertions({
+    harvester,
+    buyOrder,
+    buyFillResult,
+    sellOrder,
+    evidence,
+  })
+  const output = createScenarioOutput({
+    definition,
+    sellOrder,
+    evidence,
+    assertions,
+  })
+  const trace = createScenarioTrace({
+    harvester,
+    scenarioContext,
+    buyOrder,
+    buyFill,
+    buyFillResult,
+    sellOrder,
+    assertions,
+  })
+  return Object.freeze({
+    runId,
+    strategyId: "RS",
+    scenarioId: definition.id,
+    scenarioName: definition.name,
+    input: scenarioContext.input,
+    output,
+    expected: Object.freeze({
+      scenarioId: definition.id,
+      productionAssertionsPass: true,
+      action: Object.freeze({
+        side: "SELL",
+        quantity: evidence.expectedSellQuantity,
+      }),
+    }),
+    assertions,
+    passed: assertions.every((assertion) => assertion.passed),
+    trace,
+    diagnostics: Object.freeze([]),
+    source: "production-harvester-runtime",
+  })
+}

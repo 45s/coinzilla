@@ -1,0 +1,577 @@
+import { AccountSnapshot } from "@coinzilla/entities"
+import {
+  addDecimal,
+  subtractDecimal,
+  TRADING_ENVIRONMENTS,
+} from "@coinzilla/utils"
+import {
+  Asset,
+  Balance,
+  CanonicalOrder,
+  Market,
+  Money,
+  Quantity,
+  TradingRules,
+  createBinanceCapabilities,
+  createBrokerAccountPorts,
+  createBrokerCandlePorts,
+  createBrokerOrderPorts,
+  createBrokerPriceStreamPorts,
+  createBrokerTestState,
+  createBrokerUserDataPorts,
+} from "../../../bootstrap/broker-test-support.js"
+
+function createQuietLogger() {
+  const ignore = () => {}
+  return Object.freeze({
+    debug: ignore,
+    info: ignore,
+    warn: ignore,
+    warning: ignore,
+    error: ignore,
+    system: ignore,
+  })
+}
+
+function createScenarioEventPublisher() {
+  const events = []
+  const publish = async (event) => {
+    events.push(event)
+    return {
+      ok: true,
+      data: { published: true },
+    }
+  }
+  const flush = async () => ({
+    ok: true,
+    data: {
+      durable: true,
+      flushed: true,
+    },
+  })
+  return Object.freeze({
+    events,
+    publish,
+    flush,
+    flushWrites: flush,
+  })
+}
+
+function createScenarioOperationalStateRecord({
+  fact,
+  runtimeSessionId,
+  sequence,
+  previousDigest,
+  now,
+}) {
+  const digest = `scenario-memory:${sequence}:${fact.factType}`
+  return Object.freeze({
+    formatVersion: 1,
+    schemaVersion: 1,
+    sequence: String(sequence),
+    factId: fact.factId ?? `${runtimeSessionId}:fact:${sequence}`,
+    factType: fact.factType,
+    runtimeSessionId,
+    recordedAt: new Date(now()).toISOString(),
+    previousDigest,
+    data: fact.data,
+    digest,
+  })
+}
+
+function verifyScenarioOperationalStateRecords({ records, runtimeSessionId }) {
+  let previousDigest = null
+  for (let index = 0; index < records.length; index += 1) {
+    const record = records[index]
+    if (record.sequence !== String(index) ||
+        record.runtimeSessionId !== runtimeSessionId ||
+        record.previousDigest !== previousDigest ||
+        typeof record.digest !== "string") {
+      return false
+    }
+    previousDigest = record.digest
+  }
+  return true
+}
+
+function createScenarioOperationalStateStore({ runtimeSessionId, now }) {
+  const records = []
+  let sequence = 0
+  let previousDigest = null
+  const append = async (fact) => {
+    if (!fact || typeof fact.factType !== "string" || !fact.data ||
+        typeof fact.data !== "object" || Array.isArray(fact.data)) {
+      return {
+        ok: false,
+        errors: [new TypeError("Scenario operational-state facts require factType and object data.")],
+      }
+    }
+    const record = createScenarioOperationalStateRecord({
+      fact,
+      runtimeSessionId,
+      sequence,
+      previousDigest,
+      now,
+    })
+    records.push(record)
+    sequence += 1
+    previousDigest = record.digest
+    return {
+      ok: true,
+      data: {
+        durable: true,
+        record,
+      },
+    }
+  }
+  const verify = async () => ({
+    ok: true,
+    data: {
+      valid: verifyScenarioOperationalStateRecords({ records, runtimeSessionId }),
+      durableWriteSupported: true,
+      recordCount: records.length,
+    },
+  })
+  const readAll = async () => ({
+    ok: true,
+    data: {
+      records: [...records],
+      durableWriteSupported: true,
+    },
+  })
+  const initializeIfEmpty = async () => ({
+    ok: true,
+    data: {
+      durable: true,
+      initialized: true,
+    },
+  })
+  return Object.freeze({
+    runtimeSessionId,
+    append,
+    verify,
+    readAll,
+    initialize: initializeIfEmpty,
+    initializeIfEmpty,
+    getRecords: () => [...records],
+  })
+}
+
+function createScenarioAsset({ code }) {
+  return new Asset({
+    id: `asset:${code}`,
+    code,
+  })
+}
+
+function createScenarioTradingRules({ market, baseAsset, quoteAsset, input }) {
+  return new TradingRules({
+    market,
+    constraints: [
+      {
+        type: "PRICE_INCREMENT",
+        status: "SUPPORTED",
+        value: new Money({
+          amount: input.priceIncrement,
+          asset: quoteAsset,
+        }),
+      },
+      {
+        type: "QUANTITY_INCREMENT",
+        status: "SUPPORTED",
+        value: new Quantity({
+          amount: input.quantityIncrement,
+          asset: baseAsset,
+        }),
+      },
+      {
+        type: "MIN_QUANTITY",
+        status: "SUPPORTED",
+        value: new Quantity({
+          amount: input.minQuantity,
+          asset: baseAsset,
+        }),
+      },
+      {
+        type: "MIN_NOTIONAL",
+        status: "SUPPORTED",
+        value: new Money({
+          amount: input.minNotional,
+          asset: quoteAsset,
+        }),
+      },
+    ],
+  })
+}
+
+function createScenarioMarket({ input }) {
+  const baseAsset = createScenarioAsset({
+    code: input.baseAssetCode,
+  })
+  const quoteAsset = createScenarioAsset({
+    code: input.quoteAssetCode,
+  })
+  const market = new Market({
+    venue: input.venue,
+    symbol: input.symbol,
+    baseAsset,
+    quoteAsset,
+  })
+  const tradingRules = createScenarioTradingRules({
+    market,
+    baseAsset,
+    quoteAsset,
+    input,
+  })
+  const marketMetadata = Object.freeze({
+    market,
+    tradingRules,
+    orderType: "LIMIT_MAKER",
+    supportedOrderTypes: Object.freeze(["LIMIT_MAKER", "LIMIT"]),
+    source: "hsr-simulation",
+  })
+  return Object.freeze({
+    baseAsset,
+    quoteAsset,
+    market,
+    marketMetadata,
+  })
+}
+
+function createScenarioOperationalConfig({ input }) {
+  const pair = {
+    enabled: true,
+    tradingEnvironment: TRADING_ENVIRONMENTS.BOTH,
+    enableVolatilityProtection: false,
+    externalOrdersPolicy: input.externalOrdersPolicy,
+    investment: input.investment,
+    orderQuantity: input.orderQuantity,
+    sellQuantity: input.sellQuantity,
+    keepQuantity: input.keepQuantity,
+    minProfit: input.minProfit,
+    priceStepPercent: input.priceStepPercent,
+    makerPercent: input.makerPercent,
+    takerPercent: input.takerPercent,
+    thirdAssetFeeQuoteValue: input.thirdAssetFeeQuoteValue,
+    pricePrecision: input.pricePrecision,
+    quantityPrecision: input.quantityPrecision,
+    legacyPosition: {
+      invested: input.legacyInvested,
+      quantity: input.legacyQuantity,
+    },
+  }
+  return {
+    strategies: {
+      CG_coinGrabber: {
+        enabled: true,
+        settings: {
+          conservative: { enabled: true },
+          aggressive: { enabled: false },
+        },
+        pairs: {},
+      },
+      RS_recoverySeller: {
+        enabled: true,
+        pairs: {
+          [input.symbol]: pair,
+        },
+      },
+    },
+  }
+}
+
+function createScenarioBrokerPorts({ state, calls }) {
+  return {
+    ...createBrokerOrderPorts({ state }),
+    ...createBrokerAccountPorts({ calls, state }),
+    ...createBrokerCandlePorts(),
+    ...createBrokerPriceStreamPorts({
+      calls,
+      state,
+      subscribeResultBySymbol: {},
+    }),
+    ...createBrokerUserDataPorts({ calls, state }),
+  }
+}
+
+function createScenarioAccountSnapshot({ account, baseAsset, quoteAsset, now }) {
+  const sourceTime = now() + account.snapshotSequence
+  account.snapshotSequence += 1
+  return new AccountSnapshot({
+    balances: [
+      new Balance({
+        free: new Quantity({
+          amount: account.baseFree,
+          asset: baseAsset,
+        }),
+        locked: new Quantity({
+          amount: "0",
+          asset: baseAsset,
+        }),
+      }),
+      new Balance({
+        free: new Quantity({
+          amount: account.quoteFree,
+          asset: quoteAsset,
+        }),
+        locked: new Quantity({
+          amount: "0",
+          asset: quoteAsset,
+        }),
+      }),
+    ],
+    sourceTime,
+    quoteCashFlowBaseline: [],
+    portfolioBaseQuantityBaseline: [],
+    additionalTrackedBaseQuantityBaseline: [{
+      assetId: baseAsset.id,
+      amount: account.legacyQuantity,
+    }],
+  })
+}
+
+function createScenarioAcknowledgedOrder({
+  order,
+  price,
+  quantity,
+  market,
+  baseAsset,
+  quoteAsset,
+  providerIdentity,
+  now,
+}) {
+  return new CanonicalOrder({
+    clientOrderId: order.clientOrderId,
+    brokerOrderId: `hsr-${order.clientOrderId}`,
+    providerInstanceId: providerIdentity.providerInstanceId,
+    providerType: providerIdentity.providerType,
+    accountId: providerIdentity.accountId,
+    market,
+    side: order.side,
+    type: order.type,
+    limitPrice: new Money({
+      amount: price,
+      asset: quoteAsset,
+    }),
+    originalQuantity: new Quantity({
+      amount: quantity,
+      asset: baseAsset,
+    }),
+    executedQuantity: new Quantity({
+      amount: "0",
+      asset: baseAsset,
+    }),
+    status: "OPEN",
+    createdAt: now(),
+    acknowledgedAt: now(),
+    updatedAt: now(),
+  })
+}
+
+function createScenarioPlaceOrder({
+  state,
+  submissions,
+  market,
+  baseAsset,
+  quoteAsset,
+  providerIdentity,
+  now,
+}) {
+  return async ({ order }) => {
+    const price = String(order.price ?? order.limitPrice?.amount ?? "")
+    const quantity = String(order.quantity ?? order.originalQuantity?.amount ?? "")
+    if (!order.clientOrderId || !price || !quantity) {
+      return {
+        ok: false,
+        errors: [new TypeError("Simulation broker received an incomplete order request.")],
+      }
+    }
+    const acknowledgedOrder = createScenarioAcknowledgedOrder({
+      order,
+      price,
+      quantity,
+      market,
+      baseAsset,
+      quoteAsset,
+      providerIdentity,
+      now,
+    })
+    state.canonicalOrdersByBrokerId.set(acknowledgedOrder.brokerOrderId, acknowledgedOrder)
+    submissions.push(Object.freeze({
+      side: acknowledgedOrder.side,
+      price,
+      quantity,
+      acknowledgedOrder,
+    }))
+    return {
+      ok: true,
+      data: acknowledgedOrder,
+    }
+  }
+}
+
+function createScenarioBroker({
+  input,
+  market,
+  marketMetadata,
+  baseAsset,
+  quoteAsset,
+  providerIdentity,
+  now,
+}) {
+  const state = createBrokerTestState({
+    externalOpenOrders: [],
+  })
+  const calls = []
+  const submissions = []
+  const account = {
+    baseFree: String(input.legacyQuantity),
+    quoteFree: String(input.quoteBalanceFree),
+    legacyQuantity: String(input.legacyQuantity),
+    snapshotSequence: 0,
+  }
+  const priceState = {
+    value: String(input.initialBuyPrice),
+  }
+  const broker = {
+    ...createScenarioBrokerPorts({ state, calls }),
+    capabilities: createBinanceCapabilities({
+      tradingMode: "testnet",
+    }),
+    providerInstanceId: providerIdentity.providerInstanceId,
+    providerType: providerIdentity.providerType,
+    accountId: providerIdentity.accountId,
+    environment: "testnet",
+    simulationOnly: true,
+    connect: async () => {
+      calls.push("connect")
+      return { ok: true }
+    },
+    disconnect: async () => {
+      calls.push("disconnect")
+      return { ok: true }
+    },
+    getAccountSnapshot: async () => ({
+      ok: true,
+      data: createScenarioAccountSnapshot({
+        account,
+        baseAsset,
+        quoteAsset,
+        now,
+      }),
+    }),
+    getSymbolFilters: async () => ({
+      ok: true,
+      data: marketMetadata,
+    }),
+    getPrices: async ({ symbol }) => ({
+      ok: true,
+      data: {
+        symbol,
+        price: priceState.value,
+      },
+    }),
+    placeOrder: createScenarioPlaceOrder({
+      state,
+      submissions,
+      market,
+      baseAsset,
+      quoteAsset,
+      providerIdentity,
+      now,
+    }),
+  }
+  return Object.freeze({
+    broker,
+    state,
+    submissions,
+    setCurrentPrice: (price) => {
+      priceState.value = String(price)
+    },
+    applyFillToBalances: (fill) => {
+      if (fill.side === "BUY") {
+        account.baseFree = addDecimal({
+          left: account.baseFree,
+          right: fill.quantity.amount,
+        })
+        account.quoteFree = subtractDecimal({
+          left: account.quoteFree,
+          right: fill.quoteQuantity.amount,
+        })
+        return
+      }
+      account.baseFree = subtractDecimal({
+        left: account.baseFree,
+        right: fill.quantity.amount,
+      })
+      account.quoteFree = addDecimal({
+        left: account.quoteFree,
+        right: fill.quoteQuantity.amount,
+      })
+    },
+  })
+}
+
+export function createRecoverySellerHarvesterRuntimeOptions({
+  definition,
+  runId,
+  input,
+}) {
+  const runtimeSessionId = `hsr-${runId}`
+  let currentTime = 1_800_000_000_000
+  const now = () => currentTime
+  const providerIdentity = Object.freeze({
+    providerInstanceId: "scenario-runner-simulation",
+    providerType: "binance",
+    accountId: `scenario-${definition.id}`,
+  })
+  const marketContext = createScenarioMarket({ input })
+  const store = createScenarioOperationalStateStore({
+    runtimeSessionId,
+    now,
+  })
+  const brokerContext = createScenarioBroker({
+    input,
+    market: marketContext.market,
+    marketMetadata: marketContext.marketMetadata,
+    baseAsset: marketContext.baseAsset,
+    quoteAsset: marketContext.quoteAsset,
+    providerIdentity,
+    now,
+  })
+  const scenarioContext = Object.freeze({
+    broker: brokerContext.broker,
+    brokerState: brokerContext.state,
+    submissions: brokerContext.submissions,
+    store,
+    market: marketContext.market,
+    baseAsset: marketContext.baseAsset,
+    quoteAsset: marketContext.quoteAsset,
+    input,
+    now,
+    advanceClock: (milliseconds) => {
+      currentTime += milliseconds
+    },
+    setCurrentPrice: brokerContext.setCurrentPrice,
+    applyFillToBalances: brokerContext.applyFillToBalances,
+  })
+  return {
+    appConfig: createScenarioOperationalConfig({ input }),
+    env: {
+      NODE_ENV: "test",
+      TRADING_MODE: "testnet",
+    },
+    providerIdentity,
+    brokerAdapterFactory: async () => brokerContext.broker,
+    operationalStateStore: store,
+    eventPublisher: createScenarioEventPublisher(),
+    logger: createQuietLogger(),
+    now,
+    deferMarketDataStart: true,
+    executionRoutes: [{
+      strategyId: "RS_recoverySeller",
+      symbol: input.symbol,
+    }],
+    scenarioContext,
+  }
+}
