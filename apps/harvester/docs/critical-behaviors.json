@@ -2485,7 +2485,7 @@
     },
     {
       "id": "AGGRESSIVE_GRID_BUY_PLANNING",
-      "title": "GC-aggressive GRID BUY planning using existing priceStepPercent",
+      "title": "GC-aggressive bounded fixed-anchor GRID BUY planning",
       "sourceModules": [
         "src/domain/strategies/aggressive/aggressive-grid-buy-plan.js",
         "src/domain/strategies/aggressive-strategy.js"
@@ -2494,12 +2494,12 @@
       "tests": [
         {
           "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
-          "name": "plans successive BUY levels with the existing Conservative price-step calculation",
+          "name": "plans bounded BUY levels from the fixed anchor",
           "kind": "normal"
         },
         {
           "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
-          "name": "applies priceStepPercent successively rather than introducing another grid formula",
+          "name": "uses a fixed anchor and linear percentage-point offsets for every bounded level",
           "kind": "normal"
         },
         {
@@ -2560,37 +2560,27 @@
         {
           "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
           "name": "blocks an order quantity below the exchange minimum",
-          "kind": "failure"
+          "kind": "normal"
         },
         {
           "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
           "name": "stops adding lower levels when exchange minimum notional is no longer met",
-          "kind": "failure"
+          "kind": "normal"
         },
         {
           "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
           "name": "stops safely when the next price rounds to zero",
-          "kind": "failure"
-        },
-        {
-          "path": "src/domain/strategies/aggressive-strategy.test.js",
-          "name": "exposes GRID BUY plans using the configured priceStepPercent while keeping broker execution blocked",
           "kind": "normal"
         },
         {
-          "path": "src/domain/strategies/aggressive-strategy.test.js",
-          "name": "fails closed when the persisted grid reservation state is uncertain",
-          "kind": "failure"
+          "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
+          "name": "requires gridDepth from 1 through 20 and rejects a grid reaching zero price",
+          "kind": "normal"
         },
         {
-          "path": "src/domain/strategies/aggressive-strategy.test.js",
-          "name": "blocks GRID planning when existing priceStepPercent configuration is missing",
-          "kind": "failure"
-        },
-        {
-          "path": "src/domain/strategies/aggressive-strategy.test.js",
-          "name": "blocks GRID planning when authoritative fee or exchange rules are missing",
-          "kind": "failure"
+          "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
+          "name": "does not create levels beyond the configured gridDepth",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "offline-only",

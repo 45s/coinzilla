@@ -126,7 +126,10 @@ function normalizeGridPairAndMarket({ gridAnchorPrice, pairConfig, marketRules }
     throw new RangeError("Aggressive grid gridDepth must be an integer from 1 to 20")
   }
   if (compareDecimal({
-    left: multiplyDecimal({ left: String(values.gridDepth), right: values.priceStepPercent }),
+    left: multiplyDecimal({
+      left: String(values.gridDepth),
+      right: values.priceStepPercent,
+    }),
     right: "100",
   }) >= 0) {
     throw new RangeError("Aggressive grid gridDepth multiplied by priceStepPercent must be less than 100")
