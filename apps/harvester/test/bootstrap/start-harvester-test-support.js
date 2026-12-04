@@ -33,11 +33,6 @@ export function createFileOperationalStateStore(options = {}) {
   })
 }
 
-export async function createBinanceBrokerAdapter(options = {}) {
-  const { createBinanceBrokerAdapter: createAdapter } = await import("../../src/infrastructure/brokers/binance-broker-adapter.js")
-  return createAdapter(options)
-}
-
 export { mkdtemp, rm, os, path, prepareHarvesterStartupState, startHarvester, resolveHarvesterOptions, createRecoverySellerStopWorkflow, recordConfigurationBaseline, recordProcessStarted, recordProcessStopped, assertRecoverySellerEvaluatorConfigured, assertRecoverySellerRuntimeAcceptance }
 export { Asset, Balance, CanonicalOrder, Fill, Market, Money, Order, Quantity, TradingRules, multiplyDecimal, createMarketTradingRules, createMarketMetadata, createOpenOrderSnapshot, createBinanceCapabilities, createBrokerTestState, createBrokerOrderPorts, createBrokerAccountPorts, createBrokerCandlePorts, createBrokerPriceStreamPorts, createBrokerUserDataPorts, createBroker, makeVolatilityReadyBroker } from "./broker-test-support.js"
 
