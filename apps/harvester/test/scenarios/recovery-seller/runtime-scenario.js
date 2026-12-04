@@ -529,14 +529,14 @@ async function createRuntimeScenarioStopWorkflow({ operationalStateStore }) {
   return result.data
 }
 
-function createRuntimeScenarioBroker({ market, baseAsset, quoteAsset, runId, rejectSellSubmission = false, throwSellSubmission = false }) {
+function createRuntimeScenarioBroker({ market, baseAsset, quoteAsset, scenarioId, rejectSellSubmission = false, throwSellSubmission = false }) {
   let submissionCallCount = 0
   return {
     getSubmissionCallCount: () => submissionCallCount,
     broker: {
       providerInstanceId: "scenario-runner-simulation",
       providerType: "simulation",
-      accountId: `scenario-${runId}`,
+      accountId: `scenario-${scenarioId}`,
       placeOrder: async ({ order }) => {
         submissionCallCount += 1
         if (rejectSellSubmission && order.side === "SELL") {
@@ -553,7 +553,7 @@ function createRuntimeScenarioBroker({ market, baseAsset, quoteAsset, runId, rej
           brokerOrderId: `sim-${order.clientOrderId}`,
           providerInstanceId: "scenario-runner-simulation",
           providerType: "simulation",
-          accountId: `scenario-${runId}`,
+          accountId: `scenario-${scenarioId}`,
           market,
           side: order.side,
           type: order.type,
@@ -583,6 +583,16 @@ function createRuntimeScenarioBroker({ market, baseAsset, quoteAsset, runId, rej
   }
 }
 
+function createRuntimeScenarioClientOrderIdGenerator({ scenarioId }) {
+  let hash = 2_166_136_261
+  for (const character of scenarioId) {
+    hash = Math.imul(hash ^ character.charCodeAt(0), 16_777_619)
+  }
+  let sequence = 0
+  const prefix = (hash >>> 0).toString(16).padStart(8, "0")
+  return () => `${prefix}${(++sequence).toString(16).padStart(24, "0")}`
+}
+
 function createRuntimeScenarioSubmitter({
   broker,
   workflow,
@@ -610,6 +620,7 @@ function createRuntimeScenarioSubmitter({
     }),
     onOrderValidationFailure: async () => {},
     canSubmit: () => true,
+    createClientOrderId: createRuntimeScenarioClientOrderIdGenerator({ scenarioId }),
     onSellReserved: async ({ order, ownership, durableIntent }) => {
       if (scenarioId === "RS-RUNTIME-SELL-RESERVATION-FAILURE-001") {
         return toResult({
@@ -738,7 +749,7 @@ async function createRuntimeScenarioExecutionPorts({
     market,
     baseAsset,
     quoteAsset,
-    runId,
+    scenarioId,
     rejectSellSubmission: scenarioId === "RS-RUNTIME-SELL-REJECTION-001",
     throwSellSubmission: scenarioId === "RS-RUNTIME-SELL-BROKER-EXCEPTION-001",
   })
