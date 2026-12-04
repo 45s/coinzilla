@@ -51,8 +51,32 @@ async function submitInitialBuy({ harvester, scenarioContext }) {
     side: "BUY",
   })
   if (!buyOrder) {
+    const diagnostics = {
+      marketResult,
+      brokerSubmissions: scenarioContext.submissions.map((submission) => ({
+        side: submission.side,
+        price: submission.price,
+        quantity: submission.quantity,
+        brokerOrderId: submission.acknowledgedOrder?.brokerOrderId ?? null,
+        status: submission.acknowledgedOrder?.status ?? null,
+      })),
+      operationalFacts: scenarioContext.store.getRecords().map((record) => ({
+        factType: record.factType,
+        data: record.data,
+      })),
+      errors: scenarioContext.loggerRecords
+        .filter((entry) => ["error", "warn"].includes(entry.level))
+        .map((entry) => ({
+          level: entry.level,
+          message: entry.record?.message ?? null,
+          code: entry.record?.code ?? null,
+          error: entry.record?.error?.message ?? null,
+          cause: entry.record?.cause?.message ?? null,
+          recoveryFailure: entry.record?.recoveryFailure ?? null,
+        })),
+    }
     throw new Error(
-      `Production startHarvester() did not submit the expected Recovery Seller BUY. Market result: ${JSON.stringify(marketResult)}`,
+      `Production startHarvester() did not submit the expected Recovery Seller BUY. ${JSON.stringify(diagnostics)}`,
     )
   }
   return buyOrder
@@ -185,12 +209,14 @@ function collectSellEvidence({ scenarioContext }) {
   const records = scenarioContext.store.getRecords()
   const sellIntent = records.find((record) =>
     record.factType === "ORDER_SUBMISSION_INTENT" &&
-    record.data?.order?.side === "SELL")
+    record.data?.side === "SELL")
   const sellOutcome = records.find((record) =>
     record.factType === "ORDER_SUBMISSION_OUTCOME" &&
-    record.data?.order?.side === "SELL")
-  const sellSubmissions = scenarioContext.submissions
+    record.data?.side === "SELL")
+  const sellSubmissionAttempts = scenarioContext.submissions
     .filter((submission) => submission.side === "SELL")
+  const sellSubmissions = sellSubmissionAttempts
+    .filter((submission) => submission.acknowledgedOrder !== undefined)
   const expectedSellQuantity = addDecimal({
     left: String(scenarioContext.input.orderQuantity),
     right: String(scenarioContext.input.sellQuantity),
@@ -200,7 +226,7 @@ function collectSellEvidence({ scenarioContext }) {
     sellIntent,
     sellOutcome,
     sellSubmissions,
-    submissionCount: scenarioContext.submissions.length,
+    submissionCount: sellSubmissionAttempts.length,
     expectedSellQuantity,
   }
 }

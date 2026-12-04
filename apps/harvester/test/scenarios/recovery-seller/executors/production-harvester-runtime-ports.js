@@ -21,16 +21,25 @@ import {
   createBrokerUserDataPorts,
 } from "../../../bootstrap/broker-test-support.js"
 
-function createQuietLogger() {
-  const ignore = () => {}
-  return Object.freeze({
-    debug: ignore,
-    info: ignore,
-    warn: ignore,
-    warning: ignore,
-    error: ignore,
-    system: ignore,
-  })
+function createScenarioLogger() {
+  const records = []
+  const write = (level) => (record) => {
+    records.push({
+      level,
+      record,
+    })
+  }
+  return {
+    logger: Object.freeze({
+      debug: write("debug"),
+      info: write("info"),
+      warn: write("warn"),
+      warning: write("warning"),
+      error: write("error"),
+      system: write("system"),
+    }),
+    records,
+  }
 }
 
 function createScenarioEventPublisher() {
@@ -615,6 +624,7 @@ function createScenarioRuntimeContext({
   input,
   now,
   advanceClock,
+  loggerRecords,
 }) {
   return Object.freeze({
     broker: brokerContext.broker,
@@ -629,6 +639,7 @@ function createScenarioRuntimeContext({
     advanceClock,
     setCurrentPrice: brokerContext.setCurrentPrice,
     applyFillToBalances: brokerContext.applyFillToBalances,
+    loggerRecords,
   })
 }
 
@@ -638,6 +649,7 @@ function createHarvesterStartupOptions({
   broker,
   store,
   now,
+  logger,
   scenarioContext,
 }) {
   return {
@@ -652,7 +664,7 @@ function createHarvesterStartupOptions({
     brokerAdapterFactory: async () => broker,
     operationalStateStore: store,
     eventPublisher: createScenarioEventPublisher(),
-    logger: createQuietLogger(),
+    logger,
     now,
     deferMarketDataStart: true,
     executionRoutes: [{
@@ -681,6 +693,7 @@ export async function createRecoverySellerHarvesterRuntimeOptions({
     now,
   })
   await store.initializeIfEmpty()
+  const loggerContext = createScenarioLogger()
   const brokerContext = createScenarioBroker({
     input,
     market: marketContext.market,
@@ -697,6 +710,7 @@ export async function createRecoverySellerHarvesterRuntimeOptions({
     input,
     now,
     advanceClock,
+    loggerRecords: loggerContext.records,
   })
   return createHarvesterStartupOptions({
     input,
@@ -704,6 +718,7 @@ export async function createRecoverySellerHarvesterRuntimeOptions({
     broker: brokerContext.broker,
     store,
     now,
+    logger: loggerContext.logger,
     scenarioContext,
   })
 }
