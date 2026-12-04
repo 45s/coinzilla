@@ -718,6 +718,10 @@ reason: "TRADING_ENGINE_NOT_READY" } })
   context.getRecoveryLedger = (...args) => context.portfolioWorkflow.getRecoveryLedger(...args)
   context.getAggressiveInventoryBasisLedger = (...args) =>
     context.portfolioWorkflow.getAggressiveInventoryBasisLedger(...args)
+  context.getAggressiveGridState = (...args) =>
+    context.portfolioWorkflow.getAggressiveGridState(...args)
+  context.transitionAggressiveGridState = (...args) =>
+    context.portfolioWorkflow.transitionAggressiveGridState(...args)
   context.completeRecoveryCycle = (...args) => context.portfolioWorkflow.completeRecoveryCycle(...args)
 }
 

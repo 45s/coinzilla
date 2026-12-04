@@ -3640,3 +3640,30 @@ test("exposes a read-only broker history reader for the optional Ledger synchron
     await runtime.stop()
   }
 })
+
+
+test("exposes account-local GC grid state operations through the Harvester portfolio context", async () => {
+  const { directory, store } = await createRsOnlyOperationalStateStore()
+  try {
+    const fixture = await createRsExecutionFillFixture({
+      store,
+    })
+    assert.equal(typeof fixture.context.getAggressiveGridState, "function")
+    assert.equal(typeof fixture.context.transitionAggressiveGridState, "function")
+    const marketId = fixture.fill.market.id
+    const state = await fixture.context.transitionAggressiveGridState({
+      marketId,
+      gridDepth: 3,
+      transition: (currentState) => currentState,
+    })
+    assert.equal(fixture.context.getAggressiveGridState({
+      marketId,
+    }), state)
+    assert.equal(state.reservationStateComplete, false)
+  } finally {
+    await rm(directory, {
+      recursive: true,
+      force: true,
+    })
+  }
+})

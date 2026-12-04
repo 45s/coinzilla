@@ -2701,7 +2701,8 @@
       "title": "GC-aggressive immutable in-process grid state, reservations and reconciliation",
       "sourceModules": [
         "src/domain/strategies/aggressive/aggressive-grid-runtime-state.js",
-        "src/use-cases/create-portfolio-workflow.js"
+        "src/use-cases/create-portfolio-workflow.js",
+        "src/bootstrap/start-harvester.js"
       ],
       "integrationRequired": false,
       "tests": [
@@ -2814,6 +2815,11 @@
           "path": "src/use-cases/create-portfolio-workflow.test.js",
           "name": "rejects GC grid workflow transitions that return mutable or mismatched state",
           "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/start-harvester.test.js",
+          "name": "exposes account-local GC grid state operations through the Harvester portfolio context",
+          "kind": "normal"
         }
       ],
       "invariants": [
