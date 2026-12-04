@@ -377,6 +377,24 @@ function handleReadyWorkerMessage({ message, readiness, onReady }) {
   return true
 }
 
+function handleBootstrapFailureMessage({ message, runId, child, terminationGraceMs, maxOutputBytes, finish, setMessageReceived, signal, handleMessage }) {
+  if (message?.type !== "bootstrap-failed") {
+    return false
+  }
+  child.off("message", handleMessage)
+  dispatchTerminalWorkerMessage({
+    message: createBootstrapFailureMessage({ message, runId }),
+    runId,
+    child,
+    terminationGraceMs,
+    maxOutputBytes,
+    finish,
+    setMessageReceived,
+    signal,
+  })
+  return true
+}
+
 function registerWorkerMessageHandler({
   child,
   runId,
@@ -391,21 +409,17 @@ function registerWorkerMessageHandler({
   const readiness = { received: false }
   let startedReceived = false
   const handleMessage = (message) => {
-    if (message?.type === "bootstrap-failed") {
-      child.off("message", handleMessage)
-      dispatchTerminalWorkerMessage({
-        message: createBootstrapFailureMessage({
-          message,
-          runId,
-        }),
-        runId,
-        child,
-        terminationGraceMs,
-        maxOutputBytes,
-        finish,
-        setMessageReceived,
-        signal,
-      })
+    if (handleBootstrapFailureMessage({
+      message,
+      runId,
+      child,
+      terminationGraceMs,
+      maxOutputBytes,
+      finish,
+      setMessageReceived,
+      signal,
+      handleMessage,
+    })) {
       return
     }
     if (handleReadyWorkerMessage({
