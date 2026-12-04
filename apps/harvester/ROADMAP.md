@@ -48,6 +48,7 @@ The P0 gate is resolved; secondary work may proceed according to its owning issu
 Implementation is tracked by [#2076](https://github.com/45s/coinzilla/issues/2076), based on the canonical scenario architecture merged by [PR #2060](https://github.com/45s/coinzilla/pull/2060).
 
 The implementation provides:
+
 - one shared DSR/HSR strategy-binding and registration composition;
 - full executable-inventory DSR API versus HSR direct-runner parity tests and targeted OS-sandbox profile verification;
 - canonical default-input projection and host-neutral result/evidence assertions;
