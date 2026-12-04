@@ -1,6 +1,10 @@
-import { toResult } from "@coinzilla/utils"
+import { compareDecimal, toResult } from "@coinzilla/utils"
 import { StrategyId } from "../domain/strategies/strategy-ids.js"
 import { evaluateAggressiveStrategy } from "../domain/strategies/aggressive-strategy.js"
+import {
+  captureAggressiveGridAnchor,
+  reconcileAggressiveGridRuntimeState,
+} from "../domain/strategies/aggressive/aggressive-grid-runtime-state.js"
 import { getPortfolioBalanceContext } from "./strategy-account-balance-context.js"
 import { completeDustRecoveryIfNeeded } from "./complete-conservative-dust-recovery.js"
 import {
@@ -522,6 +526,117 @@ function getAggressiveOwnedActiveOrders({ state, marketId } = {}) {
     })?.strategyId === StrategyId.COIN_GRABBER_AGGRESSIVE)
 }
 
+function hasPositiveAggressiveQuantity(quantity = {}) {
+  return compareDecimal({
+    left: quantity.amount ?? "0",
+    right: "0",
+  }) > 0
+}
+
+function hasAggressiveActiveExposure({ dependencies, marketId } = {}) {
+  const portfolio = dependencies.getPortfolio?.()
+  if (typeof portfolio?.getPosition !== "function") {
+    return true
+  }
+  const position = portfolio.getPosition({
+    marketId,
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+  })
+  if (hasPositiveAggressiveQuantity(position?.baseQuantity)) {
+    return true
+  }
+  const ledger = dependencies.getAggressiveInventoryBasisLedger?.({ marketId })
+  if (ledger !== undefined &&
+      (!Array.isArray(ledger.lots) ||
+       ledger.lots.some((lot) => hasPositiveAggressiveQuantity({
+         amount: lot.remainingBaseQuantity,
+       })))) {
+    return true
+  }
+  const getActiveOrders = dependencies.state.registry?.getActiveOrders
+  if (typeof getActiveOrders !== "function") {
+    return true
+  }
+  return getActiveOrders.call(dependencies.state.registry, { marketId }).length > 0
+}
+
+function canCaptureAggressiveGridAnchor({ gridState } = {}) {
+  return gridState?.mode === "GRID" &&
+    gridState.gridAnchorPrice === null &&
+    gridState.reservationStateComplete === true &&
+    gridState.buyReservations.length === 0 &&
+    gridState.activeLots.length === 0
+}
+
+async function initializeFreshAggressiveGridState({
+  dependencies,
+  marketId,
+  pairConfig,
+  marketPrice,
+} = {}) {
+  if (typeof dependencies.transitionAggressiveGridState !== "function" ||
+      hasAggressiveActiveExposure({
+        dependencies,
+        marketId,
+      })) {
+    return undefined
+  }
+  await dependencies.transitionAggressiveGridState({
+    marketId,
+    gridDepth: pairConfig.gridDepth,
+    transition: (state) => reconcileAggressiveGridRuntimeState({
+      state,
+      snapshot: {
+        complete: true,
+        buyReservations: [],
+        activeLots: [],
+      },
+    }),
+  })
+  return dependencies.transitionAggressiveGridState({
+    marketId,
+    gridDepth: pairConfig.gridDepth,
+    transition: (state) => captureAggressiveGridAnchor({
+      state,
+      gridAnchorPrice: marketPrice.price,
+    }),
+  })
+}
+
+async function resolveAggressiveGridState({
+  dependencies,
+  marketId,
+  pairConfig,
+  marketPrice,
+} = {}) {
+  const gridState = dependencies.getAggressiveGridState?.({ marketId })
+  if (!gridState) {
+    return initializeFreshAggressiveGridState({
+      dependencies,
+      marketId,
+      pairConfig,
+      marketPrice,
+    })
+  }
+  if (!canCaptureAggressiveGridAnchor({ gridState })) {
+    return gridState
+  }
+  if (hasAggressiveActiveExposure({
+    dependencies,
+    marketId,
+  })) {
+    return undefined
+  }
+  return dependencies.transitionAggressiveGridState({
+    marketId,
+    gridDepth: pairConfig.gridDepth,
+    transition: (state) => captureAggressiveGridAnchor({
+      state,
+      gridAnchorPrice: marketPrice.price,
+    }),
+  })
+}
+
 function createAggressiveEvaluationInput({
   dependencies,
   symbol,
@@ -530,9 +645,9 @@ function createAggressiveEvaluationInput({
   metadata,
   evaluationId,
   shutdownRecoveryOnly,
+  gridState,
 } = {}) {
   const marketId = metadata.market.id
-  const gridState = dependencies.getAggressiveGridState?.({ marketId })
   return {
     strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
     evaluationId,
@@ -600,6 +715,12 @@ async function runAggressiveStrategyEvaluation({
     symbol,
   })
   const evaluationId = dependencies.nextEvaluationId()
+  const gridState = await resolveAggressiveGridState({
+    dependencies,
+    marketId: metadata.market.id,
+    pairConfig,
+    marketPrice,
+  })
   const evaluationInput = createAggressiveEvaluationInput({
     dependencies,
     symbol,
@@ -608,6 +729,7 @@ async function runAggressiveStrategyEvaluation({
     metadata,
     evaluationId,
     shutdownRecoveryOnly,
+    gridState,
   })
   const evaluate = dependencies.evaluateAggressiveStrategy ?? evaluateAggressiveStrategy
   const decision = await evaluate(evaluationInput)
