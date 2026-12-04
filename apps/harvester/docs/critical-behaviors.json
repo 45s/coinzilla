@@ -2869,9 +2869,9 @@
         "An enabled GC pair is dispatched through an independent latest-transition evaluator before CG or RS evaluation; a symbol cannot overlap GC with CG or RS routes.",
         "The GC evaluator receives only GC-owned active orders, the account-local grid state and per-BUY inventory basis ledger, plus supported exchange market rules.",
         "The GC evaluator reuses account readiness, pause, unowned-open-order, fresh-price and shutdown-recovery gates. It returns a GC decision only and never submits broker orders.",
-        "Engine composition rejects non-empty GC pair routes until the explicit runtime acceptance flag is true; canonical GC enabled and acceptance flags remain false."
+        "Engine composition rejects non-empty GC pair routes until the explicit runtime acceptance flag is true; canonical GC enabled config and runtime acceptance constant remain false."
       ],
-      "limitation": "Immutable in-process domain transitions, account-local serialized storage and an independent latest-transition evaluator dispatch are implemented and tested. GC configuration and acceptance remain disabled; no GC market-data subscription is active, and production BUY/SELL order, user-data fill, cancellation or reconciliation workflows do not yet transition this state. Durable persistence and restart replay remain deferred to the final phase.",
+      "limitation": "Immutable in-process domain transitions, account-local serialized storage and an independent latest-transition evaluator dispatch are implemented and tested. GC configuration and the runtime acceptance constant remain disabled; no GC market-data subscription is active, and production BUY/SELL order, user-data fill, cancellation or reconciliation workflows do not yet transition this state. Durable persistence and restart replay remain deferred to the final phase.",
       "runtimeStatus": "offline-only"
     }
   ],

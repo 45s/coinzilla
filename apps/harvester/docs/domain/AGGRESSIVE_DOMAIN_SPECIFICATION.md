@@ -74,7 +74,7 @@ The latest-transition engine has an independent GC evaluator branch behind the e
 - Supported exchange trading rules are projected into the GC planner input. Planner blockers are preserved in the returned decision.
 - The evaluator does not submit broker orders; its decision remains `NO_ACTION` until the order lifecycle is implemented.
 
-The canonical `GC_AGGRESSIVE_CONFIG.enabled` and `acceptanceComplete` remain false. Engine composition rejects non-empty GC pair routes unless explicit runtime acceptance is complete. No GC market-data subscription is activated.
+The canonical `GC_AGGRESSIVE_CONFIG.enabled` and `GC_AGGRESSIVE_RUNTIME_ACCEPTANCE_COMPLETE` remain false. Engine composition rejects non-empty GC pair routes unless explicit runtime acceptance is complete. No GC market-data subscription is activated.
 
 ## 8. In-process accounting integration status — 2026-12-02
 

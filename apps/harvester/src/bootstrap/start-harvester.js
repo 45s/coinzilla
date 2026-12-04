@@ -2,7 +2,10 @@ import { isMarketDataFresh, MARKET_DATA_MAX_AGE_MS } from "../domain/market/is-m
 import { BROKER_PORT_METHODS } from "../application/ports/broker.port.js"
 import { defaultLogger, SystemCustomError, toResult } from "@coinzilla/utils"
 import { StrategyId } from "../domain/strategies/strategy-ids.js"
-import { GC_AGGRESSIVE_CONFIG } from "../../config/strategies/gc-aggressive.js"
+import {
+  GC_AGGRESSIVE_CONFIG,
+  GC_AGGRESSIVE_RUNTIME_ACCEPTANCE_COMPLETE,
+} from "../../config/strategies/gc-aggressive.js"
 import { createStrategyLogger } from "../application/logging/create-strategy-logger.js"
 import { createHarvesterReadinessReport } from "../application/operator/create-harvester-readiness-report.js"
 import { createMarketPriceErrorHandler } from "./create-market-price-error-handler.js"
@@ -1207,7 +1210,7 @@ function createHarvesterTradingEngineActivator({ startup,
       getAdditionalTrackedQuoteCashFlow: portfolio.getAdditionalTrackedQuoteCashFlow,
       recoverySellerPairs: startup.recoverySellerPairs,
       aggressivePairs: GC_AGGRESSIVE_CONFIG.enabled === true ? GC_AGGRESSIVE_CONFIG.pairs : {},
-      aggressiveAcceptanceComplete: GC_AGGRESSIVE_CONFIG.acceptanceComplete === true,
+      aggressiveAcceptanceComplete: GC_AGGRESSIVE_RUNTIME_ACCEPTANCE_COMPLETE,
       getAggressiveGridState: portfolio.getAggressiveGridState,
       getAggressiveInventoryBasisLedger: portfolio.getAggressiveInventoryBasisLedger,
       volatilityPairs: startup.pairs,

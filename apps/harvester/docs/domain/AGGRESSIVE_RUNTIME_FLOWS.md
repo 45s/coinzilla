@@ -39,7 +39,7 @@ The engine must distinguish a decision/plan from an exchange action. An accepted
 
 ## 1.1 Current evaluator wiring (GC remains disabled)
 
-The latest-transition engine has an independent GC evaluator branch. Engine composition rejects configured GC pairs until explicit runtime acceptance is complete. The current configuration keeps both `GC_AGGRESSIVE_CONFIG.enabled` and `acceptanceComplete` false and its pair map empty.
+The latest-transition engine has an independent GC evaluator branch. Engine composition rejects configured GC pairs until explicit runtime acceptance is complete. The current configuration keeps `GC_AGGRESSIVE_CONFIG.enabled` false and `GC_AGGRESSIVE_RUNTIME_ACCEPTANCE_COMPLETE` false and its pair map empty.
 
 ```mermaid
 flowchart TD
