@@ -2860,6 +2860,7 @@ function createLatestTransitionEvaluatorDependencies({ context, dependencies, au
     recoverySellerPairs: dependencies.recoverySellerPairs,
     aggressivePairs: dependencies.aggressivePairs ?? {},
     getAggressiveGridState: dependencies.getAggressiveGridState,
+    transitionAggressiveGridState: dependencies.transitionAggressiveGridState,
     getAggressiveInventoryBasisLedger: dependencies.getAggressiveInventoryBasisLedger,
     evaluateAggressiveStrategy: dependencies.evaluateAggressiveStrategy,
     recoverySellerWorkflow: dependencies.recoverySellerWorkflow,
