@@ -2585,14 +2585,14 @@
       ],
       "runtimeStatus": "offline-only",
       "invariants": [
-        "GC-aggressive reuses the existing pairConfig.priceStepPercent; no separate grid-step setting or gridDepth configuration is introduced.",
-        "The first BUY level uses the persisted grid anchor; each subsequent level is calculated from the preceding rounded level with the same calculateInitialBuyPrice helper used by Conservative and the exchange price tick.",
+        "GC-aggressive uses pairConfig.priceStepPercent and a required gridDepth integer from 1 through 20; no separate grid-step setting is introduced.",
+        "Capture one fixed gridAnchorPrice per GRID cycle. Level n is anchor * (1 - n * priceStepPercent / 100), rounded down to the exchange price tick; do not compound from the preceding rounded level.",
         "Each level uses configured orderQuantity rounded down to quantityStepSize. The planner never shrinks a configured order to bypass the investment budget and rejects quantities below exchange minimums.",
         "Quote commitment is limit-price notional plus the supplied quote-equivalent fee reserve. Available investment subtracts active remaining BUY basis and authoritative outstanding unfilled BUY reservations before allocating new levels.",
         "Occupied levels are not duplicated. RECOVERY mode creates no BUY plan. Incomplete reservation state or active basis plus existing reservations above investment fails closed.",
-        "The planner is pure and never submits a broker order; the number of planned levels is naturally limited by remaining investment and exchange minimums, not a new gridDepth setting."
+        "The planner is pure and never submits a broker order. It plans no more than gridDepth levels and may stop earlier for budget or exchange minimum-notional constraints."
       ],
-      "limitation": "Offline-only planner: persisted grid anchor, durable BUY reservation lifecycle, level ownership transitions, broker BUY placement/acceptance, partial-fill reservation release, and cancellation/fill race reconciliation are not connected."
+      "limitation": "Offline-only planner: the fixed-anchor bounded calculation is implemented, but the production evaluator, account grid-state transitions, order submission/acceptance, partial-fill reservation lifecycle and cancellation/fill race reconciliation are not connected."
     },
     {
       "id": "AGGRESSIVE_IN_PROCESS_FILL_ACCOUNTING",
@@ -2747,8 +2747,29 @@
           "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
           "name": "partial BUY fills reduce only the unfilled quote reservation and reject commitment increases",
           "kind": "normal"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "name": "deduplicates exact BUY fill replay even after a later partial fill",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "name": "deduplicates a late fill replay after its terminal BUY reservation has been released",
+          "kind": "normal"
         }
-      ]
+      ],
+      "invariants": [
+        "Grid runtime state is an immutable value stored in an account-local Map, isolated from CG and RS state.",
+        "One fixed grid anchor may be captured only once at the start of an empty GRID cycle after complete reservation reconciliation.",
+        "New BUY reservations require complete state, a captured anchor, GRID mode, an unoccupied level and positive exact quote commitment; quote reservation totals are derived with decimal arithmetic.",
+        "Broker acknowledgement and BUY fill identity use canonical brokerOrderId only. clientOrderId is not accepted as ownership identity; a fill arriving before the acknowledgement may bind the canonical brokerOrderId.",
+        "Partial BUY fills reduce only the unfilled quote commitment. A terminal reservation is released only after complete fill reconciliation; an active BUY lot keeps its level occupied until its SELL is fully reconciled.",
+        "Incomplete snapshots preserve last-known state but set reservationStateComplete=false, blocking new BUY reservations until a complete authoritative snapshot replaces it.",
+        "RECOVERY mode is sticky. A new GRID cycle and anchor are allowed only after authoritative recovery completion with no active lots or BUY reservations.",
+        "BUY fill replay is idempotent only when the reservation, canonical brokerOrderId, lot identity and remaining quote commitment facts match; unseen fills after terminal release fail closed."
+      ],
+      "limitation": "Pure in-process domain transitions and an account-local state container are implemented and tested. Production market-price, order-submission, user-data fill and reconciliation workflows do not yet populate or transition this state; durable persistence and restart replay remain deferred to the final phase."
     }
   ],
   "coverageBaseline": {

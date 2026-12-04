@@ -88,19 +88,35 @@ function normalizeBuyReservation({ reservation, gridDepth } = {}) {
 
 function normalizeActiveLot({ lot, gridDepth } = {}) {
   if (!lot || typeof lot !== "object" || Array.isArray(lot) ||
-    Object.keys(lot).some((key) => !["lotId", "level"].includes(key))) {
+    Object.keys(lot).some((key) =>
+      !["lotId", "reservationId", "level", "brokerOrderId", "remainingQuoteCommitmentAfterFill"].includes(key))) {
     throw new TypeError("Aggressive grid active lot contains unsupported fields")
   }
-  if (typeof lot.lotId !== "string" || !lot.lotId.trim()) {
-    throw new TypeError("Aggressive grid active lot requires lotId")
+  if (typeof lot.lotId !== "string" || !lot.lotId.trim() ||
+    typeof lot.reservationId !== "string" || !lot.reservationId.trim() ||
+    typeof lot.brokerOrderId !== "string" || !lot.brokerOrderId.trim()) {
+    throw new TypeError("Aggressive grid active lot requires lotId, reservationId and canonical brokerOrderId")
   }
   validateGridLevel({
     level: lot.level,
     gridDepth,
   })
+  assertDecimalString({
+    value: lot.remainingQuoteCommitmentAfterFill,
+    field: "lot.remainingQuoteCommitmentAfterFill",
+  })
+  if (compareDecimal({
+    left: lot.remainingQuoteCommitmentAfterFill,
+    right: "0",
+  }) < 0) {
+    throw new RangeError("Aggressive grid active lot remaining quote commitment must be non-negative")
+  }
   return Object.freeze({
     lotId: lot.lotId,
+    reservationId: lot.reservationId,
     level: lot.level,
+    brokerOrderId: lot.brokerOrderId,
+    remainingQuoteCommitmentAfterFill: lot.remainingQuoteCommitmentAfterFill,
   })
 }
 
@@ -378,26 +394,33 @@ export function recordAggressiveGridBuyFill({
     throw new RangeError("Aggressive grid remainingQuoteCommitment must be non-negative")
   }
   const reservation = state.buyReservations.find((item) => item.reservationId === reservationId)
+  const existingLot = state.activeLots.find((lot) => lot.lotId === lotId)
   if (!reservation) {
-    throw new Error("Aggressive grid BUY fill does not match an active reservation")
+    if (existingLot &&
+      existingLot.reservationId === reservationId &&
+      existingLot.brokerOrderId === brokerOrderId &&
+      existingLot.remainingQuoteCommitmentAfterFill === remainingQuoteCommitment) {
+      return state
+    }
+    throw new Error("Aggressive grid BUY fill does not match an active reservation or exact applied fill")
   }
   if (reservation.brokerOrderId && reservation.brokerOrderId !== brokerOrderId) {
     throw new Error("Aggressive grid BUY fill conflicts with canonical brokerOrderId")
+  }
+  if (existingLot) {
+    if (existingLot.reservationId !== reservationId ||
+      existingLot.level !== reservation.level ||
+      existingLot.brokerOrderId !== brokerOrderId ||
+      existingLot.remainingQuoteCommitmentAfterFill !== remainingQuoteCommitment) {
+      throw new Error("Conflicting Aggressive grid BUY fill replay reused lotId")
+    }
+    return state
   }
   if (compareDecimal({
     left: remainingQuoteCommitment,
     right: reservation.quoteCommitment,
   }) > 0) {
     throw new Error("Aggressive grid BUY fill cannot increase its remaining quote reservation")
-  }
-  const existingLot = state.activeLots.find((lot) => lot.lotId === lotId)
-  if (existingLot) {
-    if (existingLot.level !== reservation.level ||
-      reservation.brokerOrderId !== brokerOrderId ||
-      reservation.quoteCommitment !== remainingQuoteCommitment) {
-      throw new Error("Conflicting Aggressive grid BUY fill replay reused lotId")
-    }
-    return state
   }
   const buyReservations = state.buyReservations.map((item) =>
     item.reservationId === reservationId
@@ -414,7 +437,10 @@ export function recordAggressiveGridBuyFill({
       buyReservations,
       activeLots: [...state.activeLots, {
         lotId,
+        reservationId,
         level: reservation.level,
+        brokerOrderId,
+        remainingQuoteCommitmentAfterFill: remainingQuoteCommitment,
       }],
     },
   })
@@ -437,8 +463,13 @@ export function releaseAggressiveGridBuyReservation({
     throw new Error("Aggressive grid reservation release does not match an active reservation")
   }
   if (terminalOutcome === "NOT_SENT" &&
-    (reservation.status !== "RESERVED" || reservation.brokerOrderId !== undefined)) {
-    throw new Error("Aggressive grid NOT_SENT release cannot have a broker order identity")
+    (reservation.status !== "RESERVED" || reservation.brokerOrderId !== undefined ||
+      state.activeLots.some((lot) => lot.level === reservation.level))) {
+    throw new Error("Aggressive grid NOT_SENT release cannot have broker identity or fills")
+  }
+  if (terminalOutcome === "REJECTED" &&
+    state.activeLots.some((lot) => lot.level === reservation.level)) {
+    throw new Error("Rejected Aggressive grid BUY cannot retain attributed fills")
   }
   if (["CANCELED", "EXPIRED", "FILLED"].includes(terminalOutcome) && !reservation.brokerOrderId) {
     throw new Error("Aggressive grid accepted-order terminal release requires canonical brokerOrderId")

@@ -232,7 +232,10 @@ test("incomplete snapshots preserve last known reservations but fail closed; com
       buyReservations: [],
       activeLots: [{
         lotId: "buy-fill-2",
+        reservationId: "grid-buy-2",
         level: 2,
+        brokerOrderId: "broker-order-2",
+        remainingQuoteCommitmentAfterFill: "0",
       }],
     },
   })
@@ -288,4 +291,79 @@ test("partial BUY fills reduce only the unfilled quote reservation and reject co
     lotId: "buy-fill-next",
     remainingQuoteCommitment: "11",
   }), /cannot increase/)
+})
+
+
+test("deduplicates exact BUY fill replay even after a later partial fill", () => {
+  const submitted = markAggressiveGridBuySubmitted({
+    state: reserveFirstLevel(),
+    reservationId: "grid-buy-1",
+    brokerOrderId: "broker-order-1",
+  })
+  const firstFill = recordAggressiveGridBuyFill({
+    state: submitted,
+    reservationId: "grid-buy-1",
+    brokerOrderId: "broker-order-1",
+    lotId: "buy-fill-1",
+    remainingQuoteCommitment: "15",
+  })
+  const secondFill = recordAggressiveGridBuyFill({
+    state: firstFill,
+    reservationId: "grid-buy-1",
+    brokerOrderId: "broker-order-1",
+    lotId: "buy-fill-2",
+    remainingQuoteCommitment: "10",
+  })
+  assert.equal(recordAggressiveGridBuyFill({
+    state: secondFill,
+    reservationId: "grid-buy-1",
+    brokerOrderId: "broker-order-1",
+    lotId: "buy-fill-1",
+    remainingQuoteCommitment: "15",
+  }), secondFill)
+  assert.throws(() => recordAggressiveGridBuyFill({
+    state: secondFill,
+    reservationId: "grid-buy-1",
+    brokerOrderId: "broker-order-1",
+    lotId: "buy-fill-1",
+    remainingQuoteCommitment: "14",
+  }), /Conflicting Aggressive grid BUY fill replay/)
+  assert.equal(secondFill.reservedQuote, "10")
+  assert.deepEqual(secondFill.occupiedLevels, [1])
+})
+
+
+test("deduplicates a late fill replay after its terminal BUY reservation has been released", () => {
+  const submitted = markAggressiveGridBuySubmitted({
+    state: reserveFirstLevel(),
+    reservationId: "grid-buy-1",
+    brokerOrderId: "broker-order-1",
+  })
+  const filled = recordAggressiveGridBuyFill({
+    state: submitted,
+    reservationId: "grid-buy-1",
+    brokerOrderId: "broker-order-1",
+    lotId: "buy-fill-1",
+    remainingQuoteCommitment: "0",
+  })
+  const terminal = releaseAggressiveGridBuyReservation({
+    state: filled,
+    reservationId: "grid-buy-1",
+    terminalOutcome: "FILLED",
+    fillReconciled: true,
+  })
+  assert.equal(recordAggressiveGridBuyFill({
+    state: terminal,
+    reservationId: "grid-buy-1",
+    brokerOrderId: "broker-order-1",
+    lotId: "buy-fill-1",
+    remainingQuoteCommitment: "0",
+  }), terminal)
+  assert.throws(() => recordAggressiveGridBuyFill({
+    state: terminal,
+    reservationId: "grid-buy-1",
+    brokerOrderId: "broker-order-1",
+    lotId: "late-unseen-fill",
+    remainingQuoteCommitment: "0",
+  }), /does not match an active reservation or exact applied fill/)
 })
