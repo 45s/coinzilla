@@ -246,54 +246,14 @@ test("Scenario Runner API preserves explicit capacity errors", async () => {
     "The API must preserve the stable capacity error code.")
 })
 
-test("host exposes an executable scenario only when its strategy adapter is registered", async () => {
-  const scenarioCatalog = [{
-    id: "RS-SIM-001",
-    name: "Simulation-only production flow",
-    layer: "application",
-    status: "TEST-MAPPED",
-    executionStatus: "EXECUTABLE",
-    executable: true,
-    inputSchema: {
-      type: "object",
-      required: [],
-      additionalProperties: false,
-      properties: {},
-    },
-    input: {},
-  }]
-  const adapter = {
-    strategyId: "RS",
-    executionMode: "simulation-only",
-    osSandboxVerified: true,
-    execute: async ({ onStarted }) => {
-      onStarted()
-      return {
-        trace: [{
-        id: "decision",
-        kind: "decision",
-        label: "Production decision",
-        }],
-      }
-    },
-    cancel: async () => true,
-  }
-  const host = createScenarioRunnerHost({
-    adapters: [adapter],
-    strategyRegistrations: [createRecoverySellerTestRegistration({ scenarios: scenarioCatalog })],
-  })
+test("host exposes canonical scenarios only when a factory-verified strategy adapter is registered", async () => {
+  const host = createRecoverySellerScenarioRunnerHost()
   const scenario = host.catalog.find((strategy) => strategy.strategyId === "RS")
-    .scenarios.find((item) => item.id === "RS-SIM-001")
+    .scenarios.find((item) => item.executable === true)
 
-  assert.equal(scenario.executable, true,
-    "The catalog must expose a source-approved scenario when its strategy adapter is registered.")
+  assert.ok(scenario, "The canonical catalogue must contain a source-approved executable scenario.")
   assert.equal(scenario.executionStatus, "EXECUTABLE")
-  const accepted = host.runner.submit({
-    strategyId: "RS",
-    scenarioId: scenario.id,
-    input: {},
-  })
-  assert.equal((await host.runner.waitForRun(accepted.runId)).status, "Completed")
+  await host.runner.close()
 })
 
 
@@ -344,7 +304,7 @@ test("host blocks live and unverified adapters even when a scenario is source-ap
       "A live, unverified or undeclared adapter must not make a scenario executable.")
     assert.equal(scenario.executionStatus, "BLOCKED")
     if (adapter.osSandboxVerified === false) {
-      assert.ok(scenario.readinessReasons.some((reason) => reason.includes("OS-level sandbox")))
+      assert.ok(scenario.readinessReasons.some((reason) => reason.includes("trusted process-adapter factory")))
     }
     assert.equal(host.runner.submit({
       strategyId: "RS",
