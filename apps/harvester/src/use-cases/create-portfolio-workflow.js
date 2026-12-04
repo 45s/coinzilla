@@ -929,37 +929,7 @@ function validatePortfolioWorkflowCallbacks({
   }
 }
 
-function createPortfolioWorkflowApi({
-  state,
-  evaluateStrategy,
-  logger,
-  onCommissionAsset,
-  onOperationalStateExecutionFill,
-  onOperationalStateRecoveryCycleCompleted,
-  onOperationalStateRecoveryCycleNotCompleted,
-}) {
-  const tracedEvaluateStrategy = (input = {}) => evaluateStrategyWithPortfolioState({
-    state,
-    evaluateStrategy,
-    logger,
-    input,
-  })
-  const processMarketPrice = makeProcessMarketPrice({ evaluateStrategy: tracedEvaluateStrategy })
-  const updateTradingAccounting = ({ fill } = {}) => runUpdateTradingAccounting({
-    state,
-    fill,
-    logger,
-    onCommissionAsset,
-    onOperationalStateExecutionFill,
-  })
-  const updateAggressiveTradingAccounting = ({ fill, allocations } = {}) =>
-    runUpdateAggressiveTradingAccounting({
-      state,
-      fill,
-      allocations,
-      logger,
-      onCommissionAsset,
-    })
+function createAggressiveGridStateOperations({ state } = {}) {
   const transitionAggressiveGridState = ({
     marketId,
     gridDepth,
@@ -1001,7 +971,19 @@ function createPortfolioWorkflowApi({
       state,
     }).get(marketId)
   }
-  const completeRecoveryCycle = (input = {}) => enqueueAccountingTransition({
+  return {
+    getAggressiveGridState,
+    transitionAggressiveGridState,
+  }
+}
+
+function createRecoveryCycleOperation({
+  state,
+  logger,
+  onOperationalStateRecoveryCycleCompleted,
+  onOperationalStateRecoveryCycleNotCompleted,
+} = {}) {
+  return (input = {}) => enqueueAccountingTransition({
     state,
     transition: () => runCompleteRecoveryCycle({
       ...input,
@@ -1010,6 +992,51 @@ function createPortfolioWorkflowApi({
       onOperationalStateRecoveryCycleCompleted,
       onOperationalStateRecoveryCycleNotCompleted,
     }),
+  })
+}
+
+function createPortfolioWorkflowApi({
+  state,
+  evaluateStrategy,
+  logger,
+  onCommissionAsset,
+  onOperationalStateExecutionFill,
+  onOperationalStateRecoveryCycleCompleted,
+  onOperationalStateRecoveryCycleNotCompleted,
+}) {
+  const tracedEvaluateStrategy = (input = {}) => evaluateStrategyWithPortfolioState({
+    state,
+    evaluateStrategy,
+    logger,
+    input,
+  })
+  const processMarketPrice = makeProcessMarketPrice({ evaluateStrategy: tracedEvaluateStrategy })
+  const updateTradingAccounting = ({ fill } = {}) => runUpdateTradingAccounting({
+    state,
+    fill,
+    logger,
+    onCommissionAsset,
+    onOperationalStateExecutionFill,
+  })
+  const updateAggressiveTradingAccounting = ({ fill, allocations } = {}) =>
+    runUpdateAggressiveTradingAccounting({
+      state,
+      fill,
+      allocations,
+      logger,
+      onCommissionAsset,
+    })
+  const {
+    getAggressiveGridState,
+    transitionAggressiveGridState,
+  } = createAggressiveGridStateOperations({
+    state,
+  })
+  const completeRecoveryCycle = createRecoveryCycleOperation({
+    state,
+    logger,
+    onOperationalStateRecoveryCycleCompleted,
+    onOperationalStateRecoveryCycleNotCompleted,
   })
   return {
     updatePortfolio: updateTradingAccounting,
