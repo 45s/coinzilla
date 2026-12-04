@@ -433,7 +433,6 @@ function resolveAggressiveGridBuyFillReplay({
   existingLot,
   reservationId,
   brokerOrderId,
-  lotId,
   remainingQuoteCommitment,
 } = {}) {
   if (!reservation) {
@@ -522,7 +521,6 @@ export function recordAggressiveGridBuyFill(input = {}) {
     existingLot,
     reservationId,
     brokerOrderId,
-    lotId,
     remainingQuoteCommitment,
   })
   if (replay) {

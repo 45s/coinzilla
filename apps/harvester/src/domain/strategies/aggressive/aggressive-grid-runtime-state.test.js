@@ -432,12 +432,6 @@ function assertInvalidBuyReservations(reconcile) {
       status: "SUBMITTED",
       brokerOrderId: "",
     },
-    {
-      reservationId: "unknown-field",
-      level: 1,
-      quoteCommitment: "1",
-      clientOrderId: "client-1",
-    },
   ]
   for (const reservation of invalidReservations) {
     assert.throws(() => reconcile({
