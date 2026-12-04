@@ -149,6 +149,10 @@ Every executable scenario result is a serializable plain object containing:
 
 HSR/DSR parity compares every executor-evidence field, including business output, assertions and trace. It excludes only the top-level host-generated `runId`; business timestamps, generated identifiers and nested evidence are not normalized away. Concurrent identical-input HSR runs must retain distinct run identities and equal business results.
 
+### Production Harvester runtime orchestration
+
+Application-level scenarios execute inside the same production composition used by the running application: the shared scenario orchestrator starts `startHarvester()` with run-local simulated external ports, passes the returned runtime to the canonical scenario executor, and always stops that runtime before reporting completion. The orchestrator owns only startup/execution/cleanup lifecycle; scenario setup, events, expected outcomes and assertions remain in the owning scenario files. It must not reproduce strategy or use-case composition.
+
 ### Isolation and broker safety
 
 - The worker installs isolation guards before dynamically importing strategy-owned executors. Bootstrap denials preserve the typed safety code and attempted module path in the failed run diagnostic.
