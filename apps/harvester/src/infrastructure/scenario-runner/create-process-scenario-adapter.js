@@ -6,6 +6,7 @@ import { isNodeGuardedSimulationLauncher } from "./create-node-guarded-simulatio
 const DEFAULT_TERMINATION_GRACE_MS = 250
 const DEFAULT_MAX_OUTPUT_BYTES = 1_048_576
 const TERMINATION_PROMISES = new WeakMap()
+const TRUSTED_PROCESS_ADAPTERS = new WeakSet()
 const DEFAULT_WORKER_PATH = fileURLToPath(new URL("../../../test/scenarios/shared/scenario-worker-entry.js", import.meta.url))
 const WORKER_DIRECTORIES = [
   realpathSync(fileURLToPath(new URL(".", import.meta.url))),
@@ -222,8 +223,17 @@ async function handleWorkerMessage({
       output: message.output,
     }
   } else {
+    const error = new Error(
+      typeof message.error === "string" ? message.error : "Scenario worker failed",
+    )
+    if (typeof message.errorCode === "string") {
+      error.code = message.errorCode
+    }
+    if (typeof message.errorOperation === "string") {
+      error.operation = message.errorOperation
+    }
     result = {
-      error: new Error(typeof message.error === "string" ? message.error : "Scenario worker failed"),
+      error,
     }
   }
   try {
@@ -307,6 +317,84 @@ function registerWorkerErrorHandler({ child, terminationGraceMs, finish }) {
   })
 }
 
+function createBootstrapFailureMessage({ message, runId }) {
+  return {
+    runId,
+    ok: false,
+    error: typeof message.error === "string"
+      ? message.error
+      : "Scenario worker bootstrap failed before readiness.",
+    ...(typeof message.errorCode === "string" ? { errorCode: message.errorCode } : {}),
+    ...(typeof message.errorOperation === "string" ? { errorOperation: message.errorOperation } : {}),
+  }
+}
+
+function createPrematureWorkerResultMessage({ runId, readyReceived }) {
+  if (readyReceived) {
+    return {
+      runId,
+      ok: false,
+      error: "Scenario worker returned a result before confirming execution start",
+    }
+  }
+  return {
+    runId,
+    ok: false,
+    error: "Scenario worker returned a result before confirming readiness",
+  }
+}
+
+function dispatchTerminalWorkerMessage({
+  message,
+  runId,
+  child,
+  terminationGraceMs,
+  maxOutputBytes,
+  finish,
+  setMessageReceived,
+  signal,
+}) {
+  setMessageReceived()
+  void handleWorkerMessage({
+    message,
+    runId,
+    child,
+    terminationGraceMs,
+    maxOutputBytes,
+    finish,
+    signal,
+  })
+}
+
+function handleReadyWorkerMessage({ message, readiness, onReady }) {
+  if (message?.type !== "ready") {
+    return false
+  }
+  if (!readiness.received) {
+    readiness.received = true
+    onReady()
+  }
+  return true
+}
+
+function handleBootstrapFailureMessage({ message, runId, child, terminationGraceMs, maxOutputBytes, finish, setMessageReceived, signal, handleMessage }) {
+  if (message?.type !== "bootstrap-failed") {
+    return false
+  }
+  child.off("message", handleMessage)
+  dispatchTerminalWorkerMessage({
+    message: createBootstrapFailureMessage({ message, runId }),
+    runId,
+    child,
+    terminationGraceMs,
+    maxOutputBytes,
+    finish,
+    setMessageReceived,
+    signal,
+  })
+  return true
+}
+
 function registerWorkerMessageHandler({
   child,
   runId,
@@ -318,39 +406,48 @@ function registerWorkerMessageHandler({
   onReady,
   onStarted,
 }) {
-  let readyReceived = false
+  const readiness = { received: false }
   let startedReceived = false
   const handleMessage = (message) => {
-    if (message?.type === "ready") {
-      if (!readyReceived) {
-        readyReceived = true
-        onReady()
-      }
-      return
-    }
-    if (message?.type === "started" && readyReceived && !startedReceived && message.runId === runId) {
-      startedReceived = true
-      // Bootstrap readiness is not execution; only this acknowledgement advances lifecycle.
-      onStarted()
-      return
-    }
-    child.off("message", handleMessage)
-    setMessageReceived()
-    void handleWorkerMessage({
-      message: startedReceived
-        ? message
-        : {
-          runId,
-          ok: false,
-          error: readyReceived
-            ? "Scenario worker returned a result before confirming execution start"
-            : "Scenario worker returned a result before confirming readiness",
-        },
+    if (handleBootstrapFailureMessage({
+      message,
       runId,
       child,
       terminationGraceMs,
       maxOutputBytes,
       finish,
+      setMessageReceived,
+      signal,
+      handleMessage,
+    })) {
+      return
+    }
+    if (handleReadyWorkerMessage({
+      message,
+      readiness,
+      onReady,
+    })) {
+      return
+    }
+    if (message?.type === "started" && readiness.received && !startedReceived && message.runId === runId) {
+      startedReceived = true
+      onStarted()
+      return
+    }
+    child.off("message", handleMessage)
+    dispatchTerminalWorkerMessage({
+      message: startedReceived
+        ? message
+        : createPrematureWorkerResultMessage({
+            runId,
+            readyReceived: readiness.received,
+          }),
+      runId,
+      child,
+      terminationGraceMs,
+      maxOutputBytes,
+      finish,
+      setMessageReceived,
       signal,
     })
   }
@@ -763,7 +860,7 @@ export function createProcessScenarioAdapter(options = {}) {
   const simulationBoundaryVerified = isNodeGuardedSimulationLauncher({
     launcher: validatedOptions.spawnSandboxedWorker,
   })
-  return Object.freeze({
+  const adapter = Object.freeze({
     strategyId: validatedOptions.strategyId,
     executionMode: "simulation-only",
     osSandboxVerified,
@@ -779,4 +876,11 @@ export function createProcessScenarioAdapter(options = {}) {
       terminationGraceMs: validatedOptions.terminationGraceMs,
     }),
   })
+  TRUSTED_PROCESS_ADAPTERS.add(adapter)
+  return adapter
+}
+
+export function isTrustedProcessScenarioAdapter({ adapter } = {}) {
+  return adapter !== null && typeof adapter === "object" &&
+    TRUSTED_PROCESS_ADAPTERS.has(adapter)
 }

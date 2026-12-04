@@ -120,7 +120,7 @@ test("process adapter terminates its worker when the run is cancelled", async ()
 })
 
 test("process adapter waits for worker exit after receiving a result", async () => {
-  const workerPath = fileURLToPath(new URL("../../../test/scenarios/shared/worker-fixtures/scenario-worker-lifecycle-fixture.js", import.meta.url))
+  const workerPath = fileURLToPath(new URL("./scenario-worker-lifecycle-fixture.js", import.meta.url))
   const adapter = createProcessScenarioAdapter({
     strategyId: "example",
     workerPath,
@@ -417,7 +417,7 @@ test("process adapter does not dispatch work when cancellation races worker crea
 
 
 test("process worker rejects dangerous Node APIs and does not inherit Harvester secrets", async () => {
-  const workerPath = fileURLToPath(new URL("../../../test/scenarios/shared/worker-fixtures/scenario-worker-guard-fixture.js", import.meta.url))
+  const workerPath = fileURLToPath(new URL("./scenario-worker-guard-fixture.js", import.meta.url))
   const { mkdtempSync, rmSync, existsSync } = await import("node:fs")
   const { tmpdir } = await import("node:os")
   const { join } = await import("node:path")
@@ -442,9 +442,14 @@ test("process worker rejects dangerous Node APIs and does not inherit Harvester 
     assert.deepEqual(result.blockedModules, [
       "node:child_process",
       "node:worker_threads",
+      "node:sqlite",
       "node:http2",
       "node:net",
-    ], "the worker must reject process creation, extra threads and network modules")
+      "@coinzilla/brokers",
+      "@coinzilla/db",
+      "@coinzilla/journal",
+      "../../../../../packages/brokers/src/index.js",
+    ], "the worker must reject process creation, database access, broker packages and network modules")
     assert.equal(result.esmImportBlocked, true, "the worker must reject ESM imports of forbidden built-ins")
     assert.equal(result.fetchBlocked, true, "the worker must reject the global fetch API")
     assert.equal(result.syncWriteBlocked, true, "the worker must reject synchronous filesystem writes")

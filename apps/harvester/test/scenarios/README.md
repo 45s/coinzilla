@@ -121,3 +121,43 @@ For `EXECUTION_FILL_APPLIED`, the operational-state callback envelope is `{ fill
 ## Recovery Seller Dashboard Scenario Runner acceptance
 
 The canonical Recovery Seller inventory contains 71 scenarios. The public API acceptance must discover all 71 from the strategy-owned registry, validate their published input schemas, submit every scenario through the public Harvester run API, verify completion and independent production-function assertions, and check each run through public history detail/list routes. The Windows local Scenario Runner integration must exercise the same complete inventory. DSR executability is not domain verification: TEST-MAPPED/PARTIAL statuses remain unchanged until their named business evidence meets the Recovery Seller scenario-testing playbook. The process worker uses guarded run-local simulation; it does not claim OS-level sandbox isolation, production disk durability, process restart restoration or live exchange behavior.
+
+## Harvester Scenario Runner (HSR)
+
+The implementation for [#2076](https://github.com/45s/coinzilla/issues/2076) reuses the canonical DSR scenario definitions and production-flow executors. HSR is an automated server-side/CI execution host; it is not a second scenario catalogue or a strategy-specific runner implementation.
+
+Run the complete HSR acceptance independently with `pnpm --filter @coinzilla/harvester test:hsr`. This executes the shared DSR/HSR full-inventory parity checks and deterministic concurrent-run acceptance; it does not require or invoke a live broker.
+
+### Shared composition
+
+- DSR API composition and HSR derive strategy IDs, canonical registrations and worker executors from the single binding list in `test/scenarios/shared/worker-adapters.js`.
+- Both hosts receive the same `getScenarioRunnerStrategyRegistrations()` result and execute through the shared `executeScenario()` contract.
+- The public catalogue is a projection of canonical definitions. The host preserves canonical `defaultInput` first and falls back to legacy `input`, cloning and freezing the exposed value.
+- HSR discovers its executable inventory from the actual DSR catalogue. Blocked scenarios must carry a concrete readiness reason; preliminary scenarios are not misreported as executable or blocked.
+
+### Result and evidence contract
+
+Every executable scenario result is a serializable plain object containing:
+- `source`: production composition/source identifier;
+- `passed`: independent-oracle outcome;
+- `output`: business result/state object;
+- `assertions`: non-empty independent assertions, each with an explicit pass/fail outcome;
+- `trace`: ordered production execution evidence.
+
+HSR/DSR parity compares every executor-evidence field, including business output, assertions and trace. It excludes only the top-level host-generated `runId`; business timestamps, generated identifiers and nested evidence are not normalized away. Concurrent identical-input HSR runs must retain distinct run identities and equal business results.
+
+### Isolation and broker safety
+
+- The worker installs isolation guards before dynamically importing strategy-owned executors. Bootstrap denials preserve the typed safety code and attempted module path in the failed run diagnostic.
+- The worker denies the production `@coinzilla/brokers` package, direct broker implementation and Harvester adapter source imports, production database/journal packages, direct persistence/journal source imports, and the production Operational State file store. The sole journal-source exception is `src/infrastructure/journal/project-harvester-journal-recovery.js`, a pure in-memory projection with no file I/O that production-flow scenarios use to project simulated journal facts.
+- Network modules/APIs, filesystem writes and writable handles are denied. Filesystem reads are limited to the repository runtime; paths outside it and sensitive environment files, database snapshots and credential/key material are blocked across synchronous, callback, promise, open-handle and stream APIs, even when the path is inside the checkout. Source-code directories named `persistence` or `user-data` are not sensitive data by themselves; production persistence modules remain denied by the module-resolution boundary, and only JavaScript production handlers under `src/bootstrap/user-data` are exempt from the path-segment deny rule. User-data files and sensitive data remain blocked. The worker environment is allowlisted and does not inherit caller credentials or account secrets.
+- Each HSR run receives its own worker process and run-local simulated dependencies. Existing worker cancellation, timeout, termination and cleanup controls remain authoritative.
+- The HTTP host does not trust public `osSandboxVerified` / `simulationBoundaryVerified` booleans. Only an adapter created by `createProcessScenarioAdapter` carries an internal factory identity; the host derives its isolation readiness from that identity and the factory-verified launcher. Caller-supplied adapters remain BLOCKED even if they set those public fields to `true`.
+- `createHsrBrokerBoundary()` admits only plain-object simulation brokers with an explicit data-property `simulationOnly: true` marker. It permits only explicit public market-data reads. All other BrokerPort/package Broker methods, compatibility aliases and unknown/future methods fail with `HsrBrokerOperationBlockedError` / `NOT_ALLOWED_IN_HSR`.
+- Safe reads execute with the guarded facade as their receiver; they cannot reach blocked methods through `this`. Each blocked operation is appended to the supplied run-local scenario trace as `BROKER_OPERATION_BLOCKED`, retained by `getBlockedOperations()`, and optionally forwarded through `onBlocked`. The boundary never returns the original broker, exposes its prototype, or fabricates a successful order acknowledgement.
+
+The Node guarded-simulation launcher is not an OS sandbox; its simulation-boundary evidence must not be represented as OS-sandbox attestation.
+
+### DSR presentation
+
+The DSR remains strategy-neutral. Its existing generic presentation renders backend status, independent assertions, ordered trace, diagnostics and the raw result payload. It must not recreate strategy logic or derive expected outcomes in the Dashboard.

@@ -43,6 +43,19 @@ The P0 gate is resolved; secondary work may proceed according to its owning issu
 | Reliability engineering baseline | [#1639](https://github.com/45s/coinzilla/issues/1639) | R0 baseline and incident triage; use the dated report for findings and evidence gaps. |
 | Volatility protection calibration | [#1016](https://github.com/45s/coinzilla/issues/1016) | Multi-symbol synthetic CLI regression is in PR #1871; historical threshold calibration remains outstanding. |
 
+## Harvester Scenario Runner — issue #2076
+
+Implementation is tracked by [#2076](https://github.com/45s/coinzilla/issues/2076), based on the canonical scenario architecture merged by [PR #2060](https://github.com/45s/coinzilla/pull/2060).
+
+The implementation provides:
+- one shared DSR/HSR strategy-binding and registration composition;
+- full executable-inventory DSR API versus HSR direct-runner parity tests and targeted OS-sandbox profile verification;
+- canonical default-input projection and host-neutral result/evidence assertions;
+- concurrent repeat-run isolation/determinism coverage;
+- a fail-closed broker boundary and worker bootstrap isolation with preserved typed denial diagnostics for broker imports, database/journal, Operational State file-store, network, repository-bounded filesystem reads, filesystem writes and credentials.
+
+The standalone acceptance command is `pnpm --filter @coinzilla/harvester test:hsr`. **Acceptance remains pending exact-head verification.** The implementation must not be marked complete until the targeted Harvester suite, package tests, lint, coverage and required CI pass on the final PR head. Scenario verification statuses remain evidence-based.
+
 ## Shutdown safety acceptance — issue #1186
 
 The current `develop` shutdown composition includes a durable account-wide `CLOSING` open-orders audit followed by the filtered `CLOSING` balance audit, before market/user-data/shared-service teardown. The TESTNET validation runbook is synchronized with this source behavior. PR #2027 decomposes the runtime into a thin handler, lifecycle coordinator, independently owned lifecycle steps, phase execution/timeout tracking, and bounded diagnostics. Every top-level shutdown step now emits correlated STARTED and terminal records; phase-level records continue to identify each bounded operation. Offline acceptance remains distinct from historical process/lock/exchange outcomes; keep #1186 open until its full safety matrix and operator evidence are accepted. No exchange operations are authorized by this work.

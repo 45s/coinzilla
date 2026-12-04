@@ -27,6 +27,87 @@ function createDatabase() {
   }
 }
 
+async function startApiForScenarioPlatform({ platform, nodeEnvironment }) {
+  const eventBus = new EventBus()
+  let serverInput
+  const service = await startTradingHistoryApi({
+    database: createDatabase(),
+    eventBus,
+    platform,
+    env: {
+      TRADING_MODE: "testnet",
+      NODE_ENV: nodeEnvironment,
+    },
+    logger: {
+      info() {},
+    },
+    startServer: async (input) => {
+      serverInput = input
+      return {
+        address: {
+          address: "127.0.0.1",
+          port: 4201,
+        },
+        close: async () => {},
+      }
+    },
+  })
+  return {
+    eventBus,
+    service,
+    serverInput,
+  }
+}
+
+test("keeps Windows production HSR unavailable without a verified OS sandbox", async () => {
+  const scenarioDefinition = getRecoverySellerRunnerCatalog().find((scenario) => scenario.executable)
+  assert.ok(scenarioDefinition, "The canonical Recovery Seller catalogue must contain executable scenarios.")
+
+  const { eventBus, service, serverInput } = await startApiForScenarioPlatform({
+    platform: "win32",
+    nodeEnvironment: "production",
+  })
+  try {
+    const registration = serverInput.scenarioRunnerCatalog.find((item) => item.strategyId === "RS")
+    const scenario = registration.scenarios.find((item) => item.id === scenarioDefinition.id)
+    assert.equal(scenario.executable, false,
+      "Production Windows must not fall back to the Node guarded-simulation launcher.")
+    assert.equal(scenario.executionStatus, "BLOCKED")
+    assert.ok(scenario.readinessReasons.some((reason) => /OS sandbox|production/i.test(reason)),
+      "The unavailable reason must identify the missing production OS sandbox.")
+    const blockedRun = serverInput.scenarioRunner.submit({
+      strategyId: "RS",
+      scenarioId: scenario.id,
+      input: scenario.defaultInput,
+    })
+    assert.equal(blockedRun.status, "Blocked",
+      "Production Windows must fail closed rather than execute without OS isolation.")
+  } finally {
+    await service.close()
+    await eventBus.close()
+  }
+})
+
+test("allows the Node guarded-simulation launcher only for non-production Windows HSR", async () => {
+  const scenarioDefinition = getRecoverySellerRunnerCatalog().find((scenario) => scenario.executable)
+  assert.ok(scenarioDefinition, "The canonical Recovery Seller catalogue must contain executable scenarios.")
+
+  const { eventBus, service, serverInput } = await startApiForScenarioPlatform({
+    platform: "win32",
+    nodeEnvironment: "development",
+  })
+  try {
+    const registration = serverInput.scenarioRunnerCatalog.find((item) => item.strategyId === "RS")
+    const scenario = registration.scenarios.find((item) => item.id === scenarioDefinition.id)
+    assert.equal(scenario.executable, true,
+      "Development Windows may use the guarded simulation launcher for local scenario execution.")
+    assert.equal(scenario.executionStatus, "EXECUTABLE")
+  } finally {
+    await service.close()
+    await eventBus.close()
+  }
+})
+
 test("starts the local API without requiring bearer-token configuration", async () => {
   const database = createDatabase()
   const eventBus = new EventBus()

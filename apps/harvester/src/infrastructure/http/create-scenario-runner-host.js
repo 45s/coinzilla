@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { createScenarioRunner } from "../../application/scenario-runner/create-scenario-runner.js"
+import { isTrustedProcessScenarioAdapter } from "../scenario-runner/create-process-scenario-adapter.js"
 import {
   isValidScenarioInputSchema,
   validateScenarioInput,
@@ -153,10 +154,12 @@ function resolveAdapterReadiness({ adapter }) {
       reason: "The registered adapter is not explicitly simulation-only.",
     }
   }
-  if (adapter.osSandboxVerified !== true && adapter.simulationBoundaryVerified !== true) {
+  if (adapter.trustedOsSandboxVerified !== true &&
+      adapter.trustedSimulationBoundaryVerified !== true) {
     return {
       executable: false,
-      reason: "OS-level sandbox isolation has not been verified and no trusted guarded-simulation worker is registered for the adapter.",
+      reason: adapter.readinessReason ??
+        "The adapter was not created by the trusted process-adapter factory with a verified isolation boundary.",
     }
   }
   return {
@@ -251,7 +254,8 @@ function createStrategyCatalogEntry({ registration, adapters }) {
     strategyName: registration.strategyName,
     scenarios: Object.freeze(registration.scenarios.map((scenario) => {
       const inputSchema = cloneAndFreeze(scenario.inputSchema)
-      const defaultInput = scenario.input === undefined ? undefined : cloneAndFreeze(scenario.input)
+      const sourceDefaultInput = scenario.defaultInput ?? scenario.input
+      const defaultInput = sourceDefaultInput === undefined ? undefined : cloneAndFreeze(sourceDefaultInput)
       const hasInputSchema = inputSchema !== undefined
       const schemaValid = hasInputSchema && isValidScenarioInputSchema({
         schema: inputSchema,
@@ -376,7 +380,13 @@ export function createScenarioRunnerHost({
     throw new TypeError("Scenario Runner host adapters must be an array")
   }
   const registeredAdapters = Object.freeze(adapters.map((adapter) =>
-    Object.freeze({ ...adapter })))
+    Object.freeze({
+      ...adapter,
+      trustedOsSandboxVerified: isTrustedProcessScenarioAdapter({ adapter }) &&
+        adapter.osSandboxVerified === true,
+      trustedSimulationBoundaryVerified: isTrustedProcessScenarioAdapter({ adapter }) &&
+        adapter.simulationBoundaryVerified === true,
+    })))
   const resolvedRegistrations = resolveStrategyRegistrations({
     strategyRegistrations,
   })

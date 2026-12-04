@@ -13,8 +13,10 @@ import { createUnavailableScenarioAdapter } from "../scenario-runner/create-unav
 import { createProcessScenarioAdapter } from "../scenario-runner/create-process-scenario-adapter.js"
 import { createLinuxBubblewrapSandboxLauncher } from "../scenario-runner/create-linux-bubblewrap-sandbox-launcher.js"
 import { createNodeGuardedSimulationLauncher } from "../scenario-runner/create-node-guarded-simulation-launcher.js"
-import { getRecoverySellerRunnerCatalog } from "../../../test/scenarios/recovery-seller/runner-adapter.js"
-import { getCgConservativeScenarioRegistration } from "../../../test/scenarios/conservative/registry/dsr-catalog.js"
+import {
+  SCENARIO_WORKER_ADAPTERS,
+  getScenarioRunnerStrategyRegistrations,
+} from "../../../test/scenarios/shared/worker-adapters.js"
 
 const DEFAULT_API_HOST = "127.0.0.1"
 const DEFAULT_API_PORT = 4201
@@ -122,27 +124,32 @@ function resolveScenarioRunnerSourceRevision({ env } = {}) {
 }
 
 function createScenarioRunnerAdapters({ env, platform }) {
-  const strategyIds = ["RS", "CG-conservative"]
   let launcher
   let unavailableReason
 
-  if (platform === "win32") {
+  if (platform === "linux") {
+    if (env.HARVESTER_SCENARIO_SANDBOX !== "linux-bubblewrap") {
+      unavailableReason = "The verified Linux OS sandbox is not configured; set HARVESTER_SCENARIO_SANDBOX=linux-bubblewrap."
+    } else {
+      try {
+        launcher = createLinuxBubblewrapSandboxLauncher()
+      } catch {
+        unavailableReason = "The configured Linux Bubblewrap/prlimit sandbox failed verification."
+      }
+    }
+  } else if (platform === "win32" && env.NODE_ENV !== "production") {
     try {
       launcher = createNodeGuardedSimulationLauncher()
     } catch {
-      unavailableReason = "The Windows guarded-simulation worker could not be initialized."
+      unavailableReason = "The Windows development guarded-simulation worker could not be initialized."
     }
-  } else if (env.HARVESTER_SCENARIO_SANDBOX !== "linux-bubblewrap") {
-    unavailableReason = "No local simulation worker is configured for this host platform; Linux OS hardening remains optional."
+  } else if (platform === "win32") {
+    unavailableReason = "Windows production requires a verified OS sandbox; the Node guarded-simulation launcher is development-only."
   } else {
-    try {
-      launcher = createLinuxBubblewrapSandboxLauncher()
-    } catch {
-      unavailableReason = "The configured Linux Bubblewrap/prlimit sandbox failed verification."
-    }
+    unavailableReason = "No verified OS sandbox is available on this host platform."
   }
 
-  return strategyIds.map((strategyId) => {
+  return SCENARIO_WORKER_ADAPTERS.map(({ strategyId }) => {
     if (!launcher) {
       return createUnavailableScenarioAdapter({
         strategyId,
@@ -161,17 +168,6 @@ function createScenarioRunnerAdapters({ env, platform }) {
       })
     }
   })
-}
-
-function createScenarioRunnerStrategyRegistrations() {
-  return [
-    {
-      strategyId: "RS",
-      strategyName: "Recovery Seller",
-      scenarios: getRecoverySellerRunnerCatalog(),
-    },
-    getCgConservativeScenarioRegistration(),
-  ]
 }
 
 function createUnavailableTradingHistoryQueries() {
@@ -421,7 +417,7 @@ function createTradingHistoryScenarioRunnerHost({ eventBus, env, platform } = {}
       env,
       platform,
     }),
-    strategyRegistrations: createScenarioRunnerStrategyRegistrations(),
+    strategyRegistrations: getScenarioRunnerStrategyRegistrations(),
     sourceRevision: resolveScenarioRunnerSourceRevision({ env }),
   })
 }
