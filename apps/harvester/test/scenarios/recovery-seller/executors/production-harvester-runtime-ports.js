@@ -1,9 +1,9 @@
-import { AccountSnapshot } from "@coinzilla/entities"
+import { AccountSnapshot } from "../../../../src/domain/account/account-snapshot.js"
 import {
   addDecimal,
   subtractDecimal,
-  TRADING_ENVIRONMENTS,
 } from "@coinzilla/utils"
+import { TRADING_ENVIRONMENTS } from "../../../../src/domain/trading-environment.js"
 import {
   Asset,
   Balance,
