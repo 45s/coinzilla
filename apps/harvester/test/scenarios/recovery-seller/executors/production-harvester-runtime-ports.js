@@ -4,6 +4,7 @@ import {
   subtractDecimal,
 } from "@coinzilla/utils"
 import { TRADING_ENVIRONMENTS } from "../../../../src/domain/trading-environment.js"
+import { createHsrBrokerBoundary } from "../../../../src/infrastructure/scenario-runner/create-hsr-broker-boundary.js"
 import {
   Asset,
   Balance,
@@ -583,7 +584,7 @@ function createScenarioBroker({
   const priceState = {
     value: String(input.initialBuyPrice),
   }
-  const broker = createScenarioBrokerInstance({
+  const rawBroker = createScenarioBrokerInstance({
     state,
     calls,
     submissions,
@@ -596,10 +597,20 @@ function createScenarioBroker({
     providerIdentity,
     now,
   })
+  const brokerBoundaryTrace = []
+  const brokerBoundary = createHsrBrokerBoundary({
+    broker: rawBroker,
+    trace: brokerBoundaryTrace,
+  })
   return Object.freeze({
-    broker,
+    broker: brokerBoundary.broker,
     state,
     submissions,
+    brokerBoundaryTrace,
+    getBlockedBrokerOperations: brokerBoundary.getBlockedOperations,
+    emitPrice: (...arguments_) => rawBroker.emitPrice(...arguments_),
+    emitBookTicker: (...arguments_) => rawBroker.emitBookTicker(...arguments_),
+    emitUserDataEvent: (...arguments_) => rawBroker.emitUserDataEvent(...arguments_),
     setCurrentPrice: (price) => {
       priceState.value = String(price)
     },
@@ -627,9 +638,13 @@ function createScenarioRuntimeContext({
   loggerRecords,
 }) {
   return Object.freeze({
-    broker: brokerContext.broker,
     brokerState: brokerContext.state,
     submissions: brokerContext.submissions,
+    emitPrice: brokerContext.emitPrice,
+    emitBookTicker: brokerContext.emitBookTicker,
+    emitUserDataEvent: brokerContext.emitUserDataEvent,
+    brokerBoundaryTrace: brokerContext.brokerBoundaryTrace,
+    getBlockedBrokerOperations: brokerContext.getBlockedBrokerOperations,
     store,
     market: marketContext.market,
     baseAsset: marketContext.baseAsset,

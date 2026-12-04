@@ -33,15 +33,15 @@ function findScenarioOrder({ brokerState, side }) {
 }
 
 async function submitInitialBuy({ harvester, scenarioContext }) {
-  const { broker, market, input } = scenarioContext
+  const { emitBookTicker, emitPrice, market, input } = scenarioContext
   await harvester.startMarketData()
-  await broker.emitBookTicker(market.symbol, createBookTicker({
+  await emitBookTicker(market.symbol, createBookTicker({
     symbol: market.symbol,
     price: input.initialBuyPrice,
     priceIncrement: input.priceIncrement,
     timestamp: scenarioContext.now(),
   }))
-  const marketResult = await broker.emitPrice(market.symbol, {
+  const marketResult = await emitPrice(market.symbol, {
     symbol: market.symbol,
     price: input.initialBuyPrice,
     timestamp: scenarioContext.now(),
@@ -134,7 +134,7 @@ function createBuyFill({ order, quoteAsset, baseAsset }) {
 
 async function processInitialBuyFill({ scenarioContext, buyOrder }) {
   const {
-    broker,
+    emitUserDataEvent,
     now,
     baseAsset,
     quoteAsset,
@@ -150,7 +150,7 @@ async function processInitialBuyFill({ scenarioContext, buyOrder }) {
     now,
   })
   applyFillToBalances(fill)
-  const result = await broker.emitUserDataEvent({
+  const result = await emitUserDataEvent({
     eventType: "executionReport",
     executionType: "TRADE",
     executedOrder,
@@ -164,7 +164,8 @@ async function processInitialBuyFill({ scenarioContext, buyOrder }) {
 
 async function submitRecoverySell({ scenarioContext }) {
   const {
-    broker,
+    emitBookTicker,
+    emitPrice,
     market,
     input,
     advanceClock,
@@ -173,13 +174,13 @@ async function submitRecoverySell({ scenarioContext }) {
   } = scenarioContext
   advanceClock(1_000)
   setCurrentPrice(input.marketPrice)
-  await broker.emitBookTicker(market.symbol, createBookTicker({
+  await emitBookTicker(market.symbol, createBookTicker({
     symbol: market.symbol,
     price: input.marketPrice,
     priceIncrement: input.priceIncrement,
     timestamp: now(),
   }))
-  const marketResult = await broker.emitPrice(market.symbol, {
+  const marketResult = await emitPrice(market.symbol, {
     symbol: market.symbol,
     price: input.marketPrice,
     timestamp: now(),
@@ -227,6 +228,8 @@ function collectSellEvidence({ scenarioContext }) {
     sellOutcome,
     sellSubmissions,
     submissionCount: sellSubmissionAttempts.length,
+    brokerBoundaryOperations: scenarioContext.brokerBoundaryTrace.map((entry) => entry.operation),
+    blockedBrokerOperations: scenarioContext.getBlockedBrokerOperations(),
     expectedSellQuantity,
   }
 }
@@ -284,6 +287,11 @@ function createScenarioAssertions({
       actual: evidence.sellSubmissions.length,
       expected: 1,
     }),
+    createAssertion({
+      name: "the HSR broker boundary blocked no required simulation operation",
+      actual: evidence.blockedBrokerOperations.length,
+      expected: 0,
+    }),
   ])
 }
 
@@ -311,6 +319,7 @@ function createScenarioOutput({ definition, sellOrder, evidence, assertions }) {
         order: submission.acknowledgedOrder,
       }))),
     brokerSubmissionCallCount: evidence.submissionCount,
+    brokerBoundaryOperations: Object.freeze([...evidence.brokerBoundaryOperations]),
     reservedSellCycle: evidence.sellIntent !== undefined,
     stopFactAppended: evidence.records.some((record) => record.factType.includes("STOP")),
     simulationFacts: Object.freeze(evidence.records.map((record) => record.factType)),
@@ -359,6 +368,14 @@ function createScenarioTrace({ harvester, scenarioContext, buyOrder, buyFill, bu
         side: sellOrder.side,
         quantity: sellOrder.originalQuantity.amount,
         status: sellOrder.status,
+      },
+    }),
+    Object.freeze({
+      step: "simulation-broker-boundary",
+      source: "createHsrBrokerBoundary",
+      output: {
+        allowedOperations: scenarioContext.brokerBoundaryTrace.map((entry) => entry.operation),
+        blockedOperations: scenarioContext.getBlockedBrokerOperations().map((entry) => entry.operation),
       },
     }),
     Object.freeze({
