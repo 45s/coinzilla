@@ -737,7 +737,6 @@ async function createRuntimeScenarioState({
 }
 
 async function createRuntimeScenarioExecutionPorts({
-  runId,
   scenarioId,
   market,
   baseAsset,
@@ -788,7 +787,7 @@ async function createRuntimeScenarioExecutionPorts({
   }
 }
 
-async function createRuntimeScenarioContext({ runId, scenarioId, effectiveInput }) {
+async function createRuntimeScenarioContext({ scenarioId, effectiveInput }) {
   const { recoverySellerPairs, pairConfig } = await resolveRuntimeScenarioConfiguration({
     input: effectiveInput,
   })
@@ -807,7 +806,6 @@ async function createRuntimeScenarioContext({ runId, scenarioId, effectiveInput 
     scenarioId,
   })
   const ports = await createRuntimeScenarioExecutionPorts({
-    runId,
     scenarioId,
     market,
     baseAsset,
@@ -2450,9 +2448,8 @@ async function executeRuntimeScenarioTerminalSell({ runtime, scenarioId, effecti
   }
 }
 
-async function executeRuntimeScenario({ runId, scenarioId, effectiveInput, signal }) {
+async function executeRuntimeScenario({ scenarioId, effectiveInput, signal }) {
   const runtime = await createRuntimeScenarioContext({
-    runId,
     scenarioId,
     effectiveInput,
   })
