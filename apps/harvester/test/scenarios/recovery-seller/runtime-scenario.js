@@ -39,6 +39,11 @@ import { recordOrderSubmissionIntent } from "../../../src/use-cases/record-order
 import { recordOrderSubmissionOutcome } from "../../../src/use-cases/record-order-submission-outcome.js"
 import { RECOVERY_SELLER_RUNTIME_SCENARIOS } from "./scenarios/runtime.js"
 
+const SCENARIO_CLIENT_ORDER_ID_FNV_OFFSET_BASIS = 2_166_136_261
+const SCENARIO_CLIENT_ORDER_ID_FNV_PRIME = 16_777_619
+const SCENARIO_CLIENT_ORDER_ID_PREFIX_LENGTH = 8
+const SCENARIO_CLIENT_ORDER_ID_SEQUENCE_LENGTH = 24
+
 function assertRuntimeScenarioConfig({ input }) {
   if (input.symbol !== `${input.baseAssetCode}${input.quoteAssetCode}`) {
     throw new TypeError("Scenario symbol must match its base and quote asset codes")
@@ -584,13 +589,14 @@ function createRuntimeScenarioBroker({ market, baseAsset, quoteAsset, scenarioId
 }
 
 function createRuntimeScenarioClientOrderIdGenerator({ scenarioId }) {
-  let hash = 2_166_136_261
+  // Stable scenario-scoped IDs keep independent DSR and HSR runs comparable.
+  let hash = SCENARIO_CLIENT_ORDER_ID_FNV_OFFSET_BASIS
   for (const character of scenarioId) {
-    hash = Math.imul(hash ^ character.charCodeAt(0), 16_777_619)
+    hash = Math.imul(hash ^ character.charCodeAt(0), SCENARIO_CLIENT_ORDER_ID_FNV_PRIME)
   }
   let sequence = 0
-  const prefix = (hash >>> 0).toString(16).padStart(8, "0")
-  return () => `${prefix}${(++sequence).toString(16).padStart(24, "0")}`
+  const prefix = (hash >>> 0).toString(16).padStart(SCENARIO_CLIENT_ORDER_ID_PREFIX_LENGTH, "0")
+  return () => `${prefix}${(++sequence).toString(16).padStart(SCENARIO_CLIENT_ORDER_ID_SEQUENCE_LENGTH, "0")}`
 }
 
 function createRuntimeScenarioSubmitter({
