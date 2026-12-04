@@ -499,7 +499,12 @@ test("host discovers strategy registrations without an RS-specific catalog branc
   })
   const completed = await host.runner.waitForRun(accepted.runId)
   assert.equal(completed.status, "Completed")
-  assert.deepEqual(completed.output, { output: { source: "original", strategy: "GRID" } })
+  assert.deepEqual(completed.output, {
+    output: {
+      source: "original",
+      strategy: "GRID",
+    },
+  })
 })
 
 
@@ -597,7 +602,12 @@ test("host snapshots adapter capabilities and execute function", async () => {
   })
   const completed = await host.runner.waitForRun(accepted.runId)
   assert.equal(completed.status, "Completed")
-  assert.deepEqual(completed.output, { output: { source: "original", strategy: "GRID" } })
+  assert.deepEqual(completed.output, {
+    output: {
+      source: "original",
+      strategy: "GRID",
+    },
+  })
   assert.equal(replacementExecutions, 0)
 })
 
