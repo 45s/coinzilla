@@ -44,8 +44,8 @@ function createScenarioEventPublisher() {
   }
   const flush = async () => ({
     ok: true,
+    durable: true,
     data: {
-      durable: true,
       flushed: true,
     },
   })
