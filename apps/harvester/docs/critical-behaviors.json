@@ -50,7 +50,8 @@
     "src/use-cases/create-portfolio-workflow.js",
     "src/use-cases/execute-strategy-decision.js",
     "src/use-cases/order-event-workflow.js",
-    "src/use-cases/update-aggressive-trading-accounting.js"
+    "src/use-cases/update-aggressive-trading-accounting.js",
+    "src/domain/strategies/aggressive/aggressive-grid-runtime-state.js"
   ],
   "behaviors": [
     {
@@ -2757,6 +2758,21 @@
           "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
           "name": "deduplicates a late fill replay after its terminal BUY reservation has been released",
           "kind": "normal"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "name": "rejects malformed reservation and active-lot facts during authoritative reconciliation",
+          "kind": "failure"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "name": "rejects malformed snapshots, mutable states, missing anchors and invalid reservation transitions",
+          "kind": "failure"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "name": "rejects uncorrelated BUY fills and unsafe terminal reservation release",
+          "kind": "failure"
         }
       ],
       "invariants": [
@@ -2769,7 +2785,8 @@
         "RECOVERY mode is sticky. A new GRID cycle and anchor are allowed only after authoritative recovery completion with no active lots or BUY reservations.",
         "BUY fill replay is idempotent only when the reservation, canonical brokerOrderId, lot identity and remaining quote commitment facts match; unseen fills after terminal release fail closed."
       ],
-      "limitation": "Pure in-process domain transitions and an account-local state container are implemented and tested. Production market-price, order-submission, user-data fill and reconciliation workflows do not yet populate or transition this state; durable persistence and restart replay remain deferred to the final phase."
+      "limitation": "Pure in-process domain transitions and an account-local state container are implemented and tested. Production market-price, order-submission, user-data fill and reconciliation workflows do not yet populate or transition this state; durable persistence and restart replay remain deferred to the final phase.",
+      "runtimeStatus": "offline-only"
     }
   ],
   "coverageBaseline": {
@@ -4401,6 +4418,19 @@
         "lines": 98.45,
         "branches": 88.24,
         "functions": 100
+      }
+    },
+    {
+      "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.js",
+      "baseline": {
+        "lines": 90,
+        "branches": 80,
+        "functions": 90
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 80,
+        "functions": 90
       }
     }
   ],

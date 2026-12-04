@@ -71,10 +71,6 @@ function normalizeBuyReservation({ reservation, gridDepth } = {}) {
   if (status === "RESERVED" && reservation.brokerOrderId !== undefined) {
     throw new TypeError("Unsubmitted Aggressive grid BUY reservation cannot claim brokerOrderId")
   }
-  if (reservation.brokerOrderId !== undefined &&
-    (typeof reservation.brokerOrderId !== "string" || !reservation.brokerOrderId.trim())) {
-    throw new TypeError("Aggressive grid BUY reservation brokerOrderId must be non-empty")
-  }
   return Object.freeze({
     reservationId: reservation.reservationId,
     level: reservation.level,
