@@ -1196,12 +1196,13 @@ test("initializes a fresh in-process GC grid from empty reconciled state and cap
   })
 
   assert.equal(result.ok, true, "A genuinely fresh empty GC market must be initialized before planning.")
-  assert.equal(transitions.length, 2, "Fresh state must be reconciled before its anchor is captured.")
+  assert.equal(transitions.length, 1,
+    "Reconciliation and anchor capture must be one atomic account-state transition.")
   assert.equal(transitions[0].reservationStateComplete, true,
     "A new in-process state has no prior BUY reservations or active lots to recover.")
-  assert.equal(transitions[1].gridAnchorPrice, "100",
+  assert.equal(transitions[0].gridAnchorPrice, "100",
     "The first validated market price becomes the fixed anchor for this grid cycle.")
-  assert.equal(fixture.getReceivedInput().gridState, transitions[1],
+  assert.equal(fixture.getReceivedInput().gridState, transitions[0],
     "The strategy evaluator must receive the reconciled and anchored state.")
 })
 
@@ -1254,4 +1255,50 @@ test("does not initialize missing GC grid state while GC inventory remains activ
   assert.equal(result.ok, true)
   assert.equal(transitionCalls, 0, "Existing inventory must never be discarded by fresh-state initialization.")
   assert.equal(fixture.getReceivedInput().gridState, undefined)
+})
+
+
+test("serializes concurrent first GC evaluations into one anchored grid state", async () => {
+  const fixture = createGcEvaluationDependencies()
+  const transitions = []
+  const receivedInputs = []
+  fixture.aggressivePair.gridDepth = 3
+  fixture.dependencies.getAggressiveGridState = () => undefined
+  fixture.dependencies.getPortfolio = () => ({
+    getPosition: () => undefined,
+  })
+  fixture.dependencies.getAggressiveInventoryBasisLedger = () => undefined
+  fixture.dependencies.state.registry.getActiveOrders = () => []
+  fixture.dependencies.evaluateAggressiveStrategy = (input) => {
+    receivedInputs.push(input)
+    return {
+      action: "NO_ACTION",
+      blockers: [],
+    }
+  }
+  fixture.dependencies.transitionAggressiveGridState = async ({
+    marketId,
+    gridDepth,
+    transition,
+  }) => {
+    assert.equal(marketId, fixture.symbol)
+    const state = transitions.at(-1) ?? createAggressiveGridRuntimeState({ gridDepth })
+    const nextState = transition(state)
+    transitions.push(nextState)
+    return nextState
+  }
+
+  const evaluate = createLatestTransitionEvaluator(fixture.dependencies)
+  const results = await Promise.all([
+    evaluate({ symbol: fixture.symbol }),
+    evaluate({ symbol: fixture.symbol }),
+  ])
+
+  assert.deepEqual(results.map((result) => result.ok), [true, true])
+  assert.equal(transitions.length, 2,
+    "Each evaluation must make one atomic transition; the second must reuse the first anchor.")
+  assert.equal(transitions[0], transitions[1],
+    "Concurrent evaluations must observe the same immutable anchored state.")
+  assert.equal(transitions[0].gridAnchorPrice, "100")
+  assert.deepEqual(receivedInputs.map((input) => input.gridState), [transitions[0], transitions[0]])
 })
