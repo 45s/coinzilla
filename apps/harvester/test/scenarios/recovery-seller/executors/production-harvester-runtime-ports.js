@@ -79,26 +79,10 @@ function createScenarioOperationalStateRecord({
   })
 }
 
-function verifyScenarioOperationalStateRecords({ records, runtimeSessionId }) {
-  let previousDigest = null
-  for (let index = 0; index < records.length; index += 1) {
-    const record = records[index]
-    if (record.sequence !== String(index) ||
-        record.runtimeSessionId !== runtimeSessionId ||
-        record.previousDigest !== previousDigest ||
-        typeof record.digest !== "string") {
-      return false
-    }
-    previousDigest = record.digest
-  }
-  return true
-}
-
-function createScenarioOperationalStateStore({ runtimeSessionId, now }) {
-  const records = []
+function createScenarioRecordWriter({ records, runtimeSessionId, now }) {
   let sequence = 0
   let previousDigest = null
-  const append = async (fact) => {
+  return async (fact) => {
     if (!fact || typeof fact.factType !== "string" || !fact.data ||
         typeof fact.data !== "object" || Array.isArray(fact.data)) {
       return {
@@ -124,10 +108,37 @@ function createScenarioOperationalStateStore({ runtimeSessionId, now }) {
       },
     }
   }
+}
+
+function verifyScenarioOperationalStateRecords({ records, runtimeSessionId }) {
+  let previousDigest = null
+  for (let index = 0; index < records.length; index += 1) {
+    const record = records[index]
+    if (record.sequence !== String(index) ||
+        record.runtimeSessionId !== runtimeSessionId ||
+        record.previousDigest !== previousDigest ||
+        typeof record.digest !== "string") {
+      return false
+    }
+    previousDigest = record.digest
+  }
+  return true
+}
+
+function createScenarioOperationalStateStore({ runtimeSessionId, now }) {
+  const records = []
+  const append = createScenarioRecordWriter({
+    records,
+    runtimeSessionId,
+    now,
+  })
   const verify = async () => ({
     ok: true,
     data: {
-      valid: verifyScenarioOperationalStateRecords({ records, runtimeSessionId }),
+      valid: verifyScenarioOperationalStateRecords({
+        records,
+        runtimeSessionId,
+      }),
       durableWriteSupported: true,
       recordCount: records.length,
     },
@@ -410,6 +421,51 @@ function createScenarioPlaceOrder({
   }
 }
 
+function createScenarioBrokerLifecycle({ calls }) {
+  return {
+    connect: async () => {
+      calls.push("connect")
+      return { ok: true }
+    },
+    disconnect: async () => {
+      calls.push("disconnect")
+      return { ok: true }
+    },
+  }
+}
+
+function createScenarioBrokerReadMethods({
+  account,
+  baseAsset,
+  quoteAsset,
+  marketMetadata,
+  priceState,
+  now,
+}) {
+  return {
+    getAccountSnapshot: async () => ({
+      ok: true,
+      data: createScenarioAccountSnapshot({
+        account,
+        baseAsset,
+        quoteAsset,
+        now,
+      }),
+    }),
+    getSymbolFilters: async () => ({
+      ok: true,
+      data: marketMetadata,
+    }),
+    getPrices: async ({ symbol }) => ({
+      ok: true,
+      data: {
+        symbol,
+        price: priceState.value,
+      },
+    }),
+  }
+}
+
 function createScenarioBroker({
   input,
   market,
@@ -435,6 +491,15 @@ function createScenarioBroker({
   }
   const broker = {
     ...createScenarioBrokerPorts({ state, calls }),
+    ...createScenarioBrokerLifecycle({ calls }),
+    ...createScenarioBrokerReadMethods({
+      account,
+      baseAsset,
+      quoteAsset,
+      marketMetadata,
+      priceState,
+      now,
+    }),
     capabilities: createBinanceCapabilities({
       tradingMode: "testnet",
     }),
@@ -443,34 +508,6 @@ function createScenarioBroker({
     accountId: providerIdentity.accountId,
     environment: "testnet",
     simulationOnly: true,
-    connect: async () => {
-      calls.push("connect")
-      return { ok: true }
-    },
-    disconnect: async () => {
-      calls.push("disconnect")
-      return { ok: true }
-    },
-    getAccountSnapshot: async () => ({
-      ok: true,
-      data: createScenarioAccountSnapshot({
-        account,
-        baseAsset,
-        quoteAsset,
-        now,
-      }),
-    }),
-    getSymbolFilters: async () => ({
-      ok: true,
-      data: marketMetadata,
-    }),
-    getPrices: async ({ symbol }) => ({
-      ok: true,
-      data: {
-        symbol,
-        price: priceState.value,
-      },
-    }),
     placeOrder: createScenarioPlaceOrder({
       state,
       submissions,
