@@ -9,19 +9,25 @@ test("executes a canonical scenario inside one production Harvester runtime and 
       lifecycle.push("stop")
     },
   })
+  const scenarioContext = Object.freeze({ broker: Object.freeze({ simulationOnly: true }) })
   const harvesterOptions = Object.freeze({
     runtimeSessionId: "hsr-run-001",
+    scenarioContext,
   })
   const orchestrate = createHarvesterScenarioOrchestrator({
     startHarvester: async (options) => {
       lifecycle.push(["start", options])
+      assert.equal(Object.hasOwn(options, "scenarioContext"), false,
+        "Scenario-only ports must not be passed into the production bootstrap options.")
       return harvester
     },
   })
 
   const result = await orchestrate({
     harvesterOptions,
-    executeScenario: async ({ harvester: runtime }) => {
+    executeScenario: async ({ harvester: runtime, scenarioContext: receivedScenarioContext }) => {
+      assert.equal(receivedScenarioContext, scenarioContext,
+        "The canonical executor must receive the exact run-local simulation context.")
       assert.equal(runtime, harvester,
         "The canonical executor must receive the exact runtime created by production startHarvester().")
       lifecycle.push("execute")

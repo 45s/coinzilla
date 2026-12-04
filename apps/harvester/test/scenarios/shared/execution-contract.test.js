@@ -137,6 +137,8 @@ test("application scenario executors run inside the production Harvester runtime
       execute: async ({ context }) => {
         assert.equal(context.harvester, harvester,
           "The scenario executor must receive the production runtime returned by startHarvester().")
+        assert.deepEqual(context.scenarioContext, { broker: "simulation" },
+          "The scenario executor must receive the run-local simulation ports without the bootstrap importing them.")
         assert.deepEqual(context.accountId, "offline-account")
         assert.equal(Object.hasOwn(context, "harvesterScenarioOrchestrator"), false,
           "The internal orchestration hook must not leak into scenario execution.")
@@ -154,7 +156,7 @@ test("application scenario executors run inside the production Harvester runtime
       accountId: "offline-account",
       harvesterScenarioOrchestrator: async ({ harvesterOptions, executeScenario: run }) => {
         lifecycle.push(["start", harvesterOptions])
-        const output = await run({ harvester })
+        const output = await run({ harvester, scenarioContext: { broker: "simulation" } })
         await harvester.stop()
         return output
       },

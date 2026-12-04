@@ -22,8 +22,8 @@ function assertScenarioExecutor({ executeScenario }) {
  * production Harvester composition. Scenario-specific setup and assertions
  * remain in the scenario executor; this module owns only startup and cleanup.
  *
- * @param {{startHarvester?: Function}} options
- * @returns {Function}
+ * @param {{startHarvester?: (options: object) => Promise<object>}} options
+ * @returns {(request: {harvesterOptions?: object, executeScenario: (context: {harvester: object, scenarioContext?: object}) => Promise<unknown>}) => Promise<unknown>}
  */
 export function createHarvesterScenarioOrchestrator({
   startHarvester = startProductionHarvester,
@@ -39,7 +39,8 @@ export function createHarvesterScenarioOrchestrator({
     assertHarvesterOptions({ harvesterOptions })
     assertScenarioExecutor({ executeScenario })
 
-    const harvester = await startHarvester(harvesterOptions)
+    const { scenarioContext, ...startupOptions } = harvesterOptions
+    const harvester = await startHarvester(startupOptions)
     if (!harvester || typeof harvester.stop !== "function") {
       throw new TypeError("Production startHarvester() must return a runtime with stop()")
     }
@@ -47,7 +48,7 @@ export function createHarvesterScenarioOrchestrator({
     let result
     let executionError
     try {
-      result = await executeScenario({ harvester })
+      result = await executeScenario({ harvester, scenarioContext })
     } catch (error) {
       executionError = error
     }

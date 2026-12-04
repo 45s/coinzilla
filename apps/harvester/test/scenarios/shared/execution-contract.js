@@ -27,8 +27,8 @@ function isValidExecutorBinding({ binding }) {
  * Bindings contain executor IDs and functions only. They must not duplicate
  * scenario IDs, metadata, schemas, expected values, readiness, or coverage.
  *
- * @param {{bindings?: Array<{executorId: string, execute: Function}>}} options
- * @returns {{resolve: (executorId: string) => Function | null, list: () => string[]}}
+ * @param {{bindings?: Array<{executorId: string, execute: (input: object) => Promise<object>, createHarvesterOptions?: (input: object) => Promise<object>}>}} options
+ * @returns {{resolve: (executorId: string) => Function | null, resolveHarvesterOptions: (executorId: string) => Function | null, list: () => string[]}}
  */
 export function createScenarioExecutorRegistry({ bindings = [] } = {}) {
   if (!Array.isArray(bindings)) {
@@ -152,6 +152,7 @@ async function executeWithProductionHarvester({
       context: {
         ...executorContext,
         harvester,
+        scenarioContext,
       },
       signal,
     }),
