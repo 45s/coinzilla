@@ -250,6 +250,7 @@ function createScenarioMarket({ input }) {
     tradingRules,
     orderType: "LIMIT_MAKER",
     supportedOrderTypes: Object.freeze(["LIMIT_MAKER", "LIMIT"]),
+    unvalidatedConstraints: Object.freeze([]),
     source: "hsr-simulation",
   })
   return Object.freeze({
