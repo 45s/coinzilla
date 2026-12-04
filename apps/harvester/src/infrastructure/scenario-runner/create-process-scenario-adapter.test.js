@@ -448,7 +448,7 @@ test("process worker rejects dangerous Node APIs and does not inherit Harvester 
       "@coinzilla/brokers",
       "@coinzilla/db",
       "@coinzilla/journal",
-      "../../../../../packages/brokers/src/index.js",
+      "../../../../../../packages/brokers/src/index.js",
     ], "the worker must reject process creation, database access, broker packages and network modules")
     assert.equal(result.esmImportBlocked, true, "the worker must reject ESM imports of forbidden built-ins")
     assert.equal(result.fetchBlocked, true, "the worker must reject the global fetch API")
