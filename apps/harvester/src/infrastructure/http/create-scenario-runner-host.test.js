@@ -93,7 +93,10 @@ test("Scenario Runner host does not trust caller-supplied isolation booleans", a
     strategyRegistrations: [{
       strategyId: "HSR-forged-isolation-test",
       strategyName: "Forged isolation test",
-      scenarios: [createScenario({ id: "MUST-REMAIN-BLOCKED", defaultInput: { symbol: "BTCUSDT" } })],
+      scenarios: [createScenario({
+        id: "MUST-REMAIN-BLOCKED",
+        defaultInput: { symbol: "BTCUSDT" },
+      })],
     }],
   })
 
