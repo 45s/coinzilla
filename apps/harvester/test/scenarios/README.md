@@ -62,7 +62,7 @@ The scenario architecture is strategy-neutral. Recovery Seller and Conservative 
 - The factory clones caller data before freezing it. It must never freeze or otherwise mutate caller-owned input. It rejects functions, accessors, symbols, sparse arrays, non-finite numbers, and non-plain runtime objects. Plain cyclic data graphs are cloned safely; input-schema defaults must satisfy the declared schema.
 - Strategy-specific validators may add domain catalogue/reference checks. They must not duplicate, weaken, or replace common definition validation.
 - Definitions contain data and stable executor IDs only; never functions, closures, mutable runtime state, or business execution logic.
-- The shared execution contract accepts only the exact object identity returned by `defineScenario`; shallow-frozen or hand-built deep-frozen lookalikes are not canonical definitions.
+- The shared execution contract accepts only the exact object identity returned by `defineScenario`; Executor bindings may optionally provide a `createHarvesterOptions` function for application-level scenarios. The shared execution contract then starts the real `startHarvester()` composition with those run-local simulated ports, passes the returned runtime to the same canonical executor, and requires confirmed runtime cleanup before reporting completion. This factory is a function binding, not duplicated scenario metadata; the runner itself imports no strategy or use-case implementation. shallow-frozen or hand-built deep-frozen lookalikes are not canonical definitions.
 
 ### Shared execution contract
 

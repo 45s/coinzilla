@@ -15,7 +15,10 @@ function isValidExecutorBinding({ binding }) {
     typeof binding.executorId === "string" &&
     EXECUTOR_ID_PATTERN.test(binding.executorId) &&
     typeof binding.execute === "function" &&
-    Reflect.ownKeys(binding).every((key) => key === "executorId" || key === "execute")
+    (binding.createHarvesterOptions === undefined ||
+      typeof binding.createHarvesterOptions === "function") &&
+    Reflect.ownKeys(binding).every((key) =>
+      ["executorId", "execute", "createHarvesterOptions"].includes(key))
 }
 
 /**
@@ -32,6 +35,7 @@ export function createScenarioExecutorRegistry({ bindings = [] } = {}) {
     throw new TypeError("Scenario executor bindings must be an array")
   }
   const executors = new Map()
+  const harvesterOptionsFactories = new Map()
   for (const binding of bindings) {
     if (!isValidExecutorBinding({ binding })) {
       throw new TypeError("Each scenario executor binding requires an executorId and execute function, with no extra metadata")
@@ -40,9 +44,13 @@ export function createScenarioExecutorRegistry({ bindings = [] } = {}) {
       throw new Error(`Duplicate scenario executor ID: ${binding.executorId}`)
     }
     executors.set(binding.executorId, binding.execute)
+    if (binding.createHarvesterOptions !== undefined) {
+      harvesterOptionsFactories.set(binding.executorId, binding.createHarvesterOptions)
+    }
   }
   return Object.freeze({
     resolve: (executorId) => executors.get(executorId) ?? null,
+    resolveHarvesterOptions: (executorId) => harvesterOptionsFactories.get(executorId) ?? null,
     list: () => Object.freeze([...executors.keys()].sort()),
   })
 }
@@ -63,7 +71,8 @@ function isSharedExecutorRegistry({ executorRegistry }) {
   return executorRegistry !== null &&
     typeof executorRegistry === "object" &&
     Object.isFrozen(executorRegistry) &&
-    typeof executorRegistry.resolve === "function"
+    typeof executorRegistry.resolve === "function" &&
+    typeof executorRegistry.resolveHarvesterOptions === "function"
 }
 
 function isValidCancellationSignal({ signal }) {
@@ -104,6 +113,51 @@ function resolveExecutor({ executorRegistry, executorId }) {
   return execute
 }
 
+function resolveHarvesterOptionsFactory({ executorRegistry, executorId }) {
+  return executorRegistry.resolveHarvesterOptions(executorId)
+}
+
+async function executeWithProductionHarvester({
+  execute,
+  createHarvesterOptions,
+  definition,
+  runId,
+  input,
+  context,
+  signal,
+}) {
+  const harvesterOptions = await createHarvesterOptions({
+    definition,
+    runId,
+    input,
+    context,
+    signal,
+  })
+  if (!isRecord(harvesterOptions)) {
+    throw new TypeError("Harvester runtime options factory must return a plain object")
+  }
+
+  const { harvesterScenarioOrchestrator, ...executorContext } = context
+  const orchestrate = typeof harvesterScenarioOrchestrator === "function"
+    ? harvesterScenarioOrchestrator
+    : (await import("./create-harvester-scenario-orchestrator.js"))
+      .createHarvesterScenarioOrchestrator()
+
+  return orchestrate({
+    harvesterOptions,
+    executeScenario: ({ harvester }) => execute({
+      definition,
+      runId,
+      input,
+      context: {
+        ...executorContext,
+        harvester,
+      },
+      signal,
+    }),
+  })
+}
+
 function assertExecutorOutput({ output, executorId }) {
   if (!isRecord(output)) {
     throw new TypeError(`Scenario executor "${executorId}" must return a plain result object`)
@@ -141,13 +195,27 @@ export async function executeScenario({
     executorRegistry,
     executorId,
   })
-  const output = await execute({
-    definition,
-    runId,
-    input,
-    context,
-    signal,
+  const createHarvesterOptions = resolveHarvesterOptionsFactory({
+    executorRegistry,
+    executorId,
   })
+  const output = createHarvesterOptions
+    ? await executeWithProductionHarvester({
+      execute,
+      createHarvesterOptions,
+      definition,
+      runId,
+      input,
+      context,
+      signal,
+    })
+    : await execute({
+      definition,
+      runId,
+      input,
+      context,
+      signal,
+    })
   assertNotCancelled({
     signal,
     stage: "during executor invocation",

@@ -105,6 +105,72 @@ test("shared execution resolves the definition executor and returns a structured
   })
 })
 
+test("shared executor registry accepts only a function-valued Harvester options factory", () => {
+  assert.throws(() => createScenarioExecutorRegistry({
+    bindings: [{
+      executorId: "recovery-seller.test-executor",
+      execute: () => ({}),
+      createHarvesterOptions: {},
+    }],
+  }), /requires an executorId and execute function/)
+})
+
+test("application scenario executors run inside the production Harvester runtime", async () => {
+  const scenario = definition()
+  const lifecycle = []
+  const harvester = Object.freeze({
+    stop: async () => {
+      lifecycle.push("stop")
+    },
+  })
+  const executorRegistry = createScenarioExecutorRegistry({
+    bindings: [{
+      executorId: "recovery-seller.test-executor",
+      createHarvesterOptions: async ({ definition: receivedDefinition, runId, input }) => {
+        lifecycle.push("options")
+        assert.equal(receivedDefinition, scenario,
+          "The runtime options factory must receive the exact canonical scenario definition.")
+        assert.equal(runId, "run-harvester")
+        assert.deepEqual(input, { quantity: "5" })
+        return { runtimeSessionId: runId }
+      },
+      execute: async ({ context }) => {
+        assert.equal(context.harvester, harvester,
+          "The scenario executor must receive the production runtime returned by startHarvester().")
+        assert.deepEqual(context.accountId, "offline-account")
+        assert.equal(Object.hasOwn(context, "harvesterScenarioOrchestrator"), false,
+          "The internal orchestration hook must not leak into scenario execution.")
+        lifecycle.push("execute")
+        return { accepted: true }
+      },
+    }],
+  })
+  const result = await executeScenario({
+    definition: scenario,
+    executorRegistry,
+    runId: "run-harvester",
+    input: { quantity: "5" },
+    context: {
+      accountId: "offline-account",
+      harvesterScenarioOrchestrator: async ({ harvesterOptions, executeScenario: run }) => {
+        lifecycle.push(["start", harvesterOptions])
+        const output = await run({ harvester })
+        await harvester.stop()
+        return output
+      },
+    },
+  })
+
+  assert.deepEqual(result.output, { accepted: true },
+    "The shared execution contract must return the production scenario executor output.")
+  assert.deepEqual(lifecycle, [
+    "options",
+    ["start", { runtimeSessionId: "run-harvester" }],
+    "execute",
+    "stop",
+  ], "The production runtime must surround the canonical scenario execution.")
+})
+
 test("shared execution fails closed for missing executors and invalid declarations", async () => {
   const emptyRegistry = createScenarioExecutorRegistry()
   await assert.rejects(
