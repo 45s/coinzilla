@@ -383,7 +383,10 @@ function handleBootstrapFailureMessage({ message, runId, child, terminationGrace
   }
   child.off("message", handleMessage)
   dispatchTerminalWorkerMessage({
-    message: createBootstrapFailureMessage({ message, runId }),
+    message: createBootstrapFailureMessage({
+      message,
+      runId,
+    }),
     runId,
     child,
     terminationGraceMs,
