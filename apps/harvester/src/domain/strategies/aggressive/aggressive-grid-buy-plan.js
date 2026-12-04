@@ -2,11 +2,11 @@ import {
   addDecimal,
   assertDecimalString,
   compareDecimal,
+  divideDecimal,
   multiplyDecimal,
   roundDecimalToIncrement,
   subtractDecimal,
 } from "@coinzilla/utils"
-import { calculateInitialBuyPrice } from "../conservative/initial-buy-price.js"
 
 function normalizeDecimal({ value, field } = {}) {
   if (typeof value !== "string" && typeof value !== "number") {
@@ -104,6 +104,7 @@ function normalizeGridPairAndMarket({ gridAnchorPrice, pairConfig, marketRules }
       value: pairConfig.priceStepPercent,
       field: "priceStepPercent",
     }),
+    gridDepth: pairConfig.gridDepth,
     rules: validateMarketRules({
       marketRules,
     }),
@@ -121,11 +122,14 @@ function normalizeGridPairAndMarket({ gridAnchorPrice, pairConfig, marketRules }
       throw new RangeError(`Aggressive grid ${field} must be positive`)
     }
   }
+  if (!Number.isSafeInteger(values.gridDepth) || values.gridDepth < 1 || values.gridDepth > 20) {
+    throw new RangeError("Aggressive grid gridDepth must be an integer from 1 to 20")
+  }
   if (compareDecimal({
-    left: values.priceStepPercent,
+    left: multiplyDecimal({ left: String(values.gridDepth), right: values.priceStepPercent }),
     right: "100",
   }) >= 0) {
-    throw new RangeError("Aggressive grid priceStepPercent must be less than 100")
+    throw new RangeError("Aggressive grid gridDepth multiplied by priceStepPercent must be less than 100")
   }
   return Object.freeze(values)
 }
@@ -270,21 +274,28 @@ function createGridOrderForLevel({
   }
 }
 
-function resolveNextGridPrice({ referencePrice, config } = {}) {
-  try {
-    const { price } = calculateInitialBuyPrice({
-      lastTradePrice: referencePrice,
-      priceStepPercent: config.priceStepPercent,
-      priceTickSize: config.rules.priceTickSize,
-    })
-    return {
-      price,
-    }
-  } catch {
-    return {
-      stop: true,
-    }
-  }
+function calculateFixedAnchorGridPrice({ level, config } = {}) {
+  const percentageRemaining = subtractDecimal({
+    left: "100",
+    right: multiplyDecimal({
+      left: String(level),
+      right: config.priceStepPercent,
+    }),
+  })
+  const unroundedPrice = divideDecimal({
+    left: multiplyDecimal({
+      left: config.anchor,
+      right: percentageRemaining,
+    }),
+    right: "100",
+    scale: 36,
+    rounding: "toward-zero",
+  })
+  return roundDecimalToIncrement({
+    value: unroundedPrice,
+    increment: config.rules.priceTickSize,
+    direction: "down",
+  })
 }
 
 function createGridLevelResult({ level, price, quantity, config, ledger, availableBudget } = {}) {
@@ -336,26 +347,21 @@ function planGridLevels({ config, ledger, quantity, initialBudget } = {}) {
     initialBudget,
     anchor: config.anchor,
   })
-  while (compareDecimal({
-    left: state.availableBudget,
-    right: "0",
-  }) > 0) {
-    state.level += 1
-    const next = resolveNextGridPrice({
-      referencePrice: state.referencePrice,
-      config,
-    })
-    if (next.stop) {
-      state.skippedLevels.push(Object.freeze({
-        level: state.level,
-        reason: "PRICE_CALCULATION_FAILED",
-      }))
+  for (let level = 1; level <= config.gridDepth; level += 1) {
+    if (compareDecimal({
+      left: state.availableBudget,
+      right: "0",
+    }) <= 0) {
       break
     }
-    state.referencePrice = next.price
+    state.level = level
+    const price = calculateFixedAnchorGridPrice({
+      level,
+      config,
+    })
     const result = createGridLevelResult({
-      level: state.level,
-      price: next.price,
+      level,
+      price,
       quantity,
       config,
       ledger,
@@ -459,11 +465,9 @@ function resolveAggressiveGridPlanInputs({
   }
 }
 /**
- * Plan successive GC-aggressive BUY levels using the same price-step
- * calculation as Conservative: each next level is calculated from the
- * preceding level's price with pairConfig.priceStepPercent and exchange tick.
- *
- * This is a pure planner. It does not submit orders or persist grid state.
+ * Plan bounded GC-aggressive BUY levels from one fixed cycle anchor.
+ * Level n is anchor * (1 - n * priceStepPercent / 100), rounded down to tick.
+ * This is a pure planner; it does not submit orders or persist grid state.
  */
 export function createAggressiveGridBuyPlan(input = {}) {
   const resolved = resolveAggressiveGridPlanInputs(input)

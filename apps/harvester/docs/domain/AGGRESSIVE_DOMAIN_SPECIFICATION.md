@@ -42,11 +42,12 @@ Once entered, RECOVERY is sticky. A price change, reduced market valuation or a 
 
 ## 5. BUY levels and investment reservation
 
-GC-aggressive reuses the existing pair-level `priceStepPercent` configuration. It does not add a second grid-step setting, a separate percentage formula, or a configurable `gridDepth`.
+GC-aggressive uses the pair-level `priceStepPercent` and a required bounded `gridDepth` (integer 1..20, no default). It does not add a second grid-step setting.
 
-- A grid cycle uses its persisted `gridAnchorPrice` as the first reference price. Each next BUY level is calculated from the preceding level's rounded price by the existing `calculateInitialBuyPrice` helper used by Conservative, passing the same pair `priceStepPercent` and exchange `priceTickSize`. This preserves the existing percentage-point semantics (for example, 0.05 means 0.05%) and downward tick rounding.
-- Each level uses the configured `orderQuantity` rounded down to `quantityStepSize`. Do not shrink an order to fit the investment budget.
-- The number of BUY levels is not a new operator setting. Planning stops when the next level cannot be reserved within the remaining investment budget, or when exchange minimum-notional constraints prevent further lower levels.
+- Capture one `gridAnchorPrice` when entering each GRID cycle and retain it for that cycle. Do not re-anchor on each evaluation or derive later levels from previously rounded prices.
+- Level `n` (1-based) is calculated from the fixed anchor: `anchor * (1 - n * priceStepPercent / 100)`. `priceStepPercent` uses percentage points (0.5 means 0.5%). Require `gridDepth * priceStepPercent < 100`.
+- Round each BUY price down to the exchange `priceTickSize`; round the configured `orderQuantity` down to `quantityStepSize`. Do not shrink an order to fit the investment budget.
+- Plan no more than `gridDepth` levels. Planning may stop earlier when the next level cannot be reserved within the remaining investment budget or exchange minimum-notional constraints.
 
 - `feeRate` is a decimal fraction (0.001 means 0.1%), not percentage points. It must come from the applicable exchange fee policy. Quote commitment is `price * quantity * (1 + feeRate)`.
 - Available budget is `investmentBudget - active remaining BUY quote basis - outstanding unfilled BUY reservations`. Open/unfilled BUY commitments do not count toward the 50% recovery threshold, but they do count against the investment cap.

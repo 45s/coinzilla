@@ -39,14 +39,14 @@ The engine must distinguish a decision/plan from an exchange action. An accepted
 
 ## 2. GRID: anchor, levels, budget and reservations
 
-The first reference price is the cycle's `gridAnchorPrice`. Each successive level is calculated from the preceding rounded level with the existing `calculateInitialBuyPrice` helper and pair-level `priceStepPercent`; there is no second grid-step setting and no configurable `gridDepth`. Planning stops naturally when the next level cannot satisfy budget or exchange minimum-notional constraints.
+The cycle captures one fixed `gridAnchorPrice`. Required `gridDepth` is an integer from 1 through 20. Level n is calculated from that same anchor as `anchor × (1 − n × priceStepPercent / 100)`; do not compound from the preceding rounded level. Require `gridDepth × priceStepPercent < 100`.
 
 ```mermaid
 flowchart TD
     A["GRID cycle begins"] --> B["Capture one gridAnchorPrice"]
     B --> C["Use anchor as first reference"]
     C --> D["Calculate next level from previous rounded level"]
-    D --> E["Round BUY price down to price tick"]
+    D --> E["Round each level down to price tick"]
     E --> F["Round configured orderQuantity down to quantity step"]
     F --> G["Check occupied level"]
     G -->|Occupied| H["Skip this level; continue"]
@@ -63,6 +63,7 @@ Rules:
 
 - `feeRate` is a decimal fraction; quote commitment is `price × quantity × (1 + feeRate)`.
 - Never shrink the configured `orderQuantity` to fit the remaining budget.
+- `gridDepth` is required, integer 1..20, and has no default. The planner must never emit a level above that bound.
 - Open/unfilled BUY reservations count against the investment cap but do not count toward the recovery threshold.
 - An occupied level remains occupied while its BUY is open or its originating lot still has inventory/open SELL coverage. Reuse it only after the originating SELL is fully reconciled and the lot is closed.
 - Uncertain reservation/order state, budget overrun, stale price, invalid market rules or incomplete reconciliation fail closed.
