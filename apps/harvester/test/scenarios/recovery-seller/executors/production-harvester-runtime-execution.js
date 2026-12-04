@@ -370,13 +370,8 @@ function createScenarioTrace({ harvester, scenarioContext, buyOrder, buyFill, bu
         status: sellOrder.status,
       },
     }),
-    Object.freeze({
-      step: "simulation-broker-boundary",
-      source: "createHsrBrokerBoundary",
-      output: {
-        allowedOperations: scenarioContext.brokerBoundaryTrace.map((entry) => entry.operation),
-        blockedOperations: scenarioContext.getBlockedBrokerOperations().map((entry) => entry.operation),
-      },
+    createBrokerBoundaryTraceStep({
+      scenarioContext,
     }),
     Object.freeze({
       step: "production-assertions",

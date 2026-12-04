@@ -104,6 +104,56 @@ function cloneCapabilities({ capabilities }) {
   }
 }
 
+function resolveGuardedBrokerProperty({
+  property,
+  broker,
+  capabilities,
+  guardedBroker,
+  onBlocked,
+  blockedOperations,
+  trace,
+}) {
+  if (property === "then") {
+    return undefined
+  }
+  if (property === "capabilities") {
+    return capabilities
+  }
+  if (typeof property !== "string") {
+    return undefined
+  }
+  if (SAFE_BROKER_PROPERTIES.has(property)) {
+    return getOwnBrokerMethod({
+      broker,
+      method: property,
+    })
+  }
+  if (!SAFE_SIMULATION_METHODS.has(property)) {
+    return createBlockedMethod({
+      operation: property,
+      onBlocked,
+      blockedOperations,
+      trace,
+    })
+  }
+  const operation = getOwnBrokerMethod({
+    broker,
+    method: property,
+  })
+  if (typeof operation !== "function") {
+    throw new TypeError(`HSR simulation broker is missing permitted simulation method "${property}".`)
+  }
+  return (...arguments_) => {
+    if (SIMULATED_MUTATION_METHODS.has(property)) {
+      trace.push(Object.freeze({
+        type: "SIMULATED_BROKER_OPERATION",
+        operation: property,
+      }))
+    }
+    return Reflect.apply(operation, guardedBroker, arguments_)
+  }
+}
+
 function createGuardedBroker({
   broker,
   onBlocked,
@@ -120,41 +170,11 @@ function createGuardedBroker({
   const guardedBroker = new Proxy(target, {
     get(...argumentsList) {
       const [, property] = argumentsList
-      if (property === "then") {
-        return undefined
-      }
-      if (property === "capabilities") {
-        return capabilities
-      }
-      if (typeof property !== "string") {
-        return undefined
-      }
-      if (SAFE_BROKER_PROPERTIES.has(property)) {
-        return getOwnBrokerMethod({
-          broker,
-          method: property,
-        })
-      }
-      if (SAFE_SIMULATION_METHODS.has(property)) {
-        const operation = getOwnBrokerMethod({
-          broker,
-          method: property,
-        })
-        if (typeof operation !== "function") {
-          throw new TypeError(`HSR simulation broker is missing permitted simulation method "${property}".`)
-        }
-        return (...arguments_) => {
-          if (SIMULATED_MUTATION_METHODS.has(property)) {
-            trace.push(Object.freeze({
-              type: "SIMULATED_BROKER_OPERATION",
-              operation: property,
-            }))
-          }
-          return Reflect.apply(operation, guardedBroker, arguments_)
-        }
-      }
-      return createBlockedMethod({
-        operation: property,
+      return resolveGuardedBrokerProperty({
+        property,
+        broker,
+        capabilities,
+        guardedBroker,
         onBlocked,
         blockedOperations,
         trace,
