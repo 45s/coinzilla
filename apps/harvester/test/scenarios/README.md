@@ -140,6 +140,7 @@ Run the complete HSR acceptance independently with `pnpm --filter @coinzilla/har
 ### Result and evidence contract
 
 Every executable scenario result is a serializable plain object containing:
+
 - `source`: production composition/source identifier;
 - `passed`: independent-oracle outcome;
 - `output`: business result/state object;
