@@ -150,13 +150,24 @@ function createScenarioOperationalStateStore({ runtimeSessionId, now }) {
       durableWriteSupported: true,
     },
   })
-  const initializeIfEmpty = async () => ({
-    ok: true,
-    data: {
-      durable: true,
-      initialized: true,
-    },
-  })
+  const initializeIfEmpty = async () => {
+    if (records.length > 0) {
+      return {
+        ok: true,
+        data: {
+          durable: true,
+          record: records[0],
+        },
+      }
+    }
+    return append({
+      factId: "durable-facts:genesis",
+      factType: "LEDGER_INITIALIZED",
+      data: {
+        schemaVersion: 1,
+      },
+    })
+  }
   return Object.freeze({
     runtimeSessionId,
     append,
@@ -651,7 +662,7 @@ function createHarvesterStartupOptions({
   }
 }
 
-export function createRecoverySellerHarvesterRuntimeOptions({
+export async function createRecoverySellerHarvesterRuntimeOptions({
   definition,
   runId,
   input,
@@ -668,6 +679,7 @@ export function createRecoverySellerHarvesterRuntimeOptions({
     runtimeSessionId,
     now,
   })
+  await store.initializeIfEmpty()
   const brokerContext = createScenarioBroker({
     input,
     market: marketContext.market,
