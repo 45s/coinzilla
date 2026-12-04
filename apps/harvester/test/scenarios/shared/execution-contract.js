@@ -145,7 +145,7 @@ async function executeWithProductionHarvester({
 
   return orchestrate({
     harvesterOptions,
-    executeScenario: ({ harvester }) => execute({
+    executeScenario: ({ harvester, scenarioContext }) => execute({
       definition,
       runId,
       input,

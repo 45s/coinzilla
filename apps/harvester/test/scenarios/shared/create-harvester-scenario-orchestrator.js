@@ -48,7 +48,10 @@ export function createHarvesterScenarioOrchestrator({
     let result
     let executionError
     try {
-      result = await executeScenario({ harvester, scenarioContext })
+      result = await executeScenario({
+        harvester,
+        scenarioContext,
+      })
     } catch (error) {
       executionError = error
     }

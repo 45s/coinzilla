@@ -156,7 +156,10 @@ test("application scenario executors run inside the production Harvester runtime
       accountId: "offline-account",
       harvesterScenarioOrchestrator: async ({ harvesterOptions, executeScenario: run }) => {
         lifecycle.push(["start", harvesterOptions])
-        const output = await run({ harvester, scenarioContext: { broker: "simulation" } })
+        const output = await run({
+          harvester,
+          scenarioContext: { broker: "simulation" },
+        })
         await harvester.stop()
         return output
       },
