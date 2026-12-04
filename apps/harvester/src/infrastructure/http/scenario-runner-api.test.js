@@ -563,9 +563,10 @@ test("host snapshots and freezes scenario definitions", () => {
   assert.equal(Object.isFrozen(catalogScenario.defaultInput), true)
 })
 
-test("host snapshots adapter capabilities and execute function", async () => {
-  let replacementExecutions = 0
+test("factory-created scenario adapters are immutable and retain their verified execution boundary", async () => {
   const adapter = createTrustedScenarioAdapter({ strategyId: "GRID" })
+  assert.equal(Object.isFrozen(adapter), true,
+    "The trusted process adapter must not permit post-registration capability mutation.")
   const host = createScenarioRunnerHost({
     adapters: [adapter],
     strategyRegistrations: [{
@@ -588,13 +589,6 @@ test("host snapshots adapter capabilities and execute function", async () => {
       }],
     }],
   })
-
-  adapter.executionMode = "live"
-  adapter.osSandboxVerified = false
-  adapter.execute = async () => {
-    replacementExecutions += 1
-    return { output: { source: "replacement" } }
-  }
   const accepted = host.runner.submit({
     strategyId: "GRID",
     scenarioId: "GRID-SIM-003",
@@ -608,7 +602,6 @@ test("host snapshots adapter capabilities and execute function", async () => {
       strategy: "GRID",
     },
   })
-  assert.equal(replacementExecutions, 0)
 })
 
 test("Scenario Runner API rejects untrusted browser origins before accepting a run", async () => {
