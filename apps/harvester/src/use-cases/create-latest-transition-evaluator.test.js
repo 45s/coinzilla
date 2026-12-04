@@ -1179,6 +1179,7 @@ test("initializes a fresh in-process GC grid from empty reconciled state and cap
   fixture.dependencies.getPortfolio = () => ({
     getPosition: () => undefined,
   })
+  fixture.dependencies.getAggressiveInventoryBasisLedger = () => undefined
   fixture.dependencies.state.registry.getActiveOrders = () => []
   fixture.dependencies.transitionAggressiveGridState = async ({
     marketId,
@@ -1204,4 +1205,55 @@ test("initializes a fresh in-process GC grid from empty reconciled state and cap
     "The first validated market price becomes the fixed anchor for this grid cycle.")
   assert.equal(fixture.getReceivedInput().gridState, transitions[1],
     "The strategy evaluator must receive the reconciled and anchored state.")
+})
+
+
+test("does not initialize missing GC grid state while any market order remains active", async () => {
+  const fixture = createGcEvaluationDependencies()
+  let transitionCalls = 0
+  fixture.dependencies.getAggressiveGridState = () => undefined
+  fixture.dependencies.getAggressiveInventoryBasisLedger = () => undefined
+  fixture.dependencies.getPortfolio = () => ({
+    getPosition: () => undefined,
+  })
+  fixture.dependencies.transitionAggressiveGridState = async () => {
+    transitionCalls += 1
+    throw new Error("An active market order must prevent fresh-state initialization.")
+  }
+
+  const result = await createLatestTransitionEvaluator(fixture.dependencies)({
+    symbol: fixture.symbol,
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(transitionCalls, 0, "Existing orders must never be adopted into a new empty GC grid.")
+  assert.equal(fixture.getReceivedInput().gridState, undefined,
+    "Missing state with active orders must remain unreconciled and fail closed in the planner.")
+})
+
+test("does not initialize missing GC grid state while GC inventory remains active", async () => {
+  const fixture = createGcEvaluationDependencies()
+  let transitionCalls = 0
+  fixture.dependencies.getAggressiveGridState = () => undefined
+  fixture.dependencies.getAggressiveInventoryBasisLedger = () => undefined
+  fixture.dependencies.getPortfolio = () => ({
+    getPosition: () => ({
+      baseQuantity: {
+        amount: "0.25",
+      },
+    }),
+  })
+  fixture.dependencies.state.registry.getActiveOrders = () => []
+  fixture.dependencies.transitionAggressiveGridState = async () => {
+    transitionCalls += 1
+    throw new Error("Active GC inventory must prevent fresh-state initialization.")
+  }
+
+  const result = await createLatestTransitionEvaluator(fixture.dependencies)({
+    symbol: fixture.symbol,
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(transitionCalls, 0, "Existing inventory must never be discarded by fresh-state initialization.")
+  assert.equal(fixture.getReceivedInput().gridState, undefined)
 })
