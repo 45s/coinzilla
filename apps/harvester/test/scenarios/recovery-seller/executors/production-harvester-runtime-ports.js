@@ -293,15 +293,23 @@ function createScenarioOperationalConfig({ input }) {
 
 function createScenarioBrokerPorts({ state, calls }) {
   return {
-    ...createBrokerOrderPorts({ state }),
-    ...createBrokerAccountPorts({ calls, state }),
+    ...createBrokerOrderPorts({
+      state,
+    }),
+    ...createBrokerAccountPorts({
+      calls,
+      state,
+    }),
     ...createBrokerCandlePorts(),
     ...createBrokerPriceStreamPorts({
       calls,
       state,
       subscribeResultBySymbol: {},
     }),
-    ...createBrokerUserDataPorts({ calls, state }),
+    ...createBrokerUserDataPorts({
+      calls,
+      state,
+    }),
   }
 }
 
@@ -466,8 +474,12 @@ function createScenarioBrokerReadMethods({
   }
 }
 
-function createScenarioBroker({
-  input,
+function createScenarioBrokerInstance({
+  state,
+  calls,
+  submissions,
+  account,
+  priceState,
   market,
   marketMetadata,
   baseAsset,
@@ -475,23 +487,14 @@ function createScenarioBroker({
   providerIdentity,
   now,
 }) {
-  const state = createBrokerTestState({
-    externalOpenOrders: [],
-  })
-  const calls = []
-  const submissions = []
-  const account = {
-    baseFree: String(input.legacyQuantity),
-    quoteFree: String(input.quoteBalanceFree),
-    legacyQuantity: String(input.legacyQuantity),
-    snapshotSequence: 0,
-  }
-  const priceState = {
-    value: String(input.initialBuyPrice),
-  }
-  const broker = {
-    ...createScenarioBrokerPorts({ state, calls }),
-    ...createScenarioBrokerLifecycle({ calls }),
+  return {
+    ...createScenarioBrokerPorts({
+      state,
+      calls,
+    }),
+    ...createScenarioBrokerLifecycle({
+      calls,
+    }),
     ...createScenarioBrokerReadMethods({
       account,
       baseAsset,
@@ -518,6 +521,44 @@ function createScenarioBroker({
       now,
     }),
   }
+}
+
+function createScenarioBroker({
+  input,
+  market,
+  marketMetadata,
+  baseAsset,
+  quoteAsset,
+  providerIdentity,
+  now,
+}) {
+  const state = createBrokerTestState({
+    externalOpenOrders: [],
+  })
+  const calls = []
+  const submissions = []
+  const account = {
+    baseFree: String(input.legacyQuantity),
+    quoteFree: String(input.quoteBalanceFree),
+    legacyQuantity: String(input.legacyQuantity),
+    snapshotSequence: 0,
+  }
+  const priceState = {
+    value: String(input.initialBuyPrice),
+  }
+  const broker = createScenarioBrokerInstance({
+    state,
+    calls,
+    submissions,
+    account,
+    priceState,
+    market,
+    marketMetadata,
+    baseAsset,
+    quoteAsset,
+    providerIdentity,
+    now,
+  })
   return Object.freeze({
     broker,
     state,
@@ -549,19 +590,81 @@ function createScenarioBroker({
   })
 }
 
+function createScenarioProviderIdentity({ definition }) {
+  return Object.freeze({
+    providerInstanceId: "scenario-runner-simulation",
+    providerType: "binance",
+    accountId: `scenario-${definition.id}`,
+  })
+}
+
+function createScenarioRuntimeContext({
+  brokerContext,
+  store,
+  marketContext,
+  input,
+  now,
+  advanceClock,
+}) {
+  return Object.freeze({
+    broker: brokerContext.broker,
+    brokerState: brokerContext.state,
+    submissions: brokerContext.submissions,
+    store,
+    market: marketContext.market,
+    baseAsset: marketContext.baseAsset,
+    quoteAsset: marketContext.quoteAsset,
+    input,
+    now,
+    advanceClock,
+    setCurrentPrice: brokerContext.setCurrentPrice,
+    applyFillToBalances: brokerContext.applyFillToBalances,
+  })
+}
+
+function createHarvesterStartupOptions({
+  input,
+  providerIdentity,
+  broker,
+  store,
+  now,
+  scenarioContext,
+}) {
+  return {
+    appConfig: createScenarioOperationalConfig({
+      input,
+    }),
+    env: {
+      NODE_ENV: "test",
+      TRADING_MODE: "testnet",
+    },
+    providerIdentity,
+    brokerAdapterFactory: async () => broker,
+    operationalStateStore: store,
+    eventPublisher: createScenarioEventPublisher(),
+    logger: createQuietLogger(),
+    now,
+    deferMarketDataStart: true,
+    executionRoutes: [{
+      strategyId: "RS_recoverySeller",
+      symbol: input.symbol,
+    }],
+    scenarioContext,
+  }
+}
+
 export function createRecoverySellerHarvesterRuntimeOptions({
   definition,
   runId,
   input,
 }) {
-  const runtimeSessionId = `hsr-${runId}`
   let currentTime = 1_800_000_000_000
   const now = () => currentTime
-  const providerIdentity = Object.freeze({
-    providerInstanceId: "scenario-runner-simulation",
-    providerType: "binance",
-    accountId: `scenario-${definition.id}`,
-  })
+  const advanceClock = (milliseconds) => {
+    currentTime += milliseconds
+  }
+  const runtimeSessionId = `hsr-${runId}`
+  const providerIdentity = createScenarioProviderIdentity({ definition })
   const marketContext = createScenarioMarket({ input })
   const store = createScenarioOperationalStateStore({
     runtimeSessionId,
@@ -576,39 +679,20 @@ export function createRecoverySellerHarvesterRuntimeOptions({
     providerIdentity,
     now,
   })
-  const scenarioContext = Object.freeze({
-    broker: brokerContext.broker,
-    brokerState: brokerContext.state,
-    submissions: brokerContext.submissions,
+  const scenarioContext = createScenarioRuntimeContext({
+    brokerContext,
     store,
-    market: marketContext.market,
-    baseAsset: marketContext.baseAsset,
-    quoteAsset: marketContext.quoteAsset,
+    marketContext,
     input,
     now,
-    advanceClock: (milliseconds) => {
-      currentTime += milliseconds
-    },
-    setCurrentPrice: brokerContext.setCurrentPrice,
-    applyFillToBalances: brokerContext.applyFillToBalances,
+    advanceClock,
   })
-  return {
-    appConfig: createScenarioOperationalConfig({ input }),
-    env: {
-      NODE_ENV: "test",
-      TRADING_MODE: "testnet",
-    },
+  return createHarvesterStartupOptions({
+    input,
     providerIdentity,
-    brokerAdapterFactory: async () => brokerContext.broker,
-    operationalStateStore: store,
-    eventPublisher: createScenarioEventPublisher(),
-    logger: createQuietLogger(),
+    broker: brokerContext.broker,
+    store,
     now,
-    deferMarketDataStart: true,
-    executionRoutes: [{
-      strategyId: "RS_recoverySeller",
-      symbol: input.symbol,
-    }],
     scenarioContext,
-  }
+  })
 }

@@ -138,7 +138,7 @@ async function processInitialBuyFill({ scenarioContext, buyOrder }) {
   }
 }
 
-async function submitRecoverySell({ harvester, scenarioContext }) {
+async function submitRecoverySell({ scenarioContext }) {
   const {
     broker,
     market,
@@ -291,15 +291,7 @@ function createScenarioOutput({ definition, sellOrder, evidence, assertions }) {
   })
 }
 
-function createScenarioTrace({
-  harvester,
-  scenarioContext,
-  buyOrder,
-  buyFill,
-  buyFillResult,
-  sellOrder,
-  assertions,
-}) {
+function createScenarioTrace({ harvester, scenarioContext, buyOrder, buyFill, buyFillResult, sellOrder, assertions }) {
   return Object.freeze([
     Object.freeze({
       step: "production-runtime-started",
@@ -353,32 +345,17 @@ function createScenarioTrace({
   ])
 }
 
-export async function executeRecoverySellerHarvesterScenario({
+function createRecoverySellerScenarioResult({
   definition,
   runId,
-  context,
-  signal,
+  harvester,
+  scenarioContext,
+  buyOrder,
+  buyFill,
+  buyFillResult,
+  sellOrder,
+  evidence,
 }) {
-  const { harvester, scenarioContext } = context
-  if (!harvester || !scenarioContext) {
-    throw new TypeError("Production Recovery Seller scenarios require the started Harvester runtime and simulation ports.")
-  }
-  if (signal?.aborted) {
-    throw new Error("Scenario worker was cancelled")
-  }
-  const buyOrder = await submitInitialBuy({
-    harvester,
-    scenarioContext,
-  })
-  const { fill: buyFill, result: buyFillResult } = await processInitialBuyFill({
-    scenarioContext,
-    buyOrder,
-  })
-  const sellOrder = await submitRecoverySell({
-    harvester,
-    scenarioContext,
-  })
-  const evidence = collectSellEvidence({ scenarioContext })
   const assertions = createScenarioAssertions({
     harvester,
     buyOrder,
@@ -421,5 +398,45 @@ export async function executeRecoverySellerHarvesterScenario({
     trace,
     diagnostics: Object.freeze([]),
     source: "production-harvester-runtime",
+  })
+}
+
+export async function executeRecoverySellerHarvesterScenario({
+  definition,
+  runId,
+  context,
+  signal,
+}) {
+  const { harvester, scenarioContext } = context
+  if (!harvester || !scenarioContext) {
+    throw new TypeError("Production Recovery Seller scenarios require the started Harvester runtime and simulation ports.")
+  }
+  if (signal?.aborted) {
+    throw new Error("Scenario worker was cancelled")
+  }
+  const buyOrder = await submitInitialBuy({
+    harvester,
+    scenarioContext,
+  })
+  const { fill: buyFill, result: buyFillResult } = await processInitialBuyFill({
+    scenarioContext,
+    buyOrder,
+  })
+  const sellOrder = await submitRecoverySell({
+    scenarioContext,
+  })
+  const evidence = collectSellEvidence({
+    scenarioContext,
+  })
+  return createRecoverySellerScenarioResult({
+    definition,
+    runId,
+    harvester,
+    scenarioContext,
+    buyOrder,
+    buyFill,
+    buyFillResult,
+    sellOrder,
+    evidence,
   })
 }
