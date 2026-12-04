@@ -117,9 +117,13 @@ function createExecutionContext({ options } = {}) {
     onOrderValidationFailure = async () => {},
     canSubmit = () => true,
     onSubmissionDeferred = async () => {},
+    createClientOrderId = () => randomUUID().replaceAll("-", ""),
   } = options
   if (typeof broker?.placeOrder !== "function") {
     throw new TypeError("makeExecuteStrategyDecision requires a broker placeOrder port")
+  }
+  if (typeof createClientOrderId !== "function") {
+    throw new TypeError("makeExecuteStrategyDecision requires createClientOrderId to be a function")
   }
   validateRequiredExecutionCallbacks({
     callbacks: {
@@ -154,7 +158,7 @@ function createExecutionContext({ options } = {}) {
     getSubmissionDeferral: createSubmissionDeferralResolver({ canSubmit }),
     isCurrentProcessClientOrderId: (clientOrderId) => currentProcessClientOrderIds.has(clientOrderId),
     markCurrentProcessClientOrderId: (clientOrderId) => currentProcessClientOrderIds.add(clientOrderId),
-    nextClientOrderId: () => randomUUID().replaceAll("-", ""),
+    nextClientOrderId: createClientOrderId,
   }
 }
 
