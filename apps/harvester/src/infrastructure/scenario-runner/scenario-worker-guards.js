@@ -171,7 +171,7 @@ function installCommonJsModuleGuard() {
       parent,
     })) {
       throw new HsrBrokerOperationBlockedError({
-        operation: request,
+        operation: `${request} (imported by ${parentIdentifier ?? "<unknown>"})`,
       })
     }
     if (!internalParent && isForbiddenPersistenceModule({
@@ -205,7 +205,7 @@ function installEsmModuleGuard() {
       if (!internalParent &&
           (specifier === "@coinzilla/brokers" || specifier.startsWith("@coinzilla/brokers/"))) {
         throw new HsrBrokerOperationBlockedError({
-          operation: specifier,
+          operation: `${specifier} (imported by ${context.parentURL ?? "<unknown>"})`,
         })
       }
       if (!internalParent && isPersistenceModuleSpecifier({ specifier })) {
@@ -217,7 +217,7 @@ function installEsmModuleGuard() {
       const resolution = nextResolve(specifier, context)
       if (isBrokerSourcePath({ identifier: resolution.url })) {
         throw new HsrBrokerOperationBlockedError({
-          operation: specifier,
+          operation: `${specifier} (imported by ${context.parentURL ?? "<unknown>"})`,
         })
       }
       if (isPersistenceSourcePath({ identifier: resolution.url })) {
