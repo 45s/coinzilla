@@ -5,7 +5,6 @@ import { createLatestTransitionEvaluator } from "./create-latest-transition-eval
 import { createAggressiveGridRuntimeState, enterAggressiveGridRecovery } from "../domain/strategies/aggressive/aggressive-grid-runtime-state.js"
 import { StrategyId } from "../domain/strategies/strategy-ids.js"
 import { createStrategyLogger } from "../application/logging/create-strategy-logger.js"
-import { StrategyId } from "../domain/strategies/strategy-ids.js"
 import { HARVESTER_EVENT_NAMES } from "../application/events/event-names.js"
 
 const test = (...args) => {

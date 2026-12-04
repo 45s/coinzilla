@@ -493,12 +493,24 @@ function getAggressiveMarketRuleAmount({ tradingRules, type } = {}) {
 }
 
 function createAggressiveMarketRules({ metadata } = {}) {
-  const tradingRules = metadata.tradingRules
+  const { tradingRules } = metadata
   return {
-    priceTickSize: getAggressiveMarketRuleAmount({ tradingRules, type: "PRICE_INCREMENT" }),
-    quantityStepSize: getAggressiveMarketRuleAmount({ tradingRules, type: "QUANTITY_INCREMENT" }),
-    minQuantity: getAggressiveMarketRuleAmount({ tradingRules, type: "MIN_QUANTITY" }),
-    minNotional: getAggressiveMarketRuleAmount({ tradingRules, type: "MIN_NOTIONAL" }),
+    priceTickSize: getAggressiveMarketRuleAmount({
+      tradingRules,
+      type: "PRICE_INCREMENT",
+    }),
+    quantityStepSize: getAggressiveMarketRuleAmount({
+      tradingRules,
+      type: "QUANTITY_INCREMENT",
+    }),
+    minQuantity: getAggressiveMarketRuleAmount({
+      tradingRules,
+      type: "MIN_QUANTITY",
+    }),
+    minNotional: getAggressiveMarketRuleAmount({
+      tradingRules,
+      type: "MIN_NOTIONAL",
+    }),
   }
 }
 
@@ -545,6 +557,37 @@ function createAggressiveEvaluationInput({
   }
 }
 
+function getAggressiveMarketMetadata({ dependencies, symbol } = {}) {
+  const metadata = dependencies.getCurrentMarketMetadata({
+    symbol,
+  })
+  if (!metadata?.market?.id) {
+    throw new Error("GC-aggressive evaluation requires authoritative market metadata")
+  }
+  return metadata
+}
+
+function logAggressiveStrategyEvaluation({
+  dependencies,
+  evaluationInput,
+  decision,
+  evaluationId,
+  symbol,
+  marketId,
+} = {}) {
+  dependencies.logger?.debug?.({
+    message: "Harvester GC-aggressive evaluation completed",
+    evaluationId,
+    symbol,
+    marketId,
+    action: decision?.action ?? null,
+    blockers: decision?.blockers ?? [],
+    gridMode: evaluationInput.gridState?.mode ?? null,
+    gridStateComplete: evaluationInput.gridState?.reservationStateComplete === true,
+    activeOrders: evaluationInput.activeOrders.map((order) => order.value ?? order),
+  })
+}
+
 async function runAggressiveStrategyEvaluation({
   dependencies,
   options,
@@ -552,10 +595,10 @@ async function runAggressiveStrategyEvaluation({
   marketPrice,
 } = {}) {
   const { symbol, shutdownRecoveryOnly = false } = options
-  const metadata = dependencies.getCurrentMarketMetadata({ symbol })
-  if (!metadata?.market?.id) {
-    throw new Error("GC-aggressive evaluation requires authoritative market metadata")
-  }
+  const metadata = getAggressiveMarketMetadata({
+    dependencies,
+    symbol,
+  })
   const evaluationId = dependencies.nextEvaluationId()
   const evaluationInput = createAggressiveEvaluationInput({
     dependencies,
@@ -568,16 +611,13 @@ async function runAggressiveStrategyEvaluation({
   })
   const evaluate = dependencies.evaluateAggressiveStrategy ?? evaluateAggressiveStrategy
   const decision = await evaluate(evaluationInput)
-  dependencies.logger?.debug?.({
-    message: "Harvester GC-aggressive evaluation completed",
+  logAggressiveStrategyEvaluation({
+    dependencies,
+    evaluationInput,
+    decision,
     evaluationId,
     symbol,
     marketId: metadata.market.id,
-    action: decision?.action ?? null,
-    blockers: decision?.blockers ?? [],
-    gridMode: evaluationInput.gridState?.mode ?? null,
-    gridStateComplete: evaluationInput.gridState?.reservationStateComplete === true,
-    activeOrders: evaluationInput.activeOrders.map((order) => order.value ?? order),
   })
   return toResult({
     data: {
@@ -589,32 +629,61 @@ async function runAggressiveStrategyEvaluation({
   })
 }
 
+function validateAggressiveTransitionRoute({
+  dependencies,
+  symbol,
+  pairConfig,
+  preflightOnly,
+} = {}) {
+  if (!pairConfig || pairConfig.enabled !== true) {
+    return toResult({
+      data: {
+        skipped: true,
+        reason: "NO_AGGRESSIVE_EXECUTION_ROUTE",
+      },
+    })
+  }
+  if (dependencies.pairs?.[symbol] || dependencies.recoverySellerPairs?.[symbol]) {
+    return toResult({
+      error: new Error("GC-aggressive execution routes cannot overlap CG or RS routes"),
+    })
+  }
+  if (preflightOnly === true) {
+    return toResult({
+      data: {
+        skipped: true,
+        reason: "PREFLIGHT_ONLY",
+      },
+    })
+  }
+  return undefined
+}
+
+function getAggressiveTransitionGateResult({
+  dependencies,
+  symbol,
+  shutdownRecoveryOnly,
+} = {}) {
+  return getEvaluationGateResult({
+    dependencies,
+    symbol,
+    shutdownRecoveryOnly,
+  })
+}
 function createAggressiveLatestTransitionEvaluator(dependencies = {}) {
   return async function evaluateAggressiveLatestTransition(options = {}) {
     const { symbol, shutdownRecoveryOnly = false } = options
     const pairConfig = dependencies.aggressivePairs?.[symbol]
-    if (!pairConfig || pairConfig.enabled !== true) {
-      return toResult({
-        data: {
-          skipped: true,
-          reason: "NO_AGGRESSIVE_EXECUTION_ROUTE",
-        },
-      })
+    const routeResult = validateAggressiveTransitionRoute({
+      dependencies,
+      symbol,
+      pairConfig,
+      preflightOnly: options.preflightOnly,
+    })
+    if (routeResult) {
+      return routeResult
     }
-    if (dependencies.pairs?.[symbol] || dependencies.recoverySellerPairs?.[symbol]) {
-      return toResult({
-        error: new Error("GC-aggressive execution routes cannot overlap CG or RS routes"),
-      })
-    }
-    if (options.preflightOnly === true) {
-      return toResult({
-        data: {
-          skipped: true,
-          reason: "PREFLIGHT_ONLY",
-        },
-      })
-    }
-    const gateResult = getEvaluationGateResult({
+    const gateResult = getAggressiveTransitionGateResult({
       dependencies,
       symbol,
       shutdownRecoveryOnly,
@@ -635,11 +704,12 @@ function createAggressiveLatestTransitionEvaluator(dependencies = {}) {
         symbol,
         error,
       })
-      return toResult({ error })
+      return toResult({
+        error,
+      })
     }
   }
 }
-
 async function evaluateRecoverySellerTransitionForMarket({
   dependencies,
   options,
