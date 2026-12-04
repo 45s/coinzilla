@@ -596,7 +596,7 @@ test("rejects invalid reservation and broker submission transitions", () => {
   assert.throws(() => reserveAggressiveGridBuy({
     state: reserved,
     reservation: {
-      reservationId: "first",
+      reservationId: "grid-buy-1",
       level: 2,
       quoteCommitment: "1",
     },
@@ -728,24 +728,26 @@ test("rejects contradictory terminal outcomes and requires SELL reconciliation t
     terminalOutcome: "REJECTED",
     fillReconciled: true,
   }), /cannot retain attributed fills/)
-  assert.throws(() => releaseAggressiveGridBuyReservation({
+  const filledTerminal = releaseAggressiveGridBuyReservation({
     state: filled,
     reservationId: "grid-buy-1",
     terminalOutcome: "FILLED",
     fillReconciled: true,
-  }), /zero remaining commitment and an attributed active lot/)
+  })
+  assert.equal(filledTerminal.buyReservations.length, 0)
+  assert.deepEqual(filledTerminal.occupiedLevels, [1])
   assert.throws(() => closeAggressiveGridActiveLot({
-    state: filled,
+    state: filledTerminal,
     lotId: "filled-lot",
     sellReconciled: false,
   }), /fully reconciled/)
   assert.throws(() => closeAggressiveGridActiveLot({
-    state: filled,
+    state: filledTerminal,
     lotId: "missing-lot",
     sellReconciled: true,
   }), /does not match an active BUY lot/)
   assert.throws(() => completeAggressiveGridRecovery({
-    state: filled,
+    state: filledTerminal,
     recoveryCompleted: true,
   }), /before authoritative inventory and orders are clear/)
 })
