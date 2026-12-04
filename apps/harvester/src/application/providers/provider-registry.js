@@ -3,7 +3,7 @@ import { assertBrokerPort, BROKER_PORT_METHODS } from "../ports/broker.port.js"
 
 const IDENTIFIER_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/
 
-export class ProviderRegistryError extends SystemCustomError {
+class ProviderRegistryError extends SystemCustomError {
   constructor(...args) {
     const [message, options = {}] = args
     super(message, options)

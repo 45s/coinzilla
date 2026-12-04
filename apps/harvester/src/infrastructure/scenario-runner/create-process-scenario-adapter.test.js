@@ -120,7 +120,7 @@ test("process adapter terminates its worker when the run is cancelled", async ()
 })
 
 test("process adapter waits for worker exit after receiving a result", async () => {
-  const workerPath = fileURLToPath(new URL("./scenario-worker-lifecycle-fixture.js", import.meta.url))
+  const workerPath = fileURLToPath(new URL("../../../test/scenarios/shared/worker-fixtures/scenario-worker-lifecycle-fixture.js", import.meta.url))
   const adapter = createProcessScenarioAdapter({
     strategyId: "example",
     workerPath,
@@ -417,7 +417,7 @@ test("process adapter does not dispatch work when cancellation races worker crea
 
 
 test("process worker rejects dangerous Node APIs and does not inherit Harvester secrets", async () => {
-  const workerPath = fileURLToPath(new URL("./scenario-worker-guard-fixture.js", import.meta.url))
+  const workerPath = fileURLToPath(new URL("../../../test/scenarios/shared/worker-fixtures/scenario-worker-guard-fixture.js", import.meta.url))
   const { mkdtempSync, rmSync, existsSync } = await import("node:fs")
   const { tmpdir } = await import("node:os")
   const { join } = await import("node:path")

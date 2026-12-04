@@ -158,7 +158,7 @@ test("real Linux sandbox isolates namespaces, filesystem, network, child process
 }, async (testContext) => {
   const launcher = createLinuxBubblewrapSandboxLauncher()
   const child = launcher({
-    workerPath: fileURLToPath(new URL("./sandbox-isolation-probe-worker.js", import.meta.url)),
+    workerPath: fileURLToPath(new URL("../../../test/scenarios/shared/worker-fixtures/sandbox-isolation-probe-worker.js", import.meta.url)),
     env: {
       SCENARIO_RUNNER_E2E_SECRET: "test-only-secret-must-not-enter-worker",
     },

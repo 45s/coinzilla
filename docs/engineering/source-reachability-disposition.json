@@ -42,13 +42,51 @@
       ],
       "disposition": "removed",
       "evidence": "Duplicate diagnostic implementation with no production consumer. Harvester startup already uses infrastructure/logging/describe-process-error.js. AggregateError, non-Error rejection and stack-diagnostic coverage was consolidated into the active logging helper tests."
+    },
+    {
+      "paths": [
+        "apps/harvester/src/use-cases/place-order.js",
+        "apps/harvester/src/use-cases/place-order.test.js"
+      ],
+      "disposition": "removed",
+      "evidence": "Uncomposed private wrapper. makePlaceOrder had no production caller; its only code consumer was its own unit test. The broker-port documentation incorrectly claimed it was composed as runtime.placeOrder; that stale claim and example were corrected. Active engine submission and broker adapter remain unchanged."
+    },
+    {
+      "paths": [
+        "apps/harvester/src/use-cases/update-order-registry.js",
+        "apps/harvester/src/use-cases/update-order-registry.test.js"
+      ],
+      "disposition": "removed",
+      "evidence": "Uncomposed private wrapper. updateOrderRegistry had no production caller; its only code consumer was its own unit test. The domain OrderRegistry and active engine lifecycle remain unchanged."
+    },
+    {
+      "paths": [
+        "apps/harvester/src/use-cases/update-portfolio.js",
+        "apps/harvester/src/use-cases/update-portfolio.test.js"
+      ],
+      "disposition": "removed",
+      "evidence": "Uncomposed duplicate wrapper. The runtime updatePortfolio method is supplied by create-portfolio-workflow.js and delegates to the serialized updateTradingAccounting workflow; it does not import this module. Only this wrapper's own test consumed the export. Active Portfolio accounting remains unchanged."
+    },
+    {
+      "paths": [
+        "apps/harvester/src/use-cases/operator-control/pause-market.js"
+      ],
+      "disposition": "removed",
+      "evidence": "No production or test consumer exists. The active operator facade composes createPauseBuys/createResumeBuys from buy-controls.js and targets engine.pauseBuys/resumeBuys with BUY-specific durable facts; this old factory targets obsolete engine.pauseMarket/resumeMarket boundaries and old OPERATOR_MARKET_PAUSED/RESUMED facts."
+    },
+    {
+      "paths": [
+        "apps/harvester/src/use-cases/operator-control/resume-market.js"
+      ],
+      "disposition": "removed",
+      "evidence": "No production or test consumer exists. The active operator facade composes createPauseBuys/createResumeBuys from buy-controls.js and targets engine.pauseBuys/resumeBuys with BUY-specific durable facts; this old factory targets obsolete engine.pauseMarket/resumeMarket boundaries and old OPERATOR_MARKET_PAUSED/RESUMED facts."
     }
   ],
   "preservedContracts": [
     "No trading, broker, order-submission, persistence, or runtime execution behavior changed.",
     "No dependency, package public API, or executable CLI was removed.",
     "The Harvester critical-behavior path inventory was narrowed from the broad process directory to the two remaining process-safety source files; the safety modules themselves were not changed.",
-    "The 40 unreachable module candidates and 77 unused named-export candidates below are retained; candidate status is not deletion authorization."
+    "The remaining 29 production-module candidates and 65 named-export candidates are retained where no safe deletion proof exists; candidate status is not deletion authorization."
   ],
   "unreachableModuleCandidates": [
     {
@@ -143,8 +181,14 @@
     },
     {
       "path": "apps/harvester/src/infrastructure/persistence/trading-history-backups/test-support.js",
-      "disposition": "retain-unresolved",
-      "reviewHint": "Test support or fixture: retain unless its owning test suite and fixture contract are deliberately retired."
+      "disposition": "relocated-active-test-support",
+      "resolvedPath": "apps/harvester/test-support/trading-history-backups.js",
+      "consumerEvidence": [
+        "apps/harvester/src/infrastructure/persistence/trading-history-backups/backup-sqlite.test.js:13",
+        "apps/harvester/src/infrastructure/persistence/trading-history-backups/create-backup.test.js:13",
+        "apps/harvester/src/infrastructure/persistence/trading-history-backups/rotate-backups.test.js:7",
+        "apps/harvester/src/infrastructure/persistence/trading-history-backups/verify-backup.test.js:8"
+      ]
     },
     {
       "path": "apps/harvester/src/infrastructure/persistence/trading-session-repository.js",
@@ -153,23 +197,40 @@
     },
     {
       "path": "apps/harvester/src/infrastructure/scenario-runner/sandbox-isolation-probe-worker.js",
-      "disposition": "retain-unresolved",
-      "reviewHint": "Scenario/worker isolation support: process and worker entrypoints are not all represented by static imports."
+      "disposition": "relocated-active-test-support",
+      "resolvedPath": "apps/harvester/test/scenarios/shared/worker-fixtures/sandbox-isolation-probe-worker.js",
+      "consumerEvidence": [
+        "apps/harvester/src/infrastructure/scenario-runner/linux-sandbox-e2e.test.js:161"
+      ]
     },
     {
       "path": "apps/harvester/src/infrastructure/scenario-runner/scenario-worker-guard-fixture.js",
-      "disposition": "retain-unresolved",
-      "reviewHint": "Test support or fixture: retain unless its owning test suite and fixture contract are deliberately retired."
+      "disposition": "relocated-active-test-support",
+      "resolvedPath": "apps/harvester/test/scenarios/shared/worker-fixtures/scenario-worker-guard-fixture.js",
+      "consumerEvidence": [
+        "apps/harvester/src/infrastructure/scenario-runner/create-process-scenario-adapter.test.js:420"
+      ]
     },
     {
       "path": "apps/harvester/src/infrastructure/scenario-runner/scenario-worker-lifecycle-fixture.js",
-      "disposition": "retain-unresolved",
-      "reviewHint": "Test support or fixture: retain unless its owning test suite and fixture contract are deliberately retired."
+      "disposition": "relocated-active-test-support",
+      "resolvedPath": "apps/harvester/test/scenarios/shared/worker-fixtures/scenario-worker-lifecycle-fixture.js",
+      "consumerEvidence": [
+        "apps/harvester/src/infrastructure/scenario-runner/create-process-scenario-adapter.test.js:123"
+      ]
     },
     {
       "path": "apps/harvester/src/use-cases/conservative-trading-engine-harness.js",
-      "disposition": "retain-unresolved",
-      "reviewHint": "Unresolved: the report establishes only absence from the modeled static production graph; retain until a domain owner verifies all runtime, test, CLI, package and external consumers."
+      "disposition": "relocated-active-test-support",
+      "reviewHint": "Unresolved: the report establishes only absence from the modeled static production graph; retain until a domain owner verifies all runtime, test, CLI, package and external consumers.",
+      "resolvedPath": "apps/harvester/test-support/conservative-trading-engine-harness.js",
+      "consumerEvidence": [
+        "apps/harvester/src/use-cases/conservative-trading-engine.test.js",
+        "apps/harvester/src/use-cases/conservative-strategy-safety-pause.integration.test.js",
+        "apps/harvester/src/use-cases/conservative-submission-durability.integration.test.js",
+        "apps/harvester/src/use-cases/shared-order-registry.integration.test.js",
+        "apps/harvester/test/scenarios/conservative/executors/ada-full-cycle.js"
+      ]
     },
     {
       "path": "apps/harvester/src/use-cases/create-trading-session.js",
@@ -188,18 +249,21 @@
     },
     {
       "path": "apps/harvester/src/use-cases/operator-control/pause-market.js",
-      "disposition": "retain-unresolved",
-      "reviewHint": "Unresolved: the report establishes only absence from the modeled static production graph; retain until a domain owner verifies all runtime, test, CLI, package and external consumers."
+      "disposition": "removed",
+      "reviewHint": "Unresolved: the report establishes only absence from the modeled static production graph; retain until a domain owner verifies all runtime, test, CLI, package and external consumers.",
+      "evidence": "No production or test consumer exists. The active operator facade composes createPauseBuys/createResumeBuys from buy-controls.js and targets engine.pauseBuys/resumeBuys with BUY-specific durable facts; this old factory targets obsolete engine.pauseMarket/resumeMarket boundaries and old OPERATOR_MARKET_PAUSED/RESUMED facts."
     },
     {
       "path": "apps/harvester/src/use-cases/operator-control/resume-market.js",
-      "disposition": "retain-unresolved",
-      "reviewHint": "Unresolved: the report establishes only absence from the modeled static production graph; retain until a domain owner verifies all runtime, test, CLI, package and external consumers."
+      "disposition": "removed",
+      "reviewHint": "Unresolved: the report establishes only absence from the modeled static production graph; retain until a domain owner verifies all runtime, test, CLI, package and external consumers.",
+      "evidence": "No production or test consumer exists. The active operator facade composes createPauseBuys/createResumeBuys from buy-controls.js and targets engine.pauseBuys/resumeBuys with BUY-specific durable facts; this old factory targets obsolete engine.pauseMarket/resumeMarket boundaries and old OPERATOR_MARKET_PAUSED/RESUMED facts."
     },
     {
       "path": "apps/harvester/src/use-cases/place-order.js",
-      "disposition": "retain-unresolved",
-      "reviewHint": "Unresolved: the report establishes only absence from the modeled static production graph; retain until a domain owner verifies all runtime, test, CLI, package and external consumers."
+      "disposition": "removed",
+      "reviewHint": "Unresolved: the report establishes only absence from the modeled static production graph; retain until a domain owner verifies all runtime, test, CLI, package and external consumers.",
+      "evidence": "No production source consumer or bootstrap composition exists. Workspace search found only the module's own test and, for place-order, a stale documentation claim corrected in this PR. The runtime Portfolio update is a different serialized workflow in create-portfolio-workflow.js."
     },
     {
       "path": "apps/harvester/src/use-cases/reconcile-harvester-operational-state-candidate.js",
@@ -223,13 +287,15 @@
     },
     {
       "path": "apps/harvester/src/use-cases/update-order-registry.js",
-      "disposition": "retain-unresolved",
-      "reviewHint": "Unresolved: the report establishes only absence from the modeled static production graph; retain until a domain owner verifies all runtime, test, CLI, package and external consumers."
+      "disposition": "removed",
+      "reviewHint": "Unresolved: the report establishes only absence from the modeled static production graph; retain until a domain owner verifies all runtime, test, CLI, package and external consumers.",
+      "evidence": "No production source consumer or bootstrap composition exists. Workspace search found only the module's own test and, for place-order, a stale documentation claim corrected in this PR. The runtime Portfolio update is a different serialized workflow in create-portfolio-workflow.js."
     },
     {
       "path": "apps/harvester/src/use-cases/update-portfolio.js",
-      "disposition": "retain-unresolved",
-      "reviewHint": "Unresolved: the report establishes only absence from the modeled static production graph; retain until a domain owner verifies all runtime, test, CLI, package and external consumers."
+      "disposition": "removed",
+      "reviewHint": "Unresolved: the report establishes only absence from the modeled static production graph; retain until a domain owner verifies all runtime, test, CLI, package and external consumers.",
+      "evidence": "No production source consumer or bootstrap composition exists. Workspace search found only the module's own test and, for place-order, a stale documentation claim corrected in this PR. The runtime Portfolio update is a different serialized workflow in create-portfolio-workflow.js."
     },
     {
       "path": "packages/brokers/src/infrastructure/binance/spot/broker-websocket/user-data-event-deduplicator.js",
@@ -243,8 +309,16 @@
     },
     {
       "path": "packages/brokers/src/infrastructure/bitunix/futures/futures-mutation-fixtures.js",
-      "disposition": "retain-unresolved",
-      "reviewHint": "Test support or fixture: retain unless its owning test suite and fixture contract are deliberately retired."
+      "disposition": "relocated-active-test-support",
+      "resolvedPath": "packages/brokers/test-support/bitunix/futures/mutation-fixtures.js",
+      "consumerEvidence": [
+        "packages/brokers/src/infrastructure/bitunix/futures/broker.futures-order-cancellation.test.js:8",
+        "packages/brokers/src/infrastructure/bitunix/futures/broker.futures-order-modification.test.js:4",
+        "packages/brokers/src/infrastructure/bitunix/futures/broker.futures-orders.test.js:4",
+        "packages/brokers/src/infrastructure/bitunix/futures/broker.orders.test.js:9",
+        "packages/brokers/src/infrastructure/bitunix/futures/broker.private-websocket.test.js:5",
+        "packages/brokers/src/infrastructure/bitunix/futures/broker.positions.test.js"
+      ]
     },
     {
       "path": "packages/db/scripts/check-mongodb.js",
@@ -395,7 +469,7 @@
       "file": "apps/harvester/src/application/logging/order-lifecycle-log.js",
       "name": "createOrderLifecycleLogData",
       "disposition": "retain-unresolved",
-      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+      "reason": "The helper is consumed within its defining module, but narrowing this export caused the strict changed-file ESLint workflow to surface existing complexity violations in the same file. The export change was reverted rather than expanding this cleanup into an unrelated refactor."
     },
     {
       "file": "apps/harvester/src/application/ports/operational-state.port.js",
@@ -412,8 +486,8 @@
     {
       "file": "apps/harvester/src/application/providers/provider-registry.js",
       "name": "ProviderRegistryError",
-      "disposition": "retain-unresolved",
-      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+      "disposition": "unexported-internal-helper",
+      "reason": "The declaration remains in its defining module but is now module-local. Current workspace search found no external source/test consumer; source inspection confirmed only same-module internal use. Behavior and internal call sites are unchanged."
     },
     {
       "file": "apps/harvester/src/application/scenarios/recovery-seller/scenario-adapter.js",
@@ -538,56 +612,56 @@
     {
       "file": "apps/harvester/src/infrastructure/telegram/operator/commands.js",
       "name": "parseEntryCommand",
-      "disposition": "retain-unresolved",
-      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+      "disposition": "unexported-internal-helper",
+      "reason": "The declaration remains in its defining module but is now module-local. Current workspace search found no external source/test consumer; source inspection confirmed only same-module internal use. Behavior and internal call sites are unchanged."
     },
     {
       "file": "apps/harvester/src/infrastructure/telegram/operator/controls.js",
       "name": "buildControlFailureReply",
-      "disposition": "retain-unresolved",
-      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+      "disposition": "unexported-internal-helper",
+      "reason": "The declaration remains in its defining module but is now module-local. Current workspace search found no external source/test consumer; source inspection confirmed only same-module internal use. Behavior and internal call sites are unchanged."
     },
     {
       "file": "apps/harvester/src/infrastructure/telegram/operator/controls.js",
       "name": "buildPauseBuySuccessReply",
-      "disposition": "retain-unresolved",
-      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+      "disposition": "unexported-internal-helper",
+      "reason": "The declaration remains in its defining module but is now module-local. Current workspace search found no external source/test consumer; source inspection confirmed only same-module internal use. Behavior and internal call sites are unchanged."
     },
     {
       "file": "apps/harvester/src/infrastructure/telegram/operator/controls.js",
       "name": "buildResumeBuySuccessReply",
-      "disposition": "retain-unresolved",
-      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+      "disposition": "unexported-internal-helper",
+      "reason": "The declaration remains in its defining module but is now module-local. Current workspace search found no external source/test consumer; source inspection confirmed only same-module internal use. Behavior and internal call sites are unchanged."
     },
     {
       "file": "apps/harvester/src/infrastructure/telegram/operator/controls.js",
       "name": "buildBuyControlSuccessReply",
-      "disposition": "retain-unresolved",
-      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+      "disposition": "unexported-internal-helper",
+      "reason": "The declaration remains in its defining module but is now module-local. Current workspace search found no external source/test consumer; source inspection confirmed only same-module internal use. Behavior and internal call sites are unchanged."
     },
     {
       "file": "apps/harvester/src/infrastructure/telegram/operator/controls.js",
       "name": "buildLegacyControlSuccessReply",
-      "disposition": "retain-unresolved",
-      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+      "disposition": "unexported-internal-helper",
+      "reason": "The declaration remains in its defining module but is now module-local. Current workspace search found no external source/test consumer; source inspection confirmed only same-module internal use. Behavior and internal call sites are unchanged."
     },
     {
       "file": "apps/harvester/src/infrastructure/telegram/operator/controls.js",
       "name": "buildControlSuccessReply",
-      "disposition": "retain-unresolved",
-      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+      "disposition": "unexported-internal-helper",
+      "reason": "The declaration remains in its defining module but is now module-local. Current workspace search found no external source/test consumer; source inspection confirmed only same-module internal use. Behavior and internal call sites are unchanged."
     },
     {
       "file": "apps/harvester/src/infrastructure/telegram/operator/pages.js",
       "name": "resolveMarketAction",
-      "disposition": "retain-unresolved",
-      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+      "disposition": "unexported-internal-helper",
+      "reason": "The declaration remains in its defining module but is now module-local. Current workspace search found no external source/test consumer; source inspection confirmed only same-module internal use. Behavior and internal call sites are unchanged."
     },
     {
       "file": "apps/harvester/src/infrastructure/telegram/operator/pages.js",
       "name": "formatMarketActionPrompt",
-      "disposition": "retain-unresolved",
-      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+      "disposition": "unexported-internal-helper",
+      "reason": "The declaration remains in its defining module but is now module-local. Current workspace search found no external source/test consumer; source inspection confirmed only same-module internal use. Behavior and internal call sites are unchanged."
     },
     {
       "file": "apps/harvester/src/use-cases/create-latest-transition-evaluator.js",
@@ -598,14 +672,14 @@
     {
       "file": "apps/harvester/src/use-cases/operator-control/pause-market.js",
       "name": "createPauseMarket",
-      "disposition": "retain-unresolved",
-      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+      "disposition": "removed-with-module",
+      "reason": "The entire uncomposed obsolete operator use-case module was removed after confirming there are no source/test consumers; current BUY-specific operator controls remain active."
     },
     {
       "file": "apps/harvester/src/use-cases/operator-control/resume-market.js",
       "name": "createResumeMarket",
-      "disposition": "retain-unresolved",
-      "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
+      "disposition": "removed-with-module",
+      "reason": "The entire uncomposed obsolete operator use-case module was removed after confirming there are no source/test consumers; current BUY-specific operator controls remain active."
     },
     {
       "file": "apps/harvester/src/use-cases/recovery-seller-order-callbacks.js",
@@ -715,5 +789,46 @@
       "disposition": "retain-unresolved",
       "reason": "Unresolved static named-export candidate only. The analyzer cannot prove absence of local invocation, type/HTTP contracts, namespace or reflection access, test-only usage, dynamic registry access, or external consumers; retain pending owner review."
     }
-  ]
+  ],
+  "phase6Disposition": {
+    "issue": 2084,
+    "baseCommit": "690a622948da30a621d19f7366c02c0e464a8a49",
+    "outcome": "Five Phase 4 test-support candidates were verified as active and relocated out of production source; no fixture or test was deleted."
+  },
+  "phase7Review": {
+    "date": "2026-12-02",
+    "report": "docs/engineering/SOURCE_REACHABILITY_PHASE7_REVIEW_2026-12-02.md",
+    "scope": "Reviewed Aggressive strategy, trading-session history/persistence, market-readiness diagnostics, shutdown lifecycle compatibility, account trade-history retrieval, Journal history summary, operational-state recovery, the Recovery Seller STOP CLI, and Binance user-data deduplication.",
+    "outcome": "No production files removed. Reviewed candidates are safety-sensitive, documented/tested, or lack complete current-branch consumer and deprecation evidence. Further package/domain review remains open.",
+    "remainingUnreachableModuleCandidates": 35,
+    "remainingUnusedNamedExportCandidates": 77
+  },
+  "phase8Review": {
+    "date": "2026-12-02",
+    "report": "docs/engineering/SOURCE_REACHABILITY_PHASE7_REVIEW_2026-12-02.md",
+    "reviewedBranchHead": "c73f41f905e263a715c0519764d487ee831455f8",
+    "removedPrivateWrappers": 5,
+    "remainingUnreachableModuleCandidates": 30,
+    "remainingUnusedNamedExportCandidates": 65,
+    "outcome": "Five uncomposed private Harvester use-case wrappers, including obsolete operator pause/resume factories, were removed with their wrapper-only tests where present; 10 same-module-only helpers were made private; one export narrowing was reverted after strict ESLint exposed unrelated complexity; the missed relocated-fixture import was corrected.",
+    "removedWrapperTestFiles": 3,
+    "unexportedInternalHelpers": 10
+  },
+  "phase9Review": {
+    "date": "2026-12-02",
+    "scope": "Move the remaining confirmed test-only broker harness out of Harvester production source.",
+    "relocatedFixtures": 1,
+    "sourcePath": "apps/harvester/src/use-cases/conservative-trading-engine-harness.js",
+    "resolvedPath": "apps/harvester/test-support/conservative-trading-engine-harness.js",
+    "consumerEvidence": [
+      "apps/harvester/src/use-cases/conservative-trading-engine.test.js",
+      "apps/harvester/src/use-cases/conservative-strategy-safety-pause.integration.test.js",
+      "apps/harvester/src/use-cases/conservative-submission-durability.integration.test.js",
+      "apps/harvester/src/use-cases/shared-order-registry.integration.test.js",
+      "apps/harvester/test/scenarios/conservative/executors/ada-full-cycle.js"
+    ],
+    "outcome": "The harness constructs a deterministic fake broker and account snapshot exclusively for tests. Five direct test/scenario consumers were updated; the implementation and all assertions were preserved. No production composition imports the harness.",
+    "reviewedBranchHead": "a9f949721aa5ee7a912efb856adab35e13afcdb9",
+    "remainingUnreachableModuleCandidates": 29
+  }
 }

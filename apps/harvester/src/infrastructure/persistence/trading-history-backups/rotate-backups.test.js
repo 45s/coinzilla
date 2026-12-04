@@ -4,7 +4,7 @@ import test from "node:test"
 import {
   assertFileMissing,
   createFixture,
-} from "./test-support.js"
+} from "../../../../test-support/trading-history-backups.js"
 
 test("retains newest verified pairs and preserves corrupt, unrelated, and orphan files", async (t) => {
   const dates = [

@@ -14,6 +14,8 @@ This is the entry point for Harvester-specific documentation. Repository-wide ru
 
 ## Start here
 
+- [Harvester test-support layout](../test-support/README.md) — ownership and location rules for shared test helpers and scenario-runner worker fixtures.
+
 - [Repository test scenario catalog](../../../docs/testing/SCENARIO_CATALOG.md) — cross-workspace human-readable scenarios with business inputs/outputs, subcases, implementation links, and named test mappings.
 - [Recovery Seller scenario testing playbook](domain/recovery-seller-scenario-testing.md) — implementation contract for RS scenario design, registry, test mapping, evidence and coverage gaps. RS entries intentionally start without scenario-coverage credit from existing tests; see [#1780](https://github.com/45s/coinzilla/issues/1780).
 

@@ -10,7 +10,7 @@ import {
   createEmptyFixture,
   createFixture,
   readBackupFiles,
-} from "./test-support.js"
+} from "../../../../test-support/trading-history-backups.js"
 
 test("creates and restore-verifies an environment-scoped backup including committed WAL data", async (t) => {
   const fixture = await createFixture({ testContext: t })

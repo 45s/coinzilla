@@ -61,6 +61,23 @@ The Phase 5 inventory is recorded in [Workspace artifact audit](engineering/WORK
 - Dashboard Angular build metadata and Harvester targeted-test configuration are active inputs. Existing workspace dependency-policy and dependency-audit workflows remain in place.
 - No dependency, script, configuration or asset was proven obsolete, so none was removed. Uncertain external/operator entry points remain retained; this is not a claim that static inspection proves every possible external invocation.
 
+### Phase 7 source candidate ownership review — 2026-12-02
+
+The initial Phase 7 review is recorded in [Source reachability Phase 7 review](engineering/SOURCE_REACHABILITY_PHASE7_REVIEW_2026-12-02.md).
+
+- Reviewed the Aggressive strategy, trading-session history/persistence, market-readiness error and shutdown lifecycle compatibility candidate groups.
+- Retained all reviewed production candidates: each is safety-sensitive, documented/tested, or lacks complete current-branch consumer and deprecation evidence.
+- No production implementation or tests changed. The remaining 35 module candidates and 77 named-export candidates remain unresolved pending further owner-by-owner review.
+
+### Phase 6 test-fixture ownership audit — 2026-12-02
+
+The Phase 6 audit is recorded in [Test-fixture ownership audit](engineering/TEST_FIXTURE_OWNERSHIP_AUDIT_2026-12-02.md) for [issue #2084](https://github.com/45s/coinzilla/issues/2084).
+
+- Audited the five test-only candidates retained from Phase 4 and verified their consumers: three scenario-runner worker processes, Harvester trading-history backup support, and Brokers Bitunix Futures mutation fixtures.
+- All five are active test support, not dead code. Relocated them out of production `src` trees into the owning test-support areas; preserved all tests/assertions and updated only test imports/worker paths.
+- The worker fixtures remain under the existing `test/scenarios/shared` worker allowlist. No worker allowlist, isolation policy, production implementation, package export or runtime behavior changed.
+- Updated the five Phase 4 candidate dispositions with new paths and consumer evidence. The other 35 module candidates and 77 export candidates remain unresolved.
+
 ## Canonical sources by information type
 
 | Information | Single source of truth |

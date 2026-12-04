@@ -52,6 +52,7 @@ This index is the entry point for maintained repository documentation. The gover
 ## Audits and historical records
 
 - [Workspace artifact audit](engineering/WORKSPACE_ARTIFACT_AUDIT_2026-12-02.md) — Phase 5 dependency, script and configuration dispositions (#2081).
+- [Test-fixture ownership audit](engineering/TEST_FIXTURE_OWNERSHIP_AUDIT_2026-12-02.md) — Phase 6 evidence and relocations of active test-only support out of production source (#2084).
 
 - [Audit records index](audits/README.md)
 - [Repository engineering audit](audits/repository-engineering-audit.md)

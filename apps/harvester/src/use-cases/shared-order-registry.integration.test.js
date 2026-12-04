@@ -14,7 +14,7 @@ import { conservativeStrategyPolicy } from "../domain/strategies/conservative/st
 import { makeConservativeTradingEngine } from "./conservative-trading-engine.js"
 import { createRecoverySellerAccountingWorkflow } from "./create-recovery-seller-accounting-workflow.js"
 import { createRecoverySellerStopWorkflow } from "./create-recovery-seller-stop-workflow.js"
-import { createHarnessBroker } from "./conservative-trading-engine-harness.js"
+import { createHarnessBroker } from "../../test-support/conservative-trading-engine-harness.js"
 
 const baseAsset = new Asset({
   id: "doge",

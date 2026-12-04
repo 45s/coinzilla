@@ -21,7 +21,7 @@ import { evaluateRecoveryCompletion } from "../domain/strategies/conservative/re
 import { createMarketBook, isPostOnlyOrderCrossing, makeConservativeTradingEngine } from "./conservative-trading-engine.js"
 import { HARVESTER_EVENT_NAMES } from "../application/events/event-names.js"
 import { createAccountIntegritySafetyHalt } from "./create-account-integrity-safety-halt.js"
-import { createHarnessBroker } from "./conservative-trading-engine-harness.js"
+import { createHarnessBroker } from "../../test-support/conservative-trading-engine-harness.js"
 import { conservativeStrategyPolicy } from "../domain/strategies/conservative/strategy-policy.js"
 import { addDecimal, compareDecimal, multiplyDecimal, subtractDecimal } from "@coinzilla/utils"
 import { evaluateConservativeStrategy } from "../domain/strategies/conservative/strategy.js"
