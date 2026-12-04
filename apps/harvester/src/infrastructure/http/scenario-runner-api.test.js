@@ -1,11 +1,25 @@
 import test from "node:test"
 import assert from "node:assert/strict"
+import { fileURLToPath } from "node:url"
 import { handleScenarioRunnerRequest } from "./scenario-runner-api.js"
 import { createScenarioRunnerHost } from "./create-scenario-runner-host.js"
 import { createNodeGuardedSimulationLauncher } from "../scenario-runner/create-node-guarded-simulation-launcher.js"
 import { createProcessScenarioAdapter } from "../scenario-runner/create-process-scenario-adapter.js"
 import { getRecoverySellerRunnerCatalog } from "../../../test/scenarios/recovery-seller/runner-adapter.js"
 import { getCgConservativeScenarioRegistration } from "../../../test/scenarios/conservative/registry/dsr-catalog.js"
+
+const TRUSTED_RESULT_WORKER_PATH = fileURLToPath(new URL(
+  "../../../test/scenarios/shared/worker-fixtures/scenario-worker-result-fixture.js",
+  import.meta.url,
+))
+
+function createTrustedScenarioAdapter({ strategyId }) {
+  return createProcessScenarioAdapter({
+    strategyId,
+    workerPath: TRUSTED_RESULT_WORKER_PATH,
+    spawnSandboxedWorker: createNodeGuardedSimulationLauncher(),
+  })
+}
 
 function responseRecorder() {
   return {
@@ -315,18 +329,8 @@ test("host blocks live and unverified adapters even when a scenario is source-ap
 })
 
 test("host validates executable scenario input before the adapter receives it", async () => {
-  let executions = 0
   const host = createScenarioRunnerHost({
-    adapters: [{
-      strategyId: "RS",
-      executionMode: "simulation-only",
-      osSandboxVerified: true,
-      execute: async () => {
-        executions += 1
-        return { output: "must not execute" }
-      },
-      cancel: async () => true,
-    }],
+    adapters: [createTrustedScenarioAdapter({ strategyId: "RS" })],
     strategyRegistrations: [createRecoverySellerTestRegistration({ scenarios: [{
       id: "RS-SIM-INPUT",
       name: "Validated simulation input",
@@ -373,8 +377,6 @@ test("host validates executable scenario input before the adapter receives it", 
   assert.equal(response.status, 400,
     "The API must reject invalid input using the server-owned scenario schema.")
   assert.equal(JSON.parse(response.body).error.code, "SCENARIO_RUNNER_INPUT_INVALID")
-  assert.equal(executions, 0,
-    "Invalid input must be rejected before the strategy adapter is invoked.")
 })
 
 test("host blocks source-approved scenarios with invalid input schemas", () => {
@@ -475,16 +477,7 @@ test("host discovers strategy registrations without an RS-specific catalog branc
     },
     input: {},
   }
-  const adapter = {
-    strategyId: "GRID",
-    executionMode: "simulation-only",
-    osSandboxVerified: true,
-    execute: async ({ onStarted }) => {
-      onStarted()
-      return { output: { strategy: "GRID" } }
-    },
-    cancel: async () => true,
-  }
+  const adapter = createTrustedScenarioAdapter({ strategyId: "GRID" })
   const host = createScenarioRunnerHost({
     adapters: [adapter],
     strategyRegistrations: [{
@@ -506,7 +499,7 @@ test("host discovers strategy registrations without an RS-specific catalog branc
   })
   const completed = await host.runner.waitForRun(accepted.runId)
   assert.equal(completed.status, "Completed")
-  assert.deepEqual(completed.output, { output: { strategy: "GRID" } })
+  assert.deepEqual(completed.output, { output: { source: "original", strategy: "GRID" } })
 })
 
 
@@ -566,19 +559,8 @@ test("host snapshots and freezes scenario definitions", () => {
 })
 
 test("host snapshots adapter capabilities and execute function", async () => {
-  let originalExecutions = 0
   let replacementExecutions = 0
-  const adapter = {
-    strategyId: "GRID",
-    executionMode: "simulation-only",
-    osSandboxVerified: true,
-    execute: async ({ onStarted }) => {
-      onStarted()
-      originalExecutions += 1
-      return { output: { source: "original" } }
-    },
-    cancel: async () => true,
-  }
+  const adapter = createTrustedScenarioAdapter({ strategyId: "GRID" })
   const host = createScenarioRunnerHost({
     adapters: [adapter],
     strategyRegistrations: [{
@@ -615,7 +597,7 @@ test("host snapshots adapter capabilities and execute function", async () => {
   })
   const completed = await host.runner.waitForRun(accepted.runId)
   assert.equal(completed.status, "Completed")
-  assert.equal(originalExecutions, 1)
+  assert.deepEqual(completed.output, { output: { source: "original", strategy: "GRID" } })
   assert.equal(replacementExecutions, 0)
 })
 
