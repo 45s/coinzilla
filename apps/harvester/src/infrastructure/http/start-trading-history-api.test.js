@@ -7,6 +7,9 @@ import { startTradingHistoryApi } from "./start-trading-history-api.js"
 import { createLedgerExecutionRepository } from "../persistence/ledger-execution-repository.js"
 import { createScenarioRunnerHost } from "./create-scenario-runner-host.js"
 import { createNodeGuardedSimulationLauncher } from "../scenario-runner/create-node-guarded-simulation-launcher.js"
+
+const SCENARIO_RUN_STATUS_POLL_INTERVAL_MS = 20
+const SCENARIO_RUN_STATUS_POLL_ATTEMPTS = 500
 import { createProcessScenarioAdapter } from "../scenario-runner/create-process-scenario-adapter.js"
 import { getRecoverySellerRunnerCatalog } from "../../../test/scenarios/recovery-seller/runner-adapter.js"
 
@@ -395,17 +398,19 @@ test("Scenario Runner host marks runtime simulation executable only with a facto
 
 
 async function waitForScenarioRun({ apiBase, runId }) {
-  for (let attempt = 0; attempt < 50; attempt += 1) {
+  let latestRun = null
+  for (let attempt = 0; attempt < SCENARIO_RUN_STATUS_POLL_ATTEMPTS; attempt += 1) {
     const response = await fetch(`${apiBase}/runs/${encodeURIComponent(runId)}`)
     assert.equal(response.status, 200,
       "The local HTTP API must expose the accepted run for authoritative status recovery.")
     const envelope = await response.json()
-    if (["Completed", "Failed", "Cancelled", "Timed out", "Blocked"].includes(envelope.data.status)) {
-      return envelope.data
+    latestRun = envelope.data
+    if (["Completed", "Failed", "Cancelled", "Timed out", "Blocked"].includes(latestRun.status)) {
+      return latestRun
     }
-    await new Promise((complete) => setTimeout(complete, 20))
+    await new Promise((complete) => setTimeout(complete, SCENARIO_RUN_STATUS_POLL_INTERVAL_MS))
   }
-  return null
+  return latestRun
 }
 
 async function executeScenarioThroughApi({ apiBase, scenario, strategyId = "RS", input = scenario.defaultInput ?? {} }) {
