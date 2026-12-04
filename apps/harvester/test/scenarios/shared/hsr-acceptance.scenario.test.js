@@ -28,8 +28,89 @@ function createHsrHost() {
   })
 }
 
+function getGeneratedIdentifierKind({ field }) {
+  if (field === "clientOrderId" || field.endsWith("ClientId")) {
+    return "clientOrderId"
+  }
+  if (field === "brokerOrderId" || field.endsWith("BrokerOrderId")) {
+    return "brokerOrderId"
+  }
+  if (field === "cycleId" || field.endsWith("CycleId")) {
+    return "cycleId"
+  }
+  if (field === "accountId" || field.endsWith("AccountId")) {
+    return "accountId"
+  }
+  return null
+}
+
+function collectGeneratedIdentifiers({ value, mappings, replacements, counters }) {
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      collectGeneratedIdentifiers({ value: item, mappings, replacements, counters })
+    }
+    return
+  }
+  if (!value || typeof value !== "object") {
+    return
+  }
+  for (const [field, nestedValue] of Object.entries(value)) {
+    const kind = getGeneratedIdentifierKind({ field })
+    if (kind && typeof nestedValue === "string") {
+      let kindMappings = mappings.get(kind)
+      if (!kindMappings) {
+        kindMappings = new Map()
+        mappings.set(kind, kindMappings)
+      }
+      if (!kindMappings.has(nestedValue)) {
+        const sequence = (counters.get(kind) ?? 0) + 1
+        counters.set(kind, sequence)
+        const token = `${kind}#${sequence}`
+        kindMappings.set(nestedValue, token)
+        replacements.push({ value: nestedValue, token })
+      }
+    }
+    collectGeneratedIdentifiers({ value: nestedValue, mappings, replacements, counters })
+  }
+}
+
+function normalizeGeneratedIdentifiers({ value, mappings, replacements }) {
+  if (Array.isArray(value)) {
+    return value.map((item) => normalizeGeneratedIdentifiers({ value: item, mappings, replacements }))
+  }
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value).map(([field, nestedValue]) => {
+      const kind = getGeneratedIdentifierKind({ field })
+      const kindMappings = kind ? mappings.get(kind) : undefined
+      if (kindMappings && typeof nestedValue === "string") {
+        return [field, kindMappings.get(nestedValue)]
+      }
+      return [field, normalizeGeneratedIdentifiers({ value: nestedValue, mappings, replacements })]
+    }))
+  }
+  if (typeof value === "string") {
+    return replacements.reduce((normalized, replacement) =>
+      normalized.replaceAll(replacement.value, replacement.token), value)
+  }
+  return value
+}
+
 function canonicalizeExecutorOutput({ output }) {
-  return Object.fromEntries(Object.entries(output).filter(([key]) => key !== "runId"))
+  const canonicalOutput = Object.fromEntries(Object.entries(output).filter(([key]) => key !== "runId"))
+  const mappings = new Map()
+  const replacements = []
+  const counters = new Map()
+  collectGeneratedIdentifiers({
+    value: canonicalOutput,
+    mappings,
+    replacements,
+    counters,
+  })
+  return normalizeGeneratedIdentifiers({
+    value: canonicalOutput,
+    mappings,
+    replacements,
+  })
 }
 
 function assertCanonicalExecutorEvidence({ result, hostName, registration, scenario }) {
