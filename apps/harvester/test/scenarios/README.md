@@ -132,6 +132,7 @@ Run the complete HSR acceptance independently with `pnpm --filter @coinzilla/har
 
 - DSR API composition obtains canonical registrations from `test/scenarios/shared/scenario-runner-strategy-registrations.js`; the isolated worker receives strategy IDs and lazy execution bindings from `test/scenarios/shared/worker-adapters.js`.
 - Worker bindings dynamically import only the selected strategy runner after `scenario-worker.js` installs its isolation guards. Catalogue registration stays outside the worker process.
+- Strategy executor registries also resolve executor IDs lazily, importing only the selected executor after the worker guards are active.
 - Both hosts receive the same `getScenarioRunnerStrategyRegistrations()` result and execute through the shared `executeScenario()` contract.
 - The public catalogue is a projection of canonical definitions. The host preserves canonical `defaultInput` first and falls back to legacy `input`, cloning and freezing the exposed value.
 - HSR discovers its executable inventory from the actual DSR catalogue. Blocked scenarios must carry a concrete readiness reason; preliminary scenarios are not misreported as executable or blocked.
