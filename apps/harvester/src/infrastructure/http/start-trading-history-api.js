@@ -408,14 +408,14 @@ function createStartedApiService({ server, runnerHost, ledger, ledgerPersistence
     },
   })
 }
-async function createTradingHistoryScenarioRunnerHost({ eventBus, env, platform } = {}) {
+function createTradingHistoryScenarioRunnerHost({ eventBus, env, platform } = {}) {
   return createScenarioRunnerHost({
     eventBus,
     adapters: createScenarioRunnerAdapters({
       env,
       platform,
     }),
-    strategyRegistrations: await getScenarioRunnerStrategyRegistrations(),
+    strategyRegistrations: getScenarioRunnerStrategyRegistrations(),
     sourceRevision: resolveScenarioRunnerSourceRevision({ env }),
   })
 }
@@ -442,7 +442,7 @@ async function openConfiguredTradingHistoryApi({
     eventBus,
     logger,
   })
-  const runnerHost = await createTradingHistoryScenarioRunnerHost({
+  const runnerHost = createTradingHistoryScenarioRunnerHost({
     eventBus,
     env,
     platform,
