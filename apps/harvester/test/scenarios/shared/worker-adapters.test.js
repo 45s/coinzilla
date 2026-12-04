@@ -1,11 +1,9 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import {
-  SCENARIO_WORKER_ADAPTERS,
-  getScenarioRunnerStrategyRegistrations,
-} from "./worker-adapters.js"
+import { SCENARIO_WORKER_ADAPTERS } from "./worker-adapters.js"
+import { getScenarioRunnerStrategyRegistrations } from "./scenario-runner-strategy-registrations.js"
 
-test("DSR and HSR registrations derive from the same strategy-owned worker bindings", () => {
+test("DSR registrations and isolated worker bindings expose the same canonical strategy IDs", () => {
   const registrations = getScenarioRunnerStrategyRegistrations()
   const registeredStrategyIds = registrations.map((registration) => registration.strategyId)
   const workerStrategyIds = SCENARIO_WORKER_ADAPTERS.map((adapter) => adapter.strategyId)
