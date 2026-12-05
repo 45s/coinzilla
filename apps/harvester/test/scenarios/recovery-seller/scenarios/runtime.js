@@ -205,7 +205,7 @@ export const RECOVERY_SELLER_RUNTIME_SCENARIOS = Object.freeze([
       orders: [
         {
           side: "BUY",
-          price: "2",
+          price: "1.999",
           quantity: "5",
         },
         {
