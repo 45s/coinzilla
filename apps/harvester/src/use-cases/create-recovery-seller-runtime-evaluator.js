@@ -64,7 +64,7 @@ async function getRecoverySellerRuntimeSnapshot({
     state.requiresReconciliation !== true &&
     state.safetyHaltRequired !== true &&
     state.accountingFailed !== true
-  return recoverySellerWorkflow.getTransitionSnapshot({
+  const snapshot = recoverySellerWorkflow.getTransitionSnapshot({
     marketMetadata,
     pairConfig,
     accountSnapshot,
@@ -76,6 +76,14 @@ async function getRecoverySellerRuntimeSnapshot({
     reconciliationComplete,
     thirdAssetFeeQuoteValue: pairConfig.thirdAssetFeeQuoteValue,
   })
+  const portfolio = recoverySellerWorkflow.getPortfolio?.()
+  return {
+    ...snapshot,
+    marketId: marketMetadata.market.id,
+    portfolioPositions: Array.isArray(portfolio?.positions)
+      ? portfolio.positions.map((position) => position.value)
+      : [],
+  }
 }
 
 function readDiagnosticAmount(value) {
@@ -107,12 +115,14 @@ function createRecoverySellerRuntimeSnapshotDiagnostic({ input, snapshot }) {
   return Object.freeze({
     message: "Harvester Recovery Seller runtime snapshot",
     symbol: input.symbol,
+    marketId: snapshot.marketId ?? input.marketMetadata?.market?.id ?? null,
     marketPrice: input.marketPrice?.price ?? null,
     cycleState: snapshot.cycleState ?? null,
     recoveryPosition: createRecoverySellerPositionDiagnostic({
       recoveryPosition: snapshot.recoveryPosition,
     }),
     planInput: snapshot.planInput ?? null,
+    portfolioPositions: snapshot.portfolioPositions ?? [],
     activeOrders: Object.freeze(snapshot.activeOrders.map((order) =>
       createRecoverySellerActiveOrderDiagnostic({ order }))),
     marketPaused: snapshot.marketPaused,
