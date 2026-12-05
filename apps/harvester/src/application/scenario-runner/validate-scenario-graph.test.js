@@ -80,14 +80,14 @@ function withGraph(overrides) {
   }
 }
 
-function createNode(id, kind) {
+function createNode({ id, kind }) {
   return {
     id,
     kind,
   }
 }
 
-function createTransition(id, from, to, eventType) {
+function createTransition({ id, from, to, eventType }) {
   return {
     id,
     from,
@@ -104,15 +104,21 @@ function expectInvalidGraph({ graph, pattern, message }) {
   assert.throws(() => validate(graph), pattern, message)
 }
 
-function replaceNode(nodeId, changes) {
+function replaceNode({ nodeId, changes }) {
   return VALID_GRAPH.nodes.map((node) => node.id === nodeId
-    ? { ...node, ...changes }
+    ? {
+      ...node,
+      ...changes,
+    }
     : node)
 }
 
-function replaceTransition(transitionId, changes) {
+function replaceTransition({ transitionId, changes }) {
   return VALID_GRAPH.transitions.map((transition) => transition.id === transitionId
-    ? { ...transition, ...changes }
+    ? {
+      ...transition,
+      ...changes,
+    }
     : transition)
 }
 
@@ -163,7 +169,10 @@ test("scenario graph validation rejects invalid and duplicate nodes", () => {
   expectInvalidGraph({
     graph: {
       ...VALID_GRAPH,
-      nodes: [createNode("bad id", "STATE")],
+      nodes: [createNode({
+        id: "bad id",
+        kind: "STATE",
+      })],
     },
     pattern: /valid identifier/,
     message: "Every graph node must use a stable identifier.",
@@ -171,7 +180,10 @@ test("scenario graph validation rejects invalid and duplicate nodes", () => {
   expectInvalidGraph({
     graph: {
       ...VALID_GRAPH,
-      nodes: [createNode("orders-open", "INVALID")],
+      nodes: [createNode({
+        id: "orders-open",
+        kind: "INVALID",
+      })],
     },
     pattern: /invalid kind/,
     message: "Graph node kinds must use the supported state/checkpoint/event/terminal vocabulary.",
@@ -190,7 +202,10 @@ test("scenario graph validation rejects invalid and duplicate nodes", () => {
   expectInvalidGraph({
     graph: {
       ...VALID_GRAPH,
-      nodes: replaceNode("orders-open", { label: " " }),
+      nodes: replaceNode({
+        nodeId: "orders-open",
+        changes: { label: " " },
+      }),
     },
     pattern: /label must be non-empty/,
     message: "Optional node labels must not be blank.",
@@ -198,7 +213,10 @@ test("scenario graph validation rejects invalid and duplicate nodes", () => {
   expectInvalidGraph({
     graph: {
       ...VALID_GRAPH,
-      nodes: replaceNode("orders-open", { expectedState: [] }),
+      nodes: replaceNode({
+        nodeId: "orders-open",
+        changes: { expectedState: [] },
+      }),
     },
     pattern: /expectedState must be a plain object/,
     message: "Checkpoint expected state must remain declarative object data.",
@@ -206,7 +224,10 @@ test("scenario graph validation rejects invalid and duplicate nodes", () => {
   expectInvalidGraph({
     graph: {
       ...VALID_GRAPH,
-      nodes: replaceNode("orders-open", { assertions: [null] }),
+      nodes: replaceNode({
+        nodeId: "orders-open",
+        changes: { assertions: [null] },
+      }),
     },
     pattern: /assertions must be an array of plain objects/,
     message: "Checkpoint assertions must be represented as declarative objects.",
@@ -222,7 +243,12 @@ test("scenario graph validation rejects malformed transitions and unresolved ref
   expectInvalidGraph({
     graph: {
       ...VALID_GRAPH,
-      transitions: [createTransition("bad id", "orders-open", "completed", "DONE")],
+      transitions: [createTransition({
+        id: "bad id",
+        from: "orders-open",
+        to: "completed",
+        eventType: "DONE",
+      })],
     },
     pattern: /valid identifier/,
     message: "Every transition must use a stable identifier.",
@@ -241,7 +267,12 @@ test("scenario graph validation rejects malformed transitions and unresolved ref
   expectInvalidGraph({
     graph: {
       ...VALID_GRAPH,
-      transitions: [createTransition("unknown-source", "missing", "completed", "DONE")],
+      transitions: [createTransition({
+        id: "unknown-source",
+        from: "missing",
+        to: "completed",
+        eventType: "DONE",
+      })],
     },
     pattern: /unknown source node/,
     message: "A transition must reference an existing source node.",
@@ -249,7 +280,12 @@ test("scenario graph validation rejects malformed transitions and unresolved ref
   expectInvalidGraph({
     graph: {
       ...VALID_GRAPH,
-      transitions: [createTransition("unknown-target", "orders-open", "missing", "DONE")],
+      transitions: [createTransition({
+        id: "unknown-target",
+        from: "orders-open",
+        to: "missing",
+        eventType: "DONE",
+      })],
     },
     pattern: /unknown target node/,
     message: "A transition must reference an existing target node.",
@@ -257,7 +293,12 @@ test("scenario graph validation rejects malformed transitions and unresolved ref
   expectInvalidGraph({
     graph: {
       ...VALID_GRAPH,
-      transitions: [createTransition("missing-event", "orders-open", "completed", " ")],
+      transitions: [createTransition({
+        id: "missing-event",
+        from: "orders-open",
+        to: "completed",
+        eventType: " ",
+      })],
     },
     pattern: /requires an eventType/,
     message: "A transition must identify the external event that advances the business graph.",
@@ -265,18 +306,24 @@ test("scenario graph validation rejects malformed transitions and unresolved ref
   expectInvalidGraph({
     graph: {
       ...VALID_GRAPH,
-      transitions: replaceTransition("buy-first", { guard: [] }),
+      transitions: replaceTransition({
+        transitionId: "buy-first",
+        changes: { guard: [] },
+      }),
     },
     pattern: /guard must be a plain declarative object/,
     message: "Transition guards must be data, never executable callbacks or arrays.",
   })
 })
 
-test("scenario graph validation requires reachable nodes and explicit terminal paths", () => {
+test("scenario graph validation requires explicit terminal nodes and terminal boundaries", () => {
   expectInvalidGraph({
     graph: {
       ...VALID_GRAPH,
-      nodes: replaceNode("completed", { kind: "STATE" }),
+      nodes: replaceNode({
+        nodeId: "completed",
+        changes: { kind: "STATE" },
+      }),
     },
     pattern: /terminal node/,
     message: "Every graph must declare at least one explicit terminal node.",
@@ -297,6 +344,9 @@ test("scenario graph validation requires reachable nodes and explicit terminal p
     pattern: /terminal node .* cannot have outgoing/,
     message: "Terminal nodes must not allow traversal to continue after completion.",
   })
+})
+
+test("scenario graph validation requires reachable nodes and terminal paths", () => {
   expectInvalidGraph({
     graph: {
       ...VALID_GRAPH,
@@ -335,7 +385,10 @@ test("scenario graph validation requires reachable nodes and explicit terminal p
     message: "Every reachable business path must retain a route to an explicit terminal state.",
   })
   expectInvalidGraph({
-    graph: withGraph({ startNodeId: "missing" }),
+    graph: {
+      ...VALID_GRAPH,
+      startNodeId: "missing",
+    },
     pattern: /start node .* does not exist/,
     message: "The declared graph start must resolve to an actual node.",
   })
