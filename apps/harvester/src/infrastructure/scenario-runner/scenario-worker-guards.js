@@ -233,6 +233,33 @@ function installModuleGuards() {
   installEsmModuleGuard()
 }
 
+function installProcessApiGuards() {
+  const originalGetBuiltinModule = process.getBuiltinModule
+  if (typeof originalGetBuiltinModule === "function") {
+    process.getBuiltinModule = function guardedGetBuiltinModule(identifier) {
+      const normalized = typeof identifier === "string"
+        ? identifier.replace(/^node:/, "")
+        : ""
+      if (forbiddenModules.has(normalized)) {
+        throw new HsrIsolationOperationBlockedError({
+          operation: `process.getBuiltinModule(${identifier})`,
+          kind: "module access",
+        })
+      }
+      return Reflect.apply(originalGetBuiltinModule, process, [identifier])
+    }
+  }
+
+  for (const operation of ["binding", "_linkedBinding", "dlopen"]) {
+    if (typeof process[operation] === "function") {
+      process[operation] = createBlockedOperation({
+        operation: `process.${operation}`,
+        kind: "process internals access",
+      })
+    }
+  }
+}
+
 function resolveScenarioReadPath({ path }) {
   let candidate
   if (typeof path === "string") {
@@ -425,6 +452,7 @@ function installGlobalNetworkGuards() {
 
 export function installScenarioWorkerGuards() {
   installModuleGuards()
+  installProcessApiGuards()
   installFilesystemGuards()
   installGlobalNetworkGuards()
   return Object.freeze({

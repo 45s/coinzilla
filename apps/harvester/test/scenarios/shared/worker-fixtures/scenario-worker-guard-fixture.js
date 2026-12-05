@@ -28,11 +28,32 @@ function getBlockedBuiltinModules() {
   ]) {
     try {
       process.getBuiltinModule(moduleName)
-    } catch {
-      blockedModules.push(moduleName)
+    } catch (error) {
+      if (error.code === "NOT_ALLOWED_IN_HSR") {
+        blockedModules.push(moduleName)
+      }
     }
   }
   return blockedModules
+}
+
+function getBlockedProcessInternals() {
+  const operations = [
+    ["binding", () => process.binding("fs")],
+    ["_linkedBinding", () => process._linkedBinding("fs")],
+    ["dlopen", () => process.dlopen({}, "unused.node")],
+  ]
+  const blocked = []
+  for (const [name, invoke] of operations) {
+    try {
+      invoke()
+    } catch (error) {
+      if (error.code === "NOT_ALLOWED_IN_HSR") {
+        blocked.push(name)
+      }
+    }
+  }
+  return blocked
 }
 
 function getBlockedModules() {
@@ -219,6 +240,7 @@ async function collectGuardResults({ writePath }) {
   return {
     blockedModules: getBlockedModules(),
     blockedBuiltinModules: getBlockedBuiltinModules(),
+    blockedProcessInternals: getBlockedProcessInternals(),
     esmImportBlocked: await isEsmImportBlocked(),
     fetchBlocked: await isFetchBlocked(),
     syncWriteBlocked: isSyncWriteBlocked({ writePath }),

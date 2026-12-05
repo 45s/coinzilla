@@ -455,6 +455,11 @@ test("process worker rejects dangerous Node APIs and does not inherit Harvester 
       "node:net",
       "node:module",
     ], "the worker must reject process.getBuiltinModule access to process, network and module-loader escape hatches")
+    assert.deepEqual(result.blockedProcessInternals, [
+      "binding",
+      "_linkedBinding",
+      "dlopen",
+    ], "the worker must reject raw process bindings and native-addon loading escape hatches")
     assert.equal(result.esmImportBlocked, true, "the worker must reject ESM imports of forbidden built-ins")
     assert.equal(result.fetchBlocked, true, "the worker must reject the global fetch API")
     assert.equal(result.syncWriteBlocked, true, "the worker must reject synchronous filesystem writes")
