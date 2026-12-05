@@ -67,7 +67,21 @@ The scenario input editor is prefilled from the canonical input. The important v
 
 Create a new session after changing its input. A session keeps the input snapshot it was created with; editing the input editor does not mutate an existing session.
 
-## 3. Execute a complete BUY-first path
+## 3. Create and edit reusable graph definitions
+
+1. Keep **RS-RUNTIME-GRAPH-002** selected. In **Reusable graph definitions**, select **Canonical scenario graph**.
+2. Enter a name such as **Concurrent fills - manual variant**.
+3. In the graph JSON editor, change only a valid structural value, for example increase `maxTransitions` while keeping node and transition IDs/references valid.
+4. Select **Save as reusable graph**. Confirm the saved graph appears in the selector and the diagram updates from the backend-returned definition.
+5. Reload the browser. Confirm the reusable graph is still listed; graph definitions are stored by Harvester, not browser state.
+6. Select the saved graph, make another valid edit, and choose **Save graph changes**. Confirm the existing graph ID is updated rather than creating a duplicate.
+7. Choose **Duplicate graph** and confirm a second graph appears without changing the original.
+8. Delete the duplicate and confirm only that reusable definition disappears. Existing sessions retain their saved graph snapshot.
+9. Select **Canonical scenario graph** again and confirm the original backend-published graph remains unchanged.
+
+Invalid JSON or a graph that fails Harvester validation must show an error and must not create/update a saved graph.
+
+## 11. Execute a complete BUY-first path
 
 1. Leave `rejectSide` as `NONE` and create a new graph session.
 2. Select `open-both-orders`. Enter `{"price":"12.3"}` and execute it.
