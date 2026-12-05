@@ -1,4 +1,4 @@
-import { Fill } from "@coinzilla/entities"
+import { CanonicalOrder, Fill } from "@coinzilla/entities"
 import { compareDecimal, maxDecimal, subtractDecimal, toResult } from "@coinzilla/utils"
 import { Portfolio } from "../domain/portfolio/portfolio.js"
 import { StrategyId } from "../domain/strategies/strategy-ids.js"
@@ -9,7 +9,10 @@ import { makeProcessMarketPrice } from "./process-market-price.js"
 import { updateTradingAccounting as applyTradingAccounting } from "./update-trading-accounting.js"
 import { updateAggressiveTradingAccounting as applyAggressiveTradingAccounting } from "./update-aggressive-trading-accounting.js"
 import { createAggressiveInventoryBasisLedger } from "../domain/strategies/aggressive/aggressive-inventory-basis.js"
-import { createAggressiveGridRuntimeState } from "../domain/strategies/aggressive/aggressive-grid-runtime-state.js"
+import {
+  createAggressiveGridRuntimeState,
+  recordAggressiveGridBuyFill,
+} from "../domain/strategies/aggressive/aggressive-grid-runtime-state.js"
 
 const aggressiveInventoryBasisLedgersBySharedState = new WeakMap()
 const aggressiveGridStatesBySharedState = new WeakMap()
@@ -468,9 +471,70 @@ async function runUpdateTradingAccounting(input = {}) {
   })
 }
 
+function prepareAggressiveGridBuyFillState({
+  state,
+  fill,
+  order,
+  ownership,
+  nextLedger,
+  applied,
+} = {}) {
+  if (order === undefined && ownership === undefined) {
+    return undefined
+  }
+  if (fill.side !== "BUY" ||
+      !(order instanceof CanonicalOrder) ||
+      order.side !== "BUY" ||
+      order.market.id !== fill.market.id ||
+      order.brokerOrderId !== fill.brokerOrderId ||
+      (fill.clientOrderId !== undefined && fill.clientOrderId !== order.clientOrderId) ||
+      ownership?.strategyId !== StrategyId.COIN_GRABBER_AGGRESSIVE ||
+      ownership.clientOrderId !== order.clientOrderId ||
+      ownership.purpose !== "GRID_BUY") {
+    throw new Error("GC grid BUY fill requires matching canonical order and GRID_BUY ownership")
+  }
+  const gridState = getAggressiveGridStates({ state }).get(fill.market.id)
+  if (!gridState) {
+    throw new Error("GC grid BUY fill does not have an initialized grid runtime state")
+  }
+  const reservation = gridState.buyReservations.find((item) =>
+    item.reservationId === order.clientOrderId)
+  if (!reservation ||
+      (reservation.brokerOrderId !== undefined &&
+        reservation.brokerOrderId !== order.brokerOrderId)) {
+    throw new Error("Aggressive grid BUY fill does not match an active reservation or canonical broker order")
+  }
+  if (!applied) {
+    const existingLot = gridState.activeLots.find((lot) => lot.lotId === fill.id)
+    if (!existingLot ||
+        existingLot.reservationId !== reservation.reservationId ||
+        existingLot.brokerOrderId !== order.brokerOrderId) {
+      throw new Error("Duplicate GC grid BUY fill has no matching applied runtime lot")
+    }
+    return gridState
+  }
+  const fillLot = nextLedger.lots.find((lot) => lot.buyFillId === fill.id)
+  if (!fillLot || fillLot.marketId !== fill.market.id) {
+    throw new Error("Applied GC BUY fill has no matching per-BUY inventory basis lot")
+  }
+  const remainingQuoteCommitment = subtractDecimal({
+    left: reservation.quoteCommitment,
+    right: fillLot.originalQuoteCost,
+  })
+  return recordAggressiveGridBuyFill({
+    state: gridState,
+    reservationId: reservation.reservationId,
+    brokerOrderId: order.brokerOrderId,
+    lotId: fill.id,
+    remainingQuoteCommitment,
+  })
+}
+
 async function runAggressiveTradingAccountingTransition({
   state,
   fill,
+  order,
+  ownership,
   allocations = [],
   logger,
   onCommissionAsset,
@@ -496,6 +560,28 @@ async function runAggressiveTradingAccountingTransition({
     })
     return result
   }
+  let nextGridState
+  try {
+    nextGridState = prepareAggressiveGridBuyFillState({
+      state,
+      fill,
+      order,
+      ownership,
+      nextLedger: result.data.inventoryBasisLedger,
+      applied: result.data.applied,
+    })
+  } catch (error) {
+    logger.error?.({
+      message: "Aggressive grid BUY fill reconciliation rejected",
+      executionId: fill?.id,
+      symbol: fill?.market?.symbol,
+      errors: [{
+        name: error?.name,
+        message: error?.message ?? String(error),
+      }],
+    })
+    return toResult({ error })
+  }
   if (result.data.applied === true) {
     const thirdAssetCommissions = collectThirdAssetCommissions({ fill })
     if (thirdAssetCommissions instanceof Map) {
@@ -509,6 +595,9 @@ async function runAggressiveTradingAccountingTransition({
   }
   state.portfolio = result.data.portfolio
   aggressiveInventoryBasisLedgers.set(fill.market.id, result.data.inventoryBasisLedger)
+  if (nextGridState !== undefined) {
+    getAggressiveGridStates({ state }).set(fill.market.id, nextGridState)
+  }
   logger.debug?.({
     message: "Aggressive execution accounted",
     executionId: fill.id,
@@ -521,6 +610,13 @@ async function runAggressiveTradingAccountingTransition({
         marketId: fill.market.id,
         strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
       }),
+    }),
+    ...(nextGridState === undefined ? {} : {
+      gridState: {
+        reservedQuote: nextGridState.reservedQuote,
+        occupiedLevels: nextGridState.occupiedLevels,
+        activeLotCount: nextGridState.activeLots.length,
+      },
     }),
   })
   return result
@@ -1018,10 +1114,12 @@ function createPortfolioWorkflowApi({
     onCommissionAsset,
     onOperationalStateExecutionFill,
   })
-  const updateAggressiveTradingAccounting = ({ fill, allocations } = {}) =>
+  const updateAggressiveTradingAccounting = ({ fill, order, ownership, allocations } = {}) =>
     runUpdateAggressiveTradingAccounting({
       state,
       fill,
+      order,
+      ownership,
       allocations,
       logger,
       onCommissionAsset,
