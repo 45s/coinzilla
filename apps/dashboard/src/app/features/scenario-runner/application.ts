@@ -217,13 +217,7 @@ export function createScenarioRunnerApplication({ gateway }: {
         throw new Error('The selected scenario is not executable.');
       }
 
-      const input: unknown = JSON.parse(inputJson);
-      if (selectedScenario.inputSchema) {
-        const validation = validateScenarioInput({ schema: selectedScenario.inputSchema, input });
-        if (!validation.valid) {
-          throw new Error(validation.errors.join('\n'));
-        }
-      }
+      const input = parseScenarioInput({ scenario: selectedScenario, inputJson });
 
       const acceptedRun = await gateway.submit({
         registrationId: selectedScenario.registrationId,
