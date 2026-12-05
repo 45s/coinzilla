@@ -5,7 +5,9 @@ const ALLOWED_BROWSER_ORIGINS = new Set([
   "http://localhost:4200",
 ])
 
-function sendJson({ response, status, body }) {
+function sendJson({ response,
+   status,
+   body }) {
   if (response.destroyed || response.writableEnded) {
     return
   }
@@ -41,7 +43,8 @@ function resolveErrorStatus({ error }) {
   return 500
 }
 
-function resolveErrorCode({ error, status }) {
+function resolveErrorCode({ error,
+   status }) {
   if (typeof error?.code === "string" && error.code.trim()) {
     return error.code
   }
@@ -50,7 +53,8 @@ function resolveErrorCode({ error, status }) {
     : "SCENARIO_RUNNER_REQUEST_INVALID"
 }
 
-function logScenarioRunnerFailure({ logger, error }) {
+function logScenarioRunnerFailure({ logger,
+   error }) {
   try {
     logger?.error?.({
       message: "Scenario Runner API request failed",
@@ -62,7 +66,8 @@ function logScenarioRunnerFailure({ logger, error }) {
   }
 }
 
-function resolveErrorMessage({ error, status }) {
+function resolveErrorMessage({ error,
+   status }) {
   if (status >= 500) {
     return "Scenario Runner request failed."
   }
@@ -72,7 +77,10 @@ function resolveErrorMessage({ error, status }) {
   return "Scenario Runner request is invalid."
 }
 
-function sendError({ response, status, code, message }) {
+function sendError({ response,
+   status,
+   code,
+   message }) {
   sendJson({
     response,
     status,
@@ -141,7 +149,8 @@ function handleOptions({ response }) {
   response.end()
 }
 
-function handleCatalog({ response, catalog }) {
+function handleCatalog({ response,
+   catalog }) {
   sendJson({
     response,
     status: 200,
@@ -152,7 +161,8 @@ function handleCatalog({ response, catalog }) {
   })
 }
 
-function handleHistory({ response, runner }) {
+function handleHistory({ response,
+   runner }) {
   sendJson({
     response,
     status: 200,
@@ -163,7 +173,9 @@ function handleHistory({ response, runner }) {
   })
 }
 
-async function handleSubmit({ request, response, runner }) {
+async function handleSubmit({ request,
+   response,
+   runner }) {
   const body = await readBody({ request })
   const run = runner.submit(body)
   sendJson({
@@ -176,7 +188,9 @@ async function handleSubmit({ request, response, runner }) {
   })
 }
 
-function handleRunDetail({ response, runner, runId }) {
+function handleRunDetail({ response,
+   runner,
+   runId }) {
   const run = runner.getRun(runId)
   if (!run) {
     sendError({
@@ -197,7 +211,9 @@ function handleRunDetail({ response, runner, runId }) {
   })
 }
 
-async function handleCancel({ response, runner, runId }) {
+async function handleCancel({ response,
+   runner,
+   runId }) {
   const accepted = await runner.cancel(runId)
   sendJson({
     response,
@@ -212,7 +228,9 @@ async function handleCancel({ response, runner, runId }) {
   })
 }
 
-async function handleReplay({ response, runner, runId }) {
+async function handleReplay({ response,
+   runner,
+   runId }) {
   if (typeof runner.replay !== "function") {
     sendError({
       response,
@@ -251,7 +269,11 @@ function handleUnknownRoute({ response }) {
   })
 }
 
-function handleMethod({ request, pathname, response, runner, catalog }) {
+function handleMethod({ request,
+   pathname,
+   response,
+   runner,
+   catalog }) {
   if (request.method === "GET" && pathname === `${API_PREFIX}/catalog`) {
     handleCatalog({
       response,
@@ -269,7 +291,10 @@ function handleMethod({ request, pathname, response, runner, catalog }) {
   return false
 }
 
-async function handleRunRoute({ request, response, pathname, runner }) {
+async function handleRunRoute({ request,
+   response,
+   pathname,
+   runner }) {
   if (request.method === "POST" && pathname === `${API_PREFIX}/runs`) {
     await handleSubmit({
       request,
@@ -353,12 +378,15 @@ function requireWorkspace({ workspace }) {
   }
 }
 
-async function handleProfileCollectionRoute({ request, response, workspace }) {
+async function handleProfileCollectionRoute({ request,
+   response,
+   workspace }) {
   if (request.method === "GET") {
     sendJson({
       response,
       status: 200,
-      body: { ok: true, data: await workspace.listProfiles() },
+      body: { ok: true,
+         data: await workspace.listProfiles() },
     })
     return true
   }
@@ -367,14 +395,18 @@ async function handleProfileCollectionRoute({ request, response, workspace }) {
     sendJson({
       response,
       status: 201,
-      body: { ok: true, data: profile },
+      body: { ok: true,
+         data: profile },
     })
     return true
   }
   return false
 }
 
-async function handleProfileDetailRoute({ request, response, workspace, resourceId }) {
+async function handleProfileDetailRoute({ request,
+   response,
+   workspace,
+   resourceId }) {
   if (request.method !== "DELETE") {
     return false
   }
@@ -382,17 +414,22 @@ async function handleProfileDetailRoute({ request, response, workspace, resource
   sendJson({
     response,
     status: 200,
-    body: { ok: true, data: { profileId: resourceId, deleted: true } },
+    body: { ok: true,
+       data: { profileId: resourceId,
+       deleted: true } },
   })
   return true
 }
 
-async function handleSessionCollectionRoute({ request, response, workspace }) {
+async function handleSessionCollectionRoute({ request,
+   response,
+   workspace }) {
   if (request.method === "GET") {
     sendJson({
       response,
       status: 200,
-      body: { ok: true, data: await workspace.listSessions() },
+      body: { ok: true,
+         data: await workspace.listSessions() },
     })
     return true
   }
@@ -401,31 +438,41 @@ async function handleSessionCollectionRoute({ request, response, workspace }) {
     sendJson({
       response,
       status: 201,
-      body: { ok: true, data: session },
+      body: { ok: true,
+         data: session },
     })
     return true
   }
   return false
 }
 
-async function handleCreateSessionFromProfile({ request, response, workspace }) {
+async function handleCreateSessionFromProfile({ request,
+   response,
+   workspace }) {
   const { profileId } = await readBody({ request })
   const session = await workspace.createSessionFromProfile({ profileId })
   sendJson({
     response,
     status: 201,
-    body: { ok: true, data: session },
+    body: { ok: true,
+       data: session },
   })
   return true
 }
 
-async function handleSessionDetailRoute({ request, response, workspace, resourceId, action }) {
+async function handleSessionDetailRoute({ request,
+   response,
+   workspace,
+   resourceId,
+   action }) {
   if (request.method === "DELETE" && action === null) {
     await workspace.deleteSession({ sessionId: resourceId })
     sendJson({
       response,
       status: 200,
-      body: { ok: true, data: { sessionId: resourceId, deleted: true } },
+      body: { ok: true,
+         data: { sessionId: resourceId,
+         deleted: true } },
     })
     return true
   }
@@ -433,7 +480,8 @@ async function handleSessionDetailRoute({ request, response, workspace, resource
     sendJson({
       response,
       status: 200,
-      body: { ok: true, data: await workspace.getSession({ sessionId: resourceId }) },
+      body: { ok: true,
+         data: await workspace.getSession({ sessionId: resourceId }) },
     })
     return true
   }
@@ -456,19 +504,25 @@ async function handleSessionDetailRoute({ request, response, workspace, resource
   sendJson({
     response,
     status: 200,
-    body: { ok: true, data },
+    body: { ok: true,
+       data },
   })
   return true
 }
 
-async function handleWorkspaceRoute({ request, response, pathname, workspace }) {
+async function handleWorkspaceRoute({ request,
+   response,
+   pathname,
+   workspace }) {
   const route = resolveWorkspaceRoute({ pathname })
   if (!route) {
     return false
   }
   requireWorkspace({ workspace })
   if (route.resource === "profiles" && route.resourceId === null && route.action === null) {
-    return handleProfileCollectionRoute({ request, response, workspace })
+    return handleProfileCollectionRoute({ request,
+       response,
+       workspace })
   }
   if (route.resource === "profiles" && route.resourceId !== null && route.action === null) {
     return handleProfileDetailRoute({
@@ -479,11 +533,15 @@ async function handleWorkspaceRoute({ request, response, pathname, workspace }) 
     })
   }
   if (route.resource === "sessions" && route.resourceId === null && route.action === null) {
-    return handleSessionCollectionRoute({ request, response, workspace })
+    return handleSessionCollectionRoute({ request,
+       response,
+       workspace })
   }
   if (route.resource === "sessions" && route.resourceId === "from-profile" &&
       route.action === null && request.method === "POST") {
-    return handleCreateSessionFromProfile({ request, response, workspace })
+    return handleCreateSessionFromProfile({ request,
+       response,
+       workspace })
   }
   if (route.resource === "sessions" && route.resourceId !== null) {
     return handleSessionDetailRoute({
@@ -497,9 +555,18 @@ async function handleWorkspaceRoute({ request, response, pathname, workspace }) 
   return false
 }
 
-async function handleScenarioRunnerRoutes({ request, response, pathname, runner, catalog, workspace, logger }) {
+async function handleScenarioRunnerRoutes({ request,
+   response,
+   pathname,
+   runner,
+   catalog,
+   workspace,
+   logger }) {
   try {
-    if (await handleWorkspaceRoute({ request, response, pathname, workspace })) {
+    if (await handleWorkspaceRoute({ request,
+       response,
+       pathname,
+       workspace })) {
       return true
     }
     if (handleMethod({
