@@ -439,10 +439,17 @@ function createScenarioOrderDetails({ order }) {
   if (!order.clientOrderId || !price || !quantity) {
     return undefined
   }
-  return { price, quantity }
+  return {
+    price,
+    quantity,
+  }
 }
 
-function createScenarioOrderRejection({ input, order, ownership }) {
+function createScenarioOrderRejection({
+    input,
+    order,
+    ownership,
+  }) {
   return input.rejectSide === order.side ||
     input.rejectStrategyId === ownership.strategyId
 }
