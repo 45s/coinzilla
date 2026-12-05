@@ -2,6 +2,7 @@ import { compareDecimal, toResult } from "@coinzilla/utils"
 import { StrategyId } from "../domain/strategies/strategy-ids.js"
 import { evaluateAggressiveStrategy } from "../domain/strategies/aggressive-strategy.js"
 import { submitAggressiveGridBuyPlans } from "./submit-aggressive-grid-buy-plans.js"
+import { submitAggressiveGridSellPlans } from "./submit-aggressive-grid-sell-plans.js"
 import {
   captureAggressiveGridAnchor,
   reconcileAggressiveGridRuntimeState,
@@ -729,6 +730,55 @@ function logAggressiveStrategyEvaluation({
   })
 }
 
+async function submitAggressiveGridPlans({
+  dependencies,
+  decision,
+  marketId,
+  pairConfig,
+  marketMetadata,
+} = {}) {
+  const sellSubmission = await submitAggressiveGridSellPlans({
+    dependencies,
+    decision,
+    marketId,
+    marketMetadata,
+  })
+  if (sellSubmission.ok !== true || sellSubmission.data?.deferred === true) {
+    return sellSubmission
+  }
+  const buySubmission = await submitAggressiveGridBuyPlans({
+    dependencies,
+    decision,
+    marketId,
+    pairConfig,
+    marketMetadata,
+  })
+  if (buySubmission.ok !== true) {
+    return buySubmission
+  }
+  const sellOrders = sellSubmission.data?.submittedOrders ?? []
+  const buyOrders = buySubmission.data?.submittedOrders ?? []
+  const executedDecision = {
+    ...buySubmission.data.decision,
+    action: buyOrders.length > 0
+      ? "BUY"
+      : sellOrders.length > 0
+        ? "SELL"
+        : "NO_ACTION",
+    actions: [
+      ...(sellSubmission.data?.decision?.actions ?? []),
+      ...(buySubmission.data?.decision?.actions ?? []),
+    ],
+  }
+  return toResult({
+    data: {
+      decision: executedDecision,
+      submittedOrders: [...sellOrders, ...buyOrders],
+      deferred: buySubmission.data?.deferred === true,
+    },
+  })
+}
+
 async function runAggressiveStrategyEvaluation({
   dependencies,
   options,
@@ -759,7 +809,7 @@ async function runAggressiveStrategyEvaluation({
   })
   const evaluate = dependencies.evaluateAggressiveStrategy ?? evaluateAggressiveStrategy
   const decision = await evaluate(evaluationInput)
-  const submission = await submitAggressiveGridBuyPlans({
+  const submission = await submitAggressiveGridPlans({
     dependencies,
     decision,
     marketId: metadata.market.id,
