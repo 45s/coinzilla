@@ -245,11 +245,8 @@ function updateSessionFromRun({ session,
   return next
 }
 
-function createProfileOperations({ catalog,
-   coordinator,
-   now,
-   createId }) {
-  async function listProfiles() {
+function createProfileListOperation({ coordinator }) {
+  return async function listProfiles() {
     return coordinator.serialize({
       action: async () => {
         const state = await coordinator.read()
@@ -257,8 +254,10 @@ function createProfileOperations({ catalog,
       },
     })
   }
+}
 
-  async function saveProfile({
+function createProfileSaveOperation({ catalog, coordinator, now, createId }) {
+  return async function saveProfile({
     profileId = createId(),
     name,
     strategyId,
@@ -268,28 +267,33 @@ function createProfileOperations({ catalog,
   } = {}) {
     if (typeof profileId !== "string" || !profileId.trim() || profileId.length > 256 ||
         typeof name !== "string" || !name.trim() || name.length > 120) {
-      throw createManagerError({ message: "Saved graph profile requires a valid identity and name." })
+      throw createManagerError({
+        message: "Saved graph profile requires a valid identity and name.",
+      })
     }
-    const scenario = resolveScenario({ catalog,
-       strategyId,
-       scenarioId })
-    validateInput({ scenario,
-       input })
-    const normalized = normalizeReplaySequence({ graph: scenario.graph,
-       replaySequence })
+    const scenario = resolveScenario({
+      catalog,
+      strategyId,
+      scenarioId,
+    })
+    validateInput({ scenario, input })
+    const normalized = normalizeReplaySequence({
+      graph: scenario.graph,
+      replaySequence,
+    })
+    const profile = {
+      profileId,
+      name: name.trim(),
+      strategyId,
+      scenarioId,
+      input: clone(input),
+      replaySequence: normalized.replaySequence,
+      currentNodeId: normalized.currentNodeId,
+      updatedAt: now(),
+    }
     return coordinator.serialize({
       action: async () => {
         const state = await coordinator.read()
-        const profile = {
-          profileId,
-          name: name.trim(),
-          strategyId,
-          scenarioId,
-          input: clone(input),
-          replaySequence: normalized.replaySequence,
-          currentNodeId: normalized.currentNodeId,
-          updatedAt: now(),
-        }
         state.profiles = state.profiles.filter((item) => item.profileId !== profileId)
         state.profiles.unshift(profile)
         if (state.profiles.length > 100) {
@@ -304,8 +308,10 @@ function createProfileOperations({ catalog,
       },
     })
   }
+}
 
-  async function deleteProfile({ profileId } = {}) {
+function createProfileDeleteOperation({ coordinator }) {
+  return async function deleteProfile({ profileId } = {}) {
     return coordinator.serialize({
       action: async () => {
         const state = await coordinator.read()
@@ -323,10 +329,14 @@ function createProfileOperations({ catalog,
       },
     })
   }
+}
 
-  return Object.freeze({ listProfiles,
-     saveProfile,
-     deleteProfile })
+function createProfileOperations({ catalog, coordinator, now, createId }) {
+  return Object.freeze({
+    listProfiles: createProfileListOperation({ coordinator }),
+    saveProfile: createProfileSaveOperation({ catalog, coordinator, now, createId }),
+    deleteProfile: createProfileDeleteOperation({ coordinator }),
+  })
 }
 
 function createSessionCreationOperation({ catalog,
