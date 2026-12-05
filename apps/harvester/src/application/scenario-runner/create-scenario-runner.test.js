@@ -688,14 +688,13 @@ function createGraphReplayTestPayload() {
   }
 }
 
-test("runner records provenance identity but blocks replay until trusted artifact verification", async () => {
+async function executeReplayProvenanceScenario() {
   const receivedInputs = []
   let runSequence = 0
   const replayProvenance = createCompleteReplayProvenance()
   const sourceRevision = replayProvenance.identity.sourceCommitSha
-  const adapter = createGraphReplayTestAdapter({ receivedInputs })
   const runner = createScenarioRunner({
-    adapters: [adapter],
+    adapters: [createGraphReplayTestAdapter({ receivedInputs })],
     sourceRevision,
     replayProvenance,
     createRunId: () => `run-replay-${++runSequence}`,
@@ -711,6 +710,29 @@ test("runner records provenance identity but blocks replay until trusted artifac
     execution,
   })
   const completedOriginal = await runner.waitForRun(original.runId)
+  const replay = runner.replay(original.runId)
+  const completedReplay = await runner.waitForRun(replay.runId)
+  return {
+    receivedInputs,
+    replayProvenance,
+    sourceRevision,
+    execution,
+    original,
+    completedOriginal,
+    completedReplay,
+  }
+}
+
+test("runner records provenance identity but blocks replay until trusted artifact verification", async () => {
+  const {
+    receivedInputs,
+    replayProvenance,
+    sourceRevision,
+    execution,
+    original,
+    completedOriginal,
+    completedReplay,
+  } = await executeReplayProvenanceScenario()
 
   assertOriginalReplayPayloadIsStored({
     completedOriginal,
@@ -718,9 +740,6 @@ test("runner records provenance identity but blocks replay until trusted artifac
     replayProvenance,
     execution,
   })
-  const replay = runner.replay(original.runId)
-  const completedReplay = await runner.waitForRun(replay.runId)
-
   assertBlockedReplayPreservesOriginalPayload({
     completedReplay,
     completedOriginal,
