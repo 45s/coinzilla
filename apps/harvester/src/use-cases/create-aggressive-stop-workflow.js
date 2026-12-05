@@ -78,27 +78,6 @@ function validateAggressiveGridStateForStop({ gridState, inventoryLots } = {}) {
 }
 
 function validateAggressiveSellEvaluationCoverage({ evaluation, inventoryLots } = {}) {
-  validateAggressiveSellEvaluationCoverage({
-    evaluation,
-    inventoryLots,
-  })
-}
-
-function auditAggressiveSellCoverage({
-  marketId,
-  gridState,
-  inventoryBasisLedger,
-  ownedOrders,
-  evaluation,
-} = {}) {
-  const inventoryLots = getActiveInventoryLots({
-    inventoryBasisLedger,
-    marketId,
-  })
-  validateAggressiveGridStateForStop({
-    gridState,
-    inventoryLots,
-  })
   const evaluationBlockers = evaluation?.decision?.blockers
   if (!Array.isArray(evaluationBlockers)) {
     throw new Error("GC STOP requires the latest production evaluation's explicit safety blockers")
@@ -118,6 +97,27 @@ function auditAggressiveSellCoverage({
       `GC STOP cannot prove per-lot SELL coverage while production evaluation reports: ${sellSafetyBlockers.join(", ")}`,
     )
   }
+}
+
+function auditAggressiveSellCoverage({
+  marketId,
+  gridState,
+  inventoryBasisLedger,
+  ownedOrders,
+  evaluation,
+} = {}) {
+  const inventoryLots = getActiveInventoryLots({
+    inventoryBasisLedger,
+    marketId,
+  })
+  validateAggressiveGridStateForStop({
+    gridState,
+    inventoryLots,
+  })
+  validateAggressiveSellEvaluationCoverage({
+    evaluation,
+    inventoryLots,
+  })
   const unresolved = ownedOrders.filter(({ order }) =>
     UNRESOLVED_ORDER_STATUSES.has(order.status))
   if (unresolved.length > 0) {
