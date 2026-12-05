@@ -89,6 +89,15 @@ async function handleAggressiveGridSellAcknowledgement({
   const everyOrderHasBrokerIdentity = submittedOrders.every((order) =>
     typeof order.brokerOrderId === "string" && order.brokerOrderId.trim())
   if (deferred) {
+    if (!everyOrderHasBrokerIdentity) {
+      const error = new Error("Deferred GC grid SELL response included an acknowledgement without canonical brokerOrderId.")
+      await dependencies.pause?.({
+        symbol,
+        reason: "AGGRESSIVE_GRID_SELL_ACKNOWLEDGEMENT_RECONCILIATION_FAILED",
+        error,
+      })
+      return toResult({ error })
+    }
     return toResult({
       data: {
         decision: {
