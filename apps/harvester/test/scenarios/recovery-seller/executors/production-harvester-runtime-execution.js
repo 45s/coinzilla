@@ -67,29 +67,41 @@ function summarizeScenarioOrderSubmissions({ scenarioContext }) {
   }))
 }
 
+const RECOVERY_SELLER_TRACE_FIELDS = Object.freeze([
+  "outcome",
+  "reasonCode",
+  "explanation",
+  "cycleState",
+  "recoveryPosition",
+  "planInput",
+  "portfolioPositions",
+  "portfolioReaderAvailable",
+  "portfolioStateShared",
+  "canonicalPortfolioPositions",
+  "marketId",
+  "activeOrders",
+  "marketPaused",
+  "reconciliationComplete",
+  "strategyStopped",
+])
+
+function isRecoverySellerTraceRecord(record) {
+  return record?.message?.includes("Harvester Recovery Seller evaluation") ||
+    record?.message === "Harvester Recovery Seller runtime snapshot"
+}
+
+function createRecoverySellerEvaluationTraceEntry({ record }) {
+  const entry = { message: record.message }
+  for (const field of RECOVERY_SELLER_TRACE_FIELDS) {
+    entry[field] = record[field] ?? null
+  }
+  return entry
+}
+
 function summarizeRecoverySellerEvaluationTrace({ scenarioContext }) {
   return scenarioContext.loggerRecords
-    .filter(({ record }) =>
-      record?.message?.includes("Harvester Recovery Seller evaluation") ||
-      record?.message === "Harvester Recovery Seller runtime snapshot")
-    .map(({ record }) => ({
-      message: record.message,
-      outcome: record.outcome ?? null,
-      reasonCode: record.reasonCode ?? null,
-      explanation: record.explanation ?? null,
-      cycleState: record.cycleState ?? null,
-      recoveryPosition: record.recoveryPosition ?? null,
-      planInput: record.planInput ?? null,
-      portfolioPositions: record.portfolioPositions ?? null,
-      portfolioReaderAvailable: record.portfolioReaderAvailable ?? null,
-      portfolioStateShared: record.portfolioStateShared ?? null,
-      canonicalPortfolioPositions: record.canonicalPortfolioPositions ?? null,
-      marketId: record.marketId ?? null,
-      activeOrders: record.activeOrders ?? null,
-      marketPaused: record.marketPaused ?? null,
-      reconciliationComplete: record.reconciliationComplete ?? null,
-      strategyStopped: record.strategyStopped ?? null,
-    }))
+    .filter(({ record }) => isRecoverySellerTraceRecord(record))
+    .map(createRecoverySellerEvaluationTraceEntry)
 }
 function summarizeRecoverySellerRuntimeState({ harvester, scenarioContext }) {
   const recoveryBuySubmissions = scenarioContext.submissions.filter((submission) =>
@@ -412,6 +424,22 @@ function appendScenarioFillHistory({
   fillHistory.set(orderId, [...existingFills, fill])
 }
 
+function createMissingGraphOrderError({ event, harvester, scenarioContext, side }) {
+  const strategy = event.strategyId ?? "any"
+  const submissions = summarizeScenarioOrderSubmissions({ scenarioContext })
+  const evaluationTrace = summarizeRecoverySellerEvaluationTrace({ scenarioContext })
+  const runtimeState = summarizeRecoverySellerRuntimeState({
+    harvester,
+    scenarioContext,
+  })
+  return new Error(
+    `Production graph ${event.type} requires an open ${side} order for strategy "${strategy}". ` +
+    `Observed submissions: ${JSON.stringify(submissions)}. ` +
+    `Recovery Seller evaluation trace: ${JSON.stringify(evaluationTrace)}. ` +
+    `Production runtime state: ${JSON.stringify(runtimeState)}`,
+  )
+}
+
 async function processGraphFillEvent({ event, harvester, scenarioContext, side, isPartial }) {
   const order = findScenarioOrder({
     scenarioContext,
@@ -419,15 +447,12 @@ async function processGraphFillEvent({ event, harvester, scenarioContext, side, 
     strategyId: event.strategyId,
   })
   if (!order || !["OPEN", "PARTIALLY_FILLED"].includes(order.status)) {
-    throw new Error(
-      `Production graph ${event.type} requires an open ${side} order for strategy "${event.strategyId ?? "any"}". ` +
-      `Observed submissions: ${JSON.stringify(summarizeScenarioOrderSubmissions({ scenarioContext }))}. ` +
-      `Recovery Seller evaluation trace: ${JSON.stringify(summarizeRecoverySellerEvaluationTrace({ scenarioContext }))}. ` +
-      `Production runtime state: ${JSON.stringify(summarizeRecoverySellerRuntimeState({
-        harvester,
-        scenarioContext,
-      }))}`,
-    )
+    throw createMissingGraphOrderError({
+      event,
+      harvester,
+      scenarioContext,
+      side,
+    })
   }
   const quantities = resolveGraphFillQuantity({
     order,
