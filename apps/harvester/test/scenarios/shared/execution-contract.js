@@ -525,6 +525,7 @@ async function runGraphInProduction({
   execute,
   createHarvesterOptions,
   definition,
+  graph,
   runId,
   input,
   context,
@@ -546,13 +547,14 @@ async function runGraphInProduction({
   })
   return createGraphExecutionResult({
     definition,
+    graph,
     runId,
     executorId,
     output,
   })
 }
 
-function createGraphExecutionResult({ definition, runId, executorId, output }) {
+function createGraphExecutionResult({ definition, graph, runId, executorId, output }) {
   assertExecutorOutput({
     output,
     executorId,
@@ -567,12 +569,16 @@ function createGraphExecutionResult({ definition, runId, executorId, output }) {
     Array.isArray(step.evidence?.trace) ? step.evidence.trace : [])
   const lastEvidence = history.at(-1)?.evidence
   const businessOutput = lastEvidence?.businessState ?? {}
+  const terminal = graph.nodes.find((node) => node.id === output.currentNodeId)
+  const expectedBusinessState = terminal?.kind === "TERMINAL"
+    ? terminal.expectedState ?? definition.then
+    : definition.then
   const graphOutput = Object.freeze({
     ...output,
     scenarioId: definition.id,
     source: lastEvidence?.source ?? "production-graph-executor",
     output: businessOutput,
-    expected: definition.then,
+    expected: expectedBusinessState,
     assertions: Object.freeze(assertions),
     trace: Object.freeze(trace),
     passed: assertions.length > 0 && assertions.every((assertion) =>
@@ -652,6 +658,7 @@ export async function executeScenarioGraph({
     execute,
     createHarvesterOptions: graphPorts.createHarvesterOptions,
     definition,
+    graph: graph ?? definition.graph,
     runId,
     input,
     context,
