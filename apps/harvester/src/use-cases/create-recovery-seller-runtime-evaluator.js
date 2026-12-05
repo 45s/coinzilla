@@ -6,6 +6,7 @@ function assertRuntimeDependencies({
   recoverySellerStopWorkflow,
   getRecoverySellerMarketMetadata,
   getAccountSnapshot,
+  getPortfolio,
   isMarketPriceFresh,
   isStopping,
   hasBlockingOpenOrdersForSymbol,
@@ -41,6 +42,7 @@ async function getRecoverySellerRuntimeSnapshot({
   recoverySellerWorkflow,
   recoverySellerStopWorkflow,
   getAccountSnapshot,
+  getPortfolio,
   isMarketPriceFresh,
   isStopping,
   hasBlockingOpenOrdersForSymbol,
@@ -78,12 +80,17 @@ async function getRecoverySellerRuntimeSnapshot({
   })
   const portfolioReaderAvailable = typeof recoverySellerWorkflow.getPortfolio === "function"
   const portfolio = portfolioReaderAvailable ? recoverySellerWorkflow.getPortfolio() : undefined
+  const canonicalPortfolio = getPortfolio?.()
   return {
     ...snapshot,
     marketId: marketMetadata.market.id,
     portfolioReaderAvailable,
+    portfolioStateShared: getPortfolio === undefined || canonicalPortfolio === portfolio,
     portfolioPositions: Array.isArray(portfolio?.positions)
       ? portfolio.positions.map((position) => position.value)
+      : [],
+    canonicalPortfolioPositions: Array.isArray(canonicalPortfolio?.positions)
+      ? canonicalPortfolio.positions.map((position) => position.value)
       : [],
   }
 }
@@ -119,6 +126,8 @@ function createRecoverySellerRuntimeSnapshotDiagnostic({ input, snapshot }) {
     symbol: input.symbol,
     marketId: snapshot.marketId ?? input.marketMetadata?.market?.id ?? null,
     portfolioReaderAvailable: snapshot.portfolioReaderAvailable === true,
+    portfolioStateShared: snapshot.portfolioStateShared ?? null,
+    canonicalPortfolioPositions: snapshot.canonicalPortfolioPositions ?? [],
     marketPrice: input.marketPrice?.price ?? null,
     cycleState: snapshot.cycleState ?? null,
     recoveryPosition: createRecoverySellerPositionDiagnostic({
@@ -155,6 +164,7 @@ function createRuntimeTransitionEvaluator({
     recoverySellerStopWorkflow,
     getRecoverySellerMarketMetadata,
     getAccountSnapshot,
+    getPortfolio,
     isMarketPriceFresh,
     isStopping,
     hasBlockingOpenOrdersForSymbol,
