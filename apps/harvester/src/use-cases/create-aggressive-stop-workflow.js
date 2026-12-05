@@ -77,6 +77,41 @@ function validateAggressiveGridStateForStop({ gridState, inventoryLots } = {}) {
   }
 }
 
+function assertAggressiveSellCoverageSnapshot({ lot, order, coverage } = {}) {
+  if (coverage.lotRemainingBaseQuantity !== lot.remainingBaseQuantity ||
+      coverage.orderRemainingQuantity !== order.remainingQuantity?.amount ||
+      coverage.orderLimitPrice !== order.limitPrice?.amount ||
+      coverage.requiredQuantity !== coverage.orderRemainingQuantity ||
+      compareDecimal({
+        left: coverage.orderLimitPrice,
+        right: coverage.requiredPrice,
+      }) < 0) {
+    throw new Error("GC STOP invalidates SELL coverage when the lot or canonical order changes after evaluation")
+  }
+}
+
+function assertAggressiveSellPlanMatchesOrder({ order, plan } = {}) {
+  if (!plan ||
+      order.remainingQuantity?.amount !== plan.quantity ||
+      order.limitPrice?.amount !== plan.price) {
+    throw new Error("GC STOP requires canonical SELL orders to match the latest production lot plan")
+  }
+}
+
+function createAggressiveSellEvidenceByLot({ sellCoverage, sellPlans } = {}) {
+  const coverageByLotId = new Map(sellCoverage.map((item) => [item.buyFillId, item]))
+  const plansByLotId = new Map(sellPlans.map((item) => [item.buyFillId, item]))
+  if (coverageByLotId.size !== sellCoverage.length ||
+      plansByLotId.size !== sellPlans.length ||
+      coverageByLotId.size + plansByLotId.size !== sellCoverage.length + sellPlans.length) {
+    throw new Error("GC STOP rejects duplicate per-lot SELL coverage evidence")
+  }
+  return {
+    coverageByLotId,
+    plansByLotId,
+  }
+}
+
 function validateAggressiveSellEvaluationCoverage({
   evaluation,
   inventoryLots,
@@ -95,11 +130,9 @@ function validateAggressiveSellEvaluationCoverage({
     "AGGRESSIVE_STOP_BUY_ADMISSION_CLOSED",
     ...(inventoryLots.length === 0 ? ["AGGRESSIVE_RECOVERY_INVENTORY_EMPTY"] : []),
   ])
-  const sellSafetyBlockers = evaluationBlockers.filter((blocker) =>
-    !ignoredBlockers.has(blocker))
-  if (sellSafetyBlockers.length > 0) {
+  if (evaluationBlockers.some((blocker) => !ignoredBlockers.has(blocker))) {
     throw new Error(
-      `GC STOP cannot prove per-lot SELL coverage while production evaluation reports: ${sellSafetyBlockers.join(", ")}`,
+      `GC STOP cannot prove per-lot SELL coverage while production evaluation reports: ${evaluationBlockers.join(", ")}`,
     )
   }
   const sellCoverage = decision.sellCoverage ?? []
@@ -107,11 +140,12 @@ function validateAggressiveSellEvaluationCoverage({
   if (!Array.isArray(sellCoverage) || !Array.isArray(sellPlans)) {
     throw new Error("GC STOP requires explicit per-lot SELL coverage and plan evidence")
   }
-  const coverageByLotId = new Map(sellCoverage.map((item) => [item.buyFillId, item]))
-  const plansByLotId = new Map(sellPlans.map((item) => [item.buyFillId, item]))
-  if (coverageByLotId.size !== sellCoverage.length ||
-      plansByLotId.size !== sellPlans.length) {
-    throw new Error("GC STOP rejects duplicate per-lot SELL coverage evidence")
+  const { coverageByLotId, plansByLotId } = createAggressiveSellEvidenceByLot({
+    sellCoverage,
+    sellPlans,
+  })
+  if (coverageByLotId.size + plansByLotId.size !== inventoryLots.length) {
+    throw new Error("GC STOP requires exactly one evaluation coverage or plan record per remaining inventory lot")
   }
   for (const lot of inventoryLots) {
     const activeSell = activeSells.find(({ ownership }) =>
@@ -121,25 +155,17 @@ function validateAggressiveSellEvaluationCoverage({
     }
     const coverage = coverageByLotId.get(lot.buyFillId)
     if (coverage) {
-      const order = activeSell.order
-      if (coverage.lotRemainingBaseQuantity !== lot.remainingBaseQuantity ||
-          coverage.orderRemainingQuantity !== order.remainingQuantity?.amount ||
-          coverage.orderLimitPrice !== order.limitPrice?.amount ||
-          coverage.requiredQuantity !== coverage.orderRemainingQuantity ||
-          compareDecimal({
-            left: coverage.orderLimitPrice,
-            right: coverage.requiredPrice,
-          }) < 0) {
-        throw new Error("GC STOP invalidates SELL coverage when the lot or canonical order changes after evaluation")
-      }
+      assertAggressiveSellCoverageSnapshot({
+        lot,
+        order: activeSell.order,
+        coverage,
+      })
       continue
     }
-    const plan = plansByLotId.get(lot.buyFillId)
-    if (!plan ||
-        activeSell.order.remainingQuantity?.amount !== plan.quantity ||
-        activeSell.order.limitPrice?.amount !== plan.price) {
-      throw new Error("GC STOP requires canonical SELL orders to match the latest production lot plan")
-    }
+    assertAggressiveSellPlanMatchesOrder({
+      order: activeSell.order,
+      plan: plansByLotId.get(lot.buyFillId),
+    })
   }
 }
 
