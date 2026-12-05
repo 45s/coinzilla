@@ -446,13 +446,12 @@ function createMissingGraphOrderError({ event, harvester, scenarioContext, side 
   )
 }
 
-async function executeGraphFill({ event, order, harvester, scenarioContext, isPartial }) {
+function createGraphFillArtifacts({ event, order, scenarioContext, isPartial }) {
   const quantities = resolveGraphFillQuantity({
     order,
     event,
     isPartial,
   })
-  const userDataStateBefore = await harvester.drainUserDataEvents()
   const fill = createGraphFill({
     order,
     event,
@@ -461,34 +460,23 @@ async function executeGraphFill({ event, order, harvester, scenarioContext, isPa
     quoteAsset: scenarioContext.quoteAsset,
     baseAsset: scenarioContext.baseAsset,
   })
-  const status = isPartial ? "PARTIALLY_FILLED" : "FILLED"
   const executedOrder = createGraphExecutedOrder({
     order,
     executedQuantity: quantities.executedQuantity,
-    status,
+    status: isPartial ? "PARTIALLY_FILLED" : "FILLED",
     now: scenarioContext.now,
   })
-  updateScenarioSubmission({
-    scenarioContext,
-    order,
-    executedOrder,
-  })
-  scenarioContext.applyFillToBalances(fill)
-  appendScenarioFillHistory({
-    scenarioContext,
-    order,
-    fill,
-  })
-  const userDataResult = await scenarioContext.emitUserDataEvent({
-    eventType: "executionReport",
-    executionType: "TRADE",
-    executedOrder,
-    fill,
-  })
-  if (userDataResult?.ok === false) {
-    throw userDataResult.errors?.[0] ?? new Error(`Production graph ${event.type} user-data event failed.`)
-  }
-  const userDataStateAfter = await harvester.drainUserDataEvents()
+  return { fill, executedOrder }
+}
+
+function assertGraphFillUserDataState({
+  event,
+  order,
+  fill,
+  userDataStateBefore,
+  userDataStateAfter,
+  scenarioContext,
+}) {
   if (userDataStateAfter.eventSequence <= userDataStateBefore.eventSequence) {
     throw new Error(
       `Production graph ${event.type} was not processed by the Harvester user-data event handler. ` +
@@ -525,6 +513,45 @@ async function executeGraphFill({ event, order, harvester, scenarioContext, isPa
   }
   scenarioContext.userDataEventStates ??= []
   scenarioContext.userDataEventStates.push(userDataStateAfter)
+}
+
+async function executeGraphFill({ event, order, harvester, scenarioContext, isPartial }) {
+  const userDataStateBefore = await harvester.drainUserDataEvents()
+  const { fill, executedOrder } = createGraphFillArtifacts({
+    event,
+    order,
+    scenarioContext,
+    isPartial,
+  })
+  updateScenarioSubmission({
+    scenarioContext,
+    order,
+    executedOrder,
+  })
+  scenarioContext.applyFillToBalances(fill)
+  appendScenarioFillHistory({
+    scenarioContext,
+    order,
+    fill,
+  })
+  const userDataResult = await scenarioContext.emitUserDataEvent({
+    eventType: "executionReport",
+    executionType: "TRADE",
+    executedOrder,
+    fill,
+  })
+  if (userDataResult?.ok === false) {
+    throw userDataResult.errors?.[0] ?? new Error(`Production graph ${event.type} user-data event failed.`)
+  }
+  const userDataStateAfter = await harvester.drainUserDataEvents()
+  assertGraphFillUserDataState({
+    event,
+    order,
+    fill,
+    userDataStateBefore,
+    userDataStateAfter,
+    scenarioContext,
+  })
   return Object.freeze({
     eventType: event.type,
     executionType: "TRADE",
