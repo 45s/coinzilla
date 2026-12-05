@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto"
 import { isDeepStrictEqual } from "node:util"
 import { validateScenarioInput } from "./validate-scenario-input.js"
 import { getAvailableScenarioGraphTransitionIds } from "./evaluate-scenario-graph-guard.js"
+import { validateScenarioGraph, validateScenarioGraphForScenario } from "./validate-scenario-graph.js"
 
 const TERMINAL_RUN_STATUSES = new Set(["Completed", "Failed", "Cancelled", "Timed out", "Blocked"])
 const TERMINAL_GRAPH_STATUSES = new Set(["COMPLETED", "FAILED", "BLOCKED", "CANCELLED", "INTERRUPTED", "LIMIT_REACHED", "STALE"])
@@ -34,15 +35,35 @@ function isReplaySequence(value) {
     typeof step.event.type === "string")
 }
 
+function isGraphRecord(graphRecord) {
+  if (!isPlainRecord(graphRecord) ||
+      typeof graphRecord.graphId !== "string" ||
+      typeof graphRecord.strategyId !== "string" ||
+      typeof graphRecord.scenarioId !== "string" ||
+      typeof graphRecord.name !== "string" ||
+      !graphRecord.name.trim() ||
+      !isPlainRecord(graphRecord.graph) ||
+      typeof graphRecord.updatedAt !== "string") {
+    return false
+  }
+  try {
+    validateScenarioGraph({ graph: graphRecord.graph })
+    return true
+  } catch {
+    return false
+  }
+}
+
 function isProfileRecord(profile) {
   return isPlainRecord(profile) &&
     typeof profile.profileId === "string" &&
     typeof profile.name === "string" &&
     typeof profile.strategyId === "string" &&
     typeof profile.scenarioId === "string" &&
+    (profile.graphId === undefined || profile.graphId === null || typeof profile.graphId === "string") &&
     isPlainRecord(profile.input) &&
-    isReplaySequence(profile.replaySequence) &&
-    typeof profile.currentNodeId === "string" &&
+    (profile.replaySequence === undefined || isReplaySequence(profile.replaySequence)) &&
+    (profile.currentNodeId === undefined || typeof profile.currentNodeId === "string") &&
     typeof profile.updatedAt === "string"
 }
 
@@ -71,11 +92,23 @@ function isSessionRecord(session) {
     typeof session.scenarioId === "string" &&
     isPlainRecord(session.input) &&
     isPlainRecord(session.graph) &&
+    validateSessionGraphShape(session.graph) &&
+    (session.graphId === undefined || session.graphId === null || typeof session.graphId === "string") &&
+    (session.graphUpdatedAt === undefined || session.graphUpdatedAt === null || typeof session.graphUpdatedAt === "string") &&
     isReplaySequence(session.replaySequence) &&
     typeof session.currentNodeId === "string" &&
     hasValidSessionRunMetadata(session) &&
     hasValidSessionLifecycle(session) &&
     hasValidAvailableTransitionIds(session)
+}
+
+function validateSessionGraphShape(graph) {
+  try {
+    validateScenarioGraph({ graph })
+    return true
+  } catch {
+    return false
+  }
 }
 
 function hasUniqueIdentities({ records,
@@ -85,11 +118,16 @@ function hasUniqueIdentities({ records,
 }
 
 function normalizeWorkspaceState(value) {
+  const graphs = value?.graphs ?? []
   if (!isPlainRecord(value) ||
+      !Array.isArray(graphs) ||
       !Array.isArray(value.profiles) ||
       !Array.isArray(value.sessions) ||
+      !graphs.every(isGraphRecord) ||
       !value.profiles.every(isProfileRecord) ||
       !value.sessions.every(isSessionRecord) ||
+      !hasUniqueIdentities({ records: graphs,
+         identityKey: "graphId" }) ||
       !hasUniqueIdentities({ records: value.profiles,
          identityKey: "profileId" }) ||
       !hasUniqueIdentities({ records: value.sessions,
@@ -106,6 +144,7 @@ function normalizeWorkspaceState(value) {
       }),
   }))
   return {
+    graphs: clone(graphs),
     profiles: clone(value.profiles),
     sessions,
   }
