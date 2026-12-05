@@ -149,6 +149,10 @@ test("starts the local API without requiring bearer-token configuration", async 
   assert.equal(serverInput.host, "127.0.0.1", "The unauthenticated local API must bind only to loopback.")
   assert.equal(serverInput.port, 4201, "The API must use its documented default local port.")
   assert.equal(serverInput.eventBus, eventBus, "The WebSocket endpoint must share Harvester's EventBus.")
+  assert.equal(typeof serverInput.scenarioWorkspace.listProfiles, "function",
+    "The production API composition must expose the persistent DSR workspace.")
+  assert.equal(typeof serverInput.scenarioWorkspace.createSessionFromProfile, "function",
+    "The production API composition must expose resumable graph sessions.")
   const rsRegistration = serverInput.scenarioRunnerCatalog.find((strategy) => strategy.strategyId === "RS")
   assert.ok(rsRegistration, "The real API composition must register the production Recovery Seller scenario catalogue.")
   const runtimeScenario = rsRegistration.scenarios.find((scenario) =>
