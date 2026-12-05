@@ -1,7 +1,6 @@
 import { DOCUMENT, JsonPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ScenarioRunnerApi } from './api';
-import { getBrowserStorage } from '../../platform/browser-storage';
 import { createBrowserActions } from '../../platform/browser-actions';
 import { createReconnectingWebSocket } from '../../platform/reconnecting-websocket';
 import { canReplayScenarioRun, countRawSearchMatches } from './core/run-policy';
@@ -12,7 +11,7 @@ import { createScenarioRunnerApplication, type ScenarioCatalogEntry, type Scenar
 import { createScenarioRunPresentation, type ScenarioRunPresentation, type ScenarioRunPresentationStep } from './core/create-scenario-run-presentation';
 import type { ScenarioRunRecord, ScenarioTraceStep } from './core/run-contract';
 import { createScenarioGraphSessionView, createScenarioGraphStepExecution, createScenarioGraphReplayExecution, type ScenarioGraphSessionView, type ScenarioGraphTransition } from './core/graph-workspace';
-import { createScenarioRunProfileStore, type ScenarioRunProfile } from './core/run-profile-store';
+import type { ScenarioGraphSession, ScenarioRunProfile } from './core/workspace-contract';
 
 @Component({
   selector: 'app-scenario-runner',
@@ -24,7 +23,6 @@ import { createScenarioRunProfileStore, type ScenarioRunProfile } from './core/r
 })
 export class ScenarioRunnerComponent {
   private readonly document = inject(DOCUMENT);
-  private readonly profileStore = createScenarioRunProfileStore(getBrowserStorage(this.document.defaultView));
   private readonly api = inject(ScenarioRunnerApi);
   private readonly application = createScenarioRunnerApplication({ gateway: this.api });
   private readonly browserActions = createBrowserActions(inject(DOCUMENT));
@@ -60,6 +58,9 @@ export class ScenarioRunnerComponent {
   readonly selectedGraphTransitionId = signal('');
   readonly graphEventJson = signal('{}');
   readonly profiles = signal<readonly ScenarioRunProfile[]>([]);
+  readonly sessions = signal<readonly ScenarioGraphSession[]>([]);
+  readonly graphSession = signal<ScenarioGraphSession | null>(null);
+  readonly workspaceError = signal<string | null>(null);
   readonly profileName = signal('');
   readonly selectedProfileId = signal('');
   readonly profileReplaySequence = signal<ScenarioGraphSessionView['completedSteps']>([]);
@@ -68,7 +69,6 @@ export class ScenarioRunnerComponent {
   readonly batchResults = signal<readonly { readonly profileName: string; readonly run: ScenarioRunRecord | null; readonly error: string | null }[]>([]);
 
   constructor() {
-    this.loadProfiles();
     void this.loadCatalog();
     this.socketClient.start();
   }
@@ -85,11 +85,16 @@ export class ScenarioRunnerComponent {
       this.catalog.set(workspace.catalog);
       this.history.set(workspace.history);
       this.error.set(workspace.historyError);
+      this.profiles.set(workspace.profiles);
+      this.sessions.set(workspace.sessions);
+      this.workspaceError.set(workspace.workspaceError);
       const selectedKey = workspace.catalog.some((item) => item.catalogKey === this.catalogKey())
         ? this.catalogKey()
         : workspace.catalog[0]?.catalogKey ?? '';
       this.catalogKey.set(selectedKey);
       this.inputJson.set(this.application.selectScenario({ catalogKey: selectedKey }).inputJson);
+      this.graphSession.set(this.findLatestSession(selectedKey));
+      this.profileReplaySequence.set(this.graphSession()?.replaySequence ?? []);
     } catch (error) {
       this.error.set(error instanceof Error ? error.message : 'Scenario catalogue unavailable.');
     } finally {
@@ -114,7 +119,8 @@ export class ScenarioRunnerComponent {
     this.selectedStepId.set(null);
     this.selectedGraphTransitionId.set('');
     this.graphEventJson.set('{}');
-    this.profileReplaySequence.set([]);
+    this.graphSession.set(this.findLatestSession(value));
+    this.profileReplaySequence.set(this.graphSession()?.replaySequence ?? []);
     this.selectedProfileId.set('');
     this.profileName.set('');
   }
@@ -127,16 +133,16 @@ export class ScenarioRunnerComponent {
     this.profileName.set(value);
   }
 
-  loadProfiles(): void {
+  async loadProfiles(): Promise<void> {
     try {
-      this.profiles.set(this.profileStore.list());
+      this.profiles.set(await this.application.loadProfiles());
       this.profileError.set(null);
     } catch (error) {
       this.profileError.set(error instanceof Error ? error.message : 'Saved profiles could not be loaded.');
     }
   }
 
-  saveProfile(): void {
+  async saveProfile(): Promise<void> {
     const scenario = this.selectedScenario;
     const name = this.profileName().trim();
     if (!scenario || !name) {
@@ -144,19 +150,18 @@ export class ScenarioRunnerComponent {
       return;
     }
     try {
-      const existingId = this.selectedProfileId();
-      const id = existingId || this.document.defaultView?.crypto?.randomUUID?.() ||
-        `profile-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-      const profile: ScenarioRunProfile = {
-        id,
-        name,
+      const profile = await this.application.saveProfile({
         catalogKey: scenario.catalogKey,
+        name,
+        ...(this.selectedProfileId() ? { profileId: this.selectedProfileId() } : {}),
         inputJson: this.inputJson(),
         replaySequence: this.graphSessionView?.completedSteps ?? [],
-        updatedAt: new Date().toISOString(),
-      };
-      this.profiles.set(this.profileStore.save(profile));
-      this.selectedProfileId.set(id);
+      });
+      this.profiles.set([
+        profile,
+        ...this.profiles().filter((item) => item.profileId !== profile.profileId),
+      ]);
+      this.selectedProfileId.set(profile.profileId);
       this.profileError.set(null);
     } catch (error) {
       this.profileError.set(error instanceof Error ? error.message : 'Profile could not be saved.');
@@ -164,20 +169,22 @@ export class ScenarioRunnerComponent {
   }
 
   selectProfile(profileId: string): void {
-    const profile = this.profiles().find((item) => item.id === profileId);
+    const profile = this.profiles().find((item) => item.profileId === profileId);
     if (!profile) {
       this.selectedProfileId.set('');
       return;
     }
-    const scenario = this.catalog().find((item) => item.catalogKey === profile.catalogKey);
+    const scenario = this.catalog().find((item) =>
+      item.registrationId === profile.registrationId && item.id === profile.scenarioId);
     if (!scenario) {
       this.profileError.set('The profile scenario is not present in the current backend catalogue.');
       return;
     }
     this.catalogKey.set(scenario.catalogKey);
-    this.inputJson.set(profile.inputJson);
+    this.inputJson.set(JSON.stringify(profile.input ?? {}, null, 2));
     this.profileReplaySequence.set(profile.replaySequence);
-    this.selectedProfileId.set(profile.id);
+    this.graphSession.set(null);
+    this.selectedProfileId.set(profile.profileId);
     this.profileName.set(profile.name);
     this.run.set(null);
     this.trace.set([]);
@@ -186,8 +193,32 @@ export class ScenarioRunnerComponent {
   }
 
   get comparableProfiles(): readonly ScenarioRunProfile[] {
-    const catalogKey = this.catalogKey();
-    return this.profiles().filter((profile) => profile.catalogKey === catalogKey);
+    const scenario = this.selectedScenario;
+    return scenario
+      ? this.profiles().filter((profile) =>
+          profile.registrationId === scenario.registrationId && profile.scenarioId === scenario.id)
+      : [];
+  }
+
+  getBatchAssertionSummary(run: ScenarioRunRecord) {
+    return createScenarioRunPresentation(run).assertionSummary;
+  }
+
+  async deleteProfile(): Promise<void> {
+    const profileId = this.selectedProfileId();
+    if (!profileId) {
+      return;
+    }
+    try {
+      await this.application.deleteProfile({ profileId });
+      this.profiles.set(this.profiles().filter((item) => item.profileId !== profileId));
+      this.selectedProfileId.set('');
+      this.profileName.set('');
+      this.profileReplaySequence.set([]);
+      this.profileError.set(null);
+    } catch (error) {
+      this.profileError.set(error instanceof Error ? error.message : 'Profile could not be deleted.');
+    }
   }
 
   async compareSavedProfiles(): Promise<void> {
@@ -200,7 +231,8 @@ export class ScenarioRunnerComponent {
     const results: { profileName: string; run: ScenarioRunRecord | null; error: string | null }[] = [];
     for (const profile of profiles) {
       try {
-        const scenario = this.catalog().find((item) => item.catalogKey === profile.catalogKey);
+        const scenario = this.catalog().find((item) =>
+          item.registrationId === profile.registrationId && item.id === profile.scenarioId);
         if (!scenario || scenario.executable !== true) {
           throw new Error('The profile scenario is no longer executable in the current backend catalogue.');
         }
@@ -208,8 +240,8 @@ export class ScenarioRunnerComponent {
           replaySequence: profile.replaySequence,
         });
         const accepted = await this.application.submitRun({
-          catalogKey: profile.catalogKey,
-          inputJson: profile.inputJson,
+          catalogKey: scenario.catalogKey,
+          inputJson: JSON.stringify(profile.input ?? {}, null, 2),
           ...(execution === undefined ? {} : { execution }),
         });
         const completed = await this.application.waitForRun({ runId: accepted.run.runId });
@@ -261,22 +293,100 @@ export class ScenarioRunnerComponent {
     this.error.set(null);
     this.loading.set(true);
     try {
-      const execution = createScenarioGraphStepExecution({
+      const step = createScenarioGraphStepExecution({
         completedSteps: view.completedSteps,
         transition,
         eventJson: this.graphEventJson(),
       });
-      const snapshot = await this.application.submitRun({
-        catalogKey: this.catalogKey(),
-        inputJson: this.inputJson(),
-        execution,
+      let session = this.graphSession();
+      if (!session) {
+        session = this.selectedProfileId()
+          ? await this.application.createGraphSessionFromProfile({ profileId: this.selectedProfileId() })
+          : await this.application.createGraphSession({
+              catalogKey: scenario.catalogKey,
+              inputJson: this.inputJson(),
+            });
+      }
+      session = await this.application.stepGraphSession({
+        sessionId: session.sessionId,
+        transitionId: step.nextStep.transitionId,
+        event: step.nextStep.event,
       });
-      this.applyRunSnapshot(snapshot);
+      this.graphSession.set(session);
+      this.profileReplaySequence.set(session.replaySequence);
+      if (session.latestRunId) {
+        this.applyRunSnapshot(await this.application.refreshRun({ runId: session.latestRunId }));
+      }
+      this.sessions.set([
+        session,
+        ...this.sessions().filter((item) => item.sessionId !== session.sessionId),
+      ]);
     } catch (error) {
       this.error.set(error instanceof Error ? error.message : 'Graph step execution failed.');
     } finally {
       this.loading.set(false);
     }
+  }
+
+  async refreshGraphSession(): Promise<void> {
+    const sessionId = this.graphSession()?.sessionId;
+    if (!sessionId) {
+      return;
+    }
+    try {
+      const session = await this.application.refreshGraphSession({ sessionId });
+      this.graphSession.set(session);
+      this.profileReplaySequence.set(session.replaySequence);
+    } catch (error) {
+      this.error.set(error instanceof Error ? error.message : 'Graph session refresh failed.');
+    }
+  }
+
+  async resetGraphSession(): Promise<void> {
+    const sessionId = this.graphSession()?.sessionId;
+    if (!sessionId) {
+      return;
+    }
+    try {
+      const session = await this.application.resetGraphSession({ sessionId });
+      this.graphSession.set(session);
+      this.profileReplaySequence.set([]);
+    } catch (error) {
+      this.error.set(error instanceof Error ? error.message : 'Graph session reset failed.');
+    }
+  }
+
+  async cancelGraphSession(): Promise<void> {
+    const sessionId = this.graphSession()?.sessionId;
+    if (!sessionId) {
+      return;
+    }
+    try {
+      const session = await this.application.cancelGraphSession({ sessionId });
+      this.graphSession.set(session);
+    } catch (error) {
+      this.error.set(error instanceof Error ? error.message : 'Graph session cancellation failed.');
+    }
+  }
+
+  selectGraphSession(sessionId: string): void {
+    const session = this.sessions().find((item) => item.sessionId === sessionId);
+    if (!session) {
+      return;
+    }
+    this.graphSession.set(session);
+    this.profileReplaySequence.set(session.replaySequence);
+  }
+
+  private findLatestSession(catalogKey: string): ScenarioGraphSession | null {
+    const scenario = this.catalog().find((item) => item.catalogKey === catalogKey);
+    if (!scenario) {
+      return null;
+    }
+    return this.sessions()
+      .filter((session) =>
+        session.registrationId === scenario.registrationId && session.scenarioId === scenario.id)
+      .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))[0] ?? null;
   }
 
   updateInput(value: string): void {
@@ -379,7 +489,11 @@ export class ScenarioRunnerComponent {
 
   get graphSessionView(): ScenarioGraphSessionView | null {
     const graph = this.selectedScenario?.graph;
-    return graph ? createScenarioGraphSessionView({ graph, output: this.run()?.output, replaySequence: this.profileReplaySequence() }) : null;
+    return graph ? createScenarioGraphSessionView({
+      graph,
+      output: this.graphSession() ?? this.run()?.output,
+      replaySequence: this.graphSession()?.replaySequence ?? this.profileReplaySequence(),
+    }) : null;
   }
 
   get selectedGraphTransition(): ScenarioGraphTransition | null {
@@ -390,7 +504,10 @@ export class ScenarioRunnerComponent {
   get canExecuteGraphStep(): boolean {
     const run = this.run();
     const graph = this.graphSessionView;
-    const runFinished = run === null || run.status === 'Completed';
+    const sessionStatus = this.graphSession()?.status;
+    const runFinished = sessionStatus
+      ? sessionStatus !== 'RUNNING' && sessionStatus !== 'INTERRUPTED'
+      : run === null || run.status === 'Completed';
     return this.selectedScenario?.executable === true && graph !== null &&
       graph.availableTransitions.length > 0 && runFinished && !this.loading();
   }
@@ -473,7 +590,7 @@ export class ScenarioRunnerComponent {
     this.run.set(snapshot.run);
     this.trace.set(snapshot.trace);
     const graph = this.selectedScenario?.graph;
-    if (graph) {
+    if (graph && !this.graphSession()) {
       this.profileReplaySequence.set(createScenarioGraphSessionView({ graph, output: snapshot.run.output }).completedSteps);
     }
     const presentation = createScenarioRunPresentation(snapshot.run);
