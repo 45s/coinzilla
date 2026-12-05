@@ -27,9 +27,10 @@ test("initializes a private workspace and returns empty profile and session coll
   const serialized = await readFile(path.join(root, "workspace", "workspace.json"), "utf8")
   assert.deepEqual(JSON.parse(serialized), {
     version: 1,
+    graphs: [],
     profiles: [],
     sessions: [],
-  })
+  }, "A new workspace must persist all three independently managed collections.")
 })
 
 test("persists profiles and graph sessions across store instances", async (t) => {
