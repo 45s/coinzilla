@@ -8,9 +8,26 @@ import { RECOVERY_SELLER_SCENARIO_EXECUTORS } from "./executors/registry.js"
 
 function hasRegisteredExecutor({ definition, executorRegistry }) {
   const executorId = definition.execution?.executorId
-  return typeof executorId === "string" &&
-    typeof executorRegistry?.resolve === "function" &&
-    typeof executorRegistry.resolve(executorId) === "function"
+  if (typeof executorId !== "string" ||
+      typeof executorRegistry?.resolve !== "function" ||
+      typeof executorRegistry.resolve(executorId) !== "function") {
+    return false
+  }
+  if (!definition.graph) {
+    return true
+  }
+  const hasProductionRuntime = typeof executorRegistry.resolveHarvesterOptions === "function" &&
+    typeof executorRegistry.resolveHarvesterOptions(executorId) === "function"
+  const hasEventInjector = typeof executorRegistry.resolveGraphEventHandler === "function" &&
+    typeof executorRegistry.resolveGraphEventHandler(executorId) === "function"
+  const hasEvidenceCapture = typeof executorRegistry.resolveGraphEvidenceHandler === "function" &&
+    typeof executorRegistry.resolveGraphEvidenceHandler(executorId) === "function"
+  const requiresGuardEvaluator = definition.graph.transitions.some((transition) =>
+    transition.guard !== undefined)
+  const hasGuardEvaluator = !requiresGuardEvaluator ||
+    (typeof executorRegistry.resolveGraphGuardEvaluator === "function" &&
+      typeof executorRegistry.resolveGraphGuardEvaluator(executorId) === "function")
+  return hasProductionRuntime && hasEventInjector && hasEvidenceCapture && hasGuardEvaluator
 }
 
 function getDefinitionExecutionStatus({ definition, executorAvailable }) {
