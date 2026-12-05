@@ -397,11 +397,12 @@ export function createScenarioRunnerApplication({ gateway }: {
           new Set(selectedIds).size !== selectedIds.length) {
         throw new Error('Select at least two unique saved profiles for batch comparison.');
       }
-      const profiles = selectedIds.map((profileId) =>
+      const selectedProfiles = selectedIds.map((profileId) =>
         availableProfiles.find((profile) => profile.profileId === profileId));
-      if (profiles.some((profile) => profile === undefined)) {
+      if (selectedProfiles.some((profile) => profile === undefined)) {
         throw new Error('A selected profile is missing or does not belong to the current scenario.');
       }
+      const profiles = selectedProfiles.filter((profile): profile is ScenarioRunProfile => profile !== undefined);
       const results: ScenarioProfileComparisonResult[] = [];
       for (const profile of profiles) {
         try {
