@@ -270,7 +270,7 @@ async function createPendingOrderCandidates({ context, decision, marketMetadata 
     const candidate = createPendingOrderCandidate({
       action,
       marketMetadata,
-      clientOrderId: context.nextClientOrderId(),
+      clientOrderId: action.clientOrderId ?? context.nextClientOrderId(),
       providerIdentity: context.providerIdentity,
     })
     try {
