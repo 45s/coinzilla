@@ -56,29 +56,13 @@ test("graph order-status guards match the latest production business state", () 
   }), false)
 })
 
-test("graph order-status guards distinguish concurrent strategy-owned orders", () => {
+test("graph order-status guards distinguish concurrent strategy-owned BUY orders", () => {
   const businessState = {
     orders: [
-      {
-        strategyId: "CG_coinGrabber",
-        side: "BUY",
-        status: "REJECTED",
-      },
-      {
-        strategyId: "CG_coinGrabber",
-        side: "BUY",
-        status: "OPEN",
-      },
-      {
-        strategyId: "RS_recoverySeller",
-        side: "BUY",
-        status: "FILLED",
-      },
-      {
-        strategyId: "RS_recoverySeller",
-        side: "SELL",
-        status: "PARTIALLY_FILLED",
-      },
+      { strategyId: "CG_coinGrabber", side: "BUY", status: "REJECTED" },
+      { strategyId: "CG_coinGrabber", side: "BUY", status: "OPEN" },
+      { strategyId: "RS_recoverySeller", side: "BUY", status: "FILLED" },
+      { strategyId: "RS_recoverySeller", side: "SELL", status: "PARTIALLY_FILLED" },
     ],
   }
   assert.equal(evaluateScenarioGraphGuard({
@@ -89,7 +73,7 @@ test("graph order-status guards distinguish concurrent strategy-owned orders", (
       status: "FILLED",
     },
     businessState,
-  }), true)
+  }), true, "A Recovery Seller BUY guard must select its own filled order.")
   assert.equal(evaluateScenarioGraphGuard({
     guard: {
       type: "order-status",
@@ -98,7 +82,18 @@ test("graph order-status guards distinguish concurrent strategy-owned orders", (
       status: "OPEN",
     },
     businessState,
-  }), true)
+  }), true, "A Conservative BUY guard must select its own open order.")
+})
+
+test("graph order-status guards reject mismatched strategy-owned orders", () => {
+  const businessState = {
+    orders: [
+      { strategyId: "CG_coinGrabber", side: "BUY", status: "REJECTED" },
+      { strategyId: "CG_coinGrabber", side: "BUY", status: "OPEN" },
+      { strategyId: "RS_recoverySeller", side: "BUY", status: "FILLED" },
+      { strategyId: "RS_recoverySeller", side: "SELL", status: "PARTIALLY_FILLED" },
+    ],
+  }
   assert.equal(evaluateScenarioGraphGuard({
     guard: {
       type: "order-status",
@@ -107,7 +102,7 @@ test("graph order-status guards distinguish concurrent strategy-owned orders", (
       status: "FILLED",
     },
     businessState,
-  }), false)
+  }), false, "A Conservative BUY guard must not match a rejected or differently owned order.")
   assert.equal(evaluateScenarioGraphGuard({
     guard: {
       type: "order-status",
@@ -116,7 +111,7 @@ test("graph order-status guards distinguish concurrent strategy-owned orders", (
       status: "OPEN",
     },
     businessState,
-  }), false)
+  }), false, "A Recovery Seller SELL guard must not match a partially filled order.")
 })
 
 test("unsupported graph guards fail closed", () => {
