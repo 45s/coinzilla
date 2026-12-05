@@ -758,7 +758,7 @@ export const scenario = defineScenario({
         sellOrderStatus: "REJECTED",
         recoveryBuyOrderStatus: "FILLED",
         recoveryBuyExecutedQuantity: "5",
-        rejectedBuySubmissionCount: 1,
+        rejectedBuySubmissionCount: 0,
         rejectedRecoveryBuySubmissionCount: 0,
       },
     }),
