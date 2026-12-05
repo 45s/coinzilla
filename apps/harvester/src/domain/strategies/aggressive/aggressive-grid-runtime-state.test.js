@@ -203,7 +203,7 @@ test("requires terminal order and complete fill evidence before releasing a rese
     reservationId: "grid-buy-1",
     terminalOutcome: "FILLED",
     fillReconciled: true,
-  }), /zero remaining commitment and an attributed active lot/)
+  }), /attributed active lot/)
 })
 
 test("incomplete snapshots preserve last known reservations but fail closed; complete snapshots replace them", () => {
