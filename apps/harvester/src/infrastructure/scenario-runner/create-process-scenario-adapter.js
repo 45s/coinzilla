@@ -692,15 +692,20 @@ function dispatchScenarioExecution({
   terminationGraceMs,
 }) {
   try {
-    child.send({
+    const message = {
       type: "execute",
       runId,
       strategyId,
       scenarioId,
-      definition,
-      catalogEntry,
       input,
-    })
+    }
+    if (definition !== undefined) {
+      message.definition = definition
+    }
+    if (catalogEntry !== undefined) {
+      message.catalogEntry = catalogEntry
+    }
+    child.send(message)
   } catch (error) {
     void terminateChild({
       child,
