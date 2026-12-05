@@ -122,6 +122,30 @@
       <button type="button" [disabled]="!selectedScenario || !profileName().trim()" (click)="saveProfile()">Save profile</button>
       <button type="button" [disabled]="!selectedProfileId()" (click)="deleteProfile()">Delete profile</button>
     </div>
+    <div class="actions">
+      <button type="button" [disabled]="comparableProfiles.length < 2 || batchRunning()" (click)="compareSavedProfiles()">
+        {{ batchRunning() ? 'Comparing profiles…' : 'Run and compare saved profiles (' + comparableProfiles.length + ')' }}
+      </button>
+    </div>
+    @if (batchResults().length) {
+      <section class="batch-comparison" aria-label="Saved profile comparison results">
+        <h4>Batch comparison</h4>
+        @for (result of batchResults(); track result.profileName) {
+          <article class="batch-result">
+            <strong>{{ result.profileName }}</strong>
+            @if (result.run; as batchRun) {
+              <span>Run status: {{ batchRun.status }}</span>
+              <small>Run ID: {{ batchRun.runId }}</small>
+              @if (getBatchAssertionSummary(batchRun); as summary) {
+                <small>Backend assertions: {{ summary.passed }} / {{ summary.total }} passed · {{ summary.failed }} failed</small>
+              }
+            } @else {
+              <span class="error">{{ result.error }}</span>
+            }
+          </article>
+        }
+      </section>
+    }
     @if (profileError()) {
       <p class="error" role="alert">{{ profileError() }}</p>
     }
