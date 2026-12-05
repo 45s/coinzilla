@@ -476,13 +476,17 @@ export function createUserDataEventHandler({
         logger,
       }))
       .then((processedEvent) => {
-        state.lastProcessedEvent = Object.freeze({
+        const processedEventRecord = Object.freeze({
           eventSequence,
           eventType: event.eventType ?? null,
           executionType: event.executionType ?? null,
           fillId: event.fill?.id ?? null,
           ...(processedEvent?.executionResult ?? {}),
         })
+        state.lastProcessedEvent = processedEventRecord
+        if (event.fill?.id) {
+          state.lastProcessedFillEvent = processedEventRecord
+        }
         reevaluateSymbol = processedEvent?.reevaluateSymbol
       })
       .catch((error) => {
