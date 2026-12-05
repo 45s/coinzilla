@@ -502,6 +502,11 @@ export const scenario = defineScenario({
   then: {
     requiredGraphPathMatrixExecuted: true,
   },
+  mustNot: [
+    "Submit real exchange orders or connect to a live broker.",
+    "Read production credentials or account state.",
+    "Write production trading or ledger persistence.",
+  ],
   graph: GRAPH,
   subcases: [
     {
