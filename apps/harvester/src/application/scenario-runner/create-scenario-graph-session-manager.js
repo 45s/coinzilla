@@ -674,24 +674,12 @@ function createSessionStepOperation({ runner,
   }
 }
 
-function createSessionResetOperations({ runner,
-   catalog,
-   coordinator,
-   now,
-   getSession,
-   reconcileSession }) {
-  async function resetSession({ sessionId } = {}) {
+function createResetSessionOperation({ catalog, coordinator, now, reconcileSession }) {
+  return async function resetSession({ sessionId } = {}) {
     return coordinator.serialize({
       action: async () => {
         const state = await coordinator.read()
-        const index = state.sessions.findIndex((item) => item.sessionId === sessionId)
-        if (index < 0) {
-          throw createManagerError({
-            message: "Scenario graph session does not exist.",
-            status: 404,
-            code: "SCENARIO_GRAPH_SESSION_NOT_FOUND",
-          })
-        }
+        const index = findSessionIndex({ state, sessionId })
         const current = await reconcileSession({ session: state.sessions[index] })
         if (current.status === "RUNNING") {
           throw createManagerError({
@@ -722,19 +710,14 @@ function createSessionResetOperations({ runner,
       },
     })
   }
+}
 
-  async function deleteSession({ sessionId } = {}) {
+function createDeleteSessionOperation({ coordinator, reconcileSession }) {
+  return async function deleteSession({ sessionId } = {}) {
     return coordinator.serialize({
       action: async () => {
         const state = await coordinator.read()
-        const index = state.sessions.findIndex((item) => item.sessionId === sessionId)
-        if (index < 0) {
-          throw createManagerError({
-            message: "Scenario graph session does not exist.",
-            status: 404,
-            code: "SCENARIO_GRAPH_SESSION_NOT_FOUND",
-          })
-        }
+        const index = findSessionIndex({ state, sessionId })
         const current = await reconcileSession({ session: state.sessions[index] })
         if (current.status === "RUNNING") {
           throw createManagerError({
@@ -749,8 +732,10 @@ function createSessionResetOperations({ runner,
       },
     })
   }
+}
 
-  async function cancelSession({ sessionId } = {}) {
+function createCancelSessionOperation({ runner, getSession }) {
+  return async function cancelSession({ sessionId } = {}) {
     const session = await getSession({ sessionId })
     if (session.status !== "RUNNING" || !session.latestRunId) {
       return session
@@ -758,10 +743,14 @@ function createSessionResetOperations({ runner,
     await runner.cancel(session.latestRunId)
     return getSession({ sessionId })
   }
+}
 
-  return Object.freeze({ resetSession,
-     cancelSession,
-     deleteSession })
+function createSessionResetOperations(dependencies) {
+  return Object.freeze({
+    resetSession: createResetSessionOperation(dependencies),
+    cancelSession: createCancelSessionOperation(dependencies),
+    deleteSession: createDeleteSessionOperation(dependencies),
+  })
 }
 
 function createSessionOperations({ runner,
