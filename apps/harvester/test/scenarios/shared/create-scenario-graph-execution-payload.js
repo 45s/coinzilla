@@ -89,7 +89,10 @@ function createInferredPath({ scenario }) {
   return replaySteps
 }
 
-export function createScenarioGraphExecutionPayload({ scenario, steps } = {}) {
+export function createScenarioGraphExecutionPayload({
+  scenario,
+  steps,
+} = {}) {
   if (!scenario?.graph) {
     return undefined
   }
