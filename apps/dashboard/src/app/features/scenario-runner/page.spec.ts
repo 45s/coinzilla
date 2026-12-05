@@ -18,6 +18,7 @@ const executable: ScenarioCatalogEntry = {
   defaultInput: { input: 'default' },
   description: 'Description supplied by the backend.',
   metadata: { unknownField: { retained: true } },
+  graph: { startNodeId: 'start', maxTransitions: 1, nodes: [{ id: 'start', kind: 'STATE' }, { id: 'done', kind: 'TERMINAL' }], transitions: [{ id: 'advance', from: 'start', to: 'done', eventType: 'MARKET_TICK' }] },
 };
 const blocked: ScenarioCatalogEntry = {
   ...executable,
@@ -53,6 +54,7 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
   let component: ScenarioRunnerComponent;
   let nativeElement: HTMLElement;
   let fixture: ComponentFixture<ScenarioRunnerComponent>;
+  let apiGateway: { submit: ReturnType<typeof vi.fn> };
 
   beforeEach(async () => {
     class MockEventSocket extends EventTarget {
@@ -71,6 +73,7 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
       replay: vi.fn().mockResolvedValue(runRecord),
       createEventSocket: vi.fn().mockReturnValue(socket),
     };
+    apiGateway = api;
     TestBed.configureTestingModule({
       imports: [ScenarioRunnerComponent],
       providers: [{ provide: ScenarioRunnerApi, useValue: api }],
@@ -128,6 +131,24 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
     component.updateInput('{"input":"changed"}');
     await component.execute();
     expect(component.run()?.runId).toBe('run-1');
+  });
+
+  it('renders the backend graph and submits one manually selected transition', async () => {
+    fixture.detectChanges();
+    expect(nativeElement.querySelector('.graph-workspace')).not.toBeNull();
+    expect(nativeElement.textContent).toContain('Scenario graph');
+    expect(nativeElement.textContent).toContain('MARKET_TICK');
+    await component.executeGraphStep();
+    expect(apiGateway.submit).toHaveBeenCalledWith({
+      registrationId: executable.registrationId,
+      scenarioId: executable.id,
+      input: { input: 'default' },
+      execution: {
+        mode: 'graph',
+        replaySequence: [],
+        nextStep: { transitionId: 'advance', event: { type: 'MARKET_TICK' } },
+      },
+    });
   });
 
   it('preserves complete unknown source fields in the technical inspector', async () => {
