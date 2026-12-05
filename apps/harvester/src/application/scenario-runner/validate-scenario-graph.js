@@ -234,3 +234,99 @@ export function validateScenarioGraph({ graph } = {}) {
   })
   return true
 }
+
+const MAX_USER_GRAPH_NODES = 100
+const MAX_USER_GRAPH_TRANSITIONS = 250
+const MAX_USER_GRAPH_PATH_LENGTH = 100
+const ORDER_STATUSES = new Set([
+  "OPEN",
+  "PARTIALLY_FILLED",
+  "FILLED",
+  "CANCELED",
+  "EXPIRED",
+  "REJECTED",
+  "NOT_SUBMITTED",
+])
+
+function collectSupportedExpectedStateKeys({ scenario }) {
+  const keys = new Set(Object.keys(scenario.then ?? {}))
+  for (const node of scenario.graph.nodes) {
+    if (node.kind === "TERMINAL" && isPlainRecord(node.expectedState)) {
+      for (const key of Object.keys(node.expectedState)) {
+        keys.add(key)
+      }
+    }
+  }
+  return keys
+}
+
+function validateUserGraphGuard({ guard, scenario, transitionId }) {
+  if (guard === undefined) {
+    return
+  }
+  if (guard.type === "input-equals") {
+    const property = scenario.inputSchema?.properties?.[guard.key]
+    if (typeof guard.key !== "string" || !property ||
+        !["string", "number", "boolean"].includes(property.type)) {
+      throw new TypeError(`Scenario graph transition "${transitionId}" has an unsupported input-equals guard key`)
+    }
+    const valueType = guard.value === null ? "null" : typeof guard.value
+    if (valueType !== property.type ||
+        (Array.isArray(property.enum) && !property.enum.some((value) => Object.is(value, guard.value)))) {
+      throw new TypeError(`Scenario graph transition "${transitionId}" input-equals guard value does not match the input schema`)
+    }
+    return
+  }
+  if (guard.type === "order-status") {
+    if (!["BUY", "SELL"].includes(guard.side) || !ORDER_STATUSES.has(guard.status)) {
+      throw new TypeError(`Scenario graph transition "${transitionId}" has an invalid order-status guard`)
+    }
+    return
+  }
+  throw new TypeError(`Scenario graph transition "${transitionId}" uses unsupported guard type "${String(guard.type)}"`)
+}
+
+/**
+ * Validate a reusable user-authored graph against its canonical scenario executor.
+ * Event types, business-state fields and input guard keys remain bounded by the
+ * canonical production scenario; graph topology and labels may be customized.
+ */
+export function validateScenarioGraphForScenario({ graph, scenario } = {}) {
+  validateScenarioGraph({ graph })
+  if (!isPlainRecord(scenario) || !isPlainRecord(scenario.graph)) {
+    throw new TypeError("Reusable scenario graphs require a canonical scenario with a graph")
+  }
+  if (graph.nodes.length > MAX_USER_GRAPH_NODES ||
+      graph.transitions.length > MAX_USER_GRAPH_TRANSITIONS ||
+      graph.maxTransitions > MAX_USER_GRAPH_PATH_LENGTH) {
+    throw new RangeError("Reusable scenario graph exceeds the per-graph node, transition or path bound")
+  }
+  const supportedEventTypes = new Set(
+    scenario.graph.transitions.map((transition) => transition.eventType),
+  )
+  const supportedExpectedStateKeys = collectSupportedExpectedStateKeys({ scenario })
+  for (const transition of graph.transitions) {
+    if (!supportedEventTypes.has(transition.eventType)) {
+      throw new TypeError(`Scenario graph transition "${transition.id}" uses unsupported event type "${transition.eventType}"`)
+    }
+    validateUserGraphGuard({
+      guard: transition.guard,
+      scenario,
+      transitionId: transition.id,
+    })
+  }
+  for (const node of graph.nodes) {
+    if (node.assertions !== undefined &&
+        !scenario.graph.nodes.some((canonicalNode) => Array.isArray(canonicalNode.assertions))) {
+      throw new TypeError(`Scenario graph node "${node.id}" uses assertions unsupported by its canonical executor`)
+    }
+    if (node.expectedState !== undefined) {
+      for (const key of Object.keys(node.expectedState)) {
+        if (!supportedExpectedStateKeys.has(key)) {
+          throw new TypeError(`Scenario graph node "${node.id}" asserts unsupported business-state field "${key}"`)
+        }
+      }
+    }
+  }
+  return true
+}
