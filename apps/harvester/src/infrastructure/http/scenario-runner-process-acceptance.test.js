@@ -246,13 +246,36 @@ async function getRecoverySellerApiRegistration({ host, registration, scenarioCo
   return apiRegistration
 }
 
-async function executeRecoverySellerDsrScenario({ host, registration, scenario }) {
+function createRecoverySellerDsrExecutionCases({ scenario, definition }) {
+  const graphSubcases = (definition.subcases ?? [])
+    .filter((subcase) => Array.isArray(subcase.graphSteps))
+  if (graphSubcases.length === 0) {
+    return [{
+      id: "canonical",
+      input: scenario.defaultInput ?? {},
+      execution: createScenarioGraphExecutionPayload({ scenario: definition }),
+      expectedThen: undefined,
+      isGraphSubcase: false,
+    }]
+  }
+  return graphSubcases.map((subcase) => ({
+    id: subcase.id,
+    input: subcase.input ?? definition.defaultInput ?? definition.input ?? scenario.defaultInput ?? {},
+    execution: createScenarioGraphExecutionPayload({
+      scenario: definition,
+      steps: subcase.graphSteps,
+    }),
+    expectedThen: subcase.then,
+    isGraphSubcase: true,
+  }))
+}
+
+async function executeRecoverySellerDsrScenario({ host, registration, scenario, executionCase }) {
   const definition = registration.scenarios.find((candidate) => candidate.id === scenario.id)
   assert.ok(definition, `Scenario ${scenario.id} must resolve to its canonical definition.`)
   assert.equal(scenario.executionStatus, "EXECUTABLE")
   assert.equal(scenario.inputSchema?.type, "object",
     `Scenario ${scenario.id} must publish a validated object input schema.`)
-  const execution = createScenarioGraphExecutionPayload({ scenario: definition })
   const response = await requestDsrApi({
     host,
     method: "POST",
@@ -260,18 +283,28 @@ async function executeRecoverySellerDsrScenario({ host, registration, scenario }
     body: JSON.stringify({
       strategyId: registration.strategyId,
       scenarioId: scenario.id,
-      input: scenario.defaultInput,
-      ...(execution === undefined ? {} : { execution }),
+      input: executionCase.input,
+      ...(executionCase.execution === undefined ? {} : { execution: executionCase.execution }),
     }),
   })
   assert.equal(response.status, 202,
-    `Scenario ${scenario.id} must be accepted: ${response.body}`)
+    `Scenario ${scenario.id}/${executionCase.id} must be accepted: ${response.body}`)
   const accepted = JSON.parse(response.body).data
   const result = await host.runner.waitForRun(accepted.runId)
   assert.equal(result.status, "Completed",
-    `Scenario ${scenario.id} must complete: ${JSON.stringify(result)}`)
+    `Scenario ${scenario.id}/${executionCase.id} must complete: ${JSON.stringify(result)}`)
   assert.equal(result.output.passed, true,
-    `Scenario ${scenario.id} must pass its independent assertions.`)
+    `Scenario ${scenario.id}/${executionCase.id} must pass its independent assertions.`)
+  if (executionCase.isGraphSubcase) {
+    const actualBusinessState = result.output.businessState ?? result.output.output
+    for (const [key, expected] of Object.entries(executionCase.expectedThen)) {
+      assert.equal(
+        actualBusinessState[key],
+        expected,
+        `Scenario ${scenario.id}/${executionCase.id} must satisfy Then field "${key}".`,
+      )
+    }
+  }
   assert.ok(result.output.source?.startsWith("production"))
   assert.ok(result.output.trace?.length > 0)
   const detail = await requestDsrApi({
@@ -286,13 +319,21 @@ async function executeRecoverySellerDsrScenario({ host, registration, scenario }
 }
 
 async function executeRecoverySellerDsrInventory({ host, registration, scenarios }) {
+  let completedRunCount = 0
   for (const scenario of scenarios) {
-    await executeRecoverySellerDsrScenario({
-      host,
-      registration,
-      scenario,
-    })
+    const definition = registration.scenarios.find((candidate) => candidate.id === scenario.id)
+    const executionCases = createRecoverySellerDsrExecutionCases({ scenario, definition })
+    for (const executionCase of executionCases) {
+      await executeRecoverySellerDsrScenario({
+        host,
+        registration,
+        scenario,
+        executionCase,
+      })
+      completedRunCount += 1
+    }
   }
+  return completedRunCount
 }
 
 async function assertRecoverySellerDsrHistory({ host, expectedRunCount }) {
@@ -626,14 +667,14 @@ test("every executable Recovery Seller scenario is exposed and runnable through 
     const executableScenarios = apiRegistration.scenarios.filter((scenario) =>
       scenario.executable === true)
     assert.ok(executableScenarios.length > 0)
-    await executeRecoverySellerDsrInventory({
+    const completedRunCount = await executeRecoverySellerDsrInventory({
       host,
       registration,
       scenarios: executableScenarios,
     })
     await assertRecoverySellerDsrHistory({
       host,
-      expectedRunCount: executableScenarios.length,
+      expectedRunCount: completedRunCount,
     })
     assertEveryRecoverySellerScenarioIsExecutable({
       scenarios: apiRegistration.scenarios,
