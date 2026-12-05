@@ -324,7 +324,7 @@ export function createScenarioRunnerApplication({ gateway }: {
         scenarioId: scenario.id,
         graphId,
         input,
-        ...(replaySequence === undefined ? {} : { replaySequence }),
+        replaySequence: replaySequence ?? [],
       });
     },
 
@@ -361,6 +361,7 @@ export function createScenarioRunnerApplication({ gateway }: {
       inputJson,
       session,
       profileId,
+      replaySequence,
       transitionId,
       eventJson,
     }: {
@@ -369,6 +370,7 @@ export function createScenarioRunnerApplication({ gateway }: {
       readonly inputJson: string;
       readonly session: ScenarioGraphSession | null;
       readonly profileId?: string;
+      readonly replaySequence?: readonly ScenarioGraphReplayStep[];
       readonly transitionId: string;
       readonly eventJson: string;
     }): Promise<ScenarioGraphStepResult> {
@@ -416,7 +418,9 @@ export function createScenarioRunnerApplication({ gateway }: {
         throw new Error('The selected graph transition is not available from the current backend session state.');
       }
       const step = createScenarioGraphStepExecution({
-        completedSteps: view.completedSteps,
+        graphId: activeSession.graphId,
+        graph: activeSession.graph,
+        completedSteps: replaySequence ?? view.completedSteps,
         transition,
         eventJson,
       });
