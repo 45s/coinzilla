@@ -168,11 +168,11 @@ const GRAPH = {
       id: "buy-rejected",
       kind: "TERMINAL",
       expectedState: {
-        buyOrderSubmitted: true,
-        sellOrderSubmitted: false,
-        buyOrderStatus: "OPEN",
-        sellOrderStatus: "NOT_SUBMITTED",
-        rejectedBuySubmissionCount: 0,
+        buyOrderSubmitted: false,
+        sellOrderSubmitted: true,
+        buyOrderStatus: "REJECTED",
+        sellOrderStatus: "OPEN",
+        rejectedBuySubmissionCount: 1,
       },
     },
     {
@@ -685,7 +685,7 @@ export const scenario = defineScenario({
         sellOrderSubmitted: false,
         buyOrderStatus: "OPEN",
         sellOrderStatus: "REJECTED",
-        rejectedBuySubmissionCount: 1,
+        rejectedBuySubmissionCount: 0,
       },
     }),
     createGraphSubcase({
