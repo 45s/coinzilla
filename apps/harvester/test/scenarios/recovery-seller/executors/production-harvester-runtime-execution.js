@@ -67,6 +67,16 @@ function summarizeScenarioOrderSubmissions({ scenarioContext }) {
   }))
 }
 
+function summarizeRecoverySellerEvaluationTrace({ scenarioContext }) {
+  return scenarioContext.loggerRecords
+    .filter(({ record }) => record?.message?.includes("Harvester Recovery Seller evaluation"))
+    .map(({ record }) => ({
+      message: record.message,
+      outcome: record.outcome ?? null,
+      reasonCode: record.reasonCode ?? null,
+      explanation: record.explanation ?? null,
+    }))
+}
 function findScenarioOrder({ brokerState, scenarioContext, side, strategyId }) {
   const orders = scenarioContext
     ? scenarioContext.submissions
@@ -373,7 +383,7 @@ async function processGraphFillEvent({ event, harvester, scenarioContext, side, 
     strategyId: event.strategyId,
   })
   if (!order || !["OPEN", "PARTIALLY_FILLED"].includes(order.status)) {
-    throw new Error(`Production graph ${event.type} requires an open ${side} order for strategy "${event.strategyId ?? "any"}". Observed submissions: ${JSON.stringify(summarizeScenarioOrderSubmissions({ scenarioContext }))}`)
+    throw new Error(`Production graph ${event.type} requires an open ${side} order for strategy "${event.strategyId ?? "any"}". Observed submissions: ${JSON.stringify(summarizeScenarioOrderSubmissions({ scenarioContext }))}. Recovery Seller evaluation trace: ${JSON.stringify(summarizeRecoverySellerEvaluationTrace({ scenarioContext }))}`)
   }
   const quantities = resolveGraphFillQuantity({
     order,
