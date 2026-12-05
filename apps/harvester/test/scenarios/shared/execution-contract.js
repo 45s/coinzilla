@@ -507,6 +507,37 @@ function resolveGraphExecutorPorts({ executorRegistry, executorId }) {
   }
 }
 
+async function runGraphInProduction({
+  execute,
+  createHarvesterOptions,
+  definition,
+  runId,
+  input,
+  context,
+  signal,
+  executorId,
+}) {
+  const output = await executeWithProductionHarvester({
+    execute,
+    createHarvesterOptions,
+    definition,
+    runId,
+    input,
+    context,
+    signal,
+  })
+  assertNotCancelled({
+    signal,
+    stage: "during graph executor invocation",
+  })
+  return createGraphExecutionResult({
+    definition,
+    runId,
+    executorId,
+    output,
+  })
+}
+
 function createGraphExecutionResult({ definition, runId, executorId, output }) {
   assertExecutorOutput({
     output,
@@ -579,7 +610,7 @@ export async function executeScenarioGraph({
     selectTransition,
     createEvent,
   })
-  const output = await executeWithProductionHarvester({
+  return runGraphInProduction({
     execute,
     createHarvesterOptions: graphPorts.createHarvesterOptions,
     definition,
@@ -587,15 +618,6 @@ export async function executeScenarioGraph({
     input,
     context,
     signal,
-  })
-  assertNotCancelled({
-    signal,
-    stage: "during graph executor invocation",
-  })
-  return createGraphExecutionResult({
-    definition,
-    runId,
     executorId,
-    output,
   })
 }
