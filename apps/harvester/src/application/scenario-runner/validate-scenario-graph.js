@@ -266,7 +266,11 @@ function collectSupportedExpectedStateKeys({ scenario }) {
   return keys
 }
 
-function validateUserInputEqualsGuard({ guard, scenario, transitionId }) {
+function validateUserInputEqualsGuard({
+      guard,
+      scenario,
+      transitionId,
+    }) {
   const property = scenario.inputSchema?.properties?.[guard.key]
   if (typeof guard.key !== "string" || !property ||
       !["string", "number", "boolean"].includes(property.type)) {
@@ -279,7 +283,11 @@ function validateUserInputEqualsGuard({ guard, scenario, transitionId }) {
   }
 }
 
-function validateUserOrderStatusGuard({ guard, scenario, transitionId }) {
+function validateUserOrderStatusGuard({
+      guard,
+      scenario,
+      transitionId,
+    }) {
   if (!["BUY", "SELL"].includes(guard.side) || !ORDER_STATUSES.has(guard.status)) {
     throw new TypeError(`Scenario graph transition "${transitionId}" has an invalid order-status guard`)
   }
@@ -365,7 +373,10 @@ export function validateScenarioGraphForScenario({ graph, scenario } = {}) {
         scenario,
       })
     }
-    validateUserGraphNodeExpectedState({ node, supportedExpectedStateKeys })
+    validateUserGraphNodeExpectedState({
+      node,
+      supportedExpectedStateKeys,
+    })
   }
   return true
 }
