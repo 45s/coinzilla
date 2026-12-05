@@ -213,7 +213,14 @@ function createWorkflowPairs({ terminalFills, externalOrdersPolicy }) {
 
 function createWorkflowTransitionDependencies({ calls } = {}) {
   return {
-    ...createWorkflowTransitionDependencies({ calls }),
+    cancelAndReconcileRecoverySells: async (input) => {
+      calls.cancellations.push(input)
+      return toResult({ data: {} })
+    },
+    evaluateLatestTransition: async (input) => {
+      calls.evaluations.push(input)
+      return toResult({ data: {} })
+    },
   }
 }
 
@@ -258,14 +265,7 @@ function createWorkflowDependencies({
     recordSellExecutionFill: ({ fill }) => calls.sellFills.push(fill),
     pause: async (input) => calls.pauses.push(input),
     resolveRecoveryManagedCancellation: () => false,
-    cancelAndReconcileRecoverySells: async (input) => {
-      calls.cancellations.push(input)
-      return toResult({ data: {} })
-    },
-    evaluateLatestTransition: async (input) => {
-      calls.evaluations.push(input)
-      return toResult({ data: {} })
-    },
+    ...createWorkflowTransitionDependencies({ calls }),
     getReconciledBuyExecutionPrice: ({ order }) => {
       calls.buyExecutionPriceReads.push(order); return "100"
     },
