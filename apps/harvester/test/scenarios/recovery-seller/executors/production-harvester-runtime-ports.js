@@ -272,22 +272,31 @@ function createScenarioMarket({ input }) {
 }
 
 
-function createScenarioConservativePair({ input, recoverySellerPair }) {
+function createScenarioLegacyPosition({ input }) {
+  if (input.legacyInvested === 0 && input.legacyQuantity === 0) {
+    return undefined
+  }
   return {
-    ...recoverySellerPair,
+    invested: input.legacyInvested,
+    quantity: input.legacyQuantity,
+  }
+}
+
+function createScenarioConservativePair({ input, recoverySellerPair }) {
+  const conservativePair = { ...recoverySellerPair }
+  delete conservativePair.legacyPosition
+  return {
+    ...conservativePair,
     investment: input.conservativeInvestment,
     orderQuantity: input.conservativeOrderQuantity,
     sellQuantity: input.conservativeOrderQuantity,
     keepQuantity: input.conservativeOrderQuantity,
     minProfit: input.conservativeMinProfit,
-    legacyPosition: {
-      invested: input.legacyInvested,
-      quantity: input.legacyQuantity,
-    },
   }
 }
 
 function createScenarioOperationalConfig({ input }) {
+  const legacyPosition = createScenarioLegacyPosition({ input })
   const recoverySellerPair = {
     enabled: true,
     tradingEnvironment: TRADING_ENVIRONMENTS.BOTH,
@@ -304,10 +313,7 @@ function createScenarioOperationalConfig({ input }) {
     thirdAssetFeeQuoteValue: input.thirdAssetFeeQuoteValue,
     pricePrecision: input.pricePrecision,
     quantityPrecision: input.quantityPrecision,
-    legacyPosition: {
-      invested: input.legacyInvested,
-      quantity: input.legacyQuantity,
-    },
+    ...(legacyPosition === undefined ? {} : { legacyPosition }),
   }
   const conservativePair = createScenarioConservativePair({
     input,
