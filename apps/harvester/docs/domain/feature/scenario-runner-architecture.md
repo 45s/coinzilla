@@ -435,7 +435,7 @@ The current branch exposes five of the 22 Conservative catalogue entries as exec
 
 The ADA acceptance tests currently construct a Scenario Runner host and submit directly to `host.runner`. They do not exercise the public Harvester HTTP API or the actual Dashboard client. They must not be represented as proof of end-to-end Dashboard launchability.
 
-The canonical Recovery Seller scenarios `RS-009-001` and `RS-005-016` are present in `test/scenarios`, but this branch does not yet connect their canonical executable behavior to DSR discovery and launch. Other canonical Conservative and Recovery Seller scenarios also remain unlaunchable and must retain accurate BLOCKED status with explicit reasons.
+The current Scenario Runner catalogue exposes 23 canonical Conservative scenarios and 75 canonical Recovery Seller scenarios. All 23 Conservative scenarios have registered strategy-owned production-flow executors and validated DSR input schemas. All 75 Recovery Seller scenarios are discovered recursively from per-case sibling `scenario.js` / `execution.test.js` folders. The Dashboard consumes this catalogue through the public Harvester API; blocked or preliminary cases retain their explicit readiness status and reasons.
 
 Issue #2043 remains open. Completion requires moving scenario-specific definitions, executors, catalogue data and case routing into `test/scenarios`, deriving all public catalogue projections from those canonical definitions, and proving the ADA, RS and other launchable cases through the public API consumed by Dashboard.
 
