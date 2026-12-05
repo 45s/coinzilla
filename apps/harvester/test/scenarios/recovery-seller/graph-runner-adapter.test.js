@@ -193,7 +193,7 @@ test("concurrent production graph branches do not share order or event state", a
   }
   const secondInput = {
     ...RUNTIME_SELL_SUBMISSION_INPUT,
-    orderQuantity: 6,
+    orderQuantity: 4,
   }
   const [first, second] = await Promise.all([
     executeRecoverySellerRunnerScenario({
@@ -226,7 +226,7 @@ test("concurrent production graph branches do not share order or event state", a
   assert.equal(second.history[1].evidence.orders.length, 1)
   assert.equal(first.history[1].evidence.orders[0].quantity, "5",
     "The first branch must retain its own production order quantity.")
-  assert.equal(second.history[1].evidence.orders[0].quantity, "6",
+  assert.equal(second.history[1].evidence.orders[0].quantity, "4",
     "The second branch must retain its own production order quantity.")
 })
 
