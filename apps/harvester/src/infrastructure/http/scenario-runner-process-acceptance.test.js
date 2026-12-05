@@ -1,6 +1,10 @@
 import test from "node:test"
 import assert from "node:assert/strict"
+import { mkdtemp, rm } from "node:fs/promises"
+import os from "node:os"
+import path from "node:path"
 import { createScenarioRunnerHost } from "./create-scenario-runner-host.js"
+import { createFileScenarioWorkspaceStore } from "../persistence/create-file-scenario-workspace-store.js"
 import { handleScenarioRunnerRequest } from "./scenario-runner-api.js"
 import { createNodeGuardedSimulationLauncher } from "../scenario-runner/create-node-guarded-simulation-launcher.js"
 import { createProcessScenarioAdapter } from "../scenario-runner/create-process-scenario-adapter.js"
@@ -221,6 +225,7 @@ async function requestDsrApi({ host, method, url, body }) {
     pathname: url,
     runner: host.runner,
     catalog: host.catalog,
+    workspace: host.workspace,
   })
   return response
 }
@@ -313,6 +318,196 @@ function assertEveryRecoverySellerScenarioIsExecutable({ scenarios }) {
   })), [],
   "Every canonical Recovery Seller scenario must have a validated production-flow DSR executor.")
 }
+
+test("public DSR API persists and resumes graph sessions through the production runtime executor", async () => {
+  const directory = await mkdtemp(path.join(os.tmpdir(), "coinzilla-dsr-process-workspace-"))
+  const scenarios = getRecoverySellerRunnerCatalog({
+    scenarioDefinitions: recoverySellerScenarioRegistry,
+  })
+  const registration = {
+    strategyId: "RS",
+    strategyName: "Recovery Seller",
+    scenarios,
+  }
+  const scenario = scenarios.find((item) => item.id === "RS-RUNTIME-GRAPH-001")
+  assert.ok(scenario, "The canonical production runtime graph scenario must be registered.")
+  assert.equal(scenario.executionStatus, "EXECUTABLE")
+  assert.equal(scenario.executable, true)
+
+  const adapter = createProcessScenarioAdapter({
+    strategyId: "RS",
+    spawnSandboxedWorker: createNodeGuardedSimulationLauncher(),
+  })
+  const createHost = () => createScenarioRunnerHost({
+    adapters: [adapter],
+    strategyRegistrations: [registration],
+    workspaceStore: createFileScenarioWorkspaceStore({ directory }),
+  })
+  let host = createHost()
+
+  try {
+    const catalogueResponse = await requestDsrApi({
+      host,
+      method: "GET",
+      url: "/api/v1/scenario-runner/catalog",
+    })
+    assert.equal(catalogueResponse.status, 200, catalogueResponse.body)
+    const publishedScenario = JSON.parse(catalogueResponse.body).data
+      .find((item) => item.strategyId === "RS")
+      .scenarios.find((item) => item.id === scenario.id)
+    assert.equal(publishedScenario.executionStatus, "EXECUTABLE")
+    assert.equal(publishedScenario.executable, true)
+
+    const createdResponse = await requestDsrApi({
+      host,
+      method: "POST",
+      url: "/api/v1/scenario-runner/sessions",
+      body: JSON.stringify({
+        strategyId: "RS",
+        scenarioId: scenario.id,
+        input: publishedScenario.defaultInput,
+      }),
+    })
+    assert.equal(createdResponse.status, 201, createdResponse.body)
+    const createdSession = JSON.parse(createdResponse.body).data
+    assert.equal(createdSession.status, "READY")
+    assert.equal(createdSession.currentNodeId, "start")
+
+    const firstStepResponse = await requestDsrApi({
+      host,
+      method: "POST",
+      url: `/api/v1/scenario-runner/sessions/${createdSession.sessionId}/steps`,
+      body: JSON.stringify({
+        transitionId: "observe-market",
+        event: { type: "MARKET_TICK", price: "3" },
+      }),
+    })
+    assert.equal(firstStepResponse.status, 200, firstStepResponse.body)
+    const firstSession = JSON.parse(firstStepResponse.body).data
+    assert.equal(firstSession.currentNodeId, "market-observed")
+    assert.equal(firstSession.replaySequence.length, 1)
+    assert.ok(firstSession.latestRunId)
+
+    const firstRunResponse = await requestDsrApi({
+      host,
+      method: "GET",
+      url: `/api/v1/scenario-runner/runs/${encodeURIComponent(firstSession.latestRunId)}`,
+    })
+    assert.equal(firstRunResponse.status, 200, firstRunResponse.body)
+    const firstRun = JSON.parse(firstRunResponse.body).data
+    assert.equal(firstRun.status, "Completed")
+    assert.equal(firstRun.output.passed, true)
+
+    const firstProfileResponse = await requestDsrApi({
+      host,
+      method: "POST",
+      url: "/api/v1/scenario-runner/profiles",
+      body: JSON.stringify({
+        strategyId: "RS",
+        scenarioId: scenario.id,
+        name: "Market observed",
+        input: publishedScenario.defaultInput,
+        replaySequence: firstSession.replaySequence,
+      }),
+    })
+    assert.equal(firstProfileResponse.status, 201, firstProfileResponse.body)
+    const firstProfile = JSON.parse(firstProfileResponse.body).data
+
+    const replayResponse = await requestDsrApi({
+      host,
+      method: "POST",
+      url: "/api/v1/scenario-runner/sessions/from-profile",
+      body: JSON.stringify({ profileId: firstProfile.profileId }),
+    })
+    assert.equal(replayResponse.status, 201, replayResponse.body)
+    const replayedSession = JSON.parse(replayResponse.body).data
+    assert.equal(replayedSession.currentNodeId, "market-observed")
+    assert.equal(replayedSession.replaySequence.length, 1)
+
+    const secondStepResponse = await requestDsrApi({
+      host,
+      method: "POST",
+      url: `/api/v1/scenario-runner/sessions/${replayedSession.sessionId}/steps`,
+      body: JSON.stringify({
+        transitionId: "submit-buy",
+        event: { type: "MARKET_TICK", price: "2" },
+      }),
+    })
+    assert.equal(secondStepResponse.status, 200, secondStepResponse.body)
+    const completedSession = JSON.parse(secondStepResponse.body).data
+    assert.equal(completedSession.currentNodeId, "buy-submitted")
+    assert.equal(completedSession.status, "COMPLETED")
+    assert.equal(completedSession.replaySequence.length, 2)
+
+    const secondProfileResponse = await requestDsrApi({
+      host,
+      method: "POST",
+      url: "/api/v1/scenario-runner/profiles",
+      body: JSON.stringify({
+        strategyId: "RS",
+        scenarioId: scenario.id,
+        name: "Buy submitted",
+        input: publishedScenario.defaultInput,
+        replaySequence: completedSession.replaySequence,
+      }),
+    })
+    assert.equal(secondProfileResponse.status, 201, secondProfileResponse.body)
+
+    const resetResponse = await requestDsrApi({
+      host,
+      method: "POST",
+      url: `/api/v1/scenario-runner/sessions/${replayedSession.sessionId}/reset`,
+    })
+    assert.equal(resetResponse.status, 200, resetResponse.body)
+    const resetSession = JSON.parse(resetResponse.body).data
+    assert.equal(resetSession.status, "READY")
+    assert.equal(resetSession.currentNodeId, "start")
+    assert.deepEqual(resetSession.replaySequence, [])
+
+    const deleteResponse = await requestDsrApi({
+      host,
+      method: "DELETE",
+      url: `/api/v1/scenario-runner/sessions/${createdSession.sessionId}`,
+    })
+    assert.equal(deleteResponse.status, 200, deleteResponse.body)
+
+    await host.runner.close()
+    host = createHost()
+
+    const profilesAfterRestart = await requestDsrApi({
+      host,
+      method: "GET",
+      url: "/api/v1/scenario-runner/profiles",
+    })
+    assert.equal(profilesAfterRestart.status, 200, profilesAfterRestart.body)
+    assert.deepEqual(
+      JSON.parse(profilesAfterRestart.body).data.map((profile) => profile.name).sort(),
+      ["Buy submitted", "Market observed"],
+    )
+
+    const sessionsAfterRestart = await requestDsrApi({
+      host,
+      method: "GET",
+      url: "/api/v1/scenario-runner/sessions",
+    })
+    assert.equal(sessionsAfterRestart.status, 200, sessionsAfterRestart.body)
+    const persistedSessions = JSON.parse(sessionsAfterRestart.body).data
+    assert.equal(persistedSessions.length, 1)
+    assert.equal(persistedSessions[0].sessionId, replayedSession.sessionId)
+    assert.equal(persistedSessions[0].status, "READY")
+    assert.equal(persistedSessions[0].currentNodeId, "start")
+
+    const deletePersistedSession = await requestDsrApi({
+      host,
+      method: "DELETE",
+      url: `/api/v1/scenario-runner/sessions/${replayedSession.sessionId}`,
+    })
+    assert.equal(deletePersistedSession.status, 200, deletePersistedSession.body)
+  } finally {
+    await host.runner.close()
+    await rm(directory, { recursive: true, force: true })
+  }
+})
 
 test("every executable Recovery Seller scenario is exposed and runnable through the public DSR API", async () => {
   const scenarios = getRecoverySellerRunnerCatalog({ scenarioDefinitions: recoverySellerScenarioRegistry })
