@@ -70,3 +70,8 @@ select,textarea,input{min-width:0;border:1px solid var(--line);border-radius:8px
 .profile-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .profile-controls label{display:grid;gap:6px;color:var(--muted)}
 @media(max-width:600px){.profile-workspace{padding:12px}.profile-controls{grid-template-columns:1fr}}
+
+.batch-comparison{display:grid;gap:8px}
+.batch-comparison h4{margin:0}
+.batch-result{display:grid;gap:5px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--control-bg,#151e2b)}
+.batch-result small{color:var(--muted);overflow-wrap:anywhere}
