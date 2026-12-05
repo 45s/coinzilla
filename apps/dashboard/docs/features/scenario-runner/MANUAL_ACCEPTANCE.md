@@ -25,7 +25,7 @@ The scenario starts the real Conservative and Recovery Seller production strateg
 
 - Conservative owns the BUY commitment.
 - Recovery Seller owns the legacy-inventory SELL commitment.
-- The test configuration prevents a second Recovery Seller BUY and keeps the Conservative's newly purchased quantity.
+- The graph starts with no Recovery Seller allocation, seeds one through the production BUY-fill path, then opens the Conservative BUY and Recovery Seller SELL concurrently.
 - No exchange credentials or live/testnet broker are used.
 
 The graph covers BUY-first and SELL-first partial/full fill paths, broker rejection, cancellation and expiry. It uses declarative `input-equals` and `order-status` guards. The Dashboard lists only transitions approved by the backend's current session state; the isolated worker re-checks each guard before applying the event.
@@ -53,8 +53,8 @@ The scenario input editor is prefilled from the canonical input. The important v
   "thirdAssetFeeQuoteValue": "0",
   "pricePrecision": 3,
   "quantityPrecision": 2,
-  "legacyInvested": 100,
-  "legacyQuantity": 50,
+  "legacyInvested": 0,
+  "legacyQuantity": 0,
   "enableVolatilityProtection": false,
   "externalOrdersPolicy": "IGNORE",
   "conservativeBuyEnabled": true,
