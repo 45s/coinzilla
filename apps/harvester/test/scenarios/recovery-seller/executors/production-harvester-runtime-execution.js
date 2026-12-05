@@ -6,6 +6,7 @@ import {
 } from "../../../bootstrap/broker-test-support.js"
 import {
   addDecimal,
+  compareDecimal,
   multiplyDecimal,
   subtractDecimal,
 } from "@coinzilla/utils"
@@ -185,6 +186,203 @@ function createBuyFill({ order, quoteAsset, baseAsset }) {
     }),
     commissions: [],
     commissionStatus: "COMPLETE",
+  })
+}
+
+
+function createGraphExecutedOrder({ order, executedQuantity, status, now }) {
+  const completedAt = status === "FILLED" || status === "CANCELED" || status === "EXPIRED"
+    ? now()
+    : undefined
+  return new CanonicalOrder({
+    clientOrderId: order.clientOrderId,
+    brokerOrderId: order.brokerOrderId,
+    providerInstanceId: order.providerInstanceId,
+    providerType: order.providerType,
+    accountId: order.accountId,
+    market: order.market,
+    side: order.side,
+    type: order.type,
+    limitPrice: order.limitPrice,
+    originalQuantity: order.originalQuantity,
+    executedQuantity: new Quantity({
+      amount: executedQuantity,
+      asset: order.originalQuantity.asset,
+    }),
+    status,
+    createdAt: order.createdAt,
+    acknowledgedAt: order.acknowledgedAt,
+    updatedAt: now(),
+    ...(completedAt === undefined ? {} : { completedAt }),
+  })
+}
+
+function updateScenarioSubmission({ scenarioContext, order, executedOrder }) {
+  const index = scenarioContext.submissions.findIndex((submission) =>
+    submission.acknowledgedOrder?.brokerOrderId === order.brokerOrderId)
+  if (index === -1) {
+    throw new Error(`Production graph order "${order.brokerOrderId}" has no broker submission record.`)
+  }
+  scenarioContext.submissions[index] = Object.freeze({
+    ...scenarioContext.submissions[index],
+    acknowledgedOrder: executedOrder,
+  })
+  scenarioContext.brokerState.canonicalOrdersByBrokerId.set(
+    executedOrder.brokerOrderId,
+    executedOrder,
+  )
+}
+
+function resolveGraphFillQuantity({ order, event, isPartial }) {
+  const executedQuantity = order.executedQuantity.amount
+  const remainingQuantity = subtractDecimal({
+    left: order.originalQuantity.amount,
+    right: executedQuantity,
+  })
+  const fillQuantity = event.quantity === undefined && !isPartial
+    ? remainingQuantity
+    : String(event.quantity ?? "")
+  if (!fillQuantity || compareDecimal({
+    left: fillQuantity,
+    right: "0",
+  }) <= 0) {
+    throw new TypeError(`Production graph ${event.type} requires a positive fill quantity.`)
+  }
+  const remainingComparison = compareDecimal({
+    left: fillQuantity,
+    right: remainingQuantity,
+  })
+  if (remainingComparison > 0 || (isPartial && remainingComparison >= 0) ||
+      (!isPartial && remainingComparison !== 0)) {
+    throw new RangeError(
+      `Production graph ${event.type} quantity must ${isPartial ? "be less than" : "equal"} the remaining order quantity.`,
+    )
+  }
+  return {
+    fillQuantity,
+    executedQuantity: addDecimal({
+      left: executedQuantity,
+      right: fillQuantity,
+    }),
+  }
+}
+
+function createGraphFill({ order, event, fillQuantity, quoteAsset, baseAsset }) {
+  const price = String(event.price ?? order.limitPrice.amount)
+  return new Fill({
+    tradeId: `${order.brokerOrderId}-${event.type}-${fillQuantity}`,
+    brokerOrderId: order.brokerOrderId,
+    clientOrderId: order.clientOrderId,
+    market: order.market,
+    side: order.side,
+    price: new Money({
+      amount: price,
+      asset: quoteAsset,
+    }),
+    quantity: new Quantity({
+      amount: fillQuantity,
+      asset: baseAsset,
+    }),
+    quoteQuantity: new Money({
+      amount: multiplyDecimal({
+        left: price,
+        right: fillQuantity,
+      }),
+      asset: quoteAsset,
+    }),
+    commissions: [],
+    commissionStatus: "COMPLETE",
+  })
+}
+
+async function processGraphFillEvent({ event, harvester, scenarioContext, side, isPartial }) {
+  const order = findScenarioOrder({
+    brokerState: scenarioContext.brokerState,
+    side,
+  })
+  if (!order || !["OPEN", "PARTIALLY_FILLED"].includes(order.status)) {
+    throw new Error(`Production graph ${event.type} requires an open ${side} order.`)
+  }
+  const quantities = resolveGraphFillQuantity({
+    order,
+    event,
+    isPartial,
+  })
+  const fill = createGraphFill({
+    order,
+    event,
+    fillQuantity: quantities.fillQuantity,
+    quoteAsset: scenarioContext.quoteAsset,
+    baseAsset: scenarioContext.baseAsset,
+  })
+  const status = isPartial ? "PARTIALLY_FILLED" : "FILLED"
+  const executedOrder = createGraphExecutedOrder({
+    order,
+    executedQuantity: quantities.executedQuantity,
+    status,
+    now: scenarioContext.now,
+  })
+  updateScenarioSubmission({
+    scenarioContext,
+    order,
+    executedOrder,
+  })
+  scenarioContext.applyFillToBalances(fill)
+  const userDataResult = await scenarioContext.emitUserDataEvent({
+    eventType: "executionReport",
+    executionType: "TRADE",
+    executedOrder,
+    fill,
+  })
+  if (userDataResult?.ok === false) {
+    throw userDataResult.errors?.[0] ?? new Error(`Production graph ${event.type} user-data event failed.`)
+  }
+  await harvester.drainUserDataEvents()
+  return Object.freeze({
+    eventType: event.type,
+    executionType: "TRADE",
+    fill,
+    executedOrder,
+    userDataResult,
+    queueDrained: true,
+  })
+}
+
+async function processGraphTerminalOrderEvent({ event, harvester, scenarioContext, side, status }) {
+  const order = findScenarioOrder({
+    brokerState: scenarioContext.brokerState,
+    side,
+  })
+  if (!order || !["OPEN", "PARTIALLY_FILLED"].includes(order.status)) {
+    throw new Error(`Production graph ${event.type} requires an open ${side} order.`)
+  }
+  const executedOrder = createGraphExecutedOrder({
+    order,
+    executedQuantity: order.executedQuantity.amount,
+    status,
+    now: scenarioContext.now,
+  })
+  updateScenarioSubmission({
+    scenarioContext,
+    order,
+    executedOrder,
+  })
+  const executionType = status
+  const userDataResult = await scenarioContext.emitUserDataEvent({
+    eventType: "executionReport",
+    executionType,
+    executedOrder,
+  })
+  if (userDataResult?.ok === false) {
+    throw userDataResult.errors?.[0] ?? new Error(`Production graph ${event.type} user-data event failed.`)
+  }
+  await harvester.drainUserDataEvents()
+  return Object.freeze({
+    eventType: event.type,
+    executionType,
+    executedOrder,
+    userDataResult,
+    queueDrained: true,
   })
 }
 
