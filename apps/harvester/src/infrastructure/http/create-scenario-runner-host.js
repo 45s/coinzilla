@@ -243,60 +243,81 @@ function validateStrategyRegistrations({ strategyRegistrations }) {
   }
 }
 
+function createScenarioGraphSnapshot({ scenario }) {
+  if (scenario.graph === undefined) {
+    return undefined
+  }
+  const graph = cloneAndFreeze(scenario.graph)
+  validateScenarioGraph({ graph })
+  return graph
+}
+
+function createScenarioInputMetadata({ scenario }) {
+  const inputSchema = cloneAndFreeze(scenario.inputSchema)
+  const sourceDefaultInput = scenario.defaultInput ?? scenario.input
+  return {
+    inputSchema,
+    defaultInput: sourceDefaultInput === undefined
+      ? undefined
+      : cloneAndFreeze(sourceDefaultInput),
+  }
+}
+
+function resolveScenarioReadiness({ scenario, inputSchema, adapterReadiness }) {
+  const hasInputSchema = inputSchema !== undefined
+  const schemaValid = hasInputSchema && isValidScenarioInputSchema({ schema: inputSchema })
+  const scenarioRequestsExecution = scenario.executable === true &&
+    scenario.executionStatus === "EXECUTABLE"
+  const executable = scenarioRequestsExecution && schemaValid && adapterReadiness.executable
+  const readinessReasons = [...(scenario.readinessReasons ?? [])]
+  if (adapterReadiness.reason) {
+    readinessReasons.push(adapterReadiness.reason)
+  }
+  if (scenarioRequestsExecution && !hasInputSchema) {
+    readinessReasons.push("Executable scenarios require an input schema.")
+  } else if (scenarioRequestsExecution && !schemaValid) {
+    readinessReasons.push("Scenario input schema is invalid.")
+  }
+  return { executable, readinessReasons }
+}
+
+function createScenarioCatalogEntry({ scenario, adapterReadiness }) {
+  const graph = createScenarioGraphSnapshot({ scenario })
+  const { inputSchema, defaultInput } = createScenarioInputMetadata({ scenario })
+  const { executable, readinessReasons } = resolveScenarioReadiness({
+    scenario,
+    inputSchema,
+    adapterReadiness,
+  })
+  return Object.freeze({
+    id: scenario.id,
+    name: scenario.name,
+    layer: scenario.layer,
+    status: scenario.status,
+    executionStatus: resolveExecutionStatus({
+      executable,
+      sourceStatus: scenario.executionStatus,
+    }),
+    executable,
+    inputSchema,
+    defaultInput,
+    details: scenario.details === undefined ? undefined : cloneAndFreeze(scenario.details),
+    graph,
+    readinessReasons: Object.freeze(readinessReasons),
+  })
+}
+
 function createStrategyCatalogEntry({ registration, adapters }) {
   const matchingAdapters = adapters.filter((adapter) => adapter?.strategyId === registration.strategyId)
   if (matchingAdapters.length > 1) {
     throw new TypeError(`Multiple Scenario Runner adapters registered for strategy: ${registration.strategyId}`)
   }
-  const adapterReadiness = resolveAdapterReadiness({
-    adapter: matchingAdapters[0],
-  })
+  const adapterReadiness = resolveAdapterReadiness({ adapter: matchingAdapters[0] })
   return Object.freeze({
     strategyId: registration.strategyId,
     strategyName: registration.strategyName,
-    scenarios: Object.freeze(registration.scenarios.map((scenario) => {
-      const inputSchema = cloneAndFreeze(scenario.inputSchema)
-      const graph = scenario.graph === undefined ? undefined : cloneAndFreeze(scenario.graph)
-      if (graph !== undefined) {
-        validateScenarioGraph({ graph })
-      }
-      const sourceDefaultInput = scenario.defaultInput ?? scenario.input
-      const defaultInput = sourceDefaultInput === undefined ? undefined : cloneAndFreeze(sourceDefaultInput)
-      const hasInputSchema = inputSchema !== undefined
-      const schemaValid = hasInputSchema && isValidScenarioInputSchema({
-        schema: inputSchema,
-      })
-      const scenarioRequestsExecution = scenario.executable === true &&
-        scenario.executionStatus === "EXECUTABLE"
-      const executable = scenarioRequestsExecution &&
-        schemaValid &&
-        adapterReadiness.executable
-      const readinessReasons = [...(scenario.readinessReasons ?? [])]
-      if (adapterReadiness.reason) {
-        readinessReasons.push(adapterReadiness.reason)
-      }
-      if (scenarioRequestsExecution && !hasInputSchema) {
-        readinessReasons.push("Executable scenarios require an input schema.")
-      } else if (scenarioRequestsExecution && !schemaValid) {
-        readinessReasons.push("Scenario input schema is invalid.")
-      }
-      return Object.freeze({
-        id: scenario.id,
-        name: scenario.name,
-        layer: scenario.layer,
-        status: scenario.status,
-        executionStatus: resolveExecutionStatus({
-          executable,
-          sourceStatus: scenario.executionStatus,
-        }),
-        executable,
-        inputSchema,
-        defaultInput,
-        details: scenario.details === undefined ? undefined : cloneAndFreeze(scenario.details),
-        graph,
-        readinessReasons: Object.freeze(readinessReasons),
-      })
-    })),
+    scenarios: Object.freeze(registration.scenarios.map((scenario) =>
+      createScenarioCatalogEntry({ scenario, adapterReadiness }))),
   })
 }
 
