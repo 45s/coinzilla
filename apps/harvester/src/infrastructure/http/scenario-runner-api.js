@@ -510,49 +510,39 @@ async function handleSessionDetailRoute({ request,
   return true
 }
 
-async function handleWorkspaceRoute({ request,
-   response,
-   pathname,
-   workspace }) {
+async function handleWorkspaceRoute({ request, response, pathname, workspace }) {
   const route = resolveWorkspaceRoute({ pathname })
   if (!route) {
     return false
   }
   requireWorkspace({ workspace })
-  if (route.resource === "profiles" && route.resourceId === null && route.action === null) {
-    return handleProfileCollectionRoute({ request,
-       response,
-       workspace })
+  const routeArguments = { request, response, workspace }
+  if (route.resource === "sessions" &&
+      route.resourceId === "from-profile" &&
+      route.action === null &&
+      request.method === "POST") {
+    return handleCreateSessionFromProfile(routeArguments)
   }
-  if (route.resource === "profiles" && route.resourceId !== null && route.action === null) {
-    return handleProfileDetailRoute({
-      request,
-      response,
-      workspace,
-      resourceId: route.resourceId,
-    })
+  const resourceHandlers = {
+    profiles: {
+      collection: handleProfileCollectionRoute,
+      detail: handleProfileDetailRoute,
+    },
+    sessions: {
+      collection: handleSessionCollectionRoute,
+      detail: handleSessionDetailRoute,
+    },
   }
-  if (route.resource === "sessions" && route.resourceId === null && route.action === null) {
-    return handleSessionCollectionRoute({ request,
-       response,
-       workspace })
+  const handlers = resourceHandlers[route.resource]
+  if (!handlers || (route.resource === "profiles" && route.action !== null)) {
+    return false
   }
-  if (route.resource === "sessions" && route.resourceId === "from-profile" &&
-      route.action === null && request.method === "POST") {
-    return handleCreateSessionFromProfile({ request,
-       response,
-       workspace })
-  }
-  if (route.resource === "sessions" && route.resourceId !== null) {
-    return handleSessionDetailRoute({
-      request,
-      response,
-      workspace,
-      resourceId: route.resourceId,
-      action: route.action,
-    })
-  }
-  return false
+  const handler = route.resourceId === null ? handlers.collection : handlers.detail
+  return handler({
+    ...routeArguments,
+    resourceId: route.resourceId,
+    action: route.action,
+  })
 }
 
 async function handleScenarioRunnerRoutes({ request,
