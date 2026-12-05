@@ -169,8 +169,8 @@ export function createScenarioGraphLayout(input: {
     currentNodeId: sessionView?.currentNodeId,
   });
   const positions = new Map(nodes.map((node) => [node.node.id, node]));
-  const backwardLaneByTransition = new Map<string, number>();
   let backwardLane = 0;
+  let hasBackwardTransitions = false;
   const transitions = graph.transitions.flatMap((transition) => {
     const source = positions.get(transition.from);
     const target = positions.get(transition.to);
@@ -181,16 +181,16 @@ export function createScenarioGraphLayout(input: {
     if (target.depth > source.depth) {
       return [createForwardEdge({ transition, source, target, status })];
     }
-    const lane = backwardLane;
+    const lane = backwardLane % 4;
     backwardLane += 1;
-    backwardLaneByTransition.set(transition.id, lane);
+    hasBackwardTransitions = true;
     return [createBackwardEdge({ transition, source, target, status, lane })];
   });
   const maximumDepth = Math.max(0, ...depths.values());
-  const maximumRows = Math.max(1, ...groups.values().map((group) => group.length));
+  const maximumRows = Math.max(1, ...Array.from(groups.values(), (group) => group.length));
   const width = Math.max(
     MIN_CANVAS_WIDTH,
-    PADDING * 2 + (maximumDepth + 1) * NODE_WIDTH + maximumDepth * HORIZONTAL_GAP,
+    PADDING * 2 + (maximumDepth + 1) * NODE_WIDTH + maximumDepth * HORIZONTAL_GAP + (hasBackwardTransitions ? 120 : 0),
   );
   const height = Math.max(
     MIN_CANVAS_HEIGHT,
