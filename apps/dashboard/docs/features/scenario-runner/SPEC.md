@@ -34,7 +34,7 @@ The HTTP adapter maps the API's legacy opaque routing token to an internal regis
 - Allow the user to select an available outgoing transition and submit its event data through the persistent session API.
 - Harvester validates transition identity, event type, source node and guards, then executes the accepted prefix and selected event through the registered isolated production worker.
 - Save reusable graph definitions independently from run profiles. Every save/update is validated by Harvester against the selected canonical scenario and persisted in the backend workspace.
-- Selecting a reusable graph changes the graph used for new sessions; existing sessions retain their immutable graph snapshot. Deleting a graph definition does not rewrite existing session evidence.
+- Selecting a reusable graph changes the graph used for new sessions; existing sessions retain their immutable graph snapshot. Harvester rejects graph deletion while any saved profile or session references it.
 
 ## Profiles and persistent sessions
 
