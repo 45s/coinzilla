@@ -110,7 +110,7 @@ export function createMixedSellFillAllocationScenario() {
     },
     status: "TEST-MAPPED",
     evidence: null,
-  )
+  }
 }
 
 
@@ -179,7 +179,7 @@ export function createSellPlanScenario({ id, name, input, expected, rules }) {
     },
     status: "TEST-MAPPED",
     evidence: null,
-  )
+  }
 }
 
 export const commonInput = Object.freeze({
@@ -242,7 +242,7 @@ export function createSpotAllocationScenario({
     },
     status: "TEST-MAPPED",
     evidence: null,
-  )
+  }
 }
 
 const spotAllocationBaseInput = Object.freeze({
@@ -350,7 +350,7 @@ export function createReservationScenario({ id, name, input, expected, subcases 
     },
     status: "TEST-MAPPED",
     evidence: null,
-  )
+  }
 }
 
 export const reservationCases = [
@@ -476,7 +476,7 @@ export function createAccountWideReservationScenario() {
     },
     status: "TEST-MAPPED",
     evidence: null,
-  )
+  }
 }
 
 
