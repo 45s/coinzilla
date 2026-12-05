@@ -441,6 +441,7 @@ function createScenarioPlaceOrder({
   baseAsset,
   quoteAsset,
   providerIdentity,
+  orderOwnershipReader,
   now,
 }) {
   return async ({ order }) => {
@@ -452,8 +453,20 @@ function createScenarioPlaceOrder({
         errors: [new TypeError("Simulation broker received an incomplete order request.")],
       }
     }
-    if (input.rejectSide === order.side) {
+    const ownership = orderOwnershipReader.current?.({
+      clientOrderId: order.clientOrderId,
+      brokerOrderId: order.brokerOrderId,
+    })
+    if (!ownership?.strategyId) {
+      return {
+        ok: false,
+        errors: [new Error("Simulation broker requires registered Harvester order ownership.")],
+      }
+    }
+    if (input.rejectSide === order.side || input.rejectStrategyId === ownership.strategyId) {
       submissions.push(Object.freeze({
+        strategyId: ownership.strategyId,
+        clientOrderId: order.clientOrderId,
         side: order.side,
         price,
         quantity,
@@ -477,6 +490,8 @@ function createScenarioPlaceOrder({
     })
     state.canonicalOrdersByBrokerId.set(acknowledgedOrder.brokerOrderId, acknowledgedOrder)
     submissions.push(Object.freeze({
+      strategyId: ownership.strategyId,
+      clientOrderId: acknowledgedOrder.clientOrderId,
       side: acknowledgedOrder.side,
       price,
       quantity,
@@ -546,6 +561,7 @@ function createScenarioBrokerInstance({
   baseAsset,
   quoteAsset,
   providerIdentity,
+  orderOwnershipReader,
   now,
 }) {
   return {
@@ -580,6 +596,7 @@ function createScenarioBrokerInstance({
       baseAsset,
       quoteAsset,
       providerIdentity,
+      orderOwnershipReader,
       now,
     }),
   }
@@ -615,6 +632,7 @@ function createScenarioBroker({
   })
   const calls = []
   const submissions = []
+  const orderOwnershipReader = { current: undefined }
   const account = {
     baseFree: String(input.legacyQuantity),
     quoteFree: String(input.quoteBalanceFree),
@@ -636,6 +654,7 @@ function createScenarioBroker({
     baseAsset,
     quoteAsset,
     providerIdentity,
+    orderOwnershipReader,
     now,
   })
   const brokerBoundaryTrace = []
@@ -647,6 +666,7 @@ function createScenarioBroker({
     broker: brokerBoundary.broker,
     state,
     submissions,
+    orderOwnershipReader,
     brokerBoundaryTrace,
     getBlockedBrokerOperations: brokerBoundary.getBlockedOperations,
     emitPrice: (...arguments_) => rawBroker.emitPrice(...arguments_),
@@ -677,8 +697,15 @@ function createScenarioRuntimeContext({
   now,
   advanceClock,
   loggerRecords,
+  orderOwnershipReader,
 }) {
   let marketDataStarted = false
+  function setOrderOwnershipReader({ readOwnership }) {
+    if (typeof readOwnership !== "function") {
+      throw new TypeError("Scenario order ownership reader must be a function.")
+    }
+    orderOwnershipReader.current = readOwnership
+  }
   async function startMarketDataOnce({ startMarketData }) {
     if (marketDataStarted) {
       return
@@ -704,6 +731,7 @@ function createScenarioRuntimeContext({
     setCurrentPrice: brokerContext.setCurrentPrice,
     startMarketDataOnce,
     applyFillToBalances: brokerContext.applyFillToBalances,
+    setOrderOwnershipReader,
     loggerRecords,
   })
 }
@@ -783,6 +811,7 @@ export async function createRecoverySellerHarvesterRuntimeOptions({
     now,
     advanceClock,
     loggerRecords: loggerContext.records,
+    orderOwnershipReader: brokerContext.orderOwnershipReader,
   })
   return createHarvesterStartupOptions({
     input,
