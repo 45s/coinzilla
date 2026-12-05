@@ -61,16 +61,29 @@ function readGraphHistory(output: unknown): readonly ScenarioGraphReplayStep[] {
 export function createScenarioGraphSessionView(input: {
   readonly graph: ScenarioGraph;
   readonly output?: unknown;
+  readonly replaySequence?: readonly ScenarioGraphReplayStep[];
 }): ScenarioGraphSessionView {
   const { graph, output } = input;
-  const completedSteps = readGraphHistory(output);
+  const backendHistory = readGraphHistory(output);
+  const completedSteps = backendHistory.length > 0 || (isRecord(output) && Array.isArray(output['history']))
+    ? backendHistory
+    : input.replaySequence ?? [];
+  let replayedNodeId = graph.startNodeId;
+  for (const step of completedSteps) {
+    const transition = graph.transitions.find((item) => item.id === step.transitionId && item.from === replayedNodeId);
+    if (!transition) {
+      replayedNodeId = graph.startNodeId;
+      break;
+    }
+    replayedNodeId = transition.to;
+  }
   const currentNodeId = isRecord(output) && typeof output['currentNodeId'] === 'string'
     ? output['currentNodeId']
-    : graph.startNodeId;
+    : replayedNodeId;
   const currentNode = graph.nodes.find((node) => node.id === currentNodeId);
   const status = isRecord(output) && typeof output['status'] === 'string'
     ? output['status']
-    : 'READY';
+    : completedSteps.length > 0 ? 'PAUSED' : 'READY';
   const diagnostics = isRecord(output) && Array.isArray(output['diagnostics'])
     ? output['diagnostics']
     : [];
