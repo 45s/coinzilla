@@ -38,22 +38,11 @@ export function evaluateRecoverySellerProductionGraphGuard({
   const orders = scenarioContext
     ? projectRecoverySellerGraphOrders({ scenarioContext })
     : []
-  const buyOrder = findScenarioOrder({
-    scenarioContext,
-    side: "BUY",
-  })
-  const sellOrder = findScenarioOrder({
-    scenarioContext,
-    side: "SELL",
-  })
+  const businessState = createRecoverySellerGraphBusinessState({ orders })
   return evaluateScenarioGraphGuard({
     guard,
     input,
-    businessState: {
-      buyOrderStatus: buyOrder?.status ?? "NOT_SUBMITTED",
-      sellOrderStatus: sellOrder?.status ?? "NOT_SUBMITTED",
-      orders,
-    },
+    businessState,
   })
 }
 
@@ -422,11 +411,12 @@ async function processGraphFillEvent({ event, harvester, scenarioContext, side, 
 
 async function processGraphTerminalOrderEvent({ event, harvester, scenarioContext, side, status }) {
   const order = findScenarioOrder({
-    brokerState: scenarioContext.brokerState,
+    scenarioContext,
     side,
+    strategyId: event.strategyId,
   })
   if (!order || !["OPEN", "PARTIALLY_FILLED"].includes(order.status)) {
-    throw new Error(`Production graph ${event.type} requires an open ${side} order.`)
+    throw new Error(`Production graph ${event.type} requires an open ${side} order for strategy "${event.strategyId ?? "any"}".`)
   }
   const executedOrder = createGraphExecutedOrder({
     order,
