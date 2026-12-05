@@ -86,6 +86,7 @@ export function createRecoverySellerRuntimeDispatch(dependencies = {}) {
       authorizeAction,
       evaluateBuyDecision,
       evaluateSellDecision,
+      logger: dependencies.logger,
     })
     return evaluator(input)
   }
