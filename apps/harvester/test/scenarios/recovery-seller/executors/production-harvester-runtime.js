@@ -3,6 +3,7 @@ import {
   executeRecoverySellerHarvesterScenario,
   applyRecoverySellerProductionGraphEvent,
   captureRecoverySellerProductionGraphEvidence,
+  evaluateRecoverySellerProductionGraphGuard,
 } from "./production-harvester-runtime-execution.js"
 
 export function createRecoverySellerHarvesterOptions(request) {
@@ -16,4 +17,5 @@ export function executeRecoverySellerHarvesterRuntimeScenario(request) {
 export {
   applyRecoverySellerProductionGraphEvent,
   captureRecoverySellerProductionGraphEvidence,
+  evaluateRecoverySellerProductionGraphGuard,
 }
