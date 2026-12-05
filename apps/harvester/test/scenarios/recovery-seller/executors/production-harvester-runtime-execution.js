@@ -58,6 +58,15 @@ export function evaluateRecoverySellerProductionGraphGuard({
   })
 }
 
+function summarizeScenarioOrderSubmissions({ scenarioContext }) {
+  return scenarioContext.submissions.map((submission) => ({
+    strategyId: submission.strategyId ?? null,
+    side: submission.side,
+    status: submission.acknowledgedOrder?.status ?? submission.status ?? "SUBMITTED",
+    clientOrderId: submission.clientOrderId ?? submission.acknowledgedOrder?.clientOrderId ?? null,
+  }))
+}
+
 function findScenarioOrder({ brokerState, scenarioContext, side, strategyId }) {
   const orders = scenarioContext
     ? scenarioContext.submissions
@@ -363,7 +372,7 @@ async function processGraphFillEvent({ event, harvester, scenarioContext, side, 
     strategyId: event.strategyId,
   })
   if (!order || !["OPEN", "PARTIALLY_FILLED"].includes(order.status)) {
-    throw new Error(`Production graph ${event.type} requires an open ${side} order.`)
+    throw new Error(`Production graph ${event.type} requires an open ${side} order for strategy "${event.strategyId ?? "any"}". Observed submissions: ${JSON.stringify(summarizeScenarioOrderSubmissions({ scenarioContext }))}`)
   }
   const quantities = resolveGraphFillQuantity({
     order,
