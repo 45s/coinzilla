@@ -417,13 +417,15 @@ function getConservativeStrategyActiveOrders({ state, marketId, symbol } = {}) {
 }
 
 function getConservativeOwnedActiveOrders({ state, marketId, symbol } = {}) {
-  return getConservativeStrategyActiveOrders({
-    state,
-    marketId,
-    symbol,
-  }).filter((order) => state.registry.getOwnership({
-    clientOrderId: order.clientOrderId,
-  })?.strategyId === StrategyId.COIN_GRABBER)
+  return state.registry.getActiveOrders({ marketId })
+    .filter((order) => symbol === undefined || order.market?.symbol === symbol)
+    .filter((order) => {
+      const strategyId = state.registry.getOwnership({
+        clientOrderId: order.clientOrderId,
+      })?.strategyId
+      return strategyId === StrategyId.COIN_GRABBER ||
+        strategyId === StrategyId.RECOVERY_SELLER
+    })
 }
 
 function readActiveStrategySafetyPauseBuyOrders({ state, symbol }) {
