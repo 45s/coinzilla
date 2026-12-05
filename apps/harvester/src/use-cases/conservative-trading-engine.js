@@ -3007,6 +3007,7 @@ export function createConservativeEngineOrderEventContext({ context } = {}) {
     updateTradingAccounting: dependencies.updateTradingAccounting,
     updateAggressiveTradingAccounting: dependencies.updateAggressiveTradingAccounting,
     reconcileAggressiveGridBuyOrderTerminal: dependencies.reconcileAggressiveGridBuyOrderTerminal,
+    reconcileAggressiveGridSellOrderTerminal: dependencies.reconcileAggressiveGridSellOrderTerminal,
     updateRecoverySellerAccounting: dependencies.updateRecoverySellerAccounting,
     recordBuyExecutionFill: context.recordBuyExecutionFill,
     recordSellExecutionFill: context.recordSellExecutionFill,
