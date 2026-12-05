@@ -177,6 +177,92 @@ test("HSR rejects actual business output that differs from Then even when the ex
   "HSR must compare actual production business facts with Then instead of trusting an executor's echoed expected value.")
 })
 
+
+test("HSR executes every declared graph subcase with its own path, input profile and Then oracle", async () => {
+  const graph = {
+    startNodeId: "orders-open",
+    maxTransitions: 1,
+    nodes: [
+      { id: "orders-open", kind: "STATE" },
+      { id: "buy-filled", kind: "TERMINAL", expectedState: { buyFilled: true } },
+      { id: "sell-filled", kind: "TERMINAL", expectedState: { sellFilled: true } },
+    ],
+    transitions: [
+      { id: "buy-fill", from: "orders-open", to: "buy-filled", eventType: "BUY_FILL" },
+      { id: "sell-fill", from: "orders-open", to: "sell-filled", eventType: "SELL_FILL" },
+    ],
+  }
+  const scenario = {
+    id: "RS-GRAPH-PATH-MATRIX-001",
+    input: { profile: "default" },
+    when: [{ type: "BUY_FILL" }],
+    then: { bothFilled: true },
+    graph,
+    subcases: [
+      {
+        id: "buy-first",
+        description: "Fill the BUY commitment first",
+        input: { profile: "buy-first" },
+        graphSteps: [{ transitionId: "buy-fill", event: { type: "BUY_FILL" } }],
+        then: { buyFilled: true },
+      },
+      {
+        id: "sell-first",
+        description: "Fill the SELL commitment first",
+        input: { profile: "sell-first" },
+        graphSteps: [{ transitionId: "sell-fill", event: { type: "SELL_FILL" } }],
+        then: { sellFilled: true },
+      },
+    ],
+  }
+  const submissions = []
+  const host = {
+    runner: {
+      submit(payload) {
+        submissions.push(payload)
+        return { runId: "graph-path-" + submissions.length }
+      },
+      async waitForRun({ runId }) {
+        const submitted = submissions[Number(runId.split("-").at(-1)) - 1]
+        const transitionId = submitted.execution.nextStep.transitionId
+        const businessState = transitionId === "buy-fill"
+          ? { buyFilled: true, diagnostic: "production evidence" }
+          : { sellFilled: true, diagnostic: "production evidence" }
+        return {
+          output: {
+            passed: true,
+            businessState,
+            assertions: [{
+              name: "production path completed",
+              actual: true,
+              expected: true,
+              passed: true,
+            }],
+          },
+        }
+      },
+    },
+  }
+
+  await executeBusinessScenario({
+    host,
+    registration: { strategyId: "RS" },
+    scenario,
+    businessContract: scenario,
+  })
+
+  assert.equal(submissions.length, 2,
+    "HSR must execute every required graph subcase instead of selecting only the primary When path.")
+  assert.deepEqual(submissions.map((item) => item.execution.nextStep.transitionId), [
+    "buy-fill",
+    "sell-fill",
+  ])
+  assert.deepEqual(submissions.map((item) => item.input), [
+    { profile: "buy-first" },
+    { profile: "sell-first" },
+  ])
+})
+
 test("HSR expected-state matching permits additional diagnostics while checking canonical facts", () => {
   assert.equal(matchesExpectedBusinessState({
     actual: {
