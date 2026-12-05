@@ -608,6 +608,7 @@ function createSessionCreationOperation({ catalog,
    createId }) {
   return async function createSession({ strategyId,
      scenarioId,
+     graphId,
      input } = {}) {
     const scenario = resolveScenario({ catalog,
        strategyId,
@@ -624,6 +625,13 @@ function createSessionCreationOperation({ catalog,
             code: "SCENARIO_GRAPH_SESSION_LIMIT_REACHED",
           })
         }
+        const selectedGraph = resolveGraphDefinition({
+          state,
+          strategyId,
+          scenarioId,
+          scenario,
+          graphId,
+        })
         const sessionId = createId()
         if (state.sessions.some((item) => item.sessionId === sessionId)) {
           throw new Error("Scenario graph session identity collision.")
@@ -632,13 +640,15 @@ function createSessionCreationOperation({ catalog,
           sessionId,
           strategyId,
           scenarioId,
+          graphId: selectedGraph.graphId,
+          graphUpdatedAt: selectedGraph.graphUpdatedAt,
           input: clone(input),
-          graph: clone(scenario.graph),
+          graph: clone(selectedGraph.graph),
           replaySequence: [],
-          currentNodeId: scenario.graph.startNodeId,
+          currentNodeId: selectedGraph.graph.startNodeId,
           availableTransitionIds: getAvailableScenarioGraphTransitionIds({
-            graph: scenario.graph,
-            currentNodeId: scenario.graph.startNodeId,
+            graph: selectedGraph.graph,
+            currentNodeId: selectedGraph.graph.startNodeId,
             input,
           }),
           status: "READY",
