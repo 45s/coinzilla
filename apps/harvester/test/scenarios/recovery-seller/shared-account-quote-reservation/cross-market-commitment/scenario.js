@@ -1,4 +1,4 @@
-import { defineScenario } from "../../shared/define-scenario.js"
+import { defineScenario } from "../../../shared/define-scenario.js"
 
 const DSR_INPUT_SCHEMA = Object.freeze({
   type: "object",
