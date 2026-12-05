@@ -28,6 +28,35 @@ function createBookTicker({ symbol, price, priceIncrement, timestamp }) {
   }
 }
 
+export function evaluateRecoverySellerProductionGraphGuard({
+  guard,
+  input,
+  context,
+}) {
+  if (!guard || typeof guard !== "object" || Array.isArray(guard)) {
+    throw new TypeError("Recovery Seller graph guards must be declarative objects.")
+  }
+  if (guard.type === "input-equals") {
+    if (typeof guard.key !== "string" || !Object.hasOwn(input ?? {}, guard.key)) {
+      return false
+    }
+    return Object.is(input[guard.key], guard.value)
+  }
+  if (guard.type === "order-status") {
+    const scenarioContext = context?.scenarioContext
+    if (!scenarioContext || !["BUY", "SELL"].includes(guard.side) ||
+        typeof guard.status !== "string") {
+      return false
+    }
+    const order = findScenarioOrder({
+      brokerState: scenarioContext.brokerState,
+      side: guard.side,
+    })
+    return order?.status === guard.status
+  }
+  throw new TypeError(`Unsupported Recovery Seller production graph guard "${guard.type}".`)
+}
+
 function findScenarioOrder({ brokerState, side }) {
   return [...brokerState.canonicalOrdersByBrokerId.values()]
     .find((order) => order.side === side)
