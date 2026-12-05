@@ -279,22 +279,32 @@ function assertBranchBrokerEventQueuesAreIsolated({ first, second }) {
     "A user-data handler registered in one branch must not become visible to another branch.")
 }
 
-test("production graph branches own isolated broker, portfolio, event, store, clock and adapter state", async () => {
-  const firstOptions = await createRecoverySellerHarvesterOptions({
-    definition: DEFINITION,
-    runId: "rs-graph-branch-one",
-    input: RUNTIME_SELL_SUBMISSION_INPUT,
+async function assertBranchPortfolioMutationsAreIsolated({
+  first,
+  second,
+  firstBroker,
+  secondBroker,
+}) {
+  const firstBefore = (await firstBroker.getAccountSnapshot()).data
+  const secondBefore = (await secondBroker.getAccountSnapshot()).data
+  first.applyFillToBalances({
+    side: "BUY",
+    quantity: { amount: "1" },
+    quoteQuantity: { amount: "1" },
   })
-  const secondOptions = await createRecoverySellerHarvesterOptions({
-    definition: DEFINITION,
-    runId: "rs-graph-branch-two",
-    input: RUNTIME_SELL_SUBMISSION_INPUT,
-  })
-  const first = firstOptions.scenarioContext
-  const second = secondOptions.scenarioContext
-  const firstBroker = await firstOptions.brokerAdapterFactory()
-  const secondBroker = await secondOptions.brokerAdapterFactory()
+  const firstAfter = (await firstBroker.getAccountSnapshot()).data
+  const secondAfter = (await secondBroker.getAccountSnapshot()).data
+  assert.notEqual(firstAfter.balances[0].free.amount, firstBefore.balances[0].free.amount,
+    "A production fill must mutate its own branch's base-asset balance.")
+  assert.notEqual(firstAfter.balances[1].free.amount, firstBefore.balances[1].free.amount,
+    "A production fill must mutate its own branch's quote-asset balance.")
+  assert.equal(secondAfter.balances[0].free.amount, secondBefore.balances[0].free.amount,
+    "A production fill must not contaminate another branch's base-asset balance.")
+  assert.equal(secondAfter.balances[1].free.amount, secondBefore.balances[1].free.amount,
+    "A production fill must not contaminate another branch's quote-asset balance.")
+}
 
+function assertBranchRuntimeReferencesAreIsolated({ first, second }) {
   assert.notEqual(first, second,
     "Each graph branch must receive a separately composed production runtime context.")
   assert.notEqual(first.brokerState, second.brokerState,
@@ -311,25 +321,9 @@ test("production graph branches own isolated broker, portfolio, event, store, cl
     "Each branch must own its deterministic runtime clock.")
   assert.notEqual(first.loggerRecords, second.loggerRecords,
     "Adapter diagnostics must remain branch-local.")
+}
 
-  const firstPortfolioBefore = (await firstBroker.getAccountSnapshot()).data
-  const secondPortfolioBefore = (await secondBroker.getAccountSnapshot()).data
-  first.applyFillToBalances({
-    side: "BUY",
-    quantity: { amount: "1" },
-    quoteQuantity: { amount: "1" },
-  })
-  const firstPortfolioAfter = (await firstBroker.getAccountSnapshot()).data
-  const secondPortfolioAfter = (await secondBroker.getAccountSnapshot()).data
-  assert.notEqual(firstPortfolioAfter.balances[0].free.amount, firstPortfolioBefore.balances[0].free.amount,
-    "A production fill applied in one branch must mutate that branch's base-asset portfolio balance.")
-  assert.notEqual(firstPortfolioAfter.balances[1].free.amount, firstPortfolioBefore.balances[1].free.amount,
-    "A production fill applied in one branch must mutate that branch's quote-asset portfolio balance.")
-  assert.equal(secondPortfolioAfter.balances[0].free.amount, secondPortfolioBefore.balances[0].free.amount,
-    "The same fill must not contaminate another branch's base-asset portfolio balance.")
-  assert.equal(secondPortfolioAfter.balances[1].free.amount, secondPortfolioBefore.balances[1].free.amount,
-    "The same fill must not contaminate another branch's quote-asset portfolio balance.")
-
+function mutateAndAssertBranchLocalAdapters({ first, second }) {
   first.advanceClock(1_000)
   assert.notEqual(first.now(), second.now(),
     "Advancing one branch's clock must not advance another branch's clock.")
@@ -339,12 +333,32 @@ test("production graph branches own isolated broker, portfolio, event, store, cl
   first.brokerState.canonicalOrdersByBrokerId.set("branch-only-order", {})
   assert.equal(second.brokerState.canonicalOrdersByBrokerId.has("branch-only-order"), false,
     "A branch-local order must not appear in another branch's order registry.")
-  assertBranchBrokerEventQueuesAreIsolated({
+}
+
+test("production graph branches own isolated broker, portfolio, event, store, clock and adapter state", async () => {
+  const firstOptions = await createRecoverySellerHarvesterOptions({
+    definition: DEFINITION,
+    runId: "rs-graph-branch-one",
+    input: RUNTIME_SELL_SUBMISSION_INPUT,
+  })
+  const secondOptions = await createRecoverySellerHarvesterOptions({
+    definition: DEFINITION,
+    runId: "rs-graph-branch-two",
+    input: RUNTIME_SELL_SUBMISSION_INPUT,
+  })
+  const first = firstOptions.scenarioContext
+  const second = secondOptions.scenarioContext
+  const firstBroker = await firstOptions.brokerAdapterFactory()
+  const secondBroker = await secondOptions.brokerAdapterFactory()
+
+  assertBranchRuntimeReferencesAreIsolated({ first, second })
+  await assertBranchPortfolioMutationsAreIsolated({
     first,
     second,
+    firstBroker,
+    secondBroker,
   })
-  await assertBranchOperationalStoresAreIsolated({
-    first,
-    second,
-  })
+  mutateAndAssertBranchLocalAdapters({ first, second })
+  assertBranchBrokerEventQueuesAreIsolated({ first, second })
+  await assertBranchOperationalStoresAreIsolated({ first, second })
 })
