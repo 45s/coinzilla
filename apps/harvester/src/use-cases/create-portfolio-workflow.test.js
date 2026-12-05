@@ -1335,8 +1335,10 @@ test("releases a canceled GC BUY reservation after its partial fills are fully r
 })
 
 
-async function createAccountedAggressiveGridBuyLot({ tradeId } = {}) {
-  const { workflow, ownership } = await createReservedAggressiveGridWorkflow()
+async function createAccountedAggressiveGridBuyLot({ tradeId, sharedState } = {}) {
+  const { workflow, ownership } = await createReservedAggressiveGridWorkflow({
+    sharedState,
+  })
   const buy = await applyAggressiveGridBuyFill({
     workflow,
     ownership,
