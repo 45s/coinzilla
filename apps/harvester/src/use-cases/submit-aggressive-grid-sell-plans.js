@@ -1,0 +1,166 @@
+import { randomUUID } from "node:crypto"
+import { compareDecimal, toResult } from "@coinzilla/utils"
+import { StrategyId } from "../domain/strategies/strategy-ids.js"
+
+function createAggressiveGridSellIntents({ sellPlans, marketId } = {}) {
+  return sellPlans.map((plan) => {
+    if (typeof plan.buyFillId !== "string" || !plan.buyFillId.trim() ||
+        typeof plan.price !== "string" ||
+        typeof plan.quantity !== "string" ||
+        compareDecimal({ left: plan.price, right: "0" }) <= 0 ||
+        compareDecimal({ left: plan.quantity, right: "0" }) <= 0) {
+      throw new Error("GC grid SELL plan requires a positive price, quantity and originating BUY Fill ID")
+    }
+    const clientOrderId = randomUUID().replaceAll("-", "")
+    return {
+      action: {
+        clientOrderId,
+        side: "SELL",
+        type: "LIMIT",
+        price: plan.price,
+        quantity: plan.quantity,
+        strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+        positionId: `${StrategyId.COIN_GRABBER_AGGRESSIVE}:${marketId}`,
+        purpose: "GRID_SELL",
+        inventoryLotId: plan.buyFillId,
+      },
+    }
+  })
+}
+
+function getAggressiveGridSellBlockers(decision) {
+  return (decision.blockers ?? []).filter((blocker) =>
+    blocker !== "AGGRESSIVE_BUY_EXECUTION_NOT_IMPLEMENTED" &&
+    blocker !== "AGGRESSIVE_SELL_EXECUTION_NOT_IMPLEMENTED")
+}
+
+function createAggressiveGridSellDecision({ decision, intents, blockers } = {}) {
+  return {
+    ...decision,
+    action: "SELL",
+    blockers,
+    actions: intents.map(({ action }) => action),
+  }
+}
+
+function createNoopAggressiveGridSellResult(decision) {
+  return toResult({
+    data: {
+      decision,
+      submittedOrders: [],
+      deferred: false,
+    },
+  })
+}
+
+async function submitAggressiveGridSellOrderIntents({
+  submit,
+  decision,
+  marketMetadata,
+} = {}) {
+  try {
+    const result = await submit({
+      decision,
+      marketMetadata,
+    })
+    if (result && typeof result.ok === "boolean") {
+      return result
+    }
+    return toResult({
+      error: new Error("GC grid SELL submission returned an invalid result."),
+    })
+  } catch (error) {
+    return toResult({ error })
+  }
+}
+
+async function handleAggressiveGridSellAcknowledgement({
+  dependencies,
+  decision,
+  intents,
+  submissionResult,
+  symbol,
+} = {}) {
+  if (submissionResult.ok !== true) {
+    return submissionResult
+  }
+  const submittedOrders = submissionResult.data?.submittedOrders ?? []
+  const deferred = submissionResult.data?.deferred === true
+  const everyOrderHasBrokerIdentity = submittedOrders.every((order) =>
+    typeof order.brokerOrderId === "string" && order.brokerOrderId.trim())
+  if (deferred) {
+    return toResult({
+      data: {
+        decision: {
+          ...decision,
+          action: submittedOrders.length > 0 ? "SELL" : "NO_ACTION",
+          blockers: [...decision.blockers, "AGGRESSIVE_GRID_SELL_SUBMISSION_DEFERRED"],
+        },
+        submittedOrders,
+        deferred: true,
+      },
+    })
+  }
+  if (submittedOrders.length !== intents.length || !everyOrderHasBrokerIdentity) {
+    const error = new Error(
+      "GC grid SELL submission returned without a canonical brokerOrderId for every planned lot.",
+    )
+    await dependencies.pause?.({
+      symbol,
+      reason: "AGGRESSIVE_GRID_SELL_ACKNOWLEDGEMENT_RECONCILIATION_FAILED",
+      error,
+    })
+    return toResult({ error })
+  }
+  return toResult({
+    data: {
+      decision,
+      submittedOrders,
+      deferred: false,
+    },
+  })
+}
+
+export async function submitAggressiveGridSellPlans({
+  dependencies,
+  decision,
+  marketId,
+  marketMetadata,
+} = {}) {
+  const sellPlans = decision.sellPlans ?? []
+  const blockers = getAggressiveGridSellBlockers(decision)
+  if (sellPlans.length === 0 || blockers.length > 0) {
+    return createNoopAggressiveGridSellResult(decision)
+  }
+  if (typeof dependencies.submit !== "function") {
+    return toResult({
+      error: new Error("GC grid SELL execution dependencies are unavailable."),
+    })
+  }
+  let intents
+  try {
+    intents = createAggressiveGridSellIntents({
+      sellPlans,
+      marketId,
+    })
+  } catch (error) {
+    return toResult({ error })
+  }
+  const executableDecision = createAggressiveGridSellDecision({
+    decision,
+    intents,
+    blockers,
+  })
+  const submissionResult = await submitAggressiveGridSellOrderIntents({
+    submit: dependencies.submit,
+    decision: executableDecision,
+    marketMetadata,
+  })
+  return handleAggressiveGridSellAcknowledgement({
+    dependencies,
+    decision: executableDecision,
+    intents,
+    submissionResult,
+    symbol: marketMetadata.market.symbol,
+  })
+}
