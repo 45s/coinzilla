@@ -3238,7 +3238,10 @@ function createConservativeEnginePublicApi({ context } = {}) {
     getOrders: () => context.state.registry.orders,
     getActiveOrders: () => context.state.registry.getActiveOrders(),
     getOrderOwnership: ({ clientOrderId, brokerOrderId } = {}) =>
-      context.state.registry.getOwnership({ clientOrderId, brokerOrderId }),
+      context.state.registry.getOwnership({
+        clientOrderId,
+        brokerOrderId,
+      }),
     getRecoveryIntents: () => Object.freeze({
       pausedMarkets: Object.freeze([...context.state.paused]),
       operatorPausedMarkets: Object.freeze([...context.state.operatorPausedMarkets]),
