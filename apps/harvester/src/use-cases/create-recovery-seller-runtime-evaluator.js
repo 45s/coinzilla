@@ -6,7 +6,6 @@ function assertRuntimeDependencies({
   recoverySellerStopWorkflow,
   getRecoverySellerMarketMetadata,
   getAccountSnapshot,
-  getPortfolio,
   isMarketPriceFresh,
   isStopping,
   hasBlockingOpenOrdersForSymbol,
