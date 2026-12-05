@@ -182,6 +182,24 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
     expect(component.run()?.runId).toBe('run-1');
   });
 
+  it('creates a persistent graph session before executing a transition', async () => {
+    const createSessionButton = Array.from(nativeElement.querySelectorAll('button'))
+      .find((button) => button.textContent?.trim() === 'Create session');
+
+    expect(createSessionButton, 'The graph workspace must offer explicit session creation before stepping.').toBeTruthy();
+    createSessionButton?.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(apiGateway.createSession, 'Creating a graph session must call the Harvester workspace API.').toHaveBeenCalledWith({
+      registrationId: executable.registrationId,
+      scenarioId: executable.id,
+      input: { input: 'default' },
+    });
+    expect(apiGateway.stepSession, 'Creating a session must not execute a graph transition.').not.toHaveBeenCalled();
+    expect(component.graphSession()?.sessionId, 'The newly created backend session must become the active workspace session.').toBe('session-1');
+  });
+
   it('renders the backend graph and executes one transition through a persistent session', async () => {
     fixture.detectChanges();
     expect(nativeElement.querySelector('.graph-workspace')).not.toBeNull();
