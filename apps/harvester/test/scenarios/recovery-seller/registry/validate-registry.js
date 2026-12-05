@@ -332,9 +332,12 @@ function validateSubcase({ subcase, scenarioIndex, subcaseIndex, scenario, exist
   }
 
   const subcasePath = path
+  const subcaseSuffix = typeof subcase.id === "string"
+    ? subcase.id.slice(`${scenario.id}-`.length)
+    : ""
   const validId = typeof subcase.id === "string" &&
-    /^RS-\d{3}-\d{3}-[A-Z]$/.test(subcase.id) &&
-    subcase.id.startsWith(`${scenario.id}-`)
+    subcase.id.startsWith(`${scenario.id}-`) &&
+    /^[A-Z]$/.test(subcaseSuffix)
   if (!validId) {
     addError({
       errors,
