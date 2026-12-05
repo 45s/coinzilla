@@ -319,7 +319,13 @@ function assertEveryRecoverySellerScenarioIsExecutable({ scenarios }) {
   "Every canonical Recovery Seller scenario must have a validated production-flow DSR executor.")
 }
 
-async function requestDsrData({ host, method, url, body, expectedStatus = 200 }) {
+async function requestDsrData({
+  host,
+  method,
+  url,
+  body,
+  expectedStatus = 200,
+}) {
   const response = await requestDsrApi({ host, method, url, body })
   assert.equal(response.status, expectedStatus, response.body)
   return JSON.parse(response.body).data
