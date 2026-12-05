@@ -100,7 +100,7 @@ function parseScenarioInput({ scenario, inputJson }: {
   if (scenario.inputSchema) {
     const validation = validateScenarioInput({ schema: scenario.inputSchema, input });
     if (!validation.valid) {
-      throw new Error(validation.errors.join('\\n'));
+      throw new Error(validation.errors.join('\n'));
     }
   }
   return input;
