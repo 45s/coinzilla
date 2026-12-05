@@ -1027,6 +1027,8 @@ function configureGcOwnedOrders({ dependencies } = {}) {
     clientOrderId: "gc-sell-1",
     brokerOrderId: "gc-broker-1",
     side: "SELL",
+    remainingQuantity: { amount: "0.5" },
+    limitPrice: { amount: "12" },
     value: "GC order",
   }
   const cgOrder = {
@@ -1116,6 +1118,8 @@ test("routes GC symbols through an isolated evaluator with GC-owned orders and a
   assert.deepEqual(receivedInput.activeSellOrders, [{
     purpose: "GRID_SELL",
     inventoryLotId: "buy-fill-1",
+    remainingQuantity: fixture.gcOrder.remainingQuantity,
+    limitPrice: fixture.gcOrder.limitPrice,
   }])
   assert.equal(receivedInput.marketId, fixture.symbol)
   assert.equal(fixture.getConservativeCalls(), 0)
