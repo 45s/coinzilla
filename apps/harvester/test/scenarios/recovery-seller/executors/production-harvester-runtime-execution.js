@@ -32,6 +32,51 @@ function findScenarioOrder({ brokerState, side }) {
     .find((order) => order.side === side)
 }
 
+function createRuntimeFailureDiagnostics({
+        scenarioContext,
+        marketResult,
+      }) {
+  return {
+    marketResult,
+    brokerSubmissions: scenarioContext.submissions.map((submission) => ({
+      side: submission.side,
+      price: submission.price,
+      quantity: submission.quantity,
+      clientOrderId: submission.acknowledgedOrder?.clientOrderId ?? null,
+      brokerOrderId: submission.acknowledgedOrder?.brokerOrderId ?? null,
+      status: submission.acknowledgedOrder?.status ?? null,
+    })),
+    operationalFacts: scenarioContext.store.getRecords().map((record) => ({
+      factType: record.factType,
+      data: record.data,
+    })),
+    blockedBrokerOperations: scenarioContext.getBlockedBrokerOperations(),
+    errors: scenarioContext.loggerRecords
+      .filter((entry) => ["error", "warn"].includes(entry.level))
+      .map((entry) => ({
+        level: entry.level,
+        message: typeof entry.record === "string" ? entry.record : entry.record?.message ?? null,
+        code: entry.record?.code ?? null,
+        error: entry.record?.error?.message ?? null,
+        cause: entry.record?.cause?.message ?? null,
+        recoveryFailure: entry.record?.recoveryFailure ?? null,
+        failureCategory: entry.record?.failureCategory ?? null,
+        failureStage: entry.record?.failureStage ?? null,
+        failureRetryable: entry.record?.failureRetryable ?? null,
+        eventType: entry.record?.eventType ?? null,
+        executionType: entry.record?.executionType ?? null,
+        clientOrderId: entry.record?.clientOrderId ?? null,
+        brokerOrderId: entry.record?.brokerOrderId ?? null,
+        registryMatchedByClientOrderId: entry.record?.registryMatchedByClientOrderId ?? null,
+        registryMatchedByBrokerOrderId: entry.record?.registryMatchedByBrokerOrderId ?? null,
+        errors: (entry.record?.errors ?? []).map((error) => ({
+          name: error?.name ?? "Error",
+          message: error?.message ?? String(error),
+        })),
+      })),
+  }
+}
+
 async function submitInitialBuy({ harvester, scenarioContext }) {
   const { emitBookTicker, emitPrice, market, input } = scenarioContext
   await harvester.startMarketData()

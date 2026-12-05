@@ -44,6 +44,14 @@ export class HsrBrokerOperationBlockedError extends SystemCustomError {
   }
 }
 
+function isPlainRecord(value) {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) {
+    return false
+  }
+  const prototype = Object.getPrototypeOf(value)
+  return prototype === Object.prototype || prototype === null
+}
+
 function validateSimulationBroker({ broker }) {
   if (broker === null || typeof broker !== "object" || Array.isArray(broker)) {
     throw new TypeError("HSR broker boundary requires a simulation broker object")
@@ -61,10 +69,14 @@ function validateSimulationBroker({ broker }) {
   if ((prototype !== Object.prototype && prototype !== null) ||
       simulationOnly?.value !== true ||
       typeof simulationOnly.get === "function" ||
-      typeof simulationOnly.set === "function" ||
-      !isPlainRecord(capabilities) ||
-      typeof simulatedSubmission !== "function") {
-    throw new TypeError("HSR broker boundary requires an immutable-capability simulation broker with submitSimulatedOrder")
+      typeof simulationOnly.set === "function") {
+    throw new TypeError("HSR broker boundary refuses a broker that is not an explicit plain-object simulation")
+  }
+  if (!isPlainRecord(capabilities)) {
+    throw new TypeError("HSR simulation broker must expose a plain capability record")
+  }
+  if (typeof simulatedSubmission !== "function") {
+    throw new TypeError("HSR simulation broker must expose submitSimulatedOrder instead of an exchange placeOrder operation")
   }
 }
 
