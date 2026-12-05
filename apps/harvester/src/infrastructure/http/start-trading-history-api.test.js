@@ -12,6 +12,7 @@ const SCENARIO_RUN_STATUS_POLL_INTERVAL_MS = 20
 const SCENARIO_RUN_STATUS_POLL_ATTEMPTS = 500
 import { createProcessScenarioAdapter } from "../scenario-runner/create-process-scenario-adapter.js"
 import { getRecoverySellerRunnerCatalog } from "../../../test/scenarios/recovery-seller/runner-adapter.js"
+import { recoverySellerScenarioRegistry } from "../../../test/scenarios/recovery-seller/registry/index.js"
 
 const API_TOKEN = "test-token-with-more-than-thirty-two-characters"
 
@@ -65,7 +66,7 @@ async function startApiForScenarioPlatform({ platform, nodeEnvironment }) {
 }
 
 test("keeps Windows production HSR unavailable without a verified OS sandbox", async () => {
-  const scenarioDefinition = getRecoverySellerRunnerCatalog().find((scenario) => scenario.executable)
+  const scenarioDefinition = getRecoverySellerRunnerCatalog({ scenarioDefinitions: recoverySellerScenarioRegistry }).find((scenario) => scenario.executable)
   assert.ok(scenarioDefinition, "The canonical Recovery Seller catalogue must contain executable scenarios.")
 
   const { eventBus, service, serverInput } = await startApiForScenarioPlatform({
@@ -94,7 +95,7 @@ test("keeps Windows production HSR unavailable without a verified OS sandbox", a
 })
 
 test("allows the Node guarded-simulation launcher only for non-production Windows HSR", async () => {
-  const scenarioDefinition = getRecoverySellerRunnerCatalog().find((scenario) => scenario.executable)
+  const scenarioDefinition = getRecoverySellerRunnerCatalog({ scenarioDefinitions: recoverySellerScenarioRegistry }).find((scenario) => scenario.executable)
   assert.ok(scenarioDefinition, "The canonical Recovery Seller catalogue must contain executable scenarios.")
 
   const { eventBus, service, serverInput } = await startApiForScenarioPlatform({
@@ -381,7 +382,7 @@ test("Scenario Runner host marks runtime simulation executable only with a facto
     strategyRegistrations: [{
       strategyId: "RS",
       strategyName: "Recovery Seller",
-      scenarios: getRecoverySellerRunnerCatalog(),
+      scenarios: getRecoverySellerRunnerCatalog({ scenarioDefinitions: recoverySellerScenarioRegistry }),
     }],
     adapters: [adapter],
   })
@@ -495,7 +496,7 @@ test("executes every executable RS production-flow scenario through the local Ha
     assert.equal(catalogResponse.status, 200,
       "The local Harvester API must expose the scenario catalogue on Windows.")
     const catalogEnvelope = await catalogResponse.json()
-    const canonicalScenarios = getRecoverySellerRunnerCatalog()
+    const canonicalScenarios = getRecoverySellerRunnerCatalog({ scenarioDefinitions: recoverySellerScenarioRegistry })
     const apiRegistration = catalogEnvelope.data.find((strategy) => strategy.strategyId === "RS")
     assert.ok(apiRegistration,
       "The public RS catalogue must expose its canonical strategy registration.")

@@ -5,6 +5,7 @@ import { handleScenarioRunnerRequest } from "./scenario-runner-api.js"
 import { createNodeGuardedSimulationLauncher } from "../scenario-runner/create-node-guarded-simulation-launcher.js"
 import { createProcessScenarioAdapter } from "../scenario-runner/create-process-scenario-adapter.js"
 import { getRecoverySellerRunnerCatalog } from "../../../test/scenarios/recovery-seller/runner-adapter.js"
+import { recoverySellerScenarioRegistry } from "../../../test/scenarios/recovery-seller/registry/index.js"
 import { getCgConservativeScenarioRegistration } from "../../../test/scenarios/conservative/registry/dsr-catalog.js"
 
 function assertRecoverySellerRuntimeScenarioResult({ result }) {
@@ -43,7 +44,7 @@ function assertRecoverySellerRuntimeStatusEvents({ updates, runId }) {
 }
 
 test("host executes the registered production RS runtime scenario in a child process with simulation-only ports", async () => {
-  const registeredScenario = getRecoverySellerRunnerCatalog().find((item) =>
+  const registeredScenario = getRecoverySellerRunnerCatalog({ scenarioDefinitions: recoverySellerScenarioRegistry }).find((item) =>
     item.id === "RS-RUNTIME-SELL-SUBMISSION-001")
   const scenario = {
     ...registeredScenario,
@@ -306,7 +307,7 @@ function assertEveryRecoverySellerScenarioIsExecutable({ scenarios }) {
 }
 
 test("every executable Recovery Seller scenario is exposed and runnable through the public DSR API", async () => {
-  const scenarios = getRecoverySellerRunnerCatalog()
+  const scenarios = getRecoverySellerRunnerCatalog({ scenarioDefinitions: recoverySellerScenarioRegistry })
   const registration = {
     strategyId: "RS",
     strategyName: "Recovery Seller",

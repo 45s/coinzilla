@@ -6,6 +6,7 @@ import { createScenarioRunnerHost } from "./create-scenario-runner-host.js"
 import { createNodeGuardedSimulationLauncher } from "../scenario-runner/create-node-guarded-simulation-launcher.js"
 import { createProcessScenarioAdapter } from "../scenario-runner/create-process-scenario-adapter.js"
 import { getRecoverySellerRunnerCatalog } from "../../../test/scenarios/recovery-seller/runner-adapter.js"
+import { recoverySellerScenarioRegistry } from "../../../test/scenarios/recovery-seller/registry/index.js"
 import { getCgConservativeScenarioRegistration } from "../../../test/scenarios/conservative/registry/dsr-catalog.js"
 
 const TRUSTED_RESULT_WORKER_PATH = fileURLToPath(new URL(
@@ -92,7 +93,7 @@ function createRecoverySellerScenarioRunnerHost() {
   return createScenarioRunnerHost({
     adapters: [adapter],
     strategyRegistrations: [createRecoverySellerTestRegistration({
-      scenarios: getRecoverySellerRunnerCatalog(),
+      scenarios: getRecoverySellerRunnerCatalog({ scenarioDefinitions: recoverySellerScenarioRegistry }),
     })],
   })
 }
@@ -116,7 +117,7 @@ test("generic Scenario Runner host projects both supplied canonical strategy reg
       {
         strategyId: "RS",
         strategyName: "Recovery Seller",
-        scenarios: getRecoverySellerRunnerCatalog(),
+        scenarios: getRecoverySellerRunnerCatalog({ scenarioDefinitions: recoverySellerScenarioRegistry }),
       },
       getCgConservativeScenarioRegistration(),
     ],
