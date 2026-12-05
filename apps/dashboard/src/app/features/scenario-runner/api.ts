@@ -99,6 +99,28 @@ export class ScenarioRunnerApi implements ScenarioRunnerGateway {
     return normalizeRun(response.data);
   }
 
+  async waitForRun({ runId, timeoutMs = 35_000, pollIntervalMs = 250 }: {
+    readonly runId: string;
+    readonly timeoutMs?: number;
+    readonly pollIntervalMs?: number;
+  }): Promise<ScenarioRunRecord> {
+    if (!Number.isFinite(timeoutMs) || timeoutMs < 0 ||
+        !Number.isFinite(pollIntervalMs) || pollIntervalMs < 0) {
+      throw new RangeError('Scenario run polling bounds must be non-negative finite numbers.');
+    }
+    const deadline = Date.now() + timeoutMs;
+    while (true) {
+      const run = await this.getRun(runId);
+      if (['Completed', 'Failed', 'Cancelled', 'Timed out', 'Blocked'].includes(run.status)) {
+        return run;
+      }
+      if (Date.now() >= deadline) {
+        throw new Error(`Scenario run "${runId}" did not reach a terminal state before the polling deadline.`);
+      }
+      await new Promise<void>((resolve) => setTimeout(resolve, pollIntervalMs));
+    }
+  }
+
   async cancel(runId: string): Promise<unknown> {
     const response = await firstValueFrom(
       this.http.post<ScenarioRunnerEnvelope<unknown>>(`${this.base}/runs/${encodeURIComponent(runId)}/cancel`, {}),
