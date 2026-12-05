@@ -325,7 +325,10 @@ async function executeRecoverySellerDsrInventory({ host, registration, scenarios
   let completedRunCount = 0
   for (const scenario of scenarios) {
     const definition = registration.scenarios.find((candidate) => candidate.id === scenario.id)
-    const executionCases = createRecoverySellerDsrExecutionCases({ scenario, definition })
+    const executionCases = createRecoverySellerDsrExecutionCases({
+      scenario,
+      definition,
+    })
     for (const executionCase of executionCases) {
       await executeRecoverySellerDsrScenario({
         host,
