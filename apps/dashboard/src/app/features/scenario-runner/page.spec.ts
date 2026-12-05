@@ -347,6 +347,21 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
     expect(nativeElement.querySelector('.graph-definition-editor')).not.toBeNull();
   });
 
+  it('associates saved input profiles with the selected reusable graph', async () => {
+    component.graphs.set([graphRecord]);
+    component.selectGraph(graphRecord.graphId);
+    component.updateProfileName('Concurrent lifecycle inputs');
+
+    await component.saveProfile();
+
+    expect(apiGateway.saveProfile).toHaveBeenCalledWith(expect.objectContaining({
+      registrationId: executable.registrationId,
+      scenarioId: executable.id,
+      graphId: graphRecord.graphId,
+      name: 'Concurrent lifecycle inputs',
+    }));
+  });
+
   it('creates a persistent session against the selected reusable graph', async () => {
     component.graphs.set([graphRecord]);
     component.selectGraph(graphRecord.graphId);
