@@ -370,11 +370,7 @@ function createRecoveryModeAggressiveBlockers({ sellPlanState } = {}) {
   ]
 }
 
-function createGridModeAggressiveBlockers({
-  hasInventory,
-  sellPlanState,
-  buyPlanState,
-} = {}) {
+function createGridModeAggressiveBlockers({ buyPlanState } = {}) {
   const blockers = [...(buyPlanState?.blockers ?? [])]
   if (buyPlanState?.orders?.length) {
     blockers.push("AGGRESSIVE_BUY_EXECUTION_NOT_IMPLEMENTED")
