@@ -88,8 +88,14 @@ function validateTransition({ transition, index, nodesById, transitionIds, outgo
   if (typeof transition.eventType !== "string" || !transition.eventType.trim()) {
     throw new TypeError(`Scenario graph transition "${transition.id}" requires an eventType`)
   }
-  if (transition.guard !== undefined && !isPlainRecord(transition.guard)) {
-    throw new TypeError(`Scenario graph transition "${transition.id}" guard must be a plain declarative object`)
+  if (transition.guard !== undefined) {
+    if (!isPlainRecord(transition.guard)) {
+      throw new TypeError(`Scenario graph transition "${transition.id}" guard must be a plain declarative object`)
+    }
+    if (transition.guard.strategyId !== undefined &&
+        (typeof transition.guard.strategyId !== "string" || !transition.guard.strategyId.trim())) {
+      throw new TypeError(`Scenario graph transition "${transition.id}" strategyId guard must be non-empty`)
+    }
   }
   outgoing.get(transition.from).push(transition)
   incoming.get(transition.to).push(transition)
@@ -280,6 +286,12 @@ function validateUserGraphGuard({ guard, scenario, transitionId }) {
   if (guard.type === "order-status") {
     if (!["BUY", "SELL"].includes(guard.side) || !ORDER_STATUSES.has(guard.status)) {
       throw new TypeError(`Scenario graph transition "${transitionId}" has an invalid order-status guard`)
+    }
+    if (guard.strategyId !== undefined) {
+      const supportedStrategies = new Set(scenario.given?.concurrentStrategies ?? [])
+      if (typeof guard.strategyId !== "string" || !supportedStrategies.has(guard.strategyId)) {
+        throw new TypeError(`Scenario graph transition "${transitionId}" references an unsupported strategy owner`)
+      }
     }
     return
   }
