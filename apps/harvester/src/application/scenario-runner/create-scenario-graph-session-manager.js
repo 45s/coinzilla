@@ -1007,14 +1007,23 @@ function createResetSessionOperation({ catalog,
           strategyId: current.strategyId,
           scenarioId: current.scenarioId,
         })
+        const selectedGraph = resolveGraphDefinition({
+          state,
+          strategyId: current.strategyId,
+          scenarioId: current.scenarioId,
+          scenario,
+          graphId: current.graphId,
+        })
         const reset = {
           ...current,
-          graph: clone(scenario.graph),
+          graphId: selectedGraph.graphId,
+          graphUpdatedAt: selectedGraph.graphUpdatedAt,
+          graph: clone(selectedGraph.graph),
           replaySequence: [],
-          currentNodeId: scenario.graph.startNodeId,
+          currentNodeId: selectedGraph.graph.startNodeId,
           availableTransitionIds: getAvailableScenarioGraphTransitionIds({
-            graph: scenario.graph,
-            currentNodeId: scenario.graph.startNodeId,
+            graph: selectedGraph.graph,
+            currentNodeId: selectedGraph.graph.startNodeId,
             input: current.input,
           }),
           status: "READY",
