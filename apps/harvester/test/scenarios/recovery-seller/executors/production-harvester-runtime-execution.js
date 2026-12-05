@@ -742,6 +742,7 @@ export function captureRecoverySellerProductionGraphEvidence({
     passed: blockedBrokerOperations.length === 0,
   }))
   return Object.freeze({
+    source: "production-harvester-runtime",
     orders: Object.freeze(orders),
     businessState,
     assertions: Object.freeze(assertions),
