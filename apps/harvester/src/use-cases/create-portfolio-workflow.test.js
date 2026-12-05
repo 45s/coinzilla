@@ -1162,7 +1162,7 @@ test("accounts partial GC grid BUY fills against the exact reservation and actua
 })
 
 test("rejects a GC grid BUY fill without its matching reservation before publishing accounting", async () => {
-  const workflow = createWorkflow()
+  const { workflow } = await createReservedAggressiveGridWorkflow()
   const fill = createFill({
     tradeId: "gc-grid-unreserved-fill",
     quantity: "0.5",
