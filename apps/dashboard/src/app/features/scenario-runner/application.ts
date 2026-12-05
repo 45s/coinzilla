@@ -132,6 +132,19 @@ function parseScenarioInput({ scenario, inputJson }: {
   return input;
 }
 
+function parseScenarioGraphJson({ graphJson }: { readonly graphJson: string }): ScenarioGraph {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(graphJson);
+  } catch {
+    throw new Error('Graph definition JSON is invalid.');
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new TypeError('Graph definition must be a JSON object.');
+  }
+  return parsed as ScenarioGraph;
+}
+
 function findScenario({ catalog, catalogKey }: {
   readonly catalog: readonly ScenarioCatalogEntry[];
   readonly catalogKey: string;
@@ -265,11 +278,26 @@ export function createScenarioRunnerApplication({ gateway }: {
       return gateway.listGraphs();
     },
 
-    async saveGraph({ catalogKey, name, graphId, graph }: {
+    selectGraph({ catalogKey, graphId, graphs }: {
+      readonly catalogKey: string;
+      readonly graphId: string;
+      readonly graphs: readonly ScenarioGraphDefinition[];
+    }): ScenarioGraphDefinition {
+      const scenario = findScenario({ catalog, catalogKey });
+      const graph = graphs.find((item) => item.graphId === graphId);
+      if (!scenario || !graph ||
+          graph.registrationId !== scenario.registrationId ||
+          graph.scenarioId !== scenario.id) {
+        throw new Error('The selected graph does not belong to the current scenario.');
+      }
+      return graph;
+    },
+
+    async saveGraph({ catalogKey, name, graphId, graphJson }: {
       readonly catalogKey: string;
       readonly name: string;
       readonly graphId?: string;
-      readonly graph: ScenarioGraph;
+      readonly graphJson: string;
     }): Promise<ScenarioGraphDefinition> {
       if (!catalogLoaded) {
         await loadCatalog();
@@ -280,10 +308,10 @@ export function createScenarioRunnerApplication({ gateway }: {
       }
       return gateway.saveGraph({
         ...(graphId === undefined ? {} : { graphId }),
-        name,
+        name: name.trim(),
         registrationId: scenario.registrationId,
         scenarioId: scenario.id,
-        graph,
+        graph: parseScenarioGraphJson({ graphJson }),
       });
     },
 
