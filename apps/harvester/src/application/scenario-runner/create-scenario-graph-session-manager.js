@@ -522,7 +522,7 @@ function createProfileGetOperation({ coordinator }) {
   }
 }
 
-async function persistSavedProfile({ coordinator, now, createId, profileId, name, strategyId, scenarioId, graphId, scenario, input, replaySequence }) {
+async function persistSavedProfile({ coordinator, now, profileId, name, strategyId, scenarioId, graphId, scenario, input, replaySequence }) {
   return coordinator.serialize({
     action: async () => {
       const state = await coordinator.read()
@@ -588,7 +588,6 @@ function createProfileSaveOperation({ catalog, coordinator, now, createId }) {
     return persistSavedProfile({
       coordinator,
       now,
-      createId,
       profileId,
       name,
       strategyId,
