@@ -295,10 +295,16 @@ function areEqualJsonValues({ left, right }) {
     return true
   }
   if (Array.isArray(left) || Array.isArray(right)) {
-    return areEqualJsonArrays({ left, right })
+    return areEqualJsonArrays({
+      left,
+      right,
+    })
   }
   if (isPlainRecord(left) || isPlainRecord(right)) {
-    return areEqualJsonRecords({ left, right })
+    return areEqualJsonRecords({
+      left,
+      right,
+    })
   }
   return false
 }
