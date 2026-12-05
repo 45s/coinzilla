@@ -164,6 +164,87 @@ async function reconcileAggressiveGridBuySubmissionResult({
   })
 }
 
+async function submitAggressiveGridBuyOrderIntents({
+  submit,
+  executableDecision,
+  marketMetadata,
+} = {}) {
+  try {
+    const result = await submit({
+      decision: executableDecision,
+      marketMetadata,
+    })
+    if (result && typeof result.ok === "boolean") {
+      return result
+    }
+    return toResult({
+      error: new Error("GC grid BUY submission returned an invalid result."),
+    })
+  } catch (error) {
+    return toResult({ error })
+  }
+}
+
+async function reconcileAggressiveGridBuySubmission({
+  dependencies,
+  marketId,
+  pairConfig,
+  intents,
+  submissionResult,
+} = {}) {
+  try {
+    await reconcileAggressiveGridBuySubmissionResult({
+      transitionAggressiveGridState: dependencies.transitionAggressiveGridState,
+      marketId,
+      gridDepth: pairConfig.gridDepth,
+      intents,
+      submissionResult,
+      submit: dependencies.submit,
+      registry: dependencies.state.registry,
+    })
+  } catch (error) {
+    await dependencies.pause?.({
+      symbol: marketId,
+      reason: "AGGRESSIVE_GRID_BUY_ACKNOWLEDGEMENT_RECONCILIATION_FAILED",
+    })
+    return toResult({ error })
+  }
+  return toResult({ data: { reconciled: true } })
+}
+
+function createAggressiveGridBuySubmissionResult({
+  executableDecision,
+  submissionResult,
+  intents,
+  blockers,
+} = {}) {
+  if (submissionResult.ok !== true) {
+    return submissionResult
+  }
+  const submittedOrders = submissionResult.data?.submittedOrders ?? []
+  const deferred = submissionResult.data?.deferred === true
+  if (!deferred && submittedOrders.length !== intents.length) {
+    return toResult({
+      error: new Error(
+        "GC grid BUY submission returned without an acknowledgement for every reserved order.",
+      ),
+    })
+  }
+  return toResult({
+    data: {
+      decision: {
+        ...executableDecision,
+        action: deferred ? "NO_ACTION" : "BUY",
+        blockers: deferred
+          ? [...blockers, "AGGRESSIVE_GRID_BUY_SUBMISSION_DEFERRED"]
+          : blockers,
+      },
+      submittedOrders,
+      deferred,
+    },
+  })
+}
+
 export async function submitAggressiveGridBuyPlans({
   dependencies,
   decision,
@@ -189,7 +270,6 @@ export async function submitAggressiveGridBuyPlans({
       error: new Error("GC grid BUY execution dependencies are unavailable."),
     })
   }
-
   const intents = createAggressiveGridBuyIntents({
     buyPlans,
     marketId,
@@ -204,69 +284,31 @@ export async function submitAggressiveGridBuyPlans({
   } catch (error) {
     return toResult({ error })
   }
-
   const executableDecision = {
     ...decision,
     action: "BUY",
     blockers,
     actions: intents.map(({ action }) => action),
   }
-  let submissionResult
-  try {
-    submissionResult = await dependencies.submit({
-      decision: executableDecision,
-      marketMetadata,
-    })
-  } catch (error) {
-    submissionResult = toResult({ error })
+  const submissionResult = await submitAggressiveGridBuyOrderIntents({
+    submit: dependencies.submit,
+    executableDecision,
+    marketMetadata,
+  })
+  const reconciliation = await reconcileAggressiveGridBuySubmission({
+    dependencies,
+    marketId,
+    pairConfig,
+    intents,
+    submissionResult,
+  })
+  if (reconciliation.ok !== true) {
+    return reconciliation
   }
-  if (!submissionResult || typeof submissionResult.ok !== "boolean") {
-    submissionResult = toResult({
-      error: new Error("GC grid BUY submission returned an invalid result."),
-    })
-  }
-
-  try {
-    await reconcileAggressiveGridBuySubmissionResult({
-      transitionAggressiveGridState: dependencies.transitionAggressiveGridState,
-      marketId,
-      gridDepth: pairConfig.gridDepth,
-      intents,
-      submissionResult,
-      submit: dependencies.submit,
-      registry: dependencies.state.registry,
-    })
-  } catch (error) {
-    await dependencies.pause?.({
-      symbol: marketMetadata.market.symbol,
-      reason: "AGGRESSIVE_GRID_BUY_ACKNOWLEDGEMENT_RECONCILIATION_FAILED",
-    })
-    return toResult({ error })
-  }
-
-  if (submissionResult.ok !== true) {
-    return submissionResult
-  }
-  const submittedOrders = submissionResult.data?.submittedOrders ?? []
-  const deferred = submissionResult.data?.deferred === true
-  if (!deferred && submittedOrders.length !== intents.length) {
-    return toResult({
-      error: new Error(
-        "GC grid BUY submission returned without an acknowledgement for every reserved order.",
-      ),
-    })
-  }
-  return toResult({
-    data: {
-      decision: {
-        ...executableDecision,
-        action: deferred ? "NO_ACTION" : "BUY",
-        blockers: deferred
-          ? [...blockers, "AGGRESSIVE_GRID_BUY_SUBMISSION_DEFERRED"]
-          : blockers,
-      },
-      submittedOrders,
-      deferred,
-    },
+  return createAggressiveGridBuySubmissionResult({
+    executableDecision,
+    submissionResult,
+    intents,
+    blockers,
   })
 }
