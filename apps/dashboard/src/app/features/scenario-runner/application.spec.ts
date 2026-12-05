@@ -259,6 +259,47 @@ describe('framework-independent Scenario Runner application', () => {
     expect(gateway.cancelSession).toHaveBeenCalledWith(graphSession.sessionId);
   });
 
+  it('executes a selected graph transition through a durable backend session', async () => {
+    gateway.stepSession = vi.fn().mockResolvedValue({
+      ...graphSession,
+      latestRunId: 'run-1',
+      latestRunStatus: 'Completed',
+      status: 'PAUSED',
+      currentNodeId: 'done',
+    });
+    const result = await application.executeGraphStep({
+      catalogKey: scenario.catalogKey,
+      inputJson: JSON.stringify({ value: 'ready' }),
+      session: null,
+      transitionId: 'advance',
+      eventJson: '{"price":"2"}',
+    });
+    expect(gateway.createSession).toHaveBeenCalledWith({
+      registrationId: scenario.registrationId,
+      scenarioId: scenario.id,
+      input: { value: 'ready' },
+    });
+    expect(gateway.stepSession).toHaveBeenCalledWith({
+      sessionId: graphSession.sessionId,
+      transitionId: 'advance',
+      event: { price: '2', type: 'MARKET_TICK' },
+    });
+    expect(result.session.currentNodeId).toBe('done');
+    expect(result.runSnapshot?.run.runId).toBe('run-1');
+  });
+
+  it('compares saved profiles sequentially using backend run completion and assertions', async () => {
+    gateway.listProfiles = vi.fn().mockResolvedValue([
+      profile,
+      { ...profile, profileId: 'profile-2', name: 'Second market path' },
+    ]);
+    const results = await application.compareSavedProfiles({ catalogKey: scenario.catalogKey });
+    expect(gateway.submit).toHaveBeenCalledTimes(2);
+    expect(gateway.waitForRun).toHaveBeenCalledTimes(2);
+    expect(results.map((item) => item.profileName)).toEqual(['Market tick', 'Second market path']);
+    expect(results.every((item) => item.run?.status === 'Completed')).toBe(true);
+  });
+
   it('delegates terminal run polling to the HTTP gateway', async () => {
     const snapshot = await application.waitForRun({
       runId: 'run-1',
