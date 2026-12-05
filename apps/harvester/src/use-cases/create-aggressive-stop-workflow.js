@@ -1,4 +1,4 @@
-import { toResult } from "@coinzilla/utils"
+import { compareDecimal, toResult } from "@coinzilla/utils"
 import { StrategyId } from "../domain/strategies/strategy-ids.js"
 
 const ACTIVE_ORDER_STATUSES = new Set(["OPEN", "PARTIALLY_FILLED"])
@@ -30,7 +30,10 @@ function getOwnedAggressiveOrders({
 
 function getActiveInventoryLots({ inventoryBasisLedger } = {}) {
   return (inventoryBasisLedger?.lots ?? []).filter((lot) =>
-    lot.marketId && lot.remainingBaseQuantity !== "0")
+    lot.marketId && compareDecimal({
+      left: lot.remainingBaseQuantity,
+      right: "0",
+    }) > 0)
 }
 
 function validateAggressiveGridStateForStop({ gridState, inventoryLots } = {}) {
@@ -163,116 +166,153 @@ function readAggressiveStopAudit({
   })
 }
 
-export function createAggressiveStopWorkflow(dependencies = {}) {
-  validateStopWorkflowDependencies(dependencies)
-  const {
-    aggressivePairs,
-    stoppedMarkets,
-    getCurrentMarketMetadata,
-    getOrders,
-    getOwnership,
-    getAggressiveGridState,
-    getAggressiveInventoryBasisLedger,
-    runTransition,
-    cancelOwnedBuyOrdersForShutdown,
-    reconcileOwnedOrders,
-    evaluateLatest,
-  } = dependencies
-  const readMarket = (symbol) => getAggressiveStopMarket({
-    aggressivePairs,
-    getCurrentMarketMetadata,
+async function drainAggressiveStopEvents({ drainUserDataEvents } = {}) {
+  const result = await drainUserDataEvents()
+  return result?.ok === false ? result : undefined
+}
+
+async function runAggressiveStopOrderReconciliation({
+  dependencies,
+  symbol,
+  shutdownRecoveryOnly,
+  drainUserDataEvents,
+} = {}) {
+  const cancellation = await dependencies.cancelOwnedBuyOrdersForShutdown({
+    symbol,
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+    reason: shutdownRecoveryOnly ? "PROCESS_SHUTDOWN" : "AGGRESSIVE_STOP",
+  })
+  if (!cancellation?.ok) {
+    return cancellation
+  }
+  const firstDrain = await drainAggressiveStopEvents({ drainUserDataEvents })
+  if (firstDrain) {
+    return firstDrain
+  }
+  const reconciliation = await dependencies.reconcileOwnedOrders({
+    symbol,
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+    recoveryMode: true,
+  })
+  if (!reconciliation?.ok) {
+    return reconciliation
+  }
+  const evaluationDrain = await drainAggressiveStopEvents({ drainUserDataEvents })
+  if (evaluationDrain) {
+    return evaluationDrain
+  }
+  const evaluation = await dependencies.evaluateLatest({
+    symbol,
+    shutdownRecoveryOnly,
+  })
+  if (!evaluation?.ok) {
+    return evaluation
+  }
+  const finalDrain = await drainAggressiveStopEvents({ drainUserDataEvents })
+  if (finalDrain) {
+    return finalDrain
+  }
+  const finalReconciliation = await dependencies.reconcileOwnedOrders({
+    symbol,
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+    recoveryMode: true,
+  })
+  if (!finalReconciliation?.ok) {
+    return finalReconciliation
+  }
+  return toResult({
+    data: {
+      cancellation: cancellation.data,
+      evaluation: evaluation.data,
+      reconciliation: finalReconciliation.data,
+    },
+  })
+}
+
+async function stopAggressiveMarket({
+  dependencies,
+  symbol,
+  shutdownRecoveryOnly = false,
+  drainUserDataEvents = async () => {},
+} = {}) {
+  const metadata = getAggressiveStopMarket({
+    aggressivePairs: dependencies.aggressivePairs,
+    getCurrentMarketMetadata: dependencies.getCurrentMarketMetadata,
     symbol,
   })
-  const isAggressiveMarketStopped = ({ marketId } = {}) =>
-    stoppedMarkets.has(marketId)
-
-  const stopAggressiveMarket = async ({
-    symbol,
-    shutdownRecoveryOnly = false,
-    drainUserDataEvents = async () => {},
-  } = {}) => {
-    const metadata = readMarket(symbol)
-    const marketId = metadata.market.id
-    await runTransition({
-      task: async () => {
-        stoppedMarkets.add(marketId)
-        return toResult({ data: { marketId, stopped: true } })
-      },
-    })
-    const cancellation = await cancelOwnedBuyOrdersForShutdown({
-      symbol,
-      strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
-      reason: shutdownRecoveryOnly ? "PROCESS_SHUTDOWN" : "AGGRESSIVE_STOP",
-    })
-    if (!cancellation?.ok) {
-      return cancellation
-    }
-    await drainUserDataEvents()
-    const reconciliation = await reconcileOwnedOrders({
-      symbol,
-      strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
-      recoveryMode: true,
-    })
-    if (!reconciliation?.ok) {
-      return reconciliation
-    }
-    await drainUserDataEvents()
-    const evaluation = await evaluateLatest({
-      symbol,
-      shutdownRecoveryOnly,
-    })
-    if (!evaluation?.ok) {
-      return evaluation
-    }
-    await drainUserDataEvents()
-    const finalReconciliation = await reconcileOwnedOrders({
-      symbol,
-      strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
-      recoveryMode: true,
-    })
-    if (!finalReconciliation?.ok) {
-      return finalReconciliation
-    }
-    const coverage = readAggressiveStopAudit({
-      marketId,
-      getOrders,
-      getOwnership,
-      getAggressiveGridState,
-      getAggressiveInventoryBasisLedger,
-    })
-    return toResult({
-      data: {
-        symbol,
-        marketId,
-        stopped: true,
-        canceledBuyOrders: cancellation.data,
-        reconciledOrders: finalReconciliation.data,
-        evaluation: evaluation.data,
-        sellCoverage: coverage,
-      },
-    })
+  const marketId = metadata.market.id
+  const latch = await dependencies.runTransition({
+    task: async () => {
+      dependencies.stoppedMarkets.add(marketId)
+      return toResult({ data: { marketId, stopped: true } })
+    },
+  })
+  if (!latch?.ok) {
+    return latch
   }
-
-  const resumeAggressiveMarket = async ({ symbol } = {}) => {
-    const metadata = readMarket(symbol)
-    const marketId = metadata.market.id
-    const ownedOrders = getOwnedAggressiveOrders({
-      orders: getOrders(),
+  const operations = await runAggressiveStopOrderReconciliation({
+    dependencies,
+    symbol,
+    shutdownRecoveryOnly,
+    drainUserDataEvents,
+  })
+  if (!operations?.ok) {
+    return operations
+  }
+  const coverage = await dependencies.runTransition({
+    task: async () => {
+      try {
+        return toResult({
+          data: readAggressiveStopAudit({
+            marketId,
+            getOrders: dependencies.getOrders,
+            getOwnership: dependencies.getOwnership,
+            getAggressiveGridState: dependencies.getAggressiveGridState,
+            getAggressiveInventoryBasisLedger: dependencies.getAggressiveInventoryBasisLedger,
+          }),
+        })
+      } catch (error) {
+        return toResult({ error })
+      }
+    },
+  })
+  if (!coverage?.ok) {
+    return coverage
+  }
+  return toResult({
+    data: {
+      symbol,
       marketId,
-      getOwnership,
-    })
-    try {
-      assertAggressiveMarketResumable({
-        gridState: getAggressiveGridState({ marketId }),
-        inventoryBasisLedger: getAggressiveInventoryBasisLedger({ marketId }),
-        ownedOrders,
-      })
-    } catch (error) {
-      return toResult({ error })
-    }
-    return runTransition({
-      task: async () => {
-        stoppedMarkets.delete(marketId)
+      stopped: true,
+      canceledBuyOrders: operations.data.cancellation,
+      reconciledOrders: operations.data.reconciliation,
+      evaluation: operations.data.evaluation,
+      sellCoverage: coverage.data,
+    },
+  })
+}
+
+async function resumeAggressiveMarket({ dependencies, symbol } = {}) {
+  const metadata = getAggressiveStopMarket({
+    aggressivePairs: dependencies.aggressivePairs,
+    getCurrentMarketMetadata: dependencies.getCurrentMarketMetadata,
+    symbol,
+  })
+  const marketId = metadata.market.id
+  return dependencies.runTransition({
+    task: async () => {
+      try {
+        const ownedOrders = getOwnedAggressiveOrders({
+          orders: dependencies.getOrders(),
+          marketId,
+          getOwnership: dependencies.getOwnership,
+        })
+        assertAggressiveMarketResumable({
+          gridState: dependencies.getAggressiveGridState({ marketId }),
+          inventoryBasisLedger: dependencies.getAggressiveInventoryBasisLedger({ marketId }),
+          ownedOrders,
+        })
+        dependencies.stoppedMarkets.delete(marketId)
         return toResult({
           data: {
             symbol,
@@ -280,13 +320,21 @@ export function createAggressiveStopWorkflow(dependencies = {}) {
             stopped: false,
           },
         })
-      },
-    })
-  }
+      } catch (error) {
+        return toResult({ error })
+      }
+    },
+  })
+}
 
+export function createAggressiveStopWorkflow(dependencies = {}) {
+  validateStopWorkflowDependencies(dependencies)
   return Object.freeze({
-    stopAggressiveMarket,
-    resumeAggressiveMarket,
-    isAggressiveMarketStopped,
+    stopAggressiveMarket: (options = {}) =>
+      stopAggressiveMarket({ dependencies, ...options }),
+    resumeAggressiveMarket: (options = {}) =>
+      resumeAggressiveMarket({ dependencies, ...options }),
+    isAggressiveMarketStopped: ({ marketId } = {}) =>
+      dependencies.stoppedMarkets.has(marketId),
   })
 }
