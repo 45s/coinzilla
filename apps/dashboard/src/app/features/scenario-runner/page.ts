@@ -148,7 +148,7 @@ export class ScenarioRunnerComponent {
       const profile: ScenarioRunProfile = {
         id,
         name,
-        scenarioId: scenario.id,
+        catalogKey: scenario.catalogKey,
         inputJson: this.inputJson(),
         replaySequence: this.graphSessionView?.completedSteps ?? [],
         updatedAt: new Date().toISOString(),
@@ -167,7 +167,7 @@ export class ScenarioRunnerComponent {
       this.selectedProfileId.set('');
       return;
     }
-    const scenario = this.catalog().find((item) => item.id === profile.scenarioId);
+    const scenario = this.catalog().find((item) => item.catalogKey === profile.catalogKey);
     if (!scenario) {
       this.profileError.set('The profile scenario is not present in the current backend catalogue.');
       return;
