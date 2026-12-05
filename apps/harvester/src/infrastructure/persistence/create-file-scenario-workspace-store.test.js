@@ -64,7 +64,15 @@ test("rejects a symbolic-link workspace file", async (t) => {
   const outside = path.join(root, "outside.json")
   await import("node:fs/promises").then(({ mkdir }) => mkdir(directory, { recursive: true }))
   await writeFile(outside, JSON.stringify({ version: 1, profiles: [], sessions: [] }))
-  await symlink(outside, path.join(directory, "workspace.json"))
+  try {
+    await symlink(outside, path.join(directory, "workspace.json"))
+  } catch (error) {
+    if (process.platform === "win32" && ["EPERM", "EACCES", "ENOTSUP"].includes(error.code)) {
+      t.skip("The Windows runner does not grant symbolic-link creation privileges.")
+      return
+    }
+    throw error
+  }
   const store = createFileScenarioWorkspaceStore({ directory })
   await assert.rejects(store.read(), /symbolic link/)
 })
