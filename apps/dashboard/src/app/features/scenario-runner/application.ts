@@ -322,7 +322,7 @@ export function createScenarioRunnerApplication({ gateway }: {
         name,
         registrationId: scenario.registrationId,
         scenarioId: scenario.id,
-        graphId,
+        ...(graphId == null ? {} : { graphId }),
         input,
         replaySequence: replaySequence ?? [],
       });
@@ -350,7 +350,7 @@ export function createScenarioRunnerApplication({ gateway }: {
       return gateway.createSession({
         registrationId: scenario.registrationId,
         scenarioId: scenario.id,
-        graphId,
+        ...(graphId == null ? {} : { graphId }),
         input: parseScenarioInput({ scenario, inputJson }),
       });
     },
