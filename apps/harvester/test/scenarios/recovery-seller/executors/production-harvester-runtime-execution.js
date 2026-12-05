@@ -285,10 +285,14 @@ function collectSellEvidence({ scenarioContext }) {
   const sellSubmissions = sellSubmissionAttempts
     .filter((submission) => submission.acknowledgedOrder !== undefined)
   const stopFactAppended = records.some((record) => record.factType.includes("STOP"))
+  const expectedBuyPrice = scenarioContext.input.initialBuyPrice
   const expectedBuyQuantity = String(scenarioContext.input.orderQuantity)
+  const expectedSellPrice = scenarioContext.input.marketPrice
   const expectedSellQuantity = String(scenarioContext.input.sellQuantity)
   return {
+    expectedBuyPrice,
     expectedBuyQuantity,
+    expectedSellPrice,
     records,
     sellIntent,
     sellOutcome,
@@ -337,6 +341,11 @@ function createOrderLifecycleAssertions({ buyOrder, sellOrder, evidence }) {
       expected: "BUY",
     }),
     createAssertion({
+      name: "the production BUY uses the scenario's expected limit price",
+      actual: buyOrder.limitPrice.amount,
+      expected: evidence.expectedBuyPrice,
+    }),
+    createAssertion({
       name: "the production BUY uses the configured order quantity",
       actual: buyOrder.originalQuantity.amount,
       expected: evidence.expectedBuyQuantity,
@@ -350,6 +359,11 @@ function createOrderLifecycleAssertions({ buyOrder, sellOrder, evidence }) {
       name: "the second production order is a SELL",
       actual: sellOrder.side,
       expected: "SELL",
+    }),
+    createAssertion({
+      name: "the production SELL uses the scenario's expected limit price",
+      actual: sellOrder.limitPrice.amount,
+      expected: evidence.expectedSellPrice,
     }),
     createAssertion({
       name: "SELL quantity matches the configured Recovery Seller sell quantity",

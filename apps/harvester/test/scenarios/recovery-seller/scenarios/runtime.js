@@ -205,18 +205,20 @@ export const RECOVERY_SELLER_RUNTIME_SCENARIOS = Object.freeze([
       orders: [
         {
           side: "BUY",
-          quantity: "5"
+          price: "2",
+          quantity: "5",
         },
         {
           side: "SELL",
-          quantity: "50"
-        }
+          price: "12.3",
+          quantity: "50",
+        },
       ],
       brokerSubmissionCallCount: 2,
       buySubmissionCallCount: 1,
       sellSubmissionCallCount: 1,
       userDataQueueDrained: true,
-      stopFactAppended: false
+      stopFactAppended: false,
     },
     mustNot: [
       "submit a real exchange order",
