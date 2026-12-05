@@ -1,7 +1,6 @@
 import { makeCase, custodySource } from "../../scenarios/authorization-custody-factory.js"
 
 export const scenario = makeCase({
-  caseTestFile: "apps/harvester/test/scenarios/recovery-seller/authorization-custody/rs-001-009-other-strategy-portfolio-allocations-reduce-physical-s/execution.test.js",
     id: "RS-001-009",
     name: "other-strategy Portfolio allocations reduce physical Spot availability without becoming RS ownership",
     input: {

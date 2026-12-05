@@ -3,7 +3,6 @@ import { makeCase, custodySource } from "../../scenarios/authorization-custody-f
 const testFile = "apps/harvester/test/scenarios/recovery-seller/authorization-custody/rs-001-010-missing-or-conflicting-spot-custody-evidence-fails-clo/execution.test.js"
 
 export const scenario = makeCase({
-  caseTestFile: "apps/harvester/test/scenarios/recovery-seller/authorization-custody/rs-001-010-missing-or-conflicting-spot-custody-evidence-fails-clo/execution.test.js",
     id: "RS-001-010",
     name: "missing or conflicting Spot custody evidence fails closed",
     input: {

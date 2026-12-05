@@ -1,7 +1,6 @@
 import { makeCase, custodySource } from "../../scenarios/authorization-custody-factory.js"
 
 export const scenario = makeCase({
-  caseTestFile: "apps/harvester/test/scenarios/recovery-seller/authorization-custody/rs-001-006-only-authoritative-spot-balance-is-eligible-and-earn-o/execution.test.js",
     id: "RS-001-006",
     name: "only authoritative Spot balance is eligible and EARN or off-Spot inventory is excluded",
     input: {

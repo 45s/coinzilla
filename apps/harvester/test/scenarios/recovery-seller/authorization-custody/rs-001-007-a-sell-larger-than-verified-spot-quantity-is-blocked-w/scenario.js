@@ -1,7 +1,6 @@
 import { makeCase, custodySource, allocatorSource } from "../../scenarios/authorization-custody-factory.js"
 
 export const scenario = makeCase({
-  caseTestFile: "apps/harvester/test/scenarios/recovery-seller/authorization-custody/rs-001-007-a-sell-larger-than-verified-spot-quantity-is-blocked-w/execution.test.js",
     id: "RS-001-007",
     name: "a SELL larger than verified Spot quantity is blocked without consuming off-Spot inventory",
     input: {

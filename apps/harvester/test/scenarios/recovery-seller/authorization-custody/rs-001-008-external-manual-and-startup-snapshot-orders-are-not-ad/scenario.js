@@ -1,7 +1,6 @@
 import { makeCase, workflowSource } from "../../scenarios/authorization-custody-factory.js"
 
 export const scenario = makeCase({
-  caseTestFile: "apps/harvester/test/scenarios/recovery-seller/authorization-custody/rs-001-008-external-manual-and-startup-snapshot-orders-are-not-ad/execution.test.js",
     id: "RS-001-008",
     name: "external manual and startup-snapshot orders are not adopted as RS-owned",
     layer: "APPLICATION",
