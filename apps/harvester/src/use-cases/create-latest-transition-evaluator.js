@@ -730,6 +730,39 @@ function logAggressiveStrategyEvaluation({
   })
 }
 
+function resolveAggressiveGridSubmittedAction({ sellOrders, buyOrders } = {}) {
+  if (buyOrders.length > 0) {
+    return "BUY"
+  }
+  if (sellOrders.length > 0) {
+    return "SELL"
+  }
+  return "NO_ACTION"
+}
+
+function combineAggressiveGridSubmissions({ sellSubmission, buySubmission } = {}) {
+  const sellOrders = sellSubmission.data?.submittedOrders ?? []
+  const buyOrders = buySubmission.data?.submittedOrders ?? []
+  const executedDecision = {
+    ...buySubmission.data.decision,
+    action: resolveAggressiveGridSubmittedAction({
+      sellOrders,
+      buyOrders,
+    }),
+    actions: [
+      ...(sellSubmission.data?.decision?.actions ?? []),
+      ...(buySubmission.data?.decision?.actions ?? []),
+    ],
+  }
+  return toResult({
+    data: {
+      decision: executedDecision,
+      submittedOrders: [...sellOrders, ...buyOrders],
+      deferred: buySubmission.data?.deferred === true,
+    },
+  })
+}
+
 async function submitAggressiveGridPlans({
   dependencies,
   decision,
@@ -756,26 +789,9 @@ async function submitAggressiveGridPlans({
   if (buySubmission.ok !== true) {
     return buySubmission
   }
-  const sellOrders = sellSubmission.data?.submittedOrders ?? []
-  const buyOrders = buySubmission.data?.submittedOrders ?? []
-  const executedDecision = {
-    ...buySubmission.data.decision,
-    action: buyOrders.length > 0
-      ? "BUY"
-      : sellOrders.length > 0
-        ? "SELL"
-        : "NO_ACTION",
-    actions: [
-      ...(sellSubmission.data?.decision?.actions ?? []),
-      ...(buySubmission.data?.decision?.actions ?? []),
-    ],
-  }
-  return toResult({
-    data: {
-      decision: executedDecision,
-      submittedOrders: [...sellOrders, ...buyOrders],
-      deferred: buySubmission.data?.deferred === true,
-    },
+  return combineAggressiveGridSubmissions({
+    sellSubmission,
+    buySubmission,
   })
 }
 
