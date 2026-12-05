@@ -454,11 +454,16 @@ function createScenarioOrderRejection({
   ownership,
   rejectedStrategyIds,
 }) {
-  if (input.rejectSide === order.side) {
-    return true
+  if (input.rejectSide === "NONE" && input.rejectStrategyId === "NONE") {
+    return false
   }
-  if (input.rejectStrategyId !== ownership.strategyId ||
-      rejectedStrategyIds.has(ownership.strategyId)) {
+  if (input.rejectSide !== "NONE" && input.rejectSide !== order.side) {
+    return false
+  }
+  if (input.rejectStrategyId !== "NONE" && input.rejectStrategyId !== ownership.strategyId) {
+    return false
+  }
+  if (rejectedStrategyIds.has(ownership.strategyId)) {
     return false
   }
   rejectedStrategyIds.add(ownership.strategyId)
