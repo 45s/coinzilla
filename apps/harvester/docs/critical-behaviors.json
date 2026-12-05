@@ -2998,6 +2998,11 @@
           "path": "src/use-cases/create-latest-transition-evaluator.test.js",
           "name": "persists the GC RECOVERY transition so later evaluations cannot return to GRID",
           "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/create-portfolio-workflow.test.js",
+          "name": "rejects terminal GC SELL history applied with a different originating-lot allocation",
+          "kind": "failure"
         }
       ],
       "invariants": [
@@ -3020,7 +3025,8 @@
         "Eligible GC grid SELL orders are submitted through the shared strategy order executor before any additional grid BUY. Deferred, unknown, incomplete or non-canonical SELL acknowledgements prevent additional BUY submission.",
         "A terminal GRID_SELL releases its originating level only after unique canonical SELL fills match the order's market, broker identity, applied-fill fingerprints and exact executed quantity; incomplete or conflicting history fails closed.",
         "A strict-threshold RECOVERY decision is persisted to the account-local grid state before submission; subsequent evaluations remain in RECOVERY even if current active cost basis falls.",
-        "Shutdown-only evaluation and operator BUY pauses close GC BUY admission without suppressing existing originating-lot SELL coverage."
+        "Shutdown-only evaluation and operator BUY pauses close GC BUY admission without suppressing existing originating-lot SELL coverage.",
+        "Terminal GRID_SELL reconciliation must compare the applied SELL allocation fingerprint to the exact registered originating BUY lot, not only the fill identity."
       ],
       "limitation": "In-process GRID BUY planning, atomic reservation/submission, canonical acknowledgement, partial-fill Portfolio/basis/grid accounting and terminal reservation release are implemented and tested. Per-originating-lot GRID SELL planning, shared-executor submission, canonical SELL fill accounting and terminal fill-history reconciliation with lot/level release are implemented and tested. Consolidated multi-lot RECOVERY SELL execution, independent STOP/shutdown protection and executable DSR scenarios remain incomplete. Durable persistence and restart replay remain deferred to the final phase.",
       "runtimeStatus": "offline-only"

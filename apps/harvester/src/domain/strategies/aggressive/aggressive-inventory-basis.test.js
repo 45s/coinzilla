@@ -248,6 +248,38 @@ test("treats identical fill replay as idempotent and rejects conflicting identit
   )
 })
 
+test("fingerprints explicit SELL allocations by their exact lot and financial facts", () => {
+  const first = [{
+    buyFillId: "buy-lot-a",
+    baseDebit: "0.25",
+    netQuoteProceeds: "30",
+  }]
+  const differentLot = [{
+    buyFillId: "buy-lot-b",
+    baseDebit: "0.25",
+    netQuoteProceeds: "30",
+  }]
+  const differentProceeds = [{
+    buyFillId: "buy-lot-a",
+    baseDebit: "0.25",
+    netQuoteProceeds: "29.99",
+  }]
+
+  const firstFingerprint = createAggressiveSellAllocationFingerprint({
+    allocations: first,
+  })
+
+  assert.notEqual(firstFingerprint, createAggressiveSellAllocationFingerprint({
+    allocations: differentLot,
+  }), "A different originating BUY lot must produce a different allocation fingerprint.")
+  assert.notEqual(firstFingerprint, createAggressiveSellAllocationFingerprint({
+    allocations: differentProceeds,
+  }), "Different net proceeds must produce a different allocation fingerprint.")
+  assert.equal(firstFingerprint, createAggressiveSellAllocationFingerprint({
+    allocations: first,
+  }), "Identical explicit allocation facts must produce a stable fingerprint.")
+})
+
 test("replays a SELL fill exactly once and rejects changed lot allocation", () => {
   const { buy, ledger } = openBuyLot({
     tradeId: "buy-sell-replay",

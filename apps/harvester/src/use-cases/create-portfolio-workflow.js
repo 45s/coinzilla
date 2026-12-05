@@ -8,7 +8,11 @@ import { evaluateRecoveryCompletion } from "../domain/strategies/conservative/re
 import { makeProcessMarketPrice } from "./process-market-price.js"
 import { updateTradingAccounting as applyTradingAccounting } from "./update-trading-accounting.js"
 import { updateAggressiveTradingAccounting as applyAggressiveTradingAccounting } from "./update-aggressive-trading-accounting.js"
-import { createAggressiveInventoryBasisLedger } from "../domain/strategies/aggressive/aggressive-inventory-basis.js"
+import {
+  createAggressiveInventoryBasisLedger,
+  createAggressiveSellAllocationFingerprint,
+} from "../domain/strategies/aggressive/aggressive-inventory-basis.js"
+import { resolveAggressiveSellFillAllocations } from "../domain/strategies/aggressive/resolve-aggressive-sell-fill-allocations.js"
 import { createFillFingerprint } from "../domain/fills/fill-fingerprint.js"
 import {
   closeAggressiveGridActiveLot,
@@ -1411,6 +1415,7 @@ function validateAggressiveGridSellTerminalFill({
   fill,
   order,
   inventoryBasisLedger,
+  inventoryLotId,
   fillIds,
 } = {}) {
   if (!(fill instanceof Fill) ||
@@ -1423,9 +1428,17 @@ function validateAggressiveGridSellTerminalFill({
   }
   const appliedFill = inventoryBasisLedger.appliedFills.find((item) =>
     item.fillId === fill.id)
+  const expectedAllocations = resolveAggressiveSellFillAllocations({
+    fill,
+    inventoryLotId,
+  })
+  const expectedAllocationFingerprint = createAggressiveSellAllocationFingerprint({
+    allocations: expectedAllocations,
+  })
   if (!appliedFill ||
       appliedFill.side !== "SELL" ||
-      appliedFill.fingerprint !== createFillFingerprint({ fill })) {
+      appliedFill.fingerprint !== createFillFingerprint({ fill }) ||
+      appliedFill.allocationFingerprint !== expectedAllocationFingerprint) {
     throw new Error("GC grid SELL terminal fill history is not fully applied to its originating inventory basis")
   }
   fillIds.add(fill.id)
@@ -1435,6 +1448,7 @@ function validateAggressiveGridSellTerminalFill({
 function validateAggressiveGridSellTerminalFillHistory({
   order,
   inventoryBasisLedger,
+  inventoryLotId,
   canonicalFills,
 } = {}) {
   let reconciledQuantity = "0"
@@ -1446,6 +1460,7 @@ function validateAggressiveGridSellTerminalFillHistory({
         fill,
         order,
         inventoryBasisLedger,
+        inventoryLotId,
         fillIds,
       }),
     })
@@ -1540,6 +1555,7 @@ function reconcileAggressiveGridSellTerminalState({
   validateAggressiveGridSellTerminalFillHistory({
     order,
     inventoryBasisLedger,
+    inventoryLotId: ownership.inventoryLotId,
     canonicalFills,
   })
   const lotClosed = compareDecimal({
