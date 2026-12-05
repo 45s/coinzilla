@@ -465,9 +465,6 @@ const CONCURRENT_ORDERS_STEP = {
   transitionId: "concurrent-orders-open",
   event: CONCURRENT_MARKET_TICK,
 }
-const RETRY_MARKET_STEP = {
-  event: RETRY_MARKET_TICK,
-}
 const GRAPH_PREFIX = [
   INITIAL_ORDERS_STEP,
   RECOVERY_BUY_STEP,
