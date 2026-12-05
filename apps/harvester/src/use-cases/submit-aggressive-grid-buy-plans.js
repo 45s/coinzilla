@@ -225,10 +225,13 @@ function createAggressiveGridBuySubmissionResult({
   }
   const submittedOrders = submissionResult.data?.submittedOrders ?? []
   const deferred = submissionResult.data?.deferred === true
-  if (!deferred && submittedOrders.length !== intents.length) {
+  const everyOrderHasBrokerIdentity = submittedOrders.every((order) =>
+    typeof order.brokerOrderId === "string" && order.brokerOrderId.trim())
+  if (!deferred &&
+      (submittedOrders.length !== intents.length || !everyOrderHasBrokerIdentity)) {
     return toResult({
       error: new Error(
-        "GC grid BUY submission returned without an acknowledgement for every reserved order.",
+        "GC grid BUY submission returned without a canonical brokerOrderId for every reserved order.",
       ),
     })
   }
