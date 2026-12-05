@@ -132,6 +132,7 @@
     <p class="empty-evidence">No scenarios are currently published by the backend catalogue.</p>
   }
 
+  @if (scenario.graph) {
   <section class="profile-workspace" aria-label="Reusable run profiles">
     <header>
       <h3>Run profiles</h3>
@@ -141,7 +142,7 @@
       <label>Saved profile
         <select [value]="selectedProfileId()" (change)="selectProfile($any($event.target).value)">
           <option value="">Choose a saved profile</option>
-          @for (profile of profiles(); track profile.id) {
+          @for (profile of profiles(); track profile.profileId) {
             <option [value]="profile.profileId">{{ profile.name }}</option>
           }
         </select>
@@ -183,6 +184,8 @@
     }
     <p class="graph-help">{{ profiles().length }} saved profile(s). Profiles and graph sessions are stored separately from Harvester trading state.</p>
   </section>
+
+  }
 
   <label class="input-label">Run input (JSON)
     <textarea rows="8" [disabled]="selectedScenario?.executable !== true" [value]="inputJson()" (input)="updateInput($any($event.target).value)"></textarea>
