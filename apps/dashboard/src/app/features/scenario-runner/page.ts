@@ -10,6 +10,7 @@ import { JsonTreeComponent } from './json-tree.component';
 import { createScenarioRunnerApplication, type ScenarioCatalogEntry, type ScenarioRunSnapshot } from './application';
 import { createScenarioRunPresentation, type ScenarioRunPresentation, type ScenarioRunPresentationStep } from './core/create-scenario-run-presentation';
 import type { ScenarioRunRecord, ScenarioTraceStep } from './core/run-contract';
+import { createScenarioGraphSessionView, createScenarioGraphStepExecution, type ScenarioGraphSessionView, type ScenarioGraphTransition } from './core/graph-workspace';
 
 @Component({
   selector: 'app-scenario-runner',
@@ -52,6 +53,8 @@ export class ScenarioRunnerComponent {
   readonly error = signal<string | null>(null);
   readonly loading = signal(false);
   readonly copied = signal(false);
+  readonly selectedGraphTransitionId = signal('');
+  readonly graphEventJson = signal('{}');
 
   constructor() {
     void this.loadCatalog();
@@ -93,6 +96,49 @@ export class ScenarioRunnerComponent {
   selectScenario(value: string): void {
     this.catalogKey.set(value);
     this.inputJson.set(this.application.selectScenario({ catalogKey: value }).inputJson);
+    this.run.set(null);
+    this.trace.set([]);
+    this.presentation.set(null);
+    this.selectedStepId.set(null);
+    this.selectedGraphTransitionId.set('');
+    this.graphEventJson.set('{}');
+  }
+
+  updateGraphEvent(value: string): void {
+    this.graphEventJson.set(value);
+  }
+
+  selectGraphTransition(value: string): void {
+    this.selectedGraphTransitionId.set(value);
+    this.graphEventJson.set('{}');
+  }
+
+  async executeGraphStep(): Promise<void> {
+    const scenario = this.selectedScenario;
+    const transition = this.selectedGraphTransition;
+    const view = this.graphSessionView;
+    if (!scenario?.graph || !transition || !view || !scenario.executable) {
+      return;
+    }
+    this.error.set(null);
+    this.loading.set(true);
+    try {
+      const execution = createScenarioGraphStepExecution({
+        completedSteps: view.completedSteps,
+        transition,
+        eventJson: this.graphEventJson(),
+      });
+      const snapshot = await this.application.submitRun({
+        catalogKey: this.catalogKey(),
+        inputJson: this.inputJson(),
+        execution,
+      });
+      this.applyRunSnapshot(snapshot);
+    } catch (error) {
+      this.error.set(error instanceof Error ? error.message : 'Graph step execution failed.');
+    } finally {
+      this.loading.set(false);
+    }
   }
 
   updateInput(value: string): void {
@@ -191,6 +237,24 @@ export class ScenarioRunnerComponent {
 
   get selectedScenario(): ScenarioCatalogEntry | undefined {
     return this.catalog().find((item) => item.catalogKey === this.catalogKey());
+  }
+
+  get graphSessionView(): ScenarioGraphSessionView | null {
+    const graph = this.selectedScenario?.graph;
+    return graph ? createScenarioGraphSessionView({ graph, output: this.run()?.output }) : null;
+  }
+
+  get selectedGraphTransition(): ScenarioGraphTransition | null {
+    const transitions = this.graphSessionView?.availableTransitions ?? [];
+    return transitions.find(({ id }) => id === this.selectedGraphTransitionId()) ?? transitions[0] ?? null;
+  }
+
+  get canExecuteGraphStep(): boolean {
+    const run = this.run();
+    const graph = this.graphSessionView;
+    const runFinished = run === null || run.status === 'Completed';
+    return this.selectedScenario?.executable === true && graph !== null &&
+      graph.availableTransitions.length > 0 && runFinished && !this.loading();
   }
 
   get selectedStep(): ScenarioRunPresentationStep | null {
