@@ -455,9 +455,12 @@ The concurrent-strategy graph is summarized below. The canonical graph contains 
 
 ```mermaid
 flowchart TD
-  Start[Start] -->|MARKET_TICK / rejectSide NONE| Open[Conservative BUY open<br/>Recovery Seller SELL open]
-  Start -->|rejectSide BUY| BuyRejected[BUY rejected<br/>SELL remains open]
-  Start -->|rejectSide SELL| SellRejected[SELL rejected<br/>BUY remains open]
+  Start[Start] -->|MARKET_TICK / price 2| Setup[Recovery Seller BUY open<br/>Conservative BUY rejected]
+  Setup -->|BUY_FILL / Recovery Seller| Cycle[Recovery cycle active]
+  Cycle -->|MARKET_TICK / rejectSide NONE| Open[Conservative BUY retry open<br/>Recovery Seller SELL open]
+
+  Start -->|MARKET_TICK / rejectSide BUY| BuyRejected[Conservative BUY rejected<br/>Recovery Seller BUY remains open]
+  Cycle -->|MARKET_TICK / rejectSide SELL| SellRejected[Recovery Seller SELL rejected<br/>Conservative BUY remains open]
 
   Open -->|BUY_PARTIAL_FILL| BuyPartial[BUY partially filled]
   BuyPartial -->|SELL_PARTIAL_FILL| BothPartialA[Both partially filled]
@@ -479,7 +482,7 @@ The production runtime executor uses the same declarative guard evaluator as the
 
 `RS-RUNTIME-GRAPH-001` remains the small two-market-tick BUY-submission graph used by the process-backed HTTP acceptance test. It verifies the public DSR API, profile save/replay, reset, session deletion and workspace persistence across host recreation.
 
-`RS-RUNTIME-GRAPH-002` adds the cross-strategy production path matrix. It starts the real Conservative and Recovery Seller strategies against one run-local simulated broker and verifies:
+`RS-RUNTIME-GRAPH-002` adds the cross-strategy production path matrix. It first opens and fills a Recovery Seller BUY to establish an active recovery cycle, then starts the concurrent Conservative and Recovery Seller commitments against one run-local simulated broker and verifies:
 
 1. Both strategy-owned commitments can be open concurrently: Conservative BUY and Recovery Seller SELL.
 2. Partial fills on both orders in BUY-first and SELL-first order, including a terminal partial-only checkpoint.
