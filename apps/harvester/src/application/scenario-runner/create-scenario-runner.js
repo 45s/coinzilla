@@ -11,6 +11,54 @@ function createJsonDigest(value) {
   return createHash("sha256").update(JSON.stringify(value)).digest("hex")
 }
 
+function isPlainRecord(value) {
+  return value !== null &&
+    typeof value === "object" &&
+    !Array.isArray(value) &&
+    (Object.getPrototypeOf(value) === Object.prototype ||
+      Object.getPrototypeOf(value) === null)
+}
+
+function isJsonValue({ value, seen = new WeakSet() }) {
+  if (value === null || typeof value === "string" || typeof value === "boolean") {
+    return true
+  }
+  if (typeof value === "number") {
+    return Number.isFinite(value)
+  }
+  if (typeof value !== "object" || seen.has(value)) {
+    return false
+  }
+  if (!Array.isArray(value) && !isPlainRecord(value)) {
+    return false
+  }
+  seen.add(value)
+  const values = Array.isArray(value) ? value : Object.values(value)
+  const valid = values.every((item) => isJsonValue({
+    value: item,
+    seen,
+  }))
+  seen.delete(value)
+  return valid
+}
+
+function normalizeExecutionPayload({ execution }) {
+  if (execution === undefined || execution === null) {
+    return null
+  }
+  if (!isPlainRecord(execution) || !isJsonValue({ value: execution })) {
+    throw Object.assign(
+      new TypeError("Scenario Runner execution payload must be a JSON-serializable plain object"),
+      {
+        status: 400,
+        code: "SCENARIO_RUNNER_EXECUTION_INVALID",
+      },
+    )
+  }
+  return structuredClone(execution)
+}
+
+
 function createScenarioIdentity({
   strategyId,
   scenarioId,
@@ -86,6 +134,12 @@ function hasMatchingReplayInput({ original }) {
     createJsonDigest(originalInput) === original.inputSha256
 }
 
+function hasMatchingReplayExecution({ original }) {
+  const originalExecution = original.replayExecution ?? original.execution
+  return Boolean(original.executionSha256) &&
+    createJsonDigest(originalExecution) === original.executionSha256
+}
+
 function hasMatchingReplayScenarioIdentity({ original }) {
   const scenarioIdentity = createScenarioIdentity({
     strategyId: original.strategyId,
@@ -114,6 +168,9 @@ function collectReplayBlockReasons({ original, context }) {
   }
   if (!hasMatchingReplayInput({ original })) {
     missing.push("original scenario input identity cannot be verified")
+  }
+  if (!hasMatchingReplayExecution({ original })) {
+    missing.push("original graph execution payload identity cannot be verified")
   }
   if (!hasMatchingReplayScenarioIdentity({ original })) {
     missing.push("original strategy/scenario identity cannot be verified")
@@ -145,6 +202,7 @@ function snapshot({ record }) {
     value: {
       ...record,
       input: record.input === undefined ? undefined : structuredClone(record.input),
+      execution: record.execution === undefined ? undefined : structuredClone(record.execution),
       output: record.output === null ? null : structuredClone(record.output),
       diagnostics: [...record.diagnostics],
       transitions: record.transitions.map((transitionItem) => ({ ...transitionItem })),
@@ -199,6 +257,7 @@ function createBlockedRecord({
   sourceRevision = null,
   replayOfRunId = null,
   input = null,
+  execution = null,
   replayProvenance = null,
 }) {
   const timestamp = now()
@@ -211,6 +270,8 @@ function createBlockedRecord({
       scenarioId,
     }),
     inputSha256: createJsonDigest(input),
+    executionSha256: createJsonDigest(execution),
+    execution: redactScenarioEvidence(execution),
     replayProvenance: replayProvenance === null ? null : structuredClone(replayProvenance),
     sourceRevision,
     replayOfRunId,
@@ -229,18 +290,26 @@ function createBlockedRecord({
   }
 }
 
-function createRecord({
+function defineRunPayload({ record, key, value, mutable }) {
+  Object.defineProperty(record, key, {
+    value: value === null ? null : structuredClone(value),
+    configurable: mutable,
+    writable: mutable,
+  })
+}
+
+function createAcceptedRunRecordData({
   runId,
   strategyId,
   scenarioId,
   input,
-  now,
+  execution,
+  timestamp,
   sourceRevision,
-  replayOfRunId = null,
+  replayOfRunId,
   replayProvenance,
 }) {
-  const timestamp = now()
-  const record = {
+  return {
     runId,
     strategyId,
     scenarioId,
@@ -249,6 +318,8 @@ function createRecord({
       scenarioId,
     }),
     inputSha256: createJsonDigest(input),
+    executionSha256: createJsonDigest(execution),
+    execution: redactScenarioEvidence(execution),
     replayProvenance: structuredClone(replayProvenance),
     sourceRevision,
     replayOfRunId,
@@ -265,15 +336,53 @@ function createRecord({
       at: timestamp,
     }],
   }
-  Object.defineProperty(record, "executionInput", {
-    value: input === null ? null : structuredClone(input),
-    configurable: true,
-    writable: true,
+}
+
+function createRecord({
+  runId,
+  strategyId,
+  scenarioId,
+  input,
+  execution = null,
+  now,
+  sourceRevision,
+  replayOfRunId = null,
+  replayProvenance,
+}) {
+  const record = createAcceptedRunRecordData({
+    runId,
+    strategyId,
+    scenarioId,
+    input,
+    execution,
+    timestamp: now(),
+    sourceRevision,
+    replayOfRunId,
+    replayProvenance,
   })
-  Object.defineProperty(record, "replayInput", {
-    value: input === null ? null : structuredClone(input),
-    configurable: false,
-    writable: false,
+  defineRunPayload({
+    record,
+    key: "executionInput",
+    value: input,
+    mutable: true,
+  })
+  defineRunPayload({
+    record,
+    key: "replayInput",
+    value: input,
+    mutable: false,
+  })
+  defineRunPayload({
+    record,
+    key: "executionPayload",
+    value: execution,
+    mutable: true,
+  })
+  defineRunPayload({
+    record,
+    key: "replayExecution",
+    value: execution,
+    mutable: false,
   })
   return record
 }
@@ -281,10 +390,12 @@ function createRecord({
 function createExecutionRace({ adapter, record, controller, timeoutMs, onStarted }) {
   let timer
   const executionInput = structuredClone(record.executionInput ?? record.input)
+  const graphExecution = structuredClone(record.executionPayload ?? record.execution)
   const execution = Promise.resolve().then(() => adapter.execute({
     runId: record.runId,
     scenarioId: record.scenarioId,
     input: executionInput,
+    execution: graphExecution,
     signal: controller.signal,
     onStarted,
   }))
@@ -351,6 +462,7 @@ function scheduleQueuedRuns({ context }) {
     const adapter = context.adapters.get(record.strategyId)
     if (!adapter) {
       delete record.executionInput
+    delete record.executionPayload
       transitionRun({
         record,
         status: SCENARIO_RUN_STATUS.BLOCKED,
@@ -373,6 +485,18 @@ function scheduleQueuedRuns({ context }) {
   }
 }
 
+
+function createExecutionErrorDiagnostic({ error }) {
+  const message = error instanceof Error ? error.message : "Scenario execution failed."
+  const details = [
+    typeof error?.name === "string" && error.name !== "Error" ? error.name : null,
+    typeof error?.code === "string" && error.code.trim() ? `code=${error.code}` : null,
+    typeof error?.operation === "string" && error.operation.trim() ? `operation=${error.operation}` : null,
+  ].filter(Boolean)
+  return details.length > 0
+    ? `${details.join(" ")}: ${message}`
+    : message
+}
 
 function createCleanupFailureDiagnostic({ error, cancellationRequested, timedOut = false }) {
   const cleanupMessage = error instanceof Error ? error.message : "Unknown cleanup error."
@@ -502,7 +626,9 @@ function finishExecutionResult({ context, record, result }) {
       status: SCENARIO_RUN_STATUS.FAILED,
       now: context.now,
       onUpdate: context.onUpdate,
-      diagnostic: result.error instanceof Error ? result.error.message : "Scenario execution failed.",
+      diagnostic: createExecutionErrorDiagnostic({
+        error: result.error,
+      }),
     })
   } else if (record.status === SCENARIO_RUN_STATUS.STARTING) {
     failUnstartedExecution({
@@ -631,6 +757,7 @@ function registerUnsupportedRun({
   diagnostic = "No registered strategy adapter is available for this run.",
   replayOfRunId = null,
   input = null,
+  execution = null,
 }) {
   const record = createBlockedRecord({
     runId,
@@ -641,6 +768,7 @@ function registerUnsupportedRun({
     sourceRevision: context.sourceRevision,
     replayOfRunId,
     input,
+    execution,
     replayProvenance: context.replayProvenance,
   })
   context.records.set(runId, record)
@@ -676,6 +804,9 @@ function enqueueRun({ context, record, runId }) {
 
 function validateSubmission({ submission }) {
   const { strategyId, scenarioId, input = null } = submission ?? {}
+  const execution = normalizeExecutionPayload({
+    execution: submission?.execution,
+  })
   if (typeof strategyId !== "string" || !strategyId.trim() ||
       typeof scenarioId !== "string" || !scenarioId.trim()) {
     throw Object.assign(
@@ -690,6 +821,7 @@ function validateSubmission({ submission }) {
     strategyId,
     scenarioId,
     input,
+    execution,
   }
 }
 
@@ -705,7 +837,7 @@ function resolveExecutableAdapter({ context, strategyId, scenarioId }) {
   }
 }
 
-function registerUnexecutableSubmission({ context, runId, strategyId, scenarioId, adapter, replayOfRunId = null, input = null }) {
+function registerUnexecutableSubmission({ context, runId, strategyId, scenarioId, adapter, replayOfRunId = null, input = null, execution = null }) {
   if (!pruneHistory({ context })) {
     throw createCapacityError()
   }
@@ -720,10 +852,11 @@ function registerUnexecutableSubmission({ context, runId, strategyId, scenarioId
     ...(diagnostic ? { diagnostic } : {}),
     replayOfRunId,
     input,
+    execution,
   })
 }
 
-function createAcceptedRun({ context, runId, strategyId, scenarioId, input, replayOfRunId = null }) {
+function createAcceptedRun({ context, runId, strategyId, scenarioId, input, execution = null, replayOfRunId = null }) {
   if (!pruneHistory({ context })) {
     throw createCapacityError()
   }
@@ -732,6 +865,7 @@ function createAcceptedRun({ context, runId, strategyId, scenarioId, input, repl
     strategyId,
     scenarioId,
     input,
+    execution,
     now: context.now,
     sourceRevision: context.sourceRevision,
     replayOfRunId,
@@ -761,7 +895,7 @@ function scheduleAcceptedRun({ context, record, adapter }) {
 }
 
 function submitRun({ context, submission, replayOfRunId = null }) {
-  const { strategyId, scenarioId, input } = validateSubmission({ submission })
+  const { strategyId, scenarioId, input, execution } = validateSubmission({ submission })
   const runId = context.createRunId()
   if (context.records.has(runId)) {
     throw new Error("Scenario Runner duplicate run ID")
@@ -780,6 +914,7 @@ function submitRun({ context, submission, replayOfRunId = null }) {
       adapter,
       replayOfRunId,
       input,
+      execution,
     })
   }
   const validation = context.validateScenarioInput({
@@ -798,6 +933,7 @@ function submitRun({ context, submission, replayOfRunId = null }) {
     strategyId,
     scenarioId,
     input,
+    execution,
     replayOfRunId,
     replayProvenance: context.replayProvenance,
   })
@@ -826,6 +962,7 @@ function createBlockedReplay({ context, original, diagnostic }) {
     sourceRevision: context.sourceRevision,
     replayOfRunId: original.runId,
     input: original.replayInput ?? original.input,
+    execution: original.replayExecution ?? original.execution ?? null,
     replayProvenance: context.replayProvenance,
   })
   context.records.set(runId, record)

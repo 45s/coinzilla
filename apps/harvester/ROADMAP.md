@@ -1,7 +1,7 @@
 # Harvester roadmap
 
 **Scope:** current Harvester priorities only. Issue threads own task details and status; domain specifications and ADRs own behavior.
-**Last reviewed:** 2026-12-02
+**Last reviewed:** 2026-12-05
 
 > Historical delivery notes and the pre-cleanup roadmap are preserved in [the consolidated roadmap archive](../../docs/archive/roadmap-history-2026-11-26.md#harvester-roadmap). Earlier extracted history remains in [the audit roadmap history](docs/audits/ROADMAP_HISTORY.md).
 
@@ -42,6 +42,22 @@ The P0 gate is resolved; secondary work may proceed according to its owning issu
 | Operational State Store first-start creation and recovery diagnostics | [#1940](https://github.com/45s/coinzilla/issues/1940) | ADR-0007's missing/empty-directory genesis behavior is already implemented; this follow-up adds real process-startup regression proof, corrects contradictory source documentation, and makes partial-ledger recovery instructions explicit. No existing ledger is auto-repaired. |
 | Reliability engineering baseline | [#1639](https://github.com/45s/coinzilla/issues/1639) | R0 baseline and incident triage; use the dated report for findings and evidence gaps. |
 | Volatility protection calibration | [#1016](https://github.com/45s/coinzilla/issues/1016) | Multi-symbol synthetic CLI regression is in PR #1871; historical threshold calibration remains outstanding. |
+
+## Harvester Scenario Runner — issue #2076
+
+Implementation is tracked by [#2076](https://github.com/45s/coinzilla/issues/2076), based on the canonical scenario architecture merged by [PR #2060](https://github.com/45s/coinzilla/pull/2060).
+
+The implementation provides:
+
+- one shared DSR/HSR strategy-binding and registration composition;
+- full executable-inventory HSR business acceptance, with DSR API/host contract tests kept separate; HSR uses guarded run-local simulation and does not claim OS-level sandbox attestation;
+- shared ordered/graph execution dispatch; a canonical RS market-tick graph case is accepted through the Scenario Runner API, preserved as a separate execution payload through worker IPC, and executed through the registered production `startHarvester()` composition; HSR acceptance verifies its business assertions;
+- production graph event/evidence ports are mandatory for DSR discoverability; graph branches and replay prefixes use fresh isolated runtime compositions, with integration coverage for portfolio, order, event, store, clock and adapter-state separation;
+- canonical default-input projection and host-neutral result/evidence assertions;
+- concurrent repeat-run isolation/determinism coverage;
+- a fail-closed broker boundary and worker bootstrap isolation with preserved typed denial diagnostics for broker imports, database/journal, Operational State file-store, network, repository-bounded filesystem reads, filesystem writes and credentials.
+
+The standalone acceptance command is `pnpm --filter @coinzilla/harvester test:hsr`. PR [#2083](https://github.com/45s/coinzilla/pull/2083) is the active review target; use its exact current head and GitHub Actions results as the verification source rather than historical green commits. The read-only Binance TESTNET integration step is skipped by policy; no exchange operations are performed. Scenario verification statuses remain evidence-based. Graph-level replay constructs a fresh production composition and replays its external event prefix; the generic exact-run `/replay` endpoint remains fail-closed until trusted build-artifact provenance verification is integrated.
 
 ## Shutdown safety acceptance — issue #1186
 
@@ -173,6 +189,16 @@ The decomposition is intended to preserve behavior, public exports, strategy/acc
 - Recovery Seller's canonical inventory contains 71 scenarios. All 71 were discovered, submitted, completed and verified through the public DSR API on source head `e588db2e7dc7db2cec952a18d085f0dd9457993e`, including Windows local Scenario Runner integration. Its profitability calculation is a real production domain function and is registered as a DOMAIN scenario, not a metadata-only scaffold. RS-002-022/023 use the shared production BUY-fill fixture/executor; RS-005-016 exercises the production mixed-SELL and user-data event path. The exact PR head `2036d222a157c070d2ca646cfdd2230bbce9644b` passed all six required workflow groups and merged at `965003654577386f7ad815bfd57704a72ced6285`.
 - DSR launchability is distinct from domain coverage status. TEST-MAPPED/PARTIAL rows remain so until their independent assertions, named tests, and exact merged-head evidence meet the RS playbook. No scenario is promoted to VERIFIED merely because its DSR executor runs.
 - All scenario workers use run-local simulated external ports. This does not prove production disk durability, process-restart restoration, live broker behavior, exchange acceptance, or live trading. PR #2060 is merged at `965003654577386f7ad815bfd57704a72ced6285`. The 23/23 and 71/71 results prove guarded DSR simulation only; they do not prove production disk durability, process-restart restoration, live broker behavior, exchange acceptance or live trading. No LIVE/TESTNET exchange operations were performed.
+
+## Harvester Scenario Runner business acceptance — 2026-12-05
+
+[Issue #2076](https://github.com/45s/coinzilla/issues/2076) and [PR #2083](https://github.com/45s/coinzilla/pull/2083) complete the HSR host for the canonical scenarios established by #2060.
+
+- The scenario contract is business-first: Given describes the initial trading state (including existing BUY/SELL orders, balances, positions and market data); When describes the business event; Then contains the exact expected resulting business state.
+- HSR acceptance executes the canonical executable inventory through the production Harvester behavior with run-local simulated external ports and asserts actual business output against the scenario's expected Then state plus independent named assertions.
+- HSR/DSR runner completion, traces, API acceptance and run history are infrastructure/diagnostic evidence only. DSR-vs-HSR output parity is not business acceptance because both hosts share the same scenario execution contract.
+- Keep scenario coverage labels (TEST-MAPPED/PARTIAL/VERIFIED) governed by the owning domain's independent evidence; execution success alone does not promote domain verification.
+- PR #2083's exact head `6d14b529443bce19fce3cfb2854680ebc238e271` passed all six required workflow groups. The Windows local Scenario Runner integration passed; the read-only Binance TESTNET integration step was skipped. No live or TESTNET exchange operations were performed. The per-business-case folder migration is still incremental; RS-005-016 (production simple cycle), RS-004-011 (independent profitability gates), and RS-009-001 (investment-only STOP admission), RS-008-017 (shared-market volatility configuration), RS-008-018 (shared account quote reservation), and all 14 RS-001 authorization/custody cases and all 21 RS-002 BUY accounting cases and both RS-002-022/023 production BUY Fill durability cases and all six RS-006 mixed-SELL accounting cases and all 15 RS-RUNTIME production runtime scenarios (including the canonical RS-RUNTIME-GRAPH-001 market-tick graph case) have moved to sibling `scenario.js` / `execution.test.js` folders and are discovered by the shared registry. All Recovery Seller canonical business scenarios are now organized as per-case sibling `scenario.js` / `execution.test.js` folders and discovered recursively by the shared registry. The shared registry contains no manually duplicated scenario catalog.
 
 ## GC-aggressive strategy — implementation increment 2026-12-01
 

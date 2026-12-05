@@ -78,3 +78,41 @@ test("worker dispatch refuses to start work when its AbortSignal is already abor
     signal: controller.signal,
   }), /Scenario worker was cancelled/)
 })
+
+test("worker handler preserves typed runtime failure diagnostics across IPC", async () => {
+  const messages = []
+  const handleMessage = createScenarioWorkerMessageHandler({
+    dispatch: async () => {
+      const error = new Error("NOT_ALLOWED_IN_HSR: broker mutation blocked")
+      error.name = "HsrBrokerOperationBlockedError"
+      error.code = "NOT_ALLOWED_IN_HSR"
+      error.operation = "cancelOrder"
+      throw error
+    },
+    send: (message) => messages.push(message),
+    disconnect: () => undefined,
+  })
+
+  await handleMessage({
+    type: "execute",
+    runId: "run-worker-typed-failure",
+    strategyId: "RS",
+    scenarioId: "RS-RUNTIME-GRAPH-001",
+    input: {},
+  })
+
+  assert.deepEqual(messages, [
+    {
+      type: "started",
+      runId: "run-worker-typed-failure",
+    },
+    {
+      runId: "run-worker-typed-failure",
+      ok: false,
+      error: "NOT_ALLOWED_IN_HSR: broker mutation blocked",
+      errorName: "HsrBrokerOperationBlockedError",
+      errorCode: "NOT_ALLOWED_IN_HSR",
+      errorOperation: "cancelOrder",
+    },
+  ], "Runtime safety failures must retain their typed identity and attempted operation across worker IPC.")
+})

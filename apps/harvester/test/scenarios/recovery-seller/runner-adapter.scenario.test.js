@@ -20,7 +20,7 @@ test("RS profitability domain scenario executes its production function through 
     context: { strategyId: "RS" },
   })
   const result = execution.output
-  const catalogEntry = getRecoverySellerRunnerCatalog().find(({ id }) => id === definition.id)
+  const catalogEntry = getRecoverySellerRunnerCatalog({ scenarioDefinitions: recoverySellerScenarioRegistry }).find(({ id }) => id === definition.id)
   assert.equal(catalogEntry.executable, true)
   assert.equal(catalogEntry.executionStatus, "EXECUTABLE")
   assert.deepEqual(result.output, definition.then)
@@ -41,7 +41,7 @@ test("RS scenario adapter blocks unsupported scenario IDs", async () => {
 })
 
 test("RS profitability domain scenario is ready for DSR execution without claiming full lifecycle coverage", () => {
-  const scenario = getRecoverySellerRunnerCatalog().find((item) => item.id === "RS-004-011")
+  const scenario = getRecoverySellerRunnerCatalog({ scenarioDefinitions: recoverySellerScenarioRegistry }).find((item) => item.id === "RS-004-011")
   assert.ok(scenario, "the canonical helper scenario must remain present in the catalog")
   assert.equal(scenario.status, "TEST-MAPPED", "the public catalogue preserves canonical coverage status")
   assert.equal(scenario.executionStatus, "EXECUTABLE")
@@ -80,9 +80,15 @@ test("RS DSR adapter executes the canonical runtime definition through the share
     input: { marketPrice: "12.3" },
   })
   assert.equal(result.scenarioId, "RS-RUNTIME-SELL-SUBMISSION-001")
-  assert.equal(result.source, "production-runtime-evaluator")
-  assert.equal(result.passed, true)
+  assert.equal(result.source, "production-harvester-runtime")
+  assert.equal(result.passed, true, JSON.stringify(result.assertions))
+  assert.equal(result.output.productionAssertionsPass, true, JSON.stringify(result.assertions))
   assert.equal(result.output.action.side, "SELL")
+  assert.equal(result.output.action.quantity, "50")
+  assert.equal(result.output.userDataQueueDrained, true,
+    "The production user-data queue must be drained after the simulated BUY fill before the next strategy decision.")
+  assert.ok(result.trace.some((step) => step.source === "startHarvester"))
+  assert.ok(result.trace.some((step) => step.source === "HarvesterUserDataEventHandler"))
 })
 
 test("internal RS runtime fixture exercises the production SELL dispatch with a deterministic simulation broker", async () => {
@@ -93,7 +99,7 @@ test("internal RS runtime fixture exercises the production SELL dispatch with a 
     },
   })
 
-  assert.equal(result.scenarioId, "RS-RUNTIME-SELL-SUBMISSION-001")
+  assert.equal(result.scenarioId, "RS-RUNTIME-SELL-DISPATCH-001")
   assert.equal(result.source, "production-runtime-evaluator")
   assert.equal(result.passed, true)
   assert.equal(result.output.decision.outcome, "SUBMIT")
@@ -112,25 +118,10 @@ test("internal RS runtime fixture exercises the production SELL dispatch with a 
 test("production RS runtime resolves caller-supplied symbol, configuration and market rules", async () => {
   const result = await executeRecoverySellerRuntimeScenario({
     runId: "run-rs-runtime-custom-config",
-    input: {
-      marketPrice: "12.3",
-      symbol: "ADAUSDT",
-      baseAssetCode: "ADA",
-      quoteAssetCode: "USDT",
-      orderQuantity: 6,
-      sellQuantity: 40,
-      legacyInvested: 80,
-      legacyQuantity: 40,
-      investment: 80,
-      priceIncrement: "0.01",
-      quantityIncrement: "0.1",
-      minQuantity: "0.1",
-      minNotional: "5",
-      pricePrecision: 2,
-      quantityPrecision: 1,
-    },
+    scenarioId: "RS-RUNTIME-SELL-CUSTOM-CONFIG-001",
   })
 
+  assert.equal(result.scenarioId, "RS-RUNTIME-SELL-CUSTOM-CONFIG-001")
   assert.equal(result.passed, true, JSON.stringify(result.assertions))
   assert.equal(result.output.action.quantity, "46")
   const runtimeStep = result.trace.find((step) =>
@@ -353,7 +344,7 @@ test("production RS runtime fails closed when account STOP persistence fails aft
 })
 
 test("production RS runner catalogue is a projection of the canonical scenario registry", () => {
-  const catalog = getRecoverySellerRunnerCatalog()
+  const catalog = getRecoverySellerRunnerCatalog({ scenarioDefinitions: recoverySellerScenarioRegistry })
   assert.deepEqual(
     catalog.map((scenario) => scenario.id),
     recoverySellerScenarioRegistry.map((scenario) => scenario.id),
@@ -516,6 +507,7 @@ test("production RS runtime fails closed when sole-SELL reservation callback fai
 
 test("Recovery Seller DSR projection blocks executable declarations without registered executor bindings", () => {
   const registration = getRecoverySellerRunnerCatalog({
+    scenarioDefinitions: recoverySellerScenarioRegistry,
     executorRegistry: createScenarioExecutorRegistry(),
   })
   const executableDeclarations = recoverySellerScenarioRegistry.filter((scenario) => scenario.executable === true)

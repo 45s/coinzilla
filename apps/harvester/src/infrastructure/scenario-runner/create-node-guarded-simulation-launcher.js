@@ -7,6 +7,7 @@ export function createNodeGuardedSimulationLauncher() {
     env,
     execArgv,
     stdio,
+    serialization: "advanced",
   })
   TRUSTED_LAUNCHERS.add(launcher)
   return launcher

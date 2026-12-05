@@ -317,3 +317,159 @@ test("defineScenario preserves optional undefined facts and safely clones cyclic
   assert.equal(Object.isFrozen(definition.facts), true)
   assert.equal(definition.facts.self, definition.facts)
 })
+
+
+
+const GRAPH_NODES = [
+  {
+    id: "orders-open",
+    kind: "STATE",
+  },
+  {
+    id: "buy-filled",
+    kind: "CHECKPOINT",
+  },
+  {
+    id: "sell-filled",
+    kind: "CHECKPOINT",
+  },
+  {
+    id: "retry",
+    kind: "EVENT",
+  },
+  {
+    id: "completed",
+    kind: "TERMINAL",
+  },
+]
+
+const GRAPH_TRANSITIONS = [
+  {
+    id: "buy-first",
+    from: "orders-open",
+    to: "buy-filled",
+    eventType: "BUY_FILLED",
+  },
+  {
+    id: "sell-first",
+    from: "orders-open",
+    to: "sell-filled",
+    eventType: "SELL_FILLED",
+  },
+  {
+    id: "buy-to-complete",
+    from: "buy-filled",
+    to: "completed",
+    eventType: "SELL_FILLED",
+  },
+  {
+    id: "sell-to-complete",
+    from: "sell-filled",
+    to: "completed",
+    eventType: "BUY_FILLED",
+  },
+  {
+    id: "retry-loop",
+    from: "retry",
+    to: "retry",
+    eventType: "RETRY",
+  },
+  {
+    id: "retry-complete",
+    from: "retry",
+    to: "completed",
+    eventType: "CONTINUE",
+  },
+  {
+    id: "orders-to-retry",
+    from: "orders-open",
+    to: "retry",
+    eventType: "RECONCILE",
+  },
+]
+
+const VALID_GRAPH = {
+  startNodeId: "orders-open",
+  maxTransitions: 8,
+  nodes: GRAPH_NODES,
+  transitions: GRAPH_TRANSITIONS,
+}
+
+function defineWithGraph(graph) {
+  return defineScenario(validScenario({ graph }))
+}
+
+const DUPLICATE_NODE_GRAPH = {
+  ...VALID_GRAPH,
+  nodes: [
+    ...GRAPH_NODES,
+    {
+      id: "orders-open",
+      kind: "STATE",
+    },
+  ],
+}
+
+const UNKNOWN_TARGET_GRAPH = {
+  ...VALID_GRAPH,
+  transitions: [
+    ...GRAPH_TRANSITIONS,
+    {
+      id: "broken-reference",
+      from: "orders-open",
+      to: "missing",
+      eventType: "BROKEN",
+    },
+  ],
+}
+
+const UNREACHABLE_NODE_GRAPH = {
+  ...VALID_GRAPH,
+  nodes: [
+    ...GRAPH_NODES,
+    {
+      id: "unreachable",
+      kind: "STATE",
+    },
+  ],
+}
+
+const MISSING_TERMINAL_GRAPH = {
+  ...VALID_GRAPH,
+  nodes: GRAPH_NODES.map((node) => node.id === "completed"
+    ? {
+      ...node,
+      kind: "STATE",
+    }
+    : node),
+}
+
+test("defineScenario preserves immutable directed graphs with branching, convergence and bounded cycles", () => {
+  const scenario = defineWithGraph(VALID_GRAPH)
+  assert.deepEqual(scenario.graph, VALID_GRAPH,
+    "The canonical definition must preserve a directed graph with branching, convergence and a bounded cycle.")
+  assert.equal(Object.isFrozen(scenario.graph.nodes[0]), true,
+    "Every graph node must be immutable after canonical scenario creation.")
+  assert.equal(Object.isFrozen(scenario.graph.transitions[0]), true,
+    "Every graph transition must be immutable after canonical scenario creation.")
+  assert.deepEqual(scenario.when, [{
+    type: "evaluate",
+    inputKey: "startingBalance",
+  }],
+    "The graph extension must preserve the existing ordered Given/When/Then scenario contract.")
+})
+
+test("defineScenario rejects invalid graph references, reachability, bounds and terminal semantics", () => {
+  assert.throws(() => defineWithGraph({
+    ...VALID_GRAPH,
+    startNodeId: "missing",
+  }), /start node/)
+  assert.throws(() => defineWithGraph(DUPLICATE_NODE_GRAPH), /duplicate node/)
+  assert.throws(() => defineWithGraph(UNKNOWN_TARGET_GRAPH), /unknown target node/)
+  assert.throws(() => defineWithGraph(UNREACHABLE_NODE_GRAPH), /unreachable node/)
+  assert.throws(() => defineWithGraph({
+    ...VALID_GRAPH,
+    maxTransitions: 0,
+  }), /positive bounded transition limit/)
+  assert.throws(() => defineWithGraph(MISSING_TERMINAL_GRAPH), /terminal node/)
+})

@@ -145,6 +145,30 @@ properties: Object.freeze({
 })
 
 
+// The successful production-flow case permits exactly one 5-unit BUY at about 2 USDT.
+const RUNTIME_SELL_SUBMISSION_INPUT = Object.freeze({
+  ...RUNTIME_FIXTURE.input,
+  investment: 10,
+})
+
+const RUNTIME_CUSTOM_CONFIG_INPUT = Object.freeze({
+  ...RUNTIME_FIXTURE.input,
+  symbol: "ADAUSDT",
+  baseAssetCode: "ADA",
+  quoteAssetCode: "USDT",
+  investment: 80,
+  orderQuantity: 6,
+  sellQuantity: 40,
+  legacyInvested: 80,
+  legacyQuantity: 40,
+  priceIncrement: "0.01",
+  quantityIncrement: "0.1",
+  minQuantity: "0.1",
+  minNotional: "5",
+  pricePrecision: 2,
+  quantityPrecision: 1,
+})
+
 const RUNTIME_SCENARIO_READINESS_REASONS = Object.freeze([
   "Scenario infrastructure uses a run-local simulated broker and in-memory operational store; it does not prove durable production account or STOP state.",
   "SELL intent/reservation/outcome failures, ambiguous broker placement, terminal-reconciliation persistence failure, STOP persistence failures and BUY-only STOP admission are covered; remaining infrastructure acceptance includes runner-specific retry/idempotency.",
@@ -169,7 +193,7 @@ export const RECOVERY_SELLER_RUNTIME_SCENARIOS = Object.freeze([
     },
     given: {
       fixture: RUNTIME_FIXTURE.name,
-      input: RUNTIME_FIXTURE.input,
+      input: RUNTIME_SELL_SUBMISSION_INPUT,
     },
     when: [{
       type: "execute-production-runtime-scenario",
@@ -178,13 +202,30 @@ export const RECOVERY_SELLER_RUNTIME_SCENARIOS = Object.freeze([
     then: {
       scenarioId: "RS-RUNTIME-SELL-SUBMISSION-001",
       productionAssertionsPass: true,
+      orders: [
+        {
+          side: "BUY",
+          price: "1.999",
+          quantity: "5",
+        },
+        {
+          side: "SELL",
+          price: "12.3",
+          quantity: "50",
+        },
+      ],
+      brokerSubmissionCallCount: 2,
+      buySubmissionCallCount: 1,
+      sellSubmissionCallCount: 1,
+      userDataQueueDrained: true,
+      stopFactAppended: false,
     },
     mustNot: [
       "submit a real exchange order",
       "persist to a real account or durable operational store",
     ],
     subcases: [],
-    implementation: ["apps/harvester/test/scenarios/recovery-seller/runtime-scenario.js"],
+    implementation: ["apps/harvester/test/scenarios/recovery-seller/executors/production-harvester-runtime.js"],
     test: {
       file: "apps/harvester/test/scenarios/recovery-seller/runner-adapter.scenario.test.js",
       title: "RS DSR adapter executes the canonical runtime definition through the shared executor contract",
@@ -195,7 +236,56 @@ export const RECOVERY_SELLER_RUNTIME_SCENARIOS = Object.freeze([
     executable: true,
     readinessReasons: RUNTIME_SCENARIO_READINESS_REASONS,
     inputSchema: RUNTIME_FIXTURE.inputSchema,
-    input: RUNTIME_FIXTURE.input,
+    input: RUNTIME_SELL_SUBMISSION_INPUT,
+    execution: { executorId: "recovery-seller.production-harvester-runtime" },
+  }),
+  defineScenario({
+    id: "RS-RUNTIME-SELL-DISPATCH-001",
+    family: "RS-RUNTIME",
+    name: "Production Recovery Seller runtime evaluator submits one authorized recovery SELL",
+    priority: "P0",
+    authority: ["apps/harvester/docs/domain/recovery-seller-domain-specification.md"],
+    layer: "APPLICATION",
+    configFields: [],
+    covers: {
+      rules: [],
+      decisions: [],
+      states: [],
+      transitions: [],
+      invariants: [],
+    },
+    given: {
+      fixture: RUNTIME_FIXTURE.name,
+      input: RUNTIME_SELL_SUBMISSION_INPUT,
+    },
+    when: [{
+      type: "execute-production-runtime-scenario",
+      scenarioId: "RS-RUNTIME-SELL-DISPATCH-001",
+    }],
+    then: {
+      decisionOutcome: "SUBMIT",
+      actionSide: "SELL",
+      actionQuantity: "55",
+      submittedOrderCount: 1,
+      reservationMatchesSubmittedOrder: true,
+    },
+    mustNot: [
+      "submit a real exchange order",
+      "persist to a real account or durable operational store",
+    ],
+    subcases: [],
+    implementation: ["apps/harvester/test/scenarios/recovery-seller/runtime-scenario.js"],
+    test: {
+      file: "apps/harvester/test/scenarios/recovery-seller/runner-adapter.scenario.test.js",
+      title: "internal RS runtime fixture exercises the production SELL dispatch with a deterministic simulation broker",
+    },
+    status: "PARTIAL",
+    evidence: null,
+    executionStatus: "EXECUTABLE",
+    executable: true,
+    readinessReasons: RUNTIME_SCENARIO_READINESS_REASONS,
+    inputSchema: RUNTIME_FIXTURE.inputSchema,
+    input: RUNTIME_SELL_SUBMISSION_INPUT,
     execution: { executorId: "recovery-seller.production-runtime" },
   }),
   defineScenario({
@@ -222,8 +312,14 @@ export const RECOVERY_SELLER_RUNTIME_SCENARIOS = Object.freeze([
       scenarioId: "RS-RUNTIME-SELL-INTENT-PERSISTENCE-FAILURE-001",
     }],
     then: {
-      scenarioId: "RS-RUNTIME-SELL-INTENT-PERSISTENCE-FAILURE-001",
-      productionAssertionsPass: true,
+      submissionIntentPersistenceFailed: true,
+      submissionRejected: true,
+      submittedOrderCount: 0,
+      stopFactAppended: true,
+      reservationRetained: false,
+      brokerSubmissionCallCount: 0,
+      buyAdmissionBlocked: true,
+      sellAdmissionBlocked: false
     },
     mustNot: [
       "submit a real exchange order",
@@ -268,8 +364,14 @@ export const RECOVERY_SELLER_RUNTIME_SCENARIOS = Object.freeze([
       scenarioId: "RS-RUNTIME-SELL-OUTCOME-PERSISTENCE-FAILURE-001",
     }],
     then: {
-      scenarioId: "RS-RUNTIME-SELL-OUTCOME-PERSISTENCE-FAILURE-001",
-      productionAssertionsPass: true,
+      submissionOutcomePersistenceFailed: true,
+      submissionRejected: true,
+      submittedOrderCount: 0,
+      stopFactAppended: true,
+      reservationRetained: true,
+      brokerSubmissionCallCount: 1,
+      buyAdmissionBlocked: true,
+      sellAdmissionBlocked: false
     },
     mustNot: [
       "submit a real exchange order",
@@ -314,8 +416,14 @@ export const RECOVERY_SELLER_RUNTIME_SCENARIOS = Object.freeze([
       scenarioId: "RS-RUNTIME-SELL-OUTCOME-AND-STOP-PERSISTENCE-FAILURE-001",
     }],
     then: {
-      scenarioId: "RS-RUNTIME-SELL-OUTCOME-AND-STOP-PERSISTENCE-FAILURE-001",
-      productionAssertionsPass: true,
+      submissionOutcomePersistenceFailed: true,
+      submissionRejected: true,
+      submittedOrderCount: 0,
+      stopFactAppended: false,
+      reservationRetained: true,
+      brokerSubmissionCallCount: 1,
+      buyAdmissionBlocked: true,
+      sellAdmissionBlocked: true
     },
     mustNot: [
       "submit a real exchange order",
@@ -360,8 +468,14 @@ export const RECOVERY_SELLER_RUNTIME_SCENARIOS = Object.freeze([
       scenarioId: "RS-RUNTIME-SELL-BROKER-EXCEPTION-001",
     }],
     then: {
-      scenarioId: "RS-RUNTIME-SELL-BROKER-EXCEPTION-001",
-      productionAssertionsPass: true,
+      submissionOutcomeUnknown: true,
+      submissionRejected: true,
+      submittedOrderCount: 0,
+      stopFactAppended: true,
+      reservationRetained: true,
+      brokerSubmissionCallCount: 1,
+      buyAdmissionBlocked: true,
+      sellAdmissionBlocked: false
     },
     mustNot: [
       "submit a real exchange order",
@@ -406,8 +520,14 @@ export const RECOVERY_SELLER_RUNTIME_SCENARIOS = Object.freeze([
       scenarioId: "RS-RUNTIME-SELL-RESERVATION-FAILURE-001",
     }],
     then: {
-      scenarioId: "RS-RUNTIME-SELL-RESERVATION-FAILURE-001",
-      productionAssertionsPass: true,
+      submissionReservationFailure: true,
+      submissionRejected: true,
+      submittedOrderCount: 0,
+      stopFactAppended: true,
+      reservationRetained: false,
+      brokerSubmissionCallCount: 0,
+      buyAdmissionBlocked: true,
+      sellAdmissionBlocked: false
     },
     mustNot: [
       "submit a real exchange order",
@@ -452,8 +572,10 @@ export const RECOVERY_SELLER_RUNTIME_SCENARIOS = Object.freeze([
       scenarioId: "RS-RUNTIME-SELL-REJECTION-001",
     }],
     then: {
-      scenarioId: "RS-RUNTIME-SELL-REJECTION-001",
-      productionAssertionsPass: true,
+      submissionRejected: true,
+      submittedOrderCount: 0,
+      stopFactAppended: true,
+      reservationRetained: true
     },
     mustNot: [
       "submit a real exchange order",
@@ -498,8 +620,21 @@ export const RECOVERY_SELLER_RUNTIME_SCENARIOS = Object.freeze([
       scenarioId: "RS-RUNTIME-SELL-PARTIAL-CANCEL-001",
     }],
     then: {
-      scenarioId: "RS-RUNTIME-SELL-PARTIAL-CANCEL-001",
-      productionAssertionsPass: true,
+      decisionOutcome: "SUBMIT",
+      actionSide: "SELL",
+      actionQuantity: "55",
+      submittedOrderCount: 1,
+      reservationMatchesSubmittedOrder: true,
+      terminalOrderStatus: "CANCELED",
+      terminalCycleStatus: "UNRESOLVED",
+      terminalReconciled: true,
+      profitabilityEligible: true,
+      reservationReleased: true,
+      stopFactAppended: true,
+      eventWorkflowFailedClosed: true,
+      marketPaused: true,
+      buyAdmissionBlocked: true,
+      sellAdmissionBlocked: false
     },
     mustNot: [
       "submit a real exchange order",
@@ -544,8 +679,21 @@ export const RECOVERY_SELLER_RUNTIME_SCENARIOS = Object.freeze([
       scenarioId: "RS-RUNTIME-SELL-FILLED-UNDER-TARGET-001",
     }],
     then: {
-      scenarioId: "RS-RUNTIME-SELL-FILLED-UNDER-TARGET-001",
-      productionAssertionsPass: true,
+      decisionOutcome: "SUBMIT",
+      actionSide: "SELL",
+      actionQuantity: "55",
+      submittedOrderCount: 1,
+      reservationMatchesSubmittedOrder: true,
+      terminalOrderStatus: "FILLED",
+      terminalCycleStatus: "UNRESOLVED",
+      terminalReconciled: true,
+      profitabilityEligible: false,
+      reservationReleased: true,
+      stopFactAppended: true,
+      eventWorkflowFailedClosed: true,
+      marketPaused: true,
+      buyAdmissionBlocked: true,
+      sellAdmissionBlocked: false
     },
     mustNot: [
       "submit a real exchange order",
@@ -590,8 +738,21 @@ export const RECOVERY_SELLER_RUNTIME_SCENARIOS = Object.freeze([
       scenarioId: "RS-RUNTIME-SELL-TERMINAL-RECONCILIATION-PERSISTENCE-FAILURE-001",
     }],
     then: {
-      scenarioId: "RS-RUNTIME-SELL-TERMINAL-RECONCILIATION-PERSISTENCE-FAILURE-001",
-      productionAssertionsPass: true,
+      decisionOutcome: "SUBMIT",
+      actionSide: "SELL",
+      actionQuantity: "55",
+      submittedOrderCount: 1,
+      reservationMatchesSubmittedOrder: true,
+      terminalOrderStatus: "FILLED",
+      terminalReconciliationFailed: true,
+      terminalReconciled: false,
+      eventWorkflowFailedClosed: true,
+      stopFactAppended: true,
+      marketPaused: true,
+      buyAdmissionBlocked: true,
+      sellAdmissionBlocked: false,
+      reservationRetained: true,
+      stagedSellFillCount: 1
     },
     mustNot: [
       "submit a real exchange order",
@@ -636,8 +797,26 @@ export const RECOVERY_SELLER_RUNTIME_SCENARIOS = Object.freeze([
       scenarioId: "RS-RUNTIME-SELL-STOP-PERSISTENCE-FAILURE-001",
     }],
     then: {
-      scenarioId: "RS-RUNTIME-SELL-STOP-PERSISTENCE-FAILURE-001",
-      productionAssertionsPass: true,
+      decisionOutcome: "SUBMIT",
+      actionSide: "SELL",
+      actionQuantity: "55",
+      submittedOrderCount: 1,
+      reservationMatchesSubmittedOrder: true,
+      terminalOrderStatus: "FILLED",
+      terminalCycleStatus: "UNRESOLVED",
+      terminalReconciled: true,
+      profitabilityEligible: false,
+      reservationReleased: true,
+      stopFactAppended: false,
+      eventWorkflowFailedClosed: true,
+      marketPaused: true,
+      buyAdmissionBlocked: true,
+      sellAdmissionBlocked: true,
+      stopPersistenceFailed: true,
+      postFailureBuyAdmissionBlocked: true,
+      postFailureSellAdmissionBlocked: true,
+      postFailureSubmittedOrderCount: 0,
+      postFailureActionSubmitted: false
     },
     mustNot: [
       "submit a real exchange order",
@@ -682,8 +861,17 @@ export const RECOVERY_SELLER_RUNTIME_SCENARIOS = Object.freeze([
       scenarioId: "RS-RUNTIME-STOP-BLOCK-BUY-ALLOW-SELL-001",
     }],
     then: {
-      scenarioId: "RS-RUNTIME-STOP-BLOCK-BUY-ALLOW-SELL-001",
-      productionAssertionsPass: true,
+      decisionOutcome: "SUBMIT",
+      actionSide: "SELL",
+      actionQuantity: "55",
+      submittedOrderCount: 1,
+      reservationMatchesSubmittedOrder: true,
+      stopAdmissionChecks: {
+        sellActionSide: "SELL",
+        stopStateStatus: "STOPPED",
+        buyAdmissionBlocked: true,
+        sellAdmissionBlocked: false
+      }
     },
     mustNot: [
       "submit a real exchange order",
@@ -703,5 +891,56 @@ export const RECOVERY_SELLER_RUNTIME_SCENARIOS = Object.freeze([
     inputSchema: RUNTIME_FIXTURE.inputSchema,
     input: RUNTIME_FIXTURE.input,
     execution: { executorId: "recovery-seller.production-runtime" },
-  })
+  }),
+  defineScenario({
+    id: "RS-RUNTIME-SELL-CUSTOM-CONFIG-001",
+    family: "RS-RUNTIME",
+    name: "Production Recovery Seller resolves a caller-supplied market, quantity configuration and exchange filters",
+    priority: "P0",
+    authority: ["apps/harvester/docs/domain/recovery-seller-domain-specification.md"],
+    layer: "APPLICATION",
+    configFields: [],
+    covers: {
+      rules: [],
+      decisions: [],
+      states: [],
+      transitions: [],
+      invariants: [],
+    },
+    given: {
+      fixture: RUNTIME_FIXTURE.name,
+      input: RUNTIME_CUSTOM_CONFIG_INPUT,
+    },
+    when: [{
+      type: "execute-production-runtime-scenario",
+      scenarioId: "RS-RUNTIME-SELL-CUSTOM-CONFIG-001",
+    }],
+    then: {
+      decisionOutcome: "SUBMIT",
+      actionSide: "SELL",
+      actionQuantity: "46",
+      submittedOrderCount: 1,
+      reservationMatchesSubmittedOrder: true
+    },
+    mustNot: [
+      "reuse the default ZROUSDT market or its exchange filters",
+      "derive the SELL quantity from default configuration instead of the caller-supplied quantities",
+      "submit a real exchange order",
+      "persist to a real account or durable operational store",
+    ],
+    subcases: [],
+    implementation: ["apps/harvester/test/scenarios/recovery-seller/runtime-scenario.js"],
+    test: {
+      file: "apps/harvester/test/scenarios/recovery-seller/runner-adapter.scenario.test.js",
+      title: "production RS runtime resolves caller-supplied symbol, configuration and market rules",
+    },
+    status: "PARTIAL",
+    evidence: null,
+    executionStatus: "EXECUTABLE",
+    executable: true,
+    readinessReasons: RUNTIME_SCENARIO_READINESS_REASONS,
+    inputSchema: RUNTIME_FIXTURE.inputSchema,
+    input: RUNTIME_CUSTOM_CONFIG_INPUT,
+    execution: { executorId: "recovery-seller.production-runtime" },
+  }),
 ])

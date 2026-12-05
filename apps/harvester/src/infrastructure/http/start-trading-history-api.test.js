@@ -6,7 +6,14 @@ import { EventBus } from "@coinzilla/event-bus"
 import { startTradingHistoryApi } from "./start-trading-history-api.js"
 import { createLedgerExecutionRepository } from "../persistence/ledger-execution-repository.js"
 import { createScenarioRunnerHost } from "./create-scenario-runner-host.js"
+import { createNodeGuardedSimulationLauncher } from "../scenario-runner/create-node-guarded-simulation-launcher.js"
+
+const SCENARIO_RUN_STATUS_POLL_INTERVAL_MS = 20
+const SCENARIO_RUN_STATUS_POLL_ATTEMPTS = 500
+import { createProcessScenarioAdapter } from "../scenario-runner/create-process-scenario-adapter.js"
 import { getRecoverySellerRunnerCatalog } from "../../../test/scenarios/recovery-seller/runner-adapter.js"
+import { recoverySellerScenarioRegistry } from "../../../test/scenarios/recovery-seller/registry/index.js"
+import { createScenarioGraphExecutionPayload } from "../../../test/scenarios/shared/create-scenario-graph-execution-payload.js"
 
 const API_TOKEN = "test-token-with-more-than-thirty-two-characters"
 
@@ -26,6 +33,87 @@ function createDatabase() {
     },
   }
 }
+
+async function startApiForScenarioPlatform({ platform, nodeEnvironment }) {
+  const eventBus = new EventBus()
+  let serverInput
+  const service = await startTradingHistoryApi({
+    database: createDatabase(),
+    eventBus,
+    platform,
+    env: {
+      TRADING_MODE: "testnet",
+      NODE_ENV: nodeEnvironment,
+    },
+    logger: {
+      info() {},
+    },
+    startServer: async (input) => {
+      serverInput = input
+      return {
+        address: {
+          address: "127.0.0.1",
+          port: 4201,
+        },
+        close: async () => {},
+      }
+    },
+  })
+  return {
+    eventBus,
+    service,
+    serverInput,
+  }
+}
+
+test("keeps Windows production HSR unavailable without a verified OS sandbox", async () => {
+  const scenarioDefinition = getRecoverySellerRunnerCatalog({ scenarioDefinitions: recoverySellerScenarioRegistry }).find((scenario) => scenario.executable)
+  assert.ok(scenarioDefinition, "The canonical Recovery Seller catalogue must contain executable scenarios.")
+
+  const { eventBus, service, serverInput } = await startApiForScenarioPlatform({
+    platform: "win32",
+    nodeEnvironment: "production",
+  })
+  try {
+    const registration = serverInput.scenarioRunnerCatalog.find((item) => item.strategyId === "RS")
+    const scenario = registration.scenarios.find((item) => item.id === scenarioDefinition.id)
+    assert.equal(scenario.executable, false,
+      "Production Windows must not fall back to the Node guarded-simulation launcher.")
+    assert.equal(scenario.executionStatus, "BLOCKED")
+    assert.ok(scenario.readinessReasons.some((reason) => /OS sandbox|production/i.test(reason)),
+      "The unavailable reason must identify the missing production OS sandbox.")
+    const blockedRun = serverInput.scenarioRunner.submit({
+      strategyId: "RS",
+      scenarioId: scenario.id,
+      input: scenario.defaultInput,
+    })
+    assert.equal(blockedRun.status, "Blocked",
+      "Production Windows must fail closed rather than execute without OS isolation.")
+  } finally {
+    await service.close()
+    await eventBus.close()
+  }
+})
+
+test("allows the Node guarded-simulation launcher only for non-production Windows HSR", async () => {
+  const scenarioDefinition = getRecoverySellerRunnerCatalog({ scenarioDefinitions: recoverySellerScenarioRegistry }).find((scenario) => scenario.executable)
+  assert.ok(scenarioDefinition, "The canonical Recovery Seller catalogue must contain executable scenarios.")
+
+  const { eventBus, service, serverInput } = await startApiForScenarioPlatform({
+    platform: "win32",
+    nodeEnvironment: "development",
+  })
+  try {
+    const registration = serverInput.scenarioRunnerCatalog.find((item) => item.strategyId === "RS")
+    const scenario = registration.scenarios.find((item) => item.id === scenarioDefinition.id)
+    assert.equal(scenario.executable, true,
+      "Development Windows may use the guarded simulation launcher for local scenario execution.")
+    assert.equal(scenario.executionStatus, "EXECUTABLE")
+  } finally {
+    await service.close()
+    await eventBus.close()
+  }
+})
 
 test("starts the local API without requiring bearer-token configuration", async () => {
   const database = createDatabase()
@@ -283,29 +371,21 @@ test("derives the source revision from a clean Git checkout when build metadata 
   await eventBus.close()
 })
 
-test("Scenario Runner host marks runtime simulation executable only with a verified adapter", async () => {
+test("Scenario Runner host marks runtime simulation executable only with a factory-verified adapter", async () => {
   const eventBus = new EventBus()
+  const adapter = createProcessScenarioAdapter({
+    strategyId: "RS",
+    spawnSandboxedWorker: createNodeGuardedSimulationLauncher(),
+  })
   const host = createScenarioRunnerHost({
     eventBus,
     sourceRevision: "c".repeat(40),
     strategyRegistrations: [{
       strategyId: "RS",
       strategyName: "Recovery Seller",
-      scenarios: getRecoverySellerRunnerCatalog(),
+      scenarios: getRecoverySellerRunnerCatalog({ scenarioDefinitions: recoverySellerScenarioRegistry }),
     }],
-    adapters: [{
-      strategyId: "RS",
-      executionMode: "simulation-only",
-      osSandboxVerified: true,
-      execute: async () => ({
-        ok: true,
-        data: {},
-      }),
-      cancel: async () => ({
-        ok: true,
-        data: {},
-      }),
-    }],
+    adapters: [adapter],
   })
   const registration = host.catalog.find((item) => item.strategyId === "RS")
   const runtimeScenario = registration.scenarios.find((item) =>
@@ -320,20 +400,29 @@ test("Scenario Runner host marks runtime simulation executable only with a verif
 
 
 async function waitForScenarioRun({ apiBase, runId }) {
-  for (let attempt = 0; attempt < 50; attempt += 1) {
+  let latestRun = null
+  for (let attempt = 0; attempt < SCENARIO_RUN_STATUS_POLL_ATTEMPTS; attempt += 1) {
     const response = await fetch(`${apiBase}/runs/${encodeURIComponent(runId)}`)
     assert.equal(response.status, 200,
       "The local HTTP API must expose the accepted run for authoritative status recovery.")
     const envelope = await response.json()
-    if (["Completed", "Failed", "Cancelled", "Timed out", "Blocked"].includes(envelope.data.status)) {
-      return envelope.data
+    latestRun = envelope.data
+    if (["Completed", "Failed", "Cancelled", "Timed out", "Blocked"].includes(latestRun.status)) {
+      return latestRun
     }
-    await new Promise((complete) => setTimeout(complete, 20))
+    await new Promise((complete) => setTimeout(complete, SCENARIO_RUN_STATUS_POLL_INTERVAL_MS))
   }
-  return null
+  return latestRun
 }
 
-async function executeScenarioThroughApi({ apiBase, scenario, strategyId = "RS", input = scenario.defaultInput ?? {} }) {
+async function executeScenarioThroughApi({
+  apiBase,
+  scenario,
+  definition = scenario,
+  strategyId = "RS",
+  input = scenario.defaultInput ?? {},
+}) {
+  const execution = createScenarioGraphExecutionPayload({ scenario: definition })
   const response = await fetch(`${apiBase}/runs`, {
     method: "POST",
     headers: {
@@ -343,6 +432,7 @@ async function executeScenarioThroughApi({ apiBase, scenario, strategyId = "RS",
       strategyId,
       scenarioId: scenario.id,
       input,
+      ...(execution === undefined ? {} : { execution }),
     }),
   })
   assert.equal(response.status, 202,
@@ -378,7 +468,9 @@ function assertScenarioRunSucceeded({ scenario, result }) {
       output: result.output,
     })}`)
   assert.equal(result.output.passed, true,
-    `Scenario ${scenario.id} must satisfy its expected assertions.`)
+    `Scenario ${scenario.id} must satisfy its expected assertions. Failed assertions: ${JSON.stringify(
+      result.output.assertions.filter((assertion) => assertion.passed !== true),
+    )}`)
   assert.ok(result.output.assertions.length > 0,
     `Scenario ${scenario.id} must return its assertion evidence.`)
   assert.ok(result.output.assertions.every((assertion) =>
@@ -413,7 +505,7 @@ test("executes every executable RS production-flow scenario through the local Ha
     assert.equal(catalogResponse.status, 200,
       "The local Harvester API must expose the scenario catalogue on Windows.")
     const catalogEnvelope = await catalogResponse.json()
-    const canonicalScenarios = getRecoverySellerRunnerCatalog()
+    const canonicalScenarios = getRecoverySellerRunnerCatalog({ scenarioDefinitions: recoverySellerScenarioRegistry })
     const apiRegistration = catalogEnvelope.data.find((strategy) => strategy.strategyId === "RS")
     assert.ok(apiRegistration,
       "The public RS catalogue must expose its canonical strategy registration.")
@@ -424,9 +516,11 @@ test("executes every executable RS production-flow scenario through the local Ha
     })
     const completedRuns = []
     for (const scenario of scenarios) {
+      const definition = canonicalScenarios.find(({ id }) => id === scenario.id)
       const result = await executeScenarioThroughApi({
         apiBase,
         scenario,
+        definition,
       })
       assertScenarioRunSucceeded({
         scenario,

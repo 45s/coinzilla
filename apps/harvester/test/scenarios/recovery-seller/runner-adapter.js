@@ -1,13 +1,33 @@
 import { validateScenarioInput as validateInput } from "../../../src/application/scenario-runner/validate-scenario-input.js"
-import { executeScenario } from "../shared/execution-contract.js"
-import { recoverySellerScenarioRegistry } from "./registry/index.js"
+import { executeScenario, executeScenarioGraph } from "../shared/execution-contract.js"
+import {
+  defineScenario,
+  isCanonicalScenarioDefinition,
+} from "../shared/define-scenario.js"
 import { RECOVERY_SELLER_SCENARIO_EXECUTORS } from "./executors/registry.js"
 
 function hasRegisteredExecutor({ definition, executorRegistry }) {
   const executorId = definition.execution?.executorId
-  return typeof executorId === "string" &&
-    typeof executorRegistry?.resolve === "function" &&
-    typeof executorRegistry.resolve(executorId) === "function"
+  if (typeof executorId !== "string" ||
+      typeof executorRegistry?.resolve !== "function" ||
+      typeof executorRegistry.resolve(executorId) !== "function") {
+    return false
+  }
+  if (!definition.graph) {
+    return true
+  }
+  const hasProductionRuntime = typeof executorRegistry.resolveHarvesterOptions === "function" &&
+    typeof executorRegistry.resolveHarvesterOptions(executorId) === "function"
+  const hasEventInjector = typeof executorRegistry.resolveGraphEventHandler === "function" &&
+    typeof executorRegistry.resolveGraphEventHandler(executorId) === "function"
+  const hasEvidenceCapture = typeof executorRegistry.resolveGraphEvidenceHandler === "function" &&
+    typeof executorRegistry.resolveGraphEvidenceHandler(executorId) === "function"
+  const requiresGuardEvaluator = definition.graph.transitions.some((transition) =>
+    transition.guard !== undefined)
+  const hasGuardEvaluator = !requiresGuardEvaluator ||
+    (typeof executorRegistry.resolveGraphGuardEvaluator === "function" &&
+      typeof executorRegistry.resolveGraphGuardEvaluator(executorId) === "function")
+  return hasProductionRuntime && hasEventInjector && hasEvidenceCapture && hasGuardEvaluator
 }
 
 function getDefinitionExecutionStatus({ definition, executorAvailable }) {
@@ -47,9 +67,10 @@ function getReadinessReasons({ definition, executionStatus, executorAvailable })
 }
 
 export function getRecoverySellerRunnerCatalog({
+  scenarioDefinitions = [],
   executorRegistry = RECOVERY_SELLER_SCENARIO_EXECUTORS,
 } = {}) {
-  return Object.freeze(recoverySellerScenarioRegistry.map((definition) => {
+  return Object.freeze(scenarioDefinitions.map((definition) => {
     const executorAvailable = hasRegisteredExecutor({
       definition,
       executorRegistry,
@@ -58,7 +79,7 @@ export function getRecoverySellerRunnerCatalog({
       definition,
       executorAvailable,
     })
-    return Object.freeze({
+    const catalogEntry = {
       ...definition,
       executionStatus,
       executable: executionStatus === "EXECUTABLE",
@@ -67,16 +88,30 @@ export function getRecoverySellerRunnerCatalog({
         executionStatus,
         executorAvailable,
       }),
+    }
+    Object.defineProperty(catalogEntry, "canonicalDefinition", {
+      value: definition,
     })
+    return Object.freeze(catalogEntry)
   }))
 }
 
-function findScenarioDefinition({ scenarioId }) {
+async function findScenarioDefinition({ scenarioId }) {
+  const { recoverySellerScenarioRegistry } = await import("./registry/index.js")
   const definition = recoverySellerScenarioRegistry.find((scenario) => scenario.id === scenarioId)
   if (!definition) {
     throw new Error(`RS scenario "${scenarioId}" is not supported by the canonical scenario registry.`)
   }
-  return definition
+  const catalogEntry = getRecoverySellerRunnerCatalog({
+    scenarioDefinitions: recoverySellerScenarioRegistry,
+  }).find((scenario) => scenario.id === scenarioId)
+  if (!catalogEntry) {
+    throw new Error(`RS scenario "${scenarioId}" has no executable catalog entry.`)
+  }
+  return {
+    definition,
+    catalogEntry,
+  }
 }
 
 function assertScenarioExecutable({ definition, scenarioId }) {
@@ -115,34 +150,95 @@ function resolveScenarioInput({ definition, input }) {
   return effectiveInput
 }
 
+async function resolveRunnerScenario({
+  scenarioId,
+  suppliedDefinition,
+  suppliedCatalogEntry,
+}) {
+  const resolvedScenario = suppliedDefinition && suppliedCatalogEntry
+    ? {
+      definition: suppliedDefinition,
+      catalogEntry: suppliedCatalogEntry,
+    }
+    : await findScenarioDefinition({ scenarioId })
+  const { definition: receivedDefinition, catalogEntry } = resolvedScenario
+  const definition = isCanonicalScenarioDefinition(receivedDefinition)
+    ? receivedDefinition
+    : defineScenario(receivedDefinition)
+  if (definition.id !== scenarioId || catalogEntry.id !== scenarioId) {
+    throw new Error(`RS scenario definition identity mismatch: expected "${scenarioId}", received "${definition.id}" / "${catalogEntry.id}".`)
+  }
+  assertScenarioExecutable({
+    definition: catalogEntry,
+    scenarioId,
+  })
+  return {
+    definition,
+    catalogEntry,
+  }
+}
+
+async function executeResolvedScenario({
+  definition,
+  runId,
+  effectiveInput,
+  execution,
+  signal,
+}) {
+  const executionContext = {
+    strategyId: "RS",
+  }
+  const executionOptions = {
+    definition,
+    executorRegistry: RECOVERY_SELLER_SCENARIO_EXECUTORS,
+    runId,
+    input: effectiveInput,
+    context: executionContext,
+    signal,
+  }
+  return execution?.mode === "graph"
+    ? executeScenarioGraph({
+      ...executionOptions,
+      replaySequence: execution.replaySequence,
+      nextStep: execution.nextStep,
+      automatic: execution.automatic === true,
+      selectTransition: execution.selectTransition,
+      createEvent: execution.createEvent,
+    })
+    : executeScenario(executionOptions)
+}
+
 export async function executeRecoverySellerRunnerScenario({
   runId,
   scenarioId,
+  definition: suppliedDefinition,
+  catalogEntry: suppliedCatalogEntry,
   input,
+  execution,
   signal,
 } = {}) {
   if (signal?.aborted) {
     throw new Error("Scenario worker was cancelled")
   }
-  const definition = findScenarioDefinition({
+  if (execution !== undefined && execution !== null && execution.mode !== "graph") {
+    throw new TypeError(
+      `Unsupported Recovery Seller execution mode "${execution.mode ?? "missing"}".`,
+    )
+  }
+  const { definition } = await resolveRunnerScenario({
     scenarioId,
-  })
-  assertScenarioExecutable({
-    definition,
-    scenarioId,
+    suppliedDefinition,
+    suppliedCatalogEntry,
   })
   const effectiveInput = resolveScenarioInput({
     definition,
     input,
   })
-  const result = await executeScenario({
+  const result = await executeResolvedScenario({
     definition,
-    executorRegistry: RECOVERY_SELLER_SCENARIO_EXECUTORS,
     runId,
-    input: effectiveInput,
-    context: {
-      strategyId: "RS",
-    },
+    effectiveInput,
+    execution,
     signal,
   })
   return result.output

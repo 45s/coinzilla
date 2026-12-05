@@ -48,6 +48,12 @@ Follow the complete, strategy-neutral [Harvester scenario source contract](./tes
 
 Scenario definitions and scenario-specific executors belong under `test/scenarios`; executor bindings must not create a duplicate scenario catalogue. DSR and every runner must consume the same canonical definitions. `src/infrastructure/scenario-runner` remains generic lifecycle/isolation/cancellation/result infrastructure only. No strategy-specific adapter, catalogue, dispatch, or business logic belongs there. A test-only handler is not proof of DSR execution. Migrate legacy paths rather than adding allowlist exceptions.
 
+## Graph execution and production isolation — mandatory
+
+Follow the directed graph execution contract in [the canonical scenario documentation](./test/scenarios/README.md). A graph-mode request must dispatch through the shared `executeScenarioGraph()` contract; never fall back to the ordered scenario executor. Keep the replay sequence and selected next step in the separate `execution` payload across API, run record, process adapter, worker IPC and strategy adapter. Never merge graph execution data into scenario input. A strategy executor is graph-executable only when its registry binding supplies a production runtime-options factory, production event injector and evidence capture port.
+
+Each graph branch must receive a fresh production composition with its own portfolio/accounting state, broker/order registry, user-data stream, operational-state store, clock, adapters, logger and event queues. The graph controller preserves the supplied production context reference; it must not clone or deep-freeze runtime contexts containing functions, adapters or closures. Reset/replay reconstructs a fresh composition and replays the external event prefix; never simulate undo by reversing mutations. Test branch isolation against the actual runtime composition, not only with two plain controller contexts.
+
 ## Scenario definitions and scenario-runner infrastructure — mandatory for every AI agent
 
 **The scenario-runner is infrastructure only. Its sole responsibility is to discover/load and execute every individual scenario. It is not a home for scenarios.**
@@ -128,3 +134,19 @@ For any change to a behavior listed in [critical-behaviors.json](./docs/critical
 ## Scenario Runner approved refactoring scope
 
 Trading logic/services may be refactored as necessary on the task branch to reuse production flows faithfully; preserve real trading behavior and safety, add regression tests, and document affected consumers. Stay within the authorized task scope and verify affected consumers. This does not authorize real trading actions.
+
+## Per-business-case scenario folders — mandatory
+
+New and migrated canonical business scenarios must use:
+
+```text
+test/scenarios/<strategy>/<business-sequence>/<case-name>/
+  scenario.js
+  execution.test.js
+```
+
+`scenario.js` must be the single canonical definition created with the shared `defineScenario({...})` factory. `execution.test.js` must import that sibling definition, execute that exact definition through HSR, and assert actual production business outcomes against its independent Given/When/Then contract. Keep executors, fixtures, DSR/HSR bindings and generic infrastructure in their existing owning support directories; do not duplicate them per case. Business-sequence names must reflect the actual ordered sequence, including follow-up actions (for example, BUY → SELL → next BUY is `buy-sell-buy`). DSR and HSR must continue to consume the same canonical definition. Migrate existing cases with their test mappings and preserve all existing coverage; do not create wrapper definitions that merely re-export a legacy catalogue entry.
+
+## Automatic scenario and execution-test discovery
+
+For per-case folders, the strategy registry must discover canonical `scenario.js` exports recursively under the strategy directory. Do not add per-case imports to the central registry. The shared Harvester targeted-test discovery entry point must recursively import every `execution.test.js`; do not add individual case tests to `config.targetedTestFiles`. Adding a new per-case business scenario must require only its folder, `scenario.js`, and `execution.test.js`. Preserve the same canonical `defineScenario({...})` object for DSR and HSR.

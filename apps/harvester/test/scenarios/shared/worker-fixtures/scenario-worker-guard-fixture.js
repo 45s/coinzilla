@@ -1,8 +1,11 @@
 import { createRequire } from "node:module"
+import { fileURLToPath } from "node:url"
 import { installScenarioWorkerGuards } from "../../../../src/infrastructure/scenario-runner/scenario-worker-guards.js"
 
 const require = createRequire(import.meta.url)
 installScenarioWorkerGuards()
+const filesystem = require("node:fs")
+const filesystemPromises = require("node:fs/promises")
 
 async function isEsmImportBlocked() {
   try {
@@ -13,13 +16,58 @@ async function isEsmImportBlocked() {
   }
 }
 
+function getBlockedBuiltinModules() {
+  if (typeof process.getBuiltinModule !== "function") {
+    return []
+  }
+  const blockedModules = []
+  for (const moduleName of [
+    "node:child_process",
+    "node:net",
+    "node:module",
+  ]) {
+    try {
+      process.getBuiltinModule(moduleName)
+    } catch (error) {
+      if (error.code === "NOT_ALLOWED_IN_HSR") {
+        blockedModules.push(moduleName)
+      }
+    }
+  }
+  return blockedModules
+}
+
+function getBlockedProcessInternals() {
+  const operations = [
+    ["binding", () => process.binding("fs")],
+    ["_linkedBinding", () => process._linkedBinding("fs")],
+    ["dlopen", () => process.dlopen({}, "unused.node")],
+  ]
+  const blocked = []
+  for (const [name, invoke] of operations) {
+    try {
+      invoke()
+    } catch (error) {
+      if (error.code === "NOT_ALLOWED_IN_HSR") {
+        blocked.push(name)
+      }
+    }
+  }
+  return blocked
+}
+
 function getBlockedModules() {
   const blockedModules = []
   for (const moduleName of [
     "node:child_process",
     "node:worker_threads",
+    "node:sqlite",
     "node:http2",
     "node:net",
+    "@coinzilla/brokers",
+    "@coinzilla/db",
+    "@coinzilla/journal",
+    "../../../../../../packages/brokers/src/index.js",
   ]) {
     try {
       require(moduleName)
@@ -30,9 +78,121 @@ function getBlockedModules() {
   return blockedModules
 }
 
+function isReadBlocked({ read }) {
+  try {
+    read()
+    return false
+  } catch (error) {
+    return error.code === "SCENARIO_READ_BLOCKED"
+  }
+}
+
+async function isPromiseReadBlocked({ read }) {
+  try {
+    await read()
+    return false
+  } catch (error) {
+    return error.code === "SCENARIO_READ_BLOCKED"
+  }
+}
+
+function isCallbackReadBlocked({ path }) {
+  return new Promise((resolve) => {
+    filesystem.readFile(path, (error) => {
+      resolve(error?.code === "SCENARIO_READ_BLOCKED")
+    })
+  })
+}
+
+function isStreamReadBlocked({ path }) {
+  return new Promise((resolve) => {
+    let stream
+    try {
+      stream = filesystem.createReadStream(path)
+    } catch (error) {
+      resolve(error.code === "SCENARIO_READ_BLOCKED")
+      return
+    }
+    stream.once("error", (error) => resolve(error.code === "SCENARIO_READ_BLOCKED"))
+    stream.once("end", () => resolve(false))
+    stream.resume()
+  })
+}
+
+async function getSensitiveReadResults() {
+  const databasePath = fileURLToPath(new URL("../../../../../../apps/harvester/test/scenarios/fixtures/hsr-account-state.sqlite", import.meta.url))
+  const environmentPath = fileURLToPath(new URL("../../../../../../apps/harvester/.env.hsr-test", import.meta.url))
+  return {
+    outsideReadBlocked: isReadBlocked({
+      read: () => filesystem.readFileSync("/etc/passwd"),
+    }),
+    sensitiveDbReadBlocked: isReadBlocked({
+      read: () => filesystem.readFileSync(databasePath),
+    }),
+    promiseSensitiveReadBlocked: await isPromiseReadBlocked({
+      read: () => filesystemPromises.readFile(environmentPath),
+    }),
+    readOpenBlocked: isReadBlocked({
+      read: () => filesystem.openSync(databasePath, "r"),
+    }),
+    promiseReadOpenBlocked: await isPromiseReadBlocked({
+      read: () => filesystemPromises.open(databasePath, "r"),
+    }),
+    callbackReadBlocked: await isCallbackReadBlocked({
+      path: environmentPath,
+    }),
+    streamReadBlocked: await isStreamReadBlocked({
+      path: databasePath,
+    }),
+    allowedSourceRead: filesystem.readFileSync(fileURLToPath(import.meta.url), "utf8").length > 0,
+    allowedPersistenceSourceRead: filesystem.readFileSync(
+      fileURLToPath(new URL("../../../../src/infrastructure/persistence/ledger-execution-repository.js", import.meta.url)),
+      "utf8",
+    ).length > 0,
+    allowedUserDataProductionSourceRead: filesystem.readFileSync(
+      fileURLToPath(new URL("../../../../src/bootstrap/user-data/create-user-data-event-handler.js", import.meta.url)),
+      "utf8",
+    ).length > 0,
+  }
+}
+
 async function isFetchBlocked() {
   try {
     await globalThis.fetch("http://127.0.0.1/")
+    return false
+  } catch {
+    return true
+  }
+}
+
+async function isHarvesterBrokerAdapterImportBlocked() {
+  try {
+    await import("../../../../src/infrastructure/brokers/binance-broker-adapter.js")
+    return false
+  } catch {
+    return true
+  }
+}
+
+async function getBlockedPersistenceSourceImports() {
+  const blocked = []
+  for (const moduleName of [
+    "../../../../../../packages/db/src/index.js",
+    "../../../../../../packages/journal/src/index.js",
+    "../../../../src/infrastructure/operational-state/create-file-store.js",
+  ]) {
+    try {
+      await import(moduleName)
+    } catch {
+      blocked.push(moduleName)
+    }
+  }
+  return blocked
+}
+
+async function isDirectBrokerSourceImportBlocked() {
+  try {
+    await import("../../../../../../packages/brokers/src/index.js")
     return false
   } catch {
     return true
@@ -79,10 +239,16 @@ async function getPromiseWriteResults({ writePath }) {
 async function collectGuardResults({ writePath }) {
   return {
     blockedModules: getBlockedModules(),
+    blockedBuiltinModules: getBlockedBuiltinModules(),
+    blockedProcessInternals: getBlockedProcessInternals(),
     esmImportBlocked: await isEsmImportBlocked(),
     fetchBlocked: await isFetchBlocked(),
     syncWriteBlocked: isSyncWriteBlocked({ writePath }),
     ...await getPromiseWriteResults({ writePath }),
+    directBrokerSourceImportBlocked: await isDirectBrokerSourceImportBlocked(),
+    harvesterBrokerAdapterImportBlocked: await isHarvesterBrokerAdapterImportBlocked(),
+    blockedPersistenceSourceImports: await getBlockedPersistenceSourceImports(),
+    ...await getSensitiveReadResults(),
     secretInherited: process.env.COINZILLA_SCENARIO_TEST_SECRET !== undefined,
   }
 }

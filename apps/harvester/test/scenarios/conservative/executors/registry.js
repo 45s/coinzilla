@@ -1,131 +1,184 @@
-import {
-  executeConservativeBalanceScenario,
-  executeConservativeConfigurationScenario,
-  executeConservativeErrorScenario,
-  executeConservativeFeeScenario,
-  executeConservativeFillScenario,
-  executeConservativeMarketScenario,
-  executeConservativeRuntimeScenario,
-  executeConservativeBuyScenario,
-  executeConservativeEventScenario,
-  executeConservativeSafetyScenario,
-  executeConservativePersistenceScenario,
-  executeConservativePreExistingBuyRecoveryScenario,
-  executeConservativeSessionIsolationScenario,
-  executeConservativeSubmissionPersistenceScenario,
-} from "./production-contracts.js"
 import { createScenarioExecutorRegistry } from "../../shared/execution-contract.js"
-import { executeAdaRecoveryProfitScenario } from "../sell/ada-recovery-scenario.js"
-import { executeAdaFullRecoveryCycleScenario } from "./ada-full-cycle.js"
-import { executeRecoveryDustScenario } from "./recovery-dust.js"
-import { executeConservativeAccountingScenario } from "./accounting.js"
-import { executeConservativeRunnerScenario } from "./filter-lifecycle.js"
-import {
-  executeConservativeDecisionScenario,
-  executeConservativeFilterScenario,
-} from "./production-policy.js"
+
+function createLazyExecutor({ modulePath, exportName, mapInput = (input) => input }) {
+  return async (input = {}) => {
+    const executorModule = await import(modulePath)
+    return executorModule[exportName](mapInput(input))
+  }
+}
 
 export const CONSERVATIVE_SCENARIO_EXECUTORS = createScenarioExecutorRegistry({
   bindings: [
     {
       executorId: "conservative.accounting-reconciliation",
-      execute: executeConservativeAccountingScenario,
+      execute: createLazyExecutor({
+        modulePath: "./accounting.js",
+        exportName: "executeConservativeAccountingScenario",
+      }),
     },
     {
       executorId: "conservative.strategy-decisions",
-      execute: executeConservativeDecisionScenario,
+      execute: createLazyExecutor({
+        modulePath: "./production-policy.js",
+        exportName: "executeConservativeDecisionScenario",
+      }),
     },
     {
       executorId: "conservative.exchange-filters",
-      execute: executeConservativeFilterScenario,
+      execute: createLazyExecutor({
+        modulePath: "./production-policy.js",
+        exportName: "executeConservativeFilterScenario",
+      }),
     },
     {
       executorId: "conservative.recovery-dust.quantity-step",
-      execute: executeRecoveryDustScenario,
+      execute: createLazyExecutor({
+        modulePath: "./recovery-dust.js",
+        exportName: "executeRecoveryDustScenario",
+      }),
     },
     {
       executorId: "conservative.recovery-dust.minimum-constraints",
-      execute: executeRecoveryDustScenario,
+      execute: createLazyExecutor({
+        modulePath: "./recovery-dust.js",
+        exportName: "executeRecoveryDustScenario",
+      }),
     },
     {
       executorId: "conservative.recovery-dust.completion-gates",
-      execute: executeRecoveryDustScenario,
+      execute: createLazyExecutor({
+        modulePath: "./recovery-dust.js",
+        exportName: "executeRecoveryDustScenario",
+      }),
     },
     {
       executorId: "conservative.ada-full-cycle",
-      execute: executeAdaFullRecoveryCycleScenario,
+      execute: createLazyExecutor({
+        modulePath: "./ada-full-cycle.js",
+        exportName: "executeAdaFullRecoveryCycleScenario",
+      }),
     },
     {
       executorId: "conservative.ada-recovery",
-      execute: ({ definition, runId, input, signal }) => executeAdaRecoveryProfitScenario({
-        runId,
-        scenarioId: definition.id,
-        caseId: input.caseId,
-        signal,
+      execute: createLazyExecutor({
+        modulePath: "../sell/ada-recovery-scenario.js",
+        exportName: "executeAdaRecoveryProfitScenario",
+        mapInput: ({ definition, runId, input, signal }) => ({
+          runId,
+          scenarioId: definition.id,
+          caseId: input.caseId,
+          signal,
+        }),
       }),
     },
     {
       executorId: "conservative.account-balance",
-      execute: executeConservativeBalanceScenario,
+      execute: createLazyExecutor({
+        modulePath: "./production-contracts.js",
+        exportName: "executeConservativeBalanceScenario",
+      }),
     },
     {
       executorId: "conservative.configuration-validation",
-      execute: executeConservativeConfigurationScenario,
+      execute: createLazyExecutor({
+        modulePath: "./production-contracts.js",
+        exportName: "executeConservativeConfigurationScenario",
+      }),
     },
     {
       executorId: "conservative.exchange-failure-policy",
-      execute: executeConservativeErrorScenario,
+      execute: createLazyExecutor({
+        modulePath: "./production-contracts.js",
+        exportName: "executeConservativeErrorScenario",
+      }),
     },
     {
       executorId: "conservative.commission-accounting",
-      execute: executeConservativeFeeScenario,
+      execute: createLazyExecutor({
+        modulePath: "./production-contracts.js",
+        exportName: "executeConservativeFeeScenario",
+      }),
     },
     {
       executorId: "conservative.partial-fill-accounting",
-      execute: executeConservativeFillScenario,
+      execute: createLazyExecutor({
+        modulePath: "./production-contracts.js",
+        exportName: "executeConservativeFillScenario",
+      }),
     },
     {
       executorId: "conservative.market-freshness",
-      execute: executeConservativeMarketScenario,
+      execute: createLazyExecutor({
+        modulePath: "./production-contracts.js",
+        exportName: "executeConservativeMarketScenario",
+      }),
     },
     {
       executorId: "conservative.runtime-readiness",
-      execute: executeConservativeRuntimeScenario,
+      execute: createLazyExecutor({
+        modulePath: "./production-contracts.js",
+        exportName: "executeConservativeRuntimeScenario",
+      }),
     },
     {
       executorId: "conservative.buy-cycle-admission",
-      execute: executeConservativeBuyScenario,
+      execute: createLazyExecutor({
+        modulePath: "./production-contracts.js",
+        exportName: "executeConservativeBuyScenario",
+      }),
     },
     {
       executorId: "conservative.order-event-ordering",
-      execute: executeConservativeEventScenario,
+      execute: createLazyExecutor({
+        modulePath: "./production-contracts.js",
+        exportName: "executeConservativeEventScenario",
+      }),
     },
     {
       executorId: "conservative.account-safety-admission",
-      execute: executeConservativeSafetyScenario,
+      execute: createLazyExecutor({
+        modulePath: "./production-contracts.js",
+        exportName: "executeConservativeSafetyScenario",
+      }),
     },
     {
       executorId: "conservative.durable-submission-intent",
-      execute: executeConservativeSubmissionPersistenceScenario,
+      execute: createLazyExecutor({
+        modulePath: "./production-contracts.js",
+        exportName: "executeConservativeSubmissionPersistenceScenario",
+      }),
     },
     {
       executorId: "conservative.offline-persistence-boundary",
-      execute: executeConservativePersistenceScenario,
+      execute: createLazyExecutor({
+        modulePath: "./production-contracts.js",
+        exportName: "executeConservativePersistenceScenario",
+      }),
     },
     {
       executorId: "conservative.pre-existing-buy-recovery",
-      execute: executeConservativePreExistingBuyRecoveryScenario,
+      execute: createLazyExecutor({
+        modulePath: "./production-contracts.js",
+        exportName: "executeConservativePreExistingBuyRecoveryScenario",
+      }),
     },
     {
       executorId: "conservative.session-isolation",
-      execute: executeConservativeSessionIsolationScenario,
+      execute: createLazyExecutor({
+        modulePath: "./production-contracts.js",
+        exportName: "executeConservativeSessionIsolationScenario",
+      }),
     },
     {
       executorId: "conservative.filter-lifecycle",
-      execute: ({ definition, runId, signal }) => executeConservativeRunnerScenario({
-        runId,
-        scenarioId: definition.id,
-        signal,
+      execute: createLazyExecutor({
+        modulePath: "./filter-lifecycle.js",
+        exportName: "executeConservativeRunnerScenario",
+        mapInput: ({ definition, runId, signal }) => ({
+          runId,
+          scenarioId: definition.id,
+          signal,
+        }),
       }),
     },
   ],

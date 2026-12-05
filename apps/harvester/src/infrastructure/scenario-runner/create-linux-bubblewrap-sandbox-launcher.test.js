@@ -2,7 +2,10 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { EventEmitter } from "node:events"
 
-import { createLinuxBubblewrapSandboxLauncher } from "./create-linux-bubblewrap-sandbox-launcher.js"
+import {
+  buildScenarioSeccompFilter,
+  createLinuxBubblewrapSandboxLauncher,
+} from "./create-linux-bubblewrap-sandbox-launcher.js"
 
 const SANDBOX_PROFILE = Object.freeze({
   networkAccess: "deny",
@@ -14,9 +17,20 @@ const SANDBOX_PROFILE = Object.freeze({
   maxOutputBytes: 1_048_576,
 })
 
+function createSpawnHandler({ spawnChild, onSpawn }) {
+  return (...argumentsList) => {
+    onSpawn(argumentsList)
+    if (spawnChild) {
+      return spawnChild
+    }
+    throw new Error("Sandbox process must not spawn for an invalid worker path")
+  }
+}
+
 function createLauncherHarness({ cleanupError = null, spawnChild = null } = {}) {
   let cleanupCount = 0
   let spawnCount = 0
+  let spawnArguments = null
   const cgroupController = {
     verify() {},
     create() {
@@ -59,18 +73,19 @@ function createLauncherHarness({ cleanupError = null, spawnChild = null } = {}) 
       return ""
     },
     cgroupController,
-    spawn() {
-      spawnCount += 1
-      if (spawnChild) {
-        return spawnChild
-      }
-      throw new Error("Sandbox process must not spawn for an invalid worker path")
-    },
+    spawn: createSpawnHandler({
+      spawnChild,
+      onSpawn: (argumentsList) => {
+        spawnCount += 1
+        spawnArguments = argumentsList
+      },
+    }),
   })
   return {
     launcher,
     getCleanupCount: () => cleanupCount,
     getSpawnCount: () => spawnCount,
+    getSpawnArguments: () => spawnArguments,
   }
 }
 
@@ -181,4 +196,60 @@ test("launcher retains cleanup-only handle when spawn and cgroup cleanup fail", 
 
   assert.equal(harness.getSpawnCount(), 1)
   assert.equal(harness.getCleanupCount(), 1)
+})
+
+
+test("Linux sandbox mounts canonical scenario definitions and executors read-only", () => {
+  const child = new EventEmitter()
+  child.stdio = []
+  child.stdio[4] = {
+    once() {},
+    end() {},
+  }
+  const harness = createLauncherHarness({
+    spawnChild: child,
+  })
+
+  harness.launcher({
+    workerPath: "/trusted/repository/apps/harvester/test/scenarios/shared/scenario-worker-entry.js",
+    stdio: ["ignore", "ignore", "ignore", "ipc"],
+    sandboxProfile: SANDBOX_PROFILE,
+  })
+
+  const [, argumentsList] = harness.getSpawnArguments()
+  assert.ok(argumentsList.includes("/trusted/repository/apps/harvester/test/scenarios"),
+    "The OS sandbox must bind the canonical scenario source directory so its worker and production-flow executors can load.")
+  assert.ok(argumentsList.includes("/workspace/coinzilla/apps/harvester/test/scenarios"),
+    "Canonical scenario files must be mounted at their repository-relative runtime path inside the sandbox.")
+  assert.ok(argumentsList.includes("--ro-bind"),
+    "Canonical scenario definitions and executors must be mounted read-only inside the sandbox.")
+})
+
+
+function filterIncludesSyscall({ filter, syscallNumber }) {
+  for (let offset = 0; offset < filter.length; offset += 8) {
+    if (filter.readUInt16LE(offset) === 0x15 &&
+        filter.readUInt32LE(offset + 4) === syscallNumber) {
+      return true
+    }
+  }
+  return false
+}
+
+test("Linux seccomp denies clone3 and execve process-creation escape syscalls", () => {
+  const architectures = [
+    { arch: "x64", syscallNumbers: [435, 59] },
+    { arch: "arm64", syscallNumbers: [435, 221] },
+  ]
+
+  for (const { arch, syscallNumbers } of architectures) {
+    const filter = buildScenarioSeccompFilter({ arch })
+    for (const syscallNumber of syscallNumbers) {
+      assert.equal(filterIncludesSyscall({
+        filter,
+        syscallNumber,
+      }), true,
+      `The ${arch} seccomp filter must explicitly deny process execution syscall ${syscallNumber}.`)
+    }
+  }
 })

@@ -7,17 +7,33 @@ import { prepareHarvesterStartupState, startHarvester } from "../../src/bootstra
 import { createBroker } from "./broker-test-support.js"
 import { resolveHarvesterOptions } from "../../src/bootstrap/config/resolve-harvester-options.js"
 import { createRecoverySellerStopWorkflow } from "../../src/use-cases/create-recovery-seller-stop-workflow.js"
-import { createFileOperationalStateStore } from "../../src/infrastructure/operational-state/create-file-store.js"
 import { recordConfigurationBaseline } from "../../src/use-cases/record-configuration-baseline.js"
 import { recordProcessStarted } from "../../src/use-cases/record-process-started.js"
 import { recordProcessStopped } from "../../src/use-cases/record-process-stopped.js"
-import { createBinanceBrokerAdapter } from "../../src/infrastructure/brokers/binance-broker-adapter.js"
 import {
   assertRecoverySellerEvaluatorConfigured,
   assertRecoverySellerRuntimeAcceptance,
 } from "../../src/bootstrap/harvester-runtime-setup.js"
 
-export { mkdtemp, rm, os, path, prepareHarvesterStartupState, startHarvester, resolveHarvesterOptions, createRecoverySellerStopWorkflow, createFileOperationalStateStore, recordConfigurationBaseline, recordProcessStarted, recordProcessStopped, createBinanceBrokerAdapter, assertRecoverySellerEvaluatorConfigured, assertRecoverySellerRuntimeAcceptance }
+export function createFileOperationalStateStore(options = {}) {
+  let storePromise
+  const getStore = () => {
+    storePromise ??= import("../../src/infrastructure/operational-state/create-file-store.js")
+      .then(({ createFileOperationalStateStore: createStore }) => createStore(options))
+    return storePromise
+  }
+  const invoke = (method) => (...args) => getStore().then((store) => store[method](...args))
+  return Object.freeze({
+    runtimeSessionId: options.runtimeSessionId,
+    initialize: invoke("initialize"),
+    initializeIfEmpty: invoke("initializeIfEmpty"),
+    append: invoke("append"),
+    verify: invoke("verify"),
+    readAll: invoke("readAll"),
+  })
+}
+
+export { mkdtemp, rm, os, path, prepareHarvesterStartupState, startHarvester, resolveHarvesterOptions, createRecoverySellerStopWorkflow, recordConfigurationBaseline, recordProcessStarted, recordProcessStopped, assertRecoverySellerEvaluatorConfigured, assertRecoverySellerRuntimeAcceptance }
 export { Asset, Balance, CanonicalOrder, Fill, Market, Money, Order, Quantity, TradingRules, multiplyDecimal, createMarketTradingRules, createMarketMetadata, createOpenOrderSnapshot, createBinanceCapabilities, createBrokerTestState, createBrokerOrderPorts, createBrokerAccountPorts, createBrokerCandlePorts, createBrokerPriceStreamPorts, createBrokerUserDataPorts, createBroker, makeVolatilityReadyBroker } from "./broker-test-support.js"
 
 export const testEventPublisher = Object.freeze({

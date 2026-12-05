@@ -150,7 +150,11 @@ function validateSubmitterOptions({
   onUnresolvedSubmission,
   canSubmit,
   onSellReserved,
+  createClientOrderId,
 } = {}) {
+  if (createClientOrderId !== undefined && typeof createClientOrderId !== "function") {
+    throw new TypeError("createClientOrderId must be a function when supplied")
+  }
   if (onSellReserved !== undefined && typeof onSellReserved !== "function") {
     throw new TypeError("onSellReserved must be a function when supplied")
   }
@@ -178,6 +182,7 @@ function createRecoverySellerExecutor({
   onOrderValidationFailure,
   canSubmit,
   onSellReserved,
+  createClientOrderId,
 } = {}) {
   const executionCallbacks = recoverySellerAccountingWorkflow.getExecutionCallbacks()
   const durableSubmissionIntent = createDurableSubmissionIntentCallbacks({
@@ -207,6 +212,7 @@ function createRecoverySellerExecutor({
     onDurableSubmissionOutcome,
     onOrderValidationFailure,
     canSubmit,
+    createClientOrderId,
   })
 }
 
@@ -256,6 +262,7 @@ export function createRecoverySellerOrderSubmitter({
   onOrderValidationFailure,
   canSubmit,
   onSellReserved,
+  createClientOrderId,
 } = {}) {
   validateSubmitterOptions({
     recoverySellerAccountingWorkflow,
@@ -264,6 +271,7 @@ export function createRecoverySellerOrderSubmitter({
     onUnresolvedSubmission,
     canSubmit,
     onSellReserved,
+    createClientOrderId,
   })
   const execute = createRecoverySellerExecutor({
     broker,
@@ -274,6 +282,7 @@ export function createRecoverySellerOrderSubmitter({
     onOrderValidationFailure,
     canSubmit,
     onSellReserved,
+    createClientOrderId,
   })
   return createRecoverySellerSubmissionHandler({
     execute,
