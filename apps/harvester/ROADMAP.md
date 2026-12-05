@@ -50,12 +50,12 @@ Implementation is tracked by [#2076](https://github.com/45s/coinzilla/issues/207
 The implementation provides:
 
 - one shared DSR/HSR strategy-binding and registration composition;
-- full executable-inventory DSR API versus HSR direct-runner parity tests and targeted OS-sandbox profile verification;
+- full executable-inventory HSR business acceptance, with DSR API/host contract tests kept separate; HSR uses guarded run-local simulation and does not claim OS-level sandbox attestation;
 - canonical default-input projection and host-neutral result/evidence assertions;
 - concurrent repeat-run isolation/determinism coverage;
 - a fail-closed broker boundary and worker bootstrap isolation with preserved typed denial diagnostics for broker imports, database/journal, Operational State file-store, network, repository-bounded filesystem reads, filesystem writes and credentials.
 
-The standalone acceptance command is `pnpm --filter @coinzilla/harvester test:hsr`. **Acceptance remains pending exact-head verification.** The implementation must not be marked complete until the targeted Harvester suite, package tests, lint, coverage and required CI pass on the final PR head. Scenario verification statuses remain evidence-based.
+The standalone acceptance command is `pnpm --filter @coinzilla/harvester test:hsr`. Exact PR head `6d14b529443bce19fce3cfb2854680ebc238e271` passed all six required workflow groups: Harvester targeted tests (including Windows local Scenario Runner integration), unit tests, workspace/package coverage, Repository Quality/strict changed-file ESLint, External Documentation Links, and Dependency Audit. The read-only Binance TESTNET integration step was skipped; no exchange operations were performed. Scenario verification statuses remain evidence-based.
 
 ## Shutdown safety acceptance — issue #1186
 
@@ -196,7 +196,7 @@ The decomposition is intended to preserve behavior, public exports, strategy/acc
 - HSR acceptance executes the canonical executable inventory through the production Harvester behavior with run-local simulated external ports and asserts actual business output against the scenario's expected Then state plus independent named assertions.
 - HSR/DSR runner completion, traces, API acceptance and run history are infrastructure/diagnostic evidence only. DSR-vs-HSR output parity is not business acceptance because both hosts share the same scenario execution contract.
 - Keep scenario coverage labels (TEST-MAPPED/PARTIAL/VERIFIED) governed by the owning domain's independent evidence; execution success alone does not promote domain verification.
-- PR #2083's revised business acceptance is awaiting exact-head GitHub Actions verification. No live or TESTNET exchange operations are part of this work.
+- PR #2083's exact head `6d14b529443bce19fce3cfb2854680ebc238e271` passed all six required workflow groups. The Windows local Scenario Runner integration passed; the read-only Binance TESTNET integration step was skipped. No live or TESTNET exchange operations were performed. The per-business-case folder migration is still incremental; only RS-005-016 has moved to the new folder layout.
 
 ## GC-aggressive strategy — implementation increment 2026-12-01
 
