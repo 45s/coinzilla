@@ -151,6 +151,24 @@ const RUNTIME_SELL_SUBMISSION_INPUT = Object.freeze({
   investment: 10,
 })
 
+const RUNTIME_CUSTOM_CONFIG_INPUT = Object.freeze({
+  ...RUNTIME_FIXTURE.input,
+  symbol: "ADAUSDT",
+  baseAssetCode: "ADA",
+  quoteAssetCode: "USDT",
+  investment: 80,
+  orderQuantity: 6,
+  sellQuantity: 40,
+  legacyInvested: 80,
+  legacyQuantity: 40,
+  priceIncrement: "0.01",
+  quantityIncrement: "0.1",
+  minQuantity: "0.1",
+  minNotional: "5",
+  pricePrecision: 2,
+  quantityPrecision: 1,
+})
+
 const RUNTIME_SCENARIO_READINESS_REASONS = Object.freeze([
   "Scenario infrastructure uses a run-local simulated broker and in-memory operational store; it does not prove durable production account or STOP state.",
   "SELL intent/reservation/outcome failures, ambiguous broker placement, terminal-reconciliation persistence failure, STOP persistence failures and BUY-only STOP admission are covered; remaining infrastructure acceptance includes runner-specific retry/idempotency.",
@@ -811,4 +829,55 @@ export const RECOVERY_SELLER_RUNTIME_SCENARIOS = Object.freeze([
     input: RUNTIME_FIXTURE.input,
     execution: { executorId: "recovery-seller.production-runtime" },
   })
+  defineScenario({
+    id: "RS-RUNTIME-SELL-CUSTOM-CONFIG-001",
+    family: "RS-RUNTIME",
+    name: "Production Recovery Seller resolves a caller-supplied market, quantity configuration and exchange filters",
+    priority: "P0",
+    authority: ["apps/harvester/docs/domain/recovery-seller-domain-specification.md"],
+    layer: "APPLICATION",
+    configFields: [],
+    covers: {
+      rules: [],
+      decisions: [],
+      states: [],
+      transitions: [],
+      invariants: [],
+    },
+    given: {
+      fixture: RUNTIME_FIXTURE.name,
+      input: RUNTIME_CUSTOM_CONFIG_INPUT,
+    },
+    when: [{
+      type: "execute-production-runtime-scenario",
+      scenarioId: "RS-RUNTIME-SELL-CUSTOM-CONFIG-001",
+    }],
+    then: {
+      decisionOutcome: "SUBMIT",
+      actionSide: "SELL",
+      actionQuantity: "46",
+      submittedOrderCount: 1,
+      reservationMatchesSubmittedOrder: true,
+    },
+    mustNot: [
+      "reuse the default ZROUSDT market or its exchange filters",
+      "derive the SELL quantity from default configuration instead of the caller-supplied quantities",
+      "submit a real exchange order",
+      "persist to a real account or durable operational store",
+    ],
+    subcases: [],
+    implementation: ["apps/harvester/test/scenarios/recovery-seller/runtime-scenario.js"],
+    test: {
+      file: "apps/harvester/test/scenarios/recovery-seller/runner-adapter.scenario.test.js",
+      title: "production RS runtime resolves caller-supplied symbol, configuration and market rules",
+    },
+    status: "PARTIAL",
+    evidence: null,
+    executionStatus: "EXECUTABLE",
+    executable: true,
+    readinessReasons: RUNTIME_SCENARIO_READINESS_REASONS,
+    inputSchema: RUNTIME_FIXTURE.inputSchema,
+    input: RUNTIME_CUSTOM_CONFIG_INPUT,
+    execution: { executorId: "recovery-seller.production-runtime" },
+  }),
 ])

@@ -14,17 +14,14 @@ export async function executeStopAdmissionScenario({
   if (signal?.aborted) {
     throw new Error("Scenario worker was cancelled")
   }
+  const { scenarioId: actualScenarioId, ...actualBusinessState } = actual
+  const expected = definition.then
   const assertion = Object.freeze({
     name: "production BUY/SELL evaluators preserve investment-only STOP semantics",
-    passed: isDeepStrictEqual(actual, {
-      scenarioId: definition.id,
-      ...definition.then,
-    }),
-    actual,
-    expected: {
-      scenarioId: definition.id,
-      ...definition.then,
-    },
+    passed: actualScenarioId === definition.id &&
+      isDeepStrictEqual(actualBusinessState, expected),
+    actual: actualBusinessState,
+    expected,
   })
   return Object.freeze({
     runId,

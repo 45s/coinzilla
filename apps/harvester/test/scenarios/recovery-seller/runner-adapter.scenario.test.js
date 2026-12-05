@@ -118,25 +118,10 @@ test("internal RS runtime fixture exercises the production SELL dispatch with a 
 test("production RS runtime resolves caller-supplied symbol, configuration and market rules", async () => {
   const result = await executeRecoverySellerRuntimeScenario({
     runId: "run-rs-runtime-custom-config",
-    input: {
-      marketPrice: "12.3",
-      symbol: "ADAUSDT",
-      baseAssetCode: "ADA",
-      quoteAssetCode: "USDT",
-      orderQuantity: 6,
-      sellQuantity: 40,
-      legacyInvested: 80,
-      legacyQuantity: 40,
-      investment: 80,
-      priceIncrement: "0.01",
-      quantityIncrement: "0.1",
-      minQuantity: "0.1",
-      minNotional: "5",
-      pricePrecision: 2,
-      quantityPrecision: 1,
-    },
+    scenarioId: "RS-RUNTIME-SELL-CUSTOM-CONFIG-001",
   })
 
+  assert.equal(result.scenarioId, "RS-RUNTIME-SELL-CUSTOM-CONFIG-001")
   assert.equal(result.passed, true, JSON.stringify(result.assertions))
   assert.equal(result.output.action.quantity, "46")
   const runtimeStep = result.trace.find((step) =>
