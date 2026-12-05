@@ -45,6 +45,18 @@ function isProfileRecord(profile) {
     typeof profile.updatedAt === "string"
 }
 
+function hasValidSessionRunMetadata(session) {
+  return (session.latestRunId === null || typeof session.latestRunId === "string") &&
+    (session.latestRunStatus === null || typeof session.latestRunStatus === "string")
+}
+
+function hasValidSessionLifecycle(session) {
+  return typeof session.status === "string" &&
+    Array.isArray(session.diagnostics) &&
+    typeof session.createdAt === "string" &&
+    typeof session.updatedAt === "string"
+}
+
 function isSessionRecord(session) {
   return isPlainRecord(session) &&
     typeof session.sessionId === "string" &&
@@ -54,12 +66,8 @@ function isSessionRecord(session) {
     isPlainRecord(session.graph) &&
     isReplaySequence(session.replaySequence) &&
     typeof session.currentNodeId === "string" &&
-    typeof session.status === "string" &&
-    (session.latestRunId === null || typeof session.latestRunId === "string") &&
-    (session.latestRunStatus === null || typeof session.latestRunStatus === "string") &&
-    Array.isArray(session.diagnostics) &&
-    typeof session.createdAt === "string" &&
-    typeof session.updatedAt === "string"
+    hasValidSessionRunMetadata(session) &&
+    hasValidSessionLifecycle(session)
 }
 
 function hasUniqueIdentities({ records,
@@ -804,6 +812,29 @@ function createSessionOperations({ runner,
  * @param {() => string} [options.createId] - Session/profile identity provider.
  * @returns {Readonly<object>} Profile and graph-session lifecycle operations.
  */
+function assertRunnerPort(runner) {
+  if (typeof runner?.submit !== "function" ||
+      typeof runner?.getRun !== "function" ||
+      typeof runner?.waitForRun !== "function" ||
+      typeof runner?.cancel !== "function") {
+    throw new TypeError("Scenario graph session manager requires the Scenario Runner application port.")
+  }
+}
+
+function assertWorkspacePorts({ catalog, store }) {
+  if (!Array.isArray(catalog) ||
+      typeof store?.read !== "function" ||
+      typeof store?.write !== "function") {
+    throw new TypeError("Scenario graph session manager requires a catalogue and workspace persistence port.")
+  }
+}
+
+function assertFactoryPorts({ now, createId }) {
+  if (typeof now !== "function" || typeof createId !== "function") {
+    throw new TypeError("Scenario graph session manager requires clock and identity functions.")
+  }
+}
+
 export function createScenarioGraphSessionManager({
   runner,
   catalog = [],
@@ -811,18 +842,9 @@ export function createScenarioGraphSessionManager({
   now = () => new Date().toISOString(),
   createId = randomUUID,
 } = {}) {
-  if (typeof runner?.submit !== "function" ||
-      typeof runner?.getRun !== "function" ||
-      typeof runner?.waitForRun !== "function" ||
-      typeof runner?.cancel !== "function") {
-    throw new TypeError("Scenario graph session manager requires the Scenario Runner application port.")
-  }
-  if (!Array.isArray(catalog) || typeof store?.read !== "function" || typeof store?.write !== "function") {
-    throw new TypeError("Scenario graph session manager requires a catalogue and workspace persistence port.")
-  }
-  if (typeof now !== "function" || typeof createId !== "function") {
-    throw new TypeError("Scenario graph session manager requires clock and identity functions.")
-  }
+  assertRunnerPort(runner)
+  assertWorkspacePorts({ catalog, store })
+  assertFactoryPorts({ now, createId })
   const coordinator = createWorkspaceCoordinator({ store })
   const profileOperations = createProfileOperations({
     catalog,
