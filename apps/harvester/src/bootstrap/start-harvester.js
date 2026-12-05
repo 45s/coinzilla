@@ -726,6 +726,8 @@ reason: "TRADING_ENGINE_NOT_READY" } })
     context.portfolioWorkflow.getAggressiveGridState(...args)
   context.transitionAggressiveGridState = (...args) =>
     context.portfolioWorkflow.transitionAggressiveGridState(...args)
+  context.reconcileAggressiveGridBuyOrderTerminal = (...args) =>
+    context.portfolioWorkflow.reconcileAggressiveGridBuyOrderTerminal(...args)
   context.completeRecoveryCycle = (...args) => context.portfolioWorkflow.completeRecoveryCycle(...args)
 }
 
@@ -1222,6 +1224,7 @@ function createHarvesterTradingEngineActivator({ startup,
       getRecoverySellerMarketMetadata: portfolio.getRecoverySellerMarketMetadata,
       updateTradingAccounting: portfolio.updateTradingAccounting,
       updateAggressiveTradingAccounting: portfolio.updateAggressiveTradingAccounting,
+      reconcileAggressiveGridBuyOrderTerminal: portfolio.reconcileAggressiveGridBuyOrderTerminal,
       updateRecoverySellerAccounting: portfolio.recoverySellerWorkflow.applyBuyFill,
       completeRecoveryCycle: portfolio.completeRecoveryCycle,
       userDataState: resources.userDataState,
