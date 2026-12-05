@@ -51,6 +51,7 @@ select,textarea,input{min-width:0;border:1px solid var(--line);border-radius:8px
 .graph-definition-editor p{margin:0;color:var(--muted);line-height:1.5}
 .graph-definition-editor label{display:grid;gap:6px;color:var(--muted)}
 .graph-definition-editor textarea{width:100%;min-height:220px;resize:vertical;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px;line-height:1.5}
+.graph-editor-error{margin:0;color:var(--danger,#f08b8b);font-size:13px}
 .graph-definition-editor .actions{display:flex;gap:8px;flex-wrap:wrap}
 .graph-status{display:flex;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:13px}
 .graph-nodes{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
