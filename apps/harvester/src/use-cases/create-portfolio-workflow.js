@@ -1407,6 +1407,73 @@ function assertAggressiveGridSellTerminalOrder({ order, ownership, canonicalFill
   }
 }
 
+function validateAggressiveGridSellTerminalFill({
+  fill,
+  order,
+  inventoryBasisLedger,
+  fillIds,
+} = {}) {
+  if (!(fill instanceof Fill) ||
+      fill.side !== "SELL" ||
+      fill.market.id !== order.market.id ||
+      fill.brokerOrderId !== order.brokerOrderId ||
+      (fill.clientOrderId !== undefined && fill.clientOrderId !== order.clientOrderId) ||
+      fillIds.has(fill.id)) {
+    throw new Error("GC grid SELL terminal fill history contains invalid or conflicting executions")
+  }
+  const appliedFill = inventoryBasisLedger.appliedFills.find((item) =>
+    item.fillId === fill.id)
+  if (!appliedFill ||
+      appliedFill.side !== "SELL" ||
+      appliedFill.fingerprint !== createFillFingerprint({ fill })) {
+    throw new Error("GC grid SELL terminal fill history is not fully applied to its originating inventory basis")
+  }
+  fillIds.add(fill.id)
+  return fill.quantity.amount
+}
+
+function validateAggressiveGridSellTerminalFillHistory({
+  order,
+  inventoryBasisLedger,
+  canonicalFills,
+} = {}) {
+  let reconciledQuantity = "0"
+  const fillIds = new Set()
+  for (const fill of canonicalFills) {
+    reconciledQuantity = addDecimal({
+      left: reconciledQuantity,
+      right: validateAggressiveGridSellTerminalFill({
+        fill,
+        order,
+        inventoryBasisLedger,
+        fillIds,
+      }),
+    })
+  }
+  if (compareDecimal({
+    left: reconciledQuantity,
+    right: order.executedQuantity.amount,
+  }) !== 0) {
+    throw new Error("GC grid SELL terminal fill history does not reconcile to canonical executed quantity")
+  }
+  return reconciledQuantity
+}
+
+function findAggressiveGridSellTerminalLot({
+  inventoryBasisLedger,
+  gridState,
+  order,
+  ownership,
+} = {}) {
+  const lot = inventoryBasisLedger.lots.find((item) =>
+    item.buyFillId === ownership.inventoryLotId &&
+    item.marketId === order.market.id)
+  if (!lot || !gridState.activeLots.some((item) => item.lotId === lot.buyFillId)) {
+    throw new Error("GC grid SELL terminal order does not match an active originating BUY lot")
+  }
+  return lot
+}
+
 function reconcileAggressiveGridSellTerminalState({
   state,
   order,
@@ -1436,12 +1503,12 @@ function reconcileAggressiveGridSellTerminalState({
       remainingBaseQuantity: replay.existing.remainingBaseQuantity,
     }
   }
-  const lot = inventoryBasisLedger.lots.find((item) =>
-    item.buyFillId === ownership.inventoryLotId &&
-    item.marketId === order.market.id)
-  if (!lot || !gridState.activeLots.some((item) => item.lotId === lot.buyFillId)) {
-    throw new Error("GC grid SELL terminal order does not match an active originating BUY lot")
-  }
+  const lot = findAggressiveGridSellTerminalLot({
+    inventoryBasisLedger,
+    gridState,
+    order,
+    ownership,
+  })
   validateAggressiveGridSellTerminalFillHistory({
     order,
     inventoryBasisLedger,

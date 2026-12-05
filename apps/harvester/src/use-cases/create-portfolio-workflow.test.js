@@ -1348,7 +1348,10 @@ async function createAccountedAggressiveGridBuyLot({ tradeId } = {}) {
     canonicalFills: [buy.fill],
   })
   assert.equal(terminalBuy.ok, true, terminalBuy.errors?.[0]?.message)
-  return { workflow, buy }
+  return {
+    workflow,
+    buy,
+  }
 }
 
 function createAggressiveGridSellOwnership({ buyFillId, clientOrderId } = {}) {
@@ -1501,6 +1504,67 @@ test("keeps a partially sold GC grid lot occupied after a canceled SELL is recon
   const gridState = fixture.workflow.getAggressiveGridState({ marketId: market.id })
   assert.equal(gridState.activeLots.length, 1)
   assert.deepEqual(gridState.occupiedLevels, [1])
+})
+
+test("rejects GC grid SELL terminal histories with wrong-order, unapplied or duplicate fills", async () => {
+  const fixture = await createAggressiveGridSellExecutionFixture({
+    buyTradeId: "gc-grid-sell-buy-invalid-history",
+    sellTradeId: "gc-grid-sell-invalid-history",
+    sellBrokerOrderId: "broker-grid-sell-invalid-history",
+    sellClientOrderId: "gc-grid-sell-invalid-history-order",
+    quantity: "0.5",
+    quoteQuantity: "12",
+    executedQuantity: "0.5",
+    status: "FILLED",
+    price: "24",
+  })
+  const wrongOrderFill = createFill({
+    tradeId: "gc-grid-sell-wrong-order-fill",
+    brokerOrderId: "different-broker-order",
+    side: "SELL",
+    quantity: "0.5",
+    quoteQuantity: "12",
+    price: "24",
+  })
+  const wrongOrder = await fixture.workflow.reconcileAggressiveGridSellOrderTerminal({
+    order: fixture.sellOrder,
+    ownership: fixture.ownership,
+    canonicalFills: [wrongOrderFill],
+  })
+  assert.equal(wrongOrder.ok, false,
+    "terminal SELL reconciliation must reject a fill belonging to another broker order")
+  assert.match(wrongOrder.errors[0].message, /invalid or conflicting executions/,
+    "wrong-order fill rejection must identify the invalid canonical execution")
+
+  const unappliedFill = createFill({
+    tradeId: "gc-grid-sell-unapplied-fill",
+    brokerOrderId: fixture.sellOrder.brokerOrderId,
+    side: "SELL",
+    quantity: "0.5",
+    quoteQuantity: "12",
+    price: "24",
+  })
+  const unapplied = await fixture.workflow.reconcileAggressiveGridSellOrderTerminal({
+    order: fixture.sellOrder,
+    ownership: fixture.ownership,
+    canonicalFills: [unappliedFill],
+  })
+  assert.equal(unapplied.ok, false,
+    "terminal SELL reconciliation must not release a lot for a fill absent from the applied basis ledger")
+  assert.match(unapplied.errors[0].message, /not fully applied/,
+    "unapplied fill rejection must identify missing accounting application")
+
+  const duplicate = await fixture.workflow.reconcileAggressiveGridSellOrderTerminal({
+    order: fixture.sellOrder,
+    ownership: fixture.ownership,
+    canonicalFills: [fixture.sellFill, fixture.sellFill],
+  })
+  assert.equal(duplicate.ok, false,
+    "duplicate canonical fill identities must not be counted twice toward terminal execution")
+  assert.match(duplicate.errors[0].message, /invalid or conflicting executions/,
+    "duplicate fill rejection must identify conflicting execution history")
+  assert.equal(fixture.workflow.getAggressiveGridState({ marketId: market.id }).activeLots.length, 1,
+    "rejected terminal histories must leave the originating BUY lot occupied")
 })
 
 test("retains GC grid lot occupancy when terminal SELL fill history is incomplete", async () => {
