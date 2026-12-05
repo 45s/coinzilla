@@ -3,8 +3,10 @@ import nodeTest from "node:test"
 
 import { createLatestTransitionEvaluator } from "./create-latest-transition-evaluator.js"
 import {
+  captureAggressiveGridAnchor,
   createAggressiveGridRuntimeState,
   enterAggressiveGridRecovery,
+  reconcileAggressiveGridRuntimeState,
 } from "../domain/strategies/aggressive/aggressive-grid-runtime-state.js"
 import { StrategyId } from "../domain/strategies/strategy-ids.js"
 import { createStrategyLogger } from "../application/logging/create-strategy-logger.js"
@@ -1352,4 +1354,97 @@ test("logs RS failures returned by the evaluator and errors thrown during evalua
     "Harvester Recovery Seller evaluation failed",
     "Harvester Recovery Seller evaluation failed",
   ])
+})
+
+
+test("reserves each GC grid BUY level before submitting its explicit canonical order intent", async () => {
+  const fixture = createGcEvaluationDependencies()
+  const marketId = fixture.dependencies.getCurrentMarketMetadata({
+    symbol: fixture.symbol,
+  }).market.id
+  let gridState = createAggressiveGridRuntimeState({ gridDepth: 3 })
+  gridState = reconcileAggressiveGridRuntimeState({
+    state: gridState,
+    snapshot: {
+      complete: true,
+      buyReservations: [],
+      activeLots: [],
+    },
+  })
+  gridState = captureAggressiveGridAnchor({
+    state: gridState,
+    gridAnchorPrice: "100",
+  })
+  const submissions = []
+  fixture.aggressivePair.gridDepth = 3
+  fixture.dependencies.getAggressiveGridState = () => gridState
+  fixture.dependencies.getAggressiveInventoryBasisLedger = () => undefined
+  fixture.dependencies.getPortfolio = () => ({
+    getPosition: () => undefined,
+  })
+  fixture.dependencies.state.registry.getActiveOrders = () => []
+  fixture.dependencies.transitionAggressiveGridState = async ({
+    marketId: transitionMarketId,
+    gridDepth,
+    transition,
+  }) => {
+    assert.equal(transitionMarketId, marketId)
+    assert.equal(gridDepth, 3)
+    gridState = transition(gridState)
+    return gridState
+  }
+  const submit = async ({ decision, marketMetadata }) => {
+    submissions.push({
+      decision,
+      marketMetadata,
+    })
+    return {
+      ok: true,
+      data: {
+        submittedOrders: decision.actions.map((action) => ({
+          clientOrderId: action.clientOrderId,
+          brokerOrderId: "gc-broker-order-1",
+        })),
+      },
+    }
+  }
+  submit.isCurrentProcessClientOrderId = () => true
+  fixture.dependencies.submit = submit
+  fixture.dependencies.evaluateAggressiveStrategy = () => ({
+    action: "NO_ACTION",
+    blockers: [],
+    buyPlans: [{
+      level: 1,
+      price: "99",
+      quantity: "1",
+      quoteCommitment: "99.099",
+    }],
+    sellPlans: [],
+    recoverySellPlan: null,
+  })
+
+  const result = await createLatestTransitionEvaluator(fixture.dependencies)({
+    symbol: fixture.symbol,
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(submissions.length, 1,
+    "A clear GC grid BUY plan must use the shared production order executor.")
+  assert.equal(submissions[0].marketMetadata.market.id, marketId)
+  const [action] = submissions[0].decision.actions
+  assert.equal(action.side, "BUY")
+  assert.equal(action.type, "LIMIT")
+  assert.equal(action.price, "99")
+  assert.equal(action.quantity, "1")
+  assert.equal(action.strategyId, StrategyId.COIN_GRABBER_AGGRESSIVE)
+  assert.equal(action.positionId, `${StrategyId.COIN_GRABBER_AGGRESSIVE}:${marketId}`)
+  assert.equal(action.purpose, "GRID_BUY")
+  assert.match(action.clientOrderId, /^[0-9a-f]{32}$/)
+  assert.equal(gridState.buyReservations.length, 1,
+    "The planned level must be reserved before the order is submitted.")
+  assert.equal(gridState.buyReservations[0].reservationId, action.clientOrderId)
+  assert.equal(gridState.buyReservations[0].status, "SUBMITTED")
+  assert.equal(gridState.buyReservations[0].brokerOrderId, "gc-broker-order-1",
+    "The accepted exchange identity must be recorded as canonical brokerOrderId.")
+  assert.equal(result.data.decision.action, "BUY")
 })
