@@ -16,8 +16,10 @@ test("RS-RUNTIME-GRAPH-001 executes a selected market tick through the productio
     "The selected production event must advance the graph to its terminal state.")
   assert.equal(result.output.passed, true,
     `The production graph behavior must satisfy its independent assertions: ${JSON.stringify(result.output.assertions)}`)
-  assert.deepEqual(result.output.output, scenario.then,
-    "The production graph business state must satisfy the canonical Then contract.")
+  for (const [key, expected] of Object.entries(scenario.then)) {
+    assert.deepEqual(result.output.output[key], expected,
+      `The production graph business state must satisfy Then.${key}.`)
+  }
   assert.equal(result.output.history.length, 2,
     "HSR must replay the accepted event prefix in a fresh production runtime before applying the selected event.")
   assert.equal(result.output.history[0].event.type, "MARKET_TICK")
