@@ -111,7 +111,7 @@ The transition selector must change after each accepted step. Guard-failing tran
 
 For rejection paths, change `rejectSide` **before creating the session**:
 
-- Set `rejectSide` to `BUY` and keep `rejectStrategyId` as `CG_coinGrabber`. Create a session and execute `buy-rejected` with `{"price":"2"}`. Confirm the Conservative BUY is **REJECTED** while the Recovery Seller BUY remains **OPEN**.
+- Set `rejectSide` to `BUY` and keep `rejectStrategyId` as `CG_coinGrabber`. Create a session and execute `buy-rejected` with `{"price":"2"}`. Confirm the Conservative BUY is **REJECTED** and the Recovery Seller BUY is **NOT_SUBMITTED** because the shared market is paused for new BUY admission.
 - Set `rejectSide` to `SELL` and set `rejectStrategyId` to `RS_recoverySeller`. Create a new session, execute `initial-orders-open` with `{"price":"2"}`, fill the Recovery Seller BUY through `recovery-buy-filled`, then execute `sell-rejected` with `{"price":"12.3"}`. Confirm the Recovery Seller SELL is **REJECTED** while the Conservative BUY remains **OPEN**.
 
 For cancellation and expiry, restore both `rejectSide` and `rejectStrategyId` to `NONE`, create a fresh session and execute `initial-orders-open`, `recovery-buy-filled`, `concurrent-orders-open` first:
