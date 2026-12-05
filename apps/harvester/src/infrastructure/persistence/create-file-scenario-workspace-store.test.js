@@ -69,7 +69,7 @@ test("refuses to overwrite corrupted workspace data during writes", async (t) =>
   t.after(() => rm(root, { recursive: true,
      force: true }))
   const directory = path.join(root, "workspace")
-  await import("node:fs/promises").then(({ mkdir }) => mkdir(directory, { recursive: true }))
+  await mkdir(directory, { recursive: true })
   const filename = path.join(directory, "workspace.json")
   await writeFile(filename, "{broken", { mode: 0o600 })
   const store = createFileScenarioWorkspaceStore({ directory })
@@ -84,10 +84,15 @@ test("rejects a symbolic-link workspace file", async (t) => {
      force: true }))
   const directory = path.join(root, "workspace")
   const outside = path.join(root, "outside.json")
-  await import("node:fs/promises").then(({ mkdir }) => mkdir(directory, { recursive: true }))
-  await writeFile(outside, JSON.stringify({ version: 1,
-     profiles: [],
-     sessions: [] }))
+  await mkdir(directory, { recursive: true })
+  await writeFile(
+    outside,
+    JSON.stringify({
+      version: 1,
+      profiles: [],
+      sessions: [],
+    }),
+  )
   try {
     await symlink(outside, path.join(directory, "workspace.json"))
   } catch (error) {
