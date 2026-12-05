@@ -7,8 +7,14 @@ function createAggressiveGridSellIntents({ sellPlans, marketId } = {}) {
     if (typeof plan.buyFillId !== "string" || !plan.buyFillId.trim() ||
         typeof plan.price !== "string" ||
         typeof plan.quantity !== "string" ||
-        compareDecimal({ left: plan.price, right: "0" }) <= 0 ||
-        compareDecimal({ left: plan.quantity, right: "0" }) <= 0) {
+        compareDecimal({
+          left: plan.price,
+          right: "0",
+        }) <= 0 ||
+        compareDecimal({
+          left: plan.quantity,
+          right: "0",
+        }) <= 0) {
       throw new Error("GC grid SELL plan requires a positive price, quantity and originating BUY Fill ID")
     }
     const clientOrderId = randomUUID().replaceAll("-", "")
