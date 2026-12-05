@@ -2,7 +2,6 @@ import { authorizationCustodyScenarios } from "../scenarios/authorization-custod
 import { recoverySellerBuyAccountingScenarios } from "../scenarios/buy-accounting.js"
 import { recoverySellerProductionBuyFillScenarios } from "../scenarios/production-buy-fill.js"
 import { recoverySellerStopAdmissionScenario } from "../scenarios/stop-admission.js"
-import { recoverySellerSimpleCycleScenario } from "../buy-sell-buy/production-simple-cycle/scenario.js"
 import { recoverySellerProfitabilityAllGatesScenario } from "../scenarios/profitability.js"
 import { recoverySellerMixedSellPlanningScenarios } from "../scenarios/mixed-sell-planning.js"
 import { recoverySellerSharedMarketVolatilityScenario } from "../scenarios/shared-market-volatility-gate.js"
@@ -15,6 +14,17 @@ import { RS_INVARIANT_IDS } from "./invariants.js"
 import { RS_CYCLE_STATE_IDS } from "./states.js"
 import { RS_TRANSITION_IDS } from "./transitions.js"
 import { RECOVERY_SELLER_RUNTIME_SCENARIOS } from "../scenarios/runtime.js"
+import { discoverScenarioDefinitions } from "../../shared/discover-scenario-definitions.js"
+
+const discoveredScenarioDefinitions = await discoverScenarioDefinitions({
+  rootUrl: new URL("../", import.meta.url),
+})
+const recoverySellerSimpleCycleScenario = discoveredScenarioDefinitions.find(
+  ({ id }) => id === "RS-005-016",
+)
+if (!recoverySellerSimpleCycleScenario) {
+  throw new Error("The per-case RS-005-016 scenario folder was not discovered.")
+}
 
 export {
   RS_CONFIG_FIELD_IDS,
@@ -32,7 +42,7 @@ export {
   recoverySellerBuyAccountingScenarios,
   recoverySellerProductionBuyFillScenarios,
   recoverySellerStopAdmissionScenario,
-  recoverySellerSimpleCycleScenario,
+  ...discoveredScenarioDefinitions,
   recoverySellerProfitabilityAllGatesScenario,
   recoverySellerMixedSellPlanningScenarios,
   recoverySellerSharedMarketVolatilityScenario,

@@ -140,3 +140,8 @@ test/scenarios/<strategy>/<business-sequence>/<case-name>/
 ```
 
 `scenario.js` must be the single canonical definition created with the shared `defineScenario({...})` factory. `execution.test.js` must import that sibling definition, execute that exact definition through HSR, and assert actual production business outcomes against its independent Given/When/Then contract. Keep executors, fixtures, DSR/HSR bindings and generic infrastructure in their existing owning support directories; do not duplicate them per case. Business-sequence names must reflect the actual ordered sequence, including follow-up actions (for example, BUY → SELL → next BUY is `buy-sell-buy`). DSR and HSR must continue to consume the same canonical definition. Migrate existing cases with their test mappings and preserve all existing coverage; do not create wrapper definitions that merely re-export a legacy catalogue entry.
+
+
+## Automatic scenario and execution-test discovery
+
+For per-case folders, the strategy registry must discover canonical `scenario.js` exports recursively under the strategy directory. Do not add per-case imports to the central registry. The shared Harvester targeted-test discovery entry point must recursively import every `execution.test.js`; do not add individual case tests to `config.targetedTestFiles`. Adding a new per-case business scenario must require only its folder, `scenario.js`, and `execution.test.js`. Preserve the same canonical `defineScenario({...})` object for DSR and HSR.

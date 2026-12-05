@@ -230,7 +230,7 @@ test/scenarios/
 - Shared fixtures, production-flow executors, HSR worker/host infrastructure and strategy-neutral contracts remain in their existing shared/strategy-owned support directories. They are not copied into each business-case folder.
 - DSR and HSR continue to consume the same canonical definition. The per-case test is an execution proof, not a second scenario source or a replacement catalogue.
 
-Migration is incremental: existing canonical scenarios remain in their current locations until each is moved together with its test mapping, registry/discovery binding, and documentation. New and migrated business cases must use this folder layout.
+Migration is incremental: existing canonical scenarios remain in their current locations until each is moved together with its test mapping and documentation. New and migrated per-case definitions are discovered recursively from their strategy folder; the shared registry composes those discovered definitions for DSR and HSR. The shared targeted-test discovery entry point imports every nested `execution.test.js`, so a new per-case scenario does not require a manual registry import or `targetedTestFiles` entry. New and migrated business cases must use this folder layout.
 
 ### First migrated self-contained business case
 

@@ -31,6 +31,7 @@
       "test/scenarios/shared/create-harvester-scenario-orchestrator.test.js",
       "test/scenarios/shared/hsr-acceptance.scenario.test.js",
       "test/scenarios/shared/scenario-folder-contract.test.js",
+      "test/scenarios/shared/scenario-execution-discovery.test.js",
       "test/scenarios/shared/worker-adapters.test.js",
       "scripts/archive-testnet-session.test.js",
       "scripts/capture-harvester-archive-process-identity.test.js",
@@ -227,7 +228,6 @@
       "src/use-cases/submission-failure-handling.test.js",
       "test/scenarios/conservative/filter-lifecycle.scenario.test.js",
       "test/scenarios/recovery-seller/stop-admission.scenario.test.js",
-      "test/scenarios/recovery-seller/buy-sell-buy/production-simple-cycle/execution.test.js",
       "test/scenarios/conservative/sell/ada-recovery.scenario.test.js",
       "test/scenarios/conservative/sell/ada-recovery-dsr.scenario.test.js",
       "test/scenarios/conservative/sell/ada-full-cycle-dsr.scenario.test.js"
