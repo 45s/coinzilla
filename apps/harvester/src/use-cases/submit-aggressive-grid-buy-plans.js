@@ -106,7 +106,7 @@ function reconcileAggressiveGridBuyIntent({
   submit,
   registry,
 } = {}) {
-  const reservationId = intent.reservation.reservationId
+  const { reservationId } = intent.reservation
   const order = getAcknowledgedAggressiveGridBuyOrder({
     reservationId,
     submissionResult,
