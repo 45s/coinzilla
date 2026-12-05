@@ -128,6 +128,14 @@ describe('scenario graph workspace core', () => {
     expect(view.availableTransitions).toEqual([]);
   });
 
+  it('does not offer transitions after the backend cancels a graph session', () => {
+    const view = createScenarioGraphSessionView({
+      graph,
+      output: { currentNodeId: 'start', status: 'CANCELLED', history: [] },
+    });
+    expect(view.availableTransitions).toEqual([]);
+  });
+
   it('does not offer another transition while the backend session is running', () => {
     const view = createScenarioGraphSessionView({
       graph,
