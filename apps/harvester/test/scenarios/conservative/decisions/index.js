@@ -40,6 +40,45 @@ export const scenarios = [
         sequence: 2,
       },
     ],
+    then: {
+      initialBuy: {
+        side: "BUY",
+        price: "0.099",
+        quantity: "100",
+        reason: "INITIAL_BUY",
+      },
+      activeBuyDecision: {
+        action: "NO_ACTION",
+        actions: [],
+      },
+      investmentCapDecision: {
+        action: "NO_ACTION",
+        actions: [],
+      },
+      recoverySell: {
+        side: "SELL",
+        purpose: "RECOVERY_SELL",
+        price: "0.102",
+        quantity: "99",
+        reason: "RECOVER_INVESTED_CAPITAL_AND_MIN_PROFIT",
+      },
+      trailingBuy: {
+        belowThreshold: {
+          shouldReplace: false,
+          adjustmentThreshold: "100.05",
+        },
+        atThreshold: {
+          shouldReplace: true,
+          adjustmentThreshold: "100.05",
+        },
+      },
+      safetyGate: {
+        allowed: false,
+        reason: "OPERATOR_MARKET_PAUSED",
+      },
+      emptyPortfolioPositionCount: 0,
+      recoveryPositionQuantity: "100",
+    },
     expectedState: {
       strategy: "returns a domain decision without mutating authoritative accounting state",
       portfolio: "unchanged by evaluation alone",
