@@ -62,6 +62,11 @@ test("graph order-status guards distinguish concurrent strategy-owned orders", (
       {
         strategyId: "CG_coinGrabber",
         side: "BUY",
+        status: "REJECTED",
+      },
+      {
+        strategyId: "CG_coinGrabber",
+        side: "BUY",
         status: "OPEN",
       },
       {
@@ -82,6 +87,15 @@ test("graph order-status guards distinguish concurrent strategy-owned orders", (
       side: "BUY",
       strategyId: "RS_recoverySeller",
       status: "FILLED",
+    },
+    businessState,
+  }), true)
+  assert.equal(evaluateScenarioGraphGuard({
+    guard: {
+      type: "order-status",
+      side: "BUY",
+      strategyId: "CG_coinGrabber",
+      status: "OPEN",
     },
     businessState,
   }), true)
