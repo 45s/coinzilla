@@ -47,10 +47,16 @@ export function evaluateScenarioGraphGuard({ guard, input, businessState } = {})
     return false
   }
   if (guard.type === "input-equals") {
-    return evaluateInputEqualsGuard({ guard, input })
+    return evaluateInputEqualsGuard({
+      guard,
+      input,
+    })
   }
   if (guard.type === "order-status") {
-    return evaluateOrderStatusGuard({ guard, businessState })
+    return evaluateOrderStatusGuard({
+      guard,
+      businessState,
+    })
   }
   return false
 }
