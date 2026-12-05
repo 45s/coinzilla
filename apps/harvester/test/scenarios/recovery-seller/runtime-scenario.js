@@ -1448,12 +1448,14 @@ function createRuntimeScenarioSubmissionBusinessFacts({ output }) {
     fact.factType === "ORDER_SUBMISSION_INTENT")
   const hasSubmissionOutcome = output.simulationFacts.some((fact) =>
     fact.factType === "ORDER_SUBMISSION_OUTCOME")
+  const reservationClientOrderId = output.terminalSell?.clientOrderId ??
+    output.reservedSellCycle?.clientOrderId
   return {
     decisionOutcome: output.decision?.outcome,
     actionSide: output.action?.side,
     actionQuantity: output.action?.quantity,
     submittedOrderCount: output.submittedOrders.length,
-    reservationMatchesSubmittedOrder: output.reservedSellCycle?.clientOrderId ===
+    reservationMatchesSubmittedOrder: reservationClientOrderId ===
       output.submittedOrders[0]?.clientOrderId,
     submissionIntentPersistenceFailed: !hasSubmissionIntent,
     submissionOutcomePersistenceFailed: hasSubmissionIntent && !hasSubmissionOutcome,
