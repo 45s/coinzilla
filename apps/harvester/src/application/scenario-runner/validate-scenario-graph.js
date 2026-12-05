@@ -258,10 +258,15 @@ function areEqualJsonArrays({ left, right }) {
   if (!Array.isArray(left) || !Array.isArray(right) || left.length !== right.length) {
     return false
   }
-  return left.every((value, index) => areEqualJsonValues({
-    left: value,
-    right: right[index],
-  }))
+  for (let index = 0; index < left.length; index += 1) {
+    if (!areEqualJsonValues({
+      left: left[index],
+      right: right[index],
+    })) {
+      return false
+    }
+  }
+  return true
 }
 
 function areEqualJsonRecords({ left, right }) {
@@ -273,10 +278,16 @@ function areEqualJsonRecords({ left, right }) {
   if (leftKeys.length !== rightKeys.length) {
     return false
   }
-  return leftKeys.every((key, index) => key === rightKeys[index] && areEqualJsonValues({
-    left: left[key],
-    right: right[key],
-  }))
+  for (let index = 0; index < leftKeys.length; index += 1) {
+    const key = leftKeys[index]
+    if (key !== rightKeys[index] || !areEqualJsonValues({
+      left: left[key],
+      right: right[key],
+    })) {
+      return false
+    }
+  }
+  return true
 }
 
 function areEqualJsonValues({ left, right }) {
