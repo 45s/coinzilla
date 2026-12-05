@@ -191,10 +191,6 @@ function validateGraphShape({ graph }) {
  * @param {{ graph: object }} options - Canonical graph definition.
  * @returns {true} True when every node and transition is structurally valid.
  */
- * Validate the immutable directed-graph contract before scenario execution.
- * @param {{ graph: object }} options - Canonical graph definition.
- * @returns {true} True when every node and transition is structurally valid.
- */
 export function validateScenarioGraph({ graph } = {}) {
   validateGraphShape({ graph })
   const nodesById = new Map()
