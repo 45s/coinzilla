@@ -64,7 +64,7 @@ const sessionRecord = {
   currentNodeId: 'start',
   status: 'READY',
   latestRunId: null,
-  latestRun: null,
+  latestRunStatus: null,
   diagnostics: [],
   createdAt: '2026-12-05T12:00:00Z',
   updatedAt: '2026-12-05T12:00:00Z',
