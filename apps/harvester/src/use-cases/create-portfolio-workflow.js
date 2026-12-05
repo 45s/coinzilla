@@ -1495,6 +1495,14 @@ function recordAggressiveGridSellTerminalReplay({
   }
 }
 
+function createAggressiveGridSellReplayResult({ gridState, existing } = {}) {
+  return {
+    gridState,
+    lotClosed: existing.lotClosed,
+    remainingBaseQuantity: existing.remainingBaseQuantity,
+  }
+}
+
 function reconcileAggressiveGridSellTerminalState({
   state,
   order,
@@ -1518,11 +1526,10 @@ function reconcileAggressiveGridSellTerminalState({
     canonicalFills,
   })
   if (replay.existing) {
-    return {
+    return createAggressiveGridSellReplayResult({
       gridState,
-      lotClosed: replay.existing.lotClosed,
-      remainingBaseQuantity: replay.existing.remainingBaseQuantity,
-    }
+      existing: replay.existing,
+    })
   }
   const lot = findAggressiveGridSellTerminalLot({
     inventoryBasisLedger,
