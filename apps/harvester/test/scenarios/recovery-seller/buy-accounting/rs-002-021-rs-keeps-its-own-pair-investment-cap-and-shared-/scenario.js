@@ -1,7 +1,6 @@
 import { makeBuyCase } from "../../scenarios/buy-accounting-factory.js"
 
 export const scenario = makeBuyCase({
-  caseTestFile: "apps/harvester/test/scenarios/recovery-seller/buy-accounting/rs-002-021-rs-keeps-its-own-pair-investment-cap-and-shared-/execution.test.js",
     id: "RS-002-021",
     name: "RS keeps its own pair investment cap and shared account reservations include CG commitments",
     stepType: "evaluate-recovery-buy-budget-isolation",
