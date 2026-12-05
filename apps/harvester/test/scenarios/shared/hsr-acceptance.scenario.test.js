@@ -213,6 +213,80 @@ test("HSR rejects actual business output that differs from Then even when the ex
 })
 
 
+const GRAPH_PATH_MATRIX_GRAPH = {
+  startNodeId: "orders-open",
+  maxTransitions: 1,
+  nodes: [
+    {
+      id: "orders-open",
+      kind: "STATE",
+    },
+    {
+      id: "buy-filled",
+      kind: "TERMINAL",
+      expectedState: {
+        buyFilled: true,
+      },
+    },
+    {
+      id: "sell-filled",
+      kind: "TERMINAL",
+      expectedState: {
+        sellFilled: true,
+      },
+    },
+  ],
+  transitions: [
+    {
+      id: "buy-fill",
+      from: "orders-open",
+      to: "buy-filled",
+      eventType: "BUY_FILL",
+    },
+    {
+      id: "sell-fill",
+      from: "orders-open",
+      to: "sell-filled",
+      eventType: "SELL_FILL",
+    },
+  ],
+}
+
+const GRAPH_PATH_MATRIX_SUBCASES = [
+  {
+    id: "buy-first",
+    description: "Fill the BUY commitment first",
+    input: {
+      profile: "buy-first",
+    },
+    graphSteps: [{
+      transitionId: "buy-fill",
+      event: {
+        type: "BUY_FILL",
+      },
+    }],
+    then: {
+      buyFilled: true,
+    },
+  },
+  {
+    id: "sell-first",
+    description: "Fill the SELL commitment first",
+    input: {
+      profile: "sell-first",
+    },
+    graphSteps: [{
+      transitionId: "sell-fill",
+      event: {
+        type: "SELL_FILL",
+      },
+    }],
+    then: {
+      sellFilled: true,
+    },
+  },
+]
+
 function createGraphPathMatrixScenario() {
   return {
     id: "RS-GRAPH-PATH-MATRIX-001",
@@ -225,78 +299,8 @@ function createGraphPathMatrixScenario() {
     then: {
       bothFilled: true,
     },
-    graph: {
-      startNodeId: "orders-open",
-      maxTransitions: 1,
-      nodes: [
-        {
-          id: "orders-open",
-          kind: "STATE",
-        },
-        {
-          id: "buy-filled",
-          kind: "TERMINAL",
-          expectedState: {
-            buyFilled: true,
-          },
-        },
-        {
-          id: "sell-filled",
-          kind: "TERMINAL",
-          expectedState: {
-            sellFilled: true,
-          },
-        },
-      ],
-      transitions: [
-        {
-          id: "buy-fill",
-          from: "orders-open",
-          to: "buy-filled",
-          eventType: "BUY_FILL",
-        },
-        {
-          id: "sell-fill",
-          from: "orders-open",
-          to: "sell-filled",
-          eventType: "SELL_FILL",
-        },
-      ],
-    },
-    subcases: [
-      {
-        id: "buy-first",
-        description: "Fill the BUY commitment first",
-        input: {
-          profile: "buy-first",
-        },
-        graphSteps: [{
-          transitionId: "buy-fill",
-          event: {
-            type: "BUY_FILL",
-          },
-        }],
-        then: {
-          buyFilled: true,
-        },
-      },
-      {
-        id: "sell-first",
-        description: "Fill the SELL commitment first",
-        input: {
-          profile: "sell-first",
-        },
-        graphSteps: [{
-          transitionId: "sell-fill",
-          event: {
-            type: "SELL_FILL",
-          },
-        }],
-        then: {
-          sellFilled: true,
-        },
-      },
-    ],
+    graph: GRAPH_PATH_MATRIX_GRAPH,
+    subcases: GRAPH_PATH_MATRIX_SUBCASES,
   }
 }
 
@@ -312,7 +316,7 @@ function createGraphPathMatrixHost({ submissions }) {
       async waitForRun(runId) {
         const [, , runNumber] = runId.split("-")
         const submitted = submissions[Number(runNumber) - 1]
-        const transitionId = submitted.execution.nextStep.transitionId
+        const { transitionId } = submitted.execution.nextStep
         const businessState = transitionId === "buy-fill"
           ? {
             buyFilled: true,
