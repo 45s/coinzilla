@@ -1,5 +1,5 @@
 import { validateScenarioInput as validateInput } from "../../../src/application/scenario-runner/validate-scenario-input.js"
-import { executeScenario } from "../shared/execution-contract.js"
+import { executeScenario, executeScenarioGraph } from "../shared/execution-contract.js"
 import {
   defineScenario,
   isCanonicalScenarioDefinition,
@@ -139,6 +139,7 @@ export async function executeRecoverySellerRunnerScenario({
   definition: suppliedDefinition,
   catalogEntry: suppliedCatalogEntry,
   input,
+  execution,
   signal,
 } = {}) {
   if (signal?.aborted) {
@@ -165,15 +166,30 @@ export async function executeRecoverySellerRunnerScenario({
     definition,
     input,
   })
-  const result = await executeScenario({
-    definition,
-    executorRegistry: RECOVERY_SELLER_SCENARIO_EXECUTORS,
-    runId,
-    input: effectiveInput,
-    context: {
-      strategyId: "RS",
-    },
-    signal,
-  })
+  const executionContext = {
+    strategyId: "RS",
+  }
+  const result = execution?.mode === "graph"
+    ? await executeScenarioGraph({
+      definition,
+      executorRegistry: RECOVERY_SELLER_SCENARIO_EXECUTORS,
+      runId,
+      input: effectiveInput,
+      context: executionContext,
+      signal,
+      replaySequence: execution.replaySequence,
+      nextStep: execution.nextStep,
+      automatic: execution.automatic === true,
+      selectTransition: execution.selectTransition,
+      createEvent: execution.createEvent,
+    })
+    : await executeScenario({
+      definition,
+      executorRegistry: RECOVERY_SELLER_SCENARIO_EXECUTORS,
+      runId,
+      input: effectiveInput,
+      context: executionContext,
+      signal,
+    })
   return result.output
 }
