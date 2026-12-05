@@ -10,9 +10,9 @@ import { JsonTreeComponent } from './json-tree.component';
 import { createScenarioRunnerApplication, type ScenarioCatalogEntry, type ScenarioProfileComparisonProgress, type ScenarioProfileComparisonResult, type ScenarioRunSnapshot } from './application';
 import { createScenarioRunPresentation, type ScenarioRunPresentation, type ScenarioRunPresentationStep } from './core/create-scenario-run-presentation';
 import type { ScenarioRunRecord, ScenarioTraceStep } from './core/run-contract';
-import { createScenarioGraphSessionView, type ScenarioGraphSessionView, type ScenarioGraphTransition } from './core/graph-workspace';
+import { createScenarioGraphSessionView, type ScenarioGraph, type ScenarioGraphSessionView, type ScenarioGraphTransition } from './core/graph-workspace';
 import { createScenarioGraphLayout, type ScenarioGraphLayout } from './core/graph-layout';
-import type { ScenarioGraph, ScenarioGraphDefinition, ScenarioGraphSession, ScenarioRunProfile } from './core/workspace-contract';
+import type { ScenarioGraphDefinition, ScenarioGraphSession, ScenarioRunProfile } from './core/workspace-contract';
 
 @Component({
   selector: 'app-scenario-runner',
