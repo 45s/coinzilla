@@ -158,8 +158,8 @@ test("stops only GC BUY admission, cancels GC BUYs and verifies per-lot SELL cov
     "GC STOP cancellation must be scoped to the aggressive strategy identity.")
   assert.equal(fixture.calls[0].input.pauseOnFailure, false,
     "A GC-only cancellation failure must not globally pause Conservative or Recovery Seller trading.")
-  assert.equal(fixture.calls.filter((call) => call.operation === "drain").length, 2,
-    "GC STOP must drain late user-data events around order reconciliation.")
+  assert.equal(fixture.calls.filter((call) => call.operation === "drain").length, 3,
+    "GC STOP must drain late user-data events before reconciliation, before evaluation and after SELL submission.")
 })
 
 test("keeps the GC STOP latch closed when any remaining lot lacks SELL coverage", async () => {
@@ -211,6 +211,32 @@ test("resumes GC only after all inventory, reservations and owned orders are emp
     "GC may resume only after its inventory and order ownership are empty.")
   assert.equal(fixture.stoppedMarkets.has(market.id), false,
     "A proven safe resume must release only the GC market STOP latch.")
+})
+
+test("allows GC shutdown in RECOVERY after all inventory and orders are reconciled", async () => {
+  const fixture = createFixture({
+    gridState: {
+      mode: "RECOVERY",
+      activeLots: [],
+      buyReservations: [],
+    },
+    inventoryBasisLedger: {
+      lots: [{
+        buyFillId: "closed-recovery-lot",
+        marketId: market.id,
+        remainingBaseQuantity: "0",
+      }],
+    },
+  })
+  const result = await fixture.workflow.stopAggressiveMarket({
+    symbol: market.symbol,
+    shutdownRecoveryOnly: true,
+  })
+
+  assert.equal(result.ok, true,
+    "A sticky RECOVERY mode with no remaining inventory, reservations or owned orders is safe to shut down.")
+  assert.equal(result.data.sellCoverage.activeLotCount, 0,
+    "The shutdown proof must report that no originating-lot SELL coverage remains necessary.")
 })
 
 test("blocks GC STOP completion while sticky recovery requires consolidated SELL execution", async () => {

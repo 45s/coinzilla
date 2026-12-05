@@ -43,7 +43,7 @@ function validateAggressiveGridStateForStop({ gridState, inventoryLots } = {}) {
   if (!gridState) {
     return
   }
-  if (gridState.mode !== "GRID") {
+  if (gridState.mode !== "GRID" && inventoryLots.length > 0) {
     throw new Error("GC STOP cannot complete while sticky RECOVERY requires consolidated recovery SELL execution")
   }
   if (gridState.buyReservations.length > 0) {
