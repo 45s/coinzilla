@@ -2896,6 +2896,11 @@
           "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
           "name": "releases unused quote commitment after a fully filled BUY is authoritatively reconciled",
           "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/order-event-workflow.test.js",
+          "name": "reconciles GC BUY fill history before releasing its terminal grid reservation",
+          "kind": "normal"
         }
       ],
       "invariants": [
