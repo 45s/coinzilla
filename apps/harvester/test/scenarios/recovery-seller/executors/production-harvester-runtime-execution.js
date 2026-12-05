@@ -76,6 +76,7 @@ const RECOVERY_SELLER_TRACE_FIELDS = Object.freeze([
   "planInput",
   "portfolioPositions",
   "portfolioReaderAvailable",
+  "canonicalPortfolioReaderAvailable",
   "portfolioStateShared",
   "canonicalPortfolioPositions",
   "marketId",
