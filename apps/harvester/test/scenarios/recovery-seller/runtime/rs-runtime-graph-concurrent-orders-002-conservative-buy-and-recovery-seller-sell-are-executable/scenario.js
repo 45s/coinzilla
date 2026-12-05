@@ -4,7 +4,7 @@ import {
   RUNTIME_SCENARIO_READINESS_REASONS,
 } from "../../scenarios/runtime-factory.js"
 
-import { StrategyId } from "../../../../src/domain/strategies/strategy-ids.js"
+import { StrategyId } from "../../../../../src/domain/strategies/strategy-ids.js"
 
 const BASE_INPUT = Object.freeze({
   ...RUNTIME_FIXTURE.input,
@@ -549,15 +549,16 @@ export const scenario = defineScenario({
     fixture: RUNTIME_FIXTURE.name,
     input: BASE_INPUT,
     concurrentStrategies: [
-      "CG_coinGrabber",
-      "RS_recoverySeller",
+      StrategyId.COIN_GRABBER,
+      StrategyId.RECOVERY_SELLER,
     ],
     sharedMarket: BASE_INPUT.symbol,
   },
-  when: [{
-    type: "MARKET_TICK",
-    price: "12.3",
-  }],
+  when: [
+    INITIAL_MARKET_TICK,
+    RECOVERY_BUY_FILL,
+    CONCURRENT_MARKET_TICK,
+  ],
   then: {
     requiredGraphPathMatrixExecuted: true,
   },
