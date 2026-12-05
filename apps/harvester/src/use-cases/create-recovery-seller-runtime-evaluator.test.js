@@ -70,9 +70,12 @@ function createRuntimeEvaluator({
   hasBlockingOpenOrdersForSymbol,
   recoverySellerPairs,
   logger,
+  portfolio,
+  getPortfolio,
 }) {
   return createRecoverySellerRuntimeEvaluator({
     recoverySellerWorkflow: {
+      getPortfolio: () => portfolio,
       getTransitionSnapshot: (input) => {
         capture.snapshotInput = input
         return Object.freeze({
@@ -127,6 +130,7 @@ function createRuntime({
   logger,
 } = {}) {
   const capture = {}
+  const portfolio = new Portfolio()
   const state = {
     prices: new Map([[symbol, marketPrice]]),
     paused: new Set(),
@@ -144,7 +148,7 @@ function createRuntime({
     hasBlockingOpenOrdersForSymbol,
     recoverySellerPairs,
     logger,
-    getPortfolio: () => recoverySellerWorkflow.getPortfolio?.(),
+    getPortfolio,
   })
   return {
     evaluate,
@@ -171,6 +175,7 @@ test("logs the production Recovery Seller snapshot before policy evaluation", as
   assert.equal(diagnostic.symbol, symbol)
   assert.equal(diagnostic.cycleState.status, "ACCUMULATING")
   assert.equal(diagnostic.recoveryPosition, null)
+  assert.equal(diagnostic.portfolioStateShared, true)
   assert.equal(diagnostic.activeOrders.length, 0)
   assert.equal(diagnostic.marketPaused, false)
   assert.equal(diagnostic.reconciliationComplete, true)
