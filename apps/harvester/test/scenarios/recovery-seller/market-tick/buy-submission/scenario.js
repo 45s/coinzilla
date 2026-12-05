@@ -60,6 +60,7 @@ export const recoverySellerGraphMarketTickScenario = defineScenario({
   },
   given: {
     fixture: RUNTIME_FIXTURE.name,
+    // Keep legacy exposure below the per-pair investment limit so the production BUY is eligible.
     input: Object.freeze({
       ...RUNTIME_SELL_SUBMISSION_INPUT,
       sellQuantity: 0.01,
