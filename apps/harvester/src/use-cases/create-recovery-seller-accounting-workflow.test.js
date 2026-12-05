@@ -279,7 +279,7 @@ test("builds a normalized transition snapshot from active SELL and verified lega
   assert.equal(snapshot.reconciliationComplete, true)
 })
 
-test("excludes other strategy-owned orders but preserves unowned active orders", () => {
+test("excludes known foreign strategy orders while preserving unowned active orders for fail-closed handling", () => {
   const context = makeContext()
   const recoveryBuyOrder = makeOrder({
     clientOrderId: "rs-buy-1",
