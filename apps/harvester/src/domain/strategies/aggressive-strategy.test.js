@@ -637,6 +637,14 @@ test("does not plan a duplicate GC grid SELL for a lot with an active originatin
     activeSellOrders: [{
       purpose: "GRID_SELL",
       inventoryLotId: buyFill.id,
+      remainingQuantity: new Quantity({
+        amount: "0.5",
+        asset: baseAsset,
+      }),
+      limitPrice: new Money({
+        amount: "12",
+        asset: quoteAsset,
+      }),
     }],
   })
 
