@@ -151,6 +151,8 @@ HSR/DSR parity compares every executor-evidence field, including business output
 
 ### Production Harvester runtime orchestration
 
+Failed production-flow acceptance reports the exact failed assertion names with their actual and expected values, so a red run identifies the violated runtime contract rather than only returning a generic failure.
+
 Application-level scenarios execute inside the same production composition used by the running application: the shared scenario orchestrator starts `startHarvester()` with run-local simulated external ports, passes the returned runtime to the canonical scenario executor, and always stops that runtime before reporting completion. The orchestrator owns only startup/execution/cleanup lifecycle; scenario setup, events, expected outcomes and assertions remain in the owning scenario files. It must not reproduce strategy or use-case composition. The Recovery Seller production-flow scenario sends its simulated BUY execution report through the production user-data event path and awaits `harvester.drainUserDataEvents()` before advancing to the next market-price decision. Its successful single-cycle fixture caps RS investment at the exact notional of the initial BUY, preventing an unrelated second BUY from changing the intended one-BUY/one-SELL lifecycle. The result asserts one BUY submission, one SELL submission, no STOP fact, and a drained user-data queue; changing the budget requires updating those assertions and the expected lifecycle.
 
 ### Isolation and broker safety
