@@ -96,7 +96,7 @@
             <pre class="scenario-contract-json">{{ graphSession()?.diagnostics | json }}</pre>
           }
         }
-        @if (graphLayout; as layout) {
+        @if (graphLayout(); as layout) {
           <div class="graph-viewport" tabindex="0" role="region" aria-label="Scrollable scenario graph diagram">
             <svg
               class="graph-canvas"

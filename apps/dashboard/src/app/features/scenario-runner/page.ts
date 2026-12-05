@@ -1,5 +1,5 @@
 import { DOCUMENT, JsonPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { ScenarioRunnerApi } from './api';
 import { createBrowserActions } from '../../platform/browser-actions';
 import { createReconnectingWebSocket } from '../../platform/reconnecting-websocket';
@@ -669,7 +669,7 @@ export class ScenarioRunnerComponent {
     }) : null;
   }
 
-  get graphLayout(): ScenarioGraphLayout | null {
+  readonly graphLayout = computed<ScenarioGraphLayout | null>(() => {
     const graph = this.selectedScenario?.graph;
     if (!graph) {
       return null;
@@ -678,7 +678,7 @@ export class ScenarioRunnerComponent {
       graph,
       sessionView: this.graphSessionView ?? undefined,
     });
-  }
+  });
 
   get selectedGraphTransition(): ScenarioGraphTransition | null {
     const transitions = this.graphSessionView?.availableTransitions ?? [];

@@ -36,6 +36,15 @@ export interface ScenarioGraphLayout {
 function resolveNodeDepths(graph: ScenarioGraph): ReadonlyMap<string, number> {
   const nodeIds = new Set(graph.nodes.map((node) => node.id));
   const depths = new Map<string, number>();
+  const outgoing = new Map<string, string[]>();
+  for (const transition of graph.transitions) {
+    if (!nodeIds.has(transition.from) || !nodeIds.has(transition.to)) {
+      continue;
+    }
+    const targets = outgoing.get(transition.from) ?? [];
+    targets.push(transition.to);
+    outgoing.set(transition.from, targets);
+  }
   const queue: string[] = [];
   if (nodeIds.has(graph.startNodeId)) {
     depths.set(graph.startNodeId, 0);
@@ -44,15 +53,18 @@ function resolveNodeDepths(graph: ScenarioGraph): ReadonlyMap<string, number> {
   for (let cursor = 0; cursor < queue.length; cursor += 1) {
     const nodeId = queue[cursor];
     const nextDepth = (depths.get(nodeId) ?? 0) + 1;
-    for (const transition of graph.transitions) {
-      if (transition.from !== nodeId || !nodeIds.has(transition.to) || depths.has(transition.to)) {
+    for (const targetId of outgoing.get(nodeId) ?? []) {
+      if (depths.has(targetId)) {
         continue;
       }
-      depths.set(transition.to, nextDepth);
-      queue.push(transition.to);
+      depths.set(targetId, nextDepth);
+      queue.push(targetId);
     }
   }
-  const maximumReachableDepth = Math.max(0, ...depths.values());
+  let maximumReachableDepth = 0;
+  for (const depth of depths.values()) {
+    maximumReachableDepth = Math.max(maximumReachableDepth, depth);
+  }
   for (const node of graph.nodes) {
     if (!depths.has(node.id)) {
       depths.set(node.id, maximumReachableDepth + 1);
@@ -81,9 +93,13 @@ function createNodePositions(input: {
   readonly groups: ReadonlyMap<number, readonly ScenarioGraphNode[]>;
   readonly currentNodeId?: string;
 }): readonly ScenarioGraphLayoutNode[] {
+  const rowByNodeId = new Map<string, number>();
+  for (const group of input.groups.values()) {
+    group.forEach((node, row) => rowByNodeId.set(node.id, row));
+  }
   return input.graph.nodes.map((node) => {
     const depth = input.depths.get(node.id) ?? 0;
-    const row = input.groups.get(depth)?.findIndex((item) => item.id === node.id) ?? 0;
+    const row = rowByNodeId.get(node.id) ?? 0;
     return Object.freeze({
       node,
       x: PADDING + depth * (NODE_WIDTH + HORIZONTAL_GAP),
@@ -140,15 +156,17 @@ function createBackwardEdge(input: {
 
 function resolveTransitionStatus(input: {
   readonly transition: ScenarioGraphTransition;
-  readonly sessionView?: ScenarioGraphSessionView;
+  readonly hasSessionView: boolean;
+  readonly completedTransitionIds: ReadonlySet<string>;
+  readonly availableTransitionIds: ReadonlySet<string>;
 }): ScenarioGraphLayoutTransition['status'] {
-  if (!input.sessionView) {
+  if (!input.hasSessionView) {
     return 'UNKNOWN';
   }
-  if (input.sessionView.completedSteps.some((step) => step.transitionId === input.transition.id)) {
+  if (input.completedTransitionIds.has(input.transition.id)) {
     return 'COMPLETED';
   }
-  if (input.sessionView.availableTransitions.some((transition) => transition.id === input.transition.id)) {
+  if (input.availableTransitionIds.has(input.transition.id)) {
     return 'AVAILABLE';
   }
   return 'UNAVAILABLE';
@@ -160,6 +178,8 @@ export function createScenarioGraphLayout(input: {
   readonly sessionView?: ScenarioGraphSessionView;
 }): ScenarioGraphLayout {
   const { graph, sessionView } = input;
+  const completedTransitionIds = new Set(sessionView?.completedSteps.map((step) => step.transitionId) ?? []);
+  const availableTransitionIds = new Set(sessionView?.availableTransitions.map((transition) => transition.id) ?? []);
   const depths = resolveNodeDepths(graph);
   const groups = groupNodesByDepth({ nodes: graph.nodes, depths });
   const nodes = createNodePositions({
@@ -177,7 +197,12 @@ export function createScenarioGraphLayout(input: {
     if (!source || !target) {
       return [];
     }
-    const status = resolveTransitionStatus({ transition, sessionView });
+    const status = resolveTransitionStatus({
+      transition,
+      hasSessionView: sessionView !== undefined,
+      completedTransitionIds,
+      availableTransitionIds,
+    });
     if (target.depth > source.depth) {
       return [createForwardEdge({ transition, source, target, status })];
     }
@@ -186,8 +211,14 @@ export function createScenarioGraphLayout(input: {
     hasBackwardTransitions = true;
     return [createBackwardEdge({ transition, source, target, status, lane })];
   });
-  const maximumDepth = Math.max(0, ...depths.values());
-  const maximumRows = Math.max(1, ...Array.from(groups.values(), (group) => group.length));
+  let maximumDepth = 0;
+  let maximumRows = 1;
+  for (const depth of depths.values()) {
+    maximumDepth = Math.max(maximumDepth, depth);
+  }
+  for (const group of groups.values()) {
+    maximumRows = Math.max(maximumRows, group.length);
+  }
   const width = Math.max(
     MIN_CANVAS_WIDTH,
     PADDING * 2 + (maximumDepth + 1) * NODE_WIDTH + maximumDepth * HORIZONTAL_GAP + (hasBackwardTransitions ? 120 : 0),
