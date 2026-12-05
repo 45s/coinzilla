@@ -38,6 +38,7 @@ const INITIAL_MARKET_TICK = Object.freeze({
 const RECOVERY_BUY_FILL = Object.freeze({
   type: "BUY_FILL",
   strategyId: StrategyId.RECOVERY_SELLER,
+  price: "2",
 })
 const CONCURRENT_MARKET_TICK = Object.freeze({
   type: "MARKET_TICK",
