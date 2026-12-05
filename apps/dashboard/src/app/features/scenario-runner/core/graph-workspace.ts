@@ -87,7 +87,7 @@ export function createScenarioGraphSessionView(input: {
   const diagnostics = isRecord(output) && Array.isArray(output['diagnostics'])
     ? output['diagnostics']
     : [];
-  const availableTransitions = status === 'COMPLETED' || status === 'FAILED' ||
+  const availableTransitions = status === 'RUNNING' || status === 'COMPLETED' || status === 'FAILED' ||
     status === 'BLOCKED' || status === 'LIMIT_REACHED' || status === 'STALE' || status === 'INTERRUPTED'
     ? []
     : graph.transitions.filter((transition) => transition.from === currentNodeId);
