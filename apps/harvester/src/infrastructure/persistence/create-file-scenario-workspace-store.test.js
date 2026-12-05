@@ -11,7 +11,8 @@ async function createDirectory() {
 
 test("initializes a private workspace and returns empty profile and session collections", async (t) => {
   const root = await createDirectory()
-  t.after(() => rm(root, { recursive: true, force: true }))
+  t.after(() => rm(root, { recursive: true,
+     force: true }))
   const store = createFileScenarioWorkspaceStore({
     directory: path.join(root, "workspace"),
   })
@@ -30,24 +31,30 @@ test("initializes a private workspace and returns empty profile and session coll
 
 test("persists profiles and graph sessions across store instances", async (t) => {
   const root = await createDirectory()
-  t.after(() => rm(root, { recursive: true, force: true }))
+  t.after(() => rm(root, { recursive: true,
+     force: true }))
   const directory = path.join(root, "workspace")
   const first = createFileScenarioWorkspaceStore({ directory })
   await first.write({
-    profiles: [{ profileId: "profile-1", name: "Market tick" }],
-    sessions: [{ sessionId: "session-1", status: "PAUSED" }],
+    profiles: [{ profileId: "profile-1",
+       name: "Market tick" }],
+    sessions: [{ sessionId: "session-1",
+       status: "PAUSED" }],
   })
   const second = createFileScenarioWorkspaceStore({ directory })
   assert.deepEqual(await second.read(), {
     version: 1,
-    profiles: [{ profileId: "profile-1", name: "Market tick" }],
-    sessions: [{ sessionId: "session-1", status: "PAUSED" }],
+    profiles: [{ profileId: "profile-1",
+       name: "Market tick" }],
+    sessions: [{ sessionId: "session-1",
+       status: "PAUSED" }],
   })
 })
 
 test("fails closed on malformed workspace JSON without replacing the original file", async (t) => {
   const root = await createDirectory()
-  t.after(() => rm(root, { recursive: true, force: true }))
+  t.after(() => rm(root, { recursive: true,
+     force: true }))
   const directory = path.join(root, "workspace")
   await import("node:fs/promises").then(({ mkdir }) => mkdir(directory, { recursive: true }))
   const filename = path.join(directory, "workspace.json")
@@ -59,23 +66,28 @@ test("fails closed on malformed workspace JSON without replacing the original fi
 
 test("refuses to overwrite corrupted workspace data during writes", async (t) => {
   const root = await createDirectory()
-  t.after(() => rm(root, { recursive: true, force: true }))
+  t.after(() => rm(root, { recursive: true,
+     force: true }))
   const directory = path.join(root, "workspace")
   await import("node:fs/promises").then(({ mkdir }) => mkdir(directory, { recursive: true }))
   const filename = path.join(directory, "workspace.json")
   await writeFile(filename, "{broken", { mode: 0o600 })
   const store = createFileScenarioWorkspaceStore({ directory })
-  await assert.rejects(store.write({ profiles: [], sessions: [] }), /invalid JSON/)
+  await assert.rejects(store.write({ profiles: [],
+     sessions: [] }), /invalid JSON/)
   assert.equal(await readFile(filename, "utf8"), "{broken")
 })
 
 test("rejects a symbolic-link workspace file", async (t) => {
   const root = await createDirectory()
-  t.after(() => rm(root, { recursive: true, force: true }))
+  t.after(() => rm(root, { recursive: true,
+     force: true }))
   const directory = path.join(root, "workspace")
   const outside = path.join(root, "outside.json")
   await import("node:fs/promises").then(({ mkdir }) => mkdir(directory, { recursive: true }))
-  await writeFile(outside, JSON.stringify({ version: 1, profiles: [], sessions: [] }))
+  await writeFile(outside, JSON.stringify({ version: 1,
+     profiles: [],
+     sessions: [] }))
   try {
     await symlink(outside, path.join(directory, "workspace.json"))
   } catch (error) {
