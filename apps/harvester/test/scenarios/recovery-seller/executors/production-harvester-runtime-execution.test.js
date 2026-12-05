@@ -96,13 +96,9 @@ function createGraphEventContext({ order }) {
   return {
     context: {
       harvester: {
-        recoveredState: {
-          registry: {
-            getOwnership: () => ({
-              strategyId: StrategyId.RECOVERY_SELLER,
-            }),
-          },
-        },
+        getOrderOwnership: () => ({
+          strategyId: StrategyId.RECOVERY_SELLER,
+        }),
         drainUserDataEvents: async () => {
           queueDrained = true
         },
