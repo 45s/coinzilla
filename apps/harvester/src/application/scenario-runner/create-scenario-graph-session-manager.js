@@ -4,7 +4,7 @@ import { validateScenarioInput } from "./validate-scenario-input.js"
 import { getAvailableScenarioGraphTransitionIds } from "./evaluate-scenario-graph-guard.js"
 
 const TERMINAL_RUN_STATUSES = new Set(["Completed", "Failed", "Cancelled", "Timed out", "Blocked"])
-const TERMINAL_GRAPH_STATUSES = new Set(["COMPLETED", "FAILED", "BLOCKED", "LIMIT_REACHED", "STALE"])
+const TERMINAL_GRAPH_STATUSES = new Set(["COMPLETED", "FAILED", "BLOCKED", "CANCELLED", "INTERRUPTED", "LIMIT_REACHED", "STALE"])
 const MAX_PERSISTED_SESSIONS = 100
 
 function createManagerError({ message,
