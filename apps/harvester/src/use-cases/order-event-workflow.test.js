@@ -211,6 +211,12 @@ function createWorkflowPairs({ terminalFills, externalOrdersPolicy }) {
   }]))
 }
 
+function createWorkflowTransitionDependencies({ calls } = {}) {
+  return {
+    ...createWorkflowTransitionDependencies({ calls }),
+  }
+}
+
 function createWorkflowDependencies({
   state,
   calls,
