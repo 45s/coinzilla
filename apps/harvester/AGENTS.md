@@ -129,7 +129,6 @@ For any change to a behavior listed in [critical-behaviors.json](./docs/critical
 
 Trading logic/services may be refactored as necessary on the task branch to reuse production flows faithfully; preserve real trading behavior and safety, add regression tests, and document affected consumers. Stay within the authorized task scope and verify affected consumers. This does not authorize real trading actions.
 
-
 ## Per-business-case scenario folders — mandatory
 
 New and migrated canonical business scenarios must use:

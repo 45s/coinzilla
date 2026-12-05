@@ -211,7 +211,6 @@ The Node guarded-simulation launcher is not an OS sandbox; its simulation-bounda
 
 The DSR remains strategy-neutral. Its existing generic presentation renders backend status, independent assertions, ordered trace, diagnostics and the raw result payload. It must not recreate strategy logic or derive expected outcomes in the Dashboard.
 
-
 ## Per-business-case folder layout
 
 Every canonical business case is organized so its behavior can be understood without searching a strategy catalogue:
@@ -232,7 +231,6 @@ test/scenarios/
 - DSR and HSR continue to consume the same canonical definition. The per-case test is an execution proof, not a second scenario source or a replacement catalogue.
 
 Migration is incremental: existing canonical scenarios remain in their current locations until each is moved together with its test mapping, registry/discovery binding, and documentation. New and migrated business cases must use this folder layout.
-
 
 ### First migrated self-contained business case
 
