@@ -276,10 +276,15 @@ function collectSellEvidence({ scenarioContext }) {
   const sellOutcome = records.find((record) =>
     record.factType === "ORDER_SUBMISSION_OUTCOME" &&
     record.data?.side === "SELL")
+  const buySubmissionAttempts = scenarioContext.submissions
+    .filter((submission) => submission.side === "BUY")
+  const buySubmissions = buySubmissionAttempts
+    .filter((submission) => submission.acknowledgedOrder !== undefined)
   const sellSubmissionAttempts = scenarioContext.submissions
     .filter((submission) => submission.side === "SELL")
   const sellSubmissions = sellSubmissionAttempts
     .filter((submission) => submission.acknowledgedOrder !== undefined)
+  const stopFactAppended = records.some((record) => record.factType.includes("STOP"))
   const expectedSellQuantity = addDecimal({
     left: String(scenarioContext.input.orderQuantity),
     right: String(scenarioContext.input.sellQuantity),
@@ -288,7 +293,9 @@ function collectSellEvidence({ scenarioContext }) {
     records,
     sellIntent,
     sellOutcome,
+    buySubmissions,
     sellSubmissions,
+    stopFactAppended,
     submissionCount: sellSubmissionAttempts.length,
     brokerBoundaryOperations: scenarioContext.brokerBoundaryTrace.map((entry) => entry.operation),
     blockedBrokerOperations: scenarioContext.getBlockedBrokerOperations(),
@@ -325,9 +332,24 @@ function createScenarioAssertions({
       expected: true,
     }),
     createAssertion({
+      name: "the production runtime submitted exactly one authorized BUY",
+      actual: evidence.buySubmissions.length,
+      expected: 1,
+    }),
+    createAssertion({
       name: "the second production order is a SELL",
       actual: sellOrder.side,
       expected: "SELL",
+    }),
+    createAssertion({
+      name: "the successful production flow does not latch STOP",
+      actual: evidence.stopFactAppended,
+      expected: false,
+    }),
+    createAssertion({
+      name: "the production user-data queue drained before the next market event",
+      actual: buyFillResult?.queueDrained,
+      expected: true,
     }),
     createAssertion({
       name: "SELL quantity includes recovery and configured legacy inventory",
@@ -390,7 +412,7 @@ function createScenarioOutput({
     userDataQueueDrained: buyFillResult.queueDrained === true,
     brokerBoundaryOperations: Object.freeze([...evidence.brokerBoundaryOperations]),
     reservedSellCycle: evidence.sellIntent !== undefined,
-    stopFactAppended: evidence.records.some((record) => record.factType.includes("STOP")),
+    stopFactAppended: evidence.stopFactAppended,
     simulationFacts: Object.freeze(evidence.records.map((record) => record.factType)),
   })
 }

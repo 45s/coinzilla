@@ -145,6 +145,12 @@ properties: Object.freeze({
 })
 
 
+// The successful production-flow case permits exactly one 5-unit BUY at about 2 USDT.
+const RUNTIME_SELL_SUBMISSION_INPUT = Object.freeze({
+  ...RUNTIME_FIXTURE.input,
+  investment: 10,
+})
+
 const RUNTIME_SCENARIO_READINESS_REASONS = Object.freeze([
   "Scenario infrastructure uses a run-local simulated broker and in-memory operational store; it does not prove durable production account or STOP state.",
   "SELL intent/reservation/outcome failures, ambiguous broker placement, terminal-reconciliation persistence failure, STOP persistence failures and BUY-only STOP admission are covered; remaining infrastructure acceptance includes runner-specific retry/idempotency.",
@@ -169,7 +175,7 @@ export const RECOVERY_SELLER_RUNTIME_SCENARIOS = Object.freeze([
     },
     given: {
       fixture: RUNTIME_FIXTURE.name,
-      input: RUNTIME_FIXTURE.input,
+      input: RUNTIME_SELL_SUBMISSION_INPUT,
     },
     when: [{
       type: "execute-production-runtime-scenario",
@@ -195,7 +201,7 @@ export const RECOVERY_SELLER_RUNTIME_SCENARIOS = Object.freeze([
     executable: true,
     readinessReasons: RUNTIME_SCENARIO_READINESS_REASONS,
     inputSchema: RUNTIME_FIXTURE.inputSchema,
-    input: RUNTIME_FIXTURE.input,
+    input: RUNTIME_SELL_SUBMISSION_INPUT,
     execution: { executorId: "recovery-seller.production-harvester-runtime" },
   }),
   defineScenario({
