@@ -76,10 +76,12 @@ async function getRecoverySellerRuntimeSnapshot({
     reconciliationComplete,
     thirdAssetFeeQuoteValue: pairConfig.thirdAssetFeeQuoteValue,
   })
-  const portfolio = recoverySellerWorkflow.getPortfolio?.()
+  const portfolioReaderAvailable = typeof recoverySellerWorkflow.getPortfolio === "function"
+  const portfolio = portfolioReaderAvailable ? recoverySellerWorkflow.getPortfolio() : undefined
   return {
     ...snapshot,
     marketId: marketMetadata.market.id,
+    portfolioReaderAvailable,
     portfolioPositions: Array.isArray(portfolio?.positions)
       ? portfolio.positions.map((position) => position.value)
       : [],
@@ -116,6 +118,7 @@ function createRecoverySellerRuntimeSnapshotDiagnostic({ input, snapshot }) {
     message: "Harvester Recovery Seller runtime snapshot",
     symbol: input.symbol,
     marketId: snapshot.marketId ?? input.marketMetadata?.market?.id ?? null,
+    portfolioReaderAvailable: snapshot.portfolioReaderAvailable === true,
     marketPrice: input.marketPrice?.price ?? null,
     cycleState: snapshot.cycleState ?? null,
     recoveryPosition: createRecoverySellerPositionDiagnostic({
