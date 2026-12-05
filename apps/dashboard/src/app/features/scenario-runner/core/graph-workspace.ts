@@ -28,6 +28,8 @@ export interface ScenarioGraphReplayStep {
 
 export interface ScenarioGraphExecution {
   readonly mode: 'graph';
+  readonly graphId?: string | null;
+  readonly graph?: ScenarioGraph;
   readonly replaySequence: readonly ScenarioGraphReplayStep[];
   readonly nextStep: ScenarioGraphReplayStep;
 }
@@ -138,6 +140,8 @@ export function createScenarioGraphStepExecution(input: {
   const nextStep = Object.freeze({ transitionId: transition.id, event });
   return Object.freeze({
     mode: 'graph',
+    ...(graphId === undefined ? {} : { graphId }),
+    ...(graph === undefined ? {} : { graph }),
     replaySequence: Object.freeze(completedSteps.map((step) => Object.freeze({
       transitionId: step.transitionId,
       event: Object.freeze({ ...step.event }),
@@ -148,9 +152,11 @@ export function createScenarioGraphStepExecution(input: {
 
 /** Re-submit a saved graph path as one bounded run using the final step as the worker's selected step. */
 export function createScenarioGraphReplayExecution(input: {
+  readonly graphId?: string | null;
+  readonly graph?: ScenarioGraph;
   readonly replaySequence: readonly ScenarioGraphReplayStep[];
 }): ScenarioGraphExecution | undefined {
-  const { replaySequence } = input;
+  const { graphId, graph, replaySequence } = input;
   if (replaySequence.length === 0) {
     return undefined;
   }
