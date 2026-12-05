@@ -200,6 +200,16 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
     expect(component.run()?.runId).toBe('run-1');
   });
 
+  it('renders selectable saved profiles for a batch comparison', () => {
+    component.profiles.set([
+      profileRecord,
+      { ...profileRecord, profileId: 'profile-2', name: 'Second profile' },
+    ]);
+    fixture.detectChanges();
+
+    expect(nativeElement.querySelectorAll('.batch-profile-option input[type="checkbox"]'), 'Every comparable saved profile must have an explicit batch-selection control.').toHaveLength(2);
+  });
+
   it('creates a persistent graph session before executing a transition', async () => {
     const createSessionButton = Array.from(nativeElement.querySelectorAll('button'))
       .find((button) => button.textContent?.trim() === 'Create session');
