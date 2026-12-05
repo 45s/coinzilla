@@ -16,7 +16,7 @@ function sendJson({ response, status, body }) {
         Vary: "Origin",
       }
       : {}),
-    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type",
     "Cache-Control": "no-store",
     "Content-Type": "application/json; charset=utf-8",
@@ -134,7 +134,7 @@ function handleOptions({ response }) {
         Vary: "Origin",
       }
       : {}),
-    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type",
     "Cache-Control": "no-store",
   })
@@ -307,8 +307,164 @@ async function handleRunRoute({ request, response, pathname, runner }) {
 }
 
 
-async function handleScenarioRunnerRoutes({ request, response, pathname, runner, catalog, logger }) {
+function resolveWorkspaceRoute({ pathname }) {
+  const match = pathname.match(/^\/api\/v1\/scenario-runner\/(profiles|sessions)(?:\/([^/]+))?(?:\/(steps|reset|cancel))?$/)
+  if (!match) {
+    return null
+  }
+  let resourceId = null
+  if (match[2] !== undefined) {
+    try {
+      resourceId = decodeURIComponent(match[2])
+    } catch {
+      throw Object.assign(new Error("Scenario workspace resource identity is invalid."), { status: 400 })
+    }
+    if (!resourceId || resourceId.trim() !== resourceId || resourceId.length > 256) {
+      throw Object.assign(new Error("Scenario workspace resource identity is invalid."), { status: 400 })
+    }
+  }
+  return {
+    resource: match[1],
+    resourceId,
+    action: match[3] ?? null,
+  }
+}
+
+function requireWorkspace({ workspace }) {
+  if (!workspace || typeof workspace.listProfiles !== "function" ||
+      typeof workspace.createSession !== "function") {
+    throw Object.assign(new Error("Persistent DSR workspace is not configured."), {
+      status: 503,
+      code: "SCENARIO_WORKSPACE_UNAVAILABLE",
+    })
+  }
+}
+
+async function handleProfileCollectionRoute({ request, response, workspace }) {
+  if (request.method === "GET") {
+    sendJson({
+      response,
+      status: 200,
+      body: { ok: true, data: await workspace.listProfiles() },
+    })
+    return true
+  }
+  if (request.method === "POST") {
+    const profile = await workspace.saveProfile(await readBody({ request }))
+    sendJson({
+      response,
+      status: 201,
+      body: { ok: true, data: profile },
+    })
+    return true
+  }
+  return false
+}
+
+async function handleProfileDetailRoute({ request, response, workspace, resourceId }) {
+  if (request.method !== "DELETE") {
+    return false
+  }
+  await workspace.deleteProfile({ profileId: resourceId })
+  sendJson({
+    response,
+    status: 200,
+    body: { ok: true, data: { profileId: resourceId, deleted: true } },
+  })
+  return true
+}
+
+async function handleSessionCollectionRoute({ request, response, workspace }) {
+  if (request.method === "GET") {
+    sendJson({
+      response,
+      status: 200,
+      body: { ok: true, data: await workspace.listSessions() },
+    })
+    return true
+  }
+  if (request.method === "POST") {
+    const session = await workspace.createSession(await readBody({ request }))
+    sendJson({
+      response,
+      status: 201,
+      body: { ok: true, data: session },
+    })
+    return true
+  }
+  return false
+}
+
+async function handleSessionDetailRoute({ request, response, workspace, resourceId, action }) {
+  if (request.method === "GET" && action === null) {
+    sendJson({
+      response,
+      status: 200,
+      body: { ok: true, data: await workspace.getSession({ sessionId: resourceId }) },
+    })
+    return true
+  }
+  if (request.method !== "POST") {
+    return false
+  }
+  let data
+  if (action === "steps") {
+    data = await workspace.stepSession({
+      sessionId: resourceId,
+      ...await readBody({ request }),
+    })
+  } else if (action === "reset") {
+    data = await workspace.resetSession({ sessionId: resourceId })
+  } else if (action === "cancel") {
+    data = await workspace.cancelSession({ sessionId: resourceId })
+  } else {
+    return false
+  }
+  sendJson({
+    response,
+    status: 200,
+    body: { ok: true, data },
+  })
+  return true
+}
+
+async function handleWorkspaceRoute({ request, response, pathname, workspace }) {
+  const route = resolveWorkspaceRoute({ pathname })
+  if (!route) {
+    return false
+  }
+  requireWorkspace({ workspace })
+  if (route.resource === "profiles" && route.resourceId === null && route.action === null) {
+    return handleProfileCollectionRoute({ request, response, workspace })
+  }
+  if (route.resource === "profiles" && route.resourceId !== null && route.action === null) {
+    return handleProfileDetailRoute({
+      request,
+      response,
+      workspace,
+      resourceId: route.resourceId,
+    })
+  }
+  if (route.resource === "sessions" && route.resourceId === null && route.action === null) {
+    return handleSessionCollectionRoute({ request, response, workspace })
+  }
+  if (route.resource === "sessions" && route.resourceId !== null) {
+    return handleSessionDetailRoute({
+      request,
+      response,
+      workspace,
+      resourceId: route.resourceId,
+      action: route.action,
+    })
+  }
+  return false
+}
+
+async function handleScenarioRunnerRoutes({ request, response, pathname, runner, catalog, workspace, logger }) {
   try {
+    if (await handleWorkspaceRoute({ request, response, pathname, workspace })) {
+      return true
+    }
     if (handleMethod({
       request,
       pathname,
@@ -357,6 +513,7 @@ export async function handleScenarioRunnerRequest({
   pathname,
   runner,
   catalog = [],
+  workspace,
   logger,
 } = {}) {
   if (!pathname.startsWith(API_PREFIX)) {
@@ -390,6 +547,7 @@ export async function handleScenarioRunnerRequest({
     pathname,
     runner,
     catalog,
+    workspace,
     logger,
   })
 }
