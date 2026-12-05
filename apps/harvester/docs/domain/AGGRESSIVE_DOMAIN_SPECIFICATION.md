@@ -71,7 +71,7 @@ The latest-transition engine has an independent GC evaluator branch behind the e
 - GC-routed symbols are dispatched before CG/RS evaluation and cannot overlap either strategy route.
 - The evaluator applies existing account readiness, pause, unowned-open-order, fresh-price and shutdown-recovery gates.
 - It reads only GC-owned active orders and receives the account-local GC grid state and per-BUY inventory-basis ledger.
-- When no in-process grid state exists, it initializes an empty reconciled state only after confirming zero GC Portfolio base inventory, no remaining GC basis-lot quantity, and no active market orders. It captures the first fresh market price as the fixed anchor through the serialized account transition queue. Existing incomplete state is never overwritten; existing inventory/orders without matching state remain blocked.
+- When no in-process grid state exists, it initializes an empty reconciled state only after confirming zero GC Portfolio base inventory, no remaining GC basis-lot quantity, and no active market orders. It reconciles the empty reservation state and captures the first fresh market price as the fixed anchor in one atomic serialized account transition; concurrent first evaluations reuse that same immutable state. Existing incomplete state is never overwritten; existing inventory/orders without matching state remain blocked.
 - After authoritative recovery completion, a new anchor may be captured only from a complete, empty GRID state with no active exposure.
 - Supported exchange trading rules are projected into the GC planner input. Planner blockers are preserved in the returned decision.
 - The evaluator does not submit broker orders; its decision remains `NO_ACTION` until the BUY/SELL order lifecycle is implemented.
