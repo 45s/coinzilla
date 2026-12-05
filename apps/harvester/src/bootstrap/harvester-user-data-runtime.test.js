@@ -2,6 +2,7 @@ import nodeTest from "node:test"
 import assert from "node:assert/strict"
 import {
   createHarvesterUserDataState,
+  drainHarvesterUserDataEvents,
   isHarvesterMarketPriceFresh,
 } from "./harvester-user-data-runtime.js"
 
@@ -16,6 +17,34 @@ test("creates a closed user-data readiness state before account recovery", () =>
   assert.equal(state.ready, false, "User-data readiness must remain closed before reconciliation.")
   assert.equal(state.status, "NOT_SUBSCRIBED", "A new runtime must not claim an active user-data subscription.")
   assert.equal(state.accountRecoverySnapshotVerified, false, "Account recovery must require a verified initial snapshot.")
+})
+
+test("drains queued user-data events and returns the resulting accounting state", async () => {
+  const state = createHarvesterUserDataState()
+  let releaseQueue
+  state.eventQueue = new Promise((resolve) => {
+    releaseQueue = resolve
+  })
+  const draining = drainHarvesterUserDataEvents({ userDataState: state })
+  state.eventSequence = 1
+  state.status = "READY"
+  state.ready = true
+  releaseQueue()
+
+  const result = await draining
+
+  assert.deepEqual(
+    result,
+    {
+      eventSequence: 1,
+      ready: true,
+      status: "READY",
+      accountingFailed: false,
+      safetyHaltRequired: false,
+      requiresReconciliation: false,
+    },
+    "The drain result must describe the state after the queued event has completed.",
+  )
 })
 
 test("evaluates market-price freshness using the injected timestamp and clock", () => {
