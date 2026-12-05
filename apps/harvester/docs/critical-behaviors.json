@@ -3013,6 +3013,41 @@
           "path": "src/domain/strategies/aggressive/aggressive-inventory-basis.test.js",
           "name": "fingerprints explicit SELL allocations by their exact lot and financial facts",
           "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/create-aggressive-stop-workflow.test.js",
+          "name": "stops only GC BUY admission, cancels GC BUYs and verifies per-lot SELL coverage",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/create-aggressive-stop-workflow.test.js",
+          "name": "keeps the GC STOP latch closed when any remaining lot lacks SELL coverage",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/create-aggressive-stop-workflow.test.js",
+          "name": "refuses to resume GC BUY admission while inventory or owned orders remain",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/create-aggressive-stop-workflow.test.js",
+          "name": "resumes GC only after all inventory, reservations and owned orders are empty",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/create-aggressive-stop-workflow.test.js",
+          "name": "blocks GC STOP completion while sticky recovery requires consolidated SELL execution",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/create-aggressive-shutdown-participant.test.js",
+          "name": "registers GC shutdown independently and stops each configured market",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/shutdown/create-aggressive-shutdown-participant.test.js",
+          "name": "keeps shutdown blocked when a GC market cannot prove originating-lot SELL coverage",
+          "kind": "failure"
         }
       ],
       "invariants": [
@@ -3037,7 +3072,8 @@
         "A strict-threshold RECOVERY decision is persisted to the account-local grid state before submission; subsequent evaluations remain in RECOVERY even if current active cost basis falls.",
         "Shutdown-only evaluation and operator BUY pauses close GC BUY admission without suppressing existing originating-lot SELL coverage.",
         "Terminal GRID_SELL reconciliation must compare the applied SELL allocation fingerprint to the exact registered originating BUY lot, not only the fill identity.",
-        "Terminal GRID_SELL history must contain every already-applied SELL fill for the exact market and broker-order identity; a quantity-matching subset is not sufficient."
+        "Terminal GRID_SELL history must contain every already-applied SELL fill for the exact market and broker-order identity; a quantity-matching subset is not sufficient.",
+        "GC STOP and shutdown use an independent market-scoped admission latch, cancel/reconcile only GC-owned BUY orders, and require exactly one active originating-lot SELL for every remaining GC inventory lot before shutdown is safe."
       ],
       "limitation": "In-process GRID BUY planning, atomic reservation/submission, canonical acknowledgement, partial-fill Portfolio/basis/grid accounting and terminal reservation release are implemented and tested. Per-originating-lot GRID SELL planning, shared-executor submission, canonical SELL fill accounting and terminal fill-history reconciliation with lot/level release are implemented and tested. Consolidated multi-lot RECOVERY SELL execution, independent STOP/shutdown protection and executable DSR scenarios remain incomplete. Durable persistence and restart replay remain deferred to the final phase.",
       "runtimeStatus": "offline-only"

@@ -33,6 +33,7 @@ import { createUserDataStatusHandler } from "./user-data/create-user-data-status
 import { createUserDataRecoveryHandler } from "./user-data/create-user-data-recovery-handler.js"
 import { createShutdownHandler } from "./shutdown/create-shutdown-handler.js"
 import { createConservativeShutdownParticipant } from "./shutdown/create-conservative-shutdown-participant.js"
+import { createAggressiveShutdownParticipant } from "./shutdown/create-aggressive-shutdown-participant.js"
 import { subscribeToMarketData } from "./subscriptions/subscribe-to-market-data.js"
 import { connectBroker } from "./broker/connect-broker.js"
 import { subscribeToUserData } from "./user-data/subscribe-to-user-data.js"
@@ -2051,6 +2052,13 @@ function createHarvesterRuntimeStop({ startup,
   marketDataLifecycle } = {}) {
   const strategyShutdownParticipants = [
     ...(startup.strategyShutdownParticipants ?? []),
+    ...(startup.tradingEnabled && Object.keys(startup.aggressivePairs ?? {}).length > 0
+      ? [createAggressiveShutdownParticipant({
+        engine: resources.tradingEngine,
+        symbols: Object.keys(startup.aggressivePairs),
+        drainUserDataEvents: userDataEvents.drainUserDataEvents,
+      })]
+      : []),
     ...(startup.tradingEnabled
       ? [createConservativeShutdownParticipant({
         engine: resources.tradingEngine,
