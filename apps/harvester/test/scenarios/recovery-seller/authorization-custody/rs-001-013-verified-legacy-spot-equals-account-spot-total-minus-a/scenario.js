@@ -1,7 +1,6 @@
 import { makeCase, custodySource } from "../../scenarios/authorization-custody-factory.js"
 
 export const scenario = makeCase({
-  caseTestFile: "apps/harvester/test/scenarios/recovery-seller/authorization-custody/rs-001-013-verified-legacy-spot-equals-account-spot-total-minus-a/execution.test.js",
     id: "RS-001-013",
     name: "verified legacy Spot equals account Spot total minus all Portfolio base Positions capped by authorized remainder",
     input: {

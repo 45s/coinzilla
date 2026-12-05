@@ -1,7 +1,6 @@
 import { makeBuyCase } from "../../scenarios/buy-accounting-factory.js"
 
 export const scenario = makeBuyCase({
-  caseTestFile: "apps/harvester/test/scenarios/recovery-seller/buy-accounting/rs-002-001-an-empty-recovery-allocation-is-buy-eligible-wit/execution.test.js",
     id: "RS-002-001",
     name: "an empty recovery allocation is BUY-eligible without creating inventory before a confirmed Fill",
     stepType: "evaluate-initial-buy-and-accounting-scenario",

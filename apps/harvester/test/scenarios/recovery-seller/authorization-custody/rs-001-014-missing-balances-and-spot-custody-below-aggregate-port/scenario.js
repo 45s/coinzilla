@@ -3,7 +3,6 @@ import { makeCase, custodySource } from "../../scenarios/authorization-custody-f
 const testFile = "apps/harvester/test/scenarios/recovery-seller/authorization-custody/rs-001-014-missing-balances-and-spot-custody-below-aggregate-port/execution.test.js"
 
 export const scenario = makeCase({
-  caseTestFile: "apps/harvester/test/scenarios/recovery-seller/authorization-custody/rs-001-014-missing-balances-and-spot-custody-below-aggregate-port/execution.test.js",
     id: "RS-001-014",
     name: "missing balances and Spot custody below aggregate Portfolio base fail closed",
     input: {

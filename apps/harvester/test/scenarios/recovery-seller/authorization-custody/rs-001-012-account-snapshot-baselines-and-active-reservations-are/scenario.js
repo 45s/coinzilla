@@ -1,7 +1,6 @@
 import { makeCase, allocatorSource } from "../../scenarios/authorization-custody-factory.js"
 
 export const scenario = makeCase({
-  caseTestFile: "apps/harvester/test/scenarios/recovery-seller/authorization-custody/rs-001-012-account-snapshot-baselines-and-active-reservations-are/execution.test.js",
     id: "RS-001-012",
     name: "account snapshot baselines and active reservations are not subtracted twice",
     input: {
