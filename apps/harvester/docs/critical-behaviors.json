@@ -2958,6 +2958,31 @@
           "path": "src/use-cases/create-latest-transition-evaluator.test.js",
           "name": "does not submit additional GC grid BUYs when the originating-lot SELL is deferred",
           "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/create-portfolio-workflow.test.js",
+          "name": "closes the originating GC grid lot only after complete terminal SELL fill reconciliation",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/create-portfolio-workflow.test.js",
+          "name": "replays identical GC grid SELL terminal history and rejects conflicting fill facts",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/create-portfolio-workflow.test.js",
+          "name": "keeps a partially sold GC grid lot occupied after a canceled SELL is reconciled",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/create-portfolio-workflow.test.js",
+          "name": "rejects GC grid SELL terminal histories with wrong-order, unapplied or duplicate fills",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/create-portfolio-workflow.test.js",
+          "name": "retains GC grid lot occupancy when terminal SELL fill history is incomplete",
+          "kind": "failure"
         }
       ],
       "invariants": [
@@ -2977,9 +3002,10 @@
         "Production GC GRID_BUY fill accounting stages the Portfolio, per-BUY basis ledger and grid reservation together on the account update queue; actual fee-inclusive quote cost reduces the remaining commitment exactly once per canonical Fill ID.",
         "A GC BUY reservation is released only after terminal order fill history is complete and its summed quantity equals the canonical order executed quantity. Partial canceled/expired fills remain active lots and keep their level occupied; incomplete evidence retains the reservation.",
         "GC grid SELL plans are per originating BUY Fill and carry that Fill ID as inventoryLotId. Existing active GRID_SELL ownership suppresses duplicate coverage; missing or conflicting active SELL attribution blocks both further SELL planning and new BUY spending.",
-        "Eligible GC grid SELL orders are submitted through the shared strategy order executor before any additional grid BUY. Deferred, unknown, incomplete or non-canonical SELL acknowledgements prevent additional BUY submission."
+        "Eligible GC grid SELL orders are submitted through the shared strategy order executor before any additional grid BUY. Deferred, unknown, incomplete or non-canonical SELL acknowledgements prevent additional BUY submission.",
+        "A terminal GRID_SELL releases its originating level only after unique canonical SELL fills match the order's market, broker identity, applied-fill fingerprints and exact executed quantity; incomplete or conflicting history fails closed."
       ],
-      "limitation": "GC grid BUY planning, atomic reservation/submission, canonical acknowledgement, partial-fill Portfolio/basis/grid accounting and terminal reservation release after complete fill-history verification are implemented and tested. Per-originating-lot GRID SELL planning, active-order duplicate suppression and shared-executor submission are implemented; SELL fill/terminal reconciliation and grid lot release remain incomplete. Consolidated multi-lot RECOVERY SELL, independent STOP/shutdown protection and executable DSR scenarios remain incomplete. Durable persistence and restart replay remain deferred to the final phase.",
+      "limitation": "In-process GRID BUY planning, atomic reservation/submission, canonical acknowledgement, partial-fill Portfolio/basis/grid accounting and terminal reservation release are implemented and tested. Per-originating-lot GRID SELL planning, shared-executor submission, canonical SELL fill accounting and terminal fill-history reconciliation with lot/level release are implemented and tested. Consolidated multi-lot RECOVERY SELL execution, independent STOP/shutdown protection and executable DSR scenarios remain incomplete. Durable persistence and restart replay remain deferred to the final phase.",
       "runtimeStatus": "offline-only"
     }
   ],
@@ -4656,6 +4682,24 @@
         "lines": 96.1,
         "branches": 93.06,
         "functions": 96.15
+      }
+    },
+    {
+      "path": "src/use-cases/submit-aggressive-grid-sell-plans.js",
+      "baseline": {
+        "lines": 91.16,
+        "branches": 83.33,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 80,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 91.16,
+        "branches": 83.33,
+        "functions": 100
       }
     }
   ],
