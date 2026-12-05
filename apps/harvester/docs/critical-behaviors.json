@@ -3075,6 +3075,31 @@
           "path": "src/use-cases/create-aggressive-stop-workflow.test.js",
           "name": "fails closed when a GC inventory basis lot has a negative remaining quantity",
           "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/create-aggressive-stop-workflow.test.js",
+          "name": "rejects incomplete GC STOP dependencies and invalid market requests",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/create-aggressive-stop-workflow.test.js",
+          "name": "fails closed when GC grid state or BUY reservations are not reconciled",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/create-aggressive-stop-workflow.test.js",
+          "name": "fails closed for unresolved GC orders and BUY orders that survive cancellation",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/create-aggressive-stop-workflow.test.js",
+          "name": "does not continue GC STOP reconciliation after BUY cancellation fails",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/create-aggressive-stop-workflow.test.js",
+          "name": "rejects GC RESUME while the grid remains in RECOVERY even without inventory",
+          "kind": "failure"
         }
       ],
       "invariants": [
@@ -4471,7 +4496,7 @@
       },
       "minimum": {
         "lines": 85,
-        "branches": 65,
+        "branches": 75,
         "functions": 90
       },
       "latestObserved": {

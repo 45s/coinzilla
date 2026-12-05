@@ -165,6 +165,144 @@ test("stops only GC BUY admission, cancels GC BUYs and verifies per-lot SELL cov
     "GC STOP must drain late user-data events before reconciliation, before evaluation and after SELL submission.")
 })
 
+test("rejects incomplete GC STOP dependencies and invalid market requests", async () => {
+  assert.throws(() => createAggressiveStopWorkflow({}), {
+    name: "TypeError",
+    message: /complete strategy-scoped runtime dependencies/,
+  })
+
+  const fixture = createFixture()
+  const unknownSymbol = await fixture.workflow.stopAggressiveMarket({
+    symbol: "UNKNOWN",
+  })
+  assert.equal(unknownSymbol.ok, false,
+    "GC STOP must reject symbols outside the configured aggressive market set.")
+
+  fixture.dependencies.getCurrentMarketMetadata = () => ({})
+  const missingMetadata = await fixture.workflow.stopAggressiveMarket({
+    symbol: market.symbol,
+  })
+  assert.equal(missingMetadata.ok, false,
+    "GC STOP must require authoritative market metadata before closing admission.")
+})
+
+test("fails closed when GC grid state or BUY reservations are not reconciled", async () => {
+  const missingGridState = createFixture({
+    gridState: null,
+  })
+  const missingStateResult = await missingGridState.workflow.stopAggressiveMarket({
+    symbol: market.symbol,
+  })
+  assert.equal(missingStateResult.ok, false,
+    "GC STOP must not infer safety when inventory exists without reconciled grid state.")
+
+  const pendingReservation = createFixture({
+    gridState: {
+      mode: "GRID",
+      activeLots: [],
+      buyReservations: [{ reservationId: "pending-buy" }],
+    },
+    inventoryBasisLedger: {
+      marketId: market.id,
+      lots: [],
+    },
+  })
+  const reservationResult = await pendingReservation.workflow.stopAggressiveMarket({
+    symbol: market.symbol,
+  })
+  assert.equal(reservationResult.ok, false,
+    "GC STOP must block while any BUY reservation remains unresolved.")
+
+  const mismatchedLots = createFixture({
+    gridState: {
+      mode: "GRID",
+      activeLots: [],
+      buyReservations: [],
+    },
+  })
+  const parityResult = await mismatchedLots.workflow.stopAggressiveMarket({
+    symbol: market.symbol,
+  })
+  assert.equal(parityResult.ok, false,
+    "GC STOP must require exact parity between grid lots and basis lots.")
+})
+
+test("fails closed for unresolved GC orders and BUY orders that survive cancellation", async () => {
+  const unresolved = createFixture({
+    orders: [createOrder({
+      clientOrderId: "gc-unknown-sell",
+      side: "SELL",
+      status: "UNKNOWN",
+    })],
+  })
+  unresolved.ownershipByClientOrderId.set("gc-unknown-sell", {
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+    purpose: "GRID_SELL",
+    inventoryLotId: "buy-fill-1",
+  })
+  const unresolvedResult = await unresolved.workflow.stopAggressiveMarket({
+    symbol: market.symbol,
+  })
+  assert.equal(unresolvedResult.ok, false,
+    "GC STOP must block while any owned order outcome remains unknown.")
+
+  const activeBuy = createFixture({
+    orders: [createOrder({
+      clientOrderId: "gc-buy-survived",
+      side: "BUY",
+    })],
+  })
+  activeBuy.ownershipByClientOrderId.set("gc-buy-survived", {
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+    purpose: "GRID_BUY",
+  })
+  activeBuy.dependencies.cancelOwnedBuyOrdersForShutdown = async () => ({
+    ok: true,
+    data: { canceled: 0 },
+  })
+  const activeBuyResult = await activeBuy.workflow.stopAggressiveMarket({
+    symbol: market.symbol,
+  })
+  assert.equal(activeBuyResult.ok, false,
+    "GC STOP must not report completion while an owned BUY remains active.")
+})
+
+test("does not continue GC STOP reconciliation after BUY cancellation fails", async () => {
+  const fixture = createFixture()
+  fixture.dependencies.cancelOwnedBuyOrdersForShutdown = async () => ({
+    ok: false,
+    errors: [new Error("broker cancellation failed")],
+  })
+  const result = await fixture.workflow.stopAggressiveMarket({
+    symbol: market.symbol,
+  })
+
+  assert.equal(result.ok, false,
+    "GC STOP must preserve the cancellation failure.")
+  assert.equal(fixture.calls.some((call) => call.operation === "drain"), false,
+    "GC STOP must not drain or reconcile after cancellation fails.")
+})
+
+test("rejects GC RESUME while the grid remains in RECOVERY even without inventory", async () => {
+  const fixture = createFixture({
+    gridState: {
+      mode: "RECOVERY",
+      activeLots: [],
+      buyReservations: [],
+    },
+    inventoryBasisLedger: {
+      marketId: market.id,
+      lots: [],
+    },
+  })
+  const result = await fixture.workflow.resumeAggressiveMarket({
+    symbol: market.symbol,
+  })
+
+  assert.equal(result.ok, false,
+    "GC BUY admission must not resume until the recovery state is explicitly completed.")
+})
+
 test("fails closed when a GC inventory basis ledger belongs to another market", async () => {
   const fixture = createFixture({
     inventoryBasisLedger: {
