@@ -510,13 +510,18 @@ async function handleSessionDetailRoute({ request,
   return true
 }
 
-async function handleWorkspaceRoute({ request, response, pathname, workspace }) {
+async function handleWorkspaceRoute({ request,
+   response,
+   pathname,
+   workspace }) {
   const route = resolveWorkspaceRoute({ pathname })
   if (!route) {
     return false
   }
   requireWorkspace({ workspace })
-  const routeArguments = { request, response, workspace }
+  const routeArguments = { request,
+     response,
+     workspace }
   if (route.resource === "sessions" &&
       route.resourceId === "from-profile" &&
       route.action === null &&
