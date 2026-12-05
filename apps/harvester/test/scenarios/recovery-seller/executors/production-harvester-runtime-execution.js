@@ -847,6 +847,29 @@ export async function applyRecoverySellerProductionGraphEvent({
   if (!harvester || !scenarioContext) {
     throw new TypeError("Recovery Seller graph events require the started production Harvester runtime.")
   }
+
+  const fillMatch = /^(BUY|SELL)_(PARTIAL_FILL|FILL)$/.exec(event.type)
+  if (fillMatch) {
+    return processGraphFillEvent({
+      event,
+      harvester,
+      scenarioContext,
+      side: fillMatch[1],
+      isPartial: fillMatch[2] === "PARTIAL_FILL",
+    })
+  }
+
+  const terminalMatch = /^(BUY|SELL)_(CANCELED|EXPIRED)$/.exec(event.type)
+  if (terminalMatch) {
+    return processGraphTerminalOrderEvent({
+      event,
+      harvester,
+      scenarioContext,
+      side: terminalMatch[1],
+      status: terminalMatch[2],
+    })
+  }
+
   if (event.type !== "MARKET_TICK") {
     throw new TypeError(`Unsupported Recovery Seller production graph event "${event.type}".`)
   }
@@ -856,6 +879,7 @@ export async function applyRecoverySellerProductionGraphEvent({
     throw new TypeError("Recovery Seller MARKET_TICK events require a price.")
   }
   const timestamp = scenarioContext.now()
+  scenarioContext.setCurrentPrice(price)
   await scenarioContext.emitBookTicker(scenarioContext.market.symbol, createBookTicker({
     symbol: scenarioContext.market.symbol,
     price,
