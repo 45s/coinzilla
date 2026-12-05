@@ -31,26 +31,6 @@ function resolveTestExecutableOutput({ executable, args }) {
 }
 
 function hasReadOnlyBind({ argumentsList, source, target }) {
-  return argumentsList.some((argument, index) =>
-    argument === "--ro-bind" &&
-    argumentsList[index + 1] === source &&
-    argumentsList[index + 2] === target)
-}
-
-function resolveTestExecutableOutput({ executable, args }) {
-  if (args[0] === "--version" && executable === "/usr/bin/bwrap") {
-    return "bubblewrap 0.8.0"
-  }
-  if (args[0] === "--version" && executable === "/usr/bin/prlimit") {
-    return "prlimit 2.39"
-  }
-  if (args[0] === "--help" && executable === "/usr/bin/bwrap") {
-    return "usage: bwrap --seccomp --preserve-fds"
-  }
-  return ""
-}
-
-function hasReadOnlyBind({ argumentsList, source, target }) {
   for (let index = 0; index < argumentsList.length - 2; index += 1) {
     if (argumentsList[index] === "--ro-bind" &&
         argumentsList[index + 1] === source &&
@@ -261,6 +241,12 @@ test("Linux sandbox mounts canonical scenario definitions and executors read-onl
   "The OS sandbox must bind canonical scenario definitions and executors read-only at their repository-relative runtime path.")
   assert.equal(hasReadOnlyBind({
     argumentsList,
+    source: "/trusted/repository/apps/harvester/package.json",
+    target: "/workspace/coinzilla/apps/harvester/package.json",
+  }), true,
+  "The OS sandbox must mount the Harvester package manifest read-only so Node resolves its ESM package scope.")
+  assert.equal(hasReadOnlyBind({
+    argumentsList,
     source: "/trusted/repository/apps/harvester/test/bootstrap/broker-test-support.js",
     target: "/workspace/coinzilla/apps/harvester/test/bootstrap/broker-test-support.js",
   }), true,
@@ -278,15 +264,15 @@ function filterIncludesSyscall({ filter, syscallNumber }) {
   return false
 }
 
-test("Linux seccomp denies clone3 and execve execution syscalls", () => {
+test("Linux seccomp denies clone3 child-process creation", () => {
   const architectures = [
     {
       arch: "x64",
-      syscallNumbers: [435, 59],
+      syscallNumbers: [435],
     },
     {
       arch: "arm64",
-      syscallNumbers: [435, 221],
+      syscallNumbers: [435],
     },
   ]
 

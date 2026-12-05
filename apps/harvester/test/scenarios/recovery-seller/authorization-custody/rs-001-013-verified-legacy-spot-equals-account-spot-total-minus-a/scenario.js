@@ -23,6 +23,7 @@ export const scenario = makeCase({
     step: "calculate-verified-spot-allocation",
     expected: {
       verifiedSpotQuantity: "0.5",
+      otherStrategyPositionQuantity: "5",
     },
     mustNot: [
       "subtract only the current market Position instead of all same-base Positions",
