@@ -6,11 +6,22 @@ const GRAPH = {
   startNodeId: "start",
   maxTransitions: 1,
   nodes: [
-    { id: "start", kind: "STATE" },
-    { id: "done", kind: "TERMINAL" },
+    {
+      id: "start",
+      kind: "STATE",
+    },
+    {
+      id: "done",
+      kind: "TERMINAL",
+    },
   ],
   transitions: [
-    { id: "finish", from: "start", to: "done", eventType: "FINISH" },
+    {
+      id: "finish",
+      from: "start",
+      to: "done",
+      eventType: "FINISH",
+    },
   ],
 }
 
@@ -20,7 +31,9 @@ function createExecution({ context, applyEvent }) {
     runId: "isolated-context-run",
     context,
     applyEvent,
-    captureEvidence: async () => ({ captured: true }),
+    captureEvidence: async () => ({
+      captured: true,
+    }),
   })
 }
 
@@ -35,14 +48,18 @@ test("graph execution owns an immutable copy of caller-provided run context", as
     context: callerContext,
     applyEvent: async ({ context }) => {
       observedContext = context
-      return { accepted: true }
+      return {
+        accepted: true,
+      }
     },
   })
 
   callerContext.portfolio.quoteBalance = "999.00"
   await execution.step({
     transitionId: "finish",
-    event: { type: "FINISH" },
+    event: {
+      type: "FINISH",
+    },
   })
 
   assert.notEqual(observedContext, callerContext,
@@ -66,13 +83,17 @@ test("graph event handlers cannot mutate the caller's initial run context", asyn
     applyEvent: async ({ context }) => {
       assert.equal(Object.isFrozen(context.portfolio), true,
         "Production event handlers must receive immutable run metadata, not mutable caller-owned state.")
-      return { accepted: true }
+      return {
+        accepted: true,
+      }
     },
   })
 
   await execution.step({
     transitionId: "finish",
-    event: { type: "FINISH" },
+    event: {
+      type: "FINISH",
+    },
   })
 
   assert.equal(callerContext.portfolio.quoteBalance, "100.00",

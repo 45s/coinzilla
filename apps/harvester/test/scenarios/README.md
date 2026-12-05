@@ -270,5 +270,6 @@ The application-level `createScenarioGraphExecution({...})` controller operates 
 - Event types must match the selected transition. Invalid selections are rejected before production event injection.
 - Every successful step records its event, production result, evidence, path and transition identity. Handler/evidence failures mark the execution failed; a transition limit or a path with no eligible transition is reported explicitly.
 - Each controller instance owns its own path and history. Hosts must provide a fresh isolated production context for each branch. Reset/replay must create a fresh context and replay the recorded event sequence; runtime state is never reversed by undoing mutations.
+- The controller clones and deep-freezes the supplied serializable run context at construction. Caller mutations and event handlers cannot mutate that initial context. Mutable production state belongs to the isolated event/evidence port closure; branch hosts must construct a fresh production composition for each branch.
 
 This controller is the shared application primitive. It is not, by itself, proof that the HTTP API, DSR manual controls, saved profiles or HSR acceptance host are integrated.

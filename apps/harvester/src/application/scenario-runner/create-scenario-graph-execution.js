@@ -356,7 +356,10 @@ export function createScenarioGraphExecution({
       label: "canonical graph",
     }),
     runId,
-    context,
+    context: cloneAndFreeze({
+      value: context,
+      label: "run context",
+    }),
     applyEvent,
     captureEvidence,
     evaluateGuard,
