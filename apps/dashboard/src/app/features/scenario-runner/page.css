@@ -98,3 +98,7 @@ select,textarea,input{min-width:0;border:1px solid var(--line);border-radius:8px
 .graph-legend .legend-available{background:var(--focus,var(--accent,#65d6ad))}
 .graph-legend .legend-unavailable{background:var(--line)}
 @media(max-width:600px){.graph-legend{gap:9px}}
+
+.batch-progress{display:flex;flex-direction:column;gap:6px;color:var(--muted);font-size:12px}
+.batch-progress progress{width:100%;height:8px}
+.inspect-run-button{margin-top:8px}

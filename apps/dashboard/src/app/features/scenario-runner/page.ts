@@ -7,7 +7,7 @@ import { canReplayScenarioRun, countRawSearchMatches } from './core/run-policy';
 import { scenarioRunnerReconnectDelayMs } from './core/reconnect-policy';
 import { parseScenarioRunnerUpdateEvent } from './core/scenario-runner-event';
 import { JsonTreeComponent } from './json-tree.component';
-import { createScenarioRunnerApplication, type ScenarioCatalogEntry, type ScenarioProfileComparisonResult, type ScenarioRunSnapshot } from './application';
+import { createScenarioRunnerApplication, type ScenarioCatalogEntry, type ScenarioProfileComparisonProgress, type ScenarioProfileComparisonResult, type ScenarioRunSnapshot } from './application';
 import { createScenarioRunPresentation, type ScenarioRunPresentation, type ScenarioRunPresentationStep } from './core/create-scenario-run-presentation';
 import type { ScenarioRunRecord, ScenarioTraceStep } from './core/run-contract';
 import { createScenarioGraphSessionView, type ScenarioGraphSessionView, type ScenarioGraphTransition } from './core/graph-workspace';
@@ -67,6 +67,7 @@ export class ScenarioRunnerComponent {
   readonly profileError = signal<string | null>(null);
   readonly batchRunning = signal(false);
   readonly batchResults = signal<readonly ScenarioProfileComparisonResult[]>([]);
+  readonly batchProgress = signal<ScenarioProfileComparisonProgress | null>(null);
   readonly selectedBatchProfileIds = signal<readonly string[]>([]);
   readonly graphStepRunning = signal(false);
   readonly graphCancelRequested = signal(false);
@@ -308,16 +309,21 @@ export class ScenarioRunnerComponent {
       return;
     }
     this.batchRunning.set(true);
+    this.loading.set(true);
     this.batchResults.set([]);
+    this.batchProgress.set(null);
+    this.error.set(null);
     try {
       this.batchResults.set(await this.application.compareSavedProfiles({
         catalogKey: this.catalogKey(),
         profileIds,
+        onProgress: (progress) => this.batchProgress.set(progress),
       }));
     } catch (error) {
       this.error.set(error instanceof Error ? error.message : 'Profile comparison failed.');
     } finally {
       this.batchRunning.set(false);
+      this.loading.set(false);
     }
   }
 

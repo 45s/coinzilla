@@ -237,6 +237,13 @@
         {{ batchRunning() ? 'Comparing profiles…' : 'Run and compare selected profiles (' + selectedBatchProfileIds().length + ')' }}
       </button>
     </div>
+    @if (batchProgress(); as progress) {
+      <div class="batch-progress" data-batch-progress role="status" aria-live="polite">
+        <span>{{ progress.completed }} / {{ progress.total }} profiles complete</span>
+        <span>{{ progress.currentProfileName }} · {{ progress.phase }}</span>
+        <progress [value]="progress.completed" [max]="progress.total" aria-label="Batch execution progress"></progress>
+      </div>
+    }
     @if (batchResults().length) {
       <section class="batch-comparison" aria-label="Saved profile comparison results">
         <h4>Batch comparison</h4>
@@ -249,6 +256,7 @@
               @if (getBatchAssertionSummary(batchRun); as summary) {
                 <small>Backend assertions: {{ summary.passed }} / {{ summary.total }} passed · {{ summary.failed }} failed</small>
               }
+              <button type="button" class="inspect-run-button" (click)="selectHistory(batchRun.runId)">Inspect run</button>
             } @else {
               <span class="error">{{ result.error }}</span>
             }

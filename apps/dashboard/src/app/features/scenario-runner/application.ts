@@ -68,6 +68,14 @@ export interface ScenarioRunSnapshot {
   readonly historyError: string | null;
 }
 
+export interface ScenarioProfileComparisonProgress {
+  readonly completed: number;
+  readonly total: number;
+  readonly currentProfileId: string;
+  readonly currentProfileName: string;
+  readonly phase: 'RUNNING' | 'COMPLETED' | 'FAILED';
+}
+
 export interface ScenarioProfileComparisonResult {
   readonly profileId: string;
   readonly profileName: string;
@@ -376,9 +384,10 @@ export function createScenarioRunnerApplication({ gateway }: {
       return { session: updatedSession, runSnapshot };
     },
 
-    async compareSavedProfiles({ catalogKey, profileIds }: {
+    async compareSavedProfiles({ catalogKey, profileIds, onProgress }: {
       readonly catalogKey: string;
       readonly profileIds?: readonly string[];
+      readonly onProgress?: (progress: ScenarioProfileComparisonProgress) => void;
     }): Promise<readonly ScenarioProfileComparisonResult[]> {
       if (!catalogLoaded) {
         await loadCatalog();
@@ -404,7 +413,17 @@ export function createScenarioRunnerApplication({ gateway }: {
       }
       const profiles = selectedProfiles.filter((profile): profile is ScenarioRunProfile => profile !== undefined);
       const results: ScenarioProfileComparisonResult[] = [];
+      const notifyProgress = (profile: ScenarioRunProfile, phase: ScenarioProfileComparisonProgress['phase']) => {
+        onProgress?.({
+          completed: results.length,
+          total: profiles.length,
+          currentProfileId: profile.profileId,
+          currentProfileName: profile.name,
+          phase,
+        });
+      };
       for (const profile of profiles) {
+        notifyProgress(profile, 'RUNNING');
         try {
           const execution = createScenarioGraphReplayExecution({
             replaySequence: profile.replaySequence,
@@ -417,6 +436,7 @@ export function createScenarioRunnerApplication({ gateway }: {
           });
           const run = await gateway.waitForRun({ runId: accepted.runId });
           results.push({ profileId: profile.profileId, profileName: profile.name, run, error: null });
+          notifyProgress(profile, 'COMPLETED');
         } catch (error) {
           results.push({
             profileId: profile.profileId,
@@ -424,6 +444,7 @@ export function createScenarioRunnerApplication({ gateway }: {
             run: null,
             error: error instanceof Error ? error.message : 'Profile execution failed.',
           });
+          notifyProgress(profile, 'FAILED');
         }
       }
       return Object.freeze(results);
