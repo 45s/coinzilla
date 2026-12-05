@@ -78,6 +78,36 @@ async function getRecoverySellerRuntimeSnapshot({
   })
 }
 
+function createRecoverySellerRuntimeSnapshotDiagnostic({ input, snapshot }) {
+  const position = snapshot.recoveryPosition?.value ?? snapshot.recoveryPosition
+  return Object.freeze({
+    message: "Harvester Recovery Seller runtime snapshot",
+    symbol: input.symbol,
+    marketPrice: input.marketPrice?.price ?? null,
+    cycleState: snapshot.cycleState ?? null,
+    recoveryPosition: position
+      ? Object.freeze({
+        quantity: position.quantity?.amount ?? position.quantity ?? null,
+        spent: position.spent?.amount ?? position.spent ?? null,
+        quoteNetCashFlow: position.quoteNetCashFlow?.amount ??
+          position.quoteNetCashFlow ?? null,
+      })
+      : null,
+    planInput: snapshot.planInput ?? null,
+    activeOrders: Object.freeze(snapshot.activeOrders.map((order) => Object.freeze({
+      clientOrderId: order.clientOrderId ?? null,
+      side: order.side ?? null,
+      status: order.status ?? null,
+      executedQuantity: order.executedQuantity?.amount ?? order.executedQuantity ?? null,
+    }))),
+    marketPaused: snapshot.marketPaused,
+    reconciliationComplete: snapshot.reconciliationComplete,
+    strategyStopped: snapshot.strategyStopped,
+    buyAdmissionBlocked: snapshot.buyAdmissionBlocked,
+    sellAdmissionBlocked: snapshot.sellAdmissionBlocked,
+  })
+}
+
 function createRuntimeTransitionEvaluator({
   recoverySellerWorkflow,
   recoverySellerStopWorkflow,
@@ -90,6 +120,7 @@ function createRuntimeTransitionEvaluator({
   authorizeAction,
   evaluateBuyDecision,
   evaluateSellDecision,
+  logger,
 }) {
   assertRuntimeDependencies({
     recoverySellerWorkflow,
@@ -102,15 +133,22 @@ function createRuntimeTransitionEvaluator({
     submitOrder,
   })
   return createRecoverySellerTransitionEvaluator({
-    getSnapshot: (input) => getRecoverySellerRuntimeSnapshot({
-      input,
-      recoverySellerWorkflow,
-      recoverySellerStopWorkflow,
-      getAccountSnapshot,
-      isMarketPriceFresh,
-      isStopping,
-      hasBlockingOpenOrdersForSymbol,
-    }),
+    getSnapshot: async (input) => {
+      const snapshot = await getRecoverySellerRuntimeSnapshot({
+        input,
+        recoverySellerWorkflow,
+        recoverySellerStopWorkflow,
+        getAccountSnapshot,
+        isMarketPriceFresh,
+        isStopping,
+        hasBlockingOpenOrdersForSymbol,
+      })
+      logger?.debug?.(createRecoverySellerRuntimeSnapshotDiagnostic({
+        input,
+        snapshot,
+      }))
+      return snapshot
+    },
     submitOrder,
     authorizeAction,
     evaluateBuyDecision,
@@ -183,6 +221,7 @@ export function createRecoverySellerRuntimeEvaluator({
   authorizeAction,
   evaluateBuyDecision,
   evaluateSellDecision,
+  logger,
 } = {}) {
   const evaluateTransition = createRuntimeTransitionEvaluator({
     recoverySellerWorkflow,
@@ -196,6 +235,7 @@ export function createRecoverySellerRuntimeEvaluator({
     authorizeAction,
     evaluateBuyDecision,
     evaluateSellDecision,
+    logger,
   })
   return (input = {}) => evaluateRecoverySellerRuntimeInput({
     input,
