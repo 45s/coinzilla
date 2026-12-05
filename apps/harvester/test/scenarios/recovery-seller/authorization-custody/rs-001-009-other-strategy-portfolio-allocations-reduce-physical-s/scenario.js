@@ -1,4 +1,4 @@
-import { makeCase } from "../../scenarios/authorization-custody-factory.js"
+import { makeCase, custodySource } from "../../scenarios/authorization-custody-factory.js"
 
 export const scenario = makeCase({
   caseTestFile: "apps/harvester/test/scenarios/recovery-seller/authorization-custody/rs-001-009-other-strategy-portfolio-allocations-reduce-physical-s/execution.test.js",

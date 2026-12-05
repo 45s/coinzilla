@@ -1,4 +1,4 @@
-import { makeCase } from "../../scenarios/authorization-custody-factory.js"
+import { makeCase, basisSource, custodySource } from "../../scenarios/authorization-custody-factory.js"
 
 export const scenario = makeCase({
   caseTestFile: "apps/harvester/test/scenarios/recovery-seller/authorization-custody/rs-001-011-authoritative-spot-transfer-changes-availability-but-n/execution.test.js",

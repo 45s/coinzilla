@@ -1,10 +1,10 @@
 import { defineScenario } from "../../shared/define-scenario.js"
 
 const testFile = "apps/harvester/test/scenarios/recovery-seller/authorization-custody.scenario.test.js"
-const basisSource = "apps/harvester/src/domain/strategies/recovery-seller/legacy-position.js"
-const custodySource = "apps/harvester/src/domain/strategies/recovery-seller/legacy-spot-allocation.js"
-const workflowSource = "apps/harvester/src/use-cases/create-recovery-seller-accounting-workflow.js"
-const allocatorSource = "apps/harvester/src/domain/orders/allocate-order-commitments.js"
+export const basisSource = "apps/harvester/src/domain/strategies/recovery-seller/legacy-position.js"
+export const custodySource = "apps/harvester/src/domain/strategies/recovery-seller/legacy-spot-allocation.js"
+export const workflowSource = "apps/harvester/src/use-cases/create-recovery-seller-accounting-workflow.js"
+export const allocatorSource = "apps/harvester/src/domain/orders/allocate-order-commitments.js"
 
 const DSR_INPUT_SCHEMA = Object.freeze({
   type: "object",

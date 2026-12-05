@@ -1,4 +1,4 @@
-import { makeCase } from "../../scenarios/authorization-custody-factory.js"
+import { makeCase, basisSource } from "../../scenarios/authorization-custody-factory.js"
 
 export const scenario = makeCase({
   caseTestFile: "apps/harvester/test/scenarios/recovery-seller/authorization-custody/rs-001-004-operator-declared-legacy-basis-does-not-create-synthet/execution.test.js",

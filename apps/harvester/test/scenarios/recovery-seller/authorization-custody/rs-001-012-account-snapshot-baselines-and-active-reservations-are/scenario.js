@@ -1,4 +1,4 @@
-import { makeCase } from "../../scenarios/authorization-custody-factory.js"
+import { makeCase, allocatorSource } from "../../scenarios/authorization-custody-factory.js"
 
 export const scenario = makeCase({
   caseTestFile: "apps/harvester/test/scenarios/recovery-seller/authorization-custody/rs-001-012-account-snapshot-baselines-and-active-reservations-are/execution.test.js",
