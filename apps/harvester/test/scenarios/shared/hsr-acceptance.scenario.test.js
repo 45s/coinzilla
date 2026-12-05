@@ -73,36 +73,71 @@ function assertScenarioHasBusinessContract({ registration, scenario }) {
   return businessContract
 }
 
-async function executeBusinessScenario({ host, registration, scenario, businessContract }) {
-  const execution = createScenarioGraphExecutionPayload({ scenario })
-  const accepted = host.runner.submit({
-    strategyId: registration.strategyId,
-    scenarioId: scenario.id,
-    input: scenario.defaultInput ?? scenario.input ?? {},
-    ...(execution === undefined ? {} : { execution }),
-  })
-  const result = await host.runner.waitForRun(accepted.runId)
-  assert.equal(result.output?.passed, true,
-    `Production business behavior must satisfy its independent oracle for ${registration.strategyId}/${scenario.id}: ${JSON.stringify(result.output?.assertions)}`)
-  const hasExplicitThen = businessContract.expectedState === undefined ||
-    businessContract.then !== businessContract.expectedState
-  if (hasExplicitThen) {
-    const actualBusinessState = result.output.businessState ?? result.output.output
-    assert.equal(matchesExpectedBusinessState({
-      actual: actualBusinessState,
-      expected: businessContract.then,
-    }), true,
-    `Actual production business state must match the canonical Then facts for ${registration.strategyId}/${scenario.id}. Expected: ${JSON.stringify(businessContract.then)}. Actual: ${JSON.stringify(actualBusinessState)}.`)
+function createScenarioExecutionCases({ scenario, businessContract }) {
+  const graphSubcases = (scenario.subcases ?? [])
+    .filter((subcase) => Array.isArray(subcase.graphSteps))
+  if (graphSubcases.length > 0) {
+    return graphSubcases.map((subcase) => {
+      const execution = createScenarioGraphExecutionPayload({
+        scenario,
+        steps: subcase.graphSteps,
+      })
+      const finalTransition = scenario.graph.transitions.find((transition) =>
+        transition.id === execution.nextStep.transitionId)
+      const terminal = scenario.graph.nodes.find((node) =>
+        node.id === finalTransition?.to)
+      return {
+        id: subcase.id,
+        input: subcase.input ?? scenario.defaultInput ?? scenario.input ?? {},
+        execution,
+        expectedThen: subcase.then ?? terminal?.expectedState ?? businessContract.then,
+      }
+    })
   }
-  assert.ok(Array.isArray(result.output.assertions) && result.output.assertions.length > 0,
-    `Business scenario ${registration.strategyId}/${scenario.id} must include independent named business assertions.`)
-  assert.ok(result.output.assertions.every((assertion) =>
-    assertion.passed === true &&
-    typeof assertion.name === "string" &&
-    assertion.name.trim().length > 0 &&
-    Object.hasOwn(assertion, "actual") &&
-    Object.hasOwn(assertion, "expected")),
-  `Every independent business assertion must pass and have a name for ${registration.strategyId}/${scenario.id}.`)
+  return [{
+    id: "canonical",
+    input: scenario.defaultInput ?? scenario.input ?? {},
+    execution: createScenarioGraphExecutionPayload({ scenario }),
+    expectedThen: businessContract.then,
+  }]
+}
+
+async function executeBusinessScenario({ host, registration, scenario, businessContract }) {
+  const executionCases = createScenarioExecutionCases({
+    scenario,
+    businessContract,
+  })
+  for (const executionCase of executionCases) {
+    const accepted = host.runner.submit({
+      strategyId: registration.strategyId,
+      scenarioId: scenario.id,
+      input: executionCase.input,
+      ...(executionCase.execution === undefined ? {} : { execution: executionCase.execution }),
+    })
+    const result = await host.runner.waitForRun(accepted.runId)
+    assert.equal(result.output?.passed, true,
+      `Production business behavior must satisfy its independent oracle for ${registration.strategyId}/${scenario.id}/${executionCase.id}: ${JSON.stringify(result.output?.assertions)}`)
+    const actualBusinessState = result.output.businessState ?? result.output.output
+    const expectedBusinessState = executionCase.expectedThen
+    const hasExplicitThen = businessContract.expectedState === undefined ||
+      expectedBusinessState !== businessContract.expectedState
+    if (hasExplicitThen) {
+      assert.equal(matchesExpectedBusinessState({
+        actual: actualBusinessState,
+        expected: expectedBusinessState,
+      }), true,
+      `Actual production business state must match the canonical Then facts for ${registration.strategyId}/${scenario.id}/${executionCase.id}. Expected: ${JSON.stringify(expectedBusinessState)}. Actual: ${JSON.stringify(actualBusinessState)}.`)
+    }
+    assert.ok(Array.isArray(result.output.assertions) && result.output.assertions.length > 0,
+      `Business scenario ${registration.strategyId}/${scenario.id}/${executionCase.id} must include independent named business assertions.`)
+    assert.ok(result.output.assertions.every((assertion) =>
+      assertion.passed === true &&
+      typeof assertion.name === "string" &&
+      assertion.name.trim().length > 0 &&
+      Object.hasOwn(assertion, "actual") &&
+      Object.hasOwn(assertion, "expected")),
+    `Every independent business assertion must pass and have a name for ${registration.strategyId}/${scenario.id}/${executionCase.id}.`)
+  }
 }
 
 test("HSR executes every canonical business scenario and verifies its expected outcome", async () => {
