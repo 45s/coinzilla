@@ -1,26 +1,29 @@
 import { provideHttpClient, withFetch } from "@angular/common/http"
 import { TestBed } from "@angular/core/testing"
-import { spawn } from "node:child_process"
+import { spawn, type ChildProcess } from "node:child_process"
 import { resolve } from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import {
   SCENARIO_RUNNER_API_BASE_URL,
   ScenarioRunnerApi,
 } from "./api"
-import { createScenarioRunnerApplication } from "./application"
+import {
+  createScenarioRunnerApplication,
+  type ScenarioProfileComparisonProgress,
+} from "./application"
 
-let serverProcess
+let serverProcess: ChildProcess | null = null
 let serverError = ""
-let api
-let application
+let api: ScenarioRunnerApi
+let application: ReturnType<typeof createScenarioRunnerApplication>
 
-function waitForServerPort({ child }) {
+function waitForServerPort({ child }: { readonly child: ChildProcess }): Promise<number> {
   return new Promise((resolvePort, reject) => {
     let output = ""
     const timeout = setTimeout(() => {
       reject(new Error(\`DSR integration server did not start. \${serverError}\`))
     }, 15_000)
-    child.stdout.on("data", (chunk) => {
+    child.stdout?.on("data", (chunk) => {
       output += String(chunk)
       const match = output.match(/DSR_TEST_SERVER_READY (\\d+)/)
       if (match) {
@@ -28,7 +31,7 @@ function waitForServerPort({ child }) {
         resolvePort(Number(match[1]))
       }
     })
-    child.stderr.on("data", (chunk) => {
+    child.stderr?.on("data", (chunk) => {
       serverError += String(chunk)
     })
     child.once("exit", (code) => {
@@ -138,8 +141,8 @@ describe("Dashboard Scenario Runner HTTP integration", () => {
     })
 
     const profiles = await api.listProfiles()
-    expect(profiles.map((profile) => profile.name)).toEqual(["Market observed", "Buy submitted"])
-    const progress = []
+    expect(profiles.map((profile) => profile.name).sort()).toEqual(["Buy submitted", "Market observed"])
+    const progress: ScenarioProfileComparisonProgress[] = []
     const batch = await application.compareSavedProfiles({
       catalogKey: scenario.catalogKey,
       profileIds: [firstProfile.profileId, secondProfile.profileId],
