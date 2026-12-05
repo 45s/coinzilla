@@ -154,6 +154,25 @@ function createRecoverySellPlanState({
   return Object.freeze({ recoveryPlan })
 }
 
+function hasAggressiveGridSellCoverage({ order, requiredPlan } = {}) {
+  if (compareDecimal({
+    left: requiredPlan.quantity,
+    right: "0",
+  }) <= 0 ||
+      typeof requiredPlan.price !== "string" ||
+      typeof order.remainingQuantity?.amount !== "string" ||
+      typeof order.limitPrice?.amount !== "string") {
+    return false
+  }
+  return compareDecimal({
+    left: order.remainingQuantity.amount,
+    right: requiredPlan.quantity,
+  }) === 0 && compareDecimal({
+    left: order.limitPrice.amount,
+    right: requiredPlan.price,
+  }) >= 0
+}
+
 function resolveAggressiveGridSellCoverage({
   activeLots,
   activeSellOrders = [],
@@ -189,20 +208,10 @@ function resolveAggressiveGridSellCoverage({
       marketRules,
       marketPrice,
     })
-    if (compareDecimal({
-      left: requiredPlan.quantity,
-      right: "0",
-    }) <= 0 ||
-        typeof order.remainingQuantity?.amount !== "string" ||
-        typeof order.limitPrice?.amount !== "string" ||
-        compareDecimal({
-          left: order.remainingQuantity.amount,
-          right: requiredPlan.quantity,
-        }) !== 0 ||
-        compareDecimal({
-          left: order.limitPrice.amount,
-          right: requiredPlan.price,
-        }) < 0) {
+    if (!hasAggressiveGridSellCoverage({
+      order,
+      requiredPlan,
+    })) {
       return {
         blocker: "AGGRESSIVE_GRID_SELL_COVERAGE_RECONCILIATION_REQUIRED",
       }
