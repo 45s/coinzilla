@@ -1482,14 +1482,17 @@ function recordAggressiveGridSellTerminalReplay({
   lot,
   lotClosed,
 } = {}) {
-  return recordAggressiveGridSellTerminalReplay({
-    gridStates,
-    replay,
-    order,
-    nextGridState,
-    lot,
+  gridStates.set(order.market.id, nextGridState)
+  replay.terminalOrders.set(order.clientOrderId, {
+    fingerprint: replay.fingerprint,
     lotClosed,
+    remainingBaseQuantity: lot.remainingBaseQuantity,
   })
+  return {
+    gridState: nextGridState,
+    lotClosed,
+    remainingBaseQuantity: lot.remainingBaseQuantity,
+  }
 }
 
 function reconcileAggressiveGridSellTerminalState({
@@ -1543,17 +1546,14 @@ function reconcileAggressiveGridSellTerminalState({
         sellReconciled: true,
       })
     : gridState
-  gridStates.set(order.market.id, nextGridState)
-  replay.terminalOrders.set(order.clientOrderId, {
-    fingerprint: replay.fingerprint,
+  return recordAggressiveGridSellTerminalReplay({
+    gridStates,
+    replay,
+    order,
+    nextGridState,
+    lot,
     lotClosed,
-    remainingBaseQuantity: lot.remainingBaseQuantity,
   })
-  return {
-    gridState: nextGridState,
-    lotClosed,
-    remainingBaseQuantity: lot.remainingBaseQuantity,
-  }
 }
 
 function createAggressiveGridStateOperations({ state } = {}) {

@@ -859,7 +859,10 @@ async function evaluateAggressiveDecisionWithStickyRecovery({
 } = {}) {
   let decision = await evaluate(evaluationInput)
   if (decision?.mode !== "RECOVERY" || gridState?.mode === "RECOVERY") {
-    return { decision, evaluationInput }
+    return {
+      decision,
+      evaluationInput,
+    }
   }
   const nextGridState = await persistAggressiveRecoveryMode({
     dependencies,
