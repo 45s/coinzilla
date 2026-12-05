@@ -5588,6 +5588,32 @@ async function reconcileRequestedPendingOrders({ context, ownedOrders } = {}) {
   })
 }
 
+function reconcileCollectedOwnedOrderSnapshots({
+  context,
+  ownedOrders,
+  requestedSymbols,
+  recoveryMode,
+  beforeApply,
+} = {}) {
+  const symbols = [...new Set(ownedOrders.map((order) => order.market.symbol))]
+  if (ownedOrders.length === 0) {
+    return toResult({
+      data: {
+        reconciled: 0,
+        symbols: [],
+      },
+    })
+  }
+  return collectAndApplyOwnedOrderSnapshots({
+    context,
+    ownedOrders,
+    symbols,
+    requestedSymbols,
+    recoveryMode,
+    beforeApply,
+  })
+}
+
 async function reconcileOwnedOrdersTransition({ context, options }) {
   let requestedSymbols = null
   if (Array.isArray(options.symbols)) {
@@ -5630,20 +5656,9 @@ async function reconcileOwnedOrdersTransition({ context, options }) {
   if (!ownedOrdersResult?.ok) {
     return ownedOrdersResult
   }
-  const { ownedOrders } = ownedOrdersResult.data
-  const symbols = [...new Set(ownedOrders.map((order) => order.market.symbol))]
-  if (ownedOrders.length === 0) {
-    return toResult({
-      data: {
-        reconciled: 0,
-        symbols: [],
-      },
-    })
-  }
-  return collectAndApplyOwnedOrderSnapshots({
+  return reconcileCollectedOwnedOrderSnapshots({
     context,
-    ownedOrders,
-    symbols,
+    ownedOrders: ownedOrdersResult.data.ownedOrders,
     requestedSymbols,
     recoveryMode: options.recoveryMode === undefined ? false : options.recoveryMode,
     beforeApply: options.beforeApply,
