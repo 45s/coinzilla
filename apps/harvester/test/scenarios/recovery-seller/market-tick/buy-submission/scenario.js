@@ -6,11 +6,15 @@ import {
 
 const graph = {
   startNodeId: "start",
-  maxTransitions: 1,
+  maxTransitions: 2,
   nodes: [
     {
       id: "start",
       kind: "STATE",
+    },
+    {
+      id: "market-observed",
+      kind: "CHECKPOINT",
     },
     {
       id: "buy-submitted",
@@ -19,8 +23,14 @@ const graph = {
   ],
   transitions: [
     {
-      id: "market-tick",
+      id: "observe-market",
       from: "start",
+      to: "market-observed",
+      eventType: "MARKET_TICK",
+    },
+    {
+      id: "submit-buy",
+      from: "market-observed",
       to: "buy-submitted",
       eventType: "MARKET_TICK",
     },
@@ -53,6 +63,9 @@ export const recoverySellerGraphMarketTickScenario = defineScenario({
     input: RUNTIME_SELL_SUBMISSION_INPUT,
   },
   when: [{
+    type: "MARKET_TICK",
+    price: "3",
+  }, {
     type: "MARKET_TICK",
     price: "2",
   }],
