@@ -1,7 +1,8 @@
 import { createAiDebugPackage } from './core/create-ai-debug-package';
 import { validateScenarioInput } from './core/validate-scenario-input';
 import type { ScenarioRunRecord, ScenarioTraceStep } from './core/run-contract';
-import type { ScenarioGraph, ScenarioGraphExecution } from './core/graph-workspace';
+import type { ScenarioGraph, ScenarioGraphExecution, ScenarioGraphReplayStep } from './core/graph-workspace';
+import type { ScenarioGraphSession, ScenarioRunProfile } from './core/workspace-contract';
 
 export interface ScenarioInputSchema {
   readonly type: 'object';
@@ -46,6 +47,16 @@ export interface ScenarioRunnerGateway {
   getRun(runId: string): Promise<ScenarioRunRecord>;
   cancel(runId: string): Promise<unknown>;
   replay(runId: string): Promise<ScenarioRunRecord>;
+  listProfiles?(): Promise<readonly ScenarioRunProfile[]>;
+  saveProfile?(input: { readonly profileId?: string; readonly name: string; readonly registrationId: string; readonly scenarioId: string; readonly input: unknown; readonly replaySequence: readonly ScenarioGraphReplayStep[] }): Promise<ScenarioRunProfile>;
+  deleteProfile?(profileId: string): Promise<unknown>;
+  listSessions?(): Promise<readonly ScenarioGraphSession[]>;
+  createSession?(input: { readonly registrationId: string; readonly scenarioId: string; readonly input: unknown }): Promise<ScenarioGraphSession>;
+  createSessionFromProfile?(profileId: string): Promise<ScenarioGraphSession>;
+  getSession?(sessionId: string): Promise<ScenarioGraphSession>;
+  stepSession?(input: { readonly sessionId: string; readonly transitionId: string; readonly event: Readonly<Record<string, unknown>> }): Promise<ScenarioGraphSession>;
+  resetSession?(sessionId: string): Promise<ScenarioGraphSession>;
+  cancelSession?(sessionId: string): Promise<ScenarioGraphSession>;
 }
 
 export interface ScenarioRunSnapshot {
@@ -80,6 +91,20 @@ function createRunSnapshot({ run, history, historyError }: {
   return { run, trace: extractRunTrace({ run }), history, historyError };
 }
 
+function parseScenarioInput({ scenario, inputJson }: {
+  readonly scenario: ScenarioCatalogEntry;
+  readonly inputJson: string;
+}): unknown {
+  const input: unknown = JSON.parse(inputJson);
+  if (scenario.inputSchema) {
+    const validation = validateScenarioInput({ schema: scenario.inputSchema, input });
+    if (!validation.valid) {
+      throw new Error(validation.errors.join('\\n'));
+    }
+  }
+  return input;
+}
+
 function findScenario({ catalog, catalogKey }: {
   readonly catalog: readonly ScenarioCatalogEntry[];
   readonly catalogKey: string;
@@ -103,6 +128,29 @@ export function createScenarioRunnerApplication({ gateway }: {
   async function loadHistory(): Promise<readonly ScenarioRunRecord[]> {
     historyCache = await gateway.loadHistory();
     return historyCache;
+  }
+
+  async function loadWorkspaceResources(): Promise<{
+    readonly profiles: readonly ScenarioRunProfile[];
+    readonly sessions: readonly ScenarioGraphSession[];
+    readonly workspaceError: string | null;
+  }> {
+    if (!gateway.listProfiles || !gateway.listSessions) {
+      return { profiles: [], sessions: [], workspaceError: 'Persistent DSR workspace API is unavailable.' };
+    }
+    try {
+      const [profiles, sessions] = await Promise.all([
+        gateway.listProfiles(),
+        gateway.listSessions(),
+      ]);
+      return { profiles, sessions, workspaceError: null };
+    } catch (error) {
+      return {
+        profiles: [],
+        sessions: [],
+        workspaceError: error instanceof Error ? error.message : 'Persistent DSR workspace is unavailable.',
+      };
+    }
   }
 
   async function loadHistorySafely(): Promise<{
@@ -132,7 +180,11 @@ export function createScenarioRunnerApplication({ gateway }: {
 
     async loadWorkspace() {
       const loadedCatalog = await loadCatalog();
-      return { catalog: loadedCatalog, ...(await loadHistorySafely()) };
+      return {
+        catalog: loadedCatalog,
+        ...(await loadHistorySafely()),
+        ...(await loadWorkspaceResources()),
+      };
     },
 
     async loadHistory() {
@@ -180,6 +232,102 @@ export function createScenarioRunnerApplication({ gateway }: {
         ...(execution === undefined ? {} : { execution }),
       });
       return refreshRun({ runId: acceptedRun.runId });
+    },
+
+    async loadProfiles(): Promise<readonly ScenarioRunProfile[]> {
+      if (!gateway.listProfiles) {
+        throw new Error('Persistent DSR profile API is unavailable.');
+      }
+      return gateway.listProfiles();
+    },
+
+    async saveProfile({ catalogKey, name, profileId, inputJson, replaySequence }: {
+      readonly catalogKey: string;
+      readonly name: string;
+      readonly profileId?: string;
+      readonly inputJson: string;
+      readonly replaySequence: readonly ScenarioGraphReplayStep[];
+    }): Promise<ScenarioRunProfile> {
+      if (!catalogLoaded) {
+        await loadCatalog();
+      }
+      const scenario = findScenario({ catalog, catalogKey });
+      if (!scenario || scenario.executable !== true || !gateway.saveProfile) {
+        throw new Error('The selected scenario cannot be saved as a persistent profile.');
+      }
+      const input = parseScenarioInput({ scenario, inputJson });
+      return gateway.saveProfile({
+        ...(profileId === undefined ? {} : { profileId }),
+        name,
+        registrationId: scenario.registrationId,
+        scenarioId: scenario.id,
+        input,
+        replaySequence,
+      });
+    },
+
+    async deleteProfile({ profileId }: { readonly profileId: string }): Promise<void> {
+      if (!gateway.deleteProfile) {
+        throw new Error('Persistent DSR profile API is unavailable.');
+      }
+      await gateway.deleteProfile(profileId);
+    },
+
+    async createGraphSession({ catalogKey, inputJson }: {
+      readonly catalogKey: string;
+      readonly inputJson: string;
+    }): Promise<ScenarioGraphSession> {
+      if (!catalogLoaded) {
+        await loadCatalog();
+      }
+      const scenario = findScenario({ catalog, catalogKey });
+      if (!scenario || scenario.executable !== true || !scenario.graph || !gateway.createSession) {
+        throw new Error('The selected scenario does not support executable graph sessions.');
+      }
+      return gateway.createSession({
+        registrationId: scenario.registrationId,
+        scenarioId: scenario.id,
+        input: parseScenarioInput({ scenario, inputJson }),
+      });
+    },
+
+    async createGraphSessionFromProfile({ profileId }: { readonly profileId: string }): Promise<ScenarioGraphSession> {
+      if (!gateway.createSessionFromProfile) {
+        throw new Error('Persistent DSR graph session API is unavailable.');
+      }
+      return gateway.createSessionFromProfile(profileId);
+    },
+
+    async refreshGraphSession({ sessionId }: { readonly sessionId: string }): Promise<ScenarioGraphSession> {
+      if (!gateway.getSession) {
+        throw new Error('Persistent DSR graph session API is unavailable.');
+      }
+      return gateway.getSession(sessionId);
+    },
+
+    async stepGraphSession({ sessionId, transitionId, event }: {
+      readonly sessionId: string;
+      readonly transitionId: string;
+      readonly event: Readonly<Record<string, unknown>>;
+    }): Promise<ScenarioGraphSession> {
+      if (!gateway.stepSession) {
+        throw new Error('Persistent DSR graph session API is unavailable.');
+      }
+      return gateway.stepSession({ sessionId, transitionId, event });
+    },
+
+    async resetGraphSession({ sessionId }: { readonly sessionId: string }): Promise<ScenarioGraphSession> {
+      if (!gateway.resetSession) {
+        throw new Error('Persistent DSR graph session API is unavailable.');
+      }
+      return gateway.resetSession(sessionId);
+    },
+
+    async cancelGraphSession({ sessionId }: { readonly sessionId: string }): Promise<ScenarioGraphSession> {
+      if (!gateway.cancelSession) {
+        throw new Error('Persistent DSR graph session API is unavailable.');
+      }
+      return gateway.cancelSession(sessionId);
     },
 
     async waitForRun({ runId, timeoutMs = 35_000, pollIntervalMs = 250 }: {
