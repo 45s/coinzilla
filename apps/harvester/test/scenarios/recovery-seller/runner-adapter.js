@@ -91,7 +91,10 @@ async function findScenarioDefinition({ scenarioId }) {
   if (!catalogEntry) {
     throw new Error(`RS scenario "${scenarioId}" has no executable catalog entry.`)
   }
-  return { definition, catalogEntry }
+  return {
+    definition,
+    catalogEntry,
+  }
 }
 
 function assertScenarioExecutable({ definition, scenarioId }) {
@@ -142,7 +145,10 @@ export async function executeRecoverySellerRunnerScenario({
     throw new Error("Scenario worker was cancelled")
   }
   const resolvedScenario = suppliedDefinition && suppliedCatalogEntry
-    ? { definition: suppliedDefinition, catalogEntry: suppliedCatalogEntry }
+    ? {
+      definition: suppliedDefinition,
+      catalogEntry: suppliedCatalogEntry,
+    }
     : await findScenarioDefinition({ scenarioId })
   const { definition: receivedDefinition, catalogEntry } = resolvedScenario
   const definition = isCanonicalScenarioDefinition(receivedDefinition)
