@@ -3620,6 +3620,12 @@ test("exposes a read-only broker history reader for the optional Ledger synchron
   })
 
   try {
+    assert.equal(typeof runtime.stopAggressiveMarket, "function",
+      "The Harvester runtime must expose the market-scoped GC STOP control.")
+    assert.equal(typeof runtime.resumeAggressiveMarket, "function",
+      "The Harvester runtime must expose the guarded GC RESUME control.")
+    assert.equal(typeof runtime.isAggressiveMarketStopped, "function",
+      "The Harvester runtime must expose GC STOP state without leaking mutable internals.")
     const reader = runtime.getBrokerHistoryReader()
     assert.equal(typeof reader?.getCanonicalOrderHistory, "function",
       "The runtime must expose canonical broker order history through the Ledger read boundary.")

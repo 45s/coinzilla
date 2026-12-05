@@ -2193,6 +2193,20 @@ function createHarvesterRuntimePropertyDescriptors({
     }),
     getVolatilityData: value(({ symbol } = {}) => resources.candleHistoryService.getSnapshot({ symbol })),
     getVolatilityProtectionState: value(({ symbol } = {}) => resources.tradingEngine?.getVolatilityProtectionState({ symbol })),
+    stopAggressiveMarket: value((input) => {
+      const operation = resources.tradingEngine?.stopAggressiveMarket
+      return typeof operation === "function"
+        ? operation(input)
+        : toResult({ error: new Error("GC strategy runtime is unavailable") })
+    }),
+    resumeAggressiveMarket: value((input) => {
+      const operation = resources.tradingEngine?.resumeAggressiveMarket
+      return typeof operation === "function"
+        ? operation(input)
+        : toResult({ error: new Error("GC strategy runtime is unavailable") })
+    }),
+    isAggressiveMarketStopped: value((input) =>
+      resources.tradingEngine?.isAggressiveMarketStopped?.(input) === true),
     startMarketData: value(async () => {
       const result = await marketDataLifecycle.start()
       if (result?.ok === false) {
