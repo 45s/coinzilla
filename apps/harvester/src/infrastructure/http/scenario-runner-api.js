@@ -331,10 +331,21 @@ function resolveWorkspaceRoute({ pathname }) {
 }
 
 function requireWorkspace({ workspace }) {
-  if (!workspace || typeof workspace.listProfiles !== "function" ||
-      typeof workspace.createSession !== "function" ||
-      typeof workspace.createSessionFromProfile !== "function" ||
-      typeof workspace.deleteSession !== "function") {
+  const requiredOperations = [
+    "listProfiles",
+    "saveProfile",
+    "deleteProfile",
+    "listSessions",
+    "createSession",
+    "createSessionFromProfile",
+    "getSession",
+    "stepSession",
+    "resetSession",
+    "cancelSession",
+    "deleteSession",
+  ]
+  if (!workspace || requiredOperations.some((operation) =>
+    typeof workspace[operation] !== "function")) {
     throw Object.assign(new Error("Persistent DSR workspace is not configured."), {
       status: 503,
       code: "SCENARIO_WORKSPACE_UNAVAILABLE",
