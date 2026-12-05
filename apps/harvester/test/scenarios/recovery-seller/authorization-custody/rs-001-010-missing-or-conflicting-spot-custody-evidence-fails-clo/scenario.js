@@ -1,6 +1,6 @@
 import { makeCase, custodySource } from "../../scenarios/authorization-custody-factory.js"
 
-const testFile = "apps/harvester/test/scenarios/recovery-seller/authorization-custody/rs-001-010-missing-or-conflicting-spot-custody-evidence-fails-clo/execution.test.js"
+const testFile = "apps/harvester/test/scenarios/recovery-seller/authorization-custody.scenario.test.js"
 
 export const scenario = makeCase({
     id: "RS-001-010",
