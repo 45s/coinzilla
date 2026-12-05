@@ -361,7 +361,6 @@ export function createScenarioRunnerApplication({ gateway }: {
       inputJson,
       session,
       profileId,
-      replaySequence,
       transitionId,
       eventJson,
     }: {
@@ -370,7 +369,6 @@ export function createScenarioRunnerApplication({ gateway }: {
       readonly inputJson: string;
       readonly session: ScenarioGraphSession | null;
       readonly profileId?: string;
-      readonly replaySequence?: readonly ScenarioGraphReplayStep[];
       readonly transitionId: string;
       readonly eventJson: string;
     }): Promise<ScenarioGraphStepResult> {
@@ -420,7 +418,7 @@ export function createScenarioRunnerApplication({ gateway }: {
       const step = createScenarioGraphStepExecution({
         graphId: activeSession.graphId,
         graph: activeSession.graph,
-        completedSteps: replaySequence ?? view.completedSteps,
+        completedSteps: view.completedSteps,
         transition,
         eventJson,
       });
