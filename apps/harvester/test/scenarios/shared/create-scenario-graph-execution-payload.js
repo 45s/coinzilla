@@ -102,7 +102,10 @@ export function createScenarioGraphExecutionPayload({
     return undefined
   }
   const replaySteps = steps === undefined
-    ? createInferredPath({ scenario, graph })
+    ? createInferredPath({
+      scenario,
+      graph,
+    })
     : createExplicitPath({
       scenario,
       graph,
