@@ -1200,6 +1200,12 @@ test("accounts partial GC grid BUY fills against the exact reservation and actua
   assert.equal(terminalGridState.reservedQuote, "0")
   assert.deepEqual(terminalGridState.occupiedLevels, [1])
   assert.equal(terminalGridState.activeLots.length, 2)
+  const replay = await workflow.reconcileAggressiveGridBuyOrderTerminal({
+    order: second.order,
+    ownership,
+    canonicalFills: [first.fill, second.fill],
+  })
+  assert.equal(replay.ok, true, replay.errors?.[0]?.message)
 })
 
 test("rejects a GC grid BUY fill without its matching reservation before publishing accounting", async () => {
@@ -1400,6 +1406,28 @@ test("closes the originating GC grid lot only after complete terminal SELL fill 
   const gridState = workflow.getAggressiveGridState({ marketId: market.id })
   assert.equal(gridState.activeLots.length, 0)
   assert.deepEqual(gridState.occupiedLevels, [])
+  const replay = await workflow.reconcileAggressiveGridSellOrderTerminal({
+    order: sellOrder,
+    ownership,
+    canonicalFills: [sellFill],
+  })
+  assert.equal(replay.ok, true, replay.errors?.[0]?.message)
+  assert.equal(replay.data.lotClosed, true)
+  const conflictingFill = createFill({
+    tradeId: "gc-grid-sell-full-1",
+    brokerOrderId: "broker-grid-sell-full",
+    side: "SELL",
+    quantity: "0.5",
+    quoteQuantity: "11",
+    price: "22",
+  })
+  const conflict = await workflow.reconcileAggressiveGridSellOrderTerminal({
+    order: sellOrder,
+    ownership,
+    canonicalFills: [conflictingFill],
+  })
+  assert.equal(conflict.ok, false)
+  assert.match(conflict.errors[0].message, /conflicts with previously reconciled fill history/)
 })
 
 test("keeps a partially sold GC grid lot occupied after a canceled SELL is reconciled", async () => {
