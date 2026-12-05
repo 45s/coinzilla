@@ -292,6 +292,21 @@ async function assertBranchOperationalStoresAreIsolated({ first, second }) {
   "Operational-state facts must not leak between graph branches.")
 }
 
+async function assertBranchEventPublishersAreIsolated({ firstOptions, secondOptions }) {
+  assert.notEqual(firstOptions.eventPublisher, secondOptions.eventPublisher,
+    "Each production graph branch must receive a run-local event publisher.")
+  await firstOptions.eventPublisher.publish({
+    name: "branch-only-event",
+    data: {
+      branchId: "first",
+    },
+  })
+  assert.equal(firstOptions.eventPublisher.events.length, 1,
+    "Publishing a runtime event must mutate only the first branch event queue.")
+  assert.equal(secondOptions.eventPublisher.events.length, 0,
+    "The second branch event queue must not receive another branch's event.")
+}
+
 function assertBranchBrokerEventQueuesAreIsolated({ first, second }) {
   assert.notEqual(first.brokerState.subscriptions, second.brokerState.subscriptions,
     "Market-price event subscriptions must be branch-local.")
@@ -403,6 +418,10 @@ test("production graph branches own isolated broker, portfolio, event, store, cl
   assertBranchBrokerEventQueuesAreIsolated({
     first,
     second,
+  })
+  await assertBranchEventPublishersAreIsolated({
+    firstOptions,
+    secondOptions,
   })
   await assertBranchOperationalStoresAreIsolated({
     first,
