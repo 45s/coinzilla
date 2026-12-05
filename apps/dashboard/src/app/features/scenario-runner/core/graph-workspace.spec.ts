@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest';
+import {
+  createScenarioGraphSessionView,
+  createScenarioGraphStepExecution,
+  type ScenarioGraph,
+} from './graph-workspace';
+
+const graph: ScenarioGraph = {
+  startNodeId: 'start',
+  maxTransitions: 2,
+  nodes: [
+    { id: 'start', kind: 'STATE' },
+    { id: 'done', kind: 'TERMINAL' },
+  ],
+  transitions: [
+    { id: 'advance', from: 'start', to: 'done', eventType: 'MARKET_TICK' },
+  ],
+};
+
+describe('scenario graph workspace core', () => {
+  it('projects current node, replay prefix and available transitions from backend evidence', () => {
+    const view = createScenarioGraphSessionView({
+      graph,
+      output: {
+        currentNodeId: 'start',
+        status: 'PAUSED',
+        history: [],
+      },
+    });
+    expect(view.currentNode?.id).toBe('start');
+    expect(view.availableTransitions.map(({ id }) => id)).toEqual(['advance']);
+    expect(view.completedSteps).toEqual([]);
+  });
+
+  it('does not offer transitions after a terminal backend result', () => {
+    const view = createScenarioGraphSessionView({
+      graph,
+      output: { currentNodeId: 'done', status: 'COMPLETED', history: [] },
+    });
+    expect(view.availableTransitions).toEqual([]);
+  });
+
+  it('creates a typed graph step and preserves the accepted event prefix', () => {
+    const execution = createScenarioGraphStepExecution({
+      completedSteps: [{ transitionId: 'first', event: { type: 'MARKET_TICK', price: '3' } }],
+      transition: graph.transitions[0],
+      eventJson: '{"price":"2"}',
+    });
+    expect(execution).toEqual({
+      mode: 'graph',
+      replaySequence: [{ transitionId: 'first', event: { type: 'MARKET_TICK', price: '3' } }],
+      nextStep: { transitionId: 'advance', event: { price: '2', type: 'MARKET_TICK' } },
+    });
+  });
+
+  it('rejects invalid JSON, non-object events and event-type mismatches', () => {
+    expect(() => createScenarioGraphStepExecution({
+      completedSteps: [],
+      transition: graph.transitions[0],
+      eventJson: '{',
+    })).toThrow(/valid JSON/);
+    expect(() => createScenarioGraphStepExecution({
+      completedSteps: [],
+      transition: graph.transitions[0],
+      eventJson: '[]',
+    })).toThrow(/JSON object/);
+    expect(() => createScenarioGraphStepExecution({
+      completedSteps: [],
+      transition: graph.transitions[0],
+      eventJson: '{"type":"SELL_FILLED"}',
+    })).toThrow(/MARKET_TICK/);
+  });
+});
