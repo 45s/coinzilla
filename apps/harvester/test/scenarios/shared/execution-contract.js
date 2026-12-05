@@ -551,9 +551,12 @@ function createGraphExecutionResult({ definition, runId, executorId, output }) {
     Array.isArray(step.evidence?.assertions) ? step.evidence.assertions : [])
   const trace = history.flatMap((step) =>
     Array.isArray(step.evidence?.trace) ? step.evidence.trace : [])
-  const businessOutput = history.at(-1)?.evidence?.businessState ?? {}
+  const lastEvidence = history.at(-1)?.evidence
+  const businessOutput = lastEvidence?.businessState ?? {}
   const graphOutput = Object.freeze({
     ...output,
+    scenarioId: definition.id,
+    source: lastEvidence?.source ?? "production-graph-executor",
     output: businessOutput,
     expected: definition.then,
     assertions: Object.freeze(assertions),
