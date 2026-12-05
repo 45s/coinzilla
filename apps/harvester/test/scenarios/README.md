@@ -126,28 +126,32 @@ The canonical Recovery Seller inventory contains 71 scenarios. The public API ac
 
 The implementation for [#2076](https://github.com/45s/coinzilla/issues/2076) reuses the canonical DSR scenario definitions and production-flow executors. HSR is an automated server-side/CI execution host; it is not a second scenario catalogue or a strategy-specific runner implementation.
 
-Run the complete HSR acceptance independently with `pnpm --filter @coinzilla/harvester test:hsr`. This executes the shared DSR/HSR full-inventory parity checks and deterministic concurrent-run acceptance; it does not require or invoke a live broker.
+Run the complete HSR acceptance independently with `pnpm --filter @coinzilla/harvester test:hsr`. It executes every canonical executable business scenario through production Harvester composition and checks actual output against its explicit expected Then state plus independent named assertions; it does not compare DSR and HSR outputs or invoke a live broker.
 
 ### Shared composition
 
 - DSR API composition obtains canonical registrations from `test/scenarios/shared/scenario-runner-strategy-registrations.js`; the isolated worker receives strategy IDs and lazy execution bindings from `test/scenarios/shared/worker-adapters.js`.
 - Worker bindings dynamically import only the selected strategy runner after `scenario-worker.js` installs its isolation guards. Catalogue registration stays outside the worker process.
 - Strategy executor registries also resolve executor IDs lazily, importing only the selected executor after the worker guards are active.
-- Both hosts receive the same `getScenarioRunnerStrategyRegistrations()` result and execute through the shared `executeScenario()` contract.
+- DSR and HSR consume the same canonical `getScenarioRunnerStrategyRegistrations()` definitions and shared `executeScenario()` contract. HSR business acceptance checks the actual result against the scenario's expected Then state.
 - The public catalogue is a projection of canonical definitions. The host preserves canonical `defaultInput` first and falls back to legacy `input`, cloning and freezing the exposed value.
 - HSR discovers its executable inventory from the actual DSR catalogue. Blocked scenarios must carry a concrete readiness reason; preliminary scenarios are not misreported as executable or blocked.
 
-### Result and evidence contract
+### Business-behavior contract — mandatory
 
-Every executable scenario result is a serializable plain object containing:
+A scenario exists to prove a Harvester business rule, not to prove that DSR or HSR can execute a request.
 
-- `source`: production composition/source identifier;
-- `passed`: independent-oracle outcome;
-- `output`: business result/state object;
-- `assertions`: non-empty independent assertions, each with an explicit pass/fail outcome;
-- `trace`: ordered production execution evidence.
+Every executable scenario must state the business contract in Given / When / Then terms:
 
-HSR/DSR parity compares every executor-evidence field, including business output, assertions and trace. It excludes only the top-level host-generated `runId`; business timestamps, generated identifiers and nested evidence are not normalized away. Concurrent identical-input HSR runs must retain distinct run identities and equal business results.
+- **Given:** exact initial trading state: market/configuration, balances, positions/inventory, existing BUY and SELL orders, market/reference prices, filters, ownership and relevant fill facts.
+- **When:** the business event or action: BUY/SELL submission, fill, partial fill, cancellation, market update, broker rejection, or other domain event.
+- **Then:** exact expected business outcome: orders created/cancelled/retained (side, price, quantity and identity where relevant), fills and commissions, balances, positions, reservations, accounting, cycle/strategy state, and forbidden side effects.
+
+The expected outcome belongs to the canonical scenario and must be checked independently of the production result. Do not derive expected values by calling the production decision function under test or inject the expected answer into runtime state.
+
+HSR acceptance discovers the canonical executable scenarios, executes each through the real production Harvester composition with run-local simulated external ports, and compares the actual business result to that scenario's explicit `then` expectation. Named independent assertions/oracles additionally prove important invariants and forbidden outcomes. Production traces are diagnostic evidence; trace presence, runner completion, API acceptance, run history, and DSR/HSR output equality are not substitutes for business assertions.
+
+DSR and HSR are execution/presentation hosts for the same canonical business scenario. They may have separate host/API contract tests, but do not create a DSR-vs-HSR parity test as evidence of business correctness: when both hosts delegate to the same runner/executor, that comparison is tautological.
 
 ### Production Harvester runtime orchestration
 
