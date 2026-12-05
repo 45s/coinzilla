@@ -6,6 +6,7 @@ import type {
   ScenarioRunnerGateway,
 } from './application';
 import type { ScenarioRunRecord } from './core/run-contract';
+import type { ScenarioGraphExecution } from './core/graph-workspace';
 
 interface ScenarioRunnerEnvelope<T> {
   readonly ok: true;
@@ -53,6 +54,7 @@ export class ScenarioRunnerApi implements ScenarioRunnerGateway {
     readonly registrationId: string;
     readonly scenarioId: string;
     readonly input: unknown;
+    readonly execution?: ScenarioGraphExecution;
   }): Promise<ScenarioRunRecord> {
     const { registrationId, ...request } = input;
     const response = await firstValueFrom(
