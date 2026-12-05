@@ -6,8 +6,8 @@ import {
 
 const BASE_INPUT = Object.freeze({
   ...RUNTIME_FIXTURE.input,
-  investment: 1,
-  orderQuantity: 0.01,
+  investment: 10,
+  orderQuantity: 5,
   externalOrdersPolicy: "IGNORE",
   conservativeBuyEnabled: true,
   conservativeInvestment: 100,
