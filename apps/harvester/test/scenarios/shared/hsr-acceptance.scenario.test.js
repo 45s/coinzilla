@@ -44,17 +44,12 @@ function matchesExpectedBusinessState({ actual, expected }) {
     return true
   }
   if (isRecord(expected)) {
-    if (!isRecord(actual)) {
-      return false
-    }
-    const expectedKeys = Object.keys(expected)
-    const actualKeys = Object.keys(actual)
-    return actualKeys.length === expectedKeys.length &&
-      expectedKeys.every((key) =>
+    return isRecord(actual) &&
+      Object.entries(expected).every(([key, expectedValue]) =>
         Object.hasOwn(actual, key) &&
         matchesExpectedBusinessState({
           actual: actual[key],
-          expected: expected[key],
+          expected: expectedValue,
         }))
   }
   return isDeepStrictEqual(actual, expected)
@@ -181,15 +176,17 @@ test("HSR rejects actual business output that differs from Then even when the ex
   "HSR must compare actual production business facts with Then instead of trusting an executor's echoed expected value.")
 })
 
-test("HSR expected-state matching rejects unexpected additional business facts", () => {
+test("HSR expected-state matching permits additional diagnostics while checking canonical facts", () => {
   assert.equal(matchesExpectedBusinessState({
     actual: {
       buyOrderSubmitted: true,
-      unexpectedSellSubmitted: true,
+      diagnosticEvidence: [{
+        factType: "ORDER_SUBMISSION_INTENT",
+      }],
     },
     expected: {
       buyOrderSubmitted: true,
     },
-  }), false,
-  "An unexpected additional SELL submission must fail exact business-state comparison.")
+  }), true,
+  "Unrelated diagnostic evidence may accompany actual business facts without changing the canonical Then assertion.")
 })

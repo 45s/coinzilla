@@ -283,7 +283,7 @@ test("Linux seccomp denies clone3 child-process creation", () => {
         filter,
         syscallNumber,
       }), true,
-      `The ${arch} seccomp filter must explicitly deny process execution syscall ${syscallNumber}.`)
+      `The ${arch} seccomp filter must explicitly deny child-process creation syscall ${syscallNumber}.`)
     }
   }
 })
