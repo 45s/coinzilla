@@ -25,9 +25,9 @@ const market = createMarket()
 const feeAsset = new Asset({ id: "asset:BNB",
 code: "BNB" })
 
-const createFill = ({ tradeId, quantity, quoteQuantity, side = "BUY", price = "65000", commissions = [] }) => new Fill({
+const createFill = ({ tradeId, brokerOrderId = `broker-order-${tradeId}`, quantity, quoteQuantity, side = "BUY", price = "65000", commissions = [] }) => new Fill({
   tradeId,
-  brokerOrderId: `broker-order-${  tradeId}`,
+  brokerOrderId,
   market,
   side,
   price: new Money({ amount: price,
@@ -1063,6 +1063,7 @@ test("accounts partial GC grid BUY fills against the exact reservation and actua
   const { workflow, ownership } = await createReservedAggressiveGridWorkflow()
   const firstFill = createFill({
     tradeId: "gc-grid-partial-1",
+    brokerOrderId: "broker-gc-grid-partial",
     quantity: "0.5",
     quoteQuantity: "10",
     commissions: [new Commission({
@@ -1106,6 +1107,7 @@ test("accounts partial GC grid BUY fills against the exact reservation and actua
 
   const secondFill = createFill({
     tradeId: "gc-grid-partial-2",
+    brokerOrderId: "broker-gc-grid-partial",
     quantity: "0.5",
     quoteQuantity: "10.2",
   })
