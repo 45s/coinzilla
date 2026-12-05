@@ -842,6 +842,8 @@ async function submitGraphStep({ runner,
     input: current.input,
     execution: {
       mode: "graph",
+      graphId: current.graphId,
+      graph: clone(current.graph),
       replaySequence: clone(current.replaySequence),
       nextStep: {
         transitionId: transition.id,
