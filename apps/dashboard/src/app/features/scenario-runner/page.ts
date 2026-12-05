@@ -356,6 +356,21 @@ export class ScenarioRunnerComponent {
     }
   }
 
+  async deleteGraphSession(): Promise<void> {
+    const sessionId = this.graphSession()?.sessionId;
+    if (!sessionId) {
+      return;
+    }
+    try {
+      await this.application.deleteGraphSession({ sessionId });
+      this.sessions.set(this.sessions().filter((item) => item.sessionId !== sessionId));
+      this.graphSession.set(null);
+      this.profileReplaySequence.set([]);
+    } catch (error) {
+      this.error.set(error instanceof Error ? error.message : 'Graph session deletion failed.');
+    }
+  }
+
   selectGraphSession(sessionId: string): void {
     const session = this.sessions().find((item) => item.sessionId === sessionId);
     if (!session) {
