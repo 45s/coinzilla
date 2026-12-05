@@ -440,20 +440,7 @@ function createMissingGraphOrderError({ event, harvester, scenarioContext, side 
   )
 }
 
-async function processGraphFillEvent({ event, harvester, scenarioContext, side, isPartial }) {
-  const order = findScenarioOrder({
-    scenarioContext,
-    side,
-    strategyId: event.strategyId,
-  })
-  if (!order || !["OPEN", "PARTIALLY_FILLED"].includes(order.status)) {
-    throw createMissingGraphOrderError({
-      event,
-      harvester,
-      scenarioContext,
-      side,
-    })
-  }
+async function executeGraphFill({ event, order, harvester, scenarioContext, isPartial }) {
   const quantities = resolveGraphFillQuantity({
     order,
     event,
@@ -502,6 +489,29 @@ async function processGraphFillEvent({ event, harvester, scenarioContext, side, 
     executedOrder,
     userDataResult,
     queueDrained: true,
+  })
+}
+
+async function processGraphFillEvent({ event, harvester, scenarioContext, side, isPartial }) {
+  const order = findScenarioOrder({
+    scenarioContext,
+    side,
+    strategyId: event.strategyId,
+  })
+  if (!order || !["OPEN", "PARTIALLY_FILLED"].includes(order.status)) {
+    throw createMissingGraphOrderError({
+      event,
+      harvester,
+      scenarioContext,
+      side,
+    })
+  }
+  return executeGraphFill({
+    event,
+    order,
+    harvester,
+    scenarioContext,
+    isPartial,
   })
 }
 
