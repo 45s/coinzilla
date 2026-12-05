@@ -1033,11 +1033,6 @@ function selectRecoverySellerGraphOrders({ orders, definition }) {
       side: "BUY",
       strategyId: hasConcurrentStrategies ? StrategyId.COIN_GRABBER : undefined,
     }),
-    recoveryBuyOrder: findLatestScenarioOrder({
-      orders,
-      side: "BUY",
-      strategyId: StrategyId.RECOVERY_SELLER,
-    }),
     sellOrder: findLatestScenarioOrder({
       orders,
       side: "SELL",
@@ -1058,7 +1053,7 @@ function isScenarioOrderSubmitted({ order }) {
 }
 
 function createRecoverySellerGraphBusinessState({ orders, definition }) {
-  const { buyOrder, recoveryBuyOrder, sellOrder } = selectRecoverySellerGraphOrders({
+  const { buyOrder, sellOrder } = selectRecoverySellerGraphOrders({
     orders,
     definition,
   })
@@ -1067,19 +1062,12 @@ function createRecoverySellerGraphBusinessState({ orders, definition }) {
     sellOrderSubmitted: isScenarioOrderSubmitted({ order: sellOrder }),
     buyOrderStatus: buyOrder?.status ?? "NOT_SUBMITTED",
     sellOrderStatus: sellOrder?.status ?? "NOT_SUBMITTED",
-    recoveryBuyOrderStatus: recoveryBuyOrder?.status ?? "NOT_SUBMITTED",
-    recoveryBuyExecutedQuantity: recoveryBuyOrder?.executedQuantity ?? "0",
     buyExecutedQuantity: buyOrder?.executedQuantity ?? "0",
     sellExecutedQuantity: sellOrder?.executedQuantity ?? "0",
     rejectedBuySubmissionCount: countRejectedScenarioOrders({
       orders,
       side: "BUY",
       strategyId: StrategyId.COIN_GRABBER,
-    }),
-    rejectedRecoveryBuySubmissionCount: countRejectedScenarioOrders({
-      orders,
-      side: "BUY",
-      strategyId: StrategyId.RECOVERY_SELLER,
     }),
     orders,
   })
