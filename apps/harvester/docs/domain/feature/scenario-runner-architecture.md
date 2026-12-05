@@ -437,3 +437,30 @@ The ADA acceptance tests currently construct a Scenario Runner host and submit d
 The canonical Recovery Seller scenarios `RS-009-001` and `RS-005-016` are present in `test/scenarios`, but this branch does not yet connect their canonical executable behavior to DSR discovery and launch. Other canonical Conservative and Recovery Seller scenarios also remain unlaunchable and must retain accurate BLOCKED status with explicit reasons.
 
 Issue #2043 remains open. Completion requires moving scenario-specific definitions, executors, catalogue data and case routing into `test/scenarios`, deriving all public catalogue projections from those canonical definitions, and proving the ADA, RS and other launchable cases through the public API consumed by Dashboard.
+
+
+## Guard-aware graph sessions and concurrent-strategy path matrix
+
+Graph transitions may carry a bounded declarative guard. The supported guard language is intentionally small:
+
+- `input-equals` compares one declared scenario-input field with a literal profile value.
+- `order-status` compares BUY or SELL status with the latest production business-state snapshot.
+- Missing, malformed or unsupported guards evaluate to unavailable; arbitrary code and callbacks are not accepted.
+
+The Harvester session manager derives and persists `availableTransitionIds` from the canonical graph, the session's immutable input snapshot and the latest accepted production evidence. The Dashboard renders only those backend-approved outgoing transitions. A step request with a stale or guard-failing transition is rejected by the session manager, and the isolated graph worker independently re-evaluates the guard against its live run-local runtime state before applying the event. The persisted IDs are a user-interface snapshot, not an execution authorization token.
+
+The production runtime executor uses the same declarative guard evaluator as the session manager. Its order-status checks read the current simulated broker order state; the session manager uses the business-state projection captured from the preceding accepted graph step. Unsupported guard types fail closed in both paths.
+
+`RS-RUNTIME-GRAPH-001` remains the small two-market-tick BUY-submission graph used by the process-backed HTTP acceptance test. It verifies the public DSR API, profile save/replay, reset, session deletion and workspace persistence across host recreation.
+
+`RS-RUNTIME-GRAPH-002` adds the cross-strategy production path matrix. It starts the real Conservative and Recovery Seller strategies against one run-local simulated broker and verifies:
+
+1. Both strategy-owned commitments can be open concurrently: Conservative BUY and Recovery Seller SELL.
+2. Partial fills on both orders in BUY-first and SELL-first order, including a terminal partial-only checkpoint.
+3. Full completion in both fill orderings, with exact remaining quantities injected through the production user-data event path.
+4. A broker rejection on either side without preventing the other strategy's independent order.
+5. BUY and SELL cancellation and expiry, followed by a production market tick that must restore both commitments.
+
+Each terminal node carries its own expected business-state oracle. HSR executes every declared subcase with a fresh production runtime and its own simulation state. The Dashboard manual walkthrough is documented in `apps/dashboard/docs/features/scenario-runner/MANUAL_ACCEPTANCE.md`.
+
+The graph workspace executes canonical graph definitions; it is not a graph-definition editor. Scenario definitions, nodes, transitions, guards and expected-state oracles remain version-controlled source artifacts and are not editable through the Dashboard.
