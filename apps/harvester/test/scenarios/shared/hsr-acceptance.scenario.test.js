@@ -213,56 +213,115 @@ test("HSR rejects actual business output that differs from Then even when the ex
 })
 
 
-test("HSR executes every declared graph subcase with its own path, input profile and Then oracle", async () => {
-  const graph = {
-    startNodeId: "orders-open",
-    maxTransitions: 1,
-    nodes: [
-      { id: "orders-open", kind: "STATE" },
-      { id: "buy-filled", kind: "TERMINAL", expectedState: { buyFilled: true } },
-      { id: "sell-filled", kind: "TERMINAL", expectedState: { sellFilled: true } },
-    ],
-    transitions: [
-      { id: "buy-fill", from: "orders-open", to: "buy-filled", eventType: "BUY_FILL" },
-      { id: "sell-fill", from: "orders-open", to: "sell-filled", eventType: "SELL_FILL" },
-    ],
-  }
-  const scenario = {
+function createGraphPathMatrixScenario() {
+  return {
     id: "RS-GRAPH-PATH-MATRIX-001",
-    input: { profile: "default" },
-    when: [{ type: "BUY_FILL" }],
-    then: { bothFilled: true },
-    graph,
+    input: {
+      profile: "default",
+    },
+    when: [{
+      type: "BUY_FILL",
+    }],
+    then: {
+      bothFilled: true,
+    },
+    graph: {
+      startNodeId: "orders-open",
+      maxTransitions: 1,
+      nodes: [
+        {
+          id: "orders-open",
+          kind: "STATE",
+        },
+        {
+          id: "buy-filled",
+          kind: "TERMINAL",
+          expectedState: {
+            buyFilled: true,
+          },
+        },
+        {
+          id: "sell-filled",
+          kind: "TERMINAL",
+          expectedState: {
+            sellFilled: true,
+          },
+        },
+      ],
+      transitions: [
+        {
+          id: "buy-fill",
+          from: "orders-open",
+          to: "buy-filled",
+          eventType: "BUY_FILL",
+        },
+        {
+          id: "sell-fill",
+          from: "orders-open",
+          to: "sell-filled",
+          eventType: "SELL_FILL",
+        },
+      ],
+    },
     subcases: [
       {
         id: "buy-first",
         description: "Fill the BUY commitment first",
-        input: { profile: "buy-first" },
-        graphSteps: [{ transitionId: "buy-fill", event: { type: "BUY_FILL" } }],
-        then: { buyFilled: true },
+        input: {
+          profile: "buy-first",
+        },
+        graphSteps: [{
+          transitionId: "buy-fill",
+          event: {
+            type: "BUY_FILL",
+          },
+        }],
+        then: {
+          buyFilled: true,
+        },
       },
       {
         id: "sell-first",
         description: "Fill the SELL commitment first",
-        input: { profile: "sell-first" },
-        graphSteps: [{ transitionId: "sell-fill", event: { type: "SELL_FILL" } }],
-        then: { sellFilled: true },
+        input: {
+          profile: "sell-first",
+        },
+        graphSteps: [{
+          transitionId: "sell-fill",
+          event: {
+            type: "SELL_FILL",
+          },
+        }],
+        then: {
+          sellFilled: true,
+        },
       },
     ],
   }
-  const submissions = []
-  const host = {
+}
+
+function createGraphPathMatrixHost({ submissions }) {
+  return {
     runner: {
       submit(payload) {
         submissions.push(payload)
-        return { runId: "graph-path-" + submissions.length }
+        return {
+          runId: `graph-path-${submissions.length}`,
+        }
       },
       async waitForRun(runId) {
-        const submitted = submissions[Number(runId.split("-").at(-1)) - 1]
+        const [, , runNumber] = runId.split("-")
+        const submitted = submissions[Number(runNumber) - 1]
         const transitionId = submitted.execution.nextStep.transitionId
         const businessState = transitionId === "buy-fill"
-          ? { buyFilled: true, diagnostic: "production evidence" }
-          : { sellFilled: true, diagnostic: "production evidence" }
+          ? {
+            buyFilled: true,
+            diagnostic: "production evidence",
+          }
+          : {
+            sellFilled: true,
+            diagnostic: "production evidence",
+          }
         return {
           output: {
             passed: true,
@@ -278,10 +337,20 @@ test("HSR executes every declared graph subcase with its own path, input profile
       },
     },
   }
+}
+
+test("HSR executes every declared graph subcase with its own path, input profile and Then oracle", async () => {
+  const submissions = []
+  const scenario = createGraphPathMatrixScenario()
+  const host = createGraphPathMatrixHost({
+    submissions,
+  })
 
   await executeBusinessScenario({
     host,
-    registration: { strategyId: "RS" },
+    registration: {
+      strategyId: "RS",
+    },
     scenario,
     businessContract: scenario,
   })
@@ -293,8 +362,12 @@ test("HSR executes every declared graph subcase with its own path, input profile
     "sell-fill",
   ])
   assert.deepEqual(submissions.map((item) => item.input), [
-    { profile: "buy-first" },
-    { profile: "sell-first" },
+    {
+      profile: "buy-first",
+    },
+    {
+      profile: "sell-first",
+    },
   ])
 })
 
