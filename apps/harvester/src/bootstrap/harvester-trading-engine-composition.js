@@ -125,6 +125,7 @@ function createHarvesterTradingEngineCoreOptions(options = {}) {
     evaluateRecoverySellerTransition: options.evaluateRecoverySellerTransition,
     updateTradingAccounting: options.updateTradingAccounting,
     updateAggressiveTradingAccounting: options.updateAggressiveTradingAccounting,
+    reconcileAggressiveGridBuyOrderTerminal: options.reconcileAggressiveGridBuyOrderTerminal,
     updateRecoverySellerAccounting: options.recoverySellerWorkflow?.applyBuyFill,
     completeRecoveryCycle: options.completeRecoveryCycle,
     requireOperationalStateSubmissionDurability: options.requireOperationalStateSubmissionDurability,
