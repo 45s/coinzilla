@@ -72,22 +72,14 @@ function findScenarioOrder({ brokerState, scenarioContext, side, strategyId }) {
     ?? orders.at(-1)
 }
 
-function setScenarioOrderOwnershipReader({
-    harvester,
-    scenarioContext,
-  }) {
-  const registry = harvester.recoveredState?.registry
-  if (!registry || typeof registry.getOwnership !== "function") {
-    throw new Error("Production Harvester must expose its OrderRegistry to the scenario broker.")
+function setScenarioOrderOwnershipReader({ harvester, scenarioContext }) {
+  if (typeof harvester.getOrderOwnership !== "function") {
+    throw new Error("Production Harvester must expose read-only order ownership to the scenario broker.")
   }
   scenarioContext.setOrderOwnershipReader({
-    readOwnership: ({ clientOrderId, brokerOrderId }) => registry.getOwnership({
-      clientOrderId,
-      brokerOrderId,
-    }),
+    readOwnership: harvester.getOrderOwnership,
   })
 }
-
 const RUNTIME_LOG_DIAGNOSTIC_FIELDS = Object.freeze([
   "message",
   "code",
