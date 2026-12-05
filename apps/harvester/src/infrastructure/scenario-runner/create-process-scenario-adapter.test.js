@@ -1054,10 +1054,15 @@ test("process adapter preserves typed runtime failure identity from worker IPC",
 
 test("process adapter rejects caller-forged OS sandbox attestation", () => {
   const forgedLauncher = ({ workerPath, env, execArgv }) =>
-    spawnTestWorker({ workerPath, env, execArgv })
+    spawnTestWorker({
+      workerPath,
+      env,
+      execArgv,
+    })
   forgedLauncher.isolationAttestation = Object.freeze({
     level: "os",
     ...TEST_SANDBOX_PROFILE,
+    maxOutputBytes: 1_048_576,
     bwrapSha256: "a".repeat(64),
     prlimitSha256: "b".repeat(64),
     shellSha256: "c".repeat(64),

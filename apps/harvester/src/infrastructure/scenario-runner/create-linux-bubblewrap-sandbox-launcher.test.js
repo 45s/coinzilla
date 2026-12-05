@@ -17,6 +17,26 @@ const SANDBOX_PROFILE = Object.freeze({
   maxOutputBytes: 1_048_576,
 })
 
+function resolveTestExecutableOutput({ executable, args }) {
+  if (args[0] === "--version" && executable === "/usr/bin/bwrap") {
+    return "bubblewrap 0.8.0"
+  }
+  if (args[0] === "--version" && executable === "/usr/bin/prlimit") {
+    return "prlimit 2.39"
+  }
+  if (args[0] === "--help" && executable === "/usr/bin/bwrap") {
+    return "usage: bwrap --seccomp --preserve-fds"
+  }
+  return ""
+}
+
+function hasReadOnlyBind({ argumentsList, source, target }) {
+  return argumentsList.some((argument, index) =>
+    argument === "--ro-bind" &&
+    argumentsList[index + 1] === source &&
+    argumentsList[index + 2] === target)
+}
+
 function createSpawnHandler({ spawnChild, onSpawn }) {
   return (...argumentsList) => {
     onSpawn(argumentsList)
@@ -59,19 +79,8 @@ function createLauncherHarness({ cleanupError = null, spawnChild = null } = {}) 
       path,
       sha256: "a".repeat(64),
     }),
-    execFileSync: (...execArguments) => {
-      const [executable, args] = execArguments
-      if (args[0] === "--version" && executable === "/usr/bin/bwrap") {
-        return "bubblewrap 0.8.0"
-      }
-      if (args[0] === "--version" && executable === "/usr/bin/prlimit") {
-        return "prlimit 2.39"
-      }
-      if (args[0] === "--help" && executable === "/usr/bin/bwrap") {
-        return "usage: bwrap --seccomp --preserve-fds"
-      }
-      return ""
-    },
+    execFileSync: (executable, args) =>
+      resolveTestExecutableOutput({ executable, args }),
     cgroupController,
     spawn: createSpawnHandler({
       spawnChild,
@@ -217,12 +226,18 @@ test("Linux sandbox mounts canonical scenario definitions and executors read-onl
   })
 
   const [, argumentsList] = harness.getSpawnArguments()
-  assert.ok(argumentsList.includes("/trusted/repository/apps/harvester/test/scenarios"),
-    "The OS sandbox must bind the canonical scenario source directory so its worker and production-flow executors can load.")
-  assert.ok(argumentsList.includes("/workspace/coinzilla/apps/harvester/test/scenarios"),
-    "Canonical scenario files must be mounted at their repository-relative runtime path inside the sandbox.")
-  assert.ok(argumentsList.includes("--ro-bind"),
-    "Canonical scenario definitions and executors must be mounted read-only inside the sandbox.")
+  assert.equal(hasReadOnlyBind({
+    argumentsList,
+    source: "/trusted/repository/apps/harvester/test/scenarios",
+    target: "/workspace/coinzilla/apps/harvester/test/scenarios",
+  }), true,
+  "The OS sandbox must bind canonical scenario definitions and executors read-only at their repository-relative runtime path.")
+  assert.equal(hasReadOnlyBind({
+    argumentsList,
+    source: "/trusted/repository/apps/harvester/test/bootstrap/broker-test-support.js",
+    target: "/workspace/coinzilla/apps/harvester/test/bootstrap/broker-test-support.js",
+  }), true,
+  "The OS sandbox must bind the production-flow broker test support module read-only so the real Harvester composition can load.")
 })
 
 
@@ -238,8 +253,14 @@ function filterIncludesSyscall({ filter, syscallNumber }) {
 
 test("Linux seccomp denies clone3 and execve process-creation escape syscalls", () => {
   const architectures = [
-    { arch: "x64", syscallNumbers: [435, 59] },
-    { arch: "arm64", syscallNumbers: [435, 221] },
+    {
+      arch: "x64",
+      syscallNumbers: [435, 59],
+    },
+    {
+      arch: "arm64",
+      syscallNumbers: [435, 221],
+    },
   ]
 
   for (const { arch, syscallNumbers } of architectures) {
