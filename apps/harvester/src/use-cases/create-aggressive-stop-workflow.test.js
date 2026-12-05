@@ -9,6 +9,32 @@ const market = Object.freeze({
   symbol: "DOGEUSDT",
 })
 
+function createCancelOwnedBuyOrdersForShutdown({
+  calls,
+  stoppedMarkets,
+  ordersState,
+  ownershipByClientOrderId,
+} = {}) {
+  return async (input) => {
+    calls.push({
+      operation: "cancel",
+      input,
+    })
+    assert.equal(stoppedMarkets.has(market.id), true,
+      "GC BUY admission must close before cancellation starts.")
+    ordersState.current = ordersState.current.filter((order) =>
+      order.side !== "BUY" ||
+      ownershipByClientOrderId.get(order.clientOrderId)?.strategyId !== StrategyId.COIN_GRABBER_AGGRESSIVE)
+    return {
+      ok: true,
+      data: {
+        canceled: 1,
+        reconciled: 1,
+      },
+    }
+  }
+}
+
 function createFixtureDependencies({
   gridState,
   inventoryBasisLedger,
@@ -26,24 +52,12 @@ function createFixtureDependencies({
     getAggressiveGridState: () => gridState,
     getAggressiveInventoryBasisLedger: () => inventoryBasisLedger,
     runTransition: async ({ task }) => task(),
-    cancelOwnedBuyOrdersForShutdown: async (input) => {
-      calls.push({
-        operation: "cancel",
-        input,
-      })
-      assert.equal(stoppedMarkets.has(market.id), true,
-        "GC BUY admission must close before cancellation starts.")
-      ordersState.current = ordersState.current.filter((order) =>
-        order.side !== "BUY" ||
-        ownershipByClientOrderId.get(order.clientOrderId)?.strategyId !== StrategyId.COIN_GRABBER_AGGRESSIVE)
-      return {
-        ok: true,
-        data: {
-          canceled: 1,
-          reconciled: 1,
-        },
-      }
-    },
+    cancelOwnedBuyOrdersForShutdown: createCancelOwnedBuyOrdersForShutdown({
+      calls,
+      stoppedMarkets,
+      ordersState,
+      ownershipByClientOrderId,
+    }),
     reconcileOwnedOrders: async (input) => {
       calls.push({
         operation: "reconcile",
@@ -62,11 +76,11 @@ function createFixtureDependencies({
       return {
         ok: true,
         data: {
-        decision: {
-          action: "SELL",
-          blockers: [],
+          decision: {
+            action: "SELL",
+            blockers: [],
+          },
         },
-      },
       }
     },
   }
