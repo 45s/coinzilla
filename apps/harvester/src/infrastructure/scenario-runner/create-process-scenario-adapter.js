@@ -683,6 +683,7 @@ function confirmWorkerExecutionStarted({ signal, onStarted }) {
 function dispatchScenarioExecution({
   child,
   execution,
+  graphExecution,
   runId,
   strategyId,
   scenarioId,
@@ -704,6 +705,9 @@ function dispatchScenarioExecution({
     }
     if (catalogEntry !== undefined) {
       message.catalogEntry = catalogEntry
+    }
+    if (graphExecution !== undefined && graphExecution !== null) {
+      message.execution = graphExecution
     }
     child.send(message)
   } catch (error) {
@@ -767,6 +771,7 @@ function createWorkerExecutionPromise({
   definition,
   catalogEntry,
   input,
+  graphExecution,
   onStarted,
 }) {
   const execution = createExecutionPromise({
@@ -789,6 +794,7 @@ function createWorkerExecutionPromise({
         definition,
         catalogEntry,
         input,
+        graphExecution,
         terminationGraceMs,
       })
     },
@@ -812,7 +818,7 @@ function createWorkerExecutor({
   osSandboxVerified,
   simulationBoundaryVerified,
 }) {
-  return async function execute({ runId, scenarioId, definition, catalogEntry, input, signal, onStarted } = {}) {
+  return async function execute({ runId, scenarioId, definition, catalogEntry, input, execution: graphExecution, signal, onStarted } = {}) {
     assertWorkerCanStart({
       osSandboxVerified,
       simulationBoundaryVerified,
@@ -839,6 +845,7 @@ function createWorkerExecutor({
       definition,
       catalogEntry,
       input,
+      graphExecution,
       onStarted,
     })
   }
