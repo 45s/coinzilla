@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ScenarioRunnerApi } from './api';
 import type { ScenarioCatalogEntry } from './application';
 import type { ScenarioRunRecord } from './core/run-contract';
+import type { ScenarioGraphSession, ScenarioRunProfile } from './core/workspace-contract';
 import { ScenarioRunnerComponent } from './page';
 
 const executable: ScenarioCatalogEntry = {
@@ -50,11 +51,41 @@ const runRecord: ScenarioRunRecord = {
   transitions: [{ status: 'Completed', at: '2026-11-29T00:00:01Z' }],
 };
 
+const profileRecord: ScenarioRunProfile = {
+  profileId: 'profile-1',
+  name: 'Default market tick',
+  registrationId: executable.registrationId,
+  scenarioId: executable.id,
+  input: { input: 'default' },
+  replaySequence: [],
+  currentNodeId: 'start',
+  updatedAt: '2026-12-05T12:00:00Z',
+};
+const sessionRecord: ScenarioGraphSession = {
+  sessionId: 'session-1',
+  registrationId: executable.registrationId,
+  scenarioId: executable.id,
+  input: { input: 'default' },
+  graph: executable.graph!,
+  replaySequence: [],
+  currentNodeId: 'start',
+  status: 'READY',
+  latestRunId: null,
+  latestRun: null,
+  diagnostics: [],
+  createdAt: '2026-12-05T12:00:00Z',
+  updatedAt: '2026-12-05T12:00:00Z',
+};
+
 describe('ScenarioRunnerComponent generic DTO client', () => {
   let component: ScenarioRunnerComponent;
   let nativeElement: HTMLElement;
   let fixture: ComponentFixture<ScenarioRunnerComponent>;
-  let apiGateway: { submit: ReturnType<typeof vi.fn> };
+  let apiGateway: {
+    submit: ReturnType<typeof vi.fn>;
+    createSession: ReturnType<typeof vi.fn>;
+    stepSession: ReturnType<typeof vi.fn>;
+  };
 
   beforeEach(async () => {
     class MockEventSocket extends EventTarget {
@@ -71,6 +102,23 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
       getRun: vi.fn().mockResolvedValue(runRecord),
       cancel: vi.fn().mockResolvedValue(undefined),
       replay: vi.fn().mockResolvedValue(runRecord),
+      listProfiles: vi.fn().mockResolvedValue([profileRecord]),
+      saveProfile: vi.fn().mockResolvedValue(profileRecord),
+      deleteProfile: vi.fn().mockResolvedValue(undefined),
+      listSessions: vi.fn().mockResolvedValue([sessionRecord]),
+      createSession: vi.fn().mockResolvedValue(sessionRecord),
+      createSessionFromProfile: vi.fn().mockResolvedValue(sessionRecord),
+      getSession: vi.fn().mockResolvedValue(sessionRecord),
+      stepSession: vi.fn().mockResolvedValue({
+        ...sessionRecord,
+        status: 'PAUSED',
+        currentNodeId: 'done',
+        replaySequence: [{ transitionId: 'advance', event: { type: 'MARKET_TICK' } }],
+        latestRunId: runRecord.runId,
+        latestRun: runRecord,
+      }),
+      resetSession: vi.fn().mockResolvedValue(sessionRecord),
+      cancelSession: vi.fn().mockResolvedValue(sessionRecord),
       createEventSocket: vi.fn().mockReturnValue(socket),
     };
     apiGateway = api;
@@ -133,22 +181,24 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
     expect(component.run()?.runId).toBe('run-1');
   });
 
-  it('renders the backend graph and submits one manually selected transition', async () => {
+  it('renders the backend graph and executes one transition through a persistent session', async () => {
     fixture.detectChanges();
     expect(nativeElement.querySelector('.graph-workspace')).not.toBeNull();
     expect(nativeElement.textContent).toContain('Scenario graph');
     expect(nativeElement.textContent).toContain('MARKET_TICK');
     await component.executeGraphStep();
-    expect(apiGateway.submit).toHaveBeenCalledWith({
+    expect(apiGateway.createSession).toHaveBeenCalledWith({
       registrationId: executable.registrationId,
       scenarioId: executable.id,
       input: { input: 'default' },
-      execution: {
-        mode: 'graph',
-        replaySequence: [],
-        nextStep: { transitionId: 'advance', event: { type: 'MARKET_TICK' } },
-      },
     });
+    expect(apiGateway.stepSession).toHaveBeenCalledWith({
+      sessionId: 'session-1',
+      transitionId: 'advance',
+      event: { type: 'MARKET_TICK' },
+    });
+    expect(component.graphSession()?.status).toBe('PAUSED');
+    expect(component.graphSession()?.currentNodeId).toBe('done');
   });
 
   it('preserves complete unknown source fields in the technical inspector', async () => {
