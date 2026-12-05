@@ -173,7 +173,7 @@ test("HSR rejects actual business output that differs from Then even when the ex
     registration: { strategyId: "RS" },
     scenario,
     businessContract: scenario.details,
-  }), /actual production business output.*canonical Then/i,
+  }), /actual production business (?:output|state).*canonical Then/i,
   "HSR must compare actual production business facts with Then instead of trusting an executor's echoed expected value.")
 })
 
