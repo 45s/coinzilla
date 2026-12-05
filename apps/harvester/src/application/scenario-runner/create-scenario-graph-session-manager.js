@@ -228,7 +228,7 @@ function updateSessionFromRun({ session,
     next.diagnostics = Array.isArray(run.diagnostics) ? clone(run.diagnostics) : []
     return next
   }
-  const output = run.output
+  const { output } = run
   const history = Array.isArray(output.history) ? output.history : []
   const normalized = normalizeReplaySequence({
     graph: session.graph,
