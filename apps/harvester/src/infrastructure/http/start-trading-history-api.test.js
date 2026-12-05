@@ -116,12 +116,29 @@ test("allows the Node guarded-simulation launcher only for non-production Window
 })
 
 function assertDsrWorkspaceComposition({ serverInput }) {
-  assertDsrWorkspaceComposition({ serverInput })
-  await service.close()
-  assert.equal(serverCloseCalls, 1, "The optional API lifecycle must close its listener.")
-  assert.equal(database.closeCalls, 0, "The API must not close Harvester's shared database.")
-  await eventBus.close()
-})
+  assert.equal(typeof serverInput.scenarioWorkspace.listProfiles, "function")
+  assert.equal(typeof serverInput.scenarioWorkspace.createSessionFromProfile, "function")
+  const graphScenario = serverInput.scenarioRunnerCatalog
+    .flatMap((registration) => registration.scenarios)
+    .find((scenario) => scenario.id === "RS-RUNTIME-GRAPH-001")
+  assert.ok(graphScenario?.graph)
+  assert.equal(graphScenario.executable, false)
+  assert.ok(graphScenario.readinessReasons.some((reason) => /sandbox/i.test(reason)))
+  const rsRegistration = serverInput.scenarioRunnerCatalog.find((strategy) => strategy.strategyId === "RS")
+  assert.ok(rsRegistration)
+  const runtimeScenario = rsRegistration.scenarios.find((scenario) =>
+    scenario.id === "RS-RUNTIME-SELL-SUBMISSION-001")
+  assert.equal(runtimeScenario.executable, false)
+  assert.equal(runtimeScenario.executionStatus, "BLOCKED")
+  assert.ok(runtimeScenario.readinessReasons.some((reason) => /sandbox/i.test(reason)))
+  const blockedRun = serverInput.scenarioRunner.submit({
+    strategyId: "RS",
+    scenarioId: runtimeScenario.id,
+    input: runtimeScenario.defaultInput,
+  })
+  assert.equal(blockedRun.status, "Blocked")
+}
+
 
 test("starts the API over Harvester's already-open relational database without owning that database", async () => {
   const database = createDatabase()
@@ -160,6 +177,7 @@ test("starts the API over Harvester's already-open relational database without o
     address: "127.0.0.1",
     port: 4201,
   }, "The service must expose the HTTP listener address for process diagnostics.")
+  assertDsrWorkspaceComposition({ serverInput })
   await service.close()
   assert.equal(serverCloseCalls, 1, "The service must close its HTTP listener.")
   assert.equal(database.closeCalls, 0, "The API lifecycle must not close the database connection owned by Harvester.")
