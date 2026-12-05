@@ -147,7 +147,43 @@ Every executable scenario must state the business contract in Given / When / The
 - **When:** the business event or action: BUY/SELL submission, fill, partial fill, cancellation, market update, broker rejection, or other domain event.
 - **Then:** exact expected business outcome: orders created/cancelled/retained (side, price, quantity and identity where relevant), fills and commissions, balances, positions, reservations, accounting, cycle/strategy state, and forbidden side effects.
 
-The expected outcome belongs to the canonical scenario and must be checked independently of the production result. Do not derive expected values by calling the production decision function under test or inject the expected answer into runtime state.
+The expected outcome belongs to the canonical scenario and must be checked independently of the production result.
+
+A concrete scenario contract should look like this (illustrative values; each real scenario uses its strategy's actual rules):
+
+```js
+given: {
+  input: {
+    market: "ADAUSDT",
+    balances: { ADA: "0", USDT: "1000" },
+    orders: [
+      { side: "BUY", price: "0.50", quantity: "100" },
+      { side: "SELL", price: "0.60", quantity: "25" },
+    ],
+    marketPrice: "0.55",
+  },
+},
+when: [{
+  type: "apply-buy-fill",
+  inputKey: "input",
+  saveAs: "actual",
+}],
+then: {
+  orders: [
+    // Exact expected remaining/new BUY and SELL orders.
+  ],
+  balances: {
+    // Exact expected post-event balances.
+  },
+  positions: {
+    // Exact expected inventory and cost basis.
+  },
+},
+```
+
+Do not use placeholder comments in a real executable scenario: its `then` must contain concrete expected values for every business fact the scenario claims to verify.
+
+ Do not derive expected values by calling the production decision function under test or inject the expected answer into runtime state.
 
 HSR acceptance discovers the canonical executable scenarios, executes each through the real production Harvester composition with run-local simulated external ports, and compares the actual business result to that scenario's explicit `then` expectation. Named independent assertions/oracles additionally prove important invariants and forbidden outcomes. Production traces are diagnostic evidence; trace presence, runner completion, API acceptance, run history, and DSR/HSR output equality are not substitutes for business assertions.
 
