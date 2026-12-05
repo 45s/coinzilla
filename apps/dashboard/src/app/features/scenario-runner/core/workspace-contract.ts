@@ -21,7 +21,7 @@ export interface ScenarioGraphSession {
   readonly graph: ScenarioGraph;
   readonly replaySequence: readonly ScenarioGraphReplayStep[];
   readonly currentNodeId: string;
-  readonly availableTransitionIds: readonly string[];
+  readonly availableTransitionIds?: readonly string[];
   readonly status: string;
   readonly latestRunId: string | null;
   readonly latestRunStatus: string | null;
