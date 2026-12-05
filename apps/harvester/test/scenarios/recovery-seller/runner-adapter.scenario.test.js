@@ -84,6 +84,8 @@ test("RS DSR adapter executes the canonical runtime definition through the share
   assert.equal(result.passed, true)
   assert.equal(result.output.productionAssertionsPass, true)
   assert.equal(result.output.action.side, "SELL")
+  assert.equal(result.output.userDataQueueDrained, true,
+    "The production user-data queue must be drained after the simulated BUY fill before the next strategy decision.")
   assert.ok(result.trace.some((step) => step.source === "startHarvester"))
   assert.ok(result.trace.some((step) => step.source === "HarvesterUserDataEventHandler"))
 })
