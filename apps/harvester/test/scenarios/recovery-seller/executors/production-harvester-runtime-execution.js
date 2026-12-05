@@ -35,33 +35,53 @@ export function evaluateRecoverySellerProductionGraphGuard({
   context,
 }) {
   const scenarioContext = context?.scenarioContext
-  const buyOrder = scenarioContext
-    ? findScenarioOrder({
-      brokerState: scenarioContext.brokerState,
-      side: "BUY",
-    })
-    : undefined
-  const sellOrder = scenarioContext
-    ? findScenarioOrder({
-      brokerState: scenarioContext.brokerState,
-      side: "SELL",
-    })
-    : undefined
+  const orders = scenarioContext
+    ? projectRecoverySellerGraphOrders({ scenarioContext })
+    : []
+  const buyOrder = findScenarioOrder({
+    scenarioContext,
+    side: "BUY",
+  })
+  const sellOrder = findScenarioOrder({
+    scenarioContext,
+    side: "SELL",
+  })
   return evaluateScenarioGraphGuard({
     guard,
     input,
     businessState: {
       buyOrderStatus: buyOrder?.status ?? "NOT_SUBMITTED",
       sellOrderStatus: sellOrder?.status ?? "NOT_SUBMITTED",
+      orders,
     },
   })
 }
 
-function findScenarioOrder({ brokerState, side }) {
-  const orders = [...brokerState.canonicalOrdersByBrokerId.values()]
-    .filter((order) => order.side === side)
+function findScenarioOrder({ brokerState, scenarioContext, side, strategyId }) {
+  const orders = scenarioContext
+    ? scenarioContext.submissions
+      .filter((submission) =>
+        submission.side === side &&
+        (strategyId === undefined || submission.strategyId === strategyId))
+      .map((submission) => submission.acknowledgedOrder)
+      .filter(Boolean)
+    : [...brokerState.canonicalOrdersByBrokerId.values()]
+      .filter((order) => order.side === side)
   return orders.find((order) => ["OPEN", "PARTIALLY_FILLED"].includes(order.status))
     ?? orders.at(-1)
+}
+
+function setScenarioOrderOwnershipReader({ harvester, scenarioContext }) {
+  const registry = harvester.recoveredState?.registry
+  if (!registry || typeof registry.getOwnership !== "function") {
+    throw new Error("Production Harvester must expose its OrderRegistry to the scenario broker.")
+  }
+  scenarioContext.setOrderOwnershipReader({
+    readOwnership: ({ clientOrderId, brokerOrderId }) => registry.getOwnership({
+      clientOrderId,
+      brokerOrderId,
+    }),
+  })
 }
 
 const RUNTIME_LOG_DIAGNOSTIC_FIELDS = Object.freeze([
@@ -342,8 +362,9 @@ function appendScenarioFillHistory({
 
 async function processGraphFillEvent({ event, harvester, scenarioContext, side, isPartial }) {
   const order = findScenarioOrder({
-    brokerState: scenarioContext.brokerState,
+    scenarioContext,
     side,
+    strategyId: event.strategyId,
   })
   if (!order || !["OPEN", "PARTIALLY_FILLED"].includes(order.status)) {
     throw new Error(`Production graph ${event.type} requires an open ${side} order.`)
@@ -858,6 +879,7 @@ export async function executeRecoverySellerHarvesterScenario({
   if (!harvester || !scenarioContext) {
     throw new TypeError("Production Recovery Seller scenarios require the started Harvester runtime and simulation ports.")
   }
+  setScenarioOrderOwnershipReader({ harvester, scenarioContext })
   if (signal?.aborted) {
     throw new Error("Scenario worker was cancelled")
   }
@@ -904,6 +926,7 @@ export async function applyRecoverySellerProductionGraphEvent({
   if (!harvester || !scenarioContext) {
     throw new TypeError("Recovery Seller graph events require the started production Harvester runtime.")
   }
+  setScenarioOrderOwnershipReader({ harvester, scenarioContext })
 
   const fillMatch = /^(BUY|SELL)_(PARTIAL_FILL|FILL)$/.exec(event.type)
   if (fillMatch) {
@@ -963,17 +986,54 @@ export async function applyRecoverySellerProductionGraphEvent({
 function projectRecoverySellerGraphOrders({ scenarioContext }) {
   return scenarioContext.submissions.map((submission) => {
     if (submission.acknowledgedOrder !== undefined) {
-      return projectSubmittedOrder({
-        order: submission.acknowledgedOrder,
+      return Object.freeze({
+        ...projectSubmittedOrder({
+          order: submission.acknowledgedOrder,
+        }),
+        strategyId: submission.strategyId,
       })
     }
     return Object.freeze({
+      strategyId: submission.strategyId,
       side: submission.side,
       price: submission.price,
       quantity: submission.quantity,
       executedQuantity: "0",
       status: submission.status ?? "REJECTED",
     })
+  })
+}
+
+function findLatestScenarioOrder({ orders, side, strategyId }) {
+  return orders
+    .filter((order) => order.side === side && order.strategyId === strategyId)
+    .at(-1)
+}
+
+function createRecoverySellerGraphBusinessState({ orders }) {
+  const buyOrder = findLatestScenarioOrder({
+    orders,
+    side: "BUY",
+    strategyId: "CG_coinGrabber",
+  })
+  const recoveryBuyOrder = findLatestScenarioOrder({
+    orders,
+    side: "BUY",
+    strategyId: "RS_recoverySeller",
+  })
+  const sellOrder = findLatestScenarioOrder({
+    orders,
+    side: "SELL",
+    strategyId: "RS_recoverySeller",
+  })
+  return Object.freeze({
+    buyOrderSubmitted: buyOrder !== undefined && buyOrder.status !== "REJECTED",
+    sellOrderSubmitted: sellOrder !== undefined && sellOrder.status !== "REJECTED",
+    buyOrderStatus: buyOrder?.status ?? "NOT_SUBMITTED",
+    sellOrderStatus: sellOrder?.status ?? "NOT_SUBMITTED",
+    recoveryBuyOrderStatus: recoveryBuyOrder?.status ?? "NOT_SUBMITTED",
+    recoveryBuyExecutedQuantity: recoveryBuyOrder?.executedQuantity ?? "0",
+    orders,
   })
 }
 
@@ -1076,18 +1136,7 @@ export function captureRecoverySellerProductionGraphEvidence({
     throw new TypeError("Recovery Seller graph evidence requires the production runtime context.")
   }
   const orders = projectRecoverySellerGraphOrders({ scenarioContext })
-  const buyOrders = orders.filter((order) => order.side === "BUY")
-  const sellOrders = orders.filter((order) => order.side === "SELL")
-  const latestBuyOrder = buyOrders.at(-1)
-  const latestSellOrder = sellOrders.at(-1)
-  const businessState = Object.freeze({
-    buyOrderSubmitted: buyOrders.some((order) => order.status !== "REJECTED"),
-    sellOrderSubmitted: sellOrders.some((order) => order.status !== "REJECTED"),
-    buyOrderStatus: latestBuyOrder?.status ?? "NOT_SUBMITTED",
-    sellOrderStatus: latestSellOrder?.status ?? "NOT_SUBMITTED",
-    buyExecutedQuantity: latestBuyOrder?.executedQuantity ?? "0",
-    sellExecutedQuantity: latestSellOrder?.executedQuantity ?? "0",
-  })
+  const businessState = createRecoverySellerGraphBusinessState({ orders })
   const activeGraph = graph ?? definition.graph
   const targetNode = activeGraph.nodes.find((node) => node.id === toNodeId)
   const blockedBrokerOperations = scenarioContext.getBlockedBrokerOperations()
