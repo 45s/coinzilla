@@ -326,6 +326,8 @@ async function processEngineOrderUpdate({
       applied: processed.data?.applied === true,
       duplicate: processed.data?.duplicate === true,
       stagedForTerminalReconciliation: processed.data?.stagedForTerminalReconciliation === true,
+      waitingForTerminalState: processed.data?.waitingForTerminalState === true,
+      terminalFillHistoryReconciled: processed.data?.terminalFillHistoryReconciled === true,
     },
   }
 }
