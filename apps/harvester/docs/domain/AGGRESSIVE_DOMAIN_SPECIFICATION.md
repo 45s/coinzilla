@@ -74,7 +74,8 @@ The latest-transition engine has an independent GC evaluator branch behind the e
 - When no in-process grid state exists, it initializes an empty reconciled state only after confirming zero GC Portfolio base inventory, no remaining GC basis-lot quantity, and no active market orders. It reconciles the empty reservation state and captures the first fresh market price as the fixed anchor in one atomic serialized account transition; concurrent first evaluations reuse that same immutable state. Existing incomplete state is never overwritten; existing inventory/orders without matching state remain blocked.
 - After authoritative recovery completion, a new anchor may be captured only from a complete, empty GRID state with no active exposure.
 - Supported exchange trading rules are projected into the GC planner input. Planner blockers are preserved in the returned decision.
-- The evaluator does not submit broker orders; its decision remains `NO_ACTION` until the BUY/SELL order lifecycle is implemented.
+- Eligible grid BUY plans are submitted through the shared order executor only when no other strategy blocker remains. All planned levels are reserved atomically before submission. The reservation ID is the explicit `clientOrderId`; an accepted acknowledgement records the canonical `brokerOrderId`. Confirmed pre-send deferrals release the reservation; unknown outcomes retain it and block level reuse.
+- BUY fill/partial-fill accounting, terminal reservation release, originating-lot GRID SELL, consolidated multi-lot RECOVERY SELL, and cancel/fill reconciliation remain incomplete. GC stays disabled/unselectable until the complete lifecycle is accepted.
 
 The canonical `GC_AGGRESSIVE_CONFIG.enabled` and `GC_AGGRESSIVE_RUNTIME_ACCEPTANCE_COMPLETE` remain false. Engine composition rejects non-empty GC pair routes unless explicit runtime acceptance is complete. No GC market-data subscription is activated.
 
