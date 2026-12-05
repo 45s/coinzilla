@@ -275,3 +275,10 @@ The application-level `createScenarioGraphExecution({...})` controller operates 
 - Each controller instance owns its own path and history. Its `context` is a branch-owned production runtime object and may contain functions, adapters, mutable registries and other non-serializable ports; the controller preserves that reference and does not clone or freeze it. The host must construct a fresh production composition for every branch and must not share mutable order registries, portfolio/accounting state, event streams, clocks, persistence or adapter state across branches. Reset/replay creates a fresh context and replays the recorded external event sequence; runtime state is never reversed by undoing mutations.
 
 This controller is the shared application primitive. It is not, by itself, proof that the HTTP API, DSR manual controls, saved profiles or HSR acceptance host are integrated.
+
+### Recovery Seller production graph binding
+
+The `recovery-seller.production-harvester-runtime` executor registers both graph ports alongside its normal production executor and startup-options factory. Its graph event adapter accepts the declared `MARKET_TICK` event, starts the production market-data path, and publishes the event through the run-local market-data adapter into the started `startHarvester()` composition. The evidence adapter reads acknowledged orders from that branch's simulation broker submissions; it does not infer or synthesize an order from the graph transition. A graph request must reach `executeScenarioGraph()` through the Recovery Seller runner adapter, keeping `execution.replaySequence` / `execution.nextStep` separate from validated scenario input. The graph integration regression asserts that the selected event advances the graph and that its recorded evidence contains the actual BUY order submitted by the production runtime.
+
+If a graph definition lacks an executor binding with production options, event injection and evidence capture ports, it is not graph-executable. Do not fall back to the ordered scenario executor for graph-mode requests.
+
