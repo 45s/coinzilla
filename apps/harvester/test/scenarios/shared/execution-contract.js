@@ -1,4 +1,5 @@
 import { createScenarioGraphExecution } from "../../../src/application/scenario-runner/create-scenario-graph-execution.js"
+import { validateScenarioGraphForScenario } from "../../../src/application/scenario-runner/validate-scenario-graph.js"
 import { isCanonicalScenarioDefinition } from "./define-scenario.js"
 
 const EXECUTOR_ID_PATTERN = /^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$/
@@ -148,6 +149,7 @@ function validateGraphExecutionRequest({
   runId,
   context,
   signal,
+  graph,
   replaySequence,
   nextStep,
   automatic,
@@ -161,16 +163,21 @@ function validateGraphExecutionRequest({
     context,
     signal,
   })
-  if (!isRecord(definition.graph)) {
+  const activeGraph = graph ?? definition.graph
+  if (!isRecord(activeGraph)) {
     throw new TypeError("Graph execution requires a canonical scenario definition with a graph")
   }
+  validateScenarioGraphForScenario({
+    graph: activeGraph,
+    scenario: definition,
+  })
   if (!isGraphExecutorRegistry({ executorRegistry })) {
     throw new TypeError("Graph execution requires a frozen executor registry with graph event, evidence and guard ports")
   }
   validateGraphReplaySequence({
     replaySequence,
     nextStep,
-    maxTransitions: definition.graph.maxTransitions,
+    maxTransitions: activeGraph.maxTransitions,
   })
   validateAutomaticGraphRequest({
     automatic,
@@ -201,7 +208,7 @@ function resolveGraphGuardEvaluator({ executorRegistry, executorId }) {
   return typeof evaluator === "function" ? evaluator : undefined
 }
 
-function createGraphEventInjector({ definition, runId, input, signal, applyGraphEvent }) {
+function createGraphEventInjector({ definition, runId, input, signal, graph, applyGraphEvent }) {
   return async ({ transition, event, context }) => {
     assertNotCancelled({
       signal,
@@ -215,11 +222,12 @@ function createGraphEventInjector({ definition, runId, input, signal, applyGraph
       event,
       context,
       signal,
+      graph,
     })
   }
 }
 
-function createGraphEvidenceCapture({ definition, runId, input, signal, captureGraphEvidence }) {
+function createGraphEvidenceCapture({ definition, runId, input, signal, graph, captureGraphEvidence }) {
   return async ({ transition, event, result, fromNodeId, toNodeId, context }) => {
     assertNotCancelled({
       signal,
@@ -236,11 +244,12 @@ function createGraphEvidenceCapture({ definition, runId, input, signal, captureG
       toNodeId,
       context,
       signal,
+      graph,
     })
   }
 }
 
-function createGraphGuardPort({ definition, runId, input, signal, evaluateGraphGuard }) {
+function createGraphGuardPort({ definition, runId, input, signal, graph, evaluateGraphGuard }) {
   if (typeof evaluateGraphGuard !== "function") {
     return undefined
   }
@@ -257,6 +266,7 @@ function createGraphGuardPort({ definition, runId, input, signal, evaluateGraphG
       currentNodeId,
       context,
       signal,
+      graph,
     })
   }
 }
@@ -280,6 +290,7 @@ function createGraphRuntimeExecutor({
     runId,
     input,
     signal,
+    graph,
     applyGraphEvent,
   })
   const captureEvidence = createGraphEvidenceCapture({
@@ -287,6 +298,7 @@ function createGraphRuntimeExecutor({
     runId,
     input,
     signal,
+    graph,
     captureGraphEvidence,
   })
   const evaluateGuard = createGraphGuardPort({
@@ -294,11 +306,12 @@ function createGraphRuntimeExecutor({
     runId,
     input,
     signal,
+    graph,
     evaluateGraphGuard,
   })
   return async ({ context: runtimeContext }) => {
     const execution = createScenarioGraphExecution({
-      graph: definition.graph,
+      graph,
       runId,
       context: runtimeContext,
       applyEvent,
@@ -592,6 +605,7 @@ export async function executeScenarioGraph({
   input = null,
   context = {},
   signal,
+  graph,
   replaySequence = [],
   nextStep,
   automatic = false,
@@ -604,6 +618,7 @@ export async function executeScenarioGraph({
     runId,
     context,
     signal,
+    graph,
     replaySequence,
     nextStep,
     automatic,
@@ -624,6 +639,7 @@ export async function executeScenarioGraph({
     runId,
     input,
     signal,
+    graph: graph ?? definition.graph,
     ...graphPorts,
     replaySequence,
     nextStep,
