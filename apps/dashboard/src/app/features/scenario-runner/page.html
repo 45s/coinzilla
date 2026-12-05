@@ -163,9 +163,24 @@
       <button type="button" [disabled]="!selectedProfileId()" (click)="duplicateProfile()">Duplicate profile</button>
       <button type="button" [disabled]="!selectedProfileId()" (click)="deleteProfile()">Delete profile</button>
     </div>
+    <section class="batch-profile-selection" aria-label="Select saved profiles for batch comparison">
+      <h4>Profiles included in batch</h4>
+      @for (profile of comparableProfiles; track profile.profileId) {
+        <label class="batch-profile-option">
+          <input
+            type="checkbox"
+            [checked]="selectedBatchProfileIds().includes(profile.profileId)"
+            [disabled]="batchRunning()"
+            (change)="toggleBatchProfile(profile.profileId, $any($event.target).checked)"
+          />
+          <span>{{ profile.name }}</span>
+        </label>
+      }
+      <p>{{ selectedBatchProfileIds().length }} profile(s) selected</p>
+    </section>
     <div class="actions">
-      <button type="button" [disabled]="selectedScenario?.executable !== true || comparableProfiles.length < 2 || batchRunning()" (click)="compareSavedProfiles()">
-        {{ batchRunning() ? 'Comparing profiles…' : 'Run and compare saved profiles (' + comparableProfiles.length + ')' }}
+      <button class="batch-compare-button" type="button" [disabled]="selectedScenario?.executable !== true || selectedBatchProfileIds().length < 2 || batchRunning()" (click)="compareSavedProfiles()">
+        {{ batchRunning() ? 'Comparing profiles…' : 'Run and compare selected profiles (' + selectedBatchProfileIds().length + ')' }}
       </button>
     </div>
     @if (batchResults().length) {

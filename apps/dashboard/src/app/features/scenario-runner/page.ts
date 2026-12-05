@@ -66,6 +66,7 @@ export class ScenarioRunnerComponent {
   readonly profileError = signal<string | null>(null);
   readonly batchRunning = signal(false);
   readonly batchResults = signal<readonly ScenarioProfileComparisonResult[]>([]);
+  readonly selectedBatchProfileIds = signal<readonly string[]>([]);
 
   constructor() {
     void this.loadCatalog();
@@ -91,6 +92,7 @@ export class ScenarioRunnerComponent {
         ? this.catalogKey()
         : workspace.catalog[0]?.catalogKey ?? '';
       this.catalogKey.set(selectedKey);
+      this.selectedBatchProfileIds.set(this.comparableProfiles.map((profile) => profile.profileId));
       this.inputJson.set(this.application.selectScenario({ catalogKey: selectedKey }).inputJson);
       this.graphSession.set(this.findLatestSession(selectedKey));
       this.profileReplaySequence.set(this.graphSession()?.replaySequence ?? []);
@@ -114,6 +116,7 @@ export class ScenarioRunnerComponent {
 
   selectScenario(value: string): void {
     this.catalogKey.set(value);
+    this.selectedBatchProfileIds.set(this.comparableProfiles.map((profile) => profile.profileId));
     this.inputJson.set(this.application.selectScenario({ catalogKey: value }).inputJson);
     this.run.set(null);
     this.trace.set([]);
@@ -157,6 +160,7 @@ export class ScenarioRunnerComponent {
         profile,
         ...this.profiles().filter((item) => item.profileId !== profile.profileId),
       ]);
+      this.selectedBatchProfileIds.set([...new Set([...this.selectedBatchProfileIds(), profile.profileId])]);
       this.selectedProfileId.set(profile.profileId);
       this.profileError.set(null);
     } catch (error) {
@@ -177,6 +181,9 @@ export class ScenarioRunnerComponent {
       return;
     }
     this.catalogKey.set(scenario.catalogKey);
+    this.selectedBatchProfileIds.set(this.profiles()
+      .filter((item) => item.registrationId === scenario.registrationId && item.scenarioId === scenario.id)
+      .map((item) => item.profileId));
     this.inputJson.set(JSON.stringify(profile.input ?? {}, null, 2));
     this.profileReplaySequence.set(profile.replaySequence);
     this.graphSession.set(null);
@@ -231,6 +238,7 @@ export class ScenarioRunnerComponent {
       this.selectedProfileId.set(duplicate.profileId);
       this.profileName.set(duplicate.name);
       this.profileReplaySequence.set(duplicate.replaySequence);
+      this.selectedBatchProfileIds.set([...new Set([...this.selectedBatchProfileIds(), duplicate.profileId])]);
       this.graphSession.set(null);
       this.profileError.set(null);
     } catch (error) {
@@ -246,6 +254,7 @@ export class ScenarioRunnerComponent {
     try {
       await this.application.deleteProfile({ profileId });
       this.profiles.set(this.profiles().filter((item) => item.profileId !== profileId));
+      this.selectedBatchProfileIds.set(this.selectedBatchProfileIds().filter((item) => item !== profileId));
       this.selectedProfileId.set('');
       this.profileName.set('');
       this.profileReplaySequence.set([]);
@@ -255,8 +264,22 @@ export class ScenarioRunnerComponent {
     }
   }
 
+  toggleBatchProfile(profileId: string, checked: boolean): void {
+    if (!this.comparableProfiles.some((profile) => profile.profileId === profileId)) {
+      return;
+    }
+    const selected = new Set(this.selectedBatchProfileIds());
+    if (checked) {
+      selected.add(profileId);
+    } else {
+      selected.delete(profileId);
+    }
+    this.selectedBatchProfileIds.set([...selected]);
+  }
+
   async compareSavedProfiles(): Promise<void> {
-    if (this.comparableProfiles.length < 2 || this.batchRunning()) {
+    const profileIds = this.selectedBatchProfileIds();
+    if (profileIds.length < 2 || this.batchRunning()) {
       return;
     }
     this.batchRunning.set(true);
@@ -264,6 +287,7 @@ export class ScenarioRunnerComponent {
     try {
       this.batchResults.set(await this.application.compareSavedProfiles({
         catalogKey: this.catalogKey(),
+        profileIds,
       }));
     } catch (error) {
       this.error.set(error instanceof Error ? error.message : 'Profile comparison failed.');

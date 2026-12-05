@@ -207,7 +207,20 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
     ]);
     fixture.detectChanges();
 
-    expect(nativeElement.querySelectorAll('.batch-profile-option input[type="checkbox"]'), 'Every comparable saved profile must have an explicit batch-selection control.').toHaveLength(2);
+    const checkboxes = nativeElement.querySelectorAll<HTMLInputElement>('.batch-profile-option input[type="checkbox"]');
+    expect(checkboxes, 'Every comparable saved profile must have an explicit batch-selection control.').toHaveLength(2);
+    expect(nativeElement.querySelector<HTMLButtonElement>('.batch-compare-button')?.disabled, 'A batch with fewer than two selected profiles must be disabled.').toBe(true);
+
+    checkboxes[1].checked = true;
+    checkboxes[1].dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(component.selectedBatchProfileIds(), 'Selecting a profile must update the batch selection state.').toContain('profile-2');
+    expect(nativeElement.querySelector<HTMLButtonElement>('.batch-compare-button')?.disabled, 'Two selected profiles must enable batch comparison.').toBe(false);
+
+    checkboxes[0].checked = false;
+    checkboxes[0].dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(nativeElement.querySelector<HTMLButtonElement>('.batch-compare-button')?.disabled, 'Removing a selection must disable a batch with fewer than two profiles.').toBe(true);
   });
 
   it('creates a persistent graph session before executing a transition', async () => {

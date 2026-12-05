@@ -376,8 +376,9 @@ export function createScenarioRunnerApplication({ gateway }: {
       return { session: updatedSession, runSnapshot };
     },
 
-    async compareSavedProfiles({ catalogKey }: {
+    async compareSavedProfiles({ catalogKey, profileIds }: {
       readonly catalogKey: string;
+      readonly profileIds?: readonly string[];
     }): Promise<readonly ScenarioProfileComparisonResult[]> {
       if (!catalogLoaded) {
         await loadCatalog();
@@ -387,8 +388,20 @@ export function createScenarioRunnerApplication({ gateway }: {
           !gateway.listProfiles || !gateway.waitForRun) {
         throw new Error('Saved-profile comparison is unavailable for the selected scenario.');
       }
-      const profiles = (await gateway.listProfiles()).filter((profile) =>
+      const availableProfiles = (await gateway.listProfiles()).filter((profile) =>
         profile.registrationId === scenario.registrationId && profile.scenarioId === scenario.id);
+      const selectedIds = profileIds ?? availableProfiles.map((profile) => profile.profileId);
+      if (!Array.isArray(selectedIds) || selectedIds.length < 2 ||
+          selectedIds.length > 100 ||
+          selectedIds.some((profileId) => typeof profileId !== 'string' || !profileId.trim()) ||
+          new Set(selectedIds).size !== selectedIds.length) {
+        throw new Error('Select at least two unique saved profiles for batch comparison.');
+      }
+      const profiles = selectedIds.map((profileId) =>
+        availableProfiles.find((profile) => profile.profileId === profileId));
+      if (profiles.some((profile) => profile === undefined)) {
+        throw new Error('A selected profile is missing or does not belong to the current scenario.');
+      }
       const results: ScenarioProfileComparisonResult[] = [];
       for (const profile of profiles) {
         try {
