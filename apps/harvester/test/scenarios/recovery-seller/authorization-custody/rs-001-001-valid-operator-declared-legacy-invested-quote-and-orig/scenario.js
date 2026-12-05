@@ -1,7 +1,6 @@
 import { makeCase, basisSource } from "../../scenarios/authorization-custody-factory.js"
 
 export const scenario = makeCase({
-  caseTestFile: "apps/harvester/test/scenarios/recovery-seller/authorization-custody/rs-001-001-valid-operator-declared-legacy-invested-quote-and-orig/execution.test.js",
     id: "RS-001-001",
     name: "valid operator-declared legacy invested quote and original base quantity are accepted",
     input: {

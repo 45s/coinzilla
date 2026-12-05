@@ -3,7 +3,6 @@ import { makeCase, basisSource } from "../../scenarios/authorization-custody-fac
 const testFile = "apps/harvester/test/scenarios/recovery-seller/authorization-custody/rs-001-003-missing-zero-negative-or-malformed-legacy-basis-fails-/execution.test.js"
 
 export const scenario = makeCase({
-  caseTestFile: "apps/harvester/test/scenarios/recovery-seller/authorization-custody/rs-001-003-missing-zero-negative-or-malformed-legacy-basis-fails-/execution.test.js",
     id: "RS-001-003",
     name: "missing, zero, negative or malformed legacy basis fails closed",
     input: {

@@ -1,7 +1,6 @@
 import { makeCase, basisSource } from "../../scenarios/authorization-custody-factory.js"
 
 export const scenario = makeCase({
-  caseTestFile: "apps/harvester/test/scenarios/recovery-seller/authorization-custody/rs-001-004-operator-declared-legacy-basis-does-not-create-synthet/execution.test.js",
     id: "RS-001-004",
     name: "operator-declared legacy basis does not create synthetic Portfolio fills",
     input: {

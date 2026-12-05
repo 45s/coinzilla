@@ -1,7 +1,6 @@
 import { makeCase, basisSource } from "../../scenarios/authorization-custody-factory.js"
 
 export const scenario = makeCase({
-  caseTestFile: "apps/harvester/test/scenarios/recovery-seller/authorization-custody/rs-001-002-historical-average-cost-remains-fixed-after-a-legacy-d/execution.test.js",
     id: "RS-001-002",
     name: "historical average cost remains fixed after a legacy disposal",
     input: {

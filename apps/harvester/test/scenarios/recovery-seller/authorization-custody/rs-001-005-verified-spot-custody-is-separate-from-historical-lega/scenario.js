@@ -1,7 +1,6 @@
 import { makeCase, basisSource, custodySource } from "../../scenarios/authorization-custody-factory.js"
 
 export const scenario = makeCase({
-  caseTestFile: "apps/harvester/test/scenarios/recovery-seller/authorization-custody/rs-001-005-verified-spot-custody-is-separate-from-historical-lega/execution.test.js",
     id: "RS-001-005",
     name: "verified Spot custody is separate from historical legacy basis",
     input: {
