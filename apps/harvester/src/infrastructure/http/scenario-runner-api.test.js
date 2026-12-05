@@ -767,6 +767,16 @@ test("Scenario Runner API exposes original-revision replay as a run command", as
 
 function createWorkspaceFake({ calls }) {
   return {
+    listGraphs: async () => [{ graphId: "graph-1" }],
+    getGraph: async ({ graphId }) => ({ graphId }),
+    saveGraph: async (graph) => {
+      calls.push({ operation: "saveGraph", graph })
+      return { graphId: graph.graphId ?? "graph-1", ...graph }
+    },
+    deleteGraph: async ({ graphId }) => {
+      calls.push({ operation: "deleteGraph", graphId })
+      return true
+    },
     listProfiles: async () => [{ profileId: "profile-1",
        name: "Market tick" }],
     saveProfile: async (profile) => {
