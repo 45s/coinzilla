@@ -33,6 +33,32 @@ describe('scenario graph workspace core', () => {
     expect(view.completedSteps).toEqual([]);
   });
 
+  it('restores the current node from a saved backend-validated replay prefix', () => {
+    const resumableGraph: ScenarioGraph = {
+      startNodeId: 'start',
+      maxTransitions: 2,
+      nodes: [
+        { id: 'start', kind: 'STATE' },
+        { id: 'checkpoint', kind: 'CHECKPOINT' },
+        { id: 'done', kind: 'TERMINAL' },
+      ],
+      transitions: [
+        { id: 'advance', from: 'start', to: 'checkpoint', eventType: 'MARKET_TICK' },
+        { id: 'finish', from: 'checkpoint', to: 'done', eventType: 'ORDER_FILLED' },
+      ],
+    };
+    const view = createScenarioGraphSessionView({
+      graph: resumableGraph,
+      replaySequence: [{
+        transitionId: 'advance',
+        event: { type: 'MARKET_TICK', price: '2' },
+      }],
+    });
+    expect(view.currentNode?.id).toBe('checkpoint');
+    expect(view.status).toBe('PAUSED');
+    expect(view.availableTransitions.map(({ id }) => id)).toEqual(['finish']);
+  });
+
   it('does not offer transitions after a terminal backend result', () => {
     const view = createScenarioGraphSessionView({
       graph,
