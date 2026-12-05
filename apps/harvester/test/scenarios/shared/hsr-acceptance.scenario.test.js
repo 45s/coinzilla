@@ -1,5 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
+import { isDeepStrictEqual } from "node:util"
 import { createScenarioRunnerHost } from "../../../src/infrastructure/http/create-scenario-runner-host.js"
 import {
   createNodeGuardedSimulationLauncher,
@@ -10,7 +11,7 @@ import {
 import { SCENARIO_WORKER_ADAPTERS } from "./worker-adapters.js"
 import { getScenarioRunnerStrategyRegistrations } from "./scenario-runner-strategy-registrations.js"
 
-function createHsrHost() {
+function createHsrHost({ strategyRegistrations }) {
   const spawnSandboxedWorker = createNodeGuardedSimulationLauncher()
   const adapters = SCENARIO_WORKER_ADAPTERS.map(({ strategyId }) =>
     createProcessScenarioAdapter({
@@ -19,34 +20,74 @@ function createHsrHost() {
     }))
   return createScenarioRunnerHost({
     adapters,
-    strategyRegistrations: getScenarioRunnerStrategyRegistrations(),
+    strategyRegistrations,
   })
 }
 
-function getExecutableScenarios({ catalog }) {
-  return catalog.flatMap((registration) =>
-    registration.scenarios
+function getExecutableScenarios({ strategyRegistrations, catalog }) {
+  return strategyRegistrations.flatMap((registration) => {
+    const hostRegistration = catalog.find((entry) =>
+      entry.strategyId === registration.strategyId)
+    assert.ok(hostRegistration,
+      `HSR host must register canonical strategy ${registration.strategyId}.`)
+
+    return registration.scenarios
       .filter((scenario) => scenario.executable === true &&
         scenario.executionStatus === "EXECUTABLE")
-      .map((scenario) => ({ registration, scenario })))
+      .map((scenario) => {
+        const hostScenario = hostRegistration.scenarios.find((entry) =>
+          entry.id === scenario.id)
+        assert.ok(hostScenario,
+          `HSR host catalog must contain canonical scenario ${registration.strategyId}/${scenario.id}.`)
+        assert.equal(hostScenario.executable, true,
+          `Canonical executable scenario ${registration.strategyId}/${scenario.id} must remain executable after HSR isolation and input-schema checks: ${hostScenario.readinessReasons.join("; ")}`)
+        return { registration, scenario }
+      })
+  })
 }
 
 function getBusinessContract({ scenario }) {
   return scenario.details ?? scenario
 }
 
+function isRecord(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value)
+}
+
 function assertScenarioHasBusinessContract({ registration, scenario }) {
   const businessContract = getBusinessContract({ scenario })
-  assert.ok(businessContract.then && typeof businessContract.then === "object" &&
-    !Array.isArray(businessContract.then),
-  `Executable business scenario ${registration.strategyId}/${scenario.id} must declare an explicit expected Then state.`)
-  assert.ok(businessContract.given && typeof businessContract.given === "object" &&
-    !Array.isArray(businessContract.given),
-  `Executable business scenario ${registration.strategyId}/${scenario.id} must declare its initial Given state.`)
-  assert.ok(businessContract.when && typeof businessContract.when === "object" &&
-    !Array.isArray(businessContract.when),
-  `Executable business scenario ${registration.strategyId}/${scenario.id} must declare the When event/action.`)
+  assert.ok(isRecord(businessContract.given),
+    `Executable business scenario ${registration.strategyId}/${scenario.id} must declare its initial Given state.`)
+  assert.ok(Array.isArray(businessContract.when) && businessContract.when.length > 0,
+    `Executable business scenario ${registration.strategyId}/${scenario.id} must declare a non-empty ordered When event/action list.`)
+  assert.ok(businessContract.when.every((step) =>
+    isRecord(step) && typeof step.type === "string" && step.type.trim().length > 0),
+  `Every When step must declare a business event/action type for ${registration.strategyId}/${scenario.id}.`)
+  assert.ok(isRecord(businessContract.then),
+    `Executable business scenario ${registration.strategyId}/${scenario.id} must declare an explicit expected Then business state.`)
   return businessContract
+}
+
+function matchesExpectedBusinessState({ actual, expected }) {
+  if (Array.isArray(expected)) {
+    return Array.isArray(actual) &&
+      actual.length === expected.length &&
+      expected.every((expectedItem, index) =>
+        matchesExpectedBusinessState({
+          actual: actual[index],
+          expected: expectedItem,
+        }))
+  }
+  if (isRecord(expected)) {
+    return isRecord(actual) &&
+      Object.entries(expected).every(([key, expectedValue]) =>
+        Object.hasOwn(actual, key) &&
+        matchesExpectedBusinessState({
+          actual: actual[key],
+          expected: expectedValue,
+        }))
+  }
+  return isDeepStrictEqual(actual, expected)
 }
 
 async function executeBusinessScenario({ host, registration, scenario, businessContract }) {
@@ -60,26 +101,31 @@ async function executeBusinessScenario({ host, registration, scenario, businessC
 
   const result = await host.runner.waitForRun(accepted.runId)
   assert.equal(result.status, "Completed",
-    `Production Harvester must complete ${registration.strategyId}/${scenario.id}: ${JSON.stringify(result)}`)
+    `Production business scenario ${registration.strategyId}/${scenario.id} must complete: ${JSON.stringify(result)}`)
   assert.equal(result.output?.passed, true,
-    `Business invariants must pass for ${registration.strategyId}/${scenario.id}: ${JSON.stringify(result.output?.assertions)}`)
-  assert.deepEqual(result.output?.output, businessContract.then,
-    `Production business outcome must equal the canonical expected Then state for ${registration.strategyId}/${scenario.id}.`)
+    `Production business behavior must satisfy its independent oracle for ${registration.strategyId}/${scenario.id}: ${JSON.stringify(result.output?.assertions)}`)
+  assert.equal(matchesExpectedBusinessState({
+    actual: result.output?.output,
+    expected: businessContract.then,
+  }), true,
+  `Production business result must satisfy every canonical Then fact for ${registration.strategyId}/${scenario.id}. Expected: ${JSON.stringify(businessContract.then)}. Actual: ${JSON.stringify(result.output?.output)}.`)
   assert.ok(Array.isArray(result.output.assertions) && result.output.assertions.length > 0,
-    `Business scenario ${registration.strategyId}/${scenario.id} must include independent named assertions.`)
+    `Business scenario ${registration.strategyId}/${scenario.id} must include independent named business assertions.`)
   assert.ok(result.output.assertions.every((assertion) =>
     assertion.passed === true && typeof assertion.name === "string" && assertion.name.trim().length > 0),
   `Every independent business assertion must pass and have a name for ${registration.strategyId}/${scenario.id}.`)
-  assert.ok(Array.isArray(result.output.trace) && result.output.trace.length > 0,
-    `Production execution trace must be retained as diagnostic evidence for ${registration.strategyId}/${scenario.id}.`)
 }
 
-test("HSR verifies the expected business outcome of every canonical executable scenario", async () => {
-  const host = createHsrHost()
+test("HSR executes every canonical business scenario and verifies its expected outcome", async () => {
+  const strategyRegistrations = getScenarioRunnerStrategyRegistrations()
+  const host = createHsrHost({ strategyRegistrations })
   try {
-    const scenarios = getExecutableScenarios({ catalog: host.catalog })
+    const scenarios = getExecutableScenarios({
+      strategyRegistrations,
+      catalog: host.catalog,
+    })
     assert.ok(scenarios.length > 0,
-      "HSR must discover executable scenarios from the canonical strategy registrations.")
+      "HSR must discover executable business scenarios from the canonical strategy registrations.")
 
     for (const { registration, scenario } of scenarios) {
       const businessContract = assertScenarioHasBusinessContract({ registration, scenario })

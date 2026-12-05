@@ -183,9 +183,9 @@ then: {
 
 Do not use placeholder comments in a real executable scenario: its `then` must contain concrete expected values for every business fact the scenario claims to verify.
 
- Do not derive expected values by calling the production decision function under test or inject the expected answer into runtime state.
+Do not derive expected values by calling the production decision function under test or inject the expected answer into runtime state.
 
-HSR acceptance discovers the canonical executable scenarios and executes each through the production domain/application behavior owned by that scenario, with run-local simulated external ports. APPLICATION scenarios that require application orchestration start the real `startHarvester()` composition; DOMAIN scenarios invoke the real production domain functions. HSR compares the actual business result to that scenario's explicit `then` expectation. Named independent assertions/oracles additionally prove important invariants and forbidden outcomes. Production traces are diagnostic evidence; trace presence, runner completion, API acceptance, run history, and DSR/HSR output equality are not substitutes for business assertions.
+HSR acceptance enumerates the canonical strategy registrations (not the host's lossy catalogue DTO), verifies that every declared executable scenario remains launchable after HSR isolation/input validation, and runs the canonical definition through its registered production executor with run-local simulated external ports. It checks every expected business fact in `then` against the actual production result and requires independent named business assertions to pass. A `when` value is an ordered array of event/action steps and is validated as such. Production traces are diagnostic evidence; trace presence, runner completion, API acceptance, run history, and DSR/HSR output equality are not substitutes for business assertions.
 
 DSR and HSR are execution/presentation hosts for the same canonical business scenario. They may have separate host/API contract tests, but do not create a DSR-vs-HSR parity test as evidence of business correctness: when both hosts delegate to the same runner/executor, that comparison is tautological.
 
