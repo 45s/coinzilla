@@ -273,9 +273,6 @@ function createScenarioMarket({ input }) {
 
 
 function createScenarioLegacyPosition({ input }) {
-  if (input.legacyInvested === 0 && input.legacyQuantity === 0) {
-    return undefined
-  }
   return {
     invested: input.legacyInvested,
     quantity: input.legacyQuantity,
