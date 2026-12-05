@@ -257,13 +257,13 @@ test("production graph guards evaluate input profiles and live order status", ()
     input: {},
     context: runtime.context,
   }), false)
-  assert.throws(() => evaluateRecoverySellerProductionGraphGuard({
+  assert.equal(evaluateRecoverySellerProductionGraphGuard({
     guard: {
       type: "arbitrary-code",
     },
     input: {},
     context: runtime.context,
-  }), /Unsupported Recovery Seller production graph guard/)
+  }), false, "Unsupported production graph guards must fail closed without enabling a transition.")
 })
 
 
