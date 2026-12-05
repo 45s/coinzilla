@@ -226,6 +226,9 @@ async function handleWorkerMessage({
     const error = new Error(
       typeof message.error === "string" ? message.error : "Scenario worker failed",
     )
+    if (typeof message.errorName === "string" && message.errorName.trim()) {
+      error.name = message.errorName
+    }
     if (typeof message.errorCode === "string") {
       error.code = message.errorCode
     }

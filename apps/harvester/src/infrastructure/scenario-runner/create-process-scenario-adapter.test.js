@@ -1013,3 +1013,26 @@ test("process adapter forwards the graph execution payload through worker IPC", 
   assert.deepEqual(result.receivedExecution, execution,
     "The isolated worker result must prove it received the same graph execution payload.")
 })
+
+test("process adapter preserves typed runtime failure identity from worker IPC", async () => {
+  const workerPath = fileURLToPath(new URL("../../../test/scenarios/shared/worker-fixtures/typed-failure-worker-fixture.js", import.meta.url))
+  const adapter = createProcessScenarioAdapter({
+    strategyId: "RS",
+    workerPath,
+    spawnSandboxedWorker: createSimulatedSandboxLauncher(),
+  })
+
+  await assert.rejects(adapter.execute({
+    runId: "run-worker-typed-failure",
+    scenarioId: "RS-RUNTIME-GRAPH-001",
+    input: {},
+  }), (error) => {
+    assert.equal(error.name, "HsrBrokerOperationBlockedError",
+      "The parent adapter must restore the original typed worker error name.")
+    assert.equal(error.code, "NOT_ALLOWED_IN_HSR",
+      "The parent adapter must preserve the stable broker-boundary error code.")
+    assert.equal(error.operation, "cancelOrder",
+      "The parent adapter must preserve the blocked broker operation.")
+    return true
+  })
+})
