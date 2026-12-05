@@ -21,10 +21,56 @@ function clone(value) {
   return structuredClone(value)
 }
 
+function isReplaySequence(value) {
+  return Array.isArray(value) && value.every((step) =>
+    isPlainRecord(step) &&
+    typeof step.transitionId === "string" &&
+    isPlainRecord(step.event) &&
+    typeof step.event.type === "string")
+}
+
+function isProfileRecord(profile) {
+  return isPlainRecord(profile) &&
+    typeof profile.profileId === "string" &&
+    typeof profile.name === "string" &&
+    typeof profile.strategyId === "string" &&
+    typeof profile.scenarioId === "string" &&
+    isPlainRecord(profile.input) &&
+    isReplaySequence(profile.replaySequence) &&
+    typeof profile.currentNodeId === "string" &&
+    typeof profile.updatedAt === "string"
+}
+
+function isSessionRecord(session) {
+  return isPlainRecord(session) &&
+    typeof session.sessionId === "string" &&
+    typeof session.strategyId === "string" &&
+    typeof session.scenarioId === "string" &&
+    isPlainRecord(session.input) &&
+    isPlainRecord(session.graph) &&
+    isReplaySequence(session.replaySequence) &&
+    typeof session.currentNodeId === "string" &&
+    typeof session.status === "string" &&
+    (session.latestRunId === null || typeof session.latestRunId === "string") &&
+    (session.latestRunStatus === null || typeof session.latestRunStatus === "string") &&
+    Array.isArray(session.diagnostics) &&
+    typeof session.createdAt === "string" &&
+    typeof session.updatedAt === "string"
+}
+
+function hasUniqueIdentities({ records, identityKey }) {
+  const identities = records.map((record) => record[identityKey])
+  return new Set(identities).size === identities.length
+}
+
 function normalizeWorkspaceState(value) {
   if (!isPlainRecord(value) ||
       !Array.isArray(value.profiles) ||
-      !Array.isArray(value.sessions)) {
+      !Array.isArray(value.sessions) ||
+      !value.profiles.every(isProfileRecord) ||
+      !value.sessions.every(isSessionRecord) ||
+      !hasUniqueIdentities({ records: value.profiles, identityKey: "profileId" }) ||
+      !hasUniqueIdentities({ records: value.sessions, identityKey: "sessionId" })) {
     throw new Error("Scenario workspace persistence contains an invalid state document.")
   }
   return {
