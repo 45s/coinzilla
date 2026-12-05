@@ -1,6 +1,7 @@
 import { compareDecimal, toResult } from "@coinzilla/utils"
 import { StrategyId } from "../domain/strategies/strategy-ids.js"
 import { evaluateAggressiveStrategy } from "../domain/strategies/aggressive-strategy.js"
+import { submitAggressiveGridBuyPlans } from "./submit-aggressive-grid-buy-plans.js"
 import {
   captureAggressiveGridAnchor,
   reconcileAggressiveGridRuntimeState,
@@ -744,10 +745,21 @@ async function runAggressiveStrategyEvaluation({
   })
   const evaluate = dependencies.evaluateAggressiveStrategy ?? evaluateAggressiveStrategy
   const decision = await evaluate(evaluationInput)
+  const submission = await submitAggressiveGridBuyPlans({
+    dependencies,
+    decision,
+    marketId: metadata.market.id,
+    pairConfig,
+    marketMetadata: metadata,
+  })
+  if (submission.ok !== true) {
+    return submission
+  }
+  const executedDecision = submission.data.decision
   logAggressiveStrategyEvaluation({
     dependencies,
     evaluationInput,
-    decision,
+    decision: executedDecision,
     evaluationId,
     symbol,
     marketId: metadata.market.id,
@@ -757,7 +769,9 @@ async function runAggressiveStrategyEvaluation({
       strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
       symbol,
       evaluationId,
-      decision,
+      decision: executedDecision,
+      submittedOrders: submission.data.submittedOrders,
+      deferred: submission.data.deferred,
     },
   })
 }
