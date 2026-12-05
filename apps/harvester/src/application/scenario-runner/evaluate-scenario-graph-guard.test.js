@@ -137,8 +137,7 @@ test("available graph transitions include only outgoing edges with satisfied gua
         from: "start",
         to: "orders-open",
         eventType: "MARKET_TICK",
-      },
-      {
+      }, {
         id: "reject-buy",
         from: "start",
         to: "buy-rejected",
@@ -148,8 +147,7 @@ test("available graph transitions include only outgoing edges with satisfied gua
           key: "rejectSide",
           value: "BUY",
         },
-      },
-      {
+      }, {
         id: "fill-sell",
         from: "start",
         to: "sell-filled",
@@ -159,8 +157,7 @@ test("available graph transitions include only outgoing edges with satisfied gua
           side: "SELL",
           status: "OPEN",
         },
-      },
-      {
+      }, {
         id: "unrelated",
         from: "other",
         to: "elsewhere",
