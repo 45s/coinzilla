@@ -6,7 +6,8 @@ import type {
   ScenarioRunnerGateway,
 } from './application';
 import type { ScenarioRunRecord } from './core/run-contract';
-import type { ScenarioGraphExecution } from './core/graph-workspace';
+import type { ScenarioGraphExecution, ScenarioGraphReplayStep } from './core/graph-workspace';
+import type { ScenarioGraphSession, ScenarioRunProfile } from './core/workspace-contract';
 
 interface ScenarioRunnerEnvelope<T> {
   readonly ok: true;
@@ -31,6 +32,29 @@ function createCatalogKey(registrationId: string, scenarioId: string): string {
 function normalizeRun(record: ScenarioRunTransportDto): ScenarioRunRecord {
   const { strategyId, ...run } = record;
   return { ...run, registrationId: strategyId };
+}
+
+type ScenarioProfileTransportDto = Omit<ScenarioRunProfile, 'registrationId'> & {
+  readonly strategyId: string;
+};
+
+type ScenarioSessionTransportDto = Omit<ScenarioGraphSession, 'registrationId' | 'latestRun'> & {
+  readonly strategyId: string;
+  readonly latestRun: ScenarioRunTransportDto | null;
+};
+
+function normalizeProfile(profile: ScenarioProfileTransportDto): ScenarioRunProfile {
+  const { strategyId, ...value } = profile;
+  return { ...value, registrationId: strategyId };
+}
+
+function normalizeSession(session: ScenarioSessionTransportDto): ScenarioGraphSession {
+  const { strategyId, latestRun, ...value } = session;
+  return {
+    ...value,
+    registrationId: strategyId,
+    latestRun: latestRun === null ? null : normalizeRun(latestRun),
+  };
 }
 
 @Injectable({ providedIn: 'root' })
@@ -92,6 +116,110 @@ export class ScenarioRunnerApi implements ScenarioRunnerGateway {
       this.http.post<ScenarioRunnerEnvelope<ScenarioRunTransportDto>>(`${this.base}/runs/${encodeURIComponent(runId)}/replay`, {}),
     );
     return normalizeRun(response.data);
+  }
+
+  async listProfiles(): Promise<readonly ScenarioRunProfile[]> {
+    const response = await firstValueFrom(
+      this.http.get<ScenarioRunnerEnvelope<readonly ScenarioProfileTransportDto[]>>(`${this.base}/profiles`),
+    );
+    return response.data.map(normalizeProfile);
+  }
+
+  async saveProfile(input: {
+    readonly profileId?: string;
+    readonly name: string;
+    readonly registrationId: string;
+    readonly scenarioId: string;
+    readonly input: unknown;
+    readonly replaySequence: readonly ScenarioGraphReplayStep[];
+  }): Promise<ScenarioRunProfile> {
+    const { registrationId, ...profile } = input;
+    const response = await firstValueFrom(
+      this.http.post<ScenarioRunnerEnvelope<ScenarioProfileTransportDto>>(`${this.base}/profiles`, {
+        ...profile,
+        strategyId: registrationId,
+      }),
+    );
+    return normalizeProfile(response.data);
+  }
+
+  async deleteProfile(profileId: string): Promise<void> {
+    await firstValueFrom(
+      this.http.delete<ScenarioRunnerEnvelope<unknown>>(`${this.base}/profiles/${encodeURIComponent(profileId)}`),
+    );
+  }
+
+  async listSessions(): Promise<readonly ScenarioGraphSession[]> {
+    const response = await firstValueFrom(
+      this.http.get<ScenarioRunnerEnvelope<readonly ScenarioSessionTransportDto[]>>(`${this.base}/sessions`),
+    );
+    return response.data.map(normalizeSession);
+  }
+
+  async createSession(input: {
+    readonly registrationId: string;
+    readonly scenarioId: string;
+    readonly input: unknown;
+  }): Promise<ScenarioGraphSession> {
+    const { registrationId, ...session } = input;
+    const response = await firstValueFrom(
+      this.http.post<ScenarioRunnerEnvelope<ScenarioSessionTransportDto>>(`${this.base}/sessions`, {
+        ...session,
+        strategyId: registrationId,
+      }),
+    );
+    return normalizeSession(response.data);
+  }
+
+  async createSessionFromProfile(profileId: string): Promise<ScenarioGraphSession> {
+    const response = await firstValueFrom(
+      this.http.post<ScenarioRunnerEnvelope<ScenarioSessionTransportDto>>(`${this.base}/sessions/from-profile`, {
+        profileId,
+      }),
+    );
+    return normalizeSession(response.data);
+  }
+
+  async getSession(sessionId: string): Promise<ScenarioGraphSession> {
+    const response = await firstValueFrom(
+      this.http.get<ScenarioRunnerEnvelope<ScenarioSessionTransportDto>>(`${this.base}/sessions/${encodeURIComponent(sessionId)}`),
+    );
+    return normalizeSession(response.data);
+  }
+
+  async stepSession(input: {
+    readonly sessionId: string;
+    readonly transitionId: string;
+    readonly event: Readonly<Record<string, unknown>>;
+  }): Promise<ScenarioGraphSession> {
+    const { sessionId, ...step } = input;
+    const response = await firstValueFrom(
+      this.http.post<ScenarioRunnerEnvelope<ScenarioSessionTransportDto>>(
+        `${this.base}/sessions/${encodeURIComponent(sessionId)}/steps`,
+        step,
+      ),
+    );
+    return normalizeSession(response.data);
+  }
+
+  async resetSession(sessionId: string): Promise<ScenarioGraphSession> {
+    const response = await firstValueFrom(
+      this.http.post<ScenarioRunnerEnvelope<ScenarioSessionTransportDto>>(
+        `${this.base}/sessions/${encodeURIComponent(sessionId)}/reset`,
+        {},
+      ),
+    );
+    return normalizeSession(response.data);
+  }
+
+  async cancelSession(sessionId: string): Promise<ScenarioGraphSession> {
+    const response = await firstValueFrom(
+      this.http.post<ScenarioRunnerEnvelope<ScenarioSessionTransportDto>>(
+        `${this.base}/sessions/${encodeURIComponent(sessionId)}/cancel`,
+        {},
+      ),
+    );
+    return normalizeSession(response.data);
   }
 
   createEventSocket(): WebSocket {
