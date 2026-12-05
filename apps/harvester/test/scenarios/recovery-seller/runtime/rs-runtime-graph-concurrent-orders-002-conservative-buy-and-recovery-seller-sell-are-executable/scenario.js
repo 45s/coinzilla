@@ -10,6 +10,8 @@ const BASE_INPUT = Object.freeze({
   ...RUNTIME_FIXTURE.input,
   investment: 100,
   orderQuantity: 5,
+  legacyInvested: 0,
+  legacyQuantity: 0,
   externalOrdersPolicy: "IGNORE",
   conservativeBuyEnabled: true,
   conservativeInvestment: 100,
