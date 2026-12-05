@@ -105,6 +105,7 @@ function createRuntimeEvaluator({
       data: Object.freeze({ submitted: true }),
     }),
     logger,
+    getPortfolio,
     evaluateBuyDecision: (input) => {
       capture.buyDecisionInput = input
       return Object.freeze({
