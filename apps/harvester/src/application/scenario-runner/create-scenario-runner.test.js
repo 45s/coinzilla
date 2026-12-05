@@ -479,6 +479,33 @@ test("run snapshots redact nested secrets while adapters receive the original in
   }
 })
 
+
+test("runner preserves typed worker error identity and operation in failed run diagnostics", async () => {
+  const runner = createScenarioRunner({
+    adapters: [createAdapter(async () => {
+      const error = new Error("NOT_ALLOWED_IN_HSR: broker mutation blocked")
+      error.name = "HsrBrokerOperationBlockedError"
+      error.code = "NOT_ALLOWED_IN_HSR"
+      error.operation = "cancelOrder"
+      throw error
+    })],
+  })
+  const accepted = runner.submit({
+    strategyId: "example",
+    scenarioId: "typed-worker-failure",
+  })
+  const result = await runner.waitForRun(accepted.runId)
+
+  assert.equal(result.status, SCENARIO_RUN_STATUS.FAILED,
+    "A blocked broker operation must fail the scenario run.")
+  assert.match(result.diagnostics[0], /HsrBrokerOperationBlockedError/,
+    "The run diagnostic must preserve the concrete worker error name.")
+  assert.match(result.diagnostics[0], /code=NOT_ALLOWED_IN_HSR/,
+    "The run diagnostic must preserve the stable HSR safety code.")
+  assert.match(result.diagnostics[0], /operation=cancelOrder/,
+    "The run diagnostic must preserve the attempted broker operation.")
+})
+
 test("run diagnostics redact credential values returned by an adapter", async () => {
   const runner = createScenarioRunner({
     adapters: [createAdapter(async () => {

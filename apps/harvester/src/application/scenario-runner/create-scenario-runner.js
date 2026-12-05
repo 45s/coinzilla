@@ -486,6 +486,18 @@ function scheduleQueuedRuns({ context }) {
 }
 
 
+function createExecutionErrorDiagnostic({ error }) {
+  const message = error instanceof Error ? error.message : "Scenario execution failed."
+  const details = [
+    typeof error?.name === "string" && error.name !== "Error" ? error.name : null,
+    typeof error?.code === "string" && error.code.trim() ? `code=${error.code}` : null,
+    typeof error?.operation === "string" && error.operation.trim() ? `operation=${error.operation}` : null,
+  ].filter(Boolean)
+  return details.length > 0
+    ? `${details.join(" ")}: ${message}`
+    : message
+}
+
 function createCleanupFailureDiagnostic({ error, cancellationRequested, timedOut = false }) {
   const cleanupMessage = error instanceof Error ? error.message : "Unknown cleanup error."
   let reason = "Scenario execution failed"
@@ -614,7 +626,9 @@ function finishExecutionResult({ context, record, result }) {
       status: SCENARIO_RUN_STATUS.FAILED,
       now: context.now,
       onUpdate: context.onUpdate,
-      diagnostic: result.error instanceof Error ? result.error.message : "Scenario execution failed.",
+      diagnostic: createExecutionErrorDiagnostic({
+        error: result.error,
+      }),
     })
   } else if (record.status === SCENARIO_RUN_STATUS.STARTING) {
     failUnstartedExecution({
