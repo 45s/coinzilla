@@ -333,7 +333,9 @@ function createSessionCreationOperation({ catalog, coordinator, now, createId })
 function isCurrentCanonicalGraph({ catalog, session }) {
   const registration = catalog.find((item) => item.strategyId === session.strategyId)
   const scenario = registration?.scenarios.find((item) => item.id === session.scenarioId)
-  return scenario?.graph !== undefined && isDeepStrictEqual(session.graph, scenario.graph)
+  return scenario?.executable === true &&
+    scenario.graph !== undefined &&
+    isDeepStrictEqual(session.graph, scenario.graph)
 }
 
 function markSessionStale({ session, now }) {
