@@ -660,6 +660,22 @@ function createAggressiveEvaluationInput({
   gridState,
 } = {}) {
   const marketId = metadata.market.id
+  const activeOrders = getAggressiveOwnedActiveOrders({
+    state: dependencies.state,
+    marketId,
+  })
+  const activeSellOrders = activeOrders
+    .filter((order) => order.side === "SELL")
+    .map((order) => {
+      const ownership = dependencies.state.registry.getOwnership?.({
+        clientOrderId: order.clientOrderId,
+        brokerOrderId: order.brokerOrderId,
+      })
+      return {
+        purpose: ownership?.purpose,
+        inventoryLotId: ownership?.inventoryLotId,
+      }
+    })
   return {
     strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
     evaluationId,
@@ -676,10 +692,8 @@ function createAggressiveEvaluationInput({
     gridState,
     currentMode: gridState?.mode,
     recoveryCycleCompleted: false,
-    activeOrders: getAggressiveOwnedActiveOrders({
-      state: dependencies.state,
-      marketId,
-    }),
+    activeOrders,
+    activeSellOrders,
     shutdownRecoveryOnly,
   }
 }
