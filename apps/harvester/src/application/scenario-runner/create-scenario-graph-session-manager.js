@@ -158,16 +158,20 @@ function validateInput({ scenario,
   }
 }
 
-function normalizeReplaySequence({ graph,
-   replaySequence = [] }) {
+function normalizeReplaySequence({ graph, replaySequence = [] }) {
   if (!Array.isArray(replaySequence) || replaySequence.length > graph.maxTransitions) {
-    throw createManagerError({ message: "Graph replay sequence exceeds the canonical transition bound." })
+    throw createManagerError({
+      message: "Graph replay sequence exceeds the canonical transition bound.",
+    })
   }
   let currentNodeId = graph.startNodeId
-  const normalized = replaySequence.map((step, index) => {
+  const normalized = []
+  for (const [index, step] of replaySequence.entries()) {
     if (!isPlainRecord(step) || typeof step.transitionId !== "string" ||
         !isPlainRecord(step.event) || typeof step.event.type !== "string") {
-      throw createManagerError({ message: `Graph replay step ${index} is invalid.` })
+      throw createManagerError({
+        message: `Graph replay step ${index} is invalid.`,
+      })
     }
     const transition = graph.transitions.find((item) =>
       item.id === step.transitionId && item.from === currentNodeId)
@@ -177,16 +181,20 @@ function normalizeReplaySequence({ graph,
       })
     }
     if (step.event.type !== transition.eventType) {
-      throw createManagerError({ message: `Graph replay event type must be ${transition.eventType}.` })
+      throw createManagerError({
+        message: `Graph replay event type must be ${transition.eventType}.`,
+      })
     }
     currentNodeId = transition.to
-    return {
+    normalized.push({
       transitionId: transition.id,
       event: clone(step.event),
-    }
-  })
-  return { replaySequence: normalized,
-     currentNodeId }
+    })
+  }
+  return {
+    replaySequence: normalized,
+    currentNodeId,
+  }
 }
 
 function createSessionSnapshot(session) {
@@ -275,8 +283,7 @@ function createProfileOperations({ catalog,
           updatedAt: now(),
         }
         state.profiles = state.profiles.filter((item) => item.profileId !== profileId)
-        state.profiles.push(profile)
-        state.profiles.sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))
+        state.profiles.unshift(profile)
         if (state.profiles.length > 100) {
           throw createManagerError({
             message: "The saved graph profile limit of 100 has been reached.",
