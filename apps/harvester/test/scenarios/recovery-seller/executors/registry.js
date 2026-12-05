@@ -3,6 +3,8 @@ import { createScenarioExecutorRegistry } from "../../shared/execution-contract.
 import {
   createRecoverySellerHarvesterOptions,
   executeRecoverySellerHarvesterRuntimeScenario,
+  applyRecoverySellerProductionGraphEvent,
+  captureRecoverySellerProductionGraphEvidence,
 } from "./production-harvester-runtime.js"
 
 function createLazyExecutor({ modulePath, exportName, mapInput = (input) => input }) {
@@ -148,6 +150,8 @@ export const RECOVERY_SELLER_SCENARIO_EXECUTORS = createScenarioExecutorRegistry
       executorId: "recovery-seller.production-harvester-runtime",
       createHarvesterOptions: createRecoverySellerHarvesterOptions,
       execute: executeRecoverySellerHarvesterRuntimeScenario,
+      applyGraphEvent: applyRecoverySellerProductionGraphEvent,
+      captureGraphEvidence: captureRecoverySellerProductionGraphEvidence,
     },
     {
       executorId: "recovery-seller.production-runtime",
