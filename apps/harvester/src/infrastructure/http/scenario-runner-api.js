@@ -457,7 +457,10 @@ async function handleGraphDetailRoute({ request, response, workspace, resourceId
     status: 200,
     body: {
       ok: true,
-      data: { graphId: resourceId, deleted: true },
+      data: {
+        graphId: resourceId,
+        deleted: true,
+      },
     },
   })
   return true
@@ -531,7 +534,10 @@ async function handleProfileDetailRoute({ request,
     status: 200,
     body: {
       ok: true,
-      data: { profileId: resourceId, deleted: true },
+      data: {
+        profileId: resourceId,
+        deleted: true,
+      },
     },
   })
   return true
