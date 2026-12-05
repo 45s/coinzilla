@@ -59,6 +59,14 @@ describe('scenario graph workspace core', () => {
     expect(view.availableTransitions.map(({ id }) => id)).toEqual(['finish']);
   });
 
+  it('does not offer transitions for a stale canonical graph session', () => {
+    const view = createScenarioGraphSessionView({
+      graph,
+      output: { status: 'STALE', currentNodeId: 'start' },
+    });
+    expect(view.availableTransitions).toEqual([]);
+  });
+
   it('does not offer transitions after a terminal backend result', () => {
     const view = createScenarioGraphSessionView({
       graph,
