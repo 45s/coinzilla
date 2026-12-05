@@ -434,6 +434,31 @@ async function assertBranchProductionPortfolioAndAccountingAreIsolated({
     "The second production branch must not inherit the first branch's RecoveryLedger.")
 }
 
+async function assertBranchProductionHarvesterRuntimesAreIsolated({
+  firstOptions,
+  secondOptions,
+}) {
+  const firstHarvester = await startHarvester(firstOptions)
+  let secondHarvester
+  try {
+    secondHarvester = await startHarvester(secondOptions)
+    assertBranchHarvesterCompositionReferencesAreIsolated({
+      firstHarvester,
+      secondHarvester,
+    })
+    await assertBranchProductionPortfolioAndAccountingAreIsolated({
+      firstHarvester,
+      secondHarvester,
+      firstOptions,
+    })
+  } finally {
+    await Promise.all([
+      firstHarvester.stop(),
+      ...(secondHarvester ? [secondHarvester.stop()] : []),
+    ])
+  }
+}
+
 function assertBranchRuntimeReferencesAreIsolated({ first, second }) {
   assert.notEqual(first, second,
     "Each graph branch must receive a separately composed production runtime context.")
@@ -485,45 +510,30 @@ test("production graph branches own isolated broker, portfolio, event, store, cl
     first,
     second,
   })
-  const firstHarvester = await startHarvester(firstOptions)
-  let secondHarvester
-  try {
-    secondHarvester = await startHarvester(secondOptions)
-    assertBranchHarvesterCompositionReferencesAreIsolated({
-      firstHarvester,
-      secondHarvester,
-    })
-    await assertBranchProductionPortfolioAndAccountingAreIsolated({
-      firstHarvester,
-      secondHarvester,
-      firstOptions,
-    })
-    await assertBranchBrokerBalanceMutationsAreIsolated({
-      first,
-      second,
-      firstBroker,
-      secondBroker,
-    })
-    mutateAndAssertBranchLocalAdapters({
-      first,
-      second,
-    })
-    assertBranchBrokerEventQueuesAreIsolated({
-      first,
-      second,
-    })
-    await assertBranchEventPublishersAreIsolated({
-      firstOptions,
-      secondOptions,
-    })
-    await assertBranchOperationalStoresAreIsolated({
-      first,
-      second,
-    })
-  } finally {
-    await Promise.all([
-      firstHarvester.stop(),
-      ...(secondHarvester ? [secondHarvester.stop()] : []),
-    ])
-  }
+  await assertBranchProductionHarvesterRuntimesAreIsolated({
+    firstOptions,
+    secondOptions,
+  })
+  await assertBranchBrokerBalanceMutationsAreIsolated({
+    first,
+    second,
+    firstBroker,
+    secondBroker,
+  })
+  mutateAndAssertBranchLocalAdapters({
+    first,
+    second,
+  })
+  assertBranchBrokerEventQueuesAreIsolated({
+    first,
+    second,
+  })
+  await assertBranchEventPublishersAreIsolated({
+    firstOptions,
+    secondOptions,
+  })
+  await assertBranchOperationalStoresAreIsolated({
+    first,
+    second,
+  })
 })
