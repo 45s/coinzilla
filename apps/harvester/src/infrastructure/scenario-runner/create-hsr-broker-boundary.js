@@ -50,11 +50,21 @@ function validateSimulationBroker({ broker }) {
   }
   const prototype = Object.getPrototypeOf(broker)
   const simulationOnly = Object.getOwnPropertyDescriptor(broker, "simulationOnly")
+  const capabilities = getOwnBrokerMethod({
+    broker,
+    method: "capabilities",
+  })
+  const simulatedSubmission = getOwnBrokerMethod({
+    broker,
+    method: "submitSimulatedOrder",
+  })
   if ((prototype !== Object.prototype && prototype !== null) ||
       simulationOnly?.value !== true ||
       typeof simulationOnly.get === "function" ||
-      typeof simulationOnly.set === "function") {
-    throw new TypeError("HSR broker boundary refuses a broker that is not an explicit plain-object simulation")
+      typeof simulationOnly.set === "function" ||
+      !isPlainRecord(capabilities) ||
+      typeof simulatedSubmission !== "function") {
+    throw new TypeError("HSR broker boundary requires an immutable-capability simulation broker with submitSimulatedOrder")
   }
 }
 
