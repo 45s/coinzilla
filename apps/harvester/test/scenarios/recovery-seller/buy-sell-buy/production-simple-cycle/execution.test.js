@@ -8,7 +8,6 @@ test(scenario.test.title, async () => {
   const result = await executeWithHsr({
     strategyId: "RS",
     scenario,
-    runId: "run-rs-production-simple-cycle-hsr",
   })
 
   assert.equal(

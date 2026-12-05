@@ -22,7 +22,7 @@ export function createHsrHost() {
   })
 }
 
-export async function executeWithHsr({ strategyId, scenario, runId }) {
+export async function executeWithHsr({ strategyId, scenario }) {
   const host = createHsrHost()
   try {
     const accepted = host.runner.submit({
