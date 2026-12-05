@@ -140,13 +140,39 @@ describe('framework-independent Scenario Runner application', () => {
     expect(gateway.listGraphs).toHaveBeenCalledOnce();
   });
 
+  it('selects only a reusable graph belonging to the current scenario', async () => {
+    await application.loadWorkspace();
+
+    expect(application.selectGraph({
+      catalogKey: scenario.catalogKey,
+      graphId: graphDefinition.graphId,
+      graphs: [graphDefinition],
+    })).toEqual(graphDefinition);
+    expect(() => application.selectGraph({
+      catalogKey: blockedScenario.catalogKey,
+      graphId: graphDefinition.graphId,
+      graphs: [graphDefinition],
+    })).toThrow(/does not belong to the current scenario/);
+  });
+
+  it('rejects malformed reusable graph JSON before calling the workspace API', async () => {
+    await application.loadWorkspace();
+
+    await expect(application.saveGraph({
+      catalogKey: scenario.catalogKey,
+      name: graphDefinition.name,
+      graphJson: '{invalid',
+    })).rejects.toThrow(/Graph definition JSON is invalid/);
+    expect(gateway.saveGraph).not.toHaveBeenCalled();
+  });
+
   it('saves and deletes a reusable graph through the backend-owned workspace API', async () => {
     await application.loadWorkspace();
 
     await expect(application.saveGraph({
       catalogKey: scenario.catalogKey,
       name: graphDefinition.name,
-      graph: graphDefinition.graph,
+      graphJson: JSON.stringify(graphDefinition.graph),
     })).resolves.toEqual(graphDefinition);
     expect(gateway.saveGraph).toHaveBeenCalledWith({
       name: graphDefinition.name,
