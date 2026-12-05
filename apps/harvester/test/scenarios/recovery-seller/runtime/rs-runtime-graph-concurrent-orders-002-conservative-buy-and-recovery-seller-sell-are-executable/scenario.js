@@ -16,7 +16,7 @@ const BASE_INPUT = Object.freeze({
   conservativeOrderQuantity: 5,
   conservativeMinProfit: 0.2,
   rejectSide: "NONE",
-  rejectStrategyId: "NONE",
+  rejectStrategyId: StrategyId.COIN_GRABBER,
 })
 const BUY_REJECTED_INPUT = Object.freeze({
   ...BASE_INPUT,
@@ -29,6 +29,14 @@ const SELL_REJECTED_INPUT = Object.freeze({
   rejectStrategyId: StrategyId.RECOVERY_SELLER,
 })
 
+const INITIAL_MARKET_TICK = Object.freeze({
+  type: "MARKET_TICK",
+  price: "2",
+})
+const RECOVERY_BUY_FILL = Object.freeze({
+  type: "BUY_FILL",
+  strategyId: StrategyId.RECOVERY_SELLER,
+})
 const CONCURRENT_MARKET_TICK = Object.freeze({
   type: "MARKET_TICK",
   price: "12.3",
@@ -63,6 +71,14 @@ const GRAPH = {
     {
       id: "start",
       kind: "STATE",
+    },
+    {
+      id: "initial-orders-open",
+      kind: "STATE",
+    },
+    {
+      id: "recovery-buy-filled",
+      kind: "CHECKPOINT",
     },
     {
       id: "concurrent-orders-open",
@@ -225,10 +241,33 @@ const GRAPH = {
   ],
   transitions: [
     {
-      id: "concurrent-orders-open",
+      id: "initial-orders-open",
       from: "start",
+      to: "initial-orders-open",
+      eventType: "MARKET_TICK",
+    },
+    {
+      id: "recovery-buy-filled",
+      from: "initial-orders-open",
+      to: "recovery-buy-filled",
+      eventType: "BUY_FILL",
+      guard: {
+        type: "order-status",
+        side: "BUY",
+        strategyId: StrategyId.RECOVERY_SELLER,
+        status: "OPEN",
+      },
+    },
+    {
+      id: "concurrent-orders-open",
+      from: "recovery-buy-filled",
       to: "concurrent-orders-open",
       eventType: "MARKET_TICK",
+      guard: {
+        type: "input-equals",
+        key: "rejectSide",
+        value: "NONE",
+      },
     },
     {
       id: "buy-rejected",
@@ -243,7 +282,7 @@ const GRAPH = {
     },
     {
       id: "sell-rejected",
-      from: "start",
+      from: "recovery-buy-filled",
       to: "sell-rejected",
       eventType: "MARKET_TICK",
       guard: {
@@ -447,11 +486,21 @@ const GRAPH = {
   ],
 }
 
+const INITIAL_ORDERS_STEP = {
+  transitionId: "initial-orders-open",
+  event: INITIAL_MARKET_TICK,
+}
+const RECOVERY_BUY_STEP = {
+  transitionId: "recovery-buy-filled",
+  event: RECOVERY_BUY_FILL,
+}
 const CONCURRENT_ORDERS_STEP = {
   transitionId: "concurrent-orders-open",
   event: CONCURRENT_MARKET_TICK,
 }
 const GRAPH_PREFIX = [
+  INITIAL_ORDERS_STEP,
+  RECOVERY_BUY_STEP,
   CONCURRENT_ORDERS_STEP,
 ]
 const BUY_PARTIAL_STEP = {
@@ -530,6 +579,8 @@ export const scenario = defineScenario({
     sharedMarket: BASE_INPUT.symbol,
   },
   when: [
+    INITIAL_MARKET_TICK,
+    RECOVERY_BUY_FILL,
     CONCURRENT_MARKET_TICK,
   ],
   then: {
@@ -650,10 +701,14 @@ export const scenario = defineScenario({
       id: "RS-RUNTIME-GRAPH-002-E",
       description: "A rejected Recovery Seller SELL leaves the Conservative BUY order open",
       input: SELL_REJECTED_INPUT,
-      graphSteps: [{
-        transitionId: "sell-rejected",
-        event: CONCURRENT_MARKET_TICK,
-      }],
+      graphSteps: [
+        INITIAL_ORDERS_STEP,
+        RECOVERY_BUY_STEP,
+        {
+          transitionId: "sell-rejected",
+          event: CONCURRENT_MARKET_TICK,
+        },
+      ],
       then: {
         buyOrderSubmitted: true,
         sellOrderSubmitted: false,
@@ -668,7 +723,7 @@ export const scenario = defineScenario({
       input: BUY_REJECTED_INPUT,
       graphSteps: [{
         transitionId: "buy-rejected",
-        event: CONCURRENT_MARKET_TICK,
+        event: INITIAL_MARKET_TICK,
       }],
       then: {
         buyOrderSubmitted: false,
