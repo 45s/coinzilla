@@ -37,8 +37,10 @@ async function createIntegrationHost() {
 }
 
 function createHttpServer({ host }) {
-  return createServer((request, response) => {
-    const pathname = new URL(request.url ?? "/", "http://127.0.0.1").pathname
+  return createServer((...args) => {
+    const [request, response] = args
+    const { url = "/" } = request
+    const pathname = new URL(url, "http://127.0.0.1").pathname
     void handleScenarioRunnerRequest({
       request,
       response,
@@ -51,7 +53,8 @@ function createHttpServer({ host }) {
 }
 
 async function listen({ server }) {
-  await new Promise((resolve, reject) => {
+  await new Promise((...args) => {
+    const [resolve, reject] = args
     server.once("error", reject)
     server.listen(0, "127.0.0.1", resolve)
   })
@@ -59,11 +62,12 @@ async function listen({ server }) {
   if (!address || typeof address === "string") {
     throw new Error("The DSR integration HTTP server did not bind a TCP port.")
   }
-  process.stdout.write("DSR_TEST_SERVER_READY " + address.port + "\n")
+  process.stdout.write(`DSR_TEST_SERVER_READY ${address.port}\n`)
 }
 
 async function closeServer({ server, host, directory }) {
-  await new Promise((resolve, reject) => {
+  await new Promise((...args) => {
+    const [resolve, reject] = args
     server.close((error) => error ? reject(error) : resolve())
   })
   await host.runner.close()
@@ -94,7 +98,7 @@ for (const signal of ["SIGINT", "SIGTERM"]) {
     void shutdown()
       .then(() => process.exit(0))
       .catch((error) => {
-        process.stderr.write("DSR integration server shutdown failed: " + error.message + "\n")
+        process.stderr.write(`DSR integration server shutdown failed: ${error.message}\n`)
         process.exit(1)
       })
   })
