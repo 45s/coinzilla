@@ -19,7 +19,7 @@ Open the Dashboard and select **Scenario Runner** in the left navigation. The AP
 
 ## 2. Select the concurrent-strategy graph scenario
 
-Select **RS-RUNTIME-GRAPH-001** from the live Harvester catalogue. Confirm its status is **EXECUTABLE** and inspect the published graph.
+Select **RS-RUNTIME-GRAPH-002** from the live Harvester catalogue. Confirm its status is **EXECUTABLE** and inspect the published graph.
 
 The scenario starts the real Conservative and Recovery Seller production strategies against one run-local simulated broker and the same market:
 
