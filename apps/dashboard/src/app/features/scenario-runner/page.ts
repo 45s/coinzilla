@@ -398,7 +398,6 @@ export class ScenarioRunnerComponent {
         catalogKey: scenario.catalogKey,
         inputJson: this.inputJson(),
         session,
-        replaySequence: this.profileReplaySequence(),
         transitionId: transition.id,
         eventJson: this.graphEventJson(),
       });
