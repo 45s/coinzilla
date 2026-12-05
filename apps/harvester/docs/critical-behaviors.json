@@ -3065,6 +3065,16 @@
           "path": "src/bootstrap/shutdown/create-aggressive-shutdown-participant.test.js",
           "name": "blocks process shutdown while GC inventory remains despite valid per-lot SELL coverage",
           "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/create-aggressive-stop-workflow.test.js",
+          "name": "fails closed when a GC inventory basis ledger belongs to another market",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/create-aggressive-stop-workflow.test.js",
+          "name": "fails closed when a GC inventory basis lot has a negative remaining quantity",
+          "kind": "failure"
         }
       ],
       "invariants": [
