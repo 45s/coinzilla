@@ -719,6 +719,22 @@ export function captureRecoverySellerProductionGraphEvidence({
     passed: result?.eventType === transition.eventType && event?.type === transition.eventType,
   }))
   const blockedBrokerOperations = scenarioContext.getBlockedBrokerOperations()
+  const trace = Object.freeze([
+    Object.freeze({
+      source: "Harvester.startMarketData",
+      eventType: event.type,
+    }),
+    Object.freeze({
+      source: "scenarioContext.emitBookTicker",
+      symbol: scenarioContext.market.symbol,
+      price: String(event.price),
+    }),
+    Object.freeze({
+      source: "scenarioContext.emitPrice",
+      symbol: scenarioContext.market.symbol,
+      price: String(event.price),
+    }),
+  ])
   assertions.push(Object.freeze({
     name: "production graph execution is contained by the HSR broker boundary",
     actual: blockedBrokerOperations.length,
@@ -729,6 +745,7 @@ export function captureRecoverySellerProductionGraphEvidence({
     orders: Object.freeze(orders),
     businessState,
     assertions: Object.freeze(assertions),
+    trace,
     submissionCount: scenarioContext.submissions.length,
     marketResult: result?.marketResult ?? null,
     blockedBrokerOperations: Object.freeze(
