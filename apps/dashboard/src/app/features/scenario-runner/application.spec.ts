@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createScenarioRunnerApplication, type ScenarioRunnerGateway } from './application';
 import type { ScenarioRunRecord } from './core/run-contract';
+import type { ScenarioGraphSession, ScenarioRunProfile } from './core/workspace-contract';
 
 const scenario = {
   catalogKey: 'opaque-registration::example-scenario',
@@ -48,6 +49,32 @@ const run = (overrides: Partial<ScenarioRunRecord> = {}): ScenarioRunRecord => (
   ...overrides,
 });
 
+const profile: ScenarioRunProfile = {
+  profileId: 'profile-1',
+  name: 'Market tick',
+  registrationId: 'opaque-registration',
+  scenarioId: scenario.id,
+  input: { value: 'ready' },
+  replaySequence: [{ transitionId: 'advance', event: { type: 'MARKET_TICK', price: '2' } }],
+  currentNodeId: 'done',
+  updatedAt: '2026-12-05T12:00:00Z',
+};
+const graphSession: ScenarioGraphSession = {
+  sessionId: 'session-1',
+  registrationId: 'opaque-registration',
+  scenarioId: scenario.id,
+  input: { value: 'ready' },
+  graph: scenario.graph,
+  replaySequence: [],
+  currentNodeId: 'start',
+  status: 'READY',
+  latestRunId: null,
+  latestRun: null,
+  diagnostics: [],
+  createdAt: '2026-12-05T12:00:00Z',
+  updatedAt: '2026-12-05T12:00:00Z',
+};
+
 function createGateway() {
   const gateway: ScenarioRunnerGateway = {
     loadCatalog: vi.fn().mockResolvedValue([scenario, blockedScenario]),
@@ -56,6 +83,16 @@ function createGateway() {
     getRun: vi.fn().mockResolvedValue(run()),
     cancel: vi.fn().mockResolvedValue(undefined),
     replay: vi.fn().mockResolvedValue(run({ runId: 'run-2', replayOfRunId: 'run-1' })),
+    listProfiles: vi.fn().mockResolvedValue([profile]),
+    saveProfile: vi.fn().mockResolvedValue(profile),
+    deleteProfile: vi.fn().mockResolvedValue(undefined),
+    listSessions: vi.fn().mockResolvedValue([graphSession]),
+    createSession: vi.fn().mockResolvedValue(graphSession),
+    createSessionFromProfile: vi.fn().mockResolvedValue(graphSession),
+    getSession: vi.fn().mockResolvedValue(graphSession),
+    stepSession: vi.fn().mockResolvedValue(graphSession),
+    resetSession: vi.fn().mockResolvedValue(graphSession),
+    cancelSession: vi.fn().mockResolvedValue(graphSession),
   };
   return gateway;
 }
@@ -76,6 +113,9 @@ describe('framework-independent Scenario Runner application', () => {
     expect(gateway.loadHistory).toHaveBeenCalledOnce();
     expect(workspace.catalog).toEqual([scenario, blockedScenario]);
     expect(workspace.history[0].runId).toBe('run-1');
+    expect(workspace.profiles).toEqual([profile]);
+    expect(workspace.sessions).toEqual([graphSession]);
+    expect(workspace.workspaceError).toBeNull();
   });
 
   it('keeps the catalogue available when history is temporarily unavailable', async () => {
@@ -163,6 +203,58 @@ describe('framework-independent Scenario Runner application', () => {
       input: { value: 'updated' },
       execution,
     });
+  });
+
+  it('saves validated profiles through the backend workspace port', async () => {
+    await application.loadWorkspace();
+    const saved = await application.saveProfile({
+      catalogKey: scenario.catalogKey,
+      name: 'Market tick',
+      inputJson: JSON.stringify({ value: 'ready' }),
+      replaySequence: profile.replaySequence,
+    });
+    expect(gateway.saveProfile).toHaveBeenCalledWith({
+      name: 'Market tick',
+      registrationId: scenario.registrationId,
+      scenarioId: scenario.id,
+      input: { value: 'ready' },
+      replaySequence: profile.replaySequence,
+    });
+    expect(saved).toEqual(profile);
+  });
+
+  it('creates and advances canonical graph sessions through backend operations', async () => {
+    await application.loadWorkspace();
+    await expect(application.createGraphSession({
+      catalogKey: scenario.catalogKey,
+      inputJson: JSON.stringify({ value: 'ready' }),
+    })).resolves.toEqual(graphSession);
+    expect(gateway.createSession).toHaveBeenCalledWith({
+      registrationId: scenario.registrationId,
+      scenarioId: scenario.id,
+      input: { value: 'ready' },
+    });
+    await application.stepGraphSession({
+      sessionId: graphSession.sessionId,
+      transitionId: 'advance',
+      event: { type: 'MARKET_TICK', price: '2' },
+    });
+    expect(gateway.stepSession).toHaveBeenCalledWith({
+      sessionId: graphSession.sessionId,
+      transitionId: 'advance',
+      event: { type: 'MARKET_TICK', price: '2' },
+    });
+  });
+
+  it('restores graph sessions from saved profiles and delegates lifecycle controls', async () => {
+    await application.createGraphSessionFromProfile({ profileId: profile.profileId });
+    await application.refreshGraphSession({ sessionId: graphSession.sessionId });
+    await application.resetGraphSession({ sessionId: graphSession.sessionId });
+    await application.cancelGraphSession({ sessionId: graphSession.sessionId });
+    expect(gateway.createSessionFromProfile).toHaveBeenCalledWith(profile.profileId);
+    expect(gateway.getSession).toHaveBeenCalledWith(graphSession.sessionId);
+    expect(gateway.resetSession).toHaveBeenCalledWith(graphSession.sessionId);
+    expect(gateway.cancelSession).toHaveBeenCalledWith(graphSession.sessionId);
   });
 
   it('waits for terminal backend status before reporting a completed batch result', async () => {
