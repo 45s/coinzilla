@@ -1471,7 +1471,7 @@ function createRuntimeScenarioSubmissionBusinessFacts({ output }) {
   }
 }
 
-function createRuntimeScenarioTerminalStateBusinessFacts({ terminalSell }) {
+function createRuntimeScenarioTerminalOrderBusinessFacts({ terminalSell }) {
   return {
     terminalOrderStatus: terminalSell?.orderStatus,
     terminalCycleStatus: terminalSell?.cycleState?.status,
@@ -1479,11 +1479,23 @@ function createRuntimeScenarioTerminalStateBusinessFacts({ terminalSell }) {
       terminalSell?.terminalReconciled,
     profitabilityEligible: terminalSell?.cycleState?.profitabilityEligible ??
       terminalSell?.profitabilityEligible,
+    stagedSellFillCount: terminalSell?.stagedSellFillCount,
+  }
+}
+
+function createRuntimeScenarioTerminalSafetyBusinessFacts({ terminalSell }) {
+  return {
     eventWorkflowFailedClosed: terminalSell?.eventWorkflowFailedClosed,
     marketPaused: terminalSell?.marketPaused,
     terminalReconciliationFailed: terminalSell?.terminalReconciliationFailed,
-    stagedSellFillCount: terminalSell?.stagedSellFillCount,
     stopPersistenceFailed: terminalSell?.stopPersistenceFailed,
+  }
+}
+
+function createRuntimeScenarioTerminalStateBusinessFacts({ terminalSell }) {
+  return {
+    ...createRuntimeScenarioTerminalOrderBusinessFacts({ terminalSell }),
+    ...createRuntimeScenarioTerminalSafetyBusinessFacts({ terminalSell }),
   }
 }
 
