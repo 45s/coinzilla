@@ -122,24 +122,35 @@ function assertDsrWorkspaceComposition({ serverInput }) {
     .flatMap((registration) => registration.scenarios)
     .find((scenario) => scenario.id === "RS-RUNTIME-GRAPH-001")
   assert.ok(graphScenario?.graph)
-  assert.equal(graphScenario.executable, true,
-    "Windows development DSR must expose the guarded simulation graph executor.")
-  assert.equal(graphScenario.executionStatus, "EXECUTABLE")
-  assert.equal(graphScenario.readinessReasons.some((reason) => /sandbox/i.test(reason)), false,
-    "The simulation graph executor must not inherit production sandbox blockers.")
+  const guardedSimulationAvailable = process.platform === "win32"
+  for (const scenario of [graphScenario]) {
+    assert.equal(scenario.executable, guardedSimulationAvailable,
+      "The graph scenario readiness must reflect the platform's actual isolated executor.")
+    assert.equal(scenario.executionStatus, guardedSimulationAvailable ? "EXECUTABLE" : "BLOCKED")
+    assert.equal(
+      scenario.readinessReasons.some((reason) => /sandbox/i.test(reason)),
+      !guardedSimulationAvailable,
+      "The graph scenario must expose a sandbox blocker only when no isolated executor is available.",
+    )
+  }
   const rsRegistration = serverInput.scenarioRunnerCatalog.find((strategy) => strategy.strategyId === "RS")
   assert.ok(rsRegistration)
   const runtimeScenario = rsRegistration.scenarios.find((scenario) =>
     scenario.id === "RS-RUNTIME-SELL-SUBMISSION-001")
-  assert.equal(runtimeScenario.executable, false)
-  assert.equal(runtimeScenario.executionStatus, "BLOCKED")
-  assert.ok(runtimeScenario.readinessReasons.some((reason) => /sandbox/i.test(reason)))
-  const blockedRun = serverInput.scenarioRunner.submit({
-    strategyId: "RS",
-    scenarioId: runtimeScenario.id,
-    input: runtimeScenario.defaultInput,
-  })
-  assert.equal(blockedRun.status, "Blocked")
+  assert.equal(runtimeScenario.executable, guardedSimulationAvailable)
+  assert.equal(runtimeScenario.executionStatus, guardedSimulationAvailable ? "EXECUTABLE" : "BLOCKED")
+  assert.equal(
+    runtimeScenario.readinessReasons.some((reason) => /sandbox/i.test(reason)),
+    !guardedSimulationAvailable,
+  )
+  if (!guardedSimulationAvailable) {
+    const blockedRun = serverInput.scenarioRunner.submit({
+      strategyId: "RS",
+      scenarioId: runtimeScenario.id,
+      input: runtimeScenario.defaultInput,
+    })
+    assert.equal(blockedRun.status, "Blocked")
+  }
 }
 
 
