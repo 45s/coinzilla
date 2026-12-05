@@ -1445,12 +1445,48 @@ function validateAggressiveGridSellTerminalFill({
   return fill.quantity.amount
 }
 
+function getAppliedAggressiveGridSellFillIds({
+  inventoryBasisLedger,
+  order,
+} = {}) {
+  return inventoryBasisLedger.appliedFills
+    .filter((applied) => {
+      if (applied.side !== "SELL") {
+        return false
+      }
+      const fillFacts = JSON.parse(applied.fingerprint)
+      return fillFacts.marketId === order.market.id &&
+        fillFacts.brokerOrderId === order.brokerOrderId
+    })
+    .map((applied) => applied.fillId)
+}
+
+function assertAggressiveGridSellFillHistoryComplete({
+  inventoryBasisLedger,
+  order,
+  canonicalFills,
+} = {}) {
+  const appliedFillIds = new Set(getAppliedAggressiveGridSellFillIds({
+    inventoryBasisLedger,
+    order,
+  }))
+  if (appliedFillIds.size !== canonicalFills.length ||
+      canonicalFills.some((fill) => !appliedFillIds.has(fill.id))) {
+    throw new Error("GC grid SELL terminal fill history does not include every applied execution for the broker order")
+  }
+}
+
 function validateAggressiveGridSellTerminalFillHistory({
   order,
   inventoryBasisLedger,
   inventoryLotId,
   canonicalFills,
 } = {}) {
+  assertAggressiveGridSellFillHistoryComplete({
+    inventoryBasisLedger,
+    order,
+    canonicalFills,
+  })
   let reconciledQuantity = "0"
   const fillIds = new Set()
   for (const fill of canonicalFills) {

@@ -6,6 +6,7 @@ import { Asset, CanonicalOrder, Commission, Fill, Market, Money, Quantity } from
 import { Portfolio } from "../domain/portfolio/portfolio.js"
 import { RecoveryLedger } from "../domain/strategies/conservative/recovery-ledger.js"
 import {
+  applyAggressiveInventoryFill,
   createAggressiveSellAllocationFingerprint,
   getAggressiveInventorySnapshot,
 } from "../domain/strategies/aggressive/aggressive-inventory-basis.js"
@@ -1568,6 +1569,63 @@ test("rejects terminal GC SELL history applied with a different originating-lot 
     "The rejection must identify the conflicting lot-level accounting allocation.")
   assert.equal(fixture.workflow.getAggressiveGridState({ marketId: market.id }).activeLots.length, 1,
     "A mismatched allocation fingerprint must not release the original grid lot.")
+})
+
+test("rejects GC terminal SELL history that omits an already-applied fill for the same broker order", async () => {
+  const sharedState = {
+    portfolio: new Portfolio(),
+    recoveryLedgers: new Map(),
+    aggressiveInventoryBasisLedgers: new Map(),
+    aggressiveGridStates: new Map(),
+    aggressiveGridTerminalOrders: new Map(),
+    updateQueue: Promise.resolve(),
+  }
+  const fixture = await createAggressiveGridSellExecutionFixture({
+    buyTradeId: "gc-grid-sell-omitted-buy",
+    sellTradeId: "gc-grid-sell-omitted-first-fill",
+    sellBrokerOrderId: "broker-grid-sell-omitted-history",
+    sellClientOrderId: "gc-grid-sell-omitted-history-order",
+    quantity: "0.2",
+    quoteQuantity: "4.8",
+    executedQuantity: "0.2",
+    status: "CANCELED",
+    price: "24",
+    sharedState,
+  })
+  const omittedFill = createFill({
+    tradeId: "gc-grid-sell-omitted-second-fill",
+    brokerOrderId: fixture.sellOrder.brokerOrderId,
+    side: "SELL",
+    quantity: "0.1",
+    quoteQuantity: "2.4",
+    price: "24",
+  })
+  const ledger = fixture.workflow.getAggressiveInventoryBasisLedger({
+    marketId: market.id,
+  })
+  const omittedAllocations = resolveAggressiveSellFillAllocations({
+    fill: omittedFill,
+    inventoryLotId: fixture.buy.fill.id,
+  })
+  const applied = applyAggressiveInventoryFill({
+    ledger,
+    fill: omittedFill,
+    allocations: omittedAllocations,
+  })
+  sharedState.aggressiveInventoryBasisLedgers.set(market.id, applied.ledger)
+
+  const terminal = await fixture.workflow.reconcileAggressiveGridSellOrderTerminal({
+    order: fixture.sellOrder,
+    ownership: fixture.ownership,
+    canonicalFills: [fixture.sellFill],
+  })
+
+  assert.equal(terminal.ok, false,
+    "Terminal SELL reconciliation must reject broker history that omits a fill already applied to the same order.")
+  assert.match(terminal.errors[0].message, /does not include every applied execution/,
+    "The rejection must identify incomplete canonical execution history.")
+  assert.equal(fixture.workflow.getAggressiveGridState({ marketId: market.id }).activeLots.length, 1,
+    "Incomplete terminal history must leave the originating grid lot occupied.")
 })
 
 test("rejects GC grid SELL terminal histories with wrong-order, unapplied or duplicate fills", async () => {
