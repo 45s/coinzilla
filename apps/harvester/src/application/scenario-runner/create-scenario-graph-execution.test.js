@@ -145,7 +145,7 @@ test("manual graph stepping rejects invalid transitions and mismatched event typ
   await assert.rejects(
     () => execution.step({
       transitionId: "buy-to-complete",
-      event: createEvent("BUY_FILLED"),
+      event: createEvent({ type: "BUY_FILLED" }),
     }),
     /not available from current node/,
   )
@@ -171,7 +171,7 @@ test("guarded graph transitions fail closed and only expose satisfied branches",
   await assert.rejects(
     () => execution.step({
       transitionId: "buy-first",
-      event: createEvent("BUY_FILLED"),
+      event: createEvent({ type: "BUY_FILLED" }),
     }),
     /guard is not satisfied/,
   )
@@ -188,7 +188,7 @@ test("graph execution completes only after entering an explicit terminal node", 
   const execution = createExecution()
   await execution.step({
     transitionId: "buy-first",
-    event: createEvent("BUY_FILLED"),
+    event: createEvent({ type: "BUY_FILLED" }),
   })
   const snapshot = await execution.step({
     transitionId: "buy-to-complete",
@@ -229,11 +229,14 @@ test("automatic graph execution selects valid transitions and records replay inp
   assert.deepEqual(execution.getReplaySequence(), [
     {
       transitionId: "buy-first",
-      event: createEvent("BUY_FILLED"),
+      event: createEvent({ type: "BUY_FILLED" }),
     },
     {
       transitionId: "buy-to-complete",
-      event: createEvent("SELL_FILLED", 2),
+      event: createEvent({
+      type: "SELL_FILLED",
+      sequence: 2,
+    }),
     },
   ])
 })
@@ -244,7 +247,7 @@ test("automatic graph execution reports blocked paths and enforces the traversal
   })
   const blockedSnapshot = await blocked.runAutomatically({
     selectTransition: async () => "unused",
-    createEvent: async () => createEvent("BUY_FILLED"),
+    createEvent: async () => createEvent({ type: "BUY_FILLED" }),
   })
   assert.equal(blockedSnapshot.status, "BLOCKED")
 
@@ -277,7 +280,7 @@ test("automatic graph execution reports blocked paths and enforces the traversal
   })
   const boundedSnapshot = await bounded.step({
     transitionId: "buy-first",
-    event: createEvent("BUY_FILLED"),
+    event: createEvent({ type: "BUY_FILLED" }),
   })
   assert.equal(boundedSnapshot.status, "LIMIT_REACHED")
   assert.equal(boundedSnapshot.transitionsTaken, 1)
@@ -292,7 +295,7 @@ test("failed production event application fails the graph without advancing its 
   await assert.rejects(
     () => execution.step({
       transitionId: "buy-first",
-      event: createEvent("BUY_FILLED"),
+      event: createEvent({ type: "BUY_FILLED" }),
     }),
     /production event handler failed/,
   )
@@ -317,7 +320,7 @@ test("independent graph executions isolate their paths, histories and run contex
   })
   await first.step({
     transitionId: "buy-first",
-    event: createEvent("BUY_FILLED"),
+    event: createEvent({ type: "BUY_FILLED" }),
   })
 
   assert.equal(first.getSnapshot().history.length, 1)
