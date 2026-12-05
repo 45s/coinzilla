@@ -515,7 +515,7 @@ export const scenario = defineScenario({
       status: "PARTIAL",
       test: {
         file: "apps/harvester/test/scenarios/recovery-seller/runtime/rs-runtime-graph-concurrent-orders-002-conservative-buy-and-recovery-seller-sell-are-executable/execution.test.js",
-        title: "Both strategies retain open orders after partial BUY and SELL fills in BUY-first order",
+        title: "RS-RUNTIME-GRAPH-002 verifies every required concurrent-order graph path through HSR",
       },
       evidence: null,
       input: BASE_INPUT,
@@ -539,7 +539,7 @@ export const scenario = defineScenario({
       status: "PARTIAL",
       test: {
         file: "apps/harvester/test/scenarios/recovery-seller/runtime/rs-runtime-graph-concurrent-orders-002-conservative-buy-and-recovery-seller-sell-are-executable/execution.test.js",
-        title: "Both strategies retain open orders after partial SELL and BUY fills in SELL-first order",
+        title: "RS-RUNTIME-GRAPH-002 verifies every required concurrent-order graph path through HSR",
       },
       evidence: null,
       input: BASE_INPUT,
@@ -563,7 +563,7 @@ export const scenario = defineScenario({
       status: "PARTIAL",
       test: {
         file: "apps/harvester/test/scenarios/recovery-seller/runtime/rs-runtime-graph-concurrent-orders-002-conservative-buy-and-recovery-seller-sell-are-executable/execution.test.js",
-        title: "Both open commitments complete after partial fills when BUY fills first",
+        title: "RS-RUNTIME-GRAPH-002 verifies every required concurrent-order graph path through HSR",
       },
       evidence: null,
       input: BASE_INPUT,
@@ -597,7 +597,7 @@ export const scenario = defineScenario({
       status: "PARTIAL",
       test: {
         file: "apps/harvester/test/scenarios/recovery-seller/runtime/rs-runtime-graph-concurrent-orders-002-conservative-buy-and-recovery-seller-sell-are-executable/execution.test.js",
-        title: "Both open commitments complete after partial fills when SELL fills first",
+        title: "RS-RUNTIME-GRAPH-002 verifies every required concurrent-order graph path through HSR",
       },
       evidence: null,
       input: BASE_INPUT,
@@ -631,7 +631,7 @@ export const scenario = defineScenario({
       status: "PARTIAL",
       test: {
         file: "apps/harvester/test/scenarios/recovery-seller/runtime/rs-runtime-graph-concurrent-orders-002-conservative-buy-and-recovery-seller-sell-are-executable/execution.test.js",
-        title: "A Conservative BUY broker rejection does not prevent the Recovery Seller SELL",
+        title: "RS-RUNTIME-GRAPH-002 verifies every required concurrent-order graph path through HSR",
       },
       evidence: null,
       input: BUY_REJECTED_INPUT,
@@ -652,7 +652,7 @@ export const scenario = defineScenario({
       status: "PARTIAL",
       test: {
         file: "apps/harvester/test/scenarios/recovery-seller/runtime/rs-runtime-graph-concurrent-orders-002-conservative-buy-and-recovery-seller-sell-are-executable/execution.test.js",
-        title: "A Recovery Seller SELL broker rejection does not prevent the Conservative BUY",
+        title: "RS-RUNTIME-GRAPH-002 verifies every required concurrent-order graph path through HSR",
       },
       evidence: null,
       input: SELL_REJECTED_INPUT,
@@ -673,7 +673,7 @@ export const scenario = defineScenario({
       status: "PARTIAL",
       test: {
         file: "apps/harvester/test/scenarios/recovery-seller/runtime/rs-runtime-graph-concurrent-orders-002-conservative-buy-and-recovery-seller-sell-are-executable/execution.test.js",
-        title: "A canceled Conservative BUY is reconsidered on the next production market tick",
+        title: "RS-RUNTIME-GRAPH-002 verifies every required concurrent-order graph path through HSR",
       },
       evidence: null,
       input: BASE_INPUT,
@@ -703,7 +703,7 @@ export const scenario = defineScenario({
       status: "PARTIAL",
       test: {
         file: "apps/harvester/test/scenarios/recovery-seller/runtime/rs-runtime-graph-concurrent-orders-002-conservative-buy-and-recovery-seller-sell-are-executable/execution.test.js",
-        title: "A canceled Recovery Seller SELL regains recovery coverage on the next production market tick",
+        title: "RS-RUNTIME-GRAPH-002 verifies every required concurrent-order graph path through HSR",
       },
       evidence: null,
       input: BASE_INPUT,
@@ -733,7 +733,7 @@ export const scenario = defineScenario({
       status: "PARTIAL",
       test: {
         file: "apps/harvester/test/scenarios/recovery-seller/runtime/rs-runtime-graph-concurrent-orders-002-conservative-buy-and-recovery-seller-sell-are-executable/execution.test.js",
-        title: "An expired Conservative BUY is reconsidered on the next production market tick",
+        title: "RS-RUNTIME-GRAPH-002 verifies every required concurrent-order graph path through HSR",
       },
       evidence: null,
       input: BASE_INPUT,
@@ -763,7 +763,7 @@ export const scenario = defineScenario({
       status: "PARTIAL",
       test: {
         file: "apps/harvester/test/scenarios/recovery-seller/runtime/rs-runtime-graph-concurrent-orders-002-conservative-buy-and-recovery-seller-sell-are-executable/execution.test.js",
-        title: "An expired Recovery Seller SELL regains recovery coverage on the next production market tick",
+        title: "RS-RUNTIME-GRAPH-002 verifies every required concurrent-order graph path through HSR",
       },
       evidence: null,
       input: BASE_INPUT,
@@ -795,7 +795,7 @@ export const scenario = defineScenario({
   ],
   test: {
     file: "apps/harvester/test/scenarios/recovery-seller/runtime/rs-runtime-graph-concurrent-orders-002-conservative-buy-and-recovery-seller-sell-are-executable/execution.test.js",
-    title: "RS-RUNTIME-GRAPH-002 executes the concurrent Conservative BUY and Recovery Seller SELL graph path matrix through HSR",
+    title: "RS-RUNTIME-GRAPH-002 verifies every required concurrent-order graph path through HSR",
   },
   status: "PARTIAL",
   evidence: null,
