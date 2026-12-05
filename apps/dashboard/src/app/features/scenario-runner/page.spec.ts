@@ -210,6 +210,20 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
     expect(component.run()?.runId).toBe('run-1');
   });
 
+  it('clears the selected session and shows saved profile metadata', async () => {
+    component.profiles.set([profileRecord]);
+    component.selectedProfileId.set(profileRecord.profileId);
+    component.graphSession.set(sessionRecord);
+    await component.selectGraphSession('');
+    fixture.detectChanges();
+
+    expect(component.graphSession()).toBeNull();
+    expect(component.profileReplaySequence()).toEqual(profileRecord.replaySequence);
+    expect(JSON.parse(component.inputJson())).toEqual(profileRecord.input);
+    expect(nativeElement.textContent).toContain(profileRecord.scenarioId);
+    expect(nativeElement.textContent).toContain(profileRecord.updatedAt);
+  });
+
   it('renders batch progress and keeps batch results available while inspecting a run', async () => {
     component.batchProgress.set({
       completed: 1,

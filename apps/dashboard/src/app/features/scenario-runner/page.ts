@@ -513,6 +513,17 @@ export class ScenarioRunnerComponent {
     if (this.loading() || this.graphStepRunning() || this.graphCancelRequested()) {
       return;
     }
+    if (!sessionId) {
+      this.graphSession.set(null);
+      const profile = this.selectedProfile;
+      this.profileReplaySequence.set(profile?.replaySequence ?? []);
+      this.inputJson.set(JSON.stringify(
+        profile?.input ?? this.selectedScenario?.defaultInput ?? {},
+        null,
+        2,
+      ));
+      return;
+    }
     const session = this.sessions().find((item) => item.sessionId === sessionId);
     if (!session) {
       return;
@@ -643,6 +654,10 @@ export class ScenarioRunnerComponent {
 
   get selectedScenario(): ScenarioCatalogEntry | undefined {
     return this.catalog().find((item) => item.catalogKey === this.catalogKey());
+  }
+
+  get selectedProfile(): ScenarioRunProfile | null {
+    return this.profiles().find((profile) => profile.profileId === this.selectedProfileId()) ?? null;
   }
 
   get graphSessionView(): ScenarioGraphSessionView | null {

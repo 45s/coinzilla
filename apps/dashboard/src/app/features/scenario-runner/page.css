@@ -102,3 +102,10 @@ select,textarea,input{min-width:0;border:1px solid var(--line);border-radius:8px
 .batch-progress{display:flex;flex-direction:column;gap:6px;color:var(--muted);font-size:12px}
 .batch-progress progress{width:100%;height:8px}
 .inspect-run-button{margin-top:8px}
+
+.profile-metadata{display:flex;flex-wrap:wrap;gap:8px 16px;padding:8px 0;color:var(--muted);font-size:12px}
+.batch-results-scroll{max-width:100%;overflow-x:auto}
+.batch-comparison-table{width:100%;border-collapse:collapse;text-align:left}
+.batch-comparison-table th,.batch-comparison-table td{padding:9px 10px;border-bottom:1px solid var(--border);vertical-align:top}
+.batch-comparison-table th{font-weight:600;white-space:nowrap}
+.batch-comparison-table code{overflow-wrap:anywhere}
