@@ -193,8 +193,7 @@ test("concurrent production graph branches do not share order or event state", a
   }
   const secondInput = {
     ...RUNTIME_SELL_SUBMISSION_INPUT,
-    symbol: "DOGEUSDT",
-    baseAssetCode: "DOGE",
+    orderQuantity: 6,
   }
   const [first, second] = await Promise.all([
     executeRecoverySellerRunnerScenario({
@@ -225,10 +224,10 @@ test("concurrent production graph branches do not share order or event state", a
     "The second graph branch must observe only its own production broker submission.")
   assert.equal(first.history[1].evidence.orders.length, 1)
   assert.equal(second.history[1].evidence.orders.length, 1)
-  assert.equal(first.history[1].evidence.orders[0].symbol, "ZROUSDT",
-    "The first branch must retain only its own market order.")
-  assert.equal(second.history[1].evidence.orders[0].symbol, "DOGEUSDT",
-    "The second branch must retain only its own market order.")
+  assert.equal(first.history[1].evidence.orders[0].quantity, "5",
+    "The first branch must retain its own production order quantity.")
+  assert.equal(second.history[1].evidence.orders[0].quantity, "6",
+    "The second branch must retain its own production order quantity.")
 })
 
 test("production graph branches own isolated broker, portfolio, event, store, clock and adapter state", async () => {
