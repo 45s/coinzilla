@@ -666,13 +666,19 @@ function createSessionCreationOperation({ catalog,
   }
 }
 
-function isCurrentCanonicalGraph({ catalog,
-   session }) {
+function isCurrentGraph({ catalog, state, session }) {
   const registration = catalog.find((item) => item.strategyId === session.strategyId)
   const scenario = registration?.scenarios.find((item) => item.id === session.scenarioId)
-  return scenario?.executable === true &&
-    scenario.graph !== undefined &&
-    isDeepStrictEqual(session.graph, scenario.graph)
+  if (scenario?.executable !== true || scenario.graph === undefined) {
+    return false
+  }
+  if (!session.graphId) {
+    return isDeepStrictEqual(session.graph, scenario.graph)
+  }
+  const graphRecord = state?.graphs.find((item) => item.graphId === session.graphId)
+  return graphRecord !== undefined &&
+    graphRecord.updatedAt === session.graphUpdatedAt &&
+    isDeepStrictEqual(session.graph, graphRecord.graph)
 }
 
 function markSessionStale({ session,
@@ -718,14 +724,12 @@ function createSessionReadOperations({ runner,
       const updated = updateSessionFromRun({ session,
          run,
          now })
-      return isCurrentCanonicalGraph({ catalog,
-         session: updated })
+      return isCurrentGraph({ catalog, state: await coordinator.read(), session: updated })
         ? updated
         : markSessionStale({ session: updated,
            now })
     }
-    return isCurrentCanonicalGraph({ catalog,
-       session })
+    return isCurrentGraph({ catalog, state: await coordinator.read(), session })
       ? session
       : markSessionStale({ session,
          now })
