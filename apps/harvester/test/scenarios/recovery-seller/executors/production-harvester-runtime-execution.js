@@ -1046,6 +1046,13 @@ function selectRecoverySellerGraphOrders({ orders, definition }) {
   }
 }
 
+function countRejectedScenarioOrders({ orders, side, strategyId }) {
+  return orders.filter((order) =>
+    order.side === side &&
+    order.strategyId === strategyId &&
+    order.status === "REJECTED").length
+}
+
 function isScenarioOrderSubmitted({ order }) {
   return order !== undefined && order.status !== "REJECTED"
 }
@@ -1064,6 +1071,16 @@ function createRecoverySellerGraphBusinessState({ orders, definition }) {
     recoveryBuyExecutedQuantity: recoveryBuyOrder?.executedQuantity ?? "0",
     buyExecutedQuantity: buyOrder?.executedQuantity ?? "0",
     sellExecutedQuantity: sellOrder?.executedQuantity ?? "0",
+    rejectedBuySubmissionCount: countRejectedScenarioOrders({
+      orders,
+      side: "BUY",
+      strategyId: StrategyId.COIN_GRABBER,
+    }),
+    rejectedRecoveryBuySubmissionCount: countRejectedScenarioOrders({
+      orders,
+      side: "BUY",
+      strategyId: StrategyId.RECOVERY_SELLER,
+    }),
     orders,
   })
 }
