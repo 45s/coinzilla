@@ -233,10 +233,7 @@ function createWorkflowDependencies({
         data: terminalFills.filter((fill) => fill.market.symbol === symbol),
       }),
     },
-    pairs: createWorkflowPairs({
-      terminalFills,
-      externalOrdersPolicy,
-    }),
+    pairs: createWorkflowPairs({ terminalFills, externalOrdersPolicy }),
     eventPublisher: createWorkflowEventPublisher({ calls }),
     updateTradingAccounting: createWorkflowAccountingRecorder({
       calls,
@@ -261,8 +258,7 @@ function createWorkflowDependencies({
       return toResult({ data: {} })
     },
     getReconciledBuyExecutionPrice: ({ order }) => {
-      calls.buyExecutionPriceReads.push(order)
-      return "100"
+      calls.buyExecutionPriceReads.push(order); return "100"
     },
     isStopping,
     assertReconciledSellExecution: () => {},
