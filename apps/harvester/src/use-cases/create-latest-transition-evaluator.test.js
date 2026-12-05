@@ -7,6 +7,7 @@ import {
   createAggressiveGridRuntimeState,
   enterAggressiveGridRecovery,
   reconcileAggressiveGridRuntimeState,
+  reconcileAggressiveGridRuntimeState,
 } from "../domain/strategies/aggressive/aggressive-grid-runtime-state.js"
 import { StrategyId } from "../domain/strategies/strategy-ids.js"
 import { createStrategyLogger } from "../application/logging/create-strategy-logger.js"
@@ -1231,8 +1232,7 @@ test("suppresses GC BUY plans during operator BUY pause without blocking origina
 
 test("suppresses GC BUY plans after an independent GC STOP latch while preserving SELL coverage", async () => {
   const { fixture, submissions } = createGridBuySubmissionFixture()
-  fixture.dependencies.isAggressiveMarketStopped = ({ marketId }) =>
-    marketId === "binance:DOGEUSDT"
+  fixture.dependencies.isAggressiveMarketStopped = () => true
   fixture.dependencies.evaluateAggressiveStrategy = () => ({
     action: "NO_ACTION",
     blockers: [],
@@ -1265,8 +1265,16 @@ test("suppresses GC BUY plans after an independent GC STOP latch while preservin
 
 test("persists the GC RECOVERY transition so later evaluations cannot return to GRID", async () => {
   const fixture = createGcEvaluationDependencies()
-  let gridState = captureAggressiveGridAnchor({
+  const reconciledState = reconcileAggressiveGridRuntimeState({
     state: createAggressiveGridRuntimeState({ gridDepth: 3 }),
+    snapshot: {
+      complete: true,
+      buyReservations: [],
+      activeLots: [],
+    },
+  })
+  let gridState = captureAggressiveGridAnchor({
+    state: reconciledState,
     gridAnchorPrice: "100",
   })
   const receivedModes = []

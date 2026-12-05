@@ -3252,6 +3252,24 @@
       }
     },
     {
+      "path": "src/bootstrap/shutdown/create-aggressive-shutdown-participant.js",
+      "baseline": {
+        "lines": 93.18,
+        "branches": 75,
+        "functions": 92.86
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 70,
+        "functions": 90
+      },
+      "latestObserved": {
+        "lines": 93.18,
+        "branches": 75,
+        "functions": 92.86
+      }
+    },
+    {
       "path": "src/bootstrap/shutdown/create-conservative-shutdown-participant.js",
       "baseline": {
         "lines": 88.36,
@@ -3807,6 +3825,19 @@
         "lines": 95,
         "branches": 95,
         "functions": 95
+      }
+    },
+    {
+      "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.js",
+      "baseline": {
+        "lines": 90,
+        "branches": 80,
+        "functions": 90
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 80,
+        "functions": 90
       }
     },
     {
@@ -4417,6 +4448,24 @@
       }
     },
     {
+      "path": "src/use-cases/create-aggressive-stop-workflow.js",
+      "baseline": {
+        "lines": 88.41,
+        "branches": 68.42,
+        "functions": 93.94
+      },
+      "minimum": {
+        "lines": 85,
+        "branches": 65,
+        "functions": 90
+      },
+      "latestObserved": {
+        "lines": 88.41,
+        "branches": 68.42,
+        "functions": 93.94
+      }
+    },
+    {
       "path": "src/use-cases/create-conservative-shutdown-safety.js",
       "baseline": {
         "lines": 89.28,
@@ -4432,6 +4481,19 @@
         "lines": 89.28,
         "branches": 77.65,
         "functions": 100
+      }
+    },
+    {
+      "path": "src/use-cases/create-latest-transition-evaluator.js",
+      "baseline": {
+        "lines": 90,
+        "branches": 80,
+        "functions": 90
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 80,
+        "functions": 90
       }
     },
     {
@@ -4705,50 +4767,6 @@
       }
     },
     {
-      "path": "src/use-cases/update-aggressive-trading-accounting.js",
-      "baseline": {
-        "lines": 98.45,
-        "branches": 88.24,
-        "functions": 100
-      },
-      "minimum": {
-        "lines": 95,
-        "branches": 85,
-        "functions": 95
-      },
-      "latestObserved": {
-        "lines": 98.45,
-        "branches": 88.24,
-        "functions": 100
-      }
-    },
-    {
-      "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.js",
-      "baseline": {
-        "lines": 90,
-        "branches": 80,
-        "functions": 90
-      },
-      "minimum": {
-        "lines": 90,
-        "branches": 80,
-        "functions": 90
-      }
-    },
-    {
-      "path": "src/use-cases/create-latest-transition-evaluator.js",
-      "baseline": {
-        "lines": 90,
-        "branches": 80,
-        "functions": 90
-      },
-      "minimum": {
-        "lines": 90,
-        "branches": 80,
-        "functions": 90
-      }
-    },
-    {
       "path": "src/use-cases/submit-aggressive-grid-buy-plans.js",
       "baseline": {
         "lines": 96.1,
@@ -4781,6 +4799,24 @@
       "latestObserved": {
         "lines": 91.16,
         "branches": 83.33,
+        "functions": 100
+      }
+    },
+    {
+      "path": "src/use-cases/update-aggressive-trading-accounting.js",
+      "baseline": {
+        "lines": 98.45,
+        "branches": 88.24,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 85,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 98.45,
+        "branches": 88.24,
         "functions": 100
       }
     }

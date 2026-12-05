@@ -184,6 +184,7 @@ async function runAggressiveStopOrderReconciliation({
     symbol,
     strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
     reason: shutdownRecoveryOnly ? "PROCESS_SHUTDOWN" : "AGGRESSIVE_STOP",
+    pauseOnFailure: false,
   })
   if (!cancellation?.ok) {
     return cancellation
