@@ -37,6 +37,30 @@ function hasReadOnlyBind({ argumentsList, source, target }) {
     argumentsList[index + 2] === target)
 }
 
+function resolveTestExecutableOutput({ executable, args }) {
+  if (args[0] === "--version" && executable === "/usr/bin/bwrap") {
+    return "bubblewrap 0.8.0"
+  }
+  if (args[0] === "--version" && executable === "/usr/bin/prlimit") {
+    return "prlimit 2.39"
+  }
+  if (args[0] === "--help" && executable === "/usr/bin/bwrap") {
+    return "usage: bwrap --seccomp --preserve-fds"
+  }
+  return ""
+}
+
+function hasReadOnlyBind({ argumentsList, source, target }) {
+  for (let index = 0; index < argumentsList.length - 2; index += 1) {
+    if (argumentsList[index] === "--ro-bind" &&
+        argumentsList[index + 1] === source &&
+        argumentsList[index + 2] === target) {
+      return true
+    }
+  }
+  return false
+}
+
 function createSpawnHandler({ spawnChild, onSpawn }) {
   return (...argumentsList) => {
     onSpawn(argumentsList)
@@ -79,8 +103,11 @@ function createLauncherHarness({ cleanupError = null, spawnChild = null } = {}) 
       path,
       sha256: "a".repeat(64),
     }),
-    execFileSync: (executable, args) =>
-      resolveTestExecutableOutput({ executable, args }),
+    execFileSync: (...execArguments) =>
+      resolveTestExecutableOutput({
+        executable: execArguments[0],
+        args: execArguments[1],
+      }),
     cgroupController,
     spawn: createSpawnHandler({
       spawnChild,
@@ -251,7 +278,7 @@ function filterIncludesSyscall({ filter, syscallNumber }) {
   return false
 }
 
-test("Linux seccomp denies clone3 and execve process-creation escape syscalls", () => {
+test("Linux seccomp denies clone3 and execve execution syscalls", () => {
   const architectures = [
     {
       arch: "x64",

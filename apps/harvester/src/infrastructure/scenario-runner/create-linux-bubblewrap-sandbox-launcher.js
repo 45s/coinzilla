@@ -40,14 +40,14 @@ function syscallNumbers({ arch }) {
     return {
       auditArch: 0xc000003e,
       clone: 56,
-      denied: [57, 58, 41, 53, 42, 43, 288, 49, 50, 44, 45, 48, 54, 55, 165, 166, 101, 272, 308, 321, 298, 250, 304, 323, 311, 425, 426, 427, 322],
+      denied: [59, 57, 58, 41, 53, 42, 43, 288, 49, 50, 44, 45, 48, 54, 55, 165, 166, 101, 272, 308, 321, 298, 250, 304, 323, 311, 425, 426, 427, 435, 322],
     }
   }
   if (arch === "arm64") {
     return {
       auditArch: 0xc00000b7,
       clone: 220,
-      denied: [198, 199, 203, 202, 242, 200, 201, 206, 207, 210, 208, 209, 40, 39, 117, 97, 268, 280, 241, 219, 265, 282, 271, 425, 426, 427, 281],
+      denied: [221, 198, 199, 203, 202, 242, 200, 201, 206, 207, 210, 208, 209, 40, 39, 117, 97, 268, 280, 241, 219, 265, 282, 271, 425, 426, 427, 435, 281],
     }
   }
   throw new TypeError(`Unsupported Linux seccomp architecture: ${arch}`)
@@ -497,6 +497,8 @@ function addWorkspaceBinds({
   const createdDirectories = new Set()
   const sources = [
     ["apps/harvester/src", "apps/harvester/src"],
+    ["apps/harvester/test/scenarios", "apps/harvester/test/scenarios"],
+    ["apps/harvester/test/bootstrap/broker-test-support.js", "apps/harvester/test/bootstrap/broker-test-support.js"],
     ["apps/harvester/node_modules", "apps/harvester/node_modules"],
     ["node_modules", "node_modules"],
     ["packages", "packages"],

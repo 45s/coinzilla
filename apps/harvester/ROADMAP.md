@@ -50,12 +50,12 @@ Implementation is tracked by [#2076](https://github.com/45s/coinzilla/issues/207
 The implementation provides:
 
 - one shared DSR/HSR strategy-binding and registration composition;
-- full executable-inventory HSR business acceptance, with DSR API/host contract tests kept separate; HSR uses guarded run-local simulation and does not claim OS-level sandbox attestation;
+- full executable-inventory HSR business acceptance, with DSR API/host contract tests kept separate; CI and Windows acceptance use guarded run-local simulation and do not claim OS-level sandbox attestation, while the Linux production API uses the verified Bubblewrap/cgroup/seccomp launcher with read-only scenario runtime mounts;
 - shared ordered/graph execution dispatch; a canonical RS market-tick graph case is accepted through the Scenario Runner API, preserved as a separate execution payload through worker IPC, and executed through the registered production `startHarvester()` composition; HSR acceptance verifies its business assertions;
 - production graph event/evidence ports are mandatory for DSR discoverability; graph branches and replay prefixes use fresh isolated runtime compositions, with integration coverage for portfolio, order, event, store, clock and adapter-state separation;
 - canonical default-input projection and host-neutral result/evidence assertions;
 - concurrent repeat-run isolation/determinism coverage;
-- a fail-closed broker boundary and worker bootstrap isolation with preserved typed denial diagnostics for broker imports, database/journal, Operational State file-store, network, repository-bounded filesystem reads, filesystem writes and credentials.
+- a fail-closed broker boundary and worker bootstrap isolation with preserved typed denial diagnostics for broker imports, database/journal, Operational State file-store, network, repository-bounded filesystem reads, filesystem writes and credentials; the Linux sandbox denies clone3 and process-execution syscalls and mounts only canonical scenario sources plus required broker test support.
 
 The standalone acceptance command is `pnpm --filter @coinzilla/harvester test:hsr`. PR [#2083](https://github.com/45s/coinzilla/pull/2083) is the active review target; use its exact current head and GitHub Actions results as the verification source rather than historical green commits. The read-only Binance TESTNET integration step is skipped by policy; no exchange operations are performed. Scenario verification statuses remain evidence-based. Graph-level replay constructs a fresh production composition and replays its external event prefix; the generic exact-run `/replay` endpoint remains fail-closed until trusted build-artifact provenance verification is integrated.
 
