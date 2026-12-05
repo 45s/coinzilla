@@ -207,6 +207,12 @@ export class ScenarioRunnerApi implements ScenarioRunnerGateway {
     return normalizeSession(response.data);
   }
 
+  async deleteSession(sessionId: string): Promise<void> {
+    await firstValueFrom(
+      this.http.delete<ScenarioRunnerEnvelope<unknown>>(`${this.base}/sessions/${encodeURIComponent(sessionId)}`),
+    );
+  }
+
   async cancelSession(sessionId: string): Promise<ScenarioGraphSession> {
     const response = await firstValueFrom(
       this.http.post<ScenarioRunnerEnvelope<ScenarioSessionTransportDto>>(
