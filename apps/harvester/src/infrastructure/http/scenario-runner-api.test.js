@@ -739,6 +739,102 @@ test("Scenario Runner API exposes original-revision replay as a run command", as
     "The response must identify the original run so clients can navigate replay provenance.")
 })
 
+test("Scenario Runner API exposes persistent profile and graph-session lifecycle routes", async () => {
+  const calls = []
+  const workspace = {
+    listProfiles: async () => [{ profileId: "profile-1", name: "Market tick" }],
+    saveProfile: async (profile) => {
+      calls.push({ operation: "saveProfile", profile })
+      return { ...profile, profileId: profile.profileId ?? "profile-1" }
+    },
+    deleteProfile: async ({ profileId }) => {
+      calls.push({ operation: "deleteProfile", profileId })
+      return true
+    },
+    listSessions: async () => [{ sessionId: "session-1", status: "PAUSED" }],
+    createSession: async (input) => {
+      calls.push({ operation: "createSession", input })
+      return { sessionId: "session-1", status: "READY", ...input }
+    },
+    getSession: async ({ sessionId }) => ({ sessionId, status: "PAUSED" }),
+    stepSession: async (input) => {
+      calls.push({ operation: "stepSession", input })
+      return { sessionId: input.sessionId, status: "PAUSED", currentNodeId: "checkpoint" }
+    },
+    resetSession: async ({ sessionId }) => ({ sessionId, status: "READY" }),
+    cancelSession: async ({ sessionId }) => ({ sessionId, status: "CANCELLED" }),
+  }
+  const runner = createRunnerFake()
+  const send = async ({ method, pathname, body }) => {
+    const response = responseRecorder()
+    await handleScenarioRunnerRequest({
+      request: createRequest({
+        method,
+        url: pathname,
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      }),
+      response,
+      pathname,
+      runner,
+      workspace,
+    })
+    return response
+  }
+
+  let response = await send({ method: "GET", pathname: "/api/v1/scenario-runner/profiles" })
+  assert.equal(response.status, 200)
+  assert.equal(JSON.parse(response.body).data[0].profileId, "profile-1")
+
+  response = await send({
+    method: "POST",
+    pathname: "/api/v1/scenario-runner/profiles",
+    body: { name: "Market tick", strategyId: "opaque", scenarioId: "graph", input: {}, replaySequence: [] },
+  })
+  assert.equal(response.status, 201)
+  assert.equal(calls[0].operation, "saveProfile")
+
+  response = await send({ method: "DELETE", pathname: "/api/v1/scenario-runner/profiles/profile-1" })
+  assert.equal(response.status, 200)
+  assert.equal(JSON.parse(response.body).data.deleted, true)
+
+  response = await send({ method: "POST", pathname: "/api/v1/scenario-runner/sessions", body: { strategyId: "opaque", scenarioId: "graph", input: {} } })
+  assert.equal(response.status, 201)
+  assert.equal(JSON.parse(response.body).data.sessionId, "session-1")
+
+  response = await send({
+    method: "POST",
+    pathname: "/api/v1/scenario-runner/sessions/session-1/steps",
+    body: { transitionId: "advance", event: { type: "MARKET_TICK" } },
+  })
+  assert.equal(response.status, 200)
+  assert.equal(JSON.parse(response.body).data.currentNodeId, "checkpoint")
+
+  response = await send({ method: "GET", pathname: "/api/v1/scenario-runner/sessions/session-1" })
+  assert.equal(JSON.parse(response.body).data.status, "PAUSED")
+
+  response = await send({ method: "POST", pathname: "/api/v1/scenario-runner/sessions/session-1/reset" })
+  assert.equal(JSON.parse(response.body).data.status, "READY")
+
+  response = await send({ method: "POST", pathname: "/api/v1/scenario-runner/sessions/session-1/cancel" })
+  assert.equal(JSON.parse(response.body).data.status, "CANCELLED")
+  assert.equal(calls.find((item) => item.operation === "stepSession").input.transitionId, "advance")
+})
+
+test("Scenario Runner API fails closed when persistent DSR workspace is unavailable", async () => {
+  const response = responseRecorder()
+  await handleScenarioRunnerRequest({
+    request: createRequest({
+      method: "GET",
+      url: "/api/v1/scenario-runner/sessions",
+    }),
+    response,
+    pathname: "/api/v1/scenario-runner/sessions",
+    runner: createRunnerFake(),
+  })
+  assert.equal(response.status, 503)
+  assert.equal(JSON.parse(response.body).error.code, "SCENARIO_WORKSPACE_UNAVAILABLE")
+})
+
 test("Scenario Runner API reports an exact-revision replay block as a conflict", async () => {
   const runner = createRunnerFake()
   runner.replay = (runId) => ({
