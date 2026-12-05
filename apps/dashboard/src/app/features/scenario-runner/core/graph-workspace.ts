@@ -71,22 +71,13 @@ export function createScenarioGraphSessionView(input: {
   const completedSteps = backendHistory.length > 0 || (isRecord(output) && Array.isArray(output['history']))
     ? backendHistory
     : input.replaySequence ?? [];
-  let replayedNodeId = graph.startNodeId;
-  for (const step of completedSteps) {
-    const transition = graph.transitions.find((item) => item.id === step.transitionId && item.from === replayedNodeId);
-    if (!transition) {
-      replayedNodeId = graph.startNodeId;
-      break;
-    }
-    replayedNodeId = transition.to;
-  }
   const currentNodeId = isRecord(output) && typeof output['currentNodeId'] === 'string'
     ? output['currentNodeId']
-    : replayedNodeId;
+    : graph.startNodeId;
   const currentNode = graph.nodes.find((node) => node.id === currentNodeId);
   const status = isRecord(output) && typeof output['status'] === 'string'
     ? output['status']
-    : completedSteps.length > 0 ? 'PAUSED' : 'READY';
+    : 'READY';
   const diagnostics = isRecord(output) && Array.isArray(output['diagnostics'])
     ? output['diagnostics']
     : [];
@@ -94,9 +85,7 @@ export function createScenarioGraphSessionView(input: {
     transition.from === currentNodeId);
   const persistedAvailableIds = isRecord(output) && Array.isArray(output['availableTransitionIds'])
     ? output['availableTransitionIds'].filter((id): id is string => typeof id === 'string')
-    : outgoingTransitions
-      .filter((transition) => transition.guard === undefined)
-      .map((transition) => transition.id);
+    : [];
   const availableIds = new Set(persistedAvailableIds);
   const terminalStatus = status === 'RUNNING' || status === 'COMPLETED' || status === 'FAILED' ||
     status === 'BLOCKED' || status === 'CANCELLED' || status === 'LIMIT_REACHED' || status === 'STALE' || status === 'INTERRUPTED';
