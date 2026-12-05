@@ -254,14 +254,23 @@ const ORDER_STATUSES = new Set([
   "NOT_SUBMITTED",
 ])
 
-function areEqualJsonValues(left, right) {
+function areEqualJsonValues({ left, right }) {
   if (Object.is(left, right)) {
     return true
   }
   if (Array.isArray(left) || Array.isArray(right)) {
-    return Array.isArray(left) && Array.isArray(right) &&
-      left.length === right.length &&
-      left.every((value, index) => areEqualJsonValues(value, right[index]))
+    if (!Array.isArray(left) || !Array.isArray(right) || left.length !== right.length) {
+      return false
+    }
+    for (let index = 0; index < left.length; index += 1) {
+      if (!areEqualJsonValues({
+        left: left[index],
+        right: right[index],
+      })) {
+        return false
+      }
+    }
+    return true
   }
   if (isPlainRecord(left) || isPlainRecord(right)) {
     if (!isPlainRecord(left) || !isPlainRecord(right)) {
@@ -269,9 +278,19 @@ function areEqualJsonValues(left, right) {
     }
     const leftKeys = Object.keys(left).sort()
     const rightKeys = Object.keys(right).sort()
-    return leftKeys.length === rightKeys.length &&
-      leftKeys.every((key, index) =>
-        key === rightKeys[index] && areEqualJsonValues(left[key], right[key]))
+    if (leftKeys.length !== rightKeys.length) {
+      return false
+    }
+    for (let index = 0; index < leftKeys.length; index += 1) {
+      const key = leftKeys[index]
+      if (key !== rightKeys[index] || !areEqualJsonValues({
+        left: left[key],
+        right: right[key],
+      })) {
+        return false
+      }
+    }
+    return true
   }
   return false
 }
@@ -353,7 +372,7 @@ function validateUserGraphGuard({ guard, scenario, transitionId }) {
 function validateUserGraphNodeAssertions({ node, scenario }) {
   const matchesCanonicalAssertions = scenario.graph.nodes.some((canonicalNode) =>
     Array.isArray(canonicalNode.assertions) &&
-    areEqualJsonValues(node.assertions, canonicalNode.assertions))
+    areEqualJsonValues({ left: node.assertions, right: canonicalNode.assertions }))
   if (!matchesCanonicalAssertions) {
     throw new TypeError(`Scenario graph node "${node.id}" assertions must match a canonical production assertion set`)
   }
@@ -374,7 +393,7 @@ function validateUserGraphNodeExpectedState({
   }
   const matchesCanonicalExpectedState = scenario.graph.nodes.some((canonicalNode) =>
     isPlainRecord(canonicalNode.expectedState) &&
-    areEqualJsonValues(node.expectedState, canonicalNode.expectedState))
+    areEqualJsonValues({ left: node.expectedState, right: canonicalNode.expectedState }))
   if (!matchesCanonicalExpectedState) {
     throw new TypeError(`Scenario graph node "${node.id}" expectedState must match a canonical production business-state oracle`)
   }
@@ -384,12 +403,12 @@ function validateCanonicalGraphOracles({ graph, scenario }) {
   for (const canonicalNode of scenario.graph.nodes) {
     if (canonicalNode.expectedState !== undefined &&
         !graph.nodes.some((node) =>
-          areEqualJsonValues(node.expectedState, canonicalNode.expectedState))) {
+          areEqualJsonValues({ left: node.expectedState, right: canonicalNode.expectedState }))) {
       throw new TypeError(`Reusable scenario graph must preserve canonical expectedState oracle from node "${canonicalNode.id}"`)
     }
     if (canonicalNode.assertions !== undefined &&
         !graph.nodes.some((node) =>
-          areEqualJsonValues(node.assertions, canonicalNode.assertions))) {
+          areEqualJsonValues({ left: node.assertions, right: canonicalNode.assertions }))) {
       throw new TypeError(`Reusable scenario graph must preserve canonical assertions from node "${canonicalNode.id}"`)
     }
   }
@@ -432,6 +451,9 @@ export function validateScenarioGraphForScenario({ graph, scenario } = {}) {
       supportedExpectedStateKeys,
     })
   }
-  validateCanonicalGraphOracles({ graph, scenario })
+  validateCanonicalGraphOracles({
+    graph,
+    scenario,
+  })
   return true
 }
