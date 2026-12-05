@@ -88,6 +88,14 @@ function createTransitionActionPorts({ state, trace, notifyFreshMarketPrice }) {
       return { ok: true,
         data: { route: "evaluate" } }
     },
+    evaluateRecoverySellerTransition: async () => {
+      assertAcceptedPrice()
+      trace.push("recovery-seller")
+      return {
+        ok: true,
+        data: { route: "recovery-seller" },
+      }
+    },
     nextMarketPriceEventId: () => {
       trace.push("event-id")
       return 8
@@ -230,9 +238,14 @@ test("commits a fresh price before delegating an eligible active BUY to trailing
   assert.equal(result.ok, true, "A fresh market-price event with an eligible active BUY must complete through the trailing replacement workflow.")
   assert.equal(result.data.route, "trailing-buy", "An eligible active BUY must retain the existing trailing replacement dispatch.")
   assert.deepEqual(
+    result.data.recoverySeller,
+    { route: "recovery-seller" },
+    "The same accepted price must also reach the independent Recovery Seller evaluator after CG trailing replacement.",
+  )
+  assert.deepEqual(
     harness.trace,
-    ["event-id", "received", "freshness", "trailing-buy"],
-    "The accepted event must be logged, checked for freshness, committed, and only then dispatched to trailing replacement.",
+    ["event-id", "received", "freshness", "trailing-buy", "recovery-seller"],
+    "The accepted event must run CG trailing replacement and then Recovery Seller evaluation without invoking CG evaluation twice.",
   )
   assert.equal(
     harness.state.prices.get("DOGEUSDT").price,
