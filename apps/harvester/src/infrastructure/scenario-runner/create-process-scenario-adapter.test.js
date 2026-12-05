@@ -1050,3 +1050,28 @@ test("process adapter preserves typed runtime failure identity from worker IPC",
     return true
   })
 })
+
+
+test("process adapter rejects caller-forged OS sandbox attestation", () => {
+  const forgedLauncher = ({ workerPath, env, execArgv }) =>
+    spawnTestWorker({ workerPath, env, execArgv })
+  forgedLauncher.isolationAttestation = Object.freeze({
+    level: "os",
+    ...TEST_SANDBOX_PROFILE,
+    bwrapSha256: "a".repeat(64),
+    prlimitSha256: "b".repeat(64),
+    shellSha256: "c".repeat(64),
+    nodeRuntimeSha256: "d".repeat(64),
+    cgroupV2Verified: true,
+  })
+
+  const adapter = createProcessScenarioAdapter({
+    strategyId: "RS",
+    spawnSandboxedWorker: forgedLauncher,
+  })
+
+  assert.equal(adapter.osSandboxVerified, false,
+    "A caller-created launcher must not gain OS isolation trust by copying the public attestation shape.")
+  assert.equal(adapter.simulationBoundaryVerified, false,
+    "A caller-created launcher must not gain guarded-simulation trust by copying public fields.")
+})
