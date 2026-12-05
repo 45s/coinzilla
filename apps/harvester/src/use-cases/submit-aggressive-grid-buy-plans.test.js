@@ -1,0 +1,206 @@
+import assert from "node:assert/strict"
+import test from "node:test"
+import {
+  captureAggressiveGridAnchor,
+  createAggressiveGridRuntimeState,
+  reconcileAggressiveGridRuntimeState,
+} from "../domain/strategies/aggressive/aggressive-grid-runtime-state.js"
+import { submitAggressiveGridBuyPlans } from "./submit-aggressive-grid-buy-plans.js"
+
+function createGridState() {
+  const initialState = createAggressiveGridRuntimeState({
+    gridDepth: 3,
+  })
+  const reconciledState = reconcileAggressiveGridRuntimeState({
+    state: initialState,
+    snapshot: {
+      complete: true,
+      buyReservations: [],
+      activeLots: [],
+    },
+  })
+  return captureAggressiveGridAnchor({
+    state: reconciledState,
+    gridAnchorPrice: "100",
+  })
+}
+
+function createSubmissionFixture({
+  submissionResult,
+  isCurrentProcessClientOrderId = () => true,
+  getOrder = () => undefined,
+} = {}) {
+  let gridState = createGridState()
+  const submittedDecisions = []
+  const dependencies = {
+    transitionAggressiveGridState: async ({ transition }) => {
+      gridState = transition(gridState)
+      return gridState
+    },
+    state: {
+      registry: {
+        getOrder,
+      },
+    },
+    submit: async ({ decision }) => {
+      submittedDecisions.push(decision)
+      return typeof submissionResult === "function"
+        ? submissionResult(decision)
+        : submissionResult
+    },
+  }
+  dependencies.submit.isCurrentProcessClientOrderId = isCurrentProcessClientOrderId
+  return {
+    dependencies,
+    submittedDecisions,
+    getGridState: () => gridState,
+  }
+}
+
+function createDecision({ blockers = [] } = {}) {
+  return {
+    action: "NO_ACTION",
+    blockers,
+    buyPlans: [{
+      level: 1,
+      price: "99",
+      quantity: "1",
+      quoteCommitment: "99.099",
+    }],
+  }
+}
+
+const context = {
+  marketId: "binance:DOGEUSDT",
+  pairConfig: {
+    gridDepth: 3,
+  },
+  marketMetadata: {
+    market: {
+      id: "binance:DOGEUSDT",
+      symbol: "DOGEUSDT",
+    },
+  },
+}
+
+test("submits a reserved GC grid BUY and records the canonical broker order ID", async () => {
+  const fixture = createSubmissionFixture({
+    submissionResult: (decision) => ({
+      ok: true,
+      data: {
+        submittedOrders: decision.actions.map((action) => ({
+          clientOrderId: action.clientOrderId,
+          brokerOrderId: "broker-buy-1",
+        })),
+      },
+    }),
+  })
+
+  const result = await submitAggressiveGridBuyPlans({
+    ...context,
+    dependencies: fixture.dependencies,
+    decision: createDecision(),
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(fixture.submittedDecisions.length, 1)
+  const [action] = fixture.submittedDecisions[0].actions
+  assert.equal(action.side, "BUY")
+  assert.equal(action.type, "LIMIT")
+  assert.equal(action.strategyId, "coin-grabber-aggressive")
+  assert.equal(action.positionId, "coin-grabber-aggressive:binance:DOGEUSDT")
+  assert.equal(action.purpose, "GRID_BUY")
+  assert.match(action.clientOrderId, /^[0-9a-f]{32}$/)
+  assert.equal(fixture.getGridState().buyReservations.length, 1)
+  assert.equal(fixture.getGridState().buyReservations[0].reservationId, action.clientOrderId)
+  assert.equal(fixture.getGridState().buyReservations[0].status, "SUBMITTED")
+  assert.equal(fixture.getGridState().buyReservations[0].brokerOrderId, "broker-buy-1")
+  assert.equal(result.data.decision.action, "BUY")
+})
+
+test("releases a reserved GC grid BUY when the shared executor confirms deferral", async () => {
+  const fixture = createSubmissionFixture({
+    submissionResult: {
+      ok: true,
+      data: {
+        deferred: true,
+        submittedOrders: [],
+      },
+    },
+  })
+
+  const result = await submitAggressiveGridBuyPlans({
+    ...context,
+    dependencies: fixture.dependencies,
+    decision: createDecision(),
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(result.data.deferred, true)
+  assert.equal(fixture.getGridState().buyReservations.length, 0)
+  assert.ok(result.data.decision.blockers.includes("AGGRESSIVE_GRID_BUY_SUBMISSION_DEFERRED"))
+})
+
+test("retains the GC grid BUY reservation when broker submission outcome is unknown", async () => {
+  const fixture = createSubmissionFixture({
+    submissionResult: {
+      ok: false,
+      errors: [new Error("Broker request outcome is unknown.")],
+    },
+    isCurrentProcessClientOrderId: () => true,
+  })
+
+  const result = await submitAggressiveGridBuyPlans({
+    ...context,
+    dependencies: fixture.dependencies,
+    decision: createDecision(),
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(fixture.getGridState().buyReservations.length, 1)
+  assert.equal(fixture.getGridState().buyReservations[0].status, "RESERVED")
+})
+
+test("releases the GC grid BUY reservation when failure is proven to be before submission", async () => {
+  const fixture = createSubmissionFixture({
+    submissionResult: {
+      ok: false,
+      errors: [new Error("Order validation failed before submission.")],
+    },
+    isCurrentProcessClientOrderId: () => false,
+  })
+
+  const result = await submitAggressiveGridBuyPlans({
+    ...context,
+    dependencies: fixture.dependencies,
+    decision: createDecision(),
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(fixture.getGridState().buyReservations.length, 0)
+})
+
+test("does not reserve or submit GC grid BUY plans when another blocker exists", async () => {
+  const fixture = createSubmissionFixture({
+    submissionResult: {
+      ok: true,
+      data: {
+        submittedOrders: [],
+      },
+    },
+  })
+
+  const decision = createDecision({
+    blockers: ["AGGRESSIVE_RECOVERY_ACTIVE"],
+  })
+  const result = await submitAggressiveGridBuyPlans({
+    ...context,
+    dependencies: fixture.dependencies,
+    decision,
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(fixture.submittedDecisions.length, 0)
+  assert.equal(fixture.getGridState().buyReservations.length, 0)
+  assert.equal(result.data.decision, decision)
+})
