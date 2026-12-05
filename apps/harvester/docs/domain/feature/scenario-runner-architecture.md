@@ -438,7 +438,6 @@ The canonical Recovery Seller scenarios `RS-009-001` and `RS-005-016` are presen
 
 Issue #2043 remains open. Completion requires moving scenario-specific definitions, executors, catalogue data and case routing into `test/scenarios`, deriving all public catalogue projections from those canonical definitions, and proving the ADA, RS and other launchable cases through the public API consumed by Dashboard.
 
-
 ## Guard-aware graph sessions and concurrent-strategy path matrix
 
 Graph transitions may carry a bounded declarative guard. The supported guard language is intentionally small:
