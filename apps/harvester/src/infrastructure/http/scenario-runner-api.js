@@ -399,7 +399,10 @@ async function handleGraphCollectionRoute({ request, response, workspace }) {
     sendJson({
       response,
       status: 200,
-      body: { ok: true, data: await workspace.listGraphs() },
+      body: {
+        ok: true,
+        data: await workspace.listGraphs(),
+      },
     })
     return true
   }
@@ -408,7 +411,10 @@ async function handleGraphCollectionRoute({ request, response, workspace }) {
     sendJson({
       response,
       status: 201,
-      body: { ok: true, data: graph },
+      body: {
+        ok: true,
+        data: graph,
+      },
     })
     return true
   }
@@ -420,7 +426,10 @@ async function handleGraphDetailRoute({ request, response, workspace, resourceId
     sendJson({
       response,
       status: 200,
-      body: { ok: true, data: await workspace.getGraph({ graphId: resourceId }) },
+      body: {
+        ok: true,
+        data: await workspace.getGraph({ graphId: resourceId }),
+      },
     })
     return true
   }
@@ -432,7 +441,10 @@ async function handleGraphDetailRoute({ request, response, workspace, resourceId
     sendJson({
       response,
       status: 200,
-      body: { ok: true, data: graph },
+      body: {
+        ok: true,
+        data: graph,
+      },
     })
     return true
   }
@@ -488,7 +500,10 @@ async function handleProfileDetailRoute({ request,
     sendJson({
       response,
       status: 200,
-      body: { ok: true, data: await workspace.getProfile({ profileId: resourceId }) },
+      body: {
+        ok: true,
+        data: await workspace.getProfile({ profileId: resourceId }),
+      },
     })
     return true
   }
@@ -500,7 +515,10 @@ async function handleProfileDetailRoute({ request,
     sendJson({
       response,
       status: 200,
-      body: { ok: true, data: profile },
+      body: {
+        ok: true,
+        data: profile,
+      },
     })
     return true
   }
