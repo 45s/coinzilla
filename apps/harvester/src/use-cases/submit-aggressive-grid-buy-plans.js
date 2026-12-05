@@ -172,7 +172,9 @@ export async function submitAggressiveGridBuyPlans({
   marketMetadata,
 } = {}) {
   const buyPlans = decision.buyPlans ?? []
-  if (buyPlans.length === 0 || decision.blockers.length > 0) {
+  const blockers = (decision.blockers ?? []).filter((blocker) =>
+    blocker !== "AGGRESSIVE_BUY_EXECUTION_NOT_IMPLEMENTED")
+  if (buyPlans.length === 0 || blockers.length > 0) {
     return toResult({
       data: {
         decision,
@@ -206,6 +208,7 @@ export async function submitAggressiveGridBuyPlans({
   const executableDecision = {
     ...decision,
     action: "BUY",
+    blockers,
     actions: intents.map(({ action }) => action),
   }
   let submissionResult
@@ -216,6 +219,11 @@ export async function submitAggressiveGridBuyPlans({
     })
   } catch (error) {
     submissionResult = toResult({ error })
+  }
+  if (!submissionResult || typeof submissionResult.ok !== "boolean") {
+    submissionResult = toResult({
+      error: new Error("GC grid BUY submission returned an invalid result."),
+    })
   }
 
   try {
@@ -253,6 +261,9 @@ export async function submitAggressiveGridBuyPlans({
       decision: {
         ...executableDecision,
         action: deferred ? "NO_ACTION" : "BUY",
+        blockers: deferred
+          ? [...blockers, "AGGRESSIVE_GRID_BUY_SUBMISSION_DEFERRED"]
+          : blockers,
       },
       submittedOrders,
       deferred,
