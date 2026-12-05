@@ -32,6 +32,9 @@ export function createScenarioWorkerMessageHandler({ dispatch, send, disconnect 
         runId: request.runId,
         ok: false,
         error: error instanceof Error ? error.message : "Scenario worker failed",
+        ...(typeof error?.name === "string" ? { errorName: error.name } : {}),
+        ...(typeof error?.code === "string" ? { errorCode: error.code } : {}),
+        ...(typeof error?.operation === "string" ? { errorOperation: error.operation } : {}),
       })
     } finally {
       if (activeExecution === execution) {
