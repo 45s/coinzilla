@@ -325,6 +325,50 @@ describe('ScenarioRunnerApi HTTP gateway', () => {
     }
   });
 
+  it('keeps reusable graph identity on saved profiles and created sessions', async () => {
+    const profileResponse = api.saveProfile({
+      name: profileRecord.name,
+      registrationId: profileRecord.registrationId,
+      scenarioId: profileRecord.scenarioId,
+      graphId: graphRecord.graphId,
+      input: profileRecord.input,
+      replaySequence: profileRecord.replaySequence,
+    });
+    const profileRequest = http.expectOne(`${API_BASE}/profiles`);
+    expect(profileRequest.request.body).toEqual({
+      name: profileRecord.name,
+      scenarioId: profileRecord.scenarioId,
+      graphId: graphRecord.graphId,
+      input: profileRecord.input,
+      replaySequence: profileRecord.replaySequence,
+      strategyId: 'opaque-registration',
+    });
+    profileRequest.flush({
+      ok: true,
+      data: { ...transportProfileRecord, graphId: graphRecord.graphId },
+    });
+    await expect(profileResponse).resolves.toMatchObject({ graphId: graphRecord.graphId });
+
+    const sessionResponse = api.createSession({
+      registrationId: sessionRecord.registrationId,
+      scenarioId: sessionRecord.scenarioId,
+      graphId: graphRecord.graphId,
+      input: sessionRecord.input,
+    });
+    const sessionRequest = http.expectOne(`${API_BASE}/sessions`);
+    expect(sessionRequest.request.body).toEqual({
+      scenarioId: sessionRecord.scenarioId,
+      graphId: graphRecord.graphId,
+      input: sessionRecord.input,
+      strategyId: 'opaque-registration',
+    });
+    sessionRequest.flush({
+      ok: true,
+      data: { ...transportSessionRecord, graphId: graphRecord.graphId },
+    });
+    await expect(sessionResponse).resolves.toMatchObject({ graphId: graphRecord.graphId });
+  });
+
   it('requests exact replay through the server-owned replay gate', async () => {
     const response = api.replay('run/1');
     const request = http.expectOne(`${API_BASE}/runs/run%2F1/replay`);
