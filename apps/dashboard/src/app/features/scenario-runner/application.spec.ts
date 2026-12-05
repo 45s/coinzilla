@@ -165,6 +165,19 @@ describe('framework-independent Scenario Runner application', () => {
     });
   });
 
+  it('waits for terminal backend status before reporting a completed batch result', async () => {
+    gateway.getRun = vi.fn()
+      .mockResolvedValueOnce(run({ status: 'Running' }))
+      .mockResolvedValueOnce(run({ status: 'Completed' }));
+    const snapshot = await application.waitForRun({
+      runId: 'run-1',
+      timeoutMs: 100,
+      pollIntervalMs: 0,
+    });
+    expect(gateway.getRun).toHaveBeenCalledTimes(2);
+    expect(snapshot.run.status).toBe('Completed');
+  });
+
   it('returns authoritative run details and cached history when history refresh fails', async () => {
     await application.loadWorkspace();
     gateway.loadHistory = vi.fn().mockRejectedValue(new Error('History service unavailable'));
