@@ -1,9 +1,16 @@
 import { StrategyId } from "../domain/strategies/strategy-ids.js"
+import { resolveAggressiveSellFillAllocations } from "../domain/strategies/aggressive/resolve-aggressive-sell-fill-allocations.js"
 import nodeTest from "node:test"
 import assert from "node:assert/strict"
 import { Asset, CanonicalOrder, Commission, Fill, Market, Money, Quantity } from "@coinzilla/entities"
 import { Portfolio } from "../domain/portfolio/portfolio.js"
 import { RecoveryLedger } from "../domain/strategies/conservative/recovery-ledger.js"
+import {
+  applyAggressiveInventoryFill,
+  createAggressiveSellAllocationFingerprint,
+  getAggressiveInventorySnapshot,
+} from "../domain/strategies/aggressive/aggressive-inventory-basis.js"
+import { captureAggressiveGridAnchor, reconcileAggressiveGridRuntimeState, reserveAggressiveGridBuy } from "../domain/strategies/aggressive/aggressive-grid-runtime-state.js"
 import { createPortfolioWorkflow } from "./create-portfolio-workflow.js"
 
 const createMarket = () => {
@@ -23,9 +30,9 @@ const market = createMarket()
 const feeAsset = new Asset({ id: "asset:BNB",
 code: "BNB" })
 
-const createFill = ({ tradeId, quantity, quoteQuantity, side = "BUY", price = "65000", commissions = [] }) => new Fill({
+const createFill = ({ tradeId, brokerOrderId = `broker-order-${tradeId}`, quantity, quoteQuantity, side = "BUY", price = "65000", commissions = [] }) => new Fill({
   tradeId,
-  brokerOrderId: `broker-order-${  tradeId}`,
+  brokerOrderId,
   market,
   side,
   price: new Money({ amount: price,
@@ -38,7 +45,8 @@ asset: market.quoteAsset }),
   commissionStatus: "COMPLETE",
 })
 
-const createWorkflow = () => createPortfolioWorkflow({
+const createWorkflow = ({ sharedState } = {}) => createPortfolioWorkflow({
+  sharedState,
   evaluateStrategy: () => ({ action: "NO_ACTION" }),
   logger: {},
 })
@@ -104,6 +112,98 @@ assetCode: feeAsset.code }])
   assert.equal(workflow.getRecoveryLedger({ marketId: market.id }).buyCost, "650.1")
 })
 
+function createLiveThirdAssetBuyFillOne() {
+  return createFill({
+    tradeId: "live-third-fee-buy-1",
+    quantity: "100",
+    quoteQuantity: "10",
+    commissions: [
+      new Commission({
+        amount: new Money({
+          amount: "0.001",
+          asset: feeAsset,
+        }),
+        quoteValue: new Money({
+          amount: "0.02",
+          asset: market.quoteAsset,
+        }),
+      }),
+      new Commission({
+        amount: new Money({
+          amount: "0.002",
+          asset: feeAsset,
+        }),
+        quoteValue: new Money({
+          amount: "0.01",
+          asset: market.quoteAsset,
+        }),
+      }),
+    ],
+  })
+}
+
+function createLiveThirdAssetBuyFillTwo() {
+  return createFill({
+    tradeId: "live-third-fee-buy-2",
+    quantity: "50",
+    quoteQuantity: "5",
+    commissions: [
+      new Commission({
+        amount: new Money({
+          amount: "0.002",
+          asset: feeAsset,
+        }),
+        quoteValue: new Money({
+          amount: "0.03",
+          asset: market.quoteAsset,
+        }),
+      }),
+    ],
+  })
+}
+
+function createLiveThirdAssetSellFillOne() {
+  return createFill({
+    tradeId: "live-third-fee-sell-1",
+    side: "SELL",
+    quantity: "40",
+    quoteQuantity: "4.4",
+    commissions: [
+      new Commission({
+        amount: new Money({
+          amount: "0.001",
+          asset: feeAsset,
+        }),
+        quoteValue: new Money({
+          amount: "0.02",
+          asset: market.quoteAsset,
+        }),
+      }),
+    ],
+  })
+}
+
+function createLiveThirdAssetSellFillTwo() {
+  return createFill({
+    tradeId: "live-third-fee-sell-2",
+    side: "SELL",
+    quantity: "50",
+    quoteQuantity: "5.5",
+    commissions: [
+      new Commission({
+        amount: new Money({
+          amount: "0.001",
+          asset: feeAsset,
+        }),
+        quoteValue: new Money({
+          amount: "0.01",
+          asset: market.quoteAsset,
+        }),
+      }),
+    ],
+  })
+}
+
 test("keeps live third-asset BUY and SELL multi-fill accounting in parity", async () => {
   const baselineCalls = []
   const workflow = createPortfolioWorkflow({
@@ -111,61 +211,19 @@ test("keeps live third-asset BUY and SELL multi-fill accounting in parity", asyn
     logger: {},
     onCommissionAsset: async (asset) => {
       baselineCalls.push(asset)
-      return { ok: true,
-data: { sourceTime: 100 } }
+      return {
+        ok: true,
+        data: {
+          sourceTime: 100,
+        },
+      }
     },
   })
   const fills = [
-    createFill({
-      tradeId: "live-third-fee-buy-1",
-      quantity: "100",
-      quoteQuantity: "10",
-      commissions: [
-        new Commission({ amount: new Money({ amount: "0.001",
-asset: feeAsset }),
-quoteValue: new Money({ amount: "0.02",
-asset: market.quoteAsset }) }),
-        new Commission({ amount: new Money({ amount: "0.002",
-asset: feeAsset }),
-quoteValue: new Money({ amount: "0.01",
-asset: market.quoteAsset }) }),
-      ],
-    }),
-    createFill({
-      tradeId: "live-third-fee-buy-2",
-      quantity: "50",
-      quoteQuantity: "5",
-      commissions: [
-        new Commission({ amount: new Money({ amount: "0.002",
-asset: feeAsset }),
-quoteValue: new Money({ amount: "0.03",
-asset: market.quoteAsset }) }),
-      ],
-    }),
-    createFill({
-      tradeId: "live-third-fee-sell-1",
-      side: "SELL",
-      quantity: "40",
-      quoteQuantity: "4.4",
-      commissions: [
-        new Commission({ amount: new Money({ amount: "0.001",
-asset: feeAsset }),
-quoteValue: new Money({ amount: "0.02",
-asset: market.quoteAsset }) }),
-      ],
-    }),
-    createFill({
-      tradeId: "live-third-fee-sell-2",
-      side: "SELL",
-      quantity: "50",
-      quoteQuantity: "5.5",
-      commissions: [
-        new Commission({ amount: new Money({ amount: "0.001",
-asset: feeAsset }),
-quoteValue: new Money({ amount: "0.01",
-asset: market.quoteAsset }) }),
-      ],
-    }),
+    createLiveThirdAssetBuyFillOne(),
+    createLiveThirdAssetBuyFillTwo(),
+    createLiveThirdAssetSellFillOne(),
+    createLiveThirdAssetSellFillTwo(),
   ]
 
   for (const fill of fills) {
@@ -182,9 +240,11 @@ asset: market.quoteAsset }) }),
   assert.equal(ledger.buyCost, "15.06")
   assert.equal(ledger.netSellProceeds, "9.87")
   assert.equal(ledger.outstandingRecoveryAmount, "5.19")
-  assert.equal(position.quoteNetCashFlow.amount, `-${  ledger.outstandingRecoveryAmount}`)
-  assert.deepEqual(baselineCalls, Array(4).fill({ assetId: feeAsset.id,
-assetCode: feeAsset.code }))
+  assert.equal(position.quoteNetCashFlow.amount, `-${ledger.outstandingRecoveryAmount}`)
+  assert.deepEqual(baselineCalls, Array(4).fill({
+    assetId: feeAsset.id,
+    assetCode: feeAsset.code,
+  }))
 })
 
 test("does not persist a commission baseline or mutate live accounting for contradictory fee identity", async () => {
@@ -806,4 +866,853 @@ test("serializes recovery completion behind an in-flight durable fill", async ()
   assert.equal(finalPosition.spent.amount, "195000", "The concurrent BUY fill must remain included in the full recovery cost basis.")
   assert.equal(finalPosition.freeBaseQuantity.amount, "0", "No retained inventory may be allocated from a cycle invalidated by the queued BUY fill.")
   assert.equal(workflow.getRecoveryLedger({ marketId: market.id }).buyCost, "195000", "The RecoveryLedger cost must stay aligned with Portfolio after the serialized BUY fill.")
+})
+
+test("serializes GC and Conservative fills through one account Portfolio without cross-attribution", async () => {
+  const workflow = createWorkflow()
+  const gcFill = createFill({
+    tradeId: "gc-shared-queue-buy",
+    quantity: "0.02",
+    quoteQuantity: "1300",
+  })
+  const conservativeFill = createFill({
+    tradeId: "cg-shared-queue-buy",
+    quantity: "0.03",
+    quoteQuantity: "1950",
+  })
+
+  const [gcResult, conservativeResult] = await Promise.all([
+    workflow.updateAggressiveTradingAccounting({
+      fill: gcFill,
+    }),
+    workflow.updateTradingAccounting({
+      fill: conservativeFill,
+    }),
+  ])
+
+  assert.equal(gcResult.ok, true, gcResult.errors?.[0]?.message)
+  assert.equal(conservativeResult.ok, true, conservativeResult.errors?.[0]?.message)
+  assert.equal(workflow.getPortfolio().getPosition({
+    marketId: market.id,
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+  }).baseQuantity.amount, "0.02")
+  assert.equal(workflow.getPortfolio().getPosition({
+    marketId: market.id,
+    strategyId: StrategyId.COIN_GRABBER,
+  }).baseQuantity.amount, "0.03")
+  assert.equal(workflow.getRecoveryLedger({
+    marketId: market.id,
+  }).buyCost, "1950")
+  assert.deepEqual(getAggressiveInventorySnapshot({
+    ledger: workflow.getAggressiveInventoryBasisLedger({
+      marketId: market.id,
+    }),
+    marketId: market.id,
+  }).activeBaseQuantity, "0.02")
+})
+
+
+test("serializes immutable GC grid state transitions per account and isolates markets and workflows", async () => {
+  const workflow = createWorkflow()
+  const marketId = market.id
+  const first = workflow.transitionAggressiveGridState({
+    marketId,
+    gridDepth: 3,
+    transition: (state) => reconcileAggressiveGridRuntimeState({
+      state,
+      snapshot: {
+        complete: true,
+        buyReservations: [],
+        activeLots: [],
+      },
+    }),
+  })
+  const second = workflow.transitionAggressiveGridState({
+    marketId,
+    gridDepth: 3,
+    transition: (state) => captureAggressiveGridAnchor({
+      state,
+      gridAnchorPrice: "100",
+    }),
+  })
+  await Promise.all([first, second])
+  const anchored = workflow.getAggressiveGridState({
+    marketId,
+  })
+  assert.equal(anchored.gridAnchorPrice, "100")
+  const reserved = await workflow.transitionAggressiveGridState({
+    marketId,
+    gridDepth: 3,
+    transition: (state) => reserveAggressiveGridBuy({
+      state,
+      reservation: {
+        reservationId: "workflow-grid-buy",
+        level: 1,
+        quoteCommitment: "25",
+      },
+    }),
+  })
+  assert.equal(reserved.reservedQuote, "25")
+  assert.deepEqual(reserved.occupiedLevels, [1])
+  const otherMarket = await workflow.transitionAggressiveGridState({
+    marketId: "market:ETHUSDT",
+    gridDepth: 3,
+    transition: (state) => state,
+  })
+  assert.equal(otherMarket.gridAnchorPrice, null)
+  assert.equal(otherMarket.occupiedLevels.length, 0)
+  assert.equal(createWorkflow().getAggressiveGridState({
+    marketId,
+  }), undefined)
+})
+
+test("rejects GC grid workflow transitions that return mutable or mismatched state", async () => {
+  const workflow = createWorkflow()
+  await assert.rejects(workflow.transitionAggressiveGridState({
+    marketId: market.id,
+    gridDepth: 3,
+    transition: () => ({}),
+  }), /immutable state/)
+  await assert.rejects(workflow.transitionAggressiveGridState({
+    marketId: market.id,
+    gridDepth: 3,
+    transition: () => Promise.resolve({}),
+  }), /immutable state/)
+  await assert.rejects(workflow.transitionAggressiveGridState({
+    marketId: market.id,
+    gridDepth: 3,
+    transition: (state) => state,
+  }).then(() => workflow.transitionAggressiveGridState({
+    marketId: market.id,
+    gridDepth: 4,
+    transition: (state) => state,
+  })), /gridDepth cannot change/)
+  assert.throws(() => workflow.getAggressiveGridState({
+    marketId: "",
+  }), /requires marketId/)
+})
+
+
+function createAggressiveGridBuyOrder({ fill, clientOrderId, executedQuantity, status }) {
+  return new CanonicalOrder({
+    clientOrderId,
+    brokerOrderId: fill.brokerOrderId,
+    market,
+    side: "BUY",
+    type: "LIMIT",
+    limitPrice: fill.price,
+    originalQuantity: new Quantity({
+      amount: "1",
+      asset: market.baseAsset,
+    }),
+    executedQuantity: new Quantity({
+      amount: executedQuantity,
+      asset: market.baseAsset,
+    }),
+    status,
+    createdAt: 1,
+    acknowledgedAt: 1,
+    updatedAt: 2,
+    ...(status === "FILLED" ? { completedAt: 2 } : {}),
+  })
+}
+
+function createAggressiveGridSellOrder({ fill, clientOrderId, executedQuantity, status } = {}) {
+  return new CanonicalOrder({
+    clientOrderId,
+    brokerOrderId: fill.brokerOrderId,
+    market,
+    side: "SELL",
+    type: "LIMIT",
+    limitPrice: fill.price,
+    originalQuantity: new Quantity({
+      amount: "0.5",
+      asset: market.baseAsset,
+    }),
+    executedQuantity: new Quantity({
+      amount: executedQuantity,
+      asset: market.baseAsset,
+    }),
+    status,
+    createdAt: 1,
+    acknowledgedAt: 1,
+    updatedAt: 2,
+    ...(status === "FILLED" ? { completedAt: 2 } : {}),
+  })
+}
+
+async function createReservedAggressiveGridWorkflow({
+  reservationId = "gc-grid-buy-reservation",
+  quoteCommitment = "21",
+  sharedState,
+} = {}) {
+  const workflow = createWorkflow({ sharedState })
+  await workflow.transitionAggressiveGridState({
+    marketId: market.id,
+    gridDepth: 3,
+    transition: (state) => reconcileAggressiveGridRuntimeState({
+      state,
+      snapshot: {
+        complete: true,
+        buyReservations: [],
+        activeLots: [],
+      },
+    }),
+  })
+  await workflow.transitionAggressiveGridState({
+    marketId: market.id,
+    gridDepth: 3,
+    transition: (state) => captureAggressiveGridAnchor({
+      state,
+      gridAnchorPrice: "100",
+    }),
+  })
+  await workflow.transitionAggressiveGridState({
+    marketId: market.id,
+    gridDepth: 3,
+    transition: (state) => reserveAggressiveGridBuy({
+      state,
+      reservation: {
+        reservationId,
+        level: 1,
+        quoteCommitment,
+      },
+    }),
+  })
+  return {
+    workflow,
+    ownership: {
+      clientOrderId: reservationId,
+      strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+      positionId: `${StrategyId.COIN_GRABBER_AGGRESSIVE}:${market.id}`,
+      purpose: "GRID_BUY",
+    },
+  }
+}
+
+async function applyAggressiveGridBuyFill({
+  workflow,
+  ownership,
+  tradeId,
+  quantity,
+  quoteQuantity,
+  executedQuantity,
+  status,
+  commissionQuoteValue = "0",
+} = {}) {
+  const commissions = commissionQuoteValue === "0" ? [] : [new Commission({
+    amount: new Money({
+      amount: "0.001",
+      asset: feeAsset,
+    }),
+    quoteValue: new Money({
+      amount: commissionQuoteValue,
+      asset: market.quoteAsset,
+    }),
+  })]
+  const fill = createFill({
+    tradeId,
+    brokerOrderId: "broker-gc-grid-partial",
+    quantity,
+    quoteQuantity,
+    commissions,
+  })
+  const order = createAggressiveGridBuyOrder({
+    fill,
+    clientOrderId: ownership.clientOrderId,
+    executedQuantity,
+    status,
+  })
+  const result = await workflow.updateAggressiveTradingAccounting({
+    fill,
+    order,
+    ownership,
+  })
+  return {
+    fill,
+    order,
+    result,
+  }
+}
+
+async function createAggressiveGridPartialFillFixture() {
+  const { workflow, ownership } = await createReservedAggressiveGridWorkflow()
+  const first = await applyAggressiveGridBuyFill({
+    workflow,
+    ownership,
+    tradeId: "gc-grid-partial-1",
+    quantity: "0.5",
+    quoteQuantity: "10",
+    executedQuantity: "0.5",
+    status: "PARTIALLY_FILLED",
+    commissionQuoteValue: "0.1",
+  })
+  const firstGridState = workflow.getAggressiveGridState({ marketId: market.id })
+  const second = await applyAggressiveGridBuyFill({
+    workflow,
+    ownership,
+    tradeId: "gc-grid-partial-2",
+    quantity: "0.5",
+    quoteQuantity: "10.2",
+    executedQuantity: "1",
+    status: "FILLED",
+  })
+  return {
+    workflow,
+    ownership,
+    first,
+    firstGridState,
+    second,
+    completedGridState: workflow.getAggressiveGridState({ marketId: market.id }),
+  }
+}
+
+test("accounts partial GC grid BUY fills against the exact reservation and actual fee-inclusive quote cost", async () => {
+  const fixture = await createAggressiveGridPartialFillFixture()
+  const { workflow, ownership, first, firstGridState, second, completedGridState } = fixture
+  assert.equal(first.result.ok, true, first.result.errors?.[0]?.message)
+  assert.equal(firstGridState.buyReservations[0].status, "SUBMITTED")
+  assert.equal(firstGridState.buyReservations[0].brokerOrderId, first.fill.brokerOrderId)
+  assert.equal(firstGridState.buyReservations[0].quoteCommitment, "10.9")
+  assert.equal(firstGridState.reservedQuote, "10.9")
+  assert.equal(firstGridState.activeLots[0].lotId, first.fill.id)
+  assert.equal(firstGridState.activeLots[0].remainingQuoteCommitmentAfterFill, "10.9")
+  assert.equal(second.result.ok, true, second.result.errors?.[0]?.message)
+  assert.equal(completedGridState.buyReservations[0].quoteCommitment, "0.7")
+  assert.equal(completedGridState.activeLots.length, 2)
+  assert.deepEqual(completedGridState.occupiedLevels, [1])
+
+  const duplicate = await workflow.updateAggressiveTradingAccounting({
+    fill: second.fill,
+    order: second.order,
+    ownership,
+  })
+  assert.equal(duplicate.ok, true, duplicate.errors?.[0]?.message)
+  assert.equal(duplicate.data.duplicate, true)
+  assert.equal(workflow.getAggressiveGridState({ marketId: market.id }), completedGridState)
+  assert.equal(workflow.getPortfolio().getPosition({
+    marketId: market.id,
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+  }).baseQuantity.amount, "1")
+
+  const terminal = await workflow.reconcileAggressiveGridBuyOrderTerminal({
+    order: second.order,
+    ownership,
+    canonicalFills: [first.fill, second.fill],
+  })
+  assert.equal(terminal.ok, true, terminal.errors?.[0]?.message)
+  const terminalGridState = workflow.getAggressiveGridState({ marketId: market.id })
+  assert.equal(terminalGridState.buyReservations.length, 0)
+  assert.equal(terminalGridState.reservedQuote, "0")
+  assert.deepEqual(terminalGridState.occupiedLevels, [1])
+  assert.equal(terminalGridState.activeLots.length, 2)
+  const replay = await workflow.reconcileAggressiveGridBuyOrderTerminal({
+    order: second.order,
+    ownership,
+    canonicalFills: [first.fill, second.fill],
+  })
+  assert.equal(replay.ok, true, replay.errors?.[0]?.message)
+})
+
+test("rejects a GC grid BUY fill without its matching reservation before publishing accounting", async () => {
+  const { workflow } = await createReservedAggressiveGridWorkflow()
+  const fill = createFill({
+    tradeId: "gc-grid-unreserved-fill",
+    quantity: "0.5",
+    quoteQuantity: "10",
+  })
+  const order = createAggressiveGridBuyOrder({
+    fill,
+    clientOrderId: "missing-grid-reservation",
+    executedQuantity: "0.5",
+    status: "PARTIALLY_FILLED",
+  })
+
+  const result = await workflow.updateAggressiveTradingAccounting({
+    fill,
+    order,
+    ownership: {
+      clientOrderId: order.clientOrderId,
+      strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+      positionId: `${StrategyId.COIN_GRABBER_AGGRESSIVE}:${market.id}`,
+      purpose: "GRID_BUY",
+    },
+  })
+
+  assert.equal(result.ok, false)
+  assert.match(result.errors[0].message, /grid BUY fill does not match an active reservation/)
+  assert.equal(workflow.getPortfolio().getPosition({
+    marketId: market.id,
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+  }), undefined)
+  assert.equal(workflow.getAggressiveInventoryBasisLedger({
+    marketId: market.id,
+  }), undefined)
+})
+
+
+test("does not release a GC BUY reservation when terminal fill history is incomplete", async () => {
+  const { workflow, ownership } = await createReservedAggressiveGridWorkflow()
+  const fill = createFill({
+    tradeId: "gc-grid-incomplete-terminal",
+    quantity: "0.5",
+    quoteQuantity: "10",
+  })
+  const partialOrder = createAggressiveGridBuyOrder({
+    fill,
+    clientOrderId: ownership.clientOrderId,
+    executedQuantity: "0.5",
+    status: "PARTIALLY_FILLED",
+  })
+  const applied = await workflow.updateAggressiveTradingAccounting({
+    fill,
+    order: partialOrder,
+    ownership,
+  })
+  assert.equal(applied.ok, true, applied.errors?.[0]?.message)
+  const terminalOrder = createAggressiveGridBuyOrder({
+    fill,
+    clientOrderId: ownership.clientOrderId,
+    executedQuantity: "1",
+    status: "FILLED",
+  })
+
+  const terminal = await workflow.reconcileAggressiveGridBuyOrderTerminal({
+    order: terminalOrder,
+    ownership,
+    canonicalFills: [fill],
+  })
+
+  assert.equal(terminal.ok, false)
+  assert.match(terminal.errors[0].message, /does not reconcile to canonical executed quantity/)
+  const unchanged = workflow.getAggressiveGridState({
+    marketId: market.id,
+  })
+  assert.equal(unchanged.buyReservations.length, 1)
+  assert.equal(unchanged.reservedQuote, "11")
+  assert.equal(unchanged.activeLots.length, 1)
+})
+
+test("releases a canceled GC BUY reservation after its partial fills are fully reconciled", async () => {
+  const { workflow, ownership } = await createReservedAggressiveGridWorkflow()
+  const fill = createFill({
+    tradeId: "gc-grid-canceled-partial",
+    quantity: "0.5",
+    quoteQuantity: "10",
+  })
+  const partialOrder = createAggressiveGridBuyOrder({
+    fill,
+    clientOrderId: ownership.clientOrderId,
+    executedQuantity: "0.5",
+    status: "PARTIALLY_FILLED",
+  })
+  const applied = await workflow.updateAggressiveTradingAccounting({
+    fill,
+    order: partialOrder,
+    ownership,
+  })
+  assert.equal(applied.ok, true, applied.errors?.[0]?.message)
+  const canceledOrder = createAggressiveGridBuyOrder({
+    fill,
+    clientOrderId: ownership.clientOrderId,
+    executedQuantity: "0.5",
+    status: "CANCELED",
+  })
+
+  const terminal = await workflow.reconcileAggressiveGridBuyOrderTerminal({
+    order: canceledOrder,
+    ownership,
+    canonicalFills: [fill],
+  })
+
+  assert.equal(terminal.ok, true, terminal.errors?.[0]?.message)
+  const gridState = workflow.getAggressiveGridState({
+    marketId: market.id,
+  })
+  assert.equal(gridState.buyReservations.length, 0)
+  assert.equal(gridState.reservedQuote, "0")
+  assert.deepEqual(gridState.occupiedLevels, [1])
+  assert.equal(gridState.activeLots.length, 1)
+})
+
+
+async function createAccountedAggressiveGridBuyLot({ tradeId, sharedState } = {}) {
+  const { workflow, ownership } = await createReservedAggressiveGridWorkflow({
+    sharedState,
+  })
+  const buy = await applyAggressiveGridBuyFill({
+    workflow,
+    ownership,
+    tradeId,
+    quantity: "0.5",
+    quoteQuantity: "10",
+    executedQuantity: "0.5",
+    status: "CANCELED",
+  })
+  assert.equal(buy.result.ok, true, buy.result.errors?.[0]?.message)
+  const terminalBuy = await workflow.reconcileAggressiveGridBuyOrderTerminal({
+    order: buy.order,
+    ownership,
+    canonicalFills: [buy.fill],
+  })
+  assert.equal(terminalBuy.ok, true, terminalBuy.errors?.[0]?.message)
+  return {
+    workflow,
+    buy,
+    sharedState,
+  }
+}
+
+function createAggressiveGridSellOwnership({ buyFillId, clientOrderId } = {}) {
+  return {
+    clientOrderId,
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+    positionId: `${StrategyId.COIN_GRABBER_AGGRESSIVE}:${market.id}`,
+    purpose: "GRID_SELL",
+    inventoryLotId: buyFillId,
+  }
+}
+
+async function createAggressiveGridSellExecutionFixture({
+  buyTradeId,
+  sellTradeId,
+  sellBrokerOrderId,
+  sellClientOrderId,
+  quantity,
+  quoteQuantity,
+  executedQuantity,
+  status,
+  price,
+  sharedState,
+} = {}) {
+  const { workflow, buy } = await createAccountedAggressiveGridBuyLot({
+    tradeId: buyTradeId,
+    sharedState,
+  })
+  const sellFill = createFill({
+    tradeId: sellTradeId,
+    brokerOrderId: sellBrokerOrderId,
+    side: "SELL",
+    quantity,
+    quoteQuantity,
+    price,
+  })
+  const sellOrder = createAggressiveGridSellOrder({
+    fill: sellFill,
+    clientOrderId: sellClientOrderId,
+    executedQuantity,
+    status,
+  })
+  const ownership = createAggressiveGridSellOwnership({
+    buyFillId: buy.fill.id,
+    clientOrderId: sellOrder.clientOrderId,
+  })
+  const accounting = await workflow.updateAggressiveTradingAccounting({
+    fill: sellFill,
+    order: sellOrder,
+    ownership,
+    allocations: resolveAggressiveSellFillAllocations({
+      fill: sellFill,
+      inventoryLotId: buy.fill.id,
+    }),
+  })
+  assert.equal(accounting.ok, true, accounting.errors?.[0]?.message)
+  return {
+    workflow,
+    buy,
+    sellFill,
+    sellOrder,
+    ownership,
+    sharedState,
+  }
+}
+
+test("closes the originating GC grid lot only after complete terminal SELL fill reconciliation", async () => {
+  const fixture = await createAggressiveGridSellExecutionFixture({
+    buyTradeId: "gc-grid-sell-buy-1",
+    sellTradeId: "gc-grid-sell-full-1",
+    sellBrokerOrderId: "broker-grid-sell-full",
+    sellClientOrderId: "gc-grid-sell-order-1",
+    quantity: "0.5",
+    quoteQuantity: "12",
+    executedQuantity: "0.5",
+    status: "FILLED",
+    price: "24",
+  })
+  const terminal = await fixture.workflow.reconcileAggressiveGridSellOrderTerminal({
+    order: fixture.sellOrder,
+    ownership: fixture.ownership,
+    canonicalFills: [fixture.sellFill],
+  })
+
+  assert.equal(terminal.ok, true, terminal.errors?.[0]?.message)
+  assert.equal(terminal.data.lotClosed, true)
+  assert.equal(terminal.data.remainingBaseQuantity, "0")
+  const gridState = fixture.workflow.getAggressiveGridState({ marketId: market.id })
+  assert.equal(gridState.activeLots.length, 0)
+  assert.deepEqual(gridState.occupiedLevels, [])
+})
+
+test("replays identical GC grid SELL terminal history and rejects conflicting fill facts", async () => {
+  const fixture = await createAggressiveGridSellExecutionFixture({
+    buyTradeId: "gc-grid-sell-buy-replay",
+    sellTradeId: "gc-grid-sell-replay-fill",
+    sellBrokerOrderId: "broker-grid-sell-replay",
+    sellClientOrderId: "gc-grid-sell-replay-order",
+    quantity: "0.5",
+    quoteQuantity: "12",
+    executedQuantity: "0.5",
+    status: "FILLED",
+    price: "24",
+  })
+  const input = {
+    order: fixture.sellOrder,
+    ownership: fixture.ownership,
+    canonicalFills: [fixture.sellFill],
+  }
+  const first = await fixture.workflow.reconcileAggressiveGridSellOrderTerminal(input)
+  const replay = await fixture.workflow.reconcileAggressiveGridSellOrderTerminal(input)
+
+  assert.equal(first.ok, true, first.errors?.[0]?.message)
+  assert.equal(replay.ok, true, replay.errors?.[0]?.message)
+  assert.equal(replay.data.lotClosed, true)
+  const conflictingFill = createFill({
+    tradeId: "gc-grid-sell-replay-fill",
+    brokerOrderId: "broker-grid-sell-replay",
+    side: "SELL",
+    quantity: "0.5",
+    quoteQuantity: "11",
+    price: "22",
+  })
+  const conflict = await fixture.workflow.reconcileAggressiveGridSellOrderTerminal({
+    ...input,
+    canonicalFills: [conflictingFill],
+  })
+  assert.equal(conflict.ok, false)
+  assert.match(conflict.errors[0].message, /conflicts with previously reconciled fill history/)
+})
+
+test("keeps a partially sold GC grid lot occupied after a canceled SELL is reconciled", async () => {
+  const fixture = await createAggressiveGridSellExecutionFixture({
+    buyTradeId: "gc-grid-sell-buy-2",
+    sellTradeId: "gc-grid-sell-partial-1",
+    sellBrokerOrderId: "broker-grid-sell-partial",
+    sellClientOrderId: "gc-grid-sell-order-2",
+    quantity: "0.2",
+    quoteQuantity: "4.8",
+    executedQuantity: "0.2",
+    status: "CANCELED",
+    price: "24",
+  })
+  const terminal = await fixture.workflow.reconcileAggressiveGridSellOrderTerminal({
+    order: fixture.sellOrder,
+    ownership: fixture.ownership,
+    canonicalFills: [fixture.sellFill],
+  })
+
+  assert.equal(terminal.ok, true, terminal.errors?.[0]?.message)
+  assert.equal(terminal.data.lotClosed, false)
+  assert.equal(terminal.data.remainingBaseQuantity, "0.3")
+  const gridState = fixture.workflow.getAggressiveGridState({ marketId: market.id })
+  assert.equal(gridState.activeLots.length, 1)
+  assert.deepEqual(gridState.occupiedLevels, [1])
+})
+
+test("rejects terminal GC SELL history applied with a different originating-lot allocation", async () => {
+  const sharedState = {
+    portfolio: new Portfolio(),
+    recoveryLedgers: new Map(),
+    aggressiveInventoryBasisLedgers: new Map(),
+    aggressiveGridStates: new Map(),
+    aggressiveGridTerminalOrders: new Map(),
+    updateQueue: Promise.resolve(),
+  }
+  const fixture = await createAggressiveGridSellExecutionFixture({
+    buyTradeId: "gc-grid-sell-allocation-buy",
+    sellTradeId: "gc-grid-sell-allocation-fill",
+    sellBrokerOrderId: "broker-grid-sell-allocation",
+    sellClientOrderId: "gc-grid-sell-allocation-order",
+    quantity: "0.5",
+    quoteQuantity: "12",
+    executedQuantity: "0.5",
+    status: "FILLED",
+    price: "24",
+    sharedState,
+  })
+  const ledger = fixture.workflow.getAggressiveInventoryBasisLedger({
+    marketId: market.id,
+  })
+  const conflictingAllocations = resolveAggressiveSellFillAllocations({
+    fill: fixture.sellFill,
+    inventoryLotId: "different-originating-buy-fill",
+  })
+  const conflictingFingerprint = createAggressiveSellAllocationFingerprint({
+    allocations: conflictingAllocations,
+  })
+  sharedState.aggressiveInventoryBasisLedgers.set(market.id, {
+    ...ledger,
+    appliedFills: ledger.appliedFills.map((applied) =>
+      applied.fillId === fixture.sellFill.id
+        ? {
+            ...applied,
+            allocationFingerprint: conflictingFingerprint,
+          }
+        : applied),
+  })
+
+  const terminal = await fixture.workflow.reconcileAggressiveGridSellOrderTerminal({
+    order: fixture.sellOrder,
+    ownership: fixture.ownership,
+    canonicalFills: [fixture.sellFill],
+  })
+
+  assert.equal(terminal.ok, false,
+    "Terminal SELL reconciliation must reject a fill applied to a different originating BUY lot.")
+  assert.match(terminal.errors[0].message, /not fully applied to its originating inventory basis/,
+    "The rejection must identify the conflicting lot-level accounting allocation.")
+  assert.equal(fixture.workflow.getAggressiveGridState({ marketId: market.id }).activeLots.length, 1,
+    "A mismatched allocation fingerprint must not release the original grid lot.")
+})
+
+test("rejects GC terminal SELL history that omits an already-applied fill for the same broker order", async () => {
+  const sharedState = {
+    portfolio: new Portfolio(),
+    recoveryLedgers: new Map(),
+    aggressiveInventoryBasisLedgers: new Map(),
+    aggressiveGridStates: new Map(),
+    aggressiveGridTerminalOrders: new Map(),
+    updateQueue: Promise.resolve(),
+  }
+  const fixture = await createAggressiveGridSellExecutionFixture({
+    buyTradeId: "gc-grid-sell-omitted-buy",
+    sellTradeId: "gc-grid-sell-omitted-first-fill",
+    sellBrokerOrderId: "broker-grid-sell-omitted-history",
+    sellClientOrderId: "gc-grid-sell-omitted-history-order",
+    quantity: "0.2",
+    quoteQuantity: "4.8",
+    executedQuantity: "0.2",
+    status: "CANCELED",
+    price: "24",
+    sharedState,
+  })
+  const omittedFill = createFill({
+    tradeId: "gc-grid-sell-omitted-second-fill",
+    brokerOrderId: fixture.sellOrder.brokerOrderId,
+    side: "SELL",
+    quantity: "0.1",
+    quoteQuantity: "2.4",
+    price: "24",
+  })
+  const ledger = fixture.workflow.getAggressiveInventoryBasisLedger({
+    marketId: market.id,
+  })
+  const omittedAllocations = resolveAggressiveSellFillAllocations({
+    fill: omittedFill,
+    inventoryLotId: fixture.buy.fill.id,
+  })
+  const applied = applyAggressiveInventoryFill({
+    ledger,
+    fill: omittedFill,
+    allocations: omittedAllocations,
+  })
+  sharedState.aggressiveInventoryBasisLedgers.set(market.id, applied.ledger)
+
+  const terminal = await fixture.workflow.reconcileAggressiveGridSellOrderTerminal({
+    order: fixture.sellOrder,
+    ownership: fixture.ownership,
+    canonicalFills: [fixture.sellFill],
+  })
+
+  assert.equal(terminal.ok, false,
+    "Terminal SELL reconciliation must reject broker history that omits a fill already applied to the same order.")
+  assert.match(terminal.errors[0].message, /does not include every applied execution/,
+    "The rejection must identify incomplete canonical execution history.")
+  assert.equal(fixture.workflow.getAggressiveGridState({ marketId: market.id }).activeLots.length, 1,
+    "Incomplete terminal history must leave the originating grid lot occupied.")
+})
+
+test("rejects GC grid SELL terminal histories with wrong-order, unapplied or duplicate fills", async () => {
+  const fixture = await createAggressiveGridSellExecutionFixture({
+    buyTradeId: "gc-grid-sell-buy-invalid-history",
+    sellTradeId: "gc-grid-sell-invalid-history",
+    sellBrokerOrderId: "broker-grid-sell-invalid-history",
+    sellClientOrderId: "gc-grid-sell-invalid-history-order",
+    quantity: "0.5",
+    quoteQuantity: "12",
+    executedQuantity: "0.5",
+    status: "FILLED",
+    price: "24",
+  })
+  const wrongOrderFill = createFill({
+    tradeId: "gc-grid-sell-wrong-order-fill",
+    brokerOrderId: "different-broker-order",
+    side: "SELL",
+    quantity: "0.5",
+    quoteQuantity: "12",
+    price: "24",
+  })
+  const wrongOrder = await fixture.workflow.reconcileAggressiveGridSellOrderTerminal({
+    order: fixture.sellOrder,
+    ownership: fixture.ownership,
+    canonicalFills: [wrongOrderFill],
+  })
+  assert.equal(wrongOrder.ok, false,
+    "terminal SELL reconciliation must reject a fill belonging to another broker order")
+  assert.match(wrongOrder.errors[0].message, /invalid or conflicting executions/,
+    "wrong-order fill rejection must identify the invalid canonical execution")
+
+  const unappliedFill = createFill({
+    tradeId: "gc-grid-sell-unapplied-fill",
+    brokerOrderId: fixture.sellOrder.brokerOrderId,
+    side: "SELL",
+    quantity: "0.5",
+    quoteQuantity: "12",
+    price: "24",
+  })
+  const unapplied = await fixture.workflow.reconcileAggressiveGridSellOrderTerminal({
+    order: fixture.sellOrder,
+    ownership: fixture.ownership,
+    canonicalFills: [unappliedFill],
+  })
+  assert.equal(unapplied.ok, false,
+    "terminal SELL reconciliation must not release a lot for a fill absent from the applied basis ledger")
+  assert.match(unapplied.errors[0].message, /not fully applied/,
+    "unapplied fill rejection must identify missing accounting application")
+
+  const duplicate = await fixture.workflow.reconcileAggressiveGridSellOrderTerminal({
+    order: fixture.sellOrder,
+    ownership: fixture.ownership,
+    canonicalFills: [fixture.sellFill, fixture.sellFill],
+  })
+  assert.equal(duplicate.ok, false,
+    "duplicate canonical fill identities must not be counted twice toward terminal execution")
+  assert.match(duplicate.errors[0].message, /invalid or conflicting executions/,
+    "duplicate fill rejection must identify conflicting execution history")
+  assert.equal(fixture.workflow.getAggressiveGridState({ marketId: market.id }).activeLots.length, 1,
+    "rejected terminal histories must leave the originating BUY lot occupied")
+})
+
+test("retains GC grid lot occupancy when terminal SELL fill history is incomplete", async () => {
+  const fixture = await createAggressiveGridSellExecutionFixture({
+    buyTradeId: "gc-grid-sell-buy-3",
+    sellTradeId: "gc-grid-sell-incomplete-1",
+    sellBrokerOrderId: "broker-grid-sell-incomplete",
+    sellClientOrderId: "gc-grid-sell-order-3",
+    quantity: "0.2",
+    quoteQuantity: "4.8",
+    executedQuantity: "0.5",
+    status: "FILLED",
+    price: "24",
+  })
+  const terminal = await fixture.workflow.reconcileAggressiveGridSellOrderTerminal({
+    order: fixture.sellOrder,
+    ownership: fixture.ownership,
+    canonicalFills: [fixture.sellFill],
+  })
+
+  assert.equal(terminal.ok, false)
+  assert.match(terminal.errors[0].message, /does not reconcile to canonical executed quantity/)
+  const gridState = fixture.workflow.getAggressiveGridState({ marketId: market.id })
+  assert.equal(gridState.activeLots.length, 1)
+  assert.deepEqual(gridState.occupiedLevels, [1])
 })

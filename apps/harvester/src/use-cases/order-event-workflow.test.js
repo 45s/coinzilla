@@ -211,6 +211,19 @@ function createWorkflowPairs({ terminalFills, externalOrdersPolicy }) {
   }]))
 }
 
+function createWorkflowTransitionDependencies({ calls } = {}) {
+  return {
+    cancelAndReconcileRecoverySells: async (input) => {
+      calls.cancellations.push(input)
+      return toResult({ data: {} })
+    },
+    evaluateLatestTransition: async (input) => {
+      calls.evaluations.push(input)
+      return toResult({ data: {} })
+    },
+  }
+}
+
 function createWorkflowDependencies({
   state,
   calls,
@@ -219,6 +232,9 @@ function createWorkflowDependencies({
   externalOrdersPolicy,
   isStopping,
   accountingResult,
+  updateAggressiveTradingAccounting,
+  reconcileAggressiveGridBuyOrderTerminal,
+  reconcileAggressiveGridSellOrderTerminal,
   updateRecoverySellerAccounting,
   reconcileRecoverySellerMixedSell,
   latchRecoverySellerStop,
@@ -241,6 +257,9 @@ function createWorkflowDependencies({
       accountedFillIds,
       accountingResult,
     }),
+    updateAggressiveTradingAccounting,
+    reconcileAggressiveGridBuyOrderTerminal,
+    reconcileAggressiveGridSellOrderTerminal,
     updateRecoverySellerAccounting,
     reconcileRecoverySellerMixedSell,
     latchRecoverySellerStop,
@@ -248,17 +267,9 @@ function createWorkflowDependencies({
     recordSellExecutionFill: ({ fill }) => calls.sellFills.push(fill),
     pause: async (input) => calls.pauses.push(input),
     resolveRecoveryManagedCancellation: () => false,
-    cancelAndReconcileRecoverySells: async (input) => {
-      calls.cancellations.push(input)
-      return toResult({ data: {} })
-    },
-    evaluateLatestTransition: async (input) => {
-      calls.evaluations.push(input)
-      return toResult({ data: {} })
-    },
+    ...createWorkflowTransitionDependencies({ calls }),
     getReconciledBuyExecutionPrice: ({ order }) => {
-      calls.buyExecutionPriceReads.push(order)
-      return "100"
+      calls.buyExecutionPriceReads.push(order); return "100"
     },
     isStopping,
     assertReconciledSellExecution: () => {},
@@ -290,6 +301,9 @@ duplicate: false } }),
   logger,
   registry,
   requireProviderProvenance = false,
+  updateAggressiveTradingAccounting,
+  reconcileAggressiveGridBuyOrderTerminal,
+  reconcileAggressiveGridSellOrderTerminal,
   updateRecoverySellerAccounting,
   reconcileRecoverySellerMixedSell,
   latchRecoverySellerStop,
@@ -309,6 +323,9 @@ activeOrders })
     externalOrdersPolicy,
     isStopping,
     accountingResult,
+    updateAggressiveTradingAccounting,
+    reconcileAggressiveGridBuyOrderTerminal,
+    reconcileAggressiveGridSellOrderTerminal,
     updateRecoverySellerAccounting,
     reconcileRecoverySellerMixedSell,
     latchRecoverySellerStop,
@@ -1508,4 +1525,239 @@ test("routes a zero-fill REJECTED RS SELL through terminal mixed accounting with
   assert.deepEqual(mixedSellReconciliations[0].canonicalFills, [])
   assert.deepEqual(calls.completedCycles, [])
   assert.deepEqual(calls.sellFills, [])
+})
+
+test("routes a GC-owned canonical fill to the GC accounting workflow", async () => {
+  const order = makeOrder()
+  const fill = makeFill()
+  const ownership = {
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+    positionId: "gc-position-doge",
+    purpose: "GRID_BUY",
+  }
+  const calls = []
+  const registry = {
+    getOwnership: () => ownership,
+  }
+  const workflow = makeWorkflow({
+    registry,
+    updateAggressiveTradingAccounting: async (input) => {
+      calls.push(input)
+      return toResult({
+        data: {
+          applied: true,
+          duplicate: false,
+        },
+      })
+    },
+  })
+
+  const result = await workflow.workflow.processExecutionFillTransition({
+    order,
+    fill,
+  })
+
+  assert.equal(result.ok, true, "a valid GC-owned execution must reach the GC accounting workflow")
+  assert.equal(calls.length, 1, "the GC accounting workflow must receive the execution exactly once")
+  assert.equal(calls[0].fill, fill, "the canonical Fill must be preserved")
+  assert.equal(calls[0].order, order, "the registered canonical order must be preserved")
+  assert.equal(calls[0].ownership, ownership, "the immutable registered ownership must be preserved")
+  assert.deepEqual(calls[0].allocations, [], "BUY execution must not invent SELL lot allocations")
+})
+
+test("routes a GC grid SELL with its registered originating BUY lot allocation", async () => {
+  const order = makeOrder({
+    side: "SELL",
+    clientOrderId: "h-dogeusdt-gc-grid-sell",
+  })
+  const fill = makeFill({
+    side: "SELL",
+    tradeId: "gc-grid-sell-fill",
+    quantity: "0.5",
+    quoteQuantity: "50",
+    clientOrderId: order.clientOrderId,
+    brokerOrderId: order.brokerOrderId,
+  })
+  const ownership = {
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+    positionId: "gc-position-doge",
+    purpose: "GRID_SELL",
+    inventoryLotId: "gc-buy-fill-1",
+  }
+  const calls = []
+  const workflow = makeWorkflow({
+    registry: {
+      getOwnership: () => ownership,
+    },
+    updateAggressiveTradingAccounting: async (input) => {
+      calls.push(input)
+      return toResult({
+        data: {
+          applied: true,
+          duplicate: false,
+        },
+      })
+    },
+  })
+
+  const result = await workflow.workflow.processExecutionFillTransition({
+    order,
+    fill,
+  })
+
+  assert.equal(result.ok, true, "a registered GC grid SELL must reach GC accounting")
+  assert.deepEqual(calls[0].allocations, [{
+    buyFillId: "gc-buy-fill-1",
+    baseDebit: "0.5",
+    netQuoteProceeds: "50",
+  }], "actual net execution facts must be attributed to the originating BUY lot")
+})
+
+
+test("reconciles GC BUY fill history before releasing its terminal grid reservation", async () => {
+  const order = makeOrder({
+    status: "FILLED",
+    quantity: "1",
+    executedQuantity: "1",
+    clientOrderId: "gc-grid-buy-terminal",
+  })
+  const fill = makeFill({
+    quantity: "1",
+    quoteQuantity: "100",
+    brokerOrderId: order.brokerOrderId,
+    clientOrderId: order.clientOrderId,
+  })
+  const ownership = {
+    clientOrderId: order.clientOrderId,
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+    positionId: "gc-doge-position",
+    purpose: "GRID_BUY",
+    brokerOrderId: order.brokerOrderId,
+  }
+  const registry = createLifecycleRegistry({
+    currentOrder: order,
+    ownership,
+  })
+  const sequence = []
+  const { workflow, state, calls } = makeWorkflow({
+    registry,
+    terminalFills: [fill],
+    updateAggressiveTradingAccounting: async ({ fill: accountedFill, order: registeredOrder, ownership: registeredOwnership }) => {
+      sequence.push("fill-accounted")
+      assert.equal(accountedFill.id, fill.id)
+      assert.equal(registeredOrder.brokerOrderId, order.brokerOrderId)
+      assert.equal(registeredOwnership.purpose, "GRID_BUY")
+      return toResult({
+        data: {
+          applied: true,
+          duplicate: false,
+        },
+      })
+    },
+    reconcileAggressiveGridBuyOrderTerminal: async ({ order: terminalOrder, ownership: terminalOwnership, canonicalFills }) => {
+      sequence.push("terminal-reconciled")
+      assert.equal(terminalOrder.clientOrderId, order.clientOrderId)
+      assert.equal(terminalOwnership.purpose, "GRID_BUY")
+      assert.deepEqual(canonicalFills.map((item) => item.id), [fill.id])
+      return toResult({
+        data: {
+          reconciled: true,
+        },
+      })
+    },
+  })
+
+  const result = await workflow.reconcileTerminalOrderFills({
+    order,
+  })
+
+  assert.equal(result.ok, true, result.errors?.[0]?.message)
+  assert.deepEqual(sequence, ["fill-accounted", "terminal-reconciled"])
+  assert.equal(calls.pauses.length, 0)
+  assert.ok(state.reconciledTerminalOrderClientIds.has(order.clientOrderId))
+})
+
+
+function createGcGridSellTerminalOrderFixture() {
+  const order = makeOrder({
+    side: "SELL",
+    status: "FILLED",
+    quantity: "0.5",
+    executedQuantity: "0.5",
+    clientOrderId: "gc-grid-sell-terminal",
+  })
+  const fill = makeFill({
+    side: "SELL",
+    tradeId: "gc-grid-sell-terminal-fill",
+    quantity: "0.5",
+    quoteQuantity: "60",
+    brokerOrderId: order.brokerOrderId,
+    clientOrderId: order.clientOrderId,
+  })
+  const ownership = {
+    clientOrderId: order.clientOrderId,
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+    positionId: "gc-doge-position",
+    purpose: "GRID_SELL",
+    inventoryLotId: "gc-originating-buy-fill",
+  }
+  return {
+    order,
+    fill,
+    ownership,
+    registry: createLifecycleRegistry({
+      currentOrder: order,
+      ownership,
+    }),
+  }
+}
+
+test("reconciles GC grid SELL fills before releasing the originating lot", async () => {
+  const { order, fill, ownership, registry } = createGcGridSellTerminalOrderFixture()
+  const sequence = []
+  const { workflow, state, calls } = makeWorkflow({
+    registry,
+    terminalFills: [fill],
+    updateAggressiveTradingAccounting: async ({
+      fill: accountedFill,
+      order: registeredOrder,
+      ownership: registeredOwnership,
+      allocations,
+    }) => {
+      sequence.push("fill-accounted")
+      assert.equal(accountedFill.id, fill.id)
+      assert.equal(registeredOrder.side, "SELL")
+      assert.equal(registeredOwnership.purpose, "GRID_SELL")
+      assert.equal(allocations[0].buyFillId, ownership.inventoryLotId)
+      return toResult({
+        data: {
+          applied: true,
+          duplicate: false,
+        },
+      })
+    },
+    reconcileAggressiveGridSellOrderTerminal: async ({
+      order: terminalOrder,
+      ownership: terminalOwnership,
+      canonicalFills,
+    }) => {
+      sequence.push("terminal-reconciled")
+      assert.equal(terminalOrder.clientOrderId, order.clientOrderId)
+      assert.equal(terminalOwnership.inventoryLotId, ownership.inventoryLotId)
+      assert.deepEqual(canonicalFills.map((item) => item.id), [fill.id])
+      return toResult({
+        data: {
+          reconciled: true,
+          lotClosed: true,
+        },
+      })
+    },
+  })
+
+  const result = await workflow.reconcileTerminalOrderFills({ order })
+
+  assert.equal(result.ok, true, result.errors?.[0]?.message)
+  assert.deepEqual(sequence, ["fill-accounted", "terminal-reconciled"])
+  assert.equal(calls.pauses.length, 0)
+  assert.ok(state.reconciledTerminalOrderClientIds.has(order.clientOrderId))
 })

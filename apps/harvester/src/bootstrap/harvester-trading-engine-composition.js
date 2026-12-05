@@ -113,11 +113,20 @@ function createHarvesterTradingEngineCoreOptions(options = {}) {
     getAdditionalTrackedBaseQuantity: options.getAdditionalTrackedBaseQuantity,
     getAdditionalTrackedQuoteCashFlow: options.getAdditionalTrackedQuoteCashFlow,
     recoverySellerPairs: options.recoverySellerPairs,
+    aggressivePairs: options.aggressivePairs ?? {},
+    aggressiveAcceptanceComplete: options.aggressiveAcceptanceComplete === true,
+    getAggressiveGridState: options.getAggressiveGridState,
+    transitionAggressiveGridState: options.transitionAggressiveGridState,
+    getAggressiveInventoryBasisLedger: options.getAggressiveInventoryBasisLedger,
+    evaluateAggressiveStrategy: options.evaluateAggressiveStrategy,
     recoverySellerWorkflow: options.recoverySellerWorkflow,
     recoverySellerStopWorkflow: options.recoverySellerStopWorkflow,
     getRecoverySellerMarketMetadata: options.getRecoverySellerMarketMetadata,
     evaluateRecoverySellerTransition: options.evaluateRecoverySellerTransition,
     updateTradingAccounting: options.updateTradingAccounting,
+    updateAggressiveTradingAccounting: options.updateAggressiveTradingAccounting,
+    reconcileAggressiveGridBuyOrderTerminal: options.reconcileAggressiveGridBuyOrderTerminal,
+    reconcileAggressiveGridSellOrderTerminal: options.reconcileAggressiveGridSellOrderTerminal,
     updateRecoverySellerAccounting: options.recoverySellerWorkflow?.applyBuyFill,
     completeRecoveryCycle: options.completeRecoveryCycle,
     requireOperationalStateSubmissionDurability: options.requireOperationalStateSubmissionDurability,
@@ -144,6 +153,22 @@ function createHarvesterTradingEngineOptions(options = {}) {
   }
 }
 
+export function assertAggressiveRuntimeAcceptance({
+  aggressivePairs,
+  acceptanceComplete = false,
+} = {}) {
+  if (Object.keys(aggressivePairs ?? {}).length === 0) {
+    return
+  }
+  if (acceptanceComplete !== true) {
+    throw new Error("GC-aggressive remains disabled until its in-process lifecycle and DSR acceptance are complete")
+  }
+}
+
 export function createHarvesterTradingEngine(options = {}) {
+  assertAggressiveRuntimeAcceptance({
+    aggressivePairs: options.aggressivePairs,
+    acceptanceComplete: options.aggressiveAcceptanceComplete,
+  })
   return options.makeConservativeTradingEngine(createHarvesterTradingEngineOptions(options))
 }

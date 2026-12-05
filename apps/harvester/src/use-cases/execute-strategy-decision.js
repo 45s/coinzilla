@@ -177,12 +177,16 @@ function createPendingOrderCandidate({ action, marketMetadata, clientOrderId, pr
   const ownership = action.strategyId !== undefined ||
     action.positionId !== undefined ||
     action.purpose !== undefined ||
-    action.cycleId !== undefined
+    action.cycleId !== undefined ||
+    action.inventoryLotId !== undefined
     ? Object.freeze({
       strategyId: action.strategyId,
       positionId: action.positionId,
       purpose: action.purpose,
       cycleId: action.cycleId,
+      ...(action.inventoryLotId === undefined
+        ? {}
+        : { inventoryLotId: action.inventoryLotId }),
     })
     : undefined
   return Object.freeze({
@@ -266,7 +270,7 @@ async function createPendingOrderCandidates({ context, decision, marketMetadata 
     const candidate = createPendingOrderCandidate({
       action,
       marketMetadata,
-      clientOrderId: context.nextClientOrderId(),
+      clientOrderId: action.clientOrderId ?? context.nextClientOrderId(),
       providerIdentity: context.providerIdentity,
     })
     try {

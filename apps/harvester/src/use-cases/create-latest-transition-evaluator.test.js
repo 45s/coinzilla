@@ -2,8 +2,14 @@ import assert from "node:assert/strict"
 import nodeTest from "node:test"
 
 import { createLatestTransitionEvaluator } from "./create-latest-transition-evaluator.js"
-import { createStrategyLogger } from "../application/logging/create-strategy-logger.js"
+import {
+  captureAggressiveGridAnchor,
+  createAggressiveGridRuntimeState,
+  enterAggressiveGridRecovery,
+  reconcileAggressiveGridRuntimeState,
+} from "../domain/strategies/aggressive/aggressive-grid-runtime-state.js"
 import { StrategyId } from "../domain/strategies/strategy-ids.js"
+import { createStrategyLogger } from "../application/logging/create-strategy-logger.js"
 import { HARVESTER_EVENT_NAMES } from "../application/events/event-names.js"
 
 const test = (...args) => {
@@ -1004,4 +1010,723 @@ test("does not refresh startup filters by elapsed time before recovery SELL and 
   assert.equal(result.ok, true)
   assert.equal(refreshCalls, 0, "An old metadata capture must not cause a broker request before recovery SELL/dust planning.")
   assert.equal(policyEvaluated, true, "Recovery policy must use the startup snapshot without an elapsed-time freshness gate.")
+})
+
+
+function configureGcEvaluationGates({ dependencies, symbol } = {}) {
+  dependencies.state.shutdownBuyGate = false
+  dependencies.state.paused.delete(symbol)
+  dependencies.state.recoveryManagedPausedMarkets.delete(symbol)
+  dependencies.isStopping = () => false
+  dependencies.canTrade = () => true
+  dependencies.pairs = {}
+}
+
+function configureGcOwnedOrders({ dependencies } = {}) {
+  const gcOrder = {
+    clientOrderId: "gc-sell-1",
+    brokerOrderId: "gc-broker-1",
+    side: "SELL",
+    remainingQuantity: { amount: "0.5" },
+    limitPrice: { amount: "12" },
+    value: "GC order",
+  }
+  const cgOrder = {
+    clientOrderId: "cg-buy-1",
+    brokerOrderId: "cg-broker-1",
+    value: "CG order",
+  }
+  dependencies.state.registry.getActiveOrders = () => [gcOrder, cgOrder]
+  dependencies.state.registry.getOwnership = ({ clientOrderId }) => ({
+    strategyId: clientOrderId === "gc-sell-1"
+      ? StrategyId.COIN_GRABBER_AGGRESSIVE
+      : StrategyId.COIN_GRABBER,
+    ...(clientOrderId === "gc-sell-1" ? {
+      purpose: "GRID_SELL",
+      inventoryLotId: "buy-fill-1",
+    } : {}),
+  })
+  return gcOrder
+}
+
+function createGcEvaluationDependencies() {
+  const dependencies = createDependencies()
+  const symbol = "DOGEUSDT"
+  configureGcEvaluationGates({
+    dependencies,
+    symbol,
+  })
+  const aggressivePair = {
+    enabled: true,
+    feeRate: "0.001",
+  }
+  dependencies.aggressivePairs = {
+    [symbol]: aggressivePair,
+  }
+  const gcOrder = configureGcOwnedOrders({
+    dependencies,
+  })
+  const gridState = createAggressiveGridRuntimeState({
+    gridDepth: 3,
+  })
+  const inventoryBasisLedger = {
+    marketId: symbol,
+  }
+  dependencies.getAggressiveGridState = () => gridState
+  dependencies.getAggressiveInventoryBasisLedger = () => inventoryBasisLedger
+  let receivedInput
+  let conservativeCalls = 0
+  dependencies.evaluateAggressiveStrategy = (input) => {
+    receivedInput = input
+    return {
+      action: "NO_ACTION",
+      blockers: [],
+      reason: "GC evaluator test",
+    }
+  }
+  dependencies.strategyPolicy.evaluate = () => {
+    conservativeCalls += 1
+    return {
+      actions: [],
+      reason: "SHOULD_NOT_RUN",
+    }
+  }
+  return {
+    dependencies,
+    symbol,
+    aggressivePair,
+    gridState,
+    inventoryBasisLedger,
+    gcOrder,
+    getReceivedInput: () => receivedInput,
+    getConservativeCalls: () => conservativeCalls,
+  }
+}
+
+test("routes GC symbols through an isolated evaluator with GC-owned orders and account grid state", async () => {
+  const fixture = createGcEvaluationDependencies()
+  const result = await createLatestTransitionEvaluator(fixture.dependencies)({
+    symbol: fixture.symbol,
+  })
+  const receivedInput = fixture.getReceivedInput()
+  assert.equal(result.ok, true)
+  assert.equal(result.data.strategyId, StrategyId.COIN_GRABBER_AGGRESSIVE)
+  assert.equal(receivedInput.pairConfig, fixture.aggressivePair)
+  assert.equal(receivedInput.gridState, fixture.gridState)
+  assert.equal(receivedInput.inventoryBasisLedger, fixture.inventoryBasisLedger)
+  assert.deepEqual(receivedInput.activeOrders, [fixture.gcOrder])
+  assert.deepEqual(receivedInput.activeSellOrders, [{
+    purpose: "GRID_SELL",
+    inventoryLotId: "buy-fill-1",
+    remainingQuantity: fixture.gcOrder.remainingQuantity,
+    limitPrice: fixture.gcOrder.limitPrice,
+  }], "The production evaluator must pass canonical remaining quantity and limit price into GC coverage policy.")
+  assert.equal(receivedInput.marketId, fixture.symbol)
+  assert.equal(fixture.getConservativeCalls(), 0)
+})
+
+test("keeps GC shutdown recovery evaluation available behind the normal BUY shutdown gate", async () => {
+  const dependencies = createDependencies()
+  const symbol = "DOGEUSDT"
+  dependencies.aggressivePairs = {
+    [symbol]: {
+      enabled: true,
+      feeRate: "0.001",
+    },
+  }
+  dependencies.pairs = {}
+  dependencies.state.shutdownBuyGate = true
+  dependencies.isStopping = () => true
+  dependencies.canTrade = () => false
+  const gridState = enterAggressiveGridRecovery({
+    state: createAggressiveGridRuntimeState({
+      gridDepth: 3,
+    }),
+  })
+  dependencies.getAggressiveGridState = () => gridState
+  let receivedInput
+  dependencies.evaluateAggressiveStrategy = (input) => {
+    receivedInput = input
+    return {
+      action: "NO_ACTION",
+      blockers: [],
+    }
+  }
+  const evaluate = createLatestTransitionEvaluator(dependencies)
+  const result = await evaluate({
+    symbol,
+    shutdownRecoveryOnly: true,
+  })
+  assert.equal(result.ok, true)
+  assert.equal(receivedInput.shutdownRecoveryOnly, true)
+  assert.equal(receivedInput.currentMode, "RECOVERY")
+})
+
+test("keeps GC SELL coverage active while shutdown closes new BUY admission", async () => {
+  const { fixture, submissions } = createGridBuySubmissionFixture()
+  fixture.dependencies.state.shutdownBuyGate = true
+  fixture.dependencies.isStopping = () => true
+  fixture.dependencies.canTrade = () => false
+  fixture.dependencies.evaluateAggressiveStrategy = () => ({
+    action: "NO_ACTION",
+    blockers: [],
+    sellPlans: [{
+      buyFillId: "buy-fill-shutdown",
+      price: "101",
+      quantity: "0.5",
+    }],
+    buyPlans: [{
+      level: 1,
+      price: "99",
+      quantity: "1",
+      quoteCommitment: "99.099",
+    }],
+  })
+
+  const result = await createLatestTransitionEvaluator(fixture.dependencies)({
+    symbol: fixture.symbol,
+    shutdownRecoveryOnly: true,
+  })
+
+  assert.equal(result.ok, true,
+    "GC shutdown recovery must continue evaluating existing SELL coverage.")
+  assert.equal(submissions.length, 1,
+    "Shutdown must suppress every new GC BUY submission while allowing SELL coverage.")
+  assert.equal(submissions[0].decision.actions[0].side, "SELL",
+    "The only permitted GC order during shutdown recovery is SELL.")
+  assert.equal(result.data.decision.buyPlans.length, 0,
+    "The executed GC decision must not retain suppressed BUY plans.")
+  assert.ok(result.data.decision.blockers.includes("AGGRESSIVE_SHUTDOWN_BUY_ADMISSION_CLOSED"),
+    "The result must explain why new GC BUY admission is closed.")
+})
+
+test("suppresses GC BUY plans during operator BUY pause without blocking originating-lot SELLs", async () => {
+  const { fixture, submissions } = createGridBuySubmissionFixture()
+  fixture.dependencies.state.operatorBuyPausedMarkets = new Set([fixture.symbol])
+  fixture.dependencies.evaluateAggressiveStrategy = () => ({
+    action: "NO_ACTION",
+    blockers: [],
+    sellPlans: [{
+      buyFillId: "buy-fill-operator-pause",
+      price: "101",
+      quantity: "0.5",
+    }],
+    buyPlans: [{
+      level: 1,
+      price: "99",
+      quantity: "1",
+      quoteCommitment: "99.099",
+    }],
+  })
+
+  const result = await createLatestTransitionEvaluator(fixture.dependencies)({
+    symbol: fixture.symbol,
+  })
+
+  assert.equal(result.ok, true,
+    "An operator BUY pause must not disable GC management of existing inventory.")
+  assert.equal(submissions.length, 1,
+    "Operator BUY pause must prevent new GC BUY submission.")
+  assert.equal(submissions[0].decision.actions[0].side, "SELL",
+    "GC must continue submitting originating-lot SELL coverage while BUYs are paused.")
+  assert.ok(result.data.decision.blockers.includes("AGGRESSIVE_OPERATOR_BUY_ADMISSION_CLOSED"),
+    "The result must identify the operator BUY pause.")
+})
+
+function configureAggressiveStopEvaluationFixture({ fixture } = {}) {
+  fixture.dependencies.isAggressiveMarketStopped = () => true
+  fixture.dependencies.evaluateAggressiveStrategy = () => ({
+    action: "NO_ACTION",
+    blockers: [],
+    sellPlans: [{
+      buyFillId: "buy-fill-gc-stop",
+      price: "101",
+      quantity: "0.5",
+    }],
+    buyPlans: [{
+      level: 1,
+      price: "99",
+      quantity: "1",
+      quoteCommitment: "99.099",
+    }],
+  })
+}
+
+function assertAggressiveStopEvaluationResult({ result, submissions } = {}) {
+  assert.equal(result.ok, true,
+    "An independent GC STOP must leave existing per-lot SELL management operational.")
+  assert.equal(submissions.length, 1,
+    "The GC STOP latch must prevent all new GC BUY submissions.")
+  assert.equal(submissions[0].decision.actions[0].side, "SELL",
+    "Only the originating-lot SELL may be submitted while GC is stopped.")
+  assert.ok(result.data.decision.blockers.includes("AGGRESSIVE_STOP_BUY_ADMISSION_CLOSED"),
+    "The result must expose the independent GC STOP admission blocker.")
+}
+
+test("suppresses GC BUY plans after an independent GC STOP latch while preserving SELL coverage", async () => {
+  const { fixture, submissions } = createGridBuySubmissionFixture()
+  configureAggressiveStopEvaluationFixture({ fixture })
+  const result = await createLatestTransitionEvaluator(fixture.dependencies)({
+    symbol: fixture.symbol,
+  })
+  assertAggressiveStopEvaluationResult({
+    result,
+    submissions,
+  })
+})
+
+function createReconciledEmptyAggressiveGridState() {
+  return reconcileAggressiveGridRuntimeState({
+    state: createAggressiveGridRuntimeState({ gridDepth: 3 }),
+    snapshot: {
+      complete: true,
+      buyReservations: [],
+      activeLots: [],
+    },
+  })
+}
+
+test("persists the GC RECOVERY transition so later evaluations cannot return to GRID", async () => {
+  const fixture = createGcEvaluationDependencies()
+  let gridState = captureAggressiveGridAnchor({
+    state: createReconciledEmptyAggressiveGridState(),
+    gridAnchorPrice: "100",
+  })
+  const receivedModes = []
+  let transitionCount = 0
+  fixture.dependencies.getAggressiveGridState = () => gridState
+  fixture.dependencies.getAggressiveInventoryBasisLedger = () => undefined
+  fixture.dependencies.getPortfolio = () => ({
+    getPosition: () => undefined,
+  })
+  fixture.dependencies.state.registry.getActiveOrders = () => []
+  fixture.dependencies.transitionAggressiveGridState = async ({
+    marketId,
+    gridDepth,
+    transition,
+  }) => {
+    assert.equal(marketId, fixture.symbol,
+      "Recovery mode must be persisted against the exact GC market.")
+    assert.equal(gridDepth, 3,
+      "Recovery transition must preserve the existing grid depth.")
+    transitionCount += 1
+    gridState = transition(gridState)
+    return gridState
+  }
+  fixture.dependencies.evaluateAggressiveStrategy = (input) => {
+    receivedModes.push(input.currentMode)
+    return {
+      action: "NO_ACTION",
+      mode: "RECOVERY",
+      blockers: ["AGGRESSIVE_RECOVERY_SELL_EXECUTION_NOT_IMPLEMENTED"],
+      buyPlans: [],
+      sellPlans: [],
+      recoverySellPlan: {
+        price: "100",
+        quantity: "1",
+      },
+    }
+  }
+
+  const result = await createLatestTransitionEvaluator(fixture.dependencies)({
+    symbol: fixture.symbol,
+  })
+
+  assert.equal(result.ok, true,
+    "A valid RECOVERY decision must be returned after its mode transition is persisted.")
+  assert.equal(transitionCount, 1,
+    "Crossing the threshold must atomically persist RECOVERY exactly once.")
+  assert.equal(gridState.mode, "RECOVERY",
+    "The account grid state must retain the sticky RECOVERY mode.")
+  assert.deepEqual(receivedModes, ["GRID", "RECOVERY"],
+    "The strategy must be re-evaluated against persisted RECOVERY mode before any submission.")
+})
+
+test("rejects GC execution routes that overlap Conservative or Recovery Seller", async () => {
+  const dependencies = createDependencies()
+  const symbol = "DOGEUSDT"
+  dependencies.aggressivePairs = {
+    [symbol]: {
+      enabled: true,
+    },
+  }
+  dependencies.pairs = {
+    [symbol]: {
+      enabled: true,
+    },
+  }
+  const evaluate = createLatestTransitionEvaluator(dependencies)
+  const result = await evaluate({
+    symbol,
+  })
+  assert.equal(result.ok, false)
+  assert.match(result.errors[0].message, /cannot overlap CG or RS/)
+})
+
+
+test("initializes a fresh in-process GC grid from empty reconciled state and captures one market-price anchor", async () => {
+  const fixture = createGcEvaluationDependencies()
+  const transitions = []
+  fixture.aggressivePair.gridDepth = 3
+  fixture.dependencies.getAggressiveGridState = () => undefined
+  fixture.dependencies.getPortfolio = () => ({
+    getPosition: () => undefined,
+  })
+  fixture.dependencies.getAggressiveInventoryBasisLedger = () => undefined
+  fixture.dependencies.state.registry.getActiveOrders = () => []
+  fixture.dependencies.transitionAggressiveGridState = async ({
+    marketId,
+    gridDepth,
+    transition,
+  }) => {
+    assert.equal(marketId, fixture.symbol)
+    let state = transitions.at(-1) ?? createAggressiveGridRuntimeState({ gridDepth })
+    state = transition(state)
+    transitions.push(state)
+    return state
+  }
+
+  const result = await createLatestTransitionEvaluator(fixture.dependencies)({
+    symbol: fixture.symbol,
+  })
+
+  assert.equal(result.ok, true, "A genuinely fresh empty GC market must be initialized before planning.")
+  assert.equal(transitions.length, 1,
+    "Reconciliation and anchor capture must be one atomic account-state transition.")
+  assert.equal(transitions[0].reservationStateComplete, true,
+    "A new in-process state has no prior BUY reservations or active lots to recover.")
+  assert.equal(transitions[0].gridAnchorPrice, "100",
+    "The first validated market price becomes the fixed anchor for this grid cycle.")
+  assert.equal(fixture.getReceivedInput().gridState, transitions[0],
+    "The strategy evaluator must receive the reconciled and anchored state.")
+})
+
+
+test("does not initialize missing GC grid state while any market order remains active", async () => {
+  const fixture = createGcEvaluationDependencies()
+  let transitionCalls = 0
+  fixture.dependencies.getAggressiveGridState = () => undefined
+  fixture.dependencies.getAggressiveInventoryBasisLedger = () => undefined
+  fixture.dependencies.getPortfolio = () => ({
+    getPosition: () => undefined,
+  })
+  fixture.dependencies.transitionAggressiveGridState = async () => {
+    transitionCalls += 1
+    throw new Error("An active market order must prevent fresh-state initialization.")
+  }
+
+  const result = await createLatestTransitionEvaluator(fixture.dependencies)({
+    symbol: fixture.symbol,
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(transitionCalls, 0, "Existing orders must never be adopted into a new empty GC grid.")
+  assert.equal(fixture.getReceivedInput().gridState, undefined,
+    "Missing state with active orders must remain unreconciled and fail closed in the planner.")
+})
+
+test("does not initialize missing GC grid state while GC inventory remains active", async () => {
+  const fixture = createGcEvaluationDependencies()
+  let transitionCalls = 0
+  fixture.dependencies.getAggressiveGridState = () => undefined
+  fixture.dependencies.getAggressiveInventoryBasisLedger = () => undefined
+  fixture.dependencies.getPortfolio = () => ({
+    getPosition: () => ({
+      baseQuantity: {
+        amount: "0.25",
+      },
+    }),
+  })
+  fixture.dependencies.state.registry.getActiveOrders = () => []
+  fixture.dependencies.transitionAggressiveGridState = async () => {
+    transitionCalls += 1
+    throw new Error("Active GC inventory must prevent fresh-state initialization.")
+  }
+
+  const result = await createLatestTransitionEvaluator(fixture.dependencies)({
+    symbol: fixture.symbol,
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(transitionCalls, 0, "Existing inventory must never be discarded by fresh-state initialization.")
+  assert.equal(fixture.getReceivedInput().gridState, undefined)
+})
+
+
+test("serializes concurrent first GC evaluations into one anchored grid state", async () => {
+  const fixture = createGcEvaluationDependencies()
+  const transitions = []
+  const receivedInputs = []
+  fixture.aggressivePair.gridDepth = 3
+  fixture.dependencies.getAggressiveGridState = () => undefined
+  fixture.dependencies.getPortfolio = () => ({
+    getPosition: () => undefined,
+  })
+  fixture.dependencies.getAggressiveInventoryBasisLedger = () => undefined
+  fixture.dependencies.state.registry.getActiveOrders = () => []
+  fixture.dependencies.evaluateAggressiveStrategy = (input) => {
+    receivedInputs.push(input)
+    return {
+      action: "NO_ACTION",
+      blockers: [],
+    }
+  }
+  fixture.dependencies.transitionAggressiveGridState = async ({
+    marketId,
+    gridDepth,
+    transition,
+  }) => {
+    assert.equal(marketId, fixture.symbol)
+    const state = transitions.at(-1) ?? createAggressiveGridRuntimeState({ gridDepth })
+    const nextState = transition(state)
+    transitions.push(nextState)
+    return nextState
+  }
+
+  const evaluate = createLatestTransitionEvaluator(fixture.dependencies)
+  const results = await Promise.all([
+    evaluate({ symbol: fixture.symbol }),
+    evaluate({ symbol: fixture.symbol }),
+  ])
+
+  assert.deepEqual(results.map((result) => result.ok), [true, true])
+  assert.equal(transitions.length, 2,
+    "Each evaluation must make one atomic transition; the second must reuse the first anchor.")
+  assert.equal(transitions[0], transitions[1],
+    "Concurrent evaluations must observe the same immutable anchored state.")
+  assert.equal(transitions[0].gridAnchorPrice, "100")
+  assert.deepEqual(receivedInputs.map((input) => input.gridState), [transitions[0], transitions[0]])
+})
+
+
+test("logs RS failures returned by the evaluator and errors thrown during evaluation", async () => {
+  const records = []
+  const recoverySellerLogger = {
+    debug: () => {},
+    error: (record) => records.push(record),
+  }
+  const returnedError = new Error("RS evaluator returned a failure.")
+  const returnedFailureDependencies = createDependencies()
+  returnedFailureDependencies.recoverySellerPairs = {
+    RSUSDT: {
+      enabled: true,
+    },
+  }
+  returnedFailureDependencies.recoverySellerLogger = recoverySellerLogger
+  returnedFailureDependencies.evaluateRecoverySellerTransition = async () => ({
+    ok: false,
+    errors: [returnedError],
+  })
+
+  const returnedFailure = await createLatestTransitionEvaluator(returnedFailureDependencies)({
+    symbol: "RSUSDT",
+  })
+
+  assert.equal(returnedFailure.ok, false)
+  assert.equal(records.at(-1).error, returnedError)
+
+  const thrownError = new Error("RS evaluator threw.")
+  const thrownFailureDependencies = createDependencies()
+  thrownFailureDependencies.recoverySellerPairs = {
+    RSUSDT: {
+      enabled: true,
+    },
+  }
+  thrownFailureDependencies.recoverySellerLogger = recoverySellerLogger
+  thrownFailureDependencies.evaluateRecoverySellerTransition = async () => {
+    throw thrownError
+  }
+
+  const thrownFailure = await createLatestTransitionEvaluator(thrownFailureDependencies)({
+    symbol: "RSUSDT",
+  })
+
+  assert.equal(thrownFailure.ok, false)
+  assert.equal(records.at(-1).error, thrownError)
+  assert.deepEqual(records.map(({ message }) => message), [
+    "Harvester Recovery Seller evaluation failed",
+    "Harvester Recovery Seller evaluation failed",
+  ])
+})
+
+
+function createGridBuySubmissionFixture() {
+  const fixture = createGcEvaluationDependencies()
+  const marketId = fixture.dependencies.getCurrentMarketMetadata({
+    symbol: fixture.symbol,
+  }).market.id
+  let gridState = reconcileAggressiveGridRuntimeState({
+    state: createAggressiveGridRuntimeState({ gridDepth: 3 }),
+    snapshot: {
+      complete: true,
+      buyReservations: [],
+      activeLots: [],
+    },
+  })
+  gridState = captureAggressiveGridAnchor({
+    state: gridState,
+    gridAnchorPrice: "100",
+  })
+  const submissions = []
+  fixture.aggressivePair.gridDepth = 3
+  fixture.dependencies.getAggressiveGridState = () => gridState
+  fixture.dependencies.getAggressiveInventoryBasisLedger = () => undefined
+  fixture.dependencies.getPortfolio = () => ({
+    getPosition: () => undefined,
+  })
+  fixture.dependencies.state.registry.getActiveOrders = () => []
+  fixture.dependencies.transitionAggressiveGridState = async ({
+    marketId: transitionMarketId,
+    gridDepth,
+    transition,
+  }) => {
+    assert.equal(transitionMarketId, marketId)
+    assert.equal(gridDepth, 3)
+    gridState = transition(gridState)
+    return gridState
+  }
+  const submit = async ({ decision, marketMetadata }) => {
+    submissions.push({
+      decision,
+      marketMetadata,
+    })
+    return {
+      ok: true,
+      data: {
+        submittedOrders: decision.actions.map((action) => ({
+          clientOrderId: action.clientOrderId,
+          brokerOrderId: "gc-broker-order-1",
+        })),
+      },
+    }
+  }
+  submit.isCurrentProcessClientOrderId = () => true
+  fixture.dependencies.submit = submit
+  return {
+    fixture,
+    marketId,
+    submissions,
+    getGridState: () => gridState,
+  }
+}
+
+test("reserves each GC grid BUY level before submitting its explicit canonical order intent", async () => {
+  const { fixture, marketId, submissions, getGridState } = createGridBuySubmissionFixture()
+  fixture.dependencies.evaluateAggressiveStrategy = () => ({
+    action: "NO_ACTION",
+    blockers: [],
+    buyPlans: [{
+      level: 1,
+      price: "99",
+      quantity: "1",
+      quoteCommitment: "99.099",
+    }],
+    sellPlans: [],
+    recoverySellPlan: null,
+  })
+
+  const result = await createLatestTransitionEvaluator(fixture.dependencies)({
+    symbol: fixture.symbol,
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(submissions.length, 1)
+  assert.equal(submissions[0].marketMetadata.market.id, marketId)
+  const [action] = submissions[0].decision.actions
+  assert.equal(action.side, "BUY")
+  assert.equal(action.type, "LIMIT")
+  assert.equal(action.price, "99")
+  assert.equal(action.quantity, "1")
+  assert.equal(action.strategyId, StrategyId.COIN_GRABBER_AGGRESSIVE)
+  assert.equal(action.positionId, `${StrategyId.COIN_GRABBER_AGGRESSIVE}:${marketId}`)
+  assert.equal(action.purpose, "GRID_BUY")
+  assert.match(action.clientOrderId, /^[0-9a-f]{32}$/)
+  assert.equal(getGridState().buyReservations[0].reservationId, action.clientOrderId)
+  assert.equal(getGridState().buyReservations[0].status, "SUBMITTED")
+  assert.equal(getGridState().buyReservations[0].brokerOrderId, "gc-broker-order-1")
+  assert.equal(result.data.decision.action, "BUY")
+})
+
+
+test("submits originating-lot GRID SELL orders before additional GC grid BUYs", async () => {
+  const { fixture, submissions } = createGridBuySubmissionFixture()
+  fixture.dependencies.state.registry.getActiveOrders = () => []
+  fixture.dependencies.evaluateAggressiveStrategy = () => ({
+    action: "NO_ACTION",
+    blockers: [],
+    sellPlans: [{
+      buyFillId: "buy-fill-1",
+      price: "101",
+      quantity: "0.5",
+      requiredNetProceeds: "50.5",
+    }],
+    buyPlans: [{
+      level: 1,
+      price: "99",
+      quantity: "1",
+      quoteCommitment: "99.099",
+    }],
+    recoverySellPlan: null,
+  })
+
+  const result = await createLatestTransitionEvaluator(fixture.dependencies)({
+    symbol: fixture.symbol,
+  })
+
+  assert.equal(result.ok, true, result.errors?.[0]?.message)
+  assert.equal(submissions.length, 2)
+  assert.equal(submissions[0].decision.actions[0].side, "SELL")
+  assert.equal(submissions[0].decision.actions[0].purpose, "GRID_SELL")
+  assert.equal(submissions[0].decision.actions[0].inventoryLotId, "buy-fill-1")
+  assert.equal(submissions[1].decision.actions[0].side, "BUY")
+  assert.equal(submissions[1].decision.actions[0].purpose, "GRID_BUY")
+  assert.deepEqual(result.data.submittedOrders.map((order) => order.brokerOrderId), [
+    "gc-broker-order-1",
+    "gc-broker-order-1",
+  ])
+  assert.equal(result.data.decision.action, "BUY")
+  assert.deepEqual(result.data.decision.actions.map((action) => action.side), ["SELL", "BUY"])
+})
+
+test("does not submit additional GC grid BUYs when the originating-lot SELL is deferred", async () => {
+  const { fixture, submissions } = createGridBuySubmissionFixture()
+  fixture.dependencies.state.registry.getActiveOrders = () => []
+  fixture.dependencies.evaluateAggressiveStrategy = () => ({
+    action: "NO_ACTION",
+    blockers: [],
+    sellPlans: [{
+      buyFillId: "buy-fill-1",
+      price: "101",
+      quantity: "0.5",
+      requiredNetProceeds: "50.5",
+    }],
+    buyPlans: [{
+      level: 1,
+      price: "99",
+      quantity: "1",
+      quoteCommitment: "99.099",
+    }],
+  })
+  const submit = async ({ decision }) => {
+    submissions.push({ decision })
+    return {
+      ok: true,
+      data: {
+        deferred: true,
+        submittedOrders: [],
+      },
+    }
+  }
+  fixture.dependencies.submit = submit
+
+  const result = await createLatestTransitionEvaluator(fixture.dependencies)({
+    symbol: fixture.symbol,
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(submissions.length, 1)
+  assert.equal(submissions[0].decision.actions[0].side, "SELL")
+  assert.equal(result.data.deferred, true)
+  assert.equal(result.data.decision.action, "NO_ACTION")
+  assert.ok(result.data.decision.blockers.includes("AGGRESSIVE_GRID_SELL_SUBMISSION_DEFERRED"))
 })

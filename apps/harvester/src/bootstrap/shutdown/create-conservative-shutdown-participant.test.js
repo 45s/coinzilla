@@ -1,6 +1,8 @@
 import assert from "node:assert/strict"
 import nodeTest from "node:test"
 
+import { StrategyId } from "../../domain/strategies/strategy-ids.js"
+
 import { createConservativeShutdownParticipant } from "./create-conservative-shutdown-participant.js"
 
 const test = (...args) => {
@@ -48,14 +50,24 @@ function createFakeEngineState({ symbols = ["DOGEUSDT", "SOLUSDT"] } = {}) {
 }
 
 function createFakeEngineOrderOperations({ calls } = {}) {
+  const orderOperationInputs = []
   return {
+    orderOperationInputs,
     async cancelOwnedBuyOrdersForShutdown(options = {}) {
+      orderOperationInputs.push({
+        operation: "cancel",
+        ...options,
+      })
       const scope = options.symbol ? options.symbol : "all"
       calls.push(`cancel:${scope}`)
       return { ok: true }
     },
-    async reconcileOwnedOrders({ symbol } = {}) {
-      calls.push(`reconcile:${symbol}`)
+    async reconcileOwnedOrders(options = {}) {
+      orderOperationInputs.push({
+        operation: "reconcile",
+        ...options,
+      })
+      calls.push(`reconcile:${options.symbol}`)
       return { ok: true }
     },
     async reconcileRecoverySellsForShutdown({ symbols } = {}) {
@@ -205,6 +217,9 @@ test("activates the BUY gate and starts owned BUY cancellation before draining u
     calls.indexOf("buy-gate") < calls.indexOf("cancel:all"),
     "The Conservative BUY gate must activate before owned BUY cancellation starts.",
   )
+  assert.ok(engine.orderOperationInputs.every((input) =>
+    input.strategyId === StrategyId.COIN_GRABBER),
+  "Conservative shutdown reconciliation and cancellation must never operate on GC or RS-owned orders.")
   assert.ok(
     calls.indexOf("cancel:all") < calls.indexOf("user-data-drain"),
     "Owned BUY cancellation must start before queued user-data events are drained.",

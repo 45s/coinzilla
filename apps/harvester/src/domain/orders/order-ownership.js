@@ -18,6 +18,10 @@ function validateOwnershipShape({ ownership } = {}) {
       (typeof ownership.cycleId !== "string" || !ownership.cycleId.trim())) {
     throw new TypeError("Order ownership cycleId must be a non-empty string when provided")
   }
+  if (ownership.inventoryLotId !== undefined &&
+      (typeof ownership.inventoryLotId !== "string" || !ownership.inventoryLotId.trim())) {
+    throw new TypeError("Order ownership inventoryLotId must be a non-empty string when provided")
+  }
   return strategyId
 }
 
@@ -61,6 +65,9 @@ export function createOrderOwnership({ ownership, clientOrderId, brokerOrderId }
   normalized.purpose = ownership.purpose.trim()
   if (typeof ownership.cycleId === "string") {
     normalized.cycleId = ownership.cycleId.trim()
+  }
+  if (typeof ownership.inventoryLotId === "string") {
+    normalized.inventoryLotId = ownership.inventoryLotId.trim()
   }
   return Object.freeze(normalized)
 }

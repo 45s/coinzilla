@@ -178,6 +178,12 @@ function createAllocationFingerprint({ allocations } = {}) {
   return JSON.stringify(keys)
 }
 
+export function createAggressiveSellAllocationFingerprint({ allocations } = {}) {
+  return createAllocationFingerprint({
+    allocations: normalizeSellAllocations({ allocations }),
+  })
+}
+
 function resolveReplay({ ledger, fillId, fingerprint, allocationFingerprint } = {}) {
   const existing = ledger.appliedFills.find((item) => item.fillId === fillId)
   if (!existing) {
@@ -399,9 +405,13 @@ function resolveFillContext({ ledger, fill, allocations } = {}) {
   if (fill.side === "BUY" && allocations.length !== 0) {
     throw new TypeError("Aggressive BUY fill must not include SELL lot allocations")
   }
-  const allocationFingerprint = createAllocationFingerprint({
-    allocations: normalizedAllocations,
-  })
+  const allocationFingerprint = fill.side === "SELL"
+    ? createAggressiveSellAllocationFingerprint({
+      allocations: normalizedAllocations,
+    })
+    : createAllocationFingerprint({
+      allocations: normalizedAllocations,
+    })
   const replay = resolveReplay({
     ledger,
     fillId: fill.id,
