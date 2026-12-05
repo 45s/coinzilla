@@ -48,6 +48,12 @@ Follow the complete, strategy-neutral [Harvester scenario source contract](./tes
 
 Scenario definitions and scenario-specific executors belong under `test/scenarios`; executor bindings must not create a duplicate scenario catalogue. DSR and every runner must consume the same canonical definitions. `src/infrastructure/scenario-runner` remains generic lifecycle/isolation/cancellation/result infrastructure only. No strategy-specific adapter, catalogue, dispatch, or business logic belongs there. A test-only handler is not proof of DSR execution. Migrate legacy paths rather than adding allowlist exceptions.
 
+## Graph execution and production isolation — mandatory
+
+Follow the directed graph execution contract in [the canonical scenario documentation](./test/scenarios/README.md). A graph-mode request must dispatch through the shared `executeScenarioGraph()` contract; never fall back to the ordered scenario executor. Keep the replay sequence and selected next step in the separate `execution` payload across API, run record, process adapter, worker IPC and strategy adapter. Never merge graph execution data into scenario input. A strategy executor is graph-executable only when its registry binding supplies a production runtime-options factory, production event injector and evidence capture port.
+
+Each graph branch must receive a fresh production composition with its own portfolio/accounting state, broker/order registry, user-data stream, operational-state store, clock, adapters, logger and event queues. The graph controller preserves the supplied production context reference; it must not clone or deep-freeze runtime contexts containing functions, adapters or closures. Reset/replay reconstructs a fresh composition and replays the external event prefix; never simulate undo by reversing mutations. Test branch isolation against the actual runtime composition, not only with two plain controller contexts.
+
 ## Scenario definitions and scenario-runner infrastructure — mandatory for every AI agent
 
 **The scenario-runner is infrastructure only. Its sole responsibility is to discover/load and execute every individual scenario. It is not a home for scenarios.**
