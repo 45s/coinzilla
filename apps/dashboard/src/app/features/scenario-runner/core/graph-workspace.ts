@@ -97,7 +97,7 @@ export function createScenarioGraphSessionView(input: {
       .map((transition) => transition.id);
   const availableIds = new Set(persistedAvailableIds);
   const terminalStatus = status === 'RUNNING' || status === 'COMPLETED' || status === 'FAILED' ||
-    status === 'BLOCKED' || status === 'LIMIT_REACHED' || status === 'STALE' || status === 'INTERRUPTED';
+    status === 'BLOCKED' || status === 'CANCELLED' || status === 'LIMIT_REACHED' || status === 'STALE' || status === 'INTERRUPTED';
   const availableTransitions = terminalStatus
     ? []
     : outgoingTransitions.filter((transition) => availableIds.has(transition.id));
