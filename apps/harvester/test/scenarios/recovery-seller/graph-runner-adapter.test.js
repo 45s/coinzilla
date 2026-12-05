@@ -278,6 +278,8 @@ test("concurrent production graph branches do not share order or event state", a
 })
 
 async function assertBranchOperationalStoresAreIsolated({ first, second }) {
+  const firstInitialRecords = first.store.getRecords()
+  const secondInitialRecords = second.store.getRecords()
   await first.store.append({
     factType: "HSR_BRANCH_ISOLATION_TEST",
     data: {
@@ -286,10 +288,12 @@ async function assertBranchOperationalStoresAreIsolated({ first, second }) {
   })
   const firstRecords = first.store.getRecords()
   const secondRecords = second.store.getRecords()
-  assert.equal(firstRecords.length, 2,
-    "Appending an operational-state fact must mutate only the first branch store.")
-  assert.equal(secondRecords.length, 1,
-    "The second branch store must not receive another branch's operational-state fact.")
+  assert.equal(firstRecords.length, firstInitialRecords.length + 1,
+    "Appending an operational-state fact must add exactly one record to the first branch store.")
+  assert.equal(firstRecords.at(-1).factType, "HSR_BRANCH_ISOLATION_TEST",
+    "The first branch store must retain the fact appended by its own test action.")
+  assert.equal(secondRecords.length, secondInitialRecords.length,
+    "The second branch store must remain unchanged when the first branch appends a fact.")
   assert.equal(secondRecords.some(({ factType }) =>
     factType === "HSR_BRANCH_ISOLATION_TEST"), false,
   "Operational-state facts must not leak between graph branches.")
