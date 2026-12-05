@@ -128,3 +128,16 @@ For any change to a behavior listed in [critical-behaviors.json](./docs/critical
 ## Scenario Runner approved refactoring scope
 
 Trading logic/services may be refactored as necessary on the task branch to reuse production flows faithfully; preserve real trading behavior and safety, add regression tests, and document affected consumers. Stay within the authorized task scope and verify affected consumers. This does not authorize real trading actions.
+
+
+## Per-business-case scenario folders — mandatory
+
+New and migrated canonical business scenarios must use:
+
+```text
+test/scenarios/<strategy>/<business-sequence>/<case-name>/
+  scenario.js
+  execution.test.js
+```
+
+`scenario.js` must be the single canonical definition created with the shared `defineScenario({...})` factory. `execution.test.js` must import that sibling definition, execute that exact definition through HSR, and assert actual production business outcomes against its independent Given/When/Then contract. Keep executors, fixtures, DSR/HSR bindings and generic infrastructure in their existing owning support directories; do not duplicate them per case. Business-sequence names must reflect the actual ordered sequence, including follow-up actions (for example, BUY → SELL → next BUY is `buy-sell-buy`). DSR and HSR must continue to consume the same canonical definition. Migrate existing cases with their test mappings and preserve all existing coverage; do not create wrapper definitions that merely re-export a legacy catalogue entry.

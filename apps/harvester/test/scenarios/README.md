@@ -210,3 +210,25 @@ The Node guarded-simulation launcher is not an OS sandbox; its simulation-bounda
 ### DSR presentation
 
 The DSR remains strategy-neutral. Its existing generic presentation renders backend status, independent assertions, ordered trace, diagnostics and the raw result payload. It must not recreate strategy logic or derive expected outcomes in the Dashboard.
+
+
+## Per-business-case folder layout
+
+Every canonical business case is organized so its behavior can be understood without searching a strategy catalogue:
+
+```text
+test/scenarios/
+  <strategy>/
+    <business-sequence>/
+      <case-name>/
+        scenario.js
+        execution.test.js
+```
+
+- `scenario.js` is the sole canonical definition and must use the shared `defineScenario({...})` contract. It owns Given/When/Then, stable identity, inputs, independent expected outcomes, forbidden outcomes and the executor ID.
+- `execution.test.js` imports that sibling definition, executes that exact scenario through HSR, and asserts actual production business results against its canonical Then/oracles.
+- The business-sequence folder names the actual ordered trading sequence (for example, `buy-sell-buy` when a completed SELL is followed by the next BUY). A case-name subfolder distinguishes materially different cases with the same sequence.
+- Shared fixtures, production-flow executors, HSR worker/host infrastructure and strategy-neutral contracts remain in their existing shared/strategy-owned support directories. They are not copied into each business-case folder.
+- DSR and HSR continue to consume the same canonical definition. The per-case test is an execution proof, not a second scenario source or a replacement catalogue.
+
+Migration is incremental: existing canonical scenarios remain in their current locations until each is moved together with its test mapping, registry/discovery binding, and documentation. New and migrated business cases must use this folder layout.
