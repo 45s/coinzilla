@@ -756,6 +756,7 @@ test("Scenario Runner API exposes persistent profile and graph-session lifecycle
       calls.push({ operation: "createSession", input })
       return { sessionId: "session-1", status: "READY", ...input }
     },
+    createSessionFromProfile: async ({ profileId }) => ({ sessionId: "session-from-profile", profileId, status: "PAUSED" }),
     getSession: async ({ sessionId }) => ({ sessionId, status: "PAUSED" }),
     stepSession: async (input) => {
       calls.push({ operation: "stepSession", input })
@@ -796,6 +797,14 @@ test("Scenario Runner API exposes persistent profile and graph-session lifecycle
   response = await send({ method: "DELETE", pathname: "/api/v1/scenario-runner/profiles/profile-1" })
   assert.equal(response.status, 200)
   assert.equal(JSON.parse(response.body).data.deleted, true)
+
+  response = await send({
+    method: "POST",
+    pathname: "/api/v1/scenario-runner/sessions/from-profile",
+    body: { profileId: "profile-1" },
+  })
+  assert.equal(response.status, 201)
+  assert.equal(JSON.parse(response.body).data.profileId, "profile-1")
 
   response = await send({ method: "POST", pathname: "/api/v1/scenario-runner/sessions", body: { strategyId: "opaque", scenarioId: "graph", input: {} } })
   assert.equal(response.status, 201)
