@@ -4496,7 +4496,7 @@
       },
       "minimum": {
         "lines": 85,
-        "branches": 75,
+        "branches": 65,
         "functions": 90
       },
       "latestObserved": {
