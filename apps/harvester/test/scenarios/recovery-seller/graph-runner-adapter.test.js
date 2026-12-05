@@ -6,6 +6,8 @@ import {
   getRecoverySellerRunnerCatalog,
 } from "./runner-adapter.js"
 import { createRecoverySellerHarvesterOptions } from "./executors/production-harvester-runtime.js"
+import { createProcessScenarioAdapter } from "../../src/infrastructure/scenario-runner/create-process-scenario-adapter.js"
+import { createNodeGuardedSimulationLauncher } from "../../src/infrastructure/scenario-runner/create-node-guarded-simulation-launcher.js"
 import {
   RUNTIME_FIXTURE,
   RUNTIME_SELL_SUBMISSION_INPUT,
@@ -119,6 +121,42 @@ test("RS graph runner executes a market event through the production Harvester r
     "Graph evidence must capture the actual BUY submitted by the production Harvester runtime.")
 })
 
+
+test("process-backed HSR transports graph execution separately and injects it into production runtime", async () => {
+  const adapter = createProcessScenarioAdapter({
+    strategyId: "RS",
+    spawnSandboxedWorker: createNodeGuardedSimulationLauncher(),
+  })
+  const result = await adapter.execute({
+    runId: "rs-graph-process-worker",
+    scenarioId: DEFINITION.id,
+    definition: DEFINITION,
+    catalogEntry: CATALOG_ENTRY,
+    input: RUNTIME_SELL_SUBMISSION_INPUT,
+    execution: {
+      mode: "graph",
+      replaySequence: [],
+      nextStep: {
+        transitionId: "market-tick",
+        event: {
+          type: "MARKET_TICK",
+          price: "2",
+        },
+      },
+    },
+  })
+
+  assert.equal(result.status, "COMPLETED",
+    "The process worker must dispatch graph mode through the shared production graph executor.")
+  assert.equal(result.currentNodeId, "buy-submitted",
+    "The selected graph transition must execute inside the worker and advance the graph.")
+  assert.equal(result.history[0].event.type, "MARKET_TICK",
+    "The event sent separately from scenario input must arrive unchanged through worker IPC.")
+  assert.equal(result.history[0].event.price, "2",
+    "Worker IPC must preserve the selected production event payload.")
+  assert.equal(result.history[0].evidence.orders.some(({ side }) => side === "BUY"), true,
+    "The worker must return evidence from the actual production simulation broker.")
+})
 
 test("production graph branches own isolated broker, portfolio, event, store, clock and adapter state", async () => {
   const firstOptions = await createRecoverySellerHarvesterOptions({
