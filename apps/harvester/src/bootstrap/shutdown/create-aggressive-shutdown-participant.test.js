@@ -11,7 +11,10 @@ function createEngine({ results = [] } = {}) {
     beginShutdown: () => calls.push("begin"),
     stopAggressiveMarket: async (input) => {
       calls.push(input)
-      return results.shift() ?? { ok: true, data: { stopped: true } }
+      return results.shift() ?? {
+        ok: true,
+        data: { stopped: true },
+      }
     },
   }
 }

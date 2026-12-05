@@ -264,7 +264,12 @@ async function stopAggressiveMarket({
   const latch = await dependencies.runTransition({
     task: async () => {
       dependencies.stoppedMarkets.add(marketId)
-      return toResult({ data: { marketId, stopped: true } })
+      return toResult({
+        data: {
+          marketId,
+          stopped: true,
+        },
+      })
     },
   })
   if (!latch?.ok) {

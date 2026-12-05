@@ -9,6 +9,64 @@ const market = Object.freeze({
   symbol: "DOGEUSDT",
 })
 
+function createFixtureDependencies({
+  gridState,
+  inventoryBasisLedger,
+  ordersState,
+  stoppedMarkets,
+  ownershipByClientOrderId,
+  calls,
+} = {}) {
+  return {
+    aggressivePairs: { DOGEUSDT: {} },
+    stoppedMarkets,
+    getCurrentMarketMetadata: () => ({ market }),
+    getOrders: () => ordersState.current,
+    getOwnership: ({ clientOrderId }) => ownershipByClientOrderId.get(clientOrderId),
+    getAggressiveGridState: () => gridState,
+    getAggressiveInventoryBasisLedger: () => inventoryBasisLedger,
+    runTransition: async ({ task }) => task(),
+    cancelOwnedBuyOrdersForShutdown: async (input) => {
+      calls.push({
+        operation: "cancel",
+        input,
+      })
+      assert.equal(stoppedMarkets.has(market.id), true,
+        "GC BUY admission must close before cancellation starts.")
+      ordersState.current = ordersState.current.filter((order) =>
+        order.side !== "BUY" ||
+        ownershipByClientOrderId.get(order.clientOrderId)?.strategyId !== StrategyId.COIN_GRABBER_AGGRESSIVE)
+      return {
+        ok: true,
+        data: {
+          canceled: 1,
+          reconciled: 1,
+        },
+      }
+    },
+    reconcileOwnedOrders: async (input) => {
+      calls.push({
+        operation: "reconcile",
+        input,
+      })
+      return {
+        ok: true,
+        data: { reconciled: 1 },
+      }
+    },
+    evaluateLatest: async (input) => {
+      calls.push({
+        operation: "evaluate",
+        input,
+      })
+      return {
+        ok: true,
+        data: { decision: { action: "SELL" } },
+      }
+    },
+  }
+}
+
 function createFixture({
   gridState = {
     mode: "GRID",
@@ -24,50 +82,18 @@ function createFixture({
   },
   orders = [],
 } = {}) {
+  const ordersState = { current: orders }
   const stoppedMarkets = new Set()
   const ownershipByClientOrderId = new Map()
   const calls = []
-  const dependencies = {
-    aggressivePairs: { DOGEUSDT: {} },
+  const dependencies = createFixtureDependencies({
+    gridState,
+    inventoryBasisLedger,
+    ordersState,
     stoppedMarkets,
-    getCurrentMarketMetadata: () => ({ market }),
-    getOrders: () => orders,
-    getOwnership: ({ clientOrderId }) => ownershipByClientOrderId.get(clientOrderId),
-    getAggressiveGridState: () => gridState,
-    getAggressiveInventoryBasisLedger: () => inventoryBasisLedger,
-    runTransition: async ({ task }) => task(),
-    cancelOwnedBuyOrdersForShutdown: async (input) => {
-      calls.push({
-        operation: "cancel",
-        input,
-      })
-      assert.equal(stoppedMarkets.has(market.id), true,
-        "GC BUY admission must close before cancellation starts.")
-      orders = orders.filter((order) => order.side !== "BUY" ||
-        ownershipByClientOrderId.get(order.clientOrderId)?.strategyId !== StrategyId.COIN_GRABBER_AGGRESSIVE)
-      return {
-        ok: true,
-        data: {
-          canceled: 1,
-          reconciled: 1,
-        },
-      }
-    },
-    reconcileOwnedOrders: async (input) => {
-      calls.push({
-        operation: "reconcile",
-        input,
-      })
-      return { ok: true, data: { reconciled: 1 } }
-    },
-    evaluateLatest: async (input) => {
-      calls.push({
-        operation: "evaluate",
-        input,
-      })
-      return { ok: true, data: { decision: { action: "SELL" } } }
-    },
-  }
+    ownershipByClientOrderId,
+    calls,
+  })
   return {
     workflow: createAggressiveStopWorkflow(dependencies),
     stoppedMarkets,
@@ -76,7 +102,6 @@ function createFixture({
     dependencies,
   }
 }
-
 function createOrder({ clientOrderId, side, status = "OPEN" } = {}) {
   return {
     clientOrderId,
@@ -190,7 +215,11 @@ test("resumes GC only after all inventory, reservations and owned orders are emp
 
 test("blocks GC STOP completion while sticky recovery requires consolidated SELL execution", async () => {
   const fixture = createFixture({
-    gridState: { mode: "RECOVERY", activeLots: [{ lotId: "buy-fill-1" }], buyReservations: [] },
+    gridState: {
+      mode: "RECOVERY",
+      activeLots: [{ lotId: "buy-fill-1" }],
+      buyReservations: [],
+    },
     orders: [],
   })
   const result = await fixture.workflow.stopAggressiveMarket({

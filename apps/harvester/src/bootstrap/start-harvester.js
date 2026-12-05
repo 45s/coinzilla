@@ -2045,15 +2045,15 @@ function getConservativeShutdownBlockers(userDataState) {
   return blockers
 }
 
-function createHarvesterRuntimeStop({ startup,
+function createHarvesterStrategyShutdownParticipants({
+  startup,
   resources,
-  accountSnapshots,
   userDataEvents,
-  marketDataLifecycle } = {}) {
+} = {}) {
   const aggressivePairs = GC_AGGRESSIVE_CONFIG.enabled === true
     ? GC_AGGRESSIVE_CONFIG.pairs
     : {}
-  const strategyShutdownParticipants = [
+  return [
     ...(startup.strategyShutdownParticipants ?? []),
     ...(startup.tradingEnabled && Object.keys(aggressivePairs).length > 0
       ? [createAggressiveShutdownParticipant({
@@ -2072,6 +2072,20 @@ function createHarvesterRuntimeStop({ startup,
       })]
       : []),
   ]
+}
+
+function createHarvesterRuntimeStop({
+  startup,
+  resources,
+  accountSnapshots,
+  userDataEvents,
+  marketDataLifecycle,
+} = {}) {
+  const strategyShutdownParticipants = createHarvesterStrategyShutdownParticipants({
+    startup,
+    resources,
+    userDataEvents,
+  })
   const stopRuntime = createShutdownHandler({
     state: resources.userDataState,
     strategyShutdownParticipants,

@@ -3212,7 +3212,7 @@ result })
 }
 
 function createAggressiveStopOperations({ context } = {}) {
-  const dependencies = context.dependencies
+  const { dependencies } = context
   const workflow = createAggressiveStopWorkflow({
     aggressivePairs: dependencies.aggressivePairs ?? {},
     stoppedMarkets: context.aggressiveStoppedMarkets,
@@ -5566,6 +5566,20 @@ function matchesRequestedReconciliationMarket({
   return ownership?.strategyId === strategyId
 }
 
+function getRequestedOwnedOrders({
+  context,
+  requestedSymbols,
+  strategyId,
+} = {}) {
+  return context.state.registry.orders.filter((order) =>
+    matchesRequestedReconciliationMarket({
+      state: context.state,
+      order,
+      requestedSymbols,
+      strategyId,
+    }))
+}
+
 async function reconcileOwnedOrdersTransition({ context, options }) {
   let requestedSymbols = null
   if (Array.isArray(options.symbols)) {
@@ -5576,13 +5590,11 @@ async function reconcileOwnedOrdersTransition({ context, options }) {
   const initialOrdersResult = await context.runTransition({
     task: async () => toResult({
       data: {
-        ownedOrders: context.state.registry.orders.filter((order) =>
-          matchesRequestedReconciliationMarket({
-            state: context.state,
-            order,
-            requestedSymbols,
-            strategyId: options.strategyId,
-          })),
+        ownedOrders: getRequestedOwnedOrders({
+          context,
+          requestedSymbols,
+          strategyId: options.strategyId,
+        }),
       },
     }),
   })
@@ -5600,13 +5612,11 @@ async function reconcileOwnedOrdersTransition({ context, options }) {
   const ownedOrdersResult = await context.runTransition({
     task: async () => toResult({
       data: {
-        ownedOrders: context.state.registry.orders.filter((order) =>
-          matchesRequestedReconciliationMarket({
-            state: context.state,
-            order,
-            requestedSymbols,
-            strategyId: options.strategyId,
-          })),
+        ownedOrders: getRequestedOwnedOrders({
+          context,
+          requestedSymbols,
+          strategyId: options.strategyId,
+        }),
       },
     }),
   })
