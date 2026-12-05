@@ -231,6 +231,12 @@ describe('ScenarioRunnerApi HTTP gateway', () => {
     stepRequest.flush({ ok: true, data: transportSessionRecord });
     await expect(stepResponse).resolves.toEqual(sessionRecord);
 
+    const deleteResponse = api.deleteSession('session/1');
+    const deleteRequest = http.expectOne(`${API_BASE}/sessions/session%2F1`);
+    expect(deleteRequest.request.method).toBe('DELETE');
+    deleteRequest.flush({ ok: true, data: { sessionId: 'session/1', deleted: true } });
+    await expect(deleteResponse).resolves.toBeUndefined();
+
     for (const action of ['reset', 'cancel']) {
       const actionResponse = action === 'reset'
         ? api.resetSession('session-1')
