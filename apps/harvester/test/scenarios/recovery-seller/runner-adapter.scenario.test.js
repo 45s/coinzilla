@@ -5,7 +5,6 @@ import {
   getRecoverySellerRunnerCatalog,
 } from "./runner-adapter.js"
 import { executeRecoverySellerRuntimeScenario } from "./runtime-scenario.js"
-import { RECOVERY_SELLER_RUNTIME_SCENARIOS } from "./scenarios/runtime.js"
 import { recoverySellerScenarioRegistry } from "./registry/index.js"
 import { createScenarioExecutorRegistry, executeScenario } from "../shared/execution-contract.js"
 import { RECOVERY_SELLER_SCENARIO_EXECUTORS } from "./executors/registry.js"
@@ -527,7 +526,7 @@ test("Recovery Seller DSR projection blocks executable declarations without regi
 
 
 test("production RS runtime projects actual business facts for its canonical Then state", async () => {
-  const scenario = RECOVERY_SELLER_RUNTIME_SCENARIOS.find(({ id }) =>
+  const scenario = recoverySellerScenarioRegistry.find(({ id }) =>
     id === "RS-RUNTIME-SELL-BROKER-EXCEPTION-001")
   assert.ok(scenario, "the broker-exception runtime scenario must remain registered")
 
