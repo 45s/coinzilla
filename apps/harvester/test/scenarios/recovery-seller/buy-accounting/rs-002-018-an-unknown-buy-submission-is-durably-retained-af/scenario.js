@@ -3,7 +3,6 @@ import { makeBuyCase } from "../../scenarios/buy-accounting-factory.js"
 const testFile = "apps/harvester/test/scenarios/recovery-seller/buy-accounting/rs-002-018-an-unknown-buy-submission-is-durably-retained-af/execution.test.js"
 
 export const scenario = makeBuyCase({
-  caseTestFile: "apps/harvester/test/scenarios/recovery-seller/buy-accounting/rs-002-018-an-unknown-buy-submission-is-durably-retained-af/execution.test.js",
     id: "RS-002-018",
     name: "an unknown BUY submission is durably retained after one broker call and latches STOP",
     stepType: "submit-recovery-buy-with-unknown-outcome",

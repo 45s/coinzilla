@@ -1,7 +1,6 @@
 import { makeBuyCase } from "../../scenarios/buy-accounting-factory.js"
 
 export const scenario = makeBuyCase({
-  caseTestFile: "apps/harvester/test/scenarios/recovery-seller/buy-accounting/rs-002-016-multiple-recovery-buy-tranches-leave-the-operato/execution.test.js",
     id: "RS-002-016",
     name: "multiple recovery BUY tranches leave the operator-declared legacy basis unchanged",
     input: {

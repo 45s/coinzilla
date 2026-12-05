@@ -1,7 +1,6 @@
 import { makeBuyCase } from "../../scenarios/buy-accounting-factory.js"
 
 export const scenario = makeBuyCase({
-  caseTestFile: "apps/harvester/test/scenarios/recovery-seller/buy-accounting/rs-002-019-open-and-partially-filled-rs-buy-orders-suppress/execution.test.js",
     id: "RS-002-019",
     name: "open and partially filled RS BUY orders suppress every additional BUY intent",
     layer: "DOMAIN",
