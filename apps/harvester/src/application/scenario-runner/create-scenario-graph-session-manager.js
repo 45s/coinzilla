@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto"
+import { isDeepStrictEqual } from "node:util"
 import { validateScenarioInput } from "./validate-scenario-input.js"
 
 const TERMINAL_RUN_STATUSES = new Set(["Completed", "Failed", "Cancelled", "Timed out", "Blocked"])
-const TERMINAL_GRAPH_STATUSES = new Set(["COMPLETED", "FAILED", "BLOCKED", "LIMIT_REACHED"])
+const TERMINAL_GRAPH_STATUSES = new Set(["COMPLETED", "FAILED", "BLOCKED", "LIMIT_REACHED", "STALE"])
 const MAX_PERSISTED_SESSIONS = 100
 
 function createManagerError({ message, status = 400, code = "SCENARIO_GRAPH_SESSION_INVALID" } = {}) {
@@ -329,8 +330,21 @@ function createSessionCreationOperation({ catalog, coordinator, now, createId })
   }
 }
 
-function createSessionReadOperations({ runner, coordinator, now }) {
+function createSessionReadOperations({ runner, catalog, coordinator, now }) {
   async function reconcileSession({ session }) {
+    const registration = catalog.find((item) => item.strategyId === session.strategyId)
+    const scenario = registration?.scenarios.find((item) => item.id === session.scenarioId)
+    if (!scenario?.graph || !isDeepStrictEqual(session.graph, scenario.graph)) {
+      return {
+        ...session,
+        status: "STALE",
+        diagnostics: [{
+          code: "SCENARIO_GRAPH_SESSION_DEFINITION_CHANGED",
+          message: "The canonical scenario graph changed or is no longer executable. Reset the session to use the current graph definition.",
+        }],
+        updatedAt: now(),
+      }
+    }
     if (session.status !== "RUNNING" || !session.latestRunId) {
       return session
     }
@@ -527,7 +541,7 @@ function createSessionStepOperation({ runner, coordinator, now, reconcileSession
   }
 }
 
-function createSessionResetOperations({ runner, coordinator, now, getSession, reconcileSession }) {
+function createSessionResetOperations({ runner, catalog, coordinator, now, getSession, reconcileSession }) {
   async function resetSession({ sessionId } = {}) {
     return coordinator.serialize({
       action: async () => {
@@ -548,10 +562,16 @@ function createSessionResetOperations({ runner, coordinator, now, getSession, re
             code: "SCENARIO_GRAPH_SESSION_BUSY",
           })
         }
+        const scenario = resolveScenario({
+          catalog,
+          strategyId: current.strategyId,
+          scenarioId: current.scenarioId,
+        })
         const reset = {
           ...current,
+          graph: clone(scenario.graph),
           replaySequence: [],
-          currentNodeId: current.graph.startNodeId,
+          currentNodeId: scenario.graph.startNodeId,
           status: "READY",
           latestRunId: null,
           latestRunStatus: null,
@@ -613,6 +633,7 @@ function createSessionOperations({ runner, catalog, coordinator, now, createId, 
   })
   const reads = createSessionReadOperations({
     runner,
+    catalog,
     coordinator,
     now,
   })
@@ -624,6 +645,7 @@ function createSessionOperations({ runner, catalog, coordinator, now, createId, 
   })
   const reset = createSessionResetOperations({
     runner,
+    catalog,
     coordinator,
     now,
     getSession: reads.getSession,
