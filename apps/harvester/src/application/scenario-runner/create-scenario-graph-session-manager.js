@@ -241,8 +241,8 @@ function createProfileOperations({ catalog, coordinator, now, createId }) {
   return Object.freeze({ listProfiles, saveProfile, deleteProfile })
 }
 
-function createSessionOperations({ runner, catalog, coordinator, now, createId }) {
-  async function createSession({ strategyId, scenarioId, input } = {}) {
+function createSessionCreationOperation({ catalog, coordinator, now, createId }) {
+  return async function createSession({ strategyId, scenarioId, input } = {}) {
     const scenario = resolveScenario({ catalog, strategyId, scenarioId })
     validateInput({ scenario, input })
     return coordinator.serialize({
@@ -273,7 +273,9 @@ function createSessionOperations({ runner, catalog, coordinator, now, createId }
       },
     })
   }
+}
 
+function createSessionReadOperations({ runner, coordinator, now }) {
   async function reconcileSession({ session }) {
     if (session.status !== "RUNNING" || !session.latestRunId) {
       return session
@@ -321,11 +323,14 @@ function createSessionOperations({ runner, catalog, coordinator, now, createId }
   async function listSessions() {
     const state = await coordinator.read()
     return Object.freeze(await Promise.all(state.sessions.map((session) =>
-      getSession({ sessionId: session.sessionId })))
-    )
+      getSession({ sessionId: session.sessionId }))))
   }
 
-  async function prepareStep({ sessionId, transitionId, event }) {
+  return Object.freeze({ reconcileSession, getSession, listSessions })
+}
+
+function createSessionStepPreparation({ runner, coordinator, now, reconcileSession }) {
+  return async function prepareStep({ sessionId, transitionId, event }) {
     return coordinator.serialize({
       action: async () => {
         const state = await coordinator.read()
@@ -396,8 +401,10 @@ function createSessionOperations({ runner, catalog, coordinator, now, createId }
       },
     })
   }
+}
 
-  async function completeStep({ sessionId, accepted }) {
+function createSessionStepCompletion({ runner, coordinator, now }) {
+  return async function completeStep({ sessionId, accepted }) {
     try {
       const run = await runner.waitForRun(accepted.runId)
       return coordinator.serialize({
@@ -443,15 +450,30 @@ function createSessionOperations({ runner, catalog, coordinator, now, createId }
       throw error
     }
   }
+}
 
-  async function stepSession({ sessionId, transitionId, event } = {}) {
+function createSessionStepOperation({ runner, coordinator, now, reconcileSession }) {
+  const prepareStep = createSessionStepPreparation({
+    runner,
+    coordinator,
+    now,
+    reconcileSession,
+  })
+  const completeStep = createSessionStepCompletion({
+    runner,
+    coordinator,
+    now,
+  })
+  return async function stepSession({ sessionId, transitionId, event } = {}) {
     const accepted = await prepareStep({ sessionId, transitionId, event })
     if (accepted.session.status !== "RUNNING") {
       return createSessionSnapshot(accepted.session)
     }
     return completeStep({ sessionId, accepted })
   }
+}
 
+function createSessionResetOperations({ runner, coordinator, now, getSession, reconcileSession }) {
   async function resetSession({ sessionId } = {}) {
     return coordinator.serialize({
       action: async () => {
@@ -498,13 +520,40 @@ function createSessionOperations({ runner, catalog, coordinator, now, createId }
     return getSession({ sessionId })
   }
 
+  return Object.freeze({ resetSession, cancelSession })
+}
+
+function createSessionOperations({ runner, catalog, coordinator, now, createId }) {
+  const creation = createSessionCreationOperation({
+    catalog,
+    coordinator,
+    now,
+    createId,
+  })
+  const reads = createSessionReadOperations({
+    runner,
+    coordinator,
+    now,
+  })
+  const stepSession = createSessionStepOperation({
+    runner,
+    coordinator,
+    now,
+    reconcileSession: reads.reconcileSession,
+  })
+  const reset = createSessionResetOperations({
+    runner,
+    coordinator,
+    now,
+    getSession: reads.getSession,
+    reconcileSession: reads.reconcileSession,
+  })
   return Object.freeze({
-    createSession,
-    getSession,
-    listSessions,
+    createSession: creation,
+    getSession: reads.getSession,
+    listSessions: reads.listSessions,
     stepSession,
-    resetSession,
-    cancelSession,
+    ...reset,
   })
 }
 
