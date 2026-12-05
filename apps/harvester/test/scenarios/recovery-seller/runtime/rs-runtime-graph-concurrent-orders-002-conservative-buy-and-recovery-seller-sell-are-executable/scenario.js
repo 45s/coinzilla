@@ -18,7 +18,7 @@ const BASE_INPUT = Object.freeze({
   rejectSide: "NONE",
   rejectStrategyId: StrategyId.COIN_GRABBER,
 })
-const BUY_REJECTED_INPUT = Object.freeze({
+const RECOVERY_BUY_REJECTED_INPUT = Object.freeze({
   ...BASE_INPUT,
   rejectStrategyId: StrategyId.RECOVERY_SELLER,
 })
@@ -762,8 +762,8 @@ export const scenario = defineScenario({
     }),
     createGraphSubcase({
       id: "RS-RUNTIME-GRAPH-002F",
-      description: "A rejected Conservative BUY leaves the Recovery Seller SELL order open",
-      input: BUY_REJECTED_INPUT,
+      description: "A rejected Recovery Seller BUY leaves the Conservative BUY open and prevents a SELL",
+      input: RECOVERY_BUY_REJECTED_INPUT,
       graphSteps: [{
         transitionId: "recovery-buy-rejected",
         event: INITIAL_MARKET_TICK,
