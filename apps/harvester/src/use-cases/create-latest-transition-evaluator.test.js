@@ -1248,13 +1248,7 @@ function configureAggressiveStopEvaluationFixture({ fixture } = {}) {
   })
 }
 
-test("suppresses GC BUY plans after an independent GC STOP latch while preserving SELL coverage", async () => {
-  const { fixture, submissions } = createGridBuySubmissionFixture()
-  configureAggressiveStopEvaluationFixture({ fixture })
-  const result = await createLatestTransitionEvaluator(fixture.dependencies)({
-    symbol: fixture.symbol,
-  })
-
+function assertAggressiveStopEvaluationResult({ result, submissions } = {}) {
   assert.equal(result.ok, true,
     "An independent GC STOP must leave existing per-lot SELL management operational.")
   assert.equal(submissions.length, 1,
@@ -1263,6 +1257,15 @@ test("suppresses GC BUY plans after an independent GC STOP latch while preservin
     "Only the originating-lot SELL may be submitted while GC is stopped.")
   assert.ok(result.data.decision.blockers.includes("AGGRESSIVE_STOP_BUY_ADMISSION_CLOSED"),
     "The result must expose the independent GC STOP admission blocker.")
+}
+
+test("suppresses GC BUY plans after an independent GC STOP latch while preserving SELL coverage", async () => {
+  const { fixture, submissions } = createGridBuySubmissionFixture()
+  configureAggressiveStopEvaluationFixture({ fixture })
+  const result = await createLatestTransitionEvaluator(fixture.dependencies)({
+    symbol: fixture.symbol,
+  })
+  assertAggressiveStopEvaluationResult({ result, submissions })
 })
 
 test("persists the GC RECOVERY transition so later evaluations cannot return to GRID", async () => {
