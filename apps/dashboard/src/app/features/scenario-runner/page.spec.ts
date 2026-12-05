@@ -119,6 +119,7 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
       }),
       resetSession: vi.fn().mockResolvedValue(sessionRecord),
       cancelSession: vi.fn().mockResolvedValue(sessionRecord),
+      deleteSession: vi.fn().mockResolvedValue(undefined),
       createEventSocket: vi.fn().mockReturnValue(socket),
     };
     apiGateway = api;
