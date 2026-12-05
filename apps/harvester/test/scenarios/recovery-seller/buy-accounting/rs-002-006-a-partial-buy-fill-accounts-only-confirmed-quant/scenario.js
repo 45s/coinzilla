@@ -3,7 +3,6 @@ import { makeBuyCase } from "../../scenarios/buy-accounting-factory.js"
 const testFile = "apps/harvester/test/scenarios/recovery-seller/buy-accounting/rs-002-006-a-partial-buy-fill-accounts-only-confirmed-quant/execution.test.js"
 
 export const scenario = makeBuyCase({
-  caseTestFile: testFile,
   caseTestFile: "apps/harvester/test/scenarios/recovery-seller/buy-accounting/rs-002-006-a-partial-buy-fill-accounts-only-confirmed-quant/execution.test.js",
     id: "RS-002-006",
     name: "a partial BUY Fill accounts only confirmed quantity and cost while the remaining commitment stays reserved",
