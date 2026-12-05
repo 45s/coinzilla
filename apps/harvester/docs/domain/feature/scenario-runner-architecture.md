@@ -44,6 +44,20 @@ The diagram distinguishes metadata discovery from execution. Dashboard intent di
 
 The Runner is strategy-neutral application orchestration. Strategy adapters bind declared scenarios to strategy-owned production operations. The Runner core does not contain strategy rules.
 
+## DSR graph workspace and durable profiles
+
+The generic DSR graph workspace is an API client of the canonical Harvester graph contract. It does not create or mutate scenario definitions, graph nodes, transitions, event semantics or guards. Those remain in the canonical scenario inventory and production execution adapter.
+
+- Harvester publishes each executable scenario's validated canonical graph DTO with its catalogue entry. Dashboard renders the supplied nodes/transitions and lets the user select an outgoing transition; it does not infer graph edges or expected paths.
+- The persistent workspace API exposes `GET/POST /api/v1/scenario-runner/profiles`, `DELETE /profiles/:profileId`, `GET/POST /sessions`, `POST /sessions/from-profile`, `GET /sessions/:sessionId`, `POST /sessions/:sessionId/steps`, `POST /sessions/:sessionId/reset`, `POST /sessions/:sessionId/cancel`, and `DELETE /sessions/:sessionId`.
+- A profile contains the opaque registration token, canonical scenario ID, schema-validated input and an ordered event path. Saving a profile validates every transition against the canonical graph from its start node, including transition source and event type. Runtime guards are still evaluated by the production graph executor when the profile is replayed.
+- A graph session persists the canonical graph snapshot, input, accepted replay sequence, current node, status, last run identity/status and diagnostics. Each manual step is sent through the existing isolated Scenario Runner worker. The worker replays the accepted prefix and executes the selected event through the real production application/domain functions.
+- Creating a session from a profile replays each saved event through the same worker boundary. It does not trust the browser's claimed current node or event history.
+- Session statuses distinguish READY, RUNNING, PAUSED, COMPLETED, FAILED, BLOCKED, LIMIT_REACHED, CANCELLED and INTERRUPTED. If the API process restarts while a worker run is active and its in-memory result is unavailable, the persisted session becomes INTERRUPTED and cannot advance until explicitly reset. This is fail-closed; the manager never assumes that an unrecorded event was applied.
+- Profiles and sessions are stored separately from trading/ledger persistence in `apps/harvester/data/scenario-runner/workspace.json` by default. `HARVESTER_SCENARIO_WORKSPACE_DIRECTORY` may select another absolute directory. The store uses private directory/file permissions (0700/0600 on POSIX), atomic replacement, bounded document size and fail-closed handling of malformed or symbolic-link files. It contains no credentials, broker state or production trading state.
+- The workspace is bounded to 100 saved profiles and 100 sessions. Profiles and sessions have explicit delete operations; active sessions must be cancelled before deletion.
+- Batch profile comparisons submit each saved profile through the ordinary Scenario Runner API, wait for authoritative terminal run status, and display backend assertion summaries. Batch orchestration never computes expected trading results in Dashboard.
+
 ## Architecture and isolation
 
 - The host accepts run requests and manages lifecycle/result/history.
