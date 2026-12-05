@@ -326,6 +326,17 @@ function createScenarioOutput({ definition, sellOrder, evidence, assertions }) {
   })
 }
 
+function createBrokerBoundaryTraceStep({ scenarioContext }) {
+  return Object.freeze({
+    step: "simulation-broker-boundary",
+    source: "createHsrBrokerBoundary",
+    output: {
+      allowedOperations: scenarioContext.brokerBoundaryTrace.map((entry) => entry.operation),
+      blockedOperations: scenarioContext.getBlockedBrokerOperations().map((entry) => entry.operation),
+    },
+  })
+}
+
 function createScenarioTrace({ harvester, scenarioContext, buyOrder, buyFill, buyFillResult, sellOrder, assertions }) {
   return Object.freeze([
     Object.freeze({

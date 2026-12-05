@@ -90,12 +90,22 @@ function createBlockedMethod({ operation, onBlocked, blockedOperations, trace })
   }
 }
 
+function freezeCapabilityValue(value) {
+  if (value === null || typeof value !== "object" || Object.isFrozen(value)) {
+    return value
+  }
+  for (const nestedValue of Object.values(value)) {
+    freezeCapabilityValue(nestedValue)
+  }
+  return Object.freeze(value)
+}
+
 function cloneCapabilities({ capabilities }) {
   if (capabilities === undefined) {
     return undefined
   }
   try {
-    return Object.freeze(structuredClone(capabilities))
+    return freezeCapabilityValue(structuredClone(capabilities))
   } catch {
     throw new TypeError("HSR simulation broker capabilities must be serializable data")
   }
