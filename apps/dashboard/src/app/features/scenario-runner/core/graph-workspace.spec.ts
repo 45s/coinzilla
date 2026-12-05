@@ -26,11 +26,27 @@ describe('scenario graph workspace core', () => {
         currentNodeId: 'start',
         status: 'PAUSED',
         history: [],
+        availableTransitionIds: ['advance'],
       },
     });
     expect(view.currentNode?.id).toBe('start');
     expect(view.availableTransitions.map(({ id }) => id)).toEqual(['advance']);
     expect(view.completedSteps).toEqual([]);
+  });
+
+  it('does not infer unguarded transition availability when backend state omits it', () => {
+    const view = createScenarioGraphSessionView({
+      graph,
+      output: {
+        currentNodeId: 'start',
+        status: 'PAUSED',
+        history: [],
+      },
+    });
+    expect(view.availableTransitions,
+      'Dashboard must not infer an available transition when Harvester omitted authoritative availability evidence.').toEqual([]);
+    expect(view.unavailableTransitions.map(({ id }) => id),
+      'A transition without backend availability evidence must remain unavailable in the presentation.').toEqual(['advance']);
   });
 
   it('shows only transitions approved by the backend guard evaluation', () => {
