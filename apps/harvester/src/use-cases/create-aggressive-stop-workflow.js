@@ -28,9 +28,30 @@ function getOwnedAggressiveOrders({
       ownership?.strategyId === StrategyId.COIN_GRABBER_AGGRESSIVE)
 }
 
-function getActiveInventoryLots({ inventoryBasisLedger } = {}) {
-  return (inventoryBasisLedger?.lots ?? []).filter((lot) =>
-    lot.marketId && compareDecimal({
+function getActiveInventoryLots({
+  inventoryBasisLedger,
+  marketId,
+} = {}) {
+  if (!inventoryBasisLedger) {
+    return []
+  }
+  if (!inventoryBasisLedger.marketId ||
+      inventoryBasisLedger.marketId !== marketId) {
+    throw new Error("GC inventory basis ledger market identity does not match the STOP market")
+  }
+  for (const lot of inventoryBasisLedger.lots) {
+    if (lot.marketId !== inventoryBasisLedger.marketId) {
+      throw new Error("GC inventory basis lot has an invalid market identity")
+    }
+    if (compareDecimal({
+      left: lot.remainingBaseQuantity,
+      right: "0",
+    }) < 0) {
+      throw new Error("GC inventory basis lot has a negative remaining quantity")
+    }
+  }
+  return inventoryBasisLedger.lots.filter((lot) =>
+    compareDecimal({
       left: lot.remainingBaseQuantity,
       right: "0",
     }) > 0)
@@ -57,11 +78,15 @@ function validateAggressiveGridStateForStop({ gridState, inventoryLots } = {}) {
 }
 
 function auditAggressiveSellCoverage({
+  marketId,
   gridState,
   inventoryBasisLedger,
   ownedOrders,
 } = {}) {
-  const inventoryLots = getActiveInventoryLots({ inventoryBasisLedger })
+  const inventoryLots = getActiveInventoryLots({
+    inventoryBasisLedger,
+    marketId,
+  })
   validateAggressiveGridStateForStop({
     gridState,
     inventoryLots,
@@ -96,11 +121,15 @@ function auditAggressiveSellCoverage({
 }
 
 function assertAggressiveMarketResumable({
+  marketId,
   gridState,
   inventoryBasisLedger,
   ownedOrders,
 } = {}) {
-  const inventoryLots = getActiveInventoryLots({ inventoryBasisLedger })
+  const inventoryLots = getActiveInventoryLots({
+    inventoryBasisLedger,
+    marketId,
+  })
   if (gridState?.mode === "RECOVERY" ||
       gridState?.activeLots.length > 0 ||
       gridState?.buyReservations.length > 0 ||
@@ -164,6 +193,7 @@ function readAggressiveStopAudit({
     getOwnership,
   })
   return auditAggressiveSellCoverage({
+    marketId,
     gridState: getAggressiveGridState({ marketId }),
     inventoryBasisLedger: getAggressiveInventoryBasisLedger({ marketId }),
     ownedOrders,
@@ -326,6 +356,7 @@ async function resumeAggressiveMarket({ dependencies, symbol } = {}) {
           getOwnership: dependencies.getOwnership,
         })
         assertAggressiveMarketResumable({
+          marketId,
           gridState: dependencies.getAggressiveGridState({ marketId }),
           inventoryBasisLedger: dependencies.getAggressiveInventoryBasisLedger({ marketId }),
           ownedOrders,

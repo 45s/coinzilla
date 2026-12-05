@@ -74,6 +74,7 @@ function createFixture({
     buyReservations: [],
   },
   inventoryBasisLedger = {
+    marketId: market.id,
     lots: [{
       buyFillId: "buy-fill-1",
       marketId: market.id,
@@ -164,6 +165,48 @@ test("stops only GC BUY admission, cancels GC BUYs and verifies per-lot SELL cov
     "GC STOP must drain late user-data events before reconciliation, before evaluation and after SELL submission.")
 })
 
+test("fails closed when a GC inventory basis ledger belongs to another market", async () => {
+  const fixture = createFixture({
+    inventoryBasisLedger: {
+      marketId: "market:OTHER",
+      lots: [{
+        buyFillId: "foreign-lot",
+        marketId: "market:OTHER",
+        remainingBaseQuantity: "0.5",
+      }],
+    },
+  })
+  const result = await fixture.workflow.stopAggressiveMarket({
+    symbol: market.symbol,
+  })
+
+  assert.equal(result.ok, false,
+    "GC STOP must not silently ignore inventory from a mismatched market ledger.")
+  assert.equal(fixture.stoppedMarkets.has(market.id), true,
+    "A market-identity mismatch must keep GC BUY admission closed.")
+})
+
+test("fails closed when a GC inventory basis lot has a negative remaining quantity", async () => {
+  const fixture = createFixture({
+    inventoryBasisLedger: {
+      marketId: market.id,
+      lots: [{
+        buyFillId: "negative-lot",
+        marketId: market.id,
+        remainingBaseQuantity: "-0.5",
+      }],
+    },
+  })
+  const result = await fixture.workflow.stopAggressiveMarket({
+    symbol: market.symbol,
+  })
+
+  assert.equal(result.ok, false,
+    "GC STOP must reject negative remaining inventory rather than treating it as empty.")
+  assert.equal(fixture.stoppedMarkets.has(market.id), true,
+    "Invalid basis data must keep GC BUY admission closed.")
+})
+
 test("keeps the GC STOP latch closed when any remaining lot lacks SELL coverage", async () => {
   const fixture = createFixture()
   const result = await fixture.workflow.stopAggressiveMarket({
@@ -197,6 +240,7 @@ test("resumes GC only after all inventory, reservations and owned orders are emp
       buyReservations: [],
     },
     inventoryBasisLedger: {
+      marketId: market.id,
       lots: [{
         buyFillId: "closed-lot",
         marketId: market.id,
