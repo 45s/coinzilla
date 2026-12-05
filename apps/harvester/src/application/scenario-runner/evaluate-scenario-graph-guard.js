@@ -6,14 +6,20 @@ function isPlainRecord(value) {
       Object.getPrototypeOf(value) === null)
 }
 
-function evaluateInputEqualsGuard({ guard, input }) {
+function evaluateInputEqualsGuard({
+      guard,
+      input,
+    }) {
   return typeof guard.key === "string" &&
     isPlainRecord(input) &&
     Object.hasOwn(input, guard.key) &&
     Object.is(input[guard.key], guard.value)
 }
 
-function evaluateOrderStatusGuard({ guard, businessState }) {
+function evaluateOrderStatusGuard({
+      guard,
+      businessState,
+    }) {
   if (!["BUY", "SELL"].includes(guard.side) || typeof guard.status !== "string" ||
       !isPlainRecord(businessState)) {
     return false
