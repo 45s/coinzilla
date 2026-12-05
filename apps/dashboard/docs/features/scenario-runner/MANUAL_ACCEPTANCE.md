@@ -34,8 +34,11 @@ The scenario input editor is prefilled from the canonical input. The important v
 
 ```json
 {
-  "symbol": "ZROUSDT",
   "marketPrice": "12.3",
+  "symbol": "ZROUSDT",
+  "baseAssetCode": "ZRO",
+  "quoteAssetCode": "USDT",
+  "venue": "binance",
   "initialBuyPrice": "2",
   "quoteBalanceFree": "1000",
   "priceIncrement": "0.001",
