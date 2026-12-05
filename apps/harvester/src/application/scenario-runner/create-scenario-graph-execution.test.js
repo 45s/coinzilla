@@ -329,3 +329,41 @@ test("independent graph executions isolate their paths, histories and run contex
   assert.equal(second.getSnapshot().runId, "branch-b")
   assert.deepEqual(second.getSnapshot().path, ["orders-open"])
 })
+
+
+test("concurrent manual graph steps cannot apply two events to the same checkpoint", async () => {
+  let releaseApplyEvent
+  let applyEventCalls = 0
+  const applyEventGate = new Promise((resolve) => {
+    releaseApplyEvent = resolve
+  })
+  const execution = createExecution({
+    applyEvent: async ({ event }) => {
+      applyEventCalls += 1
+      await applyEventGate
+      return {
+        accepted: true,
+        eventType: event.type,
+      }
+    },
+  })
+
+  const firstStep = execution.step({
+    transitionId: "buy-first",
+    event: createEvent({ type: "BUY_FILLED" }),
+  })
+  await assert.rejects(
+    () => execution.step({
+      transitionId: "sell-first",
+      event: createEvent({ type: "SELL_FILLED" }),
+    }),
+    /already has a step in progress/,
+  )
+  assert.equal(applyEventCalls, 1)
+  releaseApplyEvent()
+  const completed = await firstStep
+
+  assert.equal(completed.currentNodeId, "buy-filled")
+  assert.equal(completed.history.length, 1)
+  assert.equal(applyEventCalls, 1)
+})
