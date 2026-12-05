@@ -333,6 +333,7 @@ function createReconcileTerminalOrderFillsTransition({
   pause,
   processExecutionFillTransition,
   reconcileAggressiveGridBuyOrderTerminal,
+  reconcileAggressiveGridSellOrderTerminal,
   reconcileRecoverySellerMixedSell,
   latchRecoverySellerStop,
 }) {
