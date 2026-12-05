@@ -78,28 +78,43 @@ async function getRecoverySellerRuntimeSnapshot({
   })
 }
 
+function readDiagnosticAmount(value) {
+  return value?.amount ?? value ?? null
+}
+
+function createRecoverySellerPositionDiagnostic({ recoveryPosition }) {
+  const position = recoveryPosition?.value ?? recoveryPosition
+  if (!position) {
+    return null
+  }
+  return Object.freeze({
+    quantity: readDiagnosticAmount(position.quantity),
+    spent: readDiagnosticAmount(position.spent),
+    quoteNetCashFlow: readDiagnosticAmount(position.quoteNetCashFlow),
+  })
+}
+
+function createRecoverySellerActiveOrderDiagnostic({ order }) {
+  return Object.freeze({
+    clientOrderId: order.clientOrderId ?? null,
+    side: order.side ?? null,
+    status: order.status ?? null,
+    executedQuantity: readDiagnosticAmount(order.executedQuantity),
+  })
+}
+
 function createRecoverySellerRuntimeSnapshotDiagnostic({ input, snapshot }) {
-  const position = snapshot.recoveryPosition?.value ?? snapshot.recoveryPosition
   return Object.freeze({
     message: "Harvester Recovery Seller runtime snapshot",
     symbol: input.symbol,
     marketPrice: input.marketPrice?.price ?? null,
     cycleState: snapshot.cycleState ?? null,
-    recoveryPosition: position
-      ? Object.freeze({
-        quantity: position.quantity?.amount ?? position.quantity ?? null,
-        spent: position.spent?.amount ?? position.spent ?? null,
-        quoteNetCashFlow: position.quoteNetCashFlow?.amount ??
-          position.quoteNetCashFlow ?? null,
-      })
-      : null,
+    recoveryPosition: createRecoverySellerPositionDiagnostic({
+      recoveryPosition: snapshot.recoveryPosition,
+    }),
     planInput: snapshot.planInput ?? null,
-    activeOrders: Object.freeze(snapshot.activeOrders.map((order) => Object.freeze({
-      clientOrderId: order.clientOrderId ?? null,
-      side: order.side ?? null,
-      status: order.status ?? null,
-      executedQuantity: order.executedQuantity?.amount ?? order.executedQuantity ?? null,
-    }))),
+    activeOrders: Object.freeze(snapshot.activeOrders.map((order) =>
+      createRecoverySellerActiveOrderDiagnostic({ order }))),
     marketPaused: snapshot.marketPaused,
     reconciliationComplete: snapshot.reconciliationComplete,
     strategyStopped: snapshot.strategyStopped,
