@@ -99,6 +99,31 @@ function reconcileAggressiveGridBuyReservation({
   return state
 }
 
+function reconcileAggressiveGridBuyIntent({
+  state,
+  intent,
+  submissionResult,
+  submit,
+  registry,
+} = {}) {
+  const reservationId = intent.reservation.reservationId
+  const order = getAcknowledgedAggressiveGridBuyOrder({
+    reservationId,
+    submissionResult,
+    registry,
+  })
+  return reconcileAggressiveGridBuyReservation({
+    state,
+    reservation: intent.reservation,
+    order,
+    knownNotSent: isAggressiveGridBuySubmissionKnownNotSent({
+      reservationId,
+      submissionResult,
+      submit,
+    }),
+  })
+}
+
 function reconcileAggressiveGridBuySubmissions({
   state,
   intents,
@@ -106,23 +131,28 @@ function reconcileAggressiveGridBuySubmissions({
   submit,
   registry,
 } = {}) {
-  return intents.reduce((nextState, intent) => {
-    const order = getAcknowledgedAggressiveGridBuyOrder({
-      reservationId: intent.reservation.reservationId,
+  let nextState = state
+  for (const intent of intents) {
+    nextState = reconcileAggressiveGridBuyIntent({
+      state: nextState,
+      intent,
       submissionResult,
+      submit,
       registry,
     })
-    return reconcileAggressiveGridBuyReservation({
+  }
+  return nextState
+}
+
+function reserveAggressiveGridBuyReservations({ state, intents } = {}) {
+  let nextState = state
+  for (const intent of intents) {
+    nextState = reserveAggressiveGridBuy({
       state: nextState,
       reservation: intent.reservation,
-      order,
-      knownNotSent: isAggressiveGridBuySubmissionKnownNotSent({
-        reservationId: intent.reservation.reservationId,
-        submissionResult,
-        submit,
-      }),
     })
-  }, state)
+  }
+  return nextState
 }
 
 async function reserveAggressiveGridBuyIntents({
@@ -134,11 +164,10 @@ async function reserveAggressiveGridBuyIntents({
   return transitionAggressiveGridState({
     marketId,
     gridDepth,
-    transition: (state) => intents.reduce((nextState, intent) =>
-      reserveAggressiveGridBuy({
-        state: nextState,
-        reservation: intent.reservation,
-      }), state),
+    transition: (state) => reserveAggressiveGridBuyReservations({
+      state,
+      intents,
+    }),
   })
 }
 
@@ -250,6 +279,68 @@ function createAggressiveGridBuySubmissionResult({
   })
 }
 
+function createNoopAggressiveGridBuySubmissionResult(decision) {
+  return toResult({
+    data: {
+      decision,
+      submittedOrders: [],
+      deferred: false,
+    },
+  })
+}
+
+function getAggressiveGridBuyBlockers(decision) {
+  return (decision.blockers ?? []).filter((blocker) =>
+    blocker !== "AGGRESSIVE_BUY_EXECUTION_NOT_IMPLEMENTED")
+}
+
+function createExecutableAggressiveGridBuyDecision({ decision, intents, blockers } = {}) {
+  return {
+    ...decision,
+    action: "BUY",
+    blockers,
+    actions: intents.map(({ action }) => action),
+  }
+}
+
+async function executeAggressiveGridBuySubmission({
+  dependencies,
+  decision,
+  marketId,
+  pairConfig,
+  marketMetadata,
+  intents,
+  blockers,
+} = {}) {
+  const executableDecision = createExecutableAggressiveGridBuyDecision({
+    decision,
+    intents,
+    blockers,
+  })
+  const submissionResult = await submitAggressiveGridBuyOrderIntents({
+    submit: dependencies.submit,
+    executableDecision,
+    marketMetadata,
+  })
+  const reconciliation = await reconcileAggressiveGridBuySubmission({
+    dependencies,
+    marketId,
+    pairConfig,
+    symbol: marketMetadata.market.symbol,
+    intents,
+    submissionResult,
+  })
+  if (reconciliation.ok !== true) {
+    return reconciliation
+  }
+  return createAggressiveGridBuySubmissionResult({
+    executableDecision,
+    submissionResult,
+    intents,
+    blockers,
+  })
+}
+
 export async function submitAggressiveGridBuyPlans({
   dependencies,
   decision,
@@ -258,16 +349,9 @@ export async function submitAggressiveGridBuyPlans({
   marketMetadata,
 } = {}) {
   const buyPlans = decision.buyPlans ?? []
-  const blockers = (decision.blockers ?? []).filter((blocker) =>
-    blocker !== "AGGRESSIVE_BUY_EXECUTION_NOT_IMPLEMENTED")
+  const blockers = getAggressiveGridBuyBlockers(decision)
   if (buyPlans.length === 0 || blockers.length > 0) {
-    return toResult({
-      data: {
-        decision,
-        submittedOrders: [],
-        deferred: false,
-      },
-    })
+    return createNoopAggressiveGridBuySubmissionResult(decision)
   }
   if (typeof dependencies.submit !== "function" ||
       typeof dependencies.transitionAggressiveGridState !== "function") {
@@ -289,31 +373,12 @@ export async function submitAggressiveGridBuyPlans({
   } catch (error) {
     return toResult({ error })
   }
-  const executableDecision = {
-    ...decision,
-    action: "BUY",
-    blockers,
-    actions: intents.map(({ action }) => action),
-  }
-  const submissionResult = await submitAggressiveGridBuyOrderIntents({
-    submit: dependencies.submit,
-    executableDecision,
-    marketMetadata,
-  })
-  const reconciliation = await reconcileAggressiveGridBuySubmission({
+  return executeAggressiveGridBuySubmission({
     dependencies,
+    decision,
     marketId,
     pairConfig,
-    symbol: marketMetadata.market.symbol,
-    intents,
-    submissionResult,
-  })
-  if (reconciliation.ok !== true) {
-    return reconciliation
-  }
-  return createAggressiveGridBuySubmissionResult({
-    executableDecision,
-    submissionResult,
+    marketMetadata,
     intents,
     blockers,
   })
