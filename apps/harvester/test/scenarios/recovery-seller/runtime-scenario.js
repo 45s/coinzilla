@@ -1471,8 +1471,7 @@ function createRuntimeScenarioSubmissionBusinessFacts({ output }) {
   }
 }
 
-function createRuntimeScenarioTerminalBusinessFacts({ output }) {
-  const terminalSell = output.terminalSell
+function createRuntimeScenarioTerminalStateBusinessFacts({ terminalSell }) {
   return {
     terminalOrderStatus: terminalSell?.orderStatus,
     terminalCycleStatus: terminalSell?.cycleState?.status,
@@ -1485,10 +1484,22 @@ function createRuntimeScenarioTerminalBusinessFacts({ output }) {
     terminalReconciliationFailed: terminalSell?.terminalReconciliationFailed,
     stagedSellFillCount: terminalSell?.stagedSellFillCount,
     stopPersistenceFailed: terminalSell?.stopPersistenceFailed,
+  }
+}
+
+function createRuntimeScenarioPostFailureBusinessFacts({ terminalSell }) {
+  return {
     postFailureBuyAdmissionBlocked: terminalSell?.postFailureBuyAdmissionBlocked,
     postFailureSellAdmissionBlocked: terminalSell?.postFailureSellAdmissionBlocked,
     postFailureSubmittedOrderCount: terminalSell?.postFailureSubmittedOrderCount,
     postFailureActionSubmitted: terminalSell?.postFailureActionSubmitted,
+  }
+}
+
+function createRuntimeScenarioTerminalBusinessFacts({ output: { terminalSell } }) {
+  return {
+    ...createRuntimeScenarioTerminalStateBusinessFacts({ terminalSell }),
+    ...createRuntimeScenarioPostFailureBusinessFacts({ terminalSell }),
   }
 }
 
