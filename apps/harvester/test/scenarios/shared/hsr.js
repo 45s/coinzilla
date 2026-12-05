@@ -36,7 +36,16 @@ export async function executeWithHsr({ strategyId, scenario, input, execution })
       input: input ?? scenario.defaultInput ?? scenario.input ?? {},
       ...(graphExecution === undefined ? {} : { execution: graphExecution }),
     })
-    return await host.runner.waitForRun(accepted.runId)
+    const result = await host.runner.waitForRun(accepted.runId)
+    if (result.status !== "Completed") {
+      throw new Error(
+        `HSR run ${accepted.runId} did not complete: ${JSON.stringify({
+          status: result.status,
+          diagnostics: result.diagnostics,
+        })}`,
+      )
+    }
+    return result
   } finally {
     await host.runner.close()
   }
