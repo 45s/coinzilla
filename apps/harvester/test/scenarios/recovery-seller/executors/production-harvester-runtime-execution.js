@@ -80,6 +80,8 @@ function summarizeRecoverySellerEvaluationTrace({ scenarioContext }) {
       cycleState: record.cycleState ?? null,
       recoveryPosition: record.recoveryPosition ?? null,
       planInput: record.planInput ?? null,
+      portfolioPositions: record.portfolioPositions ?? null,
+      marketId: record.marketId ?? null,
       activeOrders: record.activeOrders ?? null,
       marketPaused: record.marketPaused ?? null,
       reconciliationComplete: record.reconciliationComplete ?? null,
