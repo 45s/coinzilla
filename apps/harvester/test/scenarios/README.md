@@ -246,7 +246,6 @@ recovery-seller/
 
 This sequence is BUY Fill → profitable mixed SELL → terminal SELL reconciliation/accounting → next-cycle BUY. The sibling execution test runs the canonical definition through the process-backed HSR host and checks the actual production output against the definition's Then state. Its executor remains in the Recovery Seller executor support directory.
 
-
 ## Directed graph extension
 
 The shared `defineScenario({...})` contract accepts an optional `graph` alongside the existing Given/When/Then fields. A graph is a directed business-state model, not a replacement scenario format.
