@@ -13,7 +13,9 @@ function createEngine({ results = [] } = {}) {
       calls.push(input)
       return results.shift() ?? {
         ok: true,
-        data: { stopped: true },
+        data: {
+          stopped: true,
+        },
       }
     },
   }

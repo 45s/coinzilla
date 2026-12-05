@@ -62,7 +62,10 @@ function auditAggressiveSellCoverage({
   ownedOrders,
 } = {}) {
   const inventoryLots = getActiveInventoryLots({ inventoryBasisLedger })
-  validateAggressiveGridStateForStop({ gridState, inventoryLots })
+  validateAggressiveGridStateForStop({
+    gridState,
+    inventoryLots,
+  })
   const unresolved = ownedOrders.filter(({ order }) =>
     UNRESOLVED_ORDER_STATUSES.has(order.status))
   if (unresolved.length > 0) {

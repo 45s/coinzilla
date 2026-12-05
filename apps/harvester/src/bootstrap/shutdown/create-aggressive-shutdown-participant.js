@@ -1,5 +1,5 @@
-import { StrategyId } from "../../domain/strategies/strategy-ids.js"
 import { toResult } from "@coinzilla/utils"
+import { StrategyId } from "../../domain/strategies/strategy-ids.js"
 
 function createMarketSafetySnapshot({ symbol, result } = {}) {
   return Object.freeze({
