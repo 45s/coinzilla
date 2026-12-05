@@ -1553,7 +1553,10 @@ test("rejects terminal GC SELL history applied with a different originating-lot 
     ...ledger,
     appliedFills: ledger.appliedFills.map((applied) =>
       applied.fillId === fixture.sellFill.id
-        ? { ...applied, allocationFingerprint: conflictingFingerprint }
+        ? {
+            ...applied,
+            allocationFingerprint: conflictingFingerprint,
+          }
         : applied),
   })
 
