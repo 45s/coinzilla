@@ -2050,12 +2050,15 @@ function createHarvesterRuntimeStop({ startup,
   accountSnapshots,
   userDataEvents,
   marketDataLifecycle } = {}) {
+  const aggressivePairs = GC_AGGRESSIVE_CONFIG.enabled === true
+    ? GC_AGGRESSIVE_CONFIG.pairs
+    : {}
   const strategyShutdownParticipants = [
     ...(startup.strategyShutdownParticipants ?? []),
-    ...(startup.tradingEnabled && Object.keys(startup.aggressivePairs ?? {}).length > 0
+    ...(startup.tradingEnabled && Object.keys(aggressivePairs).length > 0
       ? [createAggressiveShutdownParticipant({
         engine: resources.tradingEngine,
-        symbols: Object.keys(startup.aggressivePairs),
+        symbols: Object.keys(aggressivePairs),
         drainUserDataEvents: userDataEvents.drainUserDataEvents,
       })]
       : []),
