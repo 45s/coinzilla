@@ -667,6 +667,7 @@ function createHarvesterStartupOptions({
   logger,
   scenarioContext,
 }) {
+  const eventPublisher = createScenarioEventPublisher()
   return {
     appConfig: createScenarioOperationalConfig({
       input,
@@ -678,7 +679,7 @@ function createHarvesterStartupOptions({
     providerIdentity,
     brokerAdapterFactory: async () => broker,
     operationalStateStore: store,
-    eventPublisher: createScenarioEventPublisher(),
+    eventPublisher,
     logger,
     now,
     deferMarketDataStart: true,
