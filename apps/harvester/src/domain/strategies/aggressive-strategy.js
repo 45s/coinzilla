@@ -182,6 +182,7 @@ function resolveAggressiveGridSellCoverage({
   marketPrice,
 } = {}) {
   const coveredLotIds = new Set()
+  const coveredLots = []
   for (const order of activeSellOrders) {
     if (order.purpose !== "GRID_SELL" ||
         typeof order.inventoryLotId !== "string" ||
@@ -217,8 +218,19 @@ function resolveAggressiveGridSellCoverage({
       }
     }
     coveredLotIds.add(order.inventoryLotId)
+    coveredLots.push(Object.freeze({
+      buyFillId: lot.buyFillId,
+      lotRemainingBaseQuantity: lot.remainingBaseQuantity,
+      orderRemainingQuantity: order.remainingQuantity.amount,
+      orderLimitPrice: order.limitPrice.amount,
+      requiredQuantity: requiredPlan.quantity,
+      requiredPrice: requiredPlan.price,
+    }))
   }
-  return { coveredLotIds }
+  return {
+    coveredLotIds,
+    coveredLots: Object.freeze(coveredLots),
+  }
 }
 
 function createGridSellPlanState({
@@ -256,7 +268,10 @@ function createGridSellPlanState({
       marketRules,
       marketPrice,
     }))
-  return Object.freeze({ plans: Object.freeze(plans) })
+  return Object.freeze({
+    plans: Object.freeze(plans),
+    coverage: coverage.coveredLots,
+  })
 }
 
 function resolveAggressiveSellPlanState({
@@ -548,6 +563,7 @@ function createAggressiveDecision({
     ...(sellPlanState?.plans
       ? {
         sellPlans: sellPlanState.plans,
+        sellCoverage: sellPlanState.coverage,
       }
       : {}),
     ...(sellPlanState?.recoveryPlan
