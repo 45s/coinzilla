@@ -134,7 +134,6 @@ function createSessionSnapshot(session) {
 function updateSessionFromRun({ session, run, now }) {
   const next = clone(session)
   next.latestRunId = run.runId
-  next.latestRun = clone(run)
   next.updatedAt = now()
   if (run.status !== "Completed" || !isPlainRecord(run.output)) {
     if (run.status === "Cancelled") {
@@ -262,7 +261,6 @@ function createSessionCreationOperation({ catalog, coordinator, now, createId })
           currentNodeId: scenario.graph.startNodeId,
           status: "READY",
           latestRunId: null,
-          latestRun: null,
           diagnostics: [],
           createdAt: now(),
           updatedAt: now(),
@@ -390,7 +388,7 @@ function createSessionStepPreparation({ runner, coordinator, now, reconcileSessi
         const updated = {
           ...current,
           latestRunId: run.runId,
-          latestRun: clone(run),
+          latestRunStatus: run.status,
           status: run.status === "Blocked" ? "BLOCKED" : "RUNNING",
           diagnostics: Array.isArray(run.diagnostics) ? clone(run.diagnostics) : [],
           updatedAt: now(),
@@ -500,8 +498,7 @@ function createSessionResetOperations({ runner, coordinator, now, getSession, re
           currentNodeId: current.graph.startNodeId,
           status: "READY",
           latestRunId: null,
-          latestRun: null,
-          diagnostics: [],
+            diagnostics: [],
           updatedAt: now(),
         }
         state.sessions[index] = reset
