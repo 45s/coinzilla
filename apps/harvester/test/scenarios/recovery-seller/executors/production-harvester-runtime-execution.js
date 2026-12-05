@@ -69,12 +69,21 @@ function summarizeScenarioOrderSubmissions({ scenarioContext }) {
 
 function summarizeRecoverySellerEvaluationTrace({ scenarioContext }) {
   return scenarioContext.loggerRecords
-    .filter(({ record }) => record?.message?.includes("Harvester Recovery Seller evaluation"))
+    .filter(({ record }) =>
+      record?.message?.includes("Harvester Recovery Seller evaluation") ||
+      record?.message === "Harvester Recovery Seller runtime snapshot")
     .map(({ record }) => ({
       message: record.message,
       outcome: record.outcome ?? null,
       reasonCode: record.reasonCode ?? null,
       explanation: record.explanation ?? null,
+      cycleState: record.cycleState ?? null,
+      recoveryPosition: record.recoveryPosition ?? null,
+      planInput: record.planInput ?? null,
+      activeOrders: record.activeOrders ?? null,
+      marketPaused: record.marketPaused ?? null,
+      reconciliationComplete: record.reconciliationComplete ?? null,
+      strategyStopped: record.strategyStopped ?? null,
     }))
 }
 function findScenarioOrder({ brokerState, scenarioContext, side, strategyId }) {
