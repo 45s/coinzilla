@@ -217,6 +217,7 @@ export class ScenarioRunnerApi implements ScenarioRunnerGateway {
     readonly name: string;
     readonly registrationId: string;
     readonly scenarioId: string;
+    readonly graphId?: string | null;
     readonly input: unknown;
     readonly replaySequence: readonly ScenarioGraphReplayStep[];
   }): Promise<ScenarioRunProfile> {
@@ -246,6 +247,7 @@ export class ScenarioRunnerApi implements ScenarioRunnerGateway {
   async createSession(input: {
     readonly registrationId: string;
     readonly scenarioId: string;
+    readonly graphId?: string | null;
     readonly input: unknown;
   }): Promise<ScenarioGraphSession> {
     const { registrationId, ...session } = input;
