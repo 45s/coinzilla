@@ -359,10 +359,10 @@ test("concurrent manual graph steps cannot apply two events to the same checkpoi
     }),
     /already has a step in progress/,
   )
-  assert.equal(applyEventCalls, 1)
   releaseApplyEvent()
   const completed = await firstStep
 
+  assert.equal(applyEventCalls, 1)
   assert.equal(completed.currentNodeId, "buy-filled")
   assert.equal(completed.history.length, 1)
   assert.equal(applyEventCalls, 1)
