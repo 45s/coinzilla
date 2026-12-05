@@ -1,5 +1,4 @@
 import type { ScenarioGraph, ScenarioGraphReplayStep } from './graph-workspace';
-import type { ScenarioRunRecord } from './run-contract';
 
 /** Opaque, reusable profile owned by the Harvester Scenario Runner workspace. */
 export interface ScenarioRunProfile {
@@ -24,7 +23,7 @@ export interface ScenarioGraphSession {
   readonly currentNodeId: string;
   readonly status: string;
   readonly latestRunId: string | null;
-  readonly latestRun: ScenarioRunRecord | null;
+  readonly latestRunStatus: string | null;
   readonly diagnostics: readonly unknown[];
   readonly createdAt: string;
   readonly updatedAt: string;
