@@ -1407,79 +1407,6 @@ function assertAggressiveGridSellTerminalOrder({ order, ownership, canonicalFill
   }
 }
 
-function getAggressiveGridSellTerminalLot({ state, order, ownership } = {}) {
-  const gridStates = getAggressiveGridStates({ state })
-  const gridState = gridStates.get(order.market.id)
-  const inventoryBasisLedger = getAggressiveInventoryBasisLedgers({ state }).get(order.market.id)
-  if (!gridState || !inventoryBasisLedger) {
-    throw new Error("GC grid SELL terminal reconciliation requires initialized grid and inventory basis state")
-  }
-  const lot = inventoryBasisLedger.lots.find((item) =>
-    item.buyFillId === ownership.inventoryLotId &&
-    item.marketId === order.market.id)
-  if (!lot || !gridState.activeLots.some((item) => item.lotId === lot.buyFillId)) {
-    throw new Error("GC grid SELL terminal order does not match an active originating BUY lot")
-  }
-  return {
-    gridStates,
-    gridState,
-    inventoryBasisLedger,
-    lot,
-  }
-}
-
-function assertAggressiveGridSellTerminalFill({
-  fill,
-  order,
-  inventoryBasisLedger,
-  fillIds,
-} = {}) {
-  if (!(fill instanceof Fill) ||
-      fill.side !== "SELL" ||
-      fill.market.id !== order.market.id ||
-      fill.brokerOrderId !== order.brokerOrderId ||
-      (fill.clientOrderId !== undefined && fill.clientOrderId !== order.clientOrderId) ||
-      fillIds.has(fill.id) ||
-      !inventoryBasisLedger.appliedFills.some((item) =>
-        item.fillId === fill.id && item.side === "SELL")) {
-    throw new Error("GC grid SELL terminal fill history contains unapplied, duplicate or conflicting executions")
-  }
-}
-
-function validateAggressiveGridSellTerminalFillHistory({
-  order,
-  inventoryBasisLedger,
-  canonicalFills,
-} = {}) {
-  let reconciledQuantity = "0"
-  const fillIds = new Set()
-  for (const fill of canonicalFills) {
-    assertAggressiveGridSellTerminalFill({
-      fill,
-      order,
-      inventoryBasisLedger,
-      fillIds,
-    })
-    fillIds.add(fill.id)
-    reconciledQuantity = addDecimal({
-      left: reconciledQuantity,
-      right: fill.quantity.amount,
-    })
-  }
-  if (compareDecimal({
-    left: reconciledQuantity,
-    right: order.executedQuantity.amount,
-  }) !== 0) {
-    throw new Error("GC grid SELL terminal fill history does not reconcile to canonical executed quantity")
-  }
-  if (order.status === "FILLED" && compareDecimal({
-    left: reconciledQuantity,
-    right: "0",
-  }) <= 0) {
-    throw new Error("A fully filled GC grid SELL must contain confirmed SELL fills")
-  }
-}
-
 function reconcileAggressiveGridSellTerminalState({
   state,
   order,
@@ -1491,8 +1418,30 @@ function reconcileAggressiveGridSellTerminalState({
     ownership,
     canonicalFills,
   })
-  const { gridStates, gridState, inventoryBasisLedger, lot } =
-    getAggressiveGridSellTerminalLot({ state, order, ownership })
+  const gridStates = getAggressiveGridStates({ state })
+  const gridState = gridStates.get(order.market.id)
+  const inventoryBasisLedger = getAggressiveInventoryBasisLedgers({ state }).get(order.market.id)
+  if (!gridState || !inventoryBasisLedger) {
+    throw new Error("GC grid SELL terminal reconciliation requires initialized grid and inventory basis state")
+  }
+  const replay = resolveAggressiveGridTerminalOrderReplay({
+    state,
+    order,
+    canonicalFills,
+  })
+  if (replay.existing) {
+    return {
+      gridState,
+      lotClosed: replay.existing.lotClosed,
+      remainingBaseQuantity: replay.existing.remainingBaseQuantity,
+    }
+  }
+  const lot = inventoryBasisLedger.lots.find((item) =>
+    item.buyFillId === ownership.inventoryLotId &&
+    item.marketId === order.market.id)
+  if (!lot || !gridState.activeLots.some((item) => item.lotId === lot.buyFillId)) {
+    throw new Error("GC grid SELL terminal order does not match an active originating BUY lot")
+  }
   validateAggressiveGridSellTerminalFillHistory({
     order,
     inventoryBasisLedger,
@@ -1510,6 +1459,11 @@ function reconcileAggressiveGridSellTerminalState({
       })
     : gridState
   gridStates.set(order.market.id, nextGridState)
+  replay.terminalOrders.set(order.clientOrderId, {
+    fingerprint: replay.fingerprint,
+    lotClosed,
+    remainingBaseQuantity: lot.remainingBaseQuantity,
+  })
   return {
     gridState: nextGridState,
     lotClosed,
