@@ -292,46 +292,13 @@ function invalidateSafeShutdownMarkerForAcceptedPrice({ state, symbol } = {}) {
   })
 }
 
-function combineTrailingAndRecoverySellerResults({ trailingResult, recoverySellerResult } = {}) {
-  if (!trailingResult) {
-    return recoverySellerResult
-  }
-  if (!recoverySellerResult || recoverySellerResult.data?.skipped === true) {
-    return trailingResult
-  }
-  if (trailingResult.ok === false && recoverySellerResult.ok === false) {
-    return toResult({
-      errors: [
-        ...(trailingResult.errors ?? []),
-        ...(recoverySellerResult.errors ?? []),
-      ],
-    })
-  }
-  if (trailingResult.ok === false) {
-    return trailingResult
-  }
-  if (recoverySellerResult.ok === false) {
-    return recoverySellerResult
-  }
-  if (trailingResult.data?.skipped === true) {
-    return recoverySellerResult
-  }
-  return toResult({
-    data: {
-      ...(trailingResult.data ?? {}),
-      recoverySeller: recoverySellerResult.data,
-    },
-  })
-}
-
 /** Dispatch an accepted price through the existing trailing or evaluation workflow. */
-async function dispatchAcceptedMarketPriceTransition({
+function dispatchAcceptedMarketPriceTransition({
   state,
   logger,
   canTrade,
   maybeReplaceTrailingBuy,
   evaluateLatestTransition,
-  evaluateRecoverySellerTransition,
   transition,
 } = {}) {
   const { symbol, price, metadata } = transition
@@ -377,27 +344,9 @@ async function dispatchAcceptedMarketPriceTransition({
     state.trailingBuy.get(symbol) !== false &&
     !state.operatorPausedMarkets.has(symbol)
   ) {
-    let trailingResult
-    try {
-      trailingResult = await maybeReplaceTrailingBuy({
-        symbol,
-        marketPrice: price,
-      })
-    } catch (error) {
-      trailingResult = toResult({ error })
-    }
-    if (typeof evaluateRecoverySellerTransition !== "function") {
-      return trailingResult
-    }
-    let recoverySellerResult
-    try {
-      recoverySellerResult = await evaluateRecoverySellerTransition({ symbol })
-    } catch (error) {
-      recoverySellerResult = toResult({ error })
-    }
-    return combineTrailingAndRecoverySellerResults({
-      trailingResult,
-      recoverySellerResult,
+    return maybeReplaceTrailingBuy({
+      symbol,
+      marketPrice: price,
     })
   }
 
@@ -415,7 +364,6 @@ export function createMarketPriceTransitionHandler({
   canTrade,
   maybeReplaceTrailingBuy,
   evaluateLatestTransition,
-  evaluateRecoverySellerTransition,
   nextMarketPriceEventId,
   notifyFreshMarketPrice,
 } = {}) {
@@ -454,7 +402,6 @@ export function createMarketPriceTransitionHandler({
         canTrade,
         maybeReplaceTrailingBuy,
         evaluateLatestTransition,
-        evaluateRecoverySellerTransition,
         transition,
       })
     } catch (error) {
