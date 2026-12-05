@@ -992,20 +992,11 @@ function createRecoverySellerGraphAssertions({
   return Object.freeze(assertions)
 }
 
-function createRecoverySellerGraphTrace({ event, scenarioContext, result }) {
-  const isMarketTick = event.type === "MARKET_TICK"
-  const eventSource = isMarketTick
-    ? "scenarioContext.emitPrice"
-    : "scenarioContext.emitUserDataEvent"
-  const trace = []
-  if (isMarketTick) {
-    trace.push(Object.freeze({
-      source: "Harvester.startMarketData",
-      eventType: event.type,
-    }))
-  }
-  trace.push(Object.freeze({
-    source: eventSource,
+function createGraphEventEvidence({ event, scenarioContext, result }) {
+  return Object.freeze({
+    source: event.type === "MARKET_TICK"
+      ? "scenarioContext.emitPrice"
+      : "scenarioContext.emitUserDataEvent",
     symbol: scenarioContext.market.symbol,
     price: event.price === undefined ? null : String(event.price),
     quantity: event.quantity === undefined ? null : String(event.quantity),
@@ -1014,7 +1005,18 @@ function createRecoverySellerGraphTrace({ event, scenarioContext, result }) {
     fillQuantity: result?.fill?.quantity?.amount ?? null,
     fillPrice: result?.fill?.price?.amount ?? null,
     fillQuoteQuantity: result?.fill?.quoteQuantity?.amount ?? null,
-  }))
+  })
+}
+
+function createRecoverySellerGraphTrace({ event, scenarioContext, result }) {
+  const trace = []
+  if (event.type === "MARKET_TICK") {
+    trace.push(Object.freeze({
+      source: "Harvester.startMarketData",
+      eventType: event.type,
+    }))
+  }
+  trace.push(createGraphEventEvidence({ event, scenarioContext, result }))
   return Object.freeze(trace)
 }
 
