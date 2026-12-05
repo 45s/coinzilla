@@ -93,6 +93,123 @@ test("creates and persists a graph session from an executable canonical scenario
   assert.equal(store.snapshot().sessions.length, 1)
 })
 
+test("graph sessions publish and enforce only transitions with satisfied guards", async () => {
+  const guardedGraph = {
+    startNodeId: "start",
+    maxTransitions: 2,
+    nodes: [
+      { id: "start", kind: "STATE" },
+      { id: "orders-open", kind: "CHECKPOINT" },
+      { id: "done", kind: "TERMINAL" },
+    ],
+    transitions: [
+      {
+        id: "open-orders",
+        from: "start",
+        to: "orders-open",
+        eventType: "MARKET_TICK",
+        guard: {
+          type: "input-equals",
+          key: "rejectSide",
+          value: "NONE",
+        },
+      },
+      {
+        id: "reject-buy",
+        from: "start",
+        to: "done",
+        eventType: "MARKET_TICK",
+        guard: {
+          type: "input-equals",
+          key: "rejectSide",
+          value: "BUY",
+        },
+      },
+      {
+        id: "buy-partial",
+        from: "orders-open",
+        to: "done",
+        eventType: "BUY_PARTIAL_FILL",
+        guard: {
+          type: "order-status",
+          side: "BUY",
+          status: "OPEN",
+        },
+      },
+    ],
+  }
+  const catalog = [{
+    strategyId: "guarded-registration",
+    scenarios: [{
+      ...CATALOG[0].scenarios[0],
+      graph: guardedGraph,
+      inputSchema: {
+        type: "object",
+        properties: {
+          symbol: {
+            type: "string",
+          },
+          rejectSide: {
+            type: "string",
+            enum: ["NONE", "BUY"],
+          },
+        },
+        required: ["symbol", "rejectSide"],
+        additionalProperties: false,
+      },
+    }],
+  }]
+  const runner = createRunner({
+    output: {
+      status: "PAUSED",
+      currentNodeId: "orders-open",
+      history: [{
+        transitionId: "open-orders",
+        event: {
+          type: "MARKET_TICK",
+          price: "2",
+        },
+      }],
+      businessState: {
+        buyOrderStatus: "OPEN",
+      },
+      diagnostics: [],
+    },
+  })
+  const manager = createScenarioGraphSessionManager({
+    runner,
+    catalog,
+    store: createStore(),
+    createId: () => "guarded-session",
+  })
+  const session = await manager.createSession({
+    strategyId: "guarded-registration",
+    scenarioId: "canonical-graph",
+    input: {
+      symbol: "BTCUSDT",
+      rejectSide: "NONE",
+    },
+  })
+  assert.deepEqual(session.availableTransitionIds, ["open-orders"])
+  await assert.rejects(manager.stepSession({
+    sessionId: session.sessionId,
+    transitionId: "reject-buy",
+    event: {
+      type: "MARKET_TICK",
+      price: "2",
+    },
+  }), (error) => error.code === "SCENARIO_GRAPH_TRANSITION_GUARD_UNSATISFIED")
+  const stepped = await manager.stepSession({
+    sessionId: session.sessionId,
+    transitionId: "open-orders",
+    event: {
+      type: "MARKET_TICK",
+      price: "2",
+    },
+  })
+  assert.deepEqual(stepped.availableTransitionIds, ["buy-partial"])
+})
+
 test("manual step replays the accepted prefix through the production runner and persists evidence", async () => {
   const output = {
     status: "PAUSED",
