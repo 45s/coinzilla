@@ -98,7 +98,10 @@ export function createScenarioGraphExecutionPayload({
   }
   const replaySteps = steps === undefined
     ? createInferredPath({ scenario })
-    : createExplicitPath({ scenario, steps })
+    : createExplicitPath({
+      scenario,
+      steps,
+    })
   const finalStep = replaySteps.at(-1)
   const finalTransition = scenario.graph.transitions.find((transition) =>
     transition.id === finalStep.transitionId)
