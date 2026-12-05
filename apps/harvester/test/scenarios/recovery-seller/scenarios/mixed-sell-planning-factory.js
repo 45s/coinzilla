@@ -749,5 +749,5 @@ export function withHsrExecution(definition) {
         ? ["This scenario is not approved for DSR execution."]
         : [],
     ),
-  )
+  }
 }
