@@ -199,6 +199,7 @@ async function executeResolvedScenario({
   return execution?.mode === "graph"
     ? executeScenarioGraph({
       ...executionOptions,
+      graph: execution.graph,
       replaySequence: execution.replaySequence,
       nextStep: execution.nextStep,
       automatic: execution.automatic === true,
