@@ -56,7 +56,16 @@ pnpm --filter @coinzilla/harvester dev
 pnpm --filter @coinzilla/dashboard start
 ```
 
-Open the Dashboard URL printed by Angular CLI, select **Scenario Runner**, and choose an executable scenario that publishes a graph. Inspect the graph, execute one transition, save a profile, then reload that profile and use batch comparison to verify the saved path. The Harvester API is loopback-only at `http://127.0.0.1:4201`; no token is required.
+Open the Dashboard URL printed by Angular CLI and select **Scenario Runner**. The current production-backed graph example is `RS-RUNTIME-GRAPH-001`:
+
+1. Select the scenario and inspect its canonical graph. Its two transitions are `observe-market` and `submit-buy`.
+2. For `observe-market`, enter event JSON `{"price":"3"}` and execute the selected step. Harvester should return a PAUSED session at `market-observed`.
+3. Save this state as a profile such as **Market observed**.
+4. For `submit-buy`, enter `{"price":"2"}` and execute the selected step. Harvester should return a COMPLETED session at `buy-submitted` with production BUY evidence in the run record.
+5. Save the completed path as a second profile, then choose **Run and compare saved profiles (2)**. DSR replays both profiles through the real simulation-only production worker and displays the backend assertion summaries.
+6. Select a saved profile to restore its accepted event path. Use the session controls to refresh, reset, cancel or delete persisted sessions.
+
+The Harvester API is loopback-only at `http://127.0.0.1:4201`; no token is required. This graph uses the offline simulation adapter and must not place LIVE or TESTNET orders.
 
 See the [Scenario Runner specification](docs/features/scenario-runner/SPEC.md) and [implementation roadmap](docs/features/scenario-runner/RUNNER_ROADMAP.md).
 
