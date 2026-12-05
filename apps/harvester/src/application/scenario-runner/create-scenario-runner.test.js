@@ -656,12 +656,8 @@ function assertBlockedReplayPreservesOriginalPayload({
     "A replay record must preserve the graph execution payload identity.")
 }
 
-test("runner records provenance identity but blocks replay until trusted artifact verification", async () => {
-  const receivedInputs = []
-  let runSequence = 0
-  const replayProvenance = createCompleteReplayProvenance()
-  const sourceRevision = replayProvenance.identity.sourceCommitSha
-  const adapter = {
+function createGraphReplayTestAdapter({ receivedInputs }) {
+  return {
     strategyId: "example",
     execute: ({ input, onStarted }) => {
       onStarted()
@@ -670,13 +666,10 @@ test("runner records provenance identity but blocks replay until trusted artifac
     },
     cancel: async () => true,
   }
-  const runner = createScenarioRunner({
-    adapters: [adapter],
-    sourceRevision,
-    replayProvenance,
-    createRunId: () => `run-replay-${++runSequence}`,
-  })
-  const execution = {
+}
+
+function createGraphReplayTestPayload() {
+  return {
     mode: "graph",
     replaySequence: [{
       transitionId: "observe-market",
@@ -693,6 +686,21 @@ test("runner records provenance identity but blocks replay until trusted artifac
       },
     },
   }
+}
+
+test("runner records provenance identity but blocks replay until trusted artifact verification", async () => {
+  const receivedInputs = []
+  let runSequence = 0
+  const replayProvenance = createCompleteReplayProvenance()
+  const sourceRevision = replayProvenance.identity.sourceCommitSha
+  const adapter = createGraphReplayTestAdapter({ receivedInputs })
+  const runner = createScenarioRunner({
+    adapters: [adapter],
+    sourceRevision,
+    replayProvenance,
+    createRunId: () => `run-replay-${++runSequence}`,
+  })
+  const execution = createGraphReplayTestPayload()
   const original = runner.submit({
     strategyId: "example",
     scenarioId: "scenario-original",
