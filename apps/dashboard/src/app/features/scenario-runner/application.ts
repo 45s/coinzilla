@@ -434,9 +434,11 @@ export function createScenarioRunnerApplication({ gateway }: {
       return { session: updatedSession, runSnapshot };
     },
 
-    async compareSavedProfiles({ catalogKey, profileIds, onProgress }: {
+    async compareSavedProfiles({ catalogKey, graphId, profileIds, replaySequence, onProgress }: {
       readonly catalogKey: string;
+      readonly graphId?: string | null;
       readonly profileIds?: readonly string[];
+      readonly replaySequence?: readonly ScenarioGraphReplayStep[];
       readonly onProgress?: (progress: ScenarioProfileComparisonProgress) => void;
     }): Promise<readonly ScenarioProfileComparisonResult[]> {
       if (!catalogLoaded) {
@@ -447,8 +449,19 @@ export function createScenarioRunnerApplication({ gateway }: {
           !gateway.listProfiles || !gateway.waitForRun) {
         throw new Error('Saved-profile comparison is unavailable for the selected scenario.');
       }
+      const selectedGraphId = graphId ?? null;
       const availableProfiles = (await gateway.listProfiles()).filter((profile) =>
-        profile.registrationId === scenario.registrationId && profile.scenarioId === scenario.id);
+        profile.registrationId === scenario.registrationId &&
+        profile.scenarioId === scenario.id &&
+        (profile.graphId ?? null) === selectedGraphId);
+      const graph = selectedGraphId
+        ? (await gateway.getGraph?.(selectedGraphId) ??
+          (await gateway.listGraphs?.() ?? []).find((item) => item.graphId === selectedGraphId))
+        : undefined;
+      const selectedGraph = graph?.graph ?? scenario.graph;
+      if (!selectedGraph) {
+        throw new Error('The selected reusable graph is unavailable.');
+      }
       const selectedIds = profileIds ?? availableProfiles.map((profile) => profile.profileId);
       if (!Array.isArray(selectedIds) || selectedIds.length < 2 ||
           selectedIds.length > 100 ||
@@ -475,8 +488,14 @@ export function createScenarioRunnerApplication({ gateway }: {
       for (const profile of profiles) {
         notifyProgress(profile, 'RUNNING');
         try {
+          const profileReplaySequence = replaySequence ?? profile.replaySequence ?? [];
+          if (profileReplaySequence.length === 0) {
+            throw new Error('Execute a graph path before comparing input profiles, or select a profile with a saved legacy path.');
+          }
           const execution = createScenarioGraphReplayExecution({
-            replaySequence: profile.replaySequence,
+            graphId: selectedGraphId,
+            graph: selectedGraph,
+            replaySequence: profileReplaySequence,
           });
           const accepted = await gateway.submit({
             registrationId: scenario.registrationId,
