@@ -45,6 +45,7 @@ export interface ScenarioRunnerGateway {
     readonly execution?: ScenarioGraphExecution;
   }): Promise<ScenarioRunRecord>;
   getRun(runId: string): Promise<ScenarioRunRecord>;
+  waitForRun?(input: { readonly runId: string; readonly timeoutMs?: number; readonly pollIntervalMs?: number }): Promise<ScenarioRunRecord>;
   cancel(runId: string): Promise<unknown>;
   replay(runId: string): Promise<ScenarioRunRecord>;
   listProfiles?(): Promise<readonly ScenarioRunProfile[]>;
@@ -341,17 +342,15 @@ export function createScenarioRunnerApplication({ gateway }: {
           !Number.isFinite(pollIntervalMs) || pollIntervalMs < 0) {
         throw new RangeError('Scenario run polling bounds must be non-negative finite numbers.');
       }
-      const deadline = Date.now() + timeoutMs;
-      while (true) {
+      if (!gateway.waitForRun) {
         const run = await gateway.getRun(runId);
-        if (['Completed', 'Failed', 'Cancelled', 'Timed out', 'Blocked'].includes(run.status)) {
-          return createRunSnapshot({ run, ...(await loadHistorySafely()) });
+        if (!['Completed', 'Failed', 'Cancelled', 'Timed out', 'Blocked'].includes(run.status)) {
+          throw new Error('The Scenario Runner gateway does not support waiting for terminal run status.');
         }
-        if (Date.now() >= deadline) {
-          throw new Error(`Scenario run "${runId}" did not reach a terminal state before the polling deadline.`);
-        }
-        await new Promise<void>((resolve) => setTimeout(resolve, pollIntervalMs));
+        return createRunSnapshot({ run, ...(await loadHistorySafely()) });
       }
+      const run = await gateway.waitForRun({ runId, timeoutMs, pollIntervalMs });
+      return createRunSnapshot({ run, ...(await loadHistorySafely()) });
     },
 
     async refreshRun({ runId }: { readonly runId: string }) {
