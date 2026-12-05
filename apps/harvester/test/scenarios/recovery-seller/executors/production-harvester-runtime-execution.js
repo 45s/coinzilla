@@ -108,7 +108,7 @@ function createBuyFill({ order, quoteAsset, baseAsset }) {
   })
 }
 
-async function processInitialBuyFill({ scenarioContext, buyOrder }) {
+async function processInitialBuyFill({ harvester, scenarioContext, buyOrder }) {
   const {
     emitUserDataEvent,
     now,

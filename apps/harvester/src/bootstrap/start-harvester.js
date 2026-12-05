@@ -2108,6 +2108,7 @@ function createHarvesterRuntimePropertyDescriptors({
   startup,
   portfolio,
   resources,
+  userDataEvents,
   marketDataLifecycle,
   completeStartup,
 } = {}) {
@@ -2153,6 +2154,7 @@ function createHarvesterRuntimePropertyDescriptors({
       return result
     }),
     stopMarketData: value(marketDataLifecycle.stop),
+    drainUserDataEvents: value(userDataEvents.drainUserDataEvents),
   }
 }
 
@@ -2161,6 +2163,7 @@ function createHarvesterRuntimeResult({
   portfolio,
   resources,
   stop,
+  userDataEvents,
   marketDataLifecycle,
   completeStartup,
 } = {}) {
@@ -2195,6 +2198,7 @@ function createHarvesterRuntimeResult({
     startup,
     portfolio,
     resources,
+    userDataEvents,
     marketDataLifecycle,
     completeStartup,
   }))
@@ -2376,6 +2380,7 @@ export async function startHarvester(options = {}) {
     portfolio,
     resources: components.resources,
     stop,
+    userDataEvents: components.userDataEvents,
     marketDataLifecycle: components.marketDataLifecycle,
     completeStartup,
   })
