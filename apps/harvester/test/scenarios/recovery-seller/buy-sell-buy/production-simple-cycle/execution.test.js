@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 
 import { executeWithHsr } from "../../../shared/hsr.js"
-import scenario from "./scenario.js"
+import { recoverySellerSimpleCycleScenario as scenario } from "./scenario.js"
 
 test(scenario.test.title, async () => {
   const result = await executeWithHsr({

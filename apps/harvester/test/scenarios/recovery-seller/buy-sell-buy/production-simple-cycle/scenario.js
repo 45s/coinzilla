@@ -147,4 +147,3 @@ export const recoverySellerSimpleCycleScenario = defineScenario({
   execution: { executorId: "recovery-seller.production-simple-cycle" },
 })
 
-export default recoverySellerSimpleCycleScenario
