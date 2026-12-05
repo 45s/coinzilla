@@ -466,7 +466,60 @@ function createGraphFillArtifacts({ event, order, scenarioContext, isPartial }) 
     status: isPartial ? "PARTIALLY_FILLED" : "FILLED",
     now: scenarioContext.now,
   })
-  return { fill, executedOrder }
+  return {
+    fill,
+    executedOrder,
+  }
+}
+
+function assertGraphFillEventWasProcessed({ event, userDataStateBefore, userDataStateAfter }) {
+  if (userDataStateAfter.eventSequence > userDataStateBefore.eventSequence) {
+    return
+  }
+  throw new Error(
+    `Production graph ${event.type} was not processed by the Harvester user-data event handler. ` +
+    `Before: ${JSON.stringify(userDataStateBefore)}. After: ${JSON.stringify(userDataStateAfter)}`,
+  )
+}
+
+function assertGraphFillPipelineReady({ event, userDataStateAfter }) {
+  const pipelineReady = userDataStateAfter.ready === true &&
+    userDataStateAfter.accountingFailed !== true &&
+    userDataStateAfter.safetyHaltRequired !== true &&
+    userDataStateAfter.requiresReconciliation !== true
+  if (pipelineReady) {
+    return
+  }
+  throw new Error(
+    `Production graph ${event.type} did not leave the user-data pipeline ready for the next business event: ${JSON.stringify(userDataStateAfter)}`,
+  )
+}
+
+function assertGraphFillWasRetained({ event, fill, userDataStateBefore, userDataStateAfter }) {
+  const processedEvent = userDataStateAfter.lastProcessedFillEvent
+  const exactFillProcessed = processedEvent?.eventSequence > userDataStateBefore.eventSequence &&
+    processedEvent?.fillId === fill.id
+  if (exactFillProcessed) {
+    return processedEvent
+  }
+  throw new Error(
+    `Production graph ${event.type} did not retain the exact processed fill event: ${JSON.stringify(userDataStateAfter)}`,
+  )
+}
+
+function assertGraphFillAccountingOutcome({ event, order, fill, processedEvent }) {
+  if (fill.side === "BUY" && processedEvent.applied !== true) {
+    throw new Error(
+      `Production graph ${event.type} BUY fill was not applied by canonical accounting: ${JSON.stringify(processedEvent)}`,
+    )
+  }
+  const recoverySellerSell = fill.side === "SELL" &&
+    order.strategyId === "RS_recoverySeller"
+  if (recoverySellerSell && processedEvent.stagedForTerminalReconciliation !== true) {
+    throw new Error(
+      `Production graph ${event.type} Recovery Seller SELL fill was not staged for terminal reconciliation: ${JSON.stringify(processedEvent)}`,
+    )
+  }
 }
 
 function assertGraphFillUserDataState({
@@ -477,40 +530,27 @@ function assertGraphFillUserDataState({
   userDataStateAfter,
   scenarioContext,
 }) {
-  if (userDataStateAfter.eventSequence <= userDataStateBefore.eventSequence) {
-    throw new Error(
-      `Production graph ${event.type} was not processed by the Harvester user-data event handler. ` +
-      `Before: ${JSON.stringify(userDataStateBefore)}. After: ${JSON.stringify(userDataStateAfter)}`,
-    )
-  }
-  if (
-    userDataStateAfter.accountingFailed ||
-    userDataStateAfter.safetyHaltRequired ||
-    userDataStateAfter.requiresReconciliation ||
-    userDataStateAfter.ready !== true
-  ) {
-    throw new Error(
-      `Production graph ${event.type} did not leave the user-data pipeline ready for the next business event: ${JSON.stringify(userDataStateAfter)}`,
-    )
-  }
-  const processedEvent = userDataStateAfter.lastProcessedFillEvent
-  if (processedEvent?.eventSequence <= userDataStateBefore.eventSequence ||
-    processedEvent?.fillId !== fill.id) {
-    throw new Error(
-      `Production graph ${event.type} did not retain the exact processed fill event: ${JSON.stringify(userDataStateAfter)}`,
-    )
-  }
-  if (fill.side === "BUY" && processedEvent.applied !== true) {
-    throw new Error(
-      `Production graph ${event.type} BUY fill was not applied by canonical accounting: ${JSON.stringify(processedEvent)}`,
-    )
-  }
-  if (fill.side === "SELL" && order.strategyId === "RS_recoverySeller" &&
-    processedEvent.stagedForTerminalReconciliation !== true) {
-    throw new Error(
-      `Production graph ${event.type} Recovery Seller SELL fill was not staged for terminal reconciliation: ${JSON.stringify(processedEvent)}`,
-    )
-  }
+  assertGraphFillEventWasProcessed({
+    event,
+    userDataStateBefore,
+    userDataStateAfter,
+  })
+  assertGraphFillPipelineReady({
+    event,
+    userDataStateAfter,
+  })
+  const processedEvent = assertGraphFillWasRetained({
+    event,
+    fill,
+    userDataStateBefore,
+    userDataStateAfter,
+  })
+  assertGraphFillAccountingOutcome({
+    event,
+    order,
+    fill,
+    processedEvent,
+  })
   scenarioContext.userDataEventStates ??= []
   scenarioContext.userDataEventStates.push(userDataStateAfter)
 }
