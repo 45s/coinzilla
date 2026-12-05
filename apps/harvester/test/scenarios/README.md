@@ -151,7 +151,7 @@ HSR/DSR parity compares every executor-evidence field, including business output
 
 ### Production Harvester runtime orchestration
 
-Application-level scenarios execute inside the same production composition used by the running application: the shared scenario orchestrator starts `startHarvester()` with run-local simulated external ports, passes the returned runtime to the canonical scenario executor, and always stops that runtime before reporting completion. The orchestrator owns only startup/execution/cleanup lifecycle; scenario setup, events, expected outcomes and assertions remain in the owning scenario files. It must not reproduce strategy or use-case composition.
+Application-level scenarios execute inside the same production composition used by the running application: the shared scenario orchestrator starts `startHarvester()` with run-local simulated external ports, passes the returned runtime to the canonical scenario executor, and always stops that runtime before reporting completion. The orchestrator owns only startup/execution/cleanup lifecycle; scenario setup, events, expected outcomes and assertions remain in the owning scenario files. It must not reproduce strategy or use-case composition. The Recovery Seller production-flow scenario sends its simulated BUY execution report through the production user-data event path and awaits `harvester.drainUserDataEvents()` before advancing to the next market-price decision.
 
 ### Isolation and broker safety
 

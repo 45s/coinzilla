@@ -67,13 +67,22 @@ function createRuntimeLogDiagnostic(entry) {
     : entry.record ?? {}
   const fields = Object.fromEntries(RUNTIME_LOG_DIAGNOSTIC_FIELDS.map((field) => [
     field,
-    readRuntimeLogDiagnosticField({ record, field }),
+    readRuntimeLogDiagnosticField({
+      record,
+      field,
+    }),
   ]))
   return {
     level: entry.level,
     ...fields,
-    error: readRuntimeLogDiagnosticField({ record, field: "error" }),
-    cause: readRuntimeLogDiagnosticField({ record, field: "cause" }),
+    error: readRuntimeLogDiagnosticField({
+      record,
+      field: "error",
+    }),
+    cause: readRuntimeLogDiagnosticField({
+      record,
+      field: "cause",
+    }),
     errors: (record.errors ?? []).map(createRuntimeErrorDiagnostic),
   }
 }
@@ -357,7 +366,13 @@ function projectSubmittedOrder({ order }) {
   })
 }
 
-function createScenarioOutput({ definition, sellOrder, evidence, assertions }) {
+function createScenarioOutput({
+  definition,
+  sellOrder,
+  evidence,
+  assertions,
+  buyFillResult,
+}) {
   return Object.freeze({
     scenarioId: definition.id,
     productionAssertionsPass: assertions.every((assertion) => assertion.passed),
@@ -471,6 +486,7 @@ function createRecoverySellerScenarioResult({
     sellOrder,
     evidence,
     assertions,
+    buyFillResult,
   })
   const trace = createScenarioTrace({
     harvester,
@@ -522,6 +538,7 @@ export async function executeRecoverySellerHarvesterScenario({
     scenarioContext,
   })
   const { fill: buyFill, result: buyFillResult } = await processInitialBuyFill({
+    harvester,
     scenarioContext,
     buyOrder,
   })
