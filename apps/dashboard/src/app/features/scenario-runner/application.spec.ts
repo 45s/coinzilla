@@ -18,6 +18,7 @@ const scenario = {
     properties: { value: { type: 'string', pattern: '^[a-z]+$' } },
   },
   defaultInput: { value: 'ready' },
+  graph: { startNodeId: 'start', maxTransitions: 1, nodes: [{ id: 'start', kind: 'STATE' }, { id: 'done', kind: 'TERMINAL' }], transitions: [{ id: 'advance', from: 'start', to: 'done', eventType: 'MARKET_TICK' }] },
   metadata: { customBackendField: { nested: true } },
 };
 
@@ -143,6 +144,25 @@ describe('framework-independent Scenario Runner application', () => {
     expect(gateway.getRun).toHaveBeenCalledWith('run-1');
     expect(snapshot.run.status).toBe('Completed');
     expect(snapshot.trace).toEqual([{ id: 'step-1', kind: 'event', label: 'Backend event' }]);
+  });
+
+  it('passes graph execution separately from validated scenario input', async () => {
+    const execution = {
+      mode: 'graph' as const,
+      replaySequence: [],
+      nextStep: { transitionId: 'advance', event: { type: 'MARKET_TICK', price: '2' } },
+    };
+    await application.submitRun({
+      catalogKey: scenario.catalogKey,
+      inputJson: JSON.stringify({ value: 'updated' }),
+      execution,
+    });
+    expect(gateway.submit).toHaveBeenCalledWith({
+      registrationId: 'opaque-registration',
+      scenarioId: scenario.id,
+      input: { value: 'updated' },
+      execution,
+    });
   });
 
   it('returns authoritative run details and cached history when history refresh fails', async () => {
