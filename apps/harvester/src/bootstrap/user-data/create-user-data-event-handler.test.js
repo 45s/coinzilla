@@ -561,8 +561,10 @@ side: "BUY" },
 test("does not duplicate raw trade receipt and generic processed logs at the user-data boundary", async () => {
   const logs = []
   const engine = {
-    processUserDataEvent: async () => ({ ok: true,
-data: { reevaluate: false, applied: true } }),
+    processUserDataEvent: async () => ({
+      ok: true,
+      data: { reevaluate: false, applied: true },
+    }),
     getOrders: () => [],
   }
   const { handler, state } = createHandler({
