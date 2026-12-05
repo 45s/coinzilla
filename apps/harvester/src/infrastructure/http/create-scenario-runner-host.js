@@ -311,6 +311,34 @@ function resolveStrategyRegistrations({ strategyRegistrations }) {
   return strategyRegistrations
 }
 
+function bindScenarioDefinitionsToAdapters({ adapters, strategyRegistrations }) {
+  return Object.freeze(adapters.map((adapter) => {
+    const registration = strategyRegistrations.find(
+      ({ strategyId }) => strategyId === adapter.strategyId,
+    )
+    if (!registration) {
+      return adapter
+    }
+    return Object.freeze({
+      ...adapter,
+      execute: (request = {}) => {
+        const definition = registration.scenarios.find(
+          (scenario) => scenario.id === request.scenarioId,
+        )
+        if (!definition) {
+          throw new Error(
+            `No canonical scenario definition is registered for ${adapter.strategyId}/${request.scenarioId}.`,
+          )
+        }
+        return adapter.execute({
+          ...request,
+          definition,
+        })
+      },
+    })
+  }))
+}
+
 function canExecuteCatalogScenario({
         catalog,
         strategyId,
@@ -390,8 +418,12 @@ export function createScenarioRunnerHost({
   const resolvedRegistrations = resolveStrategyRegistrations({
     strategyRegistrations,
   })
-  const catalog = createCatalog({
+  const scenarioAwareAdapters = bindScenarioDefinitionsToAdapters({
     adapters: registeredAdapters,
+    strategyRegistrations: resolvedRegistrations,
+  })
+  const catalog = createCatalog({
+    adapters: scenarioAwareAdapters,
     strategyRegistrations: resolvedRegistrations,
   })
   const replayProvenance = createScenarioReplayProvenance({
@@ -401,7 +433,7 @@ export function createScenarioRunnerHost({
     buildProvenanceVerifier,
   })
   const runner = createRunner({
-    adapters: registeredAdapters,
+    adapters: scenarioAwareAdapters,
     catalog,
     replayProvenance,
     eventBus,

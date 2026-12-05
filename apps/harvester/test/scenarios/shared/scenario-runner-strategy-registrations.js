@@ -1,11 +1,14 @@
 import { getRecoverySellerRunnerCatalog } from "../recovery-seller/runner-adapter.js"
+import { recoverySellerScenarioRegistry } from "../recovery-seller/registry/index.js"
 import { getCgConservativeScenarioRegistration } from "../conservative/registry/dsr-catalog.js"
 
 const STRATEGY_REGISTRATIONS = Object.freeze([
   Object.freeze({
     strategyId: "RS",
     strategyName: "Recovery Seller",
-    getScenarios: getRecoverySellerRunnerCatalog,
+    getScenarios: () => getRecoverySellerRunnerCatalog({
+      scenarioDefinitions: recoverySellerScenarioRegistry,
+    }),
   }),
   Object.freeze({
     strategyId: "CG-conservative",

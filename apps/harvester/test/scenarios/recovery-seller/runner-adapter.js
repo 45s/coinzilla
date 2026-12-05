@@ -1,6 +1,5 @@
 import { validateScenarioInput as validateInput } from "../../../src/application/scenario-runner/validate-scenario-input.js"
 import { executeScenario } from "../shared/execution-contract.js"
-import { recoverySellerScenarioRegistry } from "./registry/index.js"
 import { RECOVERY_SELLER_SCENARIO_EXECUTORS } from "./executors/registry.js"
 
 function hasRegisteredExecutor({ definition, executorRegistry }) {
@@ -47,9 +46,10 @@ function getReadinessReasons({ definition, executionStatus, executorAvailable })
 }
 
 export function getRecoverySellerRunnerCatalog({
+  scenarioDefinitions = [],
   executorRegistry = RECOVERY_SELLER_SCENARIO_EXECUTORS,
 } = {}) {
-  return Object.freeze(recoverySellerScenarioRegistry.map((definition) => {
+  return Object.freeze(scenarioDefinitions.map((definition) => {
     const executorAvailable = hasRegisteredExecutor({
       definition,
       executorRegistry,
@@ -71,7 +71,8 @@ export function getRecoverySellerRunnerCatalog({
   }))
 }
 
-function findScenarioDefinition({ scenarioId }) {
+async function findScenarioDefinition({ scenarioId }) {
+  const { recoverySellerScenarioRegistry } = await import("./registry/index.js")
   const definition = recoverySellerScenarioRegistry.find((scenario) => scenario.id === scenarioId)
   if (!definition) {
     throw new Error(`RS scenario "${scenarioId}" is not supported by the canonical scenario registry.`)
@@ -118,15 +119,19 @@ function resolveScenarioInput({ definition, input }) {
 export async function executeRecoverySellerRunnerScenario({
   runId,
   scenarioId,
+  definition: suppliedDefinition,
   input,
   signal,
 } = {}) {
   if (signal?.aborted) {
     throw new Error("Scenario worker was cancelled")
   }
-  const definition = findScenarioDefinition({
+  const definition = suppliedDefinition ?? await findScenarioDefinition({
     scenarioId,
   })
+  if (definition.id !== scenarioId) {
+    throw new Error(`RS scenario definition identity mismatch: expected "${scenarioId}", received "${definition.id}".`)
+  }
   assertScenarioExecutable({
     definition,
     scenarioId,

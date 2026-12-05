@@ -686,6 +686,7 @@ function dispatchScenarioExecution({
   runId,
   strategyId,
   scenarioId,
+  definition,
   input,
   terminationGraceMs,
 }) {
@@ -695,6 +696,7 @@ function dispatchScenarioExecution({
       runId,
       strategyId,
       scenarioId,
+      definition,
       input,
     })
   } catch (error) {
@@ -755,6 +757,7 @@ function createWorkerExecutionPromise({
   maxOutputBytes,
   strategyId,
   scenarioId,
+  definition,
   input,
   onStarted,
 }) {
@@ -775,6 +778,7 @@ function createWorkerExecutionPromise({
         runId,
         strategyId,
         scenarioId,
+        definition,
         input,
         terminationGraceMs,
       })
@@ -799,7 +803,7 @@ function createWorkerExecutor({
   osSandboxVerified,
   simulationBoundaryVerified,
 }) {
-  return async function execute({ runId, scenarioId, input, signal, onStarted } = {}) {
+  return async function execute({ runId, scenarioId, definition, input, signal, onStarted } = {}) {
     assertWorkerCanStart({
       osSandboxVerified,
       simulationBoundaryVerified,
@@ -823,6 +827,7 @@ function createWorkerExecutor({
       maxOutputBytes,
       strategyId,
       scenarioId,
+      definition,
       input,
       onStarted,
     })
