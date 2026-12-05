@@ -769,6 +769,7 @@ test("runner forwards an immutable graph execution payload separately from scena
       },
     },
   }
+  const expectedExecution = structuredClone(execution)
   const accepted = runner.submit({
     strategyId: "example",
     scenarioId: "scenario-graph",
@@ -780,21 +781,7 @@ test("runner forwards an immutable graph execution payload separately from scena
   execution.replaySequence[0].event.type = "MUTATED_AFTER_SUBMIT"
   const completed = await runner.waitForRun(accepted.runId)
 
-  assert.deepEqual(receivedExecution, {
-    mode: "graph",
-    replaySequence: [{
-      transitionId: "buy-first",
-      event: {
-        type: "BUY_FILLED",
-      },
-    }],
-    nextStep: {
-      transitionId: "sell-second",
-      event: {
-        type: "SELL_FILLED",
-      },
-    },
-  })
+  assert.deepEqual(receivedExecution, expectedExecution)
   assert.deepEqual(completed.execution, receivedExecution)
   assert.equal(typeof completed.executionSha256, "string")
 })
