@@ -33,6 +33,67 @@ describe('scenario graph workspace core', () => {
     expect(view.completedSteps).toEqual([]);
   });
 
+  it('shows only transitions approved by the backend guard evaluation', () => {
+    const guardedGraph: ScenarioGraph = {
+      startNodeId: 'start',
+      maxTransitions: 2,
+      nodes: [
+        { id: 'start', kind: 'STATE' },
+        { id: 'orders-open', kind: 'CHECKPOINT' },
+        { id: 'buy-rejected', kind: 'TERMINAL' },
+        { id: 'sell-filled', kind: 'TERMINAL' },
+      ],
+      transitions: [
+        { id: 'open-orders', from: 'start', to: 'orders-open', eventType: 'MARKET_TICK' },
+        {
+          id: 'reject-buy',
+          from: 'start',
+          to: 'buy-rejected',
+          eventType: 'MARKET_TICK',
+          guard: { type: 'input-equals', key: 'rejectSide', value: 'BUY' },
+        },
+        {
+          id: 'fill-sell',
+          from: 'start',
+          to: 'sell-filled',
+          eventType: 'SELL_FILL',
+          guard: { type: 'order-status', side: 'SELL', status: 'OPEN' },
+        },
+      ],
+    };
+    const view = createScenarioGraphSessionView({
+      graph: guardedGraph,
+      output: {
+        currentNodeId: 'start',
+        status: 'PAUSED',
+        history: [],
+        availableTransitionIds: ['open-orders', 'reject-buy'],
+      },
+    });
+    expect(view.availableTransitions.map(({ id }) => id)).toEqual(['open-orders', 'reject-buy']);
+    expect(view.unavailableTransitions.map(({ id }) => id)).toEqual(['fill-sell']);
+  });
+
+  it('fails closed for guarded transitions when no backend guard state is available', () => {
+    const guardedGraph: ScenarioGraph = {
+      ...graph,
+      transitions: [{
+        ...graph.transitions[0],
+        guard: { type: 'order-status', side: 'SELL', status: 'OPEN' },
+      }],
+    };
+    const view = createScenarioGraphSessionView({
+      graph: guardedGraph,
+      output: {
+        currentNodeId: 'start',
+        status: 'PAUSED',
+        history: [],
+      },
+    });
+    expect(view.availableTransitions).toEqual([]);
+    expect(view.unavailableTransitions.map(({ id }) => id)).toEqual(['advance']);
+  });
+
   it('restores the current node from a saved backend-validated replay prefix', () => {
     const resumableGraph: ScenarioGraph = {
       startNodeId: 'start',
