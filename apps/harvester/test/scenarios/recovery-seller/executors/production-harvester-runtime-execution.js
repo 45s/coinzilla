@@ -32,10 +32,53 @@ function findScenarioOrder({ brokerState, side }) {
     .find((order) => order.side === side)
 }
 
-function createRuntimeFailureDiagnostics({
-  scenarioContext,
-  marketResult,
-}) {
+const RUNTIME_LOG_DIAGNOSTIC_FIELDS = Object.freeze([
+  "message",
+  "code",
+  "recoveryFailure",
+  "failureCategory",
+  "failureStage",
+  "failureRetryable",
+  "eventType",
+  "executionType",
+  "clientOrderId",
+  "brokerOrderId",
+  "registryMatchedByClientOrderId",
+  "registryMatchedByBrokerOrderId",
+])
+
+function createRuntimeErrorDiagnostic(error) {
+  return {
+    name: error?.name ?? "Error",
+    message: error?.message ?? String(error),
+  }
+}
+
+function readRuntimeLogDiagnosticField({ record, field }) {
+  if (field === "error" || field === "cause") {
+    return record[field]?.message ?? null
+  }
+  return record[field] ?? null
+}
+
+function createRuntimeLogDiagnostic(entry) {
+  const record = typeof entry.record === "string"
+    ? { message: entry.record }
+    : entry.record ?? {}
+  const fields = Object.fromEntries(RUNTIME_LOG_DIAGNOSTIC_FIELDS.map((field) => [
+    field,
+    readRuntimeLogDiagnosticField({ record, field }),
+  ]))
+  return {
+    level: entry.level,
+    ...fields,
+    error: readRuntimeLogDiagnosticField({ record, field: "error" }),
+    cause: readRuntimeLogDiagnosticField({ record, field: "cause" }),
+    errors: (record.errors ?? []).map(createRuntimeErrorDiagnostic),
+  }
+}
+
+function createRuntimeFailureDiagnostics({ scenarioContext, marketResult }) {
   return {
     marketResult,
     brokerSubmissions: scenarioContext.submissions.map((submission) => ({
@@ -53,27 +96,7 @@ function createRuntimeFailureDiagnostics({
     blockedBrokerOperations: scenarioContext.getBlockedBrokerOperations(),
     errors: scenarioContext.loggerRecords
       .filter((entry) => ["error", "warn"].includes(entry.level))
-      .map((entry) => ({
-        level: entry.level,
-        message: typeof entry.record === "string" ? entry.record : entry.record?.message ?? null,
-        code: entry.record?.code ?? null,
-        error: entry.record?.error?.message ?? null,
-        cause: entry.record?.cause?.message ?? null,
-        recoveryFailure: entry.record?.recoveryFailure ?? null,
-        failureCategory: entry.record?.failureCategory ?? null,
-        failureStage: entry.record?.failureStage ?? null,
-        failureRetryable: entry.record?.failureRetryable ?? null,
-        eventType: entry.record?.eventType ?? null,
-        executionType: entry.record?.executionType ?? null,
-        clientOrderId: entry.record?.clientOrderId ?? null,
-        brokerOrderId: entry.record?.brokerOrderId ?? null,
-        registryMatchedByClientOrderId: entry.record?.registryMatchedByClientOrderId ?? null,
-        registryMatchedByBrokerOrderId: entry.record?.registryMatchedByBrokerOrderId ?? null,
-        errors: (entry.record?.errors ?? []).map((error) => ({
-          name: error?.name ?? "Error",
-          message: error?.message ?? String(error),
-        })),
-      })),
+      .map(createRuntimeLogDiagnostic),
   }
 }
 
@@ -180,9 +203,12 @@ async function processInitialBuyFill({ harvester, scenarioContext, buyOrder }) {
     executedOrder,
     fill,
   })
+  await harvester.drainUserDataEvents()
   return {
+    ok: result?.ok !== false,
     fill,
     result,
+    queueDrained: true,
   }
 }
 
@@ -215,7 +241,10 @@ async function submitRecoverySell({ scenarioContext }) {
   })
   if (!sellOrder) {
     throw new Error(
-      `Production startHarvester() did not submit the expected Recovery Seller SELL. ${JSON.stringify(createRuntimeFailureDiagnostics({ scenarioContext, marketResult }))}`,
+      `Production startHarvester() did not submit the expected Recovery Seller SELL. ${JSON.stringify(createRuntimeFailureDiagnostics({
+        scenarioContext,
+        marketResult,
+      }))}`,
     )
   }
   return sellOrder
