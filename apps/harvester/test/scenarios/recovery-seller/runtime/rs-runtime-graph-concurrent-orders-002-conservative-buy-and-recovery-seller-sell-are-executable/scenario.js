@@ -4,9 +4,11 @@ import {
   RUNTIME_SCENARIO_READINESS_REASONS,
 } from "../../scenarios/runtime-factory.js"
 
+import { StrategyId } from "../../../../src/domain/strategies/strategy-ids.js"
+
 const BASE_INPUT = Object.freeze({
   ...RUNTIME_FIXTURE.input,
-  investment: 10,
+  investment: 100,
   orderQuantity: 5,
   externalOrdersPolicy: "IGNORE",
   conservativeBuyEnabled: true,
@@ -14,73 +16,71 @@ const BASE_INPUT = Object.freeze({
   conservativeOrderQuantity: 5,
   conservativeMinProfit: 0.2,
   rejectSide: "NONE",
+  rejectStrategyId: "NONE",
 })
 const BUY_REJECTED_INPUT = Object.freeze({
   ...BASE_INPUT,
-  rejectSide: "BUY",
+  rejectStrategyId: StrategyId.COIN_GRABBER,
 })
 const SELL_REJECTED_INPUT = Object.freeze({
   ...BASE_INPUT,
   rejectSide: "SELL",
 })
 
-const MARKET_TICK = {
+const INITIAL_MARKET_TICK = Object.freeze({
   type: "MARKET_TICK",
   price: "12.3",
+})
+const RECOVERY_BUY_FILL = Object.freeze({
+  type: "BUY_FILL",
+  strategyId: StrategyId.RECOVERY_SELLER,
+  price: "12.3",
+})
+const CONCURRENT_MARKET_TICK = Object.freeze({
+  type: "MARKET_TICK",
+  price: "13.0",
+})
+const RETRY_MARKET_TICK = Object.freeze({
+  type: "MARKET_TICK",
+  price: "13.1",
+})
+const GRAPH_TEST_FILE = "apps/harvester/test/scenarios/recovery-seller/runtime/rs-runtime-graph-concurrent-orders-002-conservative-buy-and-recovery-seller-sell-are-executable/execution.test.js"
+const GRAPH_TEST_TITLE = "RS-RUNTIME-GRAPH-002 verifies every required concurrent-order graph path through HSR"
+
+function createGraphSubcase({ id, description, input, graphSteps, then }) {
+  return {
+    id,
+    description,
+    status: "PARTIAL",
+    test: {
+      file: GRAPH_TEST_FILE,
+      title: GRAPH_TEST_TITLE,
+    },
+    evidence: null,
+    input,
+    graphSteps,
+    then,
+  }
 }
 
 const GRAPH = {
   startNodeId: "start",
-  maxTransitions: 5,
+  maxTransitions: 8,
   nodes: [
-    {
-      id: "start",
-      kind: "STATE",
-    },
-    {
-      id: "orders-open",
-      kind: "STATE",
-    },
-    {
-      id: "buy-partial",
-      kind: "CHECKPOINT",
-    },
-    {
-      id: "sell-partial",
-      kind: "CHECKPOINT",
-    },
-    {
-      id: "sell-partial-first",
-      kind: "CHECKPOINT",
-    },
-    {
-      id: "buy-partial-first",
-      kind: "CHECKPOINT",
-    },
-    {
-      id: "buy-filled",
-      kind: "CHECKPOINT",
-    },
-    {
-      id: "sell-filled-first",
-      kind: "CHECKPOINT",
-    },
-    {
-      id: "buy-canceled",
-      kind: "CHECKPOINT",
-    },
-    {
-      id: "sell-canceled",
-      kind: "CHECKPOINT",
-    },
-    {
-      id: "buy-expired",
-      kind: "CHECKPOINT",
-    },
-    {
-      id: "sell-expired",
-      kind: "CHECKPOINT",
-    },
+    { id: "start", kind: "STATE" },
+    { id: "initial-orders-open", kind: "STATE" },
+    { id: "recovery-buy-filled", kind: "CHECKPOINT" },
+    { id: "concurrent-orders-open", kind: "STATE" },
+    { id: "buy-partial", kind: "CHECKPOINT" },
+    { id: "sell-partial", kind: "CHECKPOINT" },
+    { id: "sell-partial-first", kind: "CHECKPOINT" },
+    { id: "buy-partial-first", kind: "CHECKPOINT" },
+    { id: "buy-filled", kind: "CHECKPOINT" },
+    { id: "sell-filled-first", kind: "CHECKPOINT" },
+    { id: "buy-canceled", kind: "CHECKPOINT" },
+    { id: "sell-canceled", kind: "CHECKPOINT" },
+    { id: "buy-expired", kind: "CHECKPOINT" },
+    { id: "sell-expired", kind: "CHECKPOINT" },
     {
       id: "both-partial-buy-first",
       kind: "TERMINAL",
@@ -89,6 +89,8 @@ const GRAPH = {
         sellOrderSubmitted: true,
         buyOrderStatus: "PARTIALLY_FILLED",
         sellOrderStatus: "PARTIALLY_FILLED",
+        recoveryBuyOrderStatus: "FILLED",
+        recoveryBuyExecutedQuantity: "5",
         buyExecutedQuantity: "2",
         sellExecutedQuantity: "2",
       },
@@ -101,6 +103,8 @@ const GRAPH = {
         sellOrderSubmitted: true,
         buyOrderStatus: "PARTIALLY_FILLED",
         sellOrderStatus: "PARTIALLY_FILLED",
+        recoveryBuyOrderStatus: "FILLED",
+        recoveryBuyExecutedQuantity: "5",
         buyExecutedQuantity: "2",
         sellExecutedQuantity: "2",
       },
@@ -113,6 +117,8 @@ const GRAPH = {
         sellOrderSubmitted: true,
         buyOrderStatus: "FILLED",
         sellOrderStatus: "FILLED",
+        recoveryBuyOrderStatus: "FILLED",
+        recoveryBuyExecutedQuantity: "5",
       },
     },
     {
@@ -123,6 +129,8 @@ const GRAPH = {
         sellOrderSubmitted: true,
         buyOrderStatus: "FILLED",
         sellOrderStatus: "FILLED",
+        recoveryBuyOrderStatus: "FILLED",
+        recoveryBuyExecutedQuantity: "5",
       },
     },
     {
@@ -133,6 +141,8 @@ const GRAPH = {
         sellOrderSubmitted: true,
         buyOrderStatus: "REJECTED",
         sellOrderStatus: "OPEN",
+        recoveryBuyOrderStatus: "FILLED",
+        recoveryBuyExecutedQuantity: "5",
       },
     },
     {
@@ -143,6 +153,8 @@ const GRAPH = {
         sellOrderSubmitted: false,
         buyOrderStatus: "OPEN",
         sellOrderStatus: "REJECTED",
+        recoveryBuyOrderStatus: "FILLED",
+        recoveryBuyExecutedQuantity: "5",
       },
     },
     {
@@ -153,6 +165,8 @@ const GRAPH = {
         sellOrderSubmitted: true,
         buyOrderStatus: "OPEN",
         sellOrderStatus: "OPEN",
+        recoveryBuyOrderStatus: "FILLED",
+        recoveryBuyExecutedQuantity: "5",
       },
     },
     {
@@ -163,6 +177,8 @@ const GRAPH = {
         sellOrderSubmitted: true,
         buyOrderStatus: "OPEN",
         sellOrderStatus: "OPEN",
+        recoveryBuyOrderStatus: "FILLED",
+        recoveryBuyExecutedQuantity: "5",
       },
     },
     {
@@ -173,6 +189,8 @@ const GRAPH = {
         sellOrderSubmitted: true,
         buyOrderStatus: "OPEN",
         sellOrderStatus: "OPEN",
+        recoveryBuyOrderStatus: "FILLED",
+        recoveryBuyExecutedQuantity: "5",
       },
     },
     {
@@ -183,14 +201,34 @@ const GRAPH = {
         sellOrderSubmitted: true,
         buyOrderStatus: "OPEN",
         sellOrderStatus: "OPEN",
+        recoveryBuyOrderStatus: "FILLED",
+        recoveryBuyExecutedQuantity: "5",
       },
     },
   ],
   transitions: [
     {
-      id: "open-both-orders",
+      id: "initial-orders-open",
       from: "start",
-      to: "orders-open",
+      to: "initial-orders-open",
+      eventType: "MARKET_TICK",
+    },
+    {
+      id: "recovery-buy-filled",
+      from: "initial-orders-open",
+      to: "recovery-buy-filled",
+      eventType: "BUY_FILL",
+      guard: {
+        type: "order-status",
+        side: "BUY",
+        strategyId: StrategyId.RECOVERY_SELLER,
+        status: "OPEN",
+      },
+    },
+    {
+      id: "concurrent-orders-open",
+      from: "recovery-buy-filled",
+      to: "concurrent-orders-open",
       eventType: "MARKET_TICK",
       guard: {
         type: "input-equals",
@@ -199,19 +237,19 @@ const GRAPH = {
       },
     },
     {
-      id: "reject-buy",
-      from: "start",
+      id: "buy-rejected",
+      from: "recovery-buy-filled",
       to: "buy-rejected",
       eventType: "MARKET_TICK",
       guard: {
         type: "input-equals",
-        key: "rejectSide",
-        value: "BUY",
+        key: "rejectStrategyId",
+        value: StrategyId.COIN_GRABBER,
       },
     },
     {
-      id: "reject-sell",
-      from: "start",
+      id: "sell-rejected",
+      from: "recovery-buy-filled",
       to: "sell-rejected",
       eventType: "MARKET_TICK",
       guard: {
@@ -222,12 +260,13 @@ const GRAPH = {
     },
     {
       id: "buy-partial",
-      from: "orders-open",
+      from: "concurrent-orders-open",
       to: "buy-partial",
       eventType: "BUY_PARTIAL_FILL",
       guard: {
         type: "order-status",
         side: "BUY",
+        strategyId: StrategyId.COIN_GRABBER,
         status: "OPEN",
       },
     },
@@ -239,6 +278,7 @@ const GRAPH = {
       guard: {
         type: "order-status",
         side: "SELL",
+        strategyId: StrategyId.RECOVERY_SELLER,
         status: "OPEN",
       },
     },
@@ -250,6 +290,7 @@ const GRAPH = {
       guard: {
         type: "order-status",
         side: "SELL",
+        strategyId: StrategyId.RECOVERY_SELLER,
         status: "OPEN",
       },
     },
@@ -261,6 +302,7 @@ const GRAPH = {
       guard: {
         type: "order-status",
         side: "BUY",
+        strategyId: StrategyId.COIN_GRABBER,
         status: "PARTIALLY_FILLED",
       },
     },
@@ -272,17 +314,19 @@ const GRAPH = {
       guard: {
         type: "order-status",
         side: "SELL",
+        strategyId: StrategyId.RECOVERY_SELLER,
         status: "PARTIALLY_FILLED",
       },
     },
     {
       id: "sell-partial-first",
-      from: "orders-open",
+      from: "concurrent-orders-open",
       to: "sell-partial-first",
       eventType: "SELL_PARTIAL_FILL",
       guard: {
         type: "order-status",
         side: "SELL",
+        strategyId: StrategyId.RECOVERY_SELLER,
         status: "OPEN",
       },
     },
@@ -294,6 +338,7 @@ const GRAPH = {
       guard: {
         type: "order-status",
         side: "BUY",
+        strategyId: StrategyId.COIN_GRABBER,
         status: "OPEN",
       },
     },
@@ -305,6 +350,7 @@ const GRAPH = {
       guard: {
         type: "order-status",
         side: "BUY",
+        strategyId: StrategyId.COIN_GRABBER,
         status: "OPEN",
       },
     },
@@ -316,6 +362,7 @@ const GRAPH = {
       guard: {
         type: "order-status",
         side: "SELL",
+        strategyId: StrategyId.RECOVERY_SELLER,
         status: "PARTIALLY_FILLED",
       },
     },
@@ -327,17 +374,19 @@ const GRAPH = {
       guard: {
         type: "order-status",
         side: "BUY",
+        strategyId: StrategyId.COIN_GRABBER,
         status: "PARTIALLY_FILLED",
       },
     },
     {
       id: "buy-cancel",
-      from: "orders-open",
+      from: "concurrent-orders-open",
       to: "buy-canceled",
       eventType: "BUY_CANCELED",
       guard: {
         type: "order-status",
         side: "BUY",
+        strategyId: StrategyId.COIN_GRABBER,
         status: "OPEN",
       },
     },
@@ -346,20 +395,16 @@ const GRAPH = {
       from: "buy-canceled",
       to: "buy-cancel-recovered",
       eventType: "MARKET_TICK",
-      guard: {
-        type: "input-equals",
-        key: "rejectSide",
-        value: "NONE",
-      },
     },
     {
       id: "sell-cancel",
-      from: "orders-open",
+      from: "concurrent-orders-open",
       to: "sell-canceled",
       eventType: "SELL_CANCELED",
       guard: {
         type: "order-status",
         side: "SELL",
+        strategyId: StrategyId.RECOVERY_SELLER,
         status: "OPEN",
       },
     },
@@ -368,20 +413,16 @@ const GRAPH = {
       from: "sell-canceled",
       to: "sell-cancel-recovered",
       eventType: "MARKET_TICK",
-      guard: {
-        type: "input-equals",
-        key: "rejectSide",
-        value: "NONE",
-      },
     },
     {
       id: "buy-expire",
-      from: "orders-open",
+      from: "concurrent-orders-open",
       to: "buy-expired",
       eventType: "BUY_EXPIRED",
       guard: {
         type: "order-status",
         side: "BUY",
+        strategyId: StrategyId.COIN_GRABBER,
         status: "OPEN",
       },
     },
@@ -390,20 +431,16 @@ const GRAPH = {
       from: "buy-expired",
       to: "buy-expire-recovered",
       eventType: "MARKET_TICK",
-      guard: {
-        type: "input-equals",
-        key: "rejectSide",
-        value: "NONE",
-      },
     },
     {
       id: "sell-expire",
-      from: "orders-open",
+      from: "concurrent-orders-open",
       to: "sell-expired",
       eventType: "SELL_EXPIRED",
       guard: {
         type: "order-status",
         side: "SELL",
+        strategyId: StrategyId.RECOVERY_SELLER,
         status: "OPEN",
       },
     },
@@ -412,62 +449,84 @@ const GRAPH = {
       from: "sell-expired",
       to: "sell-expire-recovered",
       eventType: "MARKET_TICK",
-      guard: {
-        type: "input-equals",
-        key: "rejectSide",
-        value: "NONE",
-      },
     },
   ],
 }
 
-const normalMarketTick = {
-  transitionId: "open-both-orders",
-  event: MARKET_TICK,
+const INITIAL_ORDERS_STEP = {
+  transitionId: "initial-orders-open",
+  event: INITIAL_MARKET_TICK,
 }
-const buyPartial = {
+const RECOVERY_BUY_STEP = {
+  transitionId: "recovery-buy-filled",
+  event: RECOVERY_BUY_FILL,
+}
+const CONCURRENT_ORDERS_STEP = {
+  transitionId: "concurrent-orders-open",
+  event: CONCURRENT_MARKET_TICK,
+}
+const RETRY_MARKET_STEP = {
+  event: RETRY_MARKET_TICK,
+}
+const GRAPH_PREFIX = [
+  INITIAL_ORDERS_STEP,
+  RECOVERY_BUY_STEP,
+  CONCURRENT_ORDERS_STEP,
+]
+const BUY_PARTIAL_STEP = {
   transitionId: "buy-partial",
   event: {
     type: "BUY_PARTIAL_FILL",
+    strategyId: StrategyId.COIN_GRABBER,
     quantity: "2",
+    price: "12.3",
   },
 }
-const sellPartialTerminal = {
+const SELL_PARTIAL_TERMINAL_STEP = {
   transitionId: "sell-partial-terminal",
   event: {
     type: "SELL_PARTIAL_FILL",
+    strategyId: StrategyId.RECOVERY_SELLER,
     quantity: "2",
+    price: "13.0",
   },
 }
-const sellPartialContinue = {
+const SELL_PARTIAL_CONTINUE_STEP = {
   transitionId: "sell-partial-continue",
   event: {
     type: "SELL_PARTIAL_FILL",
+    strategyId: StrategyId.RECOVERY_SELLER,
     quantity: "2",
+    price: "13.0",
   },
 }
-const sellPartialFirst = {
+const SELL_PARTIAL_FIRST_STEP = {
   transitionId: "sell-partial-first",
   event: {
     type: "SELL_PARTIAL_FILL",
+    strategyId: StrategyId.RECOVERY_SELLER,
     quantity: "2",
+    price: "13.0",
   },
 }
-const buyPartialTerminal = {
+const BUY_PARTIAL_TERMINAL_STEP = {
   transitionId: "buy-partial-terminal",
   event: {
     type: "BUY_PARTIAL_FILL",
+    strategyId: StrategyId.COIN_GRABBER,
     quantity: "2",
+    price: "12.3",
   },
 }
-const buyPartialContinue = {
+const BUY_PARTIAL_CONTINUE_STEP = {
   transitionId: "buy-partial-continue",
   event: {
     type: "BUY_PARTIAL_FILL",
+    strategyId: StrategyId.COIN_GRABBER,
     quantity: "2",
+    price: "12.3",
   },
 }
-
 export const scenario = defineScenario({
   id: "RS-RUNTIME-GRAPH-002",
   family: "RS-RUNTIME",
@@ -509,78 +568,68 @@ export const scenario = defineScenario({
   ],
   graph: GRAPH,
   subcases: [
-    {
+    createGraphSubcase({
       id: "RS-RUNTIME-GRAPH-002A",
-      description: "Both strategies retain open orders after partial BUY and SELL fills in BUY-first order",
-      status: "PARTIAL",
-      test: {
-        file: "apps/harvester/test/scenarios/recovery-seller/runtime/rs-runtime-graph-concurrent-orders-002-conservative-buy-and-recovery-seller-sell-are-executable/execution.test.js",
-        title: "RS-RUNTIME-GRAPH-002 verifies every required concurrent-order graph path through HSR",
-      },
-      evidence: null,
+      description: "Conservative BUY and Recovery Seller SELL both remain partial when BUY fills first",
       input: BASE_INPUT,
       graphSteps: [
-        normalMarketTick,
-        buyPartial,
-        sellPartialTerminal,
+        ...GRAPH_PREFIX,
+        BUY_PARTIAL_STEP,
+        SELL_PARTIAL_TERMINAL_STEP,
       ],
       then: {
         buyOrderSubmitted: true,
         sellOrderSubmitted: true,
         buyOrderStatus: "PARTIALLY_FILLED",
         sellOrderStatus: "PARTIALLY_FILLED",
+        recoveryBuyOrderStatus: "FILLED",
+        recoveryBuyExecutedQuantity: "5",
         buyExecutedQuantity: "2",
         sellExecutedQuantity: "2",
       },
-    },
-    {
+    }),
+    createGraphSubcase({
       id: "RS-RUNTIME-GRAPH-002B",
-      description: "Both strategies retain open orders after partial SELL and BUY fills in SELL-first order",
-      status: "PARTIAL",
-      test: {
-        file: "apps/harvester/test/scenarios/recovery-seller/runtime/rs-runtime-graph-concurrent-orders-002-conservative-buy-and-recovery-seller-sell-are-executable/execution.test.js",
-        title: "RS-RUNTIME-GRAPH-002 verifies every required concurrent-order graph path through HSR",
-      },
-      evidence: null,
+      description: "Conservative BUY and Recovery Seller SELL both remain partial when SELL fills first",
       input: BASE_INPUT,
       graphSteps: [
-        normalMarketTick,
-        sellPartialFirst,
-        buyPartialTerminal,
+        ...GRAPH_PREFIX,
+        SELL_PARTIAL_FIRST_STEP,
+        BUY_PARTIAL_TERMINAL_STEP,
       ],
       then: {
         buyOrderSubmitted: true,
         sellOrderSubmitted: true,
         buyOrderStatus: "PARTIALLY_FILLED",
         sellOrderStatus: "PARTIALLY_FILLED",
+        recoveryBuyOrderStatus: "FILLED",
+        recoveryBuyExecutedQuantity: "5",
         buyExecutedQuantity: "2",
         sellExecutedQuantity: "2",
       },
-    },
-    {
+    }),
+    createGraphSubcase({
       id: "RS-RUNTIME-GRAPH-002C",
-      description: "Both open commitments complete after partial fills when BUY fills first",
-      status: "PARTIAL",
-      test: {
-        file: "apps/harvester/test/scenarios/recovery-seller/runtime/rs-runtime-graph-concurrent-orders-002-conservative-buy-and-recovery-seller-sell-are-executable/execution.test.js",
-        title: "RS-RUNTIME-GRAPH-002 verifies every required concurrent-order graph path through HSR",
-      },
-      evidence: null,
+      description: "Both concurrent orders complete when BUY partial and full fills precede SELL completion",
       input: BASE_INPUT,
       graphSteps: [
-        normalMarketTick,
-        buyPartial,
-        sellPartialContinue,
+        ...GRAPH_PREFIX,
+        BUY_PARTIAL_STEP,
+        SELL_PARTIAL_CONTINUE_STEP,
         {
           transitionId: "buy-fill-after-sell-partial",
           event: {
             type: "BUY_FILL",
+            strategyId: StrategyId.COIN_GRABBER,
+            price: "12.3",
           },
         },
         {
           transitionId: "sell-fill-after-buy-fill",
           event: {
             type: "SELL_FILL",
+            strategyId: StrategyId.RECOVERY_SELLER,
+            price: "13.0",
           },
         },
       ],
@@ -589,32 +638,32 @@ export const scenario = defineScenario({
         sellOrderSubmitted: true,
         buyOrderStatus: "FILLED",
         sellOrderStatus: "FILLED",
+        recoveryBuyOrderStatus: "FILLED",
+        recoveryBuyExecutedQuantity: "5",
       },
-    },
-    {
+    }),
+    createGraphSubcase({
       id: "RS-RUNTIME-GRAPH-002D",
-      description: "Both open commitments complete after partial fills when SELL fills first",
-      status: "PARTIAL",
-      test: {
-        file: "apps/harvester/test/scenarios/recovery-seller/runtime/rs-runtime-graph-concurrent-orders-002-conservative-buy-and-recovery-seller-sell-are-executable/execution.test.js",
-        title: "RS-RUNTIME-GRAPH-002 verifies every required concurrent-order graph path through HSR",
-      },
-      evidence: null,
+      description: "Both concurrent orders complete when SELL partial and full fills precede BUY completion",
       input: BASE_INPUT,
       graphSteps: [
-        normalMarketTick,
-        sellPartialFirst,
-        buyPartialContinue,
+        ...GRAPH_PREFIX,
+        SELL_PARTIAL_FIRST_STEP,
+        BUY_PARTIAL_CONTINUE_STEP,
         {
           transitionId: "sell-fill-after-buy-partial",
           event: {
             type: "SELL_FILL",
+            strategyId: StrategyId.RECOVERY_SELLER,
+            price: "13.0",
           },
         },
         {
           transitionId: "buy-fill-after-sell-fill",
           event: {
             type: "BUY_FILL",
+            strategyId: StrategyId.COIN_GRABBER,
+            price: "12.3",
           },
         },
       ],
@@ -623,71 +672,68 @@ export const scenario = defineScenario({
         sellOrderSubmitted: true,
         buyOrderStatus: "FILLED",
         sellOrderStatus: "FILLED",
+        recoveryBuyOrderStatus: "FILLED",
+        recoveryBuyExecutedQuantity: "5",
       },
-    },
-    {
+    }),
+    createGraphSubcase({
       id: "RS-RUNTIME-GRAPH-002E",
-      description: "A Conservative BUY broker rejection does not prevent the Recovery Seller SELL",
-      status: "PARTIAL",
-      test: {
-        file: "apps/harvester/test/scenarios/recovery-seller/runtime/rs-runtime-graph-concurrent-orders-002-conservative-buy-and-recovery-seller-sell-are-executable/execution.test.js",
-        title: "RS-RUNTIME-GRAPH-002 verifies every required concurrent-order graph path through HSR",
-      },
-      evidence: null,
-      input: BUY_REJECTED_INPUT,
-      graphSteps: [{
-        transitionId: "reject-buy",
-        event: MARKET_TICK,
-      }],
-      then: {
-        buyOrderSubmitted: false,
-        sellOrderSubmitted: true,
-        buyOrderStatus: "REJECTED",
-        sellOrderStatus: "OPEN",
-      },
-    },
-    {
-      id: "RS-RUNTIME-GRAPH-002F",
-      description: "A Recovery Seller SELL broker rejection does not prevent the Conservative BUY",
-      status: "PARTIAL",
-      test: {
-        file: "apps/harvester/test/scenarios/recovery-seller/runtime/rs-runtime-graph-concurrent-orders-002-conservative-buy-and-recovery-seller-sell-are-executable/execution.test.js",
-        title: "RS-RUNTIME-GRAPH-002 verifies every required concurrent-order graph path through HSR",
-      },
-      evidence: null,
+      description: "A rejected Recovery Seller SELL leaves the Conservative BUY order open",
       input: SELL_REJECTED_INPUT,
-      graphSteps: [{
-        transitionId: "reject-sell",
-        event: MARKET_TICK,
-      }],
+      graphSteps: [
+        INITIAL_ORDERS_STEP,
+        RECOVERY_BUY_STEP,
+        {
+          transitionId: "sell-rejected",
+          event: CONCURRENT_MARKET_TICK,
+        },
+      ],
       then: {
         buyOrderSubmitted: true,
         sellOrderSubmitted: false,
         buyOrderStatus: "OPEN",
         sellOrderStatus: "REJECTED",
+        recoveryBuyOrderStatus: "FILLED",
+        recoveryBuyExecutedQuantity: "5",
       },
-    },
-    {
+    }),
+    createGraphSubcase({
+      id: "RS-RUNTIME-GRAPH-002F",
+      description: "A rejected Conservative BUY leaves the Recovery Seller SELL order open",
+      input: BUY_REJECTED_INPUT,
+      graphSteps: [
+        INITIAL_ORDERS_STEP,
+        RECOVERY_BUY_STEP,
+        {
+          transitionId: "buy-rejected",
+          event: CONCURRENT_MARKET_TICK,
+        },
+      ],
+      then: {
+        buyOrderSubmitted: false,
+        sellOrderSubmitted: true,
+        buyOrderStatus: "REJECTED",
+        sellOrderStatus: "OPEN",
+        recoveryBuyOrderStatus: "FILLED",
+        recoveryBuyExecutedQuantity: "5",
+      },
+    }),
+    createGraphSubcase({
       id: "RS-RUNTIME-GRAPH-002G",
-      description: "A canceled Conservative BUY is reconsidered on the next production market tick",
-      status: "PARTIAL",
-      test: {
-        file: "apps/harvester/test/scenarios/recovery-seller/runtime/rs-runtime-graph-concurrent-orders-002-conservative-buy-and-recovery-seller-sell-are-executable/execution.test.js",
-        title: "RS-RUNTIME-GRAPH-002 verifies every required concurrent-order graph path through HSR",
-      },
-      evidence: null,
+      description: "A canceled Conservative BUY is reconsidered while the Recovery Seller SELL remains open",
       input: BASE_INPUT,
       graphSteps: [
-        normalMarketTick,
+        ...GRAPH_PREFIX,
         {
           transitionId: "buy-cancel",
           event: {
             type: "BUY_CANCELED",
+            strategyId: StrategyId.COIN_GRABBER,
           },
         },
         {
           transitionId: "buy-cancel-recover",
-          event: MARKET_TICK,
+          event: RETRY_MARKET_TICK,
         },
       ],
       then: {
@@ -695,29 +741,26 @@ export const scenario = defineScenario({
         sellOrderSubmitted: true,
         buyOrderStatus: "OPEN",
         sellOrderStatus: "OPEN",
+        recoveryBuyOrderStatus: "FILLED",
+        recoveryBuyExecutedQuantity: "5",
       },
-    },
-    {
+    }),
+    createGraphSubcase({
       id: "RS-RUNTIME-GRAPH-002H",
-      description: "A canceled Recovery Seller SELL regains recovery coverage on the next production market tick",
-      status: "PARTIAL",
-      test: {
-        file: "apps/harvester/test/scenarios/recovery-seller/runtime/rs-runtime-graph-concurrent-orders-002-conservative-buy-and-recovery-seller-sell-are-executable/execution.test.js",
-        title: "RS-RUNTIME-GRAPH-002 verifies every required concurrent-order graph path through HSR",
-      },
-      evidence: null,
+      description: "A canceled Recovery Seller SELL is reconsidered while the Conservative BUY remains open",
       input: BASE_INPUT,
       graphSteps: [
-        normalMarketTick,
+        ...GRAPH_PREFIX,
         {
           transitionId: "sell-cancel",
           event: {
             type: "SELL_CANCELED",
+            strategyId: StrategyId.RECOVERY_SELLER,
           },
         },
         {
           transitionId: "sell-cancel-recover",
-          event: MARKET_TICK,
+          event: RETRY_MARKET_TICK,
         },
       ],
       then: {
@@ -725,29 +768,26 @@ export const scenario = defineScenario({
         sellOrderSubmitted: true,
         buyOrderStatus: "OPEN",
         sellOrderStatus: "OPEN",
+        recoveryBuyOrderStatus: "FILLED",
+        recoveryBuyExecutedQuantity: "5",
       },
-    },
-    {
+    }),
+    createGraphSubcase({
       id: "RS-RUNTIME-GRAPH-002I",
-      description: "An expired Conservative BUY is reconsidered on the next production market tick",
-      status: "PARTIAL",
-      test: {
-        file: "apps/harvester/test/scenarios/recovery-seller/runtime/rs-runtime-graph-concurrent-orders-002-conservative-buy-and-recovery-seller-sell-are-executable/execution.test.js",
-        title: "RS-RUNTIME-GRAPH-002 verifies every required concurrent-order graph path through HSR",
-      },
-      evidence: null,
+      description: "An expired Conservative BUY is reconsidered while the Recovery Seller SELL remains open",
       input: BASE_INPUT,
       graphSteps: [
-        normalMarketTick,
+        ...GRAPH_PREFIX,
         {
           transitionId: "buy-expire",
           event: {
             type: "BUY_EXPIRED",
+            strategyId: StrategyId.COIN_GRABBER,
           },
         },
         {
           transitionId: "buy-expire-recover",
-          event: MARKET_TICK,
+          event: RETRY_MARKET_TICK,
         },
       ],
       then: {
@@ -755,29 +795,26 @@ export const scenario = defineScenario({
         sellOrderSubmitted: true,
         buyOrderStatus: "OPEN",
         sellOrderStatus: "OPEN",
+        recoveryBuyOrderStatus: "FILLED",
+        recoveryBuyExecutedQuantity: "5",
       },
-    },
-    {
+    }),
+    createGraphSubcase({
       id: "RS-RUNTIME-GRAPH-002J",
-      description: "An expired Recovery Seller SELL regains recovery coverage on the next production market tick",
-      status: "PARTIAL",
-      test: {
-        file: "apps/harvester/test/scenarios/recovery-seller/runtime/rs-runtime-graph-concurrent-orders-002-conservative-buy-and-recovery-seller-sell-are-executable/execution.test.js",
-        title: "RS-RUNTIME-GRAPH-002 verifies every required concurrent-order graph path through HSR",
-      },
-      evidence: null,
+      description: "An expired Recovery Seller SELL is reconsidered while the Conservative BUY remains open",
       input: BASE_INPUT,
       graphSteps: [
-        normalMarketTick,
+        ...GRAPH_PREFIX,
         {
           transitionId: "sell-expire",
           event: {
             type: "SELL_EXPIRED",
+            strategyId: StrategyId.RECOVERY_SELLER,
           },
         },
         {
           transitionId: "sell-expire-recover",
-          event: MARKET_TICK,
+          event: RETRY_MARKET_TICK,
         },
       ],
       then: {
@@ -785,8 +822,10 @@ export const scenario = defineScenario({
         sellOrderSubmitted: true,
         buyOrderStatus: "OPEN",
         sellOrderStatus: "OPEN",
+        recoveryBuyOrderStatus: "FILLED",
+        recoveryBuyExecutedQuantity: "5",
       },
-    },
+    }),
   ],
   implementation: [
     "apps/harvester/test/scenarios/recovery-seller/executors/production-harvester-runtime.js",
