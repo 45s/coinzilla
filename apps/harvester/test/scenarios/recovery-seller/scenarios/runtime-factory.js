@@ -9,6 +9,8 @@ export const RUNTIME_FIXTURE = Object.freeze({
       "keepQuantity", "minProfit", "priceStepPercent", "makerPercent", "takerPercent",
       "thirdAssetFeeQuoteValue", "pricePrecision", "quantityPrecision",
       "legacyInvested", "legacyQuantity", "enableVolatilityProtection", "externalOrdersPolicy",
+      "conservativeBuyEnabled", "conservativeInvestment", "conservativeOrderQuantity",
+      "conservativeMinProfit", "rejectSide",
     ],
     additionalProperties: false,
 properties: Object.freeze({
@@ -110,6 +112,22 @@ properties: Object.freeze({
         type: "string",
         pattern: "^(?:BLOCK|IGNORE)$",
       }),
+      conservativeBuyEnabled: Object.freeze({
+        type: "boolean",
+      }),
+      conservativeInvestment: Object.freeze({
+        type: "number",
+      }),
+      conservativeOrderQuantity: Object.freeze({
+        type: "number",
+      }),
+      conservativeMinProfit: Object.freeze({
+        type: "number",
+      }),
+      rejectSide: Object.freeze({
+        type: "string",
+        enum: ["NONE", "BUY", "SELL"],
+      }),
     }),
   }),
   input: Object.freeze({
@@ -138,7 +156,12 @@ properties: Object.freeze({
     legacyInvested: 100,
     legacyQuantity: 50,
     enableVolatilityProtection: false,
-    externalOrdersPolicy: "BLOCK",
+    externalOrdersPolicy: "IGNORE",
+    conservativeBuyEnabled: false,
+    conservativeInvestment: 100,
+    conservativeOrderQuantity: 5,
+    conservativeMinProfit: 0.2,
+    rejectSide: "NONE",
   }),
 })
 
