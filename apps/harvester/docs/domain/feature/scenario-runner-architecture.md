@@ -449,6 +449,30 @@ Graph transitions may carry a bounded declarative guard. The supported guard lan
 
 The Harvester session manager derives and persists `availableTransitionIds` from the canonical graph, the session's immutable input snapshot and the latest accepted production evidence. The Dashboard renders only those backend-approved outgoing transitions. A step request with a stale or guard-failing transition is rejected by the session manager, and the isolated graph worker independently re-evaluates the guard against its live run-local runtime state before applying the event. The persisted IDs are a user-interface snapshot, not an execution authorization token.
 
+The concurrent-strategy graph is summarized below. The canonical graph contains separate transition IDs for each side, fill ordering, rejection profile and terminal order event; the diagram groups equivalent cancellation/expiry branches for readability.
+
+```mermaid
+flowchart TD
+  Start[Start] -->|MARKET_TICK / rejectSide NONE| Open[Conservative BUY open<br/>Recovery Seller SELL open]
+  Start -->|rejectSide BUY| BuyRejected[BUY rejected<br/>SELL remains open]
+  Start -->|rejectSide SELL| SellRejected[SELL rejected<br/>BUY remains open]
+
+  Open -->|BUY_PARTIAL_FILL| BuyPartial[BUY partially filled]
+  BuyPartial -->|SELL_PARTIAL_FILL| BothPartialA[Both partially filled]
+  BuyPartial -->|SELL_PARTIAL_FILL| SellPartial[SELL partially filled]
+  SellPartial -->|BUY_FILL| BuyFilled[BUY filled]
+  BuyFilled -->|SELL_FILL| BuyFirstDone[Both filled: BUY first]
+
+  Open -->|SELL_PARTIAL_FILL| SellPartialFirst[SELL partially filled]
+  SellPartialFirst -->|BUY_PARTIAL_FILL| BothPartialB[Both partially filled]
+  SellPartialFirst -->|BUY_PARTIAL_FILL| BuyPartialFirst[BUY partially filled]
+  BuyPartialFirst -->|SELL_FILL| SellFilled[SELL filled]
+  SellFilled -->|BUY_FILL| SellFirstDone[Both filled: SELL first]
+
+  Open -->|BUY or SELL CANCELLED / EXPIRED| TerminalEvent[Terminal order event processed]
+  TerminalEvent -->|next MARKET_TICK| Recovered[Both commitments re-evaluated]
+```
+
 The production runtime executor uses the same declarative guard evaluator as the session manager. Its order-status checks read the current simulated broker order state; the session manager uses the business-state projection captured from the preceding accepted graph step. Unsupported guard types fail closed in both paths.
 
 `RS-RUNTIME-GRAPH-001` remains the small two-market-tick BUY-submission graph used by the process-backed HTTP acceptance test. It verifies the public DSR API, profile save/replay, reset, session deletion and workspace persistence across host recreation.
