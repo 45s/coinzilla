@@ -516,10 +516,16 @@ test("defineScenario validates and freezes required graph path subcases", () => 
   assert.equal(Object.isFrozen(scenario.subcases[0].graphSteps[0].event), true)
 })
 
-test("defineScenario rejects malformed, disconnected, unbounded and non-terminal graph path subcases", () => {
+function assertInvalidGraphPathSubcase({ subcase, expectedError }) {
   assert.throws(() => defineScenario(validScenario({
     graph: VALID_GRAPH,
-    subcases: [{
+    subcases: [subcase],
+  })), expectedError)
+}
+
+test("defineScenario rejects disconnected required graph paths", () => {
+  assertInvalidGraphPathSubcase({
+    subcase: {
       ...GRAPH_PATH_SUBCASES[0],
       graphSteps: [{
         transitionId: "sell-to-complete",
@@ -527,12 +533,14 @@ test("defineScenario rejects malformed, disconnected, unbounded and non-terminal
           type: "BUY_FILLED",
         },
       }],
-    }],
-  })), /not available from current node/)
+    },
+    expectedError: /not available from current node/,
+  })
+})
 
-  assert.throws(() => defineScenario(validScenario({
-    graph: VALID_GRAPH,
-    subcases: [{
+test("defineScenario rejects graph path event types that do not match transitions", () => {
+  assertInvalidGraphPathSubcase({
+    subcase: {
       ...GRAPH_PATH_SUBCASES[0],
       graphSteps: [{
         transitionId: "buy-first",
@@ -540,12 +548,14 @@ test("defineScenario rejects malformed, disconnected, unbounded and non-terminal
           type: "SELL_FILLED",
         },
       }],
-    }],
-  })), /event type must match/)
+    },
+    expectedError: /event type must match/,
+  })
+})
 
-  assert.throws(() => defineScenario(validScenario({
-    graph: VALID_GRAPH,
-    subcases: [{
+test("defineScenario rejects graph paths that do not reach a terminal node", () => {
+  assertInvalidGraphPathSubcase({
+    subcase: {
       id: "not-terminal",
       description: "Stop at a checkpoint",
       graphSteps: [{
@@ -557,12 +567,20 @@ test("defineScenario rejects malformed, disconnected, unbounded and non-terminal
       then: {
         buyFilled: true,
       },
-    }],
-  })), /must end at a terminal node/)
+    },
+    expectedError: /must end at a terminal node/,
+  })
+})
 
-  assert.throws(() => defineScenario(validScenario({
-    graph: VALID_GRAPH,
-    subcases: [{
+test("defineScenario rejects required graph paths beyond the transition bound", () => {
+  const retryLoopStep = {
+    transitionId: "retry-loop",
+    event: {
+      type: "RETRY",
+    },
+  }
+  assertInvalidGraphPathSubcase({
+    subcase: {
       ...GRAPH_PATH_SUBCASES[0],
       graphSteps: [
         {
@@ -571,12 +589,7 @@ test("defineScenario rejects malformed, disconnected, unbounded and non-terminal
             type: "RECONCILE",
           },
         },
-        ...Array.from({ length: VALID_GRAPH.maxTransitions - 1 }, () => ({
-          transitionId: "retry-loop",
-          event: {
-            type: "RETRY",
-          },
-        })),
+        ...Array(VALID_GRAPH.maxTransitions - 1).fill(retryLoopStep),
         {
           transitionId: "retry-complete",
           event: {
@@ -584,30 +597,33 @@ test("defineScenario rejects malformed, disconnected, unbounded and non-terminal
           },
         },
       ],
-    }],
-  })), /transition bound/)
+    },
+    expectedError: /transition bound/,
+  })
+})
 
-  assert.throws(() => defineScenario(validScenario({
-    graph: VALID_GRAPH,
-    subcases: [{
+test("defineScenario requires every graph path subcase to declare its expected Then state", () => {
+  assertInvalidGraphPathSubcase({
+    subcase: {
       id: "missing-then",
       description: "Missing a terminal business oracle",
       graphSteps: [
         {
-        transitionId: "buy-first",
-        event: {
-          type: "BUY_FILLED",
+          transitionId: "buy-first",
+          event: {
+            type: "BUY_FILLED",
+          },
         },
-      },
         {
-        transitionId: "buy-to-complete",
-        event: {
-          type: "SELL_FILLED",
+          transitionId: "buy-to-complete",
+          event: {
+            type: "SELL_FILLED",
+          },
         },
-      },
       ],
-    }],
-  })), /requires an expected Then state/)
+    },
+    expectedError: /requires an expected Then state/,
+  })
 })
 
 test("defineScenario rejects invalid graph references, reachability, bounds and terminal semantics", () => {
