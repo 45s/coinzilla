@@ -42,6 +42,13 @@ const market = new Market({
   quoteAsset
 })
 
+function getOwnedTestOrderPurpose({ strategyId, side }) {
+  if (strategyId === StrategyId.RECOVERY_SELLER) {
+    return side === "BUY" ? "RECOVERY_BUY" : "RECOVERY_SELL"
+  }
+  return side === "BUY" ? "CONSERVATIVE_BUY" : "CONSERVATIVE_SELL"
+}
+
 function createOwnedOrderRegistry({ orders } = {}) {
   return new OrderRegistry({
     orders,
@@ -56,9 +63,10 @@ function createOwnedOrderRegistry({ orders } = {}) {
           marketId: order.market.id,
           strategyId,
         }),
-        purpose: strategyId === StrategyId.RECOVERY_SELLER
-          ? (order.side === "BUY" ? "RECOVERY_BUY" : "RECOVERY_SELL")
-          : (order.side === "BUY" ? "CONSERVATIVE_BUY" : "CONSERVATIVE_SELL"),
+        purpose: getOwnedTestOrderPurpose({
+          strategyId,
+          side: order.side,
+        }),
         ...(strategyId === StrategyId.RECOVERY_SELLER
           ? { cycleId: `test-cycle:${order.clientOrderId}` }
           : {}),
