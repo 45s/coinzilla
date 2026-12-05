@@ -86,6 +86,28 @@ function summarizeRecoverySellerEvaluationTrace({ scenarioContext }) {
       strategyStopped: record.strategyStopped ?? null,
     }))
 }
+function summarizeRecoverySellerRuntimeState({ harvester, scenarioContext }) {
+  const recoveryBuySubmissions = scenarioContext.submissions.filter((submission) =>
+    submission.strategyId === "RS_recoverySeller" && submission.side === "BUY")
+  return {
+    recoveryBuyOwnership: recoveryBuySubmissions.map((submission) => {
+      const clientOrderId = submission.acknowledgedOrder?.clientOrderId ??
+        submission.clientOrderId
+      const brokerOrderId = submission.acknowledgedOrder?.brokerOrderId ??
+        submission.brokerOrderId
+      return {
+        clientOrderId,
+        brokerOrderId,
+        ownership: harvester.getOrderOwnership({
+          clientOrderId,
+          brokerOrderId,
+        }) ?? null,
+      }
+    }),
+    portfolioPositions: harvester.portfolio.positions.map((position) => position.value),
+    appliedFillIds: harvester.portfolio.appliedFillIds,
+  }
+}
 function findScenarioOrder({ brokerState, scenarioContext, side, strategyId }) {
   const orders = scenarioContext
     ? scenarioContext.submissions
@@ -392,7 +414,7 @@ async function processGraphFillEvent({ event, harvester, scenarioContext, side, 
     strategyId: event.strategyId,
   })
   if (!order || !["OPEN", "PARTIALLY_FILLED"].includes(order.status)) {
-    throw new Error(`Production graph ${event.type} requires an open ${side} order for strategy "${event.strategyId ?? "any"}". Observed submissions: ${JSON.stringify(summarizeScenarioOrderSubmissions({ scenarioContext }))}. Recovery Seller evaluation trace: ${JSON.stringify(summarizeRecoverySellerEvaluationTrace({ scenarioContext }))}`)
+    throw new Error(`Production graph ${event.type} requires an open ${side} order for strategy "${event.strategyId ?? "any"}". Observed submissions: ${JSON.stringify(summarizeScenarioOrderSubmissions({ scenarioContext }))}. Recovery Seller evaluation trace: ${JSON.stringify(summarizeRecoverySellerEvaluationTrace({ scenarioContext }))}. Production runtime state: ${JSON.stringify(summarizeRecoverySellerRuntimeState({ harvester, scenarioContext }))}`)
   }
   const quantities = resolveGraphFillQuantity({
     order,
