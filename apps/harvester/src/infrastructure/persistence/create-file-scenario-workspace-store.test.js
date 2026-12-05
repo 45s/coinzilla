@@ -71,7 +71,10 @@ test("persists profiles and graph sessions across store instances", async (t) =>
 
 test("migrates an existing version-one workspace without a graphs collection", async (t) => {
   const root = await createDirectory()
-  t.after(() => rm(root, { recursive: true, force: true }))
+  t.after(() => rm(root, {
+    recursive: true,
+    force: true,
+  }))
   const directory = path.join(root, "workspace")
   await mkdir(directory, { recursive: true })
   await writeFile(path.join(directory, "workspace.json"), JSON.stringify({
