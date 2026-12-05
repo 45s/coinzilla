@@ -13,7 +13,6 @@ import type { ScenarioRunRecord, ScenarioTraceStep } from './core/run-contract';
 import { createScenarioGraphSessionView, type ScenarioGraphSessionView, type ScenarioGraphTransition } from './core/graph-workspace';
 import { createScenarioGraphLayout, type ScenarioGraphLayout } from './core/graph-layout';
 import type { ScenarioGraphDefinition, ScenarioGraphSession, ScenarioRunProfile } from './core/workspace-contract';
-import type { ScenarioGraph } from './core/graph-workspace';
 
 @Component({
   selector: 'app-scenario-runner',
@@ -180,9 +179,15 @@ export class ScenarioRunnerComponent {
       this.graphSession.set(this.findLatestSession(scenario.catalogKey));
       return;
     }
-    const graph = this.graphs().find((item) => item.graphId === graphId);
-    if (!graph || graph.registrationId !== scenario.registrationId || graph.scenarioId !== scenario.id) {
-      this.error.set('The selected graph does not belong to the current scenario.');
+    let graph: ScenarioGraphDefinition;
+    try {
+      graph = this.application.selectGraph({
+        catalogKey: scenario.catalogKey,
+        graphId,
+        graphs: this.graphs(),
+      });
+    } catch (error) {
+      this.error.set(error instanceof Error ? error.message : 'The selected graph is not available for this scenario.');
       return;
     }
     this.selectedGraphId.set(graph.graphId);
@@ -195,29 +200,16 @@ export class ScenarioRunnerComponent {
   async saveGraph(): Promise<void> {
     const scenario = this.selectedScenario;
     const name = this.graphName().trim();
-    if (!scenario || !scenario.graph || scenario.executable !== true || !name ||
-        this.loading() || this.graphStepRunning() || this.graphCancelRequested()) {
-      this.profileError.set('Select an executable graph scenario and enter a graph name.');
-      return;
-    }
-    let graph: ScenarioGraph;
-    try {
-      const parsed: unknown = JSON.parse(this.graphDefinitionJson());
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-        throw new TypeError('Graph definition must be a JSON object.');
-      }
-      graph = parsed as ScenarioGraph;
-    } catch (error) {
-      this.profileError.set(error instanceof Error ? error.message : 'Graph definition JSON is invalid.');
+    if (this.loading() || this.graphStepRunning() || this.graphCancelRequested()) {
       return;
     }
     this.loading.set(true);
     try {
       const saved = await this.application.saveGraph({
-        catalogKey: scenario.catalogKey,
+        catalogKey: scenario?.catalogKey ?? '',
         name,
         ...(this.selectedGraphId() ? { graphId: this.selectedGraphId() } : {}),
-        graph,
+        graphJson: this.graphDefinitionJson(),
       });
       this.graphs.set([
         saved,
@@ -226,7 +218,7 @@ export class ScenarioRunnerComponent {
       this.selectedGraphId.set(saved.graphId);
       this.graphName.set(saved.name);
       this.graphDefinitionJson.set(JSON.stringify(saved.graph, null, 2));
-      this.graphSession.set(this.findLatestSession(scenario.catalogKey));
+      this.graphSession.set(this.findLatestSession(scenario?.catalogKey ?? ''));
       this.profileError.set(null);
     } catch (error) {
       this.profileError.set(error instanceof Error ? error.message : 'Graph definition could not be saved.');
