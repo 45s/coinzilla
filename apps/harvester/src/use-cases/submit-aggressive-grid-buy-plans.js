@@ -189,6 +189,7 @@ async function reconcileAggressiveGridBuySubmission({
   dependencies,
   marketId,
   pairConfig,
+  symbol,
   intents,
   submissionResult,
 } = {}) {
@@ -204,8 +205,9 @@ async function reconcileAggressiveGridBuySubmission({
     })
   } catch (error) {
     await dependencies.pause?.({
-      symbol: marketId,
+      symbol,
       reason: "AGGRESSIVE_GRID_BUY_ACKNOWLEDGEMENT_RECONCILIATION_FAILED",
+      error,
     })
     return toResult({ error })
   }
@@ -234,7 +236,7 @@ function createAggressiveGridBuySubmissionResult({
     data: {
       decision: {
         ...executableDecision,
-        action: deferred ? "NO_ACTION" : "BUY",
+        action: deferred && submittedOrders.length === 0 ? "NO_ACTION" : "BUY",
         blockers: deferred
           ? [...blockers, "AGGRESSIVE_GRID_BUY_SUBMISSION_DEFERRED"]
           : blockers,
@@ -299,6 +301,7 @@ export async function submitAggressiveGridBuyPlans({
     dependencies,
     marketId,
     pairConfig,
+    symbol: marketMetadata.market.symbol,
     intents,
     submissionResult,
   })
