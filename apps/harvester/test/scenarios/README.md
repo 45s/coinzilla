@@ -258,3 +258,18 @@ The shared `defineScenario({...})` contract accepts an optional `graph` alongsid
 - The graph is validated by the shared canonical scenario factory and frozen with the rest of the definition. Existing scenario IDs and Given/When/Then contracts remain unchanged when no graph is supplied.
 
 This schema validation establishes structural graph validity only. It does not claim that a graph has a production event injector, a working manual DSR execution session, a persisted run profile, or HSR path-coverage evidence. Those require their own execution and host acceptance tests.
+
+
+## Directed graph execution contract
+
+The application-level `createScenarioGraphExecution({...})` controller operates on a validated canonical graph and an isolated run context. It does not implement trading policy.
+
+- `applyEvent` is the production event-injection port. The controller forwards the selected external event and transition; production behavior determines the actual decision and state changes.
+- `captureEvidence` records the resulting production output and independently inspected business evidence for that step.
+- `evaluateGuard` evaluates declarative transition guards against the current run context. A guarded transition is unavailable if no evaluator is supplied; guard failures are fail-closed.
+- Manual hosts call `step({ transitionId, event })`. Automatic hosts provide a transition selector and event factory to `runAutomatically`.
+- Event types must match the selected transition. Invalid selections are rejected before production event injection.
+- Every successful step records its event, production result, evidence, path and transition identity. Handler/evidence failures mark the execution failed; a transition limit or a path with no eligible transition is reported explicitly.
+- Each controller instance owns its own path and history. Hosts must provide a fresh isolated production context for each branch. Reset/replay must create a fresh context and replay the recorded event sequence; runtime state is never reversed by undoing mutations.
+
+This controller is the shared application primitive. It is not, by itself, proof that the HTTP API, DSR manual controls, saved profiles or HSR acceptance host are integrated.
