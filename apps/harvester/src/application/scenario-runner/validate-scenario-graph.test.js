@@ -73,6 +73,29 @@ const VALID_GRAPH = {
   ],
 }
 
+function withGraph(overrides) {
+  return {
+    ...VALID_GRAPH,
+    ...overrides,
+  }
+}
+
+function createNode(id, kind) {
+  return {
+    id,
+    kind,
+  }
+}
+
+function createTransition(id, from, to, eventType) {
+  return {
+    id,
+    from,
+    to,
+    eventType,
+  }
+}
+
 function validate(graph = VALID_GRAPH) {
   return validateScenarioGraph({ graph })
 }
@@ -105,27 +128,27 @@ test("scenario graph validation rejects malformed graph envelopes", () => {
     message: "A graph must be a plain declarative object.",
   })
   expectInvalidGraph({
-    graph: { ...VALID_GRAPH, unexpected: true },
+    graph: withGraph({ unexpected: true }),
     pattern: /unsupported property/,
     message: "Unknown graph properties must fail closed instead of being silently ignored.",
   })
   expectInvalidGraph({
-    graph: { ...VALID_GRAPH, startNodeId: "bad id" },
+    graph: withGraph({ startNodeId: "bad id" }),
     pattern: /startNodeId/,
     message: "The start node identifier must follow the stable graph identifier contract.",
   })
   expectInvalidGraph({
-    graph: { ...VALID_GRAPH, maxTransitions: 0 },
+    graph: withGraph({ maxTransitions: 0 }),
     pattern: /positive bounded transition limit/,
     message: "Automated graph traversal must have a positive transition bound.",
   })
   expectInvalidGraph({
-    graph: { ...VALID_GRAPH, nodes: [] },
+    graph: withGraph({ nodes: [] }),
     pattern: /non-empty nodes array/,
     message: "A graph must declare at least one node.",
   })
   expectInvalidGraph({
-    graph: { ...VALID_GRAPH, transitions: [] },
+    graph: withGraph({ transitions: [] }),
     pattern: /non-empty transitions array/,
     message: "A graph must declare at least one transition.",
   })
@@ -133,14 +156,14 @@ test("scenario graph validation rejects malformed graph envelopes", () => {
 
 test("scenario graph validation rejects invalid and duplicate nodes", () => {
   expectInvalidGraph({
-    graph: { ...VALID_GRAPH, nodes: [null] },
+    graph: withGraph({ nodes: [null] }),
     pattern: /plain object/,
     message: "Every graph node must be a plain declarative object.",
   })
   expectInvalidGraph({
     graph: {
       ...VALID_GRAPH,
-      nodes: [{ id: "bad id", kind: "STATE" }],
+      nodes: [createNode("bad id", "STATE")],
     },
     pattern: /valid identifier/,
     message: "Every graph node must use a stable identifier.",
@@ -148,7 +171,7 @@ test("scenario graph validation rejects invalid and duplicate nodes", () => {
   expectInvalidGraph({
     graph: {
       ...VALID_GRAPH,
-      nodes: [{ id: "orders-open", kind: "INVALID" }],
+      nodes: [createNode("orders-open", "INVALID")],
     },
     pattern: /invalid kind/,
     message: "Graph node kinds must use the supported state/checkpoint/event/terminal vocabulary.",
@@ -158,7 +181,7 @@ test("scenario graph validation rejects invalid and duplicate nodes", () => {
       ...VALID_GRAPH,
       nodes: [
         ...VALID_GRAPH.nodes,
-        { id: "orders-open", kind: "STATE" },
+        createNode("orders-open", "STATE"),
       ],
     },
     pattern: /duplicate node/,
@@ -192,19 +215,14 @@ test("scenario graph validation rejects invalid and duplicate nodes", () => {
 
 test("scenario graph validation rejects malformed transitions and unresolved references", () => {
   expectInvalidGraph({
-    graph: { ...VALID_GRAPH, transitions: [null] },
+    graph: withGraph({ transitions: [null] }),
     pattern: /plain object/,
     message: "Every graph transition must be a plain declarative object.",
   })
   expectInvalidGraph({
     graph: {
       ...VALID_GRAPH,
-      transitions: [{
-        id: "bad id",
-        from: "orders-open",
-        to: "completed",
-        eventType: "DONE",
-      }],
+      transitions: [createTransition("bad id", "orders-open", "completed", "DONE")],
     },
     pattern: /valid identifier/,
     message: "Every transition must use a stable identifier.",
@@ -223,12 +241,7 @@ test("scenario graph validation rejects malformed transitions and unresolved ref
   expectInvalidGraph({
     graph: {
       ...VALID_GRAPH,
-      transitions: [{
-        id: "unknown-source",
-        from: "missing",
-        to: "completed",
-        eventType: "DONE",
-      }],
+      transitions: [createTransition("unknown-source", "missing", "completed", "DONE")],
     },
     pattern: /unknown source node/,
     message: "A transition must reference an existing source node.",
@@ -236,12 +249,7 @@ test("scenario graph validation rejects malformed transitions and unresolved ref
   expectInvalidGraph({
     graph: {
       ...VALID_GRAPH,
-      transitions: [{
-        id: "unknown-target",
-        from: "orders-open",
-        to: "missing",
-        eventType: "DONE",
-      }],
+      transitions: [createTransition("unknown-target", "orders-open", "missing", "DONE")],
     },
     pattern: /unknown target node/,
     message: "A transition must reference an existing target node.",
@@ -249,12 +257,7 @@ test("scenario graph validation rejects malformed transitions and unresolved ref
   expectInvalidGraph({
     graph: {
       ...VALID_GRAPH,
-      transitions: [{
-        id: "missing-event",
-        from: "orders-open",
-        to: "completed",
-        eventType: " ",
-      }],
+      transitions: [createTransition("missing-event", "orders-open", "completed", " ")],
     },
     pattern: /requires an eventType/,
     message: "A transition must identify the external event that advances the business graph.",
@@ -332,7 +335,7 @@ test("scenario graph validation requires reachable nodes and explicit terminal p
     message: "Every reachable business path must retain a route to an explicit terminal state.",
   })
   expectInvalidGraph({
-    graph: { ...VALID_GRAPH, startNodeId: "missing" },
+    graph: withGraph({ startNodeId: "missing" }),
     pattern: /start node .* does not exist/,
     message: "The declared graph start must resolve to an actual node.",
   })
