@@ -77,6 +77,13 @@ function validateAggressiveGridStateForStop({ gridState, inventoryLots } = {}) {
   }
 }
 
+function validateAggressiveSellEvaluationCoverage({ evaluation, inventoryLots } = {}) {
+  validateAggressiveSellEvaluationCoverage({
+    evaluation,
+    inventoryLots,
+  })
+}
+
 function auditAggressiveSellCoverage({
   marketId,
   gridState,
