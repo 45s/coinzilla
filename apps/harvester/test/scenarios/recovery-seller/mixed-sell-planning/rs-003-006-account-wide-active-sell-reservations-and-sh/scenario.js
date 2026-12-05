@@ -1,3 +1,4 @@
-import { recoverySellerMixedSellPlanningScenarios } from "../../scenarios/mixed-sell-planning.js"
+import { defineScenario } from "../../../shared/define-scenario.js"
+import { createAccountWideReservationScenario, withHsrExecution } from "../../scenarios/mixed-sell-planning-factory.js"
 
-export const scenario = recoverySellerMixedSellPlanningScenarios.find(({ id }) => id === "003-006")
+export const scenario = defineScenario(withHsrExecution(createAccountWideReservationScenario()))

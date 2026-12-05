@@ -1,5 +1,3 @@
-import { defineScenario } from "../../shared/define-scenario.js"
-
 export const testFile = "apps/harvester/test/scenarios/recovery-seller/mixed-sell-planning.scenario.test.js"
 export const mixedSellFillTestFile = "apps/harvester/test/scenarios/recovery-seller/mixed-sell-fill-allocation.scenario.test.js"
 export const mixedSellFillTestTitle = "RS-003-008: one canonical SELL Fill is split exactly between recovery and legacy with quantity conservation"
@@ -71,7 +69,7 @@ const mixedSellFillImplementation = [
 ]
 
 export function createMixedSellFillAllocationScenario() {
-  return defineScenario({
+  return {
     id: "RS-003-008",
     family: "RS-003",
     name: "one canonical SELL Fill is split exactly between recovery and legacy with quantity conservation",
@@ -125,7 +123,7 @@ const implementation = [
 
 export function createSellPlanScenario({ id, name, input, expected, rules }) {
   const title = `${id}: ${name}`
-  return defineScenario({
+  return {
     id,
     family: "RS-003",
     name,
@@ -205,7 +203,7 @@ export function createSpotAllocationScenario({
   subcases,
 }) {
   const title = `${id}: ${name}`
-  return defineScenario({
+  return {
     id,
     family: "RS-003",
     name,
@@ -308,7 +306,7 @@ export const spotBoundaryTitle = "RS-003-004: verified Spot availability below, 
 
 export function createReservationScenario({ id, name, input, expected, subcases }) {
   const title = `${id}: ${name}`
-  return defineScenario({
+  return {
     id,
     family: "RS-003",
     name,
@@ -444,7 +442,7 @@ const accountWideReservationImplementation = [
 ]
 
 export function createAccountWideReservationScenario() {
-  return defineScenario({
+  return {
     id: "RS-003-006",
     family: "RS-003",
     name: "account-wide active SELL reservations and shared base commitments are respected",
@@ -575,11 +573,11 @@ const concurrentReservationScenarioRecord = {
 }
 
 export function createConcurrentReservationScenario() {
-  return defineScenario(concurrentReservationScenarioRecord)
+  return concurrentReservationScenarioRecord
 }
 
 
-const exchangeFilterScenario = defineScenario({
+const exchangeFilterScenario = {
   id: "RS-003-010",
   family: "RS-003",
   name: "a SELL violating a supported exchange filter is blocked without quantity or price adjustment",
@@ -647,10 +645,10 @@ const exchangeFilterScenario = defineScenario({
   },
   status: "TEST-MAPPED",
   evidence: null,
-})
+}
 
 
-const missingFilterScenario = defineScenario({
+const missingFilterScenario = {
   id: "RS-003-011",
   family: "RS-003",
   name: "missing required TradingRules metadata fails closed and latches STOP",
@@ -718,7 +716,7 @@ const missingFilterScenario = defineScenario({
   },
   status: "TEST-MAPPED",
   evidence: null,
-})
+}
 
 
 export function createExchangeFilterScenario() {
@@ -737,7 +735,7 @@ const DSR_INPUT_SCHEMA = Object.freeze({
 })
 
 export function withHsrExecution(definition) {
-  return defineScenario({
+  return {
     ...definition,
     inputSchema: DSR_INPUT_SCHEMA,
     input: Object.freeze({}),
