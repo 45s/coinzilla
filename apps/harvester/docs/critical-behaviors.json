@@ -3060,6 +3060,11 @@
           "path": "src/use-cases/create-aggressive-stop-workflow.test.js",
           "name": "allows GC shutdown in RECOVERY after all inventory and orders are reconciled",
           "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/shutdown/create-aggressive-shutdown-participant.test.js",
+          "name": "blocks process shutdown while GC inventory remains despite valid per-lot SELL coverage",
+          "kind": "failure"
         }
       ],
       "invariants": [
@@ -3087,7 +3092,7 @@
         "Terminal GRID_SELL history must contain every already-applied SELL fill for the exact market and broker-order identity; a quantity-matching subset is not sufficient.",
         "GC STOP and shutdown use an independent market-scoped admission latch, cancel/reconcile only GC-owned BUY orders, and require exactly one active originating-lot SELL for every remaining GC inventory lot before shutdown is safe."
       ],
-      "limitation": "In-process GRID BUY planning, atomic reservation/submission, canonical acknowledgement, partial-fill Portfolio/basis/grid accounting and terminal reservation release are implemented and tested. Per-originating-lot GRID SELL planning, shared-executor submission, canonical SELL fill accounting and terminal fill-history reconciliation with lot/level release are implemented and tested. Independent market-scoped GC STOP and shutdown participation are implemented and tested for GRID mode; shutdown remains blocked while sticky RECOVERY has inventory because consolidated multi-lot recovery SELL execution is not implemented. Executable production-flow DSR scenarios remain incomplete. Durable persistence and restart replay remain deferred to the final phase.",
+      "limitation": "In-process GRID BUY planning, atomic reservation/submission, canonical acknowledgement, partial-fill Portfolio/basis/grid accounting and terminal reservation release are implemented and tested. Per-originating-lot GRID SELL planning, shared-executor submission, canonical SELL fill accounting and terminal fill-history reconciliation with lot/level release are implemented and tested. Independent market-scoped GC STOP preserves per-lot SELL coverage and is tested. Process shutdown remains blocked while any GC inventory or owned order remains because durable persistence and restart replay are deferred; sticky RECOVERY with inventory also remains blocked because consolidated multi-lot recovery SELL execution is not implemented. Executable production-flow DSR scenarios remain incomplete.",
       "runtimeStatus": "offline-only"
     }
   ],

@@ -91,6 +91,7 @@ function auditAggressiveSellCoverage({
   return Object.freeze({
     activeLotCount: inventoryLots.length,
     activeSellOrderCount: activeSells.length,
+    safeToShutdown: inventoryLots.length === 0 && activeSells.length === 0,
   })
 }
 
@@ -300,6 +301,7 @@ async function stopAggressiveMarket({
       symbol,
       marketId,
       stopped: true,
+      safeToShutdown: coverage.data.safeToShutdown,
       canceledBuyOrders: operations.data.cancellation,
       reconciledOrders: operations.data.reconciliation,
       evaluation: operations.data.evaluation,

@@ -150,6 +150,8 @@ test("stops only GC BUY admission, cancels GC BUYs and verifies per-lot SELL cov
 
   assert.equal(result.ok, true,
     "GC STOP must complete when BUY cancellation, reconciliation and SELL coverage are proven.")
+  assert.equal(result.data.safeToShutdown, false,
+    "Per-lot SELL coverage does not authorize process shutdown while in-memory inventory remains.")
   assert.equal(fixture.stoppedMarkets.has(market.id), true,
     "GC STOP must retain its independent market admission latch.")
   assert.equal(fixture.dependencies.getOrders().some((order) => order.clientOrderId === "cg-buy"), true,
@@ -235,6 +237,8 @@ test("allows GC shutdown in RECOVERY after all inventory and orders are reconcil
 
   assert.equal(result.ok, true,
     "A sticky RECOVERY mode with no remaining inventory, reservations or owned orders is safe to shut down.")
+  assert.equal(result.data.safeToShutdown, true,
+    "Shutdown is safe only after the GC inventory and owned orders are empty.")
   assert.equal(result.data.sellCoverage.activeLotCount, 0,
     "The shutdown proof must report that no originating-lot SELL coverage remains necessary.")
 })

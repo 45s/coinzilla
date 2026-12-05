@@ -2,13 +2,21 @@ import { toResult } from "@coinzilla/utils"
 import { StrategyId } from "../../domain/strategies/strategy-ids.js"
 
 function createMarketSafetySnapshot({ symbol, result } = {}) {
+  const safe = result?.ok === true && result.data?.safeToShutdown === true
+  const blockers = (result?.errors ?? []).map((error) => Object.freeze({
+    code: error.code ?? null,
+    message: error.message ?? String(error),
+  }))
+  if (result?.ok === true && !safe) {
+    blockers.push(Object.freeze({
+      code: "GC_DURABLE_RESTART_REPLAY_NOT_IMPLEMENTED",
+      message: "GC inventory or owned orders remain in memory; durable persistence and restart replay are required before process shutdown.",
+    }))
+  }
   return Object.freeze({
     symbol,
-    status: result?.ok === true ? "SAFE_TO_SHUTDOWN" : "BLOCKED",
-    blockers: Object.freeze((result?.errors ?? []).map((error) => Object.freeze({
-      code: error.code ?? null,
-      message: error.message ?? String(error),
-    }))),
+    status: safe ? "SAFE_TO_SHUTDOWN" : "BLOCKED",
+    blockers: Object.freeze(blockers),
   })
 }
 
@@ -79,7 +87,8 @@ export function createAggressiveShutdownParticipant({
       signal,
     }),
     isSafeToShutdown: () => symbols.every((symbol) =>
-      results.get(symbol)?.ok === true),
+      results.get(symbol)?.ok === true &&
+      results.get(symbol)?.data?.safeToShutdown === true),
     getSafetySnapshot: () => createSafetySnapshot({
       symbols,
       results,

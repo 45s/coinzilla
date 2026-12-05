@@ -15,6 +15,7 @@ function createEngine({ results = [] } = {}) {
         ok: true,
         data: {
           stopped: true,
+          safeToShutdown: true,
         },
       }
     },
@@ -45,6 +46,37 @@ test("registers GC shutdown independently and stops each configured market", asy
     "Shutdown must use recovery-only evaluation for every GC market.")
   assert.equal(drained.length, 0,
     "The event drain callback is passed to the stop workflow rather than invoked by the participant.")
+})
+
+test("blocks process shutdown while GC inventory remains despite valid per-lot SELL coverage", async () => {
+  const engine = createEngine({
+    results: [{
+      ok: true,
+      data: {
+        stopped: true,
+        safeToShutdown: false,
+        sellCoverage: {
+          activeLotCount: 1,
+          activeSellOrderCount: 1,
+        },
+      },
+    }],
+  })
+  const participant = createAggressiveShutdownParticipant({
+    engine,
+    symbols: ["DOGEUSDT"],
+  })
+
+  await participant.waitUntilSafe()
+  const snapshot = participant.getSafetySnapshot()
+
+  assert.equal(participant.isSafeToShutdown(), false,
+    "In-memory GC inventory cannot survive process shutdown without durable replay.")
+  assert.equal(snapshot.status, "BLOCKED",
+    "The participant must block shutdown even when a per-lot SELL remains active.")
+  assert.equal(snapshot.markets[0].blockers[0].code,
+    "GC_DURABLE_RESTART_REPLAY_NOT_IMPLEMENTED",
+    "The shutdown blocker must identify the missing durable restart guarantee.")
 })
 
 test("keeps shutdown blocked when a GC market cannot prove originating-lot SELL coverage", async () => {
