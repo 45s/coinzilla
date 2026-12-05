@@ -1,0 +1,200 @@
+import assert from "node:assert/strict"
+import test from "node:test"
+import { createScenarioGraphSessionManager } from "./create-scenario-graph-session-manager.js"
+
+const GRAPH = {
+  startNodeId: "start",
+  maxTransitions: 2,
+  nodes: [
+    { id: "start", kind: "STATE" },
+    { id: "observed", kind: "CHECKPOINT" },
+    { id: "done", kind: "TERMINAL" },
+  ],
+  transitions: [
+    { id: "observe", from: "start", to: "observed", eventType: "MARKET_TICK" },
+    { id: "finish", from: "observed", to: "done", eventType: "ORDER_FILLED" },
+  ],
+}
+const CATALOG = [{
+  strategyId: "opaque-registration",
+  scenarios: [{
+    id: "canonical-graph",
+    executable: true,
+    inputSchema: {
+      type: "object",
+      properties: { symbol: { type: "string" } },
+      required: ["symbol"],
+      additionalProperties: false,
+    },
+    graph: GRAPH,
+  }],
+}]
+const INPUT = { symbol: "BTCUSDT" }
+
+function createStore(initial = { profiles: [], sessions: [] }) {
+  let state = structuredClone(initial)
+  return {
+    read: async () => structuredClone(state),
+    write: async (next) => {
+      state = structuredClone(next)
+    },
+    snapshot: () => structuredClone(state),
+  }
+}
+
+function createRunner({ output, initialStatus = "Completed" } = {}) {
+  const run = {
+    runId: "run-1",
+    status: initialStatus,
+    output,
+    diagnostics: [],
+  }
+  return {
+    submit: async (submission) => {
+      run.submission = structuredClone(submission)
+      return { runId: run.runId, status: "Accepted" }
+    },
+    waitForRun: async () => run,
+    getRun: () => run,
+    cancel: async () => true,
+    run,
+  }
+}
+
+test("creates and persists a graph session from an executable canonical scenario", async () => {
+  const store = createStore()
+  const manager = createScenarioGraphSessionManager({
+    runner: createRunner(),
+    catalog: CATALOG,
+    store,
+    createId: () => "session-1",
+    now: () => "2026-12-05T12:00:00.000Z",
+  })
+  const session = await manager.createSession({
+    strategyId: "opaque-registration",
+    scenarioId: "canonical-graph",
+    input: INPUT,
+  })
+  assert.equal(session.sessionId, "session-1")
+  assert.equal(session.status, "READY")
+  assert.equal(session.currentNodeId, "start")
+  assert.equal(store.snapshot().sessions.length, 1)
+})
+
+test("manual step replays the accepted prefix through the production runner and persists evidence", async () => {
+  const output = {
+    status: "PAUSED",
+    currentNodeId: "observed",
+    history: [{
+      transitionId: "observe",
+      event: { type: "MARKET_TICK", price: "2" },
+    }],
+    diagnostics: [],
+  }
+  const runner = createRunner({ output })
+  const manager = createScenarioGraphSessionManager({
+    runner,
+    catalog: CATALOG,
+    store: createStore(),
+    createId: () => "session-2",
+  })
+  const session = await manager.createSession({
+    strategyId: "opaque-registration",
+    scenarioId: "canonical-graph",
+    input: INPUT,
+  })
+  const stepped = await manager.stepSession({
+    sessionId: session.sessionId,
+    transitionId: "observe",
+    event: { type: "MARKET_TICK", price: "2" },
+  })
+  assert.equal(runner.run.submission.execution.mode, "graph")
+  assert.deepEqual(runner.run.submission.execution.replaySequence, [])
+  assert.deepEqual(runner.run.submission.execution.nextStep, {
+    transitionId: "observe",
+    event: { type: "MARKET_TICK", price: "2" },
+  })
+  assert.equal(stepped.status, "PAUSED")
+  assert.equal(stepped.currentNodeId, "observed")
+  assert.equal(stepped.replaySequence.length, 1)
+})
+
+test("rejects transitions from another node and mismatched event types before runner submission", async () => {
+  const runner = createRunner()
+  const manager = createScenarioGraphSessionManager({
+    runner,
+    catalog: CATALOG,
+    store: createStore(),
+    createId: () => "session-3",
+  })
+  const session = await manager.createSession({
+    strategyId: "opaque-registration",
+    scenarioId: "canonical-graph",
+    input: INPUT,
+  })
+  await assert.rejects(manager.stepSession({
+    sessionId: session.sessionId,
+    transitionId: "finish",
+    event: { type: "ORDER_FILLED" },
+  }), /not available from current node/)
+  await assert.rejects(manager.stepSession({
+    sessionId: session.sessionId,
+    transitionId: "observe",
+    event: { type: "ORDER_FILLED" },
+  }), /event type must be MARKET_TICK/)
+  assert.equal(runner.run.submission, undefined)
+})
+
+test("persists reusable profiles and restores graph sessions after manager recreation", async () => {
+  const store = createStore()
+  const first = createScenarioGraphSessionManager({
+    runner: createRunner(),
+    catalog: CATALOG,
+    store,
+    createId: () => "session-4",
+  })
+  const session = await first.createSession({
+    strategyId: "opaque-registration",
+    scenarioId: "canonical-graph",
+    input: INPUT,
+  })
+  const profile = await first.saveProfile({
+    profileId: "profile-1",
+    name: "Market tick",
+    strategyId: "opaque-registration",
+    scenarioId: "canonical-graph",
+    input: INPUT,
+    replaySequence: [{
+      transitionId: "observe",
+      event: { type: "MARKET_TICK", price: "2" },
+    }],
+  })
+  assert.equal(profile.name, "Market tick")
+  const restarted = createScenarioGraphSessionManager({
+    runner: createRunner(),
+    catalog: CATALOG,
+    store,
+  })
+  assert.equal((await restarted.getSession(session.sessionId)).currentNodeId, "start")
+  assert.equal((await restarted.listProfiles())[0].profileId, "profile-1")
+  await restarted.deleteProfile({ profileId: "profile-1" })
+  assert.equal((await restarted.listProfiles()).length, 0)
+})
+
+test("blocks session creation for unknown or non-executable scenarios and invalid input", async () => {
+  const manager = createScenarioGraphSessionManager({
+    runner: createRunner(),
+    catalog: CATALOG,
+    store: createStore(),
+  })
+  await assert.rejects(manager.createSession({
+    strategyId: "missing",
+    scenarioId: "canonical-graph",
+    input: INPUT,
+  }), /not registered/)
+  await assert.rejects(manager.createSession({
+    strategyId: "opaque-registration",
+    scenarioId: "canonical-graph",
+    input: { symbol: 4 },
+  }), /symbol/)
+})
