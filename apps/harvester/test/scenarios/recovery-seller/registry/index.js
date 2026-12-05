@@ -1,5 +1,4 @@
 import { recoverySellerMixedSellPlanningScenarios } from "../scenarios/mixed-sell-planning.js"
-import { recoverySellerMixedSellFillAccountingScenarios } from "../scenarios/mixed-sell-fill-accounting.js"
 import { RS_CONFIG_FIELD_IDS } from "./config-fields.js"
 import { RS_DECISION_IDS } from "./decisions.js"
 import { RS_DOMAIN_RULE_IDS } from "./domain-rules.js"
@@ -30,6 +29,8 @@ const recoverySellerProductionBuyFillScenarios = discoveredScenarioDefinitions.f
 if (recoverySellerProductionBuyFillScenarios.length !== 2) {
   throw new Error(`Expected two discovered production BUY Fill cases; found ${recoverySellerProductionBuyFillScenarios.length}.`)
 }
+const recoverySellerMixedSellFillAccountingScenarios = discoveredScenarioDefinitions.filter(({ id }) => id.startsWith("RS-006-"))
+if (recoverySellerMixedSellFillAccountingScenarios.length !== 6) throw new Error(`Expected six discovered RS-006 cases; found ${recoverySellerMixedSellFillAccountingScenarios.length}.`)
 const recoverySellerSimpleCycleScenario = discoveredScenarioDefinitions.find(
   ({ id }) => id === "RS-005-016",
 )
@@ -88,7 +89,6 @@ export const recoverySellerScenarioRegistry = Object.freeze([
   ...recoverySellerMixedSellPlanningScenarios,
   recoverySellerSharedMarketVolatilityScenario,
   recoverySellerSharedQuoteReservationScenario,
-  ...recoverySellerMixedSellFillAccountingScenarios,
   recoverySellerProfitabilityAllGatesScenario,
   ...RECOVERY_SELLER_RUNTIME_SCENARIOS,
 ])
