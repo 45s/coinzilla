@@ -78,6 +78,9 @@
             <button type="button" [disabled]="graphSession()?.status !== 'RUNNING'" (click)="cancelGraphSession()">Cancel active step</button>
             <button type="button" [disabled]="graphSession()?.status === 'RUNNING'" (click)="deleteGraphSession()">Delete session</button>
           </div>
+          @if (graphSession()?.status === 'STALE') {
+            <p class="error" role="alert">The canonical graph changed or is no longer executable. Reset this session to start from the current graph definition.</p>
+          }
           @if (graphSession()?.status === 'INTERRUPTED') {
             <p class="error" role="alert">The previous worker result was lost during restart. Reset this session before continuing.</p>
           }
