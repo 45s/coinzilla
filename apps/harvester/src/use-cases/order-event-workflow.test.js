@@ -1705,7 +1705,10 @@ function createGcGridSellTerminalOrderFixture() {
     order,
     fill,
     ownership,
-    registry: createLifecycleRegistry({ currentOrder: order, ownership }),
+    registry: createLifecycleRegistry({
+      currentOrder: order,
+      ownership,
+    }),
   }
 }
 
@@ -1726,7 +1729,12 @@ test("reconciles GC grid SELL fills before releasing the originating lot", async
       assert.equal(registeredOrder.side, "SELL")
       assert.equal(registeredOwnership.purpose, "GRID_SELL")
       assert.equal(allocations[0].buyFillId, ownership.inventoryLotId)
-      return toResult({ data: { applied: true, duplicate: false } })
+      return toResult({
+        data: {
+          applied: true,
+          duplicate: false,
+        },
+      })
     },
     reconcileAggressiveGridSellOrderTerminal: async ({
       order: terminalOrder,
@@ -1737,7 +1745,12 @@ test("reconciles GC grid SELL fills before releasing the originating lot", async
       assert.equal(terminalOrder.clientOrderId, order.clientOrderId)
       assert.equal(terminalOwnership.inventoryLotId, ownership.inventoryLotId)
       assert.deepEqual(canonicalFills.map((item) => item.id), [fill.id])
-      return toResult({ data: { reconciled: true, lotClosed: true } })
+      return toResult({
+        data: {
+          reconciled: true,
+          lotClosed: true,
+        },
+      })
     },
   })
 
