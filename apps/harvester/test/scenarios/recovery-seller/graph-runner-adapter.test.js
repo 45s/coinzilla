@@ -180,7 +180,7 @@ test("concurrent production graph branches do not share order or event state", a
       ...GRAPH_EXECUTION.replaySequence[0],
       event: {
         ...GRAPH_EXECUTION.replaySequence[0].event,
-        price: "4",
+        price: "5",
       },
     }],
     nextStep: {
@@ -193,7 +193,7 @@ test("concurrent production graph branches do not share order or event state", a
   }
   const secondInput = {
     ...RUNTIME_SELL_SUBMISSION_INPUT,
-    initialBuyPrice: "3",
+    initialBuyPrice: "4",
   }
   const [first, second] = await Promise.all([
     executeRecoverySellerRunnerScenario({
