@@ -5,6 +5,7 @@ import {
   executeRecoverySellerHarvesterRuntimeScenario,
   applyRecoverySellerProductionGraphEvent,
   captureRecoverySellerProductionGraphEvidence,
+  evaluateRecoverySellerProductionGraphGuard,
 } from "./production-harvester-runtime.js"
 
 function createLazyExecutor({ modulePath, exportName, mapInput = (input) => input }) {
@@ -152,6 +153,7 @@ export const RECOVERY_SELLER_SCENARIO_EXECUTORS = createScenarioExecutorRegistry
       execute: executeRecoverySellerHarvesterRuntimeScenario,
       applyGraphEvent: applyRecoverySellerProductionGraphEvent,
       captureGraphEvidence: captureRecoverySellerProductionGraphEvidence,
+      evaluateGraphGuard: evaluateRecoverySellerProductionGraphGuard,
     },
     {
       executorId: "recovery-seller.production-runtime",
