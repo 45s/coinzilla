@@ -732,3 +732,69 @@ test("runner rejects caller-supplied verified replay provenance without a truste
   assert.equal(executionCount, 1,
     "The adapter must not execute a replay whose provenance was supplied as an untrusted claim.")
 })
+
+
+test("runner forwards an immutable graph execution payload separately from scenario input", async () => {
+  let receivedExecution
+  const adapter = {
+    strategyId: "example",
+    execute: ({ input, execution, onStarted }) => {
+      onStarted()
+      receivedExecution = structuredClone(execution)
+      return {
+        output: {
+          input,
+          execution,
+        },
+      }
+    },
+    cancel: async () => true,
+  }
+  const runner = createScenarioRunner({
+    adapters: [adapter],
+    createRunId: () => "run-graph-execution-payload",
+  })
+  const execution = {
+    mode: "graph",
+    replaySequence: [{
+      transitionId: "buy-first",
+      event: {
+        type: "BUY_FILLED",
+      },
+    }],
+    nextStep: {
+      transitionId: "sell-second",
+      event: {
+        type: "SELL_FILLED",
+      },
+    },
+  }
+  const accepted = runner.submit({
+    strategyId: "example",
+    scenarioId: "scenario-graph",
+    input: {
+      market: "ZROUSDT",
+    },
+    execution,
+  })
+  execution.replaySequence[0].event.type = "MUTATED_AFTER_SUBMIT"
+  const completed = await runner.waitForRun(accepted.runId)
+
+  assert.deepEqual(receivedExecution, {
+    mode: "graph",
+    replaySequence: [{
+      transitionId: "buy-first",
+      event: {
+        type: "BUY_FILLED",
+      },
+    }],
+    nextStep: {
+      transitionId: "sell-second",
+      event: {
+        type: "SELL_FILLED",
+      },
+    },
+  })
+  assert.deepEqual(completed.execution, receivedExecution)
+  assert.equal(typeof completed.executionSha256, "string")
+})
