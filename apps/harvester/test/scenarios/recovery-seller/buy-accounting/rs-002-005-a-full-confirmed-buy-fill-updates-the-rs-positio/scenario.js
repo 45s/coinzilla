@@ -1,7 +1,6 @@
 import { makeBuyCase } from "../../scenarios/buy-accounting-factory.js"
 
 export const scenario = makeBuyCase({
-  caseTestFile: "apps/harvester/test/scenarios/recovery-seller/buy-accounting/rs-002-005-a-full-confirmed-buy-fill-updates-the-rs-positio/execution.test.js",
     id: "RS-002-005",
     name: "a full confirmed BUY Fill updates the RS Position and actual quote cost exactly once",
     input: {

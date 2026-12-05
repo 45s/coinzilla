@@ -3,7 +3,6 @@ import { makeBuyCase } from "../../scenarios/buy-accounting-factory.js"
 const testFile = "apps/harvester/test/scenarios/recovery-seller/buy-accounting/rs-002-002-buy-policy-blocks-known-readiness-failures-and-l/execution.test.js"
 
 export const scenario = makeBuyCase({
-  caseTestFile: "apps/harvester/test/scenarios/recovery-seller/buy-accounting/rs-002-002-buy-policy-blocks-known-readiness-failures-and-l/execution.test.js",
     id: "RS-002-002",
     name: "BUY policy blocks known readiness failures and latches STOP for missing or orphaned evidence",
     layer: "DOMAIN",

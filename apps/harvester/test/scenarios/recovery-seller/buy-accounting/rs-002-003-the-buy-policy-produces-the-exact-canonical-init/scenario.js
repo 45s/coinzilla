@@ -1,7 +1,6 @@
 import { makeBuyCase } from "../../scenarios/buy-accounting-factory.js"
 
 export const scenario = makeBuyCase({
-  caseTestFile: "apps/harvester/test/scenarios/recovery-seller/buy-accounting/rs-002-003-the-buy-policy-produces-the-exact-canonical-init/execution.test.js",
     id: "RS-002-003",
     name: "the BUY policy produces the exact canonical initial BUY intent",
     layer: "DOMAIN",

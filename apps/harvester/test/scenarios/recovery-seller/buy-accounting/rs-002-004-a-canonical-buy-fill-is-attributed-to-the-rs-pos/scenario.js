@@ -1,7 +1,6 @@
 import { makeBuyCase } from "../../scenarios/buy-accounting-factory.js"
 
 export const scenario = makeBuyCase({
-  caseTestFile: "apps/harvester/test/scenarios/recovery-seller/buy-accounting/rs-002-004-a-canonical-buy-fill-is-attributed-to-the-rs-pos/execution.test.js",
     id: "RS-002-004",
     name: "a canonical BUY Fill is attributed to the RS Position without changing CG accounting",
     input: {
