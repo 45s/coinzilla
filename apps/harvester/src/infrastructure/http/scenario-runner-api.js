@@ -333,7 +333,8 @@ function resolveWorkspaceRoute({ pathname }) {
 function requireWorkspace({ workspace }) {
   if (!workspace || typeof workspace.listProfiles !== "function" ||
       typeof workspace.createSession !== "function" ||
-      typeof workspace.createSessionFromProfile !== "function") {
+      typeof workspace.createSessionFromProfile !== "function" ||
+      typeof workspace.deleteSession !== "function") {
     throw Object.assign(new Error("Persistent DSR workspace is not configured."), {
       status: 503,
       code: "SCENARIO_WORKSPACE_UNAVAILABLE",
@@ -408,6 +409,15 @@ async function handleCreateSessionFromProfile({ request, response, workspace }) 
 }
 
 async function handleSessionDetailRoute({ request, response, workspace, resourceId, action }) {
+  if (request.method === "DELETE" && action === null) {
+    await workspace.deleteSession({ sessionId: resourceId })
+    sendJson({
+      response,
+      status: 200,
+      body: { ok: true, data: { sessionId: resourceId, deleted: true } },
+    })
+    return true
+  }
   if (request.method === "GET" && action === null) {
     sendJson({
       response,
