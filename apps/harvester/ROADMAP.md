@@ -188,6 +188,16 @@ The decomposition is intended to preserve behavior, public exports, strategy/acc
 - DSR launchability is distinct from domain coverage status. TEST-MAPPED/PARTIAL rows remain so until their independent assertions, named tests, and exact merged-head evidence meet the RS playbook. No scenario is promoted to VERIFIED merely because its DSR executor runs.
 - All scenario workers use run-local simulated external ports. This does not prove production disk durability, process-restart restoration, live broker behavior, exchange acceptance, or live trading. PR #2060 is merged at `965003654577386f7ad815bfd57704a72ced6285`. The 23/23 and 71/71 results prove guarded DSR simulation only; they do not prove production disk durability, process-restart restoration, live broker behavior, exchange acceptance or live trading. No LIVE/TESTNET exchange operations were performed.
 
+## Harvester Scenario Runner business acceptance — 2026-12-05
+
+[Issue #2076](https://github.com/45s/coinzilla/issues/2076) and [PR #2083](https://github.com/45s/coinzilla/pull/2083) complete the HSR host for the canonical scenarios established by #2060.
+
+- The scenario contract is business-first: Given describes the initial trading state (including existing BUY/SELL orders, balances, positions and market data); When describes the business event; Then contains the exact expected resulting business state.
+- HSR acceptance executes the canonical executable inventory through the production Harvester behavior with run-local simulated external ports and asserts actual business output against the scenario's expected Then state plus independent named assertions.
+- HSR/DSR runner completion, traces, API acceptance and run history are infrastructure/diagnostic evidence only. DSR-vs-HSR output parity is not business acceptance because both hosts share the same scenario execution contract.
+- Keep scenario coverage labels (TEST-MAPPED/PARTIAL/VERIFIED) governed by the owning domain's independent evidence; execution success alone does not promote domain verification.
+- PR #2083's revised business acceptance is awaiting exact-head GitHub Actions verification. No live or TESTNET exchange operations are part of this work.
+
 ## GC-aggressive strategy — implementation increment 2026-12-01
 
 [Issue #2068](https://github.com/45s/coinzilla/issues/2068) owns the separate `GC-aggressive` grid/recovery implementation; [the Aggressive Domain Specification](docs/domain/AGGRESSIVE_DOMAIN_SPECIFICATION.md) is canonical.
