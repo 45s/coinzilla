@@ -113,7 +113,7 @@ For rejection paths, change `rejectSide` **before creating the session**:
 - Set `rejectSide` to `BUY` and keep `rejectStrategyId` as `CG_coinGrabber`. Create a session and execute `buy-rejected` with `{"price":"12.3"}`. Confirm BUY is **REJECTED** while SELL remains **OPEN**.
 - Set `rejectSide` to `SELL` and set `rejectStrategyId` to `RS_recoverySeller`. Create a new session and execute `sell-rejected` with `{"price":"12.3"}`. Confirm SELL is **REJECTED** while BUY remains **OPEN**.
 
-For cancellation and expiry, restore `rejectSide` to `NONE`, create a fresh session and execute `initial-orders-open`, `concurrent-orders-open` first:
+For cancellation and expiry, restore both `rejectSide` and `rejectStrategyId` to `NONE`, create a fresh session and execute `concurrent-orders-open` first:
 
 - BUY cancellation: `buy-cancel`, then `buy-cancel-recover`.
 - SELL cancellation: `sell-cancel`, then `sell-cancel-recover`.
