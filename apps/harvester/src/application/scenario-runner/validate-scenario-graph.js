@@ -291,6 +291,14 @@ function validateUserGraphGuard({ guard, scenario, transitionId }) {
  * Event types, business-state fields and input guard keys remain bounded by the
  * canonical production scenario; graph topology and labels may be customized.
  */
+function validateUserGraphNodeAssertions({ node, scenario }) {
+  const supportsAssertions = scenario.graph.nodes.some((canonicalNode) =>
+    Array.isArray(canonicalNode.assertions))
+  if (!supportsAssertions) {
+    throw new TypeError(`Scenario graph node "${node.id}" uses assertions unsupported by its canonical executor`)
+  }
+}
+
 export function validateScenarioGraphForScenario({ graph, scenario } = {}) {
   validateScenarioGraph({ graph })
   if (!isPlainRecord(scenario) || !isPlainRecord(scenario.graph)) {
@@ -316,9 +324,8 @@ export function validateScenarioGraphForScenario({ graph, scenario } = {}) {
     })
   }
   for (const node of graph.nodes) {
-    if (node.assertions !== undefined &&
-        !scenario.graph.nodes.some((canonicalNode) => Array.isArray(canonicalNode.assertions))) {
-      throw new TypeError(`Scenario graph node "${node.id}" uses assertions unsupported by its canonical executor`)
+    if (node.assertions !== undefined) {
+      validateUserGraphNodeAssertions({ node, scenario })
     }
     if (node.expectedState !== undefined) {
       for (const key of Object.keys(node.expectedState)) {
