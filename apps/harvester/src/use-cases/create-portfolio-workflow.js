@@ -1325,7 +1325,11 @@ function hasValidAggressiveGridSellTerminalOrder({
 }
 
 function assertAggressiveGridSellTerminalOrder({ order, ownership, canonicalFills } = {}) {
-  if (!hasValidAggressiveGridSellTerminalOrder({ order, ownership, canonicalFills })) {
+  if (!hasValidAggressiveGridSellTerminalOrder({
+    order,
+    ownership,
+    canonicalFills,
+  })) {
     throw new Error("GC grid SELL terminal reconciliation requires canonical order, originating-lot ownership and complete fill history")
   }
 }
@@ -1409,7 +1413,11 @@ function reconcileAggressiveGridSellTerminalState({
   ownership,
   canonicalFills,
 } = {}) {
-  assertAggressiveGridSellTerminalOrder({ order, ownership, canonicalFills })
+  assertAggressiveGridSellTerminalOrder({
+    order,
+    ownership,
+    canonicalFills,
+  })
   const { gridStates, gridState, inventoryBasisLedger, lot } =
     getAggressiveGridSellTerminalLot({ state, order, ownership })
   validateAggressiveGridSellTerminalFillHistory({
