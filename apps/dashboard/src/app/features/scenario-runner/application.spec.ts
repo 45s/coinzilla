@@ -93,6 +93,7 @@ function createGateway() {
     stepSession: vi.fn().mockResolvedValue(graphSession),
     resetSession: vi.fn().mockResolvedValue(graphSession),
     cancelSession: vi.fn().mockResolvedValue(graphSession),
+    deleteSession: vi.fn().mockResolvedValue(undefined),
   };
   return gateway;
 }
