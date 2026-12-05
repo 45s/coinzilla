@@ -39,11 +39,22 @@ export function evaluateRecoverySellerProductionGraphGuard({
   const orders = scenarioContext
     ? projectRecoverySellerGraphOrders({ scenarioContext })
     : []
-  const businessState = createRecoverySellerGraphBusinessState({ orders })
+  const buyOrder = findScenarioOrder({
+    scenarioContext,
+    side: "BUY",
+  })
+  const sellOrder = findScenarioOrder({
+    scenarioContext,
+    side: "SELL",
+  })
   return evaluateScenarioGraphGuard({
     guard,
     input,
-    businessState,
+    businessState: {
+      buyOrderStatus: buyOrder?.status ?? "NOT_SUBMITTED",
+      sellOrderStatus: sellOrder?.status ?? "NOT_SUBMITTED",
+      orders,
+    },
   })
 }
 
@@ -997,15 +1008,18 @@ function projectRecoverySellerGraphOrders({ scenarioContext }) {
 
 function findLatestScenarioOrder({ orders, side, strategyId }) {
   return orders
-    .filter((order) => order.side === side && order.strategyId === strategyId)
+    .filter((order) =>
+      order.side === side &&
+      (strategyId === undefined || order.strategyId === strategyId))
     .at(-1)
 }
 
-function createRecoverySellerGraphBusinessState({ orders }) {
+function createRecoverySellerGraphBusinessState({ orders, definition }) {
+  const hasConcurrentStrategies = (definition?.given?.concurrentStrategies?.length ?? 0) > 1
   const buyOrder = findLatestScenarioOrder({
     orders,
     side: "BUY",
-    strategyId: StrategyId.COIN_GRABBER,
+    strategyId: hasConcurrentStrategies ? StrategyId.COIN_GRABBER : undefined,
   })
   const recoveryBuyOrder = findLatestScenarioOrder({
     orders,
@@ -1015,7 +1029,7 @@ function createRecoverySellerGraphBusinessState({ orders }) {
   const sellOrder = findLatestScenarioOrder({
     orders,
     side: "SELL",
-    strategyId: StrategyId.RECOVERY_SELLER,
+    strategyId: hasConcurrentStrategies ? StrategyId.RECOVERY_SELLER : undefined,
   })
   return Object.freeze({
     buyOrderSubmitted: buyOrder !== undefined && buyOrder.status !== "REJECTED",
@@ -1129,7 +1143,10 @@ export function captureRecoverySellerProductionGraphEvidence({
     throw new TypeError("Recovery Seller graph evidence requires the production runtime context.")
   }
   const orders = projectRecoverySellerGraphOrders({ scenarioContext })
-  const businessState = createRecoverySellerGraphBusinessState({ orders })
+  const businessState = createRecoverySellerGraphBusinessState({
+    orders,
+    definition,
+  })
   const activeGraph = graph ?? definition.graph
   const targetNode = activeGraph.nodes.find((node) => node.id === toNodeId)
   const blockedBrokerOperations = scenarioContext.getBlockedBrokerOperations()
