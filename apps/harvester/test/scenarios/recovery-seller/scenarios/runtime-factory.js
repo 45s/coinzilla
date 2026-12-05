@@ -156,7 +156,7 @@ properties: Object.freeze({
     legacyInvested: 100,
     legacyQuantity: 50,
     enableVolatilityProtection: false,
-    externalOrdersPolicy: "IGNORE",
+    externalOrdersPolicy: "BLOCK",
     conservativeBuyEnabled: false,
     conservativeInvestment: 100,
     conservativeOrderQuantity: 5,
