@@ -1,5 +1,9 @@
 import { validateScenarioInput as validateInput } from "../../../src/application/scenario-runner/validate-scenario-input.js"
 import { executeScenario } from "../shared/execution-contract.js"
+import {
+  defineScenario,
+  isCanonicalScenarioDefinition,
+} from "../shared/define-scenario.js"
 import { RECOVERY_SELLER_SCENARIO_EXECUTORS } from "./executors/registry.js"
 
 function hasRegisteredExecutor({ definition, executorRegistry }) {
@@ -140,7 +144,10 @@ export async function executeRecoverySellerRunnerScenario({
   const resolvedScenario = suppliedDefinition && suppliedCatalogEntry
     ? { definition: suppliedDefinition, catalogEntry: suppliedCatalogEntry }
     : await findScenarioDefinition({ scenarioId })
-  const { definition, catalogEntry } = resolvedScenario
+  const { definition: receivedDefinition, catalogEntry } = resolvedScenario
+  const definition = isCanonicalScenarioDefinition(receivedDefinition)
+    ? receivedDefinition
+    : defineScenario(receivedDefinition)
   if (definition.id !== scenarioId || catalogEntry.id !== scenarioId) {
     throw new Error(`RS scenario definition identity mismatch: expected "${scenarioId}", received "${definition.id}" / "${catalogEntry.id}".`)
   }
