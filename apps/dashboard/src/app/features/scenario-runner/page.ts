@@ -94,6 +94,9 @@ export class ScenarioRunnerComponent {
       this.inputJson.set(this.application.selectScenario({ catalogKey: selectedKey }).inputJson);
       this.graphSession.set(this.findLatestSession(selectedKey));
       this.profileReplaySequence.set(this.graphSession()?.replaySequence ?? []);
+      if (this.graphSession()) {
+        this.inputJson.set(JSON.stringify(this.graphSession()?.input ?? {}, null, 2));
+      }
     } catch (error) {
       this.error.set(error instanceof Error ? error.message : 'Scenario catalogue unavailable.');
     } finally {
@@ -120,6 +123,9 @@ export class ScenarioRunnerComponent {
     this.graphEventJson.set('{}');
     this.graphSession.set(this.findLatestSession(value));
     this.profileReplaySequence.set(this.graphSession()?.replaySequence ?? []);
+    if (this.graphSession()) {
+      this.inputJson.set(JSON.stringify(this.graphSession()?.input ?? {}, null, 2));
+    }
     this.selectedProfileId.set('');
     this.profileName.set('');
   }
@@ -315,6 +321,7 @@ export class ScenarioRunnerComponent {
       const session = await this.application.refreshGraphSession({ sessionId });
       this.graphSession.set(session);
       this.profileReplaySequence.set(session.replaySequence);
+      this.sessions.set([session, ...this.sessions().filter((item) => item.sessionId !== session.sessionId)]);
     } catch (error) {
       this.error.set(error instanceof Error ? error.message : 'Graph session refresh failed.');
     }
@@ -329,6 +336,7 @@ export class ScenarioRunnerComponent {
       const session = await this.application.resetGraphSession({ sessionId });
       this.graphSession.set(session);
       this.profileReplaySequence.set([]);
+      this.sessions.set([session, ...this.sessions().filter((item) => item.sessionId !== session.sessionId)]);
     } catch (error) {
       this.error.set(error instanceof Error ? error.message : 'Graph session reset failed.');
     }
@@ -342,6 +350,7 @@ export class ScenarioRunnerComponent {
     try {
       const session = await this.application.cancelGraphSession({ sessionId });
       this.graphSession.set(session);
+      this.sessions.set([session, ...this.sessions().filter((item) => item.sessionId !== session.sessionId)]);
     } catch (error) {
       this.error.set(error instanceof Error ? error.message : 'Graph session cancellation failed.');
     }
@@ -354,6 +363,7 @@ export class ScenarioRunnerComponent {
     }
     this.graphSession.set(session);
     this.profileReplaySequence.set(session.replaySequence);
+    this.inputJson.set(JSON.stringify(session.input ?? {}, null, 2));
   }
 
   private findLatestSession(catalogKey: string): ScenarioGraphSession | null {
@@ -421,6 +431,8 @@ export class ScenarioRunnerComponent {
         item.registrationId === snapshot.run.registrationId && item.id === snapshot.run.scenarioId);
       if (selected) {
         this.catalogKey.set(selected.catalogKey);
+        this.graphSession.set(this.findLatestSession(selected.catalogKey));
+        this.profileReplaySequence.set(this.graphSession()?.replaySequence ?? []);
       }
       this.inputJson.set(snapshot.inputJson);
       this.applyRunSnapshot(snapshot);
