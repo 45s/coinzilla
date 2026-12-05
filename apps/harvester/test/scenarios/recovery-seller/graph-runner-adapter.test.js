@@ -148,6 +148,48 @@ test("Scenario Runner API dispatches graph execution through worker IPC into the
   await host.runner.close()
 })
 
+test("concurrent production graph branches do not share order or event state", async () => {
+  const secondExecution = {
+    ...GRAPH_EXECUTION,
+    nextStep: {
+      ...GRAPH_EXECUTION.nextStep,
+      event: {
+        ...GRAPH_EXECUTION.nextStep.event,
+        price: "3",
+      },
+    },
+  }
+  const [first, second] = await Promise.all([
+    executeRecoverySellerRunnerScenario({
+      runId: "rs-graph-concurrent-one",
+      scenarioId: DEFINITION.id,
+      definition: DEFINITION,
+      catalogEntry: CATALOG_ENTRY,
+      input: RUNTIME_SELL_SUBMISSION_INPUT,
+      execution: GRAPH_EXECUTION,
+    }),
+    executeRecoverySellerRunnerScenario({
+      runId: "rs-graph-concurrent-two",
+      scenarioId: DEFINITION.id,
+      definition: DEFINITION,
+      catalogEntry: CATALOG_ENTRY,
+      input: RUNTIME_SELL_SUBMISSION_INPUT,
+      execution: secondExecution,
+    }),
+  ])
+
+  assert.equal(first.history[0].event.price, "2")
+  assert.equal(second.history[0].event.price, "3")
+  assert.equal(first.history[0].evidence.submissionCount, 1,
+    "The first graph branch must observe only its own production broker submission.")
+  assert.equal(second.history[0].evidence.submissionCount, 1,
+    "The second graph branch must observe only its own production broker submission.")
+  assert.equal(first.history[0].evidence.orders.length, 1)
+  assert.equal(second.history[0].evidence.orders.length, 1)
+  assert.notDeepEqual(first.history[0].evidence.orders, second.history[0].evidence.orders,
+    "Concurrent graph branches must retain independent production order state.")
+})
+
 test("production graph branches own isolated broker, portfolio, event, store, clock and adapter state", async () => {
   const firstOptions = await createRecoverySellerHarvesterOptions({
     definition: DEFINITION,
