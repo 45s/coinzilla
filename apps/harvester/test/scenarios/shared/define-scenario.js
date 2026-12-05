@@ -1,3 +1,4 @@
+import { validateScenarioGraph } from "../../../src/application/scenario-runner/validate-scenario-graph.js"
 import {
   isValidScenarioInputSchema,
   validateScenarioInput,
@@ -420,6 +421,9 @@ function validateScenarioDefinition({ definition }) {
   validateSubcases({ definition })
   validateExecution({ definition })
   validateInputContract({ definition })
+  if (definition.graph !== undefined) {
+    validateScenarioGraph({ graph: definition.graph })
+  }
 }
 
 export function isCanonicalScenarioDefinition(definition) {

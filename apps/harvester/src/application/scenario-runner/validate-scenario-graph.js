@@ -1,0 +1,226 @@
+const GRAPH_NODE_KINDS = new Set(["STATE", "CHECKPOINT", "EVENT", "TERMINAL"])
+const IDENTIFIER_PATTERN = /^[A-Za-z][A-Za-z0-9._:-]*$/
+const GRAPH_KEYS = ["startNodeId", "maxTransitions", "nodes", "transitions"]
+const NODE_KEYS = ["id", "kind", "label", "expectedState", "assertions"]
+const TRANSITION_KEYS = ["id", "from", "to", "eventType", "guard"]
+
+function isPlainRecord(value) {
+  return value !== null &&
+    typeof value === "object" &&
+    !Array.isArray(value) &&
+    (Object.getPrototypeOf(value) === Object.prototype ||
+      Object.getPrototypeOf(value) === null)
+}
+
+function assertAllowedKeys({ value, allowedKeys, path }) {
+  for (const key of Object.keys(value)) {
+    if (!allowedKeys.includes(key)) {
+      throw new TypeError(`Scenario graph ${path} contains unsupported property "${key}"`)
+    }
+  }
+}
+
+function assertIdentifier({ value, path }) {
+  if (typeof value !== "string" || !IDENTIFIER_PATTERN.test(value)) {
+    throw new TypeError(`Scenario graph ${path} must be a valid identifier`)
+  }
+}
+
+function validateNode({ node, index, nodesById }) {
+  if (!isPlainRecord(node)) {
+    throw new TypeError(`Scenario graph nodes[${index}] must be a plain object`)
+  }
+  assertAllowedKeys({
+    value: node,
+    allowedKeys: NODE_KEYS,
+    path: `nodes[${index}]`,
+  })
+  assertIdentifier({
+    value: node.id,
+    path: `nodes[${index}].id`,
+  })
+  if (nodesById.has(node.id)) {
+    throw new TypeError(`Scenario graph contains duplicate node "${node.id}"`)
+  }
+  if (!GRAPH_NODE_KINDS.has(node.kind)) {
+    throw new TypeError(`Scenario graph node "${node.id}" has an invalid kind`)
+  }
+  if (node.label !== undefined && (typeof node.label !== "string" || !node.label.trim())) {
+    throw new TypeError(`Scenario graph node "${node.id}" label must be non-empty`)
+  }
+  if (node.expectedState !== undefined && !isPlainRecord(node.expectedState)) {
+    throw new TypeError(`Scenario graph node "${node.id}" expectedState must be a plain object`)
+  }
+  if (node.assertions !== undefined &&
+      (!Array.isArray(node.assertions) || node.assertions.some((assertion) => !isPlainRecord(assertion)))) {
+    throw new TypeError(`Scenario graph node "${node.id}" assertions must be an array of plain objects`)
+  }
+  nodesById.set(node.id, node)
+}
+
+function createAdjacency({ nodes }) {
+  return new Map(nodes.map(({ id }) => [id, []]))
+}
+
+function validateTransition({ transition, index, nodesById, transitionIds, outgoing, incoming }) {
+  if (!isPlainRecord(transition)) {
+    throw new TypeError(`Scenario graph transitions[${index}] must be a plain object`)
+  }
+  assertAllowedKeys({
+    value: transition,
+    allowedKeys: TRANSITION_KEYS,
+    path: `transitions[${index}]`,
+  })
+  assertIdentifier({
+    value: transition.id,
+    path: `transitions[${index}].id`,
+  })
+  if (transitionIds.has(transition.id)) {
+    throw new TypeError(`Scenario graph contains duplicate transition "${transition.id}"`)
+  }
+  transitionIds.add(transition.id)
+  if (!nodesById.has(transition.from)) {
+    throw new TypeError(`Scenario graph transition "${transition.id}" references unknown source node "${transition.from}"`)
+  }
+  if (!nodesById.has(transition.to)) {
+    throw new TypeError(`Scenario graph transition "${transition.id}" references unknown target node "${transition.to}"`)
+  }
+  if (typeof transition.eventType !== "string" || !transition.eventType.trim()) {
+    throw new TypeError(`Scenario graph transition "${transition.id}" requires an eventType`)
+  }
+  if (transition.guard !== undefined && !isPlainRecord(transition.guard)) {
+    throw new TypeError(`Scenario graph transition "${transition.id}" guard must be a plain declarative object`)
+  }
+  outgoing.get(transition.from).push(transition)
+  incoming.get(transition.to).push(transition)
+}
+
+function collectReachable({ startNodeId, adjacency, direction }) {
+  const reachable = new Set([startNodeId])
+  const pending = [startNodeId]
+  while (pending.length > 0) {
+    const nodeId = pending.shift()
+    for (const transition of adjacency.get(nodeId) ?? []) {
+      const nextNodeId = direction === "forward" ? transition.to : transition.from
+      if (!reachable.has(nextNodeId)) {
+        reachable.add(nextNodeId)
+        pending.push(nextNodeId)
+      }
+    }
+  }
+  return reachable
+}
+
+function validateTerminalSemantics({ nodesById, outgoing, incoming, startNodeId }) {
+  const terminalIds = [...nodesById.values()]
+    .filter((node) => node.kind === "TERMINAL")
+    .map((node) => node.id)
+  if (terminalIds.length === 0) {
+    throw new TypeError("Scenario graph requires at least one explicit terminal node")
+  }
+  for (const terminalId of terminalIds) {
+    if (outgoing.get(terminalId).length > 0) {
+      throw new TypeError(`Scenario graph terminal node "${terminalId}" cannot have outgoing transitions`)
+    }
+  }
+  const canReachTerminal = new Set()
+  const pending = [...terminalIds]
+  for (const terminalId of terminalIds) {
+    canReachTerminal.add(terminalId)
+  }
+  while (pending.length > 0) {
+    const nodeId = pending.shift()
+    for (const transition of incoming.get(nodeId) ?? []) {
+      if (!canReachTerminal.has(transition.from)) {
+        canReachTerminal.add(transition.from)
+        pending.push(transition.from)
+      }
+    }
+  }
+  for (const nodeId of nodesById.keys()) {
+    if (!canReachTerminal.has(nodeId)) {
+      throw new TypeError(`Scenario graph node "${nodeId}" cannot reach a terminal node`)
+    }
+  }
+  if (!nodesById.has(startNodeId)) {
+    throw new TypeError(`Scenario graph start node "${startNodeId}" does not exist`)
+  }
+}
+
+function validateReachability({ startNodeId, nodesById, outgoing }) {
+  const reachable = collectReachable({
+    startNodeId,
+    adjacency: outgoing,
+    direction: "forward",
+  })
+  for (const nodeId of nodesById.keys()) {
+    if (!reachable.has(nodeId)) {
+      throw new TypeError(`Scenario graph contains unreachable node "${nodeId}"`)
+    }
+  }
+}
+
+function validateGraphShape({ graph }) {
+  if (!isPlainRecord(graph)) {
+    throw new TypeError("Scenario graph must be a plain object")
+  }
+  assertAllowedKeys({
+    value: graph,
+    allowedKeys: GRAPH_KEYS,
+    path: "root",
+  })
+  if (!Number.isSafeInteger(graph.maxTransitions) || graph.maxTransitions <= 0) {
+    throw new TypeError("Scenario graph requires a positive bounded transition limit")
+  }
+  if (!Array.isArray(graph.nodes) || graph.nodes.length === 0) {
+    throw new TypeError("Scenario graph requires a non-empty nodes array")
+  }
+  if (!Array.isArray(graph.transitions) || graph.transitions.length === 0) {
+    throw new TypeError("Scenario graph requires a non-empty transitions array")
+  }
+  assertIdentifier({
+    value: graph.startNodeId,
+    path: "startNodeId",
+  })
+}
+
+export function validateScenarioGraph({ graph } = {}) {
+  validateGraphShape({ graph })
+  const nodesById = new Map()
+  for (const [index, node] of graph.nodes.entries()) {
+    validateNode({
+      node,
+      index,
+      nodesById,
+    })
+  }
+  const outgoing = createAdjacency({
+    nodes: graph.nodes,
+  })
+  const incoming = createAdjacency({
+    nodes: graph.nodes,
+  })
+  const transitionIds = new Set()
+  for (const [index, transition] of graph.transitions.entries()) {
+    validateTransition({
+      transition,
+      index,
+      nodesById,
+      transitionIds,
+      outgoing,
+      incoming,
+    })
+  }
+  validateTerminalSemantics({
+    nodesById,
+    outgoing,
+    incoming,
+    startNodeId: graph.startNodeId,
+  })
+  validateReachability({
+    startNodeId: graph.startNodeId,
+    nodesById,
+    outgoing,
+  })
+  return true
+}

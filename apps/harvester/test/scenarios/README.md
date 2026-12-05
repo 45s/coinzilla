@@ -245,3 +245,17 @@ recovery-seller/
 ```
 
 This sequence is BUY Fill → profitable mixed SELL → terminal SELL reconciliation/accounting → next-cycle BUY. The sibling execution test runs the canonical definition through the process-backed HSR host and checks the actual production output against the definition's Then state. Its executor remains in the Recovery Seller executor support directory.
+
+
+## Directed graph extension
+
+The shared `defineScenario({...})` contract accepts an optional `graph` alongside the existing Given/When/Then fields. A graph is a directed business-state model, not a replacement scenario format.
+
+- `startNodeId` identifies the initial node.
+- `maxTransitions` is a required positive safe integer that bounds every automated traversal, including cycles.
+- `nodes` use stable unique IDs and one of `STATE`, `CHECKPOINT`, `EVENT`, or `TERMINAL`. Optional `expectedState` and `assertions` are declarative checkpoint evidence.
+- `transitions` use stable unique IDs, existing source/target node IDs and a non-empty external `eventType`. Optional `guard` is declarative data, never executable code.
+- Branches, multiple incoming edges, converging paths and cycles are supported. Every node must be reachable from the start and must have a path to an explicit terminal node. Terminal nodes cannot have outgoing edges.
+- The graph is validated by the shared canonical scenario factory and frozen with the rest of the definition. Existing scenario IDs and Given/When/Then contracts remain unchanged when no graph is supplied.
+
+This schema validation establishes structural graph validity only. It does not claim that a graph has a production event injector, a working manual DSR execution session, a persisted run profile, or HSR path-coverage evidence. Those require their own execution and host acceptance tests.
