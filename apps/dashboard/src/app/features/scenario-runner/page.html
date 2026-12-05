@@ -76,6 +76,7 @@
             <button type="button" (click)="refreshGraphSession()">Refresh session</button>
             <button type="button" [disabled]="graphSession()?.status === 'RUNNING'" (click)="resetGraphSession()">Reset session</button>
             <button type="button" [disabled]="graphSession()?.status !== 'RUNNING'" (click)="cancelGraphSession()">Cancel active step</button>
+            <button type="button" [disabled]="graphSession()?.status === 'RUNNING'" (click)="deleteGraphSession()">Delete session</button>
           </div>
           @if (graphSession()?.status === 'INTERRUPTED') {
             <p class="error" role="alert">The previous worker result was lost during restart. Reset this session before continuing.</p>
