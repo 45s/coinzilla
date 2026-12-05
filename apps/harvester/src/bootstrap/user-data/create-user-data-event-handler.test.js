@@ -17,6 +17,7 @@ const createState = (overrides = {}) => ({
   eventQueue: Promise.resolve(),
   eventSequence: 0,
   lastProcessedEvent: null,
+  lastProcessedFillEvent: null,
   intakeStopped: false,
   ...overrides,
 })
@@ -592,6 +593,7 @@ data: { reevaluate: false, applied: true } }),
 
   assert.equal(state.lastProcessedEvent?.fillId, "fill-1", "The canonical event receipt must retain the exact fill identity.")
   assert.equal(state.lastProcessedEvent?.applied, true, "The canonical event receipt must retain the accounting application result.")
+  assert.equal(state.lastProcessedFillEvent?.fillId, "fill-1", "The fill receipt must survive subsequent non-fill order updates.")
   assert.deepEqual(
     logs,
     [],
