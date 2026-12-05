@@ -69,6 +69,7 @@ export interface ScenarioRunSnapshot {
 }
 
 export interface ScenarioProfileComparisonResult {
+  readonly profileId: string;
   readonly profileName: string;
   readonly run: ScenarioRunRecord | null;
   readonly error: string | null;
@@ -401,9 +402,10 @@ export function createScenarioRunnerApplication({ gateway }: {
             ...(execution === undefined ? {} : { execution }),
           });
           const run = await gateway.waitForRun({ runId: accepted.runId });
-          results.push({ profileName: profile.name, run, error: null });
+          results.push({ profileId: profile.profileId, profileName: profile.name, run, error: null });
         } catch (error) {
           results.push({
+            profileId: profile.profileId,
             profileName: profile.name,
             run: null,
             error: error instanceof Error ? error.message : 'Profile execution failed.',
