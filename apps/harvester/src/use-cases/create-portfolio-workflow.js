@@ -1,5 +1,5 @@
 import { CanonicalOrder, Fill } from "@coinzilla/entities"
-import { compareDecimal, maxDecimal, subtractDecimal, toResult } from "@coinzilla/utils"
+import { addDecimal, compareDecimal, maxDecimal, subtractDecimal, toResult } from "@coinzilla/utils"
 import { Portfolio } from "../domain/portfolio/portfolio.js"
 import { StrategyId } from "../domain/strategies/strategy-ids.js"
 import { RecoveryLedger } from "../domain/strategies/conservative/recovery-ledger.js"
@@ -11,7 +11,9 @@ import { updateAggressiveTradingAccounting as applyAggressiveTradingAccounting }
 import { createAggressiveInventoryBasisLedger } from "../domain/strategies/aggressive/aggressive-inventory-basis.js"
 import {
   createAggressiveGridRuntimeState,
+  markAggressiveGridBuySubmitted,
   recordAggressiveGridBuyFill,
+  releaseAggressiveGridBuyReservation,
 } from "../domain/strategies/aggressive/aggressive-grid-runtime-state.js"
 
 const aggressiveInventoryBasisLedgersBySharedState = new WeakMap()
@@ -1026,6 +1028,81 @@ function validatePortfolioWorkflowCallbacks({
   }
 }
 
+function reconcileAggressiveGridBuyTerminalState({
+  state,
+  order,
+  ownership,
+  canonicalFills,
+} = {}) {
+  if (!(order instanceof CanonicalOrder) ||
+      order.side !== "BUY" ||
+      !["FILLED", "CANCELED", "EXPIRED", "REJECTED"].includes(order.status) ||
+      typeof order.brokerOrderId !== "string" ||
+      !order.brokerOrderId.trim() ||
+      ownership?.strategyId !== StrategyId.COIN_GRABBER_AGGRESSIVE ||
+      ownership.clientOrderId !== order.clientOrderId ||
+      ownership.purpose !== "GRID_BUY" ||
+      !Array.isArray(canonicalFills)) {
+    throw new Error("GC grid BUY terminal reconciliation requires canonical order, ownership and complete fill history")
+  }
+  const gridStates = getAggressiveGridStates({ state })
+  const gridState = gridStates.get(order.market.id)
+  if (!gridState) {
+    throw new Error("GC grid BUY terminal reconciliation has no initialized grid runtime state")
+  }
+  const reservation = gridState.buyReservations.find((item) =>
+    item.reservationId === order.clientOrderId)
+  if (!reservation ||
+      (reservation.brokerOrderId !== undefined &&
+        reservation.brokerOrderId !== order.brokerOrderId)) {
+    throw new Error("GC grid BUY terminal order does not match its active reservation")
+  }
+  let reconciledQuantity = "0"
+  const fillIds = new Set()
+  for (const fill of canonicalFills) {
+    if (!(fill instanceof Fill) ||
+        fill.side !== "BUY" ||
+        fill.market.id !== order.market.id ||
+        fill.brokerOrderId !== order.brokerOrderId ||
+        (fill.clientOrderId !== undefined && fill.clientOrderId !== order.clientOrderId) ||
+        fillIds.has(fill.id)) {
+      throw new Error("GC grid BUY terminal fill history contains invalid or conflicting executions")
+    }
+    fillIds.add(fill.id)
+    reconciledQuantity = addDecimal({
+      left: reconciledQuantity,
+      right: fill.quantity.amount,
+    })
+    const lot = gridState.activeLots.find((item) => item.lotId === fill.id)
+    if (!lot ||
+        lot.reservationId !== order.clientOrderId ||
+        lot.brokerOrderId !== order.brokerOrderId) {
+      throw new Error("GC grid BUY terminal fill history is not fully applied to its originating reservation")
+    }
+  }
+  if (compareDecimal({
+    left: reconciledQuantity,
+    right: order.executedQuantity.amount,
+  }) !== 0) {
+    throw new Error("GC grid BUY terminal fill history does not reconcile to canonical executed quantity")
+  }
+  const submitted = reservation.status === "RESERVED"
+    ? markAggressiveGridBuySubmitted({
+        state: gridState,
+        reservationId: order.clientOrderId,
+        brokerOrderId: order.brokerOrderId,
+      })
+    : gridState
+  const released = releaseAggressiveGridBuyReservation({
+    state: submitted,
+    reservationId: order.clientOrderId,
+    terminalOutcome: order.status,
+    fillReconciled: true,
+  })
+  gridStates.set(order.market.id, released)
+  return released
+}
+
 function createAggressiveGridStateOperations({ state } = {}) {
   const transitionAggressiveGridState = ({
     marketId,
@@ -1131,6 +1208,32 @@ function createPortfolioWorkflowApi({
   } = createAggressiveGridStateOperations({
     state,
   })
+  const reconcileAggressiveGridBuyOrderTerminal = ({
+    order,
+    ownership,
+    canonicalFills,
+  } = {}) => enqueueAccountingTransition({
+    state,
+    transition: () => {
+      try {
+        const gridState = reconcileAggressiveGridBuyTerminalState({
+          state,
+          order,
+          ownership,
+          canonicalFills,
+        })
+        return toResult({
+          data: {
+            reconciled: true,
+            reservedQuote: gridState.reservedQuote,
+            occupiedLevels: gridState.occupiedLevels,
+          },
+        })
+      } catch (error) {
+        return toResult({ error })
+      }
+    },
+  })
   const completeRecoveryCycle = createRecoveryCycleOperation({
     state,
     logger,
@@ -1149,6 +1252,7 @@ function createPortfolioWorkflowApi({
       getAggressiveInventoryBasisLedgers({ state }).get(marketId),
     getAggressiveGridState,
     transitionAggressiveGridState,
+    reconcileAggressiveGridBuyOrderTerminal,
     completeRecoveryCycle,
   }
 }
