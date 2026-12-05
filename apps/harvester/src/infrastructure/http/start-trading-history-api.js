@@ -6,6 +6,7 @@ import { createBitunixFuturesMarketDataClient } from "./bitunix-futures-market-d
 import { createTradingHistoryQueries } from "../../use-cases/trading-history/queries.js"
 import { startTradingHistoryApiServer } from "./trading-history-api.js"
 import { createScenarioRunnerHost } from "./create-scenario-runner-host.js"
+import { createFileScenarioWorkspaceStore } from "../persistence/create-file-scenario-workspace-store.js"
 import { createLedgerSynchronization } from "../../use-cases/ledger/synchronize-ledger.js"
 import { createLedgerQueries } from "../../use-cases/ledger/ledger-queries.js"
 import { subscribeLiveLedgerExecutions } from "../persistence/subscribe-live-ledger-executions.js"
@@ -383,6 +384,7 @@ async function openApiServer({
     marketData,
     scenarioRunner: runnerHost.runner,
     scenarioRunnerCatalog: runnerHost.catalog,
+    scenarioWorkspace: runnerHost.workspace,
     ledger,
   })
 }
@@ -397,6 +399,7 @@ function createStartedApiService({ server, runnerHost, ledger, ledgerPersistence
     close: async () => {
       try {
         await runnerHost.runner.close()
+        await runnerHost.workspace?.close?.()
       } finally {
         try {
           await server.close()
@@ -417,6 +420,7 @@ function createTradingHistoryScenarioRunnerHost({ eventBus, env, platform } = {}
     }),
     strategyRegistrations: getScenarioRunnerStrategyRegistrations(),
     sourceRevision: resolveScenarioRunnerSourceRevision({ env }),
+    workspaceStore: createFileScenarioWorkspaceStore({ env }),
   })
 }
 
