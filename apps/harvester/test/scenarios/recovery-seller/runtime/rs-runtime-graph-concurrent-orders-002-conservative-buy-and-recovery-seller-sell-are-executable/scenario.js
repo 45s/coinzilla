@@ -67,20 +67,62 @@ const GRAPH = {
   startNodeId: "start",
   maxTransitions: 8,
   nodes: [
-    { id: "start", kind: "STATE" },
-    { id: "initial-orders-open", kind: "STATE" },
-    { id: "recovery-buy-filled", kind: "CHECKPOINT" },
-    { id: "concurrent-orders-open", kind: "STATE" },
-    { id: "buy-partial", kind: "CHECKPOINT" },
-    { id: "sell-partial", kind: "CHECKPOINT" },
-    { id: "sell-partial-first", kind: "CHECKPOINT" },
-    { id: "buy-partial-first", kind: "CHECKPOINT" },
-    { id: "buy-filled", kind: "CHECKPOINT" },
-    { id: "sell-filled-first", kind: "CHECKPOINT" },
-    { id: "buy-canceled", kind: "CHECKPOINT" },
-    { id: "sell-canceled", kind: "CHECKPOINT" },
-    { id: "buy-expired", kind: "CHECKPOINT" },
-    { id: "sell-expired", kind: "CHECKPOINT" },
+    {
+      id: "start",
+      kind: "STATE",
+    },
+    {
+      id: "initial-orders-open",
+      kind: "STATE",
+    },
+    {
+      id: "recovery-buy-filled",
+      kind: "CHECKPOINT",
+    },
+    {
+      id: "concurrent-orders-open",
+      kind: "STATE",
+    },
+    {
+      id: "buy-partial",
+      kind: "CHECKPOINT",
+    },
+    {
+      id: "sell-partial",
+      kind: "CHECKPOINT",
+    },
+    {
+      id: "sell-partial-first",
+      kind: "CHECKPOINT",
+    },
+    {
+      id: "buy-partial-first",
+      kind: "CHECKPOINT",
+    },
+    {
+      id: "buy-filled",
+      kind: "CHECKPOINT",
+    },
+    {
+      id: "sell-filled-first",
+      kind: "CHECKPOINT",
+    },
+    {
+      id: "buy-canceled",
+      kind: "CHECKPOINT",
+    },
+    {
+      id: "sell-canceled",
+      kind: "CHECKPOINT",
+    },
+    {
+      id: "buy-expired",
+      kind: "CHECKPOINT",
+    },
+    {
+      id: "sell-expired",
+      kind: "CHECKPOINT",
+    },
     {
       id: "both-partial-buy-first",
       kind: "TERMINAL",
