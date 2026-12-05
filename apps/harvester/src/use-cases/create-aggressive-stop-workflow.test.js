@@ -61,7 +61,12 @@ function createFixtureDependencies({
       })
       return {
         ok: true,
-        data: { decision: { action: "SELL", blockers: [] } },
+        data: {
+        decision: {
+          action: "SELL",
+          blockers: [],
+        },
+      },
       }
     },
   }
