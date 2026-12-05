@@ -266,33 +266,42 @@ function collectSupportedExpectedStateKeys({ scenario }) {
   return keys
 }
 
+function validateUserInputEqualsGuard({ guard, scenario, transitionId }) {
+  const property = scenario.inputSchema?.properties?.[guard.key]
+  if (typeof guard.key !== "string" || !property ||
+      !["string", "number", "boolean"].includes(property.type)) {
+    throw new TypeError(`Scenario graph transition "${transitionId}" has an unsupported input-equals guard key`)
+  }
+  const valueType = guard.value === null ? "null" : typeof guard.value
+  if (valueType !== property.type ||
+      (Array.isArray(property.enum) && !property.enum.some((value) => Object.is(value, guard.value)))) {
+    throw new TypeError(`Scenario graph transition "${transitionId}" input-equals guard value does not match the input schema`)
+  }
+}
+
+function validateUserOrderStatusGuard({ guard, scenario, transitionId }) {
+  if (!["BUY", "SELL"].includes(guard.side) || !ORDER_STATUSES.has(guard.status)) {
+    throw new TypeError(`Scenario graph transition "${transitionId}" has an invalid order-status guard`)
+  }
+  if (guard.strategyId === undefined) {
+    return
+  }
+  const supportedStrategies = new Set(scenario.given?.concurrentStrategies ?? [])
+  if (typeof guard.strategyId !== "string" || !supportedStrategies.has(guard.strategyId)) {
+    throw new TypeError(`Scenario graph transition "${transitionId}" references an unsupported strategy owner`)
+  }
+}
+
 function validateUserGraphGuard({ guard, scenario, transitionId }) {
   if (guard === undefined) {
     return
   }
   if (guard.type === "input-equals") {
-    const property = scenario.inputSchema?.properties?.[guard.key]
-    if (typeof guard.key !== "string" || !property ||
-        !["string", "number", "boolean"].includes(property.type)) {
-      throw new TypeError(`Scenario graph transition "${transitionId}" has an unsupported input-equals guard key`)
-    }
-    const valueType = guard.value === null ? "null" : typeof guard.value
-    if (valueType !== property.type ||
-        (Array.isArray(property.enum) && !property.enum.some((value) => Object.is(value, guard.value)))) {
-      throw new TypeError(`Scenario graph transition "${transitionId}" input-equals guard value does not match the input schema`)
-    }
+    validateUserInputEqualsGuard({ guard, scenario, transitionId })
     return
   }
   if (guard.type === "order-status") {
-    if (!["BUY", "SELL"].includes(guard.side) || !ORDER_STATUSES.has(guard.status)) {
-      throw new TypeError(`Scenario graph transition "${transitionId}" has an invalid order-status guard`)
-    }
-    if (guard.strategyId !== undefined) {
-      const supportedStrategies = new Set(scenario.given?.concurrentStrategies ?? [])
-      if (typeof guard.strategyId !== "string" || !supportedStrategies.has(guard.strategyId)) {
-        throw new TypeError(`Scenario graph transition "${transitionId}" references an unsupported strategy owner`)
-      }
-    }
+    validateUserOrderStatusGuard({ guard, scenario, transitionId })
     return
   }
   throw new TypeError(`Scenario graph transition "${transitionId}" uses unsupported guard type "${String(guard.type)}"`)
@@ -311,7 +320,10 @@ function validateUserGraphNodeAssertions({ node, scenario }) {
   }
 }
 
-function validateUserGraphNodeExpectedState({ node, supportedExpectedStateKeys }) {
+function validateUserGraphNodeExpectedState({
+      node,
+      supportedExpectedStateKeys,
+    }) {
   if (node.expectedState === undefined) {
     return
   }
