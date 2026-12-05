@@ -451,7 +451,6 @@ test("shared graph execution replays a prefix and applies one manual event insid
       },
     },
   })
-
   assert.equal(result.status, "COMPLETED")
   assert.equal(result.output.currentNodeId, "completed")
   assert.equal(result.output.history.length, 2)
