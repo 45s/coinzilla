@@ -1,4 +1,4 @@
-import { defineScenario } from "../../shared/define-scenario.js"
+import { defineScenario } from "../../../shared/define-scenario.js"
 
 const DECIMAL_STRING_SCHEMA = Object.freeze({
   type: "string",
@@ -120,7 +120,7 @@ export const recoverySellerProfitabilityAllGatesScenario = defineScenario({
       description: "all applicable profitability gates pass at exact recovery and combined minProfit equality with legacy break-even",
       status: "TEST-MAPPED",
       test: {
-        file: "apps/harvester/test/scenarios/recovery-seller/registry-and-runner.scenario.test.js",
+        file: "apps/harvester/test/scenarios/recovery-seller/profitability/all-gates/execution.test.js",
         title: "RS-004-011: recovery, legacy and combined profitability gates all pass independently",
       },
       evidence: null,
@@ -130,7 +130,7 @@ export const recoverySellerProfitabilityAllGatesScenario = defineScenario({
     "apps/harvester/src/domain/strategies/recovery-seller/calculate-profitability.js",
   ],
   test: {
-    file: "apps/harvester/test/scenarios/recovery-seller/registry-and-runner.scenario.test.js",
+    file: "apps/harvester/test/scenarios/recovery-seller/profitability/all-gates/execution.test.js",
     title: "RS-004-011: recovery, legacy and combined profitability gates all pass independently",
   },
   status: "TEST-MAPPED",

@@ -1,7 +1,7 @@
 # Harvester roadmap
 
 **Scope:** current Harvester priorities only. Issue threads own task details and status; domain specifications and ADRs own behavior.
-**Last reviewed:** 2026-12-02
+**Last reviewed:** 2026-12-05
 
 > Historical delivery notes and the pre-cleanup roadmap are preserved in [the consolidated roadmap archive](../../docs/archive/roadmap-history-2026-11-26.md#harvester-roadmap). Earlier extracted history remains in [the audit roadmap history](docs/audits/ROADMAP_HISTORY.md).
 
@@ -196,7 +196,7 @@ The decomposition is intended to preserve behavior, public exports, strategy/acc
 - HSR acceptance executes the canonical executable inventory through the production Harvester behavior with run-local simulated external ports and asserts actual business output against the scenario's expected Then state plus independent named assertions.
 - HSR/DSR runner completion, traces, API acceptance and run history are infrastructure/diagnostic evidence only. DSR-vs-HSR output parity is not business acceptance because both hosts share the same scenario execution contract.
 - Keep scenario coverage labels (TEST-MAPPED/PARTIAL/VERIFIED) governed by the owning domain's independent evidence; execution success alone does not promote domain verification.
-- PR #2083's exact head `6d14b529443bce19fce3cfb2854680ebc238e271` passed all six required workflow groups. The Windows local Scenario Runner integration passed; the read-only Binance TESTNET integration step was skipped. No live or TESTNET exchange operations were performed. The per-business-case folder migration is still incremental; only RS-005-016 has moved to the new folder layout.
+- PR #2083's exact head `6d14b529443bce19fce3cfb2854680ebc238e271` passed all six required workflow groups. The Windows local Scenario Runner integration passed; the read-only Binance TESTNET integration step was skipped. No live or TESTNET exchange operations were performed. The per-business-case folder migration is still incremental; RS-005-016 (production simple cycle) and RS-004-011 (independent profitability gates) have moved to sibling `scenario.js` / `execution.test.js` folders and are discovered by the shared registry. Remaining scenarios are not yet migrated.
 
 ## GC-aggressive strategy — implementation increment 2026-12-01
 
