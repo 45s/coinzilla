@@ -10,8 +10,6 @@ const BASE_INPUT = Object.freeze({
   ...RUNTIME_FIXTURE.input,
   investment: 100,
   orderQuantity: 5,
-  legacyInvested: 0,
-  legacyQuantity: 0,
   externalOrdersPolicy: "IGNORE",
   conservativeBuyEnabled: true,
   conservativeInvestment: 100,
@@ -20,22 +18,20 @@ const BASE_INPUT = Object.freeze({
   rejectSide: "NONE",
   rejectStrategyId: StrategyId.COIN_GRABBER,
 })
-const RECOVERY_BUY_REJECTED_INPUT = Object.freeze({
+const BUY_REJECTED_INPUT = Object.freeze({
   ...BASE_INPUT,
-  rejectStrategyId: StrategyId.RECOVERY_SELLER,
+  rejectSide: "BUY",
+  rejectStrategyId: StrategyId.COIN_GRABBER,
 })
 const SELL_REJECTED_INPUT = Object.freeze({
   ...BASE_INPUT,
   rejectSide: "SELL",
+  rejectStrategyId: StrategyId.RECOVERY_SELLER,
 })
 
 const INITIAL_MARKET_TICK = Object.freeze({
   type: "MARKET_TICK",
-  price: "2",
-})
-const RECOVERY_BUY_FILL = Object.freeze({
-  type: "BUY_FILL",
-  strategyId: StrategyId.RECOVERY_SELLER,
+  price: "12.3",
 })
 const CONCURRENT_MARKET_TICK = Object.freeze({
   type: "MARKET_TICK",
@@ -75,10 +71,6 @@ const GRAPH = {
     {
       id: "initial-orders-open",
       kind: "STATE",
-    },
-    {
-      id: "recovery-buy-filled",
-      kind: "CHECKPOINT",
     },
     {
       id: "concurrent-orders-open",
@@ -132,10 +124,7 @@ const GRAPH = {
         sellOrderSubmitted: true,
         buyOrderStatus: "PARTIALLY_FILLED",
         sellOrderStatus: "PARTIALLY_FILLED",
-        recoveryBuyOrderStatus: "FILLED",
-        recoveryBuyExecutedQuantity: "5",
         rejectedBuySubmissionCount: 1,
-        rejectedRecoveryBuySubmissionCount: 0,
         buyExecutedQuantity: "2",
         sellExecutedQuantity: "2",
       },
@@ -148,10 +137,7 @@ const GRAPH = {
         sellOrderSubmitted: true,
         buyOrderStatus: "PARTIALLY_FILLED",
         sellOrderStatus: "PARTIALLY_FILLED",
-        recoveryBuyOrderStatus: "FILLED",
-        recoveryBuyExecutedQuantity: "5",
         rejectedBuySubmissionCount: 1,
-        rejectedRecoveryBuySubmissionCount: 0,
         buyExecutedQuantity: "2",
         sellExecutedQuantity: "2",
       },
@@ -164,10 +150,7 @@ const GRAPH = {
         sellOrderSubmitted: true,
         buyOrderStatus: "FILLED",
         sellOrderStatus: "FILLED",
-        recoveryBuyOrderStatus: "FILLED",
-        recoveryBuyExecutedQuantity: "5",
         rejectedBuySubmissionCount: 1,
-        rejectedRecoveryBuySubmissionCount: 0,
       },
     },
     {
@@ -178,24 +161,18 @@ const GRAPH = {
         sellOrderSubmitted: true,
         buyOrderStatus: "FILLED",
         sellOrderStatus: "FILLED",
-        recoveryBuyOrderStatus: "FILLED",
-        recoveryBuyExecutedQuantity: "5",
         rejectedBuySubmissionCount: 1,
-        rejectedRecoveryBuySubmissionCount: 0,
       },
     },
     {
-      id: "recovery-buy-rejected",
+      id: "buy-rejected",
       kind: "TERMINAL",
       expectedState: {
         buyOrderSubmitted: true,
         sellOrderSubmitted: false,
         buyOrderStatus: "OPEN",
         sellOrderStatus: "NOT_SUBMITTED",
-        recoveryBuyOrderStatus: "REJECTED",
-        recoveryBuyExecutedQuantity: "0",
         rejectedBuySubmissionCount: 0,
-        rejectedRecoveryBuySubmissionCount: 1,
       },
     },
     {
@@ -206,10 +183,7 @@ const GRAPH = {
         sellOrderSubmitted: false,
         buyOrderStatus: "OPEN",
         sellOrderStatus: "REJECTED",
-        recoveryBuyOrderStatus: "FILLED",
-        recoveryBuyExecutedQuantity: "5",
-        rejectedBuySubmissionCount: 1,
-        rejectedRecoveryBuySubmissionCount: 0,
+        rejectedBuySubmissionCount: 0,
       },
     },
     {
@@ -220,10 +194,7 @@ const GRAPH = {
         sellOrderSubmitted: true,
         buyOrderStatus: "OPEN",
         sellOrderStatus: "OPEN",
-        recoveryBuyOrderStatus: "FILLED",
-        recoveryBuyExecutedQuantity: "5",
         rejectedBuySubmissionCount: 1,
-        rejectedRecoveryBuySubmissionCount: 0,
       },
     },
     {
@@ -234,10 +205,7 @@ const GRAPH = {
         sellOrderSubmitted: true,
         buyOrderStatus: "OPEN",
         sellOrderStatus: "OPEN",
-        recoveryBuyOrderStatus: "FILLED",
-        recoveryBuyExecutedQuantity: "5",
         rejectedBuySubmissionCount: 1,
-        rejectedRecoveryBuySubmissionCount: 0,
       },
     },
     {
@@ -248,10 +216,7 @@ const GRAPH = {
         sellOrderSubmitted: true,
         buyOrderStatus: "OPEN",
         sellOrderStatus: "OPEN",
-        recoveryBuyOrderStatus: "FILLED",
-        recoveryBuyExecutedQuantity: "5",
         rejectedBuySubmissionCount: 1,
-        rejectedRecoveryBuySubmissionCount: 0,
       },
     },
     {
@@ -262,10 +227,7 @@ const GRAPH = {
         sellOrderSubmitted: true,
         buyOrderStatus: "OPEN",
         sellOrderStatus: "OPEN",
-        recoveryBuyOrderStatus: "FILLED",
-        recoveryBuyExecutedQuantity: "5",
         rejectedBuySubmissionCount: 1,
-        rejectedRecoveryBuySubmissionCount: 0,
       },
     },
   ],
@@ -277,42 +239,31 @@ const GRAPH = {
       eventType: "MARKET_TICK",
     },
     {
-      id: "recovery-buy-filled",
+      id: "concurrent-orders-open",
       from: "initial-orders-open",
-      to: "recovery-buy-filled",
-      eventType: "BUY_FILL",
+      to: "concurrent-orders-open",
+      eventType: "MARKET_TICK",
       guard: {
         type: "order-status",
         side: "BUY",
-        strategyId: StrategyId.RECOVERY_SELLER,
-        status: "OPEN",
+        strategyId: StrategyId.COIN_GRABBER,
+        status: "REJECTED",
       },
     },
     {
-      id: "concurrent-orders-open",
-      from: "recovery-buy-filled",
-      to: "concurrent-orders-open",
+      id: "buy-rejected",
+      from: "start",
+      to: "buy-rejected",
       eventType: "MARKET_TICK",
       guard: {
         type: "input-equals",
         key: "rejectSide",
-        value: "NONE",
-      },
-    },
-    {
-      id: "recovery-buy-rejected",
-      from: "start",
-      to: "recovery-buy-rejected",
-      eventType: "MARKET_TICK",
-      guard: {
-        type: "input-equals",
-        key: "rejectStrategyId",
-        value: StrategyId.RECOVERY_SELLER,
+        value: "BUY",
       },
     },
     {
       id: "sell-rejected",
-      from: "recovery-buy-filled",
+      from: "start",
       to: "sell-rejected",
       eventType: "MARKET_TICK",
       guard: {
@@ -520,17 +471,12 @@ const INITIAL_ORDERS_STEP = {
   transitionId: "initial-orders-open",
   event: INITIAL_MARKET_TICK,
 }
-const RECOVERY_BUY_STEP = {
-  transitionId: "recovery-buy-filled",
-  event: RECOVERY_BUY_FILL,
-}
 const CONCURRENT_ORDERS_STEP = {
   transitionId: "concurrent-orders-open",
   event: CONCURRENT_MARKET_TICK,
 }
 const GRAPH_PREFIX = [
   INITIAL_ORDERS_STEP,
-  RECOVERY_BUY_STEP,
   CONCURRENT_ORDERS_STEP,
 ]
 const BUY_PARTIAL_STEP = {
@@ -610,7 +556,6 @@ export const scenario = defineScenario({
   },
   when: [
     INITIAL_MARKET_TICK,
-    RECOVERY_BUY_FILL,
     CONCURRENT_MARKET_TICK,
   ],
   then: {
@@ -637,10 +582,7 @@ export const scenario = defineScenario({
         sellOrderSubmitted: true,
         buyOrderStatus: "PARTIALLY_FILLED",
         sellOrderStatus: "PARTIALLY_FILLED",
-        recoveryBuyOrderStatus: "FILLED",
-        recoveryBuyExecutedQuantity: "5",
         rejectedBuySubmissionCount: 1,
-        rejectedRecoveryBuySubmissionCount: 0,
         buyExecutedQuantity: "2",
         sellExecutedQuantity: "2",
       },
@@ -659,10 +601,7 @@ export const scenario = defineScenario({
         sellOrderSubmitted: true,
         buyOrderStatus: "PARTIALLY_FILLED",
         sellOrderStatus: "PARTIALLY_FILLED",
-        recoveryBuyOrderStatus: "FILLED",
-        recoveryBuyExecutedQuantity: "5",
         rejectedBuySubmissionCount: 1,
-        rejectedRecoveryBuySubmissionCount: 0,
         buyExecutedQuantity: "2",
         sellExecutedQuantity: "2",
       },
@@ -697,10 +636,7 @@ export const scenario = defineScenario({
         sellOrderSubmitted: true,
         buyOrderStatus: "FILLED",
         sellOrderStatus: "FILLED",
-        recoveryBuyOrderStatus: "FILLED",
-        recoveryBuyExecutedQuantity: "5",
         rejectedBuySubmissionCount: 1,
-        rejectedRecoveryBuySubmissionCount: 0,
       },
     }),
     createGraphSubcase({
@@ -733,52 +669,39 @@ export const scenario = defineScenario({
         sellOrderSubmitted: true,
         buyOrderStatus: "FILLED",
         sellOrderStatus: "FILLED",
-        recoveryBuyOrderStatus: "FILLED",
-        recoveryBuyExecutedQuantity: "5",
         rejectedBuySubmissionCount: 1,
-        rejectedRecoveryBuySubmissionCount: 0,
       },
     }),
     createGraphSubcase({
       id: "RS-RUNTIME-GRAPH-002-E",
       description: "A rejected Recovery Seller SELL leaves the Conservative BUY order open",
       input: SELL_REJECTED_INPUT,
-      graphSteps: [
-        INITIAL_ORDERS_STEP,
-        RECOVERY_BUY_STEP,
-        {
-          transitionId: "sell-rejected",
-          event: CONCURRENT_MARKET_TICK,
-        },
-      ],
-      then: {
-        buyOrderSubmitted: true,
-        sellOrderSubmitted: false,
-        buyOrderStatus: "OPEN",
-        sellOrderStatus: "REJECTED",
-        recoveryBuyOrderStatus: "FILLED",
-        recoveryBuyExecutedQuantity: "5",
-        rejectedBuySubmissionCount: 1,
-        rejectedRecoveryBuySubmissionCount: 0,
-      },
-    }),
-    createGraphSubcase({
-      id: "RS-RUNTIME-GRAPH-002-F",
-      description: "A rejected Recovery Seller BUY leaves the Conservative BUY open and prevents a SELL",
-      input: RECOVERY_BUY_REJECTED_INPUT,
       graphSteps: [{
-        transitionId: "recovery-buy-rejected",
+        transitionId: "sell-rejected",
         event: INITIAL_MARKET_TICK,
       }],
       then: {
         buyOrderSubmitted: true,
         sellOrderSubmitted: false,
         buyOrderStatus: "OPEN",
-        sellOrderStatus: "NOT_SUBMITTED",
-        recoveryBuyOrderStatus: "REJECTED",
-        recoveryBuyExecutedQuantity: "0",
-        rejectedBuySubmissionCount: 0,
-        rejectedRecoveryBuySubmissionCount: 1,
+        sellOrderStatus: "REJECTED",
+        rejectedBuySubmissionCount: 1,
+      },
+    }),
+    createGraphSubcase({
+      id: "RS-RUNTIME-GRAPH-002-F",
+      description: "A rejected Conservative BUY leaves the Recovery Seller SELL order open",
+      input: BUY_REJECTED_INPUT,
+      graphSteps: [{
+        transitionId: "buy-rejected",
+        event: INITIAL_MARKET_TICK,
+      }],
+      then: {
+        buyOrderSubmitted: false,
+        sellOrderSubmitted: true,
+        buyOrderStatus: "REJECTED",
+        sellOrderStatus: "OPEN",
+        rejectedBuySubmissionCount: 1,
       },
     }),
     createGraphSubcase({
@@ -804,10 +727,7 @@ export const scenario = defineScenario({
         sellOrderSubmitted: true,
         buyOrderStatus: "OPEN",
         sellOrderStatus: "OPEN",
-        recoveryBuyOrderStatus: "FILLED",
-        recoveryBuyExecutedQuantity: "5",
         rejectedBuySubmissionCount: 1,
-        rejectedRecoveryBuySubmissionCount: 0,
       },
     }),
     createGraphSubcase({
@@ -833,10 +753,7 @@ export const scenario = defineScenario({
         sellOrderSubmitted: true,
         buyOrderStatus: "OPEN",
         sellOrderStatus: "OPEN",
-        recoveryBuyOrderStatus: "FILLED",
-        recoveryBuyExecutedQuantity: "5",
         rejectedBuySubmissionCount: 1,
-        rejectedRecoveryBuySubmissionCount: 0,
       },
     }),
     createGraphSubcase({
@@ -862,10 +779,7 @@ export const scenario = defineScenario({
         sellOrderSubmitted: true,
         buyOrderStatus: "OPEN",
         sellOrderStatus: "OPEN",
-        recoveryBuyOrderStatus: "FILLED",
-        recoveryBuyExecutedQuantity: "5",
         rejectedBuySubmissionCount: 1,
-        rejectedRecoveryBuySubmissionCount: 0,
       },
     }),
     createGraphSubcase({
@@ -891,10 +805,7 @@ export const scenario = defineScenario({
         sellOrderSubmitted: true,
         buyOrderStatus: "OPEN",
         sellOrderStatus: "OPEN",
-        recoveryBuyOrderStatus: "FILLED",
-        recoveryBuyExecutedQuantity: "5",
         rejectedBuySubmissionCount: 1,
-        rejectedRecoveryBuySubmissionCount: 0,
       },
     }),
   ],
