@@ -568,6 +568,29 @@ function canCaptureAggressiveGridAnchor({ gridState } = {}) {
     gridState.activeLots.length === 0
 }
 
+function createAggressiveGridAnchorTransition({ state, marketPrice } = {}) {
+  if (state.mode !== "GRID" ||
+      state.gridAnchorPrice !== null ||
+      state.buyReservations.length > 0 ||
+      state.activeLots.length > 0) {
+    return state
+  }
+  const reconciledState = state.reservationStateComplete
+    ? state
+    : reconcileAggressiveGridRuntimeState({
+      state,
+      snapshot: {
+        complete: true,
+        buyReservations: [],
+        activeLots: [],
+      },
+    })
+  return captureAggressiveGridAnchor({
+    state: reconciledState,
+    gridAnchorPrice: marketPrice.price,
+  })
+}
+
 async function initializeFreshAggressiveGridState({
   dependencies,
   marketId,
@@ -581,24 +604,12 @@ async function initializeFreshAggressiveGridState({
       })) {
     return undefined
   }
-  await dependencies.transitionAggressiveGridState({
-    marketId,
-    gridDepth: pairConfig.gridDepth,
-    transition: (state) => reconcileAggressiveGridRuntimeState({
-      state,
-      snapshot: {
-        complete: true,
-        buyReservations: [],
-        activeLots: [],
-      },
-    }),
-  })
   return dependencies.transitionAggressiveGridState({
     marketId,
     gridDepth: pairConfig.gridDepth,
-    transition: (state) => captureAggressiveGridAnchor({
+    transition: (state) => createAggressiveGridAnchorTransition({
       state,
-      gridAnchorPrice: marketPrice.price,
+      marketPrice,
     }),
   })
 }
@@ -630,9 +641,9 @@ async function resolveAggressiveGridState({
   return dependencies.transitionAggressiveGridState({
     marketId,
     gridDepth: pairConfig.gridDepth,
-    transition: (state) => captureAggressiveGridAnchor({
+    transition: (state) => createAggressiveGridAnchorTransition({
       state,
-      gridAnchorPrice: marketPrice.price,
+      marketPrice,
     }),
   })
 }
