@@ -346,6 +346,79 @@ function validateSubcases({ definition }) {
   }
 }
 
+
+function validateGraphPathSubcases({ definition }) {
+  const graphSubcases = definition.subcases.filter((subcase) =>
+    Object.hasOwn(subcase, "graphSteps"))
+  if (graphSubcases.length === 0) {
+    return
+  }
+  if (!definition.graph) {
+    throw new TypeError("Scenario graph path subcases require a canonical graph")
+  }
+
+  const nodesById = new Map(definition.graph.nodes.map((node) => [node.id, node]))
+  for (const [index, subcase] of graphSubcases.entries()) {
+    if (!Array.isArray(subcase.graphSteps) || subcase.graphSteps.length === 0 ||
+        subcase.graphSteps.length > definition.graph.maxTransitions) {
+      throw new TypeError(
+        `Scenario graph subcase "${subcase.id}" requires a non-empty path within the graph transition bound`,
+      )
+    }
+    let currentNodeId = definition.graph.startNodeId
+    for (const [stepIndex, step] of subcase.graphSteps.entries()) {
+      if (!isPlainRecord(step) || typeof step.transitionId !== "string" ||
+          !isPlainRecord(step.event) || typeof step.event.type !== "string") {
+        throw new TypeError(
+          `Scenario graph subcase "${subcase.id}" step ${stepIndex} requires a transitionId and typed event`,
+        )
+      }
+      const transition = definition.graph.transitions.find((item) =>
+        item.id === step.transitionId && item.from === currentNodeId)
+      if (!transition) {
+        throw new TypeError(
+          `Scenario graph subcase "${subcase.id}" transition "${step.transitionId}" is not available from current node "${currentNodeId}"`,
+        )
+      }
+      if (step.event.type !== transition.eventType) {
+        throw new TypeError(
+          `Scenario graph subcase "${subcase.id}" event type must match transition "${transition.id}"`,
+        )
+      }
+      currentNodeId = transition.to
+    }
+
+    const terminal = nodesById.get(currentNodeId)
+    if (terminal?.kind !== "TERMINAL") {
+      throw new TypeError(
+        `Scenario graph subcase "${subcase.id}" path must end at a terminal node`,
+      )
+    }
+    const expectedThen = subcase.then ?? terminal.expectedState
+    if (!isPlainRecord(expectedThen) || Object.keys(expectedThen).length === 0) {
+      throw new TypeError(
+        `Scenario graph subcase "${subcase.id}" requires an expected Then state on the subcase or terminal node`,
+      )
+    }
+    if (subcase.input !== undefined) {
+      if (definition.inputSchema === undefined) {
+        throw new TypeError(
+          `Scenario graph subcase "${subcase.id}" input requires an inputSchema`,
+        )
+      }
+      const result = validateScenarioInput({
+        schema: definition.inputSchema,
+        input: subcase.input,
+      })
+      if (!result.valid) {
+        throw new TypeError(
+          `Scenario graph subcase "${subcase.id}" input is invalid: ${result.errors.join("; ")}`,
+        )
+      }
+    }
+  }
+}
+
 function validateExecutionDeclaration({ definition }) {
   if (definition.execution !== undefined &&
       (!isPlainRecord(definition.execution) ||
@@ -424,6 +497,7 @@ function validateScenarioDefinition({ definition }) {
   if (definition.graph !== undefined) {
     validateScenarioGraph({ graph: definition.graph })
   }
+  validateGraphPathSubcases({ definition })
 }
 
 export function isCanonicalScenarioDefinition(definition) {
