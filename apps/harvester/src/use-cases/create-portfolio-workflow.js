@@ -473,29 +473,22 @@ async function runUpdateTradingAccounting(input = {}) {
   })
 }
 
-function prepareAggressiveGridBuyFillState({
-  state,
-  fill,
-  order,
-  ownership,
-  nextLedger,
-  applied,
-} = {}) {
-  if (fill.side !== "BUY" ||
-      (order === undefined && ownership === undefined)) {
-    return undefined
-  }
-  if (
-      !(order instanceof CanonicalOrder) ||
-      order.side !== "BUY" ||
-      order.market.id !== fill.market.id ||
-      order.brokerOrderId !== fill.brokerOrderId ||
-      (fill.clientOrderId !== undefined && fill.clientOrderId !== order.clientOrderId) ||
-      ownership?.strategyId !== StrategyId.COIN_GRABBER_AGGRESSIVE ||
-      ownership.clientOrderId !== order.clientOrderId ||
-      ownership.purpose !== "GRID_BUY") {
-    throw new Error("GC grid BUY fill requires matching canonical order and GRID_BUY ownership")
-  }
+function isAggressiveGridBuyFill({ fill, order, ownership } = {}) {
+  return fill.side === "BUY" && (order !== undefined || ownership !== undefined)
+}
+
+function hasValidAggressiveGridBuyFillIdentity({ fill, order, ownership } = {}) {
+  return order instanceof CanonicalOrder &&
+    order.side === "BUY" &&
+    order.market.id === fill.market.id &&
+    order.brokerOrderId === fill.brokerOrderId &&
+    (fill.clientOrderId === undefined || fill.clientOrderId === order.clientOrderId) &&
+    ownership?.strategyId === StrategyId.COIN_GRABBER_AGGRESSIVE &&
+    ownership.clientOrderId === order.clientOrderId &&
+    ownership.purpose === "GRID_BUY"
+}
+
+function getAggressiveGridBuyFillReservation({ state, fill, order } = {}) {
   const gridState = getAggressiveGridStates({ state }).get(fill.market.id)
   if (!gridState) {
     throw new Error("GC grid BUY fill does not have an initialized grid runtime state")
@@ -507,19 +500,39 @@ function prepareAggressiveGridBuyFillState({
         reservation.brokerOrderId !== order.brokerOrderId)) {
     throw new Error("Aggressive grid BUY fill does not match an active reservation or canonical broker order")
   }
-  if (!applied) {
-    const existingLot = gridState.activeLots.find((lot) => lot.lotId === fill.id)
-    if (!existingLot ||
-        existingLot.reservationId !== reservation.reservationId ||
-        existingLot.brokerOrderId !== order.brokerOrderId) {
-      throw new Error("Duplicate GC grid BUY fill has no matching applied runtime lot")
-    }
-    return gridState
+  return { gridState, reservation }
+}
+
+function assertAggressiveGridBuyFillIdentity({ fill, order, ownership } = {}) {
+  if (!hasValidAggressiveGridBuyFillIdentity({ fill, order, ownership })) {
+    throw new Error("GC grid BUY fill requires matching canonical order and GRID_BUY ownership")
   }
+}
+
+function assertAggressiveGridBuyFillReplay({ gridState, reservation, order, fill } = {}) {
+  const existingLot = gridState.activeLots.find((lot) => lot.lotId === fill.id)
+  if (!existingLot ||
+      existingLot.reservationId !== reservation.reservationId ||
+      existingLot.brokerOrderId !== order.brokerOrderId) {
+    throw new Error("Duplicate GC grid BUY fill has no matching applied runtime lot")
+  }
+}
+
+function getAggressiveGridBuyFillBasisLot({ nextLedger, fill } = {}) {
   const fillLot = nextLedger.lots.find((lot) => lot.buyFillId === fill.id)
   if (!fillLot || fillLot.marketId !== fill.market.id) {
     throw new Error("Applied GC BUY fill has no matching per-BUY inventory basis lot")
   }
+  return fillLot
+}
+
+function recordAggressiveGridBuyFillState({
+  gridState,
+  reservation,
+  order,
+  fill,
+  fillLot,
+} = {}) {
   const remainingQuoteCommitment = subtractDecimal({
     left: reservation.quoteCommitment,
     right: fillLot.originalQuoteCost,
@@ -533,45 +546,74 @@ function prepareAggressiveGridBuyFillState({
   })
 }
 
-async function runAggressiveTradingAccountingTransition({
+function prepareAggressiveGridBuyFillState({
   state,
   fill,
   order,
   ownership,
-  allocations = [],
-  logger,
-  onCommissionAsset,
-}) {
-  const aggressiveInventoryBasisLedgers = getAggressiveInventoryBasisLedgers({ state })
-  const inventoryBasisLedger = aggressiveInventoryBasisLedgers.get(fill?.market?.id) ??
-    createAggressiveInventoryBasisLedger()
-  const result = applyAggressiveTradingAccounting({
-    portfolio: state.portfolio,
-    inventoryBasisLedger,
-    fill,
-    allocations,
-  })
-  if (!result.ok) {
-    logger.error?.({
-      message: "Aggressive execution accounting rejected",
-      executionId: fill?.id,
-      symbol: fill?.market?.symbol,
-      errors: (result.errors ?? []).map((error) => ({
-        name: error?.name,
-        message: error?.message ?? String(error),
-      })),
-    })
-    return result
+  nextLedger,
+  applied,
+} = {}) {
+  if (!isAggressiveGridBuyFill({ fill, order, ownership })) {
+    return undefined
   }
-  let nextGridState
-  try {
-    nextGridState = prepareAggressiveGridBuyFillState({
-      state,
-      fill,
+  assertAggressiveGridBuyFillIdentity({ fill, order, ownership })
+  const { gridState, reservation } = getAggressiveGridBuyFillReservation({
+    state,
+    fill,
+    order,
+  })
+  if (!applied) {
+    assertAggressiveGridBuyFillReplay({
+      gridState,
+      reservation,
       order,
-      ownership,
-      nextLedger: result.data.inventoryBasisLedger,
-      applied: result.data.applied,
+      fill,
+    })
+    return gridState
+  }
+  const fillLot = getAggressiveGridBuyFillBasisLot({ nextLedger, fill })
+  return recordAggressiveGridBuyFillState({
+    gridState,
+    reservation,
+    order,
+    fill,
+    fillLot,
+  })
+}
+
+function logAggressiveAccountingRejection({ logger, fill, result } = {}) {
+  logger.error?.({
+    message: "Aggressive execution accounting rejected",
+    executionId: fill?.id,
+    symbol: fill?.market?.symbol,
+    errors: (result.errors ?? []).map((error) => ({
+      name: error?.name,
+      message: error?.message ?? String(error),
+    })),
+  })
+  return result
+}
+
+function reconcileAggressiveGridBuyAccountingState({
+  state,
+  fill,
+  order,
+  ownership,
+  nextLedger,
+  applied,
+  logger,
+} = {}) {
+  try {
+    return toResult({
+      data: prepareAggressiveGridBuyFillState({
+        state,
+        fill,
+        order,
+        ownership,
+        nextLedger,
+        applied,
+      }),
     })
   } catch (error) {
     logger.error?.({
@@ -585,19 +627,37 @@ async function runAggressiveTradingAccountingTransition({
     })
     return toResult({ error })
   }
-  if (result.data.applied === true) {
-    const thirdAssetCommissions = collectThirdAssetCommissions({ fill })
-    if (thirdAssetCommissions instanceof Map) {
-      await captureThirdAssetCommissionBaselines({
-        onCommissionAsset,
-        logger,
-        fill,
-        commissions: thirdAssetCommissions,
-      })
-    }
+}
+
+async function captureAggressiveFillCommissionBaseline({
+  fill,
+  applied,
+  onCommissionAsset,
+  logger,
+} = {}) {
+  if (applied !== true) {
+    return
   }
+  const thirdAssetCommissions = collectThirdAssetCommissions({ fill })
+  if (thirdAssetCommissions instanceof Map) {
+    await captureThirdAssetCommissionBaselines({
+      onCommissionAsset,
+      logger,
+      fill,
+      commissions: thirdAssetCommissions,
+    })
+  }
+}
+
+function commitAggressiveTradingAccountingState({
+  state,
+  fill,
+  result,
+  nextGridState,
+  logger,
+} = {}) {
   state.portfolio = result.data.portfolio
-  aggressiveInventoryBasisLedgers.set(fill.market.id, result.data.inventoryBasisLedger)
+  getAggressiveInventoryBasisLedgers({ state }).set(fill.market.id, result.data.inventoryBasisLedger)
   if (nextGridState !== undefined) {
     getAggressiveGridStates({ state }).set(fill.market.id, nextGridState)
   }
@@ -621,6 +681,54 @@ async function runAggressiveTradingAccountingTransition({
         activeLotCount: nextGridState.activeLots.length,
       },
     }),
+  })
+}
+
+async function runAggressiveTradingAccountingTransition({
+  state,
+  fill,
+  order,
+  ownership,
+  allocations = [],
+  logger,
+  onCommissionAsset,
+}) {
+  const ledgerMap = getAggressiveInventoryBasisLedgers({ state })
+  const inventoryBasisLedger = ledgerMap.get(fill?.market?.id) ??
+    createAggressiveInventoryBasisLedger()
+  const result = applyAggressiveTradingAccounting({
+    portfolio: state.portfolio,
+    inventoryBasisLedger,
+    fill,
+    allocations,
+  })
+  if (!result.ok) {
+    return logAggressiveAccountingRejection({ logger, fill, result })
+  }
+  const gridResult = reconcileAggressiveGridBuyAccountingState({
+    state,
+    fill,
+    order,
+    ownership,
+    nextLedger: result.data.inventoryBasisLedger,
+    applied: result.data.applied,
+    logger,
+  })
+  if (!gridResult.ok) {
+    return gridResult
+  }
+  await captureAggressiveFillCommissionBaseline({
+    fill,
+    applied: result.data.applied,
+    onCommissionAsset,
+    logger,
+  })
+  commitAggressiveTradingAccountingState({
+    state,
+    fill,
+    result,
+    nextGridState: gridResult.data,
+    logger,
   })
   return result
 }
