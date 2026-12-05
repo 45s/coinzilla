@@ -248,7 +248,7 @@ export class ScenarioRunnerComponent {
   async deleteGraph(): Promise<void> {
     const graph = this.selectedGraph;
     if (!graph || this.loading() || this.graphStepRunning() || this.graphCancelRequested() ||
-        !this.browserActions.confirm(`Delete reusable graph "${graph.name}"? Existing sessions retain their immutable snapshot.`)) {
+        !this.browserActions.confirm(`Delete reusable graph "${graph.name}"? The backend rejects deletion while profiles or sessions reference it.`)) {
       return;
     }
     this.loading.set(true);
