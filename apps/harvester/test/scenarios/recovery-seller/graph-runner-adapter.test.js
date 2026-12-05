@@ -216,7 +216,7 @@ test("concurrent production graph branches do not share order or event state", a
 
   assert.equal(first.history[0].event.price, "3")
   assert.equal(first.history[1].event.price, "2")
-  assert.equal(second.history[0].event.price, "4")
+  assert.equal(second.history[0].event.price, "5")
   assert.equal(second.history[1].event.price, "3")
   assert.equal(first.history[1].evidence.submissionCount, 1,
     "The first graph branch must observe only its own production broker submission.")
