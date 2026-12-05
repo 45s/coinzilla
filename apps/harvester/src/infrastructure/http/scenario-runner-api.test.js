@@ -647,6 +647,27 @@ test("Scenario Runner API rejects untrusted browser origins before accepting a r
     "a cross-origin browser request must not enqueue scenario execution")
 })
 
+test("Scenario Runner API accepts Dashboard origins on arbitrary loopback development ports", async () => {
+  for (const origin of ["http://127.0.0.1:4317", "http://localhost:4317"]) {
+    const response = responseRecorder()
+    await handleScenarioRunnerRequest({
+      request: createRequest({
+        method: "GET",
+        url: "/api/v1/scenario-runner/catalog",
+        headers: { origin },
+      }),
+      response,
+      pathname: "/api/v1/scenario-runner/catalog",
+      runner: createRunnerFake(),
+      catalog: [],
+    })
+
+    assert.equal(response.status, 200, `Dashboard origin ${origin} must be accepted.`)
+    assert.equal(response.headers["Access-Control-Allow-Origin"], origin,
+      "The API must echo only the validated loopback origin.")
+  }
+})
+
 test("Scenario Runner API sanitizes unexpected internal failures as server errors", async () => {
   const runner = createRunnerFake()
   runner.submit = () => {

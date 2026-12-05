@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises"
+import { lstat, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
 import test from "node:test"
@@ -99,6 +99,29 @@ test("rejects a symbolic-link workspace file", async (t) => {
   }
   const store = createFileScenarioWorkspaceStore({ directory })
   await assert.rejects(store.read(), /symbolic link/)
+})
+
+test("rejects a symbolic-link ancestor before creating the workspace directory", async (t) => {
+  const root = await createDirectory()
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const outside = path.join(root, "outside")
+  const linkedDirectory = path.join(root, "linked")
+  await import("node:fs/promises").then(({ mkdir }) => mkdir(outside, { recursive: true }))
+  try {
+    await symlink(outside, linkedDirectory, process.platform === "win32" ? "junction" : "dir")
+  } catch (error) {
+    if (process.platform === "win32" && ["EPERM", "EACCES", "ENOTSUP"].includes(error.code)) {
+      t.skip("The Windows runner does not grant symbolic-link creation privileges.")
+      return
+    }
+    throw error
+  }
+  const store = createFileScenarioWorkspaceStore({
+    directory: path.join(linkedDirectory, "nested-workspace"),
+  })
+
+  await assert.rejects(store.read(), /symbolic link/)
+  await assert.rejects(lstat(path.join(outside, "nested-workspace")), { code: "ENOENT" })
 })
 
 test("rejects unsafe workspace directory configuration", () => {
