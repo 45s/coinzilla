@@ -10,6 +10,7 @@ import {
   TradingRules,
 } from "@coinzilla/entities"
 import { StrategyId } from "../domain/strategies/strategy-ids.js"
+import { createPositionId } from "../domain/portfolio/position.js"
 import { Portfolio } from "../domain/portfolio/portfolio.js"
 import { RecoveryLedger } from "../domain/strategies/conservative/recovery-ledger.js"
 import { conservativeStrategyPolicy } from "../domain/strategies/conservative/strategy-policy.js"
@@ -40,6 +41,31 @@ const market = new Market({
   baseAsset,
   quoteAsset,
 })
+
+function createOwnedOrderRegistry({ orders } = {}) {
+  return new OrderRegistry({
+    orders,
+    ownerships: orders.map((order) => {
+      const strategyId = order.side === "SELL"
+        ? StrategyId.RECOVERY_SELLER
+        : StrategyId.COIN_GRABBER
+      return {
+        clientOrderId: order.clientOrderId,
+        strategyId,
+        positionId: createPositionId({
+          marketId: order.market.id,
+          strategyId,
+        }),
+        purpose: strategyId === StrategyId.RECOVERY_SELLER
+          ? (order.side === "BUY" ? "RECOVERY_BUY" : "RECOVERY_SELL")
+          : (order.side === "BUY" ? "CONSERVATIVE_BUY" : "CONSERVATIVE_SELL"),
+        ...(strategyId === StrategyId.RECOVERY_SELLER
+          ? { cycleId: `test-cycle:${order.clientOrderId}` }
+          : {}),
+      }
+    }),
+  })
+}
 const marketMetadata = {
   market,
   orderType: "LIMIT_MAKER",
@@ -360,7 +386,7 @@ function makeEventPublisher({ events, publish = () => ({ ok: true }) } = {}) {
 async function createUnknownOwnedBuyHarness({ buyOrder, raisedBlockers }) {
   return createSafetyPauseHarness({
     initialState: {
-      orderRegistry: new OrderRegistry({
+      orderRegistry: createOwnedOrderRegistry({
         orders: [buyOrder],
       }),
     },
@@ -454,7 +480,7 @@ test("gates BUYs before canceling only registered BUYs and reconciles cancellati
   const failure = new Error("forced strategy evaluation failure")
   const harness = await createSafetyPauseHarness({
     initialState: {
-      orderRegistry: new OrderRegistry({
+      orderRegistry: createOwnedOrderRegistry({
         orders: [buyOne, buyTwo, recoverySell],
       }),
     },
@@ -498,7 +524,7 @@ test("accounts a late recovery SELL fill exactly once after safety pause without
   const [buyOne, buyTwo, recoverySell] = makeActiveOrders()
   const harness = await createSafetyPauseHarness({
     initialState: {
-      orderRegistry: new OrderRegistry({
+      orderRegistry: createOwnedOrderRegistry({
         orders: [buyOne, buyTwo, recoverySell],
       }),
     },
@@ -620,7 +646,7 @@ test("keeps the BUY gate active when pause fact persistence and publication fail
   const events = []
   const harness = await createSafetyPauseHarness({
     initialState: {
-      orderRegistry: new OrderRegistry({
+      orderRegistry: createOwnedOrderRegistry({
         orders: [buyOrder],
       }),
     },
@@ -805,7 +831,7 @@ test("does not recursively retry a BUY cancellation when its failure raises the 
   })
   const harness = await createSafetyPauseHarness({
     initialState: {
-      orderRegistry: new OrderRegistry({
+      orderRegistry: createOwnedOrderRegistry({
         orders: [buyOrder],
       }),
     },
