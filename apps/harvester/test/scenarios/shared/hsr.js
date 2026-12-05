@@ -7,6 +7,7 @@ import {
 } from "../../../src/infrastructure/scenario-runner/create-process-scenario-adapter.js"
 import { SCENARIO_WORKER_ADAPTERS } from "./worker-adapters.js"
 import { getScenarioRunnerStrategyRegistrations } from "./scenario-runner-strategy-registrations.js"
+import { createScenarioGraphExecutionPayload } from "./create-scenario-graph-execution-payload.js"
 
 export function createHsrHost() {
   const strategyRegistrations = getScenarioRunnerStrategyRegistrations()
@@ -23,7 +24,6 @@ export function createHsrHost() {
 }
 
 export { createScenarioGraphExecutionPayload } from "./create-scenario-graph-execution-payload.js"
-import { createScenarioGraphExecutionPayload } from "./create-scenario-graph-execution-payload.js"
 
 
 export async function executeWithHsr({ strategyId, scenario, execution }) {
