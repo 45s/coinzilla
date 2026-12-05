@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import { InjectionToken, Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import type {
   ScenarioCatalogEntry,
@@ -8,6 +8,22 @@ import type {
 import type { ScenarioRunRecord } from './core/run-contract';
 import type { ScenarioGraphExecution, ScenarioGraphReplayStep } from './core/graph-workspace';
 import type { ScenarioGraphSession, ScenarioRunProfile } from './core/workspace-contract';
+
+export const SCENARIO_RUNNER_API_BASE_URL = new InjectionToken<string>(
+  'SCENARIO_RUNNER_API_BASE_URL',
+  {
+    providedIn: 'root',
+    factory: () => 'http://127.0.0.1:4201/api/v1/scenario-runner',
+  },
+);
+
+export const SCENARIO_RUNNER_EVENT_SOCKET_URL = new InjectionToken<string>(
+  'SCENARIO_RUNNER_EVENT_SOCKET_URL',
+  {
+    providedIn: 'root',
+    factory: () => 'ws://127.0.0.1:4201/api/v1/trading/events',
+  },
+);
 
 interface ScenarioRunnerEnvelope<T> {
   readonly ok: true;
@@ -55,8 +71,8 @@ function normalizeSession(session: ScenarioSessionTransportDto): ScenarioGraphSe
 @Injectable({ providedIn: 'root' })
 export class ScenarioRunnerApi implements ScenarioRunnerGateway {
   private readonly http = inject(HttpClient);
-  private readonly base = 'http://127.0.0.1:4201/api/v1/scenario-runner';
-  private readonly wsUrl = 'ws://127.0.0.1:4201/api/v1/trading/events';
+  private readonly base = inject(SCENARIO_RUNNER_API_BASE_URL);
+  private readonly wsUrl = inject(SCENARIO_RUNNER_EVENT_SOCKET_URL);
 
   async loadCatalog(): Promise<readonly ScenarioCatalogEntry[]> {
     const response = await firstValueFrom(
