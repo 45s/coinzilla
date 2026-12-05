@@ -2,7 +2,10 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { EventEmitter } from "node:events"
 
-import { createLinuxBubblewrapSandboxLauncher } from "./create-linux-bubblewrap-sandbox-launcher.js"
+import {
+  buildScenarioSeccompFilter,
+  createLinuxBubblewrapSandboxLauncher,
+} from "./create-linux-bubblewrap-sandbox-launcher.js"
 
 const SANDBOX_PROFILE = Object.freeze({
   networkAccess: "deny",
@@ -220,4 +223,33 @@ test("Linux sandbox mounts canonical scenario definitions and executors read-onl
     "Canonical scenario files must be mounted at their repository-relative runtime path inside the sandbox.")
   assert.ok(argumentsList.includes("--ro-bind"),
     "Canonical scenario definitions and executors must be mounted read-only inside the sandbox.")
+})
+
+
+function filterIncludesSyscall({ filter, syscallNumber }) {
+  for (let offset = 0; offset < filter.length; offset += 8) {
+    if (filter.readUInt16LE(offset) === 0x15 &&
+        filter.readUInt32LE(offset + 4) === syscallNumber) {
+      return true
+    }
+  }
+  return false
+}
+
+test("Linux seccomp denies clone3 and execve process-creation escape syscalls", () => {
+  const architectures = [
+    { arch: "x64", syscallNumbers: [435, 59] },
+    { arch: "arm64", syscallNumbers: [435, 221] },
+  ]
+
+  for (const { arch, syscallNumbers } of architectures) {
+    const filter = buildScenarioSeccompFilter({ arch })
+    for (const syscallNumber of syscallNumbers) {
+      assert.equal(filterIncludesSyscall({
+        filter,
+        syscallNumber,
+      }), true,
+      `The ${arch} seccomp filter must explicitly deny process execution syscall ${syscallNumber}.`)
+    }
+  }
 })
