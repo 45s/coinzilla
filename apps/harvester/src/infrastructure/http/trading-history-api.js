@@ -770,6 +770,33 @@ async function listenServer({ server, host, port } = {}) {
  * @param {{queries: object, environment: "testnet"|"live", host?: string, port?: number, logger?: object, eventBus?: object, operator?: object, marketData?: object}} input
  * @returns {Promise<Readonly<{address: object, close: Function}>>} Bound server and lifecycle handle.
  */
+function createTradingHistoryApiServer({ configuration, logger, eventBus, operator, marketData,
+  exchangeAccounts, subscribeExchangeAccountUpdates, scenarioRunner, scenarioRunnerCatalog,
+  scenarioWorkspace, ledger }) {
+  const server = createConfiguredServer({
+    queries: configuration.queries,
+    environment: configuration.environment,
+    logger,
+    operator,
+    marketData,
+    exchangeAccounts,
+    scenarioRunner,
+    scenarioRunnerCatalog,
+    scenarioWorkspace,
+    ledger,
+  })
+  const websocket = eventBus
+    ? attachTradingHistoryWebSocket({
+        server,
+        eventBus,
+        exchangeAccounts,
+        subscribeExchangeAccountUpdates,
+        operator,
+      })
+    : null
+  return { server, websocket }
+}
+
 export async function startTradingHistoryApiServer({
   queries,
   environment,
@@ -792,27 +819,19 @@ export async function startTradingHistoryApiServer({
     host,
     port,
   })
-  const server = createConfiguredServer({
-    queries: configuration.queries,
-    environment: configuration.environment,
+  const { server, websocket } = createTradingHistoryApiServer({
+    configuration,
     logger,
+    eventBus,
     operator,
     marketData,
     exchangeAccounts,
+    subscribeExchangeAccountUpdates,
     scenarioRunner,
     scenarioRunnerCatalog,
     scenarioWorkspace,
     ledger,
   })
-  const websocket = eventBus
-    ? attachTradingHistoryWebSocket({
-        server,
-        eventBus,
-        exchangeAccounts,
-        subscribeExchangeAccountUpdates,
-        operator,
-      })
-    : null
   try {
     await listenServer({
       server,
