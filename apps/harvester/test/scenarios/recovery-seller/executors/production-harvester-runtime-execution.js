@@ -634,3 +634,69 @@ export async function executeRecoverySellerHarvesterScenario({
     evidence,
   })
 }
+
+
+/**
+ * Inject one selected graph event through the real Harvester market-data path.
+ * The graph controller owns sequencing; this adapter owns only the production
+ * event boundary and never manufactures an order or expected business result.
+ */
+export async function applyRecoverySellerProductionGraphEvent({
+  event,
+  context,
+}) {
+  const { harvester, scenarioContext } = context
+  if (!harvester || !scenarioContext) {
+    throw new TypeError("Recovery Seller graph events require the started production Harvester runtime.")
+  }
+  if (event.type !== "MARKET_TICK") {
+    throw new TypeError(`Unsupported Recovery Seller production graph event "${event.type}".`)
+  }
+  await harvester.startMarketData()
+  const price = String(event.price ?? "")
+  if (!price) {
+    throw new TypeError("Recovery Seller MARKET_TICK events require a price.")
+  }
+  const timestamp = scenarioContext.now()
+  await scenarioContext.emitBookTicker(scenarioContext.market.symbol, createBookTicker({
+    symbol: scenarioContext.market.symbol,
+    price,
+    priceIncrement: scenarioContext.input.priceIncrement,
+    timestamp,
+  }))
+  const marketResult = await scenarioContext.emitPrice(scenarioContext.market.symbol, {
+    symbol: scenarioContext.market.symbol,
+    price,
+    timestamp,
+  })
+  return Object.freeze({
+    eventType: event.type,
+    marketResult,
+  })
+}
+
+/**
+ * Capture serializable facts from the run-local production broker after the
+ * selected event has passed through Harvester. No expected values are added.
+ */
+export function captureRecoverySellerProductionGraphEvidence({ context, result }) {
+  const { scenarioContext } = context
+  if (!scenarioContext) {
+    throw new TypeError("Recovery Seller graph evidence requires the production runtime context.")
+  }
+  return Object.freeze({
+    orders: Object.freeze(scenarioContext.submissions
+      .filter((submission) => submission.acknowledgedOrder !== undefined)
+      .map((submission) => projectSubmittedOrder({
+        order: submission.acknowledgedOrder,
+      }))),
+    submissionCount: scenarioContext.submissions.length,
+    marketResult: result?.marketResult ?? null,
+    blockedBrokerOperations: Object.freeze(
+      scenarioContext.getBlockedBrokerOperations().map((entry) => ({
+        operation: entry.operation,
+        code: entry.code,
+      })),
+    ),
+  })
+}
