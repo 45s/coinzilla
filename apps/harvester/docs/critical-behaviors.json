@@ -3008,6 +3008,11 @@
           "path": "src/use-cases/create-portfolio-workflow.test.js",
           "name": "rejects GC terminal SELL history that omits an already-applied fill for the same broker order",
           "kind": "failure"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-inventory-basis.test.js",
+          "name": "fingerprints explicit SELL allocations by their exact lot and financial facts",
+          "kind": "normal"
         }
       ],
       "invariants": [
