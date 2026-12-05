@@ -3650,6 +3650,8 @@ test("exposes account-local GC grid state operations through the Harvester portf
     })
     assert.equal(typeof fixture.context.getAggressiveGridState, "function")
     assert.equal(typeof fixture.context.transitionAggressiveGridState, "function")
+    assert.equal(typeof fixture.context.reconcileAggressiveGridBuyOrderTerminal, "function")
+    assert.equal(typeof fixture.context.reconcileAggressiveGridSellOrderTerminal, "function")
     const marketId = fixture.fill.market.id
     const state = await fixture.context.transitionAggressiveGridState({
       marketId,
