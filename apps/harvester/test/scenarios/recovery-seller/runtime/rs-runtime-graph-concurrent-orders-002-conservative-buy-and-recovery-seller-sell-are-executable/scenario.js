@@ -510,8 +510,14 @@ export const scenario = defineScenario({
   graph: GRAPH,
   subcases: [
     {
-      id: "buy-first-partial",
+      id: "RS-RUNTIME-GRAPH-002A",
       description: "Both strategies retain open orders after partial BUY and SELL fills in BUY-first order",
+      status: "PARTIAL",
+      test: {
+        file: "apps/harvester/test/scenarios/recovery-seller/runtime/rs-runtime-graph-concurrent-orders-002-conservative-buy-and-recovery-seller-sell-are-executable/execution.test.js",
+        title: "Both strategies retain open orders after partial BUY and SELL fills in BUY-first order",
+      },
+      evidence: null,
       input: BASE_INPUT,
       graphSteps: [
         normalMarketTick,
@@ -528,8 +534,14 @@ export const scenario = defineScenario({
       },
     },
     {
-      id: "sell-first-partial",
+      id: "RS-RUNTIME-GRAPH-002B",
       description: "Both strategies retain open orders after partial SELL and BUY fills in SELL-first order",
+      status: "PARTIAL",
+      test: {
+        file: "apps/harvester/test/scenarios/recovery-seller/runtime/rs-runtime-graph-concurrent-orders-002-conservative-buy-and-recovery-seller-sell-are-executable/execution.test.js",
+        title: "Both strategies retain open orders after partial SELL and BUY fills in SELL-first order",
+      },
+      evidence: null,
       input: BASE_INPUT,
       graphSteps: [
         normalMarketTick,
@@ -546,8 +558,14 @@ export const scenario = defineScenario({
       },
     },
     {
-      id: "buy-first-complete",
+      id: "RS-RUNTIME-GRAPH-002C",
       description: "Both open commitments complete after partial fills when BUY fills first",
+      status: "PARTIAL",
+      test: {
+        file: "apps/harvester/test/scenarios/recovery-seller/runtime/rs-runtime-graph-concurrent-orders-002-conservative-buy-and-recovery-seller-sell-are-executable/execution.test.js",
+        title: "Both open commitments complete after partial fills when BUY fills first",
+      },
+      evidence: null,
       input: BASE_INPUT,
       graphSteps: [
         normalMarketTick,
@@ -574,8 +592,14 @@ export const scenario = defineScenario({
       },
     },
     {
-      id: "sell-first-complete",
+      id: "RS-RUNTIME-GRAPH-002D",
       description: "Both open commitments complete after partial fills when SELL fills first",
+      status: "PARTIAL",
+      test: {
+        file: "apps/harvester/test/scenarios/recovery-seller/runtime/rs-runtime-graph-concurrent-orders-002-conservative-buy-and-recovery-seller-sell-are-executable/execution.test.js",
+        title: "Both open commitments complete after partial fills when SELL fills first",
+      },
+      evidence: null,
       input: BASE_INPUT,
       graphSteps: [
         normalMarketTick,
@@ -602,8 +626,14 @@ export const scenario = defineScenario({
       },
     },
     {
-      id: "buy-rejected",
+      id: "RS-RUNTIME-GRAPH-002E",
       description: "A Conservative BUY broker rejection does not prevent the Recovery Seller SELL",
+      status: "PARTIAL",
+      test: {
+        file: "apps/harvester/test/scenarios/recovery-seller/runtime/rs-runtime-graph-concurrent-orders-002-conservative-buy-and-recovery-seller-sell-are-executable/execution.test.js",
+        title: "A Conservative BUY broker rejection does not prevent the Recovery Seller SELL",
+      },
+      evidence: null,
       input: BUY_REJECTED_INPUT,
       graphSteps: [{
         transitionId: "reject-buy",
@@ -617,8 +647,14 @@ export const scenario = defineScenario({
       },
     },
     {
-      id: "sell-rejected",
+      id: "RS-RUNTIME-GRAPH-002F",
       description: "A Recovery Seller SELL broker rejection does not prevent the Conservative BUY",
+      status: "PARTIAL",
+      test: {
+        file: "apps/harvester/test/scenarios/recovery-seller/runtime/rs-runtime-graph-concurrent-orders-002-conservative-buy-and-recovery-seller-sell-are-executable/execution.test.js",
+        title: "A Recovery Seller SELL broker rejection does not prevent the Conservative BUY",
+      },
+      evidence: null,
       input: SELL_REJECTED_INPUT,
       graphSteps: [{
         transitionId: "reject-sell",
@@ -632,8 +668,14 @@ export const scenario = defineScenario({
       },
     },
     {
-      id: "buy-canceled",
+      id: "RS-RUNTIME-GRAPH-002G",
       description: "A canceled Conservative BUY is reconsidered on the next production market tick",
+      status: "PARTIAL",
+      test: {
+        file: "apps/harvester/test/scenarios/recovery-seller/runtime/rs-runtime-graph-concurrent-orders-002-conservative-buy-and-recovery-seller-sell-are-executable/execution.test.js",
+        title: "A canceled Conservative BUY is reconsidered on the next production market tick",
+      },
+      evidence: null,
       input: BASE_INPUT,
       graphSteps: [
         normalMarketTick,
@@ -656,8 +698,14 @@ export const scenario = defineScenario({
       },
     },
     {
-      id: "sell-canceled",
+      id: "RS-RUNTIME-GRAPH-002H",
       description: "A canceled Recovery Seller SELL regains recovery coverage on the next production market tick",
+      status: "PARTIAL",
+      test: {
+        file: "apps/harvester/test/scenarios/recovery-seller/runtime/rs-runtime-graph-concurrent-orders-002-conservative-buy-and-recovery-seller-sell-are-executable/execution.test.js",
+        title: "A canceled Recovery Seller SELL regains recovery coverage on the next production market tick",
+      },
+      evidence: null,
       input: BASE_INPUT,
       graphSteps: [
         normalMarketTick,
@@ -680,8 +728,14 @@ export const scenario = defineScenario({
       },
     },
     {
-      id: "buy-expired",
+      id: "RS-RUNTIME-GRAPH-002I",
       description: "An expired Conservative BUY is reconsidered on the next production market tick",
+      status: "PARTIAL",
+      test: {
+        file: "apps/harvester/test/scenarios/recovery-seller/runtime/rs-runtime-graph-concurrent-orders-002-conservative-buy-and-recovery-seller-sell-are-executable/execution.test.js",
+        title: "An expired Conservative BUY is reconsidered on the next production market tick",
+      },
+      evidence: null,
       input: BASE_INPUT,
       graphSteps: [
         normalMarketTick,
@@ -704,8 +758,14 @@ export const scenario = defineScenario({
       },
     },
     {
-      id: "sell-expired",
+      id: "RS-RUNTIME-GRAPH-002J",
       description: "An expired Recovery Seller SELL regains recovery coverage on the next production market tick",
+      status: "PARTIAL",
+      test: {
+        file: "apps/harvester/test/scenarios/recovery-seller/runtime/rs-runtime-graph-concurrent-orders-002-conservative-buy-and-recovery-seller-sell-are-executable/execution.test.js",
+        title: "An expired Recovery Seller SELL regains recovery coverage on the next production market tick",
+      },
+      evidence: null,
       input: BASE_INPUT,
       graphSteps: [
         normalMarketTick,
