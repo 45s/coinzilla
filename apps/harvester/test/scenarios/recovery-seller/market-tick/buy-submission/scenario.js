@@ -60,7 +60,12 @@ export const recoverySellerGraphMarketTickScenario = defineScenario({
   },
   given: {
     fixture: RUNTIME_FIXTURE.name,
-    input: RUNTIME_SELL_SUBMISSION_INPUT,
+    input: Object.freeze({
+      ...RUNTIME_SELL_SUBMISSION_INPUT,
+      sellQuantity: 0.01,
+      legacyInvested: 0.01,
+      legacyQuantity: 0.01,
+    }),
   },
   when: [{
     type: "MARKET_TICK",
