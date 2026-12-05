@@ -410,8 +410,10 @@ async function assertBranchProductionPortfolioAndAccountingAreIsolated({
     branchId: "first",
   })
   const result = await firstHarvester.updateTradingAccounting({ fill })
+  const errorMessages = (result.errors ?? []).map((error) =>
+    error?.message ?? String(error))
   assert.equal(result.ok, true,
-    `The first production branch must accept its own canonical fill: ${JSON.stringify(result.errors ?? [])}.`)
+    `The first production branch must accept its own canonical fill: ${JSON.stringify(errorMessages)}.`)
   assert.equal(result.data.applied, true,
     "The first production branch must apply its accounting transition.")
 
