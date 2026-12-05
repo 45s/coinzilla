@@ -549,12 +549,15 @@ function createGraphExecutionResult({ definition, runId, executorId, output }) {
   const history = Array.isArray(output.history) ? output.history : []
   const assertions = history.flatMap((step) =>
     Array.isArray(step.evidence?.assertions) ? step.evidence.assertions : [])
+  const trace = history.flatMap((step) =>
+    Array.isArray(step.evidence?.trace) ? step.evidence.trace : [])
   const businessOutput = history.at(-1)?.evidence?.businessState ?? {}
   const graphOutput = Object.freeze({
     ...output,
     output: businessOutput,
     expected: definition.then,
     assertions: Object.freeze(assertions),
+    trace: Object.freeze(trace),
     passed: assertions.length > 0 && assertions.every((assertion) =>
       assertion?.passed === true &&
       typeof assertion.name === "string" &&
