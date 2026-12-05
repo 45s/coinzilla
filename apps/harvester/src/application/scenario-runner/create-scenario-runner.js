@@ -19,7 +19,7 @@ function isPlainRecord(value) {
       Object.getPrototypeOf(value) === null)
 }
 
-function isJsonValue(value, seen = new WeakSet()) {
+function isJsonValue({ value, seen = new WeakSet() }) {
   if (value === null || typeof value === "string" || typeof value === "boolean") {
     return true
   }
@@ -34,7 +34,10 @@ function isJsonValue(value, seen = new WeakSet()) {
   }
   seen.add(value)
   const values = Array.isArray(value) ? value : Object.values(value)
-  const valid = values.every((item) => isJsonValue(item, seen))
+  const valid = values.every((item) => isJsonValue({
+    value: item,
+    seen,
+  }))
   seen.delete(value)
   return valid
 }
@@ -43,7 +46,7 @@ function normalizeExecutionPayload({ execution }) {
   if (execution === undefined || execution === null) {
     return null
   }
-  if (!isPlainRecord(execution) || !isJsonValue(execution)) {
+  if (!isPlainRecord(execution) || !isJsonValue({ value: execution })) {
     throw Object.assign(
       new TypeError("Scenario Runner execution payload must be a JSON-serializable plain object"),
       {
@@ -287,6 +290,14 @@ function createBlockedRecord({
   }
 }
 
+function defineRunPayload({ record, key, value, mutable }) {
+  Object.defineProperty(record, key, {
+    value: value === null ? null : structuredClone(value),
+    configurable: mutable,
+    writable: mutable,
+  })
+}
+
 function createRecord({
   runId,
   strategyId,
@@ -326,25 +337,29 @@ function createRecord({
       at: timestamp,
     }],
   }
-  Object.defineProperty(record, "executionInput", {
-    value: input === null ? null : structuredClone(input),
-    configurable: true,
-    writable: true,
+  defineRunPayload({
+    record,
+    key: "executionInput",
+    value: input,
+    mutable: true,
   })
-  Object.defineProperty(record, "replayInput", {
-    value: input === null ? null : structuredClone(input),
-    configurable: false,
-    writable: false,
+  defineRunPayload({
+    record,
+    key: "replayInput",
+    value: input,
+    mutable: false,
   })
-  Object.defineProperty(record, "executionPayload", {
-    value: execution === null ? null : structuredClone(execution),
-    configurable: true,
-    writable: true,
+  defineRunPayload({
+    record,
+    key: "executionPayload",
+    value: execution,
+    mutable: true,
   })
-  Object.defineProperty(record, "replayExecution", {
-    value: execution === null ? null : structuredClone(execution),
-    configurable: false,
-    writable: false,
+  defineRunPayload({
+    record,
+    key: "replayExecution",
+    value: execution,
+    mutable: false,
   })
   return record
 }

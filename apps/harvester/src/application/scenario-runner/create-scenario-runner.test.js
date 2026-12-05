@@ -781,7 +781,10 @@ test("runner forwards an immutable graph execution payload separately from scena
   execution.replaySequence[0].event.type = "MUTATED_AFTER_SUBMIT"
   const completed = await runner.waitForRun(accepted.runId)
 
-  assert.deepEqual(receivedExecution, expectedExecution)
-  assert.deepEqual(completed.execution, receivedExecution)
-  assert.equal(typeof completed.executionSha256, "string")
+  assert.deepEqual(receivedExecution, expectedExecution,
+    "The adapter must receive the submitted graph execution payload without later caller mutations.")
+  assert.deepEqual(completed.execution, receivedExecution,
+    "The stored run record must preserve the same graph execution payload sent to its adapter.")
+  assert.equal(typeof completed.executionSha256, "string",
+    "Every stored graph execution payload must have a stable digest for replay identity.")
 })
