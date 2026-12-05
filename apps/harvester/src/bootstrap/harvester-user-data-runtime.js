@@ -100,7 +100,16 @@ export async function drainHarvesterUserDataEvents({ userDataState } = {}) {
   while (true) {
     const queuedEvents = userDataState.eventQueue
     await queuedEvents
-    if (queuedEvents === userDataState.eventQueue) {return}
+    if (queuedEvents === userDataState.eventQueue) {
+      return Object.freeze({
+        eventSequence: userDataState.eventSequence,
+        ready: userDataState.ready,
+        status: userDataState.status,
+        accountingFailed: userDataState.accountingFailed,
+        safetyHaltRequired: userDataState.safetyHaltRequired,
+        requiresReconciliation: userDataState.requiresReconciliation,
+      })
+    }
   }
 }
 
