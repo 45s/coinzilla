@@ -382,10 +382,10 @@ function validateUserGraphNodeAssertions({ node, scenario }) {
 }
 
 function validateUserGraphNodeExpectedState({
-      node,
-      scenario,
-      supportedExpectedStateKeys,
-    }) {
+  node,
+  scenario,
+  supportedExpectedStateKeys,
+}) {
   if (node.expectedState === undefined) {
     return
   }
@@ -410,17 +410,17 @@ function validateCanonicalGraphOracles({ graph, scenario }) {
     if (canonicalNode.expectedState !== undefined &&
         !graph.nodes.some((node) =>
           areEqualJsonValues({
-      left: node.expectedState,
-      right: canonicalNode.expectedState,
-    }))) {
+            left: node.expectedState,
+            right: canonicalNode.expectedState,
+          }))) {
       throw new TypeError(`Reusable scenario graph must preserve canonical expectedState oracle from node "${canonicalNode.id}"`)
     }
     if (canonicalNode.assertions !== undefined &&
         !graph.nodes.some((node) =>
           areEqualJsonValues({
-      left: node.assertions,
-      right: canonicalNode.assertions,
-    }))) {
+            left: node.assertions,
+            right: canonicalNode.assertions,
+          }))) {
       throw new TypeError(`Reusable scenario graph must preserve canonical assertions from node "${canonicalNode.id}"`)
     }
   }
