@@ -13,7 +13,7 @@ const INPUT_SCHEMA = Object.freeze({
   additionalProperties: false,
 })
 
-function createScenario({ id, defaultInput, input }) {
+function createScenario({ id, defaultInput, input, graph }) {
   return {
     id,
     name: id,
@@ -24,6 +24,7 @@ function createScenario({ id, defaultInput, input }) {
     inputSchema: INPUT_SCHEMA,
     ...(defaultInput === undefined ? {} : { defaultInput }),
     ...(input === undefined ? {} : { input }),
+    ...(graph === undefined ? {} : { graph }),
   }
 }
 
@@ -76,6 +77,39 @@ test("Scenario Runner catalog preserves canonical defaultInput and falls back to
   }
 })
 
+
+test("Scenario Runner catalog publishes an immutable validated canonical graph", async () => {
+  const graph = {
+    startNodeId: "start",
+    maxTransitions: 1,
+    nodes: [
+      { id: "start", kind: "STATE" },
+      { id: "done", kind: "TERMINAL" },
+    ],
+    transitions: [
+      { id: "advance", from: "start", to: "done", eventType: "MARKET_TICK" },
+    ],
+  }
+  const host = createHost({
+    scenarios: [createScenario({
+      id: "GRAPH-CATALOG",
+      defaultInput: { symbol: "BTCUSDT" },
+      graph,
+    })],
+  })
+  try {
+    const [published] = host.catalog[0].scenarios
+    assert.deepEqual(published.graph, graph)
+    assert.notStrictEqual(published.graph, graph)
+    assert.ok(Object.isFrozen(published.graph))
+    assert.ok(Object.isFrozen(published.graph.nodes[0]))
+    assert.throws(() => {
+      published.graph.nodes[0].id = "mutated"
+    }, TypeError)
+  } finally {
+    await host.runner.close()
+  }
+})
 
 test("Scenario Runner host does not trust caller-supplied isolation booleans", async () => {
   const host = createScenarioRunnerHost({
