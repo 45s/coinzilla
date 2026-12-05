@@ -12,3 +12,8 @@ export function createRecoverySellerHarvesterOptions(request) {
 export function executeRecoverySellerHarvesterRuntimeScenario(request) {
   return executeRecoverySellerHarvesterScenario(request)
 }
+
+export {
+  applyRecoverySellerProductionGraphEvent,
+  captureRecoverySellerProductionGraphEvidence,
+}
