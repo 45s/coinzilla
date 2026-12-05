@@ -1,6 +1,9 @@
 import { makeBuyCase } from "../../scenarios/buy-accounting-factory.js"
 
+const testFile = "apps/harvester/test/scenarios/recovery-seller/buy-accounting/rs-002-013-reusing-a-canonical-buy-fill-identity-with-chang/execution.test.js"
+
 export const scenario = makeBuyCase({
+  caseTestFile: testFile,
   caseTestFile: "apps/harvester/test/scenarios/recovery-seller/buy-accounting/rs-002-013-reusing-a-canonical-buy-fill-identity-with-chang/execution.test.js",
     id: "RS-002-013",
     name: "reusing a canonical BUY Fill identity with changed quantity, price or commission is rejected atomically",

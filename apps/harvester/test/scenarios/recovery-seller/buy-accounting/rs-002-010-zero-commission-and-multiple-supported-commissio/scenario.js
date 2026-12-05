@@ -1,6 +1,9 @@
 import { makeBuyCase } from "../../scenarios/buy-accounting-factory.js"
 
+const testFile = "apps/harvester/test/scenarios/recovery-seller/buy-accounting/rs-002-010-zero-commission-and-multiple-supported-commissio/execution.test.js"
+
 export const scenario = makeBuyCase({
+  caseTestFile: testFile,
   caseTestFile: "apps/harvester/test/scenarios/recovery-seller/buy-accounting/rs-002-010-zero-commission-and-multiple-supported-commissio/execution.test.js",
     id: "RS-002-010",
     name: "zero commission and multiple supported commission records are accounted exactly",
