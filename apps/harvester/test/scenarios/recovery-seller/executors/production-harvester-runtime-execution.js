@@ -992,7 +992,7 @@ function createRecoverySellerGraphAssertions({
   return Object.freeze(assertions)
 }
 
-function createRecoverySellerGraphTrace({ event, scenarioContext }) {
+function createRecoverySellerGraphTrace({ event, scenarioContext, result }) {
   const isMarketTick = event.type === "MARKET_TICK"
   const eventSource = isMarketTick
     ? "scenarioContext.emitPrice"
@@ -1009,6 +1009,11 @@ function createRecoverySellerGraphTrace({ event, scenarioContext }) {
     symbol: scenarioContext.market.symbol,
     price: event.price === undefined ? null : String(event.price),
     quantity: event.quantity === undefined ? null : String(event.quantity),
+    orderStatus: result?.executedOrder?.status ?? null,
+    executedQuantity: result?.executedOrder?.executedQuantity?.amount ?? null,
+    fillQuantity: result?.fill?.quantity?.amount ?? null,
+    fillPrice: result?.fill?.price?.amount ?? null,
+    fillQuoteQuantity: result?.fill?.quoteQuantity?.amount ?? null,
   }))
   return Object.freeze(trace)
 }
@@ -1020,6 +1025,7 @@ export function captureRecoverySellerProductionGraphEvidence({
   toNodeId,
   context,
   result,
+  graph,
 }) {
   const { scenarioContext } = context
   if (!scenarioContext) {
@@ -1038,7 +1044,8 @@ export function captureRecoverySellerProductionGraphEvidence({
     buyExecutedQuantity: latestBuyOrder?.executedQuantity ?? "0",
     sellExecutedQuantity: latestSellOrder?.executedQuantity ?? "0",
   })
-  const targetNode = definition.graph.nodes.find((node) => node.id === toNodeId)
+  const activeGraph = graph ?? definition.graph
+  const targetNode = activeGraph.nodes.find((node) => node.id === toNodeId)
   const blockedBrokerOperations = scenarioContext.getBlockedBrokerOperations()
   const assertions = createRecoverySellerGraphAssertions({
     definition,
@@ -1057,6 +1064,7 @@ export function captureRecoverySellerProductionGraphEvidence({
     trace: createRecoverySellerGraphTrace({
       event,
       scenarioContext,
+      result,
     }),
     submissionCount: scenarioContext.submissions.length,
     marketResult: result?.marketResult ?? null,
