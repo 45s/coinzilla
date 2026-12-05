@@ -152,11 +152,11 @@
       </label>
     </div>
     <div class="actions">
-      <button type="button" [disabled]="!selectedScenario || !profileName().trim()" (click)="saveProfile()">Save profile</button>
+      <button type="button" [disabled]="!selectedScenario || selectedScenario.executable !== true || !profileName().trim()" (click)="saveProfile()">Save profile</button>
       <button type="button" [disabled]="!selectedProfileId()" (click)="deleteProfile()">Delete profile</button>
     </div>
     <div class="actions">
-      <button type="button" [disabled]="comparableProfiles.length < 2 || batchRunning()" (click)="compareSavedProfiles()">
+      <button type="button" [disabled]="selectedScenario?.executable !== true || comparableProfiles.length < 2 || batchRunning()" (click)="compareSavedProfiles()">
         {{ batchRunning() ? 'Comparing profiles…' : 'Run and compare saved profiles (' + comparableProfiles.length + ')' }}
       </button>
     </div>
