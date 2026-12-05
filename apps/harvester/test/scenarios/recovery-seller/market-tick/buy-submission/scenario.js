@@ -38,7 +38,7 @@ const graph = {
 }
 
 const testFile = "apps/harvester/test/scenarios/recovery-seller/market-tick/buy-submission/execution.test.js"
-const testTitle = "RS-GRAPH-001 executes a selected market tick through the production Harvester runtime"
+const testTitle = "RS-RUNTIME-GRAPH-001 executes a selected market tick through the production Harvester runtime"
 
 export const recoverySellerGraphMarketTickScenario = defineScenario({
   id: "RS-RUNTIME-GRAPH-001",
