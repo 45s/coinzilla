@@ -828,7 +828,7 @@ export const RECOVERY_SELLER_RUNTIME_SCENARIOS = Object.freeze([
     inputSchema: RUNTIME_FIXTURE.inputSchema,
     input: RUNTIME_FIXTURE.input,
     execution: { executorId: "recovery-seller.production-runtime" },
-  })
+  }),
   defineScenario({
     id: "RS-RUNTIME-SELL-CUSTOM-CONFIG-001",
     family: "RS-RUNTIME",
