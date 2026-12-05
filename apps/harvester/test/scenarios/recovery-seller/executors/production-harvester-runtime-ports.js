@@ -508,7 +508,19 @@ function acknowledgeScenarioOrder({
   }
 }
 
-async function submitScenarioOrder({ order, input, state, submissions, market, baseAsset, quoteAsset, providerIdentity, orderOwnershipReader, now }) {
+async function submitScenarioOrder({
+  order,
+  input,
+  state,
+  submissions,
+  market,
+  baseAsset,
+  quoteAsset,
+  providerIdentity,
+  orderOwnershipReader,
+  rejectedStrategyIds,
+  now,
+}) {
   const details = createScenarioOrderDetails({ order })
   if (!details) {
     return {
@@ -530,6 +542,7 @@ async function submitScenarioOrder({ order, input, state, submissions, market, b
     input,
     order,
     ownership,
+    rejectedStrategyIds,
   })) {
     return rejectScenarioOrder({
       order,
@@ -609,6 +622,7 @@ function createScenarioBrokerInstance({
   state,
   calls,
   submissions,
+  rejectedStrategyIds,
   account,
   priceState,
   market,
@@ -679,6 +693,7 @@ function createScenarioBrokerState({ input }) {
     calls: [],
     submissions: [],
     orderOwnershipReader: { current: undefined },
+    rejectedStrategyIds: new Set(),
     account: {
       baseFree: String(input.legacyQuantity),
       quoteFree: String(input.quoteBalanceFree),
