@@ -525,6 +525,21 @@ async function evaluateRecoverySellerTransitionForMarket({
   }
 }
 
+export function createRecoverySellerTransitionEvaluator(dependencies = {}) {
+  return async function evaluateRecoverySellerTransition(options = {}) {
+    return evaluateRecoverySellerTransitionForMarket({
+      dependencies,
+      options,
+      conservativeResult: toResult({
+        data: {
+          skipped: true,
+          reason: "CONSERVATIVE_EVALUATION_ALREADY_HANDLED",
+        },
+      }),
+    })
+  }
+}
+
 export function createLatestTransitionEvaluator(dependencies = {}) {
   const evaluateConservativeLatestTransition = createConservativeLatestTransitionEvaluator({
     ...dependencies,
