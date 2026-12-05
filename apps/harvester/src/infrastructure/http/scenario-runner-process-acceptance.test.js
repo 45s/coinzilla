@@ -16,10 +16,14 @@ function assertRecoverySellerRuntimeScenarioResult({ result }) {
     "The test-only launcher must not fabricate trusted build provenance.")
   assert.ok(result.replayProvenance.missing.includes("verified build artifact provenance is unavailable"),
     "The run must report that immutable build-artifact provenance is not available.")
-  assert.equal(result.output.output.decision.outcome, "SUBMIT")
+  assert.equal(result.output.output.productionAssertionsPass, true, JSON.stringify(result.output.assertions))
+  assert.equal(result.output.output.action.side, "SELL")
   assert.equal(result.output.output.submitted, true)
-  assert.ok(result.output.trace.some((step) => step.source === "createRecoverySellerRuntimeDispatch"))
-  assert.ok(result.output.trace.some((step) => step.kind === "simulated-broker"))
+  assert.equal(result.output.output.userDataQueueDrained, true)
+  assert.equal(result.output.output.buySubmissionCallCount, 1)
+  assert.ok(result.output.assertions.every((assertion) => assertion.passed === true))
+  assert.ok(result.output.trace.some((step) => step.source === "startHarvester"))
+  assert.ok(result.output.trace.some((step) => step.source === "HarvesterUserDataEventHandler"))
 }
 
 function assertRecoverySellerRuntimeReplayBlocked({ host, runId }) {
