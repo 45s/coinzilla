@@ -315,8 +315,9 @@ function createProfileDeleteOperation({ coordinator }) {
     return coordinator.serialize({
       action: async () => {
         const state = await coordinator.read()
-        const before = state.profiles.length
-        state.profiles = state.profiles.filter((item) => item.profileId !== profileId)
+        const { profiles } = state
+        const before = profiles.length
+        state.profiles = profiles.filter((item) => item.profileId !== profileId)
         if (state.profiles.length === before) {
           throw createManagerError({
             message: "Saved graph profile does not exist.",
