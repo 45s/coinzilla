@@ -2,6 +2,9 @@
   @if (error()) {
     <p class="error" role="alert">{{ error() }}</p>
   }
+  @if (workspaceError()) {
+    <p class="error" role="status">Persistent DSR workspace unavailable: {{ workspaceError() }}</p>
+  }
 
   <div class="controls">
     <label class="scenario-control">Scenario
@@ -46,13 +49,41 @@
       <section class="graph-workspace" aria-label="Canonical scenario graph workspace">
         <header>
           <h3>Scenario graph</h3>
-          <p>The graph comes from the canonical backend scenario. DSR displays it and lets you execute one selected transition at a time; the backend owns graph validation, guards and production behavior.</p>
+          <p>The graph comes from the canonical backend scenario and is read-only. DSR lets you author reusable execution profiles and step through the canonical graph; Harvester owns graph validation, guards and production behavior.</p>
         </header>
         <div class="graph-status">
-          <span>Session status: <strong>{{ graphSessionView?.status ?? 'READY' }}</strong></span>
+          <span>Session status: <strong>{{ graphSession()?.status ?? graphSessionView?.status ?? 'READY' }}</strong></span>
           <span>Current node: <code>{{ graphSessionView?.currentNodeId ?? graph.startNodeId }}</code></span>
-          <span>Steps: <strong>{{ graphSessionView?.completedSteps?.length ?? 0 }} / {{ graph.maxTransitions }}</strong></span>
+          <span>Steps: <strong>{{ graphSession()?.replaySequence?.length ?? graphSessionView?.completedSteps?.length ?? 0 }} / {{ graph.maxTransitions }}</strong></span>
+          @if (graphSession()) {
+            <span>Session ID: <code>{{ graphSession()?.sessionId }}</code></span>
+          }
         </div>
+        @if (scenarioSessions.length) {
+          <div class="graph-step-controls">
+            <label>Saved graph session
+              <select [value]="graphSession()?.sessionId ?? ''" (change)="selectGraphSession($any($event.target).value)">
+                <option value="">Select a saved session</option>
+                @for (session of scenarioSessions; track session.sessionId) {
+                  <option [value]="session.sessionId">{{ session.status }} · {{ session.sessionId }}</option>
+                }
+              </select>
+            </label>
+          </div>
+        }
+        @if (graphSession()) {
+          <div class="actions">
+            <button type="button" (click)="refreshGraphSession()">Refresh session</button>
+            <button type="button" [disabled]="graphSession()?.status === 'RUNNING'" (click)="resetGraphSession()">Reset session</button>
+            <button type="button" [disabled]="graphSession()?.status !== 'RUNNING'" (click)="cancelGraphSession()">Cancel active step</button>
+          </div>
+          @if (graphSession()?.status === 'INTERRUPTED') {
+            <p class="error" role="alert">The previous worker result was lost during restart. Reset this session before continuing.</p>
+          }
+          @if (graphSession()?.diagnostics?.length) {
+            <pre class="scenario-contract-json">{{ graphSession()?.diagnostics | json }}</pre>
+          }
+        }
         <div class="graph-nodes" aria-label="Graph nodes">
           @for (node of graph.nodes; track node.id) {
             <article class="graph-node" [class.current]="graphSessionView?.currentNodeId === node.id">
@@ -103,14 +134,14 @@
   <section class="profile-workspace" aria-label="Reusable run profiles">
     <header>
       <h3>Run profiles</h3>
-      <p>Save scenario inputs and the accepted graph event path locally in this browser. Profiles never change the canonical backend scenario.</p>
+      <p>Save scenario inputs and the accepted graph event path in Harvester's persistent DSR workspace. Profiles never change the canonical backend scenario.</p>
     </header>
     <div class="profile-controls">
       <label>Saved profile
         <select [value]="selectedProfileId()" (change)="selectProfile($any($event.target).value)">
           <option value="">Choose a saved profile</option>
           @for (profile of profiles(); track profile.id) {
-            <option [value]="profile.id">{{ profile.name }}</option>
+            <option [value]="profile.profileId">{{ profile.name }}</option>
           }
         </select>
       </label>
@@ -149,7 +180,7 @@
     @if (profileError()) {
       <p class="error" role="alert">{{ profileError() }}</p>
     }
-    <p class="graph-help">{{ profiles().length }} saved profile(s). Storage is browser-local and separate from Harvester trading state.</p>
+    <p class="graph-help">{{ profiles().length }} saved profile(s). Profiles and graph sessions are stored separately from Harvester trading state.</p>
   </section>
 
   <label class="input-label">Run input (JSON)
