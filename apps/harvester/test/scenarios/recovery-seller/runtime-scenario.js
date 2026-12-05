@@ -1814,7 +1814,10 @@ function createPartialSellAssertions({ output, expected }) {
       expected,
     })
   return [
-    createTerminalSellOrderIdentityAssertion({ output, expected }),
+    createTerminalSellOrderIdentityAssertion({
+      output,
+      expected,
+    }),
     ...assertions,
   ]
 }
