@@ -5,6 +5,7 @@ import {
   executeRecoverySellerRunnerScenario,
   getRecoverySellerRunnerCatalog,
 } from "./runner-adapter.js"
+import { createRecoverySellerHarvesterOptions } from "./executors/production-harvester-runtime.js"
 import {
   RUNTIME_FIXTURE,
   RUNTIME_SELL_SUBMISSION_INPUT,
@@ -116,4 +117,63 @@ test("RS graph runner executes a market event through the production Harvester r
     "The graph runner must record one completed production event and its evidence.")
   assert.equal(result.history[0].evidence.orders.some(({ side }) => side === "BUY"), true,
     "Graph evidence must capture the actual BUY submitted by the production Harvester runtime.")
+})
+
+
+test("production graph branches own isolated broker, portfolio, event, store, clock and adapter state", async () => {
+  const firstOptions = await createRecoverySellerHarvesterOptions({
+    definition: DEFINITION,
+    runId: "rs-graph-branch-one",
+    input: RUNTIME_SELL_SUBMISSION_INPUT,
+  })
+  const secondOptions = await createRecoverySellerHarvesterOptions({
+    definition: DEFINITION,
+    runId: "rs-graph-branch-two",
+    input: RUNTIME_SELL_SUBMISSION_INPUT,
+  })
+  const first = firstOptions.scenarioContext
+  const second = secondOptions.scenarioContext
+  const firstBroker = await firstOptions.brokerAdapterFactory()
+  const secondBroker = await secondOptions.brokerAdapterFactory()
+
+  assert.notEqual(first, second,
+    "Each graph branch must receive a separately composed production runtime context.")
+  assert.notEqual(first.brokerState, second.brokerState,
+    "Branches must not share mutable broker order registries.")
+  assert.notEqual(first.brokerState.canonicalOrdersByBrokerId, second.brokerState.canonicalOrdersByBrokerId,
+    "Each branch must own its canonical broker-order map.")
+  assert.notEqual(first.submissions, second.submissions,
+    "Broker adapter submission history must be branch-local.")
+  assert.notEqual(first.emitUserDataEvent, second.emitUserDataEvent,
+    "User-data event streams must be independently composed.")
+  assert.notEqual(first.store, second.store,
+    "Operational-state stores must not be shared between branches.")
+  assert.notEqual(first.now, second.now,
+    "Each branch must own its deterministic runtime clock.")
+  assert.notEqual(first.loggerRecords, second.loggerRecords,
+    "Adapter diagnostics must remain branch-local.")
+
+  const firstPortfolioBefore = (await firstBroker.getAccountSnapshot()).data
+  const secondPortfolioBefore = (await secondBroker.getAccountSnapshot()).data
+  first.applyFillToBalances({
+    side: "BUY",
+    quantity: { amount: "1" },
+    quoteQuantity: { amount: "1" },
+  })
+  const firstPortfolioAfter = (await firstBroker.getAccountSnapshot()).data
+  const secondPortfolioAfter = (await secondBroker.getAccountSnapshot()).data
+  assert.notDeepEqual(firstPortfolioAfter.balances, firstPortfolioBefore.balances,
+    "A production fill applied in one branch must mutate that branch's portfolio balances.")
+  assert.deepEqual(secondPortfolioAfter.balances, secondPortfolioBefore.balances,
+    "The same fill must not contaminate another branch's portfolio balances.")
+
+  first.advanceClock(1_000)
+  assert.notEqual(first.now(), second.now(),
+    "Advancing one branch's clock must not advance another branch's clock.")
+  first.submissions.push({ side: "BUY" })
+  assert.equal(second.submissions.length, 0,
+    "Mutating one branch's adapter state must not mutate another branch's adapter state.")
+  first.brokerState.canonicalOrdersByBrokerId.set("branch-only-order", {})
+  assert.equal(second.brokerState.canonicalOrdersByBrokerId.has("branch-only-order"), false,
+    "A branch-local order must not appear in another branch's order registry.")
 })
