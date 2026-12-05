@@ -258,6 +258,42 @@ export function createScenarioRunnerApplication({ gateway }: {
       return refreshRun({ runId: acceptedRun.runId });
     },
 
+    async loadGraphs(): Promise<readonly ScenarioGraphDefinition[]> {
+      if (!gateway.listGraphs) {
+        throw new Error('Persistent DSR graph library API is unavailable.');
+      }
+      return gateway.listGraphs();
+    },
+
+    async saveGraph({ catalogKey, name, graphId, graph }: {
+      readonly catalogKey: string;
+      readonly name: string;
+      readonly graphId?: string;
+      readonly graph: ScenarioGraph;
+    }): Promise<ScenarioGraphDefinition> {
+      if (!catalogLoaded) {
+        await loadCatalog();
+      }
+      const scenario = findScenario({ catalog, catalogKey });
+      if (!scenario || scenario.executable !== true || !scenario.graph || !gateway.saveGraph) {
+        throw new Error('The selected scenario cannot be used as a reusable graph executor.');
+      }
+      return gateway.saveGraph({
+        ...(graphId === undefined ? {} : { graphId }),
+        name,
+        registrationId: scenario.registrationId,
+        scenarioId: scenario.id,
+        graph,
+      });
+    },
+
+    async deleteGraph({ graphId }: { readonly graphId: string }): Promise<void> {
+      if (!gateway.deleteGraph) {
+        throw new Error('Persistent DSR graph library API is unavailable.');
+      }
+      await gateway.deleteGraph(graphId);
+    },
+
     async loadProfiles(): Promise<readonly ScenarioRunProfile[]> {
       if (!gateway.listProfiles) {
         throw new Error('Persistent DSR profile API is unavailable.');
@@ -265,12 +301,13 @@ export function createScenarioRunnerApplication({ gateway }: {
       return gateway.listProfiles();
     },
 
-    async saveProfile({ catalogKey, name, profileId, inputJson, replaySequence }: {
+    async saveProfile({ catalogKey, name, profileId, graphId, inputJson, replaySequence }: {
       readonly catalogKey: string;
       readonly name: string;
       readonly profileId?: string;
+      readonly graphId?: string | null;
       readonly inputJson: string;
-      readonly replaySequence: readonly ScenarioGraphReplayStep[];
+      readonly replaySequence?: readonly ScenarioGraphReplayStep[];
     }): Promise<ScenarioRunProfile> {
       if (!catalogLoaded) {
         await loadCatalog();
@@ -285,8 +322,9 @@ export function createScenarioRunnerApplication({ gateway }: {
         name,
         registrationId: scenario.registrationId,
         scenarioId: scenario.id,
+        graphId,
         input,
-        replaySequence,
+        ...(replaySequence === undefined ? {} : { replaySequence }),
       });
     },
 
@@ -297,8 +335,9 @@ export function createScenarioRunnerApplication({ gateway }: {
       await gateway.deleteProfile(profileId);
     },
 
-    async createGraphSession({ catalogKey, inputJson }: {
+    async createGraphSession({ catalogKey, graphId, inputJson }: {
       readonly catalogKey: string;
+      readonly graphId?: string | null;
       readonly inputJson: string;
     }): Promise<ScenarioGraphSession> {
       if (!catalogLoaded) {
@@ -311,6 +350,7 @@ export function createScenarioRunnerApplication({ gateway }: {
       return gateway.createSession({
         registrationId: scenario.registrationId,
         scenarioId: scenario.id,
+        graphId,
         input: parseScenarioInput({ scenario, inputJson }),
       });
     },
