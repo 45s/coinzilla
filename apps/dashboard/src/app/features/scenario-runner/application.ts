@@ -1,7 +1,7 @@
 import { createAiDebugPackage } from './core/create-ai-debug-package';
 import { validateScenarioInput } from './core/validate-scenario-input';
 import type { ScenarioRunRecord, ScenarioTraceStep } from './core/run-contract';
-import type { ScenarioGraph, ScenarioGraphExecution, ScenarioGraphReplayStep } from './core/graph-workspace';
+import { createScenarioGraphSessionView, createScenarioGraphStepExecution, createScenarioGraphReplayExecution, type ScenarioGraph, type ScenarioGraphExecution, type ScenarioGraphReplayStep } from './core/graph-workspace';
 import type { ScenarioGraphSession, ScenarioRunProfile } from './core/workspace-contract';
 
 export interface ScenarioInputSchema {
@@ -66,6 +66,17 @@ export interface ScenarioRunSnapshot {
   readonly trace: readonly ScenarioTraceStep[];
   readonly history: readonly ScenarioRunRecord[];
   readonly historyError: string | null;
+}
+
+export interface ScenarioProfileComparisonResult {
+  readonly profileName: string;
+  readonly run: ScenarioRunRecord | null;
+  readonly error: string | null;
+}
+
+export interface ScenarioGraphStepResult {
+  readonly session: ScenarioGraphSession;
+  readonly runSnapshot: ScenarioRunSnapshot | null;
 }
 
 export interface ScenarioHistorySnapshot extends ScenarioRunSnapshot {
@@ -285,6 +296,114 @@ export function createScenarioRunnerApplication({ gateway }: {
         scenarioId: scenario.id,
         input: parseScenarioInput({ scenario, inputJson }),
       });
+    },
+
+    async executeGraphStep({
+      catalogKey,
+      inputJson,
+      session,
+      profileId,
+      replaySequence = [],
+      transitionId,
+      eventJson,
+    }: {
+      readonly catalogKey: string;
+      readonly inputJson: string;
+      readonly session: ScenarioGraphSession | null;
+      readonly profileId?: string;
+      readonly replaySequence?: readonly ScenarioGraphReplayStep[];
+      readonly transitionId: string;
+      readonly eventJson: string;
+    }): Promise<ScenarioGraphStepResult> {
+      if (!catalogLoaded) {
+        await loadCatalog();
+      }
+      const scenario = findScenario({ catalog, catalogKey });
+      if (!scenario || scenario.executable !== true || !scenario.graph) {
+        throw new Error('The selected scenario does not support executable graph sessions.');
+      }
+      const view = createScenarioGraphSessionView({
+        graph: scenario.graph,
+        output: session ?? undefined,
+        replaySequence: session?.replaySequence ?? replaySequence,
+      });
+      const transition = view.availableTransitions.find((item) => item.id === transitionId);
+      if (!transition) {
+        throw new Error('The selected graph transition is not available from the current backend session state.');
+      }
+      const step = createScenarioGraphStepExecution({
+        completedSteps: view.completedSteps,
+        transition,
+        eventJson,
+      });
+      let activeSession = session;
+      if (!activeSession) {
+        if (profileId) {
+          if (!gateway.createSessionFromProfile) {
+            throw new Error('Persistent DSR graph session API is unavailable.');
+          }
+          activeSession = await gateway.createSessionFromProfile(profileId);
+        } else {
+          if (!gateway.createSession) {
+            throw new Error('Persistent DSR graph session API is unavailable.');
+          }
+          activeSession = await gateway.createSession({
+            registrationId: scenario.registrationId,
+            scenarioId: scenario.id,
+            input: parseScenarioInput({ scenario, inputJson }),
+          });
+        }
+      }
+      if (!gateway.stepSession) {
+        throw new Error('Persistent DSR graph session API is unavailable.');
+      }
+      const updatedSession = await gateway.stepSession({
+        sessionId: activeSession.sessionId,
+        transitionId: step.nextStep.transitionId,
+        event: step.nextStep.event,
+      });
+      const runSnapshot = updatedSession.latestRunId
+        ? await refreshRun({ runId: updatedSession.latestRunId })
+        : null;
+      return { session: updatedSession, runSnapshot };
+    },
+
+    async compareSavedProfiles({ catalogKey }: {
+      readonly catalogKey: string;
+    }): Promise<readonly ScenarioProfileComparisonResult[]> {
+      if (!catalogLoaded) {
+        await loadCatalog();
+      }
+      const scenario = findScenario({ catalog, catalogKey });
+      if (!scenario || scenario.executable !== true || !scenario.graph ||
+          !gateway.listProfiles || !gateway.waitForRun) {
+        throw new Error('Saved-profile comparison is unavailable for the selected scenario.');
+      }
+      const profiles = (await gateway.listProfiles()).filter((profile) =>
+        profile.registrationId === scenario.registrationId && profile.scenarioId === scenario.id);
+      const results: ScenarioProfileComparisonResult[] = [];
+      for (const profile of profiles) {
+        try {
+          const execution = createScenarioGraphReplayExecution({
+            replaySequence: profile.replaySequence,
+          });
+          const accepted = await gateway.submit({
+            registrationId: scenario.registrationId,
+            scenarioId: scenario.id,
+            input: profile.input,
+            ...(execution === undefined ? {} : { execution }),
+          });
+          const run = await gateway.waitForRun({ runId: accepted.runId });
+          results.push({ profileName: profile.name, run, error: null });
+        } catch (error) {
+          results.push({
+            profileName: profile.name,
+            run: null,
+            error: error instanceof Error ? error.message : 'Profile execution failed.',
+          });
+        }
+      }
+      return Object.freeze(results);
     },
 
     async createGraphSessionFromProfile({ profileId }: { readonly profileId: string }): Promise<ScenarioGraphSession> {
