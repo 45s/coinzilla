@@ -633,6 +633,23 @@ test("runner records provenance identity but blocks replay until trusted artifac
     replayProvenance,
     createRunId: () => `run-replay-${++runSequence}`,
   })
+  const execution = {
+    mode: "graph",
+    replaySequence: [{
+      transitionId: "observe-market",
+      event: {
+        type: "MARKET_TICK",
+        price: "3",
+      },
+    }],
+    nextStep: {
+      transitionId: "submit-buy",
+      event: {
+        type: "MARKET_TICK",
+        price: "2",
+      },
+    },
+  }
   const original = runner.submit({
     strategyId: "example",
     scenarioId: "scenario-original",
@@ -640,6 +657,7 @@ test("runner records provenance identity but blocks replay until trusted artifac
       market: "ZROUSDT",
       investment: "100",
     },
+    execution,
   })
   const completedOriginal = await runner.waitForRun(original.runId)
 
@@ -654,6 +672,10 @@ test("runner records provenance identity but blocks replay until trusted artifac
     "The run must retain supplied provenance identity fields for diagnostics without trusting them.")
   assert.equal(typeof completedOriginal.inputSha256, "string",
     "Every run must retain a digest of its exact unredacted input snapshot.")
+  assert.deepEqual(completedOriginal.execution, execution,
+    "Graph replay data must be stored separately from the original scenario input.")
+  assert.equal(typeof completedOriginal.executionSha256, "string",
+    "Every graph run must retain a digest of its exact execution payload.")
   const replay = runner.replay(original.runId)
   const completedReplay = await runner.waitForRun(replay.runId)
 
@@ -665,6 +687,10 @@ test("runner records provenance identity but blocks replay until trusted artifac
     "A replay must preserve the original exact source revision.")
   assert.deepEqual(completedReplay.input, completedOriginal.input,
     "A replay must reuse the original validated input snapshot rather than current scenario defaults.")
+  assert.deepEqual(completedReplay.execution, completedOriginal.execution,
+    "A blocked replay record must retain the original graph replay sequence separately from scenario input.")
+  assert.equal(completedReplay.executionSha256, completedOriginal.executionSha256,
+    "A replay record must preserve the graph execution payload identity.")
   assert.deepEqual(receivedInputs, [
     {
       market: "ZROUSDT",
