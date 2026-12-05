@@ -79,14 +79,14 @@ function createFixtureDependencies({
           decision: {
             action: "SELL",
             blockers: [],
-            sellCoverage: [{
-              buyFillId: "buy-fill-1",
-              lotRemainingBaseQuantity: "0.5",
-              orderRemainingQuantity: "0.5",
+            sellCoverage: (inventoryBasisLedger?.lots ?? []).map((lot) => ({
+              buyFillId: lot.buyFillId,
+              lotRemainingBaseQuantity: lot.remainingBaseQuantity,
+              orderRemainingQuantity: lot.remainingBaseQuantity,
               orderLimitPrice: "12",
-              requiredQuantity: "0.5",
+              requiredQuantity: lot.remainingBaseQuantity,
               requiredPrice: "12",
-            }],
+            })),
           },
         },
       }
