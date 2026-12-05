@@ -1302,3 +1302,54 @@ test("serializes concurrent first GC evaluations into one anchored grid state", 
   assert.equal(transitions[0].gridAnchorPrice, "100")
   assert.deepEqual(receivedInputs.map((input) => input.gridState), [transitions[0], transitions[0]])
 })
+
+
+test("logs RS failures returned by the evaluator and errors thrown during evaluation", async () => {
+  const records = []
+  const recoverySellerLogger = {
+    debug: () => {},
+    error: (record) => records.push(record),
+  }
+  const returnedError = new Error("RS evaluator returned a failure.")
+  const returnedFailureDependencies = createDependencies()
+  returnedFailureDependencies.recoverySellerPairs = {
+    RSUSDT: {
+      enabled: true,
+    },
+  }
+  returnedFailureDependencies.recoverySellerLogger = recoverySellerLogger
+  returnedFailureDependencies.evaluateRecoverySellerTransition = async () => ({
+    ok: false,
+    errors: [returnedError],
+  })
+
+  const returnedFailure = await createLatestTransitionEvaluator(returnedFailureDependencies)({
+    symbol: "RSUSDT",
+  })
+
+  assert.equal(returnedFailure.ok, false)
+  assert.equal(records.at(-1).error, returnedError)
+
+  const thrownError = new Error("RS evaluator threw.")
+  const thrownFailureDependencies = createDependencies()
+  thrownFailureDependencies.recoverySellerPairs = {
+    RSUSDT: {
+      enabled: true,
+    },
+  }
+  thrownFailureDependencies.recoverySellerLogger = recoverySellerLogger
+  thrownFailureDependencies.evaluateRecoverySellerTransition = async () => {
+    throw thrownError
+  }
+
+  const thrownFailure = await createLatestTransitionEvaluator(thrownFailureDependencies)({
+    symbol: "RSUSDT",
+  })
+
+  assert.equal(thrownFailure.ok, false)
+  assert.equal(records.at(-1).error, thrownError)
+  assert.deepEqual(records.map(({ message }) => message), [
+    "Harvester Recovery Seller evaluation failed",
+    "Harvester Recovery Seller evaluation failed",
+  ])
+})
