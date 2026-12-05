@@ -20,6 +20,7 @@ export function createHarvesterUserDataState() {
     eventQueue: Promise.resolve(),
     eventSequence: 0,
     lastProcessedEvent: null,
+    lastProcessedFillEvent: null,
     recoveryGeneration: 0,
     lastAcknowledgedRecoveryGeneration: -1,
     lastReportedRecoveredGeneration: -1,
@@ -110,6 +111,7 @@ export async function drainHarvesterUserDataEvents({ userDataState } = {}) {
         safetyHaltRequired: userDataState.safetyHaltRequired,
         requiresReconciliation: userDataState.requiresReconciliation,
         lastProcessedEvent: userDataState.lastProcessedEvent,
+        lastProcessedFillEvent: userDataState.lastProcessedFillEvent,
       })
     }
   }
