@@ -2708,7 +2708,9 @@
         "src/use-cases/conservative-trading-engine.js",
         "src/bootstrap/harvester-trading-engine-composition.js",
         "src/use-cases/submit-aggressive-grid-buy-plans.js",
-        "src/use-cases/order-event-workflow.js"
+        "src/use-cases/order-event-workflow.js",
+        "src/use-cases/submit-aggressive-grid-sell-plans.js",
+        "src/domain/strategies/aggressive-strategy.js"
       ],
       "integrationRequired": false,
       "tests": [
@@ -2901,6 +2903,61 @@
           "path": "src/use-cases/order-event-workflow.test.js",
           "name": "reconciles GC BUY fill history before releasing its terminal grid reservation",
           "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/submit-aggressive-grid-sell-plans.test.js",
+          "name": "submits each GC grid SELL with its originating BUY Fill ownership",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/submit-aggressive-grid-sell-plans.test.js",
+          "name": "does not submit grid SELLs when another safety blocker exists",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/submit-aggressive-grid-sell-plans.test.js",
+          "name": "does not submit when every lot already has an active SELL order",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/submit-aggressive-grid-sell-plans.test.js",
+          "name": "does not submit BUY orders after the shared executor defers a grid SELL",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/submit-aggressive-grid-sell-plans.test.js",
+          "name": "fails closed and pauses when a submitted grid SELL has no canonical broker order ID",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/submit-aggressive-grid-sell-plans.test.js",
+          "name": "does not submit a grid SELL with zero quantity or missing price",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/submit-aggressive-grid-sell-plans.test.js",
+          "name": "requires the shared strategy order executor",
+          "kind": "failure"
+        },
+        {
+          "path": "src/domain/strategies/aggressive-strategy.test.js",
+          "name": "does not plan a duplicate GC grid SELL for a lot with an active originating-lot order",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/strategies/aggressive-strategy.test.js",
+          "name": "blocks GC grid SELL planning when an active SELL lacks originating-lot ownership",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/create-latest-transition-evaluator.test.js",
+          "name": "submits originating-lot GRID SELL orders before additional GC grid BUYs",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/create-latest-transition-evaluator.test.js",
+          "name": "does not submit additional GC grid BUYs when the originating-lot SELL is deferred",
+          "kind": "failure"
         }
       ],
       "invariants": [
@@ -2918,9 +2975,11 @@
         "The GC evaluator reuses account readiness, pause, unowned-open-order, fresh-price and shutdown-recovery gates. Eligible grid BUY plans are submitted only after all planned levels are atomically reserved; reservationId is the explicit clientOrderId and accepted acknowledgements record canonical brokerOrderId. Any other strategy blocker suppresses submission.",
         "Engine composition rejects non-empty GC pair routes until the explicit runtime acceptance flag is true; canonical GC enabled config and runtime acceptance constant remain false.",
         "Production GC GRID_BUY fill accounting stages the Portfolio, per-BUY basis ledger and grid reservation together on the account update queue; actual fee-inclusive quote cost reduces the remaining commitment exactly once per canonical Fill ID.",
-        "A GC BUY reservation is released only after terminal order fill history is complete and its summed quantity equals the canonical order executed quantity. Partial canceled/expired fills remain active lots and keep their level occupied; incomplete evidence retains the reservation."
+        "A GC BUY reservation is released only after terminal order fill history is complete and its summed quantity equals the canonical order executed quantity. Partial canceled/expired fills remain active lots and keep their level occupied; incomplete evidence retains the reservation.",
+        "GC grid SELL plans are per originating BUY Fill and carry that Fill ID as inventoryLotId. Existing active GRID_SELL ownership suppresses duplicate coverage; missing or conflicting active SELL attribution blocks both further SELL planning and new BUY spending.",
+        "Eligible GC grid SELL orders are submitted through the shared strategy order executor before any additional grid BUY. Deferred, unknown, incomplete or non-canonical SELL acknowledgements prevent additional BUY submission."
       ],
-      "limitation": "GC grid BUY planning, atomic reservation/submission, canonical acknowledgement, partial-fill Portfolio/basis/grid accounting and terminal reservation release after complete fill-history verification are implemented and tested. GC configuration and runtime acceptance remain disabled. Originating-lot GRID SELL creation/coverage, SELL fill and cancel/fill reconciliation, consolidated multi-lot RECOVERY SELL, independent STOP/shutdown protection and executable DSR scenarios remain incomplete. Durable persistence and restart replay remain deferred to the final phase.",
+      "limitation": "GC grid BUY planning, atomic reservation/submission, canonical acknowledgement, partial-fill Portfolio/basis/grid accounting and terminal reservation release after complete fill-history verification are implemented and tested. Per-originating-lot GRID SELL planning, active-order duplicate suppression and shared-executor submission are implemented; SELL fill/terminal reconciliation and grid lot release remain incomplete. Consolidated multi-lot RECOVERY SELL, independent STOP/shutdown protection and executable DSR scenarios remain incomplete. Durable persistence and restart replay remain deferred to the final phase.",
       "runtimeStatus": "offline-only"
     }
   ],
