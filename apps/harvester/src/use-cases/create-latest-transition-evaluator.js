@@ -877,17 +877,14 @@ async function evaluateAggressiveDecisionWithStickyRecovery({
   }
 }
 
-async function runAggressiveStrategyEvaluation({
+async function prepareAggressiveEvaluation({
   dependencies,
-  options,
+  symbol,
   pairConfig,
   marketPrice,
+  shutdownRecoveryOnly,
 } = {}) {
-  const { symbol, shutdownRecoveryOnly = false } = options
-  const metadata = getAggressiveMarketMetadata({
-    dependencies,
-    symbol,
-  })
+  const metadata = getAggressiveMarketMetadata({ dependencies, symbol })
   const evaluationId = dependencies.nextEvaluationId()
   const gridState = await resolveAggressiveGridState({
     dependencies,
@@ -922,14 +919,28 @@ async function runAggressiveStrategyEvaluation({
       shutdownRecoveryOnly,
     },
   })
-  const decision = suppressAggressiveBuyPlans({
-    decision: evaluated.decision,
-    blocker: getAggressiveBuyAdmissionBlocker({
-      dependencies,
-      symbol,
-      shutdownRecoveryOnly,
+  return {
+    symbol,
+    metadata,
+    evaluationId,
+    evaluationInput: evaluated.evaluationInput,
+    decision: suppressAggressiveBuyPlans({
+      decision: evaluated.decision,
+      blocker: getAggressiveBuyAdmissionBlocker({
+        dependencies,
+        symbol,
+        shutdownRecoveryOnly,
+      }),
     }),
-  })
+  }
+}
+
+async function submitPreparedAggressiveEvaluation({
+  dependencies,
+  context,
+  pairConfig,
+} = {}) {
+  const { symbol, metadata, evaluationId, evaluationInput, decision } = context
   const submission = await submitAggressiveGridPlans({
     dependencies,
     decision,
@@ -958,6 +969,26 @@ async function runAggressiveStrategyEvaluation({
       submittedOrders: submission.data.submittedOrders,
       deferred: submission.data.deferred,
     },
+  })
+}
+
+async function runAggressiveStrategyEvaluation({
+  dependencies,
+  options,
+  pairConfig,
+  marketPrice,
+} = {}) {
+  const context = await prepareAggressiveEvaluation({
+    dependencies,
+    symbol: options.symbol,
+    pairConfig,
+    marketPrice,
+    shutdownRecoveryOnly: options.shutdownRecoveryOnly === true,
+  })
+  return submitPreparedAggressiveEvaluation({
+    dependencies,
+    context,
+    pairConfig,
   })
 }
 
