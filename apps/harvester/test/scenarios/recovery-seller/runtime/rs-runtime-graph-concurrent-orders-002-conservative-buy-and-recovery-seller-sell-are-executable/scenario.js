@@ -622,7 +622,7 @@ export const scenario = defineScenario({
   graph: GRAPH,
   subcases: [
     createGraphSubcase({
-      id: "RS-RUNTIME-GRAPH-002A",
+      id: "RS-RUNTIME-GRAPH-002-A",
       description: "Conservative BUY and Recovery Seller SELL both remain partial when BUY fills first",
       input: BASE_INPUT,
       graphSteps: [
@@ -644,7 +644,7 @@ export const scenario = defineScenario({
       },
     }),
     createGraphSubcase({
-      id: "RS-RUNTIME-GRAPH-002B",
+      id: "RS-RUNTIME-GRAPH-002-B",
       description: "Conservative BUY and Recovery Seller SELL both remain partial when SELL fills first",
       input: BASE_INPUT,
       graphSteps: [
@@ -666,7 +666,7 @@ export const scenario = defineScenario({
       },
     }),
     createGraphSubcase({
-      id: "RS-RUNTIME-GRAPH-002C",
+      id: "RS-RUNTIME-GRAPH-002-C",
       description: "Both concurrent orders complete when BUY partial and full fills precede SELL completion",
       input: BASE_INPUT,
       graphSteps: [
@@ -702,7 +702,7 @@ export const scenario = defineScenario({
       },
     }),
     createGraphSubcase({
-      id: "RS-RUNTIME-GRAPH-002D",
+      id: "RS-RUNTIME-GRAPH-002-D",
       description: "Both concurrent orders complete when SELL partial and full fills precede BUY completion",
       input: BASE_INPUT,
       graphSteps: [
@@ -738,7 +738,7 @@ export const scenario = defineScenario({
       },
     }),
     createGraphSubcase({
-      id: "RS-RUNTIME-GRAPH-002E",
+      id: "RS-RUNTIME-GRAPH-002-E",
       description: "A rejected Recovery Seller SELL leaves the Conservative BUY order open",
       input: SELL_REJECTED_INPUT,
       graphSteps: [
@@ -761,7 +761,7 @@ export const scenario = defineScenario({
       },
     }),
     createGraphSubcase({
-      id: "RS-RUNTIME-GRAPH-002F",
+      id: "RS-RUNTIME-GRAPH-002-F",
       description: "A rejected Recovery Seller BUY leaves the Conservative BUY open and prevents a SELL",
       input: RECOVERY_BUY_REJECTED_INPUT,
       graphSteps: [{
@@ -780,7 +780,7 @@ export const scenario = defineScenario({
       },
     }),
     createGraphSubcase({
-      id: "RS-RUNTIME-GRAPH-002G",
+      id: "RS-RUNTIME-GRAPH-002-G",
       description: "A canceled Conservative BUY is reconsidered while the Recovery Seller SELL remains open",
       input: BASE_INPUT,
       graphSteps: [
@@ -809,7 +809,7 @@ export const scenario = defineScenario({
       },
     }),
     createGraphSubcase({
-      id: "RS-RUNTIME-GRAPH-002H",
+      id: "RS-RUNTIME-GRAPH-002-H",
       description: "A canceled Recovery Seller SELL is reconsidered while the Conservative BUY remains open",
       input: BASE_INPUT,
       graphSteps: [
@@ -838,7 +838,7 @@ export const scenario = defineScenario({
       },
     }),
     createGraphSubcase({
-      id: "RS-RUNTIME-GRAPH-002I",
+      id: "RS-RUNTIME-GRAPH-002-I",
       description: "An expired Conservative BUY is reconsidered while the Recovery Seller SELL remains open",
       input: BASE_INPUT,
       graphSteps: [
@@ -867,7 +867,7 @@ export const scenario = defineScenario({
       },
     }),
     createGraphSubcase({
-      id: "RS-RUNTIME-GRAPH-002J",
+      id: "RS-RUNTIME-GRAPH-002-J",
       description: "An expired Recovery Seller SELL is reconsidered while the Conservative BUY remains open",
       input: BASE_INPUT,
       graphSteps: [
