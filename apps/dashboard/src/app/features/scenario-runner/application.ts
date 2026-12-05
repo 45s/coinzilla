@@ -182,6 +182,28 @@ export function createScenarioRunnerApplication({ gateway }: {
       return refreshRun({ runId: acceptedRun.runId });
     },
 
+    async waitForRun({ runId, timeoutMs = 35_000, pollIntervalMs = 250 }: {
+      readonly runId: string;
+      readonly timeoutMs?: number;
+      readonly pollIntervalMs?: number;
+    }): Promise<ScenarioRunSnapshot> {
+      if (!Number.isFinite(timeoutMs) || timeoutMs < 0 ||
+          !Number.isFinite(pollIntervalMs) || pollIntervalMs < 0) {
+        throw new RangeError('Scenario run polling bounds must be non-negative finite numbers.');
+      }
+      const deadline = Date.now() + timeoutMs;
+      while (true) {
+        const run = await gateway.getRun(runId);
+        if (['Completed', 'Failed', 'Cancelled', 'Timed out', 'Blocked'].includes(run.status)) {
+          return createRunSnapshot({ run, ...(await loadHistorySafely()) });
+        }
+        if (Date.now() >= deadline) {
+          throw new Error(`Scenario run "${runId}" did not reach a terminal state before the polling deadline.`);
+        }
+        await new Promise<void>((resolve) => setTimeout(resolve, pollIntervalMs));
+      }
+    },
+
     async refreshRun({ runId }: { readonly runId: string }) {
       return refreshRun({ runId });
     },
