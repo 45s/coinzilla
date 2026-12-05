@@ -433,75 +433,119 @@ function createScenarioAcknowledgedOrder({
   })
 }
 
-function createScenarioPlaceOrder({
-  input,
+function createScenarioOrderDetails({ order }) {
+  const price = String(order.price ?? order.limitPrice?.amount ?? "")
+  const quantity = String(order.quantity ?? order.originalQuantity?.amount ?? "")
+  if (!order.clientOrderId || !price || !quantity) {
+    return undefined
+  }
+  return { price, quantity }
+}
+
+function createScenarioOrderRejection({ input, order, ownership }) {
+  return input.rejectSide === order.side ||
+    input.rejectStrategyId === ownership.strategyId
+}
+
+function rejectScenarioOrder({ order, ownership, price, quantity, submissions }) {
+  submissions.push(Object.freeze({
+    strategyId: ownership.strategyId,
+    clientOrderId: order.clientOrderId,
+    side: order.side,
+    price,
+    quantity,
+    status: "REJECTED",
+    rejectionReason: `Configured production simulation rejection for ${order.side}.`,
+  }))
+  return {
+    ok: false,
+    errors: [new Error(`Simulation broker rejected the ${order.side} order.`)],
+  }
+}
+
+function acknowledgeScenarioOrder({
+  order,
+  ownership,
+  price,
+  quantity,
   state,
   submissions,
   market,
   baseAsset,
   quoteAsset,
   providerIdentity,
-  orderOwnershipReader,
   now,
 }) {
-  return async ({ order }) => {
-    const price = String(order.price ?? order.limitPrice?.amount ?? "")
-    const quantity = String(order.quantity ?? order.originalQuantity?.amount ?? "")
-    if (!order.clientOrderId || !price || !quantity) {
-      return {
-        ok: false,
-        errors: [new TypeError("Simulation broker received an incomplete order request.")],
-      }
-    }
-    const ownership = orderOwnershipReader.current?.({
-      clientOrderId: order.clientOrderId,
-      brokerOrderId: order.brokerOrderId,
-    })
-    if (!ownership?.strategyId) {
-      return {
-        ok: false,
-        errors: [new Error("Simulation broker requires registered Harvester order ownership.")],
-      }
-    }
-    if (input.rejectSide === order.side || input.rejectStrategyId === ownership.strategyId) {
-      submissions.push(Object.freeze({
-        strategyId: ownership.strategyId,
-        clientOrderId: order.clientOrderId,
-        side: order.side,
-        price,
-        quantity,
-        status: "REJECTED",
-        rejectionReason: `Configured production simulation rejection for ${order.side}.`,
-      }))
-      return {
-        ok: false,
-        errors: [new Error(`Simulation broker rejected the ${order.side} order.`)],
-      }
-    }
-    const acknowledgedOrder = createScenarioAcknowledgedOrder({
-      order,
-      price,
-      quantity,
-      market,
-      baseAsset,
-      quoteAsset,
-      providerIdentity,
-      now,
-    })
-    state.canonicalOrdersByBrokerId.set(acknowledgedOrder.brokerOrderId, acknowledgedOrder)
-    submissions.push(Object.freeze({
-      strategyId: ownership.strategyId,
-      clientOrderId: acknowledgedOrder.clientOrderId,
-      side: acknowledgedOrder.side,
-      price,
-      quantity,
-      acknowledgedOrder,
-    }))
+  const acknowledgedOrder = createScenarioAcknowledgedOrder({
+    order,
+    price,
+    quantity,
+    market,
+    baseAsset,
+    quoteAsset,
+    providerIdentity,
+    now,
+  })
+  state.canonicalOrdersByBrokerId.set(acknowledgedOrder.brokerOrderId, acknowledgedOrder)
+  submissions.push(Object.freeze({
+    strategyId: ownership.strategyId,
+    clientOrderId: acknowledgedOrder.clientOrderId,
+    side: acknowledgedOrder.side,
+    price,
+    quantity,
+    acknowledgedOrder,
+  }))
+  return {
+    ok: true,
+    data: acknowledgedOrder,
+  }
+}
+
+async function submitScenarioOrder({ order, input, state, submissions, market, baseAsset, quoteAsset, providerIdentity, orderOwnershipReader, now }) {
+  const details = createScenarioOrderDetails({ order })
+  if (!details) {
     return {
-      ok: true,
-      data: acknowledgedOrder,
+      ok: false,
+      errors: [new TypeError("Simulation broker received an incomplete order request.")],
     }
   }
+  const ownership = orderOwnershipReader.current?.({
+    clientOrderId: order.clientOrderId,
+    brokerOrderId: order.brokerOrderId,
+  })
+  if (!ownership?.strategyId) {
+    return {
+      ok: false,
+      errors: [new Error("Simulation broker requires registered Harvester order ownership.")],
+    }
+  }
+  if (createScenarioOrderRejection({ input, order, ownership })) {
+    return rejectScenarioOrder({
+      order,
+      ownership,
+      ...details,
+      submissions,
+    })
+  }
+  return acknowledgeScenarioOrder({
+    order,
+    ownership,
+    ...details,
+    state,
+    submissions,
+    market,
+    baseAsset,
+    quoteAsset,
+    providerIdentity,
+    now,
+  })
+}
+
+function createScenarioPlaceOrder(dependencies) {
+  return async ({ order }) => submitScenarioOrder({
+    ...dependencies,
+    order,
+  })
 }
 
 function createScenarioBrokerLifecycle({ calls }) {
@@ -618,50 +662,38 @@ function createScenarioBalanceUpdater({ account }) {
   }
 }
 
-function createScenarioBroker({
-  input,
-  market,
-  marketMetadata,
-  baseAsset,
-  quoteAsset,
-  providerIdentity,
-  now,
+function createScenarioBrokerState({ input }) {
+  return {
+    state: createBrokerTestState({ externalOpenOrders: [] }),
+    calls: [],
+    submissions: [],
+    orderOwnershipReader: { current: undefined },
+    account: {
+      baseFree: String(input.legacyQuantity),
+      quoteFree: String(input.quoteBalanceFree),
+      legacyQuantity: String(input.legacyQuantity),
+      snapshotSequence: 0,
+    },
+    priceState: {
+      value: String(input.initialBuyPrice),
+    },
+  }
+}
+
+function createScenarioBrokerRuntime({ dependencies }) {
+  return createScenarioBrokerInstance(dependencies)
+}
+
+function createScenarioBrokerResult({
+  rawBroker,
+  brokerBoundary,
+  brokerBoundaryTrace,
+  state,
+  submissions,
+  orderOwnershipReader,
+  account,
+  priceState,
 }) {
-  const state = createBrokerTestState({
-    externalOpenOrders: [],
-  })
-  const calls = []
-  const submissions = []
-  const orderOwnershipReader = { current: undefined }
-  const account = {
-    baseFree: String(input.legacyQuantity),
-    quoteFree: String(input.quoteBalanceFree),
-    legacyQuantity: String(input.legacyQuantity),
-    snapshotSequence: 0,
-  }
-  const priceState = {
-    value: String(input.initialBuyPrice),
-  }
-  const rawBroker = createScenarioBrokerInstance({
-    input,
-    state,
-    calls,
-    submissions,
-    account,
-    priceState,
-    market,
-    marketMetadata,
-    baseAsset,
-    quoteAsset,
-    providerIdentity,
-    orderOwnershipReader,
-    now,
-  })
-  const brokerBoundaryTrace = []
-  const brokerBoundary = createHsrBrokerBoundary({
-    broker: rawBroker,
-    trace: brokerBoundaryTrace,
-  })
   return Object.freeze({
     broker: brokerBoundary.broker,
     state,
@@ -675,9 +707,41 @@ function createScenarioBroker({
     setCurrentPrice: (price) => {
       priceState.value = String(price)
     },
-    applyFillToBalances: createScenarioBalanceUpdater({
-      account,
-    }),
+    applyFillToBalances: createScenarioBalanceUpdater({ account }),
+  })
+}
+
+function createScenarioBroker({
+  input,
+  market,
+  marketMetadata,
+  baseAsset,
+  quoteAsset,
+  providerIdentity,
+  now,
+}) {
+  const brokerState = createScenarioBrokerState({ input })
+  const dependencies = {
+    input,
+    market,
+    marketMetadata,
+    baseAsset,
+    quoteAsset,
+    providerIdentity,
+    now,
+    ...brokerState,
+  }
+  const rawBroker = createScenarioBrokerRuntime({ dependencies })
+  const brokerBoundaryTrace = []
+  const brokerBoundary = createHsrBrokerBoundary({
+    broker: rawBroker,
+    trace: brokerBoundaryTrace,
+  })
+  return createScenarioBrokerResult({
+    rawBroker,
+    brokerBoundary,
+    brokerBoundaryTrace,
+    ...brokerState,
   })
 }
 
