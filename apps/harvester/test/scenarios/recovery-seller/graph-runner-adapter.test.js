@@ -105,8 +105,8 @@ test("process-backed HSR transports graph execution separately and injects it in
     "The worker must return evidence from the actual production simulation broker.")
 })
 
-test("Scenario Runner API dispatches graph execution through worker IPC into the production runtime", async () => {
-  const host = createScenarioRunnerHost({
+function createGraphApiHost() {
+  return createScenarioRunnerHost({
     sourceRevision: "a".repeat(40),
     adapters: [createProcessScenarioAdapter({
       strategyId: "RS",
@@ -118,15 +118,11 @@ test("Scenario Runner API dispatches graph execution through worker IPC into the
       scenarios: [DEFINITION],
     }],
   })
-  const execution = GRAPH_EXECUTION
-  const requestBody = {
-    strategyId: "RS",
-    scenarioId: DEFINITION.id,
-    input: RUNTIME_SELL_SUBMISSION_INPUT,
-    execution,
-  }
+}
+
+async function submitGraphApiRequest({ host, body }) {
   const request = Object.assign(
-    Readable.from([Buffer.from(JSON.stringify(requestBody))]),
+    Readable.from([Buffer.from(JSON.stringify(body))]),
     {
       method: "POST",
       url: "/api/v1/scenario-runner/runs",
@@ -139,11 +135,10 @@ test("Scenario Runner API dispatches graph execution through worker IPC into the
     writeHead(status) {
       this.status = status
     },
-    end(body) {
-      this.body = body
+    end(bodyText) {
+      this.body = bodyText
     },
   }
-
   await handleScenarioRunnerRequest({
     request,
     response,
@@ -151,26 +146,39 @@ test("Scenario Runner API dispatches graph execution through worker IPC into the
     runner: host.runner,
     catalog: host.catalog,
   })
+  return response
+}
 
-  assert.equal(response.status, 202,
-    `The public run API must accept a valid canonical graph execution request: ${response.body}`)
-  const accepted = JSON.parse(response.body).data
-  const completed = await host.runner.waitForRun(accepted.runId)
-  assert.deepEqual(completed.input, RUNTIME_SELL_SUBMISSION_INPUT,
-    "The run record must preserve validated scenario input independently.")
-  assert.deepEqual(completed.execution, execution,
-    "The run record must preserve the graph replay sequence and selected event separately.")
-  assert.equal(completed.status, "Completed",
-    "The API-dispatched worker must complete graph execution.")
-  assert.equal(completed.output.currentNodeId, "buy-submitted",
-    "The worker must apply the selected graph transition in the production runtime.")
-  assert.equal(completed.output.history[0].event.price, "3",
-    "The replay prefix must survive API validation, run storage and worker IPC.")
-  assert.equal(completed.output.history[1].event.price, "2",
-    "The selected external event must follow the replay prefix unchanged.")
-  assert.equal(completed.output.history[0].evidence.orders.some(({ side }) => side === "BUY"), true,
-    "The API result must expose the actual production BUY order evidence.")
-  await host.runner.close()
+test("Scenario Runner API dispatches graph execution through worker IPC into the production runtime", async () => {
+  const host = createGraphApiHost()
+  try {
+    const execution = GRAPH_EXECUTION
+    const response = await submitGraphApiRequest({
+      host,
+      body: {
+        strategyId: "RS",
+        scenarioId: DEFINITION.id,
+        input: RUNTIME_SELL_SUBMISSION_INPUT,
+        execution,
+      },
+    })
+    assert.equal(response.status, 202,
+      `The public run API must accept a valid canonical graph execution request: ${response.body}`)
+    const accepted = JSON.parse(response.body).data
+    const completed = await host.runner.waitForRun(accepted.runId)
+    assert.deepEqual(completed.input, RUNTIME_SELL_SUBMISSION_INPUT,
+      "Scenario input must remain separate from the graph execution payload.")
+    assert.deepEqual(completed.execution, execution,
+      "The run record must preserve replay and selected event data separately.")
+    assert.equal(completed.status, "Completed")
+    assert.equal(completed.output.currentNodeId, "buy-submitted")
+    assert.equal(completed.output.history[0].event.price, "3")
+    assert.equal(completed.output.history[1].event.price, "2")
+    assert.equal(completed.output.history[1].evidence.orders.some(({ side }) => side === "BUY"), true,
+      "The API result must expose actual production BUY evidence.")
+  } finally {
+    await host.runner.close()
+  }
 })
 
 test("concurrent production graph branches do not share order or event state", async () => {
