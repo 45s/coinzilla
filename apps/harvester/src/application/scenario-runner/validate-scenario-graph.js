@@ -254,43 +254,40 @@ const ORDER_STATUSES = new Set([
   "NOT_SUBMITTED",
 ])
 
+function areEqualJsonArrays({ left, right }) {
+  if (!Array.isArray(left) || !Array.isArray(right) || left.length !== right.length) {
+    return false
+  }
+  return left.every((value, index) => areEqualJsonValues({
+    left: value,
+    right: right[index],
+  }))
+}
+
+function areEqualJsonRecords({ left, right }) {
+  if (!isPlainRecord(left) || !isPlainRecord(right)) {
+    return false
+  }
+  const leftKeys = Object.keys(left).sort()
+  const rightKeys = Object.keys(right).sort()
+  if (leftKeys.length !== rightKeys.length) {
+    return false
+  }
+  return leftKeys.every((key, index) => key === rightKeys[index] && areEqualJsonValues({
+    left: left[key],
+    right: right[key],
+  }))
+}
+
 function areEqualJsonValues({ left, right }) {
   if (Object.is(left, right)) {
     return true
   }
   if (Array.isArray(left) || Array.isArray(right)) {
-    if (!Array.isArray(left) || !Array.isArray(right) || left.length !== right.length) {
-      return false
-    }
-    for (let index = 0; index < left.length; index += 1) {
-      if (!areEqualJsonValues({
-        left: left[index],
-        right: right[index],
-      })) {
-        return false
-      }
-    }
-    return true
+    return areEqualJsonArrays({ left, right })
   }
   if (isPlainRecord(left) || isPlainRecord(right)) {
-    if (!isPlainRecord(left) || !isPlainRecord(right)) {
-      return false
-    }
-    const leftKeys = Object.keys(left).sort()
-    const rightKeys = Object.keys(right).sort()
-    if (leftKeys.length !== rightKeys.length) {
-      return false
-    }
-    for (let index = 0; index < leftKeys.length; index += 1) {
-      const key = leftKeys[index]
-      if (key !== rightKeys[index] || !areEqualJsonValues({
-        left: left[key],
-        right: right[key],
-      })) {
-        return false
-      }
-    }
-    return true
+    return areEqualJsonRecords({ left, right })
   }
   return false
 }
