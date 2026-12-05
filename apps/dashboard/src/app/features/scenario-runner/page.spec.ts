@@ -105,7 +105,7 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
       listProfiles: vi.fn().mockResolvedValue([profileRecord]),
       saveProfile: vi.fn().mockResolvedValue(profileRecord),
       deleteProfile: vi.fn().mockResolvedValue(undefined),
-      listSessions: vi.fn().mockResolvedValue([sessionRecord]),
+      listSessions: vi.fn().mockResolvedValue([]),
       createSession: vi.fn().mockResolvedValue(sessionRecord),
       createSessionFromProfile: vi.fn().mockResolvedValue(sessionRecord),
       getSession: vi.fn().mockResolvedValue(sessionRecord),
