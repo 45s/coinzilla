@@ -753,12 +753,37 @@ function createSessionResetOperations(dependencies) {
   })
 }
 
-function createSessionOperations({ runner,
-   catalog,
-   coordinator,
-   now,
-   createId,
-   listProfiles }) {
+function createSessionFromProfileOperation({ listProfiles, createSession, stepSession }) {
+  return async function createSessionFromProfile({ profileId } = {}) {
+    const profiles = await listProfiles()
+    const profile = profiles.find((item) => item.profileId === profileId)
+    if (!profile) {
+      throw createManagerError({
+        message: "Saved graph profile does not exist.",
+        status: 404,
+        code: "SCENARIO_PROFILE_NOT_FOUND",
+      })
+    }
+    let session = await createSession({
+      strategyId: profile.strategyId,
+      scenarioId: profile.scenarioId,
+      input: profile.input,
+    })
+    for (const step of profile.replaySequence) {
+      if (TERMINAL_GRAPH_STATUSES.has(session.status)) {
+        break
+      }
+      session = await stepSession({
+        sessionId: session.sessionId,
+        transitionId: step.transitionId,
+        event: step.event,
+      })
+    }
+    return session
+  }
+}
+
+function createSessionOperations({ runner, catalog, coordinator, now, createId, listProfiles }) {
   const creation = createSessionCreationOperation({
     catalog,
     coordinator,
@@ -785,34 +810,11 @@ function createSessionOperations({ runner,
     getSession: reads.getSession,
     reconcileSession: reads.reconcileSession,
   })
-  async function createSessionFromProfile({ profileId } = {}) {
-    const profiles = await listProfiles()
-    const profile = profiles.find((item) => item.profileId === profileId)
-    if (!profile) {
-      throw createManagerError({
-        message: "Saved graph profile does not exist.",
-        status: 404,
-        code: "SCENARIO_PROFILE_NOT_FOUND",
-      })
-    }
-    let session = await creation({
-      strategyId: profile.strategyId,
-      scenarioId: profile.scenarioId,
-      input: profile.input,
-    })
-    for (const step of profile.replaySequence) {
-      if (TERMINAL_GRAPH_STATUSES.has(session.status)) {
-        break
-      }
-      session = await stepSession({
-        sessionId: session.sessionId,
-        transitionId: step.transitionId,
-        event: step.event,
-      })
-    }
-    return session
-  }
-
+  const createSessionFromProfile = createSessionFromProfileOperation({
+    listProfiles,
+    createSession: creation,
+    stepSession,
+  })
   return Object.freeze({
     createSession: creation,
     createSessionFromProfile,
