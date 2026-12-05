@@ -1433,6 +1433,96 @@ function createRuntimeScenarioOutput({
   }
 }
 
+function createRuntimeScenarioStopAdmissionBusinessState({ actual, expected }) {
+  if (!expected) {
+    return null
+  }
+  return Object.fromEntries(Object.keys(expected).map((key) => [
+    key,
+    actual?.[key],
+  ]))
+}
+
+function createRuntimeScenarioSubmissionBusinessFacts({ output }) {
+  const hasSubmissionIntent = output.simulationFacts.some((fact) =>
+    fact.factType === "ORDER_SUBMISSION_INTENT")
+  const hasSubmissionOutcome = output.simulationFacts.some((fact) =>
+    fact.factType === "ORDER_SUBMISSION_OUTCOME")
+  return {
+    decisionOutcome: output.decision?.outcome,
+    actionSide: output.action?.side,
+    actionQuantity: output.action?.quantity,
+    submittedOrderCount: output.submittedOrders.length,
+    reservationMatchesSubmittedOrder: output.reservedSellCycle?.clientOrderId ===
+      output.submittedOrders[0]?.clientOrderId,
+    submissionIntentPersistenceFailed: !hasSubmissionIntent,
+    submissionOutcomePersistenceFailed: hasSubmissionIntent && !hasSubmissionOutcome,
+    submissionOutcomeUnknown: output.simulationFacts.some((fact) =>
+      fact.factType === "ORDER_SUBMISSION_OUTCOME" && fact.data?.outcome === "UNKNOWN"),
+    submissionReservationFailure: hasSubmissionIntent && !hasSubmissionOutcome &&
+      output.brokerSubmissionCallCount === 0 && output.reservedSellCycle === null,
+    submissionRejected: output.submissionRejected,
+    reservationRetained: output.reservedSellCycle !== null,
+    reservationReleased: output.reservedSellCycle === null,
+    brokerSubmissionCallCount: output.brokerSubmissionCallCount,
+    stopFactAppended: output.stopFactAppended,
+    buyAdmissionBlocked: output.terminalSell?.buyAdmissionBlocked ?? output.buyAdmissionBlocked,
+    sellAdmissionBlocked: output.terminalSell?.sellAdmissionBlocked ?? output.sellAdmissionBlocked,
+  }
+}
+
+function createRuntimeScenarioTerminalBusinessFacts({ output }) {
+  const terminalSell = output.terminalSell
+  return {
+    terminalOrderStatus: terminalSell?.orderStatus,
+    terminalCycleStatus: terminalSell?.cycleState?.status,
+    terminalReconciled: terminalSell?.cycleState?.terminalReconciled ??
+      terminalSell?.terminalReconciled,
+    profitabilityEligible: terminalSell?.cycleState?.profitabilityEligible ??
+      terminalSell?.profitabilityEligible,
+    eventWorkflowFailedClosed: terminalSell?.eventWorkflowFailedClosed,
+    marketPaused: terminalSell?.marketPaused,
+    terminalReconciliationFailed: terminalSell?.terminalReconciliationFailed,
+    stagedSellFillCount: terminalSell?.stagedSellFillCount,
+    stopPersistenceFailed: terminalSell?.stopPersistenceFailed,
+    postFailureBuyAdmissionBlocked: terminalSell?.postFailureBuyAdmissionBlocked,
+    postFailureSellAdmissionBlocked: terminalSell?.postFailureSellAdmissionBlocked,
+    postFailureSubmittedOrderCount: terminalSell?.postFailureSubmittedOrderCount,
+    postFailureActionSubmitted: terminalSell?.postFailureActionSubmitted,
+  }
+}
+
+function createRuntimeScenarioBusinessState({ scenario, output, assertions }) {
+  const businessFacts = {
+    scenarioId: scenario.id,
+    productionAssertionsPass: assertions.every((assertion) => assertion.passed),
+    orders: output.submittedOrders.map(({ side, price, quantity }) => ({
+      side,
+      price,
+      quantity,
+    })),
+    buySubmissionCallCount: output.submittedOrders.filter(({ side }) => side === "BUY").length,
+    sellSubmissionCallCount: output.submittedOrders.filter(({ side }) => side === "SELL").length,
+    userDataQueueDrained: output.userDataQueueDrained,
+    stopAdmissionChecks: createRuntimeScenarioStopAdmissionBusinessState({
+      actual: output.stopAdmissionChecks,
+      expected: scenario.then.stopAdmissionChecks,
+    }),
+    ...createRuntimeScenarioSubmissionBusinessFacts({ output }),
+    ...createRuntimeScenarioTerminalBusinessFacts({ output }),
+  }
+  const businessState = {}
+  for (const key of Object.keys(scenario.then)) {
+    if (!Object.hasOwn(businessFacts, key)) {
+      throw new TypeError(
+        `Runtime scenario ${scenario.id} has no actual business-state projection for Then field "${key}".`,
+      )
+    }
+    businessState[key] = businessFacts[key]
+  }
+  return Object.freeze(businessState)
+}
+
 function createRejectedSellAssertions({ output, expected }) {
   return [
     createAssertion({
@@ -2281,6 +2371,11 @@ function createRuntimeScenarioResult({
     output,
     expected,
   })
+  const businessState = createRuntimeScenarioBusinessState({
+    scenario,
+    output,
+    assertions,
+  })
   const trace = createRuntimeScenarioTrace({
     runtime,
     effectiveInput,
@@ -2294,6 +2389,7 @@ function createRuntimeScenarioResult({
     scenarioName: scenario.name,
     input: effectiveInput,
     output: Object.freeze(output),
+    businessState,
     expected: Object.freeze(expected),
     assertions: Object.freeze(assertions),
     passed: assertions.every((assertion) => assertion.passed),

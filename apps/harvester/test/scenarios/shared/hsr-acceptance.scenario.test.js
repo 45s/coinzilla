@@ -87,11 +87,12 @@ async function executeBusinessScenario({ host, registration, scenario, businessC
   const hasExplicitThen = businessContract.expectedState === undefined ||
     businessContract.then !== businessContract.expectedState
   if (hasExplicitThen) {
+    const actualBusinessState = result.output.businessState ?? result.output.output
     assert.equal(matchesExpectedBusinessState({
-      actual: result.output.output,
+      actual: actualBusinessState,
       expected: businessContract.then,
     }), true,
-    `Actual production business output must match the canonical Then state for ${registration.strategyId}/${scenario.id}. Expected: ${JSON.stringify(businessContract.then)}. Actual: ${JSON.stringify(result.output.output)}.`)
+    `Actual production business state must match the canonical Then facts for ${registration.strategyId}/${scenario.id}. Expected: ${JSON.stringify(businessContract.then)}. Actual: ${JSON.stringify(actualBusinessState)}.`)
   }
   assert.ok(Array.isArray(result.output.assertions) && result.output.assertions.length > 0,
     `Business scenario ${registration.strategyId}/${scenario.id} must include independent named business assertions.`)
