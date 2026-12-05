@@ -1339,7 +1339,20 @@ function reconcileAggressiveGridBuyTerminalState({
     ownership,
     canonicalFills,
   })
-  const { gridStates, gridState, reservation } = getAggressiveGridBuyTerminalReservation({
+  const gridStates = getAggressiveGridStates({ state })
+  const gridState = gridStates.get(order.market.id)
+  if (!gridState) {
+    throw new Error("GC grid BUY terminal reconciliation has no initialized grid runtime state")
+  }
+  const replay = resolveAggressiveGridTerminalOrderReplay({
+    state,
+    order,
+    canonicalFills,
+  })
+  if (replay.existing) {
+    return gridState
+  }
+  const { reservation } = getAggressiveGridBuyTerminalReservation({
     state,
     order,
   })
@@ -1360,6 +1373,9 @@ function reconcileAggressiveGridBuyTerminalState({
     fillReconciled: true,
   })
   gridStates.set(order.market.id, released)
+  replay.terminalOrders.set(order.clientOrderId, {
+    fingerprint: replay.fingerprint,
+  })
   return released
 }
 
