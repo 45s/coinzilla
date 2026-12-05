@@ -291,7 +291,10 @@ function createGraphListOperation({ coordinator }) {
     return Object.freeze(state.graphs
       .filter((item) => strategyId === undefined || item.strategyId === strategyId)
       .filter((item) => scenarioId === undefined || item.scenarioId === scenarioId)
-      .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))
+      .sort((...records) => {
+        const [left, right] = records
+        return right.updatedAt.localeCompare(left.updatedAt)
+      })
       .map((item) => Object.freeze(clone(item))))
   }
 }
@@ -311,13 +314,17 @@ function createGraphGetOperation({ coordinator }) {
   }
 }
 
+function validateReusableGraphName({ name }) {
+  if (typeof name !== "string" || !name.trim() || name.length > 120) {
+    throw createManagerError({
+      message: "Reusable scenario graph requires a name of 1 to 120 characters.",
+    })
+  }
+}
+
 function createGraphSaveOperation({ catalog, coordinator, now, createId }) {
   return async function saveGraph({ graphId, name, strategyId, scenarioId, graph } = {}) {
-    if (typeof name !== "string" || !name.trim() || name.length > 120) {
-      throw createManagerError({
-        message: "Reusable scenario graph requires a name of 1 to 120 characters.",
-      })
-    }
+    validateReusableGraphName({ name })
     const scenario = resolveScenario({ catalog, strategyId, scenarioId })
     validateGraphForScenario({ graph, scenario })
     const timestamp = now()
@@ -515,6 +522,51 @@ function createProfileGetOperation({ coordinator }) {
   }
 }
 
+async function persistSavedProfile({ coordinator, now, createId, profileId, name, strategyId, scenarioId, graphId, scenario, input, replaySequence }) {
+  return coordinator.serialize({
+    action: async () => {
+      const state = await coordinator.read()
+      const selectedGraph = resolveGraphDefinition({
+        state,
+        strategyId,
+        scenarioId,
+        scenario,
+        graphId,
+      })
+      const normalized = replaySequence === undefined
+        ? undefined
+        : normalizeReplaySequence({
+          graph: selectedGraph.graph,
+          replaySequence,
+        })
+      const profile = {
+        profileId,
+        name: name.trim(),
+        strategyId,
+        scenarioId,
+        graphId: selectedGraph.graphId,
+        input: clone(input),
+        ...(normalized === undefined ? {} : {
+          replaySequence: normalized.replaySequence,
+          currentNodeId: normalized.currentNodeId,
+        }),
+        updatedAt: now(),
+      }
+      state.profiles = state.profiles.filter((item) => item.profileId !== profileId)
+      state.profiles.unshift(profile)
+      if (state.profiles.length > 100) {
+        throw createManagerError({
+          message: "The saved graph profile limit of 100 has been reached.",
+          status: 409,
+          code: "SCENARIO_PROFILE_LIMIT_REACHED",
+        })
+      }
+      await coordinator.write({ state })
+      return Object.freeze(clone(profile))
+    },
+  })
+}
+
 function createProfileSaveOperation({ catalog, coordinator, now, createId }) {
   return async function saveProfile({
     profileId = createId(),
@@ -531,56 +583,20 @@ function createProfileSaveOperation({ catalog, coordinator, now, createId }) {
         message: "Saved graph profile requires a valid identity and name.",
       })
     }
-    const scenario = resolveScenario({
-      catalog,
+    const scenario = resolveScenario({ catalog, strategyId, scenarioId })
+    validateInput({ scenario, input })
+    return persistSavedProfile({
+      coordinator,
+      now,
+      createId,
+      profileId,
+      name,
       strategyId,
       scenarioId,
-    })
-    validateInput({
+      graphId,
       scenario,
       input,
-    })
-    return coordinator.serialize({
-      action: async () => {
-        const state = await coordinator.read()
-        const selectedGraph = resolveGraphDefinition({
-          state,
-          strategyId,
-          scenarioId,
-          scenario,
-          graphId,
-        })
-        const normalized = replaySequence === undefined
-          ? undefined
-          : normalizeReplaySequence({
-            graph: selectedGraph.graph,
-            replaySequence,
-          })
-        const profile = {
-          profileId,
-          name: name.trim(),
-          strategyId,
-          scenarioId,
-          graphId: selectedGraph.graphId,
-          input: clone(input),
-          ...(normalized === undefined ? {} : {
-            replaySequence: normalized.replaySequence,
-            currentNodeId: normalized.currentNodeId,
-          }),
-          updatedAt: now(),
-        }
-        state.profiles = state.profiles.filter((item) => item.profileId !== profileId)
-        state.profiles.unshift(profile)
-        if (state.profiles.length > 100) {
-          throw createManagerError({
-            message: "The saved graph profile limit of 100 has been reached.",
-            status: 409,
-            code: "SCENARIO_PROFILE_LIMIT_REACHED",
-          })
-        }
-        await coordinator.write({ state })
-        return Object.freeze(clone(profile))
-      },
+      replaySequence,
     })
   }
 }
@@ -622,19 +638,36 @@ function createProfileOperations({ catalog,
   })
 }
 
-function createSessionCreationOperation({ catalog,
-   coordinator,
-   now,
-   createId }) {
-  return async function createSession({ strategyId,
-     scenarioId,
-     graphId,
-     input } = {}) {
-    const scenario = resolveScenario({ catalog,
-       strategyId,
-       scenarioId })
-    validateInput({ scenario,
-       input })
+function createSessionRecord({ sessionId, strategyId, scenarioId, selectedGraph, input, now }) {
+  const initialNodeId = selectedGraph.graph.startNodeId
+  return {
+    sessionId,
+    strategyId,
+    scenarioId,
+    graphId: selectedGraph.graphId,
+    graphUpdatedAt: selectedGraph.graphUpdatedAt,
+    input: clone(input),
+    graph: clone(selectedGraph.graph),
+    replaySequence: [],
+    currentNodeId: initialNodeId,
+    availableTransitionIds: getAvailableScenarioGraphTransitionIds({
+      graph: selectedGraph.graph,
+      currentNodeId: initialNodeId,
+      input,
+    }),
+    status: "READY",
+    latestRunId: null,
+    latestRunStatus: null,
+    diagnostics: [],
+    createdAt: now(),
+    updatedAt: now(),
+  }
+}
+
+function createSessionCreationOperation({ catalog, coordinator, now, createId }) {
+  return async function createSession({ strategyId, scenarioId, graphId, input } = {}) {
+    const scenario = resolveScenario({ catalog, strategyId, scenarioId })
+    validateInput({ scenario, input })
     return coordinator.serialize({
       action: async () => {
         const state = await coordinator.read()
@@ -656,28 +689,14 @@ function createSessionCreationOperation({ catalog,
         if (state.sessions.some((item) => item.sessionId === sessionId)) {
           throw new Error("Scenario graph session identity collision.")
         }
-        const session = {
+        const session = createSessionRecord({
           sessionId,
           strategyId,
           scenarioId,
-          graphId: selectedGraph.graphId,
-          graphUpdatedAt: selectedGraph.graphUpdatedAt,
-          input: clone(input),
-          graph: clone(selectedGraph.graph),
-          replaySequence: [],
-          currentNodeId: selectedGraph.graph.startNodeId,
-          availableTransitionIds: getAvailableScenarioGraphTransitionIds({
-            graph: selectedGraph.graph,
-            currentNodeId: selectedGraph.graph.startNodeId,
-            input,
-          }),
-          status: "READY",
-          latestRunId: null,
-          latestRunStatus: null,
-          diagnostics: [],
-          createdAt: now(),
-          updatedAt: now(),
-        }
+          selectedGraph,
+          input,
+          now,
+        })
         state.sessions.push(session)
         await coordinator.write({ state })
         return createSessionSnapshot(session)
