@@ -169,8 +169,16 @@ test("fails closed and pauses when a submitted grid SELL has no canonical broker
 
 test("does not submit a grid SELL with zero quantity or missing price", async () => {
   for (const sellPlan of [
-    { buyFillId: "buy-fill-1", quantity: "0", price: "12" },
-    { buyFillId: "buy-fill-1", quantity: "0.5", price: null },
+    {
+      buyFillId: "buy-fill-1",
+      quantity: "0",
+      price: "12",
+    },
+    {
+      buyFillId: "buy-fill-1",
+      quantity: "0.5",
+      price: null,
+    },
   ]) {
     const fixture = createFixture({
       submissionResult: {
