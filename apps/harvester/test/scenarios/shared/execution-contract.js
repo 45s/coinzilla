@@ -276,6 +276,7 @@ function createGraphRuntimeExecutor({
   runId,
   input,
   signal,
+  graph,
   applyGraphEvent,
   captureGraphEvidence,
   evaluateGraphGuard,
