@@ -1071,9 +1071,7 @@ function createSessionResetOperations(dependencies) {
   })
 }
 
-function createSessionFromProfileOperation({ listProfiles,
-   createSession,
-   stepSession }) {
+function createSessionFromProfileOperation({ listProfiles, createSession, stepSession }) {
   return async function createSessionFromProfile({ profileId } = {}) {
     const profiles = await listProfiles()
     const profile = profiles.find((item) => item.profileId === profileId)
@@ -1087,9 +1085,10 @@ function createSessionFromProfileOperation({ listProfiles,
     let session = await createSession({
       strategyId: profile.strategyId,
       scenarioId: profile.scenarioId,
+      graphId: profile.graphId,
       input: profile.input,
     })
-    for (const step of profile.replaySequence) {
+    for (const step of profile.replaySequence ?? []) {
       if (TERMINAL_GRAPH_STATUSES.has(session.status)) {
         break
       }
