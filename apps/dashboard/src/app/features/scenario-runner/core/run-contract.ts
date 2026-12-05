@@ -16,6 +16,7 @@ export interface ScenarioRunRecord {
   readonly startedAt: string | null;
   readonly completedAt: string | null;
   readonly input: unknown;
+  readonly execution?: unknown;
   readonly output: unknown;
   readonly diagnostics: readonly string[];
   readonly transitions: readonly { readonly status: ScenarioRunStatus; readonly at: string }[];
