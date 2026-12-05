@@ -278,11 +278,11 @@ function createScenarioConservativePair({ input, recoverySellerPair }) {
     investment: input.conservativeInvestment,
     orderQuantity: input.conservativeOrderQuantity,
     sellQuantity: input.conservativeOrderQuantity,
-    keepQuantity: 0,
+    keepQuantity: input.conservativeOrderQuantity,
     minProfit: input.conservativeMinProfit,
     legacyPosition: {
-      invested: "0",
-      quantity: "0",
+      invested: input.legacyInvested,
+      quantity: input.legacyQuantity,
     },
   }
 }
