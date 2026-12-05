@@ -193,6 +193,7 @@
       "src/use-cases/create-recovery-seller-action-authorizer.test.js",
       "src/application/scenario-runner/create-scenario-runner.test.js",
       "src/application/scenario-runner/validate-scenario-graph.test.js",
+      "src/application/scenario-runner/create-scenario-graph-execution.test.js",
       "src/infrastructure/scenario-runner/create-process-scenario-adapter.test.js",
       "src/infrastructure/scenario-runner/scenario-worker-message-handler.test.js",
       "src/infrastructure/scenario-runner/scenario-worker-dispatch.test.js",
