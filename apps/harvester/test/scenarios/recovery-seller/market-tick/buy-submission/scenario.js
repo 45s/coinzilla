@@ -1,4 +1,4 @@
-import { defineScenario } from "../../shared/define-scenario.js"
+import { defineScenario } from "../../../shared/define-scenario.js"
 import {
   RUNTIME_FIXTURE,
   RUNTIME_SELL_SUBMISSION_INPUT,
