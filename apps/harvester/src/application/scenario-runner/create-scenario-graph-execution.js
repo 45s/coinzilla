@@ -213,7 +213,7 @@ async function applyGraphStep({ state, transition, eventData }) {
   }
 }
 
-async function executeGraphStep({
+async function executeGraphStepUnlocked({
   state,
   transitionId,
   event,
@@ -254,6 +254,19 @@ async function executeGraphStep({
   })
 }
 
+async function executeGraphStep(options) {
+  const { state } = options
+  if (state.stepInProgress) {
+    throw new Error("Scenario graph already has a step in progress.")
+  }
+  state.stepInProgress = true
+  try {
+    return await executeGraphStepUnlocked(options)
+  } finally {
+    state.stepInProgress = false
+  }
+}
+
 async function executeAutomaticStep({ state, availableTransitions, selectTransition, createEvent }) {
   const transitionId = await selectTransition({
     runId: state.runId,
@@ -284,7 +297,7 @@ async function runAutomatically({ state, selectTransition, createEvent }) {
   if (typeof selectTransition !== "function" || typeof createEvent !== "function") {
     throw new TypeError("Automatic graph execution requires transition and event selectors.")
   }
-  if (!RUNNABLE_STATUSES.has(state.status) || state.automaticExecution) {
+  if (!RUNNABLE_STATUSES.has(state.status) || state.automaticExecution || state.stepInProgress) {
     throw new Error("Scenario graph cannot start automatic execution in its current state.")
   }
   state.automaticExecution = true
@@ -367,6 +380,7 @@ export function createScenarioGraphExecution({
     history: [],
     diagnostics: [],
     automaticExecution: false,
+    stepInProgress: false,
   }
   return Object.freeze({
     getSnapshot: () => createSnapshot({ state }),
