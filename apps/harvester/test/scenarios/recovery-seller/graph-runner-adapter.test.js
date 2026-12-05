@@ -6,6 +6,9 @@ import {
   getRecoverySellerRunnerCatalog,
 } from "./runner-adapter.js"
 import { createRecoverySellerHarvesterOptions } from "./executors/production-harvester-runtime.js"
+import { Fill, Money, Quantity } from "../../bootstrap/broker-test-support.js"
+import { startHarvester } from "../../../src/bootstrap/start-harvester.js"
+import { StrategyId } from "../../../src/domain/strategies/strategy-ids.js"
 import { createProcessScenarioAdapter } from "../../../src/infrastructure/scenario-runner/create-process-scenario-adapter.js"
 import { createNodeGuardedSimulationLauncher } from "../../../src/infrastructure/scenario-runner/create-node-guarded-simulation-launcher.js"
 import { createScenarioRunnerHost } from "../../../src/infrastructure/http/create-scenario-runner-host.js"
@@ -330,7 +333,7 @@ function assertBranchBrokerEventQueuesAreIsolated({ first, second }) {
     "A user-data handler registered in one branch must not become visible to another branch.")
 }
 
-async function assertBranchPortfolioMutationsAreIsolated({
+async function assertBranchBrokerBalanceMutationsAreIsolated({
   first,
   firstBroker,
   secondBroker,
@@ -352,6 +355,83 @@ async function assertBranchPortfolioMutationsAreIsolated({
     "A production fill must not contaminate another branch's base-asset balance.")
   assert.equal(secondAfter.balances[1].free.amount, secondBefore.balances[1].free.amount,
     "A production fill must not contaminate another branch's quote-asset balance.")
+}
+
+function createBranchAccountingFill({ scenarioContext, branchId }) {
+  return new Fill({
+    tradeId: `hsr-graph-branch-${branchId}-fill`,
+    brokerOrderId: `hsr-graph-branch-${branchId}-broker-order`,
+    clientOrderId: `hsr-graph-branch-${branchId}-client-order`,
+    market: scenarioContext.market,
+    side: "BUY",
+    price: new Money({
+      amount: "2",
+      asset: scenarioContext.quoteAsset,
+    }),
+    quantity: new Quantity({
+      amount: "1",
+      asset: scenarioContext.baseAsset,
+    }),
+    quoteQuantity: new Money({
+      amount: "2",
+      asset: scenarioContext.quoteAsset,
+    }),
+    commissions: [],
+    commissionStatus: "COMPLETE",
+    executedAt: scenarioContext.now(),
+  })
+}
+
+function assertBranchHarvesterCompositionReferencesAreIsolated({
+  firstHarvester,
+  secondHarvester,
+}) {
+  assert.notEqual(firstHarvester, secondHarvester,
+    "Each graph branch must start a distinct production Harvester composition.")
+  assert.notEqual(firstHarvester.portfolio, secondHarvester.portfolio,
+    "Each production Harvester must own a separate Portfolio instance.")
+  assert.notEqual(firstHarvester.updateTradingAccounting, secondHarvester.updateTradingAccounting,
+    "Each production Harvester must own its own serialized accounting workflow.")
+  assert.notEqual(firstHarvester.getRecoveryLedger, secondHarvester.getRecoveryLedger,
+    "Each production Harvester must own its own RecoveryLedger accessor and state.")
+  assert.notEqual(firstHarvester.drainUserDataEvents, secondHarvester.drainUserDataEvents,
+    "Each production Harvester must own an independent user-data event queue.")
+  assert.notEqual(firstHarvester.eventPublisher, secondHarvester.eventPublisher,
+    "Each production Harvester must publish through its own event queue.")
+}
+
+async function assertBranchProductionPortfolioAndAccountingAreIsolated({
+  firstHarvester,
+  secondHarvester,
+  firstOptions,
+}) {
+  const fill = createBranchAccountingFill({
+    scenarioContext: firstOptions.scenarioContext,
+    branchId: "first",
+  })
+  const result = await firstHarvester.updateTradingAccounting({ fill })
+  assert.equal(result.ok, true,
+    `The first production branch must accept its own canonical fill: ${JSON.stringify(result.errors ?? [])}.`)
+  assert.equal(result.data.applied, true,
+    "The first production branch must apply its accounting transition.")
+
+  const marketId = firstOptions.scenarioContext.market.id
+  const firstPosition = firstHarvester.portfolio.getPosition({
+    marketId,
+    strategyId: StrategyId.COIN_GRABBER,
+  })
+  const secondPosition = secondHarvester.portfolio.getPosition({
+    marketId,
+    strategyId: StrategyId.COIN_GRABBER,
+  })
+  assert.equal(firstPosition.baseQuantity.amount, "1",
+    "The first production branch must retain its own accounted base position.")
+  assert.equal(secondPosition, undefined,
+    "The second production branch must not inherit the first branch's Position.")
+  assert.ok(firstHarvester.getRecoveryLedger({ marketId }),
+    "The first production branch must create its own recovery-accounting ledger.")
+  assert.equal(secondHarvester.getRecoveryLedger({ marketId }), undefined,
+    "The second production branch must not inherit the first branch's RecoveryLedger.")
 }
 
 function assertBranchRuntimeReferencesAreIsolated({ first, second }) {
@@ -405,26 +485,45 @@ test("production graph branches own isolated broker, portfolio, event, store, cl
     first,
     second,
   })
-  await assertBranchPortfolioMutationsAreIsolated({
-    first,
-    second,
-    firstBroker,
-    secondBroker,
-  })
-  mutateAndAssertBranchLocalAdapters({
-    first,
-    second,
-  })
-  assertBranchBrokerEventQueuesAreIsolated({
-    first,
-    second,
-  })
-  await assertBranchEventPublishersAreIsolated({
-    firstOptions,
-    secondOptions,
-  })
-  await assertBranchOperationalStoresAreIsolated({
-    first,
-    second,
-  })
+  const firstHarvester = await startHarvester(firstOptions)
+  let secondHarvester
+  try {
+    secondHarvester = await startHarvester(secondOptions)
+    assertBranchHarvesterCompositionReferencesAreIsolated({
+      firstHarvester,
+      secondHarvester,
+    })
+    await assertBranchProductionPortfolioAndAccountingAreIsolated({
+      firstHarvester,
+      secondHarvester,
+      firstOptions,
+    })
+    await assertBranchBrokerBalanceMutationsAreIsolated({
+      first,
+      second,
+      firstBroker,
+      secondBroker,
+    })
+    mutateAndAssertBranchLocalAdapters({
+      first,
+      second,
+    })
+    assertBranchBrokerEventQueuesAreIsolated({
+      first,
+      second,
+    })
+    await assertBranchEventPublishersAreIsolated({
+      firstOptions,
+      secondOptions,
+    })
+    await assertBranchOperationalStoresAreIsolated({
+      first,
+      second,
+    })
+  } finally {
+    await Promise.all([
+      firstHarvester.stop(),
+      ...(secondHarvester ? [secondHarvester.stop()] : []),
+    ])
+  }
 })
