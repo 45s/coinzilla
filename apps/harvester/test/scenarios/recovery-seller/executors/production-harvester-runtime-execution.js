@@ -77,8 +77,9 @@ function findScenarioOrder({ brokerState, scenarioContext, side, strategyId }) {
       .filter(Boolean)
     : [...brokerState.canonicalOrdersByBrokerId.values()]
       .filter((order) => order.side === side)
-  return orders.find((order) => ["OPEN", "PARTIALLY_FILLED"].includes(order.status))
-    ?? orders.at(-1)
+  const activeOrders = orders.filter((order) =>
+    ["OPEN", "PARTIALLY_FILLED"].includes(order.status))
+  return activeOrders.at(-1) ?? orders.at(-1)
 }
 
 function setScenarioOrderOwnershipReader({ harvester, scenarioContext }) {
