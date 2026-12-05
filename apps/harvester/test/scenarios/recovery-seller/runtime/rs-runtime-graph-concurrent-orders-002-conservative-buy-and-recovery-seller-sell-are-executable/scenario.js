@@ -764,7 +764,7 @@ export const scenario = defineScenario({
     }),
     createGraphSubcase({
       id: "RS-RUNTIME-GRAPH-002-F",
-      description: "A rejected Conservative BUY leaves the Recovery Seller SELL order open",
+      description: "A rejected Conservative BUY leaves the Recovery Seller BUY setup order open",
       input: BUY_REJECTED_INPUT,
       graphSteps: [{
         transitionId: "buy-rejected",
@@ -772,10 +772,13 @@ export const scenario = defineScenario({
       }],
       then: {
         buyOrderSubmitted: false,
-        sellOrderSubmitted: true,
+        sellOrderSubmitted: false,
         buyOrderStatus: "REJECTED",
-        sellOrderStatus: "OPEN",
+        sellOrderStatus: "NOT_SUBMITTED",
+        recoveryBuyOrderStatus: "OPEN",
+        recoveryBuyExecutedQuantity: "0",
         rejectedBuySubmissionCount: 1,
+        rejectedRecoveryBuySubmissionCount: 0,
       },
     }),
     createGraphSubcase({
