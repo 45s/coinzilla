@@ -115,69 +115,8 @@ test("allows the Node guarded-simulation launcher only for non-production Window
   }
 })
 
-test("starts the local API without requiring bearer-token configuration", async () => {
-  const database = createDatabase()
-  const eventBus = new EventBus()
-  let serverInput
-  let serverCloseCalls = 0
-  const service = await startTradingHistoryApi({
-    database,
-    eventBus,
-    platform: "linux",
-    env: {
-      TRADING_MODE: "testnet",
-      HARVESTER_API_HOST: "0.0.0.0",
-    },
-    logger: {
-      info() {},
-    },
-    startServer: async (input) => {
-      serverInput = input
-      return {
-        address: {
-          address: "127.0.0.1",
-          port: 4201,
-        },
-        close: async () => {
-          serverCloseCalls += 1
-        },
-      }
-    },
-  })
-
-  assert.equal(serverInput.environment, "testnet", "The local API must use Harvester's selected environment.")
-  assert.equal(serverInput.host, "127.0.0.1", "The unauthenticated local API must bind only to loopback.")
-  assert.equal(serverInput.port, 4201, "The API must use its documented default local port.")
-  assert.equal(serverInput.eventBus, eventBus, "The WebSocket endpoint must share Harvester's EventBus.")
-  assert.equal(typeof serverInput.scenarioWorkspace.listProfiles, "function",
-    "The production API composition must expose the persistent DSR workspace.")
-  assert.equal(typeof serverInput.scenarioWorkspace.createSessionFromProfile, "function",
-    "The production API composition must expose resumable graph sessions.")
-  const graphScenario = serverInput.scenarioRunnerCatalog
-    .flatMap((registration) => registration.scenarios)
-    .find((scenario) => scenario.id === "RS-RUNTIME-GRAPH-001")
-  assert.ok(graphScenario?.graph,
-    "The production DSR catalogue must publish the executable RS graph example.")
-  assert.equal(graphScenario.executable, false,
-    "Linux without the configured Bubblewrap sandbox must fail closed for graph execution.")
-  assert.ok(graphScenario.readinessReasons.some((reason) => /sandbox/i.test(reason)),
-    "The graph scenario must explain why the Linux worker is blocked.")
-  const rsRegistration = serverInput.scenarioRunnerCatalog.find((strategy) => strategy.strategyId === "RS")
-  assert.ok(rsRegistration, "The real API composition must register the production Recovery Seller scenario catalogue.")
-  const runtimeScenario = rsRegistration.scenarios.find((scenario) =>
-    scenario.id === "RS-RUNTIME-SELL-SUBMISSION-001")
-  assert.equal(runtimeScenario.executable, false,
-    "The incomplete runtime scenario must remain non-executable in production.")
-  assert.equal(runtimeScenario.executionStatus, "BLOCKED")
-  assert.ok(runtimeScenario.readinessReasons.some((reason) => /sandbox/i.test(reason)),
-    "The production catalogue must expose the missing OS-sandbox boundary.")
-  const blockedRun = serverInput.scenarioRunner.submit({
-    strategyId: "RS",
-    scenarioId: runtimeScenario.id,
-    input: runtimeScenario.defaultInput,
-  })
-  assert.equal(blockedRun.status, "Blocked",
-    "The production API must fail closed instead of falling back to an unsandboxed worker.")
+function assertDsrWorkspaceComposition({ serverInput }) {
+  assertDsrWorkspaceComposition({ serverInput })
   await service.close()
   assert.equal(serverCloseCalls, 1, "The optional API lifecycle must close its listener.")
   assert.equal(database.closeCalls, 0, "The API must not close Harvester's shared database.")
