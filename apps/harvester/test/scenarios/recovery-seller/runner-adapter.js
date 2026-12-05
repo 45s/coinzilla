@@ -145,6 +145,11 @@ export async function executeRecoverySellerRunnerScenario({
   if (signal?.aborted) {
     throw new Error("Scenario worker was cancelled")
   }
+  if (execution !== undefined && execution !== null && execution.mode !== "graph") {
+    throw new TypeError(
+      `Unsupported Recovery Seller execution mode "${execution.mode ?? "missing"}".`,
+    )
+  }
   const resolvedScenario = suppliedDefinition && suppliedCatalogEntry
     ? {
       definition: suppliedDefinition,
