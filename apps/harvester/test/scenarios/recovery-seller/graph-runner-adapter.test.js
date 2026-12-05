@@ -123,7 +123,7 @@ test("Scenario Runner API dispatches graph execution through worker IPC into the
     execution,
   }
   const request = Object.assign(
-    Readable.from([JSON.stringify(requestBody)]),
+    Readable.from([Buffer.from(JSON.stringify(requestBody))]),
     {
       method: "POST",
       url: "/api/v1/scenario-runner/runs",
