@@ -37,15 +37,16 @@ function createExecution({ context, applyEvent }) {
   })
 }
 
-test("graph execution owns an immutable copy of caller-provided run context", async () => {
-  const callerContext = {
+test("graph execution preserves the identity of its branch-owned production context", async () => {
+  const runContext = {
     portfolio: {
       quoteBalance: "100.00",
     },
+    readBalance: () => "100.00",
   }
   let observedContext
   const execution = createExecution({
-    context: callerContext,
+    context: runContext,
     applyEvent: async ({ context }) => {
       observedContext = context
       return {
@@ -54,7 +55,6 @@ test("graph execution owns an immutable copy of caller-provided run context", as
     },
   })
 
-  callerContext.portfolio.quoteBalance = "999.00"
   await execution.step({
     transitionId: "finish",
     event: {
@@ -62,40 +62,59 @@ test("graph execution owns an immutable copy of caller-provided run context", as
     },
   })
 
-  assert.notEqual(observedContext, callerContext,
-    "A graph run must not retain the caller's mutable context object.")
-  assert.equal(observedContext.portfolio.quoteBalance, "100.00",
-    "Changes made by the caller after run creation must not alter the run's initial context.")
-  assert.equal(Object.isFrozen(observedContext), true,
-    "The run context envelope must be immutable while production events execute.")
-  assert.equal(Object.isFrozen(observedContext.portfolio), true,
-    "Nested business input in a run context must also be immutable.")
+  assert.equal(observedContext, runContext,
+    "Graph execution must preserve the production context reference because it may contain non-serializable ports and closures.")
 })
 
-test("graph event handlers cannot mutate the caller's initial run context", async () => {
-  const callerContext = {
+test("independent graph branches can mutate their own production contexts without cross-branch contamination", async () => {
+  const firstContext = {
     portfolio: {
       quoteBalance: "100.00",
     },
   }
-  const execution = createExecution({
-    context: callerContext,
+  const secondContext = {
+    portfolio: {
+      quoteBalance: "100.00",
+    },
+  }
+  const firstExecution = createExecution({
+    context: firstContext,
     applyEvent: async ({ context }) => {
-      assert.equal(Object.isFrozen(context.portfolio), true,
-        "Production event handlers must receive immutable run metadata, not mutable caller-owned state.")
+      context.portfolio.quoteBalance = "50.00"
+      return {
+        accepted: true,
+      }
+    },
+  })
+  const secondExecution = createExecution({
+    context: secondContext,
+    applyEvent: async ({ context }) => {
+      context.portfolio.quoteBalance = "75.00"
       return {
         accepted: true,
       }
     },
   })
 
-  await execution.step({
+  await firstExecution.step({
     transitionId: "finish",
     event: {
       type: "FINISH",
     },
   })
+  assert.equal(firstContext.portfolio.quoteBalance, "50.00",
+    "A branch's production event must be allowed to mutate its own run-local portfolio state.")
+  assert.equal(secondContext.portfolio.quoteBalance, "100.00",
+    "A separate branch must retain its own initial portfolio state after the first branch advances.")
 
-  assert.equal(callerContext.portfolio.quoteBalance, "100.00",
-    "Executing a graph step must not mutate the caller's original initial context.")
+  await secondExecution.step({
+    transitionId: "finish",
+    event: {
+      type: "FINISH",
+    },
+  })
+  assert.equal(secondContext.portfolio.quoteBalance, "75.00",
+    "The second branch must advance using only its own production context.")
+  assert.equal(firstContext.portfolio.quoteBalance, "50.00",
+    "Advancing the second branch must not mutate the first branch's completed state.")
 })
