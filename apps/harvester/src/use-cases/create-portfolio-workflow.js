@@ -9,6 +9,7 @@ import { makeProcessMarketPrice } from "./process-market-price.js"
 import { updateTradingAccounting as applyTradingAccounting } from "./update-trading-accounting.js"
 import { updateAggressiveTradingAccounting as applyAggressiveTradingAccounting } from "./update-aggressive-trading-accounting.js"
 import { createAggressiveInventoryBasisLedger } from "../domain/strategies/aggressive/aggressive-inventory-basis.js"
+import { createFillFingerprint } from "../domain/fills/fill-fingerprint.js"
 import {
   closeAggressiveGridActiveLot,
   createAggressiveGridRuntimeState,
@@ -19,6 +20,7 @@ import {
 
 const aggressiveInventoryBasisLedgersBySharedState = new WeakMap()
 const aggressiveGridStatesBySharedState = new WeakMap()
+const aggressiveGridTerminalOrdersBySharedState = new WeakMap()
 
 function getAggressiveInventoryBasisLedgers({ state } = {}) {
   if (state.aggressiveInventoryBasisLedgers instanceof Map) {
@@ -30,6 +32,61 @@ function getAggressiveInventoryBasisLedgers({ state } = {}) {
     aggressiveInventoryBasisLedgersBySharedState.set(state, ledgers)
   }
   return ledgers
+}
+
+function getAggressiveGridTerminalOrders({ state } = {}) {
+  if (state.aggressiveGridTerminalOrders instanceof Map) {
+    return state.aggressiveGridTerminalOrders
+  }
+  let orders = aggressiveGridTerminalOrdersBySharedState.get(state)
+  if (!orders) {
+    orders = new Map()
+    aggressiveGridTerminalOrdersBySharedState.set(state, orders)
+  }
+  return orders
+}
+
+function createAggressiveGridTerminalOrderFingerprint({ order, canonicalFills } = {}) {
+  const fillFingerprints = canonicalFills
+    .map((fill) => createFillFingerprint({ fill }))
+    .sort()
+  return JSON.stringify({
+    clientOrderId: order.clientOrderId,
+    brokerOrderId: order.brokerOrderId,
+    marketId: order.market.id,
+    side: order.side,
+    status: order.status,
+    executedQuantity: order.executedQuantity.amount,
+    fillFingerprints,
+  })
+}
+
+function resolveAggressiveGridTerminalOrderReplay({
+  state,
+  order,
+  canonicalFills,
+} = {}) {
+  const terminalOrders = getAggressiveGridTerminalOrders({ state })
+  const fingerprint = createAggressiveGridTerminalOrderFingerprint({
+    order,
+    canonicalFills,
+  })
+  const existing = terminalOrders.get(order.clientOrderId)
+  if (existing) {
+    if (existing.fingerprint !== fingerprint) {
+      throw new Error("GC grid terminal order replay conflicts with previously reconciled fill history")
+    }
+    return {
+      terminalOrders,
+      fingerprint,
+      existing,
+    }
+  }
+  return {
+    terminalOrders,
+    fingerprint,
+    existing: undefined,
+  }
 }
 
 function getAggressiveGridStates({ state } = {}) {
