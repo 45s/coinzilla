@@ -4657,6 +4657,13 @@ async function maybeReplaceTrailingBuyTransition({ context, symbol, marketPrice 
     marketPrice,
   })
   if (preparationFailure) {
+    if (preparationFailure.data?.skipped === true) {
+      const recoverySellerResult = await context.evaluateRecoverySellerTransition({ symbol })
+      if (recoverySellerResult?.ok === false ||
+          recoverySellerResult?.data?.skipped !== true) {
+        return recoverySellerResult
+      }
+    }
     return preparationFailure
   }
   return replaceTrailingBuy({
