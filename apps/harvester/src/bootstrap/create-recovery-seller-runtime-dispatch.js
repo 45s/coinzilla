@@ -58,6 +58,7 @@ export function createRecoverySellerRuntimeDispatch(dependencies = {}) {
     recoverySellerPairs,
     getRecoverySellerMarketMetadata,
     getAccountSnapshot,
+    getPortfolio,
     evaluateBuyDecision,
     evaluateSellDecision,
   } = dependencies
@@ -79,6 +80,7 @@ export function createRecoverySellerRuntimeDispatch(dependencies = {}) {
       recoverySellerPairs,
       getRecoverySellerMarketMetadata,
       getAccountSnapshot,
+      getPortfolio,
       isMarketPriceFresh: input.isMarketPriceFresh,
       isStopping: input.isStopping,
       hasBlockingOpenOrdersForSymbol: input.hasBlockingOpenOrdersForSymbol,
