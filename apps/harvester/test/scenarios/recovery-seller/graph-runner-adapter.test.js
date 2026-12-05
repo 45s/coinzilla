@@ -181,6 +181,42 @@ test("Scenario Runner API dispatches graph execution through worker IPC into the
   }
 })
 
+test("Scenario Runner API fails graph runs with unknown transitions without injecting events", async () => {
+  const host = createGraphApiHost()
+  const execution = {
+    ...GRAPH_EXECUTION,
+    nextStep: {
+      ...GRAPH_EXECUTION.nextStep,
+      transitionId: "unknown-transition",
+    },
+  }
+  try {
+    const response = await submitGraphApiRequest({
+      host,
+      body: {
+        strategyId: "RS",
+        scenarioId: DEFINITION.id,
+        input: RUNTIME_SELL_SUBMISSION_INPUT,
+        execution,
+      },
+    })
+    assert.equal(response.status, 202,
+      "A structurally valid request is accepted before its worker validates the graph transition.")
+    const accepted = JSON.parse(response.body).data
+    const failed = await host.runner.waitForRun(accepted.runId)
+    assert.equal(failed.status, "Failed",
+      "An unknown graph transition must fail the run rather than report a successful graph step.")
+    assert.deepEqual(failed.input, RUNTIME_SELL_SUBMISSION_INPUT,
+      "A failed graph run must retain scenario input independently.")
+    assert.deepEqual(failed.execution, execution,
+      "A failed graph run must retain its separate execution payload for diagnosis.")
+    assert.match(failed.diagnostics.join(" "), /not available from current node/,
+      "The API run record must expose the graph controller's unknown-transition failure.")
+  } finally {
+    await host.runner.close()
+  }
+})
+
 test("concurrent production graph branches do not share order or event state", async () => {
   const secondExecution = {
     ...GRAPH_EXECUTION,
