@@ -1143,6 +1143,20 @@ test("accounts partial GC grid BUY fills against the exact reservation and actua
     marketId: market.id,
     strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
   }).baseQuantity.amount, "1")
+
+  const terminal = await workflow.reconcileAggressiveGridBuyOrderTerminal({
+    order: secondOrder,
+    ownership,
+    canonicalFills: [firstFill, secondFill],
+  })
+  assert.equal(terminal.ok, true, terminal.errors?.[0]?.message)
+  const terminalGridState = workflow.getAggressiveGridState({
+    marketId: market.id,
+  })
+  assert.equal(terminalGridState.buyReservations.length, 0)
+  assert.equal(terminalGridState.reservedQuote, "0")
+  assert.deepEqual(terminalGridState.occupiedLevels, [1])
+  assert.equal(terminalGridState.activeLots.length, 2)
 })
 
 test("rejects a GC grid BUY fill without its matching reservation before publishing accounting", async () => {
@@ -1179,4 +1193,89 @@ test("rejects a GC grid BUY fill without its matching reservation before publish
   assert.equal(workflow.getAggressiveInventoryBasisLedger({
     marketId: market.id,
   }), undefined)
+})
+
+
+test("does not release a GC BUY reservation when terminal fill history is incomplete", async () => {
+  const { workflow, ownership } = await createReservedAggressiveGridWorkflow()
+  const fill = createFill({
+    tradeId: "gc-grid-incomplete-terminal",
+    quantity: "0.5",
+    quoteQuantity: "10",
+  })
+  const partialOrder = createAggressiveGridBuyOrder({
+    fill,
+    clientOrderId: ownership.clientOrderId,
+    executedQuantity: "0.5",
+    status: "PARTIALLY_FILLED",
+  })
+  const applied = await workflow.updateAggressiveTradingAccounting({
+    fill,
+    order: partialOrder,
+    ownership,
+  })
+  assert.equal(applied.ok, true, applied.errors?.[0]?.message)
+  const terminalOrder = createAggressiveGridBuyOrder({
+    fill,
+    clientOrderId: ownership.clientOrderId,
+    executedQuantity: "1",
+    status: "FILLED",
+  })
+
+  const terminal = await workflow.reconcileAggressiveGridBuyOrderTerminal({
+    order: terminalOrder,
+    ownership,
+    canonicalFills: [fill],
+  })
+
+  assert.equal(terminal.ok, false)
+  assert.match(terminal.errors[0].message, /does not reconcile to canonical executed quantity/)
+  const unchanged = workflow.getAggressiveGridState({
+    marketId: market.id,
+  })
+  assert.equal(unchanged.buyReservations.length, 1)
+  assert.equal(unchanged.reservedQuote, "11")
+  assert.equal(unchanged.activeLots.length, 1)
+})
+
+test("releases a canceled GC BUY reservation after its partial fills are fully reconciled", async () => {
+  const { workflow, ownership } = await createReservedAggressiveGridWorkflow()
+  const fill = createFill({
+    tradeId: "gc-grid-canceled-partial",
+    quantity: "0.5",
+    quoteQuantity: "10",
+  })
+  const partialOrder = createAggressiveGridBuyOrder({
+    fill,
+    clientOrderId: ownership.clientOrderId,
+    executedQuantity: "0.5",
+    status: "PARTIALLY_FILLED",
+  })
+  const applied = await workflow.updateAggressiveTradingAccounting({
+    fill,
+    order: partialOrder,
+    ownership,
+  })
+  assert.equal(applied.ok, true, applied.errors?.[0]?.message)
+  const canceledOrder = createAggressiveGridBuyOrder({
+    fill,
+    clientOrderId: ownership.clientOrderId,
+    executedQuantity: "0.5",
+    status: "CANCELED",
+  })
+
+  const terminal = await workflow.reconcileAggressiveGridBuyOrderTerminal({
+    order: canceledOrder,
+    ownership,
+    canonicalFills: [fill],
+  })
+
+  assert.equal(terminal.ok, true, terminal.errors?.[0]?.message)
+  const gridState = workflow.getAggressiveGridState({
+    marketId: market.id,
+  })
+  assert.equal(gridState.buyReservations.length, 0)
+  assert.equal(gridState.reservedQuote, "0")
+  assert.deepEqual(gridState.occupiedLevels, [1])
+  assert.equal(gridState.activeLots.length, 1)
 })
