@@ -119,11 +119,13 @@ export function createScenarioGraphSessionView(input: {
 
 /** Create the next isolated HSR graph request; the backend replays the accepted prefix in a fresh worker. */
 export function createScenarioGraphStepExecution(input: {
+  readonly graphId?: string | null;
+  readonly graph?: ScenarioGraph;
   readonly completedSteps: readonly ScenarioGraphReplayStep[];
   readonly transition: ScenarioGraphTransition;
   readonly eventJson: string;
 }): ScenarioGraphExecution {
-  const { completedSteps, transition, eventJson } = input;
+  const { graphId, graph, completedSteps, transition, eventJson } = input;
   let parsed: unknown;
   try {
     parsed = JSON.parse(eventJson);
