@@ -1265,12 +1265,14 @@ test("suppresses GC BUY plans after an independent GC STOP latch while preservin
   const result = await createLatestTransitionEvaluator(fixture.dependencies)({
     symbol: fixture.symbol,
   })
-  assertAggressiveStopEvaluationResult({ result, submissions })
+  assertAggressiveStopEvaluationResult({
+    result,
+    submissions,
+  })
 })
 
-test("persists the GC RECOVERY transition so later evaluations cannot return to GRID", async () => {
-  const fixture = createGcEvaluationDependencies()
-  const reconciledState = reconcileAggressiveGridRuntimeState({
+function createReconciledEmptyAggressiveGridState() {
+  return reconcileAggressiveGridRuntimeState({
     state: createAggressiveGridRuntimeState({ gridDepth: 3 }),
     snapshot: {
       complete: true,
@@ -1278,8 +1280,12 @@ test("persists the GC RECOVERY transition so later evaluations cannot return to 
       activeLots: [],
     },
   })
+}
+
+test("persists the GC RECOVERY transition so later evaluations cannot return to GRID", async () => {
+  const fixture = createGcEvaluationDependencies()
   let gridState = captureAggressiveGridAnchor({
-    state: reconciledState,
+    state: createReconciledEmptyAggressiveGridState(),
     gridAnchorPrice: "100",
   })
   const receivedModes = []
