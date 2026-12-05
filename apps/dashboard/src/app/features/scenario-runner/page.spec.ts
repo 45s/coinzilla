@@ -79,6 +79,7 @@ const sessionRecord: ScenarioGraphSession = {
   replaySequence: [],
   currentNodeId: 'start',
   status: 'READY',
+  availableTransitionIds: ['advance'],
   latestRunId: null,
   latestRunStatus: null,
   diagnostics: [],
@@ -177,6 +178,7 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
         replaySequence: [{ transitionId: 'advance', event: { type: 'MARKET_TICK' } }],
         latestRunId: runRecord.runId,
         latestRunStatus: 'Completed',
+        availableTransitionIds: [],
       }),
       resetSession: vi.fn().mockResolvedValue(sessionRecord),
       cancelSession: vi.fn().mockResolvedValue(sessionRecord),
@@ -207,7 +209,8 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
     component.selectScenario(blocked.catalogKey);
     fixture.detectChanges();
 
-    const runButton = nativeElement.querySelector<HTMLButtonElement>('.actions button');
+    const runButton = Array.from(nativeElement.querySelectorAll<HTMLButtonElement>('.actions button'))
+      .find((button) => button.textContent?.trim() === 'Run scenario');
     const inputEditor = nativeElement.querySelector<HTMLTextAreaElement>('.input-label textarea');
     expect(runButton?.disabled, 'A backend-blocked scenario must not allow ordinary execution.').toBe(true);
     expect(inputEditor?.disabled, 'A backend-blocked scenario must not allow editing an executable input.').toBe(true);
@@ -215,7 +218,8 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
 
     component.selectScenario(executable.catalogKey);
     fixture.detectChanges();
-    const readyRunButton = nativeElement.querySelector<HTMLButtonElement>('.actions button');
+    const readyRunButton = Array.from(nativeElement.querySelectorAll<HTMLButtonElement>('.actions button'))
+      .find((button) => button.textContent?.trim() === 'Run scenario');
     const readyInputEditor = nativeElement.querySelector<HTMLTextAreaElement>('.input-label textarea');
     expect(readyRunButton?.disabled, 'A backend-executable scenario must enable ordinary execution.').toBe(false);
     expect(readyInputEditor?.disabled, 'A backend-executable scenario must enable its input editor.').toBe(false);
@@ -460,6 +464,7 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
       status: 'CANCELLED',
       latestRunId: runRecord.runId,
       latestRunStatus: 'Cancelled',
+      availableTransitionIds: [],
     };
     let resolveStep: ((session: ScenarioGraphSession) => void) | undefined;
     apiGateway.stepSession.mockImplementationOnce(() => new Promise((resolve) => {
@@ -485,6 +490,7 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
       currentNodeId: 'done',
       latestRunId: runRecord.runId,
       latestRunStatus: 'Completed',
+      availableTransitionIds: [],
       replaySequence: [{ transitionId: 'advance', event: { type: 'MARKET_TICK' } }],
     });
     await pendingStep;
