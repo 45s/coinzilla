@@ -1,3 +1,3 @@
-import { createSellPlanScenario, withHsrExecution, commonInput } from "../../scenarios/mixed-sell-planning-factory.js"
+import { recoverySellerMixedSellPlanningScenarios } from "../../scenarios/mixed-sell-planning.js"
 
-export const scenario = withHsrExecution(c)
+export const scenario = recoverySellerMixedSellPlanningScenarios.find(({ id }) => id === "003-001")

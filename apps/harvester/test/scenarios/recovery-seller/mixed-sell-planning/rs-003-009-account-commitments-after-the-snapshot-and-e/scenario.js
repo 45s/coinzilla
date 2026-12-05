@@ -1,3 +1,3 @@
-import { createConcurrentReservationScenario, withHsrExecution } from "../../scenarios/mixed-sell-planning-factory.js"
+import { recoverySellerMixedSellPlanningScenarios } from "../../scenarios/mixed-sell-planning.js"
 
-export const scenario = withHsrExecution(createConcurrentReservationScenario())
+export const scenario = recoverySellerMixedSellPlanningScenarios.find(({ id }) => id === "003-009")
