@@ -38,6 +38,30 @@ describe('scenario graph layout', () => {
     expect(layout.transitions.every((item) => item.path.startsWith('M ') && item.path.includes(' C ')), 'Every edge must have a deterministic SVG path.').toBe(true);
   });
 
+  it('lays out large backend graphs without dropping nodes or transitions', () => {
+    const nodeCount = 4000;
+    const largeGraph: ScenarioGraph = {
+      startNodeId: 'node-0',
+      maxTransitions: nodeCount - 1,
+      nodes: Array.from({ length: nodeCount }, (_, index) => ({
+        id: `node-${index}`,
+        kind: 'STATE',
+      })),
+      transitions: Array.from({ length: nodeCount - 1 }, (_, index) => ({
+        id: `transition-${index}`,
+        from: `node-${index}`,
+        to: `node-${index + 1}`,
+        eventType: 'MARKET_TICK',
+      })),
+    };
+
+    const layout = createScenarioGraphLayout({ graph: largeGraph });
+
+    expect(layout.nodes, 'Every backend node must remain visible in a large graph.').toHaveLength(nodeCount);
+    expect(layout.transitions, 'Every backend transition must remain visible in a large graph.').toHaveLength(nodeCount - 1);
+    expect(layout.width, 'Large graphs must expand the scrollable canvas instead of clipping nodes.').toBeGreaterThan(640);
+  });
+
   it('provides a bounded, scrollable canvas for empty and single-node graphs', () => {
     const empty = createScenarioGraphLayout({
       graph: { startNodeId: 'missing', maxTransitions: 0, nodes: [], transitions: [] },
