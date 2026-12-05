@@ -154,12 +154,16 @@ describe('scenario graph workspace core', () => {
 
   it('creates a typed graph step and preserves the accepted event prefix', () => {
     const execution = createScenarioGraphStepExecution({
+      graphId: 'saved-graph',
+      graph,
       completedSteps: [{ transitionId: 'first', event: { type: 'MARKET_TICK', price: '3' } }],
       transition: graph.transitions[0],
       eventJson: '{"price":"2"}',
     });
     expect(execution).toEqual({
       mode: 'graph',
+      graphId: 'saved-graph',
+      graph,
       replaySequence: [{ transitionId: 'first', event: { type: 'MARKET_TICK', price: '3' } }],
       nextStep: { transitionId: 'advance', event: { price: '2', type: 'MARKET_TICK' } },
     });
