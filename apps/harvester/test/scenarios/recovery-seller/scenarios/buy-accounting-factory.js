@@ -24,7 +24,7 @@ function createBuySubcases({ id, name, status, blocker, title, caseTestFile = te
 function createBuyCaseMappings({ id, name, status, blocker, title, subcases, caseTestFile = testFile }) {
   return {
     test: status === "BLOCKED" ? null : {
-      file: testFile,
+      file: caseTestFile,
       title,
     },
     subcases: subcases ?? createBuySubcases({
