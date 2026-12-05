@@ -665,6 +665,8 @@ test("Scenario Runner API accepts Dashboard origins on arbitrary loopback develo
     assert.equal(response.status, 200, `Dashboard origin ${origin} must be accepted.`)
     assert.equal(response.headers["Access-Control-Allow-Origin"], origin,
       "The API must echo only the validated loopback origin.")
+    assert.equal(response.headers.Vary, "Origin",
+      "Origin-specific CORS responses must not be cached across browser origins.")
   }
 })
 

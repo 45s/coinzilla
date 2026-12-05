@@ -638,6 +638,9 @@ export async function handleScenarioRunnerRequest({
     })
     return true
   }
+  if (typeof request.headers?.origin === "string") {
+    response.scenarioRunnerOrigin = request.headers.origin
+  }
   if (request.method === "OPTIONS") {
     handleOptions({ response })
     return true
