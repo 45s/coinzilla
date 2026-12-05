@@ -28,10 +28,12 @@ function evaluateOrderStatusGuard({
     if (typeof guard.strategyId !== "string" || !Array.isArray(businessState.orders)) {
       return false
     }
-    const order = businessState.orders.find((candidate) =>
-      isPlainRecord(candidate) &&
-      candidate.strategyId === guard.strategyId &&
-      candidate.side === guard.side)
+    const order = businessState.orders
+      .filter((candidate) =>
+        isPlainRecord(candidate) &&
+        candidate.strategyId === guard.strategyId &&
+        candidate.side === guard.side)
+      .at(-1)
     return order?.status === guard.status
   }
   const statusKey = guard.side === "BUY" ? "buyOrderStatus" : "sellOrderStatus"
