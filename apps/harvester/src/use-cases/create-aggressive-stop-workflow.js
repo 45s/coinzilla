@@ -337,10 +337,20 @@ async function resumeAggressiveMarket({ dependencies, symbol } = {}) {
 export function createAggressiveStopWorkflow(dependencies = {}) {
   validateStopWorkflowDependencies(dependencies)
   return Object.freeze({
-    stopAggressiveMarket: (options = {}) =>
-      stopAggressiveMarket({ dependencies, ...options }),
-    resumeAggressiveMarket: (options = {}) =>
-      resumeAggressiveMarket({ dependencies, ...options }),
+    stopAggressiveMarket: async (options = {}) => {
+      try {
+        return await stopAggressiveMarket({ dependencies, ...options })
+      } catch (error) {
+        return toResult({ error })
+      }
+    },
+    resumeAggressiveMarket: async (options = {}) => {
+      try {
+        return await resumeAggressiveMarket({ dependencies, ...options })
+      } catch (error) {
+        return toResult({ error })
+      }
+    },
     isAggressiveMarketStopped: ({ marketId } = {}) =>
       dependencies.stoppedMarkets.has(marketId),
   })
