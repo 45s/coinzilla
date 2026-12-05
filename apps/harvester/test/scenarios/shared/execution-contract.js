@@ -641,7 +641,10 @@ async function executeValidatedScenarioGraph({
   createEvent,
 }) {
   const { executorId } = definition.execution
-  const graphPorts = resolveGraphExecutorPorts({ executorRegistry, executorId })
+  const graphPorts = resolveGraphExecutorPorts({
+    executorRegistry,
+    executorId,
+  })
   const resolvedGraph = graph ?? definition.graph
   const execute = createGraphRuntimeExecutor({
     definition,
