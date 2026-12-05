@@ -298,19 +298,18 @@ function defineRunPayload({ record, key, value, mutable }) {
   })
 }
 
-function createRecord({
+function createAcceptedRunRecordData({
   runId,
   strategyId,
   scenarioId,
   input,
-  execution = null,
-  now,
+  execution,
+  timestamp,
   sourceRevision,
-  replayOfRunId = null,
+  replayOfRunId,
   replayProvenance,
 }) {
-  const timestamp = now()
-  const record = {
+  return {
     runId,
     strategyId,
     scenarioId,
@@ -337,6 +336,30 @@ function createRecord({
       at: timestamp,
     }],
   }
+}
+
+function createRecord({
+  runId,
+  strategyId,
+  scenarioId,
+  input,
+  execution = null,
+  now,
+  sourceRevision,
+  replayOfRunId = null,
+  replayProvenance,
+}) {
+  const record = createAcceptedRunRecordData({
+    runId,
+    strategyId,
+    scenarioId,
+    input,
+    execution,
+    timestamp: now(),
+    sourceRevision,
+    replayOfRunId,
+    replayProvenance,
+  })
   defineRunPayload({
     record,
     key: "executionInput",
