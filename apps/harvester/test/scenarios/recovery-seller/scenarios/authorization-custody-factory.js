@@ -50,13 +50,13 @@ function createScenarioCoverage() {
   }
 }
 
-function createMappedSubcases({ id, name, status, subcases, title }) {
+function createMappedSubcases({ id, name, status, subcases, title, caseTestFile = testFile }) {
   return subcases ?? [{
     id: `${id}-A`,
     description: name,
     status,
     test: {
-      file: testFile,
+      file: caseTestFile,
       title,
     },
     evidence: null,
@@ -83,6 +83,7 @@ export function makeCase({
     status,
     subcases,
     title,
+    caseTestFile,
   })
 
   return defineScenario({
