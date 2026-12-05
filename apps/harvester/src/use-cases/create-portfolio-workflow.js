@@ -1482,11 +1482,6 @@ function validateAggressiveGridSellTerminalFillHistory({
   inventoryLotId,
   canonicalFills,
 } = {}) {
-  assertAggressiveGridSellFillHistoryComplete({
-    inventoryBasisLedger,
-    order,
-    canonicalFills,
-  })
   let reconciledQuantity = "0"
   const fillIds = new Set()
   for (const fill of canonicalFills) {
@@ -1501,6 +1496,11 @@ function validateAggressiveGridSellTerminalFillHistory({
       }),
     })
   }
+  assertAggressiveGridSellFillHistoryComplete({
+    inventoryBasisLedger,
+    order,
+    canonicalFills,
+  })
   if (compareDecimal({
     left: reconciledQuantity,
     right: order.executedQuantity.amount,
