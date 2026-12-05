@@ -13,6 +13,7 @@ const SCENARIO_RUN_STATUS_POLL_ATTEMPTS = 500
 import { createProcessScenarioAdapter } from "../scenario-runner/create-process-scenario-adapter.js"
 import { getRecoverySellerRunnerCatalog } from "../../../test/scenarios/recovery-seller/runner-adapter.js"
 import { recoverySellerScenarioRegistry } from "../../../test/scenarios/recovery-seller/registry/index.js"
+import { createScenarioGraphExecutionPayload } from "../../../test/scenarios/shared/create-scenario-graph-execution-payload.js"
 
 const API_TOKEN = "test-token-with-more-than-thirty-two-characters"
 
@@ -414,7 +415,14 @@ async function waitForScenarioRun({ apiBase, runId }) {
   return latestRun
 }
 
-async function executeScenarioThroughApi({ apiBase, scenario, strategyId = "RS", input = scenario.defaultInput ?? {} }) {
+async function executeScenarioThroughApi({
+  apiBase,
+  scenario,
+  definition = scenario,
+  strategyId = "RS",
+  input = scenario.defaultInput ?? {},
+}) {
+  const execution = createScenarioGraphExecutionPayload({ scenario: definition })
   const response = await fetch(`${apiBase}/runs`, {
     method: "POST",
     headers: {
@@ -424,6 +432,7 @@ async function executeScenarioThroughApi({ apiBase, scenario, strategyId = "RS",
       strategyId,
       scenarioId: scenario.id,
       input,
+      ...(execution === undefined ? {} : { execution }),
     }),
   })
   assert.equal(response.status, 202,
@@ -507,9 +516,11 @@ test("executes every executable RS production-flow scenario through the local Ha
     })
     const completedRuns = []
     for (const scenario of scenarios) {
+      const definition = canonicalScenarios.find(({ id }) => id === scenario.id)
       const result = await executeScenarioThroughApi({
         apiBase,
         scenario,
+        definition,
       })
       assertScenarioRunSucceeded({
         scenario,
