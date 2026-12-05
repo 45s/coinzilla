@@ -358,7 +358,7 @@ function validateGraphPathSubcases({ definition }) {
   }
 
   const nodesById = new Map(definition.graph.nodes.map((node) => [node.id, node]))
-  for (const [index, subcase] of graphSubcases.entries()) {
+  for (const subcase of graphSubcases) {
     if (!Array.isArray(subcase.graphSteps) || subcase.graphSteps.length === 0 ||
         subcase.graphSteps.length > definition.graph.maxTransitions) {
       throw new TypeError(
