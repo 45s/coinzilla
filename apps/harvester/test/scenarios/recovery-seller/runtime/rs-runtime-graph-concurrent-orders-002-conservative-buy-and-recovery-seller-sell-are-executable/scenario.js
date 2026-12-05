@@ -225,7 +225,6 @@ const GRAPH = {
   ],
   transitions: [
     {
-    {
       id: "concurrent-orders-open",
       from: "start",
       to: "concurrent-orders-open",
@@ -676,7 +675,7 @@ export const scenario = defineScenario({
         sellOrderSubmitted: true,
         buyOrderStatus: "REJECTED",
         sellOrderStatus: "OPEN",
-        rejectedBuySubmissionCount: 0,
+        rejectedBuySubmissionCount: 1,
       },
     }),
     createGraphSubcase({
