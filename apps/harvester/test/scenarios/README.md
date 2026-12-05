@@ -259,7 +259,6 @@ The shared `defineScenario({...})` contract accepts an optional `graph` alongsid
 
 This schema validation establishes structural graph validity only. It does not claim that a graph has a production event injector, a working manual DSR execution session, a persisted run profile, or HSR path-coverage evidence. Those require their own execution and host acceptance tests.
 
-
 ## Directed graph execution contract
 
 The application-level `createScenarioGraphExecution({...})` controller operates on a validated canonical graph and an isolated run context. It does not implement trading policy.
