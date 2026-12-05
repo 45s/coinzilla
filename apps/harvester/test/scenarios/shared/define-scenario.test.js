@@ -465,19 +465,43 @@ const GRAPH_PATH_SUBCASES = [
     id: "buy-first",
     description: "Fill the BUY before the SELL",
     graphSteps: [
-      { transitionId: "buy-first", event: { type: "BUY_FILLED" } },
-      { transitionId: "buy-to-complete", event: { type: "SELL_FILLED" } },
+      {
+        transitionId: "buy-first",
+        event: {
+          type: "BUY_FILLED",
+        },
+      },
+      {
+        transitionId: "buy-to-complete",
+        event: {
+          type: "SELL_FILLED",
+        },
+      },
     ],
-    then: { bothOrdersFilled: true },
+    then: {
+      bothOrdersFilled: true,
+    },
   },
   {
     id: "sell-first",
     description: "Fill the SELL before the BUY",
     graphSteps: [
-      { transitionId: "sell-first", event: { type: "SELL_FILLED" } },
-      { transitionId: "sell-to-complete", event: { type: "BUY_FILLED" } },
+      {
+        transitionId: "sell-first",
+        event: {
+          type: "SELL_FILLED",
+        },
+      },
+      {
+        transitionId: "sell-to-complete",
+        event: {
+          type: "BUY_FILLED",
+        },
+      },
     ],
-    then: { bothOrdersFilled: true },
+    then: {
+      bothOrdersFilled: true,
+    },
   },
 ]
 
@@ -499,7 +523,9 @@ test("defineScenario rejects malformed, disconnected, unbounded and non-terminal
       ...GRAPH_PATH_SUBCASES[0],
       graphSteps: [{
         transitionId: "sell-to-complete",
-        event: { type: "BUY_FILLED" },
+        event: {
+          type: "BUY_FILLED",
+        },
       }],
     }],
   })), /not available from current node/)
@@ -510,7 +536,9 @@ test("defineScenario rejects malformed, disconnected, unbounded and non-terminal
       ...GRAPH_PATH_SUBCASES[0],
       graphSteps: [{
         transitionId: "buy-first",
-        event: { type: "SELL_FILLED" },
+        event: {
+          type: "SELL_FILLED",
+        },
       }],
     }],
   })), /event type must match/)
@@ -522,9 +550,13 @@ test("defineScenario rejects malformed, disconnected, unbounded and non-terminal
       description: "Stop at a checkpoint",
       graphSteps: [{
         transitionId: "buy-first",
-        event: { type: "BUY_FILLED" },
+        event: {
+          type: "BUY_FILLED",
+        },
       }],
-      then: { buyFilled: true },
+      then: {
+        buyFilled: true,
+      },
     }],
   })), /must end at a terminal node/)
 
@@ -533,12 +565,24 @@ test("defineScenario rejects malformed, disconnected, unbounded and non-terminal
     subcases: [{
       ...GRAPH_PATH_SUBCASES[0],
       graphSteps: [
-        { transitionId: "orders-to-retry", event: { type: "RECONCILE" } },
+        {
+          transitionId: "orders-to-retry",
+          event: {
+            type: "RECONCILE",
+          },
+        },
         ...Array.from({ length: VALID_GRAPH.maxTransitions - 1 }, () => ({
           transitionId: "retry-loop",
-          event: { type: "RETRY" },
+          event: {
+            type: "RETRY",
+          },
         })),
-        { transitionId: "retry-complete", event: { type: "CONTINUE" } },
+        {
+          transitionId: "retry-complete",
+          event: {
+            type: "CONTINUE",
+          },
+        },
       ],
     }],
   })), /transition bound/)
@@ -549,8 +593,18 @@ test("defineScenario rejects malformed, disconnected, unbounded and non-terminal
       id: "missing-then",
       description: "Missing a terminal business oracle",
       graphSteps: [
-        { transitionId: "buy-first", event: { type: "BUY_FILLED" } },
-        { transitionId: "buy-to-complete", event: { type: "SELL_FILLED" } },
+        {
+        transitionId: "buy-first",
+        event: {
+          type: "BUY_FILLED",
+        },
+      },
+        {
+        transitionId: "buy-to-complete",
+        event: {
+          type: "SELL_FILLED",
+        },
+      },
       ],
     }],
   })), /requires an expected Then state/)
