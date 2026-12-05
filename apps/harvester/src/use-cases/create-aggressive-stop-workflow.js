@@ -82,6 +82,7 @@ function auditAggressiveSellCoverage({
   gridState,
   inventoryBasisLedger,
   ownedOrders,
+  evaluation,
 } = {}) {
   const inventoryLots = getActiveInventoryLots({
     inventoryBasisLedger,
@@ -91,6 +92,25 @@ function auditAggressiveSellCoverage({
     gridState,
     inventoryLots,
   })
+  const evaluationBlockers = evaluation?.decision?.blockers
+  if (!Array.isArray(evaluationBlockers)) {
+    throw new Error("GC STOP requires the latest production evaluation's explicit safety blockers")
+  }
+  const ignoredBlockers = new Set([
+    "AGGRESSIVE_BUY_EXECUTION_NOT_IMPLEMENTED",
+    "AGGRESSIVE_SELL_EXECUTION_NOT_IMPLEMENTED",
+    "AGGRESSIVE_SHUTDOWN_BUY_ADMISSION_CLOSED",
+    "AGGRESSIVE_OPERATOR_BUY_ADMISSION_CLOSED",
+    "AGGRESSIVE_STOP_BUY_ADMISSION_CLOSED",
+    ...(inventoryLots.length === 0 ? ["AGGRESSIVE_RECOVERY_INVENTORY_EMPTY"] : []),
+  ])
+  const sellSafetyBlockers = evaluationBlockers.filter((blocker) =>
+    !ignoredBlockers.has(blocker))
+  if (sellSafetyBlockers.length > 0) {
+    throw new Error(
+      `GC STOP cannot prove per-lot SELL coverage while production evaluation reports: ${sellSafetyBlockers.join(", ")}`,
+    )
+  }
   const unresolved = ownedOrders.filter(({ order }) =>
     UNRESOLVED_ORDER_STATUSES.has(order.status))
   if (unresolved.length > 0) {
@@ -186,6 +206,7 @@ function readAggressiveStopAudit({
   getOwnership,
   getAggressiveGridState,
   getAggressiveInventoryBasisLedger,
+  evaluation,
 } = {}) {
   const ownedOrders = getOwnedAggressiveOrders({
     orders: getOrders(),
@@ -197,6 +218,7 @@ function readAggressiveStopAudit({
     gridState: getAggressiveGridState({ marketId }),
     inventoryBasisLedger: getAggressiveInventoryBasisLedger({ marketId }),
     ownedOrders,
+    evaluation,
   })
 }
 
@@ -264,7 +286,7 @@ async function runAggressiveStopOrderReconciliation({
   })
 }
 
-async function reconcileAggressiveStopCoverage({ dependencies, marketId } = {}) {
+async function reconcileAggressiveStopCoverage({ dependencies, marketId, evaluation } = {}) {
   return dependencies.runTransition({
     task: async () => {
       try {
@@ -275,6 +297,7 @@ async function reconcileAggressiveStopCoverage({ dependencies, marketId } = {}) 
             getOwnership: dependencies.getOwnership,
             getAggressiveGridState: dependencies.getAggressiveGridState,
             getAggressiveInventoryBasisLedger: dependencies.getAggressiveInventoryBasisLedger,
+            evaluation,
           }),
         })
       } catch (error) {
@@ -322,6 +345,7 @@ async function stopAggressiveMarket({
   const coverage = await reconcileAggressiveStopCoverage({
     dependencies,
     marketId,
+    evaluation: operations.data.evaluation,
   })
   if (!coverage?.ok) {
     return coverage
