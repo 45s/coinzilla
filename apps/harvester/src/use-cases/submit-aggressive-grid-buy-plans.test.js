@@ -205,3 +205,124 @@ test("does not reserve or submit GC grid BUY plans when another blocker exists",
   assert.equal(fixture.getGridState().buyReservations.length, 0)
   assert.equal(result.data.decision, decision)
 })
+
+
+test("fails closed when a submitted GC BUY acknowledgement has no canonical brokerOrderId", async () => {
+  const fixture = createSubmissionFixture({
+    submissionResult: (decision) => ({
+      ok: true,
+      data: {
+        submittedOrders: decision.actions.map((action) => ({
+          clientOrderId: action.clientOrderId,
+        })),
+      },
+    }),
+  })
+
+  const result = await submitAggressiveGridBuyPlans({
+    ...context,
+    dependencies: fixture.dependencies,
+    decision: createDecision(),
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(fixture.getGridState().buyReservations.length, 1)
+  assert.equal(fixture.getGridState().buyReservations[0].status, "RESERVED")
+})
+
+test("does not reserve or submit when the GC decision has no BUY plans", async () => {
+  const fixture = createSubmissionFixture({
+    submissionResult: {
+      ok: true,
+      data: {
+        submittedOrders: [],
+      },
+    },
+  })
+
+  const result = await submitAggressiveGridBuyPlans({
+    ...context,
+    dependencies: fixture.dependencies,
+    decision: {
+      ...createDecision(),
+      buyPlans: [],
+    },
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(fixture.submittedDecisions.length, 0)
+  assert.equal(fixture.getGridState().buyReservations.length, 0)
+})
+
+test("does not reserve when the GC BUY submission dependencies are unavailable", async () => {
+  const result = await submitAggressiveGridBuyPlans({
+    ...context,
+    dependencies: {},
+    decision: createDecision(),
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(result.errors[0].message, "GC grid BUY execution dependencies are unavailable.")
+})
+
+test("retains the reservation and pauses the market if acknowledgement state cannot be reconciled", async () => {
+  const fixture = createSubmissionFixture({
+    submissionResult: (decision) => ({
+      ok: true,
+      data: {
+        submittedOrders: decision.actions.map((action) => ({
+          clientOrderId: action.clientOrderId,
+          brokerOrderId: "broker-buy-1",
+        })),
+      },
+    }),
+  })
+  const transition = fixture.dependencies.transitionAggressiveGridState
+  let transitionCount = 0
+  fixture.dependencies.transitionAggressiveGridState = async (input) => {
+    transitionCount += 1
+    if (transitionCount === 2) {
+      throw new Error("Grid acknowledgement transition failed.")
+    }
+    return transition(input)
+  }
+  const pauses = []
+  fixture.dependencies.pause = async (input) => pauses.push(input)
+
+  const result = await submitAggressiveGridBuyPlans({
+    ...context,
+    dependencies: fixture.dependencies,
+    decision: createDecision(),
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(fixture.getGridState().buyReservations.length, 1)
+  assert.equal(fixture.getGridState().buyReservations[0].status, "RESERVED")
+  assert.equal(pauses.length, 1)
+  assert.equal(pauses[0].symbol, "DOGEUSDT")
+  assert.equal(pauses[0].reason, "AGGRESSIVE_GRID_BUY_ACKNOWLEDGEMENT_RECONCILIATION_FAILED")
+})
+
+test("retains a reservation when the submitter throws after its clientOrderId is marked in-process", async () => {
+  const fixture = createSubmissionFixture({
+    submissionResult: {
+      ok: false,
+      errors: [new Error("unused")],
+    },
+    isCurrentProcessClientOrderId: () => true,
+  })
+  fixture.dependencies.submit = async () => {
+    throw new Error("Broker submission outcome is unknown.")
+  }
+  fixture.dependencies.submit.isCurrentProcessClientOrderId = () => true
+
+  const result = await submitAggressiveGridBuyPlans({
+    ...context,
+    dependencies: fixture.dependencies,
+    decision: createDecision(),
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(fixture.getGridState().buyReservations.length, 1)
+  assert.equal(fixture.getGridState().buyReservations[0].status, "RESERVED")
+})
