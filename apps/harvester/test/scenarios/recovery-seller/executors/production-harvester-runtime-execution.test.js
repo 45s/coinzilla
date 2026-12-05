@@ -130,6 +130,9 @@ test("production graph evidence uses the selected terminal node Then oracle", ()
         originalQuantity: {
           amount: "5",
         },
+        executedQuantity: {
+          amount: "0",
+        },
         status: "OPEN",
       },
     }],
