@@ -10,6 +10,7 @@ import {
 import {
   applyRecoverySellerProductionGraphEvent,
   captureRecoverySellerProductionGraphEvidence,
+  evaluateRecoverySellerProductionGraphGuard,
 } from "./production-harvester-runtime-execution.js"
 
 const baseAsset = new Asset({
@@ -206,4 +207,49 @@ test("production graph applies partial and remaining BUY fills through the user-
   assert.equal(runtime.events[1].fill.quantity.amount, "3")
   assert.equal(runtime.appliedFills.length, 2)
   assert.equal(runtime.isQueueDrained(), true)
+})
+
+test("production graph guards evaluate input profiles and live order status", () => {
+  const order = createOpenOrder({
+    side: "SELL",
+  })
+  const runtime = createGraphEventContext({
+    order,
+  })
+  assert.equal(evaluateRecoverySellerProductionGraphGuard({
+    guard: {
+      type: "input-equals",
+      key: "rejectSide",
+      value: "BUY",
+    },
+    input: {
+      rejectSide: "BUY",
+    },
+    context: runtime.context,
+  }), true)
+  assert.equal(evaluateRecoverySellerProductionGraphGuard({
+    guard: {
+      type: "order-status",
+      side: "SELL",
+      status: "OPEN",
+    },
+    input: {},
+    context: runtime.context,
+  }), true)
+  assert.equal(evaluateRecoverySellerProductionGraphGuard({
+    guard: {
+      type: "order-status",
+      side: "BUY",
+      status: "OPEN",
+    },
+    input: {},
+    context: runtime.context,
+  }), false)
+  assert.throws(() => evaluateRecoverySellerProductionGraphGuard({
+    guard: {
+      type: "arbitrary-code",
+    },
+    input: {},
+    context: runtime.context,
+  }), /Unsupported Recovery Seller production graph guard/)
 })
