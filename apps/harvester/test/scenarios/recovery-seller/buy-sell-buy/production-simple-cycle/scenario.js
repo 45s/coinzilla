@@ -1,4 +1,4 @@
-import { defineScenario } from "../../shared/define-scenario.js"
+import { defineScenario } from "../../../shared/define-scenario.js"
 
 const testFile = "apps/harvester/test/scenarios/recovery-seller/buy-sell-buy/production-simple-cycle/execution.test.js"
 const testTitle = "RS-005-016 executes the full BUY-to-SELL-to-next-BUY production cycle through user-data event reconciliation"
