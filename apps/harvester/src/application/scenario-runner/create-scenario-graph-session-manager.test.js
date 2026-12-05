@@ -249,6 +249,45 @@ test("marks sessions interrupted when a worker result is missing after restart a
   assert.deepEqual(reset.replaySequence, [])
 })
 
+test("deletes inactive persisted sessions and refuses to delete an active worker session", async () => {
+  const store = createStore()
+  const runner = createRunner()
+  const manager = createScenarioGraphSessionManager({
+    runner,
+    catalog: CATALOG,
+    store,
+    createId: () => "session-delete",
+  })
+  const session = await manager.createSession({
+    strategyId: "opaque-registration",
+    scenarioId: "canonical-graph",
+    input: INPUT,
+  })
+  assert.equal(await manager.deleteSession({ sessionId: session.sessionId }), true)
+  assert.equal((await manager.listSessions()).length, 0)
+  await assert.rejects(manager.deleteSession({ sessionId: session.sessionId }), /does not exist/)
+
+  const activeStore = createStore({
+    profiles: [],
+    sessions: [{
+      ...session,
+      status: "RUNNING",
+      latestRunId: "active-run",
+    }],
+  })
+  const activeRunner = createRunner()
+  activeRunner.getRun = () => ({ runId: "active-run", status: "Running" })
+  const activeManager = createScenarioGraphSessionManager({
+    runner: activeRunner,
+    catalog: CATALOG,
+    store: activeStore,
+  })
+  await assert.rejects(
+    activeManager.deleteSession({ sessionId: session.sessionId }),
+    /Cancel the active graph run/,
+  )
+})
+
 test("blocks session creation for unknown or non-executable scenarios and invalid input", async () => {
   const manager = createScenarioGraphSessionManager({
     runner: createRunner(),
