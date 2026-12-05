@@ -347,7 +347,10 @@ function createProductionRuntimeGraphHost({ directory }) {
     strategyRegistrations: [registration],
     workspaceStore: createFileScenarioWorkspaceStore({ directory }),
   })
-  return { scenario, createHost }
+  return {
+    scenario,
+    createHost,
+  }
 }
 
 async function createProductionGraphSession({ host, scenario }) {
@@ -372,7 +375,10 @@ async function createProductionGraphSession({ host, scenario }) {
       input: publishedScenario.defaultInput,
     }),
   })
-  return { session, publishedScenario }
+  return {
+    session,
+    publishedScenario,
+  }
 }
 
 async function executeProductionGraphStep({ host, sessionId, transitionId, price }) {
@@ -455,99 +461,131 @@ async function deleteProductionGraphSession({ host, sessionId }) {
   })
 }
 
+async function createFirstProductionGraphProfile({ host, scenario }) {
+  const { session: createdSession, publishedScenario } = await createProductionGraphSession({
+    host,
+    scenario,
+  })
+  assertProductionGraphSession({
+    session: createdSession,
+    status: "READY",
+    currentNodeId: "start",
+    replayLength: 0,
+  })
+  const firstSession = await executeProductionGraphStep({
+    host,
+    sessionId: createdSession.sessionId,
+    transitionId: "observe-market",
+    price: "3",
+  })
+  assertProductionGraphSession({
+    session: firstSession,
+    status: "PAUSED",
+    currentNodeId: "market-observed",
+    replayLength: 1,
+  })
+  assert.ok(firstSession.latestRunId)
+  const firstRun = await requestDsrData({
+    host,
+    method: "GET",
+    url: `/api/v1/scenario-runner/runs/${encodeURIComponent(firstSession.latestRunId)}`,
+  })
+  assert.equal(firstRun.status, "Completed")
+  assert.equal(firstRun.output.passed, true)
+  const firstProfile = await saveProductionGraphProfile({
+    host,
+    scenarioId: scenario.id,
+    input: publishedScenario.defaultInput,
+    name: "Market observed",
+    replaySequence: firstSession.replaySequence,
+  })
+  return {
+    createdSession,
+    firstProfile,
+    publishedScenario,
+  }
+}
+
+async function completeProductionGraphFromProfile({ host, scenario, firstProfile, publishedScenario }) {
+  const replayedSession = await createProductionGraphSessionFromProfile({
+    host,
+    profileId: firstProfile.profileId,
+  })
+  assertProductionGraphSession({
+    session: replayedSession,
+    status: "PAUSED",
+    currentNodeId: "market-observed",
+    replayLength: 1,
+  })
+  const completedSession = await executeProductionGraphStep({
+    host,
+    sessionId: replayedSession.sessionId,
+    transitionId: "submit-buy",
+    price: "2",
+  })
+  assertProductionGraphSession({
+    session: completedSession,
+    status: "COMPLETED",
+    currentNodeId: "buy-submitted",
+    replayLength: 2,
+  })
+  await saveProductionGraphProfile({
+    host,
+    scenarioId: scenario.id,
+    input: publishedScenario.defaultInput,
+    name: "Buy submitted",
+    replaySequence: completedSession.replaySequence,
+  })
+  const resetSession = await requestDsrData({
+    host,
+    method: "POST",
+    url: `/api/v1/scenario-runner/sessions/${replayedSession.sessionId}/reset`,
+  })
+  assertProductionGraphSession({
+    session: resetSession,
+    status: "READY",
+    currentNodeId: "start",
+    replayLength: 0,
+  })
+  return replayedSession
+}
+
 test("public DSR API persists and resumes graph sessions through the production runtime executor", async () => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "coinzilla-dsr-process-workspace-"))
   const { scenario, createHost } = createProductionRuntimeGraphHost({ directory })
   let host = createHost()
 
   try {
-    const { session: createdSession, publishedScenario } = await createProductionGraphSession({ host, scenario })
-    assertProductionGraphSession({
-      session: createdSession,
-      status: "READY",
-      currentNodeId: "start",
-      replayLength: 0,
+    const { createdSession, firstProfile, publishedScenario } = await createFirstProductionGraphProfile({
+      host,
+      scenario,
     })
-    const firstSession = await executeProductionGraphStep({
+    const replayedSession = await completeProductionGraphFromProfile({
+      host,
+      scenario,
+      firstProfile,
+      publishedScenario,
+    })
+    await deleteProductionGraphSession({
       host,
       sessionId: createdSession.sessionId,
-      transitionId: "observe-market",
-      price: "3",
     })
-    assertProductionGraphSession({
-      session: firstSession,
-      status: "PAUSED",
-      currentNodeId: "market-observed",
-      replayLength: 1,
-    })
-    assert.ok(firstSession.latestRunId)
-    const firstRun = await requestDsrData({
-      host,
-      method: "GET",
-      url: `/api/v1/scenario-runner/runs/${encodeURIComponent(firstSession.latestRunId)}`,
-    })
-    assert.equal(firstRun.status, "Completed")
-    assert.equal(firstRun.output.passed, true)
-
-    const firstProfile = await saveProductionGraphProfile({
-      host,
-      scenarioId: scenario.id,
-      input: publishedScenario.defaultInput,
-      name: "Market observed",
-      replaySequence: firstSession.replaySequence,
-    })
-    const replayedSession = await createProductionGraphSessionFromProfile({
-      host,
-      profileId: firstProfile.profileId,
-    })
-    assertProductionGraphSession({
-      session: replayedSession,
-      status: "PAUSED",
-      currentNodeId: "market-observed",
-      replayLength: 1,
-    })
-    const completedSession = await executeProductionGraphStep({
-      host,
-      sessionId: replayedSession.sessionId,
-      transitionId: "submit-buy",
-      price: "2",
-    })
-    assertProductionGraphSession({
-      session: completedSession,
-      status: "COMPLETED",
-      currentNodeId: "buy-submitted",
-      replayLength: 2,
-    })
-    await saveProductionGraphProfile({
-      host,
-      scenarioId: scenario.id,
-      input: publishedScenario.defaultInput,
-      name: "Buy submitted",
-      replaySequence: completedSession.replaySequence,
-    })
-
-    const resetSession = await requestDsrData({
-      host,
-      method: "POST",
-      url: `/api/v1/scenario-runner/sessions/${replayedSession.sessionId}/reset`,
-    })
-    assertProductionGraphSession({
-      session: resetSession,
-      status: "READY",
-      currentNodeId: "start",
-      replayLength: 0,
-    })
-    await deleteProductionGraphSession({ host, sessionId: createdSession.sessionId })
     await host.runner.close()
     host = createHost()
     await assertProductionGraphWorkspacePersisted({
       host,
       sessionId: replayedSession.sessionId,
     })
-    await deleteProductionGraphSession({ host, sessionId: replayedSession.sessionId })
+    await deleteProductionGraphSession({
+      host,
+      sessionId: replayedSession.sessionId,
+    })
   } finally {
     await host.runner.close()
-    await rm(directory, { recursive: true, force: true })
+    await rm(directory, {
+      recursive: true,
+      force: true,
+    })
   }
 })
 

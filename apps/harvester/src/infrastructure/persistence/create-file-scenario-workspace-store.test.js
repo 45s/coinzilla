@@ -108,7 +108,10 @@ test("rejects a symbolic-link workspace file", async (t) => {
 
 test("rejects a symbolic-link ancestor before creating the workspace directory", async (t) => {
   const root = await createDirectory()
-  t.after(() => rm(root, { recursive: true, force: true }))
+  t.after(() => rm(root, {
+    recursive: true,
+    force: true,
+  }))
   const outside = path.join(root, "outside")
   const linkedDirectory = path.join(root, "linked")
   await mkdir(outside, { recursive: true })
