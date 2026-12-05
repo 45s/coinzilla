@@ -493,8 +493,8 @@ function assertGraphFillUserDataState({
       `Production graph ${event.type} did not leave the user-data pipeline ready for the next business event: ${JSON.stringify(userDataStateAfter)}`,
     )
   }
-  const processedEvent = userDataStateAfter.lastProcessedEvent
-  if (processedEvent?.eventSequence !== userDataStateAfter.eventSequence ||
+  const processedEvent = userDataStateAfter.lastProcessedFillEvent
+  if (processedEvent?.eventSequence <= userDataStateBefore.eventSequence ||
     processedEvent?.fillId !== fill.id) {
     throw new Error(
       `Production graph ${event.type} did not retain the exact processed fill event: ${JSON.stringify(userDataStateAfter)}`,
