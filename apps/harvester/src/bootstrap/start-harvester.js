@@ -2153,6 +2153,15 @@ function resolveHarvesterRuntimeMarketDataMetadata({ startup }) {
   }
 }
 
+function createAggressiveRuntimeControlDescriptors({ resources, value } = {}) {
+  return {
+    ...createAggressiveRuntimeControlDescriptors({
+      resources,
+      value,
+    }),
+  }
+}
+
 function createHarvesterRuntimePropertyDescriptors({
   startup,
   portfolio,
