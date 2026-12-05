@@ -67,6 +67,14 @@ describe('scenario graph workspace core', () => {
     expect(view.availableTransitions).toEqual([]);
   });
 
+  it('does not offer another transition while the backend session is running', () => {
+    const view = createScenarioGraphSessionView({
+      graph,
+      output: { currentNodeId: 'start', status: 'RUNNING', history: [] },
+    });
+    expect(view.availableTransitions, 'A running backend session must not advertise transitions as available.').toEqual([]);
+  });
+
   it('does not offer transitions after a terminal backend result', () => {
     const view = createScenarioGraphSessionView({
       graph,
