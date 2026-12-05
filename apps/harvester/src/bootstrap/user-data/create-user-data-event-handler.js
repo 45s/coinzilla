@@ -280,6 +280,11 @@ async function processOrderUpdate({
       return {
         shouldNotifyObserver: false,
         reevaluateSymbol: undefined,
+        executionResult: {
+          ok: false,
+          failureCategory: processed.failure?.category ?? null,
+          failureStage: processed.failure?.stage ?? null,
+        },
       }
     }
     return {
@@ -287,6 +292,12 @@ async function processOrderUpdate({
       reevaluateSymbol: processed.data?.reevaluate === true
         ? event.executedOrder.market.symbol
         : undefined,
+      executionResult: {
+        ok: true,
+        applied: processed.data?.applied === true,
+        duplicate: processed.data?.duplicate === true,
+        stagedForTerminalReconciliation: processed.data?.stagedForTerminalReconciliation === true,
+      },
     }
   }
   if (isOrderUpdate && tradingEnabled) {
@@ -301,11 +312,20 @@ async function processOrderUpdate({
     return {
       shouldNotifyObserver: false,
       reevaluateSymbol: undefined,
+      executionResult: {
+        ok: false,
+        failureCategory: "OWNERSHIP_INTEGRITY",
+        failureStage: "ENGINE_NOT_READY",
+      },
     }
   }
   return {
     shouldNotifyObserver: true,
     reevaluateSymbol: undefined,
+    executionResult: {
+      ok: true,
+      ignored: true,
+    },
   }
 }
 
@@ -332,20 +352,19 @@ async function processQueuedUserDataEvent({
     onSafetyBlockerRaised,
     logger,
   })
-  if (!orderUpdate.shouldNotifyObserver) {
-    return undefined
+  if (orderUpdate.shouldNotifyObserver) {
+    await notifyUserDataObserver({
+      event,
+      recoveryMode,
+      onUserDataEvent,
+      getPortfolio,
+      getRecoveryLedger,
+      updatePortfolio,
+      updateTradingAccounting,
+      logger,
+    })
   }
-  await notifyUserDataObserver({
-    event,
-    recoveryMode,
-    onUserDataEvent,
-    getPortfolio,
-    getRecoveryLedger,
-    updatePortfolio,
-    updateTradingAccounting,
-    logger,
-  })
-  return orderUpdate.reevaluateSymbol
+  return orderUpdate
 }
 
 function handleUserDataQueueFailure({ error, state, logger }) {
@@ -440,6 +459,7 @@ export function createUserDataEventHandler({
       return
     }
     state.eventSequence += 1
+    const eventSequence = state.eventSequence
     let reevaluateSymbol
     const task = state.eventQueue
       .then(() => processQueuedUserDataEvent({
@@ -455,8 +475,15 @@ export function createUserDataEventHandler({
         updateTradingAccounting,
         logger,
       }))
-      .then((symbol) => {
-        reevaluateSymbol = symbol
+      .then((processedEvent) => {
+        state.lastProcessedEvent = Object.freeze({
+          eventSequence,
+          eventType: event.eventType ?? null,
+          executionType: event.executionType ?? null,
+          fillId: event.fill?.id ?? null,
+          ...(processedEvent?.executionResult ?? {}),
+        })
+        reevaluateSymbol = processedEvent?.reevaluateSymbol
       })
       .catch((error) => {
         handleUserDataQueueFailure({
