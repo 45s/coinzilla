@@ -24,9 +24,6 @@ const SAFE_BROKER_PROPERTIES = new Set([
   "accountId",
   "environment",
 ])
-const SIMULATED_MUTATION_METHODS = new Set([
-  "placeOrder",
-])
 
 const EMPTY_ARGUMENTS = Object.freeze([])
 
