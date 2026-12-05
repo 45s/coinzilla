@@ -5,7 +5,6 @@ import { RS_DOMAIN_RULE_IDS } from "./domain-rules.js"
 import { RS_INVARIANT_IDS } from "./invariants.js"
 import { RS_CYCLE_STATE_IDS } from "./states.js"
 import { RS_TRANSITION_IDS } from "./transitions.js"
-import { RECOVERY_SELLER_RUNTIME_SCENARIOS } from "../scenarios/runtime.js"
 import { discoverScenarioDefinitions } from "../../shared/discover-scenario-definitions.js"
 
 const discoveredScenarioDefinitions = await discoverScenarioDefinitions({
@@ -31,6 +30,12 @@ if (recoverySellerProductionBuyFillScenarios.length !== 2) {
 }
 const recoverySellerMixedSellFillAccountingScenarios = discoveredScenarioDefinitions.filter(({ id }) => id.startsWith("RS-006-"))
 if (recoverySellerMixedSellFillAccountingScenarios.length !== 6) throw new Error(`Expected six discovered RS-006 cases; found ${recoverySellerMixedSellFillAccountingScenarios.length}.`)
+const RECOVERY_SELLER_RUNTIME_SCENARIOS = discoveredScenarioDefinitions.filter(
+  ({ family }) => family === "RS-RUNTIME",
+)
+if (RECOVERY_SELLER_RUNTIME_SCENARIOS.length !== 14) {
+  throw new Error(`Expected 14 discovered Recovery Seller runtime scenarios; found ${RECOVERY_SELLER_RUNTIME_SCENARIOS.length}.`)
+}
 const recoverySellerSimpleCycleScenario = discoveredScenarioDefinitions.find(
   ({ id }) => id === "RS-005-016",
 )
@@ -90,5 +95,4 @@ export const recoverySellerScenarioRegistry = Object.freeze([
   recoverySellerSharedMarketVolatilityScenario,
   recoverySellerSharedQuoteReservationScenario,
   recoverySellerProfitabilityAllGatesScenario,
-  ...RECOVERY_SELLER_RUNTIME_SCENARIOS,
 ])
