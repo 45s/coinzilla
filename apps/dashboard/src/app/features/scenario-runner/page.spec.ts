@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ScenarioRunnerApi } from './api';
 import type { ScenarioCatalogEntry } from './application';
 import type { ScenarioRunRecord } from './core/run-contract';
-import type { ScenarioGraphSession, ScenarioRunProfile } from './core/workspace-contract';
+import type { ScenarioGraphDefinition, ScenarioGraphSession, ScenarioRunProfile } from './core/workspace-contract';
 import { ScenarioRunnerComponent } from './page';
 
 const executable: ScenarioCatalogEntry = {
@@ -51,6 +51,15 @@ const runRecord: ScenarioRunRecord = {
   transitions: [{ status: 'Completed', at: '2026-11-29T00:00:01Z' }],
 };
 
+const graphRecord: ScenarioGraphDefinition = {
+  graphId: 'graph-1',
+  name: 'Concurrent order lifecycle',
+  registrationId: executable.registrationId,
+  scenarioId: executable.id,
+  graph: executable.graph!,
+  updatedAt: '2026-12-05T12:00:00Z',
+};
+
 const profileRecord: ScenarioRunProfile = {
   profileId: 'profile-1',
   name: 'Default market tick',
@@ -83,6 +92,9 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
   let fixture: ComponentFixture<ScenarioRunnerComponent>;
   let apiGateway: {
     submit: ReturnType<typeof vi.fn>;
+    getGraph: ReturnType<typeof vi.fn>;
+    saveGraph: ReturnType<typeof vi.fn>;
+    deleteGraph: ReturnType<typeof vi.fn>;
     createSession: ReturnType<typeof vi.fn>;
     createSessionFromProfile: ReturnType<typeof vi.fn>;
     saveProfile: ReturnType<typeof vi.fn>;
@@ -115,11 +127,28 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
       cancel: vi.fn().mockResolvedValue(undefined),
       replay: vi.fn().mockResolvedValue(runRecord),
       listGraphs: vi.fn().mockResolvedValue([]),
+      getGraph: vi.fn().mockResolvedValue(graphRecord),
+      saveGraph: vi.fn().mockImplementation((input: {
+        readonly graphId?: string;
+        readonly name: string;
+        readonly registrationId: string;
+        readonly scenarioId: string;
+        readonly graph: ScenarioGraphDefinition['graph'];
+      }) => Promise.resolve({
+        ...graphRecord,
+        graphId: input.graphId ?? graphRecord.graphId,
+        name: input.name,
+        registrationId: input.registrationId,
+        scenarioId: input.scenarioId,
+        graph: input.graph,
+      })),
+      deleteGraph: vi.fn().mockResolvedValue(undefined),
       listProfiles: vi.fn().mockResolvedValue([profileRecord]),
       saveProfile: vi.fn().mockImplementation((input: {
       readonly name: string;
       readonly registrationId: string;
       readonly scenarioId: string;
+      readonly graphId?: string | null;
       readonly input: unknown;
       readonly replaySequence: ScenarioRunProfile['replaySequence'];
     }) => Promise.resolve({
@@ -128,12 +157,17 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
       name: input.name,
       registrationId: input.registrationId,
       scenarioId: input.scenarioId,
+      graphId: input.graphId,
       input: input.input,
       replaySequence: input.replaySequence,
     })),
       deleteProfile: vi.fn().mockResolvedValue(undefined),
       listSessions: vi.fn().mockResolvedValue([]),
-      createSession: vi.fn().mockResolvedValue(sessionRecord),
+      createSession: vi.fn().mockImplementation((input: { readonly graphId?: string | null }) =>
+        Promise.resolve({
+          ...sessionRecord,
+          ...(input.graphId ? { graphId: input.graphId } : {}),
+        })),
       createSessionFromProfile: vi.fn().mockResolvedValue(sessionRecord),
       getSession: vi.fn().mockResolvedValue(sessionRecord),
       stepSession: vi.fn().mockResolvedValue({
@@ -286,6 +320,45 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
     checkboxes[0].dispatchEvent(new Event('change'));
     fixture.detectChanges();
     expect(nativeElement.querySelector<HTMLButtonElement>('.batch-compare-button')?.disabled, 'Removing a selection must disable a batch with fewer than two profiles.').toBe(true);
+  });
+
+  it('edits and persists a reusable graph without mutating the canonical scenario graph', async () => {
+    component.graphs.set([graphRecord]);
+    component.selectGraph(graphRecord.graphId);
+    const editedGraph = {
+      ...executable.graph!,
+      maxTransitions: 2,
+    };
+    component.updateGraphName('Edited concurrent lifecycle');
+    component.updateGraphDefinition(JSON.stringify(editedGraph));
+
+    await component.saveGraph();
+
+    expect(apiGateway.saveGraph).toHaveBeenCalledWith({
+      name: 'Edited concurrent lifecycle',
+      registrationId: executable.registrationId,
+      scenarioId: executable.id,
+      graphId: graphRecord.graphId,
+      graph: editedGraph,
+    });
+    expect(component.selectedGraph?.name).toBe('Edited concurrent lifecycle');
+    expect(component.activeGraph).toEqual(editedGraph);
+    expect(component.selectedScenario?.graph).toEqual(executable.graph);
+    expect(nativeElement.querySelector('.graph-definition-editor')).not.toBeNull();
+  });
+
+  it('creates a persistent session against the selected reusable graph', async () => {
+    component.graphs.set([graphRecord]);
+    component.selectGraph(graphRecord.graphId);
+
+    await component.createGraphSession();
+
+    expect(apiGateway.createSession).toHaveBeenCalledWith({
+      registrationId: executable.registrationId,
+      scenarioId: executable.id,
+      graphId: graphRecord.graphId,
+      input: { input: 'default' },
+    });
   });
 
   it('creates a persistent graph session before executing a transition', async () => {
