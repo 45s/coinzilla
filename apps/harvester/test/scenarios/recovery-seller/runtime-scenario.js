@@ -37,7 +37,7 @@ import { createRecoverySellerStopWorkflow } from "../../../src/use-cases/create-
 import { makeOrderEventWorkflow } from "../../../src/use-cases/order-event-workflow.js"
 import { recordOrderSubmissionIntent } from "../../../src/use-cases/record-order-submission-intent.js"
 import { recordOrderSubmissionOutcome } from "../../../src/use-cases/record-order-submission-outcome.js"
-import { RECOVERY_SELLER_RUNTIME_SCENARIOS } from "./scenarios/runtime.js"
+import { recoverySellerScenarioRegistry } from "./registry/index.js"
 
 const SCENARIO_CLIENT_ORDER_ID_FNV_OFFSET_BASIS = 2_166_136_261
 const SCENARIO_CLIENT_ORDER_ID_FNV_PRIME = 16_777_619
@@ -2262,7 +2262,7 @@ function resolveRuntimeScenarioInput({ scenarioId, input, signal }) {
   if (signal?.aborted) {
     throw new Error("Scenario worker was cancelled")
   }
-  const scenario = RECOVERY_SELLER_RUNTIME_SCENARIOS.find((item) => item.id === scenarioId)
+  const scenario = recoverySellerScenarioRegistry.find((item) => item.id === scenarioId && item.family === "RS-RUNTIME")
   if (!scenario) {
     throw new TypeError(`Unsupported production Recovery Seller runtime scenario: ${scenarioId}`)
   }
