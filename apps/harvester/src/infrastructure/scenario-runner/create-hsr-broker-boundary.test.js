@@ -53,6 +53,13 @@ function createBroker({ calls }) {
   ]))
   broker.simulationOnly = true
   broker.capabilities = Object.freeze({ provider: "simulation" })
+  broker.submitSimulatedOrder = async () => {
+    calls.push("submitSimulatedOrder")
+    return {
+      ok: true,
+      data: { accepted: true },
+    }
+  }
   return broker
 }
 
