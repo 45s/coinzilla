@@ -703,6 +703,7 @@ function configureRecoverySellerRuntimeDispatch({
     recoverySellerPairs: startup.recoverySellerPairs,
     getRecoverySellerMarketMetadata: context.getRecoverySellerMarketMetadata,
     getAccountSnapshot: context.getAccountSnapshot,
+    getPortfolio: context.getPortfolio,
     logger: startup.logger,
   })
   assertRecoverySellerEvaluatorConfigured({
