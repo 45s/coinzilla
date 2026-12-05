@@ -1,5 +1,11 @@
 import { startHarvester as startProductionHarvester } from "../../../src/bootstrap/start-harvester.js"
 
+function describeScenarioError({ error }) {
+  const name = typeof error?.name === "string" ? error.name : "Error"
+  const message = typeof error?.message === "string" ? error.message : String(error)
+  return `${name}: ${message}`
+}
+
 function assertHarvesterOptions({ harvesterOptions }) {
   if (harvesterOptions === undefined) {
     return
@@ -64,9 +70,11 @@ export function createHarvesterScenarioOrchestrator({
     }
 
     if (executionError && cleanupError) {
+      const executionSummary = describeScenarioError({ error: executionError })
+      const cleanupSummary = describeScenarioError({ error: cleanupError })
       throw new AggregateError(
         [executionError, cleanupError],
-        "Harvester scenario execution failed and production runtime cleanup was not confirmed",
+        `Harvester scenario execution failed and production runtime cleanup was not confirmed. Execution: ${executionSummary}. Cleanup: ${cleanupSummary}.`,
         { cause: executionError },
       )
     }
