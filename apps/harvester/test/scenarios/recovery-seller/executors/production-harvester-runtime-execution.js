@@ -326,6 +326,16 @@ function createGraphFill({ order, event, fillQuantity, executedQuantity, quoteAs
   })
 }
 
+function appendScenarioFillHistory({ scenarioContext, order, fill }) {
+  const fillHistory = scenarioContext.brokerState.fillHistoryByOrder
+  const orderId = String(order.brokerOrderId)
+  const existingFills = fillHistory.get(orderId) ?? []
+  if (existingFills.some((existingFill) => existingFill.tradeId === fill.tradeId)) {
+    return
+  }
+  fillHistory.set(orderId, [...existingFills, fill])
+}
+
 async function processGraphFillEvent({ event, harvester, scenarioContext, side, isPartial }) {
   const order = findScenarioOrder({
     brokerState: scenarioContext.brokerState,
@@ -360,6 +370,7 @@ async function processGraphFillEvent({ event, harvester, scenarioContext, side, 
     executedOrder,
   })
   scenarioContext.applyFillToBalances(fill)
+  appendScenarioFillHistory({ scenarioContext, order, fill })
   const userDataResult = await scenarioContext.emitUserDataEvent({
     eventType: "executionReport",
     executionType: "TRADE",
@@ -436,6 +447,7 @@ async function processInitialBuyFill({ harvester, scenarioContext, buyOrder }) {
     now,
   })
   applyFillToBalances(fill)
+  appendScenarioFillHistory({ scenarioContext, order: buyOrder, fill })
   const result = await emitUserDataEvent({
     eventType: "executionReport",
     executionType: "TRADE",
