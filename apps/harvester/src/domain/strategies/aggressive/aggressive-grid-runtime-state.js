@@ -552,9 +552,8 @@ function validateAggressiveGridReservationTerminalOutcome({
   if (["CANCELED", "EXPIRED", "FILLED"].includes(terminalOutcome) && !reservation.brokerOrderId) {
     throw new Error("Aggressive grid accepted-order terminal release requires canonical brokerOrderId")
   }
-  if (terminalOutcome === "FILLED" &&
-    (reservation.quoteCommitment !== "0" || !levelHasLots)) {
-    throw new Error("A fully filled Aggressive grid BUY must reconcile zero remaining commitment and an attributed active lot")
+  if (terminalOutcome === "FILLED" && !levelHasLots) {
+    throw new Error("A fully filled Aggressive grid BUY must have an attributed active lot")
   }
 }
 
