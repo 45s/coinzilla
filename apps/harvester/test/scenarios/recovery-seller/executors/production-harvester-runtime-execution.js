@@ -1014,26 +1014,39 @@ function findLatestScenarioOrder({ orders, side, strategyId }) {
     .at(-1)
 }
 
-function createRecoverySellerGraphBusinessState({ orders, definition }) {
+function selectRecoverySellerGraphOrders({ orders, definition }) {
   const hasConcurrentStrategies = (definition?.given?.concurrentStrategies?.length ?? 0) > 1
-  const buyOrder = findLatestScenarioOrder({
+  return {
+    buyOrder: findLatestScenarioOrder({
+      orders,
+      side: "BUY",
+      strategyId: hasConcurrentStrategies ? StrategyId.COIN_GRABBER : undefined,
+    }),
+    recoveryBuyOrder: findLatestScenarioOrder({
+      orders,
+      side: "BUY",
+      strategyId: StrategyId.RECOVERY_SELLER,
+    }),
+    sellOrder: findLatestScenarioOrder({
+      orders,
+      side: "SELL",
+      strategyId: hasConcurrentStrategies ? StrategyId.RECOVERY_SELLER : undefined,
+    }),
+  }
+}
+
+function isScenarioOrderSubmitted({ order }) {
+  return order !== undefined && order.status !== "REJECTED"
+}
+
+function createRecoverySellerGraphBusinessState({ orders, definition }) {
+  const { buyOrder, recoveryBuyOrder, sellOrder } = selectRecoverySellerGraphOrders({
     orders,
-    side: "BUY",
-    strategyId: hasConcurrentStrategies ? StrategyId.COIN_GRABBER : undefined,
-  })
-  const recoveryBuyOrder = findLatestScenarioOrder({
-    orders,
-    side: "BUY",
-    strategyId: StrategyId.RECOVERY_SELLER,
-  })
-  const sellOrder = findLatestScenarioOrder({
-    orders,
-    side: "SELL",
-    strategyId: hasConcurrentStrategies ? StrategyId.RECOVERY_SELLER : undefined,
+    definition,
   })
   return Object.freeze({
-    buyOrderSubmitted: buyOrder !== undefined && buyOrder.status !== "REJECTED",
-    sellOrderSubmitted: sellOrder !== undefined && sellOrder.status !== "REJECTED",
+    buyOrderSubmitted: isScenarioOrderSubmitted({ order: buyOrder }),
+    sellOrderSubmitted: isScenarioOrderSubmitted({ order: sellOrder }),
     buyOrderStatus: buyOrder?.status ?? "NOT_SUBMITTED",
     sellOrderStatus: sellOrder?.status ?? "NOT_SUBMITTED",
     recoveryBuyOrderStatus: recoveryBuyOrder?.status ?? "NOT_SUBMITTED",
@@ -1090,15 +1103,25 @@ function createGraphEventInputEvidence({ event }) {
   }
 }
 
-function createGraphEventResultEvidence({ result }) {
-  const order = result?.executedOrder
-  const fill = result?.fill
+function createGraphOrderResultEvidence({ order }) {
   return {
     orderStatus: order?.status ?? null,
     executedQuantity: order?.executedQuantity?.amount ?? null,
+  }
+}
+
+function createGraphFillResultEvidence({ fill }) {
+  return {
     fillQuantity: fill?.quantity?.amount ?? null,
     fillPrice: fill?.price?.amount ?? null,
     fillQuoteQuantity: fill?.quoteQuantity?.amount ?? null,
+  }
+}
+
+function createGraphEventResultEvidence({ result }) {
+  return {
+    ...createGraphOrderResultEvidence({ order: result?.executedOrder }),
+    ...createGraphFillResultEvidence({ fill: result?.fill }),
   }
 }
 
