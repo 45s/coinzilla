@@ -1057,6 +1057,7 @@ function isScenarioOrderSubmitted({ order }) {
   return order !== undefined && order.status !== "REJECTED"
 }
 
+// Track the Recovery Seller BUY setup separately from the concurrent Conservative BUY.
 function createRecoverySellerGraphBusinessState({ orders, definition }) {
   const { buyOrder, recoveryBuyOrder, sellOrder } = selectRecoverySellerGraphOrders({
     orders,
