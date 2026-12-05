@@ -18,6 +18,7 @@ test("initializes a private workspace and returns empty profile and session coll
   })
   assert.deepEqual(await store.read(), {
     version: 1,
+    graphs: [],
     profiles: [],
     sessions: [],
   })
@@ -36,6 +37,7 @@ test("persists profiles and graph sessions across store instances", async (t) =>
   const directory = path.join(root, "workspace")
   const first = createFileScenarioWorkspaceStore({ directory })
   await first.write({
+    graphs: [{ graphId: "graph-1", name: "Concurrent orders" }],
     profiles: [{ profileId: "profile-1",
        name: "Market tick" }],
     sessions: [{ sessionId: "session-1",
@@ -44,10 +46,30 @@ test("persists profiles and graph sessions across store instances", async (t) =>
   const second = createFileScenarioWorkspaceStore({ directory })
   assert.deepEqual(await second.read(), {
     version: 1,
+    graphs: [{ graphId: "graph-1", name: "Concurrent orders" }],
     profiles: [{ profileId: "profile-1",
        name: "Market tick" }],
     sessions: [{ sessionId: "session-1",
        status: "PAUSED" }],
+  })
+})
+
+test("migrates an existing version-one workspace without a graphs collection", async (t) => {
+  const root = await createDirectory()
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const directory = path.join(root, "workspace")
+  await mkdir(directory, { recursive: true })
+  await writeFile(path.join(directory, "workspace.json"), JSON.stringify({
+    version: 1,
+    profiles: [],
+    sessions: [],
+  }), { mode: 0o600 })
+  const store = createFileScenarioWorkspaceStore({ directory })
+  assert.deepEqual(await store.read(), {
+    version: 1,
+    graphs: [],
+    profiles: [],
+    sessions: [],
   })
 })
 
