@@ -220,7 +220,7 @@
       <div class="profile-metadata">
         <span>Scenario: <code>{{ profile.scenarioId }}</code></span>
         <span>Updated: <time [attr.datetime]="profile.updatedAt">{{ profile.updatedAt }}</time></span>
-        <span>Saved transitions: {{ profile.replaySequence.length }}</span>
+        <span>Saved transitions: {{ profile.replaySequence?.length ?? 0 }}</span>
       </div>
     }
     <div class="actions">
