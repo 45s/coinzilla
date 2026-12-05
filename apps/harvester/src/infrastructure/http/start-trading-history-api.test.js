@@ -473,6 +473,77 @@ function assertScenarioRunSucceeded({ scenario, result }) {
     "Local simulation must not imply trusted exact-replay provenance.")
 }
 
+async function loadWindowsScenarioInventory({ apiBase }) {
+  const catalogResponse = await fetch(`${apiBase}/catalog`)
+  assert.equal(catalogResponse.status, 200,
+    "The local Harvester API must expose the scenario catalogue on Windows.")
+  const catalogEnvelope = await catalogResponse.json()
+  const canonicalScenarios = getRecoverySellerRunnerCatalog({
+    scenarioDefinitions: recoverySellerScenarioRegistry,
+  })
+  const apiRegistration = catalogEnvelope.data.find((strategy) => strategy.strategyId === "RS")
+  assert.ok(apiRegistration,
+    "The public RS catalogue must expose its canonical strategy registration.")
+  const scenarios = assertCanonicalRecoverySellerInventory({
+    apiScenarios: apiRegistration.scenarios,
+    canonicalScenarios,
+  })
+  return { scenarios, canonicalScenarios }
+}
+
+function createWindowsScenarioExecutionCases({ scenario, definition }) {
+  const graphSubcases = Array.isArray(definition.subcases)
+    ? definition.subcases.filter((subcase) => Array.isArray(subcase.graphSteps))
+    : []
+  if (graphSubcases.length === 0) {
+    return [{
+      input: scenario.defaultInput ?? {},
+      execution: undefined,
+    }]
+  }
+  return graphSubcases.map((subcase) => ({
+    input: subcase.input ?? definition.defaultInput ?? definition.input,
+    execution: createScenarioGraphExecutionPayload({
+      scenario: definition,
+      steps: subcase.graphSteps,
+    }),
+  }))
+}
+
+async function executeWindowsScenarioInventory({ apiBase, scenarios, canonicalScenarios }) {
+  const completedRuns = []
+  for (const scenario of scenarios) {
+    const definition = canonicalScenarios.find(({ id }) => id === scenario.id)
+    const executionCases = createWindowsScenarioExecutionCases({ scenario, definition })
+    for (const executionCase of executionCases) {
+      const result = await executeScenarioThroughApi({
+        apiBase,
+        scenario,
+        definition,
+        input: executionCase.input,
+        execution: executionCase.execution,
+      })
+      assertScenarioRunSucceeded({ scenario, result })
+      completedRuns.push(result)
+    }
+  }
+  return completedRuns
+}
+
+async function assertWindowsScenarioRunHistory({ apiBase, completedRuns }) {
+  const historyResponse = await fetch(`${apiBase}/runs`)
+  assert.equal(historyResponse.status, 200,
+    "The Dashboard history endpoint must return completed Windows simulation runs.")
+  const historyEnvelope = await historyResponse.json()
+  assert.equal(historyEnvelope.data.length, completedRuns.length,
+    "Every completed Windows scenario path must appear in authoritative run history.")
+  assert.deepEqual(
+    historyEnvelope.data.map((run) => run.runId).sort(),
+    completedRuns.map((run) => run.runId).sort(),
+    "Run history must contain the exact completed scenario run identities.",
+  )
+}
+
 test("executes every executable RS production-flow scenario through the local Harvester HTTP API on Windows", { skip: process.platform !== "win32" }, async () => {
   const eventBus = new EventBus()
   const service = await startTradingHistoryApi({
@@ -488,63 +559,13 @@ test("executes every executable RS production-flow scenario through the local Ha
   const apiBase = `http://127.0.0.1:${service.address.port}/api/v1/scenario-runner`
 
   try {
-    const catalogResponse = await fetch(`${apiBase}/catalog`)
-    assert.equal(catalogResponse.status, 200,
-      "The local Harvester API must expose the scenario catalogue on Windows.")
-    const catalogEnvelope = await catalogResponse.json()
-    const canonicalScenarios = getRecoverySellerRunnerCatalog({ scenarioDefinitions: recoverySellerScenarioRegistry })
-    const apiRegistration = catalogEnvelope.data.find((strategy) => strategy.strategyId === "RS")
-    assert.ok(apiRegistration,
-      "The public RS catalogue must expose its canonical strategy registration.")
-    const apiScenarios = apiRegistration.scenarios
-    const scenarios = assertCanonicalRecoverySellerInventory({
-      apiScenarios,
+    const { scenarios, canonicalScenarios } = await loadWindowsScenarioInventory({ apiBase })
+    const completedRuns = await executeWindowsScenarioInventory({
+      apiBase,
+      scenarios,
       canonicalScenarios,
     })
-    const completedRuns = []
-    for (const scenario of scenarios) {
-      const definition = canonicalScenarios.find(({ id }) => id === scenario.id)
-      const graphSubcases = Array.isArray(definition.subcases)
-        ? definition.subcases.filter((subcase) => Array.isArray(subcase.graphSteps))
-        : []
-      const executionCases = graphSubcases.length > 0
-        ? graphSubcases.map((subcase) => ({
-          input: subcase.input ?? definition.defaultInput ?? definition.input,
-          execution: createScenarioGraphExecutionPayload({
-            scenario: definition,
-            steps: subcase.graphSteps,
-          }),
-        }))
-        : [{
-          input: scenario.defaultInput ?? {},
-          execution: undefined,
-        }]
-      for (const executionCase of executionCases) {
-        const result = await executeScenarioThroughApi({
-          apiBase,
-          scenario,
-          definition,
-          input: executionCase.input,
-          execution: executionCase.execution,
-        })
-        assertScenarioRunSucceeded({
-          scenario,
-          result,
-        })
-        completedRuns.push(result)
-      }
-    }
-    const historyResponse = await fetch(`${apiBase}/runs`)
-    assert.equal(historyResponse.status, 200,
-      "The Dashboard history endpoint must return completed Windows simulation runs.")
-    const historyEnvelope = await historyResponse.json()
-    assert.equal(historyEnvelope.data.length, completedRuns.length,
-      "Every completed Windows scenario path must appear in authoritative run history.")
-    assert.deepEqual(
-      historyEnvelope.data.map((run) => run.runId).sort(),
-      completedRuns.map((run) => run.runId).sort(),
-      "Run history must contain the exact completed scenario run identities.",
-    )
+    await assertWindowsScenarioRunHistory({ apiBase, completedRuns })
   } finally {
     await service.close()
     await eventBus.close()
