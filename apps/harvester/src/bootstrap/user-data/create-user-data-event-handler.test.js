@@ -117,7 +117,7 @@ test("serializes a valid order event, notifies the observer, and restores readin
   const engine = {
     processUserDataEvent: async () => ({
       ok: true,
-      data: { reevaluate: false, applied: true },
+      data: { reevaluate: false },
     }),
     getOrders: () => [],
   }
@@ -141,7 +141,7 @@ side: "BUY" },
     executionType: "NEW",
     fillId: null,
     ok: true,
-    applied: true,
+    applied: false,
     duplicate: false,
     stagedForTerminalReconciliation: false,
   }, "The completed event must retain the canonical accounting result.")
