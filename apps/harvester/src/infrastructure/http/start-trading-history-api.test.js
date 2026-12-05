@@ -122,8 +122,11 @@ function assertDsrWorkspaceComposition({ serverInput }) {
     .flatMap((registration) => registration.scenarios)
     .find((scenario) => scenario.id === "RS-RUNTIME-GRAPH-001")
   assert.ok(graphScenario?.graph)
-  assert.equal(graphScenario.executable, false)
-  assert.ok(graphScenario.readinessReasons.some((reason) => /sandbox/i.test(reason)))
+  assert.equal(graphScenario.executable, true,
+    "Windows development DSR must expose the guarded simulation graph executor.")
+  assert.equal(graphScenario.executionStatus, "EXECUTABLE")
+  assert.equal(graphScenario.readinessReasons.some((reason) => /sandbox/i.test(reason)), false,
+    "The simulation graph executor must not inherit production sandbox blockers.")
   const rsRegistration = serverInput.scenarioRunnerCatalog.find((strategy) => strategy.strategyId === "RS")
   assert.ok(rsRegistration)
   const runtimeScenario = rsRegistration.scenarios.find((scenario) =>
