@@ -11,7 +11,13 @@ const market = Object.freeze({
 
 function createFixture({
   gridState = { mode: "GRID", activeLots: [{ lotId: "buy-fill-1" }], buyReservations: [] },
-  inventoryBasisLedger = { lots: [{ buyFillId: "buy-fill-1", marketId: market.id, remainingBaseQuantity: "0.5" }] },
+  inventoryBasisLedger = {
+    lots: [{
+      buyFillId: "buy-fill-1",
+      marketId: market.id,
+      remainingBaseQuantity: "0.5",
+    }],
+  },
   orders = [],
 } = {}) {
   const stoppedMarkets = new Set()
@@ -32,7 +38,13 @@ function createFixture({
         "GC BUY admission must close before cancellation starts.")
       orders = orders.filter((order) => order.side !== "BUY" ||
         ownershipByClientOrderId.get(order.clientOrderId)?.strategyId !== StrategyId.COIN_GRABBER_AGGRESSIVE)
-      return { ok: true, data: { canceled: 1, reconciled: 1 } }
+      return {
+        ok: true,
+        data: {
+          canceled: 1,
+          reconciled: 1,
+        },
+      }
     },
     reconcileOwnedOrders: async (input) => {
       calls.push({ operation: "reconcile", input })
@@ -65,9 +77,18 @@ function createOrder({ clientOrderId, side, status = "OPEN" } = {}) {
 test("stops only GC BUY admission, cancels GC BUYs and verifies per-lot SELL coverage", async () => {
   const fixture = createFixture({
     orders: [
-      createOrder({ clientOrderId: "gc-buy", side: "BUY" }),
-      createOrder({ clientOrderId: "gc-sell", side: "SELL" }),
-      createOrder({ clientOrderId: "cg-buy", side: "BUY" }),
+      createOrder({
+        clientOrderId: "gc-buy",
+        side: "BUY",
+      }),
+      createOrder({
+        clientOrderId: "gc-sell",
+        side: "SELL",
+      }),
+      createOrder({
+        clientOrderId: "cg-buy",
+        side: "BUY",
+      }),
     ],
   })
   fixture.ownershipByClientOrderId.set("gc-buy", {
@@ -130,8 +151,18 @@ test("refuses to resume GC BUY admission while inventory or owned orders remain"
 
 test("resumes GC only after all inventory, reservations and owned orders are empty", async () => {
   const fixture = createFixture({
-    gridState: { mode: "GRID", activeLots: [], buyReservations: [] },
-    inventoryBasisLedger: { lots: [{ buyFillId: "closed-lot", marketId: market.id, remainingBaseQuantity: "0" }] },
+    gridState: {
+      mode: "GRID",
+      activeLots: [],
+      buyReservations: [],
+    },
+    inventoryBasisLedger: {
+      lots: [{
+        buyFillId: "closed-lot",
+        marketId: market.id,
+        remainingBaseQuantity: "0",
+      }],
+    },
   })
   fixture.stoppedMarkets.add(market.id)
   const result = await fixture.workflow.resumeAggressiveMarket({

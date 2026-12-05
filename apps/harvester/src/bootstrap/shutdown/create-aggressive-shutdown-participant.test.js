@@ -44,7 +44,10 @@ test("registers GC shutdown independently and stops each configured market", asy
 
 test("keeps shutdown blocked when a GC market cannot prove originating-lot SELL coverage", async () => {
   const engine = createEngine({
-    results: [{ ok: false, errors: [new Error("GC SELL coverage missing")] }],
+    results: [{
+      ok: false,
+      errors: [new Error("GC SELL coverage missing")],
+    }],
   })
   const participant = createAggressiveShutdownParticipant({
     engine,

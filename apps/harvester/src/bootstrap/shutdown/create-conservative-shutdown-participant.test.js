@@ -54,13 +54,19 @@ function createFakeEngineOrderOperations({ calls } = {}) {
   return {
     orderOperationInputs,
     async cancelOwnedBuyOrdersForShutdown(options = {}) {
-      orderOperationInputs.push({ operation: "cancel", ...options })
+      orderOperationInputs.push({
+        operation: "cancel",
+        ...options,
+      })
       const scope = options.symbol ? options.symbol : "all"
       calls.push(`cancel:${scope}`)
       return { ok: true }
     },
     async reconcileOwnedOrders(options = {}) {
-      orderOperationInputs.push({ operation: "reconcile", ...options })
+      orderOperationInputs.push({
+        operation: "reconcile",
+        ...options,
+      })
       calls.push(`reconcile:${options.symbol}`)
       return { ok: true }
     },
