@@ -28,7 +28,9 @@ if (recoverySellerProductionBuyFillScenarios.length !== 2) {
   throw new Error(`Expected two discovered production BUY Fill cases; found ${recoverySellerProductionBuyFillScenarios.length}.`)
 }
 const recoverySellerMixedSellFillAccountingScenarios = discoveredScenarioDefinitions.filter(({ id }) => id.startsWith("RS-006-"))
-if (recoverySellerMixedSellFillAccountingScenarios.length !== 6) throw new Error(`Expected six discovered RS-006 cases; found ${recoverySellerMixedSellFillAccountingScenarios.length}.`)
+if (recoverySellerMixedSellFillAccountingScenarios.length !== 6) {
+  throw new Error(`Expected six discovered RS-006 cases; found ${recoverySellerMixedSellFillAccountingScenarios.length}.`)
+}
 const RECOVERY_SELLER_RUNTIME_SCENARIOS = discoveredScenarioDefinitions.filter(
   ({ family }) => family === "RS-RUNTIME",
 )
