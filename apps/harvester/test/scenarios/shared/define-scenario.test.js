@@ -459,6 +459,99 @@ test("defineScenario preserves immutable directed graphs with branching, converg
     "The graph extension must preserve the existing ordered Given/When/Then scenario contract.")
 })
 
+
+const GRAPH_PATH_SUBCASES = [
+  {
+    id: "buy-first",
+    description: "Fill the BUY before the SELL",
+    graphSteps: [
+      { transitionId: "buy-first", event: { type: "BUY_FILLED" } },
+      { transitionId: "buy-to-complete", event: { type: "SELL_FILLED" } },
+    ],
+    then: { bothOrdersFilled: true },
+  },
+  {
+    id: "sell-first",
+    description: "Fill the SELL before the BUY",
+    graphSteps: [
+      { transitionId: "sell-first", event: { type: "SELL_FILLED" } },
+      { transitionId: "sell-to-complete", event: { type: "BUY_FILLED" } },
+    ],
+    then: { bothOrdersFilled: true },
+  },
+]
+
+test("defineScenario validates and freezes required graph path subcases", () => {
+  const scenario = defineScenario(validScenario({
+    graph: VALID_GRAPH,
+    subcases: GRAPH_PATH_SUBCASES,
+  }))
+
+  assert.deepEqual(scenario.subcases, GRAPH_PATH_SUBCASES)
+  assert.equal(Object.isFrozen(scenario.subcases), true)
+  assert.equal(Object.isFrozen(scenario.subcases[0].graphSteps[0].event), true)
+})
+
+test("defineScenario rejects malformed, disconnected, unbounded and non-terminal graph path subcases", () => {
+  assert.throws(() => defineScenario(validScenario({
+    graph: VALID_GRAPH,
+    subcases: [{
+      ...GRAPH_PATH_SUBCASES[0],
+      graphSteps: [{
+        transitionId: "sell-to-complete",
+        event: { type: "BUY_FILLED" },
+      }],
+    }],
+  })), /not available from current node/)
+
+  assert.throws(() => defineScenario(validScenario({
+    graph: VALID_GRAPH,
+    subcases: [{
+      ...GRAPH_PATH_SUBCASES[0],
+      graphSteps: [{
+        transitionId: "buy-first",
+        event: { type: "SELL_FILLED" },
+      }],
+    }],
+  })), /event type must match/)
+
+  assert.throws(() => defineScenario(validScenario({
+    graph: VALID_GRAPH,
+    subcases: [{
+      id: "not-terminal",
+      description: "Stop at a checkpoint",
+      graphSteps: [{
+        transitionId: "buy-first",
+        event: { type: "BUY_FILLED" },
+      }],
+      then: { buyFilled: true },
+    }],
+  })), /must end at a terminal node/)
+
+  assert.throws(() => defineScenario(validScenario({
+    graph: VALID_GRAPH,
+    subcases: [{
+      ...GRAPH_PATH_SUBCASES[0],
+      graphSteps: Array.from({ length: VALID_GRAPH.maxTransitions + 1 }, () => ({
+        transitionId: "retry-loop",
+        event: { type: "RETRY" },
+      })),
+    }],
+  })), /transition bound/)
+
+  assert.throws(() => defineScenario(validScenario({
+    graph: VALID_GRAPH,
+    subcases: [{
+      id: "missing-then",
+      description: "Missing a terminal business oracle",
+      graphSteps: [
+        { transitionId: "buy-first", event: { type: "BUY_FILLED" } },
+        { transitionId: "buy-to-complete", event: { type: "SELL_FILLED" } },
+      ],
+    }],
+  })), /requires an expected Then state/)
+})
+
 test("defineScenario rejects invalid graph references, reachability, bounds and terminal semantics", () => {
   assert.throws(() => defineWithGraph({
     ...VALID_GRAPH,
