@@ -59,9 +59,21 @@ test("graph order-status guards match the latest production business state", () 
 test("graph order-status guards distinguish concurrent strategy-owned orders", () => {
   const businessState = {
     orders: [
-      { strategyId: "CG_coinGrabber", side: "BUY", status: "OPEN" },
-      { strategyId: "RS_recoverySeller", side: "BUY", status: "FILLED" },
-      { strategyId: "RS_recoverySeller", side: "SELL", status: "PARTIALLY_FILLED" },
+      {
+        strategyId: "CG_coinGrabber",
+        side: "BUY",
+        status: "OPEN",
+      },
+      {
+        strategyId: "RS_recoverySeller",
+        side: "BUY",
+        status: "FILLED",
+      },
+      {
+        strategyId: "RS_recoverySeller",
+        side: "SELL",
+        status: "PARTIALLY_FILLED",
+      },
     ],
   }
   assert.equal(evaluateScenarioGraphGuard({
