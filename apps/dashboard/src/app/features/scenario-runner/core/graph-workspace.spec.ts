@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   createScenarioGraphSessionView,
   createScenarioGraphStepExecution,
+  createScenarioGraphReplayExecution,
   type ScenarioGraph,
 } from './graph-workspace';
 
@@ -51,6 +52,20 @@ describe('scenario graph workspace core', () => {
       replaySequence: [{ transitionId: 'first', event: { type: 'MARKET_TICK', price: '3' } }],
       nextStep: { transitionId: 'advance', event: { price: '2', type: 'MARKET_TICK' } },
     });
+  });
+
+  it('turns a saved complete path into a replay request without inventing events', () => {
+    expect(createScenarioGraphReplayExecution({
+      replaySequence: [
+        { transitionId: 'first', event: { type: 'MARKET_TICK', price: '3' } },
+        { transitionId: 'second', event: { type: 'MARKET_TICK', price: '2' } },
+      ],
+    })).toEqual({
+      mode: 'graph',
+      replaySequence: [{ transitionId: 'first', event: { type: 'MARKET_TICK', price: '3' } }],
+      nextStep: { transitionId: 'second', event: { type: 'MARKET_TICK', price: '2' } },
+    });
+    expect(createScenarioGraphReplayExecution({ replaySequence: [] })).toBeUndefined();
   });
 
   it('rejects invalid JSON, non-object events and event-type mismatches', () => {
