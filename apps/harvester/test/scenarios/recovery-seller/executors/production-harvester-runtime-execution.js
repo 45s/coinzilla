@@ -679,21 +679,56 @@ export async function applyRecoverySellerProductionGraphEvent({
  * Capture serializable facts from the run-local production broker after the
  * selected event has passed through Harvester. No expected values are added.
  */
-export function captureRecoverySellerProductionGraphEvidence({ context, result }) {
+export function captureRecoverySellerProductionGraphEvidence({
+  definition,
+  transition,
+  event,
+  context,
+  result,
+}) {
   const { scenarioContext } = context
   if (!scenarioContext) {
     throw new TypeError("Recovery Seller graph evidence requires the production runtime context.")
   }
+  const orders = scenarioContext.submissions
+    .filter((submission) => submission.acknowledgedOrder !== undefined)
+    .map((submission) => projectSubmittedOrder({
+      order: submission.acknowledgedOrder,
+    }))
+  const businessState = Object.freeze({
+    buyOrderSubmitted: orders.some((order) => order.side === "BUY"),
+  })
+  const expectedBusinessState = definition.then ?? {}
+  const assertions = Object.entries(expectedBusinessState).map(([key, expected]) => {
+    const actual = businessState[key]
+    return Object.freeze({
+      name: `production graph business state matches canonical Then field "${key}"`,
+      actual,
+      expected,
+      passed: Object.is(actual, expected),
+    })
+  })
+  assertions.push(Object.freeze({
+    name: "selected external event is injected through the production market-data path",
+    actual: result?.eventType ?? null,
+    expected: transition.eventType,
+    passed: result?.eventType === transition.eventType && event?.type === transition.eventType,
+  }))
+  const blockedBrokerOperations = scenarioContext.getBlockedBrokerOperations()
+  assertions.push(Object.freeze({
+    name: "production graph execution is contained by the HSR broker boundary",
+    actual: blockedBrokerOperations.length,
+    expected: 0,
+    passed: blockedBrokerOperations.length === 0,
+  }))
   return Object.freeze({
-    orders: Object.freeze(scenarioContext.submissions
-      .filter((submission) => submission.acknowledgedOrder !== undefined)
-      .map((submission) => projectSubmittedOrder({
-        order: submission.acknowledgedOrder,
-      }))),
+    orders: Object.freeze(orders),
+    businessState,
+    assertions: Object.freeze(assertions),
     submissionCount: scenarioContext.submissions.length,
     marketResult: result?.marketResult ?? null,
     blockedBrokerOperations: Object.freeze(
-      scenarioContext.getBlockedBrokerOperations().map((entry) => ({
+      blockedBrokerOperations.map((entry) => ({
         operation: entry.operation,
         code: entry.code,
       })),
