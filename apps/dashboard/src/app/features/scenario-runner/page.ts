@@ -182,6 +182,14 @@ export class ScenarioRunnerComponent {
     this.profileError.set(null);
   }
 
+  get scenarioSessions(): readonly ScenarioGraphSession[] {
+    const scenario = this.selectedScenario;
+    return scenario
+      ? this.sessions().filter((session) =>
+          session.registrationId === scenario.registrationId && session.scenarioId === scenario.id)
+      : [];
+  }
+
   get comparableProfiles(): readonly ScenarioRunProfile[] {
     const scenario = this.selectedScenario;
     return scenario
