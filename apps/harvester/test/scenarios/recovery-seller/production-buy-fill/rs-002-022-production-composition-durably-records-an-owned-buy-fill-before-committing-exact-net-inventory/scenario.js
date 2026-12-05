@@ -1,7 +1,6 @@
 import { makeScenario } from "../../scenarios/production-buy-fill-factory.js"
 
 export const scenario = makeScenario({
-  caseTestFile: "apps/harvester/test/scenarios/recovery-seller/production-buy-fill/rs-002-022-production-composition-durably-records-an-owned-buy-fill-before-committing-exact-net-inventory/execution.test.js",
     id: "RS-002-022",
     name: "production composition durably records an owned BUY Fill before committing exact net inventory",
     testTitle: "RS-002-022: the canonical DSR scenario durably records an owned BUY Fill before Portfolio commit",

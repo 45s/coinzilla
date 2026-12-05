@@ -1,7 +1,6 @@
 import { makeScenario } from "../../scenarios/production-buy-fill-factory.js"
 
 export const scenario = makeScenario({
-  caseTestFile: "apps/harvester/test/scenarios/recovery-seller/production-buy-fill/rs-002-023-failed-durable-buy-fill-append-leaves-the-rs-portfolio-unchanged/execution.test.js",
     id: "RS-002-023",
     name: "a failed durable BUY Fill append leaves the RS Portfolio unchanged",
     testTitle: "RS-002-023: the canonical DSR scenario keeps Portfolio unchanged when durable BUY Fill append fails",
