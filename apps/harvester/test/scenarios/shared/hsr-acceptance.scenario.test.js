@@ -257,7 +257,7 @@ test("HSR executes every declared graph subcase with its own path, input profile
         submissions.push(payload)
         return { runId: "graph-path-" + submissions.length }
       },
-      async waitForRun({ runId }) {
+      async waitForRun(runId) {
         const submitted = submissions[Number(runId.split("-").at(-1)) - 1]
         const transitionId = submitted.execution.nextStep.transitionId
         const businessState = transitionId === "buy-fill"
