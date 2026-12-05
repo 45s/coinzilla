@@ -233,6 +233,9 @@ export class ScenarioRunnerComponent {
     } finally {
       this.loading.set(false);
     }
+    if (this.graphSession()) {
+      await this.refreshGraphSession();
+    }
   }
 
   async duplicateGraph(): Promise<void> {
