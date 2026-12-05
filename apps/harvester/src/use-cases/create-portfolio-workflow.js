@@ -10,6 +10,7 @@ import { updateTradingAccounting as applyTradingAccounting } from "./update-trad
 import { updateAggressiveTradingAccounting as applyAggressiveTradingAccounting } from "./update-aggressive-trading-accounting.js"
 import { createAggressiveInventoryBasisLedger } from "../domain/strategies/aggressive/aggressive-inventory-basis.js"
 import {
+  closeAggressiveGridActiveLot,
   createAggressiveGridRuntimeState,
   markAggressiveGridBuySubmitted,
   recordAggressiveGridBuyFill,
@@ -1305,6 +1306,136 @@ function reconcileAggressiveGridBuyTerminalState({
   return released
 }
 
+function hasValidAggressiveGridSellTerminalOrder({
+  order,
+  ownership,
+  canonicalFills,
+} = {}) {
+  return order instanceof CanonicalOrder &&
+    order.side === "SELL" &&
+    ["FILLED", "CANCELED", "EXPIRED", "REJECTED"].includes(order.status) &&
+    typeof order.brokerOrderId === "string" &&
+    Boolean(order.brokerOrderId.trim()) &&
+    ownership?.strategyId === StrategyId.COIN_GRABBER_AGGRESSIVE &&
+    ownership.clientOrderId === order.clientOrderId &&
+    ownership.purpose === "GRID_SELL" &&
+    typeof ownership.inventoryLotId === "string" &&
+    Boolean(ownership.inventoryLotId.trim()) &&
+    Array.isArray(canonicalFills)
+}
+
+function assertAggressiveGridSellTerminalOrder({ order, ownership, canonicalFills } = {}) {
+  if (!hasValidAggressiveGridSellTerminalOrder({ order, ownership, canonicalFills })) {
+    throw new Error("GC grid SELL terminal reconciliation requires canonical order, originating-lot ownership and complete fill history")
+  }
+}
+
+function getAggressiveGridSellTerminalLot({ state, order, ownership } = {}) {
+  const gridStates = getAggressiveGridStates({ state })
+  const gridState = gridStates.get(order.market.id)
+  const inventoryBasisLedger = getAggressiveInventoryBasisLedgers({ state }).get(order.market.id)
+  if (!gridState || !inventoryBasisLedger) {
+    throw new Error("GC grid SELL terminal reconciliation requires initialized grid and inventory basis state")
+  }
+  const lot = inventoryBasisLedger.lots.find((item) =>
+    item.buyFillId === ownership.inventoryLotId &&
+    item.marketId === order.market.id)
+  if (!lot || !gridState.activeLots.some((item) => item.lotId === lot.buyFillId)) {
+    throw new Error("GC grid SELL terminal order does not match an active originating BUY lot")
+  }
+  return {
+    gridStates,
+    gridState,
+    inventoryBasisLedger,
+    lot,
+  }
+}
+
+function assertAggressiveGridSellTerminalFill({
+  fill,
+  order,
+  inventoryBasisLedger,
+  fillIds,
+} = {}) {
+  if (!(fill instanceof Fill) ||
+      fill.side !== "SELL" ||
+      fill.market.id !== order.market.id ||
+      fill.brokerOrderId !== order.brokerOrderId ||
+      (fill.clientOrderId !== undefined && fill.clientOrderId !== order.clientOrderId) ||
+      fillIds.has(fill.id) ||
+      !inventoryBasisLedger.appliedFills.some((item) =>
+        item.fillId === fill.id && item.side === "SELL")) {
+    throw new Error("GC grid SELL terminal fill history contains unapplied, duplicate or conflicting executions")
+  }
+}
+
+function validateAggressiveGridSellTerminalFillHistory({
+  order,
+  inventoryBasisLedger,
+  canonicalFills,
+} = {}) {
+  let reconciledQuantity = "0"
+  const fillIds = new Set()
+  for (const fill of canonicalFills) {
+    assertAggressiveGridSellTerminalFill({
+      fill,
+      order,
+      inventoryBasisLedger,
+      fillIds,
+    })
+    fillIds.add(fill.id)
+    reconciledQuantity = addDecimal({
+      left: reconciledQuantity,
+      right: fill.quantity.amount,
+    })
+  }
+  if (compareDecimal({
+    left: reconciledQuantity,
+    right: order.executedQuantity.amount,
+  }) !== 0) {
+    throw new Error("GC grid SELL terminal fill history does not reconcile to canonical executed quantity")
+  }
+  if (order.status === "FILLED" && compareDecimal({
+    left: reconciledQuantity,
+    right: "0",
+  }) <= 0) {
+    throw new Error("A fully filled GC grid SELL must contain confirmed SELL fills")
+  }
+}
+
+function reconcileAggressiveGridSellTerminalState({
+  state,
+  order,
+  ownership,
+  canonicalFills,
+} = {}) {
+  assertAggressiveGridSellTerminalOrder({ order, ownership, canonicalFills })
+  const { gridStates, gridState, inventoryBasisLedger, lot } =
+    getAggressiveGridSellTerminalLot({ state, order, ownership })
+  validateAggressiveGridSellTerminalFillHistory({
+    order,
+    inventoryBasisLedger,
+    canonicalFills,
+  })
+  const lotClosed = compareDecimal({
+    left: lot.remainingBaseQuantity,
+    right: "0",
+  }) === 0
+  const nextGridState = lotClosed
+    ? closeAggressiveGridActiveLot({
+        state: gridState,
+        lotId: lot.buyFillId,
+        sellReconciled: true,
+      })
+    : gridState
+  gridStates.set(order.market.id, nextGridState)
+  return {
+    gridState: nextGridState,
+    lotClosed,
+    remainingBaseQuantity: lot.remainingBaseQuantity,
+  }
+}
+
 function createAggressiveGridStateOperations({ state } = {}) {
   const transitionAggressiveGridState = ({
     marketId,
@@ -1448,6 +1579,33 @@ function createAggressiveGridBuyTerminalOperation({ state } = {}) {
   })
 }
 
+function createAggressiveGridSellTerminalOperation({ state } = {}) {
+  return ({ order, ownership, canonicalFills } = {}) => enqueueAccountingTransition({
+    state,
+    transition: () => {
+      try {
+        const result = reconcileAggressiveGridSellTerminalState({
+          state,
+          order,
+          ownership,
+          canonicalFills,
+        })
+        return toResult({
+          data: {
+            reconciled: true,
+            lotClosed: result.lotClosed,
+            remainingBaseQuantity: result.remainingBaseQuantity,
+            occupiedLevels: result.gridState.occupiedLevels,
+          },
+        })
+      } catch (error) {
+        return toResult({ error })
+      }
+    },
+  })
+}
+
+
 function createPortfolioWorkflowApi({
   state,
   evaluateStrategy,
@@ -1481,6 +1639,7 @@ function createPortfolioWorkflowApi({
     ...createPortfolioReadOperations({ state }),
     ...gridOperations,
     reconcileAggressiveGridBuyOrderTerminal: createAggressiveGridBuyTerminalOperation({ state }),
+    reconcileAggressiveGridSellOrderTerminal: createAggressiveGridSellTerminalOperation({ state }),
     completeRecoveryCycle,
   }
 }
