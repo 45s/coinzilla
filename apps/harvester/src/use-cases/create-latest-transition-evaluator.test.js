@@ -1120,7 +1120,7 @@ test("routes GC symbols through an isolated evaluator with GC-owned orders and a
     inventoryLotId: "buy-fill-1",
     remainingQuantity: fixture.gcOrder.remainingQuantity,
     limitPrice: fixture.gcOrder.limitPrice,
-  }])
+  }], "The production evaluator must pass canonical remaining quantity and limit price into GC coverage policy.")
   assert.equal(receivedInput.marketId, fixture.symbol)
   assert.equal(fixture.getConservativeCalls(), 0)
 })
