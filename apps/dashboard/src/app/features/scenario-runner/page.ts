@@ -68,6 +68,9 @@ export class ScenarioRunnerComponent {
   readonly batchRunning = signal(false);
   readonly batchResults = signal<readonly ScenarioProfileComparisonResult[]>([]);
   readonly selectedBatchProfileIds = signal<readonly string[]>([]);
+  readonly graphStepRunning = signal(false);
+  readonly graphCancelRequested = signal(false);
+  private graphSessionOperationVersion = 0;
 
   constructor() {
     void this.loadCatalog();
@@ -104,6 +107,9 @@ export class ScenarioRunnerComponent {
       this.error.set(error instanceof Error ? error.message : 'Scenario catalogue unavailable.');
     } finally {
       this.loading.set(false);
+    }
+    if (this.graphSession()) {
+      await this.refreshGraphSession();
     }
   }
 
@@ -143,12 +149,16 @@ export class ScenarioRunnerComponent {
   }
 
   async saveProfile(): Promise<void> {
+    if (this.loading() || this.graphStepRunning() || this.graphCancelRequested()) {
+      return;
+    }
     const scenario = this.selectedScenario;
     const name = this.profileName().trim();
     if (!scenario || !name) {
       this.profileError.set('Select a scenario and enter a profile name.');
       return;
     }
+    this.loading.set(true);
     try {
       const profile = await this.application.saveProfile({
         catalogKey: scenario.catalogKey,
@@ -166,6 +176,8 @@ export class ScenarioRunnerComponent {
       this.profileError.set(null);
     } catch (error) {
       this.profileError.set(error instanceof Error ? error.message : 'Profile could not be saved.');
+    } finally {
+      this.loading.set(false);
     }
   }
 
@@ -217,6 +229,9 @@ export class ScenarioRunnerComponent {
   }
 
   async duplicateProfile(): Promise<void> {
+    if (this.loading() || this.graphStepRunning() || this.graphCancelRequested()) {
+      return;
+    }
     const profile = this.profiles().find((item) => item.profileId === this.selectedProfileId());
     const scenario = this.selectedScenario;
     if (!profile || !scenario ||
@@ -225,6 +240,7 @@ export class ScenarioRunnerComponent {
       return;
     }
     const name = `${profile.name} copy`;
+    this.loading.set(true);
     try {
       const duplicate = await this.application.saveProfile({
         catalogKey: scenario.catalogKey,
@@ -244,14 +260,19 @@ export class ScenarioRunnerComponent {
       this.profileError.set(null);
     } catch (error) {
       this.profileError.set(error instanceof Error ? error.message : 'Profile could not be duplicated.');
+    } finally {
+      this.loading.set(false);
     }
   }
 
   async deleteProfile(): Promise<void> {
     const profileId = this.selectedProfileId();
-    if (!profileId) {
+    const profile = this.profiles().find((item) => item.profileId === profileId);
+    if (!profileId || this.loading() || this.graphStepRunning() || this.graphCancelRequested() ||
+        !this.browserActions.confirm(`Delete saved profile "${profile?.name ?? profileId}"? This cannot be undone.`)) {
       return;
     }
+    this.loading.set(true);
     try {
       await this.application.deleteProfile({ profileId });
       this.profiles.set(this.profiles().filter((item) => item.profileId !== profileId));
@@ -262,6 +283,8 @@ export class ScenarioRunnerComponent {
       this.profileError.set(null);
     } catch (error) {
       this.profileError.set(error instanceof Error ? error.message : 'Profile could not be deleted.');
+    } finally {
+      this.loading.set(false);
     }
   }
 
@@ -280,7 +303,8 @@ export class ScenarioRunnerComponent {
 
   async compareSavedProfiles(): Promise<void> {
     const profileIds = this.selectedBatchProfileIds();
-    if (profileIds.length < 2 || this.batchRunning()) {
+    if (profileIds.length < 2 || this.batchRunning() || this.loading() ||
+        this.graphStepRunning() || this.graphCancelRequested()) {
       return;
     }
     this.batchRunning.set(true);
@@ -312,13 +336,8 @@ export class ScenarioRunnerComponent {
       if (session.registrationId !== scenario.registrationId || session.scenarioId !== scenario.id) {
         throw new Error('Harvester returned a graph session for a different scenario.');
       }
-      this.graphSession.set(session);
-      this.profileReplaySequence.set(session.replaySequence);
+      this.applyGraphSession(session);
       this.selectedProfileId.set('');
-      this.sessions.set([
-        session,
-        ...this.sessions().filter((item) => item.sessionId !== session.sessionId),
-      ]);
     } catch (error) {
       this.error.set(error instanceof Error ? error.message : 'Graph session creation failed.');
     } finally {
@@ -343,12 +362,7 @@ export class ScenarioRunnerComponent {
       if (session.registrationId !== scenario.registrationId || session.scenarioId !== scenario.id) {
         throw new Error('Harvester returned a graph session for a different scenario.');
       }
-      this.graphSession.set(session);
-      this.profileReplaySequence.set(session.replaySequence);
-      this.sessions.set([
-        session,
-        ...this.sessions().filter((item) => item.sessionId !== session.sessionId),
-      ]);
+      this.applyGraphSession(session);
     } catch (error) {
       this.error.set(error instanceof Error ? error.message : 'Graph session creation from profile failed.');
     } finally {
@@ -364,104 +378,151 @@ export class ScenarioRunnerComponent {
   async executeGraphStep(): Promise<void> {
     const scenario = this.selectedScenario;
     const transition = this.selectedGraphTransition;
-    if (!scenario?.graph || !transition || !this.graphSessionView || !scenario.executable) {
+    const session = this.graphSession();
+    if (!scenario?.graph || !transition || !this.graphSessionView || !scenario.executable ||
+        !session || this.loading() || this.graphStepRunning() || this.graphCancelRequested()) {
       return;
     }
+    const operationVersion = ++this.graphSessionOperationVersion;
     this.error.set(null);
+    this.graphStepRunning.set(true);
     this.loading.set(true);
     try {
       const result = await this.application.executeGraphStep({
         catalogKey: scenario.catalogKey,
         inputJson: this.inputJson(),
-        session: this.graphSession(),
-        ...(this.selectedProfileId() ? { profileId: this.selectedProfileId() } : {}),
+        session,
         replaySequence: this.profileReplaySequence(),
         transitionId: transition.id,
         eventJson: this.graphEventJson(),
       });
-      this.graphSession.set(result.session);
-      this.profileReplaySequence.set(result.session.replaySequence);
-      if (result.runSnapshot) {
-        this.applyRunSnapshot(result.runSnapshot);
+      if (operationVersion === this.graphSessionOperationVersion) {
+        this.applyGraphSession(result.session);
+        if (result.runSnapshot) {
+          this.applyRunSnapshot(result.runSnapshot);
+        }
       }
-      this.sessions.set([
-        result.session,
-        ...this.sessions().filter((item) => item.sessionId !== result.session.sessionId),
-      ]);
     } catch (error) {
-      this.error.set(error instanceof Error ? error.message : 'Graph step execution failed.');
+      if (operationVersion === this.graphSessionOperationVersion) {
+        this.error.set(error instanceof Error ? error.message : 'Graph step execution failed.');
+      }
     } finally {
+      this.graphStepRunning.set(false);
       this.loading.set(false);
+      if (this.graphCancelRequested()) {
+        await this.refreshGraphSession();
+        this.graphCancelRequested.set(false);
+      }
     }
   }
 
   async refreshGraphSession(): Promise<void> {
     const sessionId = this.graphSession()?.sessionId;
-    if (!sessionId) {
+    if (!sessionId || this.loading() || this.graphStepRunning()) {
       return;
     }
+    this.loading.set(true);
     try {
       const session = await this.application.refreshGraphSession({ sessionId });
-      this.graphSession.set(session);
-      this.profileReplaySequence.set(session.replaySequence);
-      this.sessions.set([session, ...this.sessions().filter((item) => item.sessionId !== session.sessionId)]);
+      this.applyGraphSession(session);
+      if (session.latestRunId) {
+        this.applyRunSnapshot(await this.application.refreshRun({ runId: session.latestRunId }));
+      }
     } catch (error) {
       this.error.set(error instanceof Error ? error.message : 'Graph session refresh failed.');
+    } finally {
+      this.loading.set(false);
     }
   }
 
   async resetGraphSession(): Promise<void> {
-    const sessionId = this.graphSession()?.sessionId;
-    if (!sessionId) {
+    const session = this.graphSession();
+    if (!session || this.loading() || this.graphStepRunning() || this.graphCancelRequested() ||
+        session.status === 'RUNNING' ||
+        !this.browserActions.confirm(`Reset graph session "${session.sessionId}" to its start node? Its saved replay path will be cleared.`)) {
       return;
     }
+    this.loading.set(true);
     try {
-      const session = await this.application.resetGraphSession({ sessionId });
-      this.graphSession.set(session);
-      this.profileReplaySequence.set([]);
-      this.sessions.set([session, ...this.sessions().filter((item) => item.sessionId !== session.sessionId)]);
+      const updated = await this.application.resetGraphSession({ sessionId: session.sessionId });
+      this.applyGraphSession(updated);
     } catch (error) {
       this.error.set(error instanceof Error ? error.message : 'Graph session reset failed.');
+    } finally {
+      this.loading.set(false);
     }
   }
 
   async cancelGraphSession(): Promise<void> {
-    const sessionId = this.graphSession()?.sessionId;
-    if (!sessionId) {
+    const session = this.graphSession();
+    if (!session || this.graphCancelRequested() ||
+        (!this.graphStepRunning() && session.status !== 'RUNNING')) {
       return;
     }
+    const operationVersion = ++this.graphSessionOperationVersion;
+    this.graphCancelRequested.set(true);
     try {
-      const session = await this.application.cancelGraphSession({ sessionId });
-      this.graphSession.set(session);
-      this.sessions.set([session, ...this.sessions().filter((item) => item.sessionId !== session.sessionId)]);
+      const updated = await this.application.cancelGraphSession({ sessionId: session.sessionId });
+      if (operationVersion === this.graphSessionOperationVersion) {
+        this.applyGraphSession(updated);
+      }
+      if (!this.graphStepRunning()) {
+        await this.refreshGraphSession();
+      }
     } catch (error) {
-      this.error.set(error instanceof Error ? error.message : 'Graph session cancellation failed.');
+      if (operationVersion === this.graphSessionOperationVersion) {
+        this.error.set(error instanceof Error ? error.message : 'Graph session cancellation failed.');
+      }
+      if (!this.graphStepRunning()) {
+        await this.refreshGraphSession();
+      }
+    } finally {
+      if (!this.graphStepRunning()) {
+        this.graphCancelRequested.set(false);
+      }
     }
   }
 
   async deleteGraphSession(): Promise<void> {
-    const sessionId = this.graphSession()?.sessionId;
-    if (!sessionId) {
+    const session = this.graphSession();
+    if (!session || this.loading() || this.graphStepRunning() || this.graphCancelRequested() ||
+        session.status === 'RUNNING' ||
+        !this.browserActions.confirm(`Delete graph session "${session.sessionId}"? Its saved session history will be removed.`)) {
       return;
     }
+    this.loading.set(true);
     try {
-      await this.application.deleteGraphSession({ sessionId });
-      this.sessions.set(this.sessions().filter((item) => item.sessionId !== sessionId));
+      await this.application.deleteGraphSession({ sessionId: session.sessionId });
+      this.sessions.set(this.sessions().filter((item) => item.sessionId !== session.sessionId));
       this.graphSession.set(null);
       this.profileReplaySequence.set([]);
     } catch (error) {
       this.error.set(error instanceof Error ? error.message : 'Graph session deletion failed.');
+    } finally {
+      this.loading.set(false);
     }
   }
 
-  selectGraphSession(sessionId: string): void {
+  async selectGraphSession(sessionId: string): Promise<void> {
+    if (this.loading() || this.graphStepRunning() || this.graphCancelRequested()) {
+      return;
+    }
     const session = this.sessions().find((item) => item.sessionId === sessionId);
     if (!session) {
       return;
     }
+    this.applyGraphSession(session);
+    await this.refreshGraphSession();
+  }
+
+  private applyGraphSession(session: ScenarioGraphSession): void {
     this.graphSession.set(session);
     this.profileReplaySequence.set(session.replaySequence);
     this.inputJson.set(JSON.stringify(session.input ?? {}, null, 2));
+    this.sessions.set([
+      session,
+      ...this.sessions().filter((item) => item.sessionId !== session.sessionId),
+    ]);
   }
 
   private findLatestSession(catalogKey: string): ScenarioGraphSession | null {
@@ -608,7 +669,8 @@ export class ScenarioRunnerComponent {
       ? sessionStatus !== 'RUNNING' && sessionStatus !== 'INTERRUPTED'
       : run === null || run.status === 'Completed';
     return this.selectedScenario?.executable === true && graph !== null &&
-      graph.availableTransitions.length > 0 && runFinished && !this.loading();
+      this.graphSession() !== null && graph.availableTransitions.length > 0 && runFinished &&
+      !this.loading() && !this.graphStepRunning() && !this.graphCancelRequested();
   }
 
   get selectedStep(): ScenarioRunPresentationStep | null {

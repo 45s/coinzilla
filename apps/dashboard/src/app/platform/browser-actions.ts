@@ -1,11 +1,24 @@
 export interface BrowserActions {
   copyText(text: string): Promise<void>;
+  confirm(message: string): boolean;
   createId(): string;
   downloadText(fileName: string, content: string, mimeType?: string): void;
 }
 
 export function createBrowserActions(document: Document): BrowserActions {
   return {
+    confirm(message: string): boolean {
+      const view = document.defaultView;
+      if (!view || typeof view.confirm !== 'function') {
+        return false;
+      }
+      try {
+        return view.confirm(message);
+      } catch {
+        return false;
+      }
+    },
+
     createId(): string {
       const view = document.defaultView;
       if (!view || typeof view.crypto?.randomUUID !== 'function') {
