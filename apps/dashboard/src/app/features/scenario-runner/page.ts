@@ -541,6 +541,9 @@ export class ScenarioRunnerComponent {
   }
 
   async execute(): Promise<void> {
+    if (this.loading() || this.graphStepRunning() || this.graphCancelRequested()) {
+      return;
+    }
     this.error.set(null);
     this.loading.set(true);
     try {

@@ -265,7 +265,7 @@
   }
 
   <label class="input-label">Run input (JSON)
-    <textarea rows="8" [disabled]="selectedScenario?.executable !== true" [value]="inputJson()" (input)="updateInput($any($event.target).value)"></textarea>
+    <textarea rows="8" [disabled]="selectedScenario?.executable !== true || loading() || graphStepRunning() || graphCancelRequested()" [value]="inputJson()" (input)="updateInput($any($event.target).value)"></textarea>
   </label>
 
   <div class="actions">

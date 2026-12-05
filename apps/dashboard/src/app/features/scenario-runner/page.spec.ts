@@ -92,6 +92,7 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
     deleteSession: ReturnType<typeof vi.fn>;
     resetSession: ReturnType<typeof vi.fn>;
     getSession: ReturnType<typeof vi.fn>;
+    getRun: ReturnType<typeof vi.fn>;
   };
 
   afterEach(() => {
@@ -339,6 +340,8 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
     const pendingStep = component.executeGraphStep();
     expect(component.graphStepRunning(), 'The UI must expose the in-flight graph step state.').toBe(true);
     fixture.detectChanges();
+    expect(nativeElement.querySelector<HTMLTextAreaElement>('.input-label textarea')?.disabled, 'Scenario input must be locked while a graph transition is running.').toBe(true);
+    expect(Array.from(nativeElement.querySelectorAll('button')).find((button) => button.textContent?.trim() === 'Run scenario')?.disabled, 'Ordinary run submission must be locked while a graph transition is running.').toBe(true);
     const cancelButton = Array.from(nativeElement.querySelectorAll('button'))
       .find((button) => button.textContent?.trim() === 'Cancel active step');
     expect(cancelButton?.disabled, 'Cancellation must be available while the HTTP step request is pending.').toBe(false);
