@@ -187,13 +187,14 @@ test("concurrent production graph branches do not share order or event state", a
       ...GRAPH_EXECUTION.nextStep,
       event: {
         ...GRAPH_EXECUTION.nextStep.event,
-        price: "3",
+        price: "2",
       },
     },
   }
   const secondInput = {
     ...RUNTIME_SELL_SUBMISSION_INPUT,
-    initialBuyPrice: "4",
+    symbol: "DOGEUSDT",
+    baseAssetCode: "DOGE",
   }
   const [first, second] = await Promise.all([
     executeRecoverySellerRunnerScenario({
@@ -217,15 +218,17 @@ test("concurrent production graph branches do not share order or event state", a
   assert.equal(first.history[0].event.price, "3")
   assert.equal(first.history[1].event.price, "2")
   assert.equal(second.history[0].event.price, "5")
-  assert.equal(second.history[1].event.price, "3")
+  assert.equal(second.history[1].event.price, "2")
   assert.equal(first.history[1].evidence.submissionCount, 1,
     "The first graph branch must observe only its own production broker submission.")
   assert.equal(second.history[1].evidence.submissionCount, 1,
     "The second graph branch must observe only its own production broker submission.")
   assert.equal(first.history[1].evidence.orders.length, 1)
   assert.equal(second.history[1].evidence.orders.length, 1)
-  assert.notDeepEqual(first.history[1].evidence.orders, second.history[1].evidence.orders,
-    "Concurrent graph branches must retain independent production order state.")
+  assert.equal(first.history[1].evidence.orders[0].symbol, "ZROUSDT",
+    "The first branch must retain only its own market order.")
+  assert.equal(second.history[1].evidence.orders[0].symbol, "DOGEUSDT",
+    "The second branch must retain only its own market order.")
 })
 
 test("production graph branches own isolated broker, portfolio, event, store, clock and adapter state", async () => {
