@@ -963,6 +963,7 @@ function getOrCreateRecoverySellerCycleState({ state, marketId, createCycleId })
   return cycleState
 }
 
+// Ignore other known strategy owners; keep unowned orders visible so Recovery Seller still fails closed.
 function getRecoverySellerMarketActiveOrders({ state, marketId }) {
   return state.orderRegistry.getActiveOrders()
     .filter((order) => order.market.id === marketId)
