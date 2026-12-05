@@ -145,7 +145,7 @@
       "src/use-cases/create-latest-transition-evaluator.test.js",
       "src/use-cases/submit-aggressive-grid-buy-plans.test.js",
       "src/use-cases/submit-aggressive-grid-sell-plans.test.js",
-      "src/use-cases/submit-aggressive-grid-sell-plans.test.js",
+
       "src/use-cases/create-market-metadata-cache.test.js",
       "src/use-cases/conservative-engine-order-event-composition.test.js",
       "src/use-cases/conservative-submission-durability.integration.test.js",
