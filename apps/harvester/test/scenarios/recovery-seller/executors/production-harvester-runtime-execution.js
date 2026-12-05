@@ -683,6 +683,7 @@ export function captureRecoverySellerProductionGraphEvidence({
   definition,
   transition,
   event,
+  toNodeId,
   context,
   result,
 }) {
@@ -698,11 +699,14 @@ export function captureRecoverySellerProductionGraphEvidence({
   const businessState = Object.freeze({
     buyOrderSubmitted: orders.some((order) => order.side === "BUY"),
   })
-  const expectedBusinessState = definition.then ?? {}
+  const targetNode = definition.graph.nodes.find((node) => node.id === toNodeId)
+  const expectedBusinessState = targetNode?.kind === "TERMINAL"
+    ? definition.then ?? {}
+    : {}
   const assertions = Object.entries(expectedBusinessState).map(([key, expected]) => {
     const actual = businessState[key]
     return Object.freeze({
-      name: `production graph business state matches canonical Then field "${key}"`,
+      name: `terminal production graph business state matches canonical Then field "${key}"`,
       actual,
       expected,
       passed: Object.is(actual, expected),
