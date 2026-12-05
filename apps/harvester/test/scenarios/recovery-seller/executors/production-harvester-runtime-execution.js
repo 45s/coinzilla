@@ -285,10 +285,7 @@ function collectSellEvidence({ scenarioContext }) {
   const sellSubmissions = sellSubmissionAttempts
     .filter((submission) => submission.acknowledgedOrder !== undefined)
   const stopFactAppended = records.some((record) => record.factType.includes("STOP"))
-  const expectedSellQuantity = addDecimal({
-    left: String(scenarioContext.input.orderQuantity),
-    right: String(scenarioContext.input.sellQuantity),
-  })
+  const expectedSellQuantity = String(scenarioContext.input.sellQuantity)
   return {
     records,
     sellIntent,
@@ -348,7 +345,7 @@ function createOrderLifecycleAssertions({ buyOrder, sellOrder, evidence }) {
       expected: "SELL",
     }),
     createAssertion({
-      name: "SELL quantity includes recovery and configured legacy inventory",
+      name: "SELL quantity matches the configured Recovery Seller sell quantity",
       actual: sellOrder.originalQuantity.amount,
       expected: evidence.expectedSellQuantity,
     }),

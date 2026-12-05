@@ -18,6 +18,7 @@ function assertRecoverySellerRuntimeScenarioResult({ result }) {
     "The run must report that immutable build-artifact provenance is not available.")
   assert.equal(result.output.output.productionAssertionsPass, true, JSON.stringify(result.output.assertions))
   assert.equal(result.output.output.action.side, "SELL")
+  assert.equal(result.output.output.action.quantity, "50")
   assert.equal(result.output.output.submitted, true)
   assert.equal(result.output.output.userDataQueueDrained, true)
   assert.equal(result.output.output.buySubmissionCallCount, 1)
