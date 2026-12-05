@@ -201,6 +201,66 @@ function resolveGraphGuardEvaluator({ executorRegistry, executorId }) {
   return typeof evaluator === "function" ? evaluator : undefined
 }
 
+function createGraphEventInjector({ definition, runId, input, signal, applyGraphEvent }) {
+  return async ({ transition, event, context }) => {
+    assertNotCancelled({
+      signal,
+      stage: "before graph event injection",
+    })
+    return applyGraphEvent({
+      definition,
+      runId,
+      input,
+      transition,
+      event,
+      context,
+      signal,
+    })
+  }
+}
+
+function createGraphEvidenceCapture({ definition, runId, input, signal, captureGraphEvidence }) {
+  return async ({ transition, event, result, fromNodeId, toNodeId, context }) => {
+    assertNotCancelled({
+      signal,
+      stage: "before graph evidence capture",
+    })
+    return captureGraphEvidence({
+      definition,
+      runId,
+      input,
+      transition,
+      event,
+      result,
+      fromNodeId,
+      toNodeId,
+      context,
+      signal,
+    })
+  }
+}
+
+function createGraphGuardPort({ definition, runId, input, signal, evaluateGraphGuard }) {
+  if (typeof evaluateGraphGuard !== "function") {
+    return undefined
+  }
+  return async ({ transition, currentNodeId, context }) => {
+    assertNotCancelled({
+      signal,
+      stage: "before graph guard evaluation",
+    })
+    return evaluateGraphGuard({
+      definition,
+      runId,
+      input,
+      transition,
+      currentNodeId,
+      context,
+      signal,
+    })
+  }
+}
+
 function createGraphRuntimeExecutor({
   definition,
   runId,
@@ -215,61 +275,35 @@ function createGraphRuntimeExecutor({
   selectTransition,
   createEvent,
 }) {
+  const applyEvent = createGraphEventInjector({
+    definition,
+    runId,
+    input,
+    signal,
+    applyGraphEvent,
+  })
+  const captureEvidence = createGraphEvidenceCapture({
+    definition,
+    runId,
+    input,
+    signal,
+    captureGraphEvidence,
+  })
+  const evaluateGuard = createGraphGuardPort({
+    definition,
+    runId,
+    input,
+    signal,
+    evaluateGraphGuard,
+  })
   return async ({ context: runtimeContext }) => {
     const execution = createScenarioGraphExecution({
       graph: definition.graph,
       runId,
       context: runtimeContext,
-      applyEvent: async ({ transition, event, context: handlerContext }) => {
-        assertNotCancelled({
-          signal,
-          stage: "before graph event injection",
-        })
-        return applyGraphEvent({
-          definition,
-          runId,
-          input,
-          transition,
-          event,
-          context: handlerContext,
-          signal,
-        })
-      },
-      captureEvidence: async ({ transition, event, result, fromNodeId, toNodeId, context: handlerContext }) => {
-        assertNotCancelled({
-          signal,
-          stage: "before graph evidence capture",
-        })
-        return captureGraphEvidence({
-          definition,
-          runId,
-          input,
-          transition,
-          event,
-          result,
-          fromNodeId,
-          toNodeId,
-          context: handlerContext,
-          signal,
-        })
-      },
-      evaluateGuard: evaluateGraphGuard
-        ? async ({ transition, currentNodeId, context: handlerContext }) => {
-          assertNotCancelled({
-            signal,
-            stage: "before graph guard evaluation",
-          })
-          return evaluateGraphGuard({
-            definition,
-            runId,
-            input,
-            transition,
-            currentNodeId,
-            context: handlerContext,
-            signal,
-          })
-        }
-        : undefined,
+      applyEvent,
+      captureEvidence,
+      evaluateGuard,
     })
     for (const replayStep of replaySequence) {
       await execution.step(replayStep)
@@ -448,6 +482,57 @@ export async function executeScenario({ definition, executorRegistry, runId, inp
  * @param {object} options - Canonical definition, graph executor registry and run controls.
  * @returns {Promise<object>} Graph status and serializable per-step production evidence.
  */
+function resolveGraphExecutorPorts({ executorRegistry, executorId }) {
+  const createHarvesterOptions = resolveHarvesterOptionsFactory({
+    executorRegistry,
+    executorId,
+  })
+  if (typeof createHarvesterOptions !== "function") {
+    throw new Error(`Graph execution requires a production Harvester options factory for "${executorId}"`)
+  }
+  return {
+    createHarvesterOptions,
+    applyGraphEvent: resolveGraphEventHandler({
+      executorRegistry,
+      executorId,
+    }),
+    captureGraphEvidence: resolveGraphEvidenceHandler({
+      executorRegistry,
+      executorId,
+    }),
+    evaluateGraphGuard: resolveGraphGuardEvaluator({
+      executorRegistry,
+      executorId,
+    }),
+  }
+}
+
+function createGraphExecutionResult({ definition, runId, executorId, output }) {
+  assertExecutorOutput({
+    output,
+    executorId,
+  })
+  if (typeof output.status !== "string") {
+    throw new TypeError("Graph execution controller must return a status")
+  }
+  return Object.freeze({
+    runId,
+    scenarioId: definition.id,
+    executorId,
+    status: output.status,
+    output,
+  })
+}
+
+/**
+ * Execute a canonical graph through the shared production Harvester runtime.
+ *
+ * Manual hosts replay the accepted event prefix in a fresh runtime and then
+ * inject one selected event. HSR supplies bounded automatic selectors.
+ *
+ * @param {object} options - Canonical definition, graph executor registry and run controls.
+ * @returns {Promise<object>} Graph status and serializable per-step production evidence.
+ */
 export async function executeScenarioGraph({
   definition,
   executorRegistry,
@@ -478,22 +563,7 @@ export async function executeScenarioGraph({
     stage: "before graph executor invocation",
   })
   const { executorId } = definition.execution
-  const createHarvesterOptions = resolveHarvesterOptionsFactory({
-    executorRegistry,
-    executorId,
-  })
-  if (typeof createHarvesterOptions !== "function") {
-    throw new Error(`Graph execution requires a production Harvester options factory for "${executorId}"`)
-  }
-  const applyGraphEvent = resolveGraphEventHandler({
-    executorRegistry,
-    executorId,
-  })
-  const captureGraphEvidence = resolveGraphEvidenceHandler({
-    executorRegistry,
-    executorId,
-  })
-  const evaluateGraphGuard = resolveGraphGuardEvaluator({
+  const graphPorts = resolveGraphExecutorPorts({
     executorRegistry,
     executorId,
   })
@@ -502,9 +572,7 @@ export async function executeScenarioGraph({
     runId,
     input,
     signal,
-    applyGraphEvent,
-    captureGraphEvidence,
-    evaluateGraphGuard,
+    ...graphPorts,
     replaySequence,
     nextStep,
     automatic,
@@ -513,7 +581,7 @@ export async function executeScenarioGraph({
   })
   const output = await executeWithProductionHarvester({
     execute,
-    createHarvesterOptions,
+    createHarvesterOptions: graphPorts.createHarvesterOptions,
     definition,
     runId,
     input,
@@ -524,18 +592,10 @@ export async function executeScenarioGraph({
     signal,
     stage: "during graph executor invocation",
   })
-  assertExecutorOutput({
-    output,
-    executorId,
-  })
-  if (typeof output.status !== "string") {
-    throw new TypeError("Graph execution controller must return a status")
-  }
-  return Object.freeze({
+  return createGraphExecutionResult({
+    definition,
     runId,
-    scenarioId: definition.id,
     executorId,
-    status: output.status,
     output,
   })
 }
