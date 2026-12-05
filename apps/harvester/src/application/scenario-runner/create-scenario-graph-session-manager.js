@@ -496,17 +496,15 @@ function createProfileListOperation({ coordinator }) {
   }
 }
 
-function createProfileSaveOperation({ catalog,
-   coordinator,
-   now,
-   createId }) {
+function createProfileSaveOperation({ catalog, coordinator, now, createId }) {
   return async function saveProfile({
     profileId = createId(),
     name,
     strategyId,
     scenarioId,
+    graphId,
     input,
-    replaySequence = [],
+    replaySequence,
   } = {}) {
     if (typeof profileId !== "string" || !profileId.trim() || profileId.length > 256 ||
         typeof name !== "string" || !name.trim() || name.length > 120) {
@@ -519,25 +517,39 @@ function createProfileSaveOperation({ catalog,
       strategyId,
       scenarioId,
     })
-    validateInput({ scenario,
-       input })
-    const normalized = normalizeReplaySequence({
-      graph: scenario.graph,
-      replaySequence,
+    validateInput({
+      scenario,
+      input,
     })
-    const profile = {
-      profileId,
-      name: name.trim(),
-      strategyId,
-      scenarioId,
-      input: clone(input),
-      replaySequence: normalized.replaySequence,
-      currentNodeId: normalized.currentNodeId,
-      updatedAt: now(),
-    }
     return coordinator.serialize({
       action: async () => {
         const state = await coordinator.read()
+        const selectedGraph = resolveGraphDefinition({
+          state,
+          strategyId,
+          scenarioId,
+          scenario,
+          graphId,
+        })
+        const normalized = replaySequence === undefined
+          ? undefined
+          : normalizeReplaySequence({
+            graph: selectedGraph.graph,
+            replaySequence,
+          })
+        const profile = {
+          profileId,
+          name: name.trim(),
+          strategyId,
+          scenarioId,
+          graphId: selectedGraph.graphId,
+          input: clone(input),
+          ...(normalized === undefined ? {} : {
+            replaySequence: normalized.replaySequence,
+            currentNodeId: normalized.currentNodeId,
+          }),
+          updatedAt: now(),
+        }
         state.profiles = state.profiles.filter((item) => item.profileId !== profileId)
         state.profiles.unshift(profile)
         if (state.profiles.length > 100) {
