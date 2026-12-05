@@ -2,7 +2,7 @@ import { createAiDebugPackage } from './core/create-ai-debug-package';
 import { validateScenarioInput } from './core/validate-scenario-input';
 import type { ScenarioRunRecord, ScenarioTraceStep } from './core/run-contract';
 import { createScenarioGraphSessionView, createScenarioGraphStepExecution, createScenarioGraphReplayExecution, type ScenarioGraph, type ScenarioGraphExecution, type ScenarioGraphReplayStep } from './core/graph-workspace';
-import type { ScenarioGraphSession, ScenarioRunProfile } from './core/workspace-contract';
+import type { ScenarioGraphDefinition, ScenarioGraphSession, ScenarioRunProfile } from './core/workspace-contract';
 
 export interface ScenarioInputSchema {
   readonly type: 'object';
@@ -48,11 +48,16 @@ export interface ScenarioRunnerGateway {
   waitForRun?(input: { readonly runId: string; readonly timeoutMs?: number; readonly pollIntervalMs?: number }): Promise<ScenarioRunRecord>;
   cancel(runId: string): Promise<unknown>;
   replay(runId: string): Promise<ScenarioRunRecord>;
+  listGraphs?(): Promise<readonly ScenarioGraphDefinition[]>;
+  getGraph?(graphId: string): Promise<ScenarioGraphDefinition>;
+  saveGraph?(input: { readonly graphId?: string; readonly name: string; readonly registrationId: string; readonly scenarioId: string; readonly graph: ScenarioGraph }): Promise<ScenarioGraphDefinition>;
+  deleteGraph?(graphId: string): Promise<unknown>;
   listProfiles?(): Promise<readonly ScenarioRunProfile[]>;
-  saveProfile?(input: { readonly profileId?: string; readonly name: string; readonly registrationId: string; readonly scenarioId: string; readonly input: unknown; readonly replaySequence: readonly ScenarioGraphReplayStep[] }): Promise<ScenarioRunProfile>;
+  getProfile?(profileId: string): Promise<ScenarioRunProfile>;
+  saveProfile?(input: { readonly profileId?: string; readonly name: string; readonly registrationId: string; readonly scenarioId: string; readonly graphId?: string | null; readonly input: unknown; readonly replaySequence?: readonly ScenarioGraphReplayStep[] }): Promise<ScenarioRunProfile>;
   deleteProfile?(profileId: string): Promise<unknown>;
   listSessions?(): Promise<readonly ScenarioGraphSession[]>;
-  createSession?(input: { readonly registrationId: string; readonly scenarioId: string; readonly input: unknown }): Promise<ScenarioGraphSession>;
+  createSession?(input: { readonly registrationId: string; readonly scenarioId: string; readonly graphId?: string | null; readonly input: unknown }): Promise<ScenarioGraphSession>;
   createSessionFromProfile?(profileId: string): Promise<ScenarioGraphSession>;
   getSession?(sessionId: string): Promise<ScenarioGraphSession>;
   stepSession?(input: { readonly sessionId: string; readonly transitionId: string; readonly event: Readonly<Record<string, unknown>> }): Promise<ScenarioGraphSession>;
@@ -153,21 +158,24 @@ export function createScenarioRunnerApplication({ gateway }: {
   }
 
   async function loadWorkspaceResources(): Promise<{
+    readonly graphs: readonly ScenarioGraphDefinition[];
     readonly profiles: readonly ScenarioRunProfile[];
     readonly sessions: readonly ScenarioGraphSession[];
     readonly workspaceError: string | null;
   }> {
-    if (!gateway.listProfiles || !gateway.listSessions) {
-      return { profiles: [], sessions: [], workspaceError: 'Persistent DSR workspace API is unavailable.' };
+    if (!gateway.listGraphs || !gateway.listProfiles || !gateway.listSessions) {
+      return { graphs: [], profiles: [], sessions: [], workspaceError: 'Persistent DSR workspace API is unavailable.' };
     }
     try {
-      const [profiles, sessions] = await Promise.all([
+      const [graphs, profiles, sessions] = await Promise.all([
+        gateway.listGraphs(),
         gateway.listProfiles(),
         gateway.listSessions(),
       ]);
-      return { profiles, sessions, workspaceError: null };
+      return { graphs, profiles, sessions, workspaceError: null };
     } catch (error) {
       return {
+        graphs: [],
         profiles: [],
         sessions: [],
         workspaceError: error instanceof Error ? error.message : 'Persistent DSR workspace is unavailable.',
