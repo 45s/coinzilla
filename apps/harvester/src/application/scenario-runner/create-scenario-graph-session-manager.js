@@ -230,7 +230,10 @@ function validateInput({ scenario,
   }
 }
 
-function validateGraphForScenario({ graph, scenario }) {
+function validateGraphForScenario({
+      graph,
+      scenario,
+    }) {
   try {
     validateScenarioGraphForScenario({
       graph,
@@ -325,8 +328,15 @@ function validateReusableGraphName({ name }) {
 function createGraphSaveOperation({ catalog, coordinator, now, createId }) {
   return async function saveGraph({ graphId, name, strategyId, scenarioId, graph } = {}) {
     validateReusableGraphName({ name })
-    const scenario = resolveScenario({ catalog, strategyId, scenarioId })
-    validateGraphForScenario({ graph, scenario })
+    const scenario = resolveScenario({
+      catalog,
+      strategyId,
+      scenarioId,
+    })
+    validateGraphForScenario({
+      graph,
+      scenario,
+    })
     const timestamp = now()
     return coordinator.serialize({
       action: async () => {
@@ -402,7 +412,12 @@ function createGraphOperations({ catalog, coordinator, now, createId }) {
   return Object.freeze({
     listGraphs: createGraphListOperation({ coordinator }),
     getGraph: createGraphGetOperation({ coordinator }),
-    saveGraph: createGraphSaveOperation({ catalog, coordinator, now, createId }),
+    saveGraph: createGraphSaveOperation({
+      catalog,
+      coordinator,
+      now,
+      createId,
+    }),
     deleteGraph: createGraphDeleteOperation({ coordinator }),
   })
 }
@@ -583,8 +598,15 @@ function createProfileSaveOperation({ catalog, coordinator, now, createId }) {
         message: "Saved graph profile requires a valid identity and name.",
       })
     }
-    const scenario = resolveScenario({ catalog, strategyId, scenarioId })
-    validateInput({ scenario, input })
+    const scenario = resolveScenario({
+      catalog,
+      strategyId,
+      scenarioId,
+    })
+    validateInput({
+      scenario,
+      input,
+    })
     return persistSavedProfile({
       coordinator,
       now,
@@ -665,8 +687,15 @@ function createSessionRecord({ sessionId, strategyId, scenarioId, selectedGraph,
 
 function createSessionCreationOperation({ catalog, coordinator, now, createId }) {
   return async function createSession({ strategyId, scenarioId, graphId, input } = {}) {
-    const scenario = resolveScenario({ catalog, strategyId, scenarioId })
-    validateInput({ scenario, input })
+    const scenario = resolveScenario({
+      catalog,
+      strategyId,
+      scenarioId,
+    })
+    validateInput({
+      scenario,
+      input,
+    })
     return coordinator.serialize({
       action: async () => {
         const state = await coordinator.read()
@@ -764,12 +793,20 @@ function createSessionReadOperations({ runner,
       const updated = updateSessionFromRun({ session,
          run,
          now })
-      return isCurrentGraph({ catalog, state: await coordinator.read(), session: updated })
+      return isCurrentGraph({
+        catalog,
+        state: await coordinator.read(),
+        session: updated,
+      })
         ? updated
         : markSessionStale({ session: updated,
            now })
     }
-    return isCurrentGraph({ catalog, state: await coordinator.read(), session })
+    return isCurrentGraph({
+      catalog,
+      state: await coordinator.read(),
+      session,
+    })
       ? session
       : markSessionStale({ session,
          now })
