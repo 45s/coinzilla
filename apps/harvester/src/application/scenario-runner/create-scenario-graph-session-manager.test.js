@@ -228,7 +228,7 @@ test("marks sessions interrupted when a worker result is missing after restart a
     currentNodeId: "start",
     status: "RUNNING",
     latestRunId: "lost-run",
-    latestRun: null,
+    latestRunStatus: null,
     diagnostics: [],
     createdAt: "2026-12-05T12:00:00.000Z",
     updatedAt: "2026-12-05T12:00:00.000Z",
