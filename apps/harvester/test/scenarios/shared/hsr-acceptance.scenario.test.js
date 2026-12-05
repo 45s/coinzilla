@@ -134,3 +134,60 @@ test("HSR executes every canonical business scenario and verifies its expected o
     await host.runner.close()
   }
 })
+
+
+test("HSR rejects actual business output that differs from Then even when the executor echoes Then", async () => {
+  const then = {
+    buyOrderSubmitted: true,
+  }
+  const scenario = {
+    id: "RS-TEST-001",
+    input: {},
+    details: {
+      given: {},
+      when: [{ type: "MARKET_TICK" }],
+      then,
+    },
+  }
+  const host = {
+    runner: {
+      submit: () => ({ runId: "hsr-then-mismatch" }),
+      waitForRun: async () => ({
+        output: {
+          passed: true,
+          expected: then,
+          output: {
+            buyOrderSubmitted: false,
+          },
+          assertions: [{
+            name: "executor supplied an unrelated passing assertion",
+            actual: true,
+            expected: true,
+            passed: true,
+          }],
+        },
+      }),
+    },
+  }
+
+  await assert.rejects(executeBusinessScenario({
+    host,
+    registration: { strategyId: "RS" },
+    scenario,
+    businessContract: scenario.details,
+  }), /actual production business output.*canonical Then/i,
+  "HSR must compare actual production business facts with Then instead of trusting an executor's echoed expected value.")
+})
+
+test("HSR expected-state matching rejects unexpected additional business facts", () => {
+  assert.equal(matchesExpectedBusinessState({
+    actual: {
+      buyOrderSubmitted: true,
+      unexpectedSellSubmitted: true,
+    },
+    expected: {
+      buyOrderSubmitted: true,
+    },
+  }), false,
+  "An unexpected additional SELL submission must fail exact business-state comparison.")
+})
