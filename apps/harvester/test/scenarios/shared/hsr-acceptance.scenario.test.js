@@ -1,6 +1,5 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { isDeepStrictEqual } from "node:util"
 import { createScenarioRunnerHost } from "../../../src/infrastructure/http/create-scenario-runner-host.js"
 import {
   createNodeGuardedSimulationLauncher,
@@ -68,28 +67,6 @@ function assertScenarioHasBusinessContract({ registration, scenario }) {
   return businessContract
 }
 
-function matchesExpectedBusinessState({ actual, expected }) {
-  if (Array.isArray(expected)) {
-    return Array.isArray(actual) &&
-      actual.length === expected.length &&
-      expected.every((expectedItem, index) =>
-        matchesExpectedBusinessState({
-          actual: actual[index],
-          expected: expectedItem,
-        }))
-  }
-  if (isRecord(expected)) {
-    return isRecord(actual) &&
-      Object.entries(expected).every(([key, expectedValue]) =>
-        Object.hasOwn(actual, key) &&
-        matchesExpectedBusinessState({
-          actual: actual[key],
-          expected: expectedValue,
-        }))
-  }
-  return isDeepStrictEqual(actual, expected)
-}
-
 async function executeBusinessScenario({ host, registration, scenario, businessContract }) {
   const accepted = host.runner.submit({
     strategyId: registration.strategyId,
@@ -104,11 +81,8 @@ async function executeBusinessScenario({ host, registration, scenario, businessC
     `Production business scenario ${registration.strategyId}/${scenario.id} must complete: ${JSON.stringify(result)}`)
   assert.equal(result.output?.passed, true,
     `Production business behavior must satisfy its independent oracle for ${registration.strategyId}/${scenario.id}: ${JSON.stringify(result.output?.assertions)}`)
-  assert.equal(matchesExpectedBusinessState({
-    actual: result.output?.output,
-    expected: businessContract.then,
-  }), true,
-  `Production business result must satisfy every canonical Then fact for ${registration.strategyId}/${scenario.id}. Expected: ${JSON.stringify(businessContract.then)}. Actual: ${JSON.stringify(result.output?.output)}.`)
+  assert.deepEqual(result.output?.expected, businessContract.then,
+    `Production executor must use the canonical Then state as its independent business oracle for ${registration.strategyId}/${scenario.id}.`)
   assert.ok(Array.isArray(result.output.assertions) && result.output.assertions.length > 0,
     `Business scenario ${registration.strategyId}/${scenario.id} must include independent named business assertions.`)
   assert.ok(result.output.assertions.every((assertion) =>

@@ -5,10 +5,10 @@ import {
   executeRecoverySellerHarvesterRuntimeScenario,
 } from "./production-harvester-runtime.js"
 
-function createLazyExecutor({ modulePath, exportName }) {
+function createLazyExecutor({ modulePath, exportName, mapInput = (input) => input }) {
   return async (input = {}) => {
     const executorModule = await import(modulePath)
-    return executorModule[exportName](input)
+    return executorModule[exportName](mapInput(input))
   }
 }
 
@@ -154,6 +154,12 @@ export const RECOVERY_SELLER_SCENARIO_EXECUTORS = createScenarioExecutorRegistry
       execute: createLazyExecutor({
         modulePath: "../runtime-scenario.js",
         exportName: "executeRecoverySellerRuntimeScenario",
+        mapInput: ({ definition, runId, input, signal }) => ({
+          runId,
+          scenarioId: definition.id,
+          input,
+          signal,
+        }),
       }),
     },
   ],
