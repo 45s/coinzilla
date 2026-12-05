@@ -63,7 +63,10 @@ function createExplicitPath({ scenario, graph, steps }) {
   return replaySteps
 }
 
-function createInferredPath({ scenario, graph }) {
+function createInferredPath({
+      scenario,
+      graph,
+    }) {
   const events = scenario.when
   if (!Array.isArray(events) || events.length === 0) {
     throw new TypeError(
