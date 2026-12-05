@@ -81,7 +81,7 @@ Create a new session after changing its input. A session keeps the input snapsho
 
 Invalid JSON or a graph that fails Harvester validation must show an error and must not create/update a saved graph.
 
-## 11. Execute a complete BUY-first path
+## 4. Execute a complete BUY-first path
 
 1. Leave `rejectSide` as `NONE` and create a new graph session.
 2. Select `open-both-orders`. Enter `{"price":"12.3"}` and execute it.
@@ -92,7 +92,7 @@ Invalid JSON or a graph that fails Harvester validation must show an error and m
 7. Select `sell-fill-after-buy-fill`. Enter `{}` and execute it.
 8. Confirm both orders are **FILLED**, the graph reaches `both-filled-buy-first`, and the run detail contains passing production assertions, trace, diagnostics and raw payload.
 
-## 4. Verify the alternate fill order and partial-fill state
+## 5. Verify the alternate fill order and partial-fill state
 
 Create a fresh session for each path; a completed graph session cannot be reused.
 
@@ -102,7 +102,7 @@ Create a fresh session for each path; a completed graph session cannot be reused
 
 The transition selector must change after each accepted step. Guard-failing transitions must not be selectable, and the API must reject a stale or invalid transition even if a client submits it directly.
 
-## 5. Verify rejection, cancellation and expiry branches
+## 6. Verify rejection, cancellation and expiry branches
 
 For rejection paths, change `rejectSide` **before creating the session**:
 
@@ -118,7 +118,7 @@ For cancellation and expiry, restore `rejectSide` to `NONE`, create a fresh sess
 
 Use `{}` for the cancellation/expiry event and `{"price":"12.3"}` for the following market tick. Confirm the next market tick restores both commitments to **OPEN**. Inspect the run evidence for the accepted exchange event and the resulting order states.
 
-## 6. Save, reload and replay profiles
+## 7. Save, reload and replay profiles
 
 - Save a completed or paused session as a named profile.
 - Confirm the profile shows its scenario ID, update timestamp and saved transition count.
@@ -128,7 +128,7 @@ Use `{}` for the cancellation/expiry event and `{"price":"12.3"}` for the follow
 
 Profiles retain the input snapshot and validated graph path. They do not store browser-only state.
 
-## 7. Resume and manage persistent sessions
+## 8. Resume and manage persistent sessions
 
 - Select an existing session. DSR reloads its server-owned current node, accepted path, latest run and diagnostics.
 - Restart Harvester after a completed or reset session, then refresh the Dashboard session/profile lists. Saved profiles and inactive sessions must remain present.
@@ -137,7 +137,7 @@ Profiles retain the input snapshot and validated graph path. They do not store b
 - To exercise cancellation manually, start a graph step and select **Cancel active step** while the session is **RUNNING**. This graph is intentionally fast, so the transition may finish before a manual click can race it; automated cancellation tests hold the worker response to verify cancellation deterministically.
 - If Harvester stops while a worker result is unavailable, the session must appear as **INTERRUPTED**. DSR must not assume the event was applied; reset the session before continuing. A graph revision mismatch produces **STALE** and also requires reset.
 
-## 8. Execute and compare a batch
+## 9. Execute and compare a batch
 
 1. Select the same scenario and choose two saved profiles.
 2. Select **Run and compare saved profiles**.
@@ -148,7 +148,7 @@ Profiles retain the input snapshot and validated graph path. They do not store b
 
 Dashboard does not calculate expected trading values. It displays results returned by Harvester.
 
-## 9. Automated verification
+## 10. Automated verification
 
 Run from the repository root:
 
@@ -170,7 +170,7 @@ pnpm --filter @coinzilla/harvester exec node --test src/infrastructure/http/scen
 
 It exercises the real Harvester HTTP host, isolated production runtime executor, graph transitions, run evidence, profile replay, session reset/deletion and workspace persistence across host recreation.
 
-## 10. Execution safety and current E2E boundary
+## 11. Execution safety and current E2E boundary
 
 DSR uses run-local simulation ports and production Harvester application/domain functions. This graph scenario does not submit LIVE or TESTNET exchange orders and does not read broker credentials or production trading state.
 
