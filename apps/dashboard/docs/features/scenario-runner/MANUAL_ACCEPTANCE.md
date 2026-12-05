@@ -1,6 +1,6 @@
 # DSR manual acceptance guide
 
-**Scope:** verify the Dashboard Scenario Runner against the real local Harvester API and its registered isolated production-runtime executor.
+**Scope:** verify the Dashboard Scenario Runner against the local Harvester API, persistent graph sessions and the registered production-runtime graph executor.
 
 ## 1. Start the application
 
@@ -11,98 +11,130 @@ pnpm install
 pnpm run app
 ```
 
-The root `pnpm run app` command starts the Harvester server and Dashboard client together. The Dashboard development server normally opens at `http://127.0.0.1:4200`; use the exact URL printed by Angular CLI if that port is occupied. Harvester's local API listens at `http://127.0.0.1:4201`.
+The root `pnpm run app` command starts the Harvester server and Dashboard client together. The Dashboard normally opens at `http://127.0.0.1:4200`; use the exact URL printed by Angular CLI if that port is occupied. Harvester's local API listens at `http://127.0.0.1:4201`.
 
-No additional DSR environment variable is required for the default workspace. Profiles and sessions persist in `apps/harvester/data/scenario-runner/workspace.json`. To use a different location, set `HARVESTER_SCENARIO_WORKSPACE_DIRECTORY` to an absolute directory before starting Harvester.
+Profiles and sessions persist in `apps/harvester/data/scenario-runner/workspace.json`. To use another location, set `HARVESTER_SCENARIO_WORKSPACE_DIRECTORY` to an absolute directory before starting Harvester.
 
-Open the Dashboard URL and select **Scenario Runner** in the left navigation. The API is loopback-only and requires no token. Do not expose it through a LAN, reverse proxy, container port mapping or remote host.
+Open the Dashboard and select **Scenario Runner** in the left navigation. The API is loopback-only and requires no token. Do not expose it through a LAN, reverse proxy, container port mapping or remote host.
 
-## 2. Select a real executable graph scenario
+## 2. Select the concurrent-strategy graph scenario
 
-Select `RS-RUNTIME-GRAPH-001` from the live Harvester catalogue. Confirm that its status is **EXECUTABLE**, inspect the published graph and confirm that it contains these backend-published transitions:
+Select **RS-RUNTIME-GRAPH-001** from the live Harvester catalogue. Confirm its status is **EXECUTABLE** and inspect the published graph.
 
-- `observe-market`
-- `submit-buy`
+The scenario starts the real Conservative and Recovery Seller production strategies against one run-local simulated broker and the same market:
 
-If the catalogue reports **BLOCKED** or **PRELIMINARY**, read the backend readiness reason. Do not try to bypass it. Windows development uses the guarded Node simulation launcher. Linux requires the verified Bubblewrap sandbox to be available and enabled. There is no unsandboxed fallback.
+- Conservative owns the BUY commitment.
+- Recovery Seller owns the legacy-inventory SELL commitment.
+- The test configuration prevents a second Recovery Seller BUY and keeps the Conservative's newly purchased quantity.
+- No exchange credentials or live/testnet broker are used.
 
-The scenario input editor is prefilled from the canonical scenario's default input. The exact example is:
+The graph covers BUY-first and SELL-first partial/full fill paths, broker rejection, cancellation and expiry. It uses declarative `input-equals` and `order-status` guards. The Dashboard lists only transitions approved by the backend's current session state; the isolated worker re-checks each guard before applying the event.
+
+The scenario input editor is prefilled from the canonical input. The important values are:
 
 ```json
 {
-  "symbol": "LINEAUSDT",
-  "investment": 10,
+  "symbol": "ZROUSDT",
   "marketPrice": "12.3",
-  "quantityPrecision": 3,
-  "pricePrecision": 4,
-  "stepSize": "0.001",
-  "tickSize": "0.0001",
-  "minQty": "0.001",
+  "initialBuyPrice": "2",
+  "quoteBalanceFree": "1000",
+  "priceIncrement": "0.001",
+  "quantityIncrement": "0.01",
+  "minQuantity": "0.01",
   "minNotional": "5",
-  "quoteAsset": "USDT",
-  "baseAsset": "LINEA",
-  "commissionRate": "0.001",
-  "makerCommissionRate": "0.001",
-  "takerCommissionRate": "0.001",
-  "commissionAsset": "USDT",
-  "commissionSide": "QUOTE",
-  "keepQuantity": "0",
-  "sellPriceOffset": "0",
-  "minProfit": "0.01",
-  "maxCycles": 1,
-  "maxSlippageBps": 10,
-  "minMarketPrice": "0",
-  "maxMarketPrice": "100",
-  "marketOpen": true
+  "investment": 1,
+  "orderQuantity": 0.01,
+  "sellQuantity": 50,
+  "keepQuantity": 1,
+  "minProfit": 0.2,
+  "priceStepPercent": 0.05,
+  "makerPercent": 0,
+  "takerPercent": 0,
+  "thirdAssetFeeQuoteValue": "0",
+  "pricePrecision": 3,
+  "quantityPrecision": 2,
+  "legacyInvested": 100,
+  "legacyQuantity": 50,
+  "enableVolatilityProtection": false,
+  "externalOrdersPolicy": "IGNORE",
+  "conservativeBuyEnabled": true,
+  "conservativeInvestment": 100,
+  "conservativeOrderQuantity": 5,
+  "conservativeMinProfit": 0.2,
+  "rejectSide": "NONE"
 }
 ```
 
-Leave this canonical default input unchanged for the first walkthrough.
+Create a new session after changing its input. A session keeps the input snapshot it was created with; editing the input editor does not mutate an existing session.
 
-## 3. Execute multiple real graph transitions
+## 3. Execute a complete BUY-first path
 
-1. Create a new graph session.
-2. Select the backend-published `observe-market` transition.
-3. Enter `{"price":"3"}` in the event JSON editor. The transition event type comes from the canonical graph; the Dashboard does not invent it.
-4. Select **Execute selected graph step**.
-5. Confirm the session becomes **PAUSED**, the current node becomes `market-observed`, the replay path contains one accepted event, and the returned run evidence is available.
-6. Save the session as a profile named **Market observed**.
-7. Select the `submit-buy` transition.
-8. Enter `{"price":"2"}` and execute it.
-9. Confirm the session becomes **COMPLETED**, the current node becomes `buy-submitted`, and the run detail contains the backend result, assertions, trace, diagnostics and raw payload.
-10. Save the completed path as a second profile named **Buy submitted**.
+1. Leave `rejectSide` as `NONE` and create a new graph session.
+2. Select `open-both-orders`. Enter `{"price":"12.3"}` and execute it.
+3. Confirm the session is paused at `orders-open`. The graph should show both strategy commitments as open.
+4. Select `buy-partial`. Enter `{"quantity":"2","price":"12.3"}` and execute it.
+5. Select `sell-partial-continue`. Enter `{"quantity":"2","price":"12.3"}` and execute it.
+6. Select `buy-fill-after-sell-partial`. Enter `{}` and execute it. An omitted fill quantity means the remaining order quantity.
+7. Select `sell-fill-after-buy-fill`. Enter `{}` and execute it.
+8. Confirm both orders are **FILLED**, the graph reaches `both-filled-buy-first`, and the run detail contains passing production assertions, trace, diagnostics and raw payload.
 
-The two event JSON objects above are the values entered in the Dashboard. The API receives the backend transition event type together with the event data.
+## 4. Verify the alternate fill order and partial-fill state
 
-## 4. Save, reload and replay profiles
+Create a fresh session for each path; a completed graph session cannot be reused.
 
-- Select **Market observed** in the saved-profile selector. Confirm its scenario ID, update timestamp and saved transition count are displayed.
-- Reload the browser page. The profile must still be listed because persistence is owned by Harvester, not browser local storage.
-- Select the profile and create a new session from it. Confirm the accepted prefix replays to `market-observed`.
-- Execute `submit-buy` with `{"price":"2"}`. Confirm the new session reaches `buy-submitted`.
-- Select **Buy submitted** and confirm its two-transition path is retained.
+- **SELL-first:** execute `open-both-orders`, `sell-partial-first`, `buy-partial-continue`, `sell-fill-after-buy-partial`, then `buy-fill-after-sell-fill`. Confirm both orders finish **FILLED** at `both-filled-sell-first`.
+- **BUY-first partial-only:** execute `open-both-orders`, `buy-partial`, then `sell-partial-terminal`. Confirm both orders remain **PARTIALLY_FILLED** with executed quantity `2`.
+- **SELL-first partial-only:** execute `open-both-orders`, `sell-partial-first`, then `buy-partial-terminal`. Confirm the same partial-fill state.
 
-## 5. Resume and manage persistent sessions
+The transition selector must change after each accepted step. Guard-failing transitions must not be selectable, and the API must reject a stale or invalid transition even if a client submits it directly.
 
-- Select an existing session in the saved-session selector. DSR reloads its server-owned current node, accepted path, latest run and diagnostics.
-- Restart Harvester after a completed or reset session, then refresh the Dashboard session/profile lists. The saved profiles and inactive sessions must still be present.
-- Reset a non-running session and confirm it returns to **READY** at the canonical start node with an empty replay path.
+## 5. Verify rejection, cancellation and expiry branches
+
+For rejection paths, change `rejectSide` **before creating the session**:
+
+- Set `rejectSide` to `BUY`. Create a session and execute `reject-buy` with `{"price":"12.3"}`. Confirm BUY is **REJECTED** while SELL remains **OPEN**.
+- Set `rejectSide` to `SELL`. Create a new session and execute `reject-sell` with `{"price":"12.3"}`. Confirm SELL is **REJECTED** while BUY remains **OPEN**.
+
+For cancellation and expiry, restore `rejectSide` to `NONE`, create a fresh session and execute `open-both-orders` first:
+
+- BUY cancellation: `buy-cancel`, then `buy-cancel-recover`.
+- SELL cancellation: `sell-cancel`, then `sell-cancel-recover`.
+- BUY expiry: `buy-expire`, then `buy-expire-recover`.
+- SELL expiry: `sell-expire`, then `sell-expire-recover`.
+
+Use `{}` for the cancellation/expiry event and `{"price":"12.3"}` for the following market tick. Confirm the next market tick restores both commitments to **OPEN**. Inspect the run evidence for the accepted exchange event and the resulting order states.
+
+## 6. Save, reload and replay profiles
+
+- Save a completed or paused session as a named profile.
+- Confirm the profile shows its scenario ID, update timestamp and saved transition count.
+- Reload the browser. The profile must still be listed because persistence is owned by Harvester, not browser local storage.
+- Create a new session from the saved profile. Confirm its accepted event prefix replays through the production runner.
+- Execute the next guard-approved transition and inspect the returned run evidence.
+
+Profiles retain the input snapshot and validated graph path. They do not store browser-only state.
+
+## 7. Resume and manage persistent sessions
+
+- Select an existing session. DSR reloads its server-owned current node, accepted path, latest run and diagnostics.
+- Restart Harvester after a completed or reset session, then refresh the Dashboard session/profile lists. Saved profiles and inactive sessions must remain present.
+- Reset a non-running session. It must return to **READY** at the canonical start node with an empty replay path and freshly evaluated start guards.
 - Delete an inactive session and confirm the destructive-operation dialog. The deleted session must disappear from the list.
-- To exercise cancellation manually, start a graph step and select **Cancel active step** while the session is **RUNNING**. This demonstration graph is intentionally fast, so the transition may finish before a manual click can race it; the automated cancellation tests hold the worker response to verify cancellation deterministically.
+- To exercise cancellation manually, start a graph step and select **Cancel active step** while the session is **RUNNING**. This graph is intentionally fast, so the transition may finish before a manual click can race it; automated cancellation tests hold the worker response to verify cancellation deterministically.
 - If Harvester stops while a worker result is unavailable, the session must appear as **INTERRUPTED**. DSR must not assume the event was applied; reset the session before continuing. A graph revision mismatch produces **STALE** and also requires reset.
 
-## 6. Execute and compare a batch
+## 8. Execute and compare a batch
 
-1. Select the same scenario and select both **Market observed** and **Buy submitted** profiles.
-2. Select **Run and compare saved profiles (2)**.
+1. Select the same scenario and choose two saved profiles.
+2. Select **Run and compare saved profiles**.
 3. Watch the progress indicator update for each profile. Runs execute sequentially through the normal Harvester Scenario Runner API.
 4. Compare the side-by-side table: profile, terminal run status, backend assertion summary, run ID and error.
-5. Select **Inspect run** for either row. The batch table remains visible while the individual run detail opens.
+5. Select **Inspect run** for either row. The batch table remains visible while individual run detail opens.
 6. Inspect run identity/status, source revision, input, execution history, assertions, trace, diagnostics, errors and the complete raw backend payload.
 
-Dashboard does not calculate expected trading values. The table displays only results returned by Harvester.
+Dashboard does not calculate expected trading values. It displays results returned by Harvester.
 
-## 7. Automated verification
+## 9. Automated verification
 
 Run from the repository root:
 
@@ -113,6 +145,7 @@ pnpm --filter @coinzilla/dashboard test:coverage
 
 pnpm --filter @coinzilla/harvester test
 pnpm --filter @coinzilla/harvester test:targeted
+pnpm --filter @coinzilla/harvester test:hsr
 ```
 
 The process-backed HTTP acceptance test can be run directly:
@@ -121,10 +154,10 @@ The process-backed HTTP acceptance test can be run directly:
 pnpm --filter @coinzilla/harvester exec node --test src/infrastructure/http/scenario-runner-process-acceptance.test.js
 ```
 
-It discovers the real registered graph scenario, executes multiple transitions through the isolated production runtime executor, inspects run evidence, saves/replays profiles, resets/deletes sessions and recreates the Harvester host over the same workspace directory to prove persistence.
+It exercises the real Harvester HTTP host, isolated production runtime executor, graph transitions, run evidence, profile replay, session reset/deletion and workspace persistence across host recreation.
 
-## 8. Execution safety and current E2E boundary
+## 10. Execution safety and current E2E boundary
 
-DSR uses run-local simulation ports and the production Harvester application/domain functions. This graph example does not submit LIVE or TESTNET exchange orders and does not read broker credentials or production trading state.
+DSR uses run-local simulation ports and production Harvester application/domain functions. This graph scenario does not submit LIVE or TESTNET exchange orders and does not read broker credentials or production trading state.
 
-**Browser-driven E2E status: BLOCKED.** The repository currently has no Playwright, Cypress, Puppeteer or WebDriver dependency/configuration and no browser E2E runner convention. The verified automated integration boundary is the process-backed Harvester HTTP acceptance test plus Dashboard application/component tests. The walkthrough above is the manual browser acceptance procedure; it is not represented as an automated browser test.
+**Browser-driven E2E status: BLOCKED.** The repository currently has no Playwright, Cypress, Puppeteer or WebDriver dependency/configuration and no browser E2E runner convention. The verified automated integration boundary is the process-backed Harvester HTTP acceptance test plus Dashboard application/component tests. The walkthrough above is manual browser acceptance, not an automated browser test.
