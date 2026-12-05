@@ -2830,3 +2830,16 @@ Recovery Seller DSR executors must call the same production bootstrap/domain/app
 ## 2026-12-02 — Recovery Seller DSR inventory execution
 
 The public Recovery Seller Scenario Runner API acceptance discovers the complete canonical inventory (71 scenarios), validates each published input contract, submits every scenario through the process-backed DSR API, waits for completion, and verifies independent assertions and production-function traces. The acceptance also verifies run history through the public detail/list routes. The full 71-scenario inventory and Windows local Scenario Runner integration passed on source head `e588db2e7dc7db2cec952a18d085f0dd9457993e`. The consolidated PR exact head `2036d222a157c070d2ca646cfdd2230bbce9644b` passed all six required workflow groups and merged to `develop` at `965003654577386f7ad815bfd57704a72ced6285`. This proves DSR launchability only. TEST-MAPPED/PARTIAL domain coverage statuses remain unchanged until their independent business assertions and named evidence satisfy this playbook. The DSR worker uses guarded simulation, not OS-level sandboxing, and run-local persistence; it does not prove production disk durability, process-restart restoration, live broker behavior or exchange acceptance.
+
+
+## 2026-12-05 — owner-directed per-business-case folders
+
+The owner has directed that each canonical business scenario be navigable by its ordered trading sequence and own a sibling `scenario.js` and `execution.test.js`. This folder layout supersedes the earlier recommendation not to move files merely to match a proposed tree. Preserve the existing shared `defineScenario({...})` contract, RS-001…RS-010 family/subcase IDs, independent financial oracles, DSR launchability and executor boundaries. Do not create a second scenario schema or duplicate executors.
+
+First migrated APPLICATION case:
+
+- **RS-005-016** — `test/scenarios/recovery-seller/buy-sell-buy/production-simple-cycle/scenario.js`
+- HSR proof — `test/scenarios/recovery-seller/buy-sell-buy/production-simple-cycle/execution.test.js`
+- Ordered business sequence: confirmed BUY Fill → mixed recovery/legacy SELL → terminal reconciliation and durable accounting → next-cycle BUY.
+- The DSR registry imports this same canonical definition. The HSR test imports its sibling definition and executes it through the process-backed HSR host.
+- This is a file-layout migration of existing RS-005-016 coverage, not a new trading-policy decision or a claim that RS-005 is fully VERIFIED.

@@ -232,3 +232,18 @@ test/scenarios/
 - DSR and HSR continue to consume the same canonical definition. The per-case test is an execution proof, not a second scenario source or a replacement catalogue.
 
 Migration is incremental: existing canonical scenarios remain in their current locations until each is moved together with its test mapping, registry/discovery binding, and documentation. New and migrated business cases must use this folder layout.
+
+
+### First migrated self-contained business case
+
+The full Recovery Seller simple cycle is organized at:
+
+```text
+recovery-seller/
+  buy-sell-buy/
+    production-simple-cycle/
+      scenario.js
+      execution.test.js
+```
+
+This sequence is BUY Fill → profitable mixed SELL → terminal SELL reconciliation/accounting → next-cycle BUY. The sibling execution test runs the canonical definition through the process-backed HSR host and checks the actual production output against the definition's Then state. Its executor remains in the Recovery Seller executor support directory.

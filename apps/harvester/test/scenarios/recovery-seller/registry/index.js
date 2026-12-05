@@ -2,7 +2,7 @@ import { authorizationCustodyScenarios } from "../scenarios/authorization-custod
 import { recoverySellerBuyAccountingScenarios } from "../scenarios/buy-accounting.js"
 import { recoverySellerProductionBuyFillScenarios } from "../scenarios/production-buy-fill.js"
 import { recoverySellerStopAdmissionScenario } from "../scenarios/stop-admission.js"
-import { recoverySellerSimpleCycleScenario } from "../scenarios/production-simple-cycle.js"
+import { recoverySellerSimpleCycleScenario } from "../buy-sell-buy/production-simple-cycle/scenario.js"
 import { recoverySellerProfitabilityAllGatesScenario } from "../scenarios/profitability.js"
 import { recoverySellerMixedSellPlanningScenarios } from "../scenarios/mixed-sell-planning.js"
 import { recoverySellerSharedMarketVolatilityScenario } from "../scenarios/shared-market-volatility-gate.js"

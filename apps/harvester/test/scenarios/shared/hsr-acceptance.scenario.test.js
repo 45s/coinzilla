@@ -1,28 +1,8 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { isDeepStrictEqual } from "node:util"
-import { createScenarioRunnerHost } from "../../../src/infrastructure/http/create-scenario-runner-host.js"
-import {
-  createNodeGuardedSimulationLauncher,
-} from "../../../src/infrastructure/scenario-runner/create-node-guarded-simulation-launcher.js"
-import {
-  createProcessScenarioAdapter,
-} from "../../../src/infrastructure/scenario-runner/create-process-scenario-adapter.js"
-import { SCENARIO_WORKER_ADAPTERS } from "./worker-adapters.js"
+import { createHsrHost } from "./hsr.js"
 import { getScenarioRunnerStrategyRegistrations } from "./scenario-runner-strategy-registrations.js"
-
-function createHsrHost({ strategyRegistrations }) {
-  const spawnSandboxedWorker = createNodeGuardedSimulationLauncher()
-  const adapters = SCENARIO_WORKER_ADAPTERS.map(({ strategyId }) =>
-    createProcessScenarioAdapter({
-      strategyId,
-      spawnSandboxedWorker,
-    }))
-  return createScenarioRunnerHost({
-    adapters,
-    strategyRegistrations,
-  })
-}
 
 function getExecutableScenarios({ strategyRegistrations }) {
   const executableScenarios = []
@@ -126,8 +106,8 @@ async function executeBusinessScenario({ host, registration, scenario, businessC
 }
 
 test("HSR executes every canonical business scenario and verifies its expected outcome", async () => {
+  const host = createHsrHost()
   const strategyRegistrations = getScenarioRunnerStrategyRegistrations()
-  const host = createHsrHost({ strategyRegistrations })
   try {
     const scenarios = getExecutableScenarios({
       strategyRegistrations,
