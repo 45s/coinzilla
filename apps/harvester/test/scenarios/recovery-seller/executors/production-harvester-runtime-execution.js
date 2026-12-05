@@ -906,8 +906,10 @@ export async function applyRecoverySellerProductionGraphEvent({
   if (event.type !== "MARKET_TICK") {
     throw new TypeError(`Unsupported Recovery Seller production graph event "${event.type}".`)
   }
-  await harvester.startMarketData()
-  const price = String(event.price ?? "")
+  await scenarioContext.startMarketDataOnce({
+    startMarketData: () => harvester.startMarketData(),
+  })
+  const price = String(event.price ?? scenarioContext.input.marketPrice ?? "")
   if (!price) {
     throw new TypeError("Recovery Seller MARKET_TICK events require a price.")
   }
