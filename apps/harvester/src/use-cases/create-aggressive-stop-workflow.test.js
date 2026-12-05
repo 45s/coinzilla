@@ -1,0 +1,159 @@
+import assert from "node:assert/strict"
+import test from "node:test"
+
+import { StrategyId } from "../domain/strategies/strategy-ids.js"
+import { createAggressiveStopWorkflow } from "./create-aggressive-stop-workflow.js"
+
+const market = Object.freeze({
+  id: "market:DOGEUSDT",
+  symbol: "DOGEUSDT",
+})
+
+function createFixture({
+  gridState = { mode: "GRID", activeLots: [{ lotId: "buy-fill-1" }], buyReservations: [] },
+  inventoryBasisLedger = { lots: [{ buyFillId: "buy-fill-1", marketId: market.id, remainingBaseQuantity: "0.5" }] },
+  orders = [],
+} = {}) {
+  const stoppedMarkets = new Set()
+  const ownershipByClientOrderId = new Map()
+  const calls = []
+  const dependencies = {
+    aggressivePairs: { DOGEUSDT: {} },
+    stoppedMarkets,
+    getCurrentMarketMetadata: () => ({ market }),
+    getOrders: () => orders,
+    getOwnership: ({ clientOrderId }) => ownershipByClientOrderId.get(clientOrderId),
+    getAggressiveGridState: () => gridState,
+    getAggressiveInventoryBasisLedger: () => inventoryBasisLedger,
+    runTransition: async ({ task }) => task(),
+    cancelOwnedBuyOrdersForShutdown: async (input) => {
+      calls.push({ operation: "cancel", input })
+      assert.equal(stoppedMarkets.has(market.id), true,
+        "GC BUY admission must close before cancellation starts.")
+      orders = orders.filter((order) => order.side !== "BUY" ||
+        ownershipByClientOrderId.get(order.clientOrderId)?.strategyId !== StrategyId.COIN_GRABBER_AGGRESSIVE)
+      return { ok: true, data: { canceled: 1, reconciled: 1 } }
+    },
+    reconcileOwnedOrders: async (input) => {
+      calls.push({ operation: "reconcile", input })
+      return { ok: true, data: { reconciled: 1 } }
+    },
+    evaluateLatest: async (input) => {
+      calls.push({ operation: "evaluate", input })
+      return { ok: true, data: { decision: { action: "SELL" } } }
+    },
+  }
+  return {
+    workflow: createAggressiveStopWorkflow(dependencies),
+    stoppedMarkets,
+    ownershipByClientOrderId,
+    calls,
+    dependencies,
+  }
+}
+
+function createOrder({ clientOrderId, side, status = "OPEN" } = {}) {
+  return {
+    clientOrderId,
+    brokerOrderId: `broker-${clientOrderId}`,
+    market,
+    side,
+    status,
+  }
+}
+
+test("stops only GC BUY admission, cancels GC BUYs and verifies per-lot SELL coverage", async () => {
+  const fixture = createFixture({
+    orders: [
+      createOrder({ clientOrderId: "gc-buy", side: "BUY" }),
+      createOrder({ clientOrderId: "gc-sell", side: "SELL" }),
+      createOrder({ clientOrderId: "cg-buy", side: "BUY" }),
+    ],
+  })
+  fixture.ownershipByClientOrderId.set("gc-buy", {
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+    purpose: "GRID_BUY",
+  })
+  fixture.ownershipByClientOrderId.set("gc-sell", {
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+    purpose: "GRID_SELL",
+    inventoryLotId: "buy-fill-1",
+  })
+  fixture.ownershipByClientOrderId.set("cg-buy", {
+    strategyId: StrategyId.COIN_GRABBER,
+    purpose: "CONSERVATIVE_BUY",
+  })
+
+  const result = await fixture.workflow.stopAggressiveMarket({
+    symbol: market.symbol,
+    drainUserDataEvents: async () => fixture.calls.push({ operation: "drain" }),
+  })
+
+  assert.equal(result.ok, true,
+    "GC STOP must complete when BUY cancellation, reconciliation and SELL coverage are proven.")
+  assert.equal(fixture.stoppedMarkets.has(market.id), true,
+    "GC STOP must retain its independent market admission latch.")
+  assert.equal(fixture.dependencies.getOrders().some((order) => order.clientOrderId === "cg-buy"), true,
+    "GC STOP must not cancel or mutate Conservative orders.")
+  assert.equal(fixture.calls[0].input.strategyId, StrategyId.COIN_GRABBER_AGGRESSIVE,
+    "GC STOP cancellation must be scoped to the aggressive strategy identity.")
+  assert.equal(fixture.calls.filter((call) => call.operation === "drain").length, 2,
+    "GC STOP must drain late user-data events around order reconciliation.")
+})
+
+test("keeps the GC STOP latch closed when any remaining lot lacks SELL coverage", async () => {
+  const fixture = createFixture()
+  const result = await fixture.workflow.stopAggressiveMarket({
+    symbol: market.symbol,
+  })
+
+  assert.equal(result.ok, false,
+    "GC STOP must not report safe completion without one active SELL per remaining lot.")
+  assert.equal(fixture.stoppedMarkets.has(market.id), true,
+    "A failed GC STOP must keep new BUY admission closed.")
+})
+
+test("refuses to resume GC BUY admission while inventory or owned orders remain", async () => {
+  const fixture = createFixture()
+  fixture.stoppedMarkets.add(market.id)
+  const result = await fixture.workflow.resumeAggressiveMarket({
+    symbol: market.symbol,
+  })
+
+  assert.equal(result.ok, false,
+    "GC BUY admission must remain closed until all inventory and owned orders are reconciled.")
+  assert.equal(fixture.stoppedMarkets.has(market.id), true,
+    "A rejected resume must preserve the GC STOP latch.")
+})
+
+test("resumes GC only after all inventory, reservations and owned orders are empty", async () => {
+  const fixture = createFixture({
+    gridState: { mode: "GRID", activeLots: [], buyReservations: [] },
+    inventoryBasisLedger: { lots: [{ buyFillId: "closed-lot", marketId: market.id, remainingBaseQuantity: "0" }] },
+  })
+  fixture.stoppedMarkets.add(market.id)
+  const result = await fixture.workflow.resumeAggressiveMarket({
+    symbol: market.symbol,
+  })
+
+  assert.equal(result.ok, true,
+    "GC may resume only after its inventory and order ownership are empty.")
+  assert.equal(fixture.stoppedMarkets.has(market.id), false,
+    "A proven safe resume must release only the GC market STOP latch.")
+})
+
+test("blocks GC STOP completion while sticky recovery requires consolidated SELL execution", async () => {
+  const fixture = createFixture({
+    gridState: { mode: "RECOVERY", activeLots: [{ lotId: "buy-fill-1" }], buyReservations: [] },
+    orders: [],
+  })
+  const result = await fixture.workflow.stopAggressiveMarket({
+    symbol: market.symbol,
+    shutdownRecoveryOnly: true,
+  })
+
+  assert.equal(result.ok, false,
+    "GC shutdown must remain blocked until consolidated recovery SELL execution is implemented.")
+  assert.equal(fixture.stoppedMarkets.has(market.id), true,
+    "A blocked shutdown must keep GC BUY admission closed.")
+})
