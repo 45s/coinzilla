@@ -84,6 +84,7 @@ function createGateway() {
     waitForRun: vi.fn().mockResolvedValue(run({ status: 'Completed' })),
     cancel: vi.fn().mockResolvedValue(undefined),
     replay: vi.fn().mockResolvedValue(run({ runId: 'run-2', replayOfRunId: 'run-1' })),
+    listGraphs: vi.fn().mockResolvedValue([]),
     listProfiles: vi.fn().mockResolvedValue([profile]),
     saveProfile: vi.fn().mockResolvedValue(profile),
     deleteProfile: vi.fn().mockResolvedValue(undefined),
