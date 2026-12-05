@@ -1059,102 +1059,114 @@ async function createReservedAggressiveGridWorkflow({
   }
 }
 
-test("accounts partial GC grid BUY fills against the exact reservation and actual fee-inclusive quote cost", async () => {
-  const { workflow, ownership } = await createReservedAggressiveGridWorkflow()
-  const firstFill = createFill({
-    tradeId: "gc-grid-partial-1",
+async function applyAggressiveGridBuyFill({
+  workflow,
+  ownership,
+  tradeId,
+  quantity,
+  quoteQuantity,
+  executedQuantity,
+  status,
+  commissionQuoteValue = "0",
+} = {}) {
+  const commissions = commissionQuoteValue === "0" ? [] : [new Commission({
+    amount: new Money({
+      amount: "0.001",
+      asset: feeAsset,
+    }),
+    quoteValue: new Money({
+      amount: commissionQuoteValue,
+      asset: market.quoteAsset,
+    }),
+  })]
+  const fill = createFill({
+    tradeId,
     brokerOrderId: "broker-gc-grid-partial",
-    quantity: "0.5",
-    quoteQuantity: "10",
-    commissions: [new Commission({
-      amount: new Money({
-        amount: "0.001",
-        asset: feeAsset,
-      }),
-      quoteValue: new Money({
-        amount: "0.1",
-        asset: market.quoteAsset,
-      }),
-    })],
+    quantity,
+    quoteQuantity,
+    commissions,
   })
-  const firstOrder = createAggressiveGridBuyOrder({
-    fill: firstFill,
+  const order = createAggressiveGridBuyOrder({
+    fill,
     clientOrderId: ownership.clientOrderId,
-    executedQuantity: "0.5",
-    status: "PARTIALLY_FILLED",
+    executedQuantity,
+    status,
   })
-
-  const first = await workflow.updateAggressiveTradingAccounting({
-    fill: firstFill,
-    order: firstOrder,
+  const result = await workflow.updateAggressiveTradingAccounting({
+    fill,
+    order,
     ownership,
   })
+  return { fill, order, result }
+}
 
-  assert.equal(first.ok, true, first.errors?.[0]?.message)
-  assert.equal(workflow.getPortfolio().getPosition({
-    marketId: market.id,
-    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
-  }).baseQuantity.amount, "0.5")
-  const firstGridState = workflow.getAggressiveGridState({
-    marketId: market.id,
+async function createAggressiveGridPartialFillFixture() {
+  const { workflow, ownership } = await createReservedAggressiveGridWorkflow()
+  const first = await applyAggressiveGridBuyFill({
+    workflow,
+    ownership,
+    tradeId: "gc-grid-partial-1",
+    quantity: "0.5",
+    quoteQuantity: "10",
+    executedQuantity: "0.5",
+    status: "PARTIALLY_FILLED",
+    commissionQuoteValue: "0.1",
   })
-  assert.equal(firstGridState.buyReservations[0].status, "SUBMITTED")
-  assert.equal(firstGridState.buyReservations[0].brokerOrderId, firstFill.brokerOrderId)
-  assert.equal(firstGridState.buyReservations[0].quoteCommitment, "10.9")
-  assert.equal(firstGridState.reservedQuote, "10.9")
-  assert.equal(firstGridState.activeLots[0].lotId, firstFill.id)
-  assert.equal(firstGridState.activeLots[0].remainingQuoteCommitmentAfterFill, "10.9")
-
-  const secondFill = createFill({
+  const firstGridState = workflow.getAggressiveGridState({ marketId: market.id })
+  const second = await applyAggressiveGridBuyFill({
+    workflow,
+    ownership,
     tradeId: "gc-grid-partial-2",
-    brokerOrderId: "broker-gc-grid-partial",
     quantity: "0.5",
     quoteQuantity: "10.2",
-  })
-  const secondOrder = createAggressiveGridBuyOrder({
-    fill: secondFill,
-    clientOrderId: ownership.clientOrderId,
     executedQuantity: "1",
     status: "FILLED",
   })
-  const second = await workflow.updateAggressiveTradingAccounting({
-    fill: secondFill,
-    order: secondOrder,
+  return {
+    workflow,
     ownership,
-  })
+    first,
+    firstGridState,
+    second,
+    completedGridState: workflow.getAggressiveGridState({ marketId: market.id }),
+  }
+}
 
-  assert.equal(second.ok, true, second.errors?.[0]?.message)
-  const completedGridState = workflow.getAggressiveGridState({
-    marketId: market.id,
-  })
+test("accounts partial GC grid BUY fills against the exact reservation and actual fee-inclusive quote cost", async () => {
+  const fixture = await createAggressiveGridPartialFillFixture()
+  const { workflow, ownership, first, firstGridState, second, completedGridState } = fixture
+  assert.equal(first.result.ok, true, first.result.errors?.[0]?.message)
+  assert.equal(firstGridState.buyReservations[0].status, "SUBMITTED")
+  assert.equal(firstGridState.buyReservations[0].brokerOrderId, first.fill.brokerOrderId)
+  assert.equal(firstGridState.buyReservations[0].quoteCommitment, "10.9")
+  assert.equal(firstGridState.reservedQuote, "10.9")
+  assert.equal(firstGridState.activeLots[0].lotId, first.fill.id)
+  assert.equal(firstGridState.activeLots[0].remainingQuoteCommitmentAfterFill, "10.9")
+  assert.equal(second.result.ok, true, second.result.errors?.[0]?.message)
   assert.equal(completedGridState.buyReservations[0].quoteCommitment, "0.7")
   assert.equal(completedGridState.activeLots.length, 2)
   assert.deepEqual(completedGridState.occupiedLevels, [1])
 
   const duplicate = await workflow.updateAggressiveTradingAccounting({
-    fill: secondFill,
-    order: secondOrder,
+    fill: second.fill,
+    order: second.order,
     ownership,
   })
   assert.equal(duplicate.ok, true, duplicate.errors?.[0]?.message)
   assert.equal(duplicate.data.duplicate, true)
-  assert.equal(workflow.getAggressiveGridState({
-    marketId: market.id,
-  }), completedGridState)
+  assert.equal(workflow.getAggressiveGridState({ marketId: market.id }), completedGridState)
   assert.equal(workflow.getPortfolio().getPosition({
     marketId: market.id,
     strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
   }).baseQuantity.amount, "1")
 
   const terminal = await workflow.reconcileAggressiveGridBuyOrderTerminal({
-    order: secondOrder,
+    order: second.order,
     ownership,
-    canonicalFills: [firstFill, secondFill],
+    canonicalFills: [first.fill, second.fill],
   })
   assert.equal(terminal.ok, true, terminal.errors?.[0]?.message)
-  const terminalGridState = workflow.getAggressiveGridState({
-    marketId: market.id,
-  })
+  const terminalGridState = workflow.getAggressiveGridState({ marketId: market.id })
   assert.equal(terminalGridState.buyReservations.length, 0)
   assert.equal(terminalGridState.reservedQuote, "0")
   assert.deepEqual(terminalGridState.occupiedLevels, [1])
