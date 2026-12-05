@@ -150,23 +150,11 @@ function resolveScenarioInput({ definition, input }) {
   return effectiveInput
 }
 
-export async function executeRecoverySellerRunnerScenario({
-  runId,
+async function resolveRunnerScenario({
   scenarioId,
-  definition: suppliedDefinition,
-  catalogEntry: suppliedCatalogEntry,
-  input,
-  execution,
-  signal,
-} = {}) {
-  if (signal?.aborted) {
-    throw new Error("Scenario worker was cancelled")
-  }
-  if (execution !== undefined && execution !== null && execution.mode !== "graph") {
-    throw new TypeError(
-      `Unsupported Recovery Seller execution mode "${execution.mode ?? "missing"}".`,
-    )
-  }
+  suppliedDefinition,
+  suppliedCatalogEntry,
+}) {
   const resolvedScenario = suppliedDefinition && suppliedCatalogEntry
     ? {
       definition: suppliedDefinition,
@@ -184,34 +172,74 @@ export async function executeRecoverySellerRunnerScenario({
     definition: catalogEntry,
     scenarioId,
   })
-  const effectiveInput = resolveScenarioInput({
+  return {
     definition,
-    input,
-  })
+    catalogEntry,
+  }
+}
+
+async function executeResolvedScenario({
+  definition,
+  runId,
+  effectiveInput,
+  execution,
+  signal,
+}) {
   const executionContext = {
     strategyId: "RS",
   }
-  const result = execution?.mode === "graph"
-    ? await executeScenarioGraph({
-      definition,
-      executorRegistry: RECOVERY_SELLER_SCENARIO_EXECUTORS,
-      runId,
-      input: effectiveInput,
-      context: executionContext,
-      signal,
+  const executionOptions = {
+    definition,
+    executorRegistry: RECOVERY_SELLER_SCENARIO_EXECUTORS,
+    runId,
+    input: effectiveInput,
+    context: executionContext,
+    signal,
+  }
+  return execution?.mode === "graph"
+    ? executeScenarioGraph({
+      ...executionOptions,
       replaySequence: execution.replaySequence,
       nextStep: execution.nextStep,
       automatic: execution.automatic === true,
       selectTransition: execution.selectTransition,
       createEvent: execution.createEvent,
     })
-    : await executeScenario({
-      definition,
-      executorRegistry: RECOVERY_SELLER_SCENARIO_EXECUTORS,
-      runId,
-      input: effectiveInput,
-      context: executionContext,
-      signal,
-    })
+    : executeScenario(executionOptions)
+}
+
+export async function executeRecoverySellerRunnerScenario({
+  runId,
+  scenarioId,
+  definition: suppliedDefinition,
+  catalogEntry: suppliedCatalogEntry,
+  input,
+  execution,
+  signal,
+} = {}) {
+  if (signal?.aborted) {
+    throw new Error("Scenario worker was cancelled")
+  }
+  if (execution !== undefined && execution !== null && execution.mode !== "graph") {
+    throw new TypeError(
+      `Unsupported Recovery Seller execution mode "${execution.mode ?? "missing"}".`,
+    )
+  }
+  const { definition } = await resolveRunnerScenario({
+    scenarioId,
+    suppliedDefinition,
+    suppliedCatalogEntry,
+  })
+  const effectiveInput = resolveScenarioInput({
+    definition,
+    input,
+  })
+  const result = await executeResolvedScenario({
+    definition,
+    runId,
+    effectiveInput,
+    execution,
+    signal,
+  })
   return result.output
 }
