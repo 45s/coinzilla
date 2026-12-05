@@ -337,10 +337,17 @@ export function createScenarioRunnerApplication({ gateway }: {
         eventJson,
       });
       let activeSession = session;
+      if (activeSession && (activeSession.registrationId !== scenario.registrationId || activeSession.scenarioId !== scenario.id)) {
+        throw new Error('The selected graph session does not belong to the current scenario.');
+      }
       if (!activeSession) {
         if (profileId) {
-          if (!gateway.createSessionFromProfile) {
+          if (!gateway.createSessionFromProfile || !gateway.listProfiles) {
             throw new Error('Persistent DSR graph session API is unavailable.');
+          }
+          const profile = (await gateway.listProfiles()).find((item) => item.profileId === profileId);
+          if (!profile || profile.registrationId !== scenario.registrationId || profile.scenarioId !== scenario.id) {
+            throw new Error('The selected profile does not belong to the current scenario.');
           }
           activeSession = await gateway.createSessionFromProfile(profileId);
         } else {
