@@ -11,7 +11,7 @@ import { JsonTreeComponent } from './json-tree.component';
 import { createScenarioRunnerApplication, type ScenarioCatalogEntry, type ScenarioRunSnapshot } from './application';
 import { createScenarioRunPresentation, type ScenarioRunPresentation, type ScenarioRunPresentationStep } from './core/create-scenario-run-presentation';
 import type { ScenarioRunRecord, ScenarioTraceStep } from './core/run-contract';
-import { createScenarioGraphSessionView, createScenarioGraphStepExecution, type ScenarioGraphSessionView, type ScenarioGraphTransition } from './core/graph-workspace';
+import { createScenarioGraphSessionView, createScenarioGraphStepExecution, createScenarioGraphReplayExecution, type ScenarioGraphSessionView, type ScenarioGraphTransition } from './core/graph-workspace';
 import { createScenarioRunProfileStore, type ScenarioRunProfile } from './core/run-profile-store';
 
 @Component({
@@ -64,6 +64,8 @@ export class ScenarioRunnerComponent {
   readonly selectedProfileId = signal('');
   readonly profileReplaySequence = signal<ScenarioGraphSessionView['completedSteps']>([]);
   readonly profileError = signal<string | null>(null);
+  readonly batchRunning = signal(false);
+  readonly batchResults = signal<readonly { readonly profileName: string; readonly run: ScenarioRunRecord | null; readonly error: string | null }[]>([]);
 
   constructor() {
     this.loadProfiles();
@@ -181,6 +183,51 @@ export class ScenarioRunnerComponent {
     this.trace.set([]);
     this.presentation.set(null);
     this.profileError.set(null);
+  }
+
+  get comparableProfiles(): readonly ScenarioRunProfile[] {
+    const catalogKey = this.catalogKey();
+    return this.profiles().filter((profile) => profile.catalogKey === catalogKey);
+  }
+
+  async compareSavedProfiles(): Promise<void> {
+    const profiles = this.comparableProfiles;
+    if (profiles.length < 2 || this.batchRunning()) {
+      return;
+    }
+    this.batchRunning.set(true);
+    this.batchResults.set([]);
+    const results: { profileName: string; run: ScenarioRunRecord | null; error: string | null }[] = [];
+    for (const profile of profiles) {
+      try {
+        const scenario = this.catalog().find((item) => item.catalogKey === profile.catalogKey);
+        if (!scenario || scenario.executable !== true) {
+          throw new Error('The profile scenario is no longer executable in the current backend catalogue.');
+        }
+        const execution = createScenarioGraphReplayExecution({
+          replaySequence: profile.replaySequence,
+        });
+        const accepted = await this.application.submitRun({
+          catalogKey: profile.catalogKey,
+          inputJson: profile.inputJson,
+          ...(execution === undefined ? {} : { execution }),
+        });
+        const completed = await this.application.waitForRun({ runId: accepted.run.runId });
+        results.push({ profileName: profile.name, run: completed.run, error: null });
+      } catch (error) {
+        results.push({
+          profileName: profile.name,
+          run: null,
+          error: error instanceof Error ? error.message : 'Profile execution failed.',
+        });
+      }
+      this.batchResults.set([...results]);
+    }
+    this.batchRunning.set(false);
+  }
+
+  getBatchAssertionSummary(run: ScenarioRunRecord) {
+    return createScenarioRunPresentation(run).assertionSummary;
   }
 
   deleteProfile(): void {
