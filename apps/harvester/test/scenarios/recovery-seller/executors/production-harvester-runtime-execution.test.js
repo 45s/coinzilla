@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
+import { StrategyId } from "../../../../src/domain/strategies/strategy-ids.js"
 import {
   Asset,
   CanonicalOrder,
@@ -67,9 +68,13 @@ function createGraphEventContext({ order }) {
       fillHistoryByOrder: new Map(),
     },
     submissions: [{
+      strategyId: order.side === "BUY" ? StrategyId.COIN_GRABBER : StrategyId.RECOVERY_SELLER,
       side: order.side,
       acknowledgedOrder: order,
     }],
+    setOrderOwnershipReader: ({ readOwnership }) => {
+      assert.equal(typeof readOwnership, "function")
+    },
     market,
     baseAsset,
     quoteAsset,
@@ -91,6 +96,13 @@ function createGraphEventContext({ order }) {
   return {
     context: {
       harvester: {
+        recoveredState: {
+          registry: {
+            getOwnership: () => ({
+              strategyId: StrategyId.RECOVERY_SELLER,
+            }),
+          },
+        },
         drainUserDataEvents: async () => {
           queueDrained = true
         },
@@ -121,6 +133,7 @@ const TERMINAL_GRAPH_DEFINITION = {
 }
 const TERMINAL_GRAPH_CONTEXT = {
   submissions: [{
+    strategyId: StrategyId.COIN_GRABBER,
     side: "BUY",
     acknowledgedOrder: {
       side: "BUY",
