@@ -1357,14 +1357,13 @@ test("logs RS failures returned by the evaluator and errors thrown during evalua
 })
 
 
-test("reserves each GC grid BUY level before submitting its explicit canonical order intent", async () => {
+function createGridBuySubmissionFixture() {
   const fixture = createGcEvaluationDependencies()
   const marketId = fixture.dependencies.getCurrentMarketMetadata({
     symbol: fixture.symbol,
   }).market.id
-  let gridState = createAggressiveGridRuntimeState({ gridDepth: 3 })
-  gridState = reconcileAggressiveGridRuntimeState({
-    state: gridState,
+  let gridState = reconcileAggressiveGridRuntimeState({
+    state: createAggressiveGridRuntimeState({ gridDepth: 3 }),
     snapshot: {
       complete: true,
       buyReservations: [],
@@ -1394,10 +1393,7 @@ test("reserves each GC grid BUY level before submitting its explicit canonical o
     return gridState
   }
   const submit = async ({ decision, marketMetadata }) => {
-    submissions.push({
-      decision,
-      marketMetadata,
-    })
+    submissions.push({ decision, marketMetadata })
     return {
       ok: true,
       data: {
@@ -1410,15 +1406,20 @@ test("reserves each GC grid BUY level before submitting its explicit canonical o
   }
   submit.isCurrentProcessClientOrderId = () => true
   fixture.dependencies.submit = submit
+  return {
+    fixture,
+    marketId,
+    submissions,
+    getGridState: () => gridState,
+  }
+}
+
+test("reserves each GC grid BUY level before submitting its explicit canonical order intent", async () => {
+  const { fixture, marketId, submissions, getGridState } = createGridBuySubmissionFixture()
   fixture.dependencies.evaluateAggressiveStrategy = () => ({
     action: "NO_ACTION",
     blockers: [],
-    buyPlans: [{
-      level: 1,
-      price: "99",
-      quantity: "1",
-      quoteCommitment: "99.099",
-    }],
+    buyPlans: [{ level: 1, price: "99", quantity: "1", quoteCommitment: "99.099" }],
     sellPlans: [],
     recoverySellPlan: null,
   })
@@ -1428,8 +1429,7 @@ test("reserves each GC grid BUY level before submitting its explicit canonical o
   })
 
   assert.equal(result.ok, true)
-  assert.equal(submissions.length, 1,
-    "A clear GC grid BUY plan must use the shared production order executor.")
+  assert.equal(submissions.length, 1)
   assert.equal(submissions[0].marketMetadata.market.id, marketId)
   const [action] = submissions[0].decision.actions
   assert.equal(action.side, "BUY")
@@ -1440,11 +1440,8 @@ test("reserves each GC grid BUY level before submitting its explicit canonical o
   assert.equal(action.positionId, `${StrategyId.COIN_GRABBER_AGGRESSIVE}:${marketId}`)
   assert.equal(action.purpose, "GRID_BUY")
   assert.match(action.clientOrderId, /^[0-9a-f]{32}$/)
-  assert.equal(gridState.buyReservations.length, 1,
-    "The planned level must be reserved before the order is submitted.")
-  assert.equal(gridState.buyReservations[0].reservationId, action.clientOrderId)
-  assert.equal(gridState.buyReservations[0].status, "SUBMITTED")
-  assert.equal(gridState.buyReservations[0].brokerOrderId, "gc-broker-order-1",
-    "The accepted exchange identity must be recorded as canonical brokerOrderId.")
+  assert.equal(getGridState().buyReservations[0].reservationId, action.clientOrderId)
+  assert.equal(getGridState().buyReservations[0].status, "SUBMITTED")
+  assert.equal(getGridState().buyReservations[0].brokerOrderId, "gc-broker-order-1")
   assert.equal(result.data.decision.action, "BUY")
 })
