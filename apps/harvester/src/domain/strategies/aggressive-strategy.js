@@ -157,6 +157,10 @@ function createRecoverySellPlanState({
 function resolveAggressiveGridSellCoverage({
   activeLots,
   activeSellOrders = [],
+  pairConfig,
+  feeRate,
+  marketRules,
+  marketPrice,
 } = {}) {
   const coveredLotIds = new Set()
   for (const order of activeSellOrders) {
@@ -172,9 +176,35 @@ function resolveAggressiveGridSellCoverage({
         blocker: "AGGRESSIVE_GRID_SELL_COVERAGE_CONFLICT",
       }
     }
-    if (!activeLots.some((lot) => lot.buyFillId === order.inventoryLotId)) {
+    const lot = activeLots.find((item) => item.buyFillId === order.inventoryLotId)
+    if (!lot) {
       return {
         blocker: "AGGRESSIVE_GRID_SELL_ORDER_ORIGINATING_LOT_MISSING",
+      }
+    }
+    const requiredPlan = createSellPlanForLot({
+      lot,
+      pairConfig,
+      feeRate,
+      marketRules,
+      marketPrice,
+    })
+    if (compareDecimal({
+      left: requiredPlan.quantity,
+      right: "0",
+    }) <= 0 ||
+        typeof order.remainingQuantity?.amount !== "string" ||
+        typeof order.limitPrice?.amount !== "string" ||
+        compareDecimal({
+          left: order.remainingQuantity.amount,
+          right: requiredPlan.quantity,
+        }) !== 0 ||
+        compareDecimal({
+          left: order.limitPrice.amount,
+          right: requiredPlan.price,
+        }) < 0) {
+      return {
+        blocker: "AGGRESSIVE_GRID_SELL_COVERAGE_RECONCILIATION_REQUIRED",
       }
     }
     coveredLotIds.add(order.inventoryLotId)
@@ -200,6 +230,10 @@ function createGridSellPlanState({
   const coverage = resolveAggressiveGridSellCoverage({
     activeLots,
     activeSellOrders,
+    pairConfig,
+    feeRate,
+    marketRules,
+    marketPrice,
   })
   if (coverage.blocker) {
     return coverage
