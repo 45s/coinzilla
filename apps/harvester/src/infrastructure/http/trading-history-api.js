@@ -95,7 +95,7 @@ function createRequestError({ message, code, status = 400, cause } = {}) {
 
 function createResponseHeaders({ origin } = {}) {
   const headers = {
-    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type",
     "Access-Control-Max-Age": "600",
     "Cache-Control": "no-store",
