@@ -222,6 +222,181 @@ function validateInput({ scenario,
   }
 }
 
+function validateGraphForScenario({ graph, scenario }) {
+  try {
+    validateScenarioGraphForScenario({
+      graph,
+      scenario,
+    })
+  } catch (error) {
+    throw createManagerError({
+      message: error.message,
+      status: 400,
+      code: "SCENARIO_GRAPH_DEFINITION_INVALID",
+    })
+  }
+}
+
+function resolveGraphDefinition({
+  state,
+  strategyId,
+  scenarioId,
+  scenario,
+  graphId,
+}) {
+  if (graphId === undefined || graphId === null) {
+    return {
+      graphId: null,
+      graphUpdatedAt: null,
+      graph: scenario.graph,
+    }
+  }
+  const graphRecord = state.graphs.find((item) => item.graphId === graphId)
+  if (!graphRecord) {
+    throw createManagerError({
+      message: "Reusable scenario graph does not exist.",
+      status: 404,
+      code: "SCENARIO_GRAPH_NOT_FOUND",
+    })
+  }
+  if (graphRecord.strategyId !== strategyId || graphRecord.scenarioId !== scenarioId) {
+    throw createManagerError({
+      message: "Reusable scenario graph belongs to a different canonical scenario.",
+      status: 409,
+      code: "SCENARIO_GRAPH_EXECUTOR_MISMATCH",
+    })
+  }
+  validateGraphForScenario({
+    graph: graphRecord.graph,
+    scenario,
+  })
+  return {
+    graphId: graphRecord.graphId,
+    graphUpdatedAt: graphRecord.updatedAt,
+    graph: graphRecord.graph,
+  }
+}
+
+function createGraphOperations({ catalog, coordinator, now, createId }) {
+  async function listGraphs({ strategyId, scenarioId } = {}) {
+    const state = await coordinator.read()
+    return Object.freeze(state.graphs
+      .filter((item) => strategyId === undefined || item.strategyId === strategyId)
+      .filter((item) => scenarioId === undefined || item.scenarioId === scenarioId)
+      .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))
+      .map((item) => Object.freeze(clone(item))))
+  }
+
+  async function getGraph({ graphId } = {}) {
+    const state = await coordinator.read()
+    const graphRecord = state.graphs.find((item) => item.graphId === graphId)
+    if (!graphRecord) {
+      throw createManagerError({
+        message: "Reusable scenario graph does not exist.",
+        status: 404,
+        code: "SCENARIO_GRAPH_NOT_FOUND",
+      })
+    }
+    return Object.freeze(clone(graphRecord))
+  }
+
+  async function saveGraph({
+    graphId,
+    name,
+    strategyId,
+    scenarioId,
+    graph,
+  } = {}) {
+    if (typeof name !== "string" || !name.trim() || name.length > 120) {
+      throw createManagerError({
+        message: "Reusable scenario graph requires a name of 1 to 120 characters.",
+      })
+    }
+    const scenario = resolveScenario({
+      catalog,
+      strategyId,
+      scenarioId,
+    })
+    validateGraphForScenario({
+      graph,
+      scenario,
+    })
+    const timestamp = now()
+    return coordinator.serialize({
+      action: async () => {
+        const state = await coordinator.read()
+        const index = graphId === undefined
+          ? -1
+          : state.graphs.findIndex((item) => item.graphId === graphId)
+        if (graphId !== undefined && index < 0) {
+          throw createManagerError({
+            message: "Reusable scenario graph does not exist.",
+            status: 404,
+            code: "SCENARIO_GRAPH_NOT_FOUND",
+          })
+        }
+        const nextGraphId = graphId ?? `graph-${createId()}`
+        if (index < 0 && state.graphs.some((item) => item.graphId === nextGraphId)) {
+          throw createManagerError({
+            message: "Reusable scenario graph identity already exists.",
+            status: 409,
+            code: "SCENARIO_GRAPH_ID_CONFLICT",
+          })
+        }
+        const record = {
+          graphId: nextGraphId,
+          name: name.trim(),
+          strategyId,
+          scenarioId,
+          graph: clone(graph),
+          updatedAt: timestamp,
+        }
+        if (index < 0) {
+          state.graphs.unshift(record)
+        } else {
+          state.graphs[index] = record
+        }
+        await coordinator.write({ state })
+        return Object.freeze(clone(record))
+      },
+    })
+  }
+
+  async function deleteGraph({ graphId } = {}) {
+    return coordinator.serialize({
+      action: async () => {
+        const state = await coordinator.read()
+        const index = state.graphs.findIndex((item) => item.graphId === graphId)
+        if (index < 0) {
+          throw createManagerError({
+            message: "Reusable scenario graph does not exist.",
+            status: 404,
+            code: "SCENARIO_GRAPH_NOT_FOUND",
+          })
+        }
+        if (state.profiles.some((profile) => profile.graphId === graphId) ||
+            state.sessions.some((session) => session.graphId === graphId)) {
+          throw createManagerError({
+            message: "Delete profiles and graph sessions that reference this graph before deleting it.",
+            status: 409,
+            code: "SCENARIO_GRAPH_IN_USE",
+          })
+        }
+        state.graphs.splice(index, 1)
+        await coordinator.write({ state })
+        return true
+      },
+    })
+  }
+
+  return Object.freeze({
+    listGraphs,
+    getGraph,
+    saveGraph,
+    deleteGraph,
+  })
+}
+
 function normalizeReplaySequence({ graph,
    replaySequence = [] }) {
   if (!Array.isArray(replaySequence) || replaySequence.length > graph.maxTransitions) {
