@@ -1,8 +1,8 @@
-import { StrategyId } from "../../../../src/domain/strategies/strategy-ids.js"
-import { createRecoverySellerCycleState } from "../../../../src/domain/strategies/recovery-seller/cycle-state.js"
-import { defineScenario } from "../../shared/define-scenario.js"
+import { StrategyId } from "../../../../../src/domain/strategies/strategy-ids.js"
+import { createRecoverySellerCycleState } from "../../../../../src/domain/strategies/recovery-seller/cycle-state.js"
+import { defineScenario } from "../../../shared/define-scenario.js"
 
-const testFile = "apps/harvester/test/scenarios/recovery-seller/stop-admission.scenario.test.js"
+const testFile = "apps/harvester/test/scenarios/recovery-seller/stop-admission/investment-only-stop/execution.test.js"
 const testTitle = "RS-009-001: sticky STOP blocks BUY spending while preserving reconciliation and eligible first SELL"
 const scenarioTest = {
   file: testFile,

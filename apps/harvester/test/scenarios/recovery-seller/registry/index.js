@@ -1,7 +1,6 @@
 import { authorizationCustodyScenarios } from "../scenarios/authorization-custody.js"
 import { recoverySellerBuyAccountingScenarios } from "../scenarios/buy-accounting.js"
 import { recoverySellerProductionBuyFillScenarios } from "../scenarios/production-buy-fill.js"
-import { recoverySellerStopAdmissionScenario } from "../scenarios/stop-admission.js"
 import { recoverySellerMixedSellPlanningScenarios } from "../scenarios/mixed-sell-planning.js"
 import { recoverySellerSharedMarketVolatilityScenario } from "../scenarios/shared-market-volatility-gate.js"
 import { recoverySellerSharedQuoteReservationScenario } from "../scenarios/shared-account-quote-reservation.js"
@@ -30,6 +29,12 @@ const recoverySellerProfitabilityAllGatesScenario = discoveredScenarioDefinition
 if (!recoverySellerProfitabilityAllGatesScenario) {
   throw new Error("The per-case RS-004-011 scenario folder was not discovered.")
 }
+const recoverySellerStopAdmissionScenario = discoveredScenarioDefinitions.find(
+  ({ id }) => id === "RS-009-001",
+)
+if (!recoverySellerStopAdmissionScenario) {
+  throw new Error("The per-case RS-009-001 scenario folder was not discovered.")
+}
 
 export {
   RS_CONFIG_FIELD_IDS,
@@ -46,7 +51,6 @@ export {
   authorizationCustodyScenarios,
   recoverySellerBuyAccountingScenarios,
   recoverySellerProductionBuyFillScenarios,
-  recoverySellerStopAdmissionScenario,
   recoverySellerSimpleCycleScenario,
   recoverySellerMixedSellPlanningScenarios,
   recoverySellerSharedMarketVolatilityScenario,
