@@ -2136,6 +2136,7 @@ function createHarvesterRuntimePropertyDescriptors({
     subscriptions: getter(() => [...new Set(resources.subscriptions.map(({ symbol }) => symbol))]),
     getExchangeAccountSnapshot: value(() => resources.broker.getAccountSnapshot()),
     getExchangeOpenOrders: value(() => resources.broker.getOpenOrders()),
+    getOrderOwnership: value((input) => resources.tradingEngine?.getOrderOwnership(input)),
     subscribeExchangeAccountUpdates: value((listener) => {
       if (typeof listener !== "function") {
         throw new TypeError("Exchange account update listener must be a function")
