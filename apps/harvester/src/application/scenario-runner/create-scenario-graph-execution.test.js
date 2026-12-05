@@ -193,9 +193,9 @@ test("graph execution completes only after entering an explicit terminal node", 
   const snapshot = await execution.step({
     transitionId: "buy-to-complete",
     event: createEvent({
-      type: "SELL_FILLED",
-      sequence: 2,
-    }),
+        type: "SELL_FILLED",
+        sequence: 2,
+      }),
   })
 
   assert.equal(snapshot.currentNodeId, "completed")
@@ -218,10 +218,10 @@ test("automatic graph execution selects valid transitions and records replay inp
   const execution = createExecution()
   const snapshot = await execution.runAutomatically({
     selectTransition: async ({ availableTransitions }) => availableTransitions[0].id,
-    createEvent: async ({ transition, snapshot: current }) => createEvent(
-      transition.eventType,
-      current.transitionsTaken + 1,
-    ),
+    createEvent: async ({ transition, snapshot: current }) => createEvent({
+      type: transition.eventType,
+      sequence: current.transitionsTaken + 1,
+    }),
   })
 
   assert.equal(snapshot.status, "COMPLETED")
