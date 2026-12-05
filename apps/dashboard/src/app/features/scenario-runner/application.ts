@@ -57,6 +57,7 @@ export interface ScenarioRunnerGateway {
   stepSession?(input: { readonly sessionId: string; readonly transitionId: string; readonly event: Readonly<Record<string, unknown>> }): Promise<ScenarioGraphSession>;
   resetSession?(sessionId: string): Promise<ScenarioGraphSession>;
   cancelSession?(sessionId: string): Promise<ScenarioGraphSession>;
+  deleteSession?(sessionId: string): Promise<unknown>;
 }
 
 export interface ScenarioRunSnapshot {
@@ -315,6 +316,13 @@ export function createScenarioRunnerApplication({ gateway }: {
         throw new Error('Persistent DSR graph session API is unavailable.');
       }
       return gateway.resetSession(sessionId);
+    },
+
+    async deleteGraphSession({ sessionId }: { readonly sessionId: string }): Promise<void> {
+      if (!gateway.deleteSession) {
+        throw new Error('Persistent DSR graph session API is unavailable.');
+      }
+      await gateway.deleteSession(sessionId);
     },
 
     async cancelGraphSession({ sessionId }: { readonly sessionId: string }): Promise<ScenarioGraphSession> {
