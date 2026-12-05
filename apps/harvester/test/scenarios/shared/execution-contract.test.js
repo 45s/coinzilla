@@ -388,6 +388,15 @@ function createGraphExecutionContext({ lifecycle }) {
   }
 }
 
+function assertGraphLifecycle({ lifecycle, runId }) {
+  assert.deepEqual(lifecycle, [
+    ["start", {
+      runtimeSessionId: runId,
+    }],
+    "stop",
+  ])
+}
+
 test("shared executor registry exposes graph event, evidence and guard ports", () => {
   const applyGraphEvent = async () => ({ accepted: true })
   const captureGraphEvidence = async () => ({ verified: true })
@@ -461,12 +470,10 @@ test("shared graph execution replays a prefix and applies one manual event insid
   ])
   assert.equal(appliedEvents.every((event) => event.hasProductionRuntime), true)
   assert.equal(appliedEvents.every((event) => event.simulationBroker === "simulation"), true)
-  assert.deepEqual(lifecycle, [
-    ["start", {
-      runtimeSessionId: "graph-manual-run",
-    }],
-    "stop",
-  ])
+  assertGraphLifecycle({
+    lifecycle,
+    runId: "graph-manual-run",
+  })
 })
 
 test("shared graph execution runs the same canonical graph automatically for HSR", async () => {
