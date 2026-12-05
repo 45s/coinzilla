@@ -6,9 +6,10 @@ export interface ScenarioRunProfile {
   readonly name: string;
   readonly registrationId: string;
   readonly scenarioId: string;
+  readonly graphId?: string | null;
   readonly input: unknown;
-  readonly replaySequence: readonly ScenarioGraphReplayStep[];
-  readonly currentNodeId: string;
+  readonly replaySequence?: readonly ScenarioGraphReplayStep[];
+  readonly currentNodeId?: string;
   readonly updatedAt: string;
 }
 
@@ -17,6 +18,8 @@ export interface ScenarioGraphSession {
   readonly sessionId: string;
   readonly registrationId: string;
   readonly scenarioId: string;
+  readonly graphId?: string | null;
+  readonly graphUpdatedAt?: string | null;
   readonly input: unknown;
   readonly graph: ScenarioGraph;
   readonly replaySequence: readonly ScenarioGraphReplayStep[];
@@ -27,5 +30,15 @@ export interface ScenarioGraphSession {
   readonly latestRunStatus: string | null;
   readonly diagnostics: readonly unknown[];
   readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+/** Reusable, backend-validated graph definition stored independently from run profiles. */
+export interface ScenarioGraphDefinition {
+  readonly graphId: string;
+  readonly name: string;
+  readonly registrationId: string;
+  readonly scenarioId: string;
+  readonly graph: ScenarioGraph;
   readonly updatedAt: string;
 }
