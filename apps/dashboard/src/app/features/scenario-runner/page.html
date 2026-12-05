@@ -42,6 +42,60 @@
         <pre class="scenario-contract-json">{{ scenario.inputSchema | json }}</pre>
       </details>
     }
+    @if (scenario.graph; as graph) {
+      <section class="graph-workspace" aria-label="Canonical scenario graph workspace">
+        <header>
+          <h3>Scenario graph</h3>
+          <p>The graph comes from the canonical backend scenario. DSR displays it and lets you execute one selected transition at a time; the backend owns graph validation, guards and production behavior.</p>
+        </header>
+        <div class="graph-status">
+          <span>Session status: <strong>{{ graphSessionView?.status ?? 'READY' }}</strong></span>
+          <span>Current node: <code>{{ graphSessionView?.currentNodeId ?? graph.startNodeId }}</code></span>
+          <span>Steps: <strong>{{ graphSessionView?.completedSteps?.length ?? 0 }} / {{ graph.maxTransitions }}</strong></span>
+        </div>
+        <div class="graph-nodes" aria-label="Graph nodes">
+          @for (node of graph.nodes; track node.id) {
+            <article class="graph-node" [class.current]="graphSessionView?.currentNodeId === node.id">
+              <span>{{ node.kind }}</span>
+              <strong>{{ node.label ?? node.id }}</strong>
+              <small>{{ node.id }}</small>
+              @if (graphSessionView?.currentNodeId === node.id) {
+                <em>Current</em>
+              }
+            </article>
+          }
+        </div>
+        <div class="graph-transitions" aria-label="Graph transitions">
+          @for (transition of graph.transitions; track transition.id) {
+            <div class="graph-transition">
+              <code>{{ transition.from }}</code>
+              <span aria-hidden="true">→</span>
+              <code>{{ transition.to }}</code>
+              <small>{{ transition.eventType }} · {{ transition.id }}{{ transition.guard === undefined ? '' : ' · guarded' }}</small>
+            </div>
+          }
+        </div>
+        @if (graphSessionView?.availableTransitions?.length) {
+          <div class="graph-step-controls">
+            <h4>Manual step</h4>
+            <label>Next transition
+              <select [value]="selectedGraphTransition?.id ?? ''" (change)="selectGraphTransition($any($event.target).value)">
+                @for (transition of graphSessionView?.availableTransitions ?? []; track transition.id) {
+                  <option [value]="transition.id">{{ transition.id }} · {{ transition.eventType }} · {{ transition.from }} → {{ transition.to }}</option>
+                }
+              </select>
+            </label>
+            <label>Event data (JSON object; event type is supplied by the selected transition)
+              <textarea rows="4" [value]="graphEventJson()" (input)="updateGraphEvent($any($event.target).value)" [disabled]="!scenario.executable"></textarea>
+            </label>
+            <button type="button" [disabled]="!canExecuteGraphStep" (click)="executeGraphStep()">Execute selected graph step</button>
+            <p class="graph-help">Each step is executed by the Harvester API in an isolated worker. Previously accepted steps are replayed before the selected event. Guard checks remain server-side.</p>
+          </div>
+        } @else {
+          <p class="empty-evidence">No further graph transitions are available in the current backend session state.</p>
+        }
+      </section>
+    }
   } @else {
     <p class="empty-evidence">No scenarios are currently published by the backend catalogue.</p>
   }
