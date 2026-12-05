@@ -751,3 +751,30 @@ test("rejects contradictory terminal outcomes and requires SELL reconciliation t
     recoveryCompleted: true,
   }), /before authoritative inventory and orders are clear/)
 })
+
+
+test("releases unused quote commitment after a fully filled BUY is authoritatively reconciled", () => {
+  const submitted = markAggressiveGridBuySubmitted({
+    state: reserveFirstLevel(),
+    reservationId: "grid-buy-1",
+    brokerOrderId: "broker-1",
+  })
+  const partiallyFilled = recordAggressiveGridBuyFill({
+    state: submitted,
+    reservationId: "grid-buy-1",
+    brokerOrderId: "broker-1",
+    lotId: "filled-lot",
+    remainingQuoteCommitment: "3.25",
+  })
+  const terminal = releaseAggressiveGridBuyReservation({
+    state: partiallyFilled,
+    reservationId: "grid-buy-1",
+    terminalOutcome: "FILLED",
+    fillReconciled: true,
+  })
+
+  assert.equal(terminal.buyReservations.length, 0)
+  assert.equal(terminal.reservedQuote, "0")
+  assert.deepEqual(terminal.occupiedLevels, [1])
+  assert.equal(terminal.activeLots[0].remainingQuoteCommitmentAfterFill, "3.25")
+})
