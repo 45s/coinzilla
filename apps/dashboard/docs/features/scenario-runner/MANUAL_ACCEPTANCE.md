@@ -25,7 +25,7 @@ The scenario starts the real Conservative and Recovery Seller production strateg
 
 - Conservative owns the BUY commitment.
 - Recovery Seller owns the legacy-inventory SELL commitment.
-- Recovery Seller starts with a valid legacy inventory of 50 ZRO units funded by 100 USDT. One market tick must open both the Conservative BUY and Recovery Seller SELL commitments concurrently.
+- Recovery Seller starts with a valid legacy inventory of 50 ZRO units funded by 100 USDT. The first market tick opens its production BUY cycle while the initial Conservative BUY is rejected once. After the Recovery Seller BUY fill, the next market tick opens the Recovery Seller SELL while the Conservative BUY retry is accepted.
 - No exchange credentials or live/testnet broker are used.
 
 The graph covers BUY-first and SELL-first partial/full fill paths, broker rejection, cancellation and expiry. It uses declarative `input-equals` and `order-status` guards. The Dashboard lists only transitions approved by the backend's current session state; the isolated worker re-checks each guard before applying the event.
@@ -65,7 +65,7 @@ The scenario input editor is prefilled from the canonical input. The important v
   "conservativeOrderQuantity": 5,
   "conservativeMinProfit": 0.2,
   "rejectSide": "NONE",
-  "rejectStrategyId": "NONE"
+  "rejectStrategyId": "CG_coinGrabber"
 }
 ```
 
@@ -87,22 +87,23 @@ Invalid JSON or a graph that fails Harvester validation must show an error and m
 
 ## 4. Execute a complete BUY-first path
 
-1. Leave `rejectSide` and `rejectStrategyId` as `NONE`. Create a new graph session.
-2. Select `concurrent-orders-open`. Enter `{"price":"12.3"}` and execute it.
-3. Confirm the Conservative BUY and Recovery Seller SELL are both **OPEN**.
-4. Select `buy-partial`. Enter `{"quantity":"2","price":"12.3"}` and execute it.
-5. Select `sell-partial-continue`. Enter `{"quantity":"2","price":"12.3"}` and execute it.
-6. Select `buy-fill-after-sell-partial`. Enter `{}` and execute it. An omitted fill quantity means the remaining order quantity.
-7. Select `sell-fill-after-buy-fill`. Enter `{}` and execute it.
-8. Confirm both orders are **FILLED**, the graph reaches `both-filled-buy-first`, and the run detail contains passing production assertions, trace, diagnostics and raw payload.
+1. Leave `rejectSide` as `NONE` and `rejectStrategyId` as `CG_coinGrabber`. Create a new graph session.
+2. Select `initial-orders-open`. Enter `{"price":"2"}` and execute it. Confirm the Recovery Seller BUY is **OPEN** and the first Conservative BUY is **REJECTED**.
+3. Select `recovery-buy-filled`. Enter `{}` and execute it to fill the Recovery Seller BUY.
+4. Select `concurrent-orders-open`. Enter `{"price":"12.3"}` and execute it. Confirm the Conservative BUY retry and Recovery Seller SELL are both **OPEN**.
+5. Select `buy-partial`. Enter `{"quantity":"2","price":"12.3"}` and execute it.
+6. Select `sell-partial-continue`. Enter `{"quantity":"2","price":"12.3"}` and execute it.
+7. Select `buy-fill-after-sell-partial`. Enter `{}` and execute it. An omitted fill quantity means the remaining order quantity.
+8. Select `sell-fill-after-buy-fill`. Enter `{}` and execute it.
+9. Confirm both concurrent orders are **FILLED**, the graph reaches `both-filled-buy-first`, and the run detail contains passing production assertions, trace, diagnostics and raw payload.
 
 ## 5. Verify the alternate fill order and partial-fill state
 
 Create a fresh session for each path; a completed graph session cannot be reused.
 
-- **SELL-first:** execute `concurrent-orders-open`, `sell-partial-first`, `buy-partial-continue`, `sell-fill-after-buy-partial`, then `buy-fill-after-sell-fill`. Confirm both orders finish **FILLED** at `both-filled-sell-first`.
+- **SELL-first:** execute `initial-orders-open`, `recovery-buy-filled`, `concurrent-orders-open`, `sell-partial-first`, `buy-partial-continue`, `sell-fill-after-buy-partial`, then `buy-fill-after-sell-fill`. Confirm both orders finish **FILLED** at `both-filled-sell-first`.
 - **BUY-first partial-only:** execute `concurrent-orders-open`, `buy-partial`, then `sell-partial-terminal`. Confirm both orders remain **PARTIALLY_FILLED** with executed quantity `2`.
-- **SELL-first partial-only:** execute `concurrent-orders-open`, `sell-partial-first`, then `buy-partial-terminal`. Confirm the same partial-fill state.
+- **SELL-first partial-only:** execute `initial-orders-open`, `recovery-buy-filled`, `concurrent-orders-open`, `sell-partial-first`, then `buy-partial-terminal`. Confirm the same partial-fill state.
 
 The transition selector must change after each accepted step. Guard-failing transitions must not be selectable, and the API must reject a stale or invalid transition even if a client submits it directly.
 
@@ -110,10 +111,10 @@ The transition selector must change after each accepted step. Guard-failing tran
 
 For rejection paths, change `rejectSide` **before creating the session**:
 
-- Set `rejectSide` to `BUY` and keep `rejectStrategyId` as `CG_coinGrabber`. Create a session and execute `buy-rejected` with `{"price":"12.3"}`. Confirm BUY is **REJECTED** while SELL remains **OPEN**.
-- Set `rejectSide` to `SELL` and set `rejectStrategyId` to `RS_recoverySeller`. Create a new session and execute `sell-rejected` with `{"price":"12.3"}`. Confirm SELL is **REJECTED** while BUY remains **OPEN**.
+- Set `rejectSide` to `BUY` and keep `rejectStrategyId` as `CG_coinGrabber`. Create a session and execute `buy-rejected` with `{"price":"2"}`. Confirm the Conservative BUY is **REJECTED** while the Recovery Seller BUY remains **OPEN**.
+- Set `rejectSide` to `SELL` and set `rejectStrategyId` to `RS_recoverySeller`. Create a new session, execute `initial-orders-open` with `{"price":"2"}`, fill the Recovery Seller BUY through `recovery-buy-filled`, then execute `sell-rejected` with `{"price":"12.3"}`. Confirm the Recovery Seller SELL is **REJECTED** while the Conservative BUY remains **OPEN**.
 
-For cancellation and expiry, restore both `rejectSide` and `rejectStrategyId` to `NONE`, create a fresh session and execute `concurrent-orders-open` first:
+For cancellation and expiry, restore both `rejectSide` and `rejectStrategyId` to `NONE`, create a fresh session and execute `initial-orders-open`, `recovery-buy-filled`, `concurrent-orders-open` first:
 
 - BUY cancellation: `buy-cancel`, then `buy-cancel-recover`.
 - SELL cancellation: `sell-cancel`, then `sell-cancel-recover`.
