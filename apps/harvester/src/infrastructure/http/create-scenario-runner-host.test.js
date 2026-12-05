@@ -13,7 +13,10 @@ const INPUT_SCHEMA = Object.freeze({
   additionalProperties: false,
 })
 
-function createScenario({ id, defaultInput, input, graph }) {
+function createScenario({ id,
+   defaultInput,
+   input,
+   graph }) {
   return {
     id,
     name: id,
@@ -83,11 +86,16 @@ test("Scenario Runner catalog publishes an immutable validated canonical graph",
     startNodeId: "start",
     maxTransitions: 1,
     nodes: [
-      { id: "start", kind: "STATE" },
-      { id: "done", kind: "TERMINAL" },
+      { id: "start",
+         kind: "STATE" },
+      { id: "done",
+         kind: "TERMINAL" },
     ],
     transitions: [
-      { id: "advance", from: "start", to: "done", eventType: "MARKET_TICK" },
+      { id: "advance",
+         from: "start",
+         to: "done",
+         eventType: "MARKET_TICK" },
     ],
   }
   const host = createHost({
