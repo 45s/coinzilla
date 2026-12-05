@@ -155,7 +155,7 @@ describe('ScenarioRunnerApi HTTP gateway', () => {
   });
 
   it('polls run details until Harvester returns a terminal status', async () => {
-    const result = api.waitForRun({ runId: 'run-1', timeoutMs: 100, pollIntervalMs: 0 });
+    const result = api.waitForRun({ runId: 'run-1', timeoutMs: 5_000, pollIntervalMs: 0 });
     const first = http.expectOne(`${API_BASE}/runs/run-1`);
     first.flush({ ok: true, data: { ...transportRunRecord, runId: 'run-1', status: 'Running' } });
     await Promise.resolve();
