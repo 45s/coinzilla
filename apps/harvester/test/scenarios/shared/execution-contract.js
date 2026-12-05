@@ -319,20 +319,38 @@ function createGraphRuntimeExecutor({
       captureEvidence,
       evaluateGuard,
     })
-    for (const replayStep of replaySequence) {
-      await execution.step(replayStep)
-    }
-    if (nextStep !== undefined) {
-      await execution.step(nextStep)
-    }
-    if (automatic) {
-      await execution.runAutomatically({
-        selectTransition,
-        createEvent,
-      })
-    }
-    return execution.getSnapshot()
+    return replayScenarioGraph({
+      execution,
+      replaySequence,
+      nextStep,
+      automatic,
+      selectTransition,
+      createEvent,
+    })
   }
+}
+
+async function replayScenarioGraph({
+  execution,
+  replaySequence,
+  nextStep,
+  automatic,
+  selectTransition,
+  createEvent,
+}) {
+  for (const replayStep of replaySequence) {
+    await execution.step(replayStep)
+  }
+  if (nextStep !== undefined) {
+    await execution.step(nextStep)
+  }
+  if (automatic) {
+    await execution.runAutomatically({
+      selectTransition,
+      createEvent,
+    })
+  }
+  return execution.getSnapshot()
 }
 
 function isValidCancellationSignal({ signal }) {
@@ -605,6 +623,49 @@ function createGraphExecutionResult({ definition, graph, runId, executorId, outp
  * @param {object} options - Canonical definition, graph executor registry and run controls.
  * @returns {Promise<object>} Graph status and serializable per-step production evidence.
  */
+async function executeValidatedScenarioGraph({
+  definition,
+  executorRegistry,
+  runId,
+  input,
+  context,
+  signal,
+  graph,
+  replaySequence,
+  nextStep,
+  automatic,
+  selectTransition,
+  createEvent,
+}) {
+  const { executorId } = definition.execution
+  const graphPorts = resolveGraphExecutorPorts({ executorRegistry, executorId })
+  const resolvedGraph = graph ?? definition.graph
+  const execute = createGraphRuntimeExecutor({
+    definition,
+    runId,
+    input,
+    signal,
+    graph: resolvedGraph,
+    ...graphPorts,
+    replaySequence,
+    nextStep,
+    automatic,
+    selectTransition,
+    createEvent,
+  })
+  return runGraphInProduction({
+    execute,
+    createHarvesterOptions: graphPorts.createHarvesterOptions,
+    definition,
+    graph: resolvedGraph,
+    runId,
+    input,
+    context,
+    signal,
+    executorId,
+  })
+}
+
 export async function executeScenarioGraph({
   definition,
   executorRegistry,
@@ -636,33 +697,18 @@ export async function executeScenarioGraph({
     signal,
     stage: "before graph executor invocation",
   })
-  const { executorId } = definition.execution
-  const graphPorts = resolveGraphExecutorPorts({
-    executorRegistry,
-    executorId,
-  })
-  const execute = createGraphRuntimeExecutor({
+  return executeValidatedScenarioGraph({
     definition,
+    executorRegistry,
     runId,
     input,
+    context,
     signal,
-    graph: graph ?? definition.graph,
-    ...graphPorts,
+    graph,
     replaySequence,
     nextStep,
     automatic,
     selectTransition,
     createEvent,
-  })
-  return runGraphInProduction({
-    execute,
-    createHarvesterOptions: graphPorts.createHarvesterOptions,
-    definition,
-    graph: graph ?? definition.graph,
-    runId,
-    input,
-    context,
-    signal,
-    executorId,
   })
 }
