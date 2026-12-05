@@ -186,10 +186,10 @@
             @if (graphStepRunning()) {
               <p class="graph-help" role="status">Harvester is executing this transition. You can cancel the active step.</p>
             }
-            <p class="graph-help">Each step is executed by the Harvester API in an isolated worker. Previously accepted steps are replayed before the selected event. Guard checks remain server-side.</p>
+            <p class="graph-help">Each step runs in an isolated Harvester worker. Previously accepted steps are replayed first. The backend publishes guard-approved transitions and the worker re-checks each guard before applying an event.</p>
           </div>
         } @else {
-          <p class="empty-evidence">No further graph transitions are available in the current backend session state.</p>
+          <p class="empty-evidence">No guard-approved graph transitions are available from the current backend session state.</p>
         }
       </section>
     }
