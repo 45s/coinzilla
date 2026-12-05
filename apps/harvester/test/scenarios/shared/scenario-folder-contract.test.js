@@ -52,7 +52,7 @@ test("new scenario folders are discovered without manual registry or test-list e
 
   assert.doesNotMatch(
     registrySource,
-    /buy-sell-buy\\/production-simple-cycle\\/scenario\\.js/,
+    /buy-sell-buy\/production-simple-cycle\/scenario\.js/,
     "A new business case must not require a manual import in the strategy registry.",
   )
   assert.ok(
@@ -61,7 +61,7 @@ test("new scenario folders are discovered without manual registry or test-list e
   )
   assert.match(
     executionDiscoverySource,
-    /execution\\.test\\.js/,
+    /execution\.test\.js/,
     "The shared test discovery entry point must discover per-case execution.test.js files.",
   )
   assert.ok(
