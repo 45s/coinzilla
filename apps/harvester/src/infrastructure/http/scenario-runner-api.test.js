@@ -744,38 +744,51 @@ test("Scenario Runner API exposes original-revision replay as a run command", as
 
 function createWorkspaceFake({ calls }) {
   return {
-    listProfiles: async () => [{ profileId: "profile-1", name: "Market tick" }],
+    listProfiles: async () => [{ profileId: "profile-1",
+       name: "Market tick" }],
     saveProfile: async (profile) => {
-      calls.push({ operation: "saveProfile", profile })
-      return { ...profile, profileId: profile.profileId ?? "profile-1" }
+      calls.push({ operation: "saveProfile",
+         profile })
+      return { ...profile,
+         profileId: profile.profileId ?? "profile-1" }
     },
     deleteProfile: async ({ profileId }) => {
-      calls.push({ operation: "deleteProfile", profileId })
+      calls.push({ operation: "deleteProfile",
+         profileId })
       return true
     },
-    listSessions: async () => [{ sessionId: "session-1", status: "PAUSED" }],
+    listSessions: async () => [{ sessionId: "session-1",
+       status: "PAUSED" }],
     createSession: async (input) => {
-      calls.push({ operation: "createSession", input })
-      return { sessionId: "session-1", status: "READY", ...input }
+      calls.push({ operation: "createSession",
+         input })
+      return { sessionId: "session-1",
+         status: "READY",
+         ...input }
     },
     createSessionFromProfile: async ({ profileId }) => ({
       sessionId: "session-from-profile",
       profileId,
       status: "PAUSED",
     }),
-    getSession: async ({ sessionId }) => ({ sessionId, status: "PAUSED" }),
+    getSession: async ({ sessionId }) => ({ sessionId,
+       status: "PAUSED" }),
     stepSession: async (input) => {
-      calls.push({ operation: "stepSession", input })
+      calls.push({ operation: "stepSession",
+         input })
       return {
         sessionId: input.sessionId,
         status: "PAUSED",
         currentNodeId: "checkpoint",
       }
     },
-    resetSession: async ({ sessionId }) => ({ sessionId, status: "READY" }),
-    cancelSession: async ({ sessionId }) => ({ sessionId, status: "CANCELLED" }),
+    resetSession: async ({ sessionId }) => ({ sessionId,
+       status: "READY" }),
+    cancelSession: async ({ sessionId }) => ({ sessionId,
+       status: "CANCELLED" }),
     deleteSession: async ({ sessionId }) => {
-      calls.push({ operation: "deleteSession", sessionId })
+      calls.push({ operation: "deleteSession",
+         sessionId })
       return true
     },
   }
@@ -783,7 +796,9 @@ function createWorkspaceFake({ calls }) {
 
 function createWorkspaceRequestSender({ workspace }) {
   const runner = createRunnerFake()
-  return async function send({ method, pathname, body }) {
+  return async function send({ method,
+     pathname,
+     body }) {
     const response = responseRecorder()
     await handleScenarioRunnerRequest({
       request: createRequest({
