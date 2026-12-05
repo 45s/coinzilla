@@ -9,7 +9,8 @@ const MAX_WORKSPACE_BYTES = 8 * 1024 * 1024
 const operationQueues = new Map()
 const supportsPosixModeBits = process.platform !== "win32"
 
-function resolveDirectory({ directory, env }) {
+function resolveDirectory({ directory,
+   env }) {
   const configured = directory ?? env.HARVESTER_SCENARIO_WORKSPACE_DIRECTORY ?? DEFAULT_DIRECTORY
   if (typeof configured !== "string" || configured.trim() !== configured ||
       configured.length === 0 || configured.includes("\0") || !path.isAbsolute(configured)) {
@@ -42,7 +43,8 @@ function normalizeState(state) {
   }
 }
 
-function createWorkspaceContext({ directory, fileSystem }) {
+function createWorkspaceContext({ directory,
+   fileSystem }) {
   return {
     directory,
     filename: path.join(directory, FILE_NAME),
@@ -94,7 +96,8 @@ async function syncDirectory({ context }) {
   }
 }
 
-async function writeAtomic({ context, state }) {
+async function writeAtomic({ context,
+   state }) {
   const temporaryFilename = path.join(context.directory, `.${FILE_NAME}.${randomUUID()}.tmp`)
   const serialized = JSON.stringify(normalizeState(state))
   let handle
@@ -122,12 +125,14 @@ async function initializeWorkspace({ context }) {
   if (!exists) {
     await writeAtomic({
       context,
-      state: { profiles: [], sessions: [] },
+      state: { profiles: [],
+         sessions: [] },
     })
   }
 }
 
-function serializeWorkspaceOperation({ context, action }) {
+function serializeWorkspaceOperation({ context,
+   action }) {
   const previous = operationQueues.get(context.directory) ?? Promise.resolve()
   const next = previous.then(action, action)
   operationQueues.set(context.directory, next.then(() => undefined, () => undefined))
@@ -172,7 +177,8 @@ export function createFileScenarioWorkspaceStore({
     }
   }
   const context = createWorkspaceContext({
-    directory: resolveDirectory({ directory, env }),
+    directory: resolveDirectory({ directory,
+       env }),
     fileSystem,
   })
 
