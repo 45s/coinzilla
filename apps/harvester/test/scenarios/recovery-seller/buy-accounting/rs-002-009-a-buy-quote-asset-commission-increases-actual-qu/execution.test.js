@@ -10,7 +10,10 @@ test("RS-002-009 executes its canonical Recovery Seller BUY accounting behavior 
     true,
     "This migrated BUY accounting scenario must retain its existing executable DSR contract.",
   )
-  const result = await executeWithHsr({ strategyId: "RS", scenario })
+  const result = await executeWithHsr({
+    strategyId: "RS",
+    scenario,
+  })
 
   assert.equal(
     result.output?.passed,
