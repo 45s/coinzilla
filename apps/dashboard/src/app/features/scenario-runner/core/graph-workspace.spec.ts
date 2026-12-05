@@ -110,7 +110,7 @@ describe('scenario graph workspace core', () => {
     expect(view.unavailableTransitions.map(({ id }) => id)).toEqual(['advance']);
   });
 
-  it('restores the current node from a saved backend-validated replay prefix', () => {
+  it('uses backend session state when displaying a saved replay prefix', () => {
     const resumableGraph: ScenarioGraph = {
       startNodeId: 'start',
       maxTransitions: 2,
@@ -126,6 +126,12 @@ describe('scenario graph workspace core', () => {
     };
     const view = createScenarioGraphSessionView({
       graph: resumableGraph,
+      output: {
+        currentNodeId: 'checkpoint',
+        status: 'PAUSED',
+        history: [],
+        availableTransitionIds: ['finish'],
+      },
       replaySequence: [{
         transitionId: 'advance',
         event: { type: 'MARKET_TICK', price: '2' },
@@ -134,6 +140,29 @@ describe('scenario graph workspace core', () => {
     expect(view.currentNode?.id).toBe('checkpoint');
     expect(view.status).toBe('PAUSED');
     expect(view.availableTransitions.map(({ id }) => id)).toEqual(['finish']);
+  });
+
+  it('does not reconstruct current node from a replay path when backend state is absent', () => {
+    const view = createScenarioGraphSessionView({
+      graph: {
+        startNodeId: 'start',
+        maxTransitions: 2,
+        nodes: [
+          { id: 'start', kind: 'STATE' },
+          { id: 'checkpoint', kind: 'CHECKPOINT' },
+        ],
+        transitions: [
+          { id: 'advance', from: 'start', to: 'checkpoint', eventType: 'MARKET_TICK' },
+        ],
+      },
+      replaySequence: [{
+        transitionId: 'advance',
+        event: { type: 'MARKET_TICK' },
+      }],
+    });
+    expect(view.currentNode?.id).toBe('start');
+    expect(view.status).toBe('READY');
+    expect(view.availableTransitions).toEqual([]);
   });
 
   it('does not offer transitions for a stale canonical graph session', () => {
