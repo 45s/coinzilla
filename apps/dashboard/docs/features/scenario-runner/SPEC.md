@@ -33,7 +33,7 @@ The HTTP adapter maps the API's legacy opaque routing token to an internal regis
 - Use indexed, memoized graph layout and a scrollable canvas so larger graphs do not require quadratic layout work or block ordinary input changes.
 - Allow the user to select an available outgoing transition and submit its event data through the persistent session API.
 - Harvester validates transition identity, event type, source node and guards, then executes the accepted prefix and selected event through the registered isolated production worker.
-- Save reusable graph definitions independently from run profiles. Every save/update is validated by Harvester against the selected canonical scenario and persisted in the backend workspace.
+- Save reusable graph definitions independently from run profiles. Every save/update is validated by Harvester against the selected canonical scenario, bounded to supported events/guards, and required to preserve all canonical business-state oracles and assertion sets before persistence.
 - Selecting a reusable graph changes the graph used for new sessions; existing sessions retain their immutable graph snapshot. Harvester rejects graph deletion while any saved profile or session references it.
 
 ## Profiles and persistent sessions
