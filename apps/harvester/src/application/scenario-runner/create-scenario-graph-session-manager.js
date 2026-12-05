@@ -85,16 +85,24 @@ function hasValidAvailableTransitionIds(session) {
       session.availableTransitionIds.every((transitionId) => typeof transitionId === "string"))
 }
 
-function isSessionRecord(session) {
-  return isPlainRecord(session) &&
-    typeof session.sessionId === "string" &&
+function hasValidSessionIdentity(session) {
+  return typeof session.sessionId === "string" &&
     typeof session.strategyId === "string" &&
-    typeof session.scenarioId === "string" &&
-    isPlainRecord(session.input) &&
-    isPlainRecord(session.graph) &&
+    typeof session.scenarioId === "string"
+}
+
+function hasValidSessionGraph(session) {
+  return isPlainRecord(session.graph) &&
     validateSessionGraphShape(session.graph) &&
     (session.graphId === undefined || session.graphId === null || typeof session.graphId === "string") &&
-    (session.graphUpdatedAt === undefined || session.graphUpdatedAt === null || typeof session.graphUpdatedAt === "string") &&
+    (session.graphUpdatedAt === undefined || session.graphUpdatedAt === null || typeof session.graphUpdatedAt === "string")
+}
+
+function isSessionRecord(session) {
+  return isPlainRecord(session) &&
+    hasValidSessionIdentity(session) &&
+    isPlainRecord(session.input) &&
+    hasValidSessionGraph(session) &&
     isReplaySequence(session.replaySequence) &&
     typeof session.currentNodeId === "string" &&
     hasValidSessionRunMetadata(session) &&
