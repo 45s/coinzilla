@@ -678,6 +678,14 @@ function createScenarioRuntimeContext({
   advanceClock,
   loggerRecords,
 }) {
+  let marketDataStarted = false
+  async function startMarketDataOnce({ startMarketData }) {
+    if (marketDataStarted) {
+      return
+    }
+    await startMarketData()
+    marketDataStarted = true
+  }
   return Object.freeze({
     brokerState: brokerContext.state,
     submissions: brokerContext.submissions,
@@ -694,6 +702,7 @@ function createScenarioRuntimeContext({
     now,
     advanceClock,
     setCurrentPrice: brokerContext.setCurrentPrice,
+    startMarketDataOnce,
     applyFillToBalances: brokerContext.applyFillToBalances,
     loggerRecords,
   })
