@@ -97,10 +97,12 @@ async function executeBusinessScenario({ host, registration, scenario, businessC
   const result = await host.runner.waitForRun(accepted.runId)
   assert.equal(result.output?.passed, true,
     `Production business behavior must satisfy its independent oracle for ${registration.strategyId}/${scenario.id}: ${JSON.stringify(result.output?.assertions)}`)
-  if (Object.hasOwn(result.output, "expected")) {
+  const hasExplicitThen = businessContract.expectedState === undefined ||
+    businessContract.then !== businessContract.expectedState
+  if (hasExplicitThen && Object.hasOwn(result.output, "expected")) {
     assert.deepEqual(result.output.expected, businessContract.then,
       `Production executor must use the canonical Then state as its independent business oracle for ${registration.strategyId}/${scenario.id}.`)
-  } else {
+  } else if (hasExplicitThen) {
     assert.equal(matchesExpectedBusinessState({
       actual: result.output.output,
       expected: businessContract.then,

@@ -147,7 +147,7 @@ Every executable scenario must state the business contract in Given / When / The
 - **When:** the business event or action: BUY/SELL submission, fill, partial fill, cancellation, market update, broker rejection, or other domain event.
 - **Then:** exact expected business outcome: orders created/cancelled/retained (side, price, quantity and identity where relevant), fills and commissions, balances, positions, reservations, accounting, cycle/strategy state, and forbidden side effects.
 
-The expected outcome belongs to the canonical scenario and must be checked independently of the production result.
+The expected outcome belongs to the canonical scenario and must be checked independently of the production result. New and updated executable scenarios must use a machine-readable `then` object. Some existing Conservative definitions still have a legacy descriptive `expectedState`; for those, HSR relies on the executor's named assertions, each of which must expose actual and expected business values and pass. Treat those legacy descriptions as migration debt, not as a substitute for structured expected outcomes.
 
 A concrete scenario contract should look like this (illustrative values; each real scenario uses its strategy's actual rules):
 
