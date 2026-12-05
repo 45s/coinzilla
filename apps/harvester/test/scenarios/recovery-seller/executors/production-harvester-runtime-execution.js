@@ -326,7 +326,11 @@ function createGraphFill({ order, event, fillQuantity, executedQuantity, quoteAs
   })
 }
 
-function appendScenarioFillHistory({ scenarioContext, order, fill }) {
+function appendScenarioFillHistory({
+    scenarioContext,
+    order,
+    fill,
+  }) {
   const fillHistory = scenarioContext.brokerState.fillHistoryByOrder
   const orderId = String(order.brokerOrderId)
   const existingFills = fillHistory.get(orderId) ?? []
@@ -370,7 +374,11 @@ async function processGraphFillEvent({ event, harvester, scenarioContext, side, 
     executedOrder,
   })
   scenarioContext.applyFillToBalances(fill)
-  appendScenarioFillHistory({ scenarioContext, order, fill })
+  appendScenarioFillHistory({
+    scenarioContext,
+    order,
+    fill,
+  })
   const userDataResult = await scenarioContext.emitUserDataEvent({
     eventType: "executionReport",
     executionType: "TRADE",
@@ -447,7 +455,11 @@ async function processInitialBuyFill({ harvester, scenarioContext, buyOrder }) {
     now,
   })
   applyFillToBalances(fill)
-  appendScenarioFillHistory({ scenarioContext, order: buyOrder, fill })
+  appendScenarioFillHistory({
+    scenarioContext,
+    order: buyOrder,
+    fill,
+  })
   const result = await emitUserDataEvent({
     eventType: "executionReport",
     executionType: "TRADE",
@@ -1004,19 +1016,33 @@ function createRecoverySellerGraphAssertions({
   return Object.freeze(assertions)
 }
 
+function createGraphEventInputEvidence({ event }) {
+  return {
+    price: event.price === undefined ? null : String(event.price),
+    quantity: event.quantity === undefined ? null : String(event.quantity),
+  }
+}
+
+function createGraphEventResultEvidence({ result }) {
+  const order = result?.executedOrder
+  const fill = result?.fill
+  return {
+    orderStatus: order?.status ?? null,
+    executedQuantity: order?.executedQuantity?.amount ?? null,
+    fillQuantity: fill?.quantity?.amount ?? null,
+    fillPrice: fill?.price?.amount ?? null,
+    fillQuoteQuantity: fill?.quoteQuantity?.amount ?? null,
+  }
+}
+
 function createGraphEventEvidence({ event, scenarioContext, result }) {
   return Object.freeze({
     source: event.type === "MARKET_TICK"
       ? "scenarioContext.emitPrice"
       : "scenarioContext.emitUserDataEvent",
     symbol: scenarioContext.market.symbol,
-    price: event.price === undefined ? null : String(event.price),
-    quantity: event.quantity === undefined ? null : String(event.quantity),
-    orderStatus: result?.executedOrder?.status ?? null,
-    executedQuantity: result?.executedOrder?.executedQuantity?.amount ?? null,
-    fillQuantity: result?.fill?.quantity?.amount ?? null,
-    fillPrice: result?.fill?.price?.amount ?? null,
-    fillQuoteQuantity: result?.fill?.quoteQuantity?.amount ?? null,
+    ...createGraphEventInputEvidence({ event }),
+    ...createGraphEventResultEvidence({ result }),
   })
 }
 
@@ -1028,7 +1054,11 @@ function createRecoverySellerGraphTrace({ event, scenarioContext, result }) {
       eventType: event.type,
     }))
   }
-  trace.push(createGraphEventEvidence({ event, scenarioContext, result }))
+  trace.push(createGraphEventEvidence({
+    event,
+    scenarioContext,
+    result,
+  }))
   return Object.freeze(trace)
 }
 
