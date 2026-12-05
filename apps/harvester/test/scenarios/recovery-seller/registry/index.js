@@ -1,4 +1,3 @@
-import { recoverySellerBuyAccountingScenarios } from "../scenarios/buy-accounting.js"
 import { recoverySellerProductionBuyFillScenarios } from "../scenarios/production-buy-fill.js"
 import { recoverySellerMixedSellPlanningScenarios } from "../scenarios/mixed-sell-planning.js"
 import { recoverySellerMixedSellFillAccountingScenarios } from "../scenarios/mixed-sell-fill-accounting.js"
@@ -19,6 +18,12 @@ const authorizationCustodyScenarios = discoveredScenarioDefinitions.filter(
 )
 if (authorizationCustodyScenarios.length !== 14) {
   throw new Error(`Expected 14 discovered RS-001 authorization/custody cases; found ${authorizationCustodyScenarios.length}.`)
+}
+const recoverySellerBuyAccountingScenarios = discoveredScenarioDefinitions.filter(
+  ({ id }) => id.startsWith("RS-002-") && Number(id.slice("RS-002-".length)) <= 21,
+)
+if (recoverySellerBuyAccountingScenarios.length !== 21) {
+  throw new Error(`Expected 21 discovered RS-002 BUY accounting cases; found ${recoverySellerBuyAccountingScenarios.length}.`)
 }
 const recoverySellerSimpleCycleScenario = discoveredScenarioDefinitions.find(
   ({ id }) => id === "RS-005-016",
@@ -73,7 +78,6 @@ export {
 }
 
 export const recoverySellerScenarioRegistry = Object.freeze([
-  ...recoverySellerBuyAccountingScenarios,
   ...recoverySellerProductionBuyFillScenarios,
   recoverySellerStopAdmissionScenario,
   ...discoveredScenarioDefinitions,
