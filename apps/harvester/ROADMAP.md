@@ -57,6 +57,13 @@ The implementation provides:
 - concurrent repeat-run isolation/determinism coverage;
 - a fail-closed broker boundary and worker bootstrap isolation with preserved typed denial diagnostics for broker imports, database/journal, Operational State file-store, network, repository-bounded filesystem reads, filesystem writes and credentials; the Linux sandbox denies clone3 child-process creation and mounts the app package manifest, canonical scenario sources and required broker test support read-only; execve remains permitted for Bubblewrap's initial worker launch.
 
+The DSR workspace now includes:
+- backend-published canonical graph DTOs and a generic Dashboard graph viewer; graph definitions, transition semantics and guards remain immutable scenario-owned behavior;
+- persistent profile CRUD for schema-validated inputs and event paths, with server-side path validation against the canonical graph;
+- durable graph-session create/read/list/step/reset/cancel/delete lifecycle, including creation/replay from saved profiles; every selected step uses the existing isolated production worker and the accepted prefix is replayed through production behavior;
+- a private file-backed workspace at `apps/harvester/data/scenario-runner/workspace.json` (override with `HARVESTER_SCENARIO_WORKSPACE_DIRECTORY`), separate from trading/ledger persistence; active sessions whose worker result is lost on process restart become INTERRUPTED and require explicit reset;
+- DSR batch profile comparisons that wait for authoritative terminal run status and display backend assertion summaries. Dashboard authors run profiles/event paths only; it cannot edit canonical graph definitions or guard logic.
+
 The standalone acceptance command is `pnpm --filter @coinzilla/harvester test:hsr`. PR [#2083](https://github.com/45s/coinzilla/pull/2083) is the active review target; use its exact current head and GitHub Actions results as the verification source rather than historical green commits. The read-only Binance TESTNET integration step is skipped by policy; no exchange operations are performed. Scenario verification statuses remain evidence-based. Graph-level replay constructs a fresh production composition and replays its external event prefix; the generic exact-run `/replay` endpoint remains fail-closed until trusted build-artifact provenance verification is integrated.
 
 ## Shutdown safety acceptance — issue #1186
