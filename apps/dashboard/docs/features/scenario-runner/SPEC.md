@@ -12,7 +12,7 @@ Provide a generic Dashboard workspace for discovering, configuring, executing an
 
 Harvester is authoritative for registration and scenario catalogue contents, scenario DTO definitions, descriptions and input schemas, execution readiness and validation, canonical graph definitions, transition availability and guards, isolated workers, event replay, assertions, trace semantics, diagnostics and result payloads.
 
-Dashboard owns API transport and DTO adaptation, flat scenario selection and schema-driven input editing, generic run lifecycle controls, generic rendering of backend-published graph DTOs, reusable profile authoring, graph-session controls, batch orchestration and generic run inspection.
+Dashboard owns API transport and DTO adaptation, flat scenario selection and schema-driven input editing, generic run lifecycle controls, rendering of backend-published graph DTOs, authoring of separate reusable graph definitions and input/event-path profiles, graph-session controls, batch orchestration and generic run inspection.
 
 The HTTP adapter maps the API's legacy opaque routing token to an internal registration token. That compatibility detail must not leak into the application or presentation layers. DSR does not display, interpret, branch on or contain strategy names or identifiers.
 
@@ -27,16 +27,18 @@ The HTTP adapter maps the API's legacy opaque routing token to an internal regis
 
 ## Canonical graph workspace
 
-- Render the exact nodes and transitions published by Harvester. Do not create edges, infer business semantics, edit canonical graphs or evaluate guards in Dashboard.
+- Render the exact nodes and transitions published by Harvester. The graph embedded in a canonical scenario is immutable. DSR may create, edit, duplicate and delete separate reusable graph definitions through the Harvester workspace API; it must not infer graph structure, node semantics or guards.
 - Distinguish current node, completed path, available transitions and unavailable transitions using backend session state.
 - Show transition identity/event information and backend-provided diagnostics.
 - Use indexed, memoized graph layout and a scrollable canvas so larger graphs do not require quadratic layout work or block ordinary input changes.
 - Allow the user to select an available outgoing transition and submit its event data through the persistent session API.
 - Harvester validates transition identity, event type, source node and guards, then executes the accepted prefix and selected event through the registered isolated production worker.
+- Save reusable graph definitions independently from run profiles. Every save/update is validated by Harvester against the selected canonical scenario and persisted in the backend workspace.
+- Selecting a reusable graph changes the graph used for new sessions; existing sessions retain their immutable graph snapshot. Deleting a graph definition does not rewrite existing session evidence.
 
 ## Profiles and persistent sessions
 
-Profiles contain the opaque registration token, canonical scenario ID, schema-validated input and ordered event path. Harvester validates every saved transition against the canonical graph. Profiles are persisted by Harvester and survive browser reloads and Harvester restarts.
+Profiles contain the opaque registration token, canonical scenario ID, optional reusable graph ID, schema-validated input and ordered event path. Harvester validates every saved transition against the canonical graph. Profiles are persisted by Harvester and survive browser reloads and Harvester restarts.
 
 Graph sessions persist the canonical graph snapshot, input, accepted replay sequence, current node, status, last run identity/status and diagnostics. The Dashboard supports creating, listing, inspecting, resuming, resetting, cancelling and deleting sessions, including creating a session from a saved profile. Active sessions cannot be deleted. If the API restarts while a worker result is unavailable, the session becomes **INTERRUPTED** and cannot advance until explicitly reset. A canonical graph revision mismatch becomes **STALE** and requires reset against the current graph. The manager never assumes an event was applied without a durably recorded result.
 
@@ -53,7 +55,7 @@ Graph sessions persist the canonical graph snapshot, input, accepted replay sequ
 ## Security and persistence
 
 - Validate client-supplied scenario, registration, transition and event identifiers at the Harvester boundary. Never trust browser-provided current-node or replay-history claims.
-- Revalidate saved profiles against the canonical graph on save and replay.
+- Validate reusable graph definitions against the canonical scenario on save/update. Revalidate saved profile paths against the selected reusable or canonical graph on save and replay.
 - Enforce session/profile lifecycle rules and reject deletion during active execution.
 - Bound request sizes, workspace size and record counts; persist atomically.
 - Reject symbolic-link workspace files and symbolic-link ancestors of the configured workspace directory.
@@ -65,7 +67,7 @@ Graph sessions persist the canonical graph snapshot, input, accepted replay sequ
 
 Automated verification includes:
 
-- Dashboard API-adapter, application, component, graph-layout, build and coverage tests.
+- Dashboard API-adapter, application, component, reusable graph CRUD/editor, graph-layout, build and coverage tests.
 - Harvester catalogue, graph validation, transition/guard enforcement, profile/session CRUD, replay, restart/interrupted-session, cancellation/deletion, persistence corruption/security and API contract tests.
 - Process-backed HTTP acceptance using the real registered production runtime executor, including multiple transitions, profile replay, run inspection and persistence across host recreation.
 - Windows local API checks for the guarded simulation executor; Linux execution remains blocked unless the verified Bubblewrap sandbox is available.
