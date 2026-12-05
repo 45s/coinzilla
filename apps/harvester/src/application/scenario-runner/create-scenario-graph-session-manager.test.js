@@ -193,7 +193,7 @@ test("persists reusable profiles and restores graph sessions after manager recre
     catalog: CATALOG,
     store,
   })
-  assert.equal((await restarted.getSession(session.sessionId)).currentNodeId, "start")
+  assert.equal((await restarted.getSession({ sessionId: session.sessionId })).currentNodeId, "start")
   assert.equal((await restarted.listProfiles())[0].profileId, "profile-1")
   await restarted.deleteProfile({ profileId: "profile-1" })
   assert.equal((await restarted.listProfiles()).length, 0)
