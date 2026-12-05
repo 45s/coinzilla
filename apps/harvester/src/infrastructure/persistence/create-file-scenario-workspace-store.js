@@ -189,6 +189,7 @@ export function createFileScenarioWorkspaceStore({
       context,
       action: async () => {
         await initializeWorkspace({ context })
+        await readWorkspace({ context })
         await writeAtomic({
           context,
           state: normalized,
