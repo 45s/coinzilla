@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { validateScenarioGraph } from "./validate-scenario-graph.js"
+import { validateScenarioGraph, validateScenarioGraphForScenario } from "./validate-scenario-graph.js"
 
 const VALID_GRAPH = {
   startNodeId: "orders-open",
@@ -134,6 +134,99 @@ function replaceTransition({ transitionId, changes }) {
     }
     : transition)
 }
+
+const CANONICAL_SCENARIO = {
+  given: {
+    concurrentStrategies: ["CG_coinGrabber", "RS_recoverySeller"],
+  },
+  then: {
+    activeOrders: 2,
+  },
+  inputSchema: {
+    properties: {
+      symbol: {
+        type: "string",
+      },
+    },
+  },
+  graph: {
+    startNodeId: "start",
+    maxTransitions: 2,
+    nodes: [
+      {
+        id: "start",
+        kind: "STATE",
+      },
+      {
+        id: "done",
+        kind: "TERMINAL",
+        expectedState: {
+          activeOrders: 2,
+        },
+        assertions: [
+          {
+            id: "two-orders",
+            expected: true,
+          },
+        ],
+      },
+    ],
+    transitions: [
+      {
+        id: "complete",
+        from: "start",
+        to: "done",
+        eventType: "BUY_FILLED",
+      },
+    ],
+  },
+}
+
+function cloneCanonicalScenarioGraph() {
+  return structuredClone(CANONICAL_SCENARIO.graph)
+}
+
+test("reusable graphs may customize labels while preserving canonical business oracles", () => {
+  const graph = cloneCanonicalScenarioGraph()
+  graph.nodes[0].label = "User-defined starting point"
+
+  assert.equal(validateScenarioGraphForScenario({
+    graph,
+    scenario: CANONICAL_SCENARIO,
+  }), true)
+})
+
+test("reusable graphs cannot alter or remove canonical expected-state oracles", () => {
+  const changedValue = cloneCanonicalScenarioGraph()
+  changedValue.nodes[1].expectedState.activeOrders = 0
+  assert.throws(() => validateScenarioGraphForScenario({
+    graph: changedValue,
+    scenario: CANONICAL_SCENARIO,
+  }), /must match a canonical production business-state oracle/)
+
+  const removedOracle = cloneCanonicalScenarioGraph()
+  delete removedOracle.nodes[1].expectedState
+  assert.throws(() => validateScenarioGraphForScenario({
+    graph: removedOracle,
+    scenario: CANONICAL_SCENARIO,
+  }), /must preserve canonical expectedState oracle/)
+})
+
+test("reusable graphs cannot alter or remove canonical production assertions", () => {
+  const changedAssertions = cloneCanonicalScenarioGraph()
+  changedAssertions.nodes[1].assertions[0].expected = false
+  assert.throws(() => validateScenarioGraphForScenario({
+    graph: changedAssertions,
+    scenario: CANONICAL_SCENARIO,
+  }), /must match a canonical production assertion set/)
+
+  const removedAssertions = cloneCanonicalScenarioGraph()
+  delete removedAssertions.nodes[1].assertions
+  assert.throws(() => validateScenarioGraphForScenario({
+    graph: removedAssertions,
+    scenario: CANONICAL_SCENARIO,
+  }), /must preserve canonical assertions/)
+})
 
 test("scenario graph validation accepts branching, convergence and bounded cycles", () => {
   assert.equal(validate(), true,
