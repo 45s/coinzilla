@@ -64,6 +64,7 @@ function createGraphEventContext({ order }) {
   const scenarioContext = {
     brokerState: {
       canonicalOrdersByBrokerId: new Map([[order.brokerOrderId, order]]),
+      fillHistoryByOrder: new Map(),
     },
     submissions: [{
       side: order.side,
