@@ -4,7 +4,7 @@ import test from "node:test"
 import { executeWithHsr } from "../../../shared/hsr.js"
 import { recoverySellerSimpleCycleScenario as scenario } from "./scenario.js"
 
-test(scenario.test.title, async () => {
+test("RS-005-016 executes the full BUY-to-SELL-to-next-BUY production cycle through user-data event reconciliation", async () => {
   const result = await executeWithHsr({
     strategyId: "RS",
     scenario,
