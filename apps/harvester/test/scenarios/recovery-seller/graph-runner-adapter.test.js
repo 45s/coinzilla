@@ -317,7 +317,6 @@ function assertBranchBrokerEventQueuesAreIsolated({ first, second }) {
 
 async function assertBranchPortfolioMutationsAreIsolated({
   first,
-  second,
   firstBroker,
   secondBroker,
 }) {
@@ -387,14 +386,26 @@ test("production graph branches own isolated broker, portfolio, event, store, cl
   const firstBroker = await firstOptions.brokerAdapterFactory()
   const secondBroker = await secondOptions.brokerAdapterFactory()
 
-  assertBranchRuntimeReferencesAreIsolated({ first, second })
+  assertBranchRuntimeReferencesAreIsolated({
+    first,
+    second,
+  })
   await assertBranchPortfolioMutationsAreIsolated({
     first,
     second,
     firstBroker,
     secondBroker,
   })
-  mutateAndAssertBranchLocalAdapters({ first, second })
-  assertBranchBrokerEventQueuesAreIsolated({ first, second })
-  await assertBranchOperationalStoresAreIsolated({ first, second })
+  mutateAndAssertBranchLocalAdapters({
+    first,
+    second,
+  })
+  assertBranchBrokerEventQueuesAreIsolated({
+    first,
+    second,
+  })
+  await assertBranchOperationalStoresAreIsolated({
+    first,
+    second,
+  })
 })
