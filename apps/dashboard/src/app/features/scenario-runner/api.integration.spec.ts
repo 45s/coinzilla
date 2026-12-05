@@ -22,11 +22,11 @@ function waitForServerPort({ child }: { readonly child: ChildProcess }): Promise
   return new Promise((resolvePort, reject) => {
     let output = ""
     const timeout = setTimeout(() => {
-      reject(new Error(\`DSR integration server did not start. \${serverError}\`))
+      reject(new Error("DSR integration server did not start. " + serverError))
     }, 15_000)
     child.stdout?.on("data", (chunk) => {
       output += String(chunk)
-      const match = output.match(/DSR_TEST_SERVER_READY (\\d+)/)
+      const match = output.match(/DSR_TEST_SERVER_READY ([0-9]+)/)
       if (match) {
         clearTimeout(timeout)
         resolvePort(Number(match[1]))
@@ -37,13 +37,13 @@ function waitForServerPort({ child }: { readonly child: ChildProcess }): Promise
     })
     child.once("exit", (code) => {
       clearTimeout(timeout)
-      reject(new Error(\`DSR integration server exited with code \${code}. \${serverError}\`))
+      reject(new Error("DSR integration server exited with code " + code + ". " + serverError))
     })
   })
 }
 
 async function stopIntegrationServer() {
-  if (!serverProcess || serverProcess.exitCode !== null) {
+  if (!serverProcess || serverProcess.exitCode !== null || serverProcess.signalCode !== null) {
     return
   }
   const child = serverProcess
@@ -74,7 +74,7 @@ describe("Dashboard Scenario Runner HTTP integration", () => {
         provideHttpClient(withFetch()),
         {
           provide: SCENARIO_RUNNER_API_BASE_URL,
-          useValue: \`http://127.0.0.1:\${port}/api/v1/scenario-runner\`,
+          useValue: "http://127.0.0.1:" + port + "/api/v1/scenario-runner",
         },
       ],
     })
