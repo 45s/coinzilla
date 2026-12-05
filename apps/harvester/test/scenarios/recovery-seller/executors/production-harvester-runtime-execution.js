@@ -296,21 +296,17 @@ function collectSellEvidence({ scenarioContext }) {
     buySubmissions,
     sellSubmissions,
     stopFactAppended,
-    submissionCount: sellSubmissionAttempts.length,
+    submissionCount: scenarioContext.submissions.length,
+    buySubmissionCount: buySubmissionAttempts.length,
+    sellSubmissionCount: sellSubmissionAttempts.length,
     brokerBoundaryOperations: scenarioContext.brokerBoundaryTrace.map((entry) => entry.operation),
     blockedBrokerOperations: scenarioContext.getBlockedBrokerOperations(),
     expectedSellQuantity,
   }
 }
 
-function createScenarioAssertions({
-  harvester,
-  buyOrder,
-  buyFillResult,
-  sellOrder,
-  evidence,
-}) {
-  return Object.freeze([
+function createRuntimeStateAssertions({ harvester, buyFillResult }) {
+  return [
     createAssertion({
       name: "production Harvester runtime is trading-enabled",
       actual: harvester.tradingEnabled,
@@ -322,18 +318,28 @@ function createScenarioAssertions({
       expected: true,
     }),
     createAssertion({
-      name: "the first production order is a BUY",
-      actual: buyOrder.side,
-      expected: "BUY",
-    }),
-    createAssertion({
       name: "the BUY fill is accepted by the production user-data pipeline",
       actual: buyFillResult?.ok !== false,
       expected: true,
     }),
     createAssertion({
-      name: "the production runtime submitted exactly one authorized BUY",
-      actual: evidence.buySubmissions.length,
+      name: "the production user-data queue drained before the next market event",
+      actual: buyFillResult?.queueDrained,
+      expected: true,
+    }),
+  ]
+}
+
+function createOrderLifecycleAssertions({ buyOrder, sellOrder, evidence }) {
+  return [
+    createAssertion({
+      name: "the first production order is a BUY",
+      actual: buyOrder.side,
+      expected: "BUY",
+    }),
+    createAssertion({
+      name: "the production runtime makes exactly one BUY submission",
+      actual: evidence.buySubmissionCount,
       expected: 1,
     }),
     createAssertion({
@@ -342,20 +348,25 @@ function createScenarioAssertions({
       expected: "SELL",
     }),
     createAssertion({
-      name: "the successful production flow does not latch STOP",
-      actual: evidence.stopFactAppended,
-      expected: false,
-    }),
-    createAssertion({
-      name: "the production user-data queue drained before the next market event",
-      actual: buyFillResult?.queueDrained,
-      expected: true,
-    }),
-    createAssertion({
       name: "SELL quantity includes recovery and configured legacy inventory",
       actual: sellOrder.originalQuantity.amount,
       expected: evidence.expectedSellQuantity,
     }),
+    createAssertion({
+      name: "the production runtime makes exactly one SELL submission",
+      actual: evidence.sellSubmissionCount,
+      expected: 1,
+    }),
+    createAssertion({
+      name: "the production runtime makes exactly two broker submissions",
+      actual: evidence.submissionCount,
+      expected: 2,
+    }),
+  ]
+}
+
+function createPersistenceAssertions({ evidence }) {
+  return [
     createAssertion({
       name: "the SELL intent is recorded before broker acknowledgement",
       actual: evidence.sellIntent !== undefined,
@@ -367,15 +378,29 @@ function createScenarioAssertions({
       expected: true,
     }),
     createAssertion({
-      name: "the simulation broker acknowledged exactly one SELL",
-      actual: evidence.sellSubmissions.length,
-      expected: 1,
+      name: "the successful production flow does not latch STOP",
+      actual: evidence.stopFactAppended,
+      expected: false,
     }),
+  ]
+}
+
+function createBoundaryAssertions({ evidence }) {
+  return [
     createAssertion({
       name: "the HSR broker boundary blocked no required simulation operation",
       actual: evidence.blockedBrokerOperations.length,
       expected: 0,
     }),
+  ]
+}
+
+function createScenarioAssertions({ harvester, buyFillResult, buyOrder, sellOrder, evidence }) {
+  return Object.freeze([
+    ...createRuntimeStateAssertions({ harvester, buyFillResult }),
+    ...createOrderLifecycleAssertions({ buyOrder, sellOrder, evidence }),
+    ...createPersistenceAssertions({ evidence }),
+    ...createBoundaryAssertions({ evidence }),
   ])
 }
 
@@ -409,6 +434,8 @@ function createScenarioOutput({
         order: submission.acknowledgedOrder,
       }))),
     brokerSubmissionCallCount: evidence.submissionCount,
+    buySubmissionCallCount: evidence.buySubmissionCount,
+    sellSubmissionCallCount: evidence.sellSubmissionCount,
     userDataQueueDrained: buyFillResult.queueDrained === true,
     brokerBoundaryOperations: Object.freeze([...evidence.brokerBoundaryOperations]),
     reservedSellCycle: evidence.sellIntent !== undefined,
@@ -533,6 +560,11 @@ function createRecoverySellerScenarioResult({
         side: "SELL",
         quantity: evidence.expectedSellQuantity,
       }),
+      brokerSubmissionCallCount: 2,
+      buySubmissionCallCount: 1,
+      sellSubmissionCallCount: 1,
+      userDataQueueDrained: true,
+      stopFactAppended: false,
     }),
     assertions,
     passed: assertions.every((assertion) => assertion.passed),
@@ -559,11 +591,12 @@ export async function executeRecoverySellerHarvesterScenario({
     harvester,
     scenarioContext,
   })
-  const { fill: buyFill, result: buyFillResult } = await processInitialBuyFill({
+  const buyFillResult = await processInitialBuyFill({
     harvester,
     scenarioContext,
     buyOrder,
   })
+  const buyFill = buyFillResult.fill
   const sellOrder = await submitRecoverySell({
     scenarioContext,
   })
