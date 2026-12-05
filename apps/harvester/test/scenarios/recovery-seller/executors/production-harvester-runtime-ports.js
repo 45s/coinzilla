@@ -446,12 +446,20 @@ function createScenarioOrderDetails({ order }) {
 }
 
 function createScenarioOrderRejection({
-    input,
-    order,
-    ownership,
-  }) {
-  return input.rejectSide === order.side ||
-    input.rejectStrategyId === ownership.strategyId
+  input,
+  order,
+  ownership,
+  rejectedStrategyIds,
+}) {
+  if (input.rejectSide === order.side) {
+    return true
+  }
+  if (input.rejectStrategyId !== ownership.strategyId ||
+      rejectedStrategyIds.has(ownership.strategyId)) {
+    return false
+  }
+  rejectedStrategyIds.add(ownership.strategyId)
+  return true
 }
 
 function rejectScenarioOrder({ order, ownership, price, quantity, submissions }) {
@@ -666,6 +674,7 @@ function createScenarioBrokerInstance({
       quoteAsset,
       providerIdentity,
       orderOwnershipReader,
+      rejectedStrategyIds,
       now,
     }),
   }
