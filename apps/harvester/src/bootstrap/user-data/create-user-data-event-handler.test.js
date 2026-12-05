@@ -563,7 +563,10 @@ test("does not duplicate raw trade receipt and generic processed logs at the use
   const engine = {
     processUserDataEvent: async () => ({
       ok: true,
-      data: { reevaluate: false, applied: true },
+      data: {
+        reevaluate: false,
+        applied: true,
+      },
     }),
     getOrders: () => [],
   }
