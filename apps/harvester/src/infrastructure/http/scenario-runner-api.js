@@ -332,7 +332,8 @@ function resolveWorkspaceRoute({ pathname }) {
 
 function requireWorkspace({ workspace }) {
   if (!workspace || typeof workspace.listProfiles !== "function" ||
-      typeof workspace.createSession !== "function") {
+      typeof workspace.createSession !== "function" ||
+      typeof workspace.createSessionFromProfile !== "function") {
     throw Object.assign(new Error("Persistent DSR workspace is not configured."), {
       status: 503,
       code: "SCENARIO_WORKSPACE_UNAVAILABLE",
@@ -395,6 +396,17 @@ async function handleSessionCollectionRoute({ request, response, workspace }) {
   return false
 }
 
+async function handleCreateSessionFromProfile({ request, response, workspace }) {
+  const { profileId } = await readBody({ request })
+  const session = await workspace.createSessionFromProfile({ profileId })
+  sendJson({
+    response,
+    status: 201,
+    body: { ok: true, data: session },
+  })
+  return true
+}
+
 async function handleSessionDetailRoute({ request, response, workspace, resourceId, action }) {
   if (request.method === "GET" && action === null) {
     sendJson({
@@ -447,6 +459,10 @@ async function handleWorkspaceRoute({ request, response, pathname, workspace }) 
   }
   if (route.resource === "sessions" && route.resourceId === null && route.action === null) {
     return handleSessionCollectionRoute({ request, response, workspace })
+  }
+  if (route.resource === "sessions" && route.resourceId === "from-profile" &&
+      route.action === null && request.method === "POST") {
+    return handleCreateSessionFromProfile({ request, response, workspace })
   }
   if (route.resource === "sessions" && route.resourceId !== null) {
     return handleSessionDetailRoute({
