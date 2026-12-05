@@ -10,7 +10,7 @@ export const RUNTIME_FIXTURE = Object.freeze({
       "thirdAssetFeeQuoteValue", "pricePrecision", "quantityPrecision",
       "legacyInvested", "legacyQuantity", "enableVolatilityProtection", "externalOrdersPolicy",
       "conservativeBuyEnabled", "conservativeInvestment", "conservativeOrderQuantity",
-      "conservativeMinProfit", "rejectSide",
+      "conservativeMinProfit", "rejectSide", "rejectStrategyId",
     ],
     additionalProperties: false,
 properties: Object.freeze({
@@ -128,6 +128,10 @@ properties: Object.freeze({
         type: "string",
         enum: ["NONE", "BUY", "SELL"],
       }),
+      rejectStrategyId: Object.freeze({
+        type: "string",
+        enum: ["NONE", "CG_coinGrabber", "RS_recoverySeller"],
+      }),
     }),
   }),
   input: Object.freeze({
@@ -162,6 +166,7 @@ properties: Object.freeze({
     conservativeOrderQuantity: 5,
     conservativeMinProfit: 0.2,
     rejectSide: "NONE",
+    rejectStrategyId: "NONE",
   }),
 })
 
