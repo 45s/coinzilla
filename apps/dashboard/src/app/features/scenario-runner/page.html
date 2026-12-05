@@ -49,7 +49,7 @@
       <section class="graph-workspace" aria-label="Canonical scenario graph workspace">
         <header>
           <h3>Scenario graph</h3>
-          <p>The graph comes from the canonical backend scenario and is read-only. DSR lets you author reusable execution profiles and step through the canonical graph; Harvester owns graph validation, guards and production behavior.</p>
+          <p>The canonical scenario graph remains immutable. You can save separate reusable graph definitions and run them in persistent sessions; Harvester validates every graph and owns all guards and production execution.</p>
         </header>
         <section class="graph-definition-editor" aria-label="Reusable graph editor">
           <h4>Reusable graph definitions</h4>
@@ -73,6 +73,9 @@
             <button type="button" [disabled]="loading() || graphStepRunning() || graphCancelRequested() || !selectedGraphId()" (click)="duplicateGraph()">Duplicate graph</button>
             <button type="button" [disabled]="loading() || graphStepRunning() || graphCancelRequested() || !selectedGraphId()" (click)="deleteGraph()">Delete graph</button>
           </div>
+          @if (profileError()) {
+            <p class="graph-editor-error" role="alert">{{ profileError() }}</p>
+          }
         </section>
         <div class="graph-status">
           <span>Session status: <strong>{{ graphSession()?.status ?? graphSessionView?.status ?? 'READY' }}</strong></span>
