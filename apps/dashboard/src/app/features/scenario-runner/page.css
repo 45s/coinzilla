@@ -46,6 +46,12 @@ select,textarea,input{min-width:0;border:1px solid var(--line);border-radius:8px
 .graph-workspace{display:grid;gap:14px;border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
 .graph-workspace h3,.graph-workspace h4{margin:0}
 .graph-workspace header p,.graph-help{margin:0;color:var(--muted);line-height:1.5}
+.graph-definition-editor{display:grid;gap:10px;padding:14px;border:1px solid var(--line);border-radius:10px;background:var(--surface,#101925)}
+.graph-definition-editor h4{margin:0}
+.graph-definition-editor p{margin:0;color:var(--muted);line-height:1.5}
+.graph-definition-editor label{display:grid;gap:6px;color:var(--muted)}
+.graph-definition-editor textarea{width:100%;min-height:220px;resize:vertical;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px;line-height:1.5}
+.graph-definition-editor .actions{display:flex;gap:8px;flex-wrap:wrap}
 .graph-status{display:flex;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:13px}
 .graph-nodes{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
 .graph-node{display:grid;gap:5px;min-width:0;border:1px solid var(--line);border-radius:9px;padding:12px;background:var(--control-bg,#151e2b)}
