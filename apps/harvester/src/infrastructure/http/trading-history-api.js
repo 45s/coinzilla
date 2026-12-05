@@ -403,6 +403,7 @@ async function handleEarlyRequestRoutes({
   exchangeAccounts,
   scenarioRunner,
   scenarioRunnerCatalog,
+  scenarioWorkspace,
 } = {}) {
   if (await handleScenarioRunnerRequest({
     request,
@@ -410,6 +411,7 @@ async function handleEarlyRequestRoutes({
     pathname: url.pathname,
     runner: scenarioRunner,
     catalog: scenarioRunnerCatalog,
+    workspace: scenarioWorkspace,
     logger,
   })) {
     return true
@@ -583,6 +585,7 @@ async function handleTradingHistoryRequest({
   exchangeAccounts,
   scenarioRunner,
   scenarioRunnerCatalog,
+  scenarioWorkspace,
   ledger,
 } = {}) {
   const url = new URL(request.url ?? "/", "http://127.0.0.1")
@@ -596,6 +599,7 @@ async function handleTradingHistoryRequest({
     exchangeAccounts,
     scenarioRunner,
     scenarioRunnerCatalog,
+    scenarioWorkspace,
   })
   if (earlyRouteHandled) {
     return
@@ -618,7 +622,7 @@ async function handleTradingHistoryRequest({
   })
 }
 
-function createRequestHandler({ queries, environment, logger, operator, marketData, exchangeAccounts, scenarioRunner, scenarioRunnerCatalog, ledger } = {}) {
+function createRequestHandler({ queries, environment, logger, operator, marketData, exchangeAccounts, scenarioRunner, scenarioRunnerCatalog, scenarioWorkspace, ledger } = {}) {
   return async (...requestArguments) => {
     const [request, response] = requestArguments
     response.tradingHistoryOrigin = isLocalDashboardOrigin(request.headers.origin)
@@ -637,6 +641,7 @@ function createRequestHandler({ queries, environment, logger, operator, marketDa
         exchangeAccounts,
         scenarioRunner,
         scenarioRunnerCatalog,
+        scenarioWorkspace,
         ledger,
       })
     } catch (error) {
@@ -725,7 +730,7 @@ function validateApiServerConfiguration({
   })
 }
 
-function createConfiguredServer({ queries, environment, logger, operator, marketData, exchangeAccounts, scenarioRunner, scenarioRunnerCatalog, ledger } = {}) {
+function createConfiguredServer({ queries, environment, logger, operator, marketData, exchangeAccounts, scenarioRunner, scenarioRunnerCatalog, scenarioWorkspace, ledger } = {}) {
   const server = createServer({
     maxHeaderSize: MAX_HEADER_SIZE,
   }, createRequestHandler({
@@ -737,6 +742,7 @@ function createConfiguredServer({ queries, environment, logger, operator, market
     exchangeAccounts,
     scenarioRunner,
     scenarioRunnerCatalog,
+    scenarioWorkspace,
     ledger,
   }))
   server.requestTimeout = REQUEST_TIMEOUT_MS
@@ -777,6 +783,7 @@ export async function startTradingHistoryApiServer({
   subscribeExchangeAccountUpdates,
   scenarioRunner,
   scenarioRunnerCatalog,
+  scenarioWorkspace,
   ledger,
 } = {}) {
   const configuration = validateApiServerConfiguration({
@@ -794,6 +801,7 @@ export async function startTradingHistoryApiServer({
     exchangeAccounts,
     scenarioRunner,
     scenarioRunnerCatalog,
+    scenarioWorkspace,
     ledger,
   })
   const websocket = eventBus
