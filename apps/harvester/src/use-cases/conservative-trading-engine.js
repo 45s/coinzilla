@@ -5580,6 +5580,14 @@ function getRequestedOwnedOrders({
     }))
 }
 
+async function reconcileRequestedPendingOrders({ context, ownedOrders } = {}) {
+  const pendingOrders = ownedOrders.filter((order) => !order.brokerOrderId)
+  return reconcilePendingOwnedOrders({
+    context,
+    pendingOrders,
+  })
+}
+
 async function reconcileOwnedOrdersTransition({ context, options }) {
   let requestedSymbols = null
   if (Array.isArray(options.symbols)) {
@@ -5601,10 +5609,9 @@ async function reconcileOwnedOrdersTransition({ context, options }) {
   if (!initialOrdersResult?.ok) {
     return initialOrdersResult
   }
-  const pendingOrders = initialOrdersResult.data.ownedOrders.filter((order) => !order.brokerOrderId)
-  const pendingResult = await reconcilePendingOwnedOrders({
+  const pendingResult = await reconcileRequestedPendingOrders({
     context,
-    pendingOrders,
+    ownedOrders: initialOrdersResult.data.ownedOrders,
   })
   if (pendingResult) {
     return pendingResult
