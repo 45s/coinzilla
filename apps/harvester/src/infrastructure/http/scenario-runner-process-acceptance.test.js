@@ -246,7 +246,10 @@ async function getRecoverySellerApiRegistration({ host, registration, scenarioCo
   return apiRegistration
 }
 
-function createRecoverySellerDsrExecutionCases({ scenario, definition }) {
+function createRecoverySellerDsrExecutionCases({
+      scenario,
+      definition,
+    }) {
   const graphSubcases = (definition.subcases ?? [])
     .filter((subcase) => Array.isArray(subcase.graphSteps))
   if (graphSubcases.length === 0) {
