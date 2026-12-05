@@ -37,37 +37,30 @@ pnpm --filter @coinzilla/dashboard test:coverage
 
 ## Scenario Runner
 
-The Dashboard Scenario Runner (DSR) is a generic client of Harvester's Scenario Runner API. It discovers a flat catalogue of backend-published scenario DTOs, renders metadata and input schemas, submits executable scenarios, and presents returned run status, assertions, trace, diagnostics and complete raw payloads. The HTTP adapter translates the API's legacy routing field into an opaque registration token; no strategy names, identifiers, definitions, trading rules or strategy-specific result projections enter the application or presentation layers.
+The Dashboard Scenario Runner (DSR) is a generic client of Harvester's Scenario Runner API. It discovers the live catalogue, distinguishes EXECUTABLE/BLOCKED/PRELIMINARY scenarios, renders backend-published graph DTOs, validates generic inputs, and displays backend run evidence. It does not contain strategy-specific UI, trading rules, calculations or a second execution engine.
 
-Scenarios that publish a canonical graph also expose a generic graph workspace:
+For graph scenarios, DSR supports manual transition execution through persistent Harvester sessions, reusable input/event-path profiles, profile-based session replay, reset/cancel/delete lifecycle, sequential batch execution with live progress, side-by-side comparison and direct inspection of individual run evidence. Harvester remains authoritative for canonical graphs, transition availability, guards, execution, persistence, assertions and diagnostics.
 
-- The graph is read-only and comes from Harvester. DSR renders the supplied nodes/transitions; it does not edit canonical graph definitions, node semantics or guards.
-- Select an outgoing transition, enter its event data as a JSON object, and choose **Execute selected graph step**. Harvester validates the transition and event, evaluates guards, then replays the accepted prefix and selected event through the isolated production worker.
-- **Run profiles** save the validated scenario input and accepted event path. Selecting a profile and executing a step restores the session by replaying its saved path through Harvester before executing the next selected transition.
-- **Run and compare saved profiles** executes the profiles for the selected scenario sequentially, waits for terminal backend run status, and displays backend assertion summaries.
-- Saved sessions can be refreshed, reset, cancelled or deleted. If Harvester restarts while a worker result is unavailable, the session is marked **INTERRUPTED** and must be reset before it can continue. If the canonical graph changes between deployments, the session is marked **STALE**; reset it to start against the new graph.
+Profiles and sessions persist in Harvester's `apps/harvester/data/scenario-runner/workspace.json` by default. Set `HARVESTER_SCENARIO_WORKSPACE_DIRECTORY` to use another absolute directory. The workspace contains scenario inputs and simulated event paths only; it is separate from broker credentials and production trading/ledger state.
 
-Profiles and graph sessions are persisted by Harvester, separately from trading and ledger state, in `apps/harvester/data/scenario-runner/workspace.json` by default. Set `HARVESTER_SCENARIO_WORKSPACE_DIRECTORY` to use another absolute directory. The file contains scenario inputs and simulated event paths, not credentials or live broker state. DSR execution uses the existing simulation-only scenario adapters; it does not place real orders or perform LIVE/TESTNET exchange operations.
+### Run and verify DSR
 
-To check DSR locally, run Harvester and Dashboard in separate terminals:
+From the repository root:
 
 ```sh
-pnpm --filter @coinzilla/harvester dev
-pnpm --filter @coinzilla/dashboard start
+pnpm install
+pnpm run app
 ```
 
-Open the Dashboard URL printed by Angular CLI and select **Scenario Runner**. The current production-backed graph example is `RS-RUNTIME-GRAPH-001`:
+The root command starts Harvester and Dashboard. Open the URL printed by Angular CLI (normally `http://127.0.0.1:4200`) and select **Scenario Runner** in the left navigation. Harvester's loopback API is `http://127.0.0.1:4201`; no token is required.
 
-1. Select the scenario and inspect its canonical graph. Its two transitions are `observe-market` and `submit-buy`.
-2. For `observe-market`, enter event JSON `{"price":"3"}` and execute the selected step. Harvester should return a PAUSED session at `market-observed`.
-3. Save this state as a profile such as **Market observed**.
-4. For `submit-buy`, enter `{"price":"2"}` and execute the selected step. Harvester should return a COMPLETED session at `buy-submitted` with production BUY evidence in the run record.
-5. Save the completed path as a second profile, then choose **Run and compare saved profiles (2)**. DSR replays both profiles through the real simulation-only production worker and displays the backend assertion summaries.
-6. Select a saved profile to restore its accepted event path. Use the session controls to refresh, reset, cancel or delete persisted sessions.
+The current executable graph walkthrough is `RS-RUNTIME-GRAPH-001`. Its default input is prefilled. Execute `observe-market` with event data `{"price":"3"}` and confirm PAUSED at `market-observed`; save **Market observed**. Execute `submit-buy` with `{"price":"2"}` and confirm COMPLETED at `buy-submitted`; save **Buy submitted**. Select both profiles, run the batch, compare the side-by-side table and use **Inspect run** to open the complete backend evidence. The exact input, session/profile persistence, cancellation and reset walkthrough is in [the DSR manual acceptance guide](docs/features/scenario-runner/MANUAL_ACCEPTANCE.md).
 
-The Harvester API is loopback-only at `http://127.0.0.1:4201`; no token is required. This graph uses the offline simulation adapter and must not place LIVE or TESTNET orders. Windows development uses the guarded Node simulation launcher; Linux remains BLOCKED unless the verified Bubblewrap sandbox is installed and enabled. DSR displays the backend readiness reason rather than falling back to an unsandboxed worker.
+The graph uses isolated simulation ports with production Harvester application/domain functions; it does not place LIVE or TESTNET exchange orders. Windows development uses the guarded Node simulation launcher. Linux remains blocked unless the verified Bubblewrap sandbox is available and enabled. DSR displays backend readiness reasons and never falls back to an unsandboxed worker.
 
-See the [Scenario Runner specification](docs/features/scenario-runner/SPEC.md) and [implementation roadmap](docs/features/scenario-runner/RUNNER_ROADMAP.md).
+**Browser-driven E2E status: BLOCKED.** No browser automation framework or browser E2E runner exists in the repository. Automated proof currently consists of the process-backed Harvester HTTP acceptance test plus Dashboard application/component tests; the manual guide is not represented as automated browser E2E.
+
+See the [DSR specification](docs/features/scenario-runner/SPEC.md) and [implementation roadmap](docs/features/scenario-runner/RUNNER_ROADMAP.md).
 
 ## Bots workspace
 

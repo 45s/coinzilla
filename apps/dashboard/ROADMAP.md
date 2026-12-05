@@ -1,7 +1,7 @@
 # Dashboard application roadmap
 
 **Owner:** Dashboard application
-**Last reviewed:** 2026-11-30
+**Last reviewed:** 2026-12-05
 **Tracking:** [Issue #1623](https://github.com/45s/coinzilla/issues/1623)
 
 ## Active priorities
@@ -10,7 +10,7 @@
 
 - **Live Harvester API connectivity:** [#1953](https://github.com/45s/coinzilla/issues/1953) / [PR #1961](https://github.com/45s/coinzilla/pull/1961) keeps runtime/operator/market/provider snapshots live when relational history persistence is unavailable. Persisted-history pages remain explicitly unavailable (HTTP 503) until the database is healthy; the database root cause remains in [#1854](https://github.com/45s/coinzilla/issues/1854).
 - **Ledger workspace:** [#2039](https://github.com/45s/coinzilla/issues/2039) / [PR #2040](https://github.com/45s/coinzilla/pull/2040). Dashboard displays Harvester-owned per-market weighted-average accounting, open positions, recent persisted executions and per-account history-sync status. Follow-up [#2047](https://github.com/45s/coinzilla/issues/2047) adds complete per-market execution/BUY/SELL counts and an independent MongoDB storage-health panel. Follow-up [#2061](https://github.com/45s/coinzilla/issues/2061) upgrades the Harvester probe to disposable CRUD with structured redacted diagnostics and makes Dashboard surface unavailable sync-start results instead of silently retaining them in controller state. Its one-shot sync action calls Harvester only; no browser broker/database access or client-side accounting is permitted.
-- **Dashboard Scenario Runner (DSR):** a generic API client and graph workspace. Harvester owns registrations, scenario DTOs, schemas, readiness, canonical graph definitions, transition guards, isolated execution, assertions, run evidence, persistent profiles and graph sessions. Dashboard renders backend-published graphs, supports manual transition stepping, authors reusable input/event-path profiles, resumes sessions and compares profile batches. It does not edit canonical graph definitions or implement trading semantics. See the [DSR specification](./docs/features/scenario-runner/SPEC.md) and [roadmap](./docs/features/scenario-runner/RUNNER_ROADMAP.md).
+- **Dashboard Scenario Runner (DSR):** [#2076](https://github.com/45s/coinzilla/issues/2076) / [PR #2083](https://github.com/45s/coinzilla/pull/2083). The generic Dashboard workspace now includes canonical graph rendering and manual production-executor transitions, persistent profiles/sessions, replay/reset/cancel/delete, sequential batch progress, side-by-side comparison and individual run inspection. Harvester owns readiness, graph definitions, guards, execution, assertions and durable state. Dashboard does not edit canonical graphs or implement trading semantics. The process-backed HTTP acceptance test and Dashboard application/component tests verify the integration. Browser-driven E2E remains explicitly BLOCKED because the repository has no browser automation framework; see the [manual acceptance guide](./docs/features/scenario-runner/MANUAL_ACCEPTANCE.md), [specification](./docs/features/scenario-runner/SPEC.md) and [roadmap](./docs/features/scenario-runner/RUNNER_ROADMAP.md).
 - Keep backend/API integration authoritative. Do not add UI-only pause state or call exchange APIs from the browser.
 
 ## Recently completed

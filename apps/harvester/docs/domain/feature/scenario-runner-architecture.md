@@ -58,6 +58,18 @@ The generic DSR graph workspace is an API client of the canonical Harvester grap
 - The workspace is bounded to 100 saved profiles and 100 sessions. Profiles and sessions have explicit delete operations; active sessions must be cancelled before deletion.
 - Batch profile comparisons submit each saved profile through the ordinary Scenario Runner API, wait for authoritative terminal run status, and display backend assertion summaries. Batch orchestration never computes expected trading results in Dashboard.
 
+### Verified DSR integration and workspace hardening — 2026-12-05
+
+The process-backed HTTP acceptance test uses the live catalogue registration for `RS-RUNTIME-GRAPH-001` and the registered isolated production runtime executor. It creates a persistent session, executes the `observe-market` and `submit-buy` transitions through production Harvester application/domain functions with run-local simulation ports, inspects returned run evidence, saves and replays a profile, resets/deletes sessions, then recreates the Harvester host over the same workspace directory and verifies that profiles and inactive session state survived.
+
+Workspace initialization checks every existing path component for symbolic links before and after directory creation, in addition to rejecting a symbolic-link workspace file. Persistence remains atomic, bounded and separate from trading/ledger state. Scenario Runner browser CORS accepts only canonical HTTP origins for `localhost` or `127.0.0.1`, allows valid development ports, echoes the validated origin and sets `Vary: Origin`; the API listener remains loopback-only.
+
+The Dashboard now reports sequential batch progress, presents profile outcomes side by side, links each result to its individual run evidence, and retains the batch context during inspection. Graph layout uses indexed adjacency and transition-state lookups and memoized signal state; a 4,000-node regression test covers large graph rendering.
+
+Windows development uses the guarded Node simulation launcher. Linux execution remains BLOCKED unless the verified Bubblewrap sandbox is available and enabled. The API never falls back to an unsandboxed worker.
+
+**Browser-driven E2E remains BLOCKED:** the repository has no browser automation dependency or browser E2E runner. The automated integration proof is the process-backed HTTP acceptance test combined with Dashboard application/component tests. The reproducible manual browser walkthrough is [the DSR manual acceptance guide](../../../../dashboard/docs/features/scenario-runner/MANUAL_ACCEPTANCE.md).
+
 ## Architecture and isolation
 
 - The host accepts run requests and manages lifecycle/result/history.
