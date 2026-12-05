@@ -75,3 +75,26 @@ select,textarea,input{min-width:0;border:1px solid var(--line);border-radius:8px
 .batch-comparison h4{margin:0}
 .batch-result{display:grid;gap:5px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--control-bg,#151e2b)}
 .batch-result small{color:var(--muted);overflow-wrap:anywhere}
+
+.graph-viewport{max-width:100%;max-height:460px;overflow:auto;border:1px solid var(--line);border-radius:10px;outline-offset:3px;background:var(--surface,#101925)}
+.graph-canvas{display:block;max-width:none}
+.graph-edge{fill:none;stroke:var(--muted);stroke-width:2;opacity:.8}
+.graph-edge.completed{stroke:var(--accent,#65d6ad);stroke-width:3;opacity:1}
+.graph-edge.available{stroke:var(--focus,var(--accent,#65d6ad));stroke-width:2.5;opacity:1}
+.graph-edge.unavailable{stroke:var(--line);stroke-dasharray:5 5;opacity:.65}
+.graph-canvas marker path{fill:var(--muted)}
+.graph-edge-label{fill:var(--text);font-size:11px;font-weight:700;text-anchor:middle}
+.graph-edge-id{fill:var(--muted);font-size:9px;text-anchor:middle}
+.graph-node-visual rect{fill:var(--control-bg,#151e2b);stroke:var(--line);stroke-width:1.5}
+.graph-node-visual.current rect{stroke:var(--accent,#65d6ad);stroke-width:3}
+.graph-node-kind{fill:var(--muted);font-size:10px;font-weight:700;letter-spacing:.04em}
+.graph-node-label{fill:var(--text);font-size:12px;font-weight:700}
+.graph-node-current{fill:var(--accent,#65d6ad);font-size:9px;font-weight:800;letter-spacing:.06em}
+.graph-legend{display:flex;gap:14px;flex-wrap:wrap;color:var(--muted);font-size:12px}
+.graph-legend span{display:inline-flex;align-items:center;gap:6px}
+.graph-legend i{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--line)}
+.graph-legend .legend-current{background:var(--accent,#65d6ad)}
+.graph-legend .legend-completed{background:var(--accent,#65d6ad)}
+.graph-legend .legend-available{background:var(--focus,var(--accent,#65d6ad))}
+.graph-legend .legend-unavailable{background:var(--line)}
+@media(max-width:600px){.graph-legend{gap:9px}}

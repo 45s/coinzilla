@@ -11,6 +11,7 @@ import { createScenarioRunnerApplication, type ScenarioCatalogEntry, type Scenar
 import { createScenarioRunPresentation, type ScenarioRunPresentation, type ScenarioRunPresentationStep } from './core/create-scenario-run-presentation';
 import type { ScenarioRunRecord, ScenarioTraceStep } from './core/run-contract';
 import { createScenarioGraphSessionView, type ScenarioGraphSessionView, type ScenarioGraphTransition } from './core/graph-workspace';
+import { createScenarioGraphLayout, type ScenarioGraphLayout } from './core/graph-layout';
 import type { ScenarioGraphSession, ScenarioRunProfile } from './core/workspace-contract';
 
 @Component({
@@ -581,6 +582,17 @@ export class ScenarioRunnerComponent {
       output: this.graphSession() ?? this.run()?.output,
       replaySequence: this.graphSession()?.replaySequence ?? this.profileReplaySequence(),
     }) : null;
+  }
+
+  get graphLayout(): ScenarioGraphLayout | null {
+    const graph = this.selectedScenario?.graph;
+    if (!graph) {
+      return null;
+    }
+    return createScenarioGraphLayout({
+      graph,
+      sessionView: this.graphSessionView ?? undefined,
+    });
   }
 
   get selectedGraphTransition(): ScenarioGraphTransition | null {

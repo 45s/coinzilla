@@ -92,6 +92,54 @@
             <pre class="scenario-contract-json">{{ graphSession()?.diagnostics | json }}</pre>
           }
         }
+        @if (graphLayout; as layout) {
+          <div class="graph-viewport" tabindex="0" role="region" aria-label="Scrollable scenario graph diagram">
+            <svg
+              class="graph-canvas"
+              [attr.viewBox]="'0 0 ' + layout.width + ' ' + layout.height"
+              [attr.width]="layout.width"
+              [attr.height]="layout.height"
+              role="img"
+              [attr.aria-label]="'Canonical graph with ' + layout.nodes.length + ' nodes and ' + layout.transitions.length + ' transitions'"
+            >
+              <title>Canonical scenario graph</title>
+              <defs>
+                <marker id="dsr-graph-arrow" markerWidth="9" markerHeight="9" refX="8" refY="4" orient="auto">
+                  <path d="M 0 0 L 8 4 L 0 8 z"></path>
+                </marker>
+              </defs>
+              @for (edge of layout.transitions; track edge.transition.id) {
+                <path
+                  class="graph-edge"
+                  [class.completed]="edge.status === 'COMPLETED'"
+                  [class.available]="edge.status === 'AVAILABLE'"
+                  [class.unavailable]="edge.status === 'UNAVAILABLE'"
+                  [attr.d]="edge.path"
+                  marker-end="url(#dsr-graph-arrow)"
+                />
+                <text class="graph-edge-label" [attr.x]="edge.labelX" [attr.y]="edge.labelY">{{ edge.transition.eventType }}</text>
+                <text class="graph-edge-id" [attr.x]="edge.labelX" [attr.y]="edge.labelY + 14">{{ edge.transition.id }}</text>
+              }
+              @for (item of layout.nodes; track item.node.id) {
+                <g class="graph-node-visual" [class.current]="item.current">
+                  <title>{{ item.node.label ?? item.node.id }} · {{ item.node.kind }}</title>
+                  <rect [attr.x]="item.x" [attr.y]="item.y" [attr.width]="item.width" [attr.height]="item.height" rx="10" />
+                  <text class="graph-node-kind" [attr.x]="item.x + 12" [attr.y]="item.y + 25">{{ item.node.kind }}</text>
+                  <text class="graph-node-label" [attr.x]="item.x + 12" [attr.y]="item.y + 49">{{ item.node.label ?? item.node.id }}</text>
+                  @if (item.current) {
+                    <text class="graph-node-current" [attr.x]="item.x + 12" [attr.y]="item.y + 66">CURRENT</text>
+                  }
+                </g>
+              }
+            </svg>
+          </div>
+          <div class="graph-legend" aria-label="Graph state legend">
+            <span><i class="legend-current"></i>Current node</span>
+            <span><i class="legend-completed"></i>Completed transition</span>
+            <span><i class="legend-available"></i>Available transition</span>
+            <span><i class="legend-unavailable"></i>Unavailable transition</span>
+          </div>
+        }
         <div class="graph-nodes" aria-label="Graph nodes">
           @for (node of graph.nodes; track node.id) {
             <article class="graph-node" [class.current]="graphSessionView?.currentNodeId === node.id">
