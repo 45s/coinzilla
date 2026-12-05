@@ -346,6 +346,14 @@ export class ScenarioRunnerComponent {
       : [];
   }
 
+  get scenarioGraphs(): readonly ScenarioGraphDefinition[] {
+    const scenario = this.selectedScenario;
+    return scenario
+      ? this.graphs().filter((graph) =>
+          graph.registrationId === scenario.registrationId && graph.scenarioId === scenario.id)
+      : [];
+  }
+
   get comparableProfiles(): readonly ScenarioRunProfile[] {
     const scenario = this.selectedScenario;
     return scenario
