@@ -523,7 +523,7 @@ function createSessionResetOperations({ runner, coordinator, now, getSession, re
   return Object.freeze({ resetSession, cancelSession })
 }
 
-function createSessionOperations({ runner, catalog, coordinator, now, createId }) {
+function createSessionOperations({ runner, catalog, coordinator, now, createId, listProfiles }) {
   const creation = createSessionCreationOperation({
     catalog,
     coordinator,
@@ -548,8 +548,37 @@ function createSessionOperations({ runner, catalog, coordinator, now, createId }
     getSession: reads.getSession,
     reconcileSession: reads.reconcileSession,
   })
+  async function createSessionFromProfile({ profileId } = {}) {
+    const profiles = await listProfiles()
+    const profile = profiles.find((item) => item.profileId === profileId)
+    if (!profile) {
+      throw createManagerError({
+        message: "Saved graph profile does not exist.",
+        status: 404,
+        code: "SCENARIO_PROFILE_NOT_FOUND",
+      })
+    }
+    let session = await creation({
+      strategyId: profile.strategyId,
+      scenarioId: profile.scenarioId,
+      input: profile.input,
+    })
+    for (const step of profile.replaySequence) {
+      if (TERMINAL_GRAPH_STATUSES.has(session.status)) {
+        break
+      }
+      session = await stepSession({
+        sessionId: session.sessionId,
+        transitionId: step.transitionId,
+        event: step.event,
+      })
+    }
+    return session
+  }
+
   return Object.freeze({
     createSession: creation,
+    createSessionFromProfile,
     getSession: reads.getSession,
     listSessions: reads.listSessions,
     stepSession,
@@ -603,6 +632,7 @@ export function createScenarioGraphSessionManager({
     coordinator,
     now,
     createId,
+    listProfiles: profileOperations.listProfiles,
   })
   return Object.freeze({
     ...profileOperations,
