@@ -38,9 +38,8 @@ type ScenarioProfileTransportDto = Omit<ScenarioRunProfile, 'registrationId'> & 
   readonly strategyId: string;
 };
 
-type ScenarioSessionTransportDto = Omit<ScenarioGraphSession, 'registrationId' | 'latestRun'> & {
+type ScenarioSessionTransportDto = Omit<ScenarioGraphSession, 'registrationId'> & {
   readonly strategyId: string;
-  readonly latestRun: ScenarioRunTransportDto | null;
 };
 
 function normalizeProfile(profile: ScenarioProfileTransportDto): ScenarioRunProfile {
@@ -49,12 +48,8 @@ function normalizeProfile(profile: ScenarioProfileTransportDto): ScenarioRunProf
 }
 
 function normalizeSession(session: ScenarioSessionTransportDto): ScenarioGraphSession {
-  const { strategyId, latestRun, ...value } = session;
-  return {
-    ...value,
-    registrationId: strategyId,
-    latestRun: latestRun === null ? null : normalizeRun(latestRun),
-  };
+  const { strategyId, ...value } = session;
+  return { ...value, registrationId: strategyId };
 }
 
 @Injectable({ providedIn: 'root' })
