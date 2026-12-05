@@ -15,6 +15,8 @@ const BASE_INPUT = Object.freeze({
   conservativeInvestment: 100,
   conservativeOrderQuantity: 5,
   conservativeMinProfit: 0.2,
+  legacyInvested: 0.01,
+  legacyQuantity: 0.01,
   rejectSide: "NONE",
   rejectStrategyId: StrategyId.COIN_GRABBER,
 })
