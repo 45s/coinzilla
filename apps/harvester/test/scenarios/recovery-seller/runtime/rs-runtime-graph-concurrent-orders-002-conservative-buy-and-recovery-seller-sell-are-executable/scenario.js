@@ -528,6 +528,7 @@ const CONCURRENT_ORDERS_STEP = {
   transitionId: "concurrent-orders-open",
   event: CONCURRENT_MARKET_TICK,
 }
+// The Recovery Seller BUY fill establishes an active cycle before the two strategies open concurrent commitments.
 const GRAPH_PREFIX = [
   INITIAL_ORDERS_STEP,
   RECOVERY_BUY_STEP,
