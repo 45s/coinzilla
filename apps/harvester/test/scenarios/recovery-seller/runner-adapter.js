@@ -58,7 +58,7 @@ export function getRecoverySellerRunnerCatalog({
       definition,
       executorAvailable,
     })
-    return Object.freeze({
+    const catalogEntry = {
       ...definition,
       executionStatus,
       executable: executionStatus === "EXECUTABLE",
@@ -67,7 +67,11 @@ export function getRecoverySellerRunnerCatalog({
         executionStatus,
         executorAvailable,
       }),
+    }
+    Object.defineProperty(catalogEntry, "canonicalDefinition", {
+      value: definition,
     })
+    return Object.freeze(catalogEntry)
   }))
 }
 
@@ -126,20 +130,22 @@ export async function executeRecoverySellerRunnerScenario({
   runId,
   scenarioId,
   definition: suppliedDefinition,
+  catalogEntry: suppliedCatalogEntry,
   input,
   signal,
 } = {}) {
   if (signal?.aborted) {
     throw new Error("Scenario worker was cancelled")
   }
-  const definition = suppliedDefinition ?? await findScenarioDefinition({
-    scenarioId,
-  })
-  if (definition.id !== scenarioId) {
-    throw new Error(`RS scenario definition identity mismatch: expected "${scenarioId}", received "${definition.id}".`)
+  const resolvedScenario = suppliedDefinition && suppliedCatalogEntry
+    ? { definition: suppliedDefinition, catalogEntry: suppliedCatalogEntry }
+    : await findScenarioDefinition({ scenarioId })
+  const { definition, catalogEntry } = resolvedScenario
+  if (definition.id !== scenarioId || catalogEntry.id !== scenarioId) {
+    throw new Error(`RS scenario definition identity mismatch: expected "${scenarioId}", received "${definition.id}" / "${catalogEntry.id}".`)
   }
   assertScenarioExecutable({
-    definition,
+    definition: catalogEntry,
     scenarioId,
   })
   const effectiveInput = resolveScenarioInput({

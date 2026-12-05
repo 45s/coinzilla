@@ -322,17 +322,22 @@ function bindScenarioDefinitionsToAdapters({ adapters, strategyRegistrations }) 
     return Object.freeze({
       ...adapter,
       execute: (request = {}) => {
-        const definition = registration.scenarios.find(
+        const scenarios = typeof registration.getScenarios === "function"
+          ? registration.getScenarios()
+          : registration.scenarios ?? []
+        const catalogEntry = scenarios.find(
           (scenario) => scenario.id === request.scenarioId,
         )
-        if (!definition) {
+        if (!catalogEntry) {
           throw new Error(
-            `No canonical scenario definition is registered for ${adapter.strategyId}/${request.scenarioId}.`,
+            `No scenario catalog entry is registered for ${adapter.strategyId}/${request.scenarioId}.`,
           )
         }
+        const definition = catalogEntry.canonicalDefinition ?? catalogEntry
         return adapter.execute({
           ...request,
           definition,
+          catalogEntry,
         })
       },
     })
