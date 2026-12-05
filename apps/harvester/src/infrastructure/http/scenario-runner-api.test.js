@@ -764,6 +764,10 @@ test("Scenario Runner API exposes persistent profile and graph-session lifecycle
     },
     resetSession: async ({ sessionId }) => ({ sessionId, status: "READY" }),
     cancelSession: async ({ sessionId }) => ({ sessionId, status: "CANCELLED" }),
+    deleteSession: async ({ sessionId }) => {
+      calls.push({ operation: "deleteSession", sessionId })
+      return true
+    },
   }
   const runner = createRunnerFake()
   const send = async ({ method, pathname, body }) => {
@@ -825,6 +829,9 @@ test("Scenario Runner API exposes persistent profile and graph-session lifecycle
   assert.equal(JSON.parse(response.body).data.status, "READY")
 
   response = await send({ method: "POST", pathname: "/api/v1/scenario-runner/sessions/session-1/cancel" })
+  response = await send({ method: "DELETE", pathname: "/api/v1/scenario-runner/sessions/session-1" })
+  assert.equal(response.status, 200)
+  assert.equal(JSON.parse(response.body).data.deleted, true)
   assert.equal(JSON.parse(response.body).data.status, "CANCELLED")
   assert.equal(calls.find((item) => item.operation === "stepSession").input.transitionId, "advance")
 })
