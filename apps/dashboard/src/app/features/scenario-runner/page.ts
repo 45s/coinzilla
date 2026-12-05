@@ -829,6 +829,10 @@ export class ScenarioRunnerComponent {
     return this.selectedGraph?.graph ?? this.selectedScenario?.graph ?? null;
   }
 
+  get displayGraph(): ScenarioGraph | null {
+    return this.graphSession()?.graph ?? this.activeGraph;
+  }
+
   get selectedProfile(): ScenarioRunProfile | null {
     return this.profiles().find((profile) => profile.profileId === this.selectedProfileId()) ?? null;
   }
@@ -843,7 +847,7 @@ export class ScenarioRunnerComponent {
   }
 
   readonly graphLayout = computed<ScenarioGraphLayout | null>(() => {
-    const graph = this.activeGraph;
+    const graph = this.displayGraph;
     if (!graph) {
       return null;
     }
