@@ -486,82 +486,108 @@ function createSessionReadOperations({ runner,
      listSessions })
 }
 
-function createSessionStepPreparation({ runner,
-   coordinator,
-   now,
-   reconcileSession }) {
-  return async function prepareStep({ sessionId,
-     transitionId,
-     event }) {
+function findSessionIndex({ state, sessionId }) {
+  const index = state.sessions.findIndex((item) => item.sessionId === sessionId)
+  if (index < 0) {
+    throw createManagerError({
+      message: "Scenario graph session does not exist.",
+      status: 404,
+      code: "SCENARIO_GRAPH_SESSION_NOT_FOUND",
+    })
+  }
+  return index
+}
+
+async function assertSessionCanAdvance({ current, state, coordinator }) {
+  if (current.status === "RUNNING") {
+    await coordinator.write({ state })
+    throw createManagerError({
+      message: "A graph step is already running for this session.",
+      status: 409,
+      code: "SCENARIO_GRAPH_SESSION_BUSY",
+    })
+  }
+  if (current.status === "INTERRUPTED") {
+    await coordinator.write({ state })
+    throw createManagerError({
+      message: "The previous graph step was interrupted. Reset the session before continuing.",
+      status: 409,
+      code: "SCENARIO_GRAPH_SESSION_INTERRUPTED",
+    })
+  }
+  if (TERMINAL_GRAPH_STATUSES.has(current.status)) {
+    await coordinator.write({ state })
+    throw createManagerError({
+      message: "A terminal graph session cannot advance. Reset it to start again.",
+      status: 409,
+      code: "SCENARIO_GRAPH_SESSION_TERMINAL",
+    })
+  }
+}
+
+function resolveSessionTransition({ current, transitionId, event }) {
+  const transition = current.graph.transitions.find((item) =>
+    item.id === transitionId && item.from === current.currentNodeId)
+  if (!transition) {
+    throw createManagerError({
+      message: `Graph transition "${transitionId}" is not available from current node "${current.currentNodeId}".`,
+    })
+  }
+  if (!isPlainRecord(event) || event.type !== transition.eventType) {
+    throw createManagerError({
+      message: `Graph event type must be ${transition.eventType}.`,
+    })
+  }
+  return transition
+}
+
+async function submitGraphStep({ runner, current, transition, event, now }) {
+  const run = await runner.submit({
+    strategyId: current.strategyId,
+    scenarioId: current.scenarioId,
+    input: current.input,
+    execution: {
+      mode: "graph",
+      replaySequence: clone(current.replaySequence),
+      nextStep: {
+        transitionId: transition.id,
+        event: clone(event),
+      },
+    },
+  })
+  return {
+    ...current,
+    latestRunId: run.runId,
+    latestRunStatus: run.status,
+    status: run.status === "Blocked" ? "BLOCKED" : "RUNNING",
+    diagnostics: Array.isArray(run.diagnostics) ? clone(run.diagnostics) : [],
+    updatedAt: now(),
+  }
+}
+
+function createSessionStepPreparation({ runner, coordinator, now, reconcileSession }) {
+  return async function prepareStep({ sessionId, transitionId, event }) {
     return coordinator.serialize({
       action: async () => {
         const state = await coordinator.read()
-        const index = state.sessions.findIndex((item) => item.sessionId === sessionId)
-        if (index < 0) {
-          throw createManagerError({
-            message: "Scenario graph session does not exist.",
-            status: 404,
-            code: "SCENARIO_GRAPH_SESSION_NOT_FOUND",
-          })
-        }
+        const index = findSessionIndex({ state, sessionId })
         const current = await reconcileSession({ session: state.sessions[index] })
         state.sessions[index] = current
-        if (current.status === "RUNNING") {
-          await coordinator.write({ state })
-          throw createManagerError({
-            message: "A graph step is already running for this session.",
-            status: 409,
-            code: "SCENARIO_GRAPH_SESSION_BUSY",
-          })
-        }
-        if (current.status === "INTERRUPTED") {
-          await coordinator.write({ state })
-          throw createManagerError({
-            message: "The previous graph step was interrupted. Reset the session before continuing.",
-            status: 409,
-            code: "SCENARIO_GRAPH_SESSION_INTERRUPTED",
-          })
-        }
-        if (TERMINAL_GRAPH_STATUSES.has(current.status)) {
-          throw createManagerError({
-            message: "A terminal graph session cannot advance. Reset it to start again.",
-            status: 409,
-            code: "SCENARIO_GRAPH_SESSION_TERMINAL",
-          })
-        }
-        const transition = current.graph.transitions.find((item) =>
-          item.id === transitionId && item.from === current.currentNodeId)
-        if (!transition) {
-          throw createManagerError({
-            message: `Graph transition "${transitionId}" is not available from current node "${current.currentNodeId}".`,
-          })
-        }
-        if (!isPlainRecord(event) || event.type !== transition.eventType) {
-          throw createManagerError({ message: `Graph event type must be ${transition.eventType}.` })
-        }
-        const run = await runner.submit({
-          strategyId: current.strategyId,
-          scenarioId: current.scenarioId,
-          input: current.input,
-          execution: {
-            mode: "graph",
-            replaySequence: clone(current.replaySequence),
-            nextStep: { transitionId: transition.id,
-               event: clone(event) },
-          },
+        await assertSessionCanAdvance({ current, state, coordinator })
+        const transition = resolveSessionTransition({ current, transitionId, event })
+        const updated = await submitGraphStep({
+          runner,
+          current,
+          transition,
+          event,
+          now,
         })
-        const updated = {
-          ...current,
-          latestRunId: run.runId,
-          latestRunStatus: run.status,
-          status: run.status === "Blocked" ? "BLOCKED" : "RUNNING",
-          diagnostics: Array.isArray(run.diagnostics) ? clone(run.diagnostics) : [],
-          updatedAt: now(),
-        }
         state.sessions[index] = updated
         await coordinator.write({ state })
-        return { runId: run.runId,
-           session: updated }
+        return {
+          runId: updated.latestRunId,
+          session: updated,
+        }
       },
     })
   }
