@@ -10,6 +10,7 @@ import {
   validateScenarioInput,
 } from "../../application/scenario-runner/validate-scenario-input.js"
 import { validateScenarioGraph } from "../../application/scenario-runner/validate-scenario-graph.js"
+import { createScenarioGraphSessionManager } from "../../application/scenario-runner/create-scenario-graph-session-manager.js"
 
 const REPOSITORY_ROOT = fileURLToPath(new URL("../../../../..", import.meta.url))
 
@@ -414,6 +415,7 @@ export function createScenarioRunnerHost({
   sourceRevision = null,
   buildProvenance,
   buildProvenanceVerifier,
+  workspaceStore,
 } = {}) {
   if (!Array.isArray(adapters)) {
     throw new TypeError("Scenario Runner host adapters must be an array")
@@ -449,8 +451,16 @@ export function createScenarioRunnerHost({
     replayProvenance,
     eventBus,
   })
+  const workspace = workspaceStore
+    ? createScenarioGraphSessionManager({
+        runner,
+        catalog,
+        store: workspaceStore,
+      })
+    : null
   return Object.freeze({
     runner,
     catalog,
+    workspace,
   })
 }
