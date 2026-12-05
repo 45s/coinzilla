@@ -940,18 +940,7 @@ test("keeps the Windows guarded simulation boundary distinct from OS sandbox ver
 })
 
 
-test("process adapter forwards the graph execution payload through worker IPC", async () => {
-  const messages = []
-  const runId = "run-worker-graph-payload"
-  const execution = {
-    mode: "graph",
-    replaySequence: [{
-      transitionId: "buy-first",
-      event: {
-        type: "BUY_FILLED",
-      },
-    }],
-  }
+function createGraphExecutionWorker({ runId, messages }) {
   const child = new EventEmitter()
   child.exitCode = null
   child.signalCode = null
@@ -979,6 +968,25 @@ test("process adapter forwards the graph execution payload through worker IPC", 
     queueMicrotask(() => child.emit("close"))
     return true
   }
+  return child
+}
+
+test("process adapter forwards the graph execution payload through worker IPC", async () => {
+  const messages = []
+  const runId = "run-worker-graph-payload"
+  const execution = {
+    mode: "graph",
+    replaySequence: [{
+      transitionId: "buy-first",
+      event: {
+        type: "BUY_FILLED",
+      },
+    }],
+  }
+  const child = createGraphExecutionWorker({
+    runId,
+    messages,
+  })
   const adapter = createProcessScenarioAdapter({
     strategyId: "example",
     spawnSandboxedWorker: createSimulatedSandboxLauncher({
@@ -990,7 +998,6 @@ test("process adapter forwards the graph execution payload through worker IPC", 
       },
     }),
   })
-
   const result = await adapter.execute({
     runId,
     scenarioId: "scenario-graph",
