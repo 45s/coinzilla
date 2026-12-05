@@ -445,3 +445,37 @@ test("blocks GC STOP completion while sticky recovery requires consolidated SELL
   assert.equal(fixture.stoppedMarkets.has(market.id), true,
     "A blocked shutdown must keep GC BUY admission closed.")
 })
+
+
+test("keeps GC STOP blocked when the latest production evaluation cannot prove complete SELL coverage", async () => {
+  const fixture = createFixture({
+    orders: [createOrder({
+      clientOrderId: "gc-sell",
+      side: "SELL",
+    })],
+  })
+  fixture.ownershipByClientOrderId.set("gc-sell", {
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+    purpose: "GRID_SELL",
+    inventoryLotId: "buy-fill-1",
+  })
+  fixture.dependencies.evaluateLatest = async () => ({
+    ok: true,
+    data: {
+      decision: {
+        action: "NO_ACTION",
+        blockers: ["AGGRESSIVE_GRID_SELL_COVERAGE_RECONCILIATION_REQUIRED"],
+      },
+    },
+  })
+
+  const result = await fixture.workflow.stopAggressiveMarket({
+    symbol: market.symbol,
+    drainUserDataEvents: async () => {},
+  })
+
+  assert.equal(result.ok, false,
+    "GC STOP must not accept an order-count match when production evaluation reports incomplete per-lot SELL coverage.")
+  assert.equal(fixture.stoppedMarkets.has(market.id), true,
+    "An unproven SELL must keep GC BUY admission closed.")
+})
