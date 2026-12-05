@@ -16,6 +16,25 @@ async function isEsmImportBlocked() {
   }
 }
 
+function getBlockedBuiltinModules() {
+  if (typeof process.getBuiltinModule !== "function") {
+    return []
+  }
+  const blockedModules = []
+  for (const moduleName of [
+    "node:child_process",
+    "node:net",
+    "node:module",
+  ]) {
+    try {
+      process.getBuiltinModule(moduleName)
+    } catch {
+      blockedModules.push(moduleName)
+    }
+  }
+  return blockedModules
+}
+
 function getBlockedModules() {
   const blockedModules = []
   for (const moduleName of [
@@ -199,6 +218,7 @@ async function getPromiseWriteResults({ writePath }) {
 async function collectGuardResults({ writePath }) {
   return {
     blockedModules: getBlockedModules(),
+    blockedBuiltinModules: getBlockedBuiltinModules(),
     esmImportBlocked: await isEsmImportBlocked(),
     fetchBlocked: await isFetchBlocked(),
     syncWriteBlocked: isSyncWriteBlocked({ writePath }),
