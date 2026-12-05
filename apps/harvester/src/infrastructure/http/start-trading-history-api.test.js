@@ -458,7 +458,9 @@ function assertScenarioRunSucceeded({ scenario, result }) {
       output: result.output,
     })}`)
   assert.equal(result.output.passed, true,
-    `Scenario ${scenario.id} must satisfy its expected assertions.`)
+    `Scenario ${scenario.id} must satisfy its expected assertions. Failed assertions: ${JSON.stringify(
+      result.output.assertions.filter((assertion) => assertion.passed !== true),
+    )}`)
   assert.ok(result.output.assertions.length > 0,
     `Scenario ${scenario.id} must return its assertion evidence.`)
   assert.ok(result.output.assertions.every((assertion) =>
