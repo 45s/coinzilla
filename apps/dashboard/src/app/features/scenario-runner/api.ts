@@ -7,7 +7,7 @@ import type {
 } from './application';
 import type { ScenarioRunRecord } from './core/run-contract';
 import type { ScenarioGraphExecution, ScenarioGraphReplayStep } from './core/graph-workspace';
-import type { ScenarioGraphSession, ScenarioRunProfile } from './core/workspace-contract';
+import type { ScenarioGraphDefinition, ScenarioGraphSession, ScenarioRunProfile } from './core/workspace-contract';
 
 export const SCENARIO_RUNNER_API_BASE_URL = new InjectionToken<string>(
   'SCENARIO_RUNNER_API_BASE_URL',
@@ -50,6 +50,10 @@ function normalizeRun(record: ScenarioRunTransportDto): ScenarioRunRecord {
   return { ...run, registrationId: strategyId };
 }
 
+type ScenarioGraphTransportDto = Omit<ScenarioGraphDefinition, 'registrationId'> & {
+  readonly strategyId: string;
+};
+
 type ScenarioProfileTransportDto = Omit<ScenarioRunProfile, 'registrationId'> & {
   readonly strategyId: string;
 };
@@ -57,6 +61,11 @@ type ScenarioProfileTransportDto = Omit<ScenarioRunProfile, 'registrationId'> & 
 type ScenarioSessionTransportDto = Omit<ScenarioGraphSession, 'registrationId'> & {
   readonly strategyId: string;
 };
+
+function normalizeGraph(graph: ScenarioGraphTransportDto): ScenarioGraphDefinition {
+  const { strategyId, ...value } = graph;
+  return { ...value, registrationId: strategyId };
+}
 
 function normalizeProfile(profile: ScenarioProfileTransportDto): ScenarioRunProfile {
   const { strategyId, ...value } = profile;
@@ -149,6 +158,51 @@ export class ScenarioRunnerApi implements ScenarioRunnerGateway {
       this.http.post<ScenarioRunnerEnvelope<ScenarioRunTransportDto>>(`${this.base}/runs/${encodeURIComponent(runId)}/replay`, {}),
     );
     return normalizeRun(response.data);
+  }
+
+  async listGraphs(): Promise<readonly ScenarioGraphDefinition[]> {
+    const response = await firstValueFrom(
+      this.http.get<ScenarioRunnerEnvelope<readonly ScenarioGraphTransportDto[]>>(`${this.base}/graphs`),
+    );
+    return response.data.map(normalizeGraph);
+  }
+
+  async getGraph(graphId: string): Promise<ScenarioGraphDefinition> {
+    const response = await firstValueFrom(
+      this.http.get<ScenarioRunnerEnvelope<ScenarioGraphTransportDto>>(`${this.base}/graphs/${encodeURIComponent(graphId)}`),
+    );
+    return normalizeGraph(response.data);
+  }
+
+  async saveGraph(input: {
+    readonly graphId?: string;
+    readonly name: string;
+    readonly registrationId: string;
+    readonly scenarioId: string;
+    readonly graph: ScenarioGraphDefinition['graph'];
+  }): Promise<ScenarioGraphDefinition> {
+    const { registrationId, graphId, ...graph } = input;
+    const url = graphId === undefined
+      ? `${this.base}/graphs`
+      : `${this.base}/graphs/${encodeURIComponent(graphId)}`;
+    const response = await firstValueFrom(
+      graphId === undefined
+        ? this.http.post<ScenarioRunnerEnvelope<ScenarioGraphTransportDto>>(url, {
+          ...graph,
+          strategyId: registrationId,
+        })
+        : this.http.put<ScenarioRunnerEnvelope<ScenarioGraphTransportDto>>(url, {
+          ...graph,
+          strategyId: registrationId,
+        }),
+    );
+    return normalizeGraph(response.data);
+  }
+
+  async deleteGraph(graphId: string): Promise<void> {
+    await firstValueFrom(
+      this.http.delete<ScenarioRunnerEnvelope<unknown>>(`${this.base}/graphs/${encodeURIComponent(graphId)}`),
+    );
   }
 
   async listProfiles(): Promise<readonly ScenarioRunProfile[]> {
