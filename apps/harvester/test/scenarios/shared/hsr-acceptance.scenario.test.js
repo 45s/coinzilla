@@ -1,7 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { isDeepStrictEqual } from "node:util"
-import { createHsrHost } from "./hsr.js"
+import { createHsrHost, createScenarioGraphExecutionPayload } from "./hsr.js"
 import { getScenarioRunnerStrategyRegistrations } from "./scenario-runner-strategy-registrations.js"
 
 function getExecutableScenarios({ strategyRegistrations }) {
@@ -74,10 +74,12 @@ function assertScenarioHasBusinessContract({ registration, scenario }) {
 }
 
 async function executeBusinessScenario({ host, registration, scenario, businessContract }) {
+  const execution = createScenarioGraphExecutionPayload({ scenario })
   const accepted = host.runner.submit({
     strategyId: registration.strategyId,
     scenarioId: scenario.id,
     input: scenario.defaultInput ?? scenario.input ?? {},
+    ...(execution === undefined ? {} : { execution }),
   })
   const result = await host.runner.waitForRun(accepted.runId)
   assert.equal(result.output?.passed, true,
