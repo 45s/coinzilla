@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createScenarioRunnerApplication, type ScenarioRunnerGateway } from './application';
 import type { ScenarioRunRecord } from './core/run-contract';
-import type { ScenarioGraphSession, ScenarioRunProfile } from './core/workspace-contract';
+import type { ScenarioGraphDefinition, ScenarioGraphSession, ScenarioRunProfile } from './core/workspace-contract';
 
 const scenario = {
   catalogKey: 'opaque-registration::example-scenario',
@@ -49,6 +49,15 @@ const run = (overrides: Partial<ScenarioRunRecord> = {}): ScenarioRunRecord => (
   ...overrides,
 });
 
+const graphDefinition: ScenarioGraphDefinition = {
+  graphId: 'graph-1',
+  name: 'Concurrent lifecycle',
+  registrationId: 'opaque-registration',
+  scenarioId: scenario.id,
+  graph: scenario.graph,
+  updatedAt: '2026-12-05T12:00:00Z',
+};
+
 const profile: ScenarioRunProfile = {
   profileId: 'profile-1',
   name: 'Market tick',
@@ -84,7 +93,10 @@ function createGateway() {
     waitForRun: vi.fn().mockResolvedValue(run({ status: 'Completed' })),
     cancel: vi.fn().mockResolvedValue(undefined),
     replay: vi.fn().mockResolvedValue(run({ runId: 'run-2', replayOfRunId: 'run-1' })),
-    listGraphs: vi.fn().mockResolvedValue([]),
+    listGraphs: vi.fn().mockResolvedValue([graphDefinition]),
+    getGraph: vi.fn().mockResolvedValue(graphDefinition),
+    saveGraph: vi.fn().mockResolvedValue(graphDefinition),
+    deleteGraph: vi.fn().mockResolvedValue(undefined),
     listProfiles: vi.fn().mockResolvedValue([profile]),
     saveProfile: vi.fn().mockResolvedValue(profile),
     deleteProfile: vi.fn().mockResolvedValue(undefined),
@@ -119,6 +131,32 @@ describe('framework-independent Scenario Runner application', () => {
     expect(workspace.profiles).toEqual([profile]);
     expect(workspace.sessions).toEqual([graphSession]);
     expect(workspace.workspaceError).toBeNull();
+  });
+
+  it('loads reusable graphs independently from profiles and sessions', async () => {
+    const workspace = await application.loadWorkspace();
+
+    expect(workspace.graphs).toEqual([graphDefinition]);
+    expect(gateway.listGraphs).toHaveBeenCalledOnce();
+  });
+
+  it('saves and deletes a reusable graph through the backend-owned workspace API', async () => {
+    await application.loadWorkspace();
+
+    await expect(application.saveGraph({
+      catalogKey: scenario.catalogKey,
+      name: graphDefinition.name,
+      graph: graphDefinition.graph,
+    })).resolves.toEqual(graphDefinition);
+    expect(gateway.saveGraph).toHaveBeenCalledWith({
+      name: graphDefinition.name,
+      registrationId: scenario.registrationId,
+      scenarioId: scenario.id,
+      graph: graphDefinition.graph,
+    });
+
+    await application.deleteGraph({ graphId: graphDefinition.graphId });
+    expect(gateway.deleteGraph).toHaveBeenCalledWith(graphDefinition.graphId);
   });
 
   it('keeps the catalogue available when history is temporarily unavailable', async () => {
