@@ -257,7 +257,7 @@ test("exposes a per-BUY fee-aware SELL plan while keeping execution blocked", ()
   assert.equal(decision.sellPlans[0].quantity, "0.5")
   assert.equal(decision.sellPlans[0].price, "12")
   assert.equal(decision.sellPlans[0].requiredNetProceeds, "6")
-  assert.ok(decision.blockers.includes("AGGRESSIVE_SELL_EXECUTION_NOT_IMPLEMENTED"))
+  assert.ok(!decision.blockers.includes("AGGRESSIVE_SELL_EXECUTION_NOT_IMPLEMENTED"))
   assert.ok(!decision.blockers.includes("MAX_PRICE_DROP_FORMULA_UNRESOLVED"))
   assert.ok(!decision.blockers.includes("SELL_PRICE_FORMULA_UNRESOLVED"))
 })
@@ -609,4 +609,68 @@ test("keeps RECOVERY blocked when Portfolio inventory is empty", () => {
   })
   assert.equal(decision.mode, "RECOVERY")
   assert.ok(decision.blockers.includes("AGGRESSIVE_RECOVERY_INVENTORY_EMPTY"))
+})
+
+
+test("does not plan a duplicate GC grid SELL for a lot with an active originating-lot order", () => {
+  const { portfolio } = new Portfolio().applyFill({
+    fill: buyFill,
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+  })
+  const inventoryBasisLedger = applyAggressiveInventoryFill({
+    ledger: createAggressiveInventoryBasisLedger(),
+    fill: buyFill,
+  }).ledger
+  const decision = evaluateAggressiveStrategy({
+    marketPrice,
+    pairConfig: {
+      investment: 20,
+      minProfit: "1",
+    },
+    portfolio,
+    inventoryBasisLedger,
+    feeRate: "0",
+    marketRules: {
+      priceTickSize: "0.01",
+      quantityStepSize: "0.01",
+    },
+    activeSellOrders: [{
+      purpose: "GRID_SELL",
+      inventoryLotId: buyFill.id,
+    }],
+  })
+
+  assert.deepEqual(decision.sellPlans, [])
+  assert.ok(!decision.blockers.includes("AGGRESSIVE_SELL_EXECUTION_NOT_IMPLEMENTED"))
+})
+
+test("blocks GC grid SELL planning when an active SELL lacks originating-lot ownership", () => {
+  const { portfolio } = new Portfolio().applyFill({
+    fill: buyFill,
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+  })
+  const inventoryBasisLedger = applyAggressiveInventoryFill({
+    ledger: createAggressiveInventoryBasisLedger(),
+    fill: buyFill,
+  }).ledger
+  const decision = evaluateAggressiveStrategy({
+    marketPrice,
+    pairConfig: {
+      investment: 20,
+      minProfit: "1",
+    },
+    portfolio,
+    inventoryBasisLedger,
+    feeRate: "0",
+    marketRules: {
+      priceTickSize: "0.01",
+      quantityStepSize: "0.01",
+    },
+    activeSellOrders: [{
+      purpose: "GRID_SELL",
+    }],
+  })
+
+  assert.ok(decision.blockers.includes("AGGRESSIVE_GRID_SELL_ORDER_ALLOCATION_REQUIRED"))
+  assert.deepEqual(decision.sellPlans, undefined)
 })
