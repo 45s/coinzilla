@@ -305,11 +305,19 @@ function validateUserGraphGuard({ guard, scenario, transitionId }) {
     return
   }
   if (guard.type === "input-equals") {
-    validateUserInputEqualsGuard({ guard, scenario, transitionId })
+    validateUserInputEqualsGuard({
+      guard,
+      scenario,
+      transitionId,
+    })
     return
   }
   if (guard.type === "order-status") {
-    validateUserOrderStatusGuard({ guard, scenario, transitionId })
+    validateUserOrderStatusGuard({
+      guard,
+      scenario,
+      transitionId,
+    })
     return
   }
   throw new TypeError(`Scenario graph transition "${transitionId}" uses unsupported guard type "${String(guard.type)}"`)
