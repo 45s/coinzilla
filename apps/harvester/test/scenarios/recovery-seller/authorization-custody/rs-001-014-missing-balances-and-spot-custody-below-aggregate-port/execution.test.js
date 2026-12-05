@@ -5,7 +5,10 @@ import { executeWithHsr } from "../../../shared/hsr.js"
 import { scenario } from "./scenario.js"
 
 test("RS-001-014 executes its canonical authorization/custody business contract through HSR", async () => {
-  const result = await executeWithHsr({ strategyId: "RS", scenario })
+  const result = await executeWithHsr({
+    strategyId: "RS",
+    scenario,
+  })
 
   assert.equal(
     result.output?.passed,
