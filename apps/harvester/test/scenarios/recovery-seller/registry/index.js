@@ -1,4 +1,3 @@
-import { recoverySellerMixedSellPlanningScenarios } from "../scenarios/mixed-sell-planning.js"
 import { RS_CONFIG_FIELD_IDS } from "./config-fields.js"
 import { RS_DECISION_IDS } from "./decisions.js"
 import { RS_DOMAIN_RULE_IDS } from "./domain-rules.js"
@@ -35,6 +34,12 @@ const RECOVERY_SELLER_RUNTIME_SCENARIOS = discoveredScenarioDefinitions.filter(
 )
 if (RECOVERY_SELLER_RUNTIME_SCENARIOS.length !== 14) {
   throw new Error(`Expected 14 discovered Recovery Seller runtime scenarios; found ${RECOVERY_SELLER_RUNTIME_SCENARIOS.length}.`)
+}
+const recoverySellerMixedSellPlanningScenarios = discoveredScenarioDefinitions.filter(
+  ({ family }) => family === "RS-003",
+)
+if (recoverySellerMixedSellPlanningScenarios.length !== 11) {
+  throw new Error(`Expected 11 discovered RS-003 mixed-SELL planning cases; found ${recoverySellerMixedSellPlanningScenarios.length}.`)
 }
 const recoverySellerSimpleCycleScenario = discoveredScenarioDefinitions.find(
   ({ id }) => id === "RS-005-016",
@@ -94,5 +99,4 @@ export {
 
 export const recoverySellerScenarioRegistry = Object.freeze([
   ...discoveredScenarioDefinitions,
-  ...recoverySellerMixedSellPlanningScenarios,
 ])

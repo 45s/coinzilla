@@ -1,8 +1,8 @@
 import { defineScenario } from "../../shared/define-scenario.js"
 
-const testFile = "apps/harvester/test/scenarios/recovery-seller/mixed-sell-planning.scenario.test.js"
-const mixedSellFillTestFile = "apps/harvester/test/scenarios/recovery-seller/mixed-sell-fill-allocation.scenario.test.js"
-const mixedSellFillTestTitle = "RS-003-008: one canonical SELL Fill is split exactly between recovery and legacy with quantity conservation"
+export const testFile = "apps/harvester/test/scenarios/recovery-seller/mixed-sell-planning.scenario.test.js"
+export const mixedSellFillTestFile = "apps/harvester/test/scenarios/recovery-seller/mixed-sell-fill-allocation.scenario.test.js"
+export const mixedSellFillTestTitle = "RS-003-008: one canonical SELL Fill is split exactly between recovery and legacy with quantity conservation"
 const mixedSellFillInput = {
   baseAssetId: "doge-asset",
   baseAssetCode: "DOGE",
@@ -70,7 +70,7 @@ const mixedSellFillImplementation = [
   "apps/harvester/src/domain/orders/order-registry.js",
 ]
 
-function createMixedSellFillAllocationScenario() {
+export function createMixedSellFillAllocationScenario() {
   return defineScenario({
     id: "RS-003-008",
     family: "RS-003",
@@ -123,7 +123,7 @@ const implementation = [
   "apps/harvester/src/domain/strategies/recovery-seller/calculate-sell-plan.js",
 ]
 
-function createSellPlanScenario({ id, name, input, expected, rules }) {
+export function createSellPlanScenario({ id, name, input, expected, rules }) {
   const title = `${id}: ${name}`
   return defineScenario({
     id,
@@ -184,7 +184,7 @@ function createSellPlanScenario({ id, name, input, expected, rules }) {
   })
 }
 
-const commonInput = Object.freeze({
+export const commonInput = Object.freeze({
   recoveryQuantity: "1",
   configuredLegacyQuantity: "0.01",
   recoveryCostBasis: "10",
@@ -197,79 +197,7 @@ const commonInput = Object.freeze({
   priceTickSize: "0.01",
 })
 
-const recoverySellerSellPlanScenarios = Object.freeze([
-  createSellPlanScenario({
-    id: "RS-003-001",
-    name: "the mixed SELL adds the authorized legacy slice to canonical recovery inventory",
-    input: {
-      ...commonInput,
-      legacyRemainingQuantity: "0.01",
-      verifiedUnreservedLegacyQuantity: "0.01",
-      quantityStepSize: "0.01",
-    },
-    expected: {
-      recoveryQuantity: "1",
-      legacyQuantity: "0.01",
-      quantity: "1.01",
-      recoverySellQuantity: "1",
-      legacySellQuantity: "0.01",
-      recoveryRequiredNetQuoteProceeds: "10.1101",
-      legacyRequiredNetQuoteProceeds: "20.2",
-      combinedRequiredNetQuoteProceeds: "10.21",
-      requiredNetQuoteProceeds: "20.2",
-      price: "20",
-    },
-    rules: ["RS_SELL_ADDITIVE_LEGACY_SLICE", "RS_SELL_VERIFIED_UNRESERVED_QUANTITY"],
-  }),
-  createSellPlanScenario({
-    id: "RS-003-002",
-    name: "the mixed SELL uses only the smaller authorized legacy remainder",
-    input: {
-      ...commonInput,
-      legacyRemainingQuantity: "0.005",
-      verifiedUnreservedLegacyQuantity: "0.005",
-      quantityStepSize: "0.001",
-    },
-    expected: {
-      recoveryQuantity: "1",
-      legacyQuantity: "0.005",
-      quantity: "1.005",
-      recoverySellQuantity: "1",
-      legacySellQuantity: "0.005",
-      recoveryRequiredNetQuoteProceeds: "10.06005",
-      legacyRequiredNetQuoteProceeds: "20.1",
-      combinedRequiredNetQuoteProceeds: "10.11",
-      requiredNetQuoteProceeds: "20.1",
-      price: "20",
-    },
-    rules: ["RS_SELL_ADDITIVE_LEGACY_SLICE", "RS_SELL_VERIFIED_UNRESERVED_QUANTITY"],
-  }),
-  createSellPlanScenario({
-    id: "RS-003-003",
-    name: "exhausted legacy inventory produces a recovery-only SELL plan",
-    input: {
-      ...commonInput,
-      legacyRemainingQuantity: "0",
-      verifiedUnreservedLegacyQuantity: "0",
-      quantityStepSize: "0.01",
-    },
-    expected: {
-      recoveryQuantity: "1",
-      legacyQuantity: "0",
-      quantity: "1",
-      recoverySellQuantity: "1",
-      legacySellQuantity: "0",
-      recoveryRequiredNetQuoteProceeds: "10.01",
-      legacyRequiredNetQuoteProceeds: "0",
-      combinedRequiredNetQuoteProceeds: "10.01",
-      requiredNetQuoteProceeds: "10.01",
-      price: "10.01",
-    },
-    rules: ["RS_LEGACY_EXHAUSTION", "RS_SELL_ADDITIVE_LEGACY_SLICE"],
-  }),
-])
-
-function createSpotAllocationScenario({
+export function createSpotAllocationScenario({
   id,
   name,
   input,
@@ -337,7 +265,7 @@ const spotAllocationBaseInput = Object.freeze({
   }],
 })
 
-const spotAllocationCases = [
+export const spotAllocationCases = [
   {
     id: "below",
     suffix: "A",
@@ -376,97 +304,9 @@ const spotAllocationCases = [
   },
 ]
 
-const spotBoundaryTitle = "RS-003-004: verified Spot availability below, equal to, and above the required legacy slice is capped exactly"
+export const spotBoundaryTitle = "RS-003-004: verified Spot availability below, equal to, and above the required legacy slice is capped exactly"
 
-const recoverySellerMixedSellPlanningScenariosWithoutReservations = Object.freeze([
-  ...recoverySellerSellPlanScenarios,
-  createSpotAllocationScenario({
-    id: "RS-003-004",
-    name: "verified Spot availability below, equal to, and above the required legacy slice is capped exactly",
-    input: {
-      cases: spotAllocationCases.map(({ id, input }) => ({
-        id,
-        ...input,
-      })),
-    },
-    expected: {
-      cases: spotAllocationCases.map(({ id, expected }) => ({
-        id,
-        allocations: expected,
-      })),
-    },
-    subcases: spotAllocationCases.map(({ id, suffix }) => ({
-      id: `RS-003-004-${suffix}`,
-      description: `verified Spot custody is ${id} the required legacy slice`,
-      status: "TEST-MAPPED",
-      test: {
-        file: testFile,
-        title: spotBoundaryTitle,
-      },
-      evidence: null,
-    })),
-  }),
-  createSpotAllocationScenario({
-    id: "RS-003-005",
-    name: "verified Spot allocation subtracts every shared Portfolio position across markets and strategies",
-    input: {
-      spotFreeQuantity: "5",
-      spotLockedQuantity: "0.5",
-      acquisitions: [
-        {
-          symbol: "ZROUSDT",
-          quoteCode: "USDT",
-          tradeId: "cg-zro-usdt",
-          positionId: "cg-zro-usdt-position",
-          strategy: "CG",
-          quantity: "2",
-          quoteQuantity: "20",
-        },
-        {
-          symbol: "ZROFDUSD",
-          quoteCode: "FDUSD",
-          tradeId: "rs-zro-fdusd",
-          positionId: "rs-zro-fdusd-position",
-          strategy: "RS",
-          quantity: "3",
-          quoteQuantity: "30",
-        },
-      ],
-      legacyPositions: [
-        {
-          symbol: "ZROUSDT",
-          quoteCode: "USDT",
-          originalQuantity: "40",
-          remainingQuantity: "40",
-        },
-        {
-          symbol: "ZROFDUSD",
-          quoteCode: "FDUSD",
-          originalQuantity: "10",
-          remainingQuantity: "10",
-        },
-      ],
-    },
-    expected: {
-      allocations: [{
-        assetId: "binance:ZRO",
-        amount: "0.5",
-      }],
-    },
-    subcases: [{
-      id: "RS-003-005-A",
-      description: "aggregate all CG and RS Portfolio base quantities across markets before legacy Spot allocation",
-      status: "TEST-MAPPED",
-      test: {
-        file: testFile,
-        title: "RS-003-005: verified Spot allocation subtracts every shared Portfolio position across markets and strategies",
-      },
-      evidence: null,
-    }],
-  }),
-])
-
-function createReservationScenario({ id, name, input, expected, subcases }) {
+export function createReservationScenario({ id, name, input, expected, subcases }) {
   const title = `${id}: ${name}`
   return defineScenario({
     id,
@@ -515,7 +355,7 @@ function createReservationScenario({ id, name, input, expected, subcases }) {
   })
 }
 
-const reservationCases = [
+export const reservationCases = [
   {
     id: "same-market-rs",
     subcaseId: "A",
@@ -557,8 +397,8 @@ const reservationCases = [
   },
 ]
 
-const reservationTestFile = "apps/harvester/test/scenarios/recovery-seller/mixed-sell-planning.scenario.test.js"
-const reservationTestTitles = {
+export const reservationTestFile = "apps/harvester/test/scenarios/recovery-seller/mixed-sell-planning.scenario.test.js"
+export const reservationTestTitles = {
   "same-market-rs": "RS-003-007-A: a same-market RS reservation reduces owned active SELL inventory exactly once",
   "same-market-cg": "RS-003-007-B: a same-market CG reservation reduces shared account base availability",
   "cross-market-cg": "RS-003-007-C: a cross-market CG reservation reduces shared base availability after the account snapshot",
@@ -603,7 +443,7 @@ const accountWideReservationImplementation = [
   "apps/harvester/src/domain/account/account-snapshot.js",
 ]
 
-function createAccountWideReservationScenario() {
+export function createAccountWideReservationScenario() {
   return defineScenario({
     id: "RS-003-006",
     family: "RS-003",
@@ -734,7 +574,7 @@ const concurrentReservationScenarioRecord = {
   evidence: null,
 }
 
-function createConcurrentReservationScenario() {
+export function createConcurrentReservationScenario() {
   return defineScenario(concurrentReservationScenarioRecord)
 }
 
@@ -880,49 +720,14 @@ const missingFilterScenario = defineScenario({
   evidence: null,
 })
 
-const mixedSellPlanningDefinitions = [
-  ...recoverySellerMixedSellPlanningScenariosWithoutReservations,
-  createAccountWideReservationScenario(),
-  createReservationScenario({
-    id: "RS-003-007",
-    name: "cross-market reservations and same-market CG/RS reservations cannot double-sell the same physical base inventory",
-    input: {
-      cases: reservationCases,
-    },
-    expected: {
-      cases: reservationCases.map(({ id, expectedRemainingBaseBalance, expectedRemainingActiveBase, expectedFailure }) => ({
-        id,
-        atLimit: {
-          ok: true,
-          executableActions: [{
-            side: "SELL",
-            quantity: "0.51",
-          }],
-          remainingBaseBalance: expectedRemainingBaseBalance,
-          remainingActiveBase: expectedRemainingActiveBase,
-        },
-        overLimit: {
-          ok: false,
-          reason: expectedFailure,
-        },
-      })),
-    },
-    subcases: reservationCases.map(({ id, subcaseId }) => ({
-      id: `RS-003-007-${subcaseId}`,
-      description: id,
-      status: "TEST-MAPPED",
-      test: {
-        file: reservationTestFile,
-        title: reservationTestTitles[id],
-      },
-      evidence: null,
-    })),
-  }),
-  createConcurrentReservationScenario(),
-  exchangeFilterScenario,
-  missingFilterScenario,
-  createMixedSellFillAllocationScenario(),
-]
+
+export function createExchangeFilterScenario() {
+  return exchangeFilterScenario
+}
+
+export function createMissingFilterScenario() {
+  return missingFilterScenario
+}
 
 const DSR_INPUT_SCHEMA = Object.freeze({
   type: "object",
@@ -931,8 +736,8 @@ const DSR_INPUT_SCHEMA = Object.freeze({
   additionalProperties: false,
 })
 
-export const recoverySellerMixedSellPlanningScenarios = Object.freeze(
-  mixedSellPlanningDefinitions.map((definition) => defineScenario({
+export function withHsrExecution(definition) {
+  return defineScenario({
     ...definition,
     inputSchema: DSR_INPUT_SCHEMA,
     input: Object.freeze({}),
@@ -946,5 +751,5 @@ export const recoverySellerMixedSellPlanningScenarios = Object.freeze(
         ? ["This scenario is not approved for DSR execution."]
         : [],
     ),
-  })),
-)
+  })
+}
