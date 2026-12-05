@@ -407,8 +407,9 @@ async function executeScenarioThroughApi({
   definition = scenario,
   strategyId = "RS",
   input = scenario.defaultInput ?? {},
+  execution,
 }) {
-  const execution = createScenarioGraphExecutionPayload({ scenario: definition })
+  const graphExecution = execution ?? createScenarioGraphExecutionPayload({ scenario: definition })
   const response = await fetch(`${apiBase}/runs`, {
     method: "POST",
     headers: {
@@ -418,7 +419,7 @@ async function executeScenarioThroughApi({
       strategyId,
       scenarioId: scenario.id,
       input,
-      ...(execution === undefined ? {} : { execution }),
+      ...(graphExecution === undefined ? {} : { execution: graphExecution }),
     }),
   })
   assert.equal(response.status, 202,
@@ -503,23 +504,42 @@ test("executes every executable RS production-flow scenario through the local Ha
     const completedRuns = []
     for (const scenario of scenarios) {
       const definition = canonicalScenarios.find(({ id }) => id === scenario.id)
-      const result = await executeScenarioThroughApi({
-        apiBase,
-        scenario,
-        definition,
-      })
-      assertScenarioRunSucceeded({
-        scenario,
-        result,
-      })
-      completedRuns.push(result)
+      const graphSubcases = Array.isArray(definition.subcases)
+        ? definition.subcases.filter((subcase) => Array.isArray(subcase.graphSteps))
+        : []
+      const executionCases = graphSubcases.length > 0
+        ? graphSubcases.map((subcase) => ({
+          input: subcase.input ?? definition.defaultInput ?? definition.input,
+          execution: createScenarioGraphExecutionPayload({
+            scenario: definition,
+            steps: subcase.graphSteps,
+          }),
+        }))
+        : [{
+          input: scenario.defaultInput ?? {},
+          execution: undefined,
+        }]
+      for (const executionCase of executionCases) {
+        const result = await executeScenarioThroughApi({
+          apiBase,
+          scenario,
+          definition,
+          input: executionCase.input,
+          execution: executionCase.execution,
+        })
+        assertScenarioRunSucceeded({
+          scenario,
+          result,
+        })
+        completedRuns.push(result)
+      }
     }
     const historyResponse = await fetch(`${apiBase}/runs`)
     assert.equal(historyResponse.status, 200,
       "The Dashboard history endpoint must return completed Windows simulation runs.")
     const historyEnvelope = await historyResponse.json()
-    assert.equal(historyEnvelope.data.length, scenarios.length,
-      "Every completed Windows scenario must appear in authoritative run history.")
+    assert.equal(historyEnvelope.data.length, completedRuns.length,
+      "Every completed Windows scenario path must appear in authoritative run history.")
     assert.deepEqual(
       historyEnvelope.data.map((run) => run.runId).sort(),
       completedRuns.map((run) => run.runId).sort(),
