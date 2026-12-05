@@ -256,3 +256,44 @@ test("production graph guards evaluate input profiles and live order status", ()
     context: runtime.context,
   }), /Unsupported Recovery Seller production graph guard/)
 })
+
+
+test("production graph preserves partial execution quantity through cancellation and expiry reports", async () => {
+  const sellRuntime = createGraphEventContext({
+    order: createOpenOrder({
+      side: "SELL",
+    }),
+  })
+  await applyRecoverySellerProductionGraphEvent({
+    event: {
+      type: "SELL_PARTIAL_FILL",
+      quantity: "2",
+      price: "12.3",
+    },
+    context: sellRuntime.context,
+  })
+  const canceled = await applyRecoverySellerProductionGraphEvent({
+    event: {
+      type: "SELL_CANCELED",
+    },
+    context: sellRuntime.context,
+  })
+  assert.equal(canceled.executionType, "CANCELED")
+  assert.equal(canceled.executedOrder.status, "CANCELED")
+  assert.equal(canceled.executedOrder.executedQuantity.amount, "2")
+  assert.equal(sellRuntime.events[1].executionType, "CANCELED")
+
+  const buyRuntime = createGraphEventContext({
+    order: createOpenOrder(),
+  })
+  const expired = await applyRecoverySellerProductionGraphEvent({
+    event: {
+      type: "BUY_EXPIRED",
+    },
+    context: buyRuntime.context,
+  })
+  assert.equal(expired.executionType, "EXPIRED")
+  assert.equal(expired.executedOrder.status, "EXPIRED")
+  assert.equal(expired.executedOrder.executedQuantity.amount, "0")
+  assert.equal(buyRuntime.events[0].executionType, "EXPIRED")
+})
