@@ -288,6 +288,51 @@ test("deletes inactive persisted sessions and refuses to delete an active worker
   )
 })
 
+test("marks sessions stale when canonical graph definitions change and resets onto the new graph", async () => {
+  const original = createStore()
+  const runner = createRunner()
+  const initialManager = createScenarioGraphSessionManager({
+    runner,
+    catalog: CATALOG,
+    store: original,
+    createId: () => "stale-session",
+  })
+  const session = await initialManager.createSession({
+    strategyId: "opaque-registration",
+    scenarioId: "canonical-graph",
+    input: INPUT,
+  })
+  const changedGraph = {
+    ...GRAPH,
+    maxTransitions: GRAPH.maxTransitions + 1,
+  }
+  const changedCatalog = [{
+    ...CATALOG[0],
+    scenarios: [{
+      ...CATALOG[0].scenarios[0],
+      graph: changedGraph,
+    }],
+  }]
+  const updatedManager = createScenarioGraphSessionManager({
+    runner,
+    catalog: changedCatalog,
+    store: original,
+  })
+  const stale = await updatedManager.getSession({ sessionId: session.sessionId })
+  assert.equal(stale.status, "STALE")
+  await assert.rejects(
+    updatedManager.stepSession({
+      sessionId: session.sessionId,
+      transitionId: "observe",
+      event: { type: "MARKET_TICK" },
+    }),
+    /terminal graph session/,
+  )
+  const reset = await updatedManager.resetSession({ sessionId: session.sessionId })
+  assert.equal(reset.status, "READY")
+  assert.equal(reset.graph.maxTransitions, changedGraph.maxTransitions)
+})
+
 test("blocks session creation for unknown or non-executable scenarios and invalid input", async () => {
   const manager = createScenarioGraphSessionManager({
     runner: createRunner(),
