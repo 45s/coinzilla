@@ -777,8 +777,14 @@ function createWorkspaceFake({ calls }) {
       calls.push({ operation: "deleteGraph", graphId })
       return true
     },
-    listProfiles: async () => [{ profileId: "profile-1",
-       name: "Market tick" }],
+    listProfiles: async () => [{
+      profileId: "profile-1",
+      name: "Market tick",
+    }],
+    getProfile: async ({ profileId }) => ({
+      profileId,
+      name: "Market tick",
+    }),
     saveProfile: async (profile) => {
       calls.push({ operation: "saveProfile",
          profile })
