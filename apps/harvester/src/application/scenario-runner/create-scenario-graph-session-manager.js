@@ -457,6 +457,7 @@ function updateSessionFromRun({ session,
       next.status = "FAILED"
     }
     next.diagnostics = Array.isArray(run.diagnostics) ? clone(run.diagnostics) : []
+    next.availableTransitionIds = []
     return next
   }
   const { output } = run
@@ -686,9 +687,10 @@ function markSessionStale({ session,
   return {
     ...session,
     status: "STALE",
+    availableTransitionIds: [],
     diagnostics: [{
       code: "SCENARIO_GRAPH_SESSION_DEFINITION_CHANGED",
-      message: "The canonical scenario graph changed or is no longer executable. Reset the session to use the current graph definition.",
+      message: "The selected reusable graph or canonical scenario changed. Reset the session to use the current graph definition.",
     }],
     updatedAt: now(),
   }
@@ -699,6 +701,7 @@ function markSessionInterrupted({ session,
   return {
     ...session,
     status: "INTERRUPTED",
+    availableTransitionIds: [],
     diagnostics: [{
       code: "SCENARIO_GRAPH_SESSION_RUN_UNAVAILABLE",
       message: "The previous worker result is unavailable after the Scenario Runner process restarted. Reset the session before continuing.",
