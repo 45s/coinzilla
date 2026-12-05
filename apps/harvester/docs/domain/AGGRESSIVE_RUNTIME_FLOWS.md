@@ -60,9 +60,13 @@ flowchart TD
     M --> N
     J --> O["Return blocked decision"]
     N --> P["Return GC decision and blockers"]
-    P --> Q["Eligible grid BUYs are reserved and submitted"]
-    Q --> R["Apply canonical partial BUY fills to Portfolio, basis ledger and reservation"]
-    R --> S{"Terminal order and complete fill history reconciled?"}
+    P --> V["Submit uncovered originating-lot GRID_SELL orders first"]
+    V --> W{"SELL submission accepted?"}
+    W -->|No / deferred / unknown| U
+    W -->|Yes| Q
+    Q --> R["Eligible grid BUYs are reserved and submitted"]
+    R --> X["Apply canonical partial BUY fills to Portfolio, basis ledger and reservation"]
+    X --> S{"Terminal order and complete fill history reconciled?"}
     S -->|Yes| T["Release unused BUY reservation; active lots keep level occupied"]
     S -->|No| U["Retain reservation and fail closed"]
 ```
@@ -71,7 +75,7 @@ Fresh in-process initialization is deliberately narrow: when no grid state exist
 
 Eligible grid BUY plans are submitted only when no strategy blocker remains other than the former BUY-execution placeholder. The application reserves every planned level in one account transition before calling the shared order executor. Each reservation ID is also the explicit clientOrderId; accepted acknowledgements attach the canonical brokerOrderId. A confirmed pre-send deferral or failure releases its reservation, while an unknown submission outcome retains it and blocks reuse. The executor preserves the caller-supplied clientOrderId through pending registration, broker submission and acknowledgement.
 
-Production GC BUY fill handling now applies each canonical fill to the Portfolio and per-BUY basis ledger, then records its exact reservation/lot transition on the same account update queue. Each fill reduces the unfilled quote commitment by actual fee-inclusive quote cost; duplicate Fill IDs do not consume commitment twice. After terminal fill-history reconciliation verifies the sum of canonical fills against the order's executed quantity, the unused reservation is released. Partial fills on canceled/expired orders remain active lots and keep the level occupied; incomplete or contradictory evidence retains the reservation and fails closed. Originating-lot GRID SELL and consolidated RECOVERY SELL remain unimplemented. No GC market-data subscription or broker order route is enabled in production; GC remains disabled behind the acceptance gate.
+Production GC BUY fill handling now applies each canonical fill to the Portfolio and per-BUY basis ledger, then records its exact reservation/lot transition on the same account update queue. Each fill reduces the unfilled quote commitment by actual fee-inclusive quote cost; duplicate Fill IDs do not consume commitment twice. After terminal fill-history reconciliation verifies the sum of canonical fills against the order's executed quantity, the unused reservation is released. Partial fills on canceled/expired orders remain active lots and keep the level occupied; incomplete or contradictory evidence retains the reservation and fails closed. GRID SELL plans are now generated per originating BUY Fill, existing active GRID_SELL orders suppress duplicate coverage, and the shared order executor submits SELLs before any additional BUYs. A deferred or unacknowledged SELL prevents new BUY submission. GRID SELL fill/terminal reconciliation and grid lot release, plus consolidated RECOVERY SELL, remain unimplemented. No GC market-data subscription or broker order route is enabled in production; GC remains disabled behind the acceptance gate.
 
 ## 2. GRID: anchor, levels, budget and reservations
 
@@ -246,8 +250,8 @@ Already present on the current GC branch:
 Still required before GC can run:
 
 - GC market-data subscription and pair-configuration route, kept disabled until acceptance.
-- Complete per-lot grid SELL order creation, ownership attribution, partial-fill accounting, terminal reconciliation and level release.
-- Complete SELL cancel/fill race reconciliation and safe replacement; BUY terminal history reconciliation is now wired and verified before reservation release.
+- Complete per-lot GRID SELL fill accounting, terminal reconciliation and grid lot release.
+- Complete SELL cancel/fill race reconciliation and safe replacement; BUY terminal history reconciliation and SELL-before-BUY submission are now wired.
 - Explicit multi-lot allocation plan and consolidated recovery SELL execution.
 - Independent GC STOP/shutdown protection and safe service handoff.
 - Canonical GC domain scenarios with real production-flow executors and DSR acceptance.
