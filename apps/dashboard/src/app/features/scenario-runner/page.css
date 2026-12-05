@@ -42,3 +42,23 @@ select,textarea,input{min-width:0;border:1px solid var(--line);border-radius:8px
 .history strong{font-size:11px}
 @media(max-width:800px){.outcome-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.controls,.outcome-grid{grid-template-columns:1fr}.assertion-heading,.inspector-heading{flex-direction:column}.run-story{padding:12px}}
+
+.graph-workspace{display:grid;gap:14px;border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
+.graph-workspace h3,.graph-workspace h4{margin:0}
+.graph-workspace header p,.graph-help{margin:0;color:var(--muted);line-height:1.5}
+.graph-status{display:flex;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:13px}
+.graph-nodes{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.graph-node{display:grid;gap:5px;min-width:0;border:1px solid var(--line);border-radius:9px;padding:12px;background:var(--control-bg,#151e2b)}
+.graph-node.current{border-color:var(--accent,#65d6ad);box-shadow:inset 3px 0 0 var(--accent,#65d6ad)}
+.graph-node span,.graph-node small,.graph-transition small{color:var(--muted);font-size:11px;overflow-wrap:anywhere}
+.graph-node strong{overflow-wrap:anywhere}
+.graph-node em{font-size:11px;font-style:normal;color:var(--accent,#65d6ad);font-weight:700}
+.graph-transitions{display:grid;gap:7px}
+.graph-transition{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;padding:9px 11px;border:1px solid var(--line);border-radius:8px}
+.graph-transition code{overflow-wrap:anywhere}
+.graph-transition small{grid-column:1/-1}
+.graph-step-controls{display:grid;gap:10px;padding-top:12px;border-top:1px solid var(--line)}
+.graph-step-controls label{display:grid;gap:6px;color:var(--muted)}
+.graph-step-controls button{justify-self:start;padding:9px 13px;border:1px solid var(--line);border-radius:8px;background:var(--control-bg,#151e2b);color:var(--text,#e7edf5);cursor:pointer}
+.graph-step-controls button:disabled{opacity:.5}
+@media(max-width:600px){.graph-workspace{padding:12px}.graph-transition{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}}
