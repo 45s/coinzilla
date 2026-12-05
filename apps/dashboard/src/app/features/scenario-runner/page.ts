@@ -22,7 +22,6 @@ import type { ScenarioGraphSession, ScenarioRunProfile } from './core/workspace-
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ScenarioRunnerComponent {
-  private readonly document = inject(DOCUMENT);
   private readonly api = inject(ScenarioRunnerApi);
   private readonly application = createScenarioRunnerApplication({ gateway: this.api });
   private readonly browserActions = createBrowserActions(inject(DOCUMENT));
@@ -131,15 +130,6 @@ export class ScenarioRunnerComponent {
 
   updateProfileName(value: string): void {
     this.profileName.set(value);
-  }
-
-  async loadProfiles(): Promise<void> {
-    try {
-      this.profiles.set(await this.application.loadProfiles());
-      this.profileError.set(null);
-    } catch (error) {
-      this.profileError.set(error instanceof Error ? error.message : 'Saved profiles could not be loaded.');
-    }
   }
 
   async saveProfile(): Promise<void> {
@@ -256,26 +246,6 @@ export class ScenarioRunnerComponent {
       this.batchResults.set([...results]);
     }
     this.batchRunning.set(false);
-  }
-
-  getBatchAssertionSummary(run: ScenarioRunRecord) {
-    return createScenarioRunPresentation(run).assertionSummary;
-  }
-
-  deleteProfile(): void {
-    const profileId = this.selectedProfileId();
-    if (!profileId) {
-      return;
-    }
-    try {
-      this.profiles.set(this.profileStore.remove(profileId));
-      this.selectedProfileId.set('');
-      this.profileName.set('');
-      this.profileReplaySequence.set([]);
-      this.profileError.set(null);
-    } catch (error) {
-      this.profileError.set(error instanceof Error ? error.message : 'Profile could not be deleted.');
-    }
   }
 
   selectGraphTransition(value: string): void {
