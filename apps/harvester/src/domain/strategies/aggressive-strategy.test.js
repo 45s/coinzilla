@@ -656,7 +656,7 @@ test("does not plan a duplicate GC grid SELL for a lot with an active originatin
     orderLimitPrice: "12",
     requiredQuantity: "0.5",
     requiredPrice: "12",
-  }])
+  }], "GC must publish the exact lot, order and fee-adjusted coverage facts used to accept the active SELL.")
   assert.ok(!decision.blockers.includes("AGGRESSIVE_SELL_EXECUTION_NOT_IMPLEMENTED"))
 })
 
