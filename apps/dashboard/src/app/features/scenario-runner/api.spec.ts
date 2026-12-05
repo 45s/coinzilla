@@ -40,6 +40,40 @@ const transportRunRecord = (() => {
   return { ...record, strategyId: registrationId };
 })();
 
+const profileRecord = {
+  profileId: 'profile-1',
+  name: 'Market tick',
+  registrationId: 'opaque-registration',
+  scenarioId: catalogEntry.id,
+  input: { symbol: 'BTCUSDT' },
+  replaySequence: [{ transitionId: 'advance', event: { type: 'MARKET_TICK', price: '2' } }],
+  currentNodeId: 'done',
+  updatedAt: '2026-12-05T12:00:00Z',
+};
+const transportProfileRecord = (() => {
+  const { registrationId, ...profile } = profileRecord;
+  return { ...profile, strategyId: registrationId };
+})();
+const sessionRecord = {
+  sessionId: 'session-1',
+  registrationId: 'opaque-registration',
+  scenarioId: catalogEntry.id,
+  input: { symbol: 'BTCUSDT' },
+  graph: catalogEntry.graph!,
+  replaySequence: [],
+  currentNodeId: 'start',
+  status: 'READY',
+  latestRunId: null,
+  latestRun: null,
+  diagnostics: [],
+  createdAt: '2026-12-05T12:00:00Z',
+  updatedAt: '2026-12-05T12:00:00Z',
+};
+const transportSessionRecord = (() => {
+  const { registrationId, ...session } = sessionRecord;
+  return { ...session, strategyId: registrationId };
+})();
+
 describe('ScenarioRunnerApi HTTP gateway', () => {
   let api: ScenarioRunnerApi;
   let http: HttpTestingController;
@@ -118,6 +152,94 @@ describe('ScenarioRunnerApi HTTP gateway', () => {
     request.flush({ ok: true, data: { runId: 'run/1', accepted: true } });
 
     await expect(response).resolves.toEqual({ runId: 'run/1', accepted: true });
+  });
+
+  it('persists profiles through the workspace API while keeping registration routing opaque', async () => {
+    const listResponse = api.listProfiles();
+    const listRequest = http.expectOne(`${API_BASE}/profiles`);
+    expect(listRequest.request.method).toBe('GET');
+    listRequest.flush({ ok: true, data: [transportProfileRecord] });
+    await expect(listResponse).resolves.toEqual([profileRecord]);
+
+    const saveResponse = api.saveProfile({
+      name: profileRecord.name,
+      registrationId: profileRecord.registrationId,
+      scenarioId: profileRecord.scenarioId,
+      input: profileRecord.input,
+      replaySequence: profileRecord.replaySequence,
+    });
+    const saveRequest = http.expectOne(`${API_BASE}/profiles`);
+    expect(saveRequest.request.method).toBe('POST');
+    expect(saveRequest.request.body).toEqual({
+      name: profileRecord.name,
+      scenarioId: profileRecord.scenarioId,
+      input: profileRecord.input,
+      replaySequence: profileRecord.replaySequence,
+      strategyId: 'opaque-registration',
+    });
+    saveRequest.flush({ ok: true, data: transportProfileRecord });
+    await expect(saveResponse).resolves.toEqual(profileRecord);
+
+    const deleteResponse = api.deleteProfile('profile/1');
+    const deleteRequest = http.expectOne(`${API_BASE}/profiles/profile%2F1`);
+    expect(deleteRequest.request.method).toBe('DELETE');
+    deleteRequest.flush({ ok: true, data: { profileId: 'profile/1', deleted: true } });
+    await expect(deleteResponse).resolves.toBeUndefined();
+  });
+
+  it('creates, resumes, steps, refreshes, resets and cancels persistent graph sessions', async () => {
+    const listResponse = api.listSessions();
+    const listRequest = http.expectOne(`${API_BASE}/sessions`);
+    listRequest.flush({ ok: true, data: [transportSessionRecord] });
+    await expect(listResponse).resolves.toEqual([sessionRecord]);
+
+    const createResponse = api.createSession({
+      registrationId: 'opaque-registration',
+      scenarioId: catalogEntry.id,
+      input: sessionRecord.input,
+    });
+    const createRequest = http.expectOne(`${API_BASE}/sessions`);
+    expect(createRequest.request.body).toEqual({
+      strategyId: 'opaque-registration',
+      scenarioId: catalogEntry.id,
+      input: sessionRecord.input,
+    });
+    createRequest.flush({ ok: true, data: transportSessionRecord });
+    await expect(createResponse).resolves.toEqual(sessionRecord);
+
+    const fromProfileResponse = api.createSessionFromProfile('profile-1');
+    const fromProfileRequest = http.expectOne(`${API_BASE}/sessions/from-profile`);
+    expect(fromProfileRequest.request.body).toEqual({ profileId: 'profile-1' });
+    fromProfileRequest.flush({ ok: true, data: transportSessionRecord });
+    await expect(fromProfileResponse).resolves.toEqual(sessionRecord);
+
+    const getResponse = api.getSession('session/1');
+    const getRequest = http.expectOne(`${API_BASE}/sessions/session%2F1`);
+    getRequest.flush({ ok: true, data: transportSessionRecord });
+    await expect(getResponse).resolves.toEqual(sessionRecord);
+
+    const stepResponse = api.stepSession({
+      sessionId: 'session-1',
+      transitionId: 'advance',
+      event: { type: 'MARKET_TICK', price: '2' },
+    });
+    const stepRequest = http.expectOne(`${API_BASE}/sessions/session-1/steps`);
+    expect(stepRequest.request.body).toEqual({
+      transitionId: 'advance',
+      event: { type: 'MARKET_TICK', price: '2' },
+    });
+    stepRequest.flush({ ok: true, data: transportSessionRecord });
+    await expect(stepResponse).resolves.toEqual(sessionRecord);
+
+    for (const action of ['reset', 'cancel']) {
+      const actionResponse = action === 'reset'
+        ? api.resetSession('session-1')
+        : api.cancelSession('session-1');
+      const actionRequest = http.expectOne(`${API_BASE}/sessions/session-1/${action}`);
+      expect(actionRequest.request.method).toBe('POST');
+      actionRequest.flush({ ok: true, data: transportSessionRecord });
+      await expect(actionResponse).resolves.toEqual(sessionRecord);
+    }
   });
 
   it('requests exact replay through the server-owned replay gate', async () => {
