@@ -10,6 +10,7 @@ import {
   multiplyDecimal,
   subtractDecimal,
 } from "@coinzilla/utils"
+import { StrategyId } from "../../../../src/domain/strategies/strategy-ids.js"
 import { evaluateScenarioGraphGuard } from "../../../../src/application/scenario-runner/evaluate-scenario-graph-guard.js"
 
 function createBookTicker({ symbol, price, priceIncrement, timestamp }) {
@@ -1004,17 +1005,17 @@ function createRecoverySellerGraphBusinessState({ orders }) {
   const buyOrder = findLatestScenarioOrder({
     orders,
     side: "BUY",
-    strategyId: "CG_coinGrabber",
+    strategyId: StrategyId.COIN_GRABBER,
   })
   const recoveryBuyOrder = findLatestScenarioOrder({
     orders,
     side: "BUY",
-    strategyId: "RS_recoverySeller",
+    strategyId: StrategyId.RECOVERY_SELLER,
   })
   const sellOrder = findLatestScenarioOrder({
     orders,
     side: "SELL",
-    strategyId: "RS_recoverySeller",
+    strategyId: StrategyId.RECOVERY_SELLER,
   })
   return Object.freeze({
     buyOrderSubmitted: buyOrder !== undefined && buyOrder.status !== "REJECTED",
