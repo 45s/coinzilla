@@ -1337,50 +1337,60 @@ function createRecoveryCycleOperation({
   })
 }
 
-function createPortfolioWorkflowApi({
+function createPortfolioAccountingOperations({
   state,
-  evaluateStrategy,
   logger,
   onCommissionAsset,
   onOperationalStateExecutionFill,
-  onOperationalStateRecoveryCycleCompleted,
-  onOperationalStateRecoveryCycleNotCompleted,
-}) {
+} = {}) {
+  return {
+    updateTradingAccounting: ({ fill } = {}) => runUpdateTradingAccounting({
+      state,
+      fill,
+      logger,
+      onCommissionAsset,
+      onOperationalStateExecutionFill,
+    }),
+    updateAggressiveTradingAccounting: ({ fill, order, ownership, allocations } = {}) =>
+      runUpdateAggressiveTradingAccounting({
+        state,
+        fill,
+        order,
+        ownership,
+        allocations,
+        logger,
+        onCommissionAsset,
+      }),
+  }
+}
+
+function createPortfolioMarketPriceOperation({ state, evaluateStrategy, logger } = {}) {
   const tracedEvaluateStrategy = (input = {}) => evaluateStrategyWithPortfolioState({
     state,
     evaluateStrategy,
     logger,
     input,
   })
-  const processMarketPrice = makeProcessMarketPrice({ evaluateStrategy: tracedEvaluateStrategy })
-  const updateTradingAccounting = ({ fill } = {}) => runUpdateTradingAccounting({
-    state,
-    fill,
-    logger,
-    onCommissionAsset,
-    onOperationalStateExecutionFill,
+  const processMarketPrice = makeProcessMarketPrice({
+    evaluateStrategy: tracedEvaluateStrategy,
   })
-  const updateAggressiveTradingAccounting = ({ fill, order, ownership, allocations } = {}) =>
-    runUpdateAggressiveTradingAccounting({
-      state,
-      fill,
-      order,
-      ownership,
-      allocations,
-      logger,
-      onCommissionAsset,
-    })
-  const {
-    getAggressiveGridState,
-    transitionAggressiveGridState,
-  } = createAggressiveGridStateOperations({
-    state,
+  return (input = {}) => processMarketPrice({
+    ...input,
+    portfolio: state.portfolio,
   })
-  const reconcileAggressiveGridBuyOrderTerminal = ({
-    order,
-    ownership,
-    canonicalFills,
-  } = {}) => enqueueAccountingTransition({
+}
+
+function createPortfolioReadOperations({ state } = {}) {
+  return {
+    getPortfolio: () => state.portfolio,
+    getRecoveryLedger: ({ marketId } = {}) => state.recoveryLedgers.get(marketId),
+    getAggressiveInventoryBasisLedger: ({ marketId } = {}) =>
+      getAggressiveInventoryBasisLedgers({ state }).get(marketId),
+  }
+}
+
+function createAggressiveGridBuyTerminalOperation({ state } = {}) {
+  return ({ order, ownership, canonicalFills } = {}) => enqueueAccountingTransition({
     state,
     transition: () => {
       try {
@@ -1402,6 +1412,24 @@ function createPortfolioWorkflowApi({
       }
     },
   })
+}
+
+function createPortfolioWorkflowApi({
+  state,
+  evaluateStrategy,
+  logger,
+  onCommissionAsset,
+  onOperationalStateExecutionFill,
+  onOperationalStateRecoveryCycleCompleted,
+  onOperationalStateRecoveryCycleNotCompleted,
+}) {
+  const accounting = createPortfolioAccountingOperations({
+    state,
+    logger,
+    onCommissionAsset,
+    onOperationalStateExecutionFill,
+  })
+  const gridOperations = createAggressiveGridStateOperations({ state })
   const completeRecoveryCycle = createRecoveryCycleOperation({
     state,
     logger,
@@ -1409,18 +1437,16 @@ function createPortfolioWorkflowApi({
     onOperationalStateRecoveryCycleNotCompleted,
   })
   return {
-    updatePortfolio: updateTradingAccounting,
-    updateTradingAccounting,
-    updateAggressiveTradingAccounting,
-    processMarketPrice: (input = {}) => processMarketPrice({ ...input,
-      portfolio: state.portfolio }),
-    getPortfolio: () => state.portfolio,
-    getRecoveryLedger: ({ marketId } = {}) => state.recoveryLedgers.get(marketId),
-    getAggressiveInventoryBasisLedger: ({ marketId } = {}) =>
-      getAggressiveInventoryBasisLedgers({ state }).get(marketId),
-    getAggressiveGridState,
-    transitionAggressiveGridState,
-    reconcileAggressiveGridBuyOrderTerminal,
+    updatePortfolio: accounting.updateTradingAccounting,
+    ...accounting,
+    processMarketPrice: createPortfolioMarketPriceOperation({
+      state,
+      evaluateStrategy,
+      logger,
+    }),
+    ...createPortfolioReadOperations({ state }),
+    ...gridOperations,
+    reconcileAggressiveGridBuyOrderTerminal: createAggressiveGridBuyTerminalOperation({ state }),
     completeRecoveryCycle,
   }
 }
