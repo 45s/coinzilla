@@ -365,6 +365,20 @@ describe('framework-independent Scenario Runner application', () => {
     expect(results.every((item) => item.run?.status === 'Completed')).toBe(true);
   });
 
+  it('compares only profiles bound to the selected reusable graph', async () => {
+    const reusableProfile = { ...profile, profileId: 'graph-profile', graphId: graphDefinition.graphId };
+    gateway.listProfiles = vi.fn().mockResolvedValue([profile, reusableProfile]);
+
+    const results = await application.compareSavedProfiles({
+      catalogKey: scenario.catalogKey,
+      graphId: graphDefinition.graphId,
+    });
+
+    expect(gateway.getGraph).toHaveBeenCalledWith(graphDefinition.graphId);
+    expect(results.map((item) => item.profileId)).toEqual(['graph-profile']);
+    expect(gateway.submit).toHaveBeenCalledTimes(1);
+  });
+
   it('compares only selected profiles in the requested order', async () => {
     const secondProfile = { ...profile, profileId: 'profile-2', name: 'Second market path' };
     const thirdProfile = { ...profile, profileId: 'profile-3', name: 'Third market path' };
