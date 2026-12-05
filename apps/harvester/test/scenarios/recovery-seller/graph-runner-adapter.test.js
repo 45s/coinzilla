@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
+import { Readable } from "node:stream"
 import { defineScenario } from "../shared/define-scenario.js"
 import {
   executeRecoverySellerRunnerScenario,
@@ -8,6 +9,8 @@ import {
 import { createRecoverySellerHarvesterOptions } from "./executors/production-harvester-runtime.js"
 import { createProcessScenarioAdapter } from "../../../src/infrastructure/scenario-runner/create-process-scenario-adapter.js"
 import { createNodeGuardedSimulationLauncher } from "../../../src/infrastructure/scenario-runner/create-node-guarded-simulation-launcher.js"
+import { createScenarioRunnerHost } from "../../../src/infrastructure/http/create-scenario-runner-host.js"
+import { handleScenarioRunnerRequest } from "../../../src/infrastructure/http/scenario-runner-api.js"
 import {
   RUNTIME_FIXTURE,
   RUNTIME_SELL_SUBMISSION_INPUT,
@@ -156,6 +159,82 @@ test("process-backed HSR transports graph execution separately and injects it in
     "Worker IPC must preserve the selected production event payload.")
   assert.equal(result.history[0].evidence.orders.some(({ side }) => side === "BUY"), true,
     "The worker must return evidence from the actual production simulation broker.")
+})
+
+test("Scenario Runner API dispatches graph execution through worker IPC into the production runtime", async () => {
+  const host = createScenarioRunnerHost({
+    sourceRevision: "a".repeat(40),
+    adapters: [createProcessScenarioAdapter({
+      strategyId: "RS",
+      spawnSandboxedWorker: createNodeGuardedSimulationLauncher(),
+    })],
+    strategyRegistrations: [{
+      strategyId: "RS",
+      strategyName: "Recovery Seller",
+      scenarios: [DEFINITION],
+    }],
+  })
+  const execution = {
+    mode: "graph",
+    replaySequence: [],
+    nextStep: {
+      transitionId: "market-tick",
+      event: {
+        type: "MARKET_TICK",
+        price: "2",
+      },
+    },
+  }
+  const requestBody = {
+    strategyId: "RS",
+    scenarioId: DEFINITION.id,
+    input: RUNTIME_SELL_SUBMISSION_INPUT,
+    execution,
+  }
+  const request = Object.assign(
+    Readable.from([JSON.stringify(requestBody)]),
+    {
+      method: "POST",
+      url: "/api/v1/scenario-runner/runs",
+      headers: {},
+    },
+  )
+  const response = {
+    status: null,
+    body: null,
+    writeHead(status) {
+      this.status = status
+    },
+    end(body) {
+      this.body = body
+    },
+  }
+
+  await handleScenarioRunnerRequest({
+    request,
+    response,
+    pathname: "/api/v1/scenario-runner/runs",
+    runner: host.runner,
+    catalog: host.catalog,
+  })
+
+  assert.equal(response.status, 202,
+    "The public run API must accept a valid canonical graph execution request.")
+  const accepted = JSON.parse(response.body).data
+  const completed = await host.runner.waitForRun(accepted.runId)
+  assert.deepEqual(completed.input, RUNTIME_SELL_SUBMISSION_INPUT,
+    "The run record must preserve validated scenario input independently.")
+  assert.deepEqual(completed.execution, execution,
+    "The run record must preserve the graph replay sequence and selected event separately.")
+  assert.equal(completed.status, "Completed",
+    "The API-dispatched worker must complete graph execution.")
+  assert.equal(completed.output.currentNodeId, "buy-submitted",
+    "The worker must apply the selected graph transition in the production runtime.")
+  assert.equal(completed.output.history[0].event.price, "2",
+    "The selected external event must survive API validation, run storage and worker IPC.")
+  assert.equal(completed.output.history[0].evidence.orders.some(({ side }) => side === "BUY"), true,
+    "The API result must expose the actual production BUY order evidence.")
+  await host.runner.close()
 })
 
 test("production graph branches own isolated broker, portfolio, event, store, clock and adapter state", async () => {
