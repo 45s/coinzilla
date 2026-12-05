@@ -479,10 +479,11 @@ function prepareAggressiveGridBuyFillState({
   nextLedger,
   applied,
 } = {}) {
-  if (order === undefined && ownership === undefined) {
+  if (fill.side !== "BUY" ||
+      (order === undefined && ownership === undefined)) {
     return undefined
   }
-  if (fill.side !== "BUY" ||
+  if (
       !(order instanceof CanonicalOrder) ||
       order.side !== "BUY" ||
       order.market.id !== fill.market.id ||
