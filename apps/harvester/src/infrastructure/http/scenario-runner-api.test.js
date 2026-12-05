@@ -770,14 +770,20 @@ function createWorkspaceGraphFake({ calls }) {
     listGraphs: async () => [{ graphId: "graph-1" }],
     getGraph: async ({ graphId }) => ({ graphId }),
     saveGraph: async (graph) => {
-      calls.push({ operation: "saveGraph", graph })
+      calls.push({
+        operation: "saveGraph",
+        graph,
+      })
       return {
         graphId: graph.graphId ?? "graph-1",
         ...graph,
       }
     },
     deleteGraph: async ({ graphId }) => {
-      calls.push({ operation: "deleteGraph", graphId })
+      calls.push({
+        operation: "deleteGraph",
+        graphId,
+      })
       return true
     },
   }
