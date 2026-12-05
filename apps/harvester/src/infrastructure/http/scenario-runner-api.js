@@ -422,8 +422,8 @@ async function handleSessionDetailRoute({ request, response, workspace, resource
   let data
   if (action === "steps") {
     data = await workspace.stepSession({
-      sessionId: resourceId,
       ...await readBody({ request }),
+      sessionId: resourceId,
     })
   } else if (action === "reset") {
     data = await workspace.resetSession({ sessionId: resourceId })
