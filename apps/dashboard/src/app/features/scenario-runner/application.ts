@@ -357,18 +357,18 @@ export function createScenarioRunnerApplication({ gateway }: {
 
     async executeGraphStep({
       catalogKey,
+      graphId,
       inputJson,
       session,
       profileId,
-      replaySequence = [],
       transitionId,
       eventJson,
     }: {
       readonly catalogKey: string;
+      readonly graphId?: string | null;
       readonly inputJson: string;
       readonly session: ScenarioGraphSession | null;
       readonly profileId?: string;
-      readonly replaySequence?: readonly ScenarioGraphReplayStep[];
       readonly transitionId: string;
       readonly eventJson: string;
     }): Promise<ScenarioGraphStepResult> {
@@ -379,10 +379,37 @@ export function createScenarioRunnerApplication({ gateway }: {
       if (!scenario || scenario.executable !== true || !scenario.graph) {
         throw new Error('The selected scenario does not support executable graph sessions.');
       }
+      let activeSession = session;
+      if (!activeSession) {
+        if (profileId) {
+          if (!gateway.createSessionFromProfile || !gateway.listProfiles) {
+            throw new Error('Persistent DSR graph session API is unavailable.');
+          }
+          const profile = (await gateway.listProfiles()).find((item) => item.profileId === profileId);
+          if (!profile || profile.registrationId !== scenario.registrationId || profile.scenarioId !== scenario.id ||
+              (graphId !== undefined && profile.graphId !== graphId)) {
+            throw new Error('The selected profile does not belong to the current graph and scenario.');
+          }
+          activeSession = await gateway.createSessionFromProfile(profileId);
+        } else {
+          if (!gateway.createSession) {
+            throw new Error('Persistent DSR graph session API is unavailable.');
+          }
+          activeSession = await gateway.createSession({
+            registrationId: scenario.registrationId,
+            scenarioId: scenario.id,
+            graphId,
+            input: parseScenarioInput({ scenario, inputJson }),
+          });
+        }
+      }
+      if (activeSession.registrationId !== scenario.registrationId || activeSession.scenarioId !== scenario.id ||
+          (graphId !== undefined && activeSession.graphId !== graphId)) {
+        throw new Error('The selected graph session does not belong to the current graph and scenario.');
+      }
       const view = createScenarioGraphSessionView({
-        graph: scenario.graph,
-        output: session ?? undefined,
-        replaySequence: session?.replaySequence ?? replaySequence,
+        graph: activeSession.graph,
+        output: activeSession,
       });
       const transition = view.availableTransitions.find((item) => item.id === transitionId);
       if (!transition) {
@@ -393,31 +420,6 @@ export function createScenarioRunnerApplication({ gateway }: {
         transition,
         eventJson,
       });
-      let activeSession = session;
-      if (activeSession && (activeSession.registrationId !== scenario.registrationId || activeSession.scenarioId !== scenario.id)) {
-        throw new Error('The selected graph session does not belong to the current scenario.');
-      }
-      if (!activeSession) {
-        if (profileId) {
-          if (!gateway.createSessionFromProfile || !gateway.listProfiles) {
-            throw new Error('Persistent DSR graph session API is unavailable.');
-          }
-          const profile = (await gateway.listProfiles()).find((item) => item.profileId === profileId);
-          if (!profile || profile.registrationId !== scenario.registrationId || profile.scenarioId !== scenario.id) {
-            throw new Error('The selected profile does not belong to the current scenario.');
-          }
-          activeSession = await gateway.createSessionFromProfile(profileId);
-        } else {
-          if (!gateway.createSession) {
-            throw new Error('Persistent DSR graph session API is unavailable.');
-          }
-          activeSession = await gateway.createSession({
-            registrationId: scenario.registrationId,
-            scenarioId: scenario.id,
-            input: parseScenarioInput({ scenario, inputJson }),
-          });
-        }
-      }
       if (!gateway.stepSession) {
         throw new Error('Persistent DSR graph session API is unavailable.');
       }
