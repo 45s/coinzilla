@@ -71,7 +71,7 @@ Create a new session after changing its input. A session keeps the input snapsho
 
 1. Keep **RS-RUNTIME-GRAPH-002** selected. In **Reusable graph definitions**, select **Canonical scenario graph**.
 2. Enter a name such as **Concurrent fills - manual variant**.
-3. In the graph JSON editor, change only a valid structural value, for example increase `maxTransitions` while keeping node and transition IDs/references valid.
+3. In the graph JSON editor, add or change a node `label` while keeping node/transition IDs, event types, guards and topology valid.
 4. Select **Save as reusable graph**. Confirm the saved graph appears in the selector and the diagram updates from the backend-returned definition.
 5. Reload the browser. Confirm the reusable graph is still listed; graph definitions are stored by Harvester, not browser state.
 6. Select the saved graph, make another valid edit, and choose **Save graph changes**. Confirm the existing graph ID is updated rather than creating a duplicate.
