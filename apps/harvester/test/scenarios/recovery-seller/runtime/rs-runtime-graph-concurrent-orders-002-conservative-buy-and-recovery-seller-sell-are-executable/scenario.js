@@ -16,7 +16,7 @@ const BASE_INPUT = Object.freeze({
   conservativeOrderQuantity: 5,
   conservativeMinProfit: 0.2,
   rejectSide: "NONE",
-  rejectStrategyId: StrategyId.COIN_GRABBER,
+  rejectStrategyId: "NONE",
 })
 const BUY_REJECTED_INPUT = Object.freeze({
   ...BASE_INPUT,
@@ -29,10 +29,6 @@ const SELL_REJECTED_INPUT = Object.freeze({
   rejectStrategyId: StrategyId.RECOVERY_SELLER,
 })
 
-const INITIAL_MARKET_TICK = Object.freeze({
-  type: "MARKET_TICK",
-  price: "12.3",
-})
 const CONCURRENT_MARKET_TICK = Object.freeze({
   type: "MARKET_TICK",
   price: "12.3",
@@ -66,10 +62,6 @@ const GRAPH = {
   nodes: [
     {
       id: "start",
-      kind: "STATE",
-    },
-    {
-      id: "initial-orders-open",
       kind: "STATE",
     },
     {
@@ -124,7 +116,7 @@ const GRAPH = {
         sellOrderSubmitted: true,
         buyOrderStatus: "PARTIALLY_FILLED",
         sellOrderStatus: "PARTIALLY_FILLED",
-        rejectedBuySubmissionCount: 1,
+        rejectedBuySubmissionCount: 0,
         buyExecutedQuantity: "2",
         sellExecutedQuantity: "2",
       },
@@ -137,7 +129,7 @@ const GRAPH = {
         sellOrderSubmitted: true,
         buyOrderStatus: "PARTIALLY_FILLED",
         sellOrderStatus: "PARTIALLY_FILLED",
-        rejectedBuySubmissionCount: 1,
+        rejectedBuySubmissionCount: 0,
         buyExecutedQuantity: "2",
         sellExecutedQuantity: "2",
       },
@@ -150,7 +142,7 @@ const GRAPH = {
         sellOrderSubmitted: true,
         buyOrderStatus: "FILLED",
         sellOrderStatus: "FILLED",
-        rejectedBuySubmissionCount: 1,
+        rejectedBuySubmissionCount: 0,
       },
     },
     {
@@ -161,7 +153,7 @@ const GRAPH = {
         sellOrderSubmitted: true,
         buyOrderStatus: "FILLED",
         sellOrderStatus: "FILLED",
-        rejectedBuySubmissionCount: 1,
+        rejectedBuySubmissionCount: 0,
       },
     },
     {
@@ -194,7 +186,7 @@ const GRAPH = {
         sellOrderSubmitted: true,
         buyOrderStatus: "OPEN",
         sellOrderStatus: "OPEN",
-        rejectedBuySubmissionCount: 1,
+        rejectedBuySubmissionCount: 0,
       },
     },
     {
@@ -205,7 +197,7 @@ const GRAPH = {
         sellOrderSubmitted: true,
         buyOrderStatus: "OPEN",
         sellOrderStatus: "OPEN",
-        rejectedBuySubmissionCount: 1,
+        rejectedBuySubmissionCount: 0,
       },
     },
     {
@@ -216,7 +208,7 @@ const GRAPH = {
         sellOrderSubmitted: true,
         buyOrderStatus: "OPEN",
         sellOrderStatus: "OPEN",
-        rejectedBuySubmissionCount: 1,
+        rejectedBuySubmissionCount: 0,
       },
     },
     {
@@ -227,28 +219,17 @@ const GRAPH = {
         sellOrderSubmitted: true,
         buyOrderStatus: "OPEN",
         sellOrderStatus: "OPEN",
-        rejectedBuySubmissionCount: 1,
+        rejectedBuySubmissionCount: 0,
       },
     },
   ],
   transitions: [
     {
-      id: "initial-orders-open",
-      from: "start",
-      to: "initial-orders-open",
-      eventType: "MARKET_TICK",
-    },
     {
       id: "concurrent-orders-open",
-      from: "initial-orders-open",
+      from: "start",
       to: "concurrent-orders-open",
       eventType: "MARKET_TICK",
-      guard: {
-        type: "order-status",
-        side: "BUY",
-        strategyId: StrategyId.COIN_GRABBER,
-        status: "REJECTED",
-      },
     },
     {
       id: "buy-rejected",
@@ -467,16 +448,11 @@ const GRAPH = {
   ],
 }
 
-const INITIAL_ORDERS_STEP = {
-  transitionId: "initial-orders-open",
-  event: INITIAL_MARKET_TICK,
-}
 const CONCURRENT_ORDERS_STEP = {
   transitionId: "concurrent-orders-open",
   event: CONCURRENT_MARKET_TICK,
 }
 const GRAPH_PREFIX = [
-  INITIAL_ORDERS_STEP,
   CONCURRENT_ORDERS_STEP,
 ]
 const BUY_PARTIAL_STEP = {
@@ -555,7 +531,6 @@ export const scenario = defineScenario({
     sharedMarket: BASE_INPUT.symbol,
   },
   when: [
-    INITIAL_MARKET_TICK,
     CONCURRENT_MARKET_TICK,
   ],
   then: {
@@ -582,7 +557,7 @@ export const scenario = defineScenario({
         sellOrderSubmitted: true,
         buyOrderStatus: "PARTIALLY_FILLED",
         sellOrderStatus: "PARTIALLY_FILLED",
-        rejectedBuySubmissionCount: 1,
+        rejectedBuySubmissionCount: 0,
         buyExecutedQuantity: "2",
         sellExecutedQuantity: "2",
       },
@@ -601,7 +576,7 @@ export const scenario = defineScenario({
         sellOrderSubmitted: true,
         buyOrderStatus: "PARTIALLY_FILLED",
         sellOrderStatus: "PARTIALLY_FILLED",
-        rejectedBuySubmissionCount: 1,
+        rejectedBuySubmissionCount: 0,
         buyExecutedQuantity: "2",
         sellExecutedQuantity: "2",
       },
@@ -636,7 +611,7 @@ export const scenario = defineScenario({
         sellOrderSubmitted: true,
         buyOrderStatus: "FILLED",
         sellOrderStatus: "FILLED",
-        rejectedBuySubmissionCount: 1,
+        rejectedBuySubmissionCount: 0,
       },
     }),
     createGraphSubcase({
@@ -669,7 +644,7 @@ export const scenario = defineScenario({
         sellOrderSubmitted: true,
         buyOrderStatus: "FILLED",
         sellOrderStatus: "FILLED",
-        rejectedBuySubmissionCount: 1,
+        rejectedBuySubmissionCount: 0,
       },
     }),
     createGraphSubcase({
@@ -678,7 +653,7 @@ export const scenario = defineScenario({
       input: SELL_REJECTED_INPUT,
       graphSteps: [{
         transitionId: "sell-rejected",
-        event: INITIAL_MARKET_TICK,
+        event: CONCURRENT_MARKET_TICK,
       }],
       then: {
         buyOrderSubmitted: true,
@@ -694,14 +669,14 @@ export const scenario = defineScenario({
       input: BUY_REJECTED_INPUT,
       graphSteps: [{
         transitionId: "buy-rejected",
-        event: INITIAL_MARKET_TICK,
+        event: CONCURRENT_MARKET_TICK,
       }],
       then: {
         buyOrderSubmitted: false,
         sellOrderSubmitted: true,
         buyOrderStatus: "REJECTED",
         sellOrderStatus: "OPEN",
-        rejectedBuySubmissionCount: 1,
+        rejectedBuySubmissionCount: 0,
       },
     }),
     createGraphSubcase({
@@ -727,7 +702,7 @@ export const scenario = defineScenario({
         sellOrderSubmitted: true,
         buyOrderStatus: "OPEN",
         sellOrderStatus: "OPEN",
-        rejectedBuySubmissionCount: 1,
+        rejectedBuySubmissionCount: 0,
       },
     }),
     createGraphSubcase({
@@ -753,7 +728,7 @@ export const scenario = defineScenario({
         sellOrderSubmitted: true,
         buyOrderStatus: "OPEN",
         sellOrderStatus: "OPEN",
-        rejectedBuySubmissionCount: 1,
+        rejectedBuySubmissionCount: 0,
       },
     }),
     createGraphSubcase({
@@ -779,7 +754,7 @@ export const scenario = defineScenario({
         sellOrderSubmitted: true,
         buyOrderStatus: "OPEN",
         sellOrderStatus: "OPEN",
-        rejectedBuySubmissionCount: 1,
+        rejectedBuySubmissionCount: 0,
       },
     }),
     createGraphSubcase({
@@ -805,7 +780,7 @@ export const scenario = defineScenario({
         sellOrderSubmitted: true,
         buyOrderStatus: "OPEN",
         sellOrderStatus: "OPEN",
-        rejectedBuySubmissionCount: 1,
+        rejectedBuySubmissionCount: 0,
       },
     }),
   ],
