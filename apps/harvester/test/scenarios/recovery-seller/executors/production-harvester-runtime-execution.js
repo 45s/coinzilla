@@ -58,8 +58,10 @@ export function evaluateRecoverySellerProductionGraphGuard({
 }
 
 function findScenarioOrder({ brokerState, side }) {
-  return [...brokerState.canonicalOrdersByBrokerId.values()]
-    .find((order) => order.side === side)
+  const orders = [...brokerState.canonicalOrdersByBrokerId.values()]
+    .filter((order) => order.side === side)
+  return orders.find((order) => ["OPEN", "PARTIALLY_FILLED"].includes(order.status))
+    ?? orders.at(-1)
 }
 
 const RUNTIME_LOG_DIAGNOSTIC_FIELDS = Object.freeze([
@@ -969,8 +971,11 @@ function createRecoverySellerGraphAssertions({
       passed: Object.is(actual, expected),
     })
   })
+  const eventPath = event?.type === "MARKET_TICK"
+    ? "production market-data path"
+    : "production user-data event path"
   assertions.push(Object.freeze({
-    name: "selected external event is injected through the production market-data path",
+    name: `selected external event is injected through the ${eventPath}`,
     actual: result?.eventType ?? null,
     expected: transition.eventType,
     passed: result?.eventType === transition.eventType && event?.type === transition.eventType,
@@ -985,21 +990,24 @@ function createRecoverySellerGraphAssertions({
 }
 
 function createRecoverySellerGraphTrace({ event, scenarioContext }) {
-  const eventSource = event.type === "MARKET_TICK"
+  const isMarketTick = event.type === "MARKET_TICK"
+  const eventSource = isMarketTick
     ? "scenarioContext.emitPrice"
     : "scenarioContext.emitUserDataEvent"
-  return Object.freeze([
-    Object.freeze({
+  const trace = []
+  if (isMarketTick) {
+    trace.push(Object.freeze({
       source: "Harvester.startMarketData",
       eventType: event.type,
-    }),
-    Object.freeze({
-      source: eventSource,
-      symbol: scenarioContext.market.symbol,
-      price: event.price === undefined ? null : String(event.price),
-      quantity: event.quantity === undefined ? null : String(event.quantity),
-    }),
-  ])
+    }))
+  }
+  trace.push(Object.freeze({
+    source: eventSource,
+    symbol: scenarioContext.market.symbol,
+    price: event.price === undefined ? null : String(event.price),
+    quantity: event.quantity === undefined ? null : String(event.quantity),
+  }))
+  return Object.freeze(trace)
 }
 
 export function captureRecoverySellerProductionGraphEvidence({
@@ -1015,15 +1023,17 @@ export function captureRecoverySellerProductionGraphEvidence({
     throw new TypeError("Recovery Seller graph evidence requires the production runtime context.")
   }
   const orders = projectRecoverySellerGraphOrders({ scenarioContext })
-  const buyOrder = orders.find((order) => order.side === "BUY")
-  const sellOrder = orders.find((order) => order.side === "SELL")
+  const buyOrders = orders.filter((order) => order.side === "BUY")
+  const sellOrders = orders.filter((order) => order.side === "SELL")
+  const latestBuyOrder = buyOrders.at(-1)
+  const latestSellOrder = sellOrders.at(-1)
   const businessState = Object.freeze({
-    buyOrderSubmitted: buyOrder !== undefined && buyOrder.status !== "REJECTED",
-    sellOrderSubmitted: sellOrder !== undefined && sellOrder.status !== "REJECTED",
-    buyOrderStatus: buyOrder?.status ?? "NOT_SUBMITTED",
-    sellOrderStatus: sellOrder?.status ?? "NOT_SUBMITTED",
-    buyExecutedQuantity: buyOrder?.executedQuantity ?? "0",
-    sellExecutedQuantity: sellOrder?.executedQuantity ?? "0",
+    buyOrderSubmitted: buyOrders.some((order) => order.status !== "REJECTED"),
+    sellOrderSubmitted: sellOrders.some((order) => order.status !== "REJECTED"),
+    buyOrderStatus: latestBuyOrder?.status ?? "NOT_SUBMITTED",
+    sellOrderStatus: latestSellOrder?.status ?? "NOT_SUBMITTED",
+    buyExecutedQuantity: latestBuyOrder?.executedQuantity ?? "0",
+    sellExecutedQuantity: latestSellOrder?.executedQuantity ?? "0",
   })
   const targetNode = definition.graph.nodes.find((node) => node.id === toNodeId)
   const blockedBrokerOperations = scenarioContext.getBlockedBrokerOperations()
