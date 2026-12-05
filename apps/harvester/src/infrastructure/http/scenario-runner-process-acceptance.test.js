@@ -242,10 +242,12 @@ async function getRecoverySellerApiRegistration({ host, registration, scenarioCo
 }
 
 async function executeRecoverySellerDsrScenario({ host, registration, scenario }) {
+  const definition = registration.scenarios.find((candidate) => candidate.id === scenario.id)
+  assert.ok(definition, `Scenario ${scenario.id} must resolve to its canonical definition.`)
   assert.equal(scenario.executionStatus, "EXECUTABLE")
   assert.equal(scenario.inputSchema?.type, "object",
     `Scenario ${scenario.id} must publish a validated object input schema.`)
-  const execution = createScenarioGraphExecutionPayload({ scenario })
+  const execution = createScenarioGraphExecutionPayload({ scenario: definition })
   const response = await requestDsrApi({
     host,
     method: "POST",
