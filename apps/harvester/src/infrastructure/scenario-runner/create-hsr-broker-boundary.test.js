@@ -127,14 +127,22 @@ test("HSR broker boundary permits only explicitly safe simulation broker operati
 
   assert.notStrictEqual(boundary.broker.capabilities, simulationBroker.capabilities,
     "The guarded port must return a cloned capabilities snapshot rather than the source object's mutable reference.")
-  assert.deepEqual(calls, SAFE_METHODS,
-    "Only explicitly allowed simulation operations may reach the supplied in-memory broker.")
+  assert.deepEqual(
+    calls,
+    SAFE_METHODS.map((method) => method === "placeOrder" ? "submitSimulatedOrder" : method),
+    "The production placeOrder port must route only to the in-memory submitSimulatedOrder method.",
+  )
   assert.deepEqual(boundary.getBlockedOperations(), [],
     "Permitted simulation operations must not create false blocked-operation evidence.")
   assert.deepEqual(boundary.getTrace(), [{
     type: "SIMULATED_BROKER_OPERATION",
     operation: "placeOrder",
   }], "Simulated order placement must be visible as an in-memory operation, not an exchange mutation.")
+  await assert.rejects(
+    boundary.broker.submitSimulatedOrder({}),
+    (error) => error.code === "NOT_ALLOWED_IN_HSR",
+    "The internal simulation port must not be exposed as an alternate broker API.",
+  )
 })
 
 test("HSR broker boundary remains fail-closed when its optional evidence callback fails", async () => {

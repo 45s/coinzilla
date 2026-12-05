@@ -533,7 +533,7 @@ function createScenarioBrokerInstance({
     accountId: providerIdentity.accountId,
     environment: "testnet",
     simulationOnly: true,
-    placeOrder: createScenarioPlaceOrder({
+    submitSimulatedOrder: createScenarioPlaceOrder({
       state,
       submissions,
       market,

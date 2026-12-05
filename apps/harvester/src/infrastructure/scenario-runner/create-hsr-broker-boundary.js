@@ -128,6 +128,19 @@ function resolveGuardedBrokerProperty({
       method: property,
     })
   }
+  if (property === "placeOrder") {
+    const simulatedSubmission = getOwnBrokerMethod({
+      broker,
+      method: "submitSimulatedOrder",
+    })
+    return (...arguments_) => {
+      trace.push(Object.freeze({
+        type: "SIMULATED_BROKER_OPERATION",
+        operation: property,
+      }))
+      return Reflect.apply(simulatedSubmission, broker, arguments_)
+    }
+  }
   if (!SAFE_SIMULATION_METHODS.has(property)) {
     return createBlockedMethod({
       operation: property,
@@ -144,12 +157,6 @@ function resolveGuardedBrokerProperty({
     throw new TypeError(`HSR simulation broker is missing permitted simulation method "${property}".`)
   }
   return (...arguments_) => {
-    if (SIMULATED_MUTATION_METHODS.has(property)) {
-      trace.push(Object.freeze({
-        type: "SIMULATED_BROKER_OPERATION",
-        operation: property,
-      }))
-    }
     return Reflect.apply(operation, guardedBroker, arguments_)
   }
 }
