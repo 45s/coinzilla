@@ -300,6 +300,29 @@ describe('framework-independent Scenario Runner application', () => {
     expect(results.every((item) => item.run?.status === 'Completed')).toBe(true);
   });
 
+  it('compares only selected profiles in the requested order', async () => {
+    const secondProfile = { ...profile, profileId: 'profile-2', name: 'Second market path' };
+    const thirdProfile = { ...profile, profileId: 'profile-3', name: 'Third market path' };
+    gateway.listProfiles = vi.fn().mockResolvedValue([profile, secondProfile, thirdProfile]);
+
+    const results = await application.compareSavedProfiles({
+      catalogKey: scenario.catalogKey,
+      profileIds: ['profile-3', 'profile-2'],
+    });
+
+    expect(results.map((item) => item.profileId), 'Batch results must follow the selected profile order.').toEqual(['profile-3', 'profile-2']);
+    expect(gateway.submit, 'Unselected saved profiles must not be submitted for execution.').toHaveBeenCalledTimes(2);
+  });
+
+  it('rejects selected batch profile IDs that do not belong to the current scenario', async () => {
+    await expect(application.compareSavedProfiles({
+      catalogKey: scenario.catalogKey,
+      profileIds: ['profile-1', 'missing-profile'],
+    }), 'A batch must fail closed when any selected profile is missing.').rejects.toThrow(/selected profile/i);
+
+    expect(gateway.submit, 'Invalid profile selections must not start any runs.').not.toHaveBeenCalled();
+  });
+
   it('delegates terminal run polling to the HTTP gateway', async () => {
     const snapshot = await application.waitForRun({
       runId: 'run-1',
