@@ -1,0 +1,43 @@
+import { makeScenario } from "../../scenarios/production-buy-fill-factory.js"
+
+export const scenario = makeScenario({
+  caseTestFile: "apps/harvester/test/scenarios/recovery-seller/production-buy-fill/rs-002-022-production-composition-durably-records-an-owned-buy-fill-before-committing-exact-net-inventory/execution.test.js",
+    id: "RS-002-022",
+    name: "production composition durably records an owned BUY Fill before committing exact net inventory",
+    testTitle: "RS-002-022: the canonical DSR scenario durably records an owned BUY Fill before Portfolio commit",
+    input: {
+      market: "LINEAUSDT",
+      grossBase: "7000",
+      baseCommission: "7",
+      netBase: "6993",
+      actualQuoteCost: "11.494",
+      strategyId: "RS_recoverySeller",
+      positionId: "rs-position-linea-1",
+      cycleId: "rs-cycle-linea-1",
+    },
+    expected: {
+      durableIntentCount: 1,
+      durableAcknowledgementCount: 1,
+      durableFillCount: 1,
+      fillAppendBeforePortfolioCommit: true,
+      applied: true,
+      duplicateApplied: false,
+      conflictingDeliveryRejected: true,
+      portfolioUnchangedAfterConflict: true,
+      netBase: "6993",
+      spentQuote: "11.494",
+      commissionAmount: "7",
+      commissionAsset: "LINEA",
+      strategyId: "RS_recoverySeller",
+      positionId: "rs-position-linea-1",
+      cycleId: "rs-cycle-linea-1",
+    },
+    mustNot: [
+      "commit Portfolio inventory before the durable EXECUTION_FILL_APPLIED append succeeds",
+      "drop or convert the actual base-asset commission into a guessed quote value",
+      "derive quote cost from the order limit price instead of actual Fill quote quantity",
+      "apply an identical canonical Fill more than once",
+      "accept changed execution facts under an already accepted canonical Fill identity",
+      "move commission calculation or accounting policy into start-harvester.js",
+    ],
+  })

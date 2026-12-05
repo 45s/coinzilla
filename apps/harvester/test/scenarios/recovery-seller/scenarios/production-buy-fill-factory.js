@@ -46,7 +46,7 @@ const implementation = [
   "apps/harvester/src/domain/orders/order-ownership.js",
 ]
 
-function makeScenario({ id, name, input, expected, mustNot, testTitle = `${id}: ${name}` }) {
+export function makeScenario({ id, name, input, expected, mustNot, caseTestFile = testFile, testTitle = `${id}: ${name}` }) {
   const title = testTitle
   return defineScenario({
     id,
@@ -89,7 +89,7 @@ function makeScenario({ id, name, input, expected, mustNot, testTitle = `${id}: 
       description: name,
       status: "TEST-MAPPED",
       test: {
-        file: testFile,
+        file: caseTestFile,
         title,
       },
       evidence: null,
@@ -105,72 +105,3 @@ function makeScenario({ id, name, input, expected, mustNot, testTitle = `${id}: 
   })
 }
 
-export const recoverySellerProductionBuyFillScenarios = Object.freeze([
-  makeScenario({
-    id: "RS-002-022",
-    name: "production composition durably records an owned BUY Fill before committing exact net inventory",
-    testTitle: "RS-002-022: the canonical DSR scenario durably records an owned BUY Fill before Portfolio commit",
-    input: {
-      market: "LINEAUSDT",
-      grossBase: "7000",
-      baseCommission: "7",
-      netBase: "6993",
-      actualQuoteCost: "11.494",
-      strategyId: "RS_recoverySeller",
-      positionId: "rs-position-linea-1",
-      cycleId: "rs-cycle-linea-1",
-    },
-    expected: {
-      durableIntentCount: 1,
-      durableAcknowledgementCount: 1,
-      durableFillCount: 1,
-      fillAppendBeforePortfolioCommit: true,
-      applied: true,
-      duplicateApplied: false,
-      conflictingDeliveryRejected: true,
-      portfolioUnchangedAfterConflict: true,
-      netBase: "6993",
-      spentQuote: "11.494",
-      commissionAmount: "7",
-      commissionAsset: "LINEA",
-      strategyId: "RS_recoverySeller",
-      positionId: "rs-position-linea-1",
-      cycleId: "rs-cycle-linea-1",
-    },
-    mustNot: [
-      "commit Portfolio inventory before the durable EXECUTION_FILL_APPLIED append succeeds",
-      "drop or convert the actual base-asset commission into a guessed quote value",
-      "derive quote cost from the order limit price instead of actual Fill quote quantity",
-      "apply an identical canonical Fill more than once",
-      "accept changed execution facts under an already accepted canonical Fill identity",
-      "move commission calculation or accounting policy into start-harvester.js",
-    ],
-  }),
-  makeScenario({
-    id: "RS-002-023",
-    name: "a failed durable BUY Fill append leaves the RS Portfolio unchanged",
-    testTitle: "RS-002-023: the canonical DSR scenario keeps Portfolio unchanged when durable BUY Fill append fails",
-    input: {
-      market: "LINEAUSDT",
-      grossBase: "7000",
-      baseCommission: "7",
-      netBase: "6993",
-      actualQuoteCost: "11.494",
-      persistenceFailure: true,
-      strategyId: "RS_recoverySeller",
-      positionId: "rs-position-linea-1",
-      cycleId: "rs-cycle-linea-1",
-    },
-    expected: {
-      durableFillCount: 0,
-      applied: false,
-      positionExists: false,
-      portfolioUnchanged: true,
-    },
-    mustNot: [
-      "advance the RS Portfolio after durable fill persistence fails",
-      "report the Fill as applied after an append failure",
-      "retry the broker operation or create a second order from this scenario",
-    ],
-  }),
-])
