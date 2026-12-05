@@ -11,8 +11,10 @@ async function createDirectory() {
 
 test("initializes a private workspace and returns empty profile and session collections", async (t) => {
   const root = await createDirectory()
-  t.after(() => rm(root, { recursive: true,
-     force: true }))
+  t.after(() => rm(root, {
+    recursive: true,
+    force: true,
+  }))
   const store = createFileScenarioWorkspaceStore({
     directory: path.join(root, "workspace"),
   })
@@ -32,16 +34,22 @@ test("initializes a private workspace and returns empty profile and session coll
 
 test("persists profiles and graph sessions across store instances", async (t) => {
   const root = await createDirectory()
-  t.after(() => rm(root, { recursive: true,
-     force: true }))
+  t.after(() => rm(root, {
+    recursive: true,
+    force: true,
+  }))
   const directory = path.join(root, "workspace")
   const first = createFileScenarioWorkspaceStore({ directory })
   await first.write({
     graphs: [{ graphId: "graph-1", name: "Concurrent orders" }],
-    profiles: [{ profileId: "profile-1",
-       name: "Market tick" }],
-    sessions: [{ sessionId: "session-1",
-       status: "PAUSED" }],
+    profiles: [{
+      profileId: "profile-1",
+      name: "Market tick",
+    }],
+    sessions: [{
+      sessionId: "session-1",
+      status: "PAUSED",
+    }],
   })
   const second = createFileScenarioWorkspaceStore({ directory })
   assert.deepEqual(await second.read(), {
@@ -75,8 +83,10 @@ test("migrates an existing version-one workspace without a graphs collection", a
 
 test("fails closed on malformed workspace JSON without replacing the original file", async (t) => {
   const root = await createDirectory()
-  t.after(() => rm(root, { recursive: true,
-     force: true }))
+  t.after(() => rm(root, {
+    recursive: true,
+    force: true,
+  }))
   const directory = path.join(root, "workspace")
   await mkdir(directory, { recursive: true })
   const filename = path.join(directory, "workspace.json")
@@ -88,8 +98,10 @@ test("fails closed on malformed workspace JSON without replacing the original fi
 
 test("refuses to overwrite corrupted workspace data during writes", async (t) => {
   const root = await createDirectory()
-  t.after(() => rm(root, { recursive: true,
-     force: true }))
+  t.after(() => rm(root, {
+    recursive: true,
+    force: true,
+  }))
   const directory = path.join(root, "workspace")
   await mkdir(directory, { recursive: true })
   const filename = path.join(directory, "workspace.json")
@@ -102,8 +114,10 @@ test("refuses to overwrite corrupted workspace data during writes", async (t) =>
 
 test("rejects a symbolic-link workspace file", async (t) => {
   const root = await createDirectory()
-  t.after(() => rm(root, { recursive: true,
-     force: true }))
+  t.after(() => rm(root, {
+    recursive: true,
+    force: true,
+  }))
   const directory = path.join(root, "workspace")
   const outside = path.join(root, "outside.json")
   await mkdir(directory, { recursive: true })
