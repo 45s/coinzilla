@@ -9,6 +9,7 @@ import {
   isValidScenarioInputSchema,
   validateScenarioInput,
 } from "../../application/scenario-runner/validate-scenario-input.js"
+import { validateScenarioGraph } from "../../application/scenario-runner/validate-scenario-graph.js"
 
 const REPOSITORY_ROOT = fileURLToPath(new URL("../../../../..", import.meta.url))
 
@@ -254,6 +255,10 @@ function createStrategyCatalogEntry({ registration, adapters }) {
     strategyName: registration.strategyName,
     scenarios: Object.freeze(registration.scenarios.map((scenario) => {
       const inputSchema = cloneAndFreeze(scenario.inputSchema)
+      const graph = scenario.graph === undefined ? undefined : cloneAndFreeze(scenario.graph)
+      if (graph !== undefined) {
+        validateScenarioGraph({ graph })
+      }
       const sourceDefaultInput = scenario.defaultInput ?? scenario.input
       const defaultInput = sourceDefaultInput === undefined ? undefined : cloneAndFreeze(sourceDefaultInput)
       const hasInputSchema = inputSchema !== undefined
@@ -287,6 +292,7 @@ function createStrategyCatalogEntry({ registration, adapters }) {
         inputSchema,
         defaultInput,
         details: scenario.details === undefined ? undefined : cloneAndFreeze(scenario.details),
+        graph,
         readinessReasons: Object.freeze(readinessReasons),
       })
     })),
