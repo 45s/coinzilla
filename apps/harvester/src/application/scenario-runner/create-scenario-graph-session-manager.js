@@ -166,7 +166,8 @@ function validateInput({ scenario,
   }
 }
 
-function normalizeReplaySequence({ graph, replaySequence = [] }) {
+function normalizeReplaySequence({ graph,
+   replaySequence = [] }) {
   if (!Array.isArray(replaySequence) || replaySequence.length > graph.maxTransitions) {
     throw createManagerError({
       message: "Graph replay sequence exceeds the canonical transition bound.",
@@ -256,7 +257,10 @@ function createProfileListOperation({ coordinator }) {
   }
 }
 
-function createProfileSaveOperation({ catalog, coordinator, now, createId }) {
+function createProfileSaveOperation({ catalog,
+   coordinator,
+   now,
+   createId }) {
   return async function saveProfile({
     profileId = createId(),
     name,
@@ -276,7 +280,8 @@ function createProfileSaveOperation({ catalog, coordinator, now, createId }) {
       strategyId,
       scenarioId,
     })
-    validateInput({ scenario, input })
+    validateInput({ scenario,
+       input })
     const normalized = normalizeReplaySequence({
       graph: scenario.graph,
       replaySequence,
@@ -332,10 +337,16 @@ function createProfileDeleteOperation({ coordinator }) {
   }
 }
 
-function createProfileOperations({ catalog, coordinator, now, createId }) {
+function createProfileOperations({ catalog,
+   coordinator,
+   now,
+   createId }) {
   return Object.freeze({
     listProfiles: createProfileListOperation({ coordinator }),
-    saveProfile: createProfileSaveOperation({ catalog, coordinator, now, createId }),
+    saveProfile: createProfileSaveOperation({ catalog,
+       coordinator,
+       now,
+       createId }),
     deleteProfile: createProfileDeleteOperation({ coordinator }),
   })
 }
@@ -487,7 +498,8 @@ function createSessionReadOperations({ runner,
      listSessions })
 }
 
-function findSessionIndex({ state, sessionId }) {
+function findSessionIndex({ state,
+   sessionId }) {
   const index = state.sessions.findIndex((item) => item.sessionId === sessionId)
   if (index < 0) {
     throw createManagerError({
@@ -499,7 +511,9 @@ function findSessionIndex({ state, sessionId }) {
   return index
 }
 
-async function assertSessionCanAdvance({ current, state, coordinator }) {
+async function assertSessionCanAdvance({ current,
+   state,
+   coordinator }) {
   if (current.status === "RUNNING") {
     await coordinator.write({ state })
     throw createManagerError({
@@ -526,7 +540,9 @@ async function assertSessionCanAdvance({ current, state, coordinator }) {
   }
 }
 
-function resolveSessionTransition({ current, transitionId, event }) {
+function resolveSessionTransition({ current,
+   transitionId,
+   event }) {
   const transition = current.graph.transitions.find((item) =>
     item.id === transitionId && item.from === current.currentNodeId)
   if (!transition) {
@@ -542,7 +558,11 @@ function resolveSessionTransition({ current, transitionId, event }) {
   return transition
 }
 
-async function submitGraphStep({ runner, current, transition, event, now }) {
+async function submitGraphStep({ runner,
+   current,
+   transition,
+   event,
+   now }) {
   const run = await runner.submit({
     strategyId: current.strategyId,
     scenarioId: current.scenarioId,
@@ -566,16 +586,26 @@ async function submitGraphStep({ runner, current, transition, event, now }) {
   }
 }
 
-function createSessionStepPreparation({ runner, coordinator, now, reconcileSession }) {
-  return async function prepareStep({ sessionId, transitionId, event }) {
+function createSessionStepPreparation({ runner,
+   coordinator,
+   now,
+   reconcileSession }) {
+  return async function prepareStep({ sessionId,
+     transitionId,
+     event }) {
     return coordinator.serialize({
       action: async () => {
         const state = await coordinator.read()
-        const index = findSessionIndex({ state, sessionId })
+        const index = findSessionIndex({ state,
+           sessionId })
         const current = await reconcileSession({ session: state.sessions[index] })
         state.sessions[index] = current
-        await assertSessionCanAdvance({ current, state, coordinator })
-        const transition = resolveSessionTransition({ current, transitionId, event })
+        await assertSessionCanAdvance({ current,
+           state,
+           coordinator })
+        const transition = resolveSessionTransition({ current,
+           transitionId,
+           event })
         const updated = await submitGraphStep({
           runner,
           current,
@@ -675,12 +705,16 @@ function createSessionStepOperation({ runner,
   }
 }
 
-function createResetSessionOperation({ catalog, coordinator, now, reconcileSession }) {
+function createResetSessionOperation({ catalog,
+   coordinator,
+   now,
+   reconcileSession }) {
   return async function resetSession({ sessionId } = {}) {
     return coordinator.serialize({
       action: async () => {
         const state = await coordinator.read()
-        const index = findSessionIndex({ state, sessionId })
+        const index = findSessionIndex({ state,
+           sessionId })
         const current = await reconcileSession({ session: state.sessions[index] })
         if (current.status === "RUNNING") {
           throw createManagerError({
@@ -713,12 +747,14 @@ function createResetSessionOperation({ catalog, coordinator, now, reconcileSessi
   }
 }
 
-function createDeleteSessionOperation({ coordinator, reconcileSession }) {
+function createDeleteSessionOperation({ coordinator,
+   reconcileSession }) {
   return async function deleteSession({ sessionId } = {}) {
     return coordinator.serialize({
       action: async () => {
         const state = await coordinator.read()
-        const index = findSessionIndex({ state, sessionId })
+        const index = findSessionIndex({ state,
+           sessionId })
         const current = await reconcileSession({ session: state.sessions[index] })
         if (current.status === "RUNNING") {
           throw createManagerError({
@@ -735,7 +771,8 @@ function createDeleteSessionOperation({ coordinator, reconcileSession }) {
   }
 }
 
-function createCancelSessionOperation({ runner, getSession }) {
+function createCancelSessionOperation({ runner,
+   getSession }) {
   return async function cancelSession({ sessionId } = {}) {
     const session = await getSession({ sessionId })
     if (session.status !== "RUNNING" || !session.latestRunId) {
@@ -754,7 +791,9 @@ function createSessionResetOperations(dependencies) {
   })
 }
 
-function createSessionFromProfileOperation({ listProfiles, createSession, stepSession }) {
+function createSessionFromProfileOperation({ listProfiles,
+   createSession,
+   stepSession }) {
   return async function createSessionFromProfile({ profileId } = {}) {
     const profiles = await listProfiles()
     const profile = profiles.find((item) => item.profileId === profileId)
@@ -784,7 +823,12 @@ function createSessionFromProfileOperation({ listProfiles, createSession, stepSe
   }
 }
 
-function createSessionOperations({ runner, catalog, coordinator, now, createId, listProfiles }) {
+function createSessionOperations({ runner,
+   catalog,
+   coordinator,
+   now,
+   createId,
+   listProfiles }) {
   const creation = createSessionCreationOperation({
     catalog,
     coordinator,
@@ -849,7 +893,8 @@ function assertRunnerPort(runner) {
   }
 }
 
-function assertWorkspacePorts({ catalog, store }) {
+function assertWorkspacePorts({ catalog,
+   store }) {
   if (!Array.isArray(catalog) ||
       typeof store?.read !== "function" ||
       typeof store?.write !== "function") {
@@ -857,7 +902,8 @@ function assertWorkspacePorts({ catalog, store }) {
   }
 }
 
-function assertFactoryPorts({ now, createId }) {
+function assertFactoryPorts({ now,
+   createId }) {
   if (typeof now !== "function" || typeof createId !== "function") {
     throw new TypeError("Scenario graph session manager requires clock and identity functions.")
   }
@@ -871,8 +917,10 @@ export function createScenarioGraphSessionManager({
   createId = randomUUID,
 } = {}) {
   assertRunnerPort(runner)
-  assertWorkspacePorts({ catalog, store })
-  assertFactoryPorts({ now, createId })
+  assertWorkspacePorts({ catalog,
+     store })
+  assertFactoryPorts({ now,
+     createId })
   const coordinator = createWorkspaceCoordinator({ store })
   const profileOperations = createProfileOperations({
     catalog,
