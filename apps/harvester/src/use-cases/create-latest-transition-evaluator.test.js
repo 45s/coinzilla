@@ -1393,7 +1393,10 @@ function createGridBuySubmissionFixture() {
     return gridState
   }
   const submit = async ({ decision, marketMetadata }) => {
-    submissions.push({ decision, marketMetadata })
+    submissions.push({
+      decision,
+      marketMetadata,
+    })
     return {
       ok: true,
       data: {
@@ -1419,7 +1422,12 @@ test("reserves each GC grid BUY level before submitting its explicit canonical o
   fixture.dependencies.evaluateAggressiveStrategy = () => ({
     action: "NO_ACTION",
     blockers: [],
-    buyPlans: [{ level: 1, price: "99", quantity: "1", quoteCommitment: "99.099" }],
+    buyPlans: [{
+      level: 1,
+      price: "99",
+      quantity: "1",
+      quoteCommitment: "99.099",
+    }],
     sellPlans: [],
     recoverySellPlan: null,
   })
