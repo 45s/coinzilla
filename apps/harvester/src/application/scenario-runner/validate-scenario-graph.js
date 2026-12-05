@@ -372,7 +372,10 @@ function validateUserGraphGuard({ guard, scenario, transitionId }) {
 function validateUserGraphNodeAssertions({ node, scenario }) {
   const matchesCanonicalAssertions = scenario.graph.nodes.some((canonicalNode) =>
     Array.isArray(canonicalNode.assertions) &&
-    areEqualJsonValues({ left: node.assertions, right: canonicalNode.assertions }))
+    areEqualJsonValues({
+      left: node.assertions,
+      right: canonicalNode.assertions,
+    }))
   if (!matchesCanonicalAssertions) {
     throw new TypeError(`Scenario graph node "${node.id}" assertions must match a canonical production assertion set`)
   }
@@ -393,7 +396,10 @@ function validateUserGraphNodeExpectedState({
   }
   const matchesCanonicalExpectedState = scenario.graph.nodes.some((canonicalNode) =>
     isPlainRecord(canonicalNode.expectedState) &&
-    areEqualJsonValues({ left: node.expectedState, right: canonicalNode.expectedState }))
+    areEqualJsonValues({
+      left: node.expectedState,
+      right: canonicalNode.expectedState,
+    }))
   if (!matchesCanonicalExpectedState) {
     throw new TypeError(`Scenario graph node "${node.id}" expectedState must match a canonical production business-state oracle`)
   }
@@ -403,12 +409,18 @@ function validateCanonicalGraphOracles({ graph, scenario }) {
   for (const canonicalNode of scenario.graph.nodes) {
     if (canonicalNode.expectedState !== undefined &&
         !graph.nodes.some((node) =>
-          areEqualJsonValues({ left: node.expectedState, right: canonicalNode.expectedState }))) {
+          areEqualJsonValues({
+      left: node.expectedState,
+      right: canonicalNode.expectedState,
+    }))) {
       throw new TypeError(`Reusable scenario graph must preserve canonical expectedState oracle from node "${canonicalNode.id}"`)
     }
     if (canonicalNode.assertions !== undefined &&
         !graph.nodes.some((node) =>
-          areEqualJsonValues({ left: node.assertions, right: canonicalNode.assertions }))) {
+          areEqualJsonValues({
+      left: node.assertions,
+      right: canonicalNode.assertions,
+    }))) {
       throw new TypeError(`Reusable scenario graph must preserve canonical assertions from node "${canonicalNode.id}"`)
     }
   }
