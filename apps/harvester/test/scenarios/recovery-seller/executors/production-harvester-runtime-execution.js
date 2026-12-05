@@ -285,14 +285,7 @@ function collectSellEvidence({ scenarioContext }) {
   const sellSubmissions = sellSubmissionAttempts
     .filter((submission) => submission.acknowledgedOrder !== undefined)
   const stopFactAppended = records.some((record) => record.factType.includes("STOP"))
-  const expectedBuyPrice = scenarioContext.input.initialBuyPrice
-  const expectedBuyQuantity = String(scenarioContext.input.orderQuantity)
-  const expectedSellPrice = scenarioContext.input.marketPrice
-  const expectedSellQuantity = String(scenarioContext.input.sellQuantity)
   return {
-    expectedBuyPrice,
-    expectedBuyQuantity,
-    expectedSellPrice,
     records,
     sellIntent,
     sellOutcome,
@@ -304,7 +297,6 @@ function collectSellEvidence({ scenarioContext }) {
     sellSubmissionCount: sellSubmissionAttempts.length,
     brokerBoundaryOperations: scenarioContext.brokerBoundaryTrace.map((entry) => entry.operation),
     blockedBrokerOperations: scenarioContext.getBlockedBrokerOperations(),
-    expectedSellQuantity,
   }
 }
 
@@ -333,22 +325,23 @@ function createRuntimeStateAssertions({ harvester, buyFillResult }) {
   ]
 }
 
-function createOrderLifecycleAssertions({ buyOrder, sellOrder, evidence }) {
+function createOrderLifecycleAssertions({ buyOrder, sellOrder, evidence, expectedOrders }) {
+  const [expectedBuyOrder, expectedSellOrder] = expectedOrders
   return [
     createAssertion({
-      name: "the first production order is a BUY",
+      name: "the first production order is the canonical expected BUY",
       actual: buyOrder.side,
-      expected: "BUY",
+      expected: expectedBuyOrder.side,
     }),
     createAssertion({
-      name: "the production BUY uses the scenario's expected limit price",
+      name: "the production BUY uses the canonical expected limit price",
       actual: buyOrder.limitPrice.amount,
-      expected: evidence.expectedBuyPrice,
+      expected: expectedBuyOrder.price,
     }),
     createAssertion({
-      name: "the production BUY uses the configured order quantity",
+      name: "the production BUY uses the canonical expected quantity",
       actual: buyOrder.originalQuantity.amount,
-      expected: evidence.expectedBuyQuantity,
+      expected: expectedBuyOrder.quantity,
     }),
     createAssertion({
       name: "the production runtime makes exactly one BUY submission",
@@ -356,19 +349,19 @@ function createOrderLifecycleAssertions({ buyOrder, sellOrder, evidence }) {
       expected: 1,
     }),
     createAssertion({
-      name: "the second production order is a SELL",
+      name: "the second production order is the canonical expected SELL",
       actual: sellOrder.side,
-      expected: "SELL",
+      expected: expectedSellOrder.side,
     }),
     createAssertion({
-      name: "the production SELL uses the scenario's expected limit price",
+      name: "the production SELL uses the canonical expected limit price",
       actual: sellOrder.limitPrice.amount,
-      expected: evidence.expectedSellPrice,
+      expected: expectedSellOrder.price,
     }),
     createAssertion({
-      name: "SELL quantity matches the configured Recovery Seller sell quantity",
+      name: "the production SELL uses the canonical expected quantity",
       actual: sellOrder.originalQuantity.amount,
-      expected: evidence.expectedSellQuantity,
+      expected: expectedSellOrder.quantity,
     }),
     createAssertion({
       name: "the production runtime makes exactly one SELL submission",
@@ -413,7 +406,7 @@ function createBoundaryAssertions({ evidence }) {
   ]
 }
 
-function createScenarioAssertions({ harvester, buyFillResult, buyOrder, sellOrder, evidence }) {
+function createScenarioAssertions({ harvester, buyFillResult, buyOrder, sellOrder, evidence, expectedOrders }) {
   return Object.freeze([
     ...createRuntimeStateAssertions({
       harvester,
@@ -423,6 +416,7 @@ function createScenarioAssertions({ harvester, buyFillResult, buyOrder, sellOrde
       buyOrder,
       sellOrder,
       evidence,
+      expectedOrders,
     }),
     ...createPersistenceAssertions({
       evidence,
@@ -564,6 +558,7 @@ function createRecoverySellerScenarioResult({
     buyFillResult,
     sellOrder,
     evidence,
+    expectedOrders: definition.then.orders,
   })
   const output = createScenarioOutput({
     definition,
