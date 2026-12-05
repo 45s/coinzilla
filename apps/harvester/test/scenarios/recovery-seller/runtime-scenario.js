@@ -1457,6 +1457,20 @@ function createRuntimeScenarioSubmissionOutcomeBusinessFacts({
   }
 }
 
+function createRuntimeScenarioSubmissionOutcomeBusinessFacts({
+  output,
+  hasSubmissionIntent,
+  hasSubmissionOutcome,
+}) {
+  return {
+    ...createRuntimeScenarioSubmissionOutcomeBusinessFacts({
+      output,
+      hasSubmissionIntent,
+      hasSubmissionOutcome,
+    }),
+  }
+}
+
 function createRuntimeScenarioSubmissionBusinessFacts({ output }) {
   const hasSubmissionIntent = output.simulationFacts.some((fact) =>
     fact.factType === "ORDER_SUBMISSION_INTENT")
