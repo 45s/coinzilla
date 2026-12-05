@@ -336,7 +336,7 @@ function createRecord({
     configurable: false,
     writable: false,
   })
-  Object.defineProperty(record, "executionInput", {
+  Object.defineProperty(record, "executionPayload", {
     value: execution === null ? null : structuredClone(execution),
     configurable: true,
     writable: true,
@@ -352,9 +352,7 @@ function createRecord({
 function createExecutionRace({ adapter, record, controller, timeoutMs, onStarted }) {
   let timer
   const executionInput = structuredClone(record.executionInput ?? record.input)
-  const graphExecution = structuredClone(record.executionInput === undefined
-    ? record.execution
-    : record.executionInput)
+  const graphExecution = structuredClone(record.executionPayload ?? record.execution)
   const execution = Promise.resolve().then(() => adapter.execute({
     runId: record.runId,
     scenarioId: record.scenarioId,
@@ -426,6 +424,7 @@ function scheduleQueuedRuns({ context }) {
     const adapter = context.adapters.get(record.strategyId)
     if (!adapter) {
       delete record.executionInput
+    delete record.executionPayload
       transitionRun({
         record,
         status: SCENARIO_RUN_STATUS.BLOCKED,
