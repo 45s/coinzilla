@@ -181,6 +181,74 @@ test("persists reusable profiles and restores graph sessions after manager recre
   assert.equal((await restarted.listProfiles()).length, 0)
 })
 
+test("creates a durable session from a saved profile by replaying every accepted event", async () => {
+  const runner = createRunner({
+    output: {
+      status: "PAUSED",
+      currentNodeId: "observed",
+      history: [{
+        transitionId: "observe",
+        event: { type: "MARKET_TICK", price: "2" },
+      }],
+      diagnostics: [],
+    },
+  })
+  const manager = createScenarioGraphSessionManager({
+    runner,
+    catalog: CATALOG,
+    store: createStore(),
+    createId: () => "session-from-profile",
+  })
+  await manager.saveProfile({
+    profileId: "profile-replay",
+    name: "Replay one market tick",
+    strategyId: "opaque-registration",
+    scenarioId: "canonical-graph",
+    input: INPUT,
+    replaySequence: [{
+      transitionId: "observe",
+      event: { type: "MARKET_TICK", price: "2" },
+    }],
+  })
+  const session = await manager.createSessionFromProfile({ profileId: "profile-replay" })
+  assert.equal(session.status, "PAUSED")
+  assert.equal(session.currentNodeId, "observed")
+  assert.equal(session.replaySequence.length, 1)
+  assert.equal(runner.run.submission.execution.nextStep.transitionId, "observe")
+})
+
+test("marks sessions interrupted when a worker result is missing after restart and allows safe reset", async () => {
+  const session = {
+    sessionId: "interrupted-session",
+    strategyId: "opaque-registration",
+    scenarioId: "canonical-graph",
+    input: INPUT,
+    graph: GRAPH,
+    replaySequence: [],
+    currentNodeId: "start",
+    status: "RUNNING",
+    latestRunId: "lost-run",
+    latestRun: null,
+    diagnostics: [],
+    createdAt: "2026-12-05T12:00:00.000Z",
+    updatedAt: "2026-12-05T12:00:00.000Z",
+  }
+  const store = createStore({ profiles: [], sessions: [session] })
+  const runner = createRunner()
+  runner.getRun = () => null
+  const manager = createScenarioGraphSessionManager({
+    runner,
+    catalog: CATALOG,
+    store,
+  })
+  const interrupted = await manager.getSession({ sessionId: session.sessionId })
+  assert.equal(interrupted.status, "INTERRUPTED")
+  const reset = await manager.resetSession({ sessionId: session.sessionId })
+  assert.equal(reset.status, "READY")
+  assert.equal(reset.currentNodeId, "start")
+  assert.deepEqual(reset.replaySequence, [])
+})
+
 test("blocks session creation for unknown or non-executable scenarios and invalid input", async () => {
   const manager = createScenarioGraphSessionManager({
     runner: createRunner(),
