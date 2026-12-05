@@ -5,6 +5,7 @@ import {
   getRecoverySellerRunnerCatalog,
 } from "./runner-adapter.js"
 import { executeRecoverySellerRuntimeScenario } from "./runtime-scenario.js"
+import { RECOVERY_SELLER_RUNTIME_SCENARIOS } from "./scenarios/runtime.js"
 import { recoverySellerScenarioRegistry } from "./registry/index.js"
 import { createScenarioExecutorRegistry, executeScenario } from "../shared/execution-contract.js"
 import { RECOVERY_SELLER_SCENARIO_EXECUTORS } from "./executors/registry.js"
@@ -522,4 +523,19 @@ test("Recovery Seller DSR projection blocks executable declarations without regi
     assert.ok(projected.readinessReasons.some((reason) => reason.includes("executor")),
       `Recovery Seller scenario ${definition.id} must explain that its executor binding is unavailable.`)
   }
+})
+
+
+test("production RS runtime projects actual business facts for its canonical Then state", async () => {
+  const scenario = RECOVERY_SELLER_RUNTIME_SCENARIOS.find(({ id }) =>
+    id === "RS-RUNTIME-SELL-BROKER-EXCEPTION-001")
+  assert.ok(scenario, "the broker-exception runtime scenario must remain registered")
+
+  const result = await executeRecoverySellerRuntimeScenario({
+    runId: "run-rs-runtime-business-state-projection",
+    scenarioId: scenario.id,
+  })
+
+  assert.deepEqual(result.businessState, scenario.then,
+    "The runtime executor must project canonical Then fields from actual broker and operational-store evidence, not echo the expected object.")
 })
