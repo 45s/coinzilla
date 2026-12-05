@@ -1229,8 +1229,7 @@ test("suppresses GC BUY plans during operator BUY pause without blocking origina
     "The result must identify the operator BUY pause.")
 })
 
-test("suppresses GC BUY plans after an independent GC STOP latch while preserving SELL coverage", async () => {
-  const { fixture, submissions } = createGridBuySubmissionFixture()
+function configureAggressiveStopEvaluationFixture({ fixture } = {}) {
   fixture.dependencies.isAggressiveMarketStopped = () => true
   fixture.dependencies.evaluateAggressiveStrategy = () => ({
     action: "NO_ACTION",
@@ -1247,7 +1246,11 @@ test("suppresses GC BUY plans after an independent GC STOP latch while preservin
       quoteCommitment: "99.099",
     }],
   })
+}
 
+test("suppresses GC BUY plans after an independent GC STOP latch while preserving SELL coverage", async () => {
+  const { fixture, submissions } = createGridBuySubmissionFixture()
+  configureAggressiveStopEvaluationFixture({ fixture })
   const result = await createLatestTransitionEvaluator(fixture.dependencies)({
     symbol: fixture.symbol,
   })
