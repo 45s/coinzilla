@@ -131,3 +131,26 @@ export function createScenarioGraphStepExecution(input: {
     nextStep,
   });
 }
+
+/** Re-submit a saved graph path as one bounded run using the final step as the worker's selected step. */
+export function createScenarioGraphReplayExecution(input: {
+  readonly replaySequence: readonly ScenarioGraphReplayStep[];
+}): ScenarioGraphExecution | undefined {
+  const { replaySequence } = input;
+  if (replaySequence.length === 0) {
+    return undefined;
+  }
+  const completedSteps = replaySequence.slice(0, -1);
+  const nextStep = replaySequence[replaySequence.length - 1];
+  return Object.freeze({
+    mode: 'graph',
+    replaySequence: Object.freeze(completedSteps.map((step) => Object.freeze({
+      transitionId: step.transitionId,
+      event: Object.freeze({ ...step.event }),
+    }))),
+    nextStep: Object.freeze({
+      transitionId: nextStep.transitionId,
+      event: Object.freeze({ ...nextStep.event }),
+    }),
+  });
+}
