@@ -132,6 +132,49 @@ test("manual graph stepping injects the selected external event and captures pro
   assert.equal(snapshot.history[0].result.productionDecision, "BUY_ACCEPTED")
 })
 
+test("graph execution preserves the supplied production context reference", async () => {
+  const productionContext = {
+    branchId: "production-branch",
+    mutableState: {
+      eventCount: 0,
+    },
+    adapter: () => "production-adapter",
+  }
+  let eventContext
+  let evidenceContext
+  const execution = createExecution({
+    context: productionContext,
+    applyEvent: async ({ context }) => {
+      eventContext = context
+      context.mutableState.eventCount += 1
+      return {
+        accepted: true,
+      }
+    },
+    captureEvidence: async ({ context }) => {
+      evidenceContext = context
+      return {
+        eventCount: context.mutableState.eventCount,
+      }
+    },
+  })
+  const snapshot = await execution.step({
+    transitionId: "buy-first",
+    event: createEvent({ type: "BUY_FILLED" }),
+  })
+
+  assert.equal(eventContext, productionContext,
+    "The production event port must receive the exact supplied runtime context reference.")
+  assert.equal(evidenceContext, productionContext,
+    "The production evidence port must receive the same runtime context reference.")
+  assert.equal(productionContext.mutableState.eventCount, 1,
+    "Mutations performed by production ports must affect the branch-owned runtime context.")
+  assert.equal(Object.isFrozen(productionContext), false,
+    "The graph controller must not freeze a live production context containing adapters and closures.")
+  assert.equal(snapshot.history[0].evidence.eventCount, 1,
+    "Evidence must observe the mutation made through the original production context.")
+})
+
 test("manual graph stepping rejects invalid transitions and mismatched event types without side effects", async () => {
   let calls = 0
   const execution = createExecution({
