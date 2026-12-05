@@ -95,13 +95,13 @@ function validateTransition({ transition, index, nodesById, transitionIds, outgo
   incoming.get(transition.to).push(transition)
 }
 
-function collectReachable({ startNodeId, adjacency, direction }) {
+function collectReachable({ startNodeId, adjacency }) {
   const reachable = new Set([startNodeId])
   const pending = [startNodeId]
   while (pending.length > 0) {
     const nodeId = pending.shift()
     for (const transition of adjacency.get(nodeId) ?? []) {
-      const nextNodeId = direction === "forward" ? transition.to : transition.from
+      const nextNodeId = transition.to
       if (!reachable.has(nextNodeId)) {
         reachable.add(nextNodeId)
         pending.push(nextNodeId)
@@ -111,7 +111,13 @@ function collectReachable({ startNodeId, adjacency, direction }) {
   return reachable
 }
 
-function validateTerminalSemantics({ nodesById, outgoing, incoming, startNodeId }) {
+function validateStartNode({ startNodeId, nodesById }) {
+  if (!nodesById.has(startNodeId)) {
+    throw new TypeError(`Scenario graph start node "${startNodeId}" does not exist`)
+  }
+}
+
+function validateTerminalSemantics({ nodesById, outgoing, incoming }) {
   const terminalIds = [...nodesById.values()]
     .filter((node) => node.kind === "TERMINAL")
     .map((node) => node.id)
@@ -142,16 +148,12 @@ function validateTerminalSemantics({ nodesById, outgoing, incoming, startNodeId 
       throw new TypeError(`Scenario graph node "${nodeId}" cannot reach a terminal node`)
     }
   }
-  if (!nodesById.has(startNodeId)) {
-    throw new TypeError(`Scenario graph start node "${startNodeId}" does not exist`)
-  }
 }
 
 function validateReachability({ startNodeId, nodesById, outgoing }) {
   const reachable = collectReachable({
     startNodeId,
     adjacency: outgoing,
-    direction: "forward",
   })
   for (const nodeId of nodesById.keys()) {
     if (!reachable.has(nodeId)) {
@@ -184,6 +186,11 @@ function validateGraphShape({ graph }) {
   })
 }
 
+/**
+ * Validate the immutable directed-graph contract before scenario execution.
+ * @param {{ graph: object }} options - Canonical graph definition.
+ * @returns {true} True when every node and transition is structurally valid.
+ */
 export function validateScenarioGraph({ graph } = {}) {
   validateGraphShape({ graph })
   const nodesById = new Map()
@@ -211,16 +218,19 @@ export function validateScenarioGraph({ graph } = {}) {
       incoming,
     })
   }
-  validateTerminalSemantics({
-    nodesById,
-    outgoing,
-    incoming,
+  validateStartNode({
     startNodeId: graph.startNodeId,
+    nodesById,
   })
   validateReachability({
     startNodeId: graph.startNodeId,
     nodesById,
     outgoing,
+  })
+  validateTerminalSemantics({
+    nodesById,
+    outgoing,
+    incoming,
   })
   return true
 }

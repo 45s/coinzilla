@@ -9,6 +9,16 @@ const VALID_GRAPH = {
     {
       id: "orders-open",
       kind: "STATE",
+      label: "Orders open",
+      expectedState: {
+        activeOrders: 2,
+      },
+      assertions: [
+        {
+          id: "both-orders-active",
+          expected: true,
+        },
+      ],
     },
     {
       id: "buy-filled",
@@ -33,6 +43,9 @@ const VALID_GRAPH = {
       from: "orders-open",
       to: "buy-filled",
       eventType: "BUY_FILLED",
+      guard: {
+        orderState: "OPEN",
+      },
     },
     {
       id: "sell-first",
@@ -192,6 +205,20 @@ test("scenario graph validation rejects invalid and duplicate nodes", () => {
     graph: {
       ...VALID_GRAPH,
       nodes: [
+        {
+          id: "orders-open",
+          kind: "STATE",
+          unexpected: true,
+        },
+      ],
+    },
+    pattern: /unsupported property/,
+    message: "Graph nodes must reject unknown fields rather than silently ignoring them.",
+  })
+  expectInvalidGraph({
+    graph: {
+      ...VALID_GRAPH,
+      nodes: [
         ...VALID_GRAPH.nodes,
         createNode("orders-open", "STATE"),
       ],
@@ -239,6 +266,22 @@ test("scenario graph validation rejects malformed transitions and unresolved ref
     graph: withGraph({ transitions: [null] }),
     pattern: /plain object/,
     message: "Every graph transition must be a plain declarative object.",
+  })
+  expectInvalidGraph({
+    graph: {
+      ...VALID_GRAPH,
+      transitions: [
+        {
+          id: "buy-first",
+          from: "orders-open",
+          to: "buy-filled",
+          eventType: "BUY_FILLED",
+          unexpected: true,
+        },
+      ],
+    },
+    pattern: /unsupported property/,
+    message: "Graph transitions must reject unknown fields rather than silently ignoring them.",
   })
   expectInvalidGraph({
     graph: {
