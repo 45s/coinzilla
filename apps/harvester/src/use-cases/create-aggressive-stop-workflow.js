@@ -101,9 +101,11 @@ function assertAggressiveSellPlanMatchesOrder({ order, plan } = {}) {
 function createAggressiveSellEvidenceByLot({ sellCoverage, sellPlans } = {}) {
   const coverageByLotId = new Map(sellCoverage.map((item) => [item.buyFillId, item]))
   const plansByLotId = new Map(sellPlans.map((item) => [item.buyFillId, item]))
+  const hasOverlappingLotEvidence = [...coverageByLotId.keys()].some((lotId) =>
+    plansByLotId.has(lotId))
   if (coverageByLotId.size !== sellCoverage.length ||
       plansByLotId.size !== sellPlans.length ||
-      coverageByLotId.size + plansByLotId.size !== sellCoverage.length + sellPlans.length) {
+      hasOverlappingLotEvidence) {
     throw new Error("GC STOP rejects duplicate per-lot SELL coverage evidence")
   }
   return {
