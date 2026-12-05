@@ -31,7 +31,10 @@ function createFixture({ submissionResult, pause } = {}) {
   const pauses = []
   const dependencies = {
     submit: async ({ decision, marketMetadata }) => {
-      submissions.push({ decision, marketMetadata })
+      submissions.push({
+        decision,
+        marketMetadata,
+      })
       return typeof submissionResult === "function"
         ? submissionResult(decision)
         : submissionResult
