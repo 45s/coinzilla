@@ -676,6 +676,8 @@ function createAggressiveEvaluationInput({
       return {
         purpose: ownership?.purpose,
         inventoryLotId: ownership?.inventoryLotId,
+        remainingQuantity: order.remainingQuantity,
+        limitPrice: order.limitPrice,
       }
     })
   return {
