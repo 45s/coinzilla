@@ -53,7 +53,7 @@ function createWorkspaceContext({ directory,
 }
 
 async function assertNoSymbolicLinkInPath({ context }) {
-  const root = path.parse(context.directory).root
+  const { root } = path.parse(context.directory)
   const segments = context.directory.slice(root.length).split(path.sep).filter(Boolean)
   let current = root
   for (const segment of segments) {

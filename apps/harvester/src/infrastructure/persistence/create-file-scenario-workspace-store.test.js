@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { lstat, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises"
+import { lstat, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
 import test from "node:test"
@@ -56,7 +56,7 @@ test("fails closed on malformed workspace JSON without replacing the original fi
   t.after(() => rm(root, { recursive: true,
      force: true }))
   const directory = path.join(root, "workspace")
-  await import("node:fs/promises").then(({ mkdir }) => mkdir(directory, { recursive: true }))
+  await mkdir(directory, { recursive: true })
   const filename = path.join(directory, "workspace.json")
   await writeFile(filename, "{broken", { mode: 0o600 })
   const store = createFileScenarioWorkspaceStore({ directory })
@@ -106,7 +106,7 @@ test("rejects a symbolic-link ancestor before creating the workspace directory",
   t.after(() => rm(root, { recursive: true, force: true }))
   const outside = path.join(root, "outside")
   const linkedDirectory = path.join(root, "linked")
-  await import("node:fs/promises").then(({ mkdir }) => mkdir(outside, { recursive: true }))
+  await mkdir(outside, { recursive: true })
   try {
     await symlink(outside, linkedDirectory, process.platform === "win32" ? "junction" : "dir")
   } catch (error) {
@@ -121,7 +121,12 @@ test("rejects a symbolic-link ancestor before creating the workspace directory",
   })
 
   await assert.rejects(store.read(), /symbolic link/)
-  await assert.rejects(lstat(path.join(outside, "nested-workspace")), { code: "ENOENT" })
+  await assert.rejects(
+    lstat(path.join(outside, "nested-workspace")),
+    {
+      code: "ENOENT",
+    },
+  )
 })
 
 test("rejects unsafe workspace directory configuration", () => {
