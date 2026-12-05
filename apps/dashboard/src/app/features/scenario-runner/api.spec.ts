@@ -154,6 +154,15 @@ describe('ScenarioRunnerApi HTTP gateway', () => {
     await expect(response).resolves.toEqual({ runId: 'run/1', accepted: true });
   });
 
+  it('polls run details until Harvester returns a terminal status', async () => {
+    const result = api.waitForRun({ runId: 'run-1', timeoutMs: 100, pollIntervalMs: 0 });
+    const first = http.expectOne(`${API_BASE}/runs/run-1`);
+    first.flush({ ok: true, data: runRecord({ status: 'Running' }) });
+    const second = http.expectOne(`${API_BASE}/runs/run-1`);
+    second.flush({ ok: true, data: runRecord({ status: 'Completed' }) });
+    await expect(result).resolves.toMatchObject({ runId: 'run-1', status: 'Completed' });
+  });
+
   it('persists profiles through the workspace API while keeping registration routing opaque', async () => {
     const listResponse = api.listProfiles();
     const listRequest = http.expectOne(`${API_BASE}/profiles`);
