@@ -4,7 +4,10 @@ import { executeWithHsr } from "../../../shared/hsr.js"
 import { scenario } from "./scenario.js"
 
 test("RS-RUNTIME-STOP-BLOCK-BUY-ALLOW-SELL-001 executes its canonical production Recovery Seller runtime behavior through HSR", async () => {
-  const result = await executeWithHsr({ strategyId: "RS", scenario })
+  const result = await executeWithHsr({
+    strategyId: "RS",
+    scenario,
+  })
 
   assert.equal(
     result.output?.passed,

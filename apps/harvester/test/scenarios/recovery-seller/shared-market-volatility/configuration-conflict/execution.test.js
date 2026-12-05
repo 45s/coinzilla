@@ -5,7 +5,10 @@ import { executeWithHsr } from "../../../shared/hsr.js"
 import { recoverySellerSharedMarketVolatilityScenario as scenario } from "./scenario.js"
 
 test("RS-008-017 executes shared-market volatility configuration through HSR", async () => {
-  const result = await executeWithHsr({ strategyId: "RS", scenario })
+  const result = await executeWithHsr({
+    strategyId: "RS",
+    scenario,
+  })
 
   assert.equal(
     result.output?.passed,
