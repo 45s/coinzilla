@@ -69,7 +69,8 @@ function readDependencyLockSha({ missing }) {
   }
 }
 
-function resolveBuildArtifactSha({ buildProvenanceVerifier, buildProvenance }) {
+function resolveBuildArtifactSha({ buildProvenanceVerifier,
+   buildProvenance }) {
   try {
     const artifactSha256 = buildProvenance?.artifactSha256
     const verified = typeof buildProvenanceVerifier === "function" &&
@@ -88,7 +89,8 @@ function createScenarioReplayProvenance({
   buildProvenanceVerifier,
   buildProvenance,
 }) {
-  const { identity, missing } = resolveRepositoryIdentity({
+  const { identity,
+     missing } = resolveRepositoryIdentity({
     sourceRevision,
   })
   identity.dependencyLockSha256 = readDependencyLockSha({
@@ -114,7 +116,8 @@ function createScenarioReplayProvenance({
   }
 }
 
-function publishScenarioRunUpdate({ eventBus, run }) {
+function publishScenarioRunUpdate({ eventBus,
+   run }) {
   try {
     eventBus.publish({
       name: "scenario-run.updated",
@@ -133,7 +136,8 @@ function publishScenarioRunUpdate({ eventBus, run }) {
 }
 
 
-function resolveExecutionStatus({ executable, sourceStatus }) {
+function resolveExecutionStatus({ executable,
+   sourceStatus }) {
   if (executable) {
     return "EXECUTABLE"
   }
@@ -190,7 +194,9 @@ function cloneAndFreeze(value) {
   return deepFreeze(structuredClone(value))
 }
 
-function validateScenarioRegistration({ scenario, strategyId, scenarioIds }) {
+function validateScenarioRegistration({ scenario,
+   strategyId,
+   scenarioIds }) {
   if (
     typeof scenario?.id !== "string" ||
     !scenario.id.trim() ||
@@ -206,7 +212,8 @@ function validateScenarioRegistration({ scenario, strategyId, scenarioIds }) {
   scenarioIds.add(scenario.id)
 }
 
-function validateStrategyRegistration({ registration, registeredIds }) {
+function validateStrategyRegistration({ registration,
+   registeredIds }) {
   if (
     typeof registration?.strategyId !== "string" ||
     !registration.strategyId.trim() ||
@@ -263,7 +270,9 @@ function createScenarioInputMetadata({ scenario }) {
   }
 }
 
-function resolveScenarioReadiness({ scenario, inputSchema, adapterReadiness }) {
+function resolveScenarioReadiness({ scenario,
+   inputSchema,
+   adapterReadiness }) {
   const hasInputSchema = inputSchema !== undefined
   const schemaValid = hasInputSchema && isValidScenarioInputSchema({ schema: inputSchema })
   const scenarioRequestsExecution = scenario.executable === true &&
@@ -278,13 +287,17 @@ function resolveScenarioReadiness({ scenario, inputSchema, adapterReadiness }) {
   } else if (scenarioRequestsExecution && !schemaValid) {
     readinessReasons.push("Scenario input schema is invalid.")
   }
-  return { executable, readinessReasons }
+  return { executable,
+     readinessReasons }
 }
 
-function createScenarioCatalogEntry({ scenario, adapterReadiness }) {
+function createScenarioCatalogEntry({ scenario,
+   adapterReadiness }) {
   const graph = createScenarioGraphSnapshot({ scenario })
-  const { inputSchema, defaultInput } = createScenarioInputMetadata({ scenario })
-  const { executable, readinessReasons } = resolveScenarioReadiness({
+  const { inputSchema,
+     defaultInput } = createScenarioInputMetadata({ scenario })
+  const { executable,
+     readinessReasons } = resolveScenarioReadiness({
     scenario,
     inputSchema,
     adapterReadiness,
@@ -307,7 +320,8 @@ function createScenarioCatalogEntry({ scenario, adapterReadiness }) {
   })
 }
 
-function createStrategyCatalogEntry({ registration, adapters }) {
+function createStrategyCatalogEntry({ registration,
+   adapters }) {
   const matchingAdapters = adapters.filter((adapter) => adapter?.strategyId === registration.strategyId)
   if (matchingAdapters.length > 1) {
     throw new TypeError(`Multiple Scenario Runner adapters registered for strategy: ${registration.strategyId}`)
@@ -317,11 +331,13 @@ function createStrategyCatalogEntry({ registration, adapters }) {
     strategyId: registration.strategyId,
     strategyName: registration.strategyName,
     scenarios: Object.freeze(registration.scenarios.map((scenario) =>
-      createScenarioCatalogEntry({ scenario, adapterReadiness }))),
+      createScenarioCatalogEntry({ scenario,
+         adapterReadiness }))),
   })
 }
 
-function createCatalog({ adapters, strategyRegistrations }) {
+function createCatalog({ adapters,
+   strategyRegistrations }) {
   validateStrategyRegistrations({
     strategyRegistrations,
   })
@@ -339,7 +355,8 @@ function resolveStrategyRegistrations({ strategyRegistrations }) {
   return strategyRegistrations
 }
 
-function bindScenarioDefinitionsToAdapters({ adapters, strategyRegistrations }) {
+function bindScenarioDefinitionsToAdapters({ adapters,
+   strategyRegistrations }) {
   return Object.freeze(adapters.map((adapter) => {
     const registration = strategyRegistrations.find(
       ({ strategyId }) => strategyId === adapter.strategyId,
@@ -402,18 +419,24 @@ function validateCatalogScenarioInput({
   })
 }
 
-function createRunner({ adapters, catalog, replayProvenance, eventBus }) {
+function createRunner({ adapters,
+   catalog,
+   replayProvenance,
+   eventBus }) {
   return createScenarioRunner({
     adapters,
     sourceRevision: replayProvenance.identity.sourceCommitSha,
     replayProvenance,
-    canExecuteScenario: ({ strategyId, scenarioId }) =>
+    canExecuteScenario: ({ strategyId,
+       scenarioId }) =>
       canExecuteCatalogScenario({
         catalog,
         strategyId,
         scenarioId,
       }),
-    validateScenarioInput: ({ strategyId, scenarioId, input }) =>
+    validateScenarioInput: ({ strategyId,
+       scenarioId,
+       input }) =>
       validateCatalogScenarioInput({
         catalog,
         strategyId,
