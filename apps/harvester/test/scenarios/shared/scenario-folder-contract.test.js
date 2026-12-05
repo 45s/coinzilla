@@ -48,7 +48,7 @@ test("new scenario folders are discovered without manual registry or test-list e
   const registrySource = await readFile(registryPath, "utf8")
   const packageJson = JSON.parse(await readFile(packagePath, "utf8"))
   const executionDiscoverySource = await readFile(executionDiscoveryPath, "utf8")
-  const targetedTestFiles = packageJson.config.targetedTestFiles
+  const { targetedTestFiles } = packageJson.config
 
   assert.doesNotMatch(
     registrySource,
