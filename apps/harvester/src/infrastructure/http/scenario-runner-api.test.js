@@ -829,10 +829,10 @@ test("Scenario Runner API exposes persistent profile and graph-session lifecycle
   assert.equal(JSON.parse(response.body).data.status, "READY")
 
   response = await send({ method: "POST", pathname: "/api/v1/scenario-runner/sessions/session-1/cancel" })
+  assert.equal(JSON.parse(response.body).data.status, "CANCELLED")
   response = await send({ method: "DELETE", pathname: "/api/v1/scenario-runner/sessions/session-1" })
   assert.equal(response.status, 200)
   assert.equal(JSON.parse(response.body).data.deleted, true)
-  assert.equal(JSON.parse(response.body).data.status, "CANCELLED")
   assert.equal(calls.find((item) => item.operation === "stepSession").input.transitionId, "advance")
 })
 
