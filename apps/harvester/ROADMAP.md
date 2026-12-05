@@ -57,7 +57,7 @@ The implementation provides:
 - concurrent repeat-run isolation/determinism coverage;
 - a fail-closed broker boundary and worker bootstrap isolation with preserved typed denial diagnostics for broker imports, database/journal, Operational State file-store, network, repository-bounded filesystem reads, filesystem writes and credentials.
 
-The standalone acceptance command is `pnpm --filter @coinzilla/harvester test:hsr`. Exact PR head `6d14b529443bce19fce3cfb2854680ebc238e271` passed all six required workflow groups: Harvester targeted tests (including Windows local Scenario Runner integration), unit tests, workspace/package coverage, Repository Quality/strict changed-file ESLint, External Documentation Links, and Dependency Audit. The read-only Binance TESTNET integration step was skipped; no exchange operations were performed. Scenario verification statuses remain evidence-based.
+The standalone acceptance command is `pnpm --filter @coinzilla/harvester test:hsr`. PR [#2083](https://github.com/45s/coinzilla/pull/2083) is the active review target; use its exact current head and GitHub Actions results as the verification source rather than historical green commits. The read-only Binance TESTNET integration step is skipped by policy; no exchange operations are performed. Scenario verification statuses remain evidence-based. Graph-level replay constructs a fresh production composition and replays its external event prefix; the generic exact-run `/replay` endpoint remains fail-closed until trusted build-artifact provenance verification is integrated.
 
 ## Shutdown safety acceptance — issue #1186
 
