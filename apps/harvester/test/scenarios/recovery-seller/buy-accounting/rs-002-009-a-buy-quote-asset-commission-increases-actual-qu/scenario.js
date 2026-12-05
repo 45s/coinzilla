@@ -1,7 +1,6 @@
 import { makeBuyCase } from "../../scenarios/buy-accounting-factory.js"
 
 export const scenario = makeBuyCase({
-  caseTestFile: "apps/harvester/test/scenarios/recovery-seller/buy-accounting/rs-002-009-a-buy-quote-asset-commission-increases-actual-qu/execution.test.js",
     id: "RS-002-009",
     name: "a BUY quote-asset commission increases actual quote cost without reducing base quantity",
     input: {

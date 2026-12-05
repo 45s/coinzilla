@@ -1,7 +1,6 @@
 import { makeBuyCase } from "../../scenarios/buy-accounting-factory.js"
 
 export const scenario = makeBuyCase({
-  caseTestFile: "apps/harvester/test/scenarios/recovery-seller/buy-accounting/rs-002-007-multiple-buy-fills-at-different-prices-accumulat/execution.test.js",
     id: "RS-002-007",
     name: "multiple BUY fills at different prices accumulate exact net base, quote cost and gross execution VWAP",
     input: {
