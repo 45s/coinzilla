@@ -1024,6 +1024,8 @@ function createRecoverySellerGraphBusinessState({ orders }) {
     sellOrderStatus: sellOrder?.status ?? "NOT_SUBMITTED",
     recoveryBuyOrderStatus: recoveryBuyOrder?.status ?? "NOT_SUBMITTED",
     recoveryBuyExecutedQuantity: recoveryBuyOrder?.executedQuantity ?? "0",
+    buyExecutedQuantity: buyOrder?.executedQuantity ?? "0",
+    sellExecutedQuantity: sellOrder?.executedQuantity ?? "0",
     orders,
   })
 }
