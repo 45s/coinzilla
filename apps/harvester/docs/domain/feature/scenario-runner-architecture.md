@@ -423,21 +423,23 @@ A Windows-specific CI job runs the Harvester local API composition integration t
 
 The trusted Linux sandbox E2E workflow is intentionally manual-dispatch only and is not part of pull-request CI. A missing or queued self-hosted Linux runner therefore cannot block ordinary development or merge checks for the Windows local simulation path. Run it only when separately validating the optional Linux OS-isolation layer.
 
-## Current local functional acceptance — 2026-11-27 (supersedes older non-executable host snapshots)
+## Current HSR/DSR acceptance — 2026-12-06
 
-The Windows API composition runs the fixed RS runtime worker in a dedicated Node child process by default, with a minimal environment and the existing module/network/filesystem mutation guards. The host records this as a guarded simulation boundary and keeps `osSandboxVerified: false`; do not describe it as an OS sandbox. All twelve current RS runtime scenarios are exposed for local Windows simulation through simulated infrastructure. A Windows CI job passed the actual local Harvester HTTP test on code checkpoint `14f36a075ed4320b9f6f5fadb8b302db58c7651f`, submitting all twelve scenarios and checking completed results, assertions and traces. The Dashboard HTTP gateway now has focused tests for catalogue, submit, history, status, cancel and replay routes; Dashboard application tests cover event refresh, history, trace graph, cancellation and debug-package behavior. These tests establish local functional integration only. Production acceptance remains PARTIAL, exact replay remains fail-closed, and the optional Linux OS-hardening workflow is manual-dispatch only.
+The canonical scenario source remains `apps/harvester/test/scenarios`; no strategy-specific catalogue or scenario source remains under `apps/harvester/src/application/scenarios`. Generic Scenario Runner infrastructure owns discovery, validation, worker lifecycle, sandbox boundaries and evidence transport only.
 
-## ADA CON-SELL-001 DSR execution — provisional; canonical migration incomplete
+The current public catalogue contains **23 Conservative** and **75 Recovery Seller** scenarios:
 
-The current branch exposes five of the 22 Conservative catalogue entries as executable: `CON-RECOVERY-002`, `CON-RECOVERY-003`, `CON-RECOVERY-004`, `CON-FILTER-002`, and `CON-SELL-001`. The ADA worker invokes production Conservative evaluation, Portfolio accounting, recovery completion and completion recording functions with run-local simulated persistence. Its two cases cover the profitable recovery control and the historical below-minProfit regression.
+- All 23 Conservative scenarios have registered production-flow executors and validated DSR input schemas. Their canonical definitions remain grouped in category registries; a separate follow-up tracks moving those definitions into per-business-case folders.
+- All 75 Recovery Seller scenarios have per-case sibling `scenario.js` and `execution.test.js` files and are recursively discovered by the shared registry.
+- DSR and HSR consume the same canonical definitions and production application/domain functions. External effects are replaced with run-local simulation; live broker credentials, account state and production persistence are not used.
+- The Dashboard uses the public Harvester API for catalogue access, reusable graph CRUD, profile CRUD/comparison and graph-session lifecycle. Its graph editor manages separate reusable definitions; canonical scenario expected-state and assertion oracles remain immutable and are revalidated by Harvester.
+- Recovery Seller transition snapshots include orders owned by Recovery Seller and retain unowned active orders for fail-closed handling, while excluding orders attributed to another known strategy. Shared account reservations remain the Trading Engine allocator's responsibility.
 
-**This is not yet compliant with the canonical ownership contract in #2043.** Scenario-specific executors and catalogue fragments still live under `src/application/scenarios/conservative/`; the Recovery Seller runtime scenario registry and executor still live under `src/application/scenarios/recovery-seller/`. These are scenario-specific sources outside `test/scenarios`, and the infrastructure catalogue currently imports the duplicate application-owned Conservative catalogue parts. Moving code out of `src/infrastructure/scenario-runner` did not complete the required single-source migration.
+`RS-RUNTIME-GRAPH-001` verifies the production BUY-submission path through the process-backed HTTP acceptance flow, including profile save/replay, session reset/deletion and workspace persistence across host recreation.
 
-The ADA acceptance tests currently construct a Scenario Runner host and submit directly to `host.runner`. They do not exercise the public Harvester HTTP API or the actual Dashboard client. They must not be represented as proof of end-to-end Dashboard launchability.
+`RS-RUNTIME-GRAPH-002` first establishes a Recovery Seller recovery cycle, then proves concurrent Conservative BUY and Recovery Seller SELL commitments on one simulated broker. Its required path matrix covers both fill orderings, partial-only checkpoints, independent BUY/SELL rejection, cancellation and expiry recovery. The manual DSR walkthrough is `apps/dashboard/docs/features/scenario-runner/MANUAL_ACCEPTANCE.md`.
 
-The current Scenario Runner catalogue exposes 23 canonical Conservative scenarios and 75 canonical Recovery Seller scenarios. All 23 Conservative scenarios have registered strategy-owned production-flow executors and validated DSR input schemas. All 75 Recovery Seller scenarios are discovered recursively from per-case sibling `scenario.js` / `execution.test.js` folders. The Dashboard consumes this catalogue through the public Harvester API; blocked or preliminary cases retain their explicit readiness status and reasons.
-
-Issue #2043 remains open. Completion requires moving scenario-specific definitions, executors, catalogue data and case routing into `test/scenarios`, deriving all public catalogue projections from those canonical definitions, and proving the ADA, RS and other launchable cases through the public API consumed by Dashboard.
+The Windows local runner is a guarded simulation boundary, not an OS sandbox: `osSandboxVerified` remains false. This work does not claim live-broker safety, production-account isolation, durable process-restart recovery or full OS-level sandbox verification.
 
 ## Guard-aware graph sessions and concurrent-strategy path matrix
 
