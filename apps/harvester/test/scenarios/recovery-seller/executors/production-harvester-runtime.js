@@ -1,5 +1,9 @@
 import { createRecoverySellerHarvesterRuntimeOptions } from "./production-harvester-runtime-ports.js"
-import { executeRecoverySellerHarvesterScenario } from "./production-harvester-runtime-execution.js"
+import {
+  executeRecoverySellerHarvesterScenario,
+  applyRecoverySellerProductionGraphEvent,
+  captureRecoverySellerProductionGraphEvidence,
+} from "./production-harvester-runtime-execution.js"
 
 export function createRecoverySellerHarvesterOptions(request) {
   return createRecoverySellerHarvesterRuntimeOptions(request)
