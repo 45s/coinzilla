@@ -9,9 +9,9 @@ import { getCgConservativeScenarioRegistration } from "../../../test/scenarios/c
 
 function assertRecoverySellerRuntimeScenarioResult({ result }) {
   assert.equal(result.status, "Completed", JSON.stringify(result))
-  assert.equal(result.output.source, "production-runtime-evaluator")
+  assert.equal(result.output.source, "production-harvester-runtime")
   assert.equal(result.output.scenarioId, "RS-RUNTIME-SELL-SUBMISSION-001")
-  assert.equal(result.output.passed, true)
+  assert.equal(result.output.passed, true, JSON.stringify(result.output.assertions))
   assert.equal(result.replayProvenance.verified, false,
     "The test-only launcher must not fabricate trusted build provenance.")
   assert.ok(result.replayProvenance.missing.includes("verified build artifact provenance is unavailable"),
