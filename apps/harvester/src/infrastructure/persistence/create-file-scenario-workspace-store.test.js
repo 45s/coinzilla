@@ -41,7 +41,10 @@ test("persists profiles and graph sessions across store instances", async (t) =>
   const directory = path.join(root, "workspace")
   const first = createFileScenarioWorkspaceStore({ directory })
   await first.write({
-    graphs: [{ graphId: "graph-1", name: "Concurrent orders" }],
+    graphs: [{
+      graphId: "graph-1",
+      name: "Concurrent orders",
+    }],
     profiles: [{
       profileId: "profile-1",
       name: "Market tick",
@@ -55,10 +58,14 @@ test("persists profiles and graph sessions across store instances", async (t) =>
   assert.deepEqual(await second.read(), {
     version: 1,
     graphs: [{ graphId: "graph-1", name: "Concurrent orders" }],
-    profiles: [{ profileId: "profile-1",
-       name: "Market tick" }],
-    sessions: [{ sessionId: "session-1",
-       status: "PAUSED" }],
+    profiles: [{
+      profileId: "profile-1",
+      name: "Market tick",
+    }],
+    sessions: [{
+      sessionId: "session-1",
+      status: "PAUSED",
+    }],
   })
 })
 
