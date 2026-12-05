@@ -320,17 +320,20 @@ function assertBranchBrokerEventQueuesAreIsolated({ first, second }) {
   first.brokerState.subscriptions.set("BRANCH-ONLY", () => undefined)
   first.brokerState.bookSubscriptions.set("BRANCH-ONLY", () => undefined)
   first.brokerState.fillHistoryByOrder.set("branch-only-order", [])
-  first.brokerState.userDataHandlers = {
-    onEvent: () => undefined,
-  }
   assert.equal(second.brokerState.subscriptions.has("BRANCH-ONLY"), false,
     "A price subscription created in one branch must not appear in another branch.")
   assert.equal(second.brokerState.bookSubscriptions.has("BRANCH-ONLY"), false,
     "A book-ticker subscription created in one branch must not appear in another branch.")
   assert.equal(second.brokerState.fillHistoryByOrder.has("branch-only-order"), false,
     "A user-data fill queue created in one branch must not appear in another branch.")
-  assert.equal(second.brokerState.userDataHandlers, undefined,
-    "A user-data handler registered in one branch must not become visible to another branch.")
+  assert.ok(first.brokerState.userDataHandlers,
+    "The first production branch must register its own user-data handler.")
+  assert.ok(second.brokerState.userDataHandlers,
+    "The second production branch must register its own user-data handler.")
+  assert.notEqual(first.brokerState.userDataHandlers, second.brokerState.userDataHandlers,
+    "Production graph branches must not share user-data handler state.")
+  assert.notEqual(first.brokerState.userDataHandlers.onEvent, second.brokerState.userDataHandlers.onEvent,
+    "Production graph branches must register independent user-data event callbacks.")
 }
 
 async function assertBranchBrokerBalanceMutationsAreIsolated({
