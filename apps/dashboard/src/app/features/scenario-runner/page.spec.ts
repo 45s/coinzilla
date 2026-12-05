@@ -200,6 +200,18 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
     expect(component.run()?.runId).toBe('run-1');
   });
 
+  it('renders backend graph nodes and directed transitions in a scrollable diagram', () => {
+    component.selectScenario(executable.catalogKey);
+    fixture.detectChanges();
+
+    const viewport = nativeElement.querySelector('[aria-label="Scrollable scenario graph diagram"]');
+    const canvas = nativeElement.querySelector<SVGSVGElement>('.graph-canvas');
+    expect(viewport, 'The graph diagram must be keyboard-focusable and scrollable.').toBeTruthy();
+    expect(canvas, 'The canonical graph must be rendered as an SVG diagram.').toBeTruthy();
+    expect(canvas?.querySelectorAll('.graph-node-visual'), 'Every backend-published graph node must appear in the diagram.').toHaveLength(executable.graph?.nodes.length ?? 0);
+    expect(canvas?.querySelectorAll('.graph-edge'), 'Every backend-published graph transition must appear as a directed edge.').toHaveLength(executable.graph?.transitions.length ?? 0);
+  });
+
   it('renders selectable saved profiles for a batch comparison', () => {
     component.profiles.set([
       profileRecord,
