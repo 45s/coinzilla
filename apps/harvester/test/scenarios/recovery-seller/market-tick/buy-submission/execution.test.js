@@ -18,10 +18,15 @@ test("RS-GRAPH-001 executes a selected market tick through the production Harves
     `The production graph behavior must satisfy its independent assertions: ${JSON.stringify(result.output.assertions)}`)
   assert.deepEqual(result.output.output, scenario.then,
     "The production graph business state must satisfy the canonical Then contract.")
-  assert.equal(result.output.history[0].event.type, "MARKET_TICK",
-    "HSR must replay the canonical external event rather than synthesize a business result.")
-  assert.equal(result.output.history[0].event.price, "2")
-  assert.equal(result.output.history[0].evidence.orders.some(({ side }) => side === "BUY"), true,
+  assert.equal(result.output.history.length, 2,
+    "HSR must replay the accepted event prefix in a fresh production runtime before applying the selected event.")
+  assert.equal(result.output.history[0].event.type, "MARKET_TICK")
+  assert.equal(result.output.history[0].event.price, "3",
+    "The replay prefix must preserve its original external event.")
+  assert.equal(result.output.history[1].event.type, "MARKET_TICK")
+  assert.equal(result.output.history[1].event.price, "2",
+    "The selected event must be applied after replaying the prefix.")
+  assert.equal(result.output.history[1].evidence.orders.some(({ side }) => side === "BUY"), true,
     "Graph evidence must contain the actual BUY submitted by production Harvester.")
   assert.ok(result.output.assertions.every((assertion) =>
     assertion.passed === true &&
