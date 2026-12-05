@@ -144,6 +144,7 @@ function createRuntime({
     hasBlockingOpenOrdersForSymbol,
     recoverySellerPairs,
     logger,
+    getPortfolio: () => recoverySellerWorkflow.getPortfolio?.(),
   })
   return {
     evaluate,
