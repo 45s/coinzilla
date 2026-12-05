@@ -397,10 +397,21 @@ function createBoundaryAssertions({ evidence }) {
 
 function createScenarioAssertions({ harvester, buyFillResult, buyOrder, sellOrder, evidence }) {
   return Object.freeze([
-    ...createRuntimeStateAssertions({ harvester, buyFillResult }),
-    ...createOrderLifecycleAssertions({ buyOrder, sellOrder, evidence }),
-    ...createPersistenceAssertions({ evidence }),
-    ...createBoundaryAssertions({ evidence }),
+    ...createRuntimeStateAssertions({
+      harvester,
+      buyFillResult,
+    }),
+    ...createOrderLifecycleAssertions({
+      buyOrder,
+      sellOrder,
+      evidence,
+    }),
+    ...createPersistenceAssertions({
+      evidence,
+    }),
+    ...createBoundaryAssertions({
+      evidence,
+    }),
   ])
 }
 
@@ -512,6 +523,22 @@ function createScenarioTrace({ harvester, scenarioContext, buyOrder, buyFill, bu
   ])
 }
 
+function createScenarioExpected({ definition, evidence }) {
+  return Object.freeze({
+    scenarioId: definition.id,
+    productionAssertionsPass: true,
+    action: Object.freeze({
+      side: "SELL",
+      quantity: evidence.expectedSellQuantity,
+    }),
+    brokerSubmissionCallCount: 2,
+    buySubmissionCallCount: 1,
+    sellSubmissionCallCount: 1,
+    userDataQueueDrained: true,
+    stopFactAppended: false,
+  })
+}
+
 function createRecoverySellerScenarioResult({
   definition,
   runId,
@@ -553,18 +580,9 @@ function createRecoverySellerScenarioResult({
     scenarioName: definition.name,
     input: scenarioContext.input,
     output,
-    expected: Object.freeze({
-      scenarioId: definition.id,
-      productionAssertionsPass: true,
-      action: Object.freeze({
-        side: "SELL",
-        quantity: evidence.expectedSellQuantity,
-      }),
-      brokerSubmissionCallCount: 2,
-      buySubmissionCallCount: 1,
-      sellSubmissionCallCount: 1,
-      userDataQueueDrained: true,
-      stopFactAppended: false,
+    expected: createScenarioExpected({
+      definition,
+      evidence,
     }),
     assertions,
     passed: assertions.every((assertion) => assertion.passed),
