@@ -630,6 +630,7 @@ function projectSubmittedOrder({ order }) {
     side: order.side,
     price: order.limitPrice.amount,
     quantity: order.originalQuantity.amount,
+    executedQuantity: order.executedQuantity.amount,
     status: order.status,
   })
 }
@@ -902,11 +903,20 @@ export async function applyRecoverySellerProductionGraphEvent({
  * selected event has passed through Harvester. No expected values are added.
  */
 function projectRecoverySellerGraphOrders({ scenarioContext }) {
-  return scenarioContext.submissions
-    .filter((submission) => submission.acknowledgedOrder !== undefined)
-    .map((submission) => projectSubmittedOrder({
-      order: submission.acknowledgedOrder,
-    }))
+  return scenarioContext.submissions.map((submission) => {
+    if (submission.acknowledgedOrder !== undefined) {
+      return projectSubmittedOrder({
+        order: submission.acknowledgedOrder,
+      })
+    }
+    return Object.freeze({
+      side: submission.side,
+      price: submission.price,
+      quantity: submission.quantity,
+      executedQuantity: "0",
+      status: submission.status ?? "REJECTED",
+    })
+  })
 }
 
 function createRecoverySellerGraphAssertions({
@@ -919,7 +929,7 @@ function createRecoverySellerGraphAssertions({
   blockedBrokerOperations,
 }) {
   const expectedBusinessState = targetNode?.kind === "TERMINAL"
-    ? definition.then ?? {}
+    ? targetNode.expectedState ?? definition.then ?? {}
     : {}
   const assertions = Object.entries(expectedBusinessState).map(([key, expected]) => {
     const actual = businessState[key]
@@ -946,20 +956,19 @@ function createRecoverySellerGraphAssertions({
 }
 
 function createRecoverySellerGraphTrace({ event, scenarioContext }) {
+  const eventSource = event.type === "MARKET_TICK"
+    ? "scenarioContext.emitPrice"
+    : "scenarioContext.emitUserDataEvent"
   return Object.freeze([
     Object.freeze({
       source: "Harvester.startMarketData",
       eventType: event.type,
     }),
     Object.freeze({
-      source: "scenarioContext.emitBookTicker",
+      source: eventSource,
       symbol: scenarioContext.market.symbol,
-      price: String(event.price),
-    }),
-    Object.freeze({
-      source: "scenarioContext.emitPrice",
-      symbol: scenarioContext.market.symbol,
-      price: String(event.price),
+      price: event.price === undefined ? null : String(event.price),
+      quantity: event.quantity === undefined ? null : String(event.quantity),
     }),
   ])
 }
@@ -977,8 +986,15 @@ export function captureRecoverySellerProductionGraphEvidence({
     throw new TypeError("Recovery Seller graph evidence requires the production runtime context.")
   }
   const orders = projectRecoverySellerGraphOrders({ scenarioContext })
+  const buyOrder = orders.find((order) => order.side === "BUY")
+  const sellOrder = orders.find((order) => order.side === "SELL")
   const businessState = Object.freeze({
-    buyOrderSubmitted: orders.some((order) => order.side === "BUY"),
+    buyOrderSubmitted: buyOrder !== undefined && buyOrder.status !== "REJECTED",
+    sellOrderSubmitted: sellOrder !== undefined && sellOrder.status !== "REJECTED",
+    buyOrderStatus: buyOrder?.status ?? "NOT_SUBMITTED",
+    sellOrderStatus: sellOrder?.status ?? "NOT_SUBMITTED",
+    buyExecutedQuantity: buyOrder?.executedQuantity ?? "0",
+    sellExecutedQuantity: sellOrder?.executedQuantity ?? "0",
   })
   const targetNode = definition.graph.nodes.find((node) => node.id === toNodeId)
   const blockedBrokerOperations = scenarioContext.getBlockedBrokerOperations()
