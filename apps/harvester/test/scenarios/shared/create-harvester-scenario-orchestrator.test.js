@@ -114,7 +114,9 @@ test("preserves both scenario and runtime cleanup failures", async () => {
     }),
     (error) => error instanceof AggregateError &&
       error.errors[0] === scenarioError &&
-      error.errors[1] === cleanupError,
-    "A cleanup failure must not hide the scenario failure or be silently discarded.",
+      error.errors[1] === cleanupError &&
+      error.message.includes("scenario failed") &&
+      error.message.includes("Harvester shutdown failed"),
+    "A cleanup failure must not hide either original failure or discard their diagnostics.",
   )
 })
