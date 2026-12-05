@@ -114,6 +114,7 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
       getRun: vi.fn().mockResolvedValue(runRecord),
       cancel: vi.fn().mockResolvedValue(undefined),
       replay: vi.fn().mockResolvedValue(runRecord),
+      listGraphs: vi.fn().mockResolvedValue([]),
       listProfiles: vi.fn().mockResolvedValue([profileRecord]),
       saveProfile: vi.fn().mockImplementation((input: {
       readonly name: string;
