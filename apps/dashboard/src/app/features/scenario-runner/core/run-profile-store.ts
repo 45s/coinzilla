@@ -3,7 +3,7 @@ import type { ScenarioGraphReplayStep } from './graph-workspace';
 export interface ScenarioRunProfile {
   readonly id: string;
   readonly name: string;
-  readonly scenarioId: string;
+  readonly catalogKey: string;
   readonly inputJson: string;
   readonly replaySequence: readonly ScenarioGraphReplayStep[];
   readonly updatedAt: string;
@@ -34,7 +34,7 @@ function normalizeProfiles(value: unknown): readonly ScenarioRunProfile[] {
   const profiles = value.map((item) => {
     if (!isRecord(item) || typeof item['id'] !== 'string' ||
         typeof item['name'] !== 'string' || !item['name'].trim() ||
-        typeof item['scenarioId'] !== 'string' ||
+        typeof item['catalogKey'] !== 'string' ||
         typeof item['inputJson'] !== 'string' ||
         typeof item['updatedAt'] !== 'string' ||
         !Array.isArray(item['replaySequence']) ||
@@ -44,7 +44,7 @@ function normalizeProfiles(value: unknown): readonly ScenarioRunProfile[] {
     return Object.freeze({
       id: item['id'],
       name: item['name'],
-      scenarioId: item['scenarioId'],
+      catalogKey: item['catalogKey'],
       inputJson: item['inputJson'],
       replaySequence: Object.freeze(item['replaySequence'].map((step) => Object.freeze({
         transitionId: step.transitionId,
