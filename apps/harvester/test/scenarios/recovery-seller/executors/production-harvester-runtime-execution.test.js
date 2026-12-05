@@ -103,50 +103,50 @@ function createGraphEventContext({ order }) {
   }
 }
 
-test("production graph evidence uses the selected terminal node Then oracle", () => {
-  const definition = {
-    id: "RS-GRAPH-TERMINAL-ORACLE-001",
-    then: {
-      buyOrderSubmitted: false,
-    },
-    graph: {
-      nodes: [{
-        id: "buy-submitted",
-        kind: "TERMINAL",
-        expectedState: {
-          buyOrderSubmitted: true,
-        },
-      }],
-    },
-  }
-  const scenarioContext = {
-    submissions: [{
-      side: "BUY",
-      acknowledgedOrder: {
-        side: "BUY",
-        limitPrice: {
-          amount: "12.3",
-        },
-        originalQuantity: {
-          amount: "5",
-        },
-        executedQuantity: {
-          amount: "0",
-        },
-        status: "OPEN",
+const TERMINAL_GRAPH_DEFINITION = {
+  id: "RS-GRAPH-TERMINAL-ORACLE-001",
+  then: {
+    buyOrderSubmitted: false,
+  },
+  graph: {
+    nodes: [{
+      id: "buy-submitted",
+      kind: "TERMINAL",
+      expectedState: {
+        buyOrderSubmitted: true,
       },
     }],
-    getBlockedBrokerOperations: () => [],
-    market: {
-      symbol: "ZROUSDT",
+  },
+}
+const TERMINAL_GRAPH_CONTEXT = {
+  submissions: [{
+    side: "BUY",
+    acknowledgedOrder: {
+      side: "BUY",
+      limitPrice: {
+        amount: "12.3",
+      },
+      originalQuantity: {
+        amount: "5",
+      },
+      executedQuantity: {
+        amount: "0",
+      },
+      status: "OPEN",
     },
-    input: {
-      priceIncrement: "0.001",
-    },
-  }
+  }],
+  getBlockedBrokerOperations: () => [],
+  market: {
+    symbol: "ZROUSDT",
+  },
+  input: {
+    priceIncrement: "0.001",
+  },
+}
 
+test("production graph evidence uses the selected terminal node Then oracle", () => {
   const evidence = captureRecoverySellerProductionGraphEvidence({
-    definition,
+    definition: TERMINAL_GRAPH_DEFINITION,
     transition: {
       eventType: "MARKET_TICK",
     },
@@ -156,13 +156,12 @@ test("production graph evidence uses the selected terminal node Then oracle", ()
     },
     toNodeId: "buy-submitted",
     context: {
-      scenarioContext,
+      scenarioContext: TERMINAL_GRAPH_CONTEXT,
     },
     result: {
       eventType: "MARKET_TICK",
     },
   })
-
   const terminalAssertion = evidence.assertions.find((assertion) =>
     assertion.name.includes("buyOrderSubmitted"))
   assert.deepEqual(terminalAssertion, {
