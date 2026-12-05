@@ -229,6 +229,26 @@ async function runAggressiveStopOrderReconciliation({
   })
 }
 
+async function reconcileAggressiveStopCoverage({ dependencies, marketId } = {}) {
+  return dependencies.runTransition({
+    task: async () => {
+      try {
+        return toResult({
+          data: readAggressiveStopAudit({
+            marketId,
+            getOrders: dependencies.getOrders,
+            getOwnership: dependencies.getOwnership,
+            getAggressiveGridState: dependencies.getAggressiveGridState,
+            getAggressiveInventoryBasisLedger: dependencies.getAggressiveInventoryBasisLedger,
+          }),
+        })
+      } catch (error) {
+        return toResult({ error })
+      }
+    },
+  })
+}
+
 async function stopAggressiveMarket({
   dependencies,
   symbol,
@@ -259,22 +279,9 @@ async function stopAggressiveMarket({
   if (!operations?.ok) {
     return operations
   }
-  const coverage = await dependencies.runTransition({
-    task: async () => {
-      try {
-        return toResult({
-          data: readAggressiveStopAudit({
-            marketId,
-            getOrders: dependencies.getOrders,
-            getOwnership: dependencies.getOwnership,
-            getAggressiveGridState: dependencies.getAggressiveGridState,
-            getAggressiveInventoryBasisLedger: dependencies.getAggressiveInventoryBasisLedger,
-          }),
-        })
-      } catch (error) {
-        return toResult({ error })
-      }
-    },
+  const coverage = await reconcileAggressiveStopCoverage({
+    dependencies,
+    marketId,
   })
   if (!coverage?.ok) {
     return coverage
