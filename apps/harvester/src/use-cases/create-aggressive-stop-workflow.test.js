@@ -267,6 +267,7 @@ test("allows GC shutdown in RECOVERY after all inventory and orders are reconcil
       buyReservations: [],
     },
     inventoryBasisLedger: {
+      marketId: market.id,
       lots: [{
         buyFillId: "closed-recovery-lot",
         marketId: market.id,
