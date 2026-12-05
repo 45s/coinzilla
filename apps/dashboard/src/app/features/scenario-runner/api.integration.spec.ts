@@ -2,7 +2,8 @@ import { provideHttpClient, withFetch } from "@angular/common/http"
 import { TestBed } from "@angular/core/testing"
 import { spawn, type ChildProcess } from "node:child_process"
 import process from "node:process"
-import { resolve } from "node:path"
+import { dirname, resolve } from "node:path"
+import { fileURLToPath } from "node:url"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import {
   SCENARIO_RUNNER_API_BASE_URL,
@@ -57,7 +58,8 @@ async function stopIntegrationServer() {
 
 describe("Dashboard Scenario Runner HTTP integration", () => {
   beforeAll(async () => {
-    const harvesterDirectory = resolve(process.cwd(), "../harvester")
+    const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../../../../..")
+    const harvesterDirectory = resolve(repositoryRoot, "apps/harvester")
     const serverScript = resolve(
       harvesterDirectory,
       "test/support/start-dsr-integration-server.js",
