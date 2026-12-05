@@ -97,6 +97,8 @@ test("stops only GC BUY admission, cancels GC BUYs and verifies per-lot SELL cov
     "GC STOP must not cancel or mutate Conservative orders.")
   assert.equal(fixture.calls[0].input.strategyId, StrategyId.COIN_GRABBER_AGGRESSIVE,
     "GC STOP cancellation must be scoped to the aggressive strategy identity.")
+  assert.equal(fixture.calls[0].input.pauseOnFailure, false,
+    "A GC-only cancellation failure must not globally pause Conservative or Recovery Seller trading.")
   assert.equal(fixture.calls.filter((call) => call.operation === "drain").length, 2,
     "GC STOP must drain late user-data events around order reconciliation.")
 })
