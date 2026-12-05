@@ -1,0 +1,25 @@
+import { makeCase } from "../../scenarios/authorization-custody-factory.js"
+
+export const scenario = makeCase({
+  caseTestFile: "apps/harvester/test/scenarios/recovery-seller/authorization-custody/rs-001-005-verified-spot-custody-is-separate-from-historical-lega/execution.test.js",
+    id: "RS-001-005",
+    name: "verified Spot custody is separate from historical legacy basis",
+    input: {
+      invested: "50",
+      quantity: "10",
+      spotTotal: "1.5",
+      portfolioQuantity: "1",
+    },
+    step: "calculate-verified-spot-allocation",
+    expected: {
+      averageCost: "5",
+      remainingQuantity: "10",
+      verifiedSpotQuantity: "0.5",
+      otherStrategyPositionQuantity: "1",
+    },
+    mustNot: [
+      "derive legacy basis from the Spot balance",
+      "add verified legacy Spot quantity to Portfolio-owned inventory",
+    ],
+    implementation: [basisSource, custodySource],
+  })
