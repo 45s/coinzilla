@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { defineScenario } from "./define-scenario.js"
+import * as scenarioExecutionContract from "./execution-contract.js"
 import {
   createScenarioExecutorRegistry,
   executeScenario,
@@ -311,5 +312,213 @@ test("shared execution rejects a deeply frozen object that was not created by de
     }),
     /canonical definition with execution.executorId/,
     "Deep freezing alone must not allow a hand-built object to impersonate a canonical factory definition.",
+  )
+})
+
+const GRAPH_EXECUTION_GRAPH = {
+  startNodeId: "orders-open",
+  maxTransitions: 4,
+  nodes: [
+    {
+      id: "orders-open",
+      kind: "STATE",
+    },
+    {
+      id: "buy-filled",
+      kind: "CHECKPOINT",
+    },
+    {
+      id: "completed",
+      kind: "TERMINAL",
+    },
+  ],
+  transitions: [
+    {
+      id: "buy-first",
+      from: "orders-open",
+      to: "buy-filled",
+      eventType: "BUY_FILLED",
+    },
+    {
+      id: "buy-to-complete",
+      from: "buy-filled",
+      to: "completed",
+      eventType: "SELL_FILLED",
+    },
+  ],
+}
+
+function createGraphExecutorRegistry({
+  applyGraphEvent,
+  captureGraphEvidence,
+  evaluateGraphGuard,
+} = {}) {
+  return Object.freeze({
+    resolve: () => async () => ({
+      accepted: true,
+    }),
+    resolveHarvesterOptions: () => async ({ runId }) => ({
+      runtimeSessionId: runId,
+    }),
+    resolveGraphEventHandler: () => applyGraphEvent,
+    resolveGraphEvidenceHandler: () => captureGraphEvidence,
+    resolveGraphGuardEvaluator: () => evaluateGraphGuard,
+  })
+}
+
+function createGraphExecutionContext({ lifecycle }) {
+  const harvester = Object.freeze({
+    stop: async () => {
+      lifecycle.push("stop")
+    },
+  })
+  return {
+    accountId: "offline-account",
+    harvesterScenarioOrchestrator: async ({ harvesterOptions, executeScenario: run }) => {
+      lifecycle.push(["start", harvesterOptions])
+      const output = await run({
+        harvester,
+        scenarioContext: {
+          broker: "simulation",
+        },
+      })
+      await harvester.stop()
+      return output
+    },
+  }
+}
+
+test("shared executor registry exposes graph event, evidence and guard ports", () => {
+  const applyGraphEvent = async () => ({ accepted: true })
+  const captureGraphEvidence = async () => ({ verified: true })
+  const evaluateGraphGuard = async () => true
+  const registry = createScenarioExecutorRegistry({
+    bindings: [{
+      executorId: "recovery-seller.test-executor",
+      execute: async () => ({ accepted: true }),
+      applyGraphEvent,
+      captureGraphEvidence,
+      evaluateGraphGuard,
+    }],
+  })
+
+  assert.equal(registry.resolveGraphEventHandler("recovery-seller.test-executor"), applyGraphEvent)
+  assert.equal(registry.resolveGraphEvidenceHandler("recovery-seller.test-executor"), captureGraphEvidence)
+  assert.equal(registry.resolveGraphGuardEvaluator("recovery-seller.test-executor"), evaluateGraphGuard)
+})
+
+test("shared graph execution replays a prefix and applies one manual event inside production Harvester", async () => {
+  const lifecycle = []
+  const appliedEvents = []
+  const result = await scenarioExecutionContract.executeScenarioGraph({
+    definition: definition({
+      graph: GRAPH_EXECUTION_GRAPH,
+    }),
+    executorRegistry: createGraphExecutorRegistry({
+      applyGraphEvent: async ({ event, transition, context }) => {
+        appliedEvents.push({
+          transitionId: transition.id,
+          eventType: event.type,
+          hasProductionRuntime: context.harvester !== undefined,
+          simulationBroker: context.scenarioContext.broker,
+        })
+        return {
+          decision: `${event.type}_ACCEPTED`,
+        }
+      },
+      captureGraphEvidence: async ({ result: productionResult, toNodeId }) => ({
+        decision: productionResult.decision,
+        actualNodeId: toNodeId,
+        independentlyVerified: true,
+      }),
+      evaluateGraphGuard: async () => true,
+    }),
+    runId: "graph-manual-run",
+    input: {
+      quantity: "5",
+    },
+    context: createGraphExecutionContext({ lifecycle }),
+    replaySequence: [{
+      transitionId: "buy-first",
+      event: {
+        type: "BUY_FILLED",
+      },
+    }],
+    nextStep: {
+      transitionId: "buy-to-complete",
+      event: {
+        type: "SELL_FILLED",
+      },
+    },
+  })
+
+  assert.equal(result.status, "COMPLETED")
+  assert.equal(result.output.currentNodeId, "completed")
+  assert.equal(result.output.history.length, 2)
+  assert.equal(result.output.history[1].evidence.independentlyVerified, true)
+  assert.deepEqual(appliedEvents.map(({ transitionId }) => transitionId), [
+    "buy-first",
+    "buy-to-complete",
+  ])
+  assert.equal(appliedEvents.every((event) => event.hasProductionRuntime), true)
+  assert.equal(appliedEvents.every((event) => event.simulationBroker === "simulation"), true)
+  assert.deepEqual(lifecycle, [
+    ["start", {
+      runtimeSessionId: "graph-manual-run",
+    }],
+    "stop",
+  ])
+})
+
+test("shared graph execution runs the same canonical graph automatically for HSR", async () => {
+  const result = await scenarioExecutionContract.executeScenarioGraph({
+    definition: definition({
+      graph: GRAPH_EXECUTION_GRAPH,
+    }),
+    executorRegistry: createGraphExecutorRegistry({
+      applyGraphEvent: async ({ event }) => ({
+        decision: `${event.type}_ACCEPTED`,
+      }),
+      captureGraphEvidence: async ({ toNodeId }) => ({
+        actualNodeId: toNodeId,
+        verified: true,
+      }),
+      evaluateGraphGuard: async () => true,
+    }),
+    runId: "graph-automatic-run",
+    automatic: true,
+    selectTransition: async ({ availableTransitions }) => availableTransitions[0].id,
+    createEvent: async ({ transition }) => ({
+      type: transition.eventType,
+    }),
+    context: createGraphExecutionContext({
+      lifecycle: [],
+    }),
+  })
+
+  assert.equal(result.status, "COMPLETED")
+  assert.deepEqual(result.output.path, [
+    "orders-open",
+    "buy-filled",
+    "completed",
+  ])
+})
+
+test("shared graph execution fails closed without a production event/evidence binding", async () => {
+  const registry = createGraphExecutorRegistry({
+    applyGraphEvent: async () => ({ accepted: true }),
+  })
+  await assert.rejects(
+    scenarioExecutionContract.executeScenarioGraph({
+      definition: definition({
+        graph: GRAPH_EXECUTION_GRAPH,
+      }),
+      executorRegistry: registry,
+      runId: "graph-missing-evidence",
+      context: createGraphExecutionContext({
+        lifecycle: [],
+      }),
+    }),
+    /graph evidence handler/,
   )
 })

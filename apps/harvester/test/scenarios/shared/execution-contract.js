@@ -226,3 +226,7 @@ export async function executeScenario({ definition, executorRegistry, runId, inp
     output,
   })
 }
+
+export async function executeScenarioGraph() {
+  return null
+}
