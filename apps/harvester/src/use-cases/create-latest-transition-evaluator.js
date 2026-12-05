@@ -887,7 +887,10 @@ async function prepareAggressiveEvaluation({
   marketPrice,
   shutdownRecoveryOnly,
 } = {}) {
-  const metadata = getAggressiveMarketMetadata({ dependencies, symbol })
+  const metadata = getAggressiveMarketMetadata({
+    dependencies,
+    symbol,
+  })
   const evaluationId = dependencies.nextEvaluationId()
   const gridState = await resolveAggressiveGridState({
     dependencies,
