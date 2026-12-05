@@ -115,7 +115,10 @@ async function resolveAvailableTransitions({ state }) {
     transition.from === state.currentNodeId)
   const available = []
   for (const transition of candidates) {
-    if (await isGuardSatisfied({ state, transition })) {
+    if (await isGuardSatisfied({
+      state,
+      transition,
+    })) {
       available.push(transition)
     }
   }
@@ -170,40 +173,7 @@ function advanceGraphState({ state, transition, stepRecord }) {
   }
 }
 
-async function executeGraphStep({
-  state,
-  transitionId,
-  event,
-  automatic = false,
-  availableTransitions,
-}) {
-  if (!RUNNABLE_STATUSES.has(state.status) || state.automaticExecution !== automatic) {
-    throw new Error("Scenario graph cannot advance a terminal or failed execution.")
-  }
-  if (state.transitionsTaken >= state.graph.maxTransitions) {
-    markTransitionLimitReached({ state })
-    return createSnapshot({ state })
-  }
-  const transition = resolveCurrentTransition({
-    state,
-    transitionId,
-  })
-  const available = availableTransitions ?? await resolveAvailableTransitions({ state })
-  if (!available.some((item) => item.id === transition.id)) {
-    if (transition.guard !== undefined) {
-      throw new Error(`Scenario graph transition "${transition.id}" guard is not satisfied.`)
-    }
-    throw new RangeError(`Scenario graph transition "${transition.id}" is not available from current node.`)
-  }
-  const eventData = cloneAndFreeze({
-    value: event,
-    label: "external event",
-  })
-  if (!isPlainRecord(eventData) || typeof eventData.type !== "string" ||
-      eventData.type !== transition.eventType) {
-    throw new TypeError(`External event type does not match transition event type "${transition.eventType}".`)
-  }
-  state.status = "RUNNING"
+async function applyGraphStep({ state, transition, eventData }) {
   try {
     const result = await state.applyEvent({
       runId: state.runId,
@@ -241,6 +211,47 @@ async function executeGraphStep({
     })
     throw error
   }
+}
+
+async function executeGraphStep({
+  state,
+  transitionId,
+  event,
+  automatic = false,
+  availableTransitions,
+}) {
+  if (!RUNNABLE_STATUSES.has(state.status) || state.automaticExecution !== automatic) {
+    throw new Error("Scenario graph cannot advance a terminal or failed execution.")
+  }
+  if (state.transitionsTaken >= state.graph.maxTransitions) {
+    markTransitionLimitReached({ state })
+    return createSnapshot({ state })
+  }
+  const transition = resolveCurrentTransition({
+    state,
+    transitionId,
+  })
+  const available = availableTransitions ?? await resolveAvailableTransitions({ state })
+  if (!available.some((item) => item.id === transition.id)) {
+    if (transition.guard !== undefined) {
+      throw new Error(`Scenario graph transition "${transition.id}" guard is not satisfied.`)
+    }
+    throw new RangeError(`Scenario graph transition "${transition.id}" is not available from current node.`)
+  }
+  const eventData = cloneAndFreeze({
+    value: event,
+    label: "external event",
+  })
+  if (!isPlainRecord(eventData) || typeof eventData.type !== "string" ||
+      eventData.type !== transition.eventType) {
+    throw new TypeError(`External event type does not match transition event type "${transition.eventType}".`)
+  }
+  state.status = "RUNNING"
+  return applyGraphStep({
+    state,
+    transition,
+    eventData,
+  })
 }
 
 async function executeAutomaticStep({ state, availableTransitions, selectTransition, createEvent }) {
