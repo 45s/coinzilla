@@ -314,6 +314,31 @@ describe('framework-independent Scenario Runner application', () => {
     expect(gateway.submit, 'Unselected saved profiles must not be submitted for execution.').toHaveBeenCalledTimes(2);
   });
 
+  it('reports progress as selected batch profiles execute sequentially', async () => {
+    const secondProfile = { ...profile, profileId: 'profile-2', name: 'Second market path' };
+    gateway.listProfiles = vi.fn().mockResolvedValue([profile, secondProfile]);
+    const progress: Array<{
+      completed: number;
+      total: number;
+      currentProfileId: string;
+      currentProfileName: string;
+      phase: string;
+    }> = [];
+
+    await application.compareSavedProfiles({
+      catalogKey: scenario.catalogKey,
+      profileIds: ['profile-1', 'profile-2'],
+      onProgress: (item) => progress.push(item),
+    });
+
+    expect(progress.map((item) => [item.completed, item.total, item.currentProfileId, item.phase])).toEqual([
+      [0, 2, 'profile-1', 'RUNNING'],
+      [1, 2, 'profile-1', 'COMPLETED'],
+      [1, 2, 'profile-2', 'RUNNING'],
+      [2, 2, 'profile-2', 'COMPLETED'],
+    ]);
+  });
+
   it('rejects selected batch profile IDs that do not belong to the current scenario', async () => {
     await expect(application.compareSavedProfiles({
       catalogKey: scenario.catalogKey,

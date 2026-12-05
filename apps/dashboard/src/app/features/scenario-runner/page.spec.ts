@@ -210,6 +210,34 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
     expect(component.run()?.runId).toBe('run-1');
   });
 
+  it('renders batch progress and keeps batch results available while inspecting a run', async () => {
+    component.batchProgress.set({
+      completed: 1,
+      total: 2,
+      currentProfileId: 'profile-2',
+      currentProfileName: 'Second market path',
+      phase: 'RUNNING',
+    });
+    component.batchResults.set([{
+      profileId: profileRecord.profileId,
+      profileName: profileRecord.name,
+      run: runRecord,
+      error: null,
+    }]);
+    fixture.detectChanges();
+
+    expect(nativeElement.querySelector('[data-batch-progress]')?.textContent).toContain('1 / 2');
+    const inspectButton = Array.from(nativeElement.querySelectorAll('button'))
+      .find((button) => button.textContent?.trim() === 'Inspect run');
+    expect(inspectButton, 'A batch result must link to its individual run evidence.').toBeTruthy();
+    inspectButton?.click();
+    await fixture.whenStable();
+
+    expect(apiGateway.getRun).toHaveBeenCalledWith(runRecord.runId);
+    expect(component.run()?.runId).toBe(runRecord.runId);
+    expect(component.batchResults(), 'Inspecting a run must preserve the batch comparison context.').toHaveLength(1);
+  });
+
   it('renders backend graph nodes and directed transitions in a scrollable diagram', () => {
     component.selectScenario(executable.catalogKey);
     fixture.detectChanges();
