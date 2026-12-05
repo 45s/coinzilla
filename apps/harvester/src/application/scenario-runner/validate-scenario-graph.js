@@ -254,6 +254,28 @@ const ORDER_STATUSES = new Set([
   "NOT_SUBMITTED",
 ])
 
+function areEqualJsonValues(left, right) {
+  if (Object.is(left, right)) {
+    return true
+  }
+  if (Array.isArray(left) || Array.isArray(right)) {
+    return Array.isArray(left) && Array.isArray(right) &&
+      left.length === right.length &&
+      left.every((value, index) => areEqualJsonValues(value, right[index]))
+  }
+  if (isPlainRecord(left) || isPlainRecord(right)) {
+    if (!isPlainRecord(left) || !isPlainRecord(right)) {
+      return false
+    }
+    const leftKeys = Object.keys(left).sort()
+    const rightKeys = Object.keys(right).sort()
+    return leftKeys.length === rightKeys.length &&
+      leftKeys.every((key, index) =>
+        key === rightKeys[index] && areEqualJsonValues(left[key], right[key]))
+  }
+  return false
+}
+
 function collectSupportedExpectedStateKeys({ scenario }) {
   const keys = new Set(Object.keys(scenario.then ?? {}))
   for (const node of scenario.graph.nodes) {
@@ -329,15 +351,17 @@ function validateUserGraphGuard({ guard, scenario, transitionId }) {
  * canonical production scenario; graph topology and labels may be customized.
  */
 function validateUserGraphNodeAssertions({ node, scenario }) {
-  const supportsAssertions = scenario.graph.nodes.some((canonicalNode) =>
-    Array.isArray(canonicalNode.assertions))
-  if (!supportsAssertions) {
-    throw new TypeError(`Scenario graph node "${node.id}" uses assertions unsupported by its canonical executor`)
+  const matchesCanonicalAssertions = scenario.graph.nodes.some((canonicalNode) =>
+    Array.isArray(canonicalNode.assertions) &&
+    areEqualJsonValues(node.assertions, canonicalNode.assertions))
+  if (!matchesCanonicalAssertions) {
+    throw new TypeError(`Scenario graph node "${node.id}" assertions must match a canonical production assertion set`)
   }
 }
 
 function validateUserGraphNodeExpectedState({
       node,
+      scenario,
       supportedExpectedStateKeys,
     }) {
   if (node.expectedState === undefined) {
@@ -346,6 +370,27 @@ function validateUserGraphNodeExpectedState({
   for (const key of Object.keys(node.expectedState)) {
     if (!supportedExpectedStateKeys.has(key)) {
       throw new TypeError(`Scenario graph node "${node.id}" asserts unsupported business-state field "${key}"`)
+    }
+  }
+  const matchesCanonicalExpectedState = scenario.graph.nodes.some((canonicalNode) =>
+    isPlainRecord(canonicalNode.expectedState) &&
+    areEqualJsonValues(node.expectedState, canonicalNode.expectedState))
+  if (!matchesCanonicalExpectedState) {
+    throw new TypeError(`Scenario graph node "${node.id}" expectedState must match a canonical production business-state oracle`)
+  }
+}
+
+function validateCanonicalGraphOracles({ graph, scenario }) {
+  for (const canonicalNode of scenario.graph.nodes) {
+    if (canonicalNode.expectedState !== undefined &&
+        !graph.nodes.some((node) =>
+          areEqualJsonValues(node.expectedState, canonicalNode.expectedState))) {
+      throw new TypeError(`Reusable scenario graph must preserve canonical expectedState oracle from node "${canonicalNode.id}"`)
+    }
+    if (canonicalNode.assertions !== undefined &&
+        !graph.nodes.some((node) =>
+          areEqualJsonValues(node.assertions, canonicalNode.assertions))) {
+      throw new TypeError(`Reusable scenario graph must preserve canonical assertions from node "${canonicalNode.id}"`)
     }
   }
 }
@@ -383,8 +428,10 @@ export function validateScenarioGraphForScenario({ graph, scenario } = {}) {
     }
     validateUserGraphNodeExpectedState({
       node,
+      scenario,
       supportedExpectedStateKeys,
     })
   }
+  validateCanonicalGraphOracles({ graph, scenario })
   return true
 }
