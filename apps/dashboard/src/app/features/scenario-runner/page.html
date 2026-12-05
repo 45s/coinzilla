@@ -163,7 +163,7 @@
     @if (batchResults().length) {
       <section class="batch-comparison" aria-label="Saved profile comparison results">
         <h4>Batch comparison</h4>
-        @for (result of batchResults(); track result.profileName) {
+        @for (result of batchResults(); track result.profileId) {
           <article class="batch-result">
             <strong>{{ result.profileName }}</strong>
             @if (result.run; as batchRun) {
