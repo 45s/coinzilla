@@ -53,6 +53,9 @@ test("host executes the registered production RS runtime scenario in a child pro
     executable: true,
     readinessReasons: [],
   }
+  Object.defineProperty(scenario, "canonicalDefinition", {
+    value: recoverySellerScenarioRegistry.find(({ id }) => id === scenario.id),
+  })
   const adapter = createProcessScenarioAdapter({
     strategyId: "RS",
     spawnSandboxedWorker: createNodeGuardedSimulationLauncher(),

@@ -77,7 +77,13 @@ async function findScenarioDefinition({ scenarioId }) {
   if (!definition) {
     throw new Error(`RS scenario "${scenarioId}" is not supported by the canonical scenario registry.`)
   }
-  return definition
+  const catalogEntry = getRecoverySellerRunnerCatalog({
+    scenarioDefinitions: recoverySellerScenarioRegistry,
+  }).find((scenario) => scenario.id === scenarioId)
+  if (!catalogEntry) {
+    throw new Error(`RS scenario "${scenarioId}" has no executable catalog entry.`)
+  }
+  return { definition, catalogEntry }
 }
 
 function assertScenarioExecutable({ definition, scenarioId }) {
