@@ -271,8 +271,24 @@ function createScenarioMarket({ input }) {
   })
 }
 
+
+function createScenarioConservativePair({ input, recoverySellerPair }) {
+  return {
+    ...recoverySellerPair,
+    investment: input.conservativeInvestment,
+    orderQuantity: input.conservativeOrderQuantity,
+    sellQuantity: input.conservativeOrderQuantity,
+    keepQuantity: 0,
+    minProfit: input.conservativeMinProfit,
+    legacyPosition: {
+      invested: "0",
+      quantity: "0",
+    },
+  }
+}
+
 function createScenarioOperationalConfig({ input }) {
-  const pair = {
+  const recoverySellerPair = {
     enabled: true,
     tradingEnvironment: TRADING_ENVIRONMENTS.BOTH,
     enableVolatilityProtection: false,
@@ -293,6 +309,10 @@ function createScenarioOperationalConfig({ input }) {
       quantity: input.legacyQuantity,
     },
   }
+  const conservativePair = createScenarioConservativePair({
+    input,
+    recoverySellerPair,
+  })
   return {
     strategies: {
       CG_coinGrabber: {
@@ -301,12 +321,16 @@ function createScenarioOperationalConfig({ input }) {
           conservative: { enabled: true },
           aggressive: { enabled: false },
         },
-        pairs: {},
+        pairs: input.conservativeBuyEnabled === true
+          ? {
+            [input.symbol]: conservativePair,
+          }
+          : {},
       },
       RS_recoverySeller: {
         enabled: true,
         pairs: {
-          [input.symbol]: pair,
+          [input.symbol]: recoverySellerPair,
         },
       },
     },
@@ -410,6 +434,7 @@ function createScenarioAcknowledgedOrder({
 }
 
 function createScenarioPlaceOrder({
+  input,
   state,
   submissions,
   market,
@@ -425,6 +450,19 @@ function createScenarioPlaceOrder({
       return {
         ok: false,
         errors: [new TypeError("Simulation broker received an incomplete order request.")],
+      }
+    }
+    if (input.rejectSide === order.side) {
+      submissions.push(Object.freeze({
+        side: order.side,
+        price,
+        quantity,
+        status: "REJECTED",
+        rejectionReason: `Configured production simulation rejection for ${order.side}.`,
+      }))
+      return {
+        ok: false,
+        errors: [new Error(`Simulation broker rejected the ${order.side} order.`)],
       }
     }
     const acknowledgedOrder = createScenarioAcknowledgedOrder({
