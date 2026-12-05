@@ -17,6 +17,7 @@ const SANDBOX_PROFILE = Object.freeze({
 function createLauncherHarness({ cleanupError = null, spawnChild = null } = {}) {
   let cleanupCount = 0
   let spawnCount = 0
+  let spawnArguments = null
   const cgroupController = {
     verify() {},
     create() {
@@ -59,8 +60,9 @@ function createLauncherHarness({ cleanupError = null, spawnChild = null } = {}) 
       return ""
     },
     cgroupController,
-    spawn() {
+    spawn(...argumentsList) {
       spawnCount += 1
+      spawnArguments = argumentsList
       if (spawnChild) {
         return spawnChild
       }
@@ -71,6 +73,7 @@ function createLauncherHarness({ cleanupError = null, spawnChild = null } = {}) 
     launcher,
     getCleanupCount: () => cleanupCount,
     getSpawnCount: () => spawnCount,
+    getSpawnArguments: () => spawnArguments,
   }
 }
 
@@ -181,4 +184,31 @@ test("launcher retains cleanup-only handle when spawn and cgroup cleanup fail", 
 
   assert.equal(harness.getSpawnCount(), 1)
   assert.equal(harness.getCleanupCount(), 1)
+})
+
+
+test("Linux sandbox mounts canonical scenario definitions and executors read-only", () => {
+  const child = new EventEmitter()
+  child.stdio = []
+  child.stdio[4] = {
+    once() {},
+    end() {},
+  }
+  const harness = createLauncherHarness({
+    spawnChild: child,
+  })
+
+  harness.launcher({
+    workerPath: "/trusted/repository/apps/harvester/test/scenarios/shared/scenario-worker-entry.js",
+    stdio: ["ignore", "ignore", "ignore", "ipc"],
+    sandboxProfile: SANDBOX_PROFILE,
+  })
+
+  const [, argumentsList] = harness.getSpawnArguments()
+  assert.ok(argumentsList.includes("/trusted/repository/apps/harvester/test/scenarios"),
+    "The OS sandbox must bind the canonical scenario source directory so its worker and production-flow executors can load.")
+  assert.ok(argumentsList.includes("/workspace/coinzilla/apps/harvester/test/scenarios"),
+    "Canonical scenario files must be mounted at their repository-relative runtime path inside the sandbox.")
+  assert.ok(argumentsList.includes("--ro-bind"),
+    "Canonical scenario definitions and executors must be mounted read-only inside the sandbox.")
 })
