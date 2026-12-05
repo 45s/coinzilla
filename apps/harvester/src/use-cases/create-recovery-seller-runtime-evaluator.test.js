@@ -148,7 +148,8 @@ function createRuntime({
     hasBlockingOpenOrdersForSymbol,
     recoverySellerPairs,
     logger,
-    getPortfolio,
+    portfolio,
+    getPortfolio: () => portfolio,
   })
   return {
     evaluate,
