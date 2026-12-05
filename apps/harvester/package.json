@@ -33,6 +33,7 @@
       "test/scenarios/shared/hsr-acceptance.scenario.test.js",
       "test/scenarios/shared/scenario-graph-execution-payload.test.js",
       "test/scenarios/recovery-seller/executors/production-harvester-runtime-execution.test.js",
+      "test/scenarios/recovery-seller/runtime/rs-runtime-graph-concurrent-orders-001-conservative-buy-and-recovery-seller-sell-are-executable/execution.test.js",
       "test/scenarios/shared/scenario-folder-contract.test.js",
       "test/scenarios/shared/scenario-execution-discovery.test.js",
       "test/scenarios/shared/worker-adapters.test.js",
