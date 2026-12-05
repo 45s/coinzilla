@@ -372,6 +372,7 @@ function createScenarioOutput({ definition, sellOrder, evidence, assertions }) {
         order: submission.acknowledgedOrder,
       }))),
     brokerSubmissionCallCount: evidence.submissionCount,
+    userDataQueueDrained: buyFillResult.queueDrained === true,
     brokerBoundaryOperations: Object.freeze([...evidence.brokerBoundaryOperations]),
     reservedSellCycle: evidence.sellIntent !== undefined,
     stopFactAppended: evidence.records.some((record) => record.factType.includes("STOP")),
