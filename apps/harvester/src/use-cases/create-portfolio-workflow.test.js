@@ -985,3 +985,198 @@ test("rejects GC grid workflow transitions that return mutable or mismatched sta
     marketId: "",
   }), /requires marketId/)
 })
+
+
+function createAggressiveGridBuyOrder({ fill, clientOrderId, executedQuantity, status }) {
+  return new CanonicalOrder({
+    clientOrderId,
+    brokerOrderId: fill.brokerOrderId,
+    market,
+    side: "BUY",
+    type: "LIMIT",
+    limitPrice: fill.price,
+    originalQuantity: new Quantity({
+      amount: "1",
+      asset: market.baseAsset,
+    }),
+    executedQuantity: new Quantity({
+      amount: executedQuantity,
+      asset: market.baseAsset,
+    }),
+    status,
+    createdAt: 1,
+    acknowledgedAt: 1,
+    updatedAt: 2,
+    ...(status === "FILLED" ? { completedAt: 2 } : {}),
+  })
+}
+
+async function createReservedAggressiveGridWorkflow({
+  reservationId = "gc-grid-buy-reservation",
+  quoteCommitment = "21",
+} = {}) {
+  const workflow = createWorkflow()
+  await workflow.transitionAggressiveGridState({
+    marketId: market.id,
+    gridDepth: 3,
+    transition: (state) => reconcileAggressiveGridRuntimeState({
+      state,
+      snapshot: {
+        complete: true,
+        buyReservations: [],
+        activeLots: [],
+      },
+    }),
+  })
+  await workflow.transitionAggressiveGridState({
+    marketId: market.id,
+    gridDepth: 3,
+    transition: (state) => captureAggressiveGridAnchor({
+      state,
+      gridAnchorPrice: "100",
+    }),
+  })
+  await workflow.transitionAggressiveGridState({
+    marketId: market.id,
+    gridDepth: 3,
+    transition: (state) => reserveAggressiveGridBuy({
+      state,
+      reservation: {
+        reservationId,
+        level: 1,
+        quoteCommitment,
+      },
+    }),
+  })
+  return {
+    workflow,
+    ownership: {
+      clientOrderId: reservationId,
+      strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+      positionId: `${StrategyId.COIN_GRABBER_AGGRESSIVE}:${market.id}`,
+      purpose: "GRID_BUY",
+    },
+  }
+}
+
+test("accounts partial GC grid BUY fills against the exact reservation and actual fee-inclusive quote cost", async () => {
+  const { workflow, ownership } = await createReservedAggressiveGridWorkflow()
+  const firstFill = createFill({
+    tradeId: "gc-grid-partial-1",
+    quantity: "0.5",
+    quoteQuantity: "10",
+    commissions: [new Commission({
+      amount: new Money({
+        amount: "0.001",
+        asset: feeAsset,
+      }),
+      quoteValue: new Money({
+        amount: "0.1",
+        asset: market.quoteAsset,
+      }),
+    })],
+  })
+  const firstOrder = createAggressiveGridBuyOrder({
+    fill: firstFill,
+    clientOrderId: ownership.clientOrderId,
+    executedQuantity: "0.5",
+    status: "PARTIALLY_FILLED",
+  })
+
+  const first = await workflow.updateAggressiveTradingAccounting({
+    fill: firstFill,
+    order: firstOrder,
+    ownership,
+  })
+
+  assert.equal(first.ok, true, first.errors?.[0]?.message)
+  assert.equal(workflow.getPortfolio().getPosition({
+    marketId: market.id,
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+  }).baseQuantity.amount, "0.5")
+  const firstGridState = workflow.getAggressiveGridState({
+    marketId: market.id,
+  })
+  assert.equal(firstGridState.buyReservations[0].status, "SUBMITTED")
+  assert.equal(firstGridState.buyReservations[0].brokerOrderId, firstFill.brokerOrderId)
+  assert.equal(firstGridState.buyReservations[0].quoteCommitment, "10.9")
+  assert.equal(firstGridState.reservedQuote, "10.9")
+  assert.equal(firstGridState.activeLots[0].lotId, firstFill.id)
+  assert.equal(firstGridState.activeLots[0].remainingQuoteCommitmentAfterFill, "10.9")
+
+  const secondFill = createFill({
+    tradeId: "gc-grid-partial-2",
+    quantity: "0.5",
+    quoteQuantity: "10.2",
+  })
+  const secondOrder = createAggressiveGridBuyOrder({
+    fill: secondFill,
+    clientOrderId: ownership.clientOrderId,
+    executedQuantity: "1",
+    status: "FILLED",
+  })
+  const second = await workflow.updateAggressiveTradingAccounting({
+    fill: secondFill,
+    order: secondOrder,
+    ownership,
+  })
+
+  assert.equal(second.ok, true, second.errors?.[0]?.message)
+  const completedGridState = workflow.getAggressiveGridState({
+    marketId: market.id,
+  })
+  assert.equal(completedGridState.buyReservations[0].quoteCommitment, "0.7")
+  assert.equal(completedGridState.activeLots.length, 2)
+  assert.deepEqual(completedGridState.occupiedLevels, [1])
+
+  const duplicate = await workflow.updateAggressiveTradingAccounting({
+    fill: secondFill,
+    order: secondOrder,
+    ownership,
+  })
+  assert.equal(duplicate.ok, true, duplicate.errors?.[0]?.message)
+  assert.equal(duplicate.data.duplicate, true)
+  assert.equal(workflow.getAggressiveGridState({
+    marketId: market.id,
+  }), completedGridState)
+  assert.equal(workflow.getPortfolio().getPosition({
+    marketId: market.id,
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+  }).baseQuantity.amount, "1")
+})
+
+test("rejects a GC grid BUY fill without its matching reservation before publishing accounting", async () => {
+  const workflow = createWorkflow()
+  const fill = createFill({
+    tradeId: "gc-grid-unreserved-fill",
+    quantity: "0.5",
+    quoteQuantity: "10",
+  })
+  const order = createAggressiveGridBuyOrder({
+    fill,
+    clientOrderId: "missing-grid-reservation",
+    executedQuantity: "0.5",
+    status: "PARTIALLY_FILLED",
+  })
+
+  const result = await workflow.updateAggressiveTradingAccounting({
+    fill,
+    order,
+    ownership: {
+      clientOrderId: order.clientOrderId,
+      strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+      positionId: `${StrategyId.COIN_GRABBER_AGGRESSIVE}:${market.id}`,
+      purpose: "GRID_BUY",
+    },
+  })
+
+  assert.equal(result.ok, false)
+  assert.match(result.errors[0].message, /grid BUY fill does not match an active reservation/)
+  assert.equal(workflow.getPortfolio().getPosition({
+    marketId: market.id,
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+  }), undefined)
+  assert.equal(workflow.getAggressiveInventoryBasisLedger({
+    marketId: market.id,
+  }), undefined)
+})
