@@ -6,14 +6,14 @@ function isPlainRecord(value) {
       Object.getPrototypeOf(value) === null)
 }
 
-function resolveExplicitTransition({ scenario, step, currentNodeId, index }) {
+function resolveExplicitTransition({ scenario, graph, step, currentNodeId, index }) {
   if (!isPlainRecord(step) || typeof step.transitionId !== "string" ||
       !isPlainRecord(step.event) || typeof step.event.type !== "string") {
     throw new TypeError(
       `Graph scenario "${scenario.id}" path step ${index} is invalid.`,
     )
   }
-  const transition = scenario.graph.transitions.find((item) =>
+  const transition = graph.transitions.find((item) =>
     item.id === step.transitionId && item.from === currentNodeId)
   if (!transition) {
     throw new RangeError(
@@ -34,18 +34,19 @@ function resolveExplicitTransition({ scenario, step, currentNodeId, index }) {
   }
 }
 
-function createExplicitPath({ scenario, steps }) {
+function createExplicitPath({ scenario, graph, steps }) {
   if (!Array.isArray(steps) || steps.length === 0 ||
-      steps.length > scenario.graph.maxTransitions) {
+      steps.length > graph.maxTransitions) {
     throw new TypeError(
       `Graph scenario "${scenario.id}" requires a non-empty explicit path within its transition bound.`,
     )
   }
-  let currentNodeId = scenario.graph.startNodeId
+  let currentNodeId = graph.startNodeId
   const replaySteps = []
   for (const [index, step] of steps.entries()) {
     const resolved = resolveExplicitTransition({
       scenario,
+      graph,
       step,
       currentNodeId,
       index,
@@ -53,7 +54,7 @@ function createExplicitPath({ scenario, steps }) {
     currentNodeId = resolved.transition.to
     replaySteps.push(resolved.step)
   }
-  const terminal = scenario.graph.nodes.find((node) => node.id === currentNodeId)
+  const terminal = graph.nodes.find((node) => node.id === currentNodeId)
   if (terminal?.kind !== "TERMINAL") {
     throw new TypeError(
       `Graph scenario "${scenario.id}" explicit HSR path must end at a terminal node.`,
@@ -62,17 +63,17 @@ function createExplicitPath({ scenario, steps }) {
   return replaySteps
 }
 
-function createInferredPath({ scenario }) {
+function createInferredPath({ scenario, graph }) {
   const events = scenario.when
   if (!Array.isArray(events) || events.length === 0) {
     throw new TypeError(
       `Graph scenario "${scenario.id}" must declare its bounded HSR event path in canonical When data.`,
     )
   }
-  let currentNodeId = scenario.graph.startNodeId
+  let currentNodeId = graph.startNodeId
   const replaySteps = []
   for (const event of events) {
-    const candidates = scenario.graph.transitions.filter((transition) =>
+    const candidates = graph.transitions.filter((transition) =>
       transition.from === currentNodeId && transition.eventType === event.type)
     if (candidates.length !== 1) {
       throw new TypeError(
@@ -91,21 +92,23 @@ function createInferredPath({ scenario }) {
 
 export function createScenarioGraphExecutionPayload({
   scenario,
+  graph = scenario?.graph,
   steps,
 } = {}) {
-  if (!scenario?.graph) {
+  if (!scenario?.graph || !graph) {
     return undefined
   }
   const replaySteps = steps === undefined
-    ? createInferredPath({ scenario })
+    ? createInferredPath({ scenario, graph })
     : createExplicitPath({
       scenario,
+      graph,
       steps,
     })
   const finalStep = replaySteps.at(-1)
-  const finalTransition = scenario.graph.transitions.find((transition) =>
+  const finalTransition = graph.transitions.find((transition) =>
     transition.id === finalStep.transitionId)
-  const terminal = scenario.graph.nodes.find((node) =>
+  const terminal = graph.nodes.find((node) =>
     node.id === finalTransition?.to)
   if (terminal?.kind !== "TERMINAL") {
     throw new TypeError(
@@ -114,6 +117,7 @@ export function createScenarioGraphExecutionPayload({
   }
   return {
     mode: "graph",
+    graph: structuredClone(graph),
     replaySequence: replaySteps.slice(0, -1),
     nextStep: finalStep,
   }
