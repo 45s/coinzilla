@@ -500,11 +500,18 @@ function getAggressiveGridBuyFillReservation({ state, fill, order } = {}) {
         reservation.brokerOrderId !== order.brokerOrderId)) {
     throw new Error("Aggressive grid BUY fill does not match an active reservation or canonical broker order")
   }
-  return { gridState, reservation }
+  return {
+    gridState,
+    reservation,
+  }
 }
 
 function assertAggressiveGridBuyFillIdentity({ fill, order, ownership } = {}) {
-  if (!hasValidAggressiveGridBuyFillIdentity({ fill, order, ownership })) {
+  if (!hasValidAggressiveGridBuyFillIdentity({
+    fill,
+    order,
+    ownership,
+  })) {
     throw new Error("GC grid BUY fill requires matching canonical order and GRID_BUY ownership")
   }
 }
@@ -554,10 +561,18 @@ function prepareAggressiveGridBuyFillState({
   nextLedger,
   applied,
 } = {}) {
-  if (!isAggressiveGridBuyFill({ fill, order, ownership })) {
+  if (!isAggressiveGridBuyFill({
+    fill,
+    order,
+    ownership,
+  })) {
     return undefined
   }
-  assertAggressiveGridBuyFillIdentity({ fill, order, ownership })
+  assertAggressiveGridBuyFillIdentity({
+    fill,
+    order,
+    ownership,
+  })
   const { gridState, reservation } = getAggressiveGridBuyFillReservation({
     state,
     fill,
@@ -572,7 +587,10 @@ function prepareAggressiveGridBuyFillState({
     })
     return gridState
   }
-  const fillLot = getAggressiveGridBuyFillBasisLot({ nextLedger, fill })
+  const fillLot = getAggressiveGridBuyFillBasisLot({
+    nextLedger,
+    fill,
+  })
   return recordAggressiveGridBuyFillState({
     gridState,
     reservation,
@@ -703,7 +721,11 @@ async function runAggressiveTradingAccountingTransition({
     allocations,
   })
   if (!result.ok) {
-    return logAggressiveAccountingRejection({ logger, fill, result })
+    return logAggressiveAccountingRejection({
+      logger,
+      fill,
+      result,
+    })
   }
   const gridResult = reconcileAggressiveGridBuyAccountingState({
     state,
@@ -1153,7 +1175,11 @@ function hasValidAggressiveGridBuyTerminalOrder({
 }
 
 function assertAggressiveGridBuyTerminalOrder({ order, ownership, canonicalFills } = {}) {
-  if (!hasValidAggressiveGridBuyTerminalOrder({ order, ownership, canonicalFills })) {
+  if (!hasValidAggressiveGridBuyTerminalOrder({
+    order,
+    ownership,
+    canonicalFills,
+  })) {
     throw new Error("GC grid BUY terminal reconciliation requires canonical order, ownership and complete fill history")
   }
 }
@@ -1171,7 +1197,11 @@ function getAggressiveGridBuyTerminalReservation({ state, order } = {}) {
         reservation.brokerOrderId !== order.brokerOrderId)) {
     throw new Error("GC grid BUY terminal order does not match its active reservation")
   }
-  return { gridStates, gridState, reservation }
+  return {
+    gridStates,
+    gridState,
+    reservation,
+  }
 }
 
 function assertAggressiveGridBuyTerminalFill({
@@ -1246,7 +1276,11 @@ function reconcileAggressiveGridBuyTerminalState({
   ownership,
   canonicalFills,
 } = {}) {
-  assertAggressiveGridBuyTerminalOrder({ order, ownership, canonicalFills })
+  assertAggressiveGridBuyTerminalOrder({
+    order,
+    ownership,
+    canonicalFills,
+  })
   const { gridStates, gridState, reservation } = getAggressiveGridBuyTerminalReservation({
     state,
     order,
