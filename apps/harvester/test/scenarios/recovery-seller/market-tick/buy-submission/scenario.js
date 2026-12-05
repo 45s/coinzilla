@@ -77,6 +77,9 @@ export const recoverySellerGraphMarketTickScenario = defineScenario({
   }],
   then: {
     buyOrderSubmitted: true,
+    buyOrderStatus: "OPEN",
+    recoveryBuyOrderStatus: "OPEN",
+    recoveryBuyExecutedQuantity: "0",
   },
   mustNot: [
     "replace production Harvester decisions with a synthetic expected result",
