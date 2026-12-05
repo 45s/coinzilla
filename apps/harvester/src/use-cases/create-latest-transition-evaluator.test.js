@@ -1466,6 +1466,7 @@ test("reserves each GC grid BUY level before submitting its explicit canonical o
 
 test("submits originating-lot GRID SELL orders before additional GC grid BUYs", async () => {
   const { fixture, submissions } = createGridBuySubmissionFixture()
+  fixture.dependencies.state.registry.getActiveOrders = () => []
   fixture.dependencies.evaluateAggressiveStrategy = () => ({
     action: "NO_ACTION",
     blockers: [],
@@ -1505,6 +1506,7 @@ test("submits originating-lot GRID SELL orders before additional GC grid BUYs", 
 
 test("does not submit additional GC grid BUYs when the originating-lot SELL is deferred", async () => {
   const { fixture, submissions } = createGridBuySubmissionFixture()
+  fixture.dependencies.state.registry.getActiveOrders = () => []
   fixture.dependencies.evaluateAggressiveStrategy = () => ({
     action: "NO_ACTION",
     blockers: [],
