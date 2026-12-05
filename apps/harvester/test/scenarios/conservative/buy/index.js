@@ -66,6 +66,16 @@ export const scenarios = [
         sequence: 9,
       },
     ],
+    then: {
+      admission: {
+        activeInventory: "5",
+        recoveryCost: "10",
+        buyAllowed: false,
+        blockReason: "CONSERVATIVE_RECOVERY_CYCLE_ACTIVE",
+        completedCyclePassed: true,
+        postCompletionBuyAllowed: true,
+      },
+    },
     expectedState: {
       partialBuy: "updates actual quantity and quote basis without advancing or completing the recovery cycle",
       completedBuy: "establishes the active recovery Position and RecoveryLedger basis; it does not authorize another BUY",
