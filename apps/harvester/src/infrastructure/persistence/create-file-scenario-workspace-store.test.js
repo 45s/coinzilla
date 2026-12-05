@@ -1,0 +1,75 @@
+import assert from "node:assert/strict"
+import { mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises"
+import os from "node:os"
+import path from "node:path"
+import test from "node:test"
+import { createFileScenarioWorkspaceStore } from "./create-file-scenario-workspace-store.js"
+
+async function createDirectory() {
+  return mkdtemp(path.join(os.tmpdir(), "coinzilla-dsr-workspace-"))
+}
+
+test("initializes a private workspace and returns empty profile and session collections", async (t) => {
+  const root = await createDirectory()
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const store = createFileScenarioWorkspaceStore({
+    directory: path.join(root, "workspace"),
+  })
+  assert.deepEqual(await store.read(), {
+    version: 1,
+    profiles: [],
+    sessions: [],
+  })
+  const serialized = await readFile(path.join(root, "workspace", "workspace.json"), "utf8")
+  assert.deepEqual(JSON.parse(serialized), {
+    version: 1,
+    profiles: [],
+    sessions: [],
+  })
+})
+
+test("persists profiles and graph sessions across store instances", async (t) => {
+  const root = await createDirectory()
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const directory = path.join(root, "workspace")
+  const first = createFileScenarioWorkspaceStore({ directory })
+  await first.write({
+    profiles: [{ profileId: "profile-1", name: "Market tick" }],
+    sessions: [{ sessionId: "session-1", status: "PAUSED" }],
+  })
+  const second = createFileScenarioWorkspaceStore({ directory })
+  assert.deepEqual(await second.read(), {
+    version: 1,
+    profiles: [{ profileId: "profile-1", name: "Market tick" }],
+    sessions: [{ sessionId: "session-1", status: "PAUSED" }],
+  })
+})
+
+test("fails closed on malformed workspace JSON without replacing the original file", async (t) => {
+  const root = await createDirectory()
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const directory = path.join(root, "workspace")
+  await import("node:fs/promises").then(({ mkdir }) => mkdir(directory, { recursive: true }))
+  const filename = path.join(directory, "workspace.json")
+  await writeFile(filename, "{broken", { mode: 0o600 })
+  const store = createFileScenarioWorkspaceStore({ directory })
+  await assert.rejects(store.read(), /invalid JSON/)
+  assert.equal(await readFile(filename, "utf8"), "{broken")
+})
+
+test("rejects a symbolic-link workspace file", async (t) => {
+  const root = await createDirectory()
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const directory = path.join(root, "workspace")
+  const outside = path.join(root, "outside.json")
+  await import("node:fs/promises").then(({ mkdir }) => mkdir(directory, { recursive: true }))
+  await writeFile(outside, JSON.stringify({ version: 1, profiles: [], sessions: [] }))
+  await symlink(outside, path.join(directory, "workspace.json"))
+  const store = createFileScenarioWorkspaceStore({ directory })
+  await assert.rejects(store.read(), /symbolic link/)
+})
+
+test("rejects unsafe workspace directory configuration", () => {
+  assert.throws(() => createFileScenarioWorkspaceStore({ directory: "relative/path" }), /absolute path/)
+  assert.throws(() => createFileScenarioWorkspaceStore({ directory: path.parse(os.tmpdir()).root }), /filesystem root/)
+})
