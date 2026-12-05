@@ -1136,23 +1136,29 @@ function validatePortfolioWorkflowCallbacks({
   }
 }
 
-function reconcileAggressiveGridBuyTerminalState({
-  state,
+function hasValidAggressiveGridBuyTerminalOrder({
   order,
   ownership,
   canonicalFills,
 } = {}) {
-  if (!(order instanceof CanonicalOrder) ||
-      order.side !== "BUY" ||
-      !["FILLED", "CANCELED", "EXPIRED", "REJECTED"].includes(order.status) ||
-      typeof order.brokerOrderId !== "string" ||
-      !order.brokerOrderId.trim() ||
-      ownership?.strategyId !== StrategyId.COIN_GRABBER_AGGRESSIVE ||
-      ownership.clientOrderId !== order.clientOrderId ||
-      ownership.purpose !== "GRID_BUY" ||
-      !Array.isArray(canonicalFills)) {
+  return order instanceof CanonicalOrder &&
+    order.side === "BUY" &&
+    ["FILLED", "CANCELED", "EXPIRED", "REJECTED"].includes(order.status) &&
+    typeof order.brokerOrderId === "string" &&
+    Boolean(order.brokerOrderId.trim()) &&
+    ownership?.strategyId === StrategyId.COIN_GRABBER_AGGRESSIVE &&
+    ownership.clientOrderId === order.clientOrderId &&
+    ownership.purpose === "GRID_BUY" &&
+    Array.isArray(canonicalFills)
+}
+
+function assertAggressiveGridBuyTerminalOrder({ order, ownership, canonicalFills } = {}) {
+  if (!hasValidAggressiveGridBuyTerminalOrder({ order, ownership, canonicalFills })) {
     throw new Error("GC grid BUY terminal reconciliation requires canonical order, ownership and complete fill history")
   }
+}
+
+function getAggressiveGridBuyTerminalReservation({ state, order } = {}) {
   const gridStates = getAggressiveGridStates({ state })
   const gridState = gridStates.get(order.market.id)
   if (!gridState) {
@@ -1165,28 +1171,50 @@ function reconcileAggressiveGridBuyTerminalState({
         reservation.brokerOrderId !== order.brokerOrderId)) {
     throw new Error("GC grid BUY terminal order does not match its active reservation")
   }
+  return { gridStates, gridState, reservation }
+}
+
+function assertAggressiveGridBuyTerminalFill({
+  fill,
+  order,
+  gridState,
+  fillIds,
+} = {}) {
+  if (!(fill instanceof Fill) ||
+      fill.side !== "BUY" ||
+      fill.market.id !== order.market.id ||
+      fill.brokerOrderId !== order.brokerOrderId ||
+      (fill.clientOrderId !== undefined && fill.clientOrderId !== order.clientOrderId) ||
+      fillIds.has(fill.id)) {
+    throw new Error("GC grid BUY terminal fill history contains invalid or conflicting executions")
+  }
+  const lot = gridState.activeLots.find((item) => item.lotId === fill.id)
+  if (!lot ||
+      lot.reservationId !== order.clientOrderId ||
+      lot.brokerOrderId !== order.brokerOrderId) {
+    throw new Error("GC grid BUY terminal fill history is not fully applied to its originating reservation")
+  }
+}
+
+function getAggressiveGridBuyTerminalFillQuantity({
+  order,
+  gridState,
+  canonicalFills,
+} = {}) {
   let reconciledQuantity = "0"
   const fillIds = new Set()
   for (const fill of canonicalFills) {
-    if (!(fill instanceof Fill) ||
-        fill.side !== "BUY" ||
-        fill.market.id !== order.market.id ||
-        fill.brokerOrderId !== order.brokerOrderId ||
-        (fill.clientOrderId !== undefined && fill.clientOrderId !== order.clientOrderId) ||
-        fillIds.has(fill.id)) {
-      throw new Error("GC grid BUY terminal fill history contains invalid or conflicting executions")
-    }
+    assertAggressiveGridBuyTerminalFill({
+      fill,
+      order,
+      gridState,
+      fillIds,
+    })
     fillIds.add(fill.id)
     reconciledQuantity = addDecimal({
       left: reconciledQuantity,
       right: fill.quantity.amount,
     })
-    const lot = gridState.activeLots.find((item) => item.lotId === fill.id)
-    if (!lot ||
-        lot.reservationId !== order.clientOrderId ||
-        lot.brokerOrderId !== order.brokerOrderId) {
-      throw new Error("GC grid BUY terminal fill history is not fully applied to its originating reservation")
-    }
   }
   if (compareDecimal({
     left: reconciledQuantity,
@@ -1194,13 +1222,45 @@ function reconcileAggressiveGridBuyTerminalState({
   }) !== 0) {
     throw new Error("GC grid BUY terminal fill history does not reconcile to canonical executed quantity")
   }
-  const submitted = reservation.status === "RESERVED"
-    ? markAggressiveGridBuySubmitted({
-        state: gridState,
-        reservationId: order.clientOrderId,
-        brokerOrderId: order.brokerOrderId,
-      })
-    : gridState
+  return reconciledQuantity
+}
+
+function markAggressiveGridBuyTerminalReservationSubmitted({
+  gridState,
+  reservation,
+  order,
+} = {}) {
+  if (reservation.status !== "RESERVED") {
+    return gridState
+  }
+  return markAggressiveGridBuySubmitted({
+    state: gridState,
+    reservationId: order.clientOrderId,
+    brokerOrderId: order.brokerOrderId,
+  })
+}
+
+function reconcileAggressiveGridBuyTerminalState({
+  state,
+  order,
+  ownership,
+  canonicalFills,
+} = {}) {
+  assertAggressiveGridBuyTerminalOrder({ order, ownership, canonicalFills })
+  const { gridStates, gridState, reservation } = getAggressiveGridBuyTerminalReservation({
+    state,
+    order,
+  })
+  getAggressiveGridBuyTerminalFillQuantity({
+    order,
+    gridState,
+    canonicalFills,
+  })
+  const submitted = markAggressiveGridBuyTerminalReservationSubmitted({
+    gridState,
+    reservation,
+    order,
+  })
   const released = releaseAggressiveGridBuyReservation({
     state: submitted,
     reservationId: order.clientOrderId,
