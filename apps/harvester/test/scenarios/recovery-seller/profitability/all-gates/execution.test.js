@@ -4,7 +4,7 @@ import test from "node:test"
 import { executeWithHsr } from "../../../shared/hsr.js"
 import { recoverySellerProfitabilityAllGatesScenario as scenario } from "./scenario.js"
 
-test("RS-004-011 executes the canonical independent Recovery Seller profitability gates through HSR", async () => {
+test("RS-004-011: recovery, legacy and combined profitability gates all pass independently", async () => {
   const result = await executeWithHsr({
     strategyId: "RS",
     scenario,
