@@ -799,9 +799,13 @@ async function submitAggressiveGridPlans({
 function getAggressiveBuyAdmissionBlocker({
   dependencies,
   symbol,
+  marketId,
   shutdownRecoveryOnly,
 } = {}) {
   const { state } = dependencies
+  if (dependencies.isAggressiveMarketStopped?.({ marketId }) === true) {
+    return "AGGRESSIVE_STOP_BUY_ADMISSION_CLOSED"
+  }
   if (shutdownRecoveryOnly === true || state.shutdownBuyGate === true) {
     return "AGGRESSIVE_SHUTDOWN_BUY_ADMISSION_CLOSED"
   }

@@ -252,7 +252,7 @@ Still required before GC can run:
 - GC market-data subscription and pair-configuration route, kept disabled until acceptance.
 - Complete per-lot GRID SELL fill accounting, terminal reconciliation and grid lot release are now wired with exact canonical history checks, originating-lot allocation fingerprint parity and complete applied-fill set parity.
 - Complete SELL cancel/fill race reconciliation and safe replacement; BUY terminal history reconciliation, sticky RECOVERY transition persistence and SELL-before-BUY submission are now wired.
-- Shutdown-only evaluation and operator BUY pauses suppress new GC BUY plans without suppressing existing per-lot SELL management.
+- Shutdown-only evaluation, operator BUY pauses and an independent market-scoped GC STOP latch suppress new GC BUY plans without suppressing existing per-lot SELL management. The GC STOP workflow cancels and reconciles only GC-owned BUY orders, drains late user-data events, and verifies exact per-lot SELL coverage before reporting safe completion.
 - Explicit multi-lot allocation plan and consolidated recovery SELL execution.
 - Independent GC STOP/shutdown protection and safe service handoff.
 - Canonical GC domain scenarios with real production-flow executors and DSR acceptance.

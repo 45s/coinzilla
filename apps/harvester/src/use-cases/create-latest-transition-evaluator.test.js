@@ -1229,6 +1229,40 @@ test("suppresses GC BUY plans during operator BUY pause without blocking origina
     "The result must identify the operator BUY pause.")
 })
 
+test("suppresses GC BUY plans after an independent GC STOP latch while preserving SELL coverage", async () => {
+  const { fixture, submissions } = createGridBuySubmissionFixture()
+  fixture.dependencies.isAggressiveMarketStopped = ({ marketId }) =>
+    marketId === "binance:DOGEUSDT"
+  fixture.dependencies.evaluateAggressiveStrategy = () => ({
+    action: "NO_ACTION",
+    blockers: [],
+    sellPlans: [{
+      buyFillId: "buy-fill-gc-stop",
+      price: "101",
+      quantity: "0.5",
+    }],
+    buyPlans: [{
+      level: 1,
+      price: "99",
+      quantity: "1",
+      quoteCommitment: "99.099",
+    }],
+  })
+
+  const result = await createLatestTransitionEvaluator(fixture.dependencies)({
+    symbol: fixture.symbol,
+  })
+
+  assert.equal(result.ok, true,
+    "An independent GC STOP must leave existing per-lot SELL management operational.")
+  assert.equal(submissions.length, 1,
+    "The GC STOP latch must prevent all new GC BUY submissions.")
+  assert.equal(submissions[0].decision.actions[0].side, "SELL",
+    "Only the originating-lot SELL may be submitted while GC is stopped.")
+  assert.ok(result.data.decision.blockers.includes("AGGRESSIVE_STOP_BUY_ADMISSION_CLOSED"),
+    "The result must expose the independent GC STOP admission blocker.")
+})
+
 test("persists the GC RECOVERY transition so later evaluations cannot return to GRID", async () => {
   const fixture = createGcEvaluationDependencies()
   let gridState = captureAggressiveGridAnchor({

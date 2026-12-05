@@ -20,6 +20,7 @@ import { createSubmissionGate } from "./create-submission-gate.js"
 import { createShutdownRecoveryWorkflow } from "./create-shutdown-recovery-workflow.js"
 import { createConservativeShutdownSafety } from "./create-conservative-shutdown-safety.js"
 import { createLatestTransitionEvaluator } from "./create-latest-transition-evaluator.js"
+import { createAggressiveStopWorkflow } from "./create-aggressive-stop-workflow.js"
 import { createMarketMetadataCache } from "./create-market-metadata-cache.js"
 import { classifySubmissionFailure, refreshFiltersAfterDefiniteBrokerRejection } from "./submission-failure-handling.js"
 import { createFreshMarketPriceWaiter, createMarketPriceTransitionHandler } from "./create-market-price-transition-handler.js"
@@ -2583,6 +2584,7 @@ function createConservativeEngineBaseContext({ dependencies } = {}) {
     marketMetadataCache,
     ...marketMetadataCache,
     state,
+    aggressiveStoppedMarkets: new Set(),
     runTransition,
     nextEvaluationId: () => ++strategyEvaluationSequence,
     nextMarketPriceEventId: () => ++marketPriceEventSequence,
@@ -2862,6 +2864,8 @@ function createLatestTransitionEvaluatorDependencies({ context, dependencies, au
     getAggressiveGridState: dependencies.getAggressiveGridState,
     transitionAggressiveGridState: dependencies.transitionAggressiveGridState,
     getAggressiveInventoryBasisLedger: dependencies.getAggressiveInventoryBasisLedger,
+    isAggressiveMarketStopped: ({ marketId } = {}) =>
+      context.aggressiveStoppedMarkets.has(marketId),
     evaluateAggressiveStrategy: dependencies.evaluateAggressiveStrategy,
     recoverySellerWorkflow: dependencies.recoverySellerWorkflow,
     recoverySellerStopWorkflow: dependencies.recoverySellerStopWorkflow,
@@ -3207,9 +3211,30 @@ result })
   })
 }
 
+function createAggressiveStopOperations({ context } = {}) {
+  const dependencies = context.dependencies
+  const workflow = createAggressiveStopWorkflow({
+    aggressivePairs: dependencies.aggressivePairs ?? {},
+    stoppedMarkets: context.aggressiveStoppedMarkets,
+    getCurrentMarketMetadata: context.getCurrentMarketMetadata,
+    getOrders: () => context.state.registry.orders,
+    getOwnership: (identity) => context.state.registry.getOwnership(identity),
+    getAggressiveGridState: dependencies.getAggressiveGridState ?? (() => undefined),
+    getAggressiveInventoryBasisLedger: dependencies.getAggressiveInventoryBasisLedger ?? (() => undefined),
+    runTransition: context.runTransition,
+    cancelOwnedBuyOrdersForShutdown: context.cancelOwnedBuyOrdersForShutdown,
+    reconcileOwnedOrders: context.reconcileOwnedOrders,
+    evaluateLatest: context.evaluateLatest,
+  })
+  context.stopAggressiveMarket = workflow.stopAggressiveMarket
+  context.resumeAggressiveMarket = workflow.resumeAggressiveMarket
+  context.isAggressiveMarketStopped = workflow.isAggressiveMarketStopped
+}
+
 function createConservativeEngineRuntimeOperations({ context } = {}) {
   createMarketEventOperations({ context })
   createShutdownSafetyOperations({ context })
+  createAggressiveStopOperations({ context })
   const { dependencies } = context
   context.getOperatorMarketSnapshots = createOperatorMarketSnapshotsGetter({
     state: context.state,
@@ -3238,6 +3263,9 @@ function createConservativeEnginePublicApi({ context } = {}) {
     auditShutdownRecoverySellCoverage: context.auditShutdownRecoverySellCoverage,
     cancelOwnedBuyOrdersForShutdown: context.cancelOwnedBuyOrdersForShutdown,
     cancelOwnedBuyOrdersForSafetyHalt: context.cancelOwnedBuyOrdersForSafetyHalt,
+    stopAggressiveMarket: context.stopAggressiveMarket,
+    resumeAggressiveMarket: context.resumeAggressiveMarket,
+    isAggressiveMarketStopped: context.isAggressiveMarketStopped,
     processVolatilitySnapshot: context.processVolatilitySnapshot,
     getVolatilityProtectionState: ({ symbol } = {}) => context.state.volatilityProtection.get(symbol),
     getOperatorMarketSnapshots: context.getOperatorMarketSnapshots,
@@ -4844,14 +4872,23 @@ function getBuyCancellationReasonPrefix({ reason }) {
   if (reason === "OPERATOR_BUY_PAUSE") {
     return "OPERATOR_BUY_PAUSE"
   }
+  if (reason === "AGGRESSIVE_STOP") {
+    return "AGGRESSIVE_STOP"
+  }
   return "ACCOUNT_INTEGRITY_HALT"
 }
 
-function getActiveBuyOrdersToCancel({ state, onlySymbol }) {
-  return state.registry.getActiveOrders().filter((order) =>
-    order.side === "BUY" &&
-    (!onlySymbol || order.market.symbol === onlySymbol) &&
-    ["OPEN", "PARTIALLY_FILLED"].includes(order.status))
+function getActiveBuyOrdersToCancel({ state, onlySymbol, strategyId }) {
+  return state.registry.getActiveOrders().filter((order) => {
+    const ownership = state.registry.getOwnership({
+      clientOrderId: order.clientOrderId,
+      brokerOrderId: order.brokerOrderId,
+    })
+    return order.side === "BUY" &&
+      (!onlySymbol || order.market.symbol === onlySymbol) &&
+      (!strategyId || ownership?.strategyId === strategyId) &&
+      ["OPEN", "PARTIALLY_FILLED"].includes(order.status)
+  })
 }
 
 function createBuyCancellationFailure({ error, errors }) {
@@ -5242,6 +5279,7 @@ async function cancelOwnedBuyOrdersTransition({ context, options }) {
   const activeBuyOrders = getActiveBuyOrdersToCancel({
     state: context.state,
     onlySymbol: options.symbol,
+    strategyId: options.strategyId,
   })
   const errors = []
   let canceled = 0
@@ -5510,8 +5548,22 @@ async function collectAndApplyOwnedOrderSnapshots({ context, ownedOrders, symbol
   })
 }
 
-function matchesRequestedReconciliationMarket({ order, requestedSymbols } = {}) {
-  return requestedSymbols === null || requestedSymbols.has(order.market.symbol)
+function matchesRequestedReconciliationMarket({
+  state,
+  order,
+  requestedSymbols,
+  strategyId,
+} = {}) {
+  const matchesMarket = requestedSymbols === null ||
+    requestedSymbols.has(order.market.symbol)
+  if (!matchesMarket || !strategyId) {
+    return matchesMarket
+  }
+  const ownership = state.registry.getOwnership({
+    clientOrderId: order.clientOrderId,
+    brokerOrderId: order.brokerOrderId,
+  })
+  return ownership?.strategyId === strategyId
 }
 
 async function reconcileOwnedOrdersTransition({ context, options }) {
@@ -5525,8 +5577,12 @@ async function reconcileOwnedOrdersTransition({ context, options }) {
     task: async () => toResult({
       data: {
         ownedOrders: context.state.registry.orders.filter((order) =>
-          matchesRequestedReconciliationMarket({ order,
-            requestedSymbols })),
+          matchesRequestedReconciliationMarket({
+            state: context.state,
+            order,
+            requestedSymbols,
+            strategyId: options.strategyId,
+          })),
       },
     }),
   })
