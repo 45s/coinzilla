@@ -100,6 +100,34 @@
     <p class="empty-evidence">No scenarios are currently published by the backend catalogue.</p>
   }
 
+  <section class="profile-workspace" aria-label="Reusable run profiles">
+    <header>
+      <h3>Run profiles</h3>
+      <p>Save scenario inputs and the accepted graph event path locally in this browser. Profiles never change the canonical backend scenario.</p>
+    </header>
+    <div class="profile-controls">
+      <label>Saved profile
+        <select [value]="selectedProfileId()" (change)="selectProfile($any($event.target).value)">
+          <option value="">Choose a saved profile</option>
+          @for (profile of profiles(); track profile.id) {
+            <option [value]="profile.id">{{ profile.name }}</option>
+          }
+        </select>
+      </label>
+      <label>Profile name
+        <input type="text" [value]="profileName()" (input)="updateProfileName($any($event.target).value)" placeholder="e.g. market tick at price 2" />
+      </label>
+    </div>
+    <div class="actions">
+      <button type="button" [disabled]="!selectedScenario || !profileName().trim()" (click)="saveProfile()">Save profile</button>
+      <button type="button" [disabled]="!selectedProfileId()" (click)="deleteProfile()">Delete profile</button>
+    </div>
+    @if (profileError()) {
+      <p class="error" role="alert">{{ profileError() }}</p>
+    }
+    <p class="graph-help">{{ profiles().length }} saved profile(s). Storage is browser-local and separate from Harvester trading state.</p>
+  </section>
+
   <label class="input-label">Run input (JSON)
     <textarea rows="8" [disabled]="selectedScenario?.executable !== true" [value]="inputJson()" (input)="updateInput($any($event.target).value)"></textarea>
   </label>
