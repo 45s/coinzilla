@@ -649,6 +649,14 @@ test("does not plan a duplicate GC grid SELL for a lot with an active originatin
   })
 
   assert.deepEqual(decision.sellPlans, [])
+  assert.deepEqual(decision.sellCoverage, [{
+    buyFillId: buyFill.id,
+    lotRemainingBaseQuantity: "0.5",
+    orderRemainingQuantity: "0.5",
+    orderLimitPrice: "12",
+    requiredQuantity: "0.5",
+    requiredPrice: "12",
+  }])
   assert.ok(!decision.blockers.includes("AGGRESSIVE_SELL_EXECUTION_NOT_IMPLEMENTED"))
 })
 
