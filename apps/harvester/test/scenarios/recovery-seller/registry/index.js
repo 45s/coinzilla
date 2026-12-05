@@ -82,17 +82,17 @@ export {
   authorizationCustodyScenarios,
   recoverySellerBuyAccountingScenarios,
   recoverySellerProductionBuyFillScenarios,
+  recoverySellerStopAdmissionScenario,
   recoverySellerSimpleCycleScenario,
+  recoverySellerProfitabilityAllGatesScenario,
+  recoverySellerSharedMarketVolatilityScenario,
+  recoverySellerSharedQuoteReservationScenario,
   recoverySellerMixedSellPlanningScenarios,
   recoverySellerMixedSellFillAccountingScenarios,
   RECOVERY_SELLER_RUNTIME_SCENARIOS,
 }
 
 export const recoverySellerScenarioRegistry = Object.freeze([
-  recoverySellerStopAdmissionScenario,
   ...discoveredScenarioDefinitions,
   ...recoverySellerMixedSellPlanningScenarios,
-  recoverySellerSharedMarketVolatilityScenario,
-  recoverySellerSharedQuoteReservationScenario,
-  recoverySellerProfitabilityAllGatesScenario,
 ])
