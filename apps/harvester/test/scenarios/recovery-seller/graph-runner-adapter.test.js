@@ -357,11 +357,14 @@ async function assertBranchBrokerBalanceMutationsAreIsolated({
     "A production fill must not contaminate another branch's quote-asset balance.")
 }
 
-function createBranchAccountingFill({ scenarioContext, branchId }) {
+function createBranchAccountingFill({ scenarioContext, providerIdentity, branchId }) {
   return new Fill({
     tradeId: `hsr-graph-branch-${branchId}-fill`,
     brokerOrderId: `hsr-graph-branch-${branchId}-broker-order`,
     clientOrderId: `hsr-graph-branch-${branchId}-client-order`,
+    providerInstanceId: providerIdentity.providerInstanceId,
+    providerType: providerIdentity.providerType,
+    accountId: providerIdentity.accountId,
     market: scenarioContext.market,
     side: "BUY",
     price: new Money({
@@ -407,6 +410,7 @@ async function assertBranchProductionPortfolioAndAccountingAreIsolated({
 }) {
   const fill = createBranchAccountingFill({
     scenarioContext: firstOptions.scenarioContext,
+    providerIdentity: firstOptions.providerIdentity,
     branchId: "first",
   })
   const result = await firstHarvester.updateTradingAccounting({ fill })
