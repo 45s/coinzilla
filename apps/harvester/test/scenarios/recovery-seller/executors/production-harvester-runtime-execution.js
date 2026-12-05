@@ -72,7 +72,10 @@ function findScenarioOrder({ brokerState, scenarioContext, side, strategyId }) {
     ?? orders.at(-1)
 }
 
-function setScenarioOrderOwnershipReader({ harvester, scenarioContext }) {
+function setScenarioOrderOwnershipReader({
+    harvester,
+    scenarioContext,
+  }) {
   const registry = harvester.recoveredState?.registry
   if (!registry || typeof registry.getOwnership !== "function") {
     throw new Error("Production Harvester must expose its OrderRegistry to the scenario broker.")
@@ -881,7 +884,10 @@ export async function executeRecoverySellerHarvesterScenario({
   if (!harvester || !scenarioContext) {
     throw new TypeError("Production Recovery Seller scenarios require the started Harvester runtime and simulation ports.")
   }
-  setScenarioOrderOwnershipReader({ harvester, scenarioContext })
+  setScenarioOrderOwnershipReader({
+    harvester,
+    scenarioContext,
+  })
   if (signal?.aborted) {
     throw new Error("Scenario worker was cancelled")
   }
@@ -928,7 +934,10 @@ export async function applyRecoverySellerProductionGraphEvent({
   if (!harvester || !scenarioContext) {
     throw new TypeError("Recovery Seller graph events require the started production Harvester runtime.")
   }
-  setScenarioOrderOwnershipReader({ harvester, scenarioContext })
+  setScenarioOrderOwnershipReader({
+    harvester,
+    scenarioContext,
+  })
 
   const fillMatch = /^(BUY|SELL)_(PARTIAL_FILL|FILL)$/.exec(event.type)
   if (fillMatch) {
