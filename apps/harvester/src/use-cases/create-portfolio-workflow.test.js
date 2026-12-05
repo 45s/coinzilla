@@ -1333,7 +1333,7 @@ async function createAccountedAggressiveGridBuyLot({ tradeId } = {}) {
     quantity: "0.5",
     quoteQuantity: "10",
     executedQuantity: "0.5",
-    status: "FILLED",
+    status: "CANCELED",
   })
   assert.equal(buy.result.ok, true, buy.result.errors?.[0]?.message)
   const terminalBuy = await workflow.reconcileAggressiveGridBuyOrderTerminal({
