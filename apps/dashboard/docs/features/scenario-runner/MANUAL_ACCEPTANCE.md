@@ -102,7 +102,7 @@ Invalid JSON or a graph that fails Harvester validation must show an error and m
 Create a fresh session for each path; a completed graph session cannot be reused.
 
 - **SELL-first:** execute `initial-orders-open`, `recovery-buy-filled`, `concurrent-orders-open`, `sell-partial-first`, `buy-partial-continue`, `sell-fill-after-buy-partial`, then `buy-fill-after-sell-fill`. Confirm both orders finish **FILLED** at `both-filled-sell-first`.
-- **BUY-first partial-only:** execute `concurrent-orders-open`, `buy-partial`, then `sell-partial-terminal`. Confirm both orders remain **PARTIALLY_FILLED** with executed quantity `2`.
+- **BUY-first partial-only:** execute `initial-orders-open`, `recovery-buy-filled`, `concurrent-orders-open`, `buy-partial`, then `sell-partial-terminal`. Confirm both orders remain **PARTIALLY_FILLED** with executed quantity `2`.
 - **SELL-first partial-only:** execute `initial-orders-open`, `recovery-buy-filled`, `concurrent-orders-open`, `sell-partial-first`, then `buy-partial-terminal`. Confirm the same partial-fill state.
 
 The transition selector must change after each accepted step. Guard-failing transitions must not be selectable, and the API must reject a stale or invalid transition even if a client submits it directly.
