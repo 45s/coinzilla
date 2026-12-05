@@ -437,7 +437,10 @@ const UNREACHABLE_NODE_GRAPH = {
 const MISSING_TERMINAL_GRAPH = {
   ...VALID_GRAPH,
   nodes: GRAPH_NODES.map((node) => node.id === "completed"
-    ? { ...node, kind: "STATE" }
+    ? {
+      ...node,
+      kind: "STATE",
+    }
     : node),
 }
 
@@ -449,7 +452,10 @@ test("defineScenario preserves immutable directed graphs with branching, converg
     "Every graph node must be immutable after canonical scenario creation.")
   assert.equal(Object.isFrozen(scenario.graph.transitions[0]), true,
     "Every graph transition must be immutable after canonical scenario creation.")
-  assert.deepEqual(scenario.when, [{ type: "evaluate", inputKey: "startingBalance" }],
+  assert.deepEqual(scenario.when, [{
+    type: "evaluate",
+    inputKey: "startingBalance",
+  }],
     "The graph extension must preserve the existing ordered Given/When/Then scenario contract.")
 })
 
