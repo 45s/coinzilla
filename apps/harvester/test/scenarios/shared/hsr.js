@@ -26,14 +26,14 @@ export function createHsrHost() {
 export { createScenarioGraphExecutionPayload } from "./create-scenario-graph-execution-payload.js"
 
 
-export async function executeWithHsr({ strategyId, scenario, execution }) {
+export async function executeWithHsr({ strategyId, scenario, input, execution }) {
   const host = createHsrHost()
   try {
     const graphExecution = execution ?? createScenarioGraphExecutionPayload({ scenario })
     const accepted = host.runner.submit({
       strategyId,
       scenarioId: scenario.id,
-      input: scenario.defaultInput ?? scenario.input ?? {},
+      input: input ?? scenario.defaultInput ?? scenario.input ?? {},
       ...(graphExecution === undefined ? {} : { execution: graphExecution }),
     })
     return await host.runner.waitForRun(accepted.runId)
