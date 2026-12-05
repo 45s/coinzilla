@@ -414,7 +414,15 @@ async function processGraphFillEvent({ event, harvester, scenarioContext, side, 
     strategyId: event.strategyId,
   })
   if (!order || !["OPEN", "PARTIALLY_FILLED"].includes(order.status)) {
-    throw new Error(`Production graph ${event.type} requires an open ${side} order for strategy "${event.strategyId ?? "any"}". Observed submissions: ${JSON.stringify(summarizeScenarioOrderSubmissions({ scenarioContext }))}. Recovery Seller evaluation trace: ${JSON.stringify(summarizeRecoverySellerEvaluationTrace({ scenarioContext }))}. Production runtime state: ${JSON.stringify(summarizeRecoverySellerRuntimeState({ harvester, scenarioContext }))}`)
+    throw new Error(
+      `Production graph ${event.type} requires an open ${side} order for strategy "${event.strategyId ?? "any"}". ` +
+      `Observed submissions: ${JSON.stringify(summarizeScenarioOrderSubmissions({ scenarioContext }))}. ` +
+      `Recovery Seller evaluation trace: ${JSON.stringify(summarizeRecoverySellerEvaluationTrace({ scenarioContext }))}. ` +
+      `Production runtime state: ${JSON.stringify(summarizeRecoverySellerRuntimeState({
+        harvester,
+        scenarioContext,
+      }))}`,
+    )
   }
   const quantities = resolveGraphFillQuantity({
     order,
