@@ -330,40 +330,54 @@ function createSessionCreationOperation({ catalog, coordinator, now, createId })
   }
 }
 
+function isCurrentCanonicalGraph({ catalog, session }) {
+  const registration = catalog.find((item) => item.strategyId === session.strategyId)
+  const scenario = registration?.scenarios.find((item) => item.id === session.scenarioId)
+  return scenario?.graph !== undefined && isDeepStrictEqual(session.graph, scenario.graph)
+}
+
+function markSessionStale({ session, now }) {
+  return {
+    ...session,
+    status: "STALE",
+    diagnostics: [{
+      code: "SCENARIO_GRAPH_SESSION_DEFINITION_CHANGED",
+      message: "The canonical scenario graph changed or is no longer executable. Reset the session to use the current graph definition.",
+    }],
+    updatedAt: now(),
+  }
+}
+
+function markSessionInterrupted({ session, now }) {
+  return {
+    ...session,
+    status: "INTERRUPTED",
+    diagnostics: [{
+      code: "SCENARIO_GRAPH_SESSION_RUN_UNAVAILABLE",
+      message: "The previous worker result is unavailable after the Scenario Runner process restarted. Reset the session before continuing.",
+    }],
+    updatedAt: now(),
+  }
+}
+
 function createSessionReadOperations({ runner, catalog, coordinator, now }) {
   async function reconcileSession({ session }) {
-    const registration = catalog.find((item) => item.strategyId === session.strategyId)
-    const scenario = registration?.scenarios.find((item) => item.id === session.scenarioId)
-    if (!scenario?.graph || !isDeepStrictEqual(session.graph, scenario.graph)) {
-      return {
-        ...session,
-        status: "STALE",
-        diagnostics: [{
-          code: "SCENARIO_GRAPH_SESSION_DEFINITION_CHANGED",
-          message: "The canonical scenario graph changed or is no longer executable. Reset the session to use the current graph definition.",
-        }],
-        updatedAt: now(),
+    if (session.status === "RUNNING" && session.latestRunId) {
+      const run = runner.getRun(session.latestRunId)
+      if (!run) {
+        return markSessionInterrupted({ session, now })
       }
-    }
-    if (session.status !== "RUNNING" || !session.latestRunId) {
-      return session
-    }
-    const run = runner.getRun(session.latestRunId)
-    if (!run) {
-      return {
-        ...session,
-        status: "INTERRUPTED",
-        diagnostics: [{
-          code: "SCENARIO_GRAPH_SESSION_RUN_UNAVAILABLE",
-          message: "The previous worker result is unavailable after the Scenario Runner process restarted. Reset the session before continuing.",
-        }],
-        updatedAt: now(),
+      if (!TERMINAL_RUN_STATUSES.has(run.status)) {
+        return session
       }
+      const updated = updateSessionFromRun({ session, run, now })
+      return isCurrentCanonicalGraph({ catalog, session: updated })
+        ? updated
+        : markSessionStale({ session: updated, now })
     }
-    if (!TERMINAL_RUN_STATUSES.has(run.status)) {
-      return session
-    }
-    return updateSessionFromRun({ session, run, now })
+    return isCurrentCanonicalGraph({ catalog, session })
+      ? session
+      : markSessionStale({ session, now })
   }
 
   async function getSession({ sessionId } = {}) {
