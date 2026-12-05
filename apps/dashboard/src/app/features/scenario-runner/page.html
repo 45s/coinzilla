@@ -45,12 +45,35 @@
         <pre class="scenario-contract-json">{{ scenario.inputSchema | json }}</pre>
       </details>
     }
-    @if (scenario.graph; as graph) {
+    @if (activeGraph; as graph) {
       <section class="graph-workspace" aria-label="Canonical scenario graph workspace">
         <header>
           <h3>Scenario graph</h3>
           <p>The graph comes from the canonical backend scenario and is read-only. DSR lets you author reusable execution profiles and step through the canonical graph; Harvester owns graph validation, guards and production behavior.</p>
         </header>
+        <section class="graph-definition-editor" aria-label="Reusable graph editor">
+          <h4>Reusable graph definitions</h4>
+          <p>The canonical scenario graph is immutable. Save a separately validated graph definition to customize nodes, transitions and guarded paths without changing the canonical business scenario.</p>
+          <label>Saved graph
+            <select [value]="selectedGraphId()" [disabled]="loading() || graphStepRunning() || graphCancelRequested()" (change)="selectGraph($any($event.target).value)">
+              <option value="">Canonical scenario graph</option>
+              @for (item of scenarioGraphs; track item.graphId) {
+                <option [value]="item.graphId">{{ item.name }} · {{ item.updatedAt }}</option>
+              }
+            </select>
+          </label>
+          <label>Graph name
+            <input type="text" [value]="graphName()" (input)="updateGraphName($any($event.target).value)" [disabled]="loading() || graphStepRunning() || graphCancelRequested()" placeholder="e.g. BUY/SELL concurrent fills" />
+          </label>
+          <label>Graph definition (JSON)
+            <textarea rows="12" spellcheck="false" [value]="graphDefinitionJson()" (input)="updateGraphDefinition($any($event.target).value)" [disabled]="loading() || graphStepRunning() || graphCancelRequested()"></textarea>
+          </label>
+          <div class="actions">
+            <button type="button" [disabled]="loading() || graphStepRunning() || graphCancelRequested() || scenario.executable !== true || !graphName().trim()" (click)="saveGraph()">{{ selectedGraphId() ? 'Save graph changes' : 'Save as reusable graph' }}</button>
+            <button type="button" [disabled]="loading() || graphStepRunning() || graphCancelRequested() || !selectedGraphId()" (click)="duplicateGraph()">Duplicate graph</button>
+            <button type="button" [disabled]="loading() || graphStepRunning() || graphCancelRequested() || !selectedGraphId()" (click)="deleteGraph()">Delete graph</button>
+          </div>
+        </section>
         <div class="graph-status">
           <span>Session status: <strong>{{ graphSession()?.status ?? graphSessionView?.status ?? 'READY' }}</strong></span>
           <span>Current node: <code>{{ graphSessionView?.currentNodeId ?? graph.startNodeId }}</code></span>
