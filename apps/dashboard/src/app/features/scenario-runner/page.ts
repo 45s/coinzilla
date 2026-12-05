@@ -177,6 +177,10 @@ export class ScenarioRunnerComponent {
       this.graphName.set('');
       this.graphDefinitionJson.set(JSON.stringify(scenario.graph ?? {}, null, 2));
       this.graphSession.set(this.findLatestSession(scenario.catalogKey));
+      this.profileReplaySequence.set(this.graphSession()?.replaySequence ?? []);
+      if (this.graphSession()) {
+        void this.refreshGraphSession();
+      }
       return;
     }
     let graph: ScenarioGraphDefinition;
@@ -195,6 +199,9 @@ export class ScenarioRunnerComponent {
     this.graphDefinitionJson.set(JSON.stringify(graph.graph, null, 2));
     this.graphSession.set(this.findLatestSession(scenario.catalogKey));
     this.profileReplaySequence.set(this.graphSession()?.replaySequence ?? []);
+    if (this.graphSession()) {
+      void this.refreshGraphSession();
+    }
   }
 
   async saveGraph(): Promise<void> {
@@ -219,6 +226,7 @@ export class ScenarioRunnerComponent {
       this.graphName.set(saved.name);
       this.graphDefinitionJson.set(JSON.stringify(saved.graph, null, 2));
       this.graphSession.set(this.findLatestSession(scenario?.catalogKey ?? ''));
+      this.profileReplaySequence.set(this.graphSession()?.replaySequence ?? []);
       this.profileError.set(null);
     } catch (error) {
       this.profileError.set(error instanceof Error ? error.message : 'Graph definition could not be saved.');
@@ -251,6 +259,7 @@ export class ScenarioRunnerComponent {
       this.graphName.set('');
       this.graphDefinitionJson.set(JSON.stringify(this.selectedScenario?.graph ?? {}, null, 2));
       this.graphSession.set(this.findLatestSession(this.catalogKey()));
+      this.profileReplaySequence.set(this.graphSession()?.replaySequence ?? []);
       this.profileError.set(null);
     } catch (error) {
       this.profileError.set(error instanceof Error ? error.message : 'Graph definition could not be deleted.');
