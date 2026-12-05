@@ -71,6 +71,10 @@
             </label>
           </div>
         }
+        <div class="actions">
+          <button type="button" [disabled]="loading() || scenario.executable !== true" (click)="createGraphSession()">Create session</button>
+          <button type="button" [disabled]="loading() || !selectedProfileId()" (click)="createGraphSessionFromProfile()">Create session from profile</button>
+        </div>
         @if (graphSession()) {
           <div class="actions">
             <button type="button" (click)="refreshGraphSession()">Refresh session</button>
@@ -156,6 +160,7 @@
     </div>
     <div class="actions">
       <button type="button" [disabled]="!selectedScenario || selectedScenario.executable !== true || !profileName().trim()" (click)="saveProfile()">Save profile</button>
+      <button type="button" [disabled]="!selectedProfileId()" (click)="duplicateProfile()">Duplicate profile</button>
       <button type="button" [disabled]="!selectedProfileId()" (click)="deleteProfile()">Delete profile</button>
     </div>
     <div class="actions">

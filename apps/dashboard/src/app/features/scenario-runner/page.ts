@@ -208,6 +208,36 @@ export class ScenarioRunnerComponent {
     return createScenarioRunPresentation(run).assertionSummary;
   }
 
+  async duplicateProfile(): Promise<void> {
+    const profile = this.profiles().find((item) => item.profileId === this.selectedProfileId());
+    const scenario = this.selectedScenario;
+    if (!profile || !scenario ||
+        profile.registrationId !== scenario.registrationId || profile.scenarioId !== scenario.id) {
+      this.profileError.set('Select a saved profile belonging to the current scenario before duplicating it.');
+      return;
+    }
+    const name = `${profile.name} copy`;
+    try {
+      const duplicate = await this.application.saveProfile({
+        catalogKey: scenario.catalogKey,
+        name,
+        inputJson: JSON.stringify(profile.input ?? {}),
+        replaySequence: profile.replaySequence,
+      });
+      this.profiles.set([
+        duplicate,
+        ...this.profiles().filter((item) => item.profileId !== duplicate.profileId),
+      ]);
+      this.selectedProfileId.set(duplicate.profileId);
+      this.profileName.set(duplicate.name);
+      this.profileReplaySequence.set(duplicate.replaySequence);
+      this.graphSession.set(null);
+      this.profileError.set(null);
+    } catch (error) {
+      this.profileError.set(error instanceof Error ? error.message : 'Profile could not be duplicated.');
+    }
+  }
+
   async deleteProfile(): Promise<void> {
     const profileId = this.selectedProfileId();
     if (!profileId) {
@@ -239,6 +269,65 @@ export class ScenarioRunnerComponent {
       this.error.set(error instanceof Error ? error.message : 'Profile comparison failed.');
     } finally {
       this.batchRunning.set(false);
+    }
+  }
+
+  async createGraphSession(): Promise<void> {
+    const scenario = this.selectedScenario;
+    if (!scenario?.graph || scenario.executable !== true || this.loading()) {
+      return;
+    }
+    this.error.set(null);
+    this.loading.set(true);
+    try {
+      const session = await this.application.createGraphSession({
+        catalogKey: scenario.catalogKey,
+        inputJson: this.inputJson(),
+      });
+      if (session.registrationId !== scenario.registrationId || session.scenarioId !== scenario.id) {
+        throw new Error('Harvester returned a graph session for a different scenario.');
+      }
+      this.graphSession.set(session);
+      this.profileReplaySequence.set(session.replaySequence);
+      this.selectedProfileId.set('');
+      this.sessions.set([
+        session,
+        ...this.sessions().filter((item) => item.sessionId !== session.sessionId),
+      ]);
+    } catch (error) {
+      this.error.set(error instanceof Error ? error.message : 'Graph session creation failed.');
+    } finally {
+      this.loading.set(false);
+    }
+  }
+
+  async createGraphSessionFromProfile(): Promise<void> {
+    const scenario = this.selectedScenario;
+    const profile = this.profiles().find((item) => item.profileId === this.selectedProfileId());
+    if (!scenario?.graph || !profile || this.loading()) {
+      return;
+    }
+    if (profile.registrationId !== scenario.registrationId || profile.scenarioId !== scenario.id) {
+      this.profileError.set('The selected profile does not belong to the current scenario.');
+      return;
+    }
+    this.error.set(null);
+    this.loading.set(true);
+    try {
+      const session = await this.application.createGraphSessionFromProfile({ profileId: profile.profileId });
+      if (session.registrationId !== scenario.registrationId || session.scenarioId !== scenario.id) {
+        throw new Error('Harvester returned a graph session for a different scenario.');
+      }
+      this.graphSession.set(session);
+      this.profileReplaySequence.set(session.replaySequence);
+      this.sessions.set([
+        session,
+        ...this.sessions().filter((item) => item.sessionId !== session.sessionId),
+      ]);
+    } catch (error) {
+      this.error.set(error instanceof Error ? error.message : 'Graph session creation from profile failed.');
+    } finally {
+      this.loading.set(false);
     }
   }
 

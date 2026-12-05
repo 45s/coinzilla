@@ -84,6 +84,8 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
   let apiGateway: {
     submit: ReturnType<typeof vi.fn>;
     createSession: ReturnType<typeof vi.fn>;
+    createSessionFromProfile: ReturnType<typeof vi.fn>;
+    saveProfile: ReturnType<typeof vi.fn>;
     stepSession: ReturnType<typeof vi.fn>;
   };
 
@@ -103,7 +105,21 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
       cancel: vi.fn().mockResolvedValue(undefined),
       replay: vi.fn().mockResolvedValue(runRecord),
       listProfiles: vi.fn().mockResolvedValue([profileRecord]),
-      saveProfile: vi.fn().mockResolvedValue(profileRecord),
+      saveProfile: vi.fn().mockImplementation((input: {
+      readonly name: string;
+      readonly registrationId: string;
+      readonly scenarioId: string;
+      readonly input: unknown;
+      readonly replaySequence: ScenarioRunProfile['replaySequence'];
+    }) => Promise.resolve({
+      ...profileRecord,
+      profileId: 'profile-2',
+      name: input.name,
+      registrationId: input.registrationId,
+      scenarioId: input.scenarioId,
+      input: input.input,
+      replaySequence: input.replaySequence,
+    })),
       deleteProfile: vi.fn().mockResolvedValue(undefined),
       listSessions: vi.fn().mockResolvedValue([]),
       createSession: vi.fn().mockResolvedValue(sessionRecord),
@@ -148,16 +164,18 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
 
     const runButton = nativeElement.querySelector<HTMLButtonElement>('.actions button');
     const inputEditor = nativeElement.querySelector<HTMLTextAreaElement>('.input-label textarea');
-    expect(runButton?.disabled).toBe(true);
-    expect(inputEditor?.disabled).toBe(true);
-    expect(nativeElement.textContent).toContain('Backend has not registered an execution adapter.');
+    expect(runButton?.disabled, 'A backend-blocked scenario must not allow ordinary execution.').toBe(true);
+    expect(inputEditor?.disabled, 'A backend-blocked scenario must not allow editing an executable input.').toBe(true);
+    expect(nativeElement.textContent, 'The UI must explain the backend readiness blocker.').toContain('Backend has not registered an execution adapter.');
 
     component.selectScenario(executable.catalogKey);
     fixture.detectChanges();
-    expect(runButton?.disabled).toBe(false);
-    expect(inputEditor?.disabled).toBe(false);
-    expect(nativeElement.textContent).toContain('Description supplied by the backend.');
-    expect(nativeElement.textContent).toContain('unknownField');
+    const readyRunButton = nativeElement.querySelector<HTMLButtonElement>('.actions button');
+    const readyInputEditor = nativeElement.querySelector<HTMLTextAreaElement>('.input-label textarea');
+    expect(readyRunButton?.disabled, 'A backend-executable scenario must enable ordinary execution.').toBe(false);
+    expect(readyInputEditor?.disabled, 'A backend-executable scenario must enable its input editor.').toBe(false);
+    expect(nativeElement.textContent, 'Backend-provided scenario descriptions must be visible.').toContain('Description supplied by the backend.');
+    expect(nativeElement.textContent, 'Unknown backend metadata must remain inspectable.').toContain('unknownField');
   });
 
   it('shows generic execution, trace and assertion evidence without trading-specific projections', async () => {
@@ -198,6 +216,44 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
     });
     expect(apiGateway.stepSession, 'Creating a session must not execute a graph transition.').not.toHaveBeenCalled();
     expect(component.graphSession()?.sessionId, 'The newly created backend session must become the active workspace session.').toBe('session-1');
+  });
+
+  it('creates a graph session from a selected saved profile without stepping', async () => {
+    component.selectProfile(profileRecord.profileId);
+    fixture.detectChanges();
+    const createFromProfileButton = Array.from(nativeElement.querySelectorAll('button'))
+      .find((button) => button.textContent?.trim() === 'Create session from profile');
+
+    expect(createFromProfileButton, 'A selected profile must be usable to create a persistent graph session.').toBeTruthy();
+    createFromProfileButton?.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(apiGateway.createSessionFromProfile, 'Profile-based session creation must call the Harvester workspace API.').toHaveBeenCalledWith(profileRecord.profileId);
+    expect(apiGateway.stepSession, 'Creating a session from a profile must not execute a graph transition.').not.toHaveBeenCalled();
+    expect(component.graphSession()?.sessionId, 'The created profile session must become the active graph session.').toBe('session-1');
+  });
+
+  it('duplicates a saved profile without overwriting its source', async () => {
+    component.selectProfile(profileRecord.profileId);
+    fixture.detectChanges();
+    const duplicateButton = Array.from(nativeElement.querySelectorAll('button'))
+      .find((button) => button.textContent?.trim() === 'Duplicate profile');
+
+    expect(duplicateButton, 'A selected saved profile must expose a duplicate action.').toBeTruthy();
+    duplicateButton?.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(apiGateway.saveProfile, 'Duplicating a profile must create a new backend profile without a profileId update target.').toHaveBeenCalledWith(expect.objectContaining({
+      name: 'Default market tick copy',
+      registrationId: profileRecord.registrationId,
+      scenarioId: profileRecord.scenarioId,
+      input: profileRecord.input,
+      replaySequence: profileRecord.replaySequence,
+    }));
+    expect(component.selectedProfileId(), 'The duplicate must become the selected profile.').toBe('profile-2');
+    expect(component.profiles().some((item) => item.profileId === profileRecord.profileId), 'Duplicating must preserve the original profile.').toBe(true);
   });
 
   it('renders the backend graph and executes one transition through a persistent session', async () => {
