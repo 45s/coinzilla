@@ -238,6 +238,47 @@ test("concurrent production graph branches do not share order or event state", a
     "The second branch must retain its own production order quantity.")
 })
 
+async function assertBranchOperationalStoresAreIsolated({ first, second }) {
+  await first.store.append({
+    factType: "HSR_BRANCH_ISOLATION_TEST",
+    data: {
+      branchId: "first",
+    },
+  })
+  const firstRecords = first.store.getRecords()
+  const secondRecords = second.store.getRecords()
+  assert.equal(firstRecords.length, 2,
+    "Appending an operational-state fact must mutate only the first branch store.")
+  assert.equal(secondRecords.length, 1,
+    "The second branch store must not receive another branch's operational-state fact.")
+  assert.equal(secondRecords.some(({ factType }) =>
+    factType === "HSR_BRANCH_ISOLATION_TEST"), false,
+  "Operational-state facts must not leak between graph branches.")
+}
+
+function assertBranchBrokerEventQueuesAreIsolated({ first, second }) {
+  assert.notEqual(first.brokerState.subscriptions, second.brokerState.subscriptions,
+    "Market-price event subscriptions must be branch-local.")
+  assert.notEqual(first.brokerState.bookSubscriptions, second.brokerState.bookSubscriptions,
+    "Book-ticker event subscriptions must be branch-local.")
+  assert.notEqual(first.brokerState.fillHistoryByOrder, second.brokerState.fillHistoryByOrder,
+    "User-data fill queues must be branch-local.")
+  first.brokerState.subscriptions.set("BRANCH-ONLY", () => undefined)
+  first.brokerState.bookSubscriptions.set("BRANCH-ONLY", () => undefined)
+  first.brokerState.fillHistoryByOrder.set("branch-only-order", [])
+  first.brokerState.userDataHandlers = {
+    onEvent: () => undefined,
+  }
+  assert.equal(second.brokerState.subscriptions.has("BRANCH-ONLY"), false,
+    "A price subscription created in one branch must not appear in another branch.")
+  assert.equal(second.brokerState.bookSubscriptions.has("BRANCH-ONLY"), false,
+    "A book-ticker subscription created in one branch must not appear in another branch.")
+  assert.equal(second.brokerState.fillHistoryByOrder.has("branch-only-order"), false,
+    "A user-data fill queue created in one branch must not appear in another branch.")
+  assert.equal(second.brokerState.userDataHandlers, undefined,
+    "A user-data handler registered in one branch must not become visible to another branch.")
+}
+
 test("production graph branches own isolated broker, portfolio, event, store, clock and adapter state", async () => {
   const firstOptions = await createRecoverySellerHarvesterOptions({
     definition: DEFINITION,
@@ -298,4 +339,12 @@ test("production graph branches own isolated broker, portfolio, event, store, cl
   first.brokerState.canonicalOrdersByBrokerId.set("branch-only-order", {})
   assert.equal(second.brokerState.canonicalOrdersByBrokerId.has("branch-only-order"), false,
     "A branch-local order must not appear in another branch's order registry.")
+  assertBranchBrokerEventQueuesAreIsolated({
+    first,
+    second,
+  })
+  await assertBranchOperationalStoresAreIsolated({
+    first,
+    second,
+  })
 })
