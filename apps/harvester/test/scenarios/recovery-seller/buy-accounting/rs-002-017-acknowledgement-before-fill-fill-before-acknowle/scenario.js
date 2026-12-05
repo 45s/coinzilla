@@ -1,6 +1,9 @@
 import { makeBuyCase } from "../../scenarios/buy-accounting-factory.js"
 
+const testFile = "apps/harvester/test/scenarios/recovery-seller/buy-accounting/rs-002-017-acknowledgement-before-fill-fill-before-acknowle/execution.test.js"
+
 export const scenario = makeBuyCase({
+  caseTestFile: testFile,
   caseTestFile: "apps/harvester/test/scenarios/recovery-seller/buy-accounting/rs-002-017-acknowledgement-before-fill-fill-before-acknowle/execution.test.js",
     id: "RS-002-017",
     name: "acknowledgement before fill, fill before acknowledgement and immediate terminal acknowledgement preserve BUY ownership",
