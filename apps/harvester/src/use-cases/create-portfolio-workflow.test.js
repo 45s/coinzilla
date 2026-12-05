@@ -1097,7 +1097,11 @@ async function applyAggressiveGridBuyFill({
     order,
     ownership,
   })
-  return { fill, order, result }
+  return {
+    fill,
+    order,
+    result,
+  }
 }
 
 async function createAggressiveGridPartialFillFixture() {
