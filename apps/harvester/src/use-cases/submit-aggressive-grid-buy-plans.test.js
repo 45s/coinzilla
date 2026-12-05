@@ -5,6 +5,7 @@ import {
   createAggressiveGridRuntimeState,
   reconcileAggressiveGridRuntimeState,
 } from "../domain/strategies/aggressive/aggressive-grid-runtime-state.js"
+import { StrategyId } from "../domain/strategies/strategy-ids.js"
 import { submitAggressiveGridBuyPlans } from "./submit-aggressive-grid-buy-plans.js"
 
 function createGridState() {
@@ -107,8 +108,8 @@ test("submits a reserved GC grid BUY and records the canonical broker order ID",
   const [action] = fixture.submittedDecisions[0].actions
   assert.equal(action.side, "BUY")
   assert.equal(action.type, "LIMIT")
-  assert.equal(action.strategyId, "coin-grabber-aggressive")
-  assert.equal(action.positionId, "coin-grabber-aggressive:binance:DOGEUSDT")
+  assert.equal(action.strategyId, StrategyId.COIN_GRABBER_AGGRESSIVE)
+  assert.equal(action.positionId, `${StrategyId.COIN_GRABBER_AGGRESSIVE}:binance:DOGEUSDT`)
   assert.equal(action.purpose, "GRID_BUY")
   assert.match(action.clientOrderId, /^[0-9a-f]{32}$/)
   assert.equal(fixture.getGridState().buyReservations.length, 1)
