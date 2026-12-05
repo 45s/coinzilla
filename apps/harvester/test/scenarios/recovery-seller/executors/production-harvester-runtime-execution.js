@@ -10,6 +10,7 @@ import {
   multiplyDecimal,
   subtractDecimal,
 } from "@coinzilla/utils"
+import { evaluateScenarioGraphGuard } from "../../../../src/application/scenario-runner/evaluate-scenario-graph-guard.js"
 
 function createBookTicker({ symbol, price, priceIncrement, timestamp }) {
   return {
@@ -33,28 +34,27 @@ export function evaluateRecoverySellerProductionGraphGuard({
   input,
   context,
 }) {
-  if (!guard || typeof guard !== "object" || Array.isArray(guard)) {
-    throw new TypeError("Recovery Seller graph guards must be declarative objects.")
-  }
-  if (guard.type === "input-equals") {
-    if (typeof guard.key !== "string" || !Object.hasOwn(input ?? {}, guard.key)) {
-      return false
-    }
-    return Object.is(input[guard.key], guard.value)
-  }
-  if (guard.type === "order-status") {
-    const scenarioContext = context?.scenarioContext
-    if (!scenarioContext || !["BUY", "SELL"].includes(guard.side) ||
-        typeof guard.status !== "string") {
-      return false
-    }
-    const order = findScenarioOrder({
+  const scenarioContext = context?.scenarioContext
+  const buyOrder = scenarioContext
+    ? findScenarioOrder({
       brokerState: scenarioContext.brokerState,
-      side: guard.side,
+      side: "BUY",
     })
-    return order?.status === guard.status
-  }
-  throw new TypeError(`Unsupported Recovery Seller production graph guard "${guard.type}".`)
+    : undefined
+  const sellOrder = scenarioContext
+    ? findScenarioOrder({
+      brokerState: scenarioContext.brokerState,
+      side: "SELL",
+    })
+    : undefined
+  return evaluateScenarioGraphGuard({
+    guard,
+    input,
+    businessState: {
+      buyOrderStatus: buyOrder?.status ?? "NOT_SUBMITTED",
+      sellOrderStatus: sellOrder?.status ?? "NOT_SUBMITTED",
+    },
+  })
 }
 
 function findScenarioOrder({ brokerState, side }) {
