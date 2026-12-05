@@ -37,7 +37,28 @@ pnpm --filter @coinzilla/dashboard test:coverage
 
 ## Scenario Runner
 
-The Dashboard Scenario Runner (DSR) is a generic client of Harvester's Scenario Runner API. It discovers a flat catalogue of backend-published scenario DTOs, renders their metadata and input schemas, submits inputs for scenarios marked executable, and presents returned run status, assertions, trace, diagnostics and complete raw payloads. The HTTP adapter translates the API's legacy routing field into an opaque registration token; no strategy names, identifiers, definitions, trading rules or strategy-specific result projections enter the application or presentation layers. Harvester is the sole authority for scenario discovery, execution readiness, simulation and business semantics. See the [Scenario Runner specification](docs/features/scenario-runner/SPEC.md) and [implementation roadmap](docs/features/scenario-runner/RUNNER_ROADMAP.md).
+The Dashboard Scenario Runner (DSR) is a generic client of Harvester's Scenario Runner API. It discovers a flat catalogue of backend-published scenario DTOs, renders metadata and input schemas, submits executable scenarios, and presents returned run status, assertions, trace, diagnostics and complete raw payloads. The HTTP adapter translates the API's legacy routing field into an opaque registration token; no strategy names, identifiers, definitions, trading rules or strategy-specific result projections enter the application or presentation layers.
+
+Scenarios that publish a canonical graph also expose a generic graph workspace:
+
+- The graph is read-only and comes from Harvester. DSR renders the supplied nodes/transitions; it does not edit canonical graph definitions, node semantics or guards.
+- Select an outgoing transition, enter its event data as a JSON object, and choose **Execute selected graph step**. Harvester validates the transition and event, evaluates guards, then replays the accepted prefix and selected event through the isolated production worker.
+- **Run profiles** save the validated scenario input and accepted event path. Selecting a profile and executing a step restores the session by replaying its saved path through Harvester before executing the next selected transition.
+- **Run and compare saved profiles** executes the profiles for the selected scenario sequentially, waits for terminal backend run status, and displays backend assertion summaries.
+- Saved sessions can be refreshed, reset, cancelled or deleted. If Harvester restarts while a worker result is unavailable, the session is marked **INTERRUPTED** and must be reset before it can continue.
+
+Profiles and graph sessions are persisted by Harvester, separately from trading and ledger state, in `apps/harvester/data/scenario-runner/workspace.json` by default. Set `HARVESTER_SCENARIO_WORKSPACE_DIRECTORY` to use another absolute directory. The file contains scenario inputs and simulated event paths, not credentials or live broker state. DSR execution uses the existing simulation-only scenario adapters; it does not place real orders or perform LIVE/TESTNET exchange operations.
+
+To check DSR locally, run Harvester and Dashboard in separate terminals:
+
+```sh
+pnpm --filter @coinzilla/harvester dev
+pnpm --filter @coinzilla/dashboard start
+```
+
+Open the Dashboard URL printed by Angular CLI, select **Scenario Runner**, and choose an executable scenario that publishes a graph. Inspect the graph, execute one transition, save a profile, then reload that profile and use batch comparison to verify the saved path. The Harvester API is loopback-only at `http://127.0.0.1:4201`; no token is required.
+
+See the [Scenario Runner specification](docs/features/scenario-runner/SPEC.md) and [implementation roadmap](docs/features/scenario-runner/RUNNER_ROADMAP.md).
 
 ## Bots workspace
 
