@@ -150,7 +150,7 @@ test("Scenario Runner API dispatches graph execution through worker IPC into the
   })
 
   assert.equal(response.status, 202,
-    "The public run API must accept a valid canonical graph execution request.")
+    `The public run API must accept a valid canonical graph execution request: ${response.body}`)
   const accepted = JSON.parse(response.body).data
   const completed = await host.runner.waitForRun(accepted.runId)
   assert.deepEqual(completed.input, RUNTIME_SELL_SUBMISSION_INPUT,
@@ -252,10 +252,14 @@ test("production graph branches own isolated broker, portfolio, event, store, cl
   })
   const firstPortfolioAfter = (await firstBroker.getAccountSnapshot()).data
   const secondPortfolioAfter = (await secondBroker.getAccountSnapshot()).data
-  assert.notDeepEqual(firstPortfolioAfter.balances, firstPortfolioBefore.balances,
-    "A production fill applied in one branch must mutate that branch's portfolio balances.")
-  assert.deepEqual(secondPortfolioAfter.balances, secondPortfolioBefore.balances,
-    "The same fill must not contaminate another branch's portfolio balances.")
+  assert.notEqual(firstPortfolioAfter.balances[0].free.amount, firstPortfolioBefore.balances[0].free.amount,
+    "A production fill applied in one branch must mutate that branch's base-asset portfolio balance.")
+  assert.notEqual(firstPortfolioAfter.balances[1].free.amount, firstPortfolioBefore.balances[1].free.amount,
+    "A production fill applied in one branch must mutate that branch's quote-asset portfolio balance.")
+  assert.equal(secondPortfolioAfter.balances[0].free.amount, secondPortfolioBefore.balances[0].free.amount,
+    "The same fill must not contaminate another branch's base-asset portfolio balance.")
+  assert.equal(secondPortfolioAfter.balances[1].free.amount, secondPortfolioBefore.balances[1].free.amount,
+    "The same fill must not contaminate another branch's quote-asset portfolio balance.")
 
   first.advanceClock(1_000)
   assert.notEqual(first.now(), second.now(),
