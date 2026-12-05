@@ -125,6 +125,20 @@ test("RS graph runner executes a market event through the production Harvester r
 })
 
 
+test("Recovery Seller runner rejects unknown execution modes instead of falling back to ordered execution", async () => {
+  await assert.rejects(executeRecoverySellerRunnerScenario({
+    runId: "rs-graph-unknown-mode",
+    scenarioId: DEFINITION.id,
+    definition: DEFINITION,
+    catalogEntry: CATALOG_ENTRY,
+    input: RUNTIME_SELL_SUBMISSION_INPUT,
+    execution: {
+      mode: "unknown",
+    },
+  }), /Unsupported Recovery Seller execution mode/,
+  "Unknown execution modes must fail closed instead of being interpreted as legacy scenario input.")
+})
+
 test("process-backed HSR transports graph execution separately and injects it into production runtime", async () => {
   const adapter = createProcessScenarioAdapter({
     strategyId: "RS",
