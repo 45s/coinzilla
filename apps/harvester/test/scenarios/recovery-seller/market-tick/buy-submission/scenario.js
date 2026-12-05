@@ -41,7 +41,7 @@ const testFile = "apps/harvester/test/scenarios/recovery-seller/market-tick/buy-
 const testTitle = "RS-GRAPH-001 executes a selected market tick through the production Harvester runtime"
 
 export const recoverySellerGraphMarketTickScenario = defineScenario({
-  id: "RS-GRAPH-001",
+  id: "RS-RUNTIME-GRAPH-001",
   family: "RS-RUNTIME",
   name: "a selected graph market tick submits a BUY through the production Harvester runtime",
   priority: "P0",
@@ -86,7 +86,7 @@ export const recoverySellerGraphMarketTickScenario = defineScenario({
     file: testFile,
     title: testTitle,
   },
-  status: "TEST-MAPPED",
+  status: "PARTIAL",
   evidence: null,
   executionStatus: "EXECUTABLE",
   executable: true,
