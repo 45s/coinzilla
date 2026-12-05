@@ -299,6 +299,17 @@ function validateUserGraphNodeAssertions({ node, scenario }) {
   }
 }
 
+function validateUserGraphNodeExpectedState({ node, supportedExpectedStateKeys }) {
+  if (node.expectedState === undefined) {
+    return
+  }
+  for (const key of Object.keys(node.expectedState)) {
+    if (!supportedExpectedStateKeys.has(key)) {
+      throw new TypeError(`Scenario graph node "${node.id}" asserts unsupported business-state field "${key}"`)
+    }
+  }
+}
+
 export function validateScenarioGraphForScenario({ graph, scenario } = {}) {
   validateScenarioGraph({ graph })
   if (!isPlainRecord(scenario) || !isPlainRecord(scenario.graph)) {
@@ -325,15 +336,12 @@ export function validateScenarioGraphForScenario({ graph, scenario } = {}) {
   }
   for (const node of graph.nodes) {
     if (node.assertions !== undefined) {
-      validateUserGraphNodeAssertions({ node, scenario })
+      validateUserGraphNodeAssertions({
+        node,
+        scenario,
+      })
     }
-    if (node.expectedState !== undefined) {
-      for (const key of Object.keys(node.expectedState)) {
-        if (!supportedExpectedStateKeys.has(key)) {
-          throw new TypeError(`Scenario graph node "${node.id}" asserts unsupported business-state field "${key}"`)
-        }
-      }
-    }
+    validateUserGraphNodeExpectedState({ node, supportedExpectedStateKeys })
   }
   return true
 }
