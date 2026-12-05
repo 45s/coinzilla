@@ -1,10 +1,5 @@
 const API_PREFIX = "/api/v1/scenario-runner"
 const MAX_REQUEST_BYTES = 64 * 1024
-const ALLOWED_BROWSER_ORIGINS = new Set([
-  "http://127.0.0.1:4200",
-  "http://localhost:4200",
-])
-
 function sendJson({ response,
    status,
    body }) {
@@ -30,9 +25,25 @@ function sendJson({ response,
 
 function isAllowedBrowserOrigin({ request }) {
   const origin = request.headers?.origin
-  return origin === undefined || (
-    typeof origin === "string" && ALLOWED_BROWSER_ORIGINS.has(origin)
-  )
+  if (origin === undefined) {
+    return true
+  }
+  if (typeof origin !== "string" || origin.length > 512) {
+    return false
+  }
+  try {
+    const parsedOrigin = new URL(origin)
+    return parsedOrigin.protocol === "http:" &&
+      (parsedOrigin.hostname === "localhost" || parsedOrigin.hostname === "127.0.0.1") &&
+      parsedOrigin.username === "" &&
+      parsedOrigin.password === "" &&
+      parsedOrigin.pathname === "/" &&
+      parsedOrigin.search === "" &&
+      parsedOrigin.hash === "" &&
+      parsedOrigin.origin === origin
+  } catch {
+    return false
+  }
 }
 
 function resolveErrorStatus({ error }) {

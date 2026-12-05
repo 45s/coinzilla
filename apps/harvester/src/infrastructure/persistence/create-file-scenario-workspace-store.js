@@ -52,11 +52,37 @@ function createWorkspaceContext({ directory,
   }
 }
 
+async function assertNoSymbolicLinkInPath({ context }) {
+  const root = path.parse(context.directory).root
+  const segments = context.directory.slice(root.length).split(path.sep).filter(Boolean)
+  let current = root
+  for (const segment of segments) {
+    current = path.join(current, segment)
+    let stats
+    try {
+      stats = await context.fileSystem.lstat(current)
+    } catch (error) {
+      if (error?.code === "ENOENT") {
+        break
+      }
+      throw error
+    }
+    if (stats.isSymbolicLink()) {
+      throw new Error("Scenario workspace path must not contain a symbolic link.")
+    }
+    if (!stats.isDirectory()) {
+      throw new Error("Scenario workspace path components must be directories.")
+    }
+  }
+}
+
 async function ensurePrivateDirectory({ context }) {
+  await assertNoSymbolicLinkInPath({ context })
   await context.fileSystem.mkdir(context.directory, {
     recursive: true,
     mode: 0o700,
   })
+  await assertNoSymbolicLinkInPath({ context })
   const stats = await context.fileSystem.lstat(context.directory)
   if (stats.isSymbolicLink() || !stats.isDirectory()) {
     throw new Error("Scenario workspace directory must be a real directory, not a symbolic link.")
