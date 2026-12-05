@@ -1443,6 +1443,20 @@ function createRuntimeScenarioStopAdmissionBusinessState({ actual, expected }) {
   ]))
 }
 
+function createRuntimeScenarioSubmissionOutcomeBusinessFacts({
+  output,
+  hasSubmissionIntent,
+  hasSubmissionOutcome,
+}) {
+  return {
+    ...createRuntimeScenarioSubmissionOutcomeBusinessFacts({
+      output,
+      hasSubmissionIntent,
+      hasSubmissionOutcome,
+    }),
+  }
+}
+
 function createRuntimeScenarioSubmissionBusinessFacts({ output }) {
   const hasSubmissionIntent = output.simulationFacts.some((fact) =>
     fact.factType === "ORDER_SUBMISSION_INTENT")
@@ -1815,6 +1829,11 @@ function createStandardPartialSellAssertions({ output, expected }) {
       name: "simulation broker acknowledges exactly one order",
       actual: output.submittedOrders.length,
       expected: expected.submittedOrderCount,
+    }),
+    createAssertion({
+      name: "terminal SELL reconciliation references the same order acknowledged by the broker",
+      actual: output.terminalSell?.clientOrderId === output.submittedOrders[0]?.clientOrderId,
+      expected: expected.reservationMatchesSubmittedOrder,
     }),
     createAssertion({
       name: "terminal SELL preserves the broker terminal status",
