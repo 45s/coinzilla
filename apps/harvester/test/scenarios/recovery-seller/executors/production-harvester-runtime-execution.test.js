@@ -1,6 +1,106 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { captureRecoverySellerProductionGraphEvidence } from "./production-harvester-runtime-execution.js"
+import {
+  Asset,
+  CanonicalOrder,
+  Market,
+  Money,
+  Quantity,
+} from "../../../bootstrap/broker-test-support.js"
+import {
+  applyRecoverySellerProductionGraphEvent,
+  captureRecoverySellerProductionGraphEvidence,
+} from "./production-harvester-runtime-execution.js"
+
+const baseAsset = new Asset({
+  id: "zro",
+  code: "ZRO",
+})
+const quoteAsset = new Asset({
+  id: "usdt",
+  code: "USDT",
+})
+const market = new Market({
+  venue: "binance",
+  symbol: "ZROUSDT",
+  baseAsset,
+  quoteAsset,
+})
+
+function createOpenOrder({ side = "BUY" } = {}) {
+  return new CanonicalOrder({
+    clientOrderId: `graph-${side.toLowerCase()}-1`,
+    brokerOrderId: `broker-${side.toLowerCase()}-1`,
+    providerInstanceId: "scenario-runner-simulation",
+    providerType: "binance",
+    accountId: "scenario-account",
+    market,
+    side,
+    type: "LIMIT_MAKER",
+    limitPrice: new Money({
+      amount: "12.3",
+      asset: quoteAsset,
+    }),
+    originalQuantity: new Quantity({
+      amount: "5",
+      asset: baseAsset,
+    }),
+    executedQuantity: new Quantity({
+      amount: "0",
+      asset: baseAsset,
+    }),
+    status: "OPEN",
+    createdAt: 1,
+    acknowledgedAt: 1,
+    updatedAt: 1,
+  })
+}
+
+function createGraphEventContext({ order }) {
+  const events = []
+  const appliedFills = []
+  let queueDrained = false
+  const scenarioContext = {
+    brokerState: {
+      canonicalOrdersByBrokerId: new Map([[order.brokerOrderId, order]]),
+    },
+    submissions: [{
+      side: order.side,
+      acknowledgedOrder: order,
+    }],
+    market,
+    baseAsset,
+    quoteAsset,
+    input: {
+      priceIncrement: "0.001",
+    },
+    now: () => 2,
+    emitUserDataEvent: async (event) => {
+      events.push(event)
+      return {
+        ok: true,
+      }
+    },
+    applyFillToBalances: (fill) => {
+      appliedFills.push(fill)
+    },
+    getBlockedBrokerOperations: () => [],
+  }
+  return {
+    context: {
+      harvester: {
+        drainUserDataEvents: async () => {
+          queueDrained = true
+        },
+      },
+      scenarioContext,
+    },
+    events,
+    appliedFills,
+    isQueueDrained: () => queueDrained,
+    scenarioContext,
+  }
+}
 
 test("production graph evidence uses the selected terminal node Then oracle", () => {
   const definition = {
@@ -68,4 +168,42 @@ test("production graph evidence uses the selected terminal node Then oracle", ()
     passed: true,
   })
   assert.equal(evidence.assertions.every((assertion) => assertion.passed), true)
+})
+
+test("production graph applies partial and remaining BUY fills through the user-data event path", async () => {
+  const order = createOpenOrder()
+  const runtime = createGraphEventContext({
+    order,
+  })
+
+  const partial = await applyRecoverySellerProductionGraphEvent({
+    event: {
+      type: "BUY_PARTIAL_FILL",
+      quantity: "2",
+      price: "12.3",
+    },
+    context: runtime.context,
+  })
+
+  assert.equal(partial.eventType, "BUY_PARTIAL_FILL")
+  assert.equal(runtime.events[0].executionType, "TRADE")
+  assert.equal(runtime.events[0].executedOrder.status, "PARTIALLY_FILLED")
+  assert.equal(runtime.events[0].executedOrder.executedQuantity.amount, "2")
+  assert.equal(runtime.events[0].fill.quantity.amount, "2")
+  assert.equal(runtime.appliedFills.length, 1)
+  assert.equal(runtime.isQueueDrained(), true)
+
+  const completed = await applyRecoverySellerProductionGraphEvent({
+    event: {
+      type: "BUY_FILL",
+    },
+    context: runtime.context,
+  })
+
+  assert.equal(completed.eventType, "BUY_FILL")
+  assert.equal(runtime.events[1].executedOrder.status, "FILLED")
+  assert.equal(runtime.events[1].executedOrder.executedQuantity.amount, "5")
+  assert.equal(runtime.events[1].fill.quantity.amount, "3")
+  assert.equal(runtime.appliedFills.length, 2)
+  assert.equal(runtime.isQueueDrained(), true)
 })
