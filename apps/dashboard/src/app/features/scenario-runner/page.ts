@@ -12,7 +12,7 @@ import { createScenarioRunPresentation, type ScenarioRunPresentation, type Scena
 import type { ScenarioRunRecord, ScenarioTraceStep } from './core/run-contract';
 import { createScenarioGraphSessionView, type ScenarioGraphSessionView, type ScenarioGraphTransition } from './core/graph-workspace';
 import { createScenarioGraphLayout, type ScenarioGraphLayout } from './core/graph-layout';
-import type { ScenarioGraphDefinition, ScenarioGraphSession, ScenarioRunProfile } from './core/workspace-contract';
+import type { ScenarioGraph, ScenarioGraphDefinition, ScenarioGraphSession, ScenarioRunProfile } from './core/workspace-contract';
 
 @Component({
   selector: 'app-scenario-runner',
