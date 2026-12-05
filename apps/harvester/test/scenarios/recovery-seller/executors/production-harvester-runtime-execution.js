@@ -285,8 +285,10 @@ function collectSellEvidence({ scenarioContext }) {
   const sellSubmissions = sellSubmissionAttempts
     .filter((submission) => submission.acknowledgedOrder !== undefined)
   const stopFactAppended = records.some((record) => record.factType.includes("STOP"))
+  const expectedBuyQuantity = String(scenarioContext.input.orderQuantity)
   const expectedSellQuantity = String(scenarioContext.input.sellQuantity)
   return {
+    expectedBuyQuantity,
     records,
     sellIntent,
     sellOutcome,
@@ -333,6 +335,11 @@ function createOrderLifecycleAssertions({ buyOrder, sellOrder, evidence }) {
       name: "the first production order is a BUY",
       actual: buyOrder.side,
       expected: "BUY",
+    }),
+    createAssertion({
+      name: "the production BUY uses the configured order quantity",
+      actual: buyOrder.originalQuantity.amount,
+      expected: evidence.expectedBuyQuantity,
     }),
     createAssertion({
       name: "the production runtime makes exactly one BUY submission",
@@ -423,6 +430,7 @@ function projectSubmittedOrder({ order }) {
 
 function createScenarioOutput({
   definition,
+  buyOrder,
   sellOrder,
   evidence,
   assertions,
@@ -431,6 +439,11 @@ function createScenarioOutput({
   return Object.freeze({
     scenarioId: definition.id,
     productionAssertionsPass: assertions.every((assertion) => assertion.passed),
+    orders: Object.freeze([
+      projectSubmittedOrder({ order: buyOrder }),
+      ...evidence.sellSubmissions.map((submission) =>
+        projectSubmittedOrder({ order: submission.acknowledgedOrder })),
+    ]),
     action: Object.freeze({
       side: sellOrder.side,
       price: sellOrder.limitPrice.amount,
@@ -520,22 +533,6 @@ function createScenarioTrace({ harvester, scenarioContext, buyOrder, buyFill, bu
   ])
 }
 
-function createScenarioExpected({ definition, evidence }) {
-  return Object.freeze({
-    scenarioId: definition.id,
-    productionAssertionsPass: true,
-    action: Object.freeze({
-      side: "SELL",
-      quantity: evidence.expectedSellQuantity,
-    }),
-    brokerSubmissionCallCount: 2,
-    buySubmissionCallCount: 1,
-    sellSubmissionCallCount: 1,
-    userDataQueueDrained: true,
-    stopFactAppended: false,
-  })
-}
-
 function createRecoverySellerScenarioResult({
   definition,
   runId,
@@ -556,6 +553,7 @@ function createRecoverySellerScenarioResult({
   })
   const output = createScenarioOutput({
     definition,
+    buyOrder,
     sellOrder,
     evidence,
     assertions,
@@ -577,10 +575,7 @@ function createRecoverySellerScenarioResult({
     scenarioName: definition.name,
     input: scenarioContext.input,
     output,
-    expected: createScenarioExpected({
-      definition,
-      evidence,
-    }),
+    expected: definition.then,
     assertions,
     passed: assertions.every((assertion) => assertion.passed),
     trace,

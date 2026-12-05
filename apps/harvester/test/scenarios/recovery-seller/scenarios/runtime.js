@@ -200,13 +200,18 @@ export const RECOVERY_SELLER_RUNTIME_SCENARIOS = Object.freeze([
       scenarioId: "RS-RUNTIME-SELL-SUBMISSION-001",
     }],
     then: {
-        "decisionOutcome": "SUBMIT",
-        "actionSide": "SELL",
-        "actionQuantity": "55",
-        "submittedOrderCount": 1,
-        "reservationMatchesSubmittedOrder": true
-      },
-    mustNot: [
+      scenarioId: "RS-RUNTIME-SELL-SUBMISSION-001",
+      productionAssertionsPass: true,
+      orders: [
+        { side: "BUY", quantity: "5" },
+        { side: "SELL", quantity: "50" },
+      ],
+      brokerSubmissionCallCount: 2,
+      buySubmissionCallCount: 1,
+      sellSubmissionCallCount: 1,
+      userDataQueueDrained: true,
+      stopFactAppended: false,
+    },    mustNot: [
       "submit a real exchange order",
       "persist to a real account or durable operational store",
     ],
