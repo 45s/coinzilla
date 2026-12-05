@@ -158,6 +158,7 @@ test("persists reusable profiles and restores graph sessions after manager recre
     scenarioId: "canonical-graph",
     input: INPUT,
   })
+  assert.equal(store.snapshot().sessions.length, 1)
   const profile = await first.saveProfile({
     profileId: "profile-1",
     name: "Market tick",
@@ -170,6 +171,7 @@ test("persists reusable profiles and restores graph sessions after manager recre
     }],
   })
   assert.equal(profile.name, "Market tick")
+  assert.equal(store.snapshot().sessions.length, 1)
   const restarted = createScenarioGraphSessionManager({
     runner: createRunner(),
     catalog: CATALOG,
