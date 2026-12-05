@@ -1,7 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { Readable } from "node:stream"
-import { defineScenario } from "../shared/define-scenario.js"
 import {
   executeRecoverySellerRunnerScenario,
   getRecoverySellerRunnerCatalog,
@@ -11,87 +10,15 @@ import { createProcessScenarioAdapter } from "../../../src/infrastructure/scenar
 import { createNodeGuardedSimulationLauncher } from "../../../src/infrastructure/scenario-runner/create-node-guarded-simulation-launcher.js"
 import { createScenarioRunnerHost } from "../../../src/infrastructure/http/create-scenario-runner-host.js"
 import { handleScenarioRunnerRequest } from "../../../src/infrastructure/http/scenario-runner-api.js"
-import {
-  RUNTIME_FIXTURE,
-  RUNTIME_SELL_SUBMISSION_INPUT,
-} from "./scenarios/runtime-factory.js"
-
-const GRAPH = {
-  startNodeId: "start",
-  maxTransitions: 1,
-  nodes: [
-    {
-      id: "start",
-      kind: "STATE",
-    },
-    {
-      id: "buy-submitted",
-      kind: "TERMINAL",
-    },
-  ],
-  transitions: [
-    {
-      id: "market-tick",
-      from: "start",
-      to: "buy-submitted",
-      eventType: "MARKET_TICK",
-    },
-  ],
-}
-
-const DEFINITION = defineScenario({
-  id: "RS-GRAPH-001",
-  family: "RS-RUNTIME",
-  name: "A graph market event submits a BUY through the production Harvester runtime",
-  priority: "P0",
-  authority: ["apps/harvester/docs/domain/recovery-seller-domain-specification.md"],
-  layer: "APPLICATION",
-  configFields: [],
-  covers: {
-    rules: [],
-    decisions: [],
-    states: [],
-    transitions: [],
-    invariants: [],
-  },
-  given: {
-    fixture: RUNTIME_FIXTURE.name,
-    input: RUNTIME_SELL_SUBMISSION_INPUT,
-  },
-  when: [{
-    type: "execute-production-graph-event",
-  }],
-  then: {
-    status: "COMPLETED",
-    buyOrderSubmitted: true,
-  },
-  mustNot: [
-    "replace production Harvester decisions with a synthetic expected result",
-    "submit a LIVE or TESTNET exchange order",
-  ],
-  subcases: [],
-  implementation: [
-    "apps/harvester/test/scenarios/recovery-seller/executors/production-harvester-runtime.js",
-  ],
-  test: {
-    file: "apps/harvester/test/scenarios/recovery-seller/graph-runner-adapter.test.js",
-    title: "RS graph execution injects a market event through the production Harvester runtime",
-  },
-  status: "SPECIFIED",
-  evidence: null,
-  executionStatus: "EXECUTABLE",
-  executable: true,
-  readinessReasons: [],
-  inputSchema: RUNTIME_FIXTURE.inputSchema,
-  input: RUNTIME_SELL_SUBMISSION_INPUT,
-  execution: {
-    executorId: "recovery-seller.production-harvester-runtime",
-  },
-  graph: GRAPH,
-})
+import { recoverySellerGraphMarketTickScenario as DEFINITION } from "./market-tick/buy-submission/scenario.js"
+import { createScenarioGraphExecutionPayload } from "../shared/hsr.js"
+import { RUNTIME_SELL_SUBMISSION_INPUT } from "./scenarios/runtime-factory.js"
 
 const [CATALOG_ENTRY] = getRecoverySellerRunnerCatalog({
   scenarioDefinitions: [DEFINITION],
+})
+const GRAPH_EXECUTION = createScenarioGraphExecutionPayload({
+  scenario: DEFINITION,
 })
 
 test("RS graph runner executes a market event through the production Harvester runtime", async () => {
@@ -101,17 +28,7 @@ test("RS graph runner executes a market event through the production Harvester r
     definition: DEFINITION,
     catalogEntry: CATALOG_ENTRY,
     input: RUNTIME_SELL_SUBMISSION_INPUT,
-    execution: {
-      mode: "graph",
-      replaySequence: [],
-      nextStep: {
-        transitionId: "market-tick",
-        event: {
-          type: "MARKET_TICK",
-          price: "2",
-        },
-      },
-    },
+    execution: GRAPH_EXECUTION,
   })
 
   assert.equal(result.status, "COMPLETED",
@@ -188,17 +105,7 @@ test("Scenario Runner API dispatches graph execution through worker IPC into the
       scenarios: [DEFINITION],
     }],
   })
-  const execution = {
-    mode: "graph",
-    replaySequence: [],
-    nextStep: {
-      transitionId: "market-tick",
-      event: {
-        type: "MARKET_TICK",
-        price: "2",
-      },
-    },
-  }
+  const execution = GRAPH_EXECUTION
   const requestBody = {
     strategyId: "RS",
     scenarioId: DEFINITION.id,
