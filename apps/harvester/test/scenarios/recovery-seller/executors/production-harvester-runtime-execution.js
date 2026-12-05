@@ -33,9 +33,9 @@ function findScenarioOrder({ brokerState, side }) {
 }
 
 function createRuntimeFailureDiagnostics({
-        scenarioContext,
-        marketResult,
-      }) {
+  scenarioContext,
+  marketResult,
+}) {
   return {
     marketResult,
     brokerSubmissions: scenarioContext.submissions.map((submission) => ({
@@ -97,7 +97,10 @@ async function submitInitialBuy({ harvester, scenarioContext }) {
   })
   if (!buyOrder) {
     throw new Error(
-      `Production startHarvester() did not submit the expected Recovery Seller BUY. ${JSON.stringify(createRuntimeFailureDiagnostics({ scenarioContext, marketResult }))}`,
+      `Production startHarvester() did not submit the expected Recovery Seller BUY. ${JSON.stringify(createRuntimeFailureDiagnostics({
+        scenarioContext,
+        marketResult,
+      }))}`,
     )
   }
   return buyOrder
