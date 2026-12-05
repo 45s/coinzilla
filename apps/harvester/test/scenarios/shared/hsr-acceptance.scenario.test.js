@@ -50,13 +50,18 @@ function isRecord(value) {
 
 function matchesExpectedBusinessState({ actual, expected }) {
   if (Array.isArray(expected)) {
-    return Array.isArray(actual) &&
-      actual.length === expected.length &&
-      expected.every((expectedItem, index) =>
-        matchesExpectedBusinessState({
-          actual: actual[index],
-          expected: expectedItem,
-        }))
+    if (!Array.isArray(actual) || actual.length !== expected.length) {
+      return false
+    }
+    for (let index = 0; index < expected.length; index += 1) {
+      if (!matchesExpectedBusinessState({
+        actual: actual[index],
+        expected: expected[index],
+      })) {
+        return false
+      }
+    }
+    return true
   }
   if (isRecord(expected)) {
     return isRecord(actual) &&
