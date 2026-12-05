@@ -526,7 +526,11 @@ async function submitScenarioOrder({ order, input, state, submissions, market, b
       errors: [new Error("Simulation broker requires registered Harvester order ownership.")],
     }
   }
-  if (createScenarioOrderRejection({ input, order, ownership })) {
+  if (createScenarioOrderRejection({
+    input,
+    order,
+    ownership,
+  })) {
     return rejectScenarioOrder({
       order,
       ownership,
