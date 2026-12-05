@@ -6,8 +6,11 @@ const TERMINAL_RUN_STATUSES = new Set(["Completed", "Failed", "Cancelled", "Time
 const TERMINAL_GRAPH_STATUSES = new Set(["COMPLETED", "FAILED", "BLOCKED", "LIMIT_REACHED", "STALE"])
 const MAX_PERSISTED_SESSIONS = 100
 
-function createManagerError({ message, status = 400, code = "SCENARIO_GRAPH_SESSION_INVALID" } = {}) {
-  return Object.assign(new Error(message), { status, code })
+function createManagerError({ message,
+   status = 400,
+   code = "SCENARIO_GRAPH_SESSION_INVALID" } = {}) {
+  return Object.assign(new Error(message), { status,
+     code })
 }
 
 function isPlainRecord(value) {
@@ -59,7 +62,8 @@ function isSessionRecord(session) {
     typeof session.updatedAt === "string"
 }
 
-function hasUniqueIdentities({ records, identityKey }) {
+function hasUniqueIdentities({ records,
+   identityKey }) {
   const identities = records.map((record) => record[identityKey])
   return new Set(identities).size === identities.length
 }
@@ -70,8 +74,10 @@ function normalizeWorkspaceState(value) {
       !Array.isArray(value.sessions) ||
       !value.profiles.every(isProfileRecord) ||
       !value.sessions.every(isSessionRecord) ||
-      !hasUniqueIdentities({ records: value.profiles, identityKey: "profileId" }) ||
-      !hasUniqueIdentities({ records: value.sessions, identityKey: "sessionId" })) {
+      !hasUniqueIdentities({ records: value.profiles,
+         identityKey: "profileId" }) ||
+      !hasUniqueIdentities({ records: value.sessions,
+         identityKey: "sessionId" })) {
     throw new Error("Scenario workspace persistence contains an invalid state document.")
   }
   return {
@@ -96,10 +102,15 @@ function createWorkspaceCoordinator({ store }) {
   async function close() {
     await operationQueue
   }
-  return Object.freeze({ serialize, read, write, close })
+  return Object.freeze({ serialize,
+     read,
+     write,
+     close })
 }
 
-function resolveScenario({ catalog, strategyId, scenarioId }) {
+function resolveScenario({ catalog,
+   strategyId,
+   scenarioId }) {
   const registration = catalog.find((item) => item.strategyId === strategyId)
   if (!registration) {
     throw createManagerError({
@@ -133,7 +144,8 @@ function resolveScenario({ catalog, strategyId, scenarioId }) {
   return scenario
 }
 
-function validateInput({ scenario, input }) {
+function validateInput({ scenario,
+   input }) {
   const result = validateScenarioInput({
     schema: scenario.inputSchema,
     input,
@@ -146,7 +158,8 @@ function validateInput({ scenario, input }) {
   }
 }
 
-function normalizeReplaySequence({ graph, replaySequence = [] }) {
+function normalizeReplaySequence({ graph,
+   replaySequence = [] }) {
   if (!Array.isArray(replaySequence) || replaySequence.length > graph.maxTransitions) {
     throw createManagerError({ message: "Graph replay sequence exceeds the canonical transition bound." })
   }
@@ -172,14 +185,17 @@ function normalizeReplaySequence({ graph, replaySequence = [] }) {
       event: clone(step.event),
     }
   })
-  return { replaySequence: normalized, currentNodeId }
+  return { replaySequence: normalized,
+     currentNodeId }
 }
 
 function createSessionSnapshot(session) {
   return Object.freeze(clone(session))
 }
 
-function updateSessionFromRun({ session, run, now }) {
+function updateSessionFromRun({ session,
+   run,
+   now }) {
   const next = clone(session)
   next.latestRunId = run.runId
   next.latestRunStatus = run.status
@@ -213,7 +229,10 @@ function updateSessionFromRun({ session, run, now }) {
   return next
 }
 
-function createProfileOperations({ catalog, coordinator, now, createId }) {
+function createProfileOperations({ catalog,
+   coordinator,
+   now,
+   createId }) {
   async function listProfiles() {
     return coordinator.serialize({
       action: async () => {
@@ -235,9 +254,13 @@ function createProfileOperations({ catalog, coordinator, now, createId }) {
         typeof name !== "string" || !name.trim() || name.length > 120) {
       throw createManagerError({ message: "Saved graph profile requires a valid identity and name." })
     }
-    const scenario = resolveScenario({ catalog, strategyId, scenarioId })
-    validateInput({ scenario, input })
-    const normalized = normalizeReplaySequence({ graph: scenario.graph, replaySequence })
+    const scenario = resolveScenario({ catalog,
+       strategyId,
+       scenarioId })
+    validateInput({ scenario,
+       input })
+    const normalized = normalizeReplaySequence({ graph: scenario.graph,
+       replaySequence })
     return coordinator.serialize({
       action: async () => {
         const state = await coordinator.read()
@@ -286,13 +309,23 @@ function createProfileOperations({ catalog, coordinator, now, createId }) {
     })
   }
 
-  return Object.freeze({ listProfiles, saveProfile, deleteProfile })
+  return Object.freeze({ listProfiles,
+     saveProfile,
+     deleteProfile })
 }
 
-function createSessionCreationOperation({ catalog, coordinator, now, createId }) {
-  return async function createSession({ strategyId, scenarioId, input } = {}) {
-    const scenario = resolveScenario({ catalog, strategyId, scenarioId })
-    validateInput({ scenario, input })
+function createSessionCreationOperation({ catalog,
+   coordinator,
+   now,
+   createId }) {
+  return async function createSession({ strategyId,
+     scenarioId,
+     input } = {}) {
+    const scenario = resolveScenario({ catalog,
+       strategyId,
+       scenarioId })
+    validateInput({ scenario,
+       input })
     return coordinator.serialize({
       action: async () => {
         const state = await coordinator.read()
@@ -330,7 +363,8 @@ function createSessionCreationOperation({ catalog, coordinator, now, createId })
   }
 }
 
-function isCurrentCanonicalGraph({ catalog, session }) {
+function isCurrentCanonicalGraph({ catalog,
+   session }) {
   const registration = catalog.find((item) => item.strategyId === session.strategyId)
   const scenario = registration?.scenarios.find((item) => item.id === session.scenarioId)
   return scenario?.executable === true &&
@@ -338,7 +372,8 @@ function isCurrentCanonicalGraph({ catalog, session }) {
     isDeepStrictEqual(session.graph, scenario.graph)
 }
 
-function markSessionStale({ session, now }) {
+function markSessionStale({ session,
+   now }) {
   return {
     ...session,
     status: "STALE",
@@ -350,7 +385,8 @@ function markSessionStale({ session, now }) {
   }
 }
 
-function markSessionInterrupted({ session, now }) {
+function markSessionInterrupted({ session,
+   now }) {
   return {
     ...session,
     status: "INTERRUPTED",
@@ -362,24 +398,34 @@ function markSessionInterrupted({ session, now }) {
   }
 }
 
-function createSessionReadOperations({ runner, catalog, coordinator, now }) {
+function createSessionReadOperations({ runner,
+   catalog,
+   coordinator,
+   now }) {
   async function reconcileSession({ session }) {
     if (session.status === "RUNNING" && session.latestRunId) {
       const run = runner.getRun(session.latestRunId)
       if (!run) {
-        return markSessionInterrupted({ session, now })
+        return markSessionInterrupted({ session,
+           now })
       }
       if (!TERMINAL_RUN_STATUSES.has(run.status)) {
         return session
       }
-      const updated = updateSessionFromRun({ session, run, now })
-      return isCurrentCanonicalGraph({ catalog, session: updated })
+      const updated = updateSessionFromRun({ session,
+         run,
+         now })
+      return isCurrentCanonicalGraph({ catalog,
+         session: updated })
         ? updated
-        : markSessionStale({ session: updated, now })
+        : markSessionStale({ session: updated,
+           now })
     }
-    return isCurrentCanonicalGraph({ catalog, session })
+    return isCurrentCanonicalGraph({ catalog,
+       session })
       ? session
-      : markSessionStale({ session, now })
+      : markSessionStale({ session,
+         now })
   }
 
   async function getSession({ sessionId } = {}) {
@@ -410,11 +456,18 @@ function createSessionReadOperations({ runner, catalog, coordinator, now }) {
       getSession({ sessionId: session.sessionId }))))
   }
 
-  return Object.freeze({ reconcileSession, getSession, listSessions })
+  return Object.freeze({ reconcileSession,
+     getSession,
+     listSessions })
 }
 
-function createSessionStepPreparation({ runner, coordinator, now, reconcileSession }) {
-  return async function prepareStep({ sessionId, transitionId, event }) {
+function createSessionStepPreparation({ runner,
+   coordinator,
+   now,
+   reconcileSession }) {
+  return async function prepareStep({ sessionId,
+     transitionId,
+     event }) {
     return coordinator.serialize({
       action: async () => {
         const state = await coordinator.read()
@@ -468,7 +521,8 @@ function createSessionStepPreparation({ runner, coordinator, now, reconcileSessi
           execution: {
             mode: "graph",
             replaySequence: clone(current.replaySequence),
-            nextStep: { transitionId: transition.id, event: clone(event) },
+            nextStep: { transitionId: transition.id,
+               event: clone(event) },
           },
         })
         const updated = {
@@ -481,14 +535,18 @@ function createSessionStepPreparation({ runner, coordinator, now, reconcileSessi
         }
         state.sessions[index] = updated
         await coordinator.write({ state })
-        return { runId: run.runId, session: updated }
+        return { runId: run.runId,
+           session: updated }
       },
     })
   }
 }
 
-function createSessionStepCompletion({ runner, coordinator, now }) {
-  return async function completeStep({ sessionId, accepted }) {
+function createSessionStepCompletion({ runner,
+   coordinator,
+   now }) {
+  return async function completeStep({ sessionId,
+     accepted }) {
     try {
       const run = await runner.waitForRun(accepted.runId)
       return coordinator.serialize({
@@ -536,7 +594,10 @@ function createSessionStepCompletion({ runner, coordinator, now }) {
   }
 }
 
-function createSessionStepOperation({ runner, coordinator, now, reconcileSession }) {
+function createSessionStepOperation({ runner,
+   coordinator,
+   now,
+   reconcileSession }) {
   const prepareStep = createSessionStepPreparation({
     runner,
     coordinator,
@@ -548,16 +609,26 @@ function createSessionStepOperation({ runner, coordinator, now, reconcileSession
     coordinator,
     now,
   })
-  return async function stepSession({ sessionId, transitionId, event } = {}) {
-    const accepted = await prepareStep({ sessionId, transitionId, event })
+  return async function stepSession({ sessionId,
+     transitionId,
+     event } = {}) {
+    const accepted = await prepareStep({ sessionId,
+       transitionId,
+       event })
     if (accepted.session.status !== "RUNNING") {
       return createSessionSnapshot(accepted.session)
     }
-    return completeStep({ sessionId, accepted })
+    return completeStep({ sessionId,
+       accepted })
   }
 }
 
-function createSessionResetOperations({ runner, catalog, coordinator, now, getSession, reconcileSession }) {
+function createSessionResetOperations({ runner,
+   catalog,
+   coordinator,
+   now,
+   getSession,
+   reconcileSession }) {
   async function resetSession({ sessionId } = {}) {
     return coordinator.serialize({
       action: async () => {
@@ -637,10 +708,17 @@ function createSessionResetOperations({ runner, catalog, coordinator, now, getSe
     return getSession({ sessionId })
   }
 
-  return Object.freeze({ resetSession, cancelSession, deleteSession })
+  return Object.freeze({ resetSession,
+     cancelSession,
+     deleteSession })
 }
 
-function createSessionOperations({ runner, catalog, coordinator, now, createId, listProfiles }) {
+function createSessionOperations({ runner,
+   catalog,
+   coordinator,
+   now,
+   createId,
+   listProfiles }) {
   const creation = createSessionCreationOperation({
     catalog,
     coordinator,
