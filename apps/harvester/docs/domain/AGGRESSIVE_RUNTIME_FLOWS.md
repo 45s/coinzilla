@@ -60,14 +60,18 @@ flowchart TD
     M --> N
     J --> O["Return blocked decision"]
     N --> P["Return GC decision and blockers"]
-    P --> Q["Eligible grid BUYs are reserved and submitted; fill and SELL lifecycle remain incomplete"]
+    P --> Q["Eligible grid BUYs are reserved and submitted"]
+    Q --> R["Apply canonical partial BUY fills to Portfolio, basis ledger and reservation"]
+    R --> S{"Terminal order and complete fill history reconciled?"}
+    S -->|Yes| T["Release unused BUY reservation; active lots keep level occupied"]
+    S -->|No| U["Retain reservation and fail closed"]
 ```
 
 Fresh in-process initialization is deliberately narrow: when no grid state exists, the evaluator may create an empty reconciled state only after confirming the GC Portfolio Position has zero base inventory, the GC basis ledger has no remaining lot quantity, and the market has no active orders. It then reconciles the empty reservation state and captures the current fresh market price in one atomic serialized account transition. Concurrent first evaluations reuse that same immutable anchored state. If any exposure exists or required evidence is unavailable, it leaves state missing and fails closed; it never adopts orders or resets inventory. A completed recovery may capture the next anchor only from a complete empty GRID state. These are in-process transitions only; durable persistence and restart replay remain the final phase.
 
 Eligible grid BUY plans are submitted only when no strategy blocker remains other than the former BUY-execution placeholder. The application reserves every planned level in one account transition before calling the shared order executor. Each reservation ID is also the explicit clientOrderId; accepted acknowledgements attach the canonical brokerOrderId. A confirmed pre-send deferral or failure releases its reservation, while an unknown submission outcome retains it and blocks reuse. The executor preserves the caller-supplied clientOrderId through pending registration, broker submission and acknowledgement.
 
-This slice does not yet implement BUY fill/partial-fill accounting, terminal reservation release, originating-lot GRID SELL, or consolidated RECOVERY SELL. No GC market-data subscription or broker order route is enabled in production; GC remains disabled behind the acceptance gate.
+Production GC BUY fill handling now applies each canonical fill to the Portfolio and per-BUY basis ledger, then records its exact reservation/lot transition on the same account update queue. Each fill reduces the unfilled quote commitment by actual fee-inclusive quote cost; duplicate Fill IDs do not consume commitment twice. After terminal fill-history reconciliation verifies the sum of canonical fills against the order's executed quantity, the unused reservation is released. Partial fills on canceled/expired orders remain active lots and keep the level occupied; incomplete or contradictory evidence retains the reservation and fails closed. Originating-lot GRID SELL and consolidated RECOVERY SELL remain unimplemented. No GC market-data subscription or broker order route is enabled in production; GC remains disabled behind the acceptance gate.
 
 ## 2. GRID: anchor, levels, budget and reservations
 
@@ -242,9 +246,8 @@ Already present on the current GC branch:
 Still required before GC can run:
 
 - GC market-data subscription and pair-configuration route, kept disabled until acceptance.
-- Connect grid-state transitions to real production market-price, BUY order, user-data fill and order-reconciliation events.
-- Strategy-owned BUY/SELL order intents, broker submission/acknowledgement and full partial-fill reservation lifecycle.
-- Cancel/fill race reconciliation, safe replacement and per-BUY SELL management.
+- Complete per-lot grid SELL order creation, ownership attribution, partial-fill accounting, terminal reconciliation and level release.
+- Complete SELL cancel/fill race reconciliation and safe replacement; BUY terminal history reconciliation is now wired and verified before reservation release.
 - Explicit multi-lot allocation plan and consolidated recovery SELL execution.
 - Independent GC STOP/shutdown protection and safe service handoff.
 - Canonical GC domain scenarios with real production-flow executors and DSR acceptance.

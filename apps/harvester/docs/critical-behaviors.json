@@ -2707,7 +2707,8 @@
         "src/use-cases/create-latest-transition-evaluator.js",
         "src/use-cases/conservative-trading-engine.js",
         "src/bootstrap/harvester-trading-engine-composition.js",
-        "src/use-cases/submit-aggressive-grid-buy-plans.js"
+        "src/use-cases/submit-aggressive-grid-buy-plans.js",
+        "src/use-cases/order-event-workflow.js"
       ],
       "integrationRequired": false,
       "tests": [
@@ -2870,6 +2871,31 @@
           "path": "src/use-cases/submit-aggressive-grid-buy-plans.test.js",
           "name": "fails closed when a submitted GC BUY acknowledgement has no canonical brokerOrderId",
           "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/create-portfolio-workflow.test.js",
+          "name": "accounts partial GC grid BUY fills against the exact reservation and actual fee-inclusive quote cost",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/create-portfolio-workflow.test.js",
+          "name": "rejects a GC grid BUY fill without its matching reservation before publishing accounting",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/create-portfolio-workflow.test.js",
+          "name": "does not release a GC BUY reservation when terminal fill history is incomplete",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/create-portfolio-workflow.test.js",
+          "name": "releases a canceled GC BUY reservation after its partial fills are fully reconciled",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "name": "releases unused quote commitment after a fully filled BUY is authoritatively reconciled",
+          "kind": "normal"
         }
       ],
       "invariants": [
@@ -2885,9 +2911,11 @@
         "An enabled GC pair is dispatched through an independent latest-transition evaluator before CG or RS evaluation; a symbol cannot overlap GC with CG or RS routes.",
         "The GC evaluator receives only GC-owned active orders, the account-local grid state and per-BUY inventory basis ledger, plus supported exchange market rules.",
         "The GC evaluator reuses account readiness, pause, unowned-open-order, fresh-price and shutdown-recovery gates. Eligible grid BUY plans are submitted only after all planned levels are atomically reserved; reservationId is the explicit clientOrderId and accepted acknowledgements record canonical brokerOrderId. Any other strategy blocker suppresses submission.",
-        "Engine composition rejects non-empty GC pair routes until the explicit runtime acceptance flag is true; canonical GC enabled config and runtime acceptance constant remain false."
+        "Engine composition rejects non-empty GC pair routes until the explicit runtime acceptance flag is true; canonical GC enabled config and runtime acceptance constant remain false.",
+        "Production GC GRID_BUY fill accounting stages the Portfolio, per-BUY basis ledger and grid reservation together on the account update queue; actual fee-inclusive quote cost reduces the remaining commitment exactly once per canonical Fill ID.",
+        "A GC BUY reservation is released only after terminal order fill history is complete and its summed quantity equals the canonical order executed quantity. Partial canceled/expired fills remain active lots and keep their level occupied; incomplete evidence retains the reservation."
       ],
-      "limitation": "Immutable in-process grid state, atomic fresh-anchor initialization, eligible BUY reservation/submission and canonical acknowledgement mapping are implemented and tested. GC configuration and runtime acceptance remain disabled; BUY fill/partial-fill accounting, terminal reservation release, GRID SELL, consolidated RECOVERY SELL, cancel/fill reconciliation and independent STOP/shutdown protection remain incomplete. Durable persistence and restart replay remain deferred to the final phase.",
+      "limitation": "GC grid BUY planning, atomic reservation/submission, canonical acknowledgement, partial-fill Portfolio/basis/grid accounting and terminal reservation release after complete fill-history verification are implemented and tested. GC configuration and runtime acceptance remain disabled. Originating-lot GRID SELL creation/coverage, SELL fill and cancel/fill reconciliation, consolidated multi-lot RECOVERY SELL, independent STOP/shutdown protection and executable DSR scenarios remain incomplete. Durable persistence and restart replay remain deferred to the final phase.",
       "runtimeStatus": "offline-only"
     }
   ],
