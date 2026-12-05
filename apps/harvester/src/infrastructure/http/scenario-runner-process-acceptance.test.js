@@ -7,6 +7,7 @@ import { createProcessScenarioAdapter } from "../scenario-runner/create-process-
 import { getRecoverySellerRunnerCatalog } from "../../../test/scenarios/recovery-seller/runner-adapter.js"
 import { recoverySellerScenarioRegistry } from "../../../test/scenarios/recovery-seller/registry/index.js"
 import { getCgConservativeScenarioRegistration } from "../../../test/scenarios/conservative/registry/dsr-catalog.js"
+import { createScenarioGraphExecutionPayload } from "../../../test/scenarios/shared/create-scenario-graph-execution-payload.js"
 
 function assertRecoverySellerRuntimeScenarioResult({ result }) {
   assert.equal(result.status, "Completed", JSON.stringify(result))
@@ -244,6 +245,7 @@ async function executeRecoverySellerDsrScenario({ host, registration, scenario }
   assert.equal(scenario.executionStatus, "EXECUTABLE")
   assert.equal(scenario.inputSchema?.type, "object",
     `Scenario ${scenario.id} must publish a validated object input schema.`)
+  const execution = createScenarioGraphExecutionPayload({ scenario })
   const response = await requestDsrApi({
     host,
     method: "POST",
@@ -252,6 +254,7 @@ async function executeRecoverySellerDsrScenario({ host, registration, scenario }
       strategyId: registration.strategyId,
       scenarioId: scenario.id,
       input: scenario.defaultInput,
+      ...(execution === undefined ? {} : { execution }),
     }),
   })
   assert.equal(response.status, 202,
