@@ -340,7 +340,9 @@ export class ScenarioRunnerComponent {
     const scenario = this.selectedScenario;
     return scenario
       ? this.sessions().filter((session) =>
-          session.registrationId === scenario.registrationId && session.scenarioId === scenario.id)
+          session.registrationId === scenario.registrationId &&
+          session.scenarioId === scenario.id &&
+          (session.graphId ?? '') === this.selectedGraphId())
       : [];
   }
 
@@ -444,6 +446,7 @@ export class ScenarioRunnerComponent {
     try {
       this.batchResults.set(await this.application.compareSavedProfiles({
         catalogKey: this.catalogKey(),
+        graphId: this.selectedGraphId() || null,
         profileIds,
         onProgress: (progress) => this.batchProgress.set(progress),
       }));
@@ -756,6 +759,10 @@ export class ScenarioRunnerComponent {
         item.registrationId === snapshot.run.registrationId && item.id === snapshot.run.scenarioId);
       if (selected) {
         this.catalogKey.set(selected.catalogKey);
+        const savedGraph = this.findLatestGraph(selected.catalogKey);
+        this.selectedGraphId.set(savedGraph?.graphId ?? '');
+        this.graphName.set(savedGraph?.name ?? '');
+        this.graphDefinitionJson.set(JSON.stringify(savedGraph?.graph ?? selected.graph ?? {}, null, 2));
         this.graphSession.set(this.findLatestSession(selected.catalogKey));
         this.profileReplaySequence.set(this.graphSession()?.replaySequence ?? []);
       }
