@@ -77,7 +77,7 @@ function createExecution(overrides = {}) {
   })
 }
 
-function createEvent(type, sequence = 1) {
+function createEvent({ type, sequence = 1 }) {
   return {
     type,
     sequence,
@@ -119,7 +119,7 @@ test("manual graph stepping injects the selected external event and captures pro
   })
   const snapshot = await execution.step({
     transitionId: "buy-first",
-    event: createEvent("BUY_FILLED"),
+    event: createEvent({ type: "BUY_FILLED" }),
   })
 
   assert.equal(calls.length, 1)
@@ -152,7 +152,7 @@ test("manual graph stepping rejects invalid transitions and mismatched event typ
   await assert.rejects(
     () => execution.step({
       transitionId: "buy-first",
-      event: createEvent("SELL_FILLED"),
+      event: createEvent({ type: "SELL_FILLED" }),
     }),
     /does not match transition event type/,
   )
@@ -192,7 +192,10 @@ test("graph execution completes only after entering an explicit terminal node", 
   })
   const snapshot = await execution.step({
     transitionId: "buy-to-complete",
-    event: createEvent("SELL_FILLED", 2),
+    event: createEvent({
+      type: "SELL_FILLED",
+      sequence: 2,
+    }),
   })
 
   assert.equal(snapshot.currentNodeId, "completed")
@@ -202,7 +205,10 @@ test("graph execution completes only after entering an explicit terminal node", 
   await assert.rejects(
     () => execution.step({
       transitionId: "buy-to-complete",
-      event: createEvent("SELL_FILLED", 3),
+      event: createEvent({
+      type: "SELL_FILLED",
+      sequence: 3,
+    }),
     }),
     /cannot advance a terminal or failed execution/,
   )
