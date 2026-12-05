@@ -447,6 +447,7 @@ async function executeGraphFill({ event, order, harvester, scenarioContext, isPa
     event,
     isPartial,
   })
+  const userDataStateBefore = await harvester.drainUserDataEvents()
   const fill = createGraphFill({
     order,
     event,
@@ -482,13 +483,25 @@ async function executeGraphFill({ event, order, harvester, scenarioContext, isPa
   if (userDataResult?.ok === false) {
     throw userDataResult.errors?.[0] ?? new Error(`Production graph ${event.type} user-data event failed.`)
   }
-  await harvester.drainUserDataEvents()
+  const userDataStateAfter = await harvester.drainUserDataEvents()
+  if (userDataStateAfter.eventSequence <= userDataStateBefore.eventSequence) {
+    throw new Error(
+      `Production graph ${event.type} was not processed by the Harvester user-data event handler. ` +
+      `Before: ${JSON.stringify(userDataStateBefore)}. After: ${JSON.stringify(userDataStateAfter)}`,
+    )
+  }
+  if (userDataStateAfter.accountingFailed || userDataStateAfter.safetyHaltRequired) {
+    throw new Error(
+      `Production graph ${event.type} caused a user-data accounting safety halt: ${JSON.stringify(userDataStateAfter)}`,
+    )
+  }
   return Object.freeze({
     eventType: event.type,
     executionType: "TRADE",
     fill,
     executedOrder,
     userDataResult,
+    userDataState: userDataStateAfter,
     queueDrained: true,
   })
 }
