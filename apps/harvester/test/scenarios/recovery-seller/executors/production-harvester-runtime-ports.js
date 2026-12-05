@@ -535,6 +535,7 @@ function createScenarioBrokerReadMethods({
 }
 
 function createScenarioBrokerInstance({
+  input,
   state,
   calls,
   submissions,
@@ -572,6 +573,7 @@ function createScenarioBrokerInstance({
     environment: "testnet",
     simulationOnly: true,
     submitSimulatedOrder: createScenarioPlaceOrder({
+      input,
       state,
       submissions,
       market,
@@ -623,6 +625,7 @@ function createScenarioBroker({
     value: String(input.initialBuyPrice),
   }
   const rawBroker = createScenarioBrokerInstance({
+    input,
     state,
     calls,
     submissions,
@@ -721,10 +724,16 @@ function createHarvesterStartupOptions({
     logger,
     now,
     deferMarketDataStart: true,
-    executionRoutes: [{
-      strategyId: "RS_recoverySeller",
-      symbol: input.symbol,
-    }],
+    executionRoutes: [
+      ...(input.conservativeBuyEnabled === true ? [{
+        strategyId: "CG_coinGrabber",
+        symbol: input.symbol,
+      }] : []),
+      {
+        strategyId: "RS_recoverySeller",
+        symbol: input.symbol,
+      },
+    ],
     scenarioContext,
   }
 }
