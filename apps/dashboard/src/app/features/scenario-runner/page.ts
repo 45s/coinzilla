@@ -199,7 +199,7 @@ export class ScenarioRunnerComponent {
       .filter((item) => item.registrationId === scenario.registrationId && item.scenarioId === scenario.id)
       .map((item) => item.profileId));
     this.inputJson.set(JSON.stringify(profile.input ?? {}, null, 2));
-    this.profileReplaySequence.set(profile.replaySequence);
+    this.profileReplaySequence.set(profile.replaySequence ?? []);
     this.graphSession.set(null);
     this.selectedProfileId.set(profile.profileId);
     this.profileName.set(profile.name);
@@ -255,7 +255,7 @@ export class ScenarioRunnerComponent {
       ]);
       this.selectedProfileId.set(duplicate.profileId);
       this.profileName.set(duplicate.name);
-      this.profileReplaySequence.set(duplicate.replaySequence);
+      this.profileReplaySequence.set(duplicate.replaySequence ?? []);
       this.selectedBatchProfileIds.set([...new Set([...this.selectedBatchProfileIds(), duplicate.profileId])]);
       this.graphSession.set(null);
       this.profileError.set(null);
