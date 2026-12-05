@@ -42,6 +42,8 @@ export async function executeWithHsr({ strategyId, scenario, input, execution })
         `HSR run ${accepted.runId} did not complete: ${JSON.stringify({
           status: result.status,
           diagnostics: result.diagnostics,
+          trace: result.trace,
+          output: result.output,
         })}`,
       )
     }
