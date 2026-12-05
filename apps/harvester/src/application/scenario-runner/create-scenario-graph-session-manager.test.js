@@ -6,13 +6,22 @@ const GRAPH = {
   startNodeId: "start",
   maxTransitions: 2,
   nodes: [
-    { id: "start", kind: "STATE" },
-    { id: "observed", kind: "CHECKPOINT" },
-    { id: "done", kind: "TERMINAL" },
+    { id: "start",
+       kind: "STATE" },
+    { id: "observed",
+       kind: "CHECKPOINT" },
+    { id: "done",
+       kind: "TERMINAL" },
   ],
   transitions: [
-    { id: "observe", from: "start", to: "observed", eventType: "MARKET_TICK" },
-    { id: "finish", from: "observed", to: "done", eventType: "ORDER_FILLED" },
+    { id: "observe",
+       from: "start",
+       to: "observed",
+       eventType: "MARKET_TICK" },
+    { id: "finish",
+       from: "observed",
+       to: "done",
+       eventType: "ORDER_FILLED" },
   ],
 }
 const CATALOG = [{
@@ -31,7 +40,8 @@ const CATALOG = [{
 }]
 const INPUT = { symbol: "BTCUSDT" }
 
-function createStore(initial = { profiles: [], sessions: [] }) {
+function createStore(initial = { profiles: [],
+   sessions: [] }) {
   let state = structuredClone(initial)
   return {
     read: async () => structuredClone(state),
@@ -42,7 +52,8 @@ function createStore(initial = { profiles: [], sessions: [] }) {
   }
 }
 
-function createRunner({ output, initialStatus = "Completed" } = {}) {
+function createRunner({ output,
+   initialStatus = "Completed" } = {}) {
   const run = {
     runId: "run-1",
     status: initialStatus,
@@ -52,7 +63,8 @@ function createRunner({ output, initialStatus = "Completed" } = {}) {
   return {
     submit: async (submission) => {
       run.submission = structuredClone(submission)
-      return { runId: run.runId, status: "Accepted" }
+      return { runId: run.runId,
+         status: "Accepted" }
     },
     waitForRun: async () => run,
     getRun: () => run,
@@ -87,7 +99,8 @@ test("manual step replays the accepted prefix through the production runner and 
     currentNodeId: "observed",
     history: [{
       transitionId: "observe",
-      event: { type: "MARKET_TICK", price: "2" },
+      event: { type: "MARKET_TICK",
+         price: "2" },
     }],
     diagnostics: [],
   }
@@ -106,13 +119,15 @@ test("manual step replays the accepted prefix through the production runner and 
   const stepped = await manager.stepSession({
     sessionId: session.sessionId,
     transitionId: "observe",
-    event: { type: "MARKET_TICK", price: "2" },
+    event: { type: "MARKET_TICK",
+       price: "2" },
   })
   assert.equal(runner.run.submission.execution.mode, "graph")
   assert.deepEqual(runner.run.submission.execution.replaySequence, [])
   assert.deepEqual(runner.run.submission.execution.nextStep, {
     transitionId: "observe",
-    event: { type: "MARKET_TICK", price: "2" },
+    event: { type: "MARKET_TICK",
+       price: "2" },
   })
   assert.equal(stepped.status, "PAUSED")
   assert.equal(stepped.currentNodeId, "observed")
@@ -167,7 +182,8 @@ test("persists reusable profiles and restores graph sessions after manager recre
     input: INPUT,
     replaySequence: [{
       transitionId: "observe",
-      event: { type: "MARKET_TICK", price: "2" },
+      event: { type: "MARKET_TICK",
+         price: "2" },
     }],
   })
   assert.equal(profile.name, "Market tick")
@@ -190,7 +206,8 @@ test("creates a durable session from a saved profile by replaying every accepted
       currentNodeId: "observed",
       history: [{
         transitionId: "observe",
-        event: { type: "MARKET_TICK", price: "2" },
+        event: { type: "MARKET_TICK",
+           price: "2" },
       }],
       diagnostics: [],
     },
@@ -209,7 +226,8 @@ test("creates a durable session from a saved profile by replaying every accepted
     input: INPUT,
     replaySequence: [{
       transitionId: "observe",
-      event: { type: "MARKET_TICK", price: "2" },
+      event: { type: "MARKET_TICK",
+         price: "2" },
     }],
   })
   const session = await manager.createSessionFromProfile({ profileId: "profile-replay" })
@@ -235,7 +253,8 @@ test("marks sessions interrupted when a worker result is missing after restart a
     createdAt: "2026-12-05T12:00:00.000Z",
     updatedAt: "2026-12-05T12:00:00.000Z",
   }
-  const store = createStore({ profiles: [], sessions: [session] })
+  const store = createStore({ profiles: [],
+     sessions: [session] })
   const runner = createRunner()
   runner.getRun = () => null
   const manager = createScenarioGraphSessionManager({
@@ -278,7 +297,8 @@ test("deletes inactive persisted sessions and refuses to delete an active worker
     }],
   })
   const activeRunner = createRunner()
-  activeRunner.getRun = () => ({ runId: "active-run", status: "Running" })
+  activeRunner.getRun = () => ({ runId: "active-run",
+     status: "Running" })
   const activeManager = createScenarioGraphSessionManager({
     runner: activeRunner,
     catalog: CATALOG,
