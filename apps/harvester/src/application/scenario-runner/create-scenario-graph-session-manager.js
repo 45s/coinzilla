@@ -497,6 +497,21 @@ function createProfileListOperation({ coordinator }) {
   }
 }
 
+function createProfileGetOperation({ coordinator }) {
+  return async function getProfile({ profileId } = {}) {
+    const state = await coordinator.read()
+    const profile = state.profiles.find((item) => item.profileId === profileId)
+    if (!profile) {
+      throw createManagerError({
+        message: "Saved graph profile does not exist.",
+        status: 404,
+        code: "SCENARIO_PROFILE_NOT_FOUND",
+      })
+    }
+    return Object.freeze(clone(profile))
+  }
+}
+
 function createProfileSaveOperation({ catalog, coordinator, now, createId }) {
   return async function saveProfile({
     profileId = createId(),
@@ -595,6 +610,7 @@ function createProfileOperations({ catalog,
    createId }) {
   return Object.freeze({
     listProfiles: createProfileListOperation({ coordinator }),
+    getProfile: createProfileGetOperation({ coordinator }),
     saveProfile: createProfileSaveOperation({ catalog,
        coordinator,
        now,
