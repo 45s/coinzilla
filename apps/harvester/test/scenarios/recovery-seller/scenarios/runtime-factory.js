@@ -1,5 +1,3 @@
-import { defineScenario } from "../../shared/define-scenario.js"
-
 export const RUNTIME_FIXTURE = Object.freeze({
   name: "Validated Recovery Seller runtime scenario fixture",
   inputSchema: Object.freeze({
