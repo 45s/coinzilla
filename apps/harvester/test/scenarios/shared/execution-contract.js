@@ -514,7 +514,10 @@ export async function executeScenario({ definition, executorRegistry, runId, inp
  * @param {object} options - Canonical definition, graph executor registry and run controls.
  * @returns {Promise<object>} Graph status and serializable per-step production evidence.
  */
-function resolveGraphExecutorPorts({ executorRegistry, executorId }) {
+function resolveGraphExecutorPorts({
+    executorRegistry,
+    executorId,
+  }) {
   const createHarvesterOptions = resolveHarvesterOptionsFactory({
     executorRegistry,
     executorId,
