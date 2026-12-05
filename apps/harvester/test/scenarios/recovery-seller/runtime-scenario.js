@@ -1805,8 +1805,14 @@ function createTerminalSellOrderIdentityAssertion({ output, expected }) {
 
 function createPartialSellAssertions({ output, expected }) {
   const assertions = expected.terminalReconciliationFailed === true
-    ? createTerminalReconciliationPersistenceFailureAssertions({ output, expected })
-    : createStandardPartialSellAssertions({ output, expected })
+    ? createTerminalReconciliationPersistenceFailureAssertions({
+      output,
+      expected,
+    })
+    : createStandardPartialSellAssertions({
+      output,
+      expected,
+    })
   return [
     createTerminalSellOrderIdentityAssertion({ output, expected }),
     ...assertions,
