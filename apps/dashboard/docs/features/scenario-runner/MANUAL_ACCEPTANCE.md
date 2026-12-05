@@ -25,7 +25,7 @@ The scenario starts the real Conservative and Recovery Seller production strateg
 
 - Conservative owns the BUY commitment.
 - Recovery Seller owns the legacy-inventory SELL commitment.
-- Recovery Seller starts with a valid legacy inventory of 50 ZRO units funded by 100 USDT. The first market tick opens its production BUY cycle while the initial Conservative BUY is rejected once. After the Recovery Seller BUY fill, the next market tick opens the Recovery Seller SELL while the Conservative BUY retry is accepted.
+- Recovery Seller starts with a valid legacy inventory of 0.01 ZRO funded by 0.01 USDT. The first market tick opens its production BUY cycle while the initial Conservative BUY is rejected once. After the Recovery Seller BUY fill, the next market tick opens the Recovery Seller SELL while the Conservative BUY retry is accepted.
 - No exchange credentials or live/testnet broker are used.
 
 The graph covers BUY-first and SELL-first partial/full fill paths, broker rejection, cancellation and expiry. It uses declarative `input-equals` and `order-status` guards. The Dashboard lists only transitions approved by the backend's current session state; the isolated worker re-checks each guard before applying the event.
@@ -47,7 +47,7 @@ The scenario input editor is prefilled from the canonical input. The important v
   "minNotional": "5",
   "investment": 100,
   "orderQuantity": 5,
-  "sellQuantity": 50,
+  "sellQuantity": 0.01,
   "keepQuantity": 1,
   "minProfit": 0.2,
   "priceStepPercent": 0.05,
@@ -56,8 +56,8 @@ The scenario input editor is prefilled from the canonical input. The important v
   "thirdAssetFeeQuoteValue": "0",
   "pricePrecision": 3,
   "quantityPrecision": 2,
-  "legacyInvested": 100,
-  "legacyQuantity": 50,
+  "legacyInvested": 0.01,
+  "legacyQuantity": 0.01,
   "enableVolatilityProtection": false,
   "externalOrdersPolicy": "IGNORE",
   "conservativeBuyEnabled": true,
