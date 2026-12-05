@@ -158,8 +158,10 @@ test("starts the local API without requiring bearer-token configuration", async 
     .find((scenario) => scenario.id === "RS-RUNTIME-GRAPH-001")
   assert.ok(graphScenario?.graph,
     "The production DSR catalogue must publish the executable RS graph example.")
-  assert.equal(graphScenario.executable, true,
-    "The production DSR graph example must be executable through the verified simulation adapter.")
+  assert.equal(graphScenario.executable, false,
+    "Linux without the configured Bubblewrap sandbox must fail closed for graph execution.")
+  assert.ok(graphScenario.readinessReasons.some((reason) => /sandbox/i.test(reason)),
+    "The graph scenario must explain why the Linux worker is blocked.")
   const rsRegistration = serverInput.scenarioRunnerCatalog.find((strategy) => strategy.strategyId === "RS")
   assert.ok(rsRegistration, "The real API composition must register the production Recovery Seller scenario catalogue.")
   const runtimeScenario = rsRegistration.scenarios.find((scenario) =>
