@@ -42,6 +42,26 @@ test("RS graph runner executes a market event through the production Harvester r
 })
 
 
+test("DSR blocks graph definitions without registered production event and evidence ports", () => {
+  const [catalogEntry] = getRecoverySellerRunnerCatalog({
+    scenarioDefinitions: [DEFINITION],
+    executorRegistry: {
+      resolve: () => async () => ({}),
+      resolveHarvesterOptions: () => undefined,
+      resolveGraphEventHandler: () => undefined,
+      resolveGraphEvidenceHandler: () => undefined,
+      resolveGraphGuardEvaluator: () => undefined,
+    },
+  })
+
+  assert.equal(catalogEntry.executable, false,
+    "A registered ordered executor alone must not make a graph scenario launchable.")
+  assert.equal(catalogEntry.executionStatus, "BLOCKED")
+  assert.ok(catalogEntry.readinessReasons.some((reason) =>
+    reason.includes("No registered executor binding")),
+  "The catalog must explain why graph execution is unavailable.")
+})
+
 test("Recovery Seller runner rejects unknown execution modes instead of falling back to ordered execution", async () => {
   await assert.rejects(executeRecoverySellerRunnerScenario({
     runId: "rs-graph-unknown-mode",
