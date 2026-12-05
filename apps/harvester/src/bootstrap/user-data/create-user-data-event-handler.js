@@ -141,6 +141,16 @@ async function persistStickySafetyBlocker({ failure, event, identity, onSafetyBl
   }
 }
 
+function createOrderRegistryMatchDiagnostics(identity) {
+  return {
+    registryMatchedByClientOrderId: Boolean(identity.clientIdMatch),
+    registryMatchedByBrokerOrderId: Boolean(identity.brokerIdMatch),
+    clientIdMatchStatus: identity.clientIdMatch?.status,
+    clientIdMatchBrokerOrderId: identity.clientIdMatch?.brokerOrderId,
+    brokerIdMatchClientOrderId: identity.brokerIdMatch?.clientOrderId,
+  }
+}
+
 function createRejectedOrderEventDiagnostics({ event, identity, rejectedOrder }) {
   return {
     eventType: event.eventType ?? "UNKNOWN",
@@ -152,27 +162,35 @@ function createRejectedOrderEventDiagnostics({ event, identity, rejectedOrder })
     side: rejectedOrder?.side ?? event.fill?.side,
     orderStatus: rejectedOrder?.status,
     executionId: event.fill?.id ?? event.executionId,
-    registryMatchedByClientOrderId: Boolean(identity.clientIdMatch),
-    registryMatchedByBrokerOrderId: Boolean(identity.brokerIdMatch),
-    clientIdMatchStatus: identity.clientIdMatch?.status,
-    clientIdMatchBrokerOrderId: identity.clientIdMatch?.brokerOrderId,
-    brokerIdMatchClientOrderId: identity.brokerIdMatch?.clientOrderId,
+    ...createOrderRegistryMatchDiagnostics(identity),
   }
 }
 
-function createRejectedOrderErrorDiagnostics({ processed }) {
-  return (processed.errors ?? []).map((error) => ({
+function getRejectedOrderErrorMessage(error) {
+  if (typeof error?.message === "string" && error.message) {
+    return error.message
+  }
+  if (typeof error?.cause?.message === "string" && error.cause.message) {
+    return error.cause.message
+  }
+  return String(error)
+}
+
+function createRejectedOrderErrorDiagnostic(error) {
+  return {
     error,
     name: error?.name ?? "Error",
-    message: typeof error?.message === "string" && error.message
-      ? error.message
-      : error?.cause?.message ?? String(error),
+    message: getRejectedOrderErrorMessage(error),
     stack: error?.stack,
     cause: error?.cause,
     causeName: error?.cause?.name,
     causeMessage: error?.cause?.message,
     causeStack: error?.cause?.stack,
-  }))
+  }
+}
+
+function createRejectedOrderErrorDiagnostics({ processed }) {
+  return (processed.errors ?? []).map(createRejectedOrderErrorDiagnostic)
 }
 
 function logRejectedOrderEvent({ processed, failure, retryable, event, identity, logger }) {
@@ -182,7 +200,11 @@ function logRejectedOrderEvent({ processed, failure, retryable, event, identity,
     failureCategory: failure.category,
     failureStage: failure.stage,
     failureRetryable: retryable,
-    ...createRejectedOrderEventDiagnostics({ event, identity, rejectedOrder }),
+    ...createRejectedOrderEventDiagnostics({
+      event,
+      identity,
+      rejectedOrder,
+    }),
     errors: createRejectedOrderErrorDiagnostics({ processed }),
   })
 }
@@ -461,68 +483,49 @@ function markInvalidUserDataEvent({ state, cancelOwnedBuysAfterAccountingFailure
   void cancelOwnedBuysAfterAccountingFailure()
 }
 
-function createQueuedUserDataEventTask({
-  event,
-  eventSequence,
-  state,
-  tradingEngine,
-  tradingEnabled,
-  onUserDataEvent,
-  getPortfolio,
-  getRecoveryLedger,
-  updatePortfolio,
-  updateTradingAccounting,
-  cancelOwnedBuysAfterAccountingFailure,
-  resumeDeferredStrategyEvaluations,
-  onSafetyBlockerRaised,
-  isStopped,
-  logger,
-}) {
+function recordProcessedUserDataEvent({ event, eventSequence, state, processedEvent }) {
+  const processedEventRecord = Object.freeze({
+    eventSequence,
+    eventType: event.eventType ?? null,
+    executionType: event.executionType ?? null,
+    fillId: event.fill?.id ?? null,
+    ...(processedEvent?.executionResult ?? {}),
+  })
+  state.lastProcessedEvent = processedEventRecord
+  if (event.fill?.id) {
+    state.lastProcessedFillEvent = processedEventRecord
+  }
+  return processedEvent?.reevaluateSymbol
+}
+
+function createQueuedUserDataEventTask(options) {
   let reevaluateSymbol
-  return state.eventQueue
-    .then(() => processQueuedUserDataEvent({
-      event,
-      state,
-      tradingEngine,
-      tradingEnabled,
-      onSafetyBlockerRaised,
-      onUserDataEvent,
-      getPortfolio,
-      getRecoveryLedger,
-      updatePortfolio,
-      updateTradingAccounting,
-      logger,
-    }))
+  return options.state.eventQueue
+    .then(() => processQueuedUserDataEvent(options))
     .then((processedEvent) => {
-      const processedEventRecord = Object.freeze({
-        eventSequence,
-        eventType: event.eventType ?? null,
-        executionType: event.executionType ?? null,
-        fillId: event.fill?.id ?? null,
-        ...(processedEvent?.executionResult ?? {}),
+      reevaluateSymbol = recordProcessedUserDataEvent({
+        event: options.event,
+        eventSequence: options.eventSequence,
+        state: options.state,
+        processedEvent,
       })
-      state.lastProcessedEvent = processedEventRecord
-      if (event.fill?.id) {
-        state.lastProcessedFillEvent = processedEventRecord
-      }
-      reevaluateSymbol = processedEvent?.reevaluateSymbol
     })
     .catch((error) => {
       handleUserDataQueueFailure({
         error,
-        state,
-        logger,
+        state: options.state,
+        logger: options.logger,
       })
       return undefined
     })
     .finally(() => finalizeUserDataEvent({
-      state,
-      isStopped,
-      cancelOwnedBuysAfterAccountingFailure,
-      resumeDeferredStrategyEvaluations,
-      tradingEngine,
+      state: options.state,
+      isStopped: options.isStopped,
+      cancelOwnedBuysAfterAccountingFailure: options.cancelOwnedBuysAfterAccountingFailure,
+      resumeDeferredStrategyEvaluations: options.resumeDeferredStrategyEvaluations,
+      tradingEngine: options.tradingEngine,
       reevaluateSymbol,
-      logger,
+      logger: options.logger,
     }))
 }
 
