@@ -22,13 +22,41 @@ export function createHsrHost() {
   })
 }
 
-export async function executeWithHsr({ strategyId, scenario }) {
+export function createScenarioGraphExecutionPayload({ scenario }) {
+  if (!scenario?.graph) {
+    return undefined
+  }
+  const transition = scenario.graph.transitions.find((candidate) =>
+    candidate.from === scenario.graph.startNodeId)
+  if (!transition) {
+    throw new TypeError(`Graph scenario "${scenario.id}" has no initial transition for HSR acceptance.`)
+  }
+  const event = scenario.when?.find((candidate) =>
+    candidate.type === transition.eventType)
+  if (!event) {
+    throw new TypeError(
+      `Graph scenario "${scenario.id}" must declare its initial external event in canonical When data.`,
+    )
+  }
+  return {
+    mode: "graph",
+    replaySequence: [],
+    nextStep: {
+      transitionId: transition.id,
+      event: structuredClone(event),
+    },
+  }
+}
+
+export async function executeWithHsr({ strategyId, scenario, execution }) {
   const host = createHsrHost()
   try {
+    const graphExecution = execution ?? createScenarioGraphExecutionPayload({ scenario })
     const accepted = host.runner.submit({
       strategyId,
       scenarioId: scenario.id,
       input: scenario.defaultInput ?? scenario.input ?? {},
+      ...(graphExecution === undefined ? {} : { execution: graphExecution }),
     })
     return await host.runner.waitForRun(accepted.runId)
   } finally {
