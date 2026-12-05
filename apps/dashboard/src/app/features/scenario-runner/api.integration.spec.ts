@@ -1,6 +1,7 @@
 import { provideHttpClient, withFetch } from "@angular/common/http"
 import { TestBed } from "@angular/core/testing"
 import { spawn, type ChildProcess } from "node:child_process"
+import process from "node:process"
 import { resolve } from "node:path"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import {
