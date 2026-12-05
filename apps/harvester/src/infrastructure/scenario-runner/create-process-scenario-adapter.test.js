@@ -938,3 +938,71 @@ test("keeps the Windows guarded simulation boundary distinct from OS sandbox ver
     "A caller-supplied process launcher must not claim the factory-verified simulation boundary.")
   assert.equal(customAdapter.osSandboxVerified, false)
 })
+
+
+test("process adapter forwards the graph execution payload through worker IPC", async () => {
+  const messages = []
+  const runId = "run-worker-graph-payload"
+  const execution = {
+    mode: "graph",
+    replaySequence: [{
+      transitionId: "buy-first",
+      event: {
+        type: "BUY_FILLED",
+      },
+    }],
+  }
+  const child = new EventEmitter()
+  child.exitCode = null
+  child.signalCode = null
+  child.send = (message) => {
+    messages.push(message)
+    if (message.type === "execute") {
+      queueMicrotask(() => {
+        child.emit("message", {
+          type: "started",
+          runId,
+        })
+        child.emit("message", {
+          runId,
+          ok: true,
+          output: {
+            receivedExecution: message.execution,
+          },
+        })
+      })
+    }
+    return true
+  }
+  child.kill = () => {
+    child.exitCode = 0
+    queueMicrotask(() => child.emit("close"))
+    return true
+  }
+  const adapter = createProcessScenarioAdapter({
+    strategyId: "example",
+    spawnSandboxedWorker: createSimulatedSandboxLauncher({
+      spawn: () => {
+        queueMicrotask(() => child.emit("message", {
+          type: "ready",
+        }))
+        return child
+      },
+    }),
+  })
+
+  const result = await adapter.execute({
+    runId,
+    scenarioId: "scenario-graph",
+    input: {
+      market: "ZROUSDT",
+    },
+    execution,
+  })
+  const executeMessage = messages.find((message) => message.type === "execute")
+
+  assert.deepEqual(executeMessage.execution, execution,
+    "The process adapter must send the accepted graph execution payload to the isolated worker.")
+  assert.deepEqual(result.receivedExecution, execution,
+    "The isolated worker result must prove it received the same graph execution payload.")
+})
