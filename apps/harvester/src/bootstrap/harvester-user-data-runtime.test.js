@@ -42,6 +42,7 @@ test("drains queued user-data events and returns the resulting accounting state"
       accountingFailed: false,
       safetyHaltRequired: false,
       requiresReconciliation: false,
+      lastProcessedEvent: null,
     },
     "The drain result must describe the state after the queued event has completed.",
   )
