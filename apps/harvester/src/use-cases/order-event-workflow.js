@@ -348,7 +348,6 @@ function createProcessExecutionFillTransition({
     eventPublisher,
     updateTradingAccounting,
     updateAggressiveTradingAccounting,
-    reconcileAggressiveGridBuyOrderTerminal,
     updateRecoverySellerAccounting,
     recordBuyExecutionFill,
     recordSellExecutionFill,
@@ -449,6 +448,7 @@ export function makeOrderEventWorkflow(options = {}) {
     state,
     pause,
     processExecutionFillTransition,
+    reconcileAggressiveGridBuyOrderTerminal,
     reconcileRecoverySellerMixedSell,
     latchRecoverySellerStop,
   })
