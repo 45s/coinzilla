@@ -674,3 +674,88 @@ test("blocks GC grid SELL planning when an active SELL lacks originating-lot own
   assert.ok(decision.blockers.includes("AGGRESSIVE_GRID_SELL_ORDER_ALLOCATION_REQUIRED"))
   assert.deepEqual(decision.sellPlans, undefined)
 })
+
+
+test("blocks an active GC grid SELL whose remaining quantity no longer covers its originating lot", () => {
+  const { portfolio } = new Portfolio().applyFill({
+    fill: buyFill,
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+  })
+  const inventoryBasisLedger = applyAggressiveInventoryFill({
+    ledger: createAggressiveInventoryBasisLedger(),
+    fill: buyFill,
+  }).ledger
+  const decision = evaluateAggressiveStrategy({
+    marketPrice,
+    pairConfig: {
+      investment: 20,
+      minProfit: "1",
+    },
+    portfolio,
+    inventoryBasisLedger,
+    feeRate: "0",
+    marketRules: {
+      priceTickSize: "0.01",
+      quantityStepSize: "0.01",
+    },
+    activeSellOrders: [{
+      purpose: "GRID_SELL",
+      inventoryLotId: buyFill.id,
+      remainingQuantity: new Quantity({
+        amount: "0.4",
+        asset: baseAsset,
+      }),
+      limitPrice: new Money({
+        amount: "12",
+        asset: quoteAsset,
+      }),
+    }],
+  })
+
+  assert.ok(decision.blockers.includes("AGGRESSIVE_GRID_SELL_COVERAGE_RECONCILIATION_REQUIRED"),
+    "An undersized active SELL must not be accepted as full coverage of its originating BUY lot.")
+  assert.equal(decision.sellPlans, undefined,
+    "The evaluator must not submit a replacement SELL until the existing order is authoritatively canceled and reconciled.")
+})
+
+test("blocks an active GC grid SELL whose limit price no longer meets the lot's net-profit requirement", () => {
+  const { portfolio } = new Portfolio().applyFill({
+    fill: buyFill,
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+  })
+  const inventoryBasisLedger = applyAggressiveInventoryFill({
+    ledger: createAggressiveInventoryBasisLedger(),
+    fill: buyFill,
+  }).ledger
+  const decision = evaluateAggressiveStrategy({
+    marketPrice,
+    pairConfig: {
+      investment: 20,
+      minProfit: "1",
+    },
+    portfolio,
+    inventoryBasisLedger,
+    feeRate: "0",
+    marketRules: {
+      priceTickSize: "0.01",
+      quantityStepSize: "0.01",
+    },
+    activeSellOrders: [{
+      purpose: "GRID_SELL",
+      inventoryLotId: buyFill.id,
+      remainingQuantity: new Quantity({
+        amount: "0.5",
+        asset: baseAsset,
+      }),
+      limitPrice: new Money({
+        amount: "11.99",
+        asset: quoteAsset,
+      }),
+    }],
+  })
+
+  assert.ok(decision.blockers.includes("AGGRESSIVE_GRID_SELL_COVERAGE_RECONCILIATION_REQUIRED"),
+    "An active SELL below the required net-profit price must not count as safe lot coverage.")
+  assert.equal(decision.sellPlans, undefined,
+    "A financially insufficient SELL must block replacement until its cancellation and fills are reconciled.")
+})
