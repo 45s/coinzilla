@@ -76,7 +76,7 @@ Create a new session after changing its input. A session keeps the input snapsho
 5. Reload the browser. Confirm the reusable graph is still listed; graph definitions are stored by Harvester, not browser state.
 6. Select the saved graph, make another valid edit, and choose **Save graph changes**. Confirm the existing graph ID is updated rather than creating a duplicate.
 7. Choose **Duplicate graph** and confirm a second graph appears without changing the original.
-8. Delete the duplicate and confirm only that reusable definition disappears. Existing sessions retain their saved graph snapshot.
+8. Delete the duplicate and confirm only that reusable definition disappears. The backend rejects deletion of any graph still referenced by a saved profile or session; remove those references first.
 9. Select **Canonical scenario graph** again and confirm the original backend-published graph remains unchanged.
 
 Invalid JSON or a graph that fails Harvester validation must show an error and must not create/update a saved graph.
