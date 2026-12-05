@@ -5,6 +5,7 @@ import { divideDecimal } from "@coinzilla/utils"
 import {
   applyAggressiveInventoryFill,
   createAggressiveInventoryBasisLedger,
+  createAggressiveSellAllocationFingerprint,
   getAggressiveInventorySnapshot,
 } from "./aggressive-inventory-basis.js"
 
