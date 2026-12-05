@@ -742,57 +742,48 @@ test("Scenario Runner API exposes original-revision replay as a run command", as
     "The response must identify the original run so clients can navigate replay provenance.")
 })
 
-test("Scenario Runner API exposes persistent profile and graph-session lifecycle routes", async () => {
-  const calls = []
-  const workspace = {
-    listProfiles: async () => [{ profileId: "profile-1",
-       name: "Market tick" }],
+function createWorkspaceFake({ calls }) {
+  return {
+    listProfiles: async () => [{ profileId: "profile-1", name: "Market tick" }],
     saveProfile: async (profile) => {
-      calls.push({ operation: "saveProfile",
-         profile })
-      return { ...profile,
-         profileId: profile.profileId ?? "profile-1" }
+      calls.push({ operation: "saveProfile", profile })
+      return { ...profile, profileId: profile.profileId ?? "profile-1" }
     },
     deleteProfile: async ({ profileId }) => {
-      calls.push({ operation: "deleteProfile",
-         profileId })
+      calls.push({ operation: "deleteProfile", profileId })
       return true
     },
-    listSessions: async () => [{ sessionId: "session-1",
-       status: "PAUSED" }],
+    listSessions: async () => [{ sessionId: "session-1", status: "PAUSED" }],
     createSession: async (input) => {
-      calls.push({ operation: "createSession",
-         input })
-      return { sessionId: "session-1",
-         status: "READY",
-         ...input }
+      calls.push({ operation: "createSession", input })
+      return { sessionId: "session-1", status: "READY", ...input }
     },
-    createSessionFromProfile: async ({ profileId }) => ({ sessionId: "session-from-profile",
-       profileId,
-       status: "PAUSED" }),
-    getSession: async ({ sessionId }) => ({ sessionId,
-       status: "PAUSED" }),
+    createSessionFromProfile: async ({ profileId }) => ({
+      sessionId: "session-from-profile",
+      profileId,
+      status: "PAUSED",
+    }),
+    getSession: async ({ sessionId }) => ({ sessionId, status: "PAUSED" }),
     stepSession: async (input) => {
-      calls.push({ operation: "stepSession",
-         input })
-      return { sessionId: input.sessionId,
-         status: "PAUSED",
-         currentNodeId: "checkpoint" }
+      calls.push({ operation: "stepSession", input })
+      return {
+        sessionId: input.sessionId,
+        status: "PAUSED",
+        currentNodeId: "checkpoint",
+      }
     },
-    resetSession: async ({ sessionId }) => ({ sessionId,
-       status: "READY" }),
-    cancelSession: async ({ sessionId }) => ({ sessionId,
-       status: "CANCELLED" }),
+    resetSession: async ({ sessionId }) => ({ sessionId, status: "READY" }),
+    cancelSession: async ({ sessionId }) => ({ sessionId, status: "CANCELLED" }),
     deleteSession: async ({ sessionId }) => {
-      calls.push({ operation: "deleteSession",
-         sessionId })
+      calls.push({ operation: "deleteSession", sessionId })
       return true
     },
   }
+}
+
+function createWorkspaceRequestSender({ workspace }) {
   const runner = createRunnerFake()
-  const send = async ({ method,
-     pathname,
-     body }) => {
+  return async function send({ method, pathname, body }) {
     const response = responseRecorder()
     await handleScenarioRunnerRequest({
       request: createRequest({
@@ -807,70 +798,107 @@ test("Scenario Runner API exposes persistent profile and graph-session lifecycle
     })
     return response
   }
+}
 
-  let response = await send({ method: "GET",
-     pathname: "/api/v1/scenario-runner/profiles" })
-  assert.equal(response.status, 200)
-  assert.equal(JSON.parse(response.body).data[0].profileId, "profile-1")
-
-  response = await send({
+test("Scenario Runner API exposes persistent profile list, save and delete routes", async () => {
+  const calls = []
+  const send = createWorkspaceRequestSender({
+    workspace: createWorkspaceFake({ calls }),
+  })
+  const listed = await send({
+    method: "GET",
+    pathname: "/api/v1/scenario-runner/profiles",
+  })
+  assert.equal(JSON.parse(listed.body).data[0].profileId, "profile-1")
+  const saved = await send({
     method: "POST",
     pathname: "/api/v1/scenario-runner/profiles",
-    body: { name: "Market tick",
-       strategyId: "opaque",
-       scenarioId: "graph",
-       input: {},
-       replaySequence: [] },
+    body: {
+      name: "Market tick",
+      strategyId: "opaque",
+      scenarioId: "graph",
+      input: {},
+      replaySequence: [],
+    },
   })
-  assert.equal(response.status, 201)
+  assert.equal(saved.status, 201)
   assert.equal(calls[0].operation, "saveProfile")
+  const deleted = await send({
+    method: "DELETE",
+    pathname: "/api/v1/scenario-runner/profiles/profile-1",
+  })
+  assert.equal(deleted.status, 200)
+  assert.equal(JSON.parse(deleted.body).data.deleted, true)
+})
 
-  response = await send({ method: "DELETE",
-     pathname: "/api/v1/scenario-runner/profiles/profile-1" })
-  assert.equal(response.status, 200)
-  assert.equal(JSON.parse(response.body).data.deleted, true)
-
-  response = await send({
+test("Scenario Runner API creates sessions from profiles and lists persisted sessions", async () => {
+  const send = createWorkspaceRequestSender({
+    workspace: createWorkspaceFake({ calls: [] }),
+  })
+  const restored = await send({
     method: "POST",
     pathname: "/api/v1/scenario-runner/sessions/from-profile",
     body: { profileId: "profile-1" },
   })
-  assert.equal(response.status, 201)
-  assert.equal(JSON.parse(response.body).data.profileId, "profile-1")
+  assert.equal(restored.status, 201)
+  assert.equal(JSON.parse(restored.body).data.profileId, "profile-1")
+  const created = await send({
+    method: "POST",
+    pathname: "/api/v1/scenario-runner/sessions",
+    body: {
+      strategyId: "opaque",
+      scenarioId: "graph",
+      input: {},
+    },
+  })
+  assert.equal(created.status, 201)
+  assert.equal(JSON.parse(created.body).data.sessionId, "session-1")
+  const listed = await send({
+    method: "GET",
+    pathname: "/api/v1/scenario-runner/sessions",
+  })
+  assert.equal(JSON.parse(listed.body).data[0].sessionId, "session-1")
+  const restoredSession = await send({
+    method: "GET",
+    pathname: "/api/v1/scenario-runner/sessions/session-1",
+  })
+  assert.equal(JSON.parse(restoredSession.body).data.status, "PAUSED")
+})
 
-  response = await send({ method: "POST",
-     pathname: "/api/v1/scenario-runner/sessions",
-     body: { strategyId: "opaque",
-     scenarioId: "graph",
-     input: {} } })
-  assert.equal(response.status, 201)
-  assert.equal(JSON.parse(response.body).data.sessionId, "session-1")
-
-  response = await send({
+test("Scenario Runner API steps, resets, cancels and deletes persistent graph sessions", async () => {
+  const calls = []
+  const send = createWorkspaceRequestSender({
+    workspace: createWorkspaceFake({ calls }),
+  })
+  const stepped = await send({
     method: "POST",
     pathname: "/api/v1/scenario-runner/sessions/session-1/steps",
-    body: { transitionId: "advance",
-       event: { type: "MARKET_TICK" } },
+    body: {
+      sessionId: "forged-session",
+      transitionId: "advance",
+      event: { type: "MARKET_TICK" },
+    },
   })
-  assert.equal(response.status, 200)
-  assert.equal(JSON.parse(response.body).data.currentNodeId, "checkpoint")
-
-  response = await send({ method: "GET",
-     pathname: "/api/v1/scenario-runner/sessions/session-1" })
-  assert.equal(JSON.parse(response.body).data.status, "PAUSED")
-
-  response = await send({ method: "POST",
-     pathname: "/api/v1/scenario-runner/sessions/session-1/reset" })
-  assert.equal(JSON.parse(response.body).data.status, "READY")
-
-  response = await send({ method: "POST",
-     pathname: "/api/v1/scenario-runner/sessions/session-1/cancel" })
-  assert.equal(JSON.parse(response.body).data.status, "CANCELLED")
-  response = await send({ method: "DELETE",
-     pathname: "/api/v1/scenario-runner/sessions/session-1" })
-  assert.equal(response.status, 200)
-  assert.equal(JSON.parse(response.body).data.deleted, true)
-  assert.equal(calls.find((item) => item.operation === "stepSession").input.transitionId, "advance")
+  assert.equal(stepped.status, 200)
+  assert.equal(JSON.parse(stepped.body).data.currentNodeId, "checkpoint")
+  assert.equal(calls[0].input.sessionId, "session-1")
+  const reset = await send({
+    method: "POST",
+    pathname: "/api/v1/scenario-runner/sessions/session-1/reset",
+  })
+  assert.equal(JSON.parse(reset.body).data.status, "READY")
+  const cancelled = await send({
+    method: "POST",
+    pathname: "/api/v1/scenario-runner/sessions/session-1/cancel",
+  })
+  assert.equal(JSON.parse(cancelled.body).data.status, "CANCELLED")
+  const deleted = await send({
+    method: "DELETE",
+    pathname: "/api/v1/scenario-runner/sessions/session-1",
+  })
+  assert.equal(deleted.status, 200)
+  assert.equal(JSON.parse(deleted.body).data.deleted, true)
+  assert.equal(calls.at(-1).operation, "deleteSession")
 })
 
 test("Scenario Runner API fails closed when persistent DSR workspace is unavailable", async () => {
