@@ -298,10 +298,10 @@ function resolveGraphFillQuantity({ order, event, isPartial }) {
   }
 }
 
-function createGraphFill({ order, event, fillQuantity, quoteAsset, baseAsset }) {
+function createGraphFill({ order, event, fillQuantity, executedQuantity, quoteAsset, baseAsset }) {
   const price = String(event.price ?? order.limitPrice.amount)
   return new Fill({
-    tradeId: `${order.brokerOrderId}-${event.type}-${fillQuantity}`,
+    tradeId: `${order.brokerOrderId}-${event.type}-${executedQuantity}`,
     brokerOrderId: order.brokerOrderId,
     clientOrderId: order.clientOrderId,
     market: order.market,
@@ -343,6 +343,7 @@ async function processGraphFillEvent({ event, harvester, scenarioContext, side, 
     order,
     event,
     fillQuantity: quantities.fillQuantity,
+    executedQuantity: quantities.executedQuantity,
     quoteAsset: scenarioContext.quoteAsset,
     baseAsset: scenarioContext.baseAsset,
   })
