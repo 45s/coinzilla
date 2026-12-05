@@ -296,18 +296,24 @@ async function assertBranchOperationalStoresAreIsolated({ first, second }) {
 }
 
 async function assertBranchEventPublishersAreIsolated({ firstOptions, secondOptions }) {
+  const firstInitialEventCount = firstOptions.eventPublisher.events.length
+  const secondInitialEventCount = secondOptions.eventPublisher.events.length
   assert.notEqual(firstOptions.eventPublisher, secondOptions.eventPublisher,
     "Each production graph branch must receive a run-local event publisher.")
+  assert.notEqual(firstOptions.eventPublisher.events, secondOptions.eventPublisher.events,
+    "Each production graph branch must own a distinct event queue.")
   await firstOptions.eventPublisher.publish({
     name: "branch-only-event",
     data: {
       branchId: "first",
     },
   })
-  assert.equal(firstOptions.eventPublisher.events.length, 1,
-    "Publishing a runtime event must mutate only the first branch event queue.")
-  assert.equal(secondOptions.eventPublisher.events.length, 0,
-    "The second branch event queue must not receive another branch's event.")
+  assert.equal(firstOptions.eventPublisher.events.length, firstInitialEventCount + 1,
+    "Publishing a runtime event must append exactly one event to the first branch queue.")
+  assert.equal(firstOptions.eventPublisher.events.at(-1).name, "branch-only-event",
+    "The first branch queue must retain the event published by its own test action.")
+  assert.equal(secondOptions.eventPublisher.events.length, secondInitialEventCount,
+    "The second branch event queue must remain unchanged when the first branch publishes.") 
 }
 
 function assertBranchBrokerEventQueuesAreIsolated({ first, second }) {
