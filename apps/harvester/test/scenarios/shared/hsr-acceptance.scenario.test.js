@@ -23,26 +23,38 @@ function createHsrHost({ strategyRegistrations }) {
   })
 }
 
+function findHostScenario({ hostRegistration, scenarioId }) {
+  return hostRegistration.scenarios.find((entry) => entry.id === scenarioId)
+}
+
 function getExecutableScenarios({ strategyRegistrations, catalog }) {
-  return strategyRegistrations.flatMap((registration) => {
+  const executableScenarios = []
+  for (const registration of strategyRegistrations) {
     const hostRegistration = catalog.find((entry) =>
       entry.strategyId === registration.strategyId)
     assert.ok(hostRegistration,
       `HSR host must register canonical strategy ${registration.strategyId}.`)
 
-    return registration.scenarios
-      .filter((scenario) => scenario.executable === true &&
-        scenario.executionStatus === "EXECUTABLE")
-      .map((scenario) => {
-        const hostScenario = hostRegistration.scenarios.find((entry) =>
-          entry.id === scenario.id)
-        assert.ok(hostScenario,
-          `HSR host catalog must contain canonical scenario ${registration.strategyId}/${scenario.id}.`)
-        assert.equal(hostScenario.executable, true,
-          `Canonical executable scenario ${registration.strategyId}/${scenario.id} must remain executable after HSR isolation and input-schema checks: ${hostScenario.readinessReasons.join("; ")}`)
-        return { registration, scenario }
+    for (const scenario of registration.scenarios) {
+      if (scenario.executable !== true ||
+          scenario.executionStatus !== "EXECUTABLE") {
+        continue
+      }
+      const hostScenario = findHostScenario({
+        hostRegistration,
+        scenarioId: scenario.id,
       })
-  })
+      assert.ok(hostScenario,
+        `HSR host catalog must contain canonical scenario ${registration.strategyId}/${scenario.id}.`)
+      assert.equal(hostScenario.executable, true,
+        `Canonical executable scenario ${registration.strategyId}/${scenario.id} must remain executable after HSR isolation and input-schema checks: ${hostScenario.readinessReasons.join("; ")}`)
+      executableScenarios.push({
+        registration,
+        scenario,
+      })
+    }
+  }
+  return executableScenarios
 }
 
 function getBusinessContract({ scenario }) {
@@ -102,8 +114,16 @@ test("HSR executes every canonical business scenario and verifies its expected o
       "HSR must discover executable business scenarios from the canonical strategy registrations.")
 
     for (const { registration, scenario } of scenarios) {
-      const businessContract = assertScenarioHasBusinessContract({ registration, scenario })
-      await executeBusinessScenario({ host, registration, scenario, businessContract })
+      const businessContract = assertScenarioHasBusinessContract({
+        registration,
+        scenario,
+      })
+      await executeBusinessScenario({
+        host,
+        registration,
+        scenario,
+        businessContract,
+      })
     }
 
     const history = host.runner.listRuns()
