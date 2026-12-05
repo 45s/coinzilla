@@ -532,10 +532,14 @@ test("defineScenario rejects malformed, disconnected, unbounded and non-terminal
     graph: VALID_GRAPH,
     subcases: [{
       ...GRAPH_PATH_SUBCASES[0],
-      graphSteps: Array.from({ length: VALID_GRAPH.maxTransitions + 1 }, () => ({
-        transitionId: "retry-loop",
-        event: { type: "RETRY" },
-      })),
+      graphSteps: [
+        { transitionId: "orders-to-retry", event: { type: "RECONCILE" } },
+        ...Array.from({ length: VALID_GRAPH.maxTransitions - 1 }, () => ({
+          transitionId: "retry-loop",
+          event: { type: "RETRY" },
+        })),
+        { transitionId: "retry-complete", event: { type: "CONTINUE" } },
+      ],
     }],
   })), /transition bound/)
 
