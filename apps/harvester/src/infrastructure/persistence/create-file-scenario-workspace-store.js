@@ -25,11 +25,14 @@ function resolveDirectory({ directory,
 
 function normalizeState(state) {
   if (!state || typeof state !== "object" || Array.isArray(state) ||
-      !Array.isArray(state.profiles) || !Array.isArray(state.sessions)) {
-    throw new TypeError("Scenario workspace state must contain profile and session arrays.")
+      !Array.isArray(state.profiles) || !Array.isArray(state.sessions) ||
+      (state.graphs !== undefined && !Array.isArray(state.graphs))) {
+    throw new TypeError("Scenario workspace state must contain graph, profile and session arrays.")
   }
+  const graphs = state.graphs ?? []
   const serialized = JSON.stringify({
     version: 1,
+    graphs,
     profiles: state.profiles,
     sessions: state.sessions,
   })
@@ -38,6 +41,7 @@ function normalizeState(state) {
   }
   return {
     version: 1,
+    graphs: structuredClone(graphs),
     profiles: structuredClone(state.profiles),
     sessions: structuredClone(state.sessions),
   }
@@ -151,8 +155,11 @@ async function initializeWorkspace({ context }) {
   if (!exists) {
     await writeAtomic({
       context,
-      state: { profiles: [],
-         sessions: [] },
+      state: {
+        graphs: [],
+        profiles: [],
+        sessions: [],
+      },
     })
   }
 }
@@ -184,7 +191,7 @@ async function readWorkspace({ context }) {
 }
 
 /**
- * Create durable, private storage for DSR profiles and graph sessions.
+ * Create durable, private storage for DSR graph definitions, profiles and sessions.
  *
  * @param {object} [options]
  * @param {string} [options.directory] - Absolute storage directory; defaults to Harvester data/scenario-runner.
