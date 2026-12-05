@@ -6,6 +6,32 @@ function isPlainRecord(value) {
       Object.getPrototypeOf(value) === null)
 }
 
+function evaluateInputEqualsGuard({ guard, input }) {
+  return typeof guard.key === "string" &&
+    isPlainRecord(input) &&
+    Object.hasOwn(input, guard.key) &&
+    Object.is(input[guard.key], guard.value)
+}
+
+function evaluateOrderStatusGuard({ guard, businessState }) {
+  if (!["BUY", "SELL"].includes(guard.side) || typeof guard.status !== "string" ||
+      !isPlainRecord(businessState)) {
+    return false
+  }
+  if (guard.strategyId !== undefined) {
+    if (typeof guard.strategyId !== "string" || !Array.isArray(businessState.orders)) {
+      return false
+    }
+    const order = businessState.orders.find((candidate) =>
+      isPlainRecord(candidate) &&
+      candidate.strategyId === guard.strategyId &&
+      candidate.side === guard.side)
+    return order?.status === guard.status
+  }
+  const statusKey = guard.side === "BUY" ? "buyOrderStatus" : "sellOrderStatus"
+  return businessState[statusKey] === guard.status
+}
+
 /** Evaluate the bounded declarative guard language used by graph sessions. */
 export function evaluateScenarioGraphGuard({ guard, input, businessState } = {}) {
   if (guard === undefined || guard === null) {
@@ -15,30 +41,10 @@ export function evaluateScenarioGraphGuard({ guard, input, businessState } = {})
     return false
   }
   if (guard.type === "input-equals") {
-    return typeof guard.key === "string" &&
-      isPlainRecord(input) &&
-      Object.hasOwn(input, guard.key) &&
-      Object.is(input[guard.key], guard.value)
+    return evaluateInputEqualsGuard({ guard, input })
   }
   if (guard.type === "order-status") {
-    if (!["BUY", "SELL"].includes(guard.side) || typeof guard.status !== "string") {
-      return false
-    }
-    if (!isPlainRecord(businessState)) {
-      return false
-    }
-    if (guard.strategyId !== undefined) {
-      if (typeof guard.strategyId !== "string" || !Array.isArray(businessState.orders)) {
-        return false
-      }
-      const order = businessState.orders.find((candidate) =>
-        isPlainRecord(candidate) &&
-        candidate.strategyId === guard.strategyId &&
-        candidate.side === guard.side)
-      return order?.status === guard.status
-    }
-    const statusKey = guard.side === "BUY" ? "buyOrderStatus" : "sellOrderStatus"
-    return businessState[statusKey] === guard.status
+    return evaluateOrderStatusGuard({ guard, businessState })
   }
   return false
 }
