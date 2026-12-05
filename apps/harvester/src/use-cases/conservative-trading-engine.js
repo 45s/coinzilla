@@ -19,7 +19,10 @@ import { makeVolatilityProtectionWorkflow } from "./volatility-protection-workfl
 import { createSubmissionGate } from "./create-submission-gate.js"
 import { createShutdownRecoveryWorkflow } from "./create-shutdown-recovery-workflow.js"
 import { createConservativeShutdownSafety } from "./create-conservative-shutdown-safety.js"
-import { createLatestTransitionEvaluator } from "./create-latest-transition-evaluator.js"
+import {
+  createLatestTransitionEvaluator,
+  createRecoverySellerTransitionEvaluator,
+} from "./create-latest-transition-evaluator.js"
 import { createMarketMetadataCache } from "./create-market-metadata-cache.js"
 import { classifySubmissionFailure, refreshFiltersAfterDefiniteBrokerRejection } from "./submission-failure-handling.js"
 import { createFreshMarketPriceWaiter, createMarketPriceTransitionHandler } from "./create-market-price-transition-handler.js"
@@ -2907,12 +2910,16 @@ function createConservativeEngineEvaluationContext({ context } = {}) {
     context,
     dependencies,
   })
+  const transitionEvaluatorDependencies = createLatestTransitionEvaluatorDependencies({
+    context,
+    dependencies,
+    authorizeRecoverySellerAction,
+  })
   context.evaluateLatestTransition = createLatestTransitionEvaluator(
-    createLatestTransitionEvaluatorDependencies({
-      context,
-      dependencies,
-      authorizeRecoverySellerAction,
-    }),
+    transitionEvaluatorDependencies,
+  )
+  context.evaluateRecoverySellerTransition = createRecoverySellerTransitionEvaluator(
+    transitionEvaluatorDependencies,
   )
   const workflow = createShutdownRecoveryWorkflow({
     state: context.state,
@@ -2957,6 +2964,7 @@ function createConservativeEngineMarketEventContext({ context } = {}) {
     canTrade: dependencies.canTrade,
     maybeReplaceTrailingBuy: context.maybeReplaceTrailingBuy,
     evaluateLatestTransition: context.evaluateLatestTransition,
+    evaluateRecoverySellerTransition: context.evaluateRecoverySellerTransition,
     nextMarketPriceEventId: context.nextMarketPriceEventId,
     notifyFreshMarketPrice: freshMarketPriceWaiter.notifyFreshMarketPrice,
   })
