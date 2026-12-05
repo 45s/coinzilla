@@ -284,4 +284,3 @@ If a graph definition lacks an executor binding with production options, event i
 
 The representative Recovery Seller graph is `recovery-seller/market-tick/buy-submission/scenario.js`; its sibling `execution.test.js` runs through the process-backed HSR host. The shared HSR inventory acceptance derives the bounded initial transition/event from the canonical graph and its `When` data, then requires actual business assertions from the registered production evidence port. The HTTP integration regression submits the separate `execution` payload to the public run API and verifies that the run record preserves input and replay/event data independently through worker IPC and result retrieval. Unknown execution modes fail closed rather than falling back to ordered execution. Production graph evidence contains actual acknowledged simulation-broker orders, canonical Then comparisons and broker-boundary assertions.
 
-
