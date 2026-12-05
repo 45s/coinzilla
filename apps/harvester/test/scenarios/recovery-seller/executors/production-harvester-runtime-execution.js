@@ -124,6 +124,7 @@ function summarizeRecoverySellerRuntimeState({ harvester, scenarioContext }) {
     }),
     portfolioPositions: harvester.portfolio.positions.map((position) => position.value),
     appliedFillIds: harvester.portfolio.appliedFillIds,
+    userDataEventStates: scenarioContext.userDataEventStates ?? [],
   }
 }
 function findScenarioOrder({ brokerState, scenarioContext, side, strategyId }) {
@@ -504,6 +505,26 @@ async function executeGraphFill({ event, order, harvester, scenarioContext, isPa
       `Production graph ${event.type} did not leave the user-data pipeline ready for the next business event: ${JSON.stringify(userDataStateAfter)}`,
     )
   }
+  const processedEvent = userDataStateAfter.lastProcessedEvent
+  if (processedEvent?.eventSequence !== userDataStateAfter.eventSequence ||
+    processedEvent?.fillId !== fill.id) {
+    throw new Error(
+      `Production graph ${event.type} did not retain the exact processed fill event: ${JSON.stringify(userDataStateAfter)}`,
+    )
+  }
+  if (fill.side === "BUY" && processedEvent.applied !== true) {
+    throw new Error(
+      `Production graph ${event.type} BUY fill was not applied by canonical accounting: ${JSON.stringify(processedEvent)}`,
+    )
+  }
+  if (fill.side === "SELL" && order.strategyId === "RS_recoverySeller" &&
+    processedEvent.stagedForTerminalReconciliation !== true) {
+    throw new Error(
+      `Production graph ${event.type} Recovery Seller SELL fill was not staged for terminal reconciliation: ${JSON.stringify(processedEvent)}`,
+    )
+  }
+  scenarioContext.userDataEventStates ??= []
+  scenarioContext.userDataEventStates.push(userDataStateAfter)
   return Object.freeze({
     eventType: event.type,
     executionType: "TRADE",
