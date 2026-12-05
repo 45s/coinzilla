@@ -141,13 +141,8 @@ async function persistStickySafetyBlocker({ failure, event, identity, onSafetyBl
   }
 }
 
-function logRejectedOrderEvent({ processed, failure, retryable, event, identity, logger }) {
-  const { rejectedOrder } = identity
-  logger.error?.({
-    message: getUserDataFailureMessage(failure),
-    failureCategory: failure.category,
-    failureStage: failure.stage,
-    failureRetryable: retryable,
+function createRejectedOrderEventDiagnostics({ event, identity, rejectedOrder }) {
+  return {
     eventType: event.eventType ?? "UNKNOWN",
     executionType: event.executionType,
     symbol: rejectedOrder?.market?.symbol ?? event.fill?.market?.symbol,
@@ -162,18 +157,33 @@ function logRejectedOrderEvent({ processed, failure, retryable, event, identity,
     clientIdMatchStatus: identity.clientIdMatch?.status,
     clientIdMatchBrokerOrderId: identity.clientIdMatch?.brokerOrderId,
     brokerIdMatchClientOrderId: identity.brokerIdMatch?.clientOrderId,
-    errors: (processed.errors ?? []).map((error) => ({
-      error,
-      name: error?.name ?? "Error",
-      message: typeof error?.message === "string" && error.message
-        ? error.message
-        : error?.cause?.message ?? String(error),
-      stack: error?.stack,
-      cause: error?.cause,
-      causeName: error?.cause?.name,
-      causeMessage: error?.cause?.message,
-      causeStack: error?.cause?.stack,
-    })),
+  }
+}
+
+function createRejectedOrderErrorDiagnostics({ processed }) {
+  return (processed.errors ?? []).map((error) => ({
+    error,
+    name: error?.name ?? "Error",
+    message: typeof error?.message === "string" && error.message
+      ? error.message
+      : error?.cause?.message ?? String(error),
+    stack: error?.stack,
+    cause: error?.cause,
+    causeName: error?.cause?.name,
+    causeMessage: error?.cause?.message,
+    causeStack: error?.cause?.stack,
+  }))
+}
+
+function logRejectedOrderEvent({ processed, failure, retryable, event, identity, logger }) {
+  const { rejectedOrder } = identity
+  logger.error?.({
+    message: getUserDataFailureMessage(failure),
+    failureCategory: failure.category,
+    failureStage: failure.stage,
+    failureRetryable: retryable,
+    ...createRejectedOrderEventDiagnostics({ event, identity, rejectedOrder }),
+    errors: createRejectedOrderErrorDiagnostics({ processed }),
   })
 }
 
@@ -253,72 +263,72 @@ async function notifyUserDataObserver({
   }
 }
 
-async function processOrderUpdate({
+async function processEngineOrderUpdate({
   event,
   recoveryMode,
   tradingEngine,
-  tradingEnabled,
   state,
   onSafetyBlockerRaised,
   logger,
 }) {
-  const isOrderUpdate = event?.eventType === "executionReport"
-  if (tradingEngine && isOrderUpdate) {
-    const processed = await tradingEngine.processUserDataEvent({
+  const processed = await tradingEngine.processUserDataEvent({
+    event,
+    recoveryMode,
+  })
+  if (!processed.ok) {
+    await handleFailedOrderEvent({
+      processed,
       event,
-      recoveryMode,
-    })
-    if (!processed.ok) {
-      await handleFailedOrderEvent({
-        processed,
-        event,
-        tradingEngine,
-        state,
-        onSafetyBlockerRaised,
-        logger,
-      })
-      return {
-        shouldNotifyObserver: false,
-        reevaluateSymbol: undefined,
-        executionResult: {
-          ok: false,
-          failureCategory: processed.failure?.category ?? null,
-          failureStage: processed.failure?.stage ?? null,
-        },
-      }
-    }
-    return {
-      shouldNotifyObserver: true,
-      reevaluateSymbol: processed.data?.reevaluate === true
-        ? event.executedOrder.market.symbol
-        : undefined,
-      executionResult: {
-        ok: true,
-        applied: processed.data?.applied === true,
-        duplicate: processed.data?.duplicate === true,
-        stagedForTerminalReconciliation: processed.data?.stagedForTerminalReconciliation === true,
-      },
-    }
-  }
-  if (isOrderUpdate && tradingEnabled) {
-    state.accountingFailed = true
-    state.ready = false
-    state.status = "UNOWNED_ORDER_EVENT_BEFORE_ENGINE_READY"
-    logger.error?.({
-      message: "received an order report before its order-ownership registry was ready",
-      symbol: event.executedOrder?.market?.symbol ?? event.fill?.market?.symbol,
-      brokerOrderId: event.executedOrder?.brokerOrderId ?? event.fill?.brokerOrderId,
+      tradingEngine,
+      state,
+      onSafetyBlockerRaised,
+      logger,
     })
     return {
       shouldNotifyObserver: false,
       reevaluateSymbol: undefined,
       executionResult: {
         ok: false,
-        failureCategory: "OWNERSHIP_INTEGRITY",
-        failureStage: "ENGINE_NOT_READY",
+        failureCategory: processed.failure?.category ?? null,
+        failureStage: processed.failure?.stage ?? null,
       },
     }
   }
+  return {
+    shouldNotifyObserver: true,
+    reevaluateSymbol: processed.data?.reevaluate === true
+      ? event.executedOrder.market.symbol
+      : undefined,
+    executionResult: {
+      ok: true,
+      applied: processed.data?.applied === true,
+      duplicate: processed.data?.duplicate === true,
+      stagedForTerminalReconciliation: processed.data?.stagedForTerminalReconciliation === true,
+    },
+  }
+}
+
+function rejectOrderUpdateBeforeEngineReady({ event, state, logger }) {
+  state.accountingFailed = true
+  state.ready = false
+  state.status = "UNOWNED_ORDER_EVENT_BEFORE_ENGINE_READY"
+  logger.error?.({
+    message: "received an order report before its order-ownership registry was ready",
+    symbol: event.executedOrder?.market?.symbol ?? event.fill?.market?.symbol,
+    brokerOrderId: event.executedOrder?.brokerOrderId ?? event.fill?.brokerOrderId,
+  })
+  return {
+    shouldNotifyObserver: false,
+    reevaluateSymbol: undefined,
+    executionResult: {
+      ok: false,
+      failureCategory: "OWNERSHIP_INTEGRITY",
+      failureStage: "ENGINE_NOT_READY",
+    },
+  }
+}
+
+function ignoreUserDataEvent() {
   return {
     shouldNotifyObserver: true,
     reevaluateSymbol: undefined,
@@ -327,6 +337,20 @@ async function processOrderUpdate({
       ignored: true,
     },
   }
+}
+
+async function processOrderUpdate(input) {
+  const isOrderUpdate = input.event?.eventType === "executionReport"
+  if (!isOrderUpdate) {
+    return ignoreUserDataEvent()
+  }
+  if (input.tradingEngine) {
+    return processEngineOrderUpdate(input)
+  }
+  if (input.tradingEnabled) {
+    return rejectOrderUpdateBeforeEngineReady(input)
+  }
+  return ignoreUserDataEvent()
 }
 
 async function processQueuedUserDataEvent({
@@ -430,12 +454,19 @@ async function finalizeUserDataEvent({
  * bootstrap supplies the live readiness state, engine, accounting callbacks,
  * and process-lifecycle actions.
  */
-export function createUserDataEventHandler({
+function markInvalidUserDataEvent({ state, cancelOwnedBuysAfterAccountingFailure }) {
+  state.ready = false
+  state.accountingFailed = true
+  state.status = "INVALID_EVENT"
+  void cancelOwnedBuysAfterAccountingFailure()
+}
+
+function createQueuedUserDataEventTask({
+  event,
+  eventSequence,
   state,
-  getTradingEngine,
-  isTradingEnabled,
-  isStopped,
-  logger,
+  tradingEngine,
+  tradingEnabled,
   onUserDataEvent,
   getPortfolio,
   getRecoveryLedger,
@@ -444,7 +475,73 @@ export function createUserDataEventHandler({
   cancelOwnedBuysAfterAccountingFailure,
   resumeDeferredStrategyEvaluations,
   onSafetyBlockerRaised,
-} = {}) {
+  isStopped,
+  logger,
+}) {
+  let reevaluateSymbol
+  return state.eventQueue
+    .then(() => processQueuedUserDataEvent({
+      event,
+      state,
+      tradingEngine,
+      tradingEnabled,
+      onSafetyBlockerRaised,
+      onUserDataEvent,
+      getPortfolio,
+      getRecoveryLedger,
+      updatePortfolio,
+      updateTradingAccounting,
+      logger,
+    }))
+    .then((processedEvent) => {
+      const processedEventRecord = Object.freeze({
+        eventSequence,
+        eventType: event.eventType ?? null,
+        executionType: event.executionType ?? null,
+        fillId: event.fill?.id ?? null,
+        ...(processedEvent?.executionResult ?? {}),
+      })
+      state.lastProcessedEvent = processedEventRecord
+      if (event.fill?.id) {
+        state.lastProcessedFillEvent = processedEventRecord
+      }
+      reevaluateSymbol = processedEvent?.reevaluateSymbol
+    })
+    .catch((error) => {
+      handleUserDataQueueFailure({
+        error,
+        state,
+        logger,
+      })
+      return undefined
+    })
+    .finally(() => finalizeUserDataEvent({
+      state,
+      isStopped,
+      cancelOwnedBuysAfterAccountingFailure,
+      resumeDeferredStrategyEvaluations,
+      tradingEngine,
+      reevaluateSymbol,
+      logger,
+    }))
+}
+
+export function createUserDataEventHandler(options = {}) {
+  const {
+    state,
+    getTradingEngine,
+    isTradingEnabled,
+    isStopped,
+    logger,
+    onUserDataEvent,
+    getPortfolio,
+    getRecoveryLedger,
+    updatePortfolio,
+    updateTradingAccounting,
+    cancelOwnedBuysAfterAccountingFailure,
+    resumeDeferredStrategyEvaluations,
+    onSafetyBlockerRaised,
+  } = options
   return ({ event } = {}) => {
     const tradingEngine = getTradingEngine()
     const tradingEnabled = isTradingEnabled()
@@ -452,60 +549,29 @@ export function createUserDataEventHandler({
       return
     }
     if (!event || typeof event !== "object" || Array.isArray(event)) {
-      state.ready = false
-      state.accountingFailed = true
-      state.status = "INVALID_EVENT"
-      void cancelOwnedBuysAfterAccountingFailure()
+      markInvalidUserDataEvent({
+        state,
+        cancelOwnedBuysAfterAccountingFailure,
+      })
       return
     }
     state.eventSequence += 1
-    const eventSequence = state.eventSequence
-    let reevaluateSymbol
-    const task = state.eventQueue
-      .then(() => processQueuedUserDataEvent({
-        event,
-        state,
-        tradingEngine,
-        tradingEnabled,
-        onSafetyBlockerRaised,
-        onUserDataEvent,
-        getPortfolio,
-        getRecoveryLedger,
-        updatePortfolio,
-        updateTradingAccounting,
-        logger,
-      }))
-      .then((processedEvent) => {
-        const processedEventRecord = Object.freeze({
-          eventSequence,
-          eventType: event.eventType ?? null,
-          executionType: event.executionType ?? null,
-          fillId: event.fill?.id ?? null,
-          ...(processedEvent?.executionResult ?? {}),
-        })
-        state.lastProcessedEvent = processedEventRecord
-        if (event.fill?.id) {
-          state.lastProcessedFillEvent = processedEventRecord
-        }
-        reevaluateSymbol = processedEvent?.reevaluateSymbol
-      })
-      .catch((error) => {
-        handleUserDataQueueFailure({
-          error,
-          state,
-          logger,
-        })
-        return undefined
-      })
-      .finally(() => finalizeUserDataEvent({
-        state,
-        isStopped,
-        cancelOwnedBuysAfterAccountingFailure,
-        resumeDeferredStrategyEvaluations,
-        tradingEngine,
-        reevaluateSymbol,
-        logger,
-      }))
-    state.eventQueue = task
+    state.eventQueue = createQueuedUserDataEventTask({
+      event,
+      eventSequence: state.eventSequence,
+      state,
+      tradingEngine,
+      tradingEnabled,
+      onUserDataEvent,
+      getPortfolio,
+      getRecoveryLedger,
+      updatePortfolio,
+      updateTradingAccounting,
+      cancelOwnedBuysAfterAccountingFailure,
+      resumeDeferredStrategyEvaluations,
+      onSafetyBlockerRaised,
+      isStopped,
+      logger,
+    })
   }
 }
