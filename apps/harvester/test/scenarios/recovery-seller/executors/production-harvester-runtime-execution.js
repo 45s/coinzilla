@@ -1058,7 +1058,79 @@ function isScenarioOrderSubmitted({ order }) {
 }
 
 // Track the Recovery Seller BUY setup separately from the concurrent Conservative BUY.
-function createRecoverySellerGraphBusinessState({ orders, definition }) {
+function createRecoverySellerGraphPortfolioEvidence({ harvester, scenarioContext }) {
+  const portfolio = harvester?.portfolio
+  if (!portfolio ||
+      !Array.isArray(portfolio.positions) ||
+      !Array.isArray(portfolio.appliedFillIds) ||
+      !Array.isArray(portfolio.appliedFillFingerprints) ||
+      typeof harvester.getOrderOwnership !== "function") {
+    throw new TypeError("Production graph evidence requires the live Harvester Portfolio and ownership reader.")
+  }
+  const brokerFills = [...scenarioContext.brokerState.fillHistoryByOrder.values()].flat()
+  const brokerFillIds = brokerFills.map((fill) => fill.id)
+  const portfolioAppliedFillIds = [...portfolio.appliedFillIds]
+  const portfolioFillIdsMatchBrokerHistory =
+    new Set(brokerFillIds).size === brokerFillIds.length &&
+    new Set(portfolioAppliedFillIds).size === portfolioAppliedFillIds.length &&
+    brokerFillIds.length === portfolioAppliedFillIds.length &&
+    brokerFillIds.every((fillId) => portfolioAppliedFillIds.includes(fillId))
+  const portfolioFillOwnershipMatchesBrokerOrders = brokerFills.every((fill) => {
+    const appliedFill = portfolio.appliedFillFingerprints.find((item) => item.id === fill.id)
+    const ownership = harvester.getOrderOwnership({
+      clientOrderId: fill.clientOrderId,
+      brokerOrderId: fill.brokerOrderId,
+    })
+    return appliedFill !== undefined &&
+      ownership?.strategyId === appliedFill.strategyId &&
+      ownership?.positionId === appliedFill.positionId
+  })
+  const positions = portfolio.positions.map((position) => position.value)
+  const portfolioPositionsAreNonNegative = positions.every((position) =>
+    compareDecimal({
+      left: position.quantity.amount,
+      right: "0",
+    }) >= 0 &&
+    compareDecimal({
+      left: position.spent.amount,
+      right: "0",
+    }) >= 0)
+  return Object.freeze({
+    positions: Object.freeze(positions),
+    brokerFillIds: Object.freeze([...brokerFillIds]),
+    portfolioAppliedFillIds: Object.freeze(portfolioAppliedFillIds),
+    portfolioFillIdsMatchBrokerHistory,
+    portfolioFillOwnershipMatchesBrokerOrders,
+    portfolioPositionsAreNonNegative,
+  })
+}
+
+function appendPortfolioAccountingAssertions({ assertions, portfolioEvidence }) {
+  const checks = [
+    [
+      "every simulated broker fill is applied exactly once to the production Portfolio",
+      portfolioEvidence.portfolioFillIdsMatchBrokerHistory,
+    ],
+    [
+      "every production Portfolio fill retains its registered strategy and Position ownership",
+      portfolioEvidence.portfolioFillOwnershipMatchesBrokerOrders,
+    ],
+    [
+      "production Portfolio Positions retain non-negative quantity and cost basis",
+      portfolioEvidence.portfolioPositionsAreNonNegative,
+    ],
+  ]
+  for (const [name, passed] of checks) {
+    assertions.push(Object.freeze({
+      name,
+      actual: passed,
+      expected: true,
+      passed,
+    }))
+  }
+}
+
+function createRecoverySellerGraphBusinessState({ orders, definition, portfolioEvidence }) {
   const { buyOrder, recoveryBuyOrder, sellOrder } = selectRecoverySellerGraphOrders({
     orders,
     definition,
@@ -1083,6 +1155,9 @@ function createRecoverySellerGraphBusinessState({ orders, definition }) {
       strategyId: StrategyId.RECOVERY_SELLER,
     }),
     orders,
+    positions: portfolioEvidence.positions,
+    portfolioAppliedFillIds: portfolioEvidence.portfolioAppliedFillIds,
+    brokerFillIds: portfolioEvidence.brokerFillIds,
   })
 }
 
@@ -1094,6 +1169,7 @@ function createRecoverySellerGraphAssertions({
   result,
   businessState,
   blockedBrokerOperations,
+  portfolioEvidence,
 }) {
   const expectedBusinessState = targetNode?.kind === "TERMINAL"
     ? targetNode.expectedState ?? definition.then ?? {}
@@ -1116,6 +1192,10 @@ function createRecoverySellerGraphAssertions({
     expected: transition.eventType,
     passed: result?.eventType === transition.eventType && event?.type === transition.eventType,
   }))
+  appendPortfolioAccountingAssertions({
+    assertions,
+    portfolioEvidence,
+  })
   assertions.push(Object.freeze({
     name: "production graph execution is contained by the HSR broker boundary",
     actual: blockedBrokerOperations.length,
@@ -1190,14 +1270,19 @@ export function captureRecoverySellerProductionGraphEvidence({
   result,
   graph,
 }) {
-  const { scenarioContext } = context
-  if (!scenarioContext) {
-    throw new TypeError("Recovery Seller graph evidence requires the production runtime context.")
+  const { harvester, scenarioContext } = context
+  if (!harvester || !scenarioContext) {
+    throw new TypeError("Recovery Seller graph evidence requires the production Harvester and runtime context.")
   }
   const orders = projectRecoverySellerGraphOrders({ scenarioContext })
+  const portfolioEvidence = createRecoverySellerGraphPortfolioEvidence({
+    harvester,
+    scenarioContext,
+  })
   const businessState = createRecoverySellerGraphBusinessState({
     orders,
     definition,
+    portfolioEvidence,
   })
   const activeGraph = graph ?? definition.graph
   const targetNode = activeGraph.nodes.find((node) => node.id === toNodeId)
@@ -1210,6 +1295,7 @@ export function captureRecoverySellerProductionGraphEvidence({
     result,
     businessState,
     blockedBrokerOperations,
+    portfolioEvidence,
   })
   return Object.freeze({
     source: "production-harvester-runtime",
