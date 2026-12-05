@@ -10,7 +10,11 @@ const market = Object.freeze({
 })
 
 function createFixture({
-  gridState = { mode: "GRID", activeLots: [{ lotId: "buy-fill-1" }], buyReservations: [] },
+  gridState = {
+    mode: "GRID",
+    activeLots: [{ lotId: "buy-fill-1" }],
+    buyReservations: [],
+  },
   inventoryBasisLedger = {
     lots: [{
       buyFillId: "buy-fill-1",
@@ -33,7 +37,10 @@ function createFixture({
     getAggressiveInventoryBasisLedger: () => inventoryBasisLedger,
     runTransition: async ({ task }) => task(),
     cancelOwnedBuyOrdersForShutdown: async (input) => {
-      calls.push({ operation: "cancel", input })
+      calls.push({
+        operation: "cancel",
+        input,
+      })
       assert.equal(stoppedMarkets.has(market.id), true,
         "GC BUY admission must close before cancellation starts.")
       orders = orders.filter((order) => order.side !== "BUY" ||
@@ -47,11 +54,17 @@ function createFixture({
       }
     },
     reconcileOwnedOrders: async (input) => {
-      calls.push({ operation: "reconcile", input })
+      calls.push({
+        operation: "reconcile",
+        input,
+      })
       return { ok: true, data: { reconciled: 1 } }
     },
     evaluateLatest: async (input) => {
-      calls.push({ operation: "evaluate", input })
+      calls.push({
+        operation: "evaluate",
+        input,
+      })
       return { ok: true, data: { decision: { action: "SELL" } } }
     },
   }
