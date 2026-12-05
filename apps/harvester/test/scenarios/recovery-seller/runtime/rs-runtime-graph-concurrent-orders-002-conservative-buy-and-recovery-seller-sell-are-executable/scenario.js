@@ -29,20 +29,19 @@ const SELL_REJECTED_INPUT = Object.freeze({
 
 const INITIAL_MARKET_TICK = Object.freeze({
   type: "MARKET_TICK",
-  price: "12.3",
+  price: "2",
 })
 const RECOVERY_BUY_FILL = Object.freeze({
   type: "BUY_FILL",
   strategyId: StrategyId.RECOVERY_SELLER,
-  price: "12.3",
 })
 const CONCURRENT_MARKET_TICK = Object.freeze({
   type: "MARKET_TICK",
-  price: "13.0",
+  price: "12.3",
 })
 const RETRY_MARKET_TICK = Object.freeze({
   type: "MARKET_TICK",
-  price: "13.1",
+  price: "12.4",
 })
 const GRAPH_TEST_FILE = "apps/harvester/test/scenarios/recovery-seller/runtime/rs-runtime-graph-concurrent-orders-002-conservative-buy-and-recovery-seller-sell-are-executable/execution.test.js"
 const GRAPH_TEST_TITLE = "RS-RUNTIME-GRAPH-002 verifies every required concurrent-order graph path through HSR"
@@ -518,7 +517,6 @@ const BUY_PARTIAL_STEP = {
     type: "BUY_PARTIAL_FILL",
     strategyId: StrategyId.COIN_GRABBER,
     quantity: "2",
-    price: "12.3",
   },
 }
 const SELL_PARTIAL_TERMINAL_STEP = {
@@ -527,7 +525,6 @@ const SELL_PARTIAL_TERMINAL_STEP = {
     type: "SELL_PARTIAL_FILL",
     strategyId: StrategyId.RECOVERY_SELLER,
     quantity: "2",
-    price: "13.0",
   },
 }
 const SELL_PARTIAL_CONTINUE_STEP = {
@@ -536,7 +533,6 @@ const SELL_PARTIAL_CONTINUE_STEP = {
     type: "SELL_PARTIAL_FILL",
     strategyId: StrategyId.RECOVERY_SELLER,
     quantity: "2",
-    price: "13.0",
   },
 }
 const SELL_PARTIAL_FIRST_STEP = {
@@ -545,7 +541,6 @@ const SELL_PARTIAL_FIRST_STEP = {
     type: "SELL_PARTIAL_FILL",
     strategyId: StrategyId.RECOVERY_SELLER,
     quantity: "2",
-    price: "13.0",
   },
 }
 const BUY_PARTIAL_TERMINAL_STEP = {
@@ -554,7 +549,6 @@ const BUY_PARTIAL_TERMINAL_STEP = {
     type: "BUY_PARTIAL_FILL",
     strategyId: StrategyId.COIN_GRABBER,
     quantity: "2",
-    price: "12.3",
   },
 }
 const BUY_PARTIAL_CONTINUE_STEP = {
@@ -563,7 +557,6 @@ const BUY_PARTIAL_CONTINUE_STEP = {
     type: "BUY_PARTIAL_FILL",
     strategyId: StrategyId.COIN_GRABBER,
     quantity: "2",
-    price: "12.3",
   },
 }
 export const scenario = defineScenario({
