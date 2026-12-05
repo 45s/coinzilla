@@ -2305,7 +2305,7 @@ function createRuntimeScenarioResult({
 
 export async function executeRecoverySellerRuntimeScenario({
   runId,
-  scenarioId = "RS-RUNTIME-SELL-SUBMISSION-001",
+  scenarioId = "RS-RUNTIME-SELL-DISPATCH-001",
   input,
   signal,
 }) {

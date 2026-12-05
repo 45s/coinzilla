@@ -99,7 +99,7 @@ test("internal RS runtime fixture exercises the production SELL dispatch with a 
     },
   })
 
-  assert.equal(result.scenarioId, "RS-RUNTIME-SELL-SUBMISSION-001")
+  assert.equal(result.scenarioId, "RS-RUNTIME-SELL-DISPATCH-001")
   assert.equal(result.source, "production-runtime-evaluator")
   assert.equal(result.passed, true)
   assert.equal(result.output.decision.outcome, "SUBMIT")
