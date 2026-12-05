@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto"
 import { isDeepStrictEqual } from "node:util"
 import { validateScenarioInput } from "./validate-scenario-input.js"
+import { getAvailableScenarioGraphTransitionIds } from "./evaluate-scenario-graph-guard.js"
 
 const TERMINAL_RUN_STATUSES = new Set(["Completed", "Failed", "Cancelled", "Timed out", "Blocked"])
 const TERMINAL_GRAPH_STATUSES = new Set(["COMPLETED", "FAILED", "BLOCKED", "LIMIT_REACHED", "STALE"])
@@ -57,6 +58,12 @@ function hasValidSessionLifecycle(session) {
     typeof session.updatedAt === "string"
 }
 
+function hasValidAvailableTransitionIds(session) {
+  return session.availableTransitionIds === undefined ||
+    (Array.isArray(session.availableTransitionIds) &&
+      session.availableTransitionIds.every((transitionId) => typeof transitionId === "string"))
+}
+
 function isSessionRecord(session) {
   return isPlainRecord(session) &&
     typeof session.sessionId === "string" &&
@@ -67,7 +74,8 @@ function isSessionRecord(session) {
     isReplaySequence(session.replaySequence) &&
     typeof session.currentNodeId === "string" &&
     hasValidSessionRunMetadata(session) &&
-    hasValidSessionLifecycle(session)
+    hasValidSessionLifecycle(session) &&
+    hasValidAvailableTransitionIds(session)
 }
 
 function hasUniqueIdentities({ records,
@@ -88,9 +96,18 @@ function normalizeWorkspaceState(value) {
          identityKey: "sessionId" })) {
     throw new Error("Scenario workspace persistence contains an invalid state document.")
   }
+  const sessions = clone(value.sessions).map((session) => ({
+    ...session,
+    availableTransitionIds: session.availableTransitionIds ??
+      getAvailableScenarioGraphTransitionIds({
+        graph: session.graph,
+        currentNodeId: session.currentNodeId,
+        input: session.input,
+      }),
+  }))
   return {
     profiles: clone(value.profiles),
-    sessions: clone(value.sessions),
+    sessions,
   }
 }
 
@@ -243,6 +260,14 @@ function updateSessionFromRun({ session,
     : normalized.currentNodeId
   next.status = typeof output.status === "string" ? output.status : "PAUSED"
   next.diagnostics = Array.isArray(output.diagnostics) ? clone(output.diagnostics) : []
+  next.availableTransitionIds = TERMINAL_GRAPH_STATUSES.has(next.status)
+    ? []
+    : getAvailableScenarioGraphTransitionIds({
+      graph: session.graph,
+      currentNodeId: next.currentNodeId,
+      input: session.input,
+      businessState: output.businessState,
+    })
   return next
 }
 
@@ -385,6 +410,11 @@ function createSessionCreationOperation({ catalog,
           graph: clone(scenario.graph),
           replaySequence: [],
           currentNodeId: scenario.graph.startNodeId,
+          availableTransitionIds: getAvailableScenarioGraphTransitionIds({
+            graph: scenario.graph,
+            currentNodeId: scenario.graph.startNodeId,
+            input,
+          }),
           status: "READY",
           latestRunId: null,
           latestRunStatus: null,
@@ -548,6 +578,13 @@ function resolveSessionTransition({ current,
   if (!transition) {
     throw createManagerError({
       message: `Graph transition "${transitionId}" is not available from current node "${current.currentNodeId}".`,
+    })
+  }
+  if (!current.availableTransitionIds?.includes(transitionId)) {
+    throw createManagerError({
+      message: "Graph transition guard is not currently satisfied.",
+      status: 409,
+      code: "SCENARIO_GRAPH_TRANSITION_GUARD_UNSATISFIED",
     })
   }
   if (!isPlainRecord(event) || event.type !== transition.eventType) {
@@ -733,6 +770,11 @@ function createResetSessionOperation({ catalog,
           graph: clone(scenario.graph),
           replaySequence: [],
           currentNodeId: scenario.graph.startNodeId,
+          availableTransitionIds: getAvailableScenarioGraphTransitionIds({
+            graph: scenario.graph,
+            currentNodeId: scenario.graph.startNodeId,
+            input: current.input,
+          }),
           status: "READY",
           latestRunId: null,
           latestRunStatus: null,
