@@ -347,7 +347,7 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
     expect(cancelButton?.disabled, 'Cancellation must be available while the HTTP step request is pending.').toBe(false);
 
     await component.cancelGraphSession();
-    expect(apiGateway.cancelSession, 'Cancellation must target the active persistent session.').toHaveBeenCalledWith({ sessionId: sessionRecord.sessionId });
+    expect(apiGateway.cancelSession, 'Cancellation must target the active persistent session.').toHaveBeenCalledWith(sessionRecord.sessionId);
     resolveStep?.({
       ...sessionRecord,
       status: 'PAUSED',
@@ -376,8 +376,8 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
 
     await component.selectGraphSession(sessionRecord.sessionId);
 
-    expect(apiGateway.getSession, 'Resuming a saved session must reload its authoritative backend state.').toHaveBeenCalledWith({ sessionId: sessionRecord.sessionId });
-    expect(apiGateway.getRun, 'Resuming a session with a latest run must reload its execution evidence.').toHaveBeenCalledWith({ runId: runRecord.runId });
+    expect(apiGateway.getSession, 'Resuming a saved session must reload its authoritative backend state.').toHaveBeenCalledWith(sessionRecord.sessionId);
+    expect(apiGateway.getRun, 'Resuming a session with a latest run must reload its execution evidence.').toHaveBeenCalledWith(runRecord.runId);
     expect(component.graphSession()?.currentNodeId, 'The resumed workspace must display the refreshed backend node.').toBe('done');
     expect(component.run()?.runId, 'The associated run must be available for inspection after resume.').toBe(runRecord.runId);
   });
