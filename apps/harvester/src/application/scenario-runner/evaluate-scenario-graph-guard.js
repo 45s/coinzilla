@@ -24,8 +24,21 @@ export function evaluateScenarioGraphGuard({ guard, input, businessState } = {})
     if (!["BUY", "SELL"].includes(guard.side) || typeof guard.status !== "string") {
       return false
     }
+    if (!isPlainRecord(businessState)) {
+      return false
+    }
+    if (guard.strategyId !== undefined) {
+      if (typeof guard.strategyId !== "string" || !Array.isArray(businessState.orders)) {
+        return false
+      }
+      const order = businessState.orders.find((candidate) =>
+        isPlainRecord(candidate) &&
+        candidate.strategyId === guard.strategyId &&
+        candidate.side === guard.side)
+      return order?.status === guard.status
+    }
     const statusKey = guard.side === "BUY" ? "buyOrderStatus" : "sellOrderStatus"
-    return isPlainRecord(businessState) && businessState[statusKey] === guard.status
+    return businessState[statusKey] === guard.status
   }
   return false
 }
