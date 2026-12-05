@@ -37,6 +37,7 @@ export interface ScenarioGraphSessionView {
   readonly currentNode: ScenarioGraphNode | undefined;
   readonly completedSteps: readonly ScenarioGraphReplayStep[];
   readonly availableTransitions: readonly ScenarioGraphTransition[];
+  readonly unavailableTransitions: readonly ScenarioGraphTransition[];
   readonly status: string;
   readonly diagnostics: readonly unknown[];
 }
@@ -87,15 +88,28 @@ export function createScenarioGraphSessionView(input: {
   const diagnostics = isRecord(output) && Array.isArray(output['diagnostics'])
     ? output['diagnostics']
     : [];
-  const availableTransitions = status === 'RUNNING' || status === 'COMPLETED' || status === 'FAILED' ||
-    status === 'BLOCKED' || status === 'LIMIT_REACHED' || status === 'STALE' || status === 'INTERRUPTED'
+  const outgoingTransitions = graph.transitions.filter((transition) =>
+    transition.from === currentNodeId);
+  const persistedAvailableIds = isRecord(output) && Array.isArray(output['availableTransitionIds'])
+    ? output['availableTransitionIds'].filter((id): id is string => typeof id === 'string')
+    : outgoingTransitions
+      .filter((transition) => transition.guard === undefined)
+      .map((transition) => transition.id);
+  const availableIds = new Set(persistedAvailableIds);
+  const terminalStatus = status === 'RUNNING' || status === 'COMPLETED' || status === 'FAILED' ||
+    status === 'BLOCKED' || status === 'LIMIT_REACHED' || status === 'STALE' || status === 'INTERRUPTED';
+  const availableTransitions = terminalStatus
     ? []
-    : graph.transitions.filter((transition) => transition.from === currentNodeId);
+    : outgoingTransitions.filter((transition) => availableIds.has(transition.id));
+  const unavailableTransitions = terminalStatus
+    ? []
+    : outgoingTransitions.filter((transition) => !availableIds.has(transition.id));
   return Object.freeze({
     currentNodeId,
     currentNode,
     completedSteps: Object.freeze(completedSteps),
     availableTransitions: Object.freeze(availableTransitions),
+    unavailableTransitions: Object.freeze(unavailableTransitions),
     status,
     diagnostics: Object.freeze(diagnostics),
   });
