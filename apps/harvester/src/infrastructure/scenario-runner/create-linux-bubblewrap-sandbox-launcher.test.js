@@ -14,6 +14,16 @@ const SANDBOX_PROFILE = Object.freeze({
   maxOutputBytes: 1_048_576,
 })
 
+function createSpawnHandler({ spawnChild, onSpawn }) {
+  return (...argumentsList) => {
+    onSpawn(argumentsList)
+    if (spawnChild) {
+      return spawnChild
+    }
+    throw new Error("Sandbox process must not spawn for an invalid worker path")
+  }
+}
+
 function createLauncherHarness({ cleanupError = null, spawnChild = null } = {}) {
   let cleanupCount = 0
   let spawnCount = 0
@@ -60,14 +70,13 @@ function createLauncherHarness({ cleanupError = null, spawnChild = null } = {}) 
       return ""
     },
     cgroupController,
-    spawn(...argumentsList) {
-      spawnCount += 1
-      spawnArguments = argumentsList
-      if (spawnChild) {
-        return spawnChild
-      }
-      throw new Error("Sandbox process must not spawn for an invalid worker path")
-    },
+    spawn: createSpawnHandler({
+      spawnChild,
+      onSpawn: (argumentsList) => {
+        spawnCount += 1
+        spawnArguments = argumentsList
+      },
+    }),
   })
   return {
     launcher,
