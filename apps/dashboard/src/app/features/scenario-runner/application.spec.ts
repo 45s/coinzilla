@@ -81,6 +81,7 @@ function createGateway() {
     loadHistory: vi.fn().mockResolvedValue([run()]),
     submit: vi.fn().mockResolvedValue(run({ status: 'Accepted', output: null })),
     getRun: vi.fn().mockResolvedValue(run()),
+    waitForRun: vi.fn().mockResolvedValue(run({ status: 'Completed' })),
     cancel: vi.fn().mockResolvedValue(undefined),
     replay: vi.fn().mockResolvedValue(run({ runId: 'run-2', replayOfRunId: 'run-1' })),
     listProfiles: vi.fn().mockResolvedValue([profile]),
@@ -258,16 +259,17 @@ describe('framework-independent Scenario Runner application', () => {
     expect(gateway.cancelSession).toHaveBeenCalledWith(graphSession.sessionId);
   });
 
-  it('waits for terminal backend status before reporting a completed batch result', async () => {
-    gateway.getRun = vi.fn()
-      .mockResolvedValueOnce(run({ status: 'Running' }))
-      .mockResolvedValueOnce(run({ status: 'Completed' }));
+  it('delegates terminal run polling to the HTTP gateway', async () => {
     const snapshot = await application.waitForRun({
       runId: 'run-1',
       timeoutMs: 100,
       pollIntervalMs: 0,
     });
-    expect(gateway.getRun).toHaveBeenCalledTimes(2);
+    expect(gateway.waitForRun).toHaveBeenCalledWith({
+      runId: 'run-1',
+      timeoutMs: 100,
+      pollIntervalMs: 0,
+    });
     expect(snapshot.run.status).toBe('Completed');
   });
 
