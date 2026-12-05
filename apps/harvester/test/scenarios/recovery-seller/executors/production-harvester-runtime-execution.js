@@ -679,27 +679,23 @@ export async function applyRecoverySellerProductionGraphEvent({
  * Capture serializable facts from the run-local production broker after the
  * selected event has passed through Harvester. No expected values are added.
  */
-export function captureRecoverySellerProductionGraphEvidence({
-  definition,
-  transition,
-  event,
-  toNodeId,
-  context,
-  result,
-}) {
-  const { scenarioContext } = context
-  if (!scenarioContext) {
-    throw new TypeError("Recovery Seller graph evidence requires the production runtime context.")
-  }
-  const orders = scenarioContext.submissions
+function projectRecoverySellerGraphOrders({ scenarioContext }) {
+  return scenarioContext.submissions
     .filter((submission) => submission.acknowledgedOrder !== undefined)
     .map((submission) => projectSubmittedOrder({
       order: submission.acknowledgedOrder,
     }))
-  const businessState = Object.freeze({
-    buyOrderSubmitted: orders.some((order) => order.side === "BUY"),
-  })
-  const targetNode = definition.graph.nodes.find((node) => node.id === toNodeId)
+}
+
+function createRecoverySellerGraphAssertions({
+  definition,
+  targetNode,
+  transition,
+  event,
+  result,
+  businessState,
+  blockedBrokerOperations,
+}) {
   const expectedBusinessState = targetNode?.kind === "TERMINAL"
     ? definition.then ?? {}
     : {}
@@ -718,8 +714,17 @@ export function captureRecoverySellerProductionGraphEvidence({
     expected: transition.eventType,
     passed: result?.eventType === transition.eventType && event?.type === transition.eventType,
   }))
-  const blockedBrokerOperations = scenarioContext.getBlockedBrokerOperations()
-  const trace = Object.freeze([
+  assertions.push(Object.freeze({
+    name: "production graph execution is contained by the HSR broker boundary",
+    actual: blockedBrokerOperations.length,
+    expected: 0,
+    passed: blockedBrokerOperations.length === 0,
+  }))
+  return Object.freeze(assertions)
+}
+
+function createRecoverySellerGraphTrace({ event, scenarioContext }) {
+  return Object.freeze([
     Object.freeze({
       source: "Harvester.startMarketData",
       eventType: event.type,
@@ -735,18 +740,44 @@ export function captureRecoverySellerProductionGraphEvidence({
       price: String(event.price),
     }),
   ])
-  assertions.push(Object.freeze({
-    name: "production graph execution is contained by the HSR broker boundary",
-    actual: blockedBrokerOperations.length,
-    expected: 0,
-    passed: blockedBrokerOperations.length === 0,
-  }))
+}
+
+export function captureRecoverySellerProductionGraphEvidence({
+  definition,
+  transition,
+  event,
+  toNodeId,
+  context,
+  result,
+}) {
+  const { scenarioContext } = context
+  if (!scenarioContext) {
+    throw new TypeError("Recovery Seller graph evidence requires the production runtime context.")
+  }
+  const orders = projectRecoverySellerGraphOrders({ scenarioContext })
+  const businessState = Object.freeze({
+    buyOrderSubmitted: orders.some((order) => order.side === "BUY"),
+  })
+  const targetNode = definition.graph.nodes.find((node) => node.id === toNodeId)
+  const blockedBrokerOperations = scenarioContext.getBlockedBrokerOperations()
+  const assertions = createRecoverySellerGraphAssertions({
+    definition,
+    targetNode,
+    transition,
+    event,
+    result,
+    businessState,
+    blockedBrokerOperations,
+  })
   return Object.freeze({
     source: "production-harvester-runtime",
     orders: Object.freeze(orders),
     businessState,
-    assertions: Object.freeze(assertions),
-    trace,
+    assertions,
+    trace: createRecoverySellerGraphTrace({
+      event,
+      scenarioContext,
+    }),
     submissionCount: scenarioContext.submissions.length,
     marketResult: result?.marketResult ?? null,
     blockedBrokerOperations: Object.freeze(
