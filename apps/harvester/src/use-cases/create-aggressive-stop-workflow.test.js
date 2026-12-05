@@ -36,6 +36,37 @@ function createCancelOwnedBuyOrdersForShutdown({
   }
 }
 
+function createEvaluateLatestStub({ calls, inventoryBasisLedger } = {}) {
+  return async (input) => {
+    calls.push({
+      operation: "evaluate",
+      input,
+    })
+    return {
+      ok: true,
+      data: {
+        decision: {
+          action: "SELL",
+          blockers: [],
+          sellCoverage: (inventoryBasisLedger?.lots ?? [])
+            .filter((lot) => compareDecimal({
+              left: lot.remainingBaseQuantity,
+              right: "0",
+            }) > 0)
+            .map((lot) => ({
+              buyFillId: lot.buyFillId,
+              lotRemainingBaseQuantity: lot.remainingBaseQuantity,
+              orderRemainingQuantity: lot.remainingBaseQuantity,
+              orderLimitPrice: "12",
+              requiredQuantity: lot.remainingBaseQuantity,
+              requiredPrice: "12",
+            })),
+        },
+      },
+    }
+  }
+}
+
 function createFixtureDependencies({
   gridState,
   inventoryBasisLedger,
@@ -69,34 +100,10 @@ function createFixtureDependencies({
         data: { reconciled: 1 },
       }
     },
-    evaluateLatest: async (input) => {
-      calls.push({
-        operation: "evaluate",
-        input,
-      })
-      return {
-        ok: true,
-        data: {
-          decision: {
-            action: "SELL",
-            blockers: [],
-            sellCoverage: (inventoryBasisLedger?.lots ?? [])
-              .filter((lot) => compareDecimal({
-                left: lot.remainingBaseQuantity,
-                right: "0",
-              }) > 0)
-              .map((lot) => ({
-                buyFillId: lot.buyFillId,
-                lotRemainingBaseQuantity: lot.remainingBaseQuantity,
-                orderRemainingQuantity: lot.remainingBaseQuantity,
-                orderLimitPrice: "12",
-                requiredQuantity: lot.remainingBaseQuantity,
-                requiredPrice: "12",
-              })),
-          },
-        },
-      }
-    },
+    evaluateLatest: createEvaluateLatestStub({
+      calls,
+      inventoryBasisLedger,
+    }),
   }
 }
 
