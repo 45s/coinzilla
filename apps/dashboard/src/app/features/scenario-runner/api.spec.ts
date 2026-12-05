@@ -54,6 +54,19 @@ const transportProfileRecord = (() => {
   const { registrationId, ...profile } = profileRecord;
   return { ...profile, strategyId: registrationId };
 })();
+
+const graphRecord = {
+  graphId: 'graph-1',
+  name: 'Concurrent order lifecycle',
+  registrationId: 'opaque-registration',
+  scenarioId: catalogEntry.id,
+  graph: catalogEntry.graph!,
+  updatedAt: '2026-12-05T12:00:00Z',
+};
+const transportGraphRecord = (() => {
+  const { registrationId, ...graph } = graphRecord;
+  return { ...graph, strategyId: registrationId };
+})();
 const sessionRecord = {
   sessionId: 'session-1',
   registrationId: 'opaque-registration',
@@ -161,6 +174,61 @@ describe('ScenarioRunnerApi HTTP gateway', () => {
     const second = await vi.waitFor(() => http.expectOne(`${API_BASE}/runs/run-1`));
     second.flush({ ok: true, data: { ...transportRunRecord, runId: 'run-1' } });
     await expect(result).resolves.toMatchObject({ runId: 'run-1', status: 'Completed' });
+  });
+
+  it('lists, reads, creates, updates and deletes reusable graphs through the workspace API', async () => {
+    const listResponse = api.listGraphs();
+    const listRequest = http.expectOne(`${API_BASE}/graphs`);
+    expect(listRequest.request.method).toBe('GET');
+    listRequest.flush({ ok: true, data: [transportGraphRecord] });
+    await expect(listResponse).resolves.toEqual([graphRecord]);
+
+    const getResponse = api.getGraph('graph/1');
+    const getRequest = http.expectOne(`${API_BASE}/graphs/graph%2F1`);
+    expect(getRequest.request.method).toBe('GET');
+    getRequest.flush({ ok: true, data: transportGraphRecord });
+    await expect(getResponse).resolves.toEqual(graphRecord);
+
+    const createResponse = api.saveGraph({
+      name: graphRecord.name,
+      registrationId: graphRecord.registrationId,
+      scenarioId: graphRecord.scenarioId,
+      graph: graphRecord.graph,
+    });
+    const createRequest = http.expectOne(`${API_BASE}/graphs`);
+    expect(createRequest.request.method).toBe('POST');
+    expect(createRequest.request.body).toEqual({
+      name: graphRecord.name,
+      scenarioId: graphRecord.scenarioId,
+      graph: graphRecord.graph,
+      strategyId: graphRecord.registrationId,
+    });
+    createRequest.flush({ ok: true, data: transportGraphRecord });
+    await expect(createResponse).resolves.toEqual(graphRecord);
+
+    const updateResponse = api.saveGraph({
+      graphId: graphRecord.graphId,
+      name: graphRecord.name,
+      registrationId: graphRecord.registrationId,
+      scenarioId: graphRecord.scenarioId,
+      graph: graphRecord.graph,
+    });
+    const updateRequest = http.expectOne(`${API_BASE}/graphs/graph-1`);
+    expect(updateRequest.request.method).toBe('PUT');
+    expect(updateRequest.request.body).toEqual({
+      name: graphRecord.name,
+      scenarioId: graphRecord.scenarioId,
+      graph: graphRecord.graph,
+      strategyId: graphRecord.registrationId,
+    });
+    updateRequest.flush({ ok: true, data: transportGraphRecord });
+    await expect(updateResponse).resolves.toEqual(graphRecord);
+
+    const deleteResponse = api.deleteGraph('graph/1');
+    const deleteRequest = http.expectOne(`${API_BASE}/graphs/graph%2F1`);
+    expect(deleteRequest.request.method).toBe('DELETE');
+    deleteRequest.flush({ ok: true, data: { graphId: 'graph/1', deleted: true } });
+    await expect(deleteResponse).resolves.toBeUndefined();
   });
 
   it('persists profiles through the workspace API while keeping registration routing opaque', async () => {
