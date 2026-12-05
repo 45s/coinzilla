@@ -31,19 +31,25 @@ function getExecutableScenarios({ catalog }) {
       .map((scenario) => ({ registration, scenario })))
 }
 
-function assertScenarioHasBusinessContract({ registration, scenario }) {
-  assert.ok(scenario.then && typeof scenario.then === "object" &&
-    !Array.isArray(scenario.then),
-  `Executable business scenario ${registration.strategyId}/${scenario.id} must declare an explicit expected Then state.`)
-  assert.ok(scenario.given && typeof scenario.given === "object" &&
-    !Array.isArray(scenario.given),
-  `Executable business scenario ${registration.strategyId}/${scenario.id} must declare its initial Given state.`)
-  assert.ok(scenario.when && typeof scenario.when === "object" &&
-    !Array.isArray(scenario.when),
-  `Executable business scenario ${registration.strategyId}/${scenario.id} must declare the When event/action.`)
+function getBusinessContract({ scenario }) {
+  return scenario.details ?? scenario
 }
 
-async function executeBusinessScenario({ host, registration, scenario }) {
+function assertScenarioHasBusinessContract({ registration, scenario }) {
+  const businessContract = getBusinessContract({ scenario })
+  assert.ok(businessContract.then && typeof businessContract.then === "object" &&
+    !Array.isArray(businessContract.then),
+  `Executable business scenario ${registration.strategyId}/${scenario.id} must declare an explicit expected Then state.`)
+  assert.ok(businessContract.given && typeof businessContract.given === "object" &&
+    !Array.isArray(businessContract.given),
+  `Executable business scenario ${registration.strategyId}/${scenario.id} must declare its initial Given state.`)
+  assert.ok(businessContract.when && typeof businessContract.when === "object" &&
+    !Array.isArray(businessContract.when),
+  `Executable business scenario ${registration.strategyId}/${scenario.id} must declare the When event/action.`)
+  return businessContract
+}
+
+async function executeBusinessScenario({ host, registration, scenario, businessContract }) {
   const accepted = host.runner.submit({
     strategyId: registration.strategyId,
     scenarioId: scenario.id,
@@ -57,7 +63,7 @@ async function executeBusinessScenario({ host, registration, scenario }) {
     `Production Harvester must complete ${registration.strategyId}/${scenario.id}: ${JSON.stringify(result)}`)
   assert.equal(result.output?.passed, true,
     `Business invariants must pass for ${registration.strategyId}/${scenario.id}: ${JSON.stringify(result.output?.assertions)}`)
-  assert.deepEqual(result.output?.output, scenario.then,
+  assert.deepEqual(result.output?.output, businessContract.then,
     `Production business outcome must equal the canonical expected Then state for ${registration.strategyId}/${scenario.id}.`)
   assert.ok(Array.isArray(result.output.assertions) && result.output.assertions.length > 0,
     `Business scenario ${registration.strategyId}/${scenario.id} must include independent named assertions.`)
@@ -76,8 +82,8 @@ test("HSR verifies the expected business outcome of every canonical executable s
       "HSR must discover executable scenarios from the canonical strategy registrations.")
 
     for (const { registration, scenario } of scenarios) {
-      assertScenarioHasBusinessContract({ registration, scenario })
-      await executeBusinessScenario({ host, registration, scenario })
+      const businessContract = assertScenarioHasBusinessContract({ registration, scenario })
+      await executeBusinessScenario({ host, registration, scenario, businessContract })
     }
 
     const history = host.runner.listRuns()
