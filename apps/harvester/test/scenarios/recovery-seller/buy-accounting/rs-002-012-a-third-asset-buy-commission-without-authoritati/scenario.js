@@ -3,7 +3,6 @@ import { makeBuyCase } from "../../scenarios/buy-accounting-factory.js"
 const testFile = "apps/harvester/test/scenarios/recovery-seller/buy-accounting/rs-002-012-a-third-asset-buy-commission-without-authoritati/execution.test.js"
 
 export const scenario = makeBuyCase({
-  caseTestFile: "apps/harvester/test/scenarios/recovery-seller/buy-accounting/rs-002-012-a-third-asset-buy-commission-without-authoritati/execution.test.js",
     id: "RS-002-012",
     name: "a third-asset BUY commission without authoritative quote valuation fails closed",
     input: {

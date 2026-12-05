@@ -1,7 +1,6 @@
 import { makeBuyCase } from "../../scenarios/buy-accounting-factory.js"
 
 export const scenario = makeBuyCase({
-  caseTestFile: "apps/harvester/test/scenarios/recovery-seller/buy-accounting/rs-002-014-buy-fills-with-unowned-wrong-strategy-wrong-posi/execution.test.js",
     id: "RS-002-014",
     name: "BUY fills with unowned, wrong-strategy, wrong-position, wrong-order, wrong-market or wrong-side identity are rejected",
     layer: "APPLICATION",

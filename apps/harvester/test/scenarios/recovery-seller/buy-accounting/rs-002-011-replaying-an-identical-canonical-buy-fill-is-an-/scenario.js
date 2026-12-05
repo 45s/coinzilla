@@ -1,7 +1,6 @@
 import { makeBuyCase } from "../../scenarios/buy-accounting-factory.js"
 
 export const scenario = makeBuyCase({
-  caseTestFile: "apps/harvester/test/scenarios/recovery-seller/buy-accounting/rs-002-011-replaying-an-identical-canonical-buy-fill-is-an-/execution.test.js",
     id: "RS-002-011",
     name: "replaying an identical canonical BUY Fill is an exact-once no-op",
     input: {
