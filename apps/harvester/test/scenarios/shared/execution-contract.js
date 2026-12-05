@@ -546,12 +546,27 @@ function createGraphExecutionResult({ definition, runId, executorId, output }) {
   if (typeof output.status !== "string") {
     throw new TypeError("Graph execution controller must return a status")
   }
+  const history = Array.isArray(output.history) ? output.history : []
+  const assertions = history.flatMap((step) =>
+    Array.isArray(step.evidence?.assertions) ? step.evidence.assertions : [])
+  const businessOutput = history.at(-1)?.evidence?.businessState ?? {}
+  const graphOutput = Object.freeze({
+    ...output,
+    output: businessOutput,
+    expected: definition.then,
+    assertions: Object.freeze(assertions),
+    passed: assertions.length > 0 && assertions.every((assertion) =>
+      assertion?.passed === true &&
+      typeof assertion.name === "string" &&
+      Object.hasOwn(assertion, "actual") &&
+      Object.hasOwn(assertion, "expected")),
+  })
   return Object.freeze({
     runId,
     scenarioId: definition.id,
     executorId,
     status: output.status,
-    output,
+    output: graphOutput,
   })
 }
 
