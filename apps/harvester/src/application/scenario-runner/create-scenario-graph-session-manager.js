@@ -1129,8 +1129,8 @@ function createSessionOperations({ runner,
 /**
  * Create the DSR persistence and graph-session application service.
  *
- * Graph definitions remain canonical and read-only. Profiles save validated event paths;
- * sessions replay accepted events through the isolated Scenario Runner worker.
+ * User graph definitions and run profiles are stored separately. Sessions replay accepted
+ * events through the isolated Scenario Runner worker using immutable graph snapshots.
  *
  * @param {object} options
  * @param {object} options.runner - Scenario Runner application port.
@@ -1178,6 +1178,12 @@ export function createScenarioGraphSessionManager({
   assertFactoryPorts({ now,
      createId })
   const coordinator = createWorkspaceCoordinator({ store })
+  const graphOperations = createGraphOperations({
+    catalog,
+    coordinator,
+    now,
+    createId,
+  })
   const profileOperations = createProfileOperations({
     catalog,
     coordinator,
@@ -1193,6 +1199,7 @@ export function createScenarioGraphSessionManager({
     listProfiles: profileOperations.listProfiles,
   })
   return Object.freeze({
+    ...graphOperations,
     ...profileOperations,
     ...sessionOperations,
     close: coordinator.close,
