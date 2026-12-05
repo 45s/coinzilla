@@ -776,41 +776,62 @@ function markSessionInterrupted({ session,
   }
 }
 
-function createSessionReadOperations({ runner,
-   catalog,
-   coordinator,
-   now }) {
-  async function reconcileSession({ session }) {
-    if (session.status === "RUNNING" && session.latestRunId) {
-      const run = runner.getRun(session.latestRunId)
-      if (!run) {
-        return markSessionInterrupted({ session,
-           now })
-      }
-      if (!TERMINAL_RUN_STATUSES.has(run.status)) {
-        return session
-      }
-      const updated = updateSessionFromRun({ session,
-         run,
-         now })
-      return isCurrentGraph({
-        catalog,
-        state: await coordinator.read(),
-        session: updated,
+async function reconcileScenarioGraphSession({
+  session,
+  runner,
+  catalog,
+  coordinator,
+  now,
+}) {
+  if (session.status === "RUNNING" && session.latestRunId) {
+    const run = runner.getRun(session.latestRunId)
+    if (!run) {
+      return markSessionInterrupted({
+        session,
+        now,
       })
-        ? updated
-        : markSessionStale({ session: updated,
-           now })
     }
+    if (!TERMINAL_RUN_STATUSES.has(run.status)) {
+      return session
+    }
+    const updated = updateSessionFromRun({
+      session,
+      run,
+      now,
+    })
+    const current = await coordinator.read()
     return isCurrentGraph({
       catalog,
-      state: await coordinator.read(),
-      session,
+      state: current,
+      session: updated,
     })
-      ? session
-      : markSessionStale({ session,
-         now })
+      ? updated
+      : markSessionStale({
+        session: updated,
+        now,
+      })
   }
+  const current = await coordinator.read()
+  return isCurrentGraph({
+    catalog,
+    state: current,
+    session,
+  })
+    ? session
+    : markSessionStale({
+      session,
+      now,
+    })
+}
+
+function createSessionReadOperations({ runner, catalog, coordinator, now }) {
+  const reconcileSession = ({ session }) => reconcileScenarioGraphSession({
+    session,
+    runner,
+    catalog,
+    coordinator,
+    now,
+  })
 
   async function getSession({ sessionId } = {}) {
     return coordinator.serialize({
@@ -824,7 +845,9 @@ function createSessionReadOperations({ runner,
             code: "SCENARIO_GRAPH_SESSION_NOT_FOUND",
           })
         }
-        const reconciled = await reconcileSession({ session: state.sessions[index] })
+        const reconciled = await reconcileSession({
+          session: state.sessions[index],
+        })
         if (reconciled !== state.sessions[index]) {
           state.sessions[index] = reconciled
           await coordinator.write({ state })
@@ -837,12 +860,16 @@ function createSessionReadOperations({ runner,
   async function listSessions() {
     const state = await coordinator.read()
     return Object.freeze(await Promise.all(state.sessions.map((session) =>
-      getSession({ sessionId: session.sessionId }))))
+      getSession({
+        sessionId: session.sessionId,
+      }))))
   }
 
-  return Object.freeze({ reconcileSession,
-     getSession,
-     listSessions })
+  return Object.freeze({
+    reconcileSession,
+    getSession,
+    listSessions,
+  })
 }
 
 function findSessionIndex({ state,
