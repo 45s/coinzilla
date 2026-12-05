@@ -1795,17 +1795,22 @@ function createTerminalReconciliationPersistenceFailureAssertions({ output, expe
   ]
 }
 
-function createPartialSellAssertions({ output, expected }) {
-  if (expected.terminalReconciliationFailed === true) {
-    return createTerminalReconciliationPersistenceFailureAssertions({
-      output,
-      expected,
-    })
-  }
-  return createStandardPartialSellAssertions({
-    output,
-    expected,
+function createTerminalSellOrderIdentityAssertion({ output, expected }) {
+  return createAssertion({
+    name: "terminal SELL reconciliation references the same order acknowledged by the broker",
+    actual: output.terminalSell?.clientOrderId === output.submittedOrders[0]?.clientOrderId,
+    expected: expected.reservationMatchesSubmittedOrder,
   })
+}
+
+function createPartialSellAssertions({ output, expected }) {
+  const assertions = expected.terminalReconciliationFailed === true
+    ? createTerminalReconciliationPersistenceFailureAssertions({ output, expected })
+    : createStandardPartialSellAssertions({ output, expected })
+  return [
+    createTerminalSellOrderIdentityAssertion({ output, expected }),
+    ...assertions,
+  ]
 }
 
 function createStandardPartialSellAssertions({ output, expected }) {
@@ -1829,11 +1834,6 @@ function createStandardPartialSellAssertions({ output, expected }) {
       name: "simulation broker acknowledges exactly one order",
       actual: output.submittedOrders.length,
       expected: expected.submittedOrderCount,
-    }),
-    createAssertion({
-      name: "terminal SELL reconciliation references the same order acknowledged by the broker",
-      actual: output.terminalSell?.clientOrderId === output.submittedOrders[0]?.clientOrderId,
-      expected: expected.reservationMatchesSubmittedOrder,
     }),
     createAssertion({
       name: "terminal SELL preserves the broker terminal status",
