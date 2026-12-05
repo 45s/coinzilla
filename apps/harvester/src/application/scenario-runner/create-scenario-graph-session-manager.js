@@ -3,6 +3,7 @@ import { validateScenarioInput } from "./validate-scenario-input.js"
 
 const TERMINAL_RUN_STATUSES = new Set(["Completed", "Failed", "Cancelled", "Timed out", "Blocked"])
 const TERMINAL_GRAPH_STATUSES = new Set(["COMPLETED", "FAILED", "BLOCKED", "LIMIT_REACHED"])
+const MAX_PERSISTED_SESSIONS = 100
 
 function createManagerError({ message, status = 400, code = "SCENARIO_GRAPH_SESSION_INVALID" } = {}) {
   return Object.assign(new Error(message), { status, code })
@@ -248,6 +249,13 @@ function createSessionCreationOperation({ catalog, coordinator, now, createId })
     return coordinator.serialize({
       action: async () => {
         const state = await coordinator.read()
+        if (state.sessions.length >= MAX_PERSISTED_SESSIONS) {
+          throw createManagerError({
+            message: "The persistent graph session limit of 100 has been reached. Delete an old session before creating another.",
+            status: 409,
+            code: "SCENARIO_GRAPH_SESSION_LIMIT_REACHED",
+          })
+        }
         const sessionId = createId()
         if (state.sessions.some((item) => item.sessionId === sessionId)) {
           throw new Error("Scenario graph session identity collision.")
@@ -511,6 +519,33 @@ function createSessionResetOperations({ runner, coordinator, now, getSession, re
     })
   }
 
+  async function deleteSession({ sessionId } = {}) {
+    return coordinator.serialize({
+      action: async () => {
+        const state = await coordinator.read()
+        const index = state.sessions.findIndex((item) => item.sessionId === sessionId)
+        if (index < 0) {
+          throw createManagerError({
+            message: "Scenario graph session does not exist.",
+            status: 404,
+            code: "SCENARIO_GRAPH_SESSION_NOT_FOUND",
+          })
+        }
+        const current = await reconcileSession({ session: state.sessions[index] })
+        if (current.status === "RUNNING") {
+          throw createManagerError({
+            message: "Cancel the active graph run before deleting the session.",
+            status: 409,
+            code: "SCENARIO_GRAPH_SESSION_BUSY",
+          })
+        }
+        state.sessions.splice(index, 1)
+        await coordinator.write({ state })
+        return true
+      },
+    })
+  }
+
   async function cancelSession({ sessionId } = {}) {
     const session = await getSession({ sessionId })
     if (session.status !== "RUNNING" || !session.latestRunId) {
@@ -520,7 +555,7 @@ function createSessionResetOperations({ runner, coordinator, now, getSession, re
     return getSession({ sessionId })
   }
 
-  return Object.freeze({ resetSession, cancelSession })
+  return Object.freeze({ resetSession, cancelSession, deleteSession })
 }
 
 function createSessionOperations({ runner, catalog, coordinator, now, createId, listProfiles }) {
