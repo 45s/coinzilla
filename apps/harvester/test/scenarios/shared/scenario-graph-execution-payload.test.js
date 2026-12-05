@@ -64,6 +64,7 @@ test("builds an isolated HSR graph execution from an explicit required transitio
     steps,
   }), {
     mode: "graph",
+    graph: scenario.graph,
     replaySequence: [steps[0]],
     nextStep: steps[1],
   })
