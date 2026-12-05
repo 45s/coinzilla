@@ -1024,8 +1024,9 @@ function configureGcEvaluationGates({ dependencies, symbol } = {}) {
 
 function configureGcOwnedOrders({ dependencies } = {}) {
   const gcOrder = {
-    clientOrderId: "gc-buy-1",
+    clientOrderId: "gc-sell-1",
     brokerOrderId: "gc-broker-1",
+    side: "SELL",
     value: "GC order",
   }
   const cgOrder = {
@@ -1035,9 +1036,13 @@ function configureGcOwnedOrders({ dependencies } = {}) {
   }
   dependencies.state.registry.getActiveOrders = () => [gcOrder, cgOrder]
   dependencies.state.registry.getOwnership = ({ clientOrderId }) => ({
-    strategyId: clientOrderId === "gc-buy-1"
+    strategyId: clientOrderId === "gc-sell-1"
       ? StrategyId.COIN_GRABBER_AGGRESSIVE
       : StrategyId.COIN_GRABBER,
+    ...(clientOrderId === "gc-sell-1" ? {
+      purpose: "GRID_SELL",
+      inventoryLotId: "buy-fill-1",
+    } : {}),
   })
   return gcOrder
 }
@@ -1108,6 +1113,10 @@ test("routes GC symbols through an isolated evaluator with GC-owned orders and a
   assert.equal(receivedInput.gridState, fixture.gridState)
   assert.equal(receivedInput.inventoryBasisLedger, fixture.inventoryBasisLedger)
   assert.deepEqual(receivedInput.activeOrders, [fixture.gcOrder])
+  assert.deepEqual(receivedInput.activeSellOrders, [{
+    purpose: "GRID_SELL",
+    inventoryLotId: "buy-fill-1",
+  }])
   assert.equal(receivedInput.marketId, fixture.symbol)
   assert.equal(fixture.getConservativeCalls(), 0)
 })
@@ -1452,4 +1461,86 @@ test("reserves each GC grid BUY level before submitting its explicit canonical o
   assert.equal(getGridState().buyReservations[0].status, "SUBMITTED")
   assert.equal(getGridState().buyReservations[0].brokerOrderId, "gc-broker-order-1")
   assert.equal(result.data.decision.action, "BUY")
+})
+
+
+test("submits originating-lot GRID SELL orders before additional GC grid BUYs", async () => {
+  const { fixture, submissions } = createGridBuySubmissionFixture()
+  fixture.dependencies.evaluateAggressiveStrategy = () => ({
+    action: "NO_ACTION",
+    blockers: [],
+    sellPlans: [{
+      buyFillId: "buy-fill-1",
+      price: "101",
+      quantity: "0.5",
+      requiredNetProceeds: "50.5",
+    }],
+    buyPlans: [{
+      level: 1,
+      price: "99",
+      quantity: "1",
+      quoteCommitment: "99.099",
+    }],
+    recoverySellPlan: null,
+  })
+
+  const result = await createLatestTransitionEvaluator(fixture.dependencies)({
+    symbol: fixture.symbol,
+  })
+
+  assert.equal(result.ok, true, result.errors?.[0]?.message)
+  assert.equal(submissions.length, 2)
+  assert.equal(submissions[0].decision.actions[0].side, "SELL")
+  assert.equal(submissions[0].decision.actions[0].purpose, "GRID_SELL")
+  assert.equal(submissions[0].decision.actions[0].inventoryLotId, "buy-fill-1")
+  assert.equal(submissions[1].decision.actions[0].side, "BUY")
+  assert.equal(submissions[1].decision.actions[0].purpose, "GRID_BUY")
+  assert.deepEqual(result.data.submittedOrders.map((order) => order.brokerOrderId), [
+    "gc-broker-order-1",
+    "gc-broker-order-1",
+  ])
+  assert.equal(result.data.decision.action, "BUY")
+  assert.deepEqual(result.data.decision.actions.map((action) => action.side), ["SELL", "BUY"])
+})
+
+test("does not submit additional GC grid BUYs when the originating-lot SELL is deferred", async () => {
+  const { fixture, submissions } = createGridBuySubmissionFixture()
+  fixture.dependencies.evaluateAggressiveStrategy = () => ({
+    action: "NO_ACTION",
+    blockers: [],
+    sellPlans: [{
+      buyFillId: "buy-fill-1",
+      price: "101",
+      quantity: "0.5",
+      requiredNetProceeds: "50.5",
+    }],
+    buyPlans: [{
+      level: 1,
+      price: "99",
+      quantity: "1",
+      quoteCommitment: "99.099",
+    }],
+  })
+  const submit = async ({ decision }) => {
+    submissions.push({ decision })
+    return {
+      ok: true,
+      data: {
+        deferred: true,
+        submittedOrders: [],
+      },
+    }
+  }
+  fixture.dependencies.submit = submit
+
+  const result = await createLatestTransitionEvaluator(fixture.dependencies)({
+    symbol: fixture.symbol,
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(submissions.length, 1)
+  assert.equal(submissions[0].decision.actions[0].side, "SELL")
+  assert.equal(result.data.deferred, true)
+  assert.equal(result.data.decision.action, "NO_ACTION")
+  assert.ok(result.data.decision.blockers.includes("AGGRESSIVE_GRID_SELL_SUBMISSION_DEFERRED"))
 })
