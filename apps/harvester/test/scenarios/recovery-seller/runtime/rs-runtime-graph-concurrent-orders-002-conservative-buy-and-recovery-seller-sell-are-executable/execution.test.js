@@ -40,5 +40,16 @@ test("RS-RUNTIME-GRAPH-002 verifies every required concurrent-order graph path t
         result.output.assertions.every((assertion) => assertion.passed === true),
       `${subcase.id} must return passing independent production assertions.`,
     )
+    for (const assertionName of [
+      "every simulated broker fill is applied exactly once to the production Portfolio",
+      "every production Portfolio fill retains its registered strategy and Position ownership",
+      "production Portfolio Positions retain non-negative quantity and cost basis",
+    ]) {
+      assert.ok(
+        result.output.assertions.some((assertion) =>
+          assertion.name === assertionName && assertion.passed === true),
+        `${subcase.id} must prove accounting invariant: ${assertionName}.`,
+      )
+    }
   }
 })
