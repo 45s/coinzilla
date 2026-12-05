@@ -445,7 +445,10 @@ function assertCanonicalRecoverySellerInventory({ apiScenarios, canonicalScenari
   return scenarios
 }
 
-function assertScenarioRunSucceeded({ scenario, result }) {
+function assertScenarioRunSucceeded({
+        scenario,
+        result,
+      }) {
   assert.ok(result, `Scenario ${scenario.id} must reach a terminal state.`)
   assert.equal(result.status, "Completed",
     `Scenario ${scenario.id} must complete its production-flow simulation: ${JSON.stringify({
@@ -488,10 +491,16 @@ async function loadWindowsScenarioInventory({ apiBase }) {
     apiScenarios: apiRegistration.scenarios,
     canonicalScenarios,
   })
-  return { scenarios, canonicalScenarios }
+  return {
+    scenarios,
+    canonicalScenarios,
+  }
 }
 
-function createWindowsScenarioExecutionCases({ scenario, definition }) {
+function createWindowsScenarioExecutionCases({
+      scenario,
+      definition,
+    }) {
   const graphSubcases = Array.isArray(definition.subcases)
     ? definition.subcases.filter((subcase) => Array.isArray(subcase.graphSteps))
     : []
@@ -514,7 +523,10 @@ async function executeWindowsScenarioInventory({ apiBase, scenarios, canonicalSc
   const completedRuns = []
   for (const scenario of scenarios) {
     const definition = canonicalScenarios.find(({ id }) => id === scenario.id)
-    const executionCases = createWindowsScenarioExecutionCases({ scenario, definition })
+    const executionCases = createWindowsScenarioExecutionCases({
+      scenario,
+      definition,
+    })
     for (const executionCase of executionCases) {
       const result = await executeScenarioThroughApi({
         apiBase,
@@ -523,7 +535,10 @@ async function executeWindowsScenarioInventory({ apiBase, scenarios, canonicalSc
         input: executionCase.input,
         execution: executionCase.execution,
       })
-      assertScenarioRunSucceeded({ scenario, result })
+      assertScenarioRunSucceeded({
+        scenario,
+        result,
+      })
       completedRuns.push(result)
     }
   }
@@ -565,7 +580,10 @@ test("executes every executable RS production-flow scenario through the local Ha
       scenarios,
       canonicalScenarios,
     })
-    await assertWindowsScenarioRunHistory({ apiBase, completedRuns })
+    await assertWindowsScenarioRunHistory({
+      apiBase,
+      completedRuns,
+    })
   } finally {
     await service.close()
     await eventBus.close()
