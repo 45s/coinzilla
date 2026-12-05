@@ -65,7 +65,7 @@ Open the Dashboard URL printed by Angular CLI and select **Scenario Runner**. Th
 5. Save the completed path as a second profile, then choose **Run and compare saved profiles (2)**. DSR replays both profiles through the real simulation-only production worker and displays the backend assertion summaries.
 6. Select a saved profile to restore its accepted event path. Use the session controls to refresh, reset, cancel or delete persisted sessions.
 
-The Harvester API is loopback-only at `http://127.0.0.1:4201`; no token is required. This graph uses the offline simulation adapter and must not place LIVE or TESTNET orders.
+The Harvester API is loopback-only at `http://127.0.0.1:4201`; no token is required. This graph uses the offline simulation adapter and must not place LIVE or TESTNET orders. Windows development uses the guarded Node simulation launcher; Linux remains BLOCKED unless the verified Bubblewrap sandbox is installed and enabled. DSR displays the backend readiness reason rather than falling back to an unsandboxed worker.
 
 See the [Scenario Runner specification](docs/features/scenario-runner/SPEC.md) and [implementation roadmap](docs/features/scenario-runner/RUNNER_ROADMAP.md).
 
