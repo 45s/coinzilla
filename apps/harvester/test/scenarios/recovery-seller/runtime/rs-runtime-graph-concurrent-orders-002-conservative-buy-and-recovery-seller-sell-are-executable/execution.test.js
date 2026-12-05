@@ -22,9 +22,14 @@ test("RS-RUNTIME-GRAPH-002 verifies every required concurrent-order graph path t
       true,
       `Production runtime must satisfy ${subcase.id}: ${JSON.stringify(result.output?.assertions)}`,
     )
+    const actualBusinessState = result.output.businessState ?? result.output.output
+    assert.ok(
+      actualBusinessState && typeof actualBusinessState === "object",
+      `${subcase.id} must expose the actual production business state.`,
+    )
     for (const [key, expected] of Object.entries(subcase.then)) {
       assert.equal(
-        result.output.businessState[key],
+        actualBusinessState[key],
         expected,
         `${subcase.id} must satisfy Then field "${key}".`,
       )
