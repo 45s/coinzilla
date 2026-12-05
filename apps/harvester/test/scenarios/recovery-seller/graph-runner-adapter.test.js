@@ -6,8 +6,8 @@ import {
   getRecoverySellerRunnerCatalog,
 } from "./runner-adapter.js"
 import { createRecoverySellerHarvesterOptions } from "./executors/production-harvester-runtime.js"
-import { createProcessScenarioAdapter } from "../../src/infrastructure/scenario-runner/create-process-scenario-adapter.js"
-import { createNodeGuardedSimulationLauncher } from "../../src/infrastructure/scenario-runner/create-node-guarded-simulation-launcher.js"
+import { createProcessScenarioAdapter } from "../../../src/infrastructure/scenario-runner/create-process-scenario-adapter.js"
+import { createNodeGuardedSimulationLauncher } from "../../../src/infrastructure/scenario-runner/create-node-guarded-simulation-launcher.js"
 import {
   RUNTIME_FIXTURE,
   RUNTIME_SELL_SUBMISSION_INPUT,
