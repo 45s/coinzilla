@@ -13,7 +13,7 @@ function sendJson({ response,
         Vary: "Origin",
       }
       : {}),
-    "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type",
     "Cache-Control": "no-store",
     "Content-Type": "application/json; charset=utf-8",
@@ -153,7 +153,7 @@ function handleOptions({ response }) {
         Vary: "Origin",
       }
       : {}),
-    "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type",
     "Cache-Control": "no-store",
   })
@@ -344,7 +344,7 @@ async function handleRunRoute({ request,
 
 
 function resolveWorkspaceRoute({ pathname }) {
-  const match = pathname.match(/^\/api\/v1\/scenario-runner\/(profiles|sessions)(?:\/([^/]+))?(?:\/(steps|reset|cancel))?$/)
+  const match = pathname.match(/^\/api\/v1\/scenario-runner\/(graphs|profiles|sessions)(?:\/([^/]+))?(?:\/(steps|reset|cancel))?$/)
   if (!match) {
     return null
   }
@@ -368,7 +368,12 @@ function resolveWorkspaceRoute({ pathname }) {
 
 function requireWorkspace({ workspace }) {
   const requiredOperations = [
+    "listGraphs",
+    "getGraph",
+    "saveGraph",
+    "deleteGraph",
     "listProfiles",
+    "getProfile",
     "saveProfile",
     "deleteProfile",
     "listSessions",
@@ -387,6 +392,60 @@ function requireWorkspace({ workspace }) {
       code: "SCENARIO_WORKSPACE_UNAVAILABLE",
     })
   }
+}
+
+async function handleGraphCollectionRoute({ request, response, workspace }) {
+  if (request.method === "GET") {
+    sendJson({
+      response,
+      status: 200,
+      body: { ok: true, data: await workspace.listGraphs() },
+    })
+    return true
+  }
+  if (request.method === "POST") {
+    const graph = await workspace.saveGraph(await readBody({ request }))
+    sendJson({
+      response,
+      status: 201,
+      body: { ok: true, data: graph },
+    })
+    return true
+  }
+  return false
+}
+
+async function handleGraphDetailRoute({ request, response, workspace, resourceId }) {
+  if (request.method === "GET") {
+    sendJson({
+      response,
+      status: 200,
+      body: { ok: true, data: await workspace.getGraph({ graphId: resourceId }) },
+    })
+    return true
+  }
+  if (request.method === "PUT") {
+    const graph = await workspace.saveGraph({
+      ...await readBody({ request }),
+      graphId: resourceId,
+    })
+    sendJson({
+      response,
+      status: 200,
+      body: { ok: true, data: graph },
+    })
+    return true
+  }
+  if (request.method !== "DELETE") {
+    return false
+  }
+  await workspace.deleteGraph({ graphId: resourceId })
+  sendJson({
+    response,
+    status: 200,
+    body: { ok: true, data: { graphId: resourceId, deleted: true } },
+  })
+  return true
 }
 
 async function handleProfileCollectionRoute({ request,
@@ -418,6 +477,26 @@ async function handleProfileDetailRoute({ request,
    response,
    workspace,
    resourceId }) {
+  if (request.method === "GET") {
+    sendJson({
+      response,
+      status: 200,
+      body: { ok: true, data: await workspace.getProfile({ profileId: resourceId }) },
+    })
+    return true
+  }
+  if (request.method === "PUT") {
+    const profile = await workspace.saveProfile({
+      ...await readBody({ request }),
+      profileId: resourceId,
+    })
+    sendJson({
+      response,
+      status: 200,
+      body: { ok: true, data: profile },
+    })
+    return true
+  }
   if (request.method !== "DELETE") {
     return false
   }
@@ -425,9 +504,7 @@ async function handleProfileDetailRoute({ request,
   sendJson({
     response,
     status: 200,
-    body: { ok: true,
-       data: { profileId: resourceId,
-       deleted: true } },
+    body: { ok: true, data: { profileId: resourceId, deleted: true } },
   })
   return true
 }
@@ -540,6 +617,10 @@ async function handleWorkspaceRoute({ request,
     return handleCreateSessionFromProfile(routeArguments)
   }
   const resourceHandlers = {
+    graphs: {
+      collection: handleGraphCollectionRoute,
+      detail: handleGraphDetailRoute,
+    },
     profiles: {
       collection: handleProfileCollectionRoute,
       detail: handleProfileDetailRoute,
@@ -550,7 +631,7 @@ async function handleWorkspaceRoute({ request,
     },
   }
   const handlers = resourceHandlers[route.resource]
-  if (!handlers || (route.resource === "profiles" && route.action !== null)) {
+  if (!handlers || (route.resource !== "sessions" && route.action !== null)) {
     return false
   }
   const handler = route.resourceId === null ? handlers.collection : handlers.detail
