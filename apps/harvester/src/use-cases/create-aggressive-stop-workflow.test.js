@@ -79,6 +79,14 @@ function createFixtureDependencies({
           decision: {
             action: "SELL",
             blockers: [],
+            sellCoverage: [{
+              buyFillId: "buy-fill-1",
+              lotRemainingBaseQuantity: "0.5",
+              orderRemainingQuantity: "0.5",
+              orderLimitPrice: "12",
+              requiredQuantity: "0.5",
+              requiredPrice: "12",
+            }],
           },
         },
       }
@@ -122,13 +130,21 @@ function createFixture({
     dependencies,
   }
 }
-function createOrder({ clientOrderId, side, status = "OPEN" } = {}) {
+function createOrder({
+  clientOrderId,
+  side,
+  status = "OPEN",
+  remainingQuantity = "0.5",
+  limitPrice = "12",
+} = {}) {
   return {
     clientOrderId,
     brokerOrderId: `broker-${clientOrderId}`,
     market,
     side,
     status,
+    remainingQuantity: { amount: remainingQuantity },
+    limitPrice: { amount: limitPrice },
   }
 }
 
@@ -497,4 +513,35 @@ test("keeps GC STOP blocked when the latest production evaluation cannot prove c
     "GC STOP must not accept an order-count match when production evaluation reports incomplete per-lot SELL coverage.")
   assert.equal(fixture.stoppedMarkets.has(market.id), true,
     "An unproven SELL must keep GC BUY admission closed.")
+})
+
+
+test("invalidates GC STOP coverage when a late SELL fill changes the canonical order after evaluation", async () => {
+  const fixture = createFixture({
+    orders: [createOrder({
+      clientOrderId: "gc-sell",
+      side: "SELL",
+    })],
+  })
+  fixture.ownershipByClientOrderId.set("gc-sell", {
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+    purpose: "GRID_SELL",
+    inventoryLotId: "buy-fill-1",
+  })
+  let drainCount = 0
+
+  const result = await fixture.workflow.stopAggressiveMarket({
+    symbol: market.symbol,
+    drainUserDataEvents: async () => {
+      drainCount += 1
+      if (drainCount === 3) {
+        fixture.dependencies.getOrders()[0].remainingQuantity = { amount: "0.4" }
+      }
+    },
+  })
+
+  assert.equal(result.ok, false,
+    "A late SELL fill must invalidate the earlier coverage snapshot before GC STOP can complete.")
+  assert.equal(fixture.stoppedMarkets.has(market.id), true,
+    "A changed SELL quantity must keep GC BUY admission closed.")
 })
