@@ -1474,6 +1474,24 @@ function findAggressiveGridSellTerminalLot({
   return lot
 }
 
+function recordAggressiveGridSellTerminalReplay({
+  gridStates,
+  replay,
+  order,
+  nextGridState,
+  lot,
+  lotClosed,
+} = {}) {
+  return recordAggressiveGridSellTerminalReplay({
+    gridStates,
+    replay,
+    order,
+    nextGridState,
+    lot,
+    lotClosed,
+  })
+}
+
 function reconcileAggressiveGridSellTerminalState({
   state,
   order,
