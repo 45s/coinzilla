@@ -4,7 +4,7 @@ import { createScenarioRunProfileStore, type ScenarioRunProfile } from './run-pr
 const profile: ScenarioRunProfile = {
   id: 'profile-1',
   name: 'Buy-first path',
-  scenarioId: 'canonical-scenario',
+  catalogKey: 'opaque::canonical-scenario',
   inputJson: '{"quantity":"1"}',
   replaySequence: [{ transitionId: 'first', event: { type: 'BUY_FILLED' } }],
   updatedAt: '2026-12-05T10:00:00.000Z',
