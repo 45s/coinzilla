@@ -77,6 +77,7 @@ const graphSession: ScenarioGraphSession = {
   replaySequence: [],
   currentNodeId: 'start',
   status: 'READY',
+  availableTransitionIds: ['advance'],
   latestRunId: null,
   latestRunStatus: null,
   diagnostics: [],
@@ -331,6 +332,7 @@ describe('framework-independent Scenario Runner application', () => {
       latestRunStatus: 'Completed',
       status: 'PAUSED',
       currentNodeId: 'done',
+      availableTransitionIds: [],
     });
     const result = await application.executeGraphStep({
       catalogKey: scenario.catalogKey,
@@ -366,8 +368,18 @@ describe('framework-independent Scenario Runner application', () => {
   });
 
   it('compares only profiles bound to the selected reusable graph', async () => {
-    const reusableProfile = { ...profile, profileId: 'graph-profile', graphId: graphDefinition.graphId };
-    gateway.listProfiles = vi.fn().mockResolvedValue([profile, reusableProfile]);
+    const firstGraphProfile = {
+      ...profile,
+      profileId: 'graph-profile-1',
+      graphId: graphDefinition.graphId,
+    };
+    const secondGraphProfile = {
+      ...profile,
+      profileId: 'graph-profile-2',
+      name: 'Second graph path',
+      graphId: graphDefinition.graphId,
+    };
+    gateway.listProfiles = vi.fn().mockResolvedValue([profile, firstGraphProfile, secondGraphProfile]);
 
     const results = await application.compareSavedProfiles({
       catalogKey: scenario.catalogKey,
@@ -375,8 +387,8 @@ describe('framework-independent Scenario Runner application', () => {
     });
 
     expect(gateway.getGraph).toHaveBeenCalledWith(graphDefinition.graphId);
-    expect(results.map((item) => item.profileId)).toEqual(['graph-profile']);
-    expect(gateway.submit).toHaveBeenCalledTimes(1);
+    expect(results.map((item) => item.profileId)).toEqual(['graph-profile-1', 'graph-profile-2']);
+    expect(gateway.submit).toHaveBeenCalledTimes(2);
   });
 
   it('compares only selected profiles in the requested order', async () => {
