@@ -16,6 +16,7 @@ const catalogEntry: Omit<ScenarioCatalogEntry, 'catalogKey' | 'registrationId'> 
   executable: true,
   inputSchema: { type: 'object', required: [], additionalProperties: false, properties: {} },
   defaultInput: {},
+  graph: { startNodeId: 'start', maxTransitions: 1, nodes: [{ id: 'start', kind: 'STATE' }, { id: 'done', kind: 'TERMINAL' }], transitions: [{ id: 'advance', from: 'start', to: 'done', eventType: 'MARKET_TICK' }] },
 };
 const runRecord: ScenarioRunRecord = {
   runId: 'run/1',
@@ -72,6 +73,7 @@ describe('ScenarioRunnerApi HTTP gateway', () => {
       registrationId: 'opaque-registration',
       scenarioId: runRecord.scenarioId,
       input: { value: 'x' },
+      execution: { mode: 'graph', replaySequence: [], nextStep: { transitionId: 'advance', event: { type: 'MARKET_TICK', price: '2' } } },
     });
     const request = http.expectOne(`${API_BASE}/runs`);
 
@@ -80,6 +82,7 @@ describe('ScenarioRunnerApi HTTP gateway', () => {
       strategyId: 'opaque-registration',
       scenarioId: runRecord.scenarioId,
       input: { value: 'x' },
+      execution: { mode: 'graph', replaySequence: [], nextStep: { transitionId: 'advance', event: { type: 'MARKET_TICK', price: '2' } } },
     });
     request.flush({ ok: true, data: transportRunRecord });
 
