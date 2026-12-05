@@ -1,6 +1,7 @@
 import { createAiDebugPackage } from './core/create-ai-debug-package';
 import { validateScenarioInput } from './core/validate-scenario-input';
 import type { ScenarioRunRecord, ScenarioTraceStep } from './core/run-contract';
+import type { ScenarioGraph, ScenarioGraphExecution } from './core/graph-workspace';
 
 export interface ScenarioInputSchema {
   readonly type: 'object';
@@ -30,6 +31,7 @@ export interface ScenarioCatalogEntry {
   readonly metadata?: unknown;
   readonly details?: unknown;
   readonly readinessReasons?: readonly string[];
+  readonly graph?: ScenarioGraph;
 }
 
 export interface ScenarioRunnerGateway {
@@ -39,6 +41,7 @@ export interface ScenarioRunnerGateway {
     readonly registrationId: string;
     readonly scenarioId: string;
     readonly input: unknown;
+    readonly execution?: ScenarioGraphExecution;
   }): Promise<ScenarioRunRecord>;
   getRun(runId: string): Promise<ScenarioRunRecord>;
   cancel(runId: string): Promise<unknown>;
@@ -146,9 +149,10 @@ export function createScenarioRunnerApplication({ gateway }: {
       return { kind: 'history' as const, history: await loadHistory() };
     },
 
-    async submitRun({ catalogKey, inputJson }: {
+    async submitRun({ catalogKey, inputJson, execution }: {
       readonly catalogKey: string;
       readonly inputJson: string;
+      readonly execution?: ScenarioGraphExecution;
     }): Promise<ScenarioRunSnapshot> {
       if (!catalogLoaded) {
         await loadCatalog();
@@ -173,6 +177,7 @@ export function createScenarioRunnerApplication({ gateway }: {
         registrationId: selectedScenario.registrationId,
         scenarioId: selectedScenario.id,
         input,
+        ...(execution === undefined ? {} : { execution }),
       });
       return refreshRun({ runId: acceptedRun.runId });
     },
