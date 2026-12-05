@@ -57,6 +57,18 @@ test("fails closed on malformed workspace JSON without replacing the original fi
   assert.equal(await readFile(filename, "utf8"), "{broken")
 })
 
+test("refuses to overwrite corrupted workspace data during writes", async (t) => {
+  const root = await createDirectory()
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const directory = path.join(root, "workspace")
+  await import("node:fs/promises").then(({ mkdir }) => mkdir(directory, { recursive: true }))
+  const filename = path.join(directory, "workspace.json")
+  await writeFile(filename, "{broken", { mode: 0o600 })
+  const store = createFileScenarioWorkspaceStore({ directory })
+  await assert.rejects(store.write({ profiles: [], sessions: [] }), /invalid JSON/)
+  assert.equal(await readFile(filename, "utf8"), "{broken")
+})
+
 test("rejects a symbolic-link workspace file", async (t) => {
   const root = await createDirectory()
   t.after(() => rm(root, { recursive: true, force: true }))
