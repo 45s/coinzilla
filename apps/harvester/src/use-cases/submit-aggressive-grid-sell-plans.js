@@ -36,8 +36,12 @@ function createAggressiveGridSellIntents({ sellPlans, marketId } = {}) {
 
 function getAggressiveGridSellBlockers(decision) {
   return (decision.blockers ?? []).filter((blocker) =>
-    blocker !== "AGGRESSIVE_BUY_EXECUTION_NOT_IMPLEMENTED" &&
-    blocker !== "AGGRESSIVE_SELL_EXECUTION_NOT_IMPLEMENTED")
+    ![
+      "AGGRESSIVE_BUY_EXECUTION_NOT_IMPLEMENTED",
+      "AGGRESSIVE_SELL_EXECUTION_NOT_IMPLEMENTED",
+      "AGGRESSIVE_SHUTDOWN_BUY_ADMISSION_CLOSED",
+      "AGGRESSIVE_OPERATOR_BUY_ADMISSION_CLOSED",
+    ].includes(blocker))
 }
 
 function createAggressiveGridSellDecision({ decision, intents, blockers } = {}) {

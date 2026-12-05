@@ -5,6 +5,7 @@ import { submitAggressiveGridBuyPlans } from "./submit-aggressive-grid-buy-plans
 import { submitAggressiveGridSellPlans } from "./submit-aggressive-grid-sell-plans.js"
 import {
   captureAggressiveGridAnchor,
+  enterAggressiveGridRecovery,
   reconcileAggressiveGridRuntimeState,
 } from "../domain/strategies/aggressive/aggressive-grid-runtime-state.js"
 import { getPortfolioBalanceContext } from "./strategy-account-balance-context.js"
@@ -795,6 +796,87 @@ async function submitAggressiveGridPlans({
   })
 }
 
+function getAggressiveBuyAdmissionBlocker({
+  dependencies,
+  symbol,
+  shutdownRecoveryOnly,
+} = {}) {
+  const { state } = dependencies
+  if (shutdownRecoveryOnly === true || state.shutdownBuyGate === true) {
+    return "AGGRESSIVE_SHUTDOWN_BUY_ADMISSION_CLOSED"
+  }
+  if (state.operatorAllBuysPaused === true ||
+      state.operatorBuyPausedMarkets?.has(symbol) === true ||
+      state.operatorPausedMarkets?.has(symbol) === true) {
+    return "AGGRESSIVE_OPERATOR_BUY_ADMISSION_CLOSED"
+  }
+  return undefined
+}
+
+function suppressAggressiveBuyPlans({ decision, blocker } = {}) {
+  if (!blocker || !decision.buyPlans?.length) {
+    return decision
+  }
+  return Object.freeze({
+    ...decision,
+    buyPlans: Object.freeze([]),
+    buyPlanSummary: Object.freeze({
+      ...(decision.buyPlanSummary ?? {}),
+      totalReservedQuote: "0",
+    }),
+    blockers: Object.freeze([...new Set([
+      ...(decision.blockers ?? []),
+      blocker,
+    ])]),
+  })
+}
+
+async function persistAggressiveRecoveryMode({
+  dependencies,
+  marketId,
+  gridState,
+} = {}) {
+  if (gridState?.mode === "RECOVERY") {
+    return gridState
+  }
+  if (!gridState || typeof dependencies.transitionAggressiveGridState !== "function") {
+    throw new Error("GC recovery threshold crossed without an available account-scoped grid-state transition")
+  }
+  return dependencies.transitionAggressiveGridState({
+    marketId,
+    gridDepth: gridState.gridDepth,
+    transition: (state) => enterAggressiveGridRecovery({ state }),
+  })
+}
+
+async function evaluateAggressiveDecisionWithStickyRecovery({
+  dependencies,
+  evaluationInput,
+  evaluate,
+  gridState,
+  marketId,
+  input,
+} = {}) {
+  let decision = await evaluate(evaluationInput)
+  if (decision?.mode !== "RECOVERY" || gridState?.mode === "RECOVERY") {
+    return { decision, evaluationInput }
+  }
+  const nextGridState = await persistAggressiveRecoveryMode({
+    dependencies,
+    marketId,
+    gridState,
+  })
+  const nextEvaluationInput = createAggressiveEvaluationInput({
+    ...input,
+    gridState: nextGridState,
+  })
+  decision = await evaluate(nextEvaluationInput)
+  return {
+    decision,
+    evaluationInput: nextEvaluationInput,
+  }
+}
+
 async function runAggressiveStrategyEvaluation({
   dependencies,
   options,
@@ -824,7 +906,30 @@ async function runAggressiveStrategyEvaluation({
     gridState,
   })
   const evaluate = dependencies.evaluateAggressiveStrategy ?? evaluateAggressiveStrategy
-  const decision = await evaluate(evaluationInput)
+  const evaluated = await evaluateAggressiveDecisionWithStickyRecovery({
+    dependencies,
+    evaluationInput,
+    evaluate,
+    gridState,
+    marketId: metadata.market.id,
+    input: {
+      dependencies,
+      symbol,
+      pairConfig,
+      marketPrice,
+      metadata,
+      evaluationId,
+      shutdownRecoveryOnly,
+    },
+  })
+  const decision = suppressAggressiveBuyPlans({
+    decision: evaluated.decision,
+    blocker: getAggressiveBuyAdmissionBlocker({
+      dependencies,
+      symbol,
+      shutdownRecoveryOnly,
+    }),
+  })
   const submission = await submitAggressiveGridPlans({
     dependencies,
     decision,

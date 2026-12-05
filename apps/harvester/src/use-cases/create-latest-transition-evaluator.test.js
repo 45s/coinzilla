@@ -1158,6 +1158,130 @@ test("keeps GC shutdown recovery evaluation available behind the normal BUY shut
   assert.equal(receivedInput.currentMode, "RECOVERY")
 })
 
+test("keeps GC SELL coverage active while shutdown closes new BUY admission", async () => {
+  const { fixture, submissions } = createGridBuySubmissionFixture()
+  fixture.dependencies.state.shutdownBuyGate = true
+  fixture.dependencies.isStopping = () => true
+  fixture.dependencies.canTrade = () => false
+  fixture.dependencies.evaluateAggressiveStrategy = () => ({
+    action: "NO_ACTION",
+    blockers: [],
+    sellPlans: [{
+      buyFillId: "buy-fill-shutdown",
+      price: "101",
+      quantity: "0.5",
+    }],
+    buyPlans: [{
+      level: 1,
+      price: "99",
+      quantity: "1",
+      quoteCommitment: "99.099",
+    }],
+  })
+
+  const result = await createLatestTransitionEvaluator(fixture.dependencies)({
+    symbol: fixture.symbol,
+    shutdownRecoveryOnly: true,
+  })
+
+  assert.equal(result.ok, true,
+    "GC shutdown recovery must continue evaluating existing SELL coverage.")
+  assert.equal(submissions.length, 1,
+    "Shutdown must suppress every new GC BUY submission while allowing SELL coverage.")
+  assert.equal(submissions[0].decision.actions[0].side, "SELL",
+    "The only permitted GC order during shutdown recovery is SELL.")
+  assert.equal(result.data.decision.buyPlans.length, 0,
+    "The executed GC decision must not retain suppressed BUY plans.")
+  assert.ok(result.data.decision.blockers.includes("AGGRESSIVE_SHUTDOWN_BUY_ADMISSION_CLOSED"),
+    "The result must explain why new GC BUY admission is closed.")
+})
+
+test("suppresses GC BUY plans during operator BUY pause without blocking originating-lot SELLs", async () => {
+  const { fixture, submissions } = createGridBuySubmissionFixture()
+  fixture.dependencies.state.operatorBuyPausedMarkets = new Set([fixture.symbol])
+  fixture.dependencies.evaluateAggressiveStrategy = () => ({
+    action: "NO_ACTION",
+    blockers: [],
+    sellPlans: [{
+      buyFillId: "buy-fill-operator-pause",
+      price: "101",
+      quantity: "0.5",
+    }],
+    buyPlans: [{
+      level: 1,
+      price: "99",
+      quantity: "1",
+      quoteCommitment: "99.099",
+    }],
+  })
+
+  const result = await createLatestTransitionEvaluator(fixture.dependencies)({
+    symbol: fixture.symbol,
+  })
+
+  assert.equal(result.ok, true,
+    "An operator BUY pause must not disable GC management of existing inventory.")
+  assert.equal(submissions.length, 1,
+    "Operator BUY pause must prevent new GC BUY submission.")
+  assert.equal(submissions[0].decision.actions[0].side, "SELL",
+    "GC must continue submitting originating-lot SELL coverage while BUYs are paused.")
+  assert.ok(result.data.decision.blockers.includes("AGGRESSIVE_OPERATOR_BUY_ADMISSION_CLOSED"),
+    "The result must identify the operator BUY pause.")
+})
+
+test("persists the GC RECOVERY transition so later evaluations cannot return to GRID", async () => {
+  const fixture = createGcEvaluationDependencies()
+  let gridState = createAggressiveGridRuntimeState({ gridDepth: 3 })
+  const receivedModes = []
+  let transitionCount = 0
+  fixture.dependencies.getAggressiveGridState = () => gridState
+  fixture.dependencies.getAggressiveInventoryBasisLedger = () => undefined
+  fixture.dependencies.getPortfolio = () => ({
+    getPosition: () => undefined,
+  })
+  fixture.dependencies.state.registry.getActiveOrders = () => []
+  fixture.dependencies.transitionAggressiveGridState = async ({
+    marketId,
+    gridDepth,
+    transition,
+  }) => {
+    assert.equal(marketId, fixture.symbol,
+      "Recovery mode must be persisted against the exact GC market.")
+    assert.equal(gridDepth, 3,
+      "Recovery transition must preserve the existing grid depth.")
+    transitionCount += 1
+    gridState = transition(gridState)
+    return gridState
+  }
+  fixture.dependencies.evaluateAggressiveStrategy = (input) => {
+    receivedModes.push(input.currentMode)
+    return {
+      action: "NO_ACTION",
+      mode: "RECOVERY",
+      blockers: ["AGGRESSIVE_RECOVERY_SELL_EXECUTION_NOT_IMPLEMENTED"],
+      buyPlans: [],
+      sellPlans: [],
+      recoverySellPlan: {
+        price: "100",
+        quantity: "1",
+      },
+    }
+  }
+
+  const result = await createLatestTransitionEvaluator(fixture.dependencies)({
+    symbol: fixture.symbol,
+  })
+
+  assert.equal(result.ok, true,
+    "A valid RECOVERY decision must be returned after its mode transition is persisted.")
+  assert.equal(transitionCount, 1,
+    "Crossing the threshold must atomically persist RECOVERY exactly once.")
+  assert.equal(gridState.mode, "RECOVERY",
+    "The account grid state must retain the sticky RECOVERY mode.")
+  assert.deepEqual(receivedModes, ["GRID", "RECOVERY"],
+    "The strategy must be re-evaluated against persisted RECOVERY mode before any submission.")
+})
+
 test("rejects GC execution routes that overlap Conservative or Recovery Seller", async () => {
   const dependencies = createDependencies()
   const symbol = "DOGEUSDT"

@@ -2983,6 +2983,21 @@
           "path": "src/use-cases/create-portfolio-workflow.test.js",
           "name": "retains GC grid lot occupancy when terminal SELL fill history is incomplete",
           "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/create-latest-transition-evaluator.test.js",
+          "name": "keeps GC SELL coverage active while shutdown closes new BUY admission",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/create-latest-transition-evaluator.test.js",
+          "name": "suppresses GC BUY plans during operator BUY pause without blocking originating-lot SELLs",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/create-latest-transition-evaluator.test.js",
+          "name": "persists the GC RECOVERY transition so later evaluations cannot return to GRID",
+          "kind": "normal"
         }
       ],
       "invariants": [
@@ -3003,7 +3018,9 @@
         "A GC BUY reservation is released only after terminal order fill history is complete and its summed quantity equals the canonical order executed quantity. Partial canceled/expired fills remain active lots and keep their level occupied; incomplete evidence retains the reservation.",
         "GC grid SELL plans are per originating BUY Fill and carry that Fill ID as inventoryLotId. Existing active GRID_SELL ownership suppresses duplicate coverage; missing or conflicting active SELL attribution blocks both further SELL planning and new BUY spending.",
         "Eligible GC grid SELL orders are submitted through the shared strategy order executor before any additional grid BUY. Deferred, unknown, incomplete or non-canonical SELL acknowledgements prevent additional BUY submission.",
-        "A terminal GRID_SELL releases its originating level only after unique canonical SELL fills match the order's market, broker identity, applied-fill fingerprints and exact executed quantity; incomplete or conflicting history fails closed."
+        "A terminal GRID_SELL releases its originating level only after unique canonical SELL fills match the order's market, broker identity, applied-fill fingerprints and exact executed quantity; incomplete or conflicting history fails closed.",
+        "A strict-threshold RECOVERY decision is persisted to the account-local grid state before submission; subsequent evaluations remain in RECOVERY even if current active cost basis falls.",
+        "Shutdown-only evaluation and operator BUY pauses close GC BUY admission without suppressing existing originating-lot SELL coverage."
       ],
       "limitation": "In-process GRID BUY planning, atomic reservation/submission, canonical acknowledgement, partial-fill Portfolio/basis/grid accounting and terminal reservation release are implemented and tested. Per-originating-lot GRID SELL planning, shared-executor submission, canonical SELL fill accounting and terminal fill-history reconciliation with lot/level release are implemented and tested. Consolidated multi-lot RECOVERY SELL execution, independent STOP/shutdown protection and executable DSR scenarios remain incomplete. Durable persistence and restart replay remain deferred to the final phase.",
       "runtimeStatus": "offline-only"
