@@ -1,5 +1,5 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ScenarioRunnerApi } from './api';
 import type { ScenarioCatalogEntry } from './application';
 import type { ScenarioRunRecord } from './core/run-contract';
@@ -87,7 +87,16 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
     createSessionFromProfile: ReturnType<typeof vi.fn>;
     saveProfile: ReturnType<typeof vi.fn>;
     stepSession: ReturnType<typeof vi.fn>;
+    cancelSession: ReturnType<typeof vi.fn>;
+    deleteProfile: ReturnType<typeof vi.fn>;
+    deleteSession: ReturnType<typeof vi.fn>;
+    resetSession: ReturnType<typeof vi.fn>;
+    getSession: ReturnType<typeof vi.fn>;
   };
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
 
   beforeEach(async () => {
     class MockEventSocket extends EventTarget {
@@ -296,6 +305,7 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
     expect(nativeElement.querySelector('.graph-workspace')).not.toBeNull();
     expect(nativeElement.textContent).toContain('Scenario graph');
     expect(nativeElement.textContent).toContain('MARKET_TICK');
+    await component.createGraphSession();
     await component.executeGraphStep();
     expect(apiGateway.createSession).toHaveBeenCalledWith({
       registrationId: executable.registrationId,
@@ -309,6 +319,86 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
     });
     expect(component.graphSession()?.status).toBe('PAUSED');
     expect(component.graphSession()?.currentNodeId).toBe('done');
+  });
+
+  it('cancels a pending graph step and never lets its late response overwrite the cancellation state', async () => {
+    await component.createGraphSession();
+    const cancelledSession: ScenarioGraphSession = {
+      ...sessionRecord,
+      status: 'CANCELLED',
+      latestRunId: runRecord.runId,
+      latestRunStatus: 'Cancelled',
+    };
+    let resolveStep: ((session: ScenarioGraphSession) => void) | undefined;
+    apiGateway.stepSession.mockImplementationOnce(() => new Promise((resolve) => {
+      resolveStep = resolve;
+    }));
+    apiGateway.cancelSession.mockResolvedValue(cancelledSession);
+    apiGateway.getSession.mockResolvedValue(cancelledSession);
+
+    const pendingStep = component.executeGraphStep();
+    expect(component.graphStepRunning(), 'The UI must expose the in-flight graph step state.').toBe(true);
+    fixture.detectChanges();
+    const cancelButton = Array.from(nativeElement.querySelectorAll('button'))
+      .find((button) => button.textContent?.trim() === 'Cancel active step');
+    expect(cancelButton?.disabled, 'Cancellation must be available while the HTTP step request is pending.').toBe(false);
+
+    await component.cancelGraphSession();
+    expect(apiGateway.cancelSession, 'Cancellation must target the active persistent session.').toHaveBeenCalledWith({ sessionId: sessionRecord.sessionId });
+    resolveStep?.({
+      ...sessionRecord,
+      status: 'PAUSED',
+      currentNodeId: 'done',
+      latestRunId: runRecord.runId,
+      latestRunStatus: 'Completed',
+      replaySequence: [{ transitionId: 'advance', event: { type: 'MARKET_TICK' } }],
+    });
+    await pendingStep;
+
+    expect(component.graphSession()?.status, 'The cancellation response must remain authoritative after the step promise settles.').toBe('CANCELLED');
+    expect(component.graphSession()?.currentNodeId, 'A cancelled transition must not advance the displayed session node.').toBe('start');
+    expect(component.graphStepRunning(), 'The active-step state must clear after cancellation settles.').toBe(false);
+  });
+
+  it('refreshes a persisted graph session before resuming it', async () => {
+    const refreshedSession = {
+      ...sessionRecord,
+      status: 'PAUSED',
+      currentNodeId: 'done',
+      latestRunId: runRecord.runId,
+      latestRunStatus: 'Completed',
+    };
+    component.sessions.set([sessionRecord]);
+    apiGateway.getSession.mockResolvedValue(refreshedSession);
+
+    await component.selectGraphSession(sessionRecord.sessionId);
+
+    expect(apiGateway.getSession, 'Resuming a saved session must reload its authoritative backend state.').toHaveBeenCalledWith({ sessionId: sessionRecord.sessionId });
+    expect(apiGateway.getRun, 'Resuming a session with a latest run must reload its execution evidence.').toHaveBeenCalledWith({ runId: runRecord.runId });
+    expect(component.graphSession()?.currentNodeId, 'The resumed workspace must display the refreshed backend node.').toBe('done');
+    expect(component.run()?.runId, 'The associated run must be available for inspection after resume.').toBe(runRecord.runId);
+  });
+
+  it('does not delete a profile when the user declines confirmation', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    component.selectProfile(profileRecord.profileId);
+
+    await component.deleteProfile();
+
+    expect(confirm, 'Profile deletion must ask for explicit confirmation.').toHaveBeenCalled();
+    expect(apiGateway.deleteProfile, 'Declining profile deletion must not call the backend.').not.toHaveBeenCalled();
+  });
+
+  it('does not reset or delete a graph session when the user declines confirmation', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    component.graphSession.set(sessionRecord);
+
+    await component.resetGraphSession();
+    await component.deleteGraphSession();
+
+    expect(confirm, 'Reset and delete must each require explicit confirmation.').toHaveBeenCalledTimes(2);
+    expect(apiGateway.resetSession, 'Declining session reset must not call the backend.').not.toHaveBeenCalled();
+    expect(apiGateway.deleteSession, 'Declining session deletion must not call the backend.').not.toHaveBeenCalled();
   });
 
   it('preserves complete unknown source fields in the technical inspector', async () => {
