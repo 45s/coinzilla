@@ -398,7 +398,7 @@ export function createScenarioRunnerApplication({ gateway }: {
           activeSession = await gateway.createSession({
             registrationId: scenario.registrationId,
             scenarioId: scenario.id,
-            graphId,
+            ...(graphId == null ? {} : { graphId }),
             input: parseScenarioInput({ scenario, inputJson }),
           });
         }
