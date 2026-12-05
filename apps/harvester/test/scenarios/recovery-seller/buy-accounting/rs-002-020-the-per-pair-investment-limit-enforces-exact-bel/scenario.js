@@ -1,6 +1,6 @@
 import { makeBuyCase } from "../../scenarios/buy-accounting-factory.js"
 
-const testFile = "apps/harvester/test/scenarios/recovery-seller/buy-accounting/rs-002-020-the-per-pair-investment-limit-enforces-exact-bel/execution.test.js"
+const testFile = "apps/harvester/test/scenarios/recovery-seller/buy-accounting.scenario.test.js"
 
 export const scenario = makeBuyCase({
     id: "RS-002-020",
