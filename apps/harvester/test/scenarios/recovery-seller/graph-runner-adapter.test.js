@@ -67,17 +67,7 @@ test("process-backed HSR transports graph execution separately and injects it in
     definition: DEFINITION,
     catalogEntry: CATALOG_ENTRY,
     input: RUNTIME_SELL_SUBMISSION_INPUT,
-    execution: {
-      mode: "graph",
-      replaySequence: [],
-      nextStep: {
-        transitionId: "market-tick",
-        event: {
-          type: "MARKET_TICK",
-          price: "2",
-        },
-      },
-    },
+    execution: GRAPH_EXECUTION,
   })
 
   assert.equal(result.status, "COMPLETED",
