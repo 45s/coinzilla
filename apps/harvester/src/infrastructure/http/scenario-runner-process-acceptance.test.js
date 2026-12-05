@@ -326,7 +326,12 @@ async function requestDsrData({
   body,
   expectedStatus = 200,
 }) {
-  const response = await requestDsrApi({ host, method, url, body })
+  const response = await requestDsrApi({
+    host,
+    method,
+    url,
+    body,
+  })
   assert.equal(response.status, expectedStatus, response.body)
   return JSON.parse(response.body).data
 }
