@@ -433,11 +433,15 @@ function createMissingGraphOrderError({ event, harvester, scenarioContext, side 
     harvester,
     scenarioContext,
   })
+  const runtimeErrors = scenarioContext.loggerRecords
+    .filter((entry) => ["error", "warn"].includes(entry.level))
+    .map(createRuntimeLogDiagnostic)
   return new Error(
     `Production graph ${event.type} requires an open ${side} order for strategy "${strategy}". ` +
     `Observed submissions: ${JSON.stringify(submissions)}. ` +
     `Recovery Seller evaluation trace: ${JSON.stringify(evaluationTrace)}. ` +
-    `Production runtime state: ${JSON.stringify(runtimeState)}`,
+    `Production runtime state: ${JSON.stringify(runtimeState)}. ` +
+    `Production runtime errors: ${JSON.stringify(runtimeErrors)}`,
   )
 }
 
@@ -490,9 +494,14 @@ async function executeGraphFill({ event, order, harvester, scenarioContext, isPa
       `Before: ${JSON.stringify(userDataStateBefore)}. After: ${JSON.stringify(userDataStateAfter)}`,
     )
   }
-  if (userDataStateAfter.accountingFailed || userDataStateAfter.safetyHaltRequired) {
+  if (
+    userDataStateAfter.accountingFailed ||
+    userDataStateAfter.safetyHaltRequired ||
+    userDataStateAfter.requiresReconciliation ||
+    userDataStateAfter.ready !== true
+  ) {
     throw new Error(
-      `Production graph ${event.type} caused a user-data accounting safety halt: ${JSON.stringify(userDataStateAfter)}`,
+      `Production graph ${event.type} did not leave the user-data pipeline ready for the next business event: ${JSON.stringify(userDataStateAfter)}`,
     )
   }
   return Object.freeze({
