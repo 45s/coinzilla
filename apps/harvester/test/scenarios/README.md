@@ -126,7 +126,7 @@ The canonical Recovery Seller inventory contains 71 scenarios. The public API ac
 
 The implementation for [#2076](https://github.com/45s/coinzilla/issues/2076) reuses the canonical DSR scenario definitions and production-flow executors. HSR is an automated server-side/CI execution host; it is not a second scenario catalogue or a strategy-specific runner implementation.
 
-Run the complete HSR acceptance independently with `pnpm --filter @coinzilla/harvester test:hsr`. It executes every canonical executable business scenario through production Harvester composition and checks actual output against its explicit expected Then state plus independent named assertions; it does not compare DSR and HSR outputs or invoke a live broker.
+Run the complete HSR acceptance independently with `pnpm --filter @coinzilla/harvester test:hsr`. It executes every canonical executable business scenario through its real production domain/application path (including `startHarvester()` for application-composition scenarios) and checks actual output against its explicit expected Then state plus independent named assertions; it does not compare DSR and HSR outputs or invoke a live broker.
 
 ### Shared composition
 
@@ -185,7 +185,7 @@ Do not use placeholder comments in a real executable scenario: its `then` must c
 
  Do not derive expected values by calling the production decision function under test or inject the expected answer into runtime state.
 
-HSR acceptance discovers the canonical executable scenarios, executes each through the real production Harvester composition with run-local simulated external ports, and compares the actual business result to that scenario's explicit `then` expectation. Named independent assertions/oracles additionally prove important invariants and forbidden outcomes. Production traces are diagnostic evidence; trace presence, runner completion, API acceptance, run history, and DSR/HSR output equality are not substitutes for business assertions.
+HSR acceptance discovers the canonical executable scenarios and executes each through the production domain/application behavior owned by that scenario, with run-local simulated external ports. APPLICATION scenarios that require application orchestration start the real `startHarvester()` composition; DOMAIN scenarios invoke the real production domain functions. HSR compares the actual business result to that scenario's explicit `then` expectation. Named independent assertions/oracles additionally prove important invariants and forbidden outcomes. Production traces are diagnostic evidence; trace presence, runner completion, API acceptance, run history, and DSR/HSR output equality are not substitutes for business assertions.
 
 DSR and HSR are execution/presentation hosts for the same canonical business scenario. They may have separate host/API contract tests, but do not create a DSR-vs-HSR parity test as evidence of business correctness: when both hosts delegate to the same runner/executor, that comparison is tautological.
 
