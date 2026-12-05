@@ -1231,7 +1231,10 @@ test("suppresses GC BUY plans during operator BUY pause without blocking origina
 
 test("persists the GC RECOVERY transition so later evaluations cannot return to GRID", async () => {
   const fixture = createGcEvaluationDependencies()
-  let gridState = createAggressiveGridRuntimeState({ gridDepth: 3 })
+  let gridState = captureAggressiveGridAnchor({
+    state: createAggressiveGridRuntimeState({ gridDepth: 3 }),
+    gridAnchorPrice: "100",
+  })
   const receivedModes = []
   let transitionCount = 0
   fixture.dependencies.getAggressiveGridState = () => gridState
