@@ -153,6 +153,13 @@ test("starts the local API without requiring bearer-token configuration", async 
     "The production API composition must expose the persistent DSR workspace.")
   assert.equal(typeof serverInput.scenarioWorkspace.createSessionFromProfile, "function",
     "The production API composition must expose resumable graph sessions.")
+  const graphScenario = serverInput.scenarioRunnerCatalog
+    .flatMap((registration) => registration.scenarios)
+    .find((scenario) => scenario.id === "RS-RUNTIME-GRAPH-001")
+  assert.ok(graphScenario?.graph,
+    "The production DSR catalogue must publish the executable RS graph example.")
+  assert.equal(graphScenario.executable, true,
+    "The production DSR graph example must be executable through the verified simulation adapter.")
   const rsRegistration = serverInput.scenarioRunnerCatalog.find((strategy) => strategy.strategyId === "RS")
   assert.ok(rsRegistration, "The real API composition must register the production Recovery Seller scenario catalogue.")
   const runtimeScenario = rsRegistration.scenarios.find((scenario) =>
