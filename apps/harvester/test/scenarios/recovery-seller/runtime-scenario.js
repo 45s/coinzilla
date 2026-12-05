@@ -1449,25 +1449,11 @@ function createRuntimeScenarioSubmissionOutcomeBusinessFacts({
   hasSubmissionOutcome,
 }) {
   return {
-    ...createRuntimeScenarioSubmissionOutcomeBusinessFacts({
-      output,
-      hasSubmissionIntent,
-      hasSubmissionOutcome,
-    }),
-  }
-}
-
-function createRuntimeScenarioSubmissionOutcomeBusinessFacts({
-  output,
-  hasSubmissionIntent,
-  hasSubmissionOutcome,
-}) {
-  return {
-    ...createRuntimeScenarioSubmissionOutcomeBusinessFacts({
-      output,
-      hasSubmissionIntent,
-      hasSubmissionOutcome,
-    }),
+    submissionOutcomePersistenceFailed: hasSubmissionIntent && !hasSubmissionOutcome,
+    submissionOutcomeUnknown: output.simulationFacts.some((fact) =>
+      fact.factType === "ORDER_SUBMISSION_OUTCOME" && fact.data?.outcome === "UNKNOWN"),
+    submissionReservationFailure: hasSubmissionIntent && !hasSubmissionOutcome &&
+      output.brokerSubmissionCallCount === 0 && output.reservedSellCycle === null,
   }
 }
 
@@ -1486,11 +1472,11 @@ function createRuntimeScenarioSubmissionBusinessFacts({ output }) {
     reservationMatchesSubmittedOrder: reservationClientOrderId ===
       output.submittedOrders[0]?.clientOrderId,
     submissionIntentPersistenceFailed: !hasSubmissionIntent,
-    submissionOutcomePersistenceFailed: hasSubmissionIntent && !hasSubmissionOutcome,
-    submissionOutcomeUnknown: output.simulationFacts.some((fact) =>
-      fact.factType === "ORDER_SUBMISSION_OUTCOME" && fact.data?.outcome === "UNKNOWN"),
-    submissionReservationFailure: hasSubmissionIntent && !hasSubmissionOutcome &&
-      output.brokerSubmissionCallCount === 0 && output.reservedSellCycle === null,
+    ...createRuntimeScenarioSubmissionOutcomeBusinessFacts({
+      output,
+      hasSubmissionIntent,
+      hasSubmissionOutcome,
+    }),
     submissionRejected: output.submissionRejected,
     reservationRetained: output.reservedSellCycle !== null,
     reservationReleased: output.reservedSellCycle === null,
