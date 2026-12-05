@@ -376,13 +376,18 @@ test("independent graph executions isolate their paths, histories and run contex
 
 test("concurrent manual graph steps cannot apply two events to the same checkpoint", async () => {
   let releaseApplyEvent
+  let signalApplyEventStarted
   let applyEventCalls = 0
   const applyEventGate = new Promise((resolve) => {
     releaseApplyEvent = resolve
   })
+  const applyEventStarted = new Promise((resolve) => {
+    signalApplyEventStarted = resolve
+  })
   const execution = createExecution({
     applyEvent: async ({ event }) => {
       applyEventCalls += 1
+      signalApplyEventStarted()
       await applyEventGate
       return {
         accepted: true,
@@ -395,6 +400,9 @@ test("concurrent manual graph steps cannot apply two events to the same checkpoi
     transitionId: "buy-first",
     event: createEvent({ type: "BUY_FILLED" }),
   })
+  await applyEventStarted
+  assert.equal(applyEventCalls, 1,
+    "The first event must enter its production handler before the competing step is attempted.")
   await assert.rejects(
     () => execution.step({
       transitionId: "sell-first",
