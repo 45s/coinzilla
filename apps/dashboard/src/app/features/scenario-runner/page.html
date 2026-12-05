@@ -63,7 +63,7 @@
             </select>
           </label>
           <label>Graph name
-            <input type="text" [value]="graphName()" (input)="updateGraphName($any($event.target).value)" [disabled]="loading() || graphStepRunning() || graphCancelRequested()" placeholder="e.g. BUY/SELL concurrent fills" />
+            <input type="text" [value]="graphName()" (input)="updateGraphName($any($event.target).value)" [disabled]="loading() || graphStepRunning() || graphCancelRequested()" placeholder="e.g. concurrent event paths" />
           </label>
           <label>Graph definition (JSON)
             <textarea rows="12" spellcheck="false" [value]="graphDefinitionJson()" (input)="updateGraphDefinition($any($event.target).value)" [disabled]="loading() || graphStepRunning() || graphCancelRequested()"></textarea>
