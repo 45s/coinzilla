@@ -35,9 +35,11 @@ test("RS graph runner executes a market event through the production Harvester r
     "Graph-mode requests must execute through the shared graph controller, not the legacy ordered scenario runner.")
   assert.equal(result.currentNodeId, "buy-submitted",
     "The production market event must advance the canonical graph to its BUY-submitted checkpoint.")
-  assert.equal(result.history.length, 1,
-    "The graph runner must record one completed production event and its evidence.")
-  assert.equal(result.history[0].evidence.orders.some(({ side }) => side === "BUY"), true,
+  assert.equal(result.history.length, 2,
+    "The graph runner must replay the accepted event prefix and record the selected production event.")
+  assert.equal(result.history[0].event.price, "3")
+  assert.equal(result.history[1].event.price, "2")
+  assert.equal(result.history[1].evidence.orders.some(({ side }) => side === "BUY"), true,
     "Graph evidence must capture the actual BUY submitted by the production Harvester runtime.")
 })
 
@@ -95,10 +97,11 @@ test("process-backed HSR transports graph execution separately and injects it in
   assert.equal(result.currentNodeId, "buy-submitted",
     "The selected graph transition must execute inside the worker and advance the graph.")
   assert.equal(result.history[0].event.type, "MARKET_TICK",
-    "The event sent separately from scenario input must arrive unchanged through worker IPC.")
-  assert.equal(result.history[0].event.price, "2",
-    "Worker IPC must preserve the selected production event payload.")
-  assert.equal(result.history[0].evidence.orders.some(({ side }) => side === "BUY"), true,
+    "The replay event sent separately from scenario input must arrive unchanged through worker IPC.")
+  assert.equal(result.history[0].event.price, "3")
+  assert.equal(result.history[1].event.price, "2",
+    "Worker IPC must preserve the selected production event after replaying the accepted prefix.")
+  assert.equal(result.history[1].evidence.orders.some(({ side }) => side === "BUY"), true,
     "The worker must return evidence from the actual production simulation broker.")
 })
 
@@ -161,8 +164,10 @@ test("Scenario Runner API dispatches graph execution through worker IPC into the
     "The API-dispatched worker must complete graph execution.")
   assert.equal(completed.output.currentNodeId, "buy-submitted",
     "The worker must apply the selected graph transition in the production runtime.")
-  assert.equal(completed.output.history[0].event.price, "2",
-    "The selected external event must survive API validation, run storage and worker IPC.")
+  assert.equal(completed.output.history[0].event.price, "3",
+    "The replay prefix must survive API validation, run storage and worker IPC.")
+  assert.equal(completed.output.history[1].event.price, "2",
+    "The selected external event must follow the replay prefix unchanged.")
   assert.equal(completed.output.history[0].evidence.orders.some(({ side }) => side === "BUY"), true,
     "The API result must expose the actual production BUY order evidence.")
   await host.runner.close()
@@ -171,6 +176,13 @@ test("Scenario Runner API dispatches graph execution through worker IPC into the
 test("concurrent production graph branches do not share order or event state", async () => {
   const secondExecution = {
     ...GRAPH_EXECUTION,
+    replaySequence: [{
+      ...GRAPH_EXECUTION.replaySequence[0],
+      event: {
+        ...GRAPH_EXECUTION.replaySequence[0].event,
+        price: "4",
+      },
+    }],
     nextStep: {
       ...GRAPH_EXECUTION.nextStep,
       event: {
@@ -178,6 +190,10 @@ test("concurrent production graph branches do not share order or event state", a
         price: "3",
       },
     },
+  }
+  const secondInput = {
+    ...RUNTIME_SELL_SUBMISSION_INPUT,
+    initialBuyPrice: "3",
   }
   const [first, second] = await Promise.all([
     executeRecoverySellerRunnerScenario({
@@ -193,20 +209,22 @@ test("concurrent production graph branches do not share order or event state", a
       scenarioId: DEFINITION.id,
       definition: DEFINITION,
       catalogEntry: CATALOG_ENTRY,
-      input: RUNTIME_SELL_SUBMISSION_INPUT,
+      input: secondInput,
       execution: secondExecution,
     }),
   ])
 
-  assert.equal(first.history[0].event.price, "2")
-  assert.equal(second.history[0].event.price, "3")
-  assert.equal(first.history[0].evidence.submissionCount, 1,
+  assert.equal(first.history[0].event.price, "3")
+  assert.equal(first.history[1].event.price, "2")
+  assert.equal(second.history[0].event.price, "4")
+  assert.equal(second.history[1].event.price, "3")
+  assert.equal(first.history[1].evidence.submissionCount, 1,
     "The first graph branch must observe only its own production broker submission.")
-  assert.equal(second.history[0].evidence.submissionCount, 1,
+  assert.equal(second.history[1].evidence.submissionCount, 1,
     "The second graph branch must observe only its own production broker submission.")
-  assert.equal(first.history[0].evidence.orders.length, 1)
-  assert.equal(second.history[0].evidence.orders.length, 1)
-  assert.notDeepEqual(first.history[0].evidence.orders, second.history[0].evidence.orders,
+  assert.equal(first.history[1].evidence.orders.length, 1)
+  assert.equal(second.history[1].evidence.orders.length, 1)
+  assert.notDeepEqual(first.history[1].evidence.orders, second.history[1].evidence.orders,
     "Concurrent graph branches must retain independent production order state.")
 })
 
