@@ -277,8 +277,8 @@ function resolveGraphDefinition({
   }
 }
 
-function createGraphOperations({ catalog, coordinator, now, createId }) {
-  async function listGraphs({ strategyId, scenarioId } = {}) {
+function createGraphListOperation({ coordinator }) {
+  return async function listGraphs({ strategyId, scenarioId } = {}) {
     const state = await coordinator.read()
     return Object.freeze(state.graphs
       .filter((item) => strategyId === undefined || item.strategyId === strategyId)
@@ -286,8 +286,10 @@ function createGraphOperations({ catalog, coordinator, now, createId }) {
       .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))
       .map((item) => Object.freeze(clone(item))))
   }
+}
 
-  async function getGraph({ graphId } = {}) {
+function createGraphGetOperation({ coordinator }) {
+  return async function getGraph({ graphId } = {}) {
     const state = await coordinator.read()
     const graphRecord = state.graphs.find((item) => item.graphId === graphId)
     if (!graphRecord) {
@@ -299,28 +301,17 @@ function createGraphOperations({ catalog, coordinator, now, createId }) {
     }
     return Object.freeze(clone(graphRecord))
   }
+}
 
-  async function saveGraph({
-    graphId,
-    name,
-    strategyId,
-    scenarioId,
-    graph,
-  } = {}) {
+function createGraphSaveOperation({ catalog, coordinator, now, createId }) {
+  return async function saveGraph({ graphId, name, strategyId, scenarioId, graph } = {}) {
     if (typeof name !== "string" || !name.trim() || name.length > 120) {
       throw createManagerError({
         message: "Reusable scenario graph requires a name of 1 to 120 characters.",
       })
     }
-    const scenario = resolveScenario({
-      catalog,
-      strategyId,
-      scenarioId,
-    })
-    validateGraphForScenario({
-      graph,
-      scenario,
-    })
+    const scenario = resolveScenario({ catalog, strategyId, scenarioId })
+    validateGraphForScenario({ graph, scenario })
     const timestamp = now()
     return coordinator.serialize({
       action: async () => {
@@ -361,8 +352,10 @@ function createGraphOperations({ catalog, coordinator, now, createId }) {
       },
     })
   }
+}
 
-  async function deleteGraph({ graphId } = {}) {
+function createGraphDeleteOperation({ coordinator }) {
+  return async function deleteGraph({ graphId } = {}) {
     return coordinator.serialize({
       action: async () => {
         const state = await coordinator.read()
@@ -388,12 +381,14 @@ function createGraphOperations({ catalog, coordinator, now, createId }) {
       },
     })
   }
+}
 
+function createGraphOperations({ catalog, coordinator, now, createId }) {
   return Object.freeze({
-    listGraphs,
-    getGraph,
-    saveGraph,
-    deleteGraph,
+    listGraphs: createGraphListOperation({ coordinator }),
+    getGraph: createGraphGetOperation({ coordinator }),
+    saveGraph: createGraphSaveOperation({ catalog, coordinator, now, createId }),
+    deleteGraph: createGraphDeleteOperation({ coordinator }),
   })
 }
 
