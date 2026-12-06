@@ -344,7 +344,7 @@ function createScenarioOperationalConfig({ definition, input }) {
       CG_coinGrabber: {
         enabled: true,
         settings: {
-          conservative: { enabled: false },
+          conservative: { enabled: true },
           aggressive: { enabled: false },
         },
         pairs: {},
