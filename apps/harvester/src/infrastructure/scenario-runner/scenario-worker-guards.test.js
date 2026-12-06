@@ -77,7 +77,14 @@ function assertGuardedNativeModules({ result }) {
 }
 
 function assertGuardedProcessApiResults({ result }) {
-  assert.equal(result.outsideEsmImportBlocked, true)
+  assert.equal(
+    result.outsideEsmImportBlocked,
+    true,
+    JSON.stringify({
+      errorCode: result.outsideEsmImportErrorCode,
+      errorMessage: result.outsideEsmImportErrorMessage,
+    }),
+  )
   assert.equal(result.outsideCommonJsRequireBlocked, true)
   assert.equal(result.internalModuleAccessBlocked, true)
   assert.equal(result.processKillBlocked, true)
