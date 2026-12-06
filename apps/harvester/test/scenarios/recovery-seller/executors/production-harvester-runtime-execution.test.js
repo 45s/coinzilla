@@ -268,6 +268,12 @@ test("production graph market ticks advance the shared clock and publish book da
     setCurrentPrice: (price) => calls.push(`set-price:${price}`),
     emitBookTicker: async (symbol, bookTicker) => {
       calls.push(`book:${symbol}:${bookTicker.timestamp}`)
+      return {
+        ok: true,
+        data: {
+          updated: true,
+        },
+      }
     },
     emitPrice: async (symbol, priceEvent) => {
       calls.push(`price:${symbol}:${priceEvent.timestamp}`)
