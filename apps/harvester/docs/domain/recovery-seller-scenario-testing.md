@@ -2862,7 +2862,9 @@ clock, and run-local state. These
 are infrastructure defaults, not strategy configuration to duplicate in each
 scenario. A configured `legacyPosition` is historical basis/quantity data; it
 must never be copied into simulated free balance or treated as proof of Spot
-custody.
+custody. Runtime fixtures that need simulated base inventory declare
+`baseBalanceFree` independently; HSR never derives custody from
+`legacyPosition.quantity`.
 
 The scenario's `then` is the independent business oracle. For an initial BUY
 it specifies the observed strategy action, exact submitted order, and

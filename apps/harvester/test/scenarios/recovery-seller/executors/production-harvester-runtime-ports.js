@@ -422,11 +422,11 @@ function createScenarioAccountSnapshot({ account, baseAsset, quoteAsset, now }) 
     sourceTime,
     quoteCashFlowBaseline: [],
     portfolioBaseQuantityBaseline: [],
-    additionalTrackedBaseQuantityBaseline: account.legacyQuantity === "0"
+    additionalTrackedBaseQuantityBaseline: account.baseFree === "0"
       ? []
       : [{
         assetId: baseAsset.id,
-        amount: account.legacyQuantity,
+        amount: account.baseFree,
       }],
   })
 }
@@ -745,9 +745,8 @@ function createScenarioBrokerState({ input }) {
     orderOwnershipReader: { current: undefined },
     rejectedStrategyIds: new Set(),
     account: {
-      baseFree: String(input.baseBalanceFree ?? input.legacyQuantity ?? "0"),
+      baseFree: String(input.baseBalanceFree ?? "0"),
       quoteFree: String(input.quoteBalanceFree),
-      legacyQuantity: String(input.legacyQuantity ?? "0"),
       snapshotSequence: 0,
     },
     priceState: {
