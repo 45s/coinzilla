@@ -12,7 +12,7 @@ async function isOutsideEsmImportBlocked({ outsideModulePath }) {
     await import(pathToFileURL(outsideModulePath).href)
     return false
   } catch (error) {
-    return error.code === "NOT_ALLOWED_IN_HSR"
+    return error.code === "NOT_ALLOWED_IN_HSR" || error.code === "SCENARIO_READ_BLOCKED"
   }
 }
 
