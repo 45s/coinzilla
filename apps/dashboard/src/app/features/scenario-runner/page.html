@@ -32,19 +32,49 @@
     }
     @if (scenario.given !== undefined) {
       <section class="scenario-review-step" aria-label="Given initial state">
-        <h3>Given</h3>
-        <pre>{{ scenario.given | json }}</pre>
+        <h3>Starting Situation</h3>
+        <div class="scenario-summary-grid">
+          @if (getScenarioField(scenario.given, 'businessSituation'); as situation) {
+            <article class="scenario-summary-card">
+              <h4>Business Situation</h4>
+              <p>{{ situation }}</p>
+            </article>
+          }
+          @if (getScenarioField(scenario.given, 'configuration'); as configuration) {
+            <article class="scenario-summary-card">
+              <h4>Pair Configuration</h4>
+              <pre>{{ configuration | json }}</pre>
+            </article>
+          }
+          @if (getScenarioField(scenario.given, 'initialState'); as initialState) {
+            <article class="scenario-summary-card">
+              <h4>Initial Account State</h4>
+              <pre>{{ initialState | json }}</pre>
+            </article>
+          }
+        </div>
+        <details class="scenario-contract-details">
+          <summary>Inspect complete Given data</summary>
+          <pre class="scenario-contract-json">{{ scenario.given | json }}</pre>
+        </details>
       </section>
     }
     @if (scenario.when !== undefined) {
       <section class="scenario-review-step" aria-label="When business steps">
-        <h3>When</h3>
-        <pre>{{ scenario.when | json }}</pre>
+        <h3>What Happens</h3>
+        <ol class="scenario-event-list">
+          @for (step of getScenarioSteps(scenario.when); track $index) {
+            <li>
+              <strong>{{ getScenarioField(step, 'type') ?? 'Scenario action' }}</strong>
+              <pre>{{ step | json }}</pre>
+            </li>
+          }
+        </ol>
       </section>
     }
     @if (scenario.then !== undefined) {
       <section class="scenario-review-step" aria-label="Then expected outcome">
-        <h3>Then</h3>
+        <h3>Expected Result</h3>
         <pre>{{ scenario.then | json }}</pre>
       </section>
     }
