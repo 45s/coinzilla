@@ -3,7 +3,7 @@ import {
   addDecimal,
   subtractDecimal,
 } from "@coinzilla/utils"
-import { TRADING_ENVIRONMENTS } from "../../../../src/domain/trading-environment.js"
+import { recoverySellerPairs } from "../../../../rs-recovery-seller.js"
 import { createHsrBrokerBoundary } from "../../../../src/infrastructure/scenario-runner/create-hsr-broker-boundary.js"
 import {
   Asset,
@@ -293,42 +293,19 @@ function createScenarioConservativePair({ input, recoverySellerPair }) {
 }
 
 function createScenarioOperationalConfig({ input }) {
-  const legacyPosition = createScenarioLegacyPosition({ input })
-  const recoverySellerPair = {
-    enabled: true,
-    tradingEnvironment: TRADING_ENVIRONMENTS.BOTH,
-    enableVolatilityProtection: false,
-    externalOrdersPolicy: input.externalOrdersPolicy,
-    investment: input.investment,
-    orderQuantity: input.orderQuantity,
-    sellQuantity: input.sellQuantity,
-    keepQuantity: input.keepQuantity,
-    minProfit: input.minProfit,
-    priceStepPercent: input.priceStepPercent,
-    makerPercent: input.makerPercent,
-    takerPercent: input.takerPercent,
-    thirdAssetFeeQuoteValue: input.thirdAssetFeeQuoteValue,
-    pricePrecision: input.pricePrecision,
-    quantityPrecision: input.quantityPrecision,
-    ...(legacyPosition === undefined ? {} : { legacyPosition }),
+  const recoverySellerPair = recoverySellerPairs[input.symbol]
+  if (!recoverySellerPair) {
+    throw new Error(`Recovery Seller scenario market is not configured: ${input.symbol}`)
   }
-  const conservativePair = createScenarioConservativePair({
-    input,
-    recoverySellerPair,
-  })
   return {
     strategies: {
       CG_coinGrabber: {
-        enabled: true,
+        enabled: false,
         settings: {
-          conservative: { enabled: true },
+          conservative: { enabled: false },
           aggressive: { enabled: false },
         },
-        pairs: input.conservativeBuyEnabled === true
-          ? {
-            [input.symbol]: conservativePair,
-          }
-          : {},
+        pairs: {},
       },
       RS_recoverySeller: {
         enabled: true,
