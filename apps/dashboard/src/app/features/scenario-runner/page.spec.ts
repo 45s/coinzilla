@@ -20,7 +20,11 @@ const executable: ScenarioCatalogEntry = {
   inputSchema: { type: 'object', required: ['input'], additionalProperties: false, properties: { input: { type: 'string' } } },
   defaultInput: { input: 'default' },
   description: 'Description supplied by the backend.',
-  given: { portfolio: { quantity: '2.5' } },
+  given: {
+    businessSituation: 'RS is configured and waiting for a market price.',
+    configuration: { investment: '80', orderQuantity: '6' },
+    initialState: { portfolio: { quantity: '2.5' }, openOrders: [] },
+  },
   when: [{ type: 'BUY_FILL', quantity: '1.25' }],
   then: { portfolio: { quantity: '3.75' } },
   mustNot: ['live order'],
@@ -254,6 +258,8 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
     fixture.detectChanges();
 
     expect(nativeElement.querySelector('[aria-label="Given initial state"]')?.textContent).toContain('2.5');
+    expect(nativeElement.querySelector('.scenario-summary-card')?.textContent).toContain('RS is configured and waiting for a market price.');
+    expect(nativeElement.querySelector('[aria-label="Given initial state"]')?.textContent).toContain('orderQuantity');
     expect(nativeElement.querySelector('[aria-label="When business steps"]')?.textContent).toContain('BUY_FILL');
     expect(nativeElement.querySelector('[aria-label="Then expected outcome"]')?.textContent).toContain('3.75');
     expect(nativeElement.querySelector('[aria-label="Forbidden outcomes"]')?.textContent).toContain('live order');
