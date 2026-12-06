@@ -117,6 +117,7 @@ function createGraphApiHost() {
     })],
     strategyRegistrations: [{
       strategyId: "RS",
+      strategyKey: "RS",
       strategyName: "Recovery Seller",
       scenarios: [DEFINITION],
     }],
