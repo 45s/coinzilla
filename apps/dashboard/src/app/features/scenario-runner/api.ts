@@ -6,7 +6,6 @@ import type {
   ScenarioRunnerGateway,
 } from './application';
 import type { ScenarioRunRecord } from './core/run-contract';
-import type { ScenarioGraphExecution } from './core/graph-workspace';
 
 export const SCENARIO_RUNNER_API_BASE_URL = new InjectionToken<string>(
   'SCENARIO_RUNNER_API_BASE_URL',
@@ -66,22 +65,6 @@ export class ScenarioRunnerApi implements ScenarioRunnerGateway {
     })));
   }
 
-  async submit(input: {
-    readonly registrationId: string;
-    readonly scenarioId: string;
-    readonly input: unknown;
-    readonly execution?: ScenarioGraphExecution;
-  }): Promise<ScenarioRunRecord> {
-    const { registrationId, ...request } = input;
-    const response = await firstValueFrom(
-      this.http.post<ScenarioRunnerEnvelope<ScenarioRunTransportDto>>(`${this.base}/runs`, {
-        ...request,
-        strategyId: registrationId,
-      }),
-    );
-    return normalizeRun(response.data);
-  }
-
   async loadHistory(): Promise<readonly ScenarioRunRecord[]> {
     const response = await firstValueFrom(
       this.http.get<ScenarioRunnerEnvelope<readonly ScenarioRunTransportDto[]>>(`${this.base}/runs`),
@@ -92,42 +75,6 @@ export class ScenarioRunnerApi implements ScenarioRunnerGateway {
   async getRun(runId: string): Promise<ScenarioRunRecord> {
     const response = await firstValueFrom(
       this.http.get<ScenarioRunnerEnvelope<ScenarioRunTransportDto>>(`${this.base}/runs/${encodeURIComponent(runId)}`),
-    );
-    return normalizeRun(response.data);
-  }
-
-  async waitForRun({ runId, timeoutMs = 35_000, pollIntervalMs = 250 }: {
-    readonly runId: string;
-    readonly timeoutMs?: number;
-    readonly pollIntervalMs?: number;
-  }): Promise<ScenarioRunRecord> {
-    if (!Number.isFinite(timeoutMs) || timeoutMs < 0 ||
-        !Number.isFinite(pollIntervalMs) || pollIntervalMs < 0) {
-      throw new RangeError('Scenario run polling bounds must be non-negative finite numbers.');
-    }
-    const deadline = Date.now() + timeoutMs;
-    while (true) {
-      const run = await this.getRun(runId);
-      if (['Completed', 'Failed', 'Cancelled', 'Timed out', 'Blocked'].includes(run.status)) {
-        return run;
-      }
-      if (Date.now() >= deadline) {
-        throw new Error(`Scenario run "${runId}" did not reach a terminal state before the polling deadline.`);
-      }
-      await new Promise<void>((resolve) => setTimeout(resolve, pollIntervalMs));
-    }
-  }
-
-  async cancel(runId: string): Promise<unknown> {
-    const response = await firstValueFrom(
-      this.http.post<ScenarioRunnerEnvelope<unknown>>(`${this.base}/runs/${encodeURIComponent(runId)}/cancel`, {}),
-    );
-    return response.data;
-  }
-
-  async replay(runId: string): Promise<ScenarioRunRecord> {
-    const response = await firstValueFrom(
-      this.http.post<ScenarioRunnerEnvelope<ScenarioRunTransportDto>>(`${this.base}/runs/${encodeURIComponent(runId)}/replay`, {}),
     );
     return normalizeRun(response.data);
   }
