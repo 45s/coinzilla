@@ -424,6 +424,8 @@ function assertWorkerNodeApiGuards(result) {
     "node:child_process",
     "node:net",
     "node:module",
+    "node:inspector/promises",
+    "node:trace_events",
   ], "the worker must reject process.getBuiltinModule access to process, network and module-loader escape hatches")
   assert.deepEqual(result.blockedProcessInternals, [
     "binding",
