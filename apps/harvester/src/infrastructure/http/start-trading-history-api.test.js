@@ -116,12 +116,15 @@ test("allows the Node guarded-simulation launcher only for non-production Window
 })
 
 function assertDsrWorkspaceComposition({ serverInput }) {
-  assert.equal(typeof serverInput.scenarioWorkspace.listProfiles, "function")
-  assert.equal(typeof serverInput.scenarioWorkspace.createSessionFromProfile, "function")
+  assert.equal(serverInput.scenarioWorkspace, undefined,
+    "The initial DSR delivery must not expose persistent graph sessions or profiles.")
   const graphScenario = serverInput.scenarioRunnerCatalog
     .flatMap((registration) => registration.scenarios)
     .find((scenario) => scenario.id === "RS-RUNTIME-GRAPH-001")
   assert.ok(graphScenario?.graph)
+  assert.ok(graphScenario?.given, "DSR must expose the canonical Given state for review.")
+  assert.ok(graphScenario?.when, "DSR must expose the canonical ordered When steps for review.")
+  assert.ok(graphScenario?.then, "DSR must expose the canonical Then outcome for review.")
   const assertSandboxReadiness = (scenario) => {
     assert.equal(
       scenario.executionStatus,
