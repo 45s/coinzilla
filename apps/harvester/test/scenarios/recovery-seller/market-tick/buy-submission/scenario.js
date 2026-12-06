@@ -1,11 +1,11 @@
 import { defineScenario } from "../../../shared/define-scenario.js"
 import {
   RUNTIME_FIXTURE,
-  RUNTIME_SELL_SUBMISSION_INPUT,
+  RUNTIME_CUSTOM_CONFIG_INPUT,
 } from "../../scenarios/runtime-factory.js"
 
 const input = Object.freeze({
-  ...RUNTIME_SELL_SUBMISSION_INPUT,
+  ...RUNTIME_CUSTOM_CONFIG_INPUT,
   // Keep legacy exposure below the per-pair investment limit so the initial BUY is eligible.
   sellQuantity: 0.01,
   legacyInvested: 0.01,
@@ -44,7 +44,7 @@ export const recoverySellerGraphMarketTickScenario = defineScenario({
   id: "RS-RUNTIME-GRAPH-001",
   family: "RS-RUNTIME",
   name: "load RS pair configuration, then submit the initial BUY when market price arrives",
-  description: "RS starts with its ADA-independent ZROUSDT pair settings loaded and no open orders. Configuration loading must not trade. When the first market-price event arrives at the configured BUY price, the real Recovery Seller runtime must submit one BUY order.",
+  description: "RS starts with its ADA-independent ADAUSDT pair settings loaded and no open orders. Configuration loading must not trade. When the first market-price event arrives at the configured BUY price, the real Recovery Seller runtime must submit one BUY order.",
   priority: "P0",
   authority: [
     "apps/harvester/docs/domain/recovery-seller-domain-specification.md",
@@ -71,13 +71,13 @@ export const recoverySellerGraphMarketTickScenario = defineScenario({
     invariants: [],
   },
   given: {
-    businessSituation: "The RS strategy is enabled for ZROUSDT. Its pair configuration is loaded before any market price is received.",
+    businessSituation: "The RS strategy is enabled for ADAUSDT. Its pair configuration is loaded before any market price is received.",
     configuration: {
       strategy: "Recovery Seller (RS)",
       symbol: "ZROUSDT",
       tradingEnvironment: "BOTH (isolated HSR simulation only)",
       investment: 10,
-      orderQuantity: 5,
+      orderQuantity: 6,
       sellQuantity: 0.01,
       keepQuantity: 1,
       minProfit: 0.2,
@@ -91,12 +91,12 @@ export const recoverySellerGraphMarketTickScenario = defineScenario({
         quantity: 0.01,
       },
       exchangeFilters: {
-        priceIncrement: "0.001",
-        quantityIncrement: "0.01",
-        minQuantity: "0.01",
+        priceIncrement: "0.01",
+        quantityIncrement: "0.1",
+        minQuantity: "0.1",
         minNotional: "5",
-        pricePrecision: 3,
-        quantityPrecision: 2,
+        pricePrecision: 2,
+        quantityPrecision: 1,
       },
     },
     initialState: {
@@ -105,7 +105,7 @@ export const recoverySellerGraphMarketTickScenario = defineScenario({
           free: "1000",
           locked: "0",
         },
-        ZRO: {
+        ADA: {
           free: "0",
           locked: "0",
         },
