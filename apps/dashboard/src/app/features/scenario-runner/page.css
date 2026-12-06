@@ -116,3 +116,6 @@ select,textarea,input{min-width:0;border:1px solid var(--line);border-radius:8px
 .batch-comparison-table th,.batch-comparison-table td{padding:9px 10px;border-bottom:1px solid var(--border);vertical-align:top}
 .batch-comparison-table th{font-weight:600;white-space:nowrap}
 .batch-comparison-table code{overflow-wrap:anywhere}
+
+
+.scenario-review-step{display:grid;gap:8px;border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0}.scenario-review-step h3{margin:0}.scenario-review-step pre{margin:0;background:var(--surface,#101925);border-radius:8px;padding:12px;max-height:360px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
