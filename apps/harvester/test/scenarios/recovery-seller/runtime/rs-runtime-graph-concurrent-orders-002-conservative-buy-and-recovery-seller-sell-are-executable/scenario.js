@@ -911,9 +911,12 @@ export const scenario = defineScenario({
   },
   status: "PARTIAL",
   evidence: null,
-  executionStatus: "EXECUTABLE",
-  executable: true,
-  readinessReasons: RUNTIME_SCENARIO_READINESS_REASONS,
+  executionStatus: "BLOCKED",
+  executable: false,
+  readinessReasons: Object.freeze([
+    ...RUNTIME_SCENARIO_READINESS_REASONS,
+    "Cross-strategy concurrent BUY/SELL lifecycle proof is incomplete; see issue #2088.",
+  ]),
   inputSchema: RUNTIME_FIXTURE.inputSchema,
   input: BASE_INPUT,
   execution: {
