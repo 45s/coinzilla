@@ -8,7 +8,13 @@ export const recoverySellerGraphMarketTickScenario = defineScenario({
   authority: ["apps/harvester/docs/domain/recovery-seller-domain-specification.md"],
   layer: "APPLICATION",
   configFields: [],
-  covers: { rules: [] },
+  covers: {
+    rules: [],
+    decisions: [],
+    states: [],
+    transitions: [],
+    invariants: [],
+  },
 
   given: {
     businessSituation: "The configured ARBUSDT Recovery Seller market is loaded; no market event or order exists yet.",
