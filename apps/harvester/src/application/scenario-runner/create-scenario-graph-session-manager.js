@@ -325,6 +325,22 @@ function validateReusableGraphName({ name }) {
   }
 }
 
+function resolveGraphSaveIndex({ state, graphId, strategyId, scenarioId }) {
+  if (graphId === undefined) {
+    return -1
+  }
+  const index = state.graphs.findIndex((item) => item.graphId === graphId)
+  const existingGraph = index < 0 ? null : state.graphs[index]
+  if (!existingGraph || existingGraph.strategyId !== strategyId || existingGraph.scenarioId !== scenarioId) {
+    throw createManagerError({
+      message: "Reusable scenario graph does not exist for the requested strategy and scenario.",
+      status: 404,
+      code: "SCENARIO_GRAPH_NOT_FOUND",
+    })
+  }
+  return index
+}
+
 function createGraphSaveOperation({ catalog, coordinator, now, createId }) {
   return async function saveGraph({ graphId, name, strategyId, scenarioId, graph } = {}) {
     validateReusableGraphName({ name })
@@ -341,26 +357,12 @@ function createGraphSaveOperation({ catalog, coordinator, now, createId }) {
     return coordinator.serialize({
       action: async () => {
         const state = await coordinator.read()
-        const index = graphId === undefined
-          ? -1
-          : state.graphs.findIndex((item) => item.graphId === graphId)
-        if (graphId !== undefined && index < 0) {
-          throw createManagerError({
-            message: "Reusable scenario graph does not exist.",
-            status: 404,
-            code: "SCENARIO_GRAPH_NOT_FOUND",
-          })
-        }
-        if (index >= 0) {
-          const existingGraph = state.graphs[index]
-          if (existingGraph.strategyId !== strategyId || existingGraph.scenarioId !== scenarioId) {
-            throw createManagerError({
-              message: "Reusable scenario graph does not exist for the requested strategy and scenario.",
-              status: 404,
-              code: "SCENARIO_GRAPH_NOT_FOUND",
-            })
-          }
-        }
+        const index = resolveGraphSaveIndex({
+          state,
+          graphId,
+          strategyId,
+          scenarioId,
+        })
         const nextGraphId = graphId ?? `graph-${createId()}`
         if (index < 0 && state.graphs.some((item) => item.graphId === nextGraphId)) {
           throw createManagerError({
