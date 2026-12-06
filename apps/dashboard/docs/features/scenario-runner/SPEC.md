@@ -15,11 +15,21 @@ HSR remains the execution and verification host. It discovers canonical executab
 - Dashboard renders the exact canonical graph DTO. It does not author graphs, infer guards, select transitions or mutate scenario definitions.
 - The DSR page performs no scenario submission, cancellation, replay, graph mutation, profile/session mutation or batch execution.
 
+## Strategy-first scenario discovery
+
+The first discovery control is a **Strategy** selector. The operator must select a strategy before choosing a scenario. The scenario selector then contains only scenarios whose strategy membership is explicitly supplied by Harvester's catalogue DTO.
+
+- Strategy options use backend-published, display-safe metadata; the opaque routing identifier is never shown as a strategy name.
+- Dashboard does not hardcode strategy IDs/names or infer membership from scenario IDs, titles, folders, executor names or other conventions.
+- Changing strategy clears a selected scenario, graph/run selection and scenario-specific evidence that do not belong to the newly selected strategy.
+- EXECUTABLE, PARTIAL and BLOCKED scenarios remain discoverable within their strategy, with readiness shown exactly as published by Harvester.
+- Missing or unknown strategy metadata is surfaced as unavailable/invalid catalogue data; it is not silently assigned to a guessed strategy.
+
 ## Read-only scenario review
 
-The page provides:
+After selecting a strategy, the page provides:
 
-- a flat scenario selector using opaque catalogue routing identifiers;
+- a scenario selector filtered to that strategy, using opaque catalogue routing identifiers;
 - scenario identity, layer, status, execution status, description and readiness reasons;
 - the canonical Given initial state;
 - the ordered When business steps;
