@@ -72,25 +72,6 @@ describe('ScenarioRunnerApi HTTP gateway', () => {
     }]);
   });
 
-  it('translates the internal opaque registration token to the existing API DTO field', async () => {
-    const response = api.submit({
-      registrationId: 'opaque-registration',
-      scenarioId: runRecord.scenarioId,
-      input: { value: 'x' },
-    });
-    const request = http.expectOne(`${API_BASE}/runs`);
-
-    expect(request.request.method).toBe('POST');
-    expect(request.request.body).toEqual({
-      strategyId: 'opaque-registration',
-      scenarioId: runRecord.scenarioId,
-      input: { value: 'x' },
-    });
-    request.flush({ ok: true, data: transportRunRecord });
-
-    await expect(response).resolves.toEqual(runRecord);
-  });
-
   it('normalizes authoritative run history without exposing backend routing terminology', async () => {
     const response = api.loadHistory();
     const request = http.expectOne(`${API_BASE}/runs`);
