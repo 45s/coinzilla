@@ -45,7 +45,7 @@ function createScenarioLogger() {
 
 function createScenarioEventPublisher() {
   const events = []
-  const publish = async (event) => {
+  const publish = (event) => {
     events.push(event)
     return {
       ok: true,
