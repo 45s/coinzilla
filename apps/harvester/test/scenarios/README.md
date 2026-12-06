@@ -150,6 +150,16 @@ Every executable scenario must state the business contract in Given / When / The
 - **When:** the business event or action: BUY/SELL submission, fill, partial fill, cancellation, market update, broker rejection, or other domain event.
 - **Then:** exact expected business outcome: orders created/cancelled/retained (side, price, quantity and identity where relevant), fills and commissions, balances, positions, reservations, accounting, cycle/strategy state, and forbidden side effects.
 
+### Human-readable DSR scenario contract
+
+New scenarios must be understandable from DSR without opening source code. When applicable, structure `Given` with these explicit fields:
+
+- `businessSituation`: one plain-English sentence explaining what happened and what the strategy must do;
+- `configuration`: the complete relevant strategy/pair settings and exchange filters used by the runtime input;
+- `initialState`: balances, legacy position, exchange positions and open orders before the first event.
+
+Keep the displayed configuration consistent with the actual scenario `input`; do not maintain two different sets of values. Use meaningful graph node labels that describe business state, not implementation names. Use ordered `When` events with explicit input values, then assert the actual production order side, price, quantity and status in the execution test. DSR renders these generic fields as readable sections and preserves the full Given/When/Then contract; it must not calculate or invent values.
+
 The expected outcome belongs to the canonical scenario and must be checked independently of the production result. New and updated executable scenarios must use a machine-readable `then` object. For structured Then contracts, HSR compares every declared canonical fact recursively against actual production state. Executors whose raw output shape differs from Then must provide a `businessState` projection derived from actual runtime output and operational evidence; it must never copy values from the expected object. Additional diagnostic or unrelated strategy facts may accompany the raw output. An executor's echoed `expected` field is never accepted as proof of actual behavior. Some existing Conservative definitions still have a legacy descriptive `expectedState`; for those, HSR relies on the executor's named assertions, each of which must expose actual and expected business values and pass. Treat those legacy descriptions as migration debt, not as a substitute for structured expected outcomes.
 
 A concrete scenario contract should look like this (illustrative values; each real scenario uses its strategy's actual rules):
