@@ -107,7 +107,7 @@ export const recoverySellerGraphMarketTickScenario = defineScenario({
         label: "RS configured",
       },
       {
-        id: "buy-submitted",
+        id: "buy-order-submitted",
         kind: "TERMINAL",
         label: "Production RS BUY submitted",
       },
@@ -116,7 +116,7 @@ export const recoverySellerGraphMarketTickScenario = defineScenario({
       {
         id: "first-market-tick",
         from: "configured",
-        to: "buy-submitted",
+        to: "buy-order-submitted",
         eventType: "MARKET_TICK",
       },
     ],
