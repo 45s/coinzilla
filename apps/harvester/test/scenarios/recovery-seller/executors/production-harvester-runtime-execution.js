@@ -616,6 +616,14 @@ function assertGraphFillUserDataState({
   getGraphExecutionState(scenarioContext).userDataEventStates.push(userDataStateAfter)
 }
 
+async function refreshProductionAccountSnapshot({ harvester }) {
+  const refreshAccountSnapshot = harvester?.accountSnapshots?.refreshAccountSnapshot
+  if (typeof refreshAccountSnapshot !== "function") {
+    throw new Error("Production Harvester runtime must expose account snapshot refresh after simulated fills.")
+  }
+  await refreshAccountSnapshot()
+}
+
 async function executeGraphFill({ event, order, harvester, scenarioContext, isPartial }) {
   const userDataStateBefore = await harvester.drainUserDataEvents()
   const { fill, executedOrder } = createGraphFillArtifacts({
@@ -645,6 +653,7 @@ async function executeGraphFill({ event, order, harvester, scenarioContext, isPa
     throw userDataResult.errors?.[0] ?? new Error(`Production graph ${event.type} user-data event failed.`)
   }
   const userDataStateAfter = await harvester.drainUserDataEvents()
+  await refreshProductionAccountSnapshot({ harvester })
   assertGraphFillUserDataState({
     event,
     order,
@@ -758,6 +767,7 @@ async function processInitialBuyFill({ harvester, scenarioContext, buyOrder }) {
     fill,
   })
   await harvester.drainUserDataEvents()
+  await refreshProductionAccountSnapshot({ harvester })
   return {
     ok: result?.ok !== false,
     fill,
