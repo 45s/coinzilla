@@ -79,6 +79,8 @@ export const recoverySellerGraphMarketTickScenario = defineScenario({
         strategyId: "RS_recoverySeller",
       },
     ],
+    sellOrderSubmitted: false,
+    sellOrderStatus: "NOT_SUBMITTED",
     positions: [],
     brokerFillIds: [],
     portfolioAppliedFillIds: [],
