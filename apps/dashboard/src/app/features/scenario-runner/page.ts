@@ -207,6 +207,17 @@ export class ScenarioRunnerComponent {
     this.profileName.set('');
   }
 
+  scenarioOptionLabel(item: ScenarioCatalogEntry): string {
+    const graphScenarioPrefix = `${item.strategyKey}-RUNTIME-GRAPH-`;
+    const scenarioNumber = item.id.startsWith(graphScenarioPrefix)
+      ? item.id.slice(graphScenarioPrefix.length)
+      : '';
+    const shortId = /^\\d+$/.test(scenarioNumber)
+      ? `${item.strategyKey}${scenarioNumber.padStart(3, '0')}`
+      : item.id;
+    return `${shortId} — ${item.name}`;
+  }
+
   getScenarioField(value: unknown, field: string): unknown {
     if (value === null || typeof value !== 'object' || Array.isArray(value)) {
       return undefined;
