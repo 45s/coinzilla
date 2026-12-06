@@ -2847,7 +2847,6 @@ First migrated APPLICATION case:
 
 For the new per-case layout, the earlier requirement to manually add every scenario test file to `apps/harvester/package.json` is superseded. `scenario.js` definitions are recursively discovered by the strategy registry and composed into the same canonical DSR/HSR registry. The shared targeted-test entry point recursively imports every `execution.test.js`. Individual case folders therefore require no central registry import and no per-case test-list entry. Existing flat scenario test files remain explicitly listed until migrated.
 
-
 ## Scenario-owned configuration and independent runtime outcomes
 
 A production-flow RS scenario owns its complete strategy configuration in
