@@ -1203,7 +1203,7 @@ export async function executeRecoverySellerHarvesterScenario({
  * The graph controller owns sequencing; this adapter owns only the production
  * event boundary and never manufactures an order or expected business result.
  */
-export async function processGraphMarketTick({ event, harvester, scenarioContext }) {
+async function processGraphMarketTick({ event, harvester, scenarioContext }) {
   await scenarioContext.startMarketDataOnce({
     startMarketData: () => harvester.startMarketData(),
   })
@@ -1239,7 +1239,7 @@ export async function processGraphMarketTick({ event, harvester, scenarioContext
   })
 }
 
-async function applyRecoverySellerProductionGraphEvent({
+export async function applyRecoverySellerProductionGraphEvent({
   event,
   context,
 }) {
