@@ -72,4 +72,6 @@ export const scenario = makeBuyCase({
       ],
     },
     rules: ["RS_BUY_ACTIVE_ORDER_GATE"],
-  })
+      caseTestFile: "apps/harvester/test/scenarios/recovery-seller/buy-accounting/rs-002-019-open-and-partially-filled-rs-buy-orders-suppress/execution.test.js",
+    caseTestTitle: "RS-002-019 executes its canonical Recovery Seller BUY accounting behavior through HSR",
+})
