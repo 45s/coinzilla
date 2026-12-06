@@ -27,6 +27,8 @@ const forbiddenModules = new Set([
   "worker_threads",
   "sqlite",
   "inspector",
+  "inspector/promises",
+  "trace_events",
   "vm",
   "module",
   "http",
