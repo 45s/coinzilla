@@ -52,7 +52,15 @@ function createScenarioCoverage() {
 
 function createMappedSubcases({ id, name, status, subcases, title, caseTestFile = testFile }) {
   return subcases
-    ? subcases.map((subcase) => ({ ...subcase, test: status === "BLOCKED" ? null : { file: caseTestFile, title } }))
+    ? subcases.map((subcase) => ({
+      ...subcase,
+      test: status === "BLOCKED"
+        ? null
+        : {
+          file: caseTestFile,
+          title,
+        },
+    }))
     : [{
     id: `${id}-A`,
     description: name,
