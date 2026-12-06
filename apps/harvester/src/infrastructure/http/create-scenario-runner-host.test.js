@@ -16,7 +16,10 @@ const INPUT_SCHEMA = Object.freeze({
 function createScenario({ id,
    defaultInput,
    input,
-   graph }) {
+   graph,
+   given,
+   when,
+   then }) {
   return {
     id,
     name: id,
@@ -28,6 +31,9 @@ function createScenario({ id,
     ...(defaultInput === undefined ? {} : { defaultInput }),
     ...(input === undefined ? {} : { input }),
     ...(graph === undefined ? {} : { graph }),
+    ...(given === undefined ? {} : { given }),
+    ...(when === undefined ? {} : { when }),
+    ...(then === undefined ? {} : { then }),
   }
 }
 
@@ -114,6 +120,37 @@ test("Scenario Runner catalog publishes an immutable validated canonical graph",
     assert.throws(() => {
       published.graph.nodes[0].id = "mutated"
     }, TypeError)
+  } finally {
+    await host.runner.close()
+  }
+})
+
+test("Scenario Runner catalog publishes immutable Given, When and Then scenario steps", async () => {
+  const given = { portfolio: { quantity: "2.5" } }
+  const when = [{ type: "BUY_FILL", quantity: "1.25" }]
+  const then = { portfolio: { quantity: "3.75" }, forbidden: ["live order"] }
+  const host = createHost({
+    scenarios: [createScenario({
+      id: "SCENARIO-REVIEW-STEPS",
+      defaultInput: { symbol: "BTCUSDT" },
+      given,
+      when,
+      then,
+    })],
+  })
+
+  try {
+    const [published] = host.catalog[0].scenarios
+    assert.deepEqual(published.given, given,
+      "The read-only DSR catalogue must expose the canonical Given state.")
+    assert.deepEqual(published.when, when,
+      "The read-only DSR catalogue must expose the canonical ordered When steps.")
+    assert.deepEqual(published.then, then,
+      "The read-only DSR catalogue must expose the canonical Then outcome.")
+    assert.notStrictEqual(published.given, given,
+      "The public catalogue must not expose mutable references to canonical Given data.")
+    assert.ok(Object.isFrozen(published.given) && Object.isFrozen(published.when) && Object.isFrozen(published.then),
+      "Published scenario steps must be immutable snapshots.")
   } finally {
     await host.runner.close()
   }
