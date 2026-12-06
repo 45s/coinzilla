@@ -40,6 +40,7 @@ function assertGuardedWorkerResults({ result }) {
     "The worker must block promise-based recursive copy operations from sensitive files.")
   assertGuardedFilesystemMetadataResults({ result })
   assertGuardedFileHandleMutationResults({ result })
+  assertGuardedProcessApiResults({ result })
   assert.equal(result.promiseSensitiveReadBlocked, true)
   assert.equal(result.readOpenBlocked, true)
   assert.equal(result.promiseReadOpenBlocked, true)
@@ -65,6 +66,12 @@ function assertGuardedFilesystemMetadataResults({ result }) {
   assert.equal(result.sensitivePromiseDirectoryEntryFiltered, true)
   assert.equal(result.globBlocked, true)
   assert.equal(result.watchBlocked, true)
+}
+
+function assertGuardedProcessApiResults({ result }) {
+  assert.equal(result.processKillBlocked, true)
+  assert.equal(result.processDebugBlocked, true)
+  assert.equal(result.processReportWriteBlocked, true)
 }
 
 function assertGuardedFileHandleMutationResults({ result }) {
