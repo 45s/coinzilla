@@ -52,4 +52,6 @@ export const scenario = makeCase({
         evidence: null,
       },
     ],
-  })
+      caseTestFile: "apps/harvester/test/scenarios/recovery-seller/authorization-custody/rs-001-010-missing-or-conflicting-spot-custody-evidence-fails-clo/execution.test.js",
+    caseTestTitle: "RS-001-010 executes its canonical authorization/custody business contract through HSR",
+})
