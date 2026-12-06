@@ -72,6 +72,12 @@ function assertGuardedProcessApiResults({ result }) {
   assert.equal(result.processKillBlocked, true)
   assert.equal(result.processDebugBlocked, true)
   assert.equal(result.processReportWriteBlocked, true)
+  assert.equal(result.v8HeapSnapshotBlocked, true)
+  assert.equal(result.osSetPriorityBlocked, true)
+  assert.equal(result.osUserInfoBlocked, true)
+  assert.equal(result.osHomeDirectoryBlocked, true)
+  assert.equal(result.osHostnameBlocked, true)
+  assert.equal(result.osNetworkInterfacesBlocked, true)
 }
 
 function assertGuardedFileHandleMutationResults({ result }) {
