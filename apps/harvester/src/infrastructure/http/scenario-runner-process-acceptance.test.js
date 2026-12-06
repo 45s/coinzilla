@@ -70,6 +70,7 @@ test("host executes the registered production RS runtime scenario in a child pro
     adapters: [adapter],
     strategyRegistrations: [{
       strategyId: "RS",
+      strategyKey: "RS",
       strategyName: "Recovery Seller",
       scenarios: [scenario],
     }],
