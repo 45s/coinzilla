@@ -4,7 +4,7 @@ import test from "node:test"
 import { executeWithHsr } from "../../../shared/hsr.js"
 import { recoverySellerGraphMarketTickScenario as scenario } from "./scenario.js"
 
-test("RS-RUNTIME-GRAPH-001 loads RS configuration without orders and submits one BUY on the first market tick", async () => {
+test("RS-RUNTIME-GRAPH-001 proves the production initial BUY decision and resulting state", async () => {
   const result = await executeWithHsr({
     strategyId: "RS",
     scenario,
@@ -18,23 +18,31 @@ test("RS-RUNTIME-GRAPH-001 loads RS configuration without orders and submits one
     `The production graph behavior must satisfy its independent assertions: ${JSON.stringify(result.output.assertions)}`)
   for (const [key, expected] of Object.entries(scenario.then)) {
     assert.deepEqual(result.output.output[key], expected,
-      `The production graph business state must satisfy Then.${key}.`)
+      `The actual production business state must satisfy Then.${key}.`)
   }
+
   assert.equal(result.output.history.length, 1,
-    "The configuration-only graph root must not require a market event before the first trading decision.")
+    "The graph must execute one market event after its configuration-only root.")
   assert.equal(result.output.history[0].event.type, "MARKET_TICK")
+  assert.equal(result.output.history[0].event.symbol, "ARBUSDT",
+    "The event must target the market configured by this scenario.")
   assert.equal(result.output.history[0].event.price, "1",
-    "The first market-price event after configuration loading must trigger the BUY.")
-  const recoveryBuyOrders = result.output.history[0].evidence.orders.filter((order) =>
-    order.strategyId === "RS_recoverySeller" && order.side === "BUY")
-  assert.equal(recoveryBuyOrders.length, 1,
-    "The first market-price event must produce exactly one Recovery Seller BUY submission.")
-  assert.equal(recoveryBuyOrders[0].price, "0.997",
-    "The production BUY must apply the configured 0.3% price step and ARB tick-size rounding to the 1 USDT market price.")
-  assert.equal(recoveryBuyOrders[0].quantity, "100",
-    "The production BUY must use the ARBUSDT pair's configured orderQuantity.")
-  assert.equal(recoveryBuyOrders[0].status, "OPEN",
-    "The isolated simulation broker must acknowledge the submitted BUY as OPEN.")
+    "The first market-price event must trigger the initial BUY decision.")
+
+  assert.deepEqual(result.output.history[0].evidence.orders, scenario.then.orders,
+    "The captured production broker orders must exactly match the scenario's independent expected orders.")
+  assert.deepEqual(result.output.output.orders, scenario.then.orders,
+    "The final graph business state must expose the same exact order evidence.")
+  assert.deepEqual(result.output.output.positions, [],
+    "An OPEN unfilled BUY must not create a production Portfolio position.")
+  assert.deepEqual(result.output.output.brokerFillIds, [],
+    "No broker fill may exist before the simulated exchange reports a fill.")
+  assert.deepEqual(result.output.output.portfolioAppliedFillIds, [],
+    "No fill may be applied to the production Portfolio before a fill event.")
+  assert.equal(result.output.output.sellOrderSubmitted, false,
+    "The initial BUY event must not submit a SELL order.")
+  assert.equal(result.output.output.sellOrderStatus, "NOT_SUBMITTED",
+    "No recovery SELL may exist before the BUY is filled.")
   assert.ok(result.output.assertions.every((assertion) =>
     assertion.passed === true &&
     typeof assertion.name === "string" &&
