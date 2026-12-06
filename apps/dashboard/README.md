@@ -37,11 +37,11 @@ pnpm --filter @coinzilla/dashboard test:coverage
 
 ## Scenario Runner
 
-The Dashboard Scenario Runner (DSR) is a read-only client of Harvester's canonical Scenario Runner catalogue. It displays scenario metadata, execution readiness, Given initial state, ordered When steps, expected Then outcomes, Must not constraints, backend-published graph DTOs and existing run evidence. It does not contain strategy-specific UI, trading rules, calculations or a second execution engine.
+The Dashboard Scenario Runner (DSR) is a read-only client of Harvester's canonical Scenario Runner catalogue. Scenario discovery is strategy-first: select a strategy, then choose from only that strategy's scenarios. Strategy display metadata and scenario membership must come from Harvester's published catalogue DTO; Dashboard must not hardcode strategy names/IDs or infer membership. DSR displays scenario metadata, execution readiness, Given initial state, ordered When steps, expected Then outcomes, Must not constraints, backend-published graph DTOs and existing run evidence. It does not contain trading rules, calculations or a second execution engine.
 
 DSR is intentionally review-only in PR #2083. It does not edit scenario inputs or graphs, submit/cancel/replay runs, execute manual graph transitions, save profiles, manage sessions, run batches or compare profiles. Harvester owns the canonical definitions, graph semantics, production execution, readiness and evidence. HSR executes the canonical executable inventory through isolated production-flow simulation; DSR only renders the definitions and results.
 
-Deferred work is tracked separately: Residual Conservative category-level scenario cleanup [#2086](https://github.com/45s/coinzilla/issues/2086), persistent graph sessions and reusable profiles [#2087](https://github.com/45s/coinzilla/issues/2087), and completion of the partial cross-strategy graph proof [#2088](https://github.com/45s/coinzilla/issues/2088).
+The strategy-first DSR discovery improvement is tracked in [#2089](https://github.com/45s/coinzilla/issues/2089). Other follow-ups remain separate: residual Conservative category-level scenario cleanup [#2086](https://github.com/45s/coinzilla/issues/2086), persistent graph sessions and reusable profiles [#2087](https://github.com/45s/coinzilla/issues/2087), and completion of the partial cross-strategy graph proof [#2088](https://github.com/45s/coinzilla/issues/2088).
 
 ### Run and verify DSR
 
