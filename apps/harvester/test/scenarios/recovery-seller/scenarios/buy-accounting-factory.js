@@ -151,7 +151,7 @@ export function makeBuyCase(options) {
     stepType: "apply-recovery-buy-scenario",
     ...options,
   }
-  const title = `${normalized.id}: ${normalized.name}`
+  const title = normalized.caseTestTitle ?? `${normalized.id}: ${normalized.name}`
   const mappings = createBuyCaseMappings({
     ...normalized,
     title,
