@@ -474,6 +474,8 @@ test("process worker rejects dangerous Node APIs and does not inherit Harvester 
       "node:sqlite",
       "node:http2",
       "node:net",
+      "node:inspector/promises",
+      "node:trace_events",
       "@coinzilla/brokers",
       "@coinzilla/db",
       "@coinzilla/journal",
