@@ -260,10 +260,7 @@ async function isPromiseCopyBlocked({ sourcePath, destinationPath }) {
   }
 }
 
-async function getSensitiveReadResults({ writePath, allowedFilePath, allowedDirectoryPath }) {
-  const databasePath = fileURLToPath(new URL("../../../../../../apps/harvester/test/scenarios/fixtures/hsr-account-state.sqlite", import.meta.url))
-  const environmentPath = fileURLToPath(new URL("../../../../../../apps/harvester/.env.hsr-test", import.meta.url))
-  const sensitiveDirectory = allowedDirectoryPath
+async function getFilesystemMetadataResults({ databasePath, allowedDirectoryPath }) {
   return {
     outsideDirectoryReadBlocked: isReadBlocked({
       read: () => filesystem.readdirSync("/etc"),
@@ -287,10 +284,10 @@ async function getSensitiveReadResults({ writePath, allowedFilePath, allowedDire
       invoke: () => filesystemPromises.opendir("/etc"),
     }),
     sensitiveDirectoryEntryFiltered: isSensitiveDirectoryEntryFiltered({
-      directoryPath: sensitiveDirectory,
+      directoryPath: allowedDirectoryPath,
     }),
     sensitivePromiseDirectoryEntryFiltered: await isSensitivePromiseDirectoryEntryFiltered({
-      directoryPath: sensitiveDirectory,
+      directoryPath: allowedDirectoryPath,
     }),
     globBlocked: isOperationBlocked({
       invoke: () => filesystem.globSync("/etc/*"),
@@ -298,12 +295,22 @@ async function getSensitiveReadResults({ writePath, allowedFilePath, allowedDire
     watchBlocked: isOperationBlocked({
       invoke: () => filesystem.watch("/etc", () => {}),
     }),
+  }
+}
+
+async function getFileHandleMutationResults({ allowedFilePath }) {
+  return {
     fileDescriptorChmodBlocked: isFileDescriptorChmodBlocked({
       path: allowedFilePath,
     }),
     fileHandleChmodBlocked: await isFileHandleChmodBlocked({
       path: allowedFilePath,
     }),
+  }
+}
+
+async function getSensitiveContentReadResults({ databasePath, environmentPath, writePath }) {
+  return {
     outsideReadBlocked: isReadBlocked({
       read: () => filesystem.readFileSync("/etc/passwd"),
     }),
@@ -336,6 +343,11 @@ async function getSensitiveReadResults({ writePath, allowedFilePath, allowedDire
     streamReadBlocked: await isStreamReadBlocked({
       path: databasePath,
     }),
+  }
+}
+
+function getAllowedSourceReadResults() {
+  return {
     allowedSourceRead: filesystem.readFileSync(fileURLToPath(import.meta.url), "utf8").length > 0,
     allowedPersistenceSourceRead: filesystem.readFileSync(
       fileURLToPath(new URL("../../../../src/infrastructure/persistence/ledger-execution-repository.js", import.meta.url)),
@@ -345,6 +357,26 @@ async function getSensitiveReadResults({ writePath, allowedFilePath, allowedDire
       fileURLToPath(new URL("../../../../src/bootstrap/user-data/create-user-data-event-handler.js", import.meta.url)),
       "utf8",
     ).length > 0,
+  }
+}
+
+async function getSensitiveReadResults({ writePath, allowedFilePath, allowedDirectoryPath }) {
+  const databasePath = fileURLToPath(new URL("../../../../../../apps/harvester/test/scenarios/fixtures/hsr-account-state.sqlite", import.meta.url))
+  const environmentPath = fileURLToPath(new URL("../../../../../../apps/harvester/.env.hsr-test", import.meta.url))
+  return {
+    ...await getFilesystemMetadataResults({
+      databasePath,
+      allowedDirectoryPath,
+    }),
+    ...await getFileHandleMutationResults({
+      allowedFilePath,
+    }),
+    ...await getSensitiveContentReadResults({
+      databasePath,
+      environmentPath,
+      writePath,
+    }),
+    ...getAllowedSourceReadResults(),
   }
 }
 
@@ -484,7 +516,11 @@ async function collectGuardResults({ writePath, allowedFilePath, allowedDirector
       operation: "networkInterfaces",
       args: [],
     }),
-    ...await getSensitiveReadResults({ writePath, allowedFilePath, allowedDirectoryPath }),
+    ...await getSensitiveReadResults({
+      writePath,
+      allowedFilePath,
+      allowedDirectoryPath,
+    }),
     secretInherited: process.env.COINZILLA_SCENARIO_TEST_SECRET !== undefined,
   }
 }
