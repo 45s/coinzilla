@@ -41,4 +41,6 @@ export const scenario = makeBuyCase({
     },
     rules: ["RS_STRATEGY_OWNERSHIP_ISOLATION"],
     invariants: ["RS_NO_CROSS_SUBSIDY"],
-  })
+      caseTestFile: "apps/harvester/test/scenarios/recovery-seller/buy-accounting/rs-002-004-a-canonical-buy-fill-is-attributed-to-the-rs-pos/execution.test.js",
+    caseTestTitle: "RS-002-004 executes its canonical Recovery Seller BUY accounting behavior through HSR",
+})
