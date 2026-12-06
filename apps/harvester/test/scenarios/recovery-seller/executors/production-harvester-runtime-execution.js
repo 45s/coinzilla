@@ -507,17 +507,44 @@ function assertGraphFillWasRetained({ event, fill, userDataStateBefore, userData
   )
 }
 
-function assertGraphFillAccountingOutcome({ event, order, fill, processedEvent }) {
-  if (fill.side === "BUY" && processedEvent.applied !== true) {
+function assertGraphFillAccountingOutcome({ event, order, fill, processedEvent, portfolio }) {
+  const fillAppliedToPortfolio = portfolio.appliedFillIds.includes(fill.id)
+  if (fill.side === "BUY" && !fillAppliedToPortfolio) {
     throw new Error(
-      `Production graph ${event.type} BUY fill was not applied by canonical accounting: ${JSON.stringify(processedEvent)}`,
+      `Production graph ${event.type} BUY fill was not applied to the canonical Portfolio: ${JSON.stringify({
+        processedEvent,
+        portfolioAppliedFillIds: portfolio.appliedFillIds,
+      })}`,
     )
   }
   const recoverySellerSell = fill.side === "SELL" &&
     order.strategyId === "RS_recoverySeller"
-  if (recoverySellerSell && processedEvent.stagedForTerminalReconciliation !== true) {
+  if (!recoverySellerSell) {
+    return
+  }
+  if (order.status === "PARTIALLY_FILLED") {
+    const waitingForTerminalState = processedEvent.waitingForTerminalState === true &&
+      processedEvent.terminalFillHistoryReconciled !== true &&
+      !fillAppliedToPortfolio
+    if (waitingForTerminalState) {
+      return
+    }
     throw new Error(
-      `Production graph ${event.type} Recovery Seller SELL fill was not staged for terminal reconciliation: ${JSON.stringify(processedEvent)}`,
+      `Production graph ${event.type} Recovery Seller partial SELL was not safely staged for terminal reconciliation: ${JSON.stringify({
+        processedEvent,
+        portfolioAppliedFillIds: portfolio.appliedFillIds,
+      })}`,
+    )
+  }
+  const terminalSellReconciled = order.status === "FILLED" &&
+    processedEvent.terminalFillHistoryReconciled === true &&
+    fillAppliedToPortfolio
+  if (!terminalSellReconciled) {
+    throw new Error(
+      `Production graph ${event.type} Recovery Seller terminal SELL was not canonically reconciled: ${JSON.stringify({
+        processedEvent,
+        portfolioAppliedFillIds: portfolio.appliedFillIds,
+      })}`,
     )
   }
 }
@@ -529,6 +556,7 @@ function assertGraphFillUserDataState({
   userDataStateBefore,
   userDataStateAfter,
   scenarioContext,
+  harvester,
 }) {
   assertGraphFillEventWasProcessed({
     event,
@@ -550,6 +578,7 @@ function assertGraphFillUserDataState({
     order,
     fill,
     processedEvent,
+    portfolio: harvester.portfolio,
   })
   scenarioContext.userDataEventStates ??= []
   scenarioContext.userDataEventStates.push(userDataStateAfter)
@@ -591,6 +620,7 @@ async function executeGraphFill({ event, order, harvester, scenarioContext, isPa
     userDataStateBefore,
     userDataStateAfter,
     scenarioContext,
+    harvester,
   })
   return Object.freeze({
     eventType: event.type,
