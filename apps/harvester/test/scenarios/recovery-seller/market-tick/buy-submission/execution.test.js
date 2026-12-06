@@ -29,8 +29,8 @@ test("RS-RUNTIME-GRAPH-001 loads RS configuration without orders and submits one
     order.strategyId === "RS_recoverySeller" && order.side === "BUY")
   assert.equal(recoveryBuyOrders.length, 1,
     "The first market-price event must produce exactly one Recovery Seller BUY submission.")
-  assert.equal(recoveryBuyOrders[0].price, "2",
-    "The production BUY must use the market price supplied by the first market event.")
+  assert.equal(recoveryBuyOrders[0].price, "1.99",
+    "The production BUY must apply the configured 0.05% price step and ADA tick-size rounding to the 2 USDT market price.")
   assert.equal(recoveryBuyOrders[0].quantity, "6",
     "The production BUY must use the ADAUSDT pair's configured orderQuantity.")
   assert.equal(recoveryBuyOrders[0].status, "OPEN",
