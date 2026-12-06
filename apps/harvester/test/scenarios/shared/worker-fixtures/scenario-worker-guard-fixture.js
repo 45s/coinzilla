@@ -192,10 +192,10 @@ async function isPromiseCopyBlocked({ sourcePath, destinationPath }) {
   }
 }
 
-async function getSensitiveReadResults({ writePath, allowedFilePath }) {
+async function getSensitiveReadResults({ writePath, allowedFilePath, allowedDirectoryPath }) {
   const databasePath = fileURLToPath(new URL("../../../../../../apps/harvester/test/scenarios/fixtures/hsr-account-state.sqlite", import.meta.url))
   const environmentPath = fileURLToPath(new URL("../../../../../../apps/harvester/.env.hsr-test", import.meta.url))
-  const harvesterDirectory = fileURLToPath(new URL("../../../../../../apps/harvester/", import.meta.url))
+  const sensitiveDirectory = allowedDirectoryPath
   return {
     outsideDirectoryReadBlocked: isReadBlocked({
       read: () => filesystem.readdirSync("/etc"),
@@ -219,10 +219,10 @@ async function getSensitiveReadResults({ writePath, allowedFilePath }) {
       invoke: () => filesystemPromises.opendir("/etc"),
     }),
     sensitiveDirectoryEntryFiltered: isSensitiveDirectoryEntryFiltered({
-      directoryPath: harvesterDirectory,
+      directoryPath: sensitiveDirectory,
     }),
     sensitivePromiseDirectoryEntryFiltered: await isSensitivePromiseDirectoryEntryFiltered({
-      directoryPath: harvesterDirectory,
+      directoryPath: sensitiveDirectory,
     }),
     globBlocked: isOperationBlocked({
       invoke: () => filesystem.globSync("/etc/*"),
@@ -360,7 +360,7 @@ async function getPromiseWriteResults({ writePath }) {
   }
 }
 
-async function collectGuardResults({ writePath, allowedFilePath }) {
+async function collectGuardResults({ writePath, allowedFilePath, allowedDirectoryPath }) {
   return {
     blockedModules: getBlockedModules(),
     blockedBuiltinModules: getBlockedBuiltinModules(),
@@ -372,7 +372,7 @@ async function collectGuardResults({ writePath, allowedFilePath }) {
     directBrokerSourceImportBlocked: await isDirectBrokerSourceImportBlocked(),
     harvesterBrokerAdapterImportBlocked: await isHarvesterBrokerAdapterImportBlocked(),
     blockedPersistenceSourceImports: await getBlockedPersistenceSourceImports(),
-    ...await getSensitiveReadResults({ writePath, allowedFilePath }),
+    ...await getSensitiveReadResults({ writePath, allowedFilePath, allowedDirectoryPath }),
     secretInherited: process.env.COINZILLA_SCENARIO_TEST_SECRET !== undefined,
   }
 }
@@ -388,6 +388,7 @@ process.on("message", async (message) => {
   const output = await collectGuardResults({
     writePath: message.input.writePath,
     allowedFilePath: message.input.allowedFilePath,
+    allowedDirectoryPath: message.input.allowedDirectoryPath,
   })
   process.send?.({
     runId: message.runId,
