@@ -106,7 +106,7 @@ export const recoverySellerGraphMarketTickScenario = defineScenario({
       priceStepPercent: configuredPair.priceStepPercent,
       makerPercent: configuredPair.makerPercent,
       takerPercent: configuredPair.takerPercent,
-      enableVolatilityProtection: false,
+      enableVolatilityProtection: configuredPair.enableVolatilityProtection,
       legacyPosition: {
         invested: configuredPair.legacyPosition.invested,
         quantity: configuredPair.legacyPosition.quantity,
