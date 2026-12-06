@@ -23,6 +23,7 @@ export function getScenarioRunnerStrategyRegistrations() {
   return Object.freeze(STRATEGY_REGISTRATIONS.map((registration) =>
     Object.freeze({
       strategyId: registration.strategyId,
+      strategyKey: registration.strategyKey,
       strategyName: registration.strategyName,
       scenarios: registration.getScenarios(),
     })))
