@@ -264,6 +264,7 @@ function createSafetyPauseEngine({
     eventPublisher: createSafetyPauseEventPublisher(options.eventPublisher),
     onOperationalStateStrategyMarketPaused: options.onOperationalStateStrategyMarketPaused,
     onSafetyBlockerRaised: options.onSafetyBlockerRaised,
+    recoverySellerWorkflow: options.recoverySellerWorkflow,
     initialState: options.initialState,
     ...createSafetyPauseEngineCallbacks({
       options,
@@ -530,7 +531,23 @@ test("gates BUYs before canceling only registered BUYs and reconciles cancellati
 
 test("accounts a late recovery SELL fill exactly once after safety pause without reopening BUYs", async () => {
   const [buyOne, buyTwo, recoverySell] = makeActiveOrders()
+  const reconciledSellFills = []
+  const recoverySellerWorkflow = {
+    reconcileTerminalMixedSell: async ({ order, canonicalFills }) => {
+      assert.equal(order.status, "FILLED")
+      reconciledSellFills.push(...canonicalFills)
+      return {
+        ok: true,
+        data: {
+          profitability: {
+            eligible: true,
+          },
+        },
+      }
+    },
+  }
   const harness = await createSafetyPauseHarness({
+    recoverySellerWorkflow,
     initialState: {
       orderRegistry: createOwnedOrderRegistry({
         orders: [buyOne, buyTwo, recoverySell],
@@ -573,7 +590,7 @@ test("accounts a late recovery SELL fill exactly once after safety pause without
   }
   const result = await harness.engine.processUserDataEvent({ event })
   assert.equal(result.ok, true, `A valid late recovery SELL fill must be accepted after the strategy safety pause: ${JSON.stringify(result)}`)
-  assert.equal(harness.accountedFills.length, 1, "The late recovery SELL fill must be applied exactly once.")
+  assert.equal(reconciledSellFills.length, 1, "The late recovery SELL fill must be reconciled exactly once.")
   assert.equal(
     harness.engine.getOrders().find(({ clientOrderId }) => clientOrderId === recoverySell.clientOrderId).status,
     "FILLED",
@@ -584,7 +601,7 @@ test("accounts a late recovery SELL fill exactly once after safety pause without
 
   const duplicate = await harness.engine.processUserDataEvent({ event })
   assert.equal(duplicate.ok, true, "An identical duplicate late SELL report must be accepted as an idempotent delivery.")
-  assert.equal(harness.accountedFills.length, 1, "Duplicate delivery must not apply the late SELL fill a second time.")
+  assert.equal(reconciledSellFills.length, 1, "Duplicate delivery must not reconcile the late SELL fill a second time.")
   assert.deepEqual(harness.engine.getPausedMarkets(), ["DOGEUSDT"], "Duplicate delivery must not clear the latched DOGE safety pause.")
   assert.equal(harness.orders.length, 0, "Duplicate delivery must not trigger another strategy order submission.")
 })
