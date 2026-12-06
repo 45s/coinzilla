@@ -1669,7 +1669,7 @@ async function subscribeHarvesterMarketData({ startup, portfolio, resources, mar
     pairs,
     settings: startup.settings,
     processMarketPrice: portfolio.processMarketPrice,
-    processMarketBook: portfolio.processMarketBook,
+    processMarketBook: (...args) => portfolio.processMarketBook(...args),
     isMarketPriceFresh: freshness.isMarketPriceFresh,
     now: startup.now,
     isStopped: () => resources.userDataState.marketIntakeStopped === true,
