@@ -21,4 +21,6 @@ export const scenario = makeCase({
       "add verified legacy Spot quantity to Portfolio-owned inventory",
     ],
     implementation: [basisSource, custodySource],
-  })
+      caseTestFile: "apps/harvester/test/scenarios/recovery-seller/authorization-custody/rs-001-005-verified-spot-custody-is-separate-from-historical-lega/execution.test.js",
+    caseTestTitle: "RS-001-005 executes its canonical authorization/custody business contract through HSR",
+})
