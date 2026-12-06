@@ -18,7 +18,7 @@ Open the Dashboard at the URL printed by Angular CLI and select **Scenario Runne
 1. Confirm **Strategy** is the first selector.
 2. Select **Recovery Seller**.
 3. Confirm the **Scenario** selector contains only RS scenarios.
-4. Select `RS-RUNTIME-GRAPH-001`.
+4. Select **`RS001 — Initial ADA BUY`** (full scenario ID: `RS-RUNTIME-GRAPH-001`).
 5. Confirm the scenario ID, description, catalogue status and execution status are visible.
 6. Switch to **Conservative** and confirm only Conservative scenarios appear.
 7. Confirm switching strategy clears the previous scenario and its run/evidence selection.
