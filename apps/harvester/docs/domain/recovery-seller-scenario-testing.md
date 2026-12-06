@@ -2846,3 +2846,26 @@ First migrated APPLICATION case:
 ## Automatic discovery for owner-directed per-case folders
 
 For the new per-case layout, the earlier requirement to manually add every scenario test file to `apps/harvester/package.json` is superseded. `scenario.js` definitions are recursively discovered by the strategy registry and composed into the same canonical DSR/HSR registry. The shared targeted-test entry point recursively imports every `execution.test.js`. Individual case folders therefore require no central registry import and no per-case test-list entry. Existing flat scenario test files remain explicitly listed until migrated.
+
+
+## Scenario-owned configuration and independent runtime outcomes
+
+A production-flow RS scenario owns its complete strategy configuration in
+`given.configuration`. Its executor must pass that configuration into the real
+Harvester composition; it must not import or look up the operator's live
+`recoverySellerPairs` list. This keeps a scenario reproducible even when an
+operator changes the markets enabled for live trading.
+
+HSR owns the external simulation fixture: market metadata and trading filters,
+simulated account balances, broker behavior, clock, and run-local state. These
+are infrastructure defaults, not strategy configuration to duplicate in each
+scenario. A configured `legacyPosition` is historical basis/quantity data; it
+must never be copied into simulated free balance or treated as proof of Spot
+custody.
+
+The scenario's `then` is the independent business oracle. For an initial BUY
+it specifies the observed strategy action, exact submitted order, and
+pre-fill accounting state. The production graph executor compares structured
+expected values (including order arrays and Portfolio state) against facts
+captured from the real Harvester runtime and simulated broker. A graph path or
+successful worker status alone is not business acceptance.

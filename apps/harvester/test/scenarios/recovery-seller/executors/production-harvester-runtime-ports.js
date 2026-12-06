@@ -3,7 +3,6 @@ import {
   addDecimal,
   subtractDecimal,
 } from "@coinzilla/utils"
-import { recoverySellerPairs } from "../../../../rs-recovery-seller.js"
 import { createHsrBrokerBoundary } from "../../../../src/infrastructure/scenario-runner/create-hsr-broker-boundary.js"
 import {
   Asset,
@@ -189,6 +188,40 @@ export function createScenarioOperationalStateStore({ runtimeSessionId, now }) {
   })
 }
 
+function createScenarioRuntimeInput({ definition, input }) {
+  const configuration = definition?.given?.configuration
+  const pairEntries = Object.entries(configuration?.pairs ?? {})
+  if (configuration?.strategy !== "RS_recoverySeller" ||
+      configuration.enabled !== true || pairEntries.length !== 1) {
+    throw new TypeError("HSR requires one enabled, scenario-owned Recovery Seller pair configuration.")
+  }
+  const [symbol] = pairEntries[0]
+  const marketEvent = definition.when?.find((event) => event.type === "MARKET_TICK")
+  const quoteAssetCode = "USDT"
+  if (!symbol.endsWith(quoteAssetCode) ||
+      marketEvent?.symbol !== symbol ||
+      marketEvent.price === undefined) {
+    throw new TypeError("HSR requires a MARKET_TICK for the scenario's configured USDT market.")
+  }
+  return {
+    ...input,
+    symbol,
+    baseAssetCode: symbol.slice(0, -quoteAssetCode.length),
+    quoteAssetCode,
+    venue: "binance",
+    initialBuyPrice: String(marketEvent.price),
+    marketPrice: String(marketEvent.price),
+    priceIncrement: "0.0001",
+    quantityIncrement: "0.1",
+    minQuantity: "0.1",
+    minNotional: "5",
+    quoteBalanceFree: "1000",
+    rejectSide: "NONE",
+    rejectStrategyId: "NONE",
+    conservativeBuyEnabled: false,
+  }
+}
+
 function createScenarioAsset({ code }) {
   return new Asset({
     id: `asset:${code}`,
@@ -272,10 +305,13 @@ function createScenarioMarket({ input }) {
 }
 
 
-function createScenarioOperationalConfig({ input }) {
-  const recoverySellerPair = recoverySellerPairs[input.symbol]
-  if (!recoverySellerPair) {
-    throw new Error(`Recovery Seller scenario market is not configured: ${input.symbol}`)
+function createScenarioOperationalConfig({ definition }) {
+  const configuration = definition?.given?.configuration
+  if (configuration?.strategy !== "RS_recoverySeller" ||
+      configuration.enabled !== true ||
+      !configuration.pairs ||
+      Object.keys(configuration.pairs).length !== 1) {
+    throw new TypeError("HSR requires the complete Recovery Seller configuration owned by the canonical scenario.")
   }
   return {
     strategies: {
@@ -288,10 +324,8 @@ function createScenarioOperationalConfig({ input }) {
         pairs: {},
       },
       RS_recoverySeller: {
-        enabled: true,
-        pairs: {
-          [input.symbol]: recoverySellerPair,
-        },
+        enabled: configuration.enabled,
+        pairs: configuration.pairs,
       },
     },
   }
@@ -348,10 +382,7 @@ function createScenarioAccountSnapshot({ account, baseAsset, quoteAsset, now }) 
     sourceTime,
     quoteCashFlowBaseline: [],
     portfolioBaseQuantityBaseline: [],
-    additionalTrackedBaseQuantityBaseline: [{
-      assetId: baseAsset.id,
-      amount: account.legacyQuantity,
-    }],
+    additionalTrackedBaseQuantityBaseline: [],
   })
 }
 
@@ -669,9 +700,8 @@ function createScenarioBrokerState({ input }) {
     orderOwnershipReader: { current: undefined },
     rejectedStrategyIds: new Set(),
     account: {
-      baseFree: String(input.legacyQuantity),
+      baseFree: "0",
       quoteFree: String(input.quoteBalanceFree),
-      legacyQuantity: String(input.legacyQuantity),
       snapshotSequence: 0,
     },
     priceState: {
@@ -789,7 +819,7 @@ function createScenarioRuntimeContext({
     market: marketContext.market,
     baseAsset: marketContext.baseAsset,
     quoteAsset: marketContext.quoteAsset,
-    input,
+    input: scenarioInput,
     now,
     advanceClock,
     setCurrentPrice: brokerContext.setCurrentPrice,
@@ -801,6 +831,7 @@ function createScenarioRuntimeContext({
 }
 
 function createHarvesterStartupOptions({
+  definition,
   input,
   providerIdentity,
   broker,
@@ -812,7 +843,7 @@ function createHarvesterStartupOptions({
   const eventPublisher = createScenarioEventPublisher()
   return {
     appConfig: createScenarioOperationalConfig({
-      input,
+      definition,
     }),
     env: {
       NODE_ENV: "test",
@@ -851,7 +882,8 @@ export async function createRecoverySellerHarvesterRuntimeOptions({
   }
   const runtimeSessionId = `hsr-${runId}`
   const providerIdentity = createScenarioProviderIdentity({ definition })
-  const marketContext = createScenarioMarket({ input })
+  const scenarioInput = createScenarioRuntimeInput({ definition, input })
+  const marketContext = createScenarioMarket({ input: scenarioInput })
   const store = createScenarioOperationalStateStore({
     runtimeSessionId,
     now,
@@ -859,7 +891,7 @@ export async function createRecoverySellerHarvesterRuntimeOptions({
   await store.initializeIfEmpty()
   const loggerContext = createScenarioLogger()
   const brokerContext = createScenarioBroker({
-    input,
+    input: scenarioInput,
     market: marketContext.market,
     marketMetadata: marketContext.marketMetadata,
     baseAsset: marketContext.baseAsset,
@@ -878,7 +910,8 @@ export async function createRecoverySellerHarvesterRuntimeOptions({
     orderOwnershipReader: brokerContext.orderOwnershipReader,
   })
   return createHarvesterStartupOptions({
-    input,
+    definition,
+    input: scenarioInput,
     providerIdentity,
     broker: brokerContext.broker,
     store,

@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util"
 import {
   CanonicalOrder,
   Fill,
@@ -1428,6 +1429,9 @@ function createRecoverySellerGraphBusinessState({ orders, definition, portfolioE
     definition,
   })
   return Object.freeze({
+    decision: recoveryBuyOrder
+      ? { strategyId: recoveryBuyOrder.strategyId, action: recoveryBuyOrder.side }
+      : null,
     buyOrderSubmitted: isScenarioOrderSubmitted({ order: buyOrder }),
     sellOrderSubmitted: isScenarioOrderSubmitted({ order: sellOrder }),
     buyOrderStatus: buyOrder?.status ?? "NOT_SUBMITTED",
@@ -1472,7 +1476,7 @@ function createRecoverySellerGraphAssertions({
       name: `terminal production graph business state matches canonical Then field "${key}"`,
       actual,
       expected,
-      passed: Object.is(actual, expected),
+      passed: isDeepStrictEqual(actual, expected),
     })
   })
   const eventPath = event?.type === "MARKET_TICK"
