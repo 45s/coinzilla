@@ -4,7 +4,9 @@
 
 ## Delivery in PR #2083
 
-- Consume the canonical Harvester scenario catalogue using opaque registration identifiers.
+- Consume the canonical Harvester scenario catalogue using opaque registration identifiers and backend-published strategy display metadata.
+- Require Strategy selection first and filter Scenario options by the published stable strategy key; clear stale scenario/run selection on strategy changes.
+- Present structured Given data as Business Situation, Pair Configuration and Initial Account State, followed by ordered events and expected results.
 - Display scenario metadata and execution readiness without inventing client-side semantics.
 - Display canonical Given, ordered When steps, expected Then state and Must not outcomes.
 - Render the exact backend-published directed graph as an SVG and as a readable node/transition list.
