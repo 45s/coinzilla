@@ -29,6 +29,37 @@ async function collectScenarioDefinitionFiles(directory) {
   return nested.flat().sort()
 }
 
+async function assertScenarioExecutionContract({ scenarioPath, executionPath, strategyName }) {
+  const scenarioSource = await readFile(scenarioPath, "utf8")
+  const executionSource = await readFile(executionPath, "utf8")
+  assert.match(
+    scenarioSource,
+    /shared\/define-scenario\.js|-factory\.js/,
+    `${strategyName} per-case definitions must use the shared defineScenario factory directly or through a shared factory.`,
+  )
+  assert.match(
+    executionSource,
+    /from ["']\.\/scenario\.js["']/,
+    "A per-case test must import its sibling canonical scenario.",
+  )
+  const { scenario } = await import(pathToFileURL(scenarioPath).href)
+  if (scenario.executable === true) {
+    assert.match(
+      executionSource,
+      /executeWithHsr/,
+      "An executable per-case test must execute the canonical scenario through HSR.",
+    )
+    return
+  }
+  assert.equal(scenario.executionStatus, "BLOCKED",
+    "A non-executable canonical scenario must declare BLOCKED readiness.")
+  assert.match(
+    executionSource,
+    /executionStatus/,
+    "A blocked per-case test must assert its non-executable readiness contract.",
+  )
+}
+
 test("every canonical business scenario has a sibling HSR execution or explicit blocked-readiness test", async () => {
   const strategyRoots = [
     {
@@ -57,37 +88,11 @@ test("every canonical business scenario has a sibling HSR execution or explicit 
         existsSync(executionPath),
         `${strategy.name} scenario is missing its sibling HSR execution.test.js: ${scenarioPath}`,
       )
-      const scenarioSource = await readFile(scenarioPath, "utf8")
-      const executionSource = await readFile(executionPath, "utf8")
-      assert.match(
-        scenarioSource,
-        /shared\/define-scenario\.js|-factory\.js/,
-        `${strategy.name} per-case definitions must use the shared defineScenario factory directly or through a shared factory.`,
-      )
-      assert.match(
-        executionSource,
-        /from ["']\.\/scenario\.js["']/,
-        "A per-case execution test must import its sibling canonical scenario.",
-      )
-      const { scenario } = await import(pathToFileURL(scenarioPath).href)
-      if (scenario.executable === true) {
-        assert.match(
-          executionSource,
-          /executeWithHsr/,
-          "An executable per-case test must execute the canonical scenario through HSR.",
-        )
-      } else {
-        assert.equal(
-          scenario.executionStatus,
-          "BLOCKED",
-          "A non-executable canonical scenario must declare BLOCKED readiness.",
-        )
-        assert.match(
-          executionSource,
-          /executionStatus/,
-          "A blocked per-case test must assert its non-executable readiness contract.",
-        )
-      }
+      await assertScenarioExecutionContract({
+        scenarioPath,
+        executionPath,
+        strategyName: strategy.name,
+      })
     }
   }
 
