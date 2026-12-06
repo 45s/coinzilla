@@ -578,6 +578,7 @@ process.on("message", async (message) => {
     writePath: message.input.writePath,
     allowedFilePath: message.input.allowedFilePath,
     allowedDirectoryPath: message.input.allowedDirectoryPath,
+    outsideModulePath: message.input.outsideModulePath,
   })
   process.send?.({
     runId: message.runId,
