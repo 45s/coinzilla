@@ -9,6 +9,8 @@ import { ScenarioRunnerComponent } from './page';
 const executable: ScenarioCatalogEntry = {
   catalogKey: 'opaque-one::scenario-one',
   registrationId: 'opaque-one',
+  strategyKey: 'RS',
+  strategyName: 'Recovery Seller',
   id: 'scenario-one',
   name: 'Backend scenario one',
   layer: 'application',
@@ -29,6 +31,8 @@ const blocked: ScenarioCatalogEntry = {
   ...executable,
   catalogKey: 'opaque-two::scenario-two',
   registrationId: 'opaque-two',
+  strategyKey: 'CG',
+  strategyName: 'Conservative',
   id: 'scenario-two',
   name: 'Backend scenario two',
   executionStatus: 'BLOCKED',
@@ -201,12 +205,26 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
     fixture.detectChanges();
   });
 
-  it('renders one flat scenario selector and never exposes a strategy selector', () => {
-    expect(nativeElement.querySelector('.strategy-control')).toBeNull();
-    expect(nativeElement.querySelectorAll('.scenario-control option')).toHaveLength(2);
-    expect(nativeElement.textContent).not.toContain('Recovery Seller');
-    expect(nativeElement.textContent).not.toContain('Conservative');
-    expect(nativeElement.textContent).not.toContain('Strategy');
+  it('requires strategy selection and filters scenarios using backend-published strategy metadata', () => {
+    const scenarioSelector = nativeElement.querySelector<HTMLSelectElement>('.scenario-control select');
+    expect(nativeElement.querySelector('.strategy-control'), 'Strategy must be the first discovery control.').not.toBeNull();
+    expect(scenarioSelector?.disabled, 'Scenario selection must remain disabled until a strategy is selected.').toBe(true);
+    expect(scenarioSelector?.querySelectorAll('option')).toHaveLength(0);
+
+    component.selectStrategy('RS');
+    fixture.detectChanges();
+    expect(scenarioSelector?.disabled, 'Selecting a strategy must enable its scenario selector.').toBe(false);
+    expect(scenarioSelector?.querySelectorAll('option')).toHaveLength(1);
+    expect(scenarioSelector?.textContent).toContain('Backend scenario one');
+
+    component.selectScenario(executable.catalogKey);
+    component.selectStrategy('CG');
+    fixture.detectChanges();
+    expect(component.catalogKey(), 'Changing strategy must clear the prior scenario selection.').toBe('');
+    expect(component.run(), 'Changing strategy must clear prior run evidence.').toBeNull();
+    expect(scenarioSelector?.querySelectorAll('option')).toHaveLength(1);
+    expect(scenarioSelector?.textContent).toContain('Backend scenario two');
+    expect(scenarioSelector?.textContent).not.toContain('Backend scenario one');
   });
 
   it('renders backend metadata and exposes only read-only scenario review controls', () => {
