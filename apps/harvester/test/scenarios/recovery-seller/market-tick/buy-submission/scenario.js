@@ -86,7 +86,9 @@ export const recoverySellerGraphMarketTickScenario = defineScenario({
     "connect to a real exchange or submit a real exchange order",
   ],
   subcases: [],
-  implementation: [],
+  implementation: [
+    "apps/harvester/src/domain/strategies/recovery-seller/evaluate-buy-decision.js",
+  ],
   test: {
     file: "apps/harvester/test/scenarios/recovery-seller/market-tick/buy-submission/execution.test.js",
     title: "RS-RUNTIME-GRAPH-001 proves the production initial BUY decision and resulting state",
