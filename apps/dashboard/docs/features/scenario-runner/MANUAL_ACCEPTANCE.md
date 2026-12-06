@@ -17,13 +17,15 @@ Open the Dashboard and select **Scenario Runner** in the left navigation. Keep t
 
 ## 2. Review a canonical scenario
 
-1. Select a scenario from the single flat scenario selector.
-2. Confirm the displayed scenario ID, catalogue status, execution status, description and readiness reasons match Harvester's catalogue.
-3. Expand/review the **Given** initial state.
-4. Review the ordered **When** business steps.
-5. Review the **Then** expected outcome and **Must not** forbidden outcomes.
-6. Confirm the displayed values are backend-provided JSON; DSR must not rewrite quantities, financial values, order states or expected outcomes.
-7. Select another scenario and confirm the selector changes the displayed canonical definition without exposing a strategy selector.
+1. Confirm **Strategy** is the first discovery control and no scenario is preselected before a strategy is chosen.
+2. Select a strategy and confirm the scenario selector contains only scenarios belonging to that strategy according to Harvester's published catalogue metadata.
+3. Switch to another strategy and confirm the previous scenario and its graph/run/evidence selection are cleared unless that same scenario is explicitly present in the new strategy.
+4. Confirm EXECUTABLE, PARTIAL and BLOCKED scenarios remain visible within the selected strategy.
+5. Select a scenario and confirm the displayed scenario ID, catalogue status, execution status, description and readiness reasons match Harvester's catalogue.
+6. Expand/review the **Given** initial state.
+7. Review the ordered **When** business steps.
+8. Review the **Then** expected outcome and **Must not** forbidden outcomes.
+9. Confirm the displayed values are backend-provided JSON; DSR must not rewrite quantities, financial values, order states or expected outcomes.
 
 ## 3. Review the directed graph
 
