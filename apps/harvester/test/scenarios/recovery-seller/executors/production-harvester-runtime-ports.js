@@ -188,10 +188,13 @@ export function createScenarioOperationalStateStore({ runtimeSessionId, now }) {
   })
 }
 
-function createScenarioRuntimeInput({ definition, input }) {
+function createScenarioRuntimeInput({ definition, input = {} }) {
   const configuration = definition?.given?.configuration
-  const pairEntries = Object.entries(configuration?.pairs ?? {})
-  if (configuration?.strategy !== "RS_recoverySeller" ||
+  if (!configuration) {
+    return input
+  }
+  const pairEntries = Object.entries(configuration.pairs ?? {})
+  if (configuration.strategy !== "RS_recoverySeller" ||
       configuration.enabled !== true || pairEntries.length !== 1) {
     throw new TypeError("HSR requires one enabled, scenario-owned Recovery Seller pair configuration.")
   }
@@ -200,7 +203,7 @@ function createScenarioRuntimeInput({ definition, input }) {
   const quoteAssetCode = "USDT"
   if (!symbol.endsWith(quoteAssetCode) ||
       marketEvent?.symbol !== symbol ||
-      marketEvent.price === undefined) {
+      marketEvent?.price === undefined) {
     throw new TypeError("HSR requires a MARKET_TICK for the scenario's configured USDT market.")
   }
   return {
@@ -305,18 +308,41 @@ function createScenarioMarket({ input }) {
 }
 
 
-function createScenarioOperationalConfig({ definition }) {
+function createScenarioOperationalConfig({ definition, input }) {
   const configuration = definition?.given?.configuration
-  if (configuration?.strategy !== "RS_recoverySeller" ||
-      configuration.enabled !== true ||
-      !configuration.pairs ||
-      Object.keys(configuration.pairs).length !== 1) {
-    throw new TypeError("HSR requires the complete Recovery Seller configuration owned by the canonical scenario.")
+  const pairEntries = Object.entries(configuration?.pairs ?? {})
+  const pairs = configuration
+    ? configuration.strategy === "RS_recoverySeller" &&
+      configuration.enabled === true &&
+      pairEntries.length === 1
+      ? structuredClone(configuration.pairs)
+      : null
+    : {
+      [input.symbol]: {
+        enabled: true,
+        tradingEnvironment: "testnet",
+        enableVolatilityProtection: input.enableVolatilityProtection,
+        minProfit: input.minProfit,
+        makerPercent: input.makerPercent,
+        takerPercent: input.takerPercent,
+        legacyPosition: {
+          invested: input.legacyInvested,
+          quantity: input.legacyQuantity,
+        },
+        sellQuantity: input.sellQuantity,
+        investment: input.investment,
+        orderQuantity: input.orderQuantity,
+        priceStepPercent: input.priceStepPercent,
+        keepQuantity: input.keepQuantity,
+      },
+    }
+  if (!pairs) {
+    throw new TypeError("HSR requires a complete Recovery Seller configuration owned by the canonical scenario.")
   }
   return {
     strategies: {
       CG_coinGrabber: {
-        enabled: false,
+        enabled: true,
         settings: {
           conservative: { enabled: false },
           aggressive: { enabled: false },
@@ -324,8 +350,8 @@ function createScenarioOperationalConfig({ definition }) {
         pairs: {},
       },
       RS_recoverySeller: {
-        enabled: configuration.enabled,
-        pairs: structuredClone(configuration.pairs),
+        enabled: true,
+        pairs,
       },
     },
   }
@@ -382,7 +408,12 @@ function createScenarioAccountSnapshot({ account, baseAsset, quoteAsset, now }) 
     sourceTime,
     quoteCashFlowBaseline: [],
     portfolioBaseQuantityBaseline: [],
-    additionalTrackedBaseQuantityBaseline: [],
+    additionalTrackedBaseQuantityBaseline: account.legacyQuantity === "0"
+      ? []
+      : [{
+        assetId: baseAsset.id,
+        amount: account.legacyQuantity,
+      }],
   })
 }
 
@@ -700,8 +731,9 @@ function createScenarioBrokerState({ input }) {
     orderOwnershipReader: { current: undefined },
     rejectedStrategyIds: new Set(),
     account: {
-      baseFree: "0",
+      baseFree: String(input.legacyQuantity ?? "0"),
       quoteFree: String(input.quoteBalanceFree),
+      legacyQuantity: String(input.legacyQuantity ?? "0"),
       snapshotSequence: 0,
     },
     priceState: {
@@ -844,6 +876,7 @@ function createHarvesterStartupOptions({
   return {
     appConfig: createScenarioOperationalConfig({
       definition,
+      input,
     }),
     env: {
       NODE_ENV: "test",
