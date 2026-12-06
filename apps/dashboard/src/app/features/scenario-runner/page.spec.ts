@@ -217,6 +217,7 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
     expect(scenarioSelector?.querySelectorAll('option')).toHaveLength(1);
     expect(scenarioSelector?.textContent).toContain('Backend scenario one');
 
+    component.selectStrategy('RS');
     component.selectScenario(executable.catalogKey);
     component.selectStrategy('CG');
     fixture.detectChanges();
@@ -228,6 +229,7 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
   });
 
   it('renders backend metadata and exposes only read-only scenario review controls', () => {
+    component.selectStrategy('CG');
     component.selectScenario(blocked.catalogKey);
     fixture.detectChanges();
 
@@ -239,6 +241,7 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
       'Read-only DSR must not expose a manual scenario execution action.').toBe(false);
     expect(nativeElement.textContent, 'The UI must explain the backend readiness blocker.').toContain('Backend has not registered an execution adapter.');
 
+    component.selectStrategy('RS');
     component.selectScenario(executable.catalogKey);
     fixture.detectChanges();
     expect(nativeElement.textContent, 'Backend-provided scenario descriptions must be visible.').toContain('Description supplied by the backend.');
@@ -246,6 +249,7 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
   });
 
   it('renders canonical Given, When, Then and forbidden outcomes for review', () => {
+    component.selectStrategy('RS');
     component.selectScenario(executable.catalogKey);
     fixture.detectChanges();
 
@@ -271,6 +275,7 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
   });
 
   it('renders backend graph nodes and directed transitions in a scrollable diagram', () => {
+    component.selectStrategy('RS');
     component.selectScenario(executable.catalogKey);
     fixture.detectChanges();
 
