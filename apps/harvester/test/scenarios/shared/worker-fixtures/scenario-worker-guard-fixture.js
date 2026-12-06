@@ -486,6 +486,8 @@ async function getModuleGuardResults({ writePath, outsideModulePath }) {
     outsideEsmImportBlocked: outsideEsmImport.blocked,
     outsideEsmImportErrorCode: outsideEsmImport.errorCode,
     outsideEsmImportErrorMessage: outsideEsmImport.errorMessage,
+    outsideEsmImportErrorStack: outsideEsmImport.errorStack,
+    outsideModulePathType: typeof outsideModulePath,
     outsideCommonJsRequireBlocked: isOutsideCommonJsRequireBlocked({ outsideModulePath }),
     internalModuleAccessBlocked: isInternalModuleAccessBlocked(),
   }
