@@ -18,7 +18,7 @@ Open the Dashboard at the URL printed by Angular CLI and select **Scenario Runne
 1. Confirm the first backend-published strategy is selected automatically; no placeholder choice is shown.
 2. Confirm **Recovery Seller** is selected by default when it is the first strategy published by Harvester.
 3. Confirm the **Scenario** selector is enabled immediately and contains only scenarios for the selected strategy.
-4. Select **`RS001 — Initial ADA BUY`** (full scenario ID: `RS-RUNTIME-GRAPH-001`).
+4. Select **`RS001 — Configured ARB initial BUY`** (full scenario ID: `RS-RUNTIME-GRAPH-001`).
 5. Confirm the scenario ID, description, catalogue status and execution status are visible.
 6. Switch to **Conservative** and confirm only Conservative scenarios appear.
 7. Confirm switching strategy clears the previous scenario and its run/evidence selection.
@@ -26,7 +26,7 @@ Open the Dashboard at the URL printed by Angular CLI and select **Scenario Runne
 ## 3. Understand the scenario
 
 1. Read **Business Situation** to understand what the strategy is expected to do.
-2. Review **Pair Configuration**: investment, order quantity, sell quantity, profit target, price step, commissions and exchange filters.
+2. Review **Pair Configuration**: values are read from the configured `ARBUSDT` Recovery Seller pair; the market precision comes from the shared token specification.
 3. Review **Initial Account State**: balances, legacy position and open orders.
 4. Read **What Happens** in order. Do not infer or reorder events.
 5. Review **Expected Result** and **Must not** constraints.
@@ -60,7 +60,7 @@ Run the canonical HSR acceptance on the exact PR head:
 pnpm --filter @coinzilla/harvester test:hsr
 ```
 
-HSR must execute only canonical scenarios whose definitions and production executor bindings are verified. The ADAUSDT initial-BUY scenario uses isolated simulation ports and must never place a LIVE or TESTNET order.
+HSR must execute only canonical scenarios whose definitions and production executor bindings are verified. The ARBUSDT initial-BUY scenario imports `recoverySellerPairs.ARBUSDT`, loads that exact pair into production Harvester composition, injects a simulated `MARKET_TICK` at 1 USDT, waits for the production decision, and returns order/result evidence. The simulated broker must never place a LIVE or TESTNET exchange order.
 
 ## Deferred work
 
