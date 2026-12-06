@@ -805,6 +805,33 @@ async function handleSellFilled({ dependencies, order, symbol, recoveryMode } = 
   return null
 }
 
+function handleRecoverySellerFilledBuy({ state, order, symbol, recoveryMode } = {}) {
+  if (order.side !== "BUY" || order.status !== "FILLED") {
+    return null
+  }
+  if (recoveryMode) {
+    state.deferredEvaluations.add(symbol)
+    return toResult({
+      data: {
+        order,
+        recoverySellerOrder: true,
+        waitingForTerminalState: false,
+        terminalFillHistoryReconciled: true,
+        recoveryReplacementDeferred: true,
+      },
+    })
+  }
+  return toResult({
+    data: {
+      order,
+      recoverySellerOrder: true,
+      waitingForTerminalState: false,
+      terminalFillHistoryReconciled: true,
+      reevaluate: true,
+    },
+  })
+}
+
 async function handleRecoverySellerOrderStatus({ dependencies, order, symbol, recoveryMode } = {}) {
   const { state, pause } = dependencies
   const ownership = state.registry.getOwnership?.({
@@ -852,18 +879,14 @@ async function handleRecoverySellerOrderStatus({ dependencies, order, symbol, re
     })
   }
 
-  const reevaluateAfterRecoveryBuyFill = order.side === "BUY" && order.status === "FILLED"
-  if (reevaluateAfterRecoveryBuyFill && recoveryMode) {
-    state.deferredEvaluations.add(symbol)
-    return toResult({
-      data: {
-        order,
-        recoverySellerOrder: true,
-        waitingForTerminalState: false,
-        terminalFillHistoryReconciled: true,
-        recoveryReplacementDeferred: true,
-      },
-    })
+  const filledBuyResult = handleRecoverySellerFilledBuy({
+    state,
+    order,
+    symbol,
+    recoveryMode,
+  })
+  if (filledBuyResult) {
+    return filledBuyResult
   }
   return toResult({
     data: {
@@ -871,7 +894,6 @@ async function handleRecoverySellerOrderStatus({ dependencies, order, symbol, re
       recoverySellerOrder: true,
       waitingForTerminalState: !["FILLED", "CANCELED", "EXPIRED", "REJECTED"].includes(order.status),
       terminalFillHistoryReconciled: ["FILLED", "CANCELED", "EXPIRED", "REJECTED"].includes(order.status),
-      ...(reevaluateAfterRecoveryBuyFill ? { reevaluate: true } : {}),
     },
   })
 }
