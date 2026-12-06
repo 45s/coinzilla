@@ -81,7 +81,9 @@ test("guarded HSR worker blocks production broker, database and journal access",
     "hsr-guard-workspace-",
   ))
   const allowedFilePath = join(workspaceTemporaryDirectory, "allowed.txt")
+  const sensitiveFilePath = join(workspaceTemporaryDirectory, ".env.hsr-test")
   writeFileSync(allowedFilePath, "scenario worker read-only file handle probe")
+  writeFileSync(sensitiveFilePath, "scenario worker must not see this file")
   process.env.COINZILLA_SCENARIO_TEST_SECRET = "hsr-test-only-secret"
   const adapter = createProcessScenarioAdapter({
     strategyId: "HSR-guard-probe",
@@ -96,6 +98,7 @@ test("guarded HSR worker blocks production broker, database and journal access",
       input: {
         writePath,
         allowedFilePath,
+        allowedDirectoryPath: workspaceTemporaryDirectory,
       },
     })
     assertGuardedWorkerResults({ result })
