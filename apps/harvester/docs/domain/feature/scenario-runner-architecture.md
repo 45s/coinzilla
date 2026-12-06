@@ -417,7 +417,7 @@ The canonical scenario source remains `apps/harvester/test/scenarios`; no strate
 
 The current public catalogue contains **23 Conservative** and **75 Recovery Seller** scenarios:
 
-- All 23 Conservative scenarios have registered production-flow executors and validated DSR input schemas. Their canonical definitions remain grouped in category registries; a separate follow-up tracks moving those definitions into per-business-case folders.
+- All 23 Conservative scenarios have registered production-flow executors, validated DSR input schemas and per-case sibling scenario.js / execution.test.js definitions. Residual category-level test cleanup is tracked in [#2086](https://github.com/45s/coinzilla/issues/2086); category-level files may remain only as supplemental aggregate tests without duplicate business definitions.
 - All 75 Recovery Seller scenarios have per-case sibling `scenario.js` and `execution.test.js` files and are recursively discovered by the shared registry.
 - DSR and HSR consume the same canonical definitions and production application/domain functions. External effects are replaced with run-local simulation; live broker credentials, account state and production persistence are not used.
 - The Dashboard uses the public Harvester API only for canonical catalogue, run history and individual run detail reads; it renders canonical graph and Given/When/Then DTOs without authoring or execution controls.
