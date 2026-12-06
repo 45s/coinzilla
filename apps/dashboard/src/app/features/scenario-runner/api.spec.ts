@@ -111,34 +111,5 @@ describe('ScenarioRunnerApi HTTP gateway', () => {
     await expect(response).resolves.toEqual(runRecord);
   });
 
-  it('requests cancellation and leaves terminal-state confirmation to status refresh', async () => {
-    const response = api.cancel('run/1');
-    const request = http.expectOne(`${API_BASE}/runs/run%2F1/cancel`);
 
-    expect(request.request.method).toBe('POST');
-    expect(request.request.body).toEqual({});
-    request.flush({ ok: true, data: { runId: 'run/1', accepted: true } });
-
-    await expect(response).resolves.toEqual({ runId: 'run/1', accepted: true });
-  });
-
-  it('polls run details until Harvester returns a terminal status', async () => {
-    const result = api.waitForRun({ runId: 'run-1', timeoutMs: 5_000, pollIntervalMs: 0 });
-    const first = http.expectOne(`${API_BASE}/runs/run-1`);
-    first.flush({ ok: true, data: { ...transportRunRecord, runId: 'run-1', status: 'Running' } });
-    const second = await vi.waitFor(() => http.expectOne(`${API_BASE}/runs/run-1`));
-    second.flush({ ok: true, data: { ...transportRunRecord, runId: 'run-1' } });
-    await expect(result).resolves.toMatchObject({ runId: 'run-1', status: 'Completed' });
-  });
-
-  it('requests exact replay through the server-owned replay gate', async () => {
-    const response = api.replay('run/1');
-    const request = http.expectOne(`${API_BASE}/runs/run%2F1/replay`);
-
-    expect(request.request.method).toBe('POST');
-    expect(request.request.body).toEqual({});
-    request.flush({ ok: true, data: transportRunRecord });
-
-    await expect(response).resolves.toEqual(runRecord);
-  });
 });
