@@ -170,6 +170,55 @@ function isWritableOpenFlags({ flags }) {
   return typeof flags === "string" && /[wax+]/.test(flags)
 }
 
+function assertCommonJsModuleAccessAllowed({ request, parent }) {
+  const normalized = typeof request === "string" ? request.replace(/^node:/, "") : ""
+  const parentIdentifier = parent?.id ?? parent?.filename
+  if (isNodeInternalParent({ identifier: parentIdentifier })) {
+    return
+  }
+  if (isForbiddenBrokerModule({ request, parent })) {
+    throw new HsrBrokerOperationBlockedError({
+      operation: `${request} (imported by ${parentIdentifier ?? "<unknown>"})`,
+    })
+  }
+  if (isForbiddenPersistenceModule({ request, parent })) {
+    throw new Error(`Scenario isolation policy blocked production persistence module access: ${request}`)
+  }
+  assertExternalNodeInternalModuleBlocked({
+    specifier: request,
+    parentIdentifier,
+  })
+  if (forbiddenModules.has(normalized)) {
+    throw new Error(`Scenario isolation policy blocked module access: ${normalized}`)
+  }
+}
+
+function assertExternalNodeInternalModuleBlocked({ specifier, parentIdentifier }) {
+  const normalized = typeof specifier === "string" ? specifier.replace(/^node:/, "") : ""
+  if (normalized.startsWith("internal/")) {
+    throw new HsrIsolationOperationBlockedError({
+      operation: `${specifier} (imported by ${parentIdentifier ?? "<unknown>"})`,
+      kind: "Node internal module access",
+    })
+  }
+}
+
+function assertCommonJsModulePathAllowed({ request, parent }) {
+  try {
+    const resolvedFilename = Module._resolveFilename(request, parent)
+    if (typeof resolvedFilename === "string") {
+      assertScenarioModuleReadAllowed({
+        identifier: resolvedFilename,
+        operation: request,
+      })
+    }
+  } catch (error) {
+    if (error.code === "NOT_ALLOWED_IN_HSR") {
+      throw error
+    }
+  }
+}
+
 function installCommonJsModuleGuard() {
   if (Module._load[GUARDED_LOAD]) {
     return
@@ -177,48 +226,15 @@ function installCommonJsModuleGuard() {
   const originalLoad = Module._load
   const guardedLoad = function guardedScenarioModuleLoad(...loadArguments) {
     const [request, parent] = loadArguments
-    const normalized = typeof request === "string" ? request.replace(/^node:/, "") : ""
-    const parentIdentifier = parent?.id ?? parent?.filename
-    const internalParent = isNodeInternalParent({
-      identifier: parentIdentifier,
+    assertCommonJsModuleAccessAllowed({
+      request,
+      parent,
     })
-    if (!internalParent && isForbiddenBrokerModule({
-      request,
-      parent,
-    })) {
-      throw new HsrBrokerOperationBlockedError({
-        operation: `${request} (imported by ${parentIdentifier ?? "<unknown>"})`,
+    if (!isNodeInternalParent({ identifier: parent?.id ?? parent?.filename })) {
+      assertCommonJsModulePathAllowed({
+        request,
+        parent,
       })
-    }
-    if (!internalParent && isForbiddenPersistenceModule({
-      request,
-      parent,
-    })) {
-      throw new Error(`Scenario isolation policy blocked production persistence module access: ${request}`)
-    }
-    if (!internalParent && normalized.startsWith("internal/")) {
-      throw new HsrIsolationOperationBlockedError({
-        operation: `${request} (imported by ${parentIdentifier ?? "<unknown>"})`,
-        kind: "Node internal module access",
-      })
-    }
-    if (!internalParent && forbiddenModules.has(normalized)) {
-      throw new Error(`Scenario isolation policy blocked module access: ${normalized}`)
-    }
-    if (!internalParent) {
-      try {
-        const resolvedFilename = Module._resolveFilename(request, parent)
-        if (typeof resolvedFilename === "string") {
-          assertScenarioModuleReadAllowed({
-            identifier: resolvedFilename,
-            operation: request,
-          })
-        }
-      } catch (error) {
-        if (error.code === "NOT_ALLOWED_IN_HSR") {
-          throw error
-        }
-      }
     }
     return originalLoad.apply(this, loadArguments)
   }
@@ -228,6 +244,45 @@ function installCommonJsModuleGuard() {
   Module._load = guardedLoad
 }
 
+function assertEsmModuleSpecifierAllowed({ specifier, context, internalParent }) {
+  if (internalParent) {
+    return
+  }
+  const normalized = specifier.replace(/^node:/, "")
+  if (specifier === "@coinzilla/brokers" || specifier.startsWith("@coinzilla/brokers/")) {
+    throw new HsrBrokerOperationBlockedError({
+      operation: `${specifier} (imported by ${context.parentURL ?? "<unknown>"})`,
+    })
+  }
+  if (isPersistenceModuleSpecifier({ specifier })) {
+    throw new Error(`Scenario isolation policy blocked production persistence module access: ${specifier}`)
+  }
+  assertExternalNodeInternalModuleBlocked({
+    specifier,
+    parentIdentifier: context.parentURL,
+  })
+  if (forbiddenModules.has(normalized)) {
+    throw new Error(`Scenario isolation policy blocked module access: ${normalized}`)
+  }
+}
+
+function assertEsmModuleResolutionAllowed({ specifier, context, resolution, internalParent }) {
+  if (!internalParent && resolution.url.startsWith("file:")) {
+    assertScenarioModuleReadAllowed({
+      identifier: fileURLToPath(resolution.url),
+      operation: specifier,
+    })
+  }
+  if (isBrokerSourcePath({ identifier: resolution.url })) {
+    throw new HsrBrokerOperationBlockedError({
+      operation: `${specifier} (imported by ${context.parentURL ?? "<unknown>"})`,
+    })
+  }
+  if (isPersistenceSourcePath({ identifier: resolution.url })) {
+    throw new Error(`Scenario isolation policy blocked direct production persistence source import: ${specifier}`)
+  }
+}
+
 function installEsmModuleGuard() {
   if (typeof Module.registerHooks !== "function") {
     return
@@ -235,43 +290,21 @@ function installEsmModuleGuard() {
   Module.registerHooks({
     resolve(...hookArguments) {
       const [specifier, context, nextResolve] = hookArguments
-      const normalized = specifier.replace(/^node:/, "")
       const internalParent = isNodeInternalParent({
         identifier: context.parentURL,
       })
-      if (!internalParent &&
-          (specifier === "@coinzilla/brokers" || specifier.startsWith("@coinzilla/brokers/"))) {
-        throw new HsrBrokerOperationBlockedError({
-          operation: `${specifier} (imported by ${context.parentURL ?? "<unknown>"})`,
-        })
-      }
-      if (!internalParent && isPersistenceModuleSpecifier({ specifier })) {
-        throw new Error(`Scenario isolation policy blocked production persistence module access: ${specifier}`)
-      }
-      if (!internalParent && normalized.startsWith("internal/")) {
-        throw new HsrIsolationOperationBlockedError({
-          operation: `${specifier} (imported by ${context.parentURL ?? "<unknown>"})`,
-          kind: "Node internal module access",
-        })
-      }
-      if (!internalParent && forbiddenModules.has(normalized)) {
-        throw new Error(`Scenario isolation policy blocked module access: ${normalized}`)
-      }
+      assertEsmModuleSpecifierAllowed({
+        specifier,
+        context,
+        internalParent,
+      })
       const resolution = nextResolve(specifier, context)
-      if (!internalParent && resolution.url.startsWith("file:")) {
-        assertScenarioModuleReadAllowed({
-          identifier: fileURLToPath(resolution.url),
-          operation: specifier,
-        })
-      }
-      if (isBrokerSourcePath({ identifier: resolution.url })) {
-        throw new HsrBrokerOperationBlockedError({
-          operation: `${specifier} (imported by ${context.parentURL ?? "<unknown>"})`,
-        })
-      }
-      if (isPersistenceSourcePath({ identifier: resolution.url })) {
-        throw new Error(`Scenario isolation policy blocked direct production persistence source import: ${specifier}`)
-      }
+      assertEsmModuleResolutionAllowed({
+        specifier,
+        context,
+        resolution,
+        internalParent,
+      })
       return resolution
     },
   })
