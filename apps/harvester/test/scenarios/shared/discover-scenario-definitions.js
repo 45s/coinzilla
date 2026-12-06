@@ -33,7 +33,7 @@ async function resolvePerCaseTestMapping({ definition, scenarioFile }) {
     throw error
   }
 
-  const match = source.match(/\\btest\\s*\\(\\s*(["'])(.*?)\\1/)
+  const match = source.match(/\btest\s*\(\s*(["'])(.*?)\1/)
   if (!match) {
     throw new Error(
       `Expected a named test in per-case execution file ${executionTestFile}.`,
