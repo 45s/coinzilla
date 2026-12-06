@@ -58,6 +58,30 @@ function createOpenOrder({ side = "BUY" } = {}) {
   })
 }
 
+function createGraphUserDataEventHandler({ events, ownership, portfolio, getUserDataState, setUserDataState }) {
+  return async (event) => {
+    events.push(event)
+    const eventSequence = getUserDataState().eventSequence + 1
+    portfolio.appliedFillIds.push(event.fill.id)
+    portfolio.appliedFillFingerprints.push({
+      id: event.fill.id,
+      strategyId: ownership.strategyId,
+      positionId: ownership.positionId,
+    })
+    setUserDataState({
+      ...getUserDataState(),
+      eventSequence,
+      lastProcessedFillEvent: {
+        eventSequence,
+        fillId: event.fill.id,
+        waitingForTerminalState: false,
+        terminalFillHistoryReconciled: true,
+      },
+    })
+    return { ok: true }
+  }
+}
+
 function createGraphEventContext({ order }) {
   const events = []
   const appliedFills = []
@@ -77,6 +101,10 @@ function createGraphEventContext({ order }) {
     safetyHaltRequired: false,
     requiresReconciliation: false,
   }
+  const getUserDataState = () => userDataState
+  const setUserDataState = (nextState) => {
+    userDataState = nextState
+  }
   const scenarioContext = {
     brokerState: {
       canonicalOrdersByBrokerId: new Map([[order.brokerOrderId, order]]),
@@ -93,36 +121,16 @@ function createGraphEventContext({ order }) {
     market,
     baseAsset,
     quoteAsset,
-    input: {
-      priceIncrement: "0.001",
-    },
+    input: { priceIncrement: "0.001" },
     now: () => 2,
-    emitUserDataEvent: async (event) => {
-      events.push(event)
-      const eventSequence = userDataState.eventSequence + 1
-      portfolio.appliedFillIds.push(event.fill.id)
-      portfolio.appliedFillFingerprints.push({
-        id: event.fill.id,
-        strategyId: ownership.strategyId,
-        positionId: ownership.positionId,
-      })
-      userDataState = {
-        ...userDataState,
-        eventSequence,
-        lastProcessedFillEvent: {
-          eventSequence,
-          fillId: event.fill.id,
-          waitingForTerminalState: false,
-          terminalFillHistoryReconciled: true,
-        },
-      }
-      return {
-        ok: true,
-      }
-    },
-    applyFillToBalances: (fill) => {
-      appliedFills.push(fill)
-    },
+    emitUserDataEvent: createGraphUserDataEventHandler({
+      events,
+      ownership,
+      portfolio,
+      getUserDataState,
+      setUserDataState,
+    }),
+    applyFillToBalances: (fill) => appliedFills.push(fill),
     getBlockedBrokerOperations: () => [],
   }
   return {
@@ -130,13 +138,13 @@ function createGraphEventContext({ order }) {
       harvester: {
         portfolio,
         getOrderOwnership: () => ownership,
-        drainUserDataEvents: async () => userDataState,
+        drainUserDataEvents: async () => getUserDataState(),
       },
       scenarioContext,
     },
     events,
     appliedFills,
-    isQueueDrained: () => userDataState.eventSequence > 0,
+    isQueueDrained: () => getUserDataState().eventSequence > 0,
     scenarioContext,
   }
 }
