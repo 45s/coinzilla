@@ -72,4 +72,6 @@ export const scenario = makeBuyCase({
     ],
     rules: ["RS_BUY_NET_BASE_AFTER_FEES", "RS_BUY_ACTUAL_QUOTE_COST"],
     invariants: ["RS_QUANTITY_CONSERVATION", "RS_FINANCIAL_CONSERVATION"],
-  })
+      caseTestFile: "apps/harvester/test/scenarios/recovery-seller/buy-accounting/rs-002-010-zero-commission-and-multiple-supported-commissio/execution.test.js",
+    caseTestTitle: "RS-002-010 executes its canonical Recovery Seller BUY accounting behavior through HSR",
+})
