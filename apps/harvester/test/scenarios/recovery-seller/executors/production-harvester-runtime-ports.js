@@ -198,7 +198,7 @@ function createScenarioRuntimeInput({ definition, input = {} }) {
       configuration.enabled !== true || pairEntries.length !== 1) {
     throw new TypeError("HSR requires one enabled, scenario-owned Recovery Seller pair configuration.")
   }
-  const [symbol] = pairEntries[0]
+  const [[symbol]] = pairEntries
   const marketEvent = definition.when?.find((event) => event.type === "MARKET_TICK")
   const quoteAssetCode = "USDT"
   if (!symbol.endsWith(quoteAssetCode) ||
@@ -308,16 +308,9 @@ function createScenarioMarket({ input }) {
 }
 
 
-function createScenarioOperationalConfig({ definition, input }) {
-  const configuration = definition?.given?.configuration
-  const pairEntries = Object.entries(configuration?.pairs ?? {})
-  const pairs = configuration
-    ? configuration.strategy === "RS_recoverySeller" &&
-      configuration.enabled === true &&
-      pairEntries.length === 1
-      ? structuredClone(configuration.pairs)
-      : null
-    : {
+function createScenarioRecoverySellerPairs({ configuration, input }) {
+  if (!configuration) {
+    return {
       [input.symbol]: {
         enabled: true,
         tradingEnvironment: "testnet",
@@ -336,9 +329,20 @@ function createScenarioOperationalConfig({ definition, input }) {
         keepQuantity: input.keepQuantity,
       },
     }
-  if (!pairs) {
-    throw new TypeError("HSR requires a complete Recovery Seller configuration owned by the canonical scenario.")
   }
+  const pairEntries = Object.entries(configuration.pairs ?? {})
+  if (configuration.strategy !== "RS_recoverySeller" ||
+      configuration.enabled !== true || pairEntries.length !== 1) {
+    throw new TypeError("HSR requires the complete Recovery Seller configuration owned by the canonical scenario.")
+  }
+  return structuredClone(configuration.pairs)
+}
+
+function createScenarioOperationalConfig({ definition, input }) {
+  const pairs = createScenarioRecoverySellerPairs({
+    configuration: definition?.given?.configuration,
+    input,
+  })
   return {
     strategies: {
       CG_coinGrabber: {
@@ -915,7 +919,10 @@ export async function createRecoverySellerHarvesterRuntimeOptions({
   }
   const runtimeSessionId = `hsr-${runId}`
   const providerIdentity = createScenarioProviderIdentity({ definition })
-  const scenarioInput = createScenarioRuntimeInput({ definition, input })
+  const scenarioInput = createScenarioRuntimeInput({
+    definition,
+    input,
+  })
   const marketContext = createScenarioMarket({ input: scenarioInput })
   const store = createScenarioOperationalStateStore({
     runtimeSessionId,

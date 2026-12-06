@@ -1430,7 +1430,10 @@ function createRecoverySellerGraphBusinessState({ orders, definition, portfolioE
   })
   return Object.freeze({
     decision: recoveryBuyOrder
-      ? { strategyId: recoveryBuyOrder.strategyId, action: recoveryBuyOrder.side }
+      ? {
+        strategyId: recoveryBuyOrder.strategyId,
+        action: recoveryBuyOrder.side,
+      }
       : null,
     buyOrderSubmitted: isScenarioOrderSubmitted({ order: buyOrder }),
     sellOrderSubmitted: isScenarioOrderSubmitted({ order: sellOrder }),

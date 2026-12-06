@@ -37,7 +37,11 @@ export const recoverySellerGraphMarketTickScenario = defineScenario({
   },
 
   when: [
-    { type: "MARKET_TICK", symbol: "ARBUSDT", price: "1" },
+    {
+      type: "MARKET_TICK",
+      symbol: "ARBUSDT",
+      price: "1",
+    },
   ],
 
   then: {
@@ -84,8 +88,16 @@ export const recoverySellerGraphMarketTickScenario = defineScenario({
     startNodeId: "configured",
     maxTransitions: 1,
     nodes: [
-      { id: "configured", kind: "STATE", label: "RS configured" },
-      { id: "buy-submitted", kind: "TERMINAL", label: "Production RS BUY submitted" },
+      {
+        id: "configured",
+        kind: "STATE",
+        label: "RS configured",
+      },
+      {
+        id: "buy-submitted",
+        kind: "TERMINAL",
+        label: "Production RS BUY submitted",
+      },
     ],
     transitions: [
       {
