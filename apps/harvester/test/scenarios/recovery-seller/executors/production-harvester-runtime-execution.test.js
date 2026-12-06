@@ -8,6 +8,7 @@ import {
   Money,
   Quantity,
 } from "../../../bootstrap/broker-test-support.js"
+import { createScenarioOperationalStateStore } from "./production-harvester-runtime-ports.js"
 import {
   applyRecoverySellerProductionGraphEvent,
   captureRecoverySellerProductionGraphEvidence,
@@ -215,6 +216,29 @@ test("production graph evidence uses the selected terminal node Then oracle", ()
     passed: true,
   })
   assert.equal(evidence.assertions.every((assertion) => assertion.passed), true)
+})
+
+test("scenario operational-state append completes synchronously for lifecycle durability", () => {
+  const store = createScenarioOperationalStateStore({
+    runtimeSessionId: "hsr-synchronous-store-test",
+    now: () => 1_800_000_000_000,
+  })
+
+  const result = store.append({
+    factId: "hsr-synchronous-store-test:intent",
+    factType: "RECOVERY_SELLER_ORDER_INTENT_RECORDED",
+    data: {
+      clientOrderId: "hsr-synchronous-store-test-order",
+    },
+  })
+
+  assert.equal(
+    typeof result?.then,
+    "undefined",
+    "The in-memory HSR store must satisfy the synchronous lifecycle durability callback contract.",
+  )
+  assert.equal(result.ok, true)
+  assert.equal(result.data.durable, true)
 })
 
 test("production graph market ticks advance the shared clock and publish book data before price", async () => {
