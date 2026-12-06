@@ -135,7 +135,7 @@ function verifyScenarioOperationalStateRecords({ records, runtimeSessionId }) {
   return true
 }
 
-function createScenarioOperationalStateStore({ runtimeSessionId, now }) {
+export function createScenarioOperationalStateStore({ runtimeSessionId, now }) {
   const records = []
   const append = createScenarioRecordWriter({
     records,
