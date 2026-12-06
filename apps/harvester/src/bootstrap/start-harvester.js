@@ -1189,6 +1189,7 @@ function createHarvesterTradingEngineActivator({ startup,
     resources.tradingEngine = createHarvesterTradingEngine({
       makeConservativeTradingEngine,
       broker: resources.broker,
+      now: startup.now,
       conservativeStrategyPolicy,
       eventPublisher: startup.eventPublisher,
       appConfig: startup.appConfig,
