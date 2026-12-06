@@ -17,8 +17,8 @@ import { calculateVerifiedLegacySpotAllocation } from "../../../src/domain/strat
 import { calculateRecoverySellerSellPlan } from "../../../src/domain/strategies/recovery-seller/calculate-sell-plan.js"
 import {
   recoverySellerScenarioRegistry,
+  recoverySellerMixedSellPlanningScenarios,
 } from "./registry/index.js"
-import { recoverySellerMixedSellPlanningScenarios } from "./registry/index.js"
 import { runRecoverySellerDomainScenario } from "./runners/run-domain-scenario.js"
 
 const isDirectTestExecution = process.env.NODE_TEST_CONTEXT !== undefined &&
