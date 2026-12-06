@@ -745,7 +745,7 @@ function createScenarioBrokerState({ input }) {
     orderOwnershipReader: { current: undefined },
     rejectedStrategyIds: new Set(),
     account: {
-      baseFree: String(input.legacyQuantity ?? "0"),
+      baseFree: String(input.baseBalanceFree ?? input.legacyQuantity ?? "0"),
       quoteFree: String(input.quoteBalanceFree),
       legacyQuantity: String(input.legacyQuantity ?? "0"),
       snapshotSequence: 0,

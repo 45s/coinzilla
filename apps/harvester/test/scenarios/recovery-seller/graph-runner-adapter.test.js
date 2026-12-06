@@ -526,15 +526,19 @@ function mutateAndAssertBranchLocalAdapters({ first, second }) {
 }
 
 test("production graph branches own isolated broker, portfolio, event, store, clock and adapter state", async () => {
+  const branchInput = {
+    ...DEFINITION.defaultInput,
+    baseBalanceFree: "2",
+  }
   const firstOptions = await createRecoverySellerHarvesterOptions({
     definition: DEFINITION,
     runId: "rs-graph-branch-one",
-    input: DEFINITION.defaultInput,
+    input: branchInput,
   })
   const secondOptions = await createRecoverySellerHarvesterOptions({
     definition: DEFINITION,
     runId: "rs-graph-branch-two",
-    input: DEFINITION.defaultInput,
+    input: branchInput,
   })
   const first = firstOptions.scenarioContext
   const second = secondOptions.scenarioContext
