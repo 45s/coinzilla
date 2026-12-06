@@ -21,12 +21,20 @@ test("RS-RUNTIME-GRAPH-001 loads RS configuration without orders and submits one
       `The production graph business state must satisfy Then.${key}.`)
   }
   assert.equal(result.output.history.length, 1,
-    "HSR must replay the accepted event prefix in a fresh production runtime before applying the selected event.")
+    "The configuration-only graph root must not require a market event before the first trading decision.")
   assert.equal(result.output.history[0].event.type, "MARKET_TICK")
   assert.equal(result.output.history[0].event.price, "2",
     "The first market-price event after configuration loading must trigger the BUY.")
-  assert.equal(result.output.history[0].evidence.orders.some(({ side }) => side === "BUY"), true,
-    "Graph evidence must contain the actual BUY submitted by production Harvester.")
+  const recoveryBuyOrders = result.output.history[0].evidence.orders.filter((order) =>
+    order.strategyId === "RS_recoverySeller" && order.side === "BUY")
+  assert.equal(recoveryBuyOrders.length, 1,
+    "The first market-price event must produce exactly one Recovery Seller BUY submission.")
+  assert.equal(recoveryBuyOrders[0].price, "2",
+    "The production BUY must use the market price supplied by the first market event.")
+  assert.equal(recoveryBuyOrders[0].quantity, "6",
+    "The production BUY must use the ADAUSDT pair's configured orderQuantity.")
+  assert.equal(recoveryBuyOrders[0].status, "OPEN",
+    "The isolated simulation broker must acknowledge the submitted BUY as OPEN.")
   assert.ok(result.output.assertions.every((assertion) =>
     assertion.passed === true &&
     typeof assertion.name === "string" &&
