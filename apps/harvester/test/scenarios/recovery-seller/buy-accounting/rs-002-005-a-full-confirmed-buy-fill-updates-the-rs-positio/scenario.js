@@ -25,4 +25,6 @@ export const scenario = makeBuyCase({
     },
     rules: ["RS_BUY_CONFIRMED_FILL_ONLY"],
     invariants: ["RS_QUANTITY_CONSERVATION"],
-  })
+      caseTestFile: "apps/harvester/test/scenarios/recovery-seller/buy-accounting/rs-002-005-a-full-confirmed-buy-fill-updates-the-rs-positio/execution.test.js",
+    caseTestTitle: "RS-002-005 executes its canonical Recovery Seller BUY accounting behavior through HSR",
+})
