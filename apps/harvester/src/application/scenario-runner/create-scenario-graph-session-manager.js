@@ -351,6 +351,16 @@ function createGraphSaveOperation({ catalog, coordinator, now, createId }) {
             code: "SCENARIO_GRAPH_NOT_FOUND",
           })
         }
+        if (index >= 0) {
+          const existingGraph = state.graphs[index]
+          if (existingGraph.strategyId !== strategyId || existingGraph.scenarioId !== scenarioId) {
+            throw createManagerError({
+              message: "Reusable scenario graph does not exist for the requested strategy and scenario.",
+              status: 404,
+              code: "SCENARIO_GRAPH_NOT_FOUND",
+            })
+          }
+        }
         const nextGraphId = graphId ?? `graph-${createId()}`
         if (index < 0 && state.graphs.some((item) => item.graphId === nextGraphId)) {
           throw createManagerError({
@@ -541,6 +551,15 @@ async function persistSavedProfile({ coordinator, now, profileId, name, strategy
   return coordinator.serialize({
     action: async () => {
       const state = await coordinator.read()
+      const existingProfile = state.profiles.find((item) => item.profileId === profileId)
+      if (existingProfile &&
+          (existingProfile.strategyId !== strategyId || existingProfile.scenarioId !== scenarioId)) {
+        throw createManagerError({
+          message: "Saved graph profile does not exist for the requested strategy and scenario.",
+          status: 404,
+          code: "SCENARIO_PROFILE_NOT_FOUND",
+        })
+      }
       const selectedGraph = resolveGraphDefinition({
         state,
         strategyId,
