@@ -332,6 +332,241 @@ function assertScenarioReadAllowed({ path }) {
   }
 }
 
+function createGuardedCallbackRead({ original }) {
+  return function guardedFilesystemRead(...readArguments) {
+    try {
+      assertScenarioReadAllowed({
+        path: readArguments[0],
+      })
+    } catch (error) {
+      const callback = readArguments.at(-1)
+      if (typeof callback === "function") {
+        return process.nextTick(callback, error)
+      }
+      throw error
+    }
+    return original.apply(this, readArguments)
+  }
+}
+
+function createGuardedSyncRead({ original }) {
+  return function guardedSynchronousFilesystemRead(...readArguments) {
+    assertScenarioReadAllowed({
+      path: readArguments[0],
+    })
+    return original.apply(this, readArguments)
+  }
+}
+
+function createGuardedPromiseRead({ original }) {
+  return async function guardedPromiseFilesystemRead(...readArguments) {
+    assertScenarioReadAllowed({
+      path: readArguments[0],
+    })
+    return original.apply(this, readArguments)
+  }
+}
+
+function getDirectoryEntryName({ entry }) {
+  const name = Buffer.isBuffer(entry) ? entry : entry?.name ?? entry
+  return Buffer.isBuffer(name) ? name.toString() : String(name)
+}
+
+function filterDirectoryEntries({ directoryPath, entries }) {
+  return entries.filter((entry) => {
+    const parentPath = typeof entry?.parentPath === "string" ? entry.parentPath : directoryPath
+    return isAllowedScenarioReadPath({
+      path: resolvePath(parentPath, getDirectoryEntryName({ entry })),
+    })
+  })
+}
+
+function assertNonRecursiveDirectoryRead({ options }) {
+  if (options?.recursive === true) {
+    throw new HsrIsolationOperationBlockedError({
+      operation: "fs.readdir({ recursive: true })",
+      kind: "filesystem enumeration",
+    })
+  }
+}
+
+function createGuardedReaddir({ original }) {
+  return function guardedReaddir(...readArguments) {
+    try {
+      assertScenarioReadAllowed({
+        path: readArguments[0],
+      })
+      assertNonRecursiveDirectoryRead({
+        options: readArguments[1],
+      })
+    } catch (error) {
+      const callback = readArguments.at(-1)
+      if (typeof callback === "function") {
+        return process.nextTick(callback, error)
+      }
+      throw error
+    }
+    const callback = readArguments.at(-1)
+    if (typeof callback === "function") {
+      readArguments[readArguments.length - 1] = (error, entries) => {
+        callback(error, error ? entries : filterDirectoryEntries({
+          directoryPath: readArguments[0],
+          entries,
+        }))
+      }
+      return original.apply(this, readArguments)
+    }
+    return Promise.resolve(original.apply(this, readArguments)).then((entries) =>
+      filterDirectoryEntries({
+        directoryPath: readArguments[0],
+        entries,
+      }),
+    )
+  }
+}
+
+function createGuardedSyncReaddir({ original }) {
+  return function guardedSyncReaddir(...readArguments) {
+    assertScenarioReadAllowed({
+      path: readArguments[0],
+    })
+    assertNonRecursiveDirectoryRead({
+      options: readArguments[1],
+    })
+    return filterDirectoryEntries({
+      directoryPath: readArguments[0],
+      entries: original.apply(this, readArguments),
+    })
+  }
+}
+
+function createGuardedPromiseReaddir({ original }) {
+  return async function guardedPromiseReaddir(...readArguments) {
+    assertScenarioReadAllowed({
+      path: readArguments[0],
+    })
+    assertNonRecursiveDirectoryRead({
+      options: readArguments[1],
+    })
+    const entries = await original.apply(this, readArguments)
+    return filterDirectoryEntries({
+      directoryPath: readArguments[0],
+      entries,
+    })
+  }
+}
+
+function installFilesystemPathMetadataReadGuards() {
+  for (const operation of ["stat", "lstat", "access", "readlink", "statfs"]) {
+    if (typeof filesystem[operation] === "function") {
+      filesystem[operation] = createGuardedCallbackRead({
+        original: filesystem[operation],
+      })
+    }
+    if (typeof filesystem[`${operation}Sync`] === "function") {
+      filesystem[`${operation}Sync`] = createGuardedSyncRead({
+        original: filesystem[`${operation}Sync`],
+      })
+    }
+    if (typeof filesystemPromises[operation] === "function") {
+      filesystemPromises[operation] = createGuardedPromiseRead({
+        original: filesystemPromises[operation],
+      })
+    }
+  }
+  installFilesystemRealpathGuards()
+  installFilesystemExistsGuards()
+}
+
+function installFilesystemRealpathGuards() {
+  const guardedRealpath = createGuardedCallbackRead({
+    original: originalRealpath,
+  })
+  if (typeof originalRealpathNative === "function") {
+    Object.defineProperty(guardedRealpath, "native", {
+      configurable: true,
+      value: createGuardedCallbackRead({
+        original: originalRealpathNative,
+      }),
+    })
+  }
+  filesystem.realpath = guardedRealpath
+  const guardedRealpathSync = createGuardedSyncRead({
+    original: originalRealpathSync,
+  })
+  if (typeof originalRealpathSyncNative === "function") {
+    Object.defineProperty(guardedRealpathSync, "native", {
+      configurable: true,
+      value: createGuardedSyncRead({
+        original: originalRealpathSyncNative,
+      }),
+    })
+  }
+  filesystem.realpathSync = guardedRealpathSync
+  filesystemPromises.realpath = createGuardedPromiseRead({
+    original: filesystemPromises.realpath,
+  })
+}
+
+function installFilesystemExistsGuards() {
+  const originalExists = filesystem.exists
+  filesystem.exists = function guardedExists(...readArguments) {
+    try {
+      assertScenarioReadAllowed({
+        path: readArguments[0],
+      })
+    } catch {
+      const callback = readArguments.at(-1)
+      if (typeof callback === "function") {
+        return process.nextTick(callback, false)
+      }
+      return false
+    }
+    return originalExists.apply(this, readArguments)
+  }
+  const originalExistsSync = filesystem.existsSync
+  filesystem.existsSync = function guardedExistsSync(...readArguments) {
+    try {
+      assertScenarioReadAllowed({
+        path: readArguments[0],
+      })
+    } catch {
+      return false
+    }
+    return originalExistsSync.apply(this, readArguments)
+  }
+}
+
+function installFilesystemDirectoryReadGuards() {
+  filesystem.readdir = createGuardedReaddir({
+    original: filesystem.readdir,
+  })
+  filesystem.readdirSync = createGuardedSyncReaddir({
+    original: filesystem.readdirSync,
+  })
+  filesystemPromises.readdir = createGuardedPromiseReaddir({
+    original: filesystemPromises.readdir,
+  })
+  for (const [target, operationNames] of [
+    [filesystem, ["opendir", "opendirSync", "glob", "globSync", "watch", "watchFile"]],
+    [filesystemPromises, ["opendir", "glob", "watch"]],
+  ]) {
+    for (const operation of operationNames) {
+      if (typeof target[operation] === "function") {
+        target[operation] = createBlockedOperation({
+          operation: `fs.${operation}`,
+          kind: "filesystem enumeration",
+        })
+      }
+    }
+  }
+}
+
+function installFilesystemMetadataReadGuards() {
+  installFilesystemPathMetadataReadGuards()
+  installFilesystemDirectoryReadGuards()
+}
+
 function installFilesystemReadGuards() {
   const originalReadFile = filesystem.readFile
   filesystem.readFile = function guardedReadFile(...readArguments) {
@@ -447,6 +682,7 @@ function installFilesystemOpenGuards() {
 
 function installFilesystemGuards() {
   installFilesystemReadGuards()
+  installFilesystemMetadataReadGuards()
   installFilesystemMutationGuards()
   installFilesystemOpenGuards()
   syncBuiltinESMExports()
