@@ -52,6 +52,8 @@ function getBlockedBuiltinModules() {
     "node:child_process",
     "node:net",
     "node:module",
+    "node:inspector/promises",
+    "node:trace_events",
   ]) {
     try {
       process.getBuiltinModule(moduleName)
@@ -91,6 +93,8 @@ function getBlockedModules() {
     "node:sqlite",
     "node:http2",
     "node:net",
+    "node:inspector/promises",
+    "node:trace_events",
     "@coinzilla/brokers",
     "@coinzilla/db",
     "@coinzilla/journal",
