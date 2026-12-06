@@ -168,15 +168,17 @@ reason: "STOPPING" } })
         }),
       }))
       .then((processed) => {
-        if (!processed.ok) {
-          logger.error?.({
-            message: "market book processing failed",
+        if (processed?.ok !== true || processed.data?.skipped === true) {
+          const log = processed?.ok === true ? logger.warn : logger.error
+          log?.call(logger, {
+            message: "market book processing did not accept fresh data",
             symbol,
-            errors: processed.errors,
+            reason: processed?.data?.reason ?? "BOOK_TICKER_PROCESSING_FAILED",
+            errors: processed?.errors ?? [],
           })
-        } else {
-          intakeState.hasFreshWebSocketBook = true
+          return processed
         }
+        intakeState.hasFreshWebSocketBook = true
         return processed
       })
       .catch((error) => {
