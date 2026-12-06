@@ -18,6 +18,10 @@ const executable: ScenarioCatalogEntry = {
   inputSchema: { type: 'object', required: ['input'], additionalProperties: false, properties: { input: { type: 'string' } } },
   defaultInput: { input: 'default' },
   description: 'Description supplied by the backend.',
+  given: { portfolio: { quantity: '2.5' } },
+  when: [{ type: 'BUY_FILL', quantity: '1.25' }],
+  then: { portfolio: { quantity: '3.75' } },
+  mustNot: ['live order'],
   metadata: { unknownField: { retained: true } },
   graph: { startNodeId: 'start', maxTransitions: 1, nodes: [{ id: 'start', kind: 'STATE' }, { id: 'done', kind: 'TERMINAL' }], transitions: [{ id: 'advance', from: 'start', to: 'done', eventType: 'MARKET_TICK' }] },
 };
@@ -205,28 +209,30 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
     expect(nativeElement.textContent).not.toContain('Strategy');
   });
 
-  it('renders backend metadata as supplied and gates execution on backend readiness', () => {
+  it('renders backend metadata and exposes only read-only scenario review controls', () => {
     component.selectScenario(blocked.catalogKey);
     fixture.detectChanges();
 
-    const runButton = Array.from(nativeElement.querySelectorAll<HTMLButtonElement>('.actions button'))
-      .find((button) => button.textContent?.trim() === 'Run scenario');
-    const inputEditor = nativeElement.querySelector<HTMLTextAreaElement>('.input-label textarea');
-    expect(runButton?.disabled, 'A backend-blocked scenario must not allow ordinary execution.').toBe(true);
-    expect(inputEditor?.disabled, 'A backend-blocked scenario must not allow editing an executable input.').toBe(true);
+    expect(nativeElement.querySelector('.input-label'), 'Read-only DSR must not expose editable scenario input.').toBeNull();
+    expect(Array.from(nativeElement.querySelectorAll('button')).some((button) => button.textContent?.trim() === 'Run scenario'),
+      'Read-only DSR must not expose a manual scenario execution action.').toBe(false);
     expect(nativeElement.textContent, 'The UI must explain the backend readiness blocker.').toContain('Backend has not registered an execution adapter.');
 
     component.selectScenario(executable.catalogKey);
     fixture.detectChanges();
-    const readyRunButton = Array.from(nativeElement.querySelectorAll<HTMLButtonElement>('.actions button'))
-      .find((button) => button.textContent?.trim() === 'Run scenario');
-    const readyInputEditor = nativeElement.querySelector<HTMLTextAreaElement>('.input-label textarea');
-    expect(readyRunButton?.disabled, 'A backend-executable scenario must enable ordinary execution.').toBe(false);
-    expect(readyInputEditor?.disabled, 'A backend-executable scenario must enable its input editor.').toBe(false);
     expect(nativeElement.textContent, 'Backend-provided scenario descriptions must be visible.').toContain('Description supplied by the backend.');
     expect(nativeElement.textContent, 'Unknown backend metadata must remain inspectable.').toContain('unknownField');
   });
 
+  it('renders canonical Given, When, Then and forbidden outcomes for review', () => {
+    component.selectScenario(executable.catalogKey);
+    fixture.detectChanges();
+
+    expect(nativeElement.querySelector('[aria-label="Given initial state"]')?.textContent).toContain('2.5');
+    expect(nativeElement.querySelector('[aria-label="When business steps"]')?.textContent).toContain('BUY_FILL');
+    expect(nativeElement.querySelector('[aria-label="Then expected outcome"]')?.textContent).toContain('3.75');
+    expect(nativeElement.querySelector('[aria-label="Forbidden outcomes"]')?.textContent).toContain('live order');
+  });
   it('shows generic execution, trace and assertion evidence without trading-specific projections', async () => {
     await component.selectHistory(runRecord.runId);
     fixture.detectChanges();
@@ -243,54 +249,6 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
     expect(text).not.toContain('Accounting / cycle');
   });
 
-  it('submits the selected DTO and uses its defaults', async () => {
-    component.updateInput('{"input":"changed"}');
-    await component.execute();
-    expect(component.run()?.runId).toBe('run-1');
-  });
-
-  it('clears the selected session and shows saved profile metadata', async () => {
-    component.profiles.set([profileRecord]);
-    component.selectedProfileId.set(profileRecord.profileId);
-    component.graphSession.set(sessionRecord);
-    await component.selectGraphSession('');
-    fixture.detectChanges();
-
-    expect(component.graphSession()).toBeNull();
-    expect(component.profileReplaySequence()).toEqual(profileRecord.replaySequence);
-    expect(JSON.parse(component.inputJson())).toEqual(profileRecord.input);
-    expect(nativeElement.textContent).toContain(profileRecord.scenarioId);
-    expect(nativeElement.textContent).toContain(profileRecord.updatedAt);
-  });
-
-  it('renders batch progress and keeps batch results available while inspecting a run', async () => {
-    component.batchProgress.set({
-      completed: 1,
-      total: 2,
-      currentProfileId: 'profile-2',
-      currentProfileName: 'Second market path',
-      phase: 'RUNNING',
-    });
-    component.batchResults.set([{
-      profileId: profileRecord.profileId,
-      profileName: profileRecord.name,
-      run: runRecord,
-      error: null,
-    }]);
-    fixture.detectChanges();
-
-    expect(nativeElement.querySelector('[data-batch-progress]')?.textContent).toContain('1 / 2');
-    const inspectButton = Array.from(nativeElement.querySelectorAll('button'))
-      .find((button) => button.textContent?.trim() === 'Inspect run');
-    expect(inspectButton, 'A batch result must link to its individual run evidence.').toBeTruthy();
-    inspectButton?.click();
-    await fixture.whenStable();
-
-    expect(apiGateway.getRun).toHaveBeenCalledWith(runRecord.runId);
-    expect(component.run()?.runId).toBe(runRecord.runId);
-    expect(component.batchResults(), 'Inspecting a run must preserve the batch comparison context.').toHaveLength(1);
-  });
-
   it('renders backend graph nodes and directed transitions in a scrollable diagram', () => {
     component.selectScenario(executable.catalogKey);
     fixture.detectChanges();
@@ -301,244 +259,6 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
     expect(canvas, 'The canonical graph must be rendered as an SVG diagram.').toBeTruthy();
     expect(canvas?.querySelectorAll('.graph-node-visual'), 'Every backend-published graph node must appear in the diagram.').toHaveLength(executable.graph?.nodes.length ?? 0);
     expect(canvas?.querySelectorAll('.graph-edge'), 'Every backend-published graph transition must appear as a directed edge.').toHaveLength(executable.graph?.transitions.length ?? 0);
-  });
-
-  it('renders selectable saved profiles for a batch comparison', () => {
-    component.profiles.set([
-      profileRecord,
-      { ...profileRecord, profileId: 'profile-2', name: 'Second profile' },
-    ]);
-    fixture.detectChanges();
-
-    const checkboxes = nativeElement.querySelectorAll<HTMLInputElement>('.batch-profile-option input[type="checkbox"]');
-    expect(checkboxes, 'Every comparable saved profile must have an explicit batch-selection control.').toHaveLength(2);
-    expect(nativeElement.querySelector<HTMLButtonElement>('.batch-compare-button')?.disabled, 'A batch with fewer than two selected profiles must be disabled.').toBe(true);
-
-    checkboxes[1].checked = true;
-    checkboxes[1].dispatchEvent(new Event('change'));
-    fixture.detectChanges();
-    expect(component.selectedBatchProfileIds(), 'Selecting a profile must update the batch selection state.').toContain('profile-2');
-    expect(nativeElement.querySelector<HTMLButtonElement>('.batch-compare-button')?.disabled, 'Two selected profiles must enable batch comparison.').toBe(false);
-
-    checkboxes[0].checked = false;
-    checkboxes[0].dispatchEvent(new Event('change'));
-    fixture.detectChanges();
-    expect(nativeElement.querySelector<HTMLButtonElement>('.batch-compare-button')?.disabled, 'Removing a selection must disable a batch with fewer than two profiles.').toBe(true);
-  });
-
-  it('edits and persists a reusable graph without mutating the canonical scenario graph', async () => {
-    component.graphs.set([graphRecord]);
-    component.selectGraph(graphRecord.graphId);
-    const editedGraph = {
-      ...executable.graph!,
-      maxTransitions: 2,
-    };
-    component.updateGraphName('Edited concurrent lifecycle');
-    component.updateGraphDefinition(JSON.stringify(editedGraph));
-
-    await component.saveGraph();
-
-    expect(apiGateway.saveGraph).toHaveBeenCalledWith({
-      name: 'Edited concurrent lifecycle',
-      registrationId: executable.registrationId,
-      scenarioId: executable.id,
-      graphId: graphRecord.graphId,
-      graph: editedGraph,
-    });
-    expect(component.selectedGraph?.name).toBe('Edited concurrent lifecycle');
-    expect(component.activeGraph).toEqual(editedGraph);
-    expect(component.selectedScenario?.graph).toEqual(executable.graph);
-    expect(nativeElement.querySelector('.graph-definition-editor')).not.toBeNull();
-  });
-
-  it('associates saved input profiles with the selected reusable graph', async () => {
-    component.graphs.set([graphRecord]);
-    component.selectGraph(graphRecord.graphId);
-    component.updateProfileName('Concurrent lifecycle inputs');
-
-    await component.saveProfile();
-
-    expect(apiGateway.saveProfile).toHaveBeenCalledWith(expect.objectContaining({
-      registrationId: executable.registrationId,
-      scenarioId: executable.id,
-      graphId: graphRecord.graphId,
-      name: 'Concurrent lifecycle inputs',
-    }));
-  });
-
-  it('creates a persistent session against the selected reusable graph', async () => {
-    component.graphs.set([graphRecord]);
-    component.selectGraph(graphRecord.graphId);
-
-    await component.createGraphSession();
-
-    expect(apiGateway.createSession).toHaveBeenCalledWith({
-      registrationId: executable.registrationId,
-      scenarioId: executable.id,
-      graphId: graphRecord.graphId,
-      input: { input: 'default' },
-    });
-  });
-
-  it('creates a persistent graph session before executing a transition', async () => {
-    const createSessionButton = Array.from(nativeElement.querySelectorAll('button'))
-      .find((button) => button.textContent?.trim() === 'Create session');
-
-    expect(createSessionButton, 'The graph workspace must offer explicit session creation before stepping.').toBeTruthy();
-    createSessionButton?.click();
-    await fixture.whenStable();
-    fixture.detectChanges();
-
-    expect(apiGateway.createSession, 'Creating a graph session must call the Harvester workspace API.').toHaveBeenCalledWith({
-      registrationId: executable.registrationId,
-      scenarioId: executable.id,
-      input: { input: 'default' },
-    });
-    expect(apiGateway.stepSession, 'Creating a session must not execute a graph transition.').not.toHaveBeenCalled();
-    expect(component.graphSession()?.sessionId, 'The newly created backend session must become the active workspace session.').toBe('session-1');
-  });
-
-  it('creates a graph session from a selected saved profile without stepping', async () => {
-    component.selectProfile(profileRecord.profileId);
-    fixture.detectChanges();
-    const createFromProfileButton = Array.from(nativeElement.querySelectorAll('button'))
-      .find((button) => button.textContent?.trim() === 'Create session from profile');
-
-    expect(createFromProfileButton, 'A selected profile must be usable to create a persistent graph session.').toBeTruthy();
-    createFromProfileButton?.click();
-    await fixture.whenStable();
-    fixture.detectChanges();
-
-    expect(apiGateway.createSessionFromProfile, 'Profile-based session creation must call the Harvester workspace API.').toHaveBeenCalledWith(profileRecord.profileId);
-    expect(apiGateway.stepSession, 'Creating a session from a profile must not execute a graph transition.').not.toHaveBeenCalled();
-    expect(component.graphSession()?.sessionId, 'The created profile session must become the active graph session.').toBe('session-1');
-  });
-
-  it('duplicates a saved profile without overwriting its source', async () => {
-    component.selectProfile(profileRecord.profileId);
-    fixture.detectChanges();
-    const duplicateButton = Array.from(nativeElement.querySelectorAll('button'))
-      .find((button) => button.textContent?.trim() === 'Duplicate profile');
-
-    expect(duplicateButton, 'A selected saved profile must expose a duplicate action.').toBeTruthy();
-    duplicateButton?.click();
-    await fixture.whenStable();
-    fixture.detectChanges();
-
-    expect(apiGateway.saveProfile, 'Duplicating a profile must create a new backend profile without a profileId update target.').toHaveBeenCalledWith(expect.objectContaining({
-      name: 'Default market tick copy',
-      registrationId: profileRecord.registrationId,
-      scenarioId: profileRecord.scenarioId,
-      input: profileRecord.input,
-      replaySequence: profileRecord.replaySequence,
-    }));
-    expect(component.selectedProfileId(), 'The duplicate must become the selected profile.').toBe('profile-2');
-    expect(component.profiles().some((item) => item.profileId === profileRecord.profileId), 'Duplicating must preserve the original profile.').toBe(true);
-  });
-
-  it('renders the backend graph and executes one transition through a persistent session', async () => {
-    fixture.detectChanges();
-    expect(nativeElement.querySelector('.graph-workspace')).not.toBeNull();
-    expect(nativeElement.textContent).toContain('Scenario graph');
-    expect(nativeElement.textContent).toContain('MARKET_TICK');
-    await component.createGraphSession();
-    await component.executeGraphStep();
-    expect(apiGateway.createSession).toHaveBeenCalledWith({
-      registrationId: executable.registrationId,
-      scenarioId: executable.id,
-      input: { input: 'default' },
-    });
-    expect(apiGateway.stepSession).toHaveBeenCalledWith({
-      sessionId: 'session-1',
-      transitionId: 'advance',
-      event: { type: 'MARKET_TICK' },
-    });
-    expect(component.graphSession()?.status).toBe('PAUSED');
-    expect(component.graphSession()?.currentNodeId).toBe('done');
-  });
-
-  it('cancels a pending graph step and never lets its late response overwrite the cancellation state', async () => {
-    await component.createGraphSession();
-    const cancelledSession: ScenarioGraphSession = {
-      ...sessionRecord,
-      status: 'CANCELLED',
-      latestRunId: runRecord.runId,
-      latestRunStatus: 'Cancelled',
-      availableTransitionIds: [],
-    };
-    let resolveStep: ((session: ScenarioGraphSession) => void) | undefined;
-    apiGateway.stepSession.mockImplementationOnce(() => new Promise((resolve) => {
-      resolveStep = resolve;
-    }));
-    apiGateway.cancelSession.mockResolvedValue(cancelledSession);
-    apiGateway.getSession.mockResolvedValue(cancelledSession);
-
-    const pendingStep = component.executeGraphStep();
-    expect(component.graphStepRunning(), 'The UI must expose the in-flight graph step state.').toBe(true);
-    fixture.detectChanges();
-    expect(nativeElement.querySelector<HTMLTextAreaElement>('.input-label textarea')?.disabled, 'Scenario input must be locked while a graph transition is running.').toBe(true);
-    expect(Array.from(nativeElement.querySelectorAll('button')).find((button) => button.textContent?.trim() === 'Run scenario')?.disabled, 'Ordinary run submission must be locked while a graph transition is running.').toBe(true);
-    const cancelButton = Array.from(nativeElement.querySelectorAll('button'))
-      .find((button) => button.textContent?.trim() === 'Cancel active step');
-    expect(cancelButton?.disabled, 'Cancellation must be available while the HTTP step request is pending.').toBe(false);
-
-    await component.cancelGraphSession();
-    expect(apiGateway.cancelSession, 'Cancellation must target the active persistent session.').toHaveBeenCalledWith(sessionRecord.sessionId);
-    resolveStep?.({
-      ...sessionRecord,
-      status: 'PAUSED',
-      currentNodeId: 'done',
-      latestRunId: runRecord.runId,
-      latestRunStatus: 'Completed',
-      availableTransitionIds: [],
-      replaySequence: [{ transitionId: 'advance', event: { type: 'MARKET_TICK' } }],
-    });
-    await pendingStep;
-
-    expect(component.graphSession()?.status, 'The cancellation response must remain authoritative after the step promise settles.').toBe('CANCELLED');
-    expect(component.graphSession()?.currentNodeId, 'A cancelled transition must not advance the displayed session node.').toBe('start');
-    expect(component.graphStepRunning(), 'The active-step state must clear after cancellation settles.').toBe(false);
-  });
-
-  it('refreshes a persisted graph session before resuming it', async () => {
-    const refreshedSession = {
-      ...sessionRecord,
-      status: 'PAUSED',
-      currentNodeId: 'done',
-      latestRunId: runRecord.runId,
-      latestRunStatus: 'Completed',
-    };
-    component.sessions.set([sessionRecord]);
-    apiGateway.getSession.mockResolvedValue(refreshedSession);
-
-    await component.selectGraphSession(sessionRecord.sessionId);
-
-    expect(apiGateway.getSession, 'Resuming a saved session must reload its authoritative backend state.').toHaveBeenCalledWith(sessionRecord.sessionId);
-    expect(apiGateway.getRun, 'Resuming a session with a latest run must reload its execution evidence.').toHaveBeenCalledWith(runRecord.runId);
-    expect(component.graphSession()?.currentNodeId, 'The resumed workspace must display the refreshed backend node.').toBe('done');
-    expect(component.run()?.runId, 'The associated run must be available for inspection after resume.').toBe(runRecord.runId);
-  });
-
-  it('does not delete a profile when the user declines confirmation', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    component.selectProfile(profileRecord.profileId);
-
-    await component.deleteProfile();
-
-    expect(confirm, 'Profile deletion must ask for explicit confirmation.').toHaveBeenCalled();
-    expect(apiGateway.deleteProfile, 'Declining profile deletion must not call the backend.').not.toHaveBeenCalled();
-  });
-
-  it('does not reset or delete a graph session when the user declines confirmation', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    component.graphSession.set(sessionRecord);
-
-    await component.resetGraphSession();
-    await component.deleteGraphSession();
-
-    expect(confirm, 'Reset and delete must each require explicit confirmation.').toHaveBeenCalledTimes(2);
-    expect(apiGateway.resetSession, 'Declining session reset must not call the backend.').not.toHaveBeenCalled();
-    expect(apiGateway.deleteSession, 'Declining session deletion must not call the backend.').not.toHaveBeenCalled();
   });
 
   it('preserves complete unknown source fields in the technical inspector', async () => {
