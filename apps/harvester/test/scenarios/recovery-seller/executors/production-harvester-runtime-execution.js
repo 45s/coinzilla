@@ -507,7 +507,7 @@ function assertGraphFillWasRetained({ event, fill, userDataStateBefore, userData
   )
 }
 
-function assertGraphFillAccountingOutcome({ event, order, executedOrder, fill, processedEvent, portfolio }) {
+function assertGraphFillAccountingOutcome({ event, order, executedOrder, fill, processedEvent, portfolio, scenarioContext }) {
   const fillAppliedToPortfolio = portfolio.appliedFillIds.includes(fill.id)
   if (fill.side === "BUY" && !fillAppliedToPortfolio) {
     throw new Error(
@@ -527,6 +527,8 @@ function assertGraphFillAccountingOutcome({ event, order, executedOrder, fill, p
       processedEvent.terminalFillHistoryReconciled !== true &&
       !fillAppliedToPortfolio
     if (waitingForTerminalState) {
+      scenarioContext.pendingRecoverySellerSellFillIds ??= []
+      scenarioContext.pendingRecoverySellerSellFillIds.push(fill.id)
       return
     }
     throw new Error(
@@ -536,17 +538,22 @@ function assertGraphFillAccountingOutcome({ event, order, executedOrder, fill, p
       })}`,
     )
   }
+  const pendingSellFillIds = scenarioContext.pendingRecoverySellerSellFillIds ?? []
+  const allRecoverySellerSellFillsApplied = [...pendingSellFillIds, fill.id]
+    .every((fillId) => portfolio.appliedFillIds.includes(fillId))
   const terminalSellReconciled = executedOrder.status === "FILLED" &&
     processedEvent.terminalFillHistoryReconciled === true &&
-    fillAppliedToPortfolio
+    allRecoverySellerSellFillsApplied
   if (!terminalSellReconciled) {
     throw new Error(
       `Production graph ${event.type} Recovery Seller terminal SELL was not canonically reconciled: ${JSON.stringify({
         processedEvent,
+        pendingSellFillIds,
         portfolioAppliedFillIds: portfolio.appliedFillIds,
       })}`,
     )
   }
+  scenarioContext.pendingRecoverySellerSellFillIds = []
 }
 
 function assertGraphFillUserDataState({
@@ -581,6 +588,7 @@ function assertGraphFillUserDataState({
     fill,
     processedEvent,
     portfolio: harvester.portfolio,
+    scenarioContext,
   })
   scenarioContext.userDataEventStates ??= []
   scenarioContext.userDataEventStates.push(userDataStateAfter)
