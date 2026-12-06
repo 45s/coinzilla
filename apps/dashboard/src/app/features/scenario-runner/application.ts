@@ -180,24 +180,12 @@ export function createScenarioRunnerApplication({ gateway }: {
     readonly sessions: readonly ScenarioGraphSession[];
     readonly workspaceError: string | null;
   }> {
-    if (!gateway.listGraphs || !gateway.listProfiles || !gateway.listSessions) {
-      return { graphs: [], profiles: [], sessions: [], workspaceError: 'Persistent DSR workspace API is unavailable.' };
-    }
-    try {
-      const [graphs, profiles, sessions] = await Promise.all([
-        gateway.listGraphs(),
-        gateway.listProfiles(),
-        gateway.listSessions(),
-      ]);
-      return { graphs, profiles, sessions, workspaceError: null };
-    } catch (error) {
-      return {
-        graphs: [],
-        profiles: [],
-        sessions: [],
-        workspaceError: error instanceof Error ? error.message : 'Persistent DSR workspace is unavailable.',
-      };
-    }
+    return {
+      graphs: [],
+      profiles: [],
+      sessions: [],
+      workspaceError: null,
+    };
   }
 
   async function loadHistorySafely(): Promise<{
