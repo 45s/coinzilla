@@ -328,6 +328,8 @@ function createScenarioRecoverySellerPairs({ configuration, input }) {
         priceStepPercent: input.priceStepPercent,
         keepQuantity: input.keepQuantity,
         externalOrdersPolicy: input.externalOrdersPolicy,
+        pricePrecision: input.pricePrecision,
+        quantityPrecision: input.quantityPrecision,
         thirdAssetFeeQuoteValue: String(input.thirdAssetFeeQuoteValue ?? "0"),
       },
     }
@@ -339,6 +341,8 @@ function createScenarioRecoverySellerPairs({ configuration, input }) {
   }
   const pairs = structuredClone(configuration.pairs)
   for (const pair of Object.values(pairs)) {
+    pair.pricePrecision ??= 4
+    pair.quantityPrecision ??= 1
     pair.thirdAssetFeeQuoteValue ??= "0"
   }
   return pairs
