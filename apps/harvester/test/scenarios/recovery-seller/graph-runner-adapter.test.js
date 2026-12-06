@@ -15,7 +15,6 @@ import { createScenarioRunnerHost } from "../../../src/infrastructure/http/creat
 import { handleScenarioRunnerRequest } from "../../../src/infrastructure/http/scenario-runner-api.js"
 import { recoverySellerGraphMarketTickScenario as DEFINITION } from "./market-tick/buy-submission/scenario.js"
 import { createScenarioGraphExecutionPayload } from "../shared/hsr.js"
-import { RUNTIME_SELL_SUBMISSION_INPUT } from "./scenarios/runtime-factory.js"
 
 const [CATALOG_ENTRY] = getRecoverySellerRunnerCatalog({
   scenarioDefinitions: [DEFINITION],
@@ -30,20 +29,24 @@ test("RS graph runner executes a market event through the production Harvester r
     scenarioId: DEFINITION.id,
     definition: DEFINITION,
     catalogEntry: CATALOG_ENTRY,
-    input: RUNTIME_SELL_SUBMISSION_INPUT,
+    input: DEFINITION.input,
     execution: GRAPH_EXECUTION,
   })
 
   assert.equal(result.status, "COMPLETED",
     "Graph-mode requests must execute through the shared graph controller, not the legacy ordered scenario runner.")
-  assert.equal(result.currentNodeId, "buy-submitted",
+  assert.equal(result.currentNodeId, "buy-order-submitted",
     "The production market event must advance the canonical graph to its BUY-submitted checkpoint.")
-  assert.equal(result.history.length, 2,
-    "The graph runner must replay the accepted event prefix and record the selected production event.")
-  assert.equal(result.history[0].event.price, "3")
-  assert.equal(result.history[1].event.price, "2")
-  assert.equal(result.history[1].evidence.orders.some(({ side }) => side === "BUY"), true,
-    "Graph evidence must capture the actual BUY submitted by the production Harvester runtime.")
+  assert.equal(result.history.length, 1,
+    "The first market-price event must be sufficient to trigger the production BUY.")
+  assert.equal(result.history[0].event.price, "2")
+  const buyOrders = result.history[0].evidence.orders.filter((order) =>
+    order.strategyId === "RS_recoverySeller" && order.side === "BUY")
+  assert.equal(buyOrders.length, 1)
+  assert.equal(buyOrders[0].price, "1.99")
+  assert.equal(buyOrders[0].quantity, "6")
+  assert.equal(buyOrders[0].status, "OPEN",
+    "Graph evidence must capture the actual configured BUY submitted by production Harvester.")
 })
 
 
@@ -73,7 +76,7 @@ test("Recovery Seller runner rejects unknown execution modes instead of falling 
     scenarioId: DEFINITION.id,
     definition: DEFINITION,
     catalogEntry: CATALOG_ENTRY,
-    input: RUNTIME_SELL_SUBMISSION_INPUT,
+    input: DEFINITION.input,
     execution: {
       mode: "unknown",
     },
@@ -91,20 +94,24 @@ test("process-backed HSR transports graph execution separately and injects it in
     scenarioId: DEFINITION.id,
     definition: DEFINITION,
     catalogEntry: CATALOG_ENTRY,
-    input: RUNTIME_SELL_SUBMISSION_INPUT,
+    input: DEFINITION.input,
     execution: GRAPH_EXECUTION,
   })
 
   assert.equal(result.status, "COMPLETED",
     "The process worker must dispatch graph mode through the shared production graph executor.")
-  assert.equal(result.currentNodeId, "buy-submitted",
+  assert.equal(result.currentNodeId, "buy-order-submitted",
     "The selected graph transition must execute inside the worker and advance the graph.")
+  assert.equal(result.history.length, 1)
   assert.equal(result.history[0].event.type, "MARKET_TICK",
-    "The replay event sent separately from scenario input must arrive unchanged through worker IPC.")
-  assert.equal(result.history[0].event.price, "3")
-  assert.equal(result.history[1].event.price, "2",
-    "Worker IPC must preserve the selected production event after replaying the accepted prefix.")
-  assert.equal(result.history[1].evidence.orders.some(({ side }) => side === "BUY"), true,
+    "The market-price event sent separately from scenario input must arrive unchanged through worker IPC.")
+  assert.equal(result.history[0].event.price, "2")
+  const buyOrders = result.history[0].evidence.orders.filter((order) =>
+    order.strategyId === "RS_recoverySeller" && order.side === "BUY")
+  assert.equal(buyOrders.length, 1)
+  assert.equal(buyOrders[0].price, "1.99")
+  assert.equal(buyOrders[0].quantity, "6")
+  assert.equal(buyOrders[0].status, "OPEN",
     "The worker must return evidence from the actual production simulation broker.")
 })
 
@@ -162,7 +169,7 @@ test("Scenario Runner API dispatches graph execution through worker IPC into the
       body: {
         strategyId: "RS",
         scenarioId: DEFINITION.id,
-        input: RUNTIME_SELL_SUBMISSION_INPUT,
+        input: DEFINITION.input,
         execution,
       },
     })
@@ -175,7 +182,7 @@ test("Scenario Runner API dispatches graph execution through worker IPC into the
     assert.deepEqual(completed.execution, execution,
       "The run record must preserve replay and selected event data separately.")
     assert.equal(completed.status, "Completed")
-    assert.equal(completed.output.currentNodeId, "buy-submitted")
+    assert.equal(completed.output.currentNodeId, "buy-order-submitted")
     assert.equal(completed.output.history[0].event.price, "3")
     assert.equal(completed.output.history[1].event.price, "2")
     assert.equal(completed.output.history[1].evidence.orders.some(({ side }) => side === "BUY"), true,
@@ -200,7 +207,7 @@ test("Scenario Runner API fails graph runs with unknown transitions without inje
       body: {
         strategyId: "RS",
         scenarioId: DEFINITION.id,
-        input: RUNTIME_SELL_SUBMISSION_INPUT,
+        input: DEFINITION.input,
         execution,
       },
     })
@@ -249,7 +256,7 @@ test("concurrent production graph branches do not share order or event state", a
       scenarioId: DEFINITION.id,
       definition: DEFINITION,
       catalogEntry: CATALOG_ENTRY,
-      input: RUNTIME_SELL_SUBMISSION_INPUT,
+      input: DEFINITION.input,
       execution: GRAPH_EXECUTION,
     }),
     executeRecoverySellerRunnerScenario({
@@ -514,12 +521,12 @@ test("production graph branches own isolated broker, portfolio, event, store, cl
   const firstOptions = await createRecoverySellerHarvesterOptions({
     definition: DEFINITION,
     runId: "rs-graph-branch-one",
-    input: RUNTIME_SELL_SUBMISSION_INPUT,
+    input: DEFINITION.input,
   })
   const secondOptions = await createRecoverySellerHarvesterOptions({
     definition: DEFINITION,
     runId: "rs-graph-branch-two",
-    input: RUNTIME_SELL_SUBMISSION_INPUT,
+    input: DEFINITION.input,
   })
   const first = firstOptions.scenarioContext
   const second = secondOptions.scenarioContext
