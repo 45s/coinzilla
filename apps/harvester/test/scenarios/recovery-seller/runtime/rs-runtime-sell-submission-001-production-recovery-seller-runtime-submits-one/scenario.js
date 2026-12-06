@@ -36,7 +36,7 @@ export const scenario = defineScenario({
         {
           side: "SELL",
           price: "12.3",
-          quantity: "50",
+          quantity: "55",
         },
       ],
       brokerSubmissionCallCount: 2,
