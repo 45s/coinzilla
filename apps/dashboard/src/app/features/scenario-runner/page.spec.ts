@@ -209,16 +209,13 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
     fixture.detectChanges();
   });
 
-  it('requires strategy selection and filters scenarios using backend-published strategy metadata', () => {
+  it('defaults to the first backend-published strategy and filters scenarios by strategy metadata', () => {
     const scenarioSelector = nativeElement.querySelector<HTMLSelectElement>('.scenario-control select');
-    expect(nativeElement.querySelector('.strategy-control'), 'Strategy must be the first discovery control.').not.toBeNull();
-    expect(scenarioSelector?.disabled, 'Scenario selection must remain disabled until a strategy is selected.').toBe(true);
-    expect(scenarioSelector?.querySelectorAll('option')).toHaveLength(1);
-    expect(scenarioSelector?.textContent).toContain('Select a scenario');
-
-    component.selectStrategy('RS');
-    fixture.detectChanges();
-    expect(scenarioSelector?.disabled, 'Selecting a strategy must enable its scenario selector.').toBe(false);
+    const strategySelector = nativeElement.querySelector<HTMLSelectElement>('.strategy-control select');
+    expect(strategySelector, 'The strategy control must remain available for switching strategies.').not.toBeNull();
+    expect(strategySelector?.value, 'The first backend-published strategy must be selected by default.').toBe('RS');
+    expect(strategySelector?.querySelector('option[value=""]'), 'The strategy selector must not show a placeholder item.').toBeNull();
+    expect(scenarioSelector?.disabled, 'Default strategy selection must immediately enable its scenario selector.').toBe(false);
     expect(scenarioSelector?.querySelectorAll('option')).toHaveLength(2);
     expect(scenarioSelector?.textContent).toContain('RS001 — Initial ADA BUY');
 
