@@ -44,6 +44,16 @@ export class ScenarioRunnerComponent {
   });
 
   readonly catalog = signal<readonly ScenarioCatalogEntry[]>([]);
+  readonly selectedStrategyKey = signal('');
+  readonly strategies = computed(() => {
+    const strategiesByKey = new Map<string, string>();
+    for (const item of this.catalog()) {
+      strategiesByKey.set(item.strategyKey, item.strategyName);
+    }
+    return [...strategiesByKey.entries()].map(([key, name]) => ({ key, name }));
+  });
+  readonly filteredCatalog = computed(() => this.catalog().filter((item) =>
+    item.strategyKey === this.selectedStrategyKey()));
   readonly history = signal<readonly ScenarioRunRecord[]>([]);
   readonly catalogKey = signal('');
   readonly run = signal<ScenarioRunRecord | null>(null);
@@ -98,20 +108,36 @@ export class ScenarioRunnerComponent {
       this.profiles.set(workspace.profiles);
       this.sessions.set(workspace.sessions);
       this.workspaceError.set(workspace.workspaceError);
-      const selectedKey = workspace.catalog.some((item) => item.catalogKey === this.catalogKey())
+      const selectedStrategyKey = workspace.catalog.some((item) =>
+        item.strategyKey === this.selectedStrategyKey())
+        ? this.selectedStrategyKey()
+        : '';
+      this.selectedStrategyKey.set(selectedStrategyKey);
+      const selectedKey = selectedStrategyKey && workspace.catalog.some((item) =>
+        item.catalogKey === this.catalogKey() && item.strategyKey === selectedStrategyKey)
         ? this.catalogKey()
-        : workspace.catalog[0]?.catalogKey ?? '';
+        : '';
       this.catalogKey.set(selectedKey);
-      this.selectedBatchProfileIds.set(this.comparableProfiles.map((profile) => profile.profileId));
-      this.inputJson.set(this.application.selectScenario({ catalogKey: selectedKey }).inputJson);
-      const savedGraph = this.findLatestGraph(selectedKey);
-      this.selectedGraphId.set(savedGraph?.graphId ?? '');
-      this.graphName.set(savedGraph?.name ?? '');
-      this.graphDefinitionJson.set(JSON.stringify(savedGraph?.graph ?? this.selectedScenario?.graph ?? {}, null, 2));
-      this.graphSession.set(this.findLatestSession(selectedKey));
-      this.profileReplaySequence.set(this.graphSession()?.replaySequence ?? []);
-      if (this.graphSession()) {
-        this.inputJson.set(JSON.stringify(this.graphSession()?.input ?? {}, null, 2));
+      if (selectedKey) {
+        this.selectedBatchProfileIds.set(this.comparableProfiles.map((profile) => profile.profileId));
+        this.inputJson.set(this.application.selectScenario({ catalogKey: selectedKey }).inputJson);
+        const savedGraph = this.findLatestGraph(selectedKey);
+        this.selectedGraphId.set(savedGraph?.graphId ?? '');
+        this.graphName.set(savedGraph?.name ?? '');
+        this.graphDefinitionJson.set(JSON.stringify(savedGraph?.graph ?? this.selectedScenario?.graph ?? {}, null, 2));
+        this.graphSession.set(this.findLatestSession(selectedKey));
+        this.profileReplaySequence.set(this.graphSession()?.replaySequence ?? []);
+        if (this.graphSession()) {
+          this.inputJson.set(JSON.stringify(this.graphSession()?.input ?? {}, null, 2));
+        }
+      } else {
+        this.selectedBatchProfileIds.set([]);
+        this.inputJson.set('{}');
+        this.selectedGraphId.set('');
+        this.graphName.set('');
+        this.graphDefinitionJson.set('{}');
+        this.graphSession.set(null);
+        this.profileReplaySequence.set([]);
       }
     } catch (error) {
       this.error.set(error instanceof Error ? error.message : 'Scenario catalogue unavailable.');
@@ -131,7 +157,34 @@ export class ScenarioRunnerComponent {
     }
   }
 
+  selectStrategy(value: string): void {
+    const strategy = this.strategies().find((item) => item.key === value);
+    this.selectedStrategyKey.set(strategy?.key ?? '');
+    this.catalogKey.set('');
+    this.inputJson.set('{}');
+    this.run.set(null);
+    this.trace.set([]);
+    this.presentation.set(null);
+    this.selectedStepId.set(null);
+    this.selectedGraphTransitionId.set('');
+    this.graphEventJson.set('{}');
+    this.selectedGraphId.set('');
+    this.graphName.set('');
+    this.graphDefinitionJson.set('{}');
+    this.graphSession.set(null);
+    this.profileReplaySequence.set([]);
+    this.selectedProfileId.set('');
+    this.profileName.set('');
+    this.selectedBatchProfileIds.set([]);
+    this.profileError.set(null);
+    this.error.set(null);
+  }
+
   selectScenario(value: string): void {
+    if (!this.filteredCatalog().some((item) => item.catalogKey === value)) {
+      this.catalogKey.set('');
+      return;
+    }
     this.catalogKey.set(value);
     this.selectedBatchProfileIds.set(this.comparableProfiles.map((profile) => profile.profileId));
     this.inputJson.set(this.application.selectScenario({ catalogKey: value }).inputJson);
@@ -321,6 +374,7 @@ export class ScenarioRunnerComponent {
       this.profileError.set('The profile scenario is not present in the current backend catalogue.');
       return;
     }
+    this.selectedStrategyKey.set(scenario.strategyKey);
     this.catalogKey.set(scenario.catalogKey);
     this.selectedBatchProfileIds.set(this.profiles()
       .filter((item) => item.registrationId === scenario.registrationId && item.scenarioId === scenario.id)
@@ -818,7 +872,7 @@ export class ScenarioRunnerComponent {
   }
 
   get selectedScenario(): ScenarioCatalogEntry | undefined {
-    return this.catalog().find((item) => item.catalogKey === this.catalogKey());
+    return this.filteredCatalog().find((item) => item.catalogKey === this.catalogKey());
   }
 
   get selectedGraph(): ScenarioGraphDefinition | null {
