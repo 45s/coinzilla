@@ -15,7 +15,7 @@
       <select [value]="catalogKey()" [disabled]="!selectedStrategyKey() || loading() || graphStepRunning() || graphCancelRequested()" (change)="selectScenario($any($event.target).value)">
         <option value="">Select a scenario</option>
         @for (item of filteredCatalog(); track item.catalogKey) {
-          <option [value]="item.catalogKey">{{ item.name }}</option>
+          <option [value]="item.catalogKey">{{ scenarioOptionLabel(item) }}</option>
         }
       </select>
     </label>
