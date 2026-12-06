@@ -8,7 +8,11 @@ const require = createRequire(import.meta.url)
 const Module = require("node:module")
 const filesystem = require("node:fs")
 const filesystemPromises = require("node:fs/promises")
-const SCENARIO_REPOSITORY_ROOT = filesystem.realpathSync(
+const originalRealpath = filesystem.realpath
+const originalRealpathNative = filesystem.realpath.native
+const originalRealpathSync = filesystem.realpathSync
+const originalRealpathSyncNative = filesystem.realpathSync.native
+const SCENARIO_REPOSITORY_ROOT = originalRealpathSync(
   resolvePath(fileURLToPath(new URL("../../../../../", import.meta.url))),
 )
 const SENSITIVE_PATH_SEGMENTS = new Set([
@@ -273,7 +277,7 @@ function resolveScenarioReadPath({ path }) {
   }
   const resolved = resolvePath(candidate)
   try {
-    return filesystem.realpathSync(resolved)
+    return originalRealpathSync(resolved)
   } catch {
     return resolved
   }
