@@ -440,11 +440,21 @@ function assertCanonicalRecoverySellerInventory({ apiScenarios, canonicalScenari
     canonicalScenarios.map((scenario) => scenario.id).sort(),
     "The public API must expose the complete canonical Recovery Seller scenario inventory.",
   )
-  assert.ok(canonicalScenarios.every((scenario) => scenario.executable === true),
-    "Every canonical Recovery Seller scenario must have a registered DSR executor.")
+  const executableCanonicalScenarios = canonicalScenarios.filter((scenario) => scenario.executable === true)
+  const blockedCanonicalScenarios = canonicalScenarios.filter((scenario) => scenario.executable !== true)
   const scenarios = apiScenarios.filter((scenario) => scenario.executable === true)
-  assert.equal(scenarios.length, canonicalScenarios.length,
-    "Every canonical Recovery Seller scenario must be executable through DSR.")
+  assert.deepEqual(
+    scenarios.map((scenario) => scenario.id).sort(),
+    executableCanonicalScenarios.map((scenario) => scenario.id).sort(),
+    "Only canonical scenarios with complete production proof may enter executable DSR/HSR acceptance.",
+  )
+  for (const blockedScenario of blockedCanonicalScenarios) {
+    const publishedScenario = apiScenarios.find((scenario) => scenario.id === blockedScenario.id)
+    assert.equal(publishedScenario.executionStatus, "BLOCKED",
+      `Partial canonical scenario ${blockedScenario.id} must remain blocked in the public catalogue.`)
+    assert.ok(publishedScenario.readinessReasons.length > 0,
+      `Blocked canonical scenario ${blockedScenario.id} must explain its readiness gap.`)
+  }
   return scenarios
 }
 
