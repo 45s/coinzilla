@@ -240,16 +240,16 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
     await component.selectHistory(runRecord.runId);
     fixture.detectChanges();
 
-    const text = nativeElement.textContent ?? '';
-    expect(text).toContain('A backend event');
-    expect(text).toContain('A backend assertion');
-    expect(text).toContain('1 / 1 passed');
-    expect(text).toContain('Execution mode: simulation-only');
-    expect(text).not.toContain('BUY');
-    expect(text).not.toContain('SELL');
-    expect(text).not.toContain('STOP');
-    expect(text).not.toContain('Trading lifecycle');
-    expect(text).not.toContain('Accounting / cycle');
+    const evidenceText = nativeElement.querySelector('.run-story')?.textContent ?? '';
+    expect(evidenceText).toContain('A backend event');
+    expect(evidenceText).toContain('A backend assertion');
+    expect(evidenceText).toContain('1 / 1 passed');
+    expect(evidenceText).toContain('Execution mode: simulation-only');
+    expect(evidenceText).not.toContain('BUY');
+    expect(evidenceText).not.toContain('SELL');
+    expect(evidenceText).not.toContain('STOP');
+    expect(evidenceText).not.toContain('Trading lifecycle');
+    expect(evidenceText).not.toContain('Accounting / cycle');
   });
 
   it('renders backend graph nodes and directed transitions in a scrollable diagram', () => {
