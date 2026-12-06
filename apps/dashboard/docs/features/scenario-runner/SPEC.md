@@ -38,7 +38,7 @@ Harvester remains responsible for API origin validation, run identity, result re
 ## Explicitly deferred
 
 These capabilities are not part of PR #2083:
-- Conservative per-business-case scenario folder migration — [#2086](https://github.com/45s/coinzilla/issues/2086);
+- Residual Conservative category-level scenario duplication audit — [#2086](https://github.com/45s/coinzilla/issues/2086);
 - persistent graph sessions and reusable profiles, including batch/profile comparison — [#2087](https://github.com/45s/coinzilla/issues/2087);
 - completion of the partial cross-strategy concurrent BUY/SELL graph proof — [#2088](https://github.com/45s/coinzilla/issues/2088).
 
