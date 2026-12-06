@@ -36,4 +36,6 @@ export const scenario = makeBuyCase({
       },
     },
     rules: ["RS_BUY_CONFIRMED_FILL_ONLY", "RS_BUY_INTENT_CONTRACT"],
-  })
+      caseTestFile: "apps/harvester/test/scenarios/recovery-seller/buy-accounting/rs-002-001-an-empty-recovery-allocation-is-buy-eligible-wit/execution.test.js",
+    caseTestTitle: "RS-002-001 executes its canonical Recovery Seller BUY accounting behavior through HSR",
+})
