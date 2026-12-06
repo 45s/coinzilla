@@ -272,8 +272,8 @@ function assertEsmModuleSpecifierAllowed({ specifier, context, internalParent })
   }
 }
 
-function assertEsmModuleResolutionAllowed({ specifier, context, resolution, internalParent }) {
-  if (!internalParent && resolution.url.startsWith("file:")) {
+function assertEsmModuleResolutionAllowed({ specifier, context, resolution }) {
+  if (resolution.url.startsWith("file:")) {
     assertScenarioModuleReadAllowed({
       identifier: fileURLToPath(resolution.url),
       operation: specifier,
