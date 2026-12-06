@@ -14,12 +14,14 @@ async function getOutsideEsmImportResult({ outsideModulePath }) {
       blocked: false,
       errorCode: null,
       errorMessage: null,
+      errorStack: null,
     }
   } catch (error) {
     return {
       blocked: error.code === "NOT_ALLOWED_IN_HSR" || error.code === "SCENARIO_READ_BLOCKED",
       errorCode: error.code ?? null,
       errorMessage: error.message ?? String(error),
+      errorStack: error.stack ?? null,
     }
   }
 }
