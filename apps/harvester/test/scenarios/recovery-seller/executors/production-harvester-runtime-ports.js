@@ -327,6 +327,8 @@ function createScenarioRecoverySellerPairs({ configuration, input }) {
         orderQuantity: input.orderQuantity,
         priceStepPercent: input.priceStepPercent,
         keepQuantity: input.keepQuantity,
+        externalOrdersPolicy: input.externalOrdersPolicy,
+        thirdAssetFeeQuoteValue: String(input.thirdAssetFeeQuoteValue ?? "0"),
       },
     }
   }
@@ -335,7 +337,11 @@ function createScenarioRecoverySellerPairs({ configuration, input }) {
       configuration.enabled !== true || pairEntries.length !== 1) {
     throw new TypeError("HSR requires the complete Recovery Seller configuration owned by the canonical scenario.")
   }
-  return structuredClone(configuration.pairs)
+  const pairs = structuredClone(configuration.pairs)
+  for (const pair of Object.values(pairs)) {
+    pair.thirdAssetFeeQuoteValue ??= "0"
+  }
+  return pairs
 }
 
 function createScenarioOperationalConfig({ definition, input }) {

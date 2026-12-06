@@ -2857,7 +2857,8 @@ Harvester composition; it must not import or look up the operator's live
 operator changes the markets enabled for live trading.
 
 HSR owns the external simulation fixture: market metadata and trading filters,
-simulated account balances, broker behavior, clock, and run-local state. These
+simulated account balances, broker behavior, third-asset fee valuation defaults,
+clock, and run-local state. These
 are infrastructure defaults, not strategy configuration to duplicate in each
 scenario. A configured `legacyPosition` is historical basis/quantity data; it
 must never be copied into simulated free balance or treated as proof of Spot
