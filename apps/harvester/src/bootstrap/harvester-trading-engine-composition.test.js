@@ -84,6 +84,31 @@ test("preserves the live account OrderRegistry accessor in the Conservative engi
   )
 })
 
+test("forwards the injected runtime clock to the Conservative engine", () => {
+  const now = () => 1_800_000_000_000
+  const engineOptions = createHarvesterTradingEngine({
+    makeConservativeTradingEngine: (options) => options,
+    now,
+    candleHistoryService: {
+      getSnapshot: () => undefined,
+    },
+    userDataState: {
+      ready: true,
+    },
+    accountSnapshotManagerRef: {
+      current: {
+        hasUnownedOpenOrdersForSymbol: () => false,
+      },
+    },
+  })
+
+  assert.equal(
+    engineOptions.now,
+    now,
+    "Order lifecycle timestamps must use the same injected clock as broker events and scenario execution.",
+  )
+})
+
 test("preserves account-wide reconciliation blockers", () => {
   const blocker = getHarvesterAccountSafetyBlocker({
     userDataState: {
