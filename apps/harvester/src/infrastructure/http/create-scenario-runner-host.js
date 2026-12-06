@@ -212,20 +212,27 @@ function validateScenarioRegistration({ scenario,
 }
 
 function validateStrategyRegistration({ registration,
-   registeredIds }) {
+   registeredIds,
+   registeredKeys }) {
   if (
     typeof registration?.strategyId !== "string" ||
     !registration.strategyId.trim() ||
+    typeof registration.strategyKey !== "string" ||
+    !/^[A-Z][A-Z0-9_]*$/.test(registration.strategyKey) ||
     typeof registration.strategyName !== "string" ||
     !registration.strategyName.trim() ||
     !Array.isArray(registration.scenarios)
   ) {
-    throw new TypeError("Each strategy registration requires an ID, name and scenario list")
+    throw new TypeError("Each strategy registration requires an opaque ID, stable strategy key, display name and scenario list")
   }
   if (registeredIds.has(registration.strategyId)) {
     throw new TypeError(`Duplicate Scenario Runner strategy registration: ${registration.strategyId}`)
   }
+  if (registeredKeys.has(registration.strategyKey)) {
+    throw new TypeError(`Duplicate Scenario Runner strategy key: ${registration.strategyKey}`)
+  }
   registeredIds.add(registration.strategyId)
+  registeredKeys.add(registration.strategyKey)
   const scenarioIds = new Set()
   for (const scenario of registration.scenarios) {
     validateScenarioRegistration({
@@ -241,10 +248,12 @@ function validateStrategyRegistrations({ strategyRegistrations }) {
     throw new TypeError("Scenario Runner host requires strategy registrations")
   }
   const registeredIds = new Set()
+  const registeredKeys = new Set()
   for (const registration of strategyRegistrations) {
     validateStrategyRegistration({
       registration,
       registeredIds,
+      registeredKeys,
     })
   }
 }
@@ -332,6 +341,7 @@ function createStrategyCatalogEntry({ registration,
   const adapterReadiness = resolveAdapterReadiness({ adapter: matchingAdapters[0] })
   return Object.freeze({
     strategyId: registration.strategyId,
+    strategyKey: registration.strategyKey,
     strategyName: registration.strategyName,
     scenarios: Object.freeze(registration.scenarios.map((scenario) =>
       createScenarioCatalogEntry({ scenario,
