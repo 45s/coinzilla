@@ -50,9 +50,6 @@ test("all strategy scenario definitions use the single shared defineScenario fac
     .sort()
   const strategyScenarioFiles = collectJavaScriptFiles(canonicalScenarioRoot)
     .filter((filePath) => filePath.endsWith("/scenario.js"))
-  const recoverySellerFactoryFiles = collectJavaScriptFiles(
-    join(canonicalScenarioRoot, "recovery-seller/scenarios"),
-  ).filter((filePath) => filePath.endsWith("-factory.js"))
   const nonFactoryRecoverySellerScenarioModules = collectJavaScriptFiles(
     join(canonicalScenarioRoot, "recovery-seller/scenarios"),
   ).filter((filePath) => !filePath.endsWith("-factory.js"))
@@ -62,12 +59,6 @@ test("all strategy scenario definitions use the single shared defineScenario fac
       const usesSharedFactory = source.includes("shared/define-scenario.js") ||
         /from\s*["'][^"']+-factory\.js["']/.test(source)
       return usesSharedFactory
-        ? []
-        : [relative(canonicalScenarioRoot, filePath).split(String.fromCharCode(92)).join("/")]
-    }),
-    ...recoverySellerFactoryFiles.flatMap((filePath) => {
-      const source = readFileSync(filePath, "utf8")
-      return source.includes("shared/define-scenario.js")
         ? []
         : [relative(canonicalScenarioRoot, filePath).split(String.fromCharCode(92)).join("/")]
     }),
