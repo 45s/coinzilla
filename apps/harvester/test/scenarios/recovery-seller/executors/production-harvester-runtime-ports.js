@@ -92,7 +92,7 @@ function createScenarioOperationalStateRecord({
 function createScenarioRecordWriter({ records, runtimeSessionId, now }) {
   let sequence = 0
   let previousDigest = null
-  return async (fact) => {
+  return (fact) => {
     if (!fact || typeof fact.factType !== "string" || !fact.data ||
         typeof fact.data !== "object" || Array.isArray(fact.data)) {
       return {
