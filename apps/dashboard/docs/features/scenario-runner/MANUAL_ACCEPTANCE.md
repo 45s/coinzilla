@@ -15,9 +15,9 @@ Open the Dashboard at the URL printed by Angular CLI and select **Scenario Runne
 
 ## 2. Find a scenario
 
-1. Confirm **Strategy** is the first selector.
-2. Select **Recovery Seller**.
-3. Confirm the **Scenario** selector contains only RS scenarios.
+1. Confirm the first backend-published strategy is selected automatically; no placeholder choice is shown.
+2. Confirm **Recovery Seller** is selected by default when it is the first strategy published by Harvester.
+3. Confirm the **Scenario** selector is enabled immediately and contains only scenarios for the selected strategy.
 4. Select **`RS001 — Initial ADA BUY`** (full scenario ID: `RS-RUNTIME-GRAPH-001`).
 5. Confirm the scenario ID, description, catalogue status and execution status are visible.
 6. Switch to **Conservative** and confirm only Conservative scenarios appear.
