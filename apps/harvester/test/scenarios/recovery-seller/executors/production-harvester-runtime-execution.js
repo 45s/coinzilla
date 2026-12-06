@@ -1254,12 +1254,17 @@ export async function applyRecoverySellerProductionGraphEvent({
   scenarioContext.advanceClock(GRAPH_MARKET_TICK_INTERVAL_MS)
   const timestamp = scenarioContext.now()
   scenarioContext.setCurrentPrice(price)
-  await scenarioContext.emitBookTicker(scenarioContext.market.symbol, createBookTicker({
+  const bookResult = await scenarioContext.emitBookTicker(scenarioContext.market.symbol, createBookTicker({
     symbol: scenarioContext.market.symbol,
     price,
     priceIncrement: scenarioContext.input.priceIncrement,
     timestamp,
   }))
+  if (bookResult?.ok !== true || bookResult.data?.skipped === true) {
+    throw new Error(
+      `Recovery Seller graph MARKET_TICK requires an accepted fresh book ticker: ${bookResult?.data?.reason ?? "BOOK_TICKER_NOT_ACCEPTED"}.`,
+    )
+  }
   const marketResult = await scenarioContext.emitPrice(scenarioContext.market.symbol, {
     symbol: scenarioContext.market.symbol,
     price,
