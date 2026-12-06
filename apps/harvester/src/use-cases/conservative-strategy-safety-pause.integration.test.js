@@ -529,6 +529,26 @@ test("gates BUYs before canceling only registered BUYs and reconciles cancellati
   })
 })
 
+function createLateRecoverySellEvent({ recoverySell }) {
+  const filledSell = makeOrder({
+    side: "SELL",
+    clientOrderId: recoverySell.clientOrderId,
+    brokerOrderId: recoverySell.brokerOrderId,
+    status: "FILLED",
+    quantity: "1",
+    executedQuantity: "1",
+  })
+  return {
+    eventType: "executionReport",
+    executionType: "TRADE",
+    executedOrder: filledSell,
+    fill: makeLateSellFill({
+      order: filledSell,
+      tradeId: "late-recovery-sell-fill",
+    }),
+  }
+}
+
 test("accounts a late recovery SELL fill exactly once after safety pause without reopening BUYs", async () => {
   const [buyOne, buyTwo, recoverySell] = makeActiveOrders()
   const reconciledSellFills = []
@@ -571,23 +591,9 @@ test("accounts a late recovery SELL fill exactly once after safety pause without
   assert.deepEqual(harness.engine.getPausedMarkets(), ["DOGEUSDT"], "The DOGE safety pause must remain latched after the late SELL report.")
   assert.deepEqual(harness.cancellationIds, [buyOne.brokerOrderId, buyTwo.brokerOrderId], "The safety pause must cancel only the two current-process-owned BUYs.")
 
-  const filledSell = makeOrder({
-    side: "SELL",
-    clientOrderId: recoverySell.clientOrderId,
-    brokerOrderId: recoverySell.brokerOrderId,
-    status: "FILLED",
-    quantity: "1",
-    executedQuantity: "1",
+  const event = createLateRecoverySellEvent({
+    recoverySell,
   })
-  const event = {
-    eventType: "executionReport",
-    executionType: "TRADE",
-    executedOrder: filledSell,
-    fill: makeLateSellFill({
-      order: filledSell,
-      tradeId: "late-recovery-sell-fill",
-    }),
-  }
   const result = await harness.engine.processUserDataEvent({ event })
   assert.equal(result.ok, true, `A valid late recovery SELL fill must be accepted after the strategy safety pause: ${JSON.stringify(result)}`)
   assert.equal(reconciledSellFills.length, 1, "The late recovery SELL fill must be reconciled exactly once.")
