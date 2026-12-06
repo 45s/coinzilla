@@ -212,7 +212,7 @@ export class ScenarioRunnerComponent {
     const scenarioNumber = item.id.startsWith(graphScenarioPrefix)
       ? item.id.slice(graphScenarioPrefix.length)
       : '';
-    const shortId = /^\\d+$/.test(scenarioNumber)
+    const shortId = /^\d+$/.test(scenarioNumber)
       ? `${item.strategyKey}${scenarioNumber.padStart(3, '0')}`
       : item.id;
     return `${shortId} — ${item.name}`;
