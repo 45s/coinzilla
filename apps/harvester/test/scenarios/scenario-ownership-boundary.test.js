@@ -60,7 +60,7 @@ test("all strategy scenario definitions use the single shared defineScenario fac
     ...strategyScenarioFiles.flatMap((filePath) => {
       const source = readFileSync(filePath, "utf8")
       const usesSharedFactory = source.includes("shared/define-scenario.js") ||
-        /from\\s*["'][^"']+-factory\\.js["']/.test(source)
+        /from\s*["'][^"']+-factory\.js["']/.test(source)
       return usesSharedFactory
         ? []
         : [relative(canonicalScenarioRoot, filePath).split(String.fromCharCode(92)).join("/")]
