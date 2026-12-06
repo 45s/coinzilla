@@ -46,7 +46,6 @@ export interface ScenarioRunnerGateway {
     readonly registrationId: string;
     readonly scenarioId: string;
     readonly input: unknown;
-    readonly execution?: ScenarioGraphExecution;
   }): Promise<ScenarioRunRecord>;
   getRun(runId: string): Promise<ScenarioRunRecord>;
   waitForRun?(input: { readonly runId: string; readonly timeoutMs?: number; readonly pollIntervalMs?: number }): Promise<ScenarioRunRecord>;
