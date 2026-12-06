@@ -272,26 +272,6 @@ function createScenarioMarket({ input }) {
 }
 
 
-function createScenarioLegacyPosition({ input }) {
-  return {
-    invested: input.legacyInvested,
-    quantity: input.legacyQuantity,
-  }
-}
-
-function createScenarioConservativePair({ input, recoverySellerPair }) {
-  const conservativePair = { ...recoverySellerPair }
-  delete conservativePair.legacyPosition
-  return {
-    ...conservativePair,
-    investment: input.conservativeInvestment,
-    orderQuantity: input.conservativeOrderQuantity,
-    sellQuantity: input.conservativeOrderQuantity,
-    keepQuantity: input.conservativeOrderQuantity,
-    minProfit: input.conservativeMinProfit,
-  }
-}
-
 function createScenarioOperationalConfig({ input }) {
   const recoverySellerPair = recoverySellerPairs[input.symbol]
   if (!recoverySellerPair) {
