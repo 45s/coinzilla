@@ -116,4 +116,6 @@ export const scenario = makeBuyCase({
     ],
     rules: ["RS_BUY_CONFIRMED_FILL_ONLY", "RS_CANONICAL_FILL_EXACT_ONCE"],
     invariants: ["RS_STABLE_OWNERSHIP", "RS_EXACT_ONCE", "RS_RECONCILIATION_CONTINUES"],
-  })
+      caseTestFile: "apps/harvester/test/scenarios/recovery-seller/buy-accounting/rs-002-017-acknowledgement-before-fill-fill-before-acknowle/execution.test.js",
+    caseTestTitle: "RS-002-017 executes its canonical Recovery Seller BUY accounting behavior through HSR",
+})
