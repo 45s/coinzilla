@@ -2,9 +2,16 @@ import assert from "node:assert/strict"
 import test from "node:test"
 
 import { executeWithHsr } from "../../../shared/hsr.js"
+import { getRecoverySellerRunnerCatalog } from "../../runner-adapter.js"
 import { recoverySellerGraphMarketTickScenario as scenario } from "./scenario.js"
 
 test("RS-RUNTIME-GRAPH-001 proves the production initial BUY decision and resulting state", async () => {
+  const [catalogEntry] = getRecoverySellerRunnerCatalog({
+    scenarioDefinitions: [scenario],
+  })
+  assert.equal(catalogEntry.executable, true,
+    `The canonical graph must be discoverable as executable: ${JSON.stringify(catalogEntry.readinessReasons)}`)
+
   const result = await executeWithHsr({
     strategyId: "RS",
     scenario,
