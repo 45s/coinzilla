@@ -5,6 +5,7 @@ import { getCgConservativeScenarioRegistration } from "../conservative/registry/
 const STRATEGY_REGISTRATIONS = Object.freeze([
   Object.freeze({
     strategyId: "RS",
+    strategyKey: "RS",
     strategyName: "Recovery Seller",
     getScenarios: () => getRecoverySellerRunnerCatalog({
       scenarioDefinitions: recoverySellerScenarioRegistry,
@@ -12,6 +13,7 @@ const STRATEGY_REGISTRATIONS = Object.freeze([
   }),
   Object.freeze({
     strategyId: "CG-conservative",
+    strategyKey: "CG_CONSERVATIVE",
     strategyName: "Conservative",
     getScenarios: () => getCgConservativeScenarioRegistration().scenarios,
   }),
