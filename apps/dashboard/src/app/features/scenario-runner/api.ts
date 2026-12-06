@@ -6,6 +6,7 @@ import type {
   ScenarioRunnerGateway,
 } from './application';
 import type { ScenarioRunRecord } from './core/run-contract';
+import type { ScenarioGraphExecution } from './core/graph-workspace';
 
 export const SCENARIO_RUNNER_API_BASE_URL = new InjectionToken<string>(
   'SCENARIO_RUNNER_API_BASE_URL',
@@ -65,6 +66,15 @@ export class ScenarioRunnerApi implements ScenarioRunnerGateway {
     })));
   }
 
+  async submit(_input: {
+    readonly registrationId: string;
+    readonly scenarioId: string;
+    readonly input: unknown;
+    readonly execution?: ScenarioGraphExecution;
+  }): Promise<ScenarioRunRecord> {
+    throw new Error('DSR is read-only; HSR owns scenario execution.');
+  }
+
   async loadHistory(): Promise<readonly ScenarioRunRecord[]> {
     const response = await firstValueFrom(
       this.http.get<ScenarioRunnerEnvelope<readonly ScenarioRunTransportDto[]>>(`${this.base}/runs`),
@@ -77,6 +87,14 @@ export class ScenarioRunnerApi implements ScenarioRunnerGateway {
       this.http.get<ScenarioRunnerEnvelope<ScenarioRunTransportDto>>(`${this.base}/runs/${encodeURIComponent(runId)}`),
     );
     return normalizeRun(response.data);
+  }
+
+  async cancel(runId: string): Promise<unknown> {
+    throw new Error(`DSR is read-only; run cancellation is not available for ${runId}.`);
+  }
+
+  async replay(runId: string): Promise<ScenarioRunRecord> {
+    throw new Error(`DSR is read-only; exact-run replay is not available for ${runId}.`);
   }
 
   createEventSocket(): WebSocket {
