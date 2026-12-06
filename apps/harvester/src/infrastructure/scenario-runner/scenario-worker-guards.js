@@ -1,4 +1,4 @@
-import { createRequire, syncBuiltinESMExports } from "node:module"
+import { createRequire, registerHooks, syncBuiltinESMExports } from "node:module"
 import { SystemCustomError } from "@coinzilla/utils"
 import { HsrBrokerOperationBlockedError } from "./create-hsr-broker-boundary.js"
 import { isAbsolute, relative, resolve as resolvePath, sep } from "node:path"
@@ -278,7 +278,7 @@ function assertEsmModuleSpecifierAllowed({ specifier, context, internalParent })
   }
 }
 
-function assertEsmModuleResolutionAllowed({ specifier, resolution }) {
+function assertEsmModuleResolutionAllowed({ specifier, context, resolution }) {
   if (resolution.url.startsWith("file:")) {
     assertScenarioModuleReadAllowed({
       identifier: fileURLToPath(resolution.url),
@@ -296,10 +296,10 @@ function assertEsmModuleResolutionAllowed({ specifier, resolution }) {
 }
 
 function installEsmModuleGuard() {
-  if (typeof Module.registerHooks !== "function") {
+  if (typeof registerHooks !== "function") {
     return
   }
-  Module.registerHooks({
+  registerHooks({
     resolve(...hookArguments) {
       const [specifier, context, nextResolve] = hookArguments
       const internalParent = isNodeInternalParent({
@@ -313,6 +313,7 @@ function installEsmModuleGuard() {
       const resolution = nextResolve(specifier, context)
       assertEsmModuleResolutionAllowed({
         specifier,
+        context,
         resolution,
       })
       return resolution
