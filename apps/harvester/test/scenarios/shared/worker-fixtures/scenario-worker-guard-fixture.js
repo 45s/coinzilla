@@ -478,7 +478,7 @@ async function getModuleGuardResults({ writePath, outsideModulePath }) {
   }
 }
 
-function getProcessGuardResults({ writePath, outsideModulePath }) {
+function getProcessGuardResults({ writePath }) {
   return {
     processKillBlocked: isProcessOperationBlocked({
       operation: "kill",
