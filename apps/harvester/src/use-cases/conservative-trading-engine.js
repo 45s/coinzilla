@@ -405,9 +405,35 @@ function createRecoveryCycleNotCompletedPublisher({
 }
 
 
+function getConservativeStrategyActiveOrders({ state, marketId, symbol } = {}) {
+  return state.registry.getActiveOrders({ marketId })
+    .filter((order) => symbol === undefined || order.market?.symbol === symbol)
+    .filter((order) => {
+      const ownership = state.registry.getOwnership({
+        clientOrderId: order.clientOrderId,
+      })
+      return !ownership || ownership.strategyId === StrategyId.COIN_GRABBER
+    })
+}
+
+function getConservativeOwnedActiveOrders({ state, marketId, symbol } = {}) {
+  return state.registry.getActiveOrders({ marketId })
+    .filter((order) => symbol === undefined || order.market?.symbol === symbol)
+    .filter((order) => {
+      const strategyId = state.registry.getOwnership({
+        clientOrderId: order.clientOrderId,
+      })?.strategyId
+      return strategyId === StrategyId.COIN_GRABBER ||
+        strategyId === StrategyId.RECOVERY_SELLER
+    })
+}
+
 function readActiveStrategySafetyPauseBuyOrders({ state, symbol }) {
-  return state.registry.getActiveOrders()
-    .filter((order) => order.market?.symbol === symbol && order.side === "BUY")
+  return getConservativeOwnedActiveOrders({
+    state,
+    symbol,
+  })
+    .filter((order) => order.side === "BUY")
     .map((order) => Object.freeze({
       clientOrderId: order.clientOrderId,
       brokerOrderId: order.brokerOrderId ?? null,
@@ -1239,9 +1265,10 @@ function isOperatorBuyPauseActive({ state, symbol } = {}) {
 }
 
 function getActiveOwnedBuyOrders({ state, symbol } = {}) {
-  return state.registry.getActiveOrders().filter((order) =>
-    order.side === "BUY" &&
-    (symbol === undefined || order.market.symbol === symbol))
+  return getConservativeOwnedActiveOrders({
+    state,
+    symbol,
+  }).filter((order) => order.side === "BUY")
 }
 
 function getOperatorBuyScopeError({ pairs, symbol, operation } = {}) {
@@ -3236,7 +3263,12 @@ function createConservativeEnginePublicApi({ context } = {}) {
     evaluateLatest: context.evaluateLatest,
     resumeDeferredEvaluations: context.resumeDeferredEvaluations,
     getOrders: () => context.state.registry.orders,
-    getActiveOrders: () => context.state.registry.getActiveOrders(),
+    getActiveOrders: () => getConservativeStrategyActiveOrders({ state: context.state }),
+    getOrderOwnership: ({ clientOrderId, brokerOrderId } = {}) =>
+      context.state.registry.getOwnership({
+        clientOrderId,
+        brokerOrderId,
+      }),
     getRecoveryIntents: () => Object.freeze({
       pausedMarkets: Object.freeze([...context.state.paused]),
       operatorPausedMarkets: Object.freeze([...context.state.operatorPausedMarkets]),
@@ -4103,7 +4135,8 @@ async function processRecoverySellCancellation({ context, order, symbol }) {
 }
 
 async function cancelRecoverySells({ context, symbol, marketId }) {
-  const activeSells = context.state.registry.getActiveOrders({
+  const activeSells = getConservativeOwnedActiveOrders({
+    state: context.state,
     marketId,
   }).filter((order) => order.side === "SELL")
   for (const order of activeSells) {
@@ -4383,7 +4416,8 @@ function getTrailingBuyContext({
     symbol,
   })
   const pairConfig = context.pairs[symbol]
-  const activeBuy = context.state.registry.getActiveOrders({
+  const activeBuy = getConservativeOwnedActiveOrders({
+    state: context.state,
     marketId: metadata.market.id,
   }).find((order) => order.side === "BUY")
   return {
@@ -4840,9 +4874,11 @@ function getBuyCancellationReasonPrefix({ reason }) {
 }
 
 function getActiveBuyOrdersToCancel({ state, onlySymbol }) {
-  return state.registry.getActiveOrders().filter((order) =>
+  return getConservativeOwnedActiveOrders({
+    state,
+    symbol: onlySymbol,
+  }).filter((order) =>
     order.side === "BUY" &&
-    (!onlySymbol || order.market.symbol === onlySymbol) &&
     ["OPEN", "PARTIALLY_FILLED"].includes(order.status))
 }
 

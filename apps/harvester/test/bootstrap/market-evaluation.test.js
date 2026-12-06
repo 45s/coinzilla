@@ -2,7 +2,7 @@ import nodeTest from "node:test"
 import assert from "node:assert/strict"
 import * as shared from "./start-harvester-test-support.js"
 import { runRecoverySellerApplicationScenario } from "../scenarios/recovery-seller/runners/run-application-scenario.js"
-import { recoverySellerSharedMarketVolatilityScenario } from "../scenarios/recovery-seller/scenarios/shared-market-volatility-gate.js"
+import { recoverySellerSharedMarketVolatilityScenario } from "../scenarios/recovery-seller/shared-market-volatility/configuration-conflict/scenario.js"
 import { createSubmissionGate } from "../../src/use-cases/create-submission-gate.js"
 import { resolveHarvesterOptions } from "../../src/bootstrap/config/resolve-harvester-options.js"
 

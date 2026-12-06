@@ -1,0 +1,203 @@
+export const RUNTIME_FIXTURE = Object.freeze({
+  name: "Validated Recovery Seller runtime scenario fixture",
+  inputSchema: Object.freeze({
+    type: "object",
+    required: [
+      "marketPrice", "symbol", "baseAssetCode", "quoteAssetCode", "venue",
+      "initialBuyPrice", "quoteBalanceFree", "priceIncrement", "quantityIncrement",
+      "minQuantity", "minNotional", "investment", "orderQuantity", "sellQuantity",
+      "keepQuantity", "minProfit", "priceStepPercent", "makerPercent", "takerPercent",
+      "thirdAssetFeeQuoteValue", "pricePrecision", "quantityPrecision",
+      "legacyInvested", "legacyQuantity", "enableVolatilityProtection", "externalOrdersPolicy",
+      "conservativeBuyEnabled", "conservativeInvestment", "conservativeOrderQuantity",
+      "conservativeMinProfit", "rejectSide", "rejectStrategyId",
+    ],
+    additionalProperties: false,
+properties: Object.freeze({
+      marketPrice: Object.freeze({
+        type: "string",
+        pattern: "^(?:0|[1-9][0-9]*)(?:[.][0-9]+)?$",
+        exclusiveMinimum: "0",
+      }),
+      symbol: Object.freeze({
+        type: "string",
+        pattern: "^[A-Z0-9]{3,20}$",
+      }),
+      baseAssetCode: Object.freeze({
+        type: "string",
+        pattern: "^[A-Z0-9]{2,10}$",
+      }),
+      quoteAssetCode: Object.freeze({
+        type: "string",
+        pattern: "^[A-Z0-9]{2,10}$",
+      }),
+      venue: Object.freeze({
+        type: "string",
+        pattern: "^[a-z0-9_-]{2,32}$",
+      }),
+      initialBuyPrice: Object.freeze({
+        type: "string",
+        pattern: "^(?:0|[1-9][0-9]*)(?:[.][0-9]+)?$",
+        exclusiveMinimum: "0",
+      }),
+      quoteBalanceFree: Object.freeze({
+        type: "string",
+        pattern: "^(?:0|[1-9][0-9]*)(?:[.][0-9]+)?$",
+        exclusiveMinimum: "0",
+      }),
+      priceIncrement: Object.freeze({
+        type: "string",
+        pattern: "^(?:0|[1-9][0-9]*)(?:[.][0-9]+)?$",
+        exclusiveMinimum: "0",
+      }),
+      quantityIncrement: Object.freeze({
+        type: "string",
+        pattern: "^(?:0|[1-9][0-9]*)(?:[.][0-9]+)?$",
+        exclusiveMinimum: "0",
+      }),
+      minQuantity: Object.freeze({
+        type: "string",
+        pattern: "^(?:0|[1-9][0-9]*)(?:[.][0-9]+)?$",
+        exclusiveMinimum: "0",
+      }),
+      minNotional: Object.freeze({
+        type: "string",
+        pattern: "^(?:0|[1-9][0-9]*)(?:[.][0-9]+)?$",
+        exclusiveMinimum: "0",
+      }),
+      investment: Object.freeze({
+        type: "number",
+      }),
+      orderQuantity: Object.freeze({
+        type: "number",
+      }),
+      sellQuantity: Object.freeze({
+        type: "number",
+      }),
+      keepQuantity: Object.freeze({
+        type: "number",
+      }),
+      minProfit: Object.freeze({
+        type: "number",
+      }),
+      priceStepPercent: Object.freeze({
+        type: "number",
+      }),
+      makerPercent: Object.freeze({
+        type: "number",
+      }),
+      takerPercent: Object.freeze({
+        type: "number",
+      }),
+      thirdAssetFeeQuoteValue: Object.freeze({
+        type: "string",
+        pattern: "^(?:0|[1-9][0-9]*)(?:[.][0-9]+)?$",
+      }),
+      pricePrecision: Object.freeze({
+        type: "number",
+      }),
+      quantityPrecision: Object.freeze({
+        type: "number",
+      }),
+      legacyInvested: Object.freeze({
+        type: "number",
+      }),
+      legacyQuantity: Object.freeze({
+        type: "number",
+      }),
+      enableVolatilityProtection: Object.freeze({
+        type: "boolean",
+      }),
+      externalOrdersPolicy: Object.freeze({
+        type: "string",
+        pattern: "^(?:BLOCK|IGNORE)$",
+      }),
+      conservativeBuyEnabled: Object.freeze({
+        type: "boolean",
+      }),
+      conservativeInvestment: Object.freeze({
+        type: "number",
+      }),
+      conservativeOrderQuantity: Object.freeze({
+        type: "number",
+      }),
+      conservativeMinProfit: Object.freeze({
+        type: "number",
+      }),
+      rejectSide: Object.freeze({
+        type: "string",
+        enum: ["NONE", "BUY", "SELL"],
+      }),
+      rejectStrategyId: Object.freeze({
+        type: "string",
+        enum: ["NONE", "CG_coinGrabber", "RS_recoverySeller"],
+      }),
+    }),
+  }),
+  input: Object.freeze({
+    marketPrice: "12.3",
+    symbol: "ZROUSDT",
+    baseAssetCode: "ZRO",
+    quoteAssetCode: "USDT",
+    venue: "binance",
+    initialBuyPrice: "2",
+    quoteBalanceFree: "1000",
+    priceIncrement: "0.001",
+    quantityIncrement: "0.01",
+    minQuantity: "0.01",
+    minNotional: "5",
+    investment: 100,
+    orderQuantity: 5,
+    sellQuantity: 50,
+    keepQuantity: 1,
+    minProfit: 0.2,
+    priceStepPercent: 0.05,
+    makerPercent: 0,
+    takerPercent: 0,
+    thirdAssetFeeQuoteValue: "0",
+    pricePrecision: 3,
+    quantityPrecision: 2,
+    legacyInvested: 100,
+    legacyQuantity: 50,
+    enableVolatilityProtection: false,
+    externalOrdersPolicy: "BLOCK",
+    conservativeBuyEnabled: false,
+    conservativeInvestment: 100,
+    conservativeOrderQuantity: 5,
+    conservativeMinProfit: 0.2,
+    rejectSide: "NONE",
+    rejectStrategyId: "NONE",
+  }),
+})
+
+
+// The successful production-flow case permits exactly one 5-unit BUY at about 2 USDT.
+export const RUNTIME_SELL_SUBMISSION_INPUT = Object.freeze({
+  ...RUNTIME_FIXTURE.input,
+  investment: 10,
+})
+
+export const RUNTIME_CUSTOM_CONFIG_INPUT = Object.freeze({
+  ...RUNTIME_FIXTURE.input,
+  symbol: "ADAUSDT",
+  baseAssetCode: "ADA",
+  quoteAssetCode: "USDT",
+  investment: 80,
+  orderQuantity: 6,
+  sellQuantity: 40,
+  legacyInvested: 80,
+  legacyQuantity: 40,
+  priceIncrement: "0.01",
+  quantityIncrement: "0.1",
+  minQuantity: "0.1",
+  minNotional: "5",
+  pricePrecision: 2,
+  quantityPrecision: 1,
+})
+
+export const RUNTIME_SCENARIO_READINESS_REASONS = Object.freeze([
+  "Scenario infrastructure uses a run-local simulated broker and in-memory operational store; it does not prove durable production account or STOP state.",
+  "SELL intent/reservation/outcome failures, ambiguous broker placement, terminal-reconciliation persistence failure, STOP persistence failures and BUY-only STOP admission are covered; remaining infrastructure acceptance includes runner-specific retry/idempotency.",
+])
+
+

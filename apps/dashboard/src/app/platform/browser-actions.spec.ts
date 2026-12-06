@@ -11,9 +11,11 @@ function createDocument(clipboard?: Clipboard) {
   const createObjectURL = vi.fn((_blob: Blob) => 'blob:scenario-run');
   const crypto = { randomUUID: vi.fn(() => 'browser-id') };
   const revokeObjectURL = vi.fn();
+  const confirm = vi.fn(() => true);
   const view = {
     navigator: { clipboard },
     crypto,
+    confirm,
     Blob,
     URL: { createObjectURL, revokeObjectURL },
   } as unknown as Window;
@@ -21,7 +23,7 @@ function createDocument(clipboard?: Clipboard) {
     defaultView: view,
     createElement: vi.fn(() => anchor),
   } as unknown as Document;
-  return { document, anchor, createObjectURL, revokeObjectURL, clipboard, crypto, getCreatedBlob: () => createObjectURL.mock.calls[0]?.[0] ?? null };
+  return { document, anchor, createObjectURL, revokeObjectURL, clipboard, crypto, confirm, getCreatedBlob: () => createObjectURL.mock.calls[0]?.[0] ?? null };
 }
 
 describe('browser actions infrastructure adapter', () => {
@@ -40,6 +42,14 @@ describe('browser actions infrastructure adapter', () => {
 
     await actions.copyText('scenario evidence');
     expect(clipboard.writeText, 'Copy must delegate the exact text to the browser clipboard.').toHaveBeenCalledWith('scenario evidence');
+  });
+
+  it('requires explicit user confirmation through the browser adapter', () => {
+    const { document, confirm } = createDocument();
+    const actions = createBrowserActions(document);
+
+    expect(actions.confirm('Delete this DSR profile?'), 'The adapter must return the browser confirmation decision.').toBe(true);
+    expect(confirm, 'The adapter must show the exact confirmation prompt.').toHaveBeenCalledWith('Delete this DSR profile?');
   });
 
   it('downloads text through a temporary object URL and revokes it', async () => {
@@ -70,5 +80,6 @@ describe('browser actions infrastructure adapter', () => {
     expect(() => noWindow.downloadText('file.txt', 'text'), 'Download must fail explicitly without a browser window.').toThrow(
       'Browser download unavailable.',
     );
+    expect(noWindow.confirm('Delete?'), 'Destructive actions must fail closed when browser confirmation is unavailable.').toBe(false);
   });
 });

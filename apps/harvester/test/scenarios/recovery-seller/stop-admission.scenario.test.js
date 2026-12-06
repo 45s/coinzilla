@@ -12,7 +12,7 @@ import {
   latchRecoverySellerStop,
 } from "../../../src/domain/strategies/recovery-seller/stop-decision.js"
 import { runRecoverySellerDomainScenario } from "./runners/run-domain-scenario.js"
-import { recoverySellerStopAdmissionScenario } from "./scenarios/stop-admission.js"
+import { recoverySellerStopAdmissionScenario } from "./registry/index.js"
 
 const isDirectTestExecution = process.env.NODE_TEST_CONTEXT !== undefined &&
   resolve(process.argv[1] ?? "") === fileURLToPath(import.meta.url)

@@ -279,6 +279,64 @@ test("builds a normalized transition snapshot from active SELL and verified lega
   assert.equal(snapshot.reconciliationComplete, true)
 })
 
+test("excludes known foreign strategy orders while preserving unowned active orders for fail-closed handling", () => {
+  const context = makeContext()
+  const recoveryBuyOrder = makeOrder({
+    clientOrderId: "rs-buy-1",
+    brokerOrderId: "broker-rs-buy-1",
+    side: "BUY",
+  })
+  const conservativeBuyOrder = makeOrder({
+    clientOrderId: "cg-buy-1",
+    brokerOrderId: "broker-cg-buy-1",
+    side: "BUY",
+  })
+  const externalBuyOrder = makeOrder({
+    clientOrderId: "external-buy-1",
+    brokerOrderId: "broker-external-buy-1",
+    side: "BUY",
+  })
+  const recoveryOwnership = createOrderOwnership({
+    ownership: {
+      strategyId,
+      positionId,
+      purpose: "RECOVERY_BUY",
+      cycleId: "rs-cycle-buy",
+    },
+    clientOrderId: recoveryBuyOrder.clientOrderId,
+    brokerOrderId: recoveryBuyOrder.brokerOrderId,
+  })
+  const conservativeOwnership = createOrderOwnership({
+    ownership: {
+      strategyId: StrategyId.COIN_GRABBER,
+      positionId: "cg-position-1",
+      purpose: "CONSERVATIVE_BUY",
+      cycleId: "cg-cycle-1",
+    },
+    clientOrderId: conservativeBuyOrder.clientOrderId,
+    brokerOrderId: conservativeBuyOrder.brokerOrderId,
+  })
+  const orderRegistry = new OrderRegistry({
+    orders: [recoveryBuyOrder, conservativeBuyOrder, externalBuyOrder],
+    ownerships: [recoveryOwnership, conservativeOwnership],
+  })
+  const workflow = makeWorkflow({
+    context: {
+      ...context,
+      openRegistry: orderRegistry,
+    },
+  })
+  const snapshot = workflow.getTransitionSnapshot(makeTransitionSnapshotInput())
+
+  assert.deepEqual(
+    snapshot.activeOrders.map((order) => order.clientOrderId),
+    ["rs-buy-1", "external-buy-1"],
+  )
+  assert.equal(snapshot.activeOrders[0].ownership.strategyId, StrategyId.RECOVERY_SELLER)
+  assert.equal(snapshot.activeOrders[1].ownership, undefined)
+  assert.equal(snapshot.pendingBuyCommitment, "10.02")
+})
+
 test("includes pending BUY quote commitment in the transition snapshot", () => {
   const context = makeContext()
   const order = makeOrder({

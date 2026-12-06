@@ -37,7 +37,30 @@ pnpm --filter @coinzilla/dashboard test:coverage
 
 ## Scenario Runner
 
-The Dashboard Scenario Runner (DSR) is a generic client of Harvester's Scenario Runner API. It discovers a flat catalogue of backend-published scenario DTOs, renders their metadata and input schemas, submits inputs for scenarios marked executable, and presents returned run status, assertions, trace, diagnostics and complete raw payloads. The HTTP adapter translates the API's legacy routing field into an opaque registration token; no strategy names, identifiers, definitions, trading rules or strategy-specific result projections enter the application or presentation layers. Harvester is the sole authority for scenario discovery, execution readiness, simulation and business semantics. See the [Scenario Runner specification](docs/features/scenario-runner/SPEC.md) and [implementation roadmap](docs/features/scenario-runner/RUNNER_ROADMAP.md).
+The Dashboard Scenario Runner (DSR) is a read-only client of Harvester's canonical Scenario Runner catalogue. It displays scenario metadata, execution readiness, Given initial state, ordered When steps, expected Then outcomes, Must not constraints, backend-published graph DTOs and existing run evidence. It does not contain strategy-specific UI, trading rules, calculations or a second execution engine.
+
+DSR is intentionally review-only in PR #2083. It does not edit scenario inputs or graphs, submit/cancel/replay runs, execute manual graph transitions, save profiles, manage sessions, run batches or compare profiles. Harvester owns the canonical definitions, graph semantics, production execution, readiness and evidence. HSR executes the canonical executable inventory through isolated production-flow simulation; DSR only renders the definitions and results.
+
+Deferred work is tracked separately: Residual Conservative category-level scenario cleanup [#2086](https://github.com/45s/coinzilla/issues/2086), persistent graph sessions and reusable profiles [#2087](https://github.com/45s/coinzilla/issues/2087), and completion of the partial cross-strategy graph proof [#2088](https://github.com/45s/coinzilla/issues/2088).
+
+### Run and verify DSR
+
+From the repository root:
+
+```sh
+pnpm install
+pnpm run app
+```
+
+The root command starts Harvester and Dashboard. Open the URL printed by Angular CLI (normally `http://127.0.0.1:4200`) and select **Scenario Runner** in the left navigation. Harvester's loopback API is `http://127.0.0.1:4201`; no token is required.
+
+The cross-strategy graph `RS-RUNTIME-GRAPH-002` remains visible for review but is PARTIAL/BLOCKED until its independent production proof is completed in [#2088](https://github.com/45s/coinzilla/issues/2088). `RS-RUNTIME-GRAPH-001` is the smaller market-tick/BUY graph. The [DSR manual acceptance guide](docs/features/scenario-runner/MANUAL_ACCEPTANCE.md) explains how to inspect scenario steps, graphs and existing run evidence; it does not describe manual graph execution or persistence.
+
+HSR uses isolated simulation ports with production Harvester application/domain functions; it does not place LIVE or TESTNET exchange orders. Windows development uses the guarded Node simulation launcher. Linux remains blocked unless the verified Bubblewrap sandbox is available and enabled. HSR fails closed when the required worker isolation is unavailable. DSR is read-only and displays backend readiness reasons.
+
+**Browser-driven E2E status: BLOCKED.** No browser automation framework or browser E2E runner exists in the repository. Automated proof currently consists of the process-backed Harvester HTTP acceptance test plus Dashboard application/component tests; the manual guide is not represented as automated browser E2E.
+
+See the [DSR specification](docs/features/scenario-runner/SPEC.md) and [implementation roadmap](docs/features/scenario-runner/RUNNER_ROADMAP.md).
 
 ## Bots workspace
 

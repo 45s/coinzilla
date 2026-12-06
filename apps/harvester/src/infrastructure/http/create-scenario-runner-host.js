@@ -4,10 +4,12 @@ import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { createScenarioRunner } from "../../application/scenario-runner/create-scenario-runner.js"
+import { isTrustedProcessScenarioAdapter } from "../scenario-runner/create-process-scenario-adapter.js"
 import {
   isValidScenarioInputSchema,
   validateScenarioInput,
 } from "../../application/scenario-runner/validate-scenario-input.js"
+import { validateScenarioGraph } from "../../application/scenario-runner/validate-scenario-graph.js"
 
 const REPOSITORY_ROOT = fileURLToPath(new URL("../../../../..", import.meta.url))
 
@@ -66,7 +68,8 @@ function readDependencyLockSha({ missing }) {
   }
 }
 
-function resolveBuildArtifactSha({ buildProvenanceVerifier, buildProvenance }) {
+function resolveBuildArtifactSha({ buildProvenanceVerifier,
+   buildProvenance }) {
   try {
     const artifactSha256 = buildProvenance?.artifactSha256
     const verified = typeof buildProvenanceVerifier === "function" &&
@@ -85,7 +88,8 @@ function createScenarioReplayProvenance({
   buildProvenanceVerifier,
   buildProvenance,
 }) {
-  const { identity, missing } = resolveRepositoryIdentity({
+  const { identity,
+     missing } = resolveRepositoryIdentity({
     sourceRevision,
   })
   identity.dependencyLockSha256 = readDependencyLockSha({
@@ -111,7 +115,8 @@ function createScenarioReplayProvenance({
   }
 }
 
-function publishScenarioRunUpdate({ eventBus, run }) {
+function publishScenarioRunUpdate({ eventBus,
+   run }) {
   try {
     eventBus.publish({
       name: "scenario-run.updated",
@@ -130,7 +135,8 @@ function publishScenarioRunUpdate({ eventBus, run }) {
 }
 
 
-function resolveExecutionStatus({ executable, sourceStatus }) {
+function resolveExecutionStatus({ executable,
+   sourceStatus }) {
   if (executable) {
     return "EXECUTABLE"
   }
@@ -153,10 +159,12 @@ function resolveAdapterReadiness({ adapter }) {
       reason: "The registered adapter is not explicitly simulation-only.",
     }
   }
-  if (adapter.osSandboxVerified !== true && adapter.simulationBoundaryVerified !== true) {
+  if (adapter.trustedOsSandboxVerified !== true &&
+      adapter.trustedSimulationBoundaryVerified !== true) {
     return {
       executable: false,
-      reason: "OS-level sandbox isolation has not been verified and no trusted guarded-simulation worker is registered for the adapter.",
+      reason: adapter.readinessReason ??
+        "The adapter was not created by the trusted process-adapter factory with a verified isolation boundary.",
     }
   }
   return {
@@ -185,7 +193,9 @@ function cloneAndFreeze(value) {
   return deepFreeze(structuredClone(value))
 }
 
-function validateScenarioRegistration({ scenario, strategyId, scenarioIds }) {
+function validateScenarioRegistration({ scenario,
+   strategyId,
+   scenarioIds }) {
   if (
     typeof scenario?.id !== "string" ||
     !scenario.id.trim() ||
@@ -201,7 +211,8 @@ function validateScenarioRegistration({ scenario, strategyId, scenarioIds }) {
   scenarioIds.add(scenario.id)
 }
 
-function validateStrategyRegistration({ registration, registeredIds }) {
+function validateStrategyRegistration({ registration,
+   registeredIds }) {
   if (
     typeof registration?.strategyId !== "string" ||
     !registration.strategyId.trim() ||
@@ -238,58 +249,98 @@ function validateStrategyRegistrations({ strategyRegistrations }) {
   }
 }
 
-function createStrategyCatalogEntry({ registration, adapters }) {
+function createScenarioGraphSnapshot({ scenario }) {
+  if (scenario.graph === undefined) {
+    return undefined
+  }
+  const graph = cloneAndFreeze(scenario.graph)
+  validateScenarioGraph({ graph })
+  return graph
+}
+
+function createScenarioInputMetadata({ scenario }) {
+  const inputSchema = cloneAndFreeze(scenario.inputSchema)
+  const sourceDefaultInput = scenario.defaultInput ?? scenario.input
+  return {
+    inputSchema,
+    defaultInput: sourceDefaultInput === undefined
+      ? undefined
+      : cloneAndFreeze(sourceDefaultInput),
+  }
+}
+
+function resolveScenarioReadiness({ scenario,
+   inputSchema,
+   adapterReadiness }) {
+  const hasInputSchema = inputSchema !== undefined
+  const schemaValid = hasInputSchema && isValidScenarioInputSchema({ schema: inputSchema })
+  const scenarioRequestsExecution = scenario.executable === true &&
+    scenario.executionStatus === "EXECUTABLE"
+  const executable = scenarioRequestsExecution && schemaValid && adapterReadiness.executable
+  const readinessReasons = [...(scenario.readinessReasons ?? [])]
+  if (adapterReadiness.reason) {
+    readinessReasons.push(adapterReadiness.reason)
+  }
+  if (scenarioRequestsExecution && !hasInputSchema) {
+    readinessReasons.push("Executable scenarios require an input schema.")
+  } else if (scenarioRequestsExecution && !schemaValid) {
+    readinessReasons.push("Scenario input schema is invalid.")
+  }
+  return { executable,
+     readinessReasons }
+}
+
+function createScenarioCatalogEntry({ scenario,
+   adapterReadiness }) {
+  const graph = createScenarioGraphSnapshot({ scenario })
+  const { inputSchema,
+     defaultInput } = createScenarioInputMetadata({ scenario })
+  const { executable,
+     readinessReasons } = resolveScenarioReadiness({
+    scenario,
+    inputSchema,
+    adapterReadiness,
+  })
+  return Object.freeze({
+    id: scenario.id,
+    name: scenario.name,
+    layer: scenario.layer,
+    status: scenario.status,
+    executionStatus: resolveExecutionStatus({
+      executable,
+      sourceStatus: scenario.executionStatus,
+    }),
+    executable,
+    inputSchema,
+    defaultInput,
+    details: scenario.details === undefined ? undefined : cloneAndFreeze(scenario.details),
+    given: scenario.given === undefined ? undefined : cloneAndFreeze(scenario.given),
+    when: scenario.when === undefined ? undefined : cloneAndFreeze(scenario.when),
+    then: scenario.then === undefined ? undefined : cloneAndFreeze(scenario.then),
+    mustNot: scenario.mustNot === undefined ? undefined : cloneAndFreeze(scenario.mustNot),
+    graph,
+    readinessReasons: Object.freeze(readinessReasons),
+  })
+}
+
+function createStrategyCatalogEntry({ registration,
+   adapters }) {
   const matchingAdapters = adapters.filter((adapter) => adapter?.strategyId === registration.strategyId)
   if (matchingAdapters.length > 1) {
     throw new TypeError(`Multiple Scenario Runner adapters registered for strategy: ${registration.strategyId}`)
   }
-  const adapterReadiness = resolveAdapterReadiness({
-    adapter: matchingAdapters[0],
-  })
+  const adapterReadiness = resolveAdapterReadiness({ adapter: matchingAdapters[0] })
   return Object.freeze({
     strategyId: registration.strategyId,
     strategyName: registration.strategyName,
-    scenarios: Object.freeze(registration.scenarios.map((scenario) => {
-      const inputSchema = cloneAndFreeze(scenario.inputSchema)
-      const defaultInput = scenario.input === undefined ? undefined : cloneAndFreeze(scenario.input)
-      const hasInputSchema = inputSchema !== undefined
-      const schemaValid = hasInputSchema && isValidScenarioInputSchema({
-        schema: inputSchema,
-      })
-      const scenarioRequestsExecution = scenario.executable === true &&
-        scenario.executionStatus === "EXECUTABLE"
-      const executable = scenarioRequestsExecution &&
-        schemaValid &&
-        adapterReadiness.executable
-      const readinessReasons = [...(scenario.readinessReasons ?? [])]
-      if (adapterReadiness.reason) {
-        readinessReasons.push(adapterReadiness.reason)
-      }
-      if (scenarioRequestsExecution && !hasInputSchema) {
-        readinessReasons.push("Executable scenarios require an input schema.")
-      } else if (scenarioRequestsExecution && !schemaValid) {
-        readinessReasons.push("Scenario input schema is invalid.")
-      }
-      return Object.freeze({
-        id: scenario.id,
-        name: scenario.name,
-        layer: scenario.layer,
-        status: scenario.status,
-        executionStatus: resolveExecutionStatus({
-          executable,
-          sourceStatus: scenario.executionStatus,
-        }),
-        executable,
-        inputSchema,
-        defaultInput,
-        details: scenario.details === undefined ? undefined : cloneAndFreeze(scenario.details),
-        readinessReasons: Object.freeze(readinessReasons),
-      })
-    })),
+    scenarios: Object.freeze(registration.scenarios.map((scenario) =>
+      createScenarioCatalogEntry({ scenario,
+         adapterReadiness }))),
   })
 }
 
-function createCatalog({ adapters, strategyRegistrations }) {
+function createCatalog({ adapters,
+   strategyRegistrations }) {
   validateStrategyRegistrations({
     strategyRegistrations,
   })
@@ -305,6 +356,40 @@ function resolveStrategyRegistrations({ strategyRegistrations }) {
     throw new TypeError("Scenario Runner host requires canonical strategyRegistrations")
   }
   return strategyRegistrations
+}
+
+function bindScenarioDefinitionsToAdapters({ adapters,
+   strategyRegistrations }) {
+  return Object.freeze(adapters.map((adapter) => {
+    const registration = strategyRegistrations.find(
+      ({ strategyId }) => strategyId === adapter.strategyId,
+    )
+    if (!registration) {
+      return adapter
+    }
+    return Object.freeze({
+      ...adapter,
+      execute: (request = {}) => {
+        const scenarios = typeof registration.getScenarios === "function"
+          ? registration.getScenarios()
+          : registration.scenarios ?? []
+        const catalogEntry = scenarios.find(
+          (scenario) => scenario.id === request.scenarioId,
+        )
+        if (!catalogEntry) {
+          throw new Error(
+            `No scenario catalog entry is registered for ${adapter.strategyId}/${request.scenarioId}.`,
+          )
+        }
+        const definition = catalogEntry.canonicalDefinition ?? catalogEntry
+        return adapter.execute({
+          ...request,
+          definition,
+          catalogEntry,
+        })
+      },
+    })
+  }))
 }
 
 function canExecuteCatalogScenario({
@@ -337,18 +422,24 @@ function validateCatalogScenarioInput({
   })
 }
 
-function createRunner({ adapters, catalog, replayProvenance, eventBus }) {
+function createRunner({ adapters,
+   catalog,
+   replayProvenance,
+   eventBus }) {
   return createScenarioRunner({
     adapters,
     sourceRevision: replayProvenance.identity.sourceCommitSha,
     replayProvenance,
-    canExecuteScenario: ({ strategyId, scenarioId }) =>
+    canExecuteScenario: ({ strategyId,
+       scenarioId }) =>
       canExecuteCatalogScenario({
         catalog,
         strategyId,
         scenarioId,
       }),
-    validateScenarioInput: ({ strategyId, scenarioId, input }) =>
+    validateScenarioInput: ({ strategyId,
+       scenarioId,
+       input }) =>
       validateCatalogScenarioInput({
         catalog,
         strategyId,
@@ -376,12 +467,22 @@ export function createScenarioRunnerHost({
     throw new TypeError("Scenario Runner host adapters must be an array")
   }
   const registeredAdapters = Object.freeze(adapters.map((adapter) =>
-    Object.freeze({ ...adapter })))
+    Object.freeze({
+      ...adapter,
+      trustedOsSandboxVerified: isTrustedProcessScenarioAdapter({ adapter }) &&
+        adapter.osSandboxVerified === true,
+      trustedSimulationBoundaryVerified: isTrustedProcessScenarioAdapter({ adapter }) &&
+        adapter.simulationBoundaryVerified === true,
+    })))
   const resolvedRegistrations = resolveStrategyRegistrations({
     strategyRegistrations,
   })
-  const catalog = createCatalog({
+  const scenarioAwareAdapters = bindScenarioDefinitionsToAdapters({
     adapters: registeredAdapters,
+    strategyRegistrations: resolvedRegistrations,
+  })
+  const catalog = createCatalog({
+    adapters: scenarioAwareAdapters,
     strategyRegistrations: resolvedRegistrations,
   })
   const replayProvenance = createScenarioReplayProvenance({
@@ -391,7 +492,7 @@ export function createScenarioRunnerHost({
     buildProvenanceVerifier,
   })
   const runner = createRunner({
-    adapters: registeredAdapters,
+    adapters: scenarioAwareAdapters,
     catalog,
     replayProvenance,
     eventBus,

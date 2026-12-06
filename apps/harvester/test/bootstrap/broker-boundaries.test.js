@@ -1,8 +1,9 @@
 import nodeTest from "node:test"
 import assert from "node:assert/strict"
 import * as shared from "./start-harvester-test-support.js"
+import { createBinanceBrokerAdapter } from "../../src/infrastructure/brokers/binance-broker-adapter.js"
 
-const { appConfig, createBroker, binanceEnv, startHarvesterForTest, createBinanceCapabilities, createMarketMetadata, createBinanceBrokerAdapter } = shared
+const { appConfig, createBroker, binanceEnv, startHarvesterForTest, createBinanceCapabilities, createMarketMetadata } = shared
 const test = (...args) => nodeTest(`[broker-boundaries.test.js] ${args[0]}`, ...args.slice(1))
 
 function configureStartupHistoryBroker({ broker, calls }) {

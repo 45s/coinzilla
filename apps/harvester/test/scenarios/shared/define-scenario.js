@@ -1,3 +1,4 @@
+import { validateScenarioGraph } from "../../../src/application/scenario-runner/validate-scenario-graph.js"
 import {
   isValidScenarioInputSchema,
   validateScenarioInput,
@@ -345,6 +346,111 @@ function validateSubcases({ definition }) {
   }
 }
 
+
+function resolveGraphPathStep({ definition, subcase, step, stepIndex, currentNodeId }) {
+  if (!isPlainRecord(step) || typeof step.transitionId !== "string" ||
+      !isPlainRecord(step.event) || typeof step.event.type !== "string") {
+    throw new TypeError(
+      `Scenario graph subcase "${subcase.id}" step ${stepIndex} requires a transitionId and typed event`,
+    )
+  }
+  const transition = definition.graph.transitions.find((item) =>
+    item.id === step.transitionId && item.from === currentNodeId)
+  if (!transition) {
+    throw new TypeError(
+      `Scenario graph subcase "${subcase.id}" transition "${step.transitionId}" is not available from current node "${currentNodeId}"`,
+    )
+  }
+  if (step.event.type !== transition.eventType) {
+    throw new TypeError(
+      `Scenario graph subcase "${subcase.id}" event type must match transition "${transition.id}"`,
+    )
+  }
+  return transition.to
+}
+
+function resolveGraphPathTerminal({ definition, subcase, nodesById }) {
+  if (!Array.isArray(subcase.graphSteps) || subcase.graphSteps.length === 0 ||
+      subcase.graphSteps.length > definition.graph.maxTransitions) {
+    throw new TypeError(
+      `Scenario graph subcase "${subcase.id}" requires a non-empty path within the graph transition bound`,
+    )
+  }
+  let currentNodeId = definition.graph.startNodeId
+  for (const [stepIndex, step] of subcase.graphSteps.entries()) {
+    currentNodeId = resolveGraphPathStep({
+      definition,
+      subcase,
+      step,
+      stepIndex,
+      currentNodeId,
+    })
+  }
+  const terminal = nodesById.get(currentNodeId)
+  if (terminal?.kind !== "TERMINAL") {
+    throw new TypeError(
+      `Scenario graph subcase "${subcase.id}" path must end at a terminal node`,
+    )
+  }
+  return terminal
+}
+
+function validateGraphPathExpectedThen({ subcase, terminal }) {
+  const expectedThen = subcase.then ?? terminal.expectedState
+  if (!isPlainRecord(expectedThen) || Object.keys(expectedThen).length === 0) {
+    throw new TypeError(
+      `Scenario graph subcase "${subcase.id}" requires an expected Then state on the subcase or terminal node`,
+    )
+  }
+}
+
+function validateGraphPathInput({ definition, subcase }) {
+  if (subcase.input === undefined) {
+    return
+  }
+  if (definition.inputSchema === undefined) {
+    throw new TypeError(
+      `Scenario graph subcase "${subcase.id}" input requires an inputSchema`,
+    )
+  }
+  const result = validateScenarioInput({
+    schema: definition.inputSchema,
+    input: subcase.input,
+  })
+  if (!result.valid) {
+    throw new TypeError(
+      `Scenario graph subcase "${subcase.id}" input is invalid: ${result.errors.join("; ")}`,
+    )
+  }
+}
+
+function validateGraphPathSubcases({ definition }) {
+  const graphSubcases = definition.subcases.filter((subcase) =>
+    Object.hasOwn(subcase, "graphSteps"))
+  if (graphSubcases.length === 0) {
+    return
+  }
+  if (!definition.graph) {
+    throw new TypeError("Scenario graph path subcases require a canonical graph")
+  }
+  const nodesById = new Map(definition.graph.nodes.map((node) => [node.id, node]))
+  for (const subcase of graphSubcases) {
+    const terminal = resolveGraphPathTerminal({
+      definition,
+      subcase,
+      nodesById,
+    })
+    validateGraphPathExpectedThen({
+      subcase,
+      terminal,
+    })
+    validateGraphPathInput({
+      definition,
+      subcase,
+    })
+  }
+}
+
 function validateExecutionDeclaration({ definition }) {
   if (definition.execution !== undefined &&
       (!isPlainRecord(definition.execution) ||
@@ -420,6 +526,10 @@ function validateScenarioDefinition({ definition }) {
   validateSubcases({ definition })
   validateExecution({ definition })
   validateInputContract({ definition })
+  if (definition.graph !== undefined) {
+    validateScenarioGraph({ graph: definition.graph })
+  }
+  validateGraphPathSubcases({ definition })
 }
 
 export function isCanonicalScenarioDefinition(definition) {

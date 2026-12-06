@@ -1,11 +1,8 @@
 const API_PREFIX = "/api/v1/scenario-runner"
 const MAX_REQUEST_BYTES = 64 * 1024
-const ALLOWED_BROWSER_ORIGINS = new Set([
-  "http://127.0.0.1:4200",
-  "http://localhost:4200",
-])
-
-function sendJson({ response, status, body }) {
+function sendJson({ response,
+   status,
+   body }) {
   if (response.destroyed || response.writableEnded) {
     return
   }
@@ -28,9 +25,25 @@ function sendJson({ response, status, body }) {
 
 function isAllowedBrowserOrigin({ request }) {
   const origin = request.headers?.origin
-  return origin === undefined || (
-    typeof origin === "string" && ALLOWED_BROWSER_ORIGINS.has(origin)
-  )
+  if (origin === undefined) {
+    return true
+  }
+  if (typeof origin !== "string" || origin.length > 512) {
+    return false
+  }
+  try {
+    const parsedOrigin = new URL(origin)
+    return parsedOrigin.protocol === "http:" &&
+      (parsedOrigin.hostname === "localhost" || parsedOrigin.hostname === "127.0.0.1") &&
+      parsedOrigin.username === "" &&
+      parsedOrigin.password === "" &&
+      parsedOrigin.pathname === "/" &&
+      parsedOrigin.search === "" &&
+      parsedOrigin.hash === "" &&
+      parsedOrigin.origin === origin
+  } catch {
+    return false
+  }
 }
 
 function resolveErrorStatus({ error }) {
@@ -41,7 +54,8 @@ function resolveErrorStatus({ error }) {
   return 500
 }
 
-function resolveErrorCode({ error, status }) {
+function resolveErrorCode({ error,
+   status }) {
   if (typeof error?.code === "string" && error.code.trim()) {
     return error.code
   }
@@ -50,7 +64,8 @@ function resolveErrorCode({ error, status }) {
     : "SCENARIO_RUNNER_REQUEST_INVALID"
 }
 
-function logScenarioRunnerFailure({ logger, error }) {
+function logScenarioRunnerFailure({ logger,
+   error }) {
   try {
     logger?.error?.({
       message: "Scenario Runner API request failed",
@@ -62,7 +77,8 @@ function logScenarioRunnerFailure({ logger, error }) {
   }
 }
 
-function resolveErrorMessage({ error, status }) {
+function resolveErrorMessage({ error,
+   status }) {
   if (status >= 500) {
     return "Scenario Runner request failed."
   }
@@ -72,7 +88,10 @@ function resolveErrorMessage({ error, status }) {
   return "Scenario Runner request is invalid."
 }
 
-function sendError({ response, status, code, message }) {
+function sendError({ response,
+   status,
+   code,
+   message }) {
   sendJson({
     response,
     status,
@@ -141,7 +160,8 @@ function handleOptions({ response }) {
   response.end()
 }
 
-function handleCatalog({ response, catalog }) {
+function handleCatalog({ response,
+   catalog }) {
   sendJson({
     response,
     status: 200,
@@ -152,7 +172,8 @@ function handleCatalog({ response, catalog }) {
   })
 }
 
-function handleHistory({ response, runner }) {
+function handleHistory({ response,
+   runner }) {
   sendJson({
     response,
     status: 200,
@@ -163,7 +184,9 @@ function handleHistory({ response, runner }) {
   })
 }
 
-async function handleSubmit({ request, response, runner }) {
+async function handleSubmit({ request,
+   response,
+   runner }) {
   const body = await readBody({ request })
   const run = runner.submit(body)
   sendJson({
@@ -176,7 +199,9 @@ async function handleSubmit({ request, response, runner }) {
   })
 }
 
-function handleRunDetail({ response, runner, runId }) {
+function handleRunDetail({ response,
+   runner,
+   runId }) {
   const run = runner.getRun(runId)
   if (!run) {
     sendError({
@@ -197,7 +222,9 @@ function handleRunDetail({ response, runner, runId }) {
   })
 }
 
-async function handleCancel({ response, runner, runId }) {
+async function handleCancel({ response,
+   runner,
+   runId }) {
   const accepted = await runner.cancel(runId)
   sendJson({
     response,
@@ -212,7 +239,9 @@ async function handleCancel({ response, runner, runId }) {
   })
 }
 
-async function handleReplay({ response, runner, runId }) {
+async function handleReplay({ response,
+   runner,
+   runId }) {
   if (typeof runner.replay !== "function") {
     sendError({
       response,
@@ -251,7 +280,11 @@ function handleUnknownRoute({ response }) {
   })
 }
 
-function handleMethod({ request, pathname, response, runner, catalog }) {
+function handleMethod({ request,
+   pathname,
+   response,
+   runner,
+   catalog }) {
   if (request.method === "GET" && pathname === `${API_PREFIX}/catalog`) {
     handleCatalog({
       response,
@@ -269,7 +302,10 @@ function handleMethod({ request, pathname, response, runner, catalog }) {
   return false
 }
 
-async function handleRunRoute({ request, response, pathname, runner }) {
+async function handleRunRoute({ request,
+   response,
+   pathname,
+   runner }) {
   if (request.method === "POST" && pathname === `${API_PREFIX}/runs`) {
     await handleSubmit({
       request,
@@ -307,7 +343,12 @@ async function handleRunRoute({ request, response, pathname, runner }) {
 }
 
 
-async function handleScenarioRunnerRoutes({ request, response, pathname, runner, catalog, logger }) {
+async function handleScenarioRunnerRoutes({ request,
+   response,
+   pathname,
+   runner,
+   catalog,
+   logger }) {
   try {
     if (handleMethod({
       request,
@@ -370,6 +411,9 @@ export async function handleScenarioRunnerRequest({
       message: "Scenario Runner requests from this browser origin are not allowed.",
     })
     return true
+  }
+  if (typeof request.headers?.origin === "string") {
+    response.scenarioRunnerOrigin = request.headers.origin
   }
   if (request.method === "OPTIONS") {
     handleOptions({ response })

@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import {
   executeRecoverySellerRunnerScenario,
 } from "./runner-adapter.js"
-import { recoverySellerProductionBuyFillScenarios } from "./scenarios/production-buy-fill.js"
+import { recoverySellerProductionBuyFillScenarios } from "./registry/index.js"
 
 async function runCanonicalBuyFillScenario({ scenario }) {
   return executeRecoverySellerRunnerScenario({

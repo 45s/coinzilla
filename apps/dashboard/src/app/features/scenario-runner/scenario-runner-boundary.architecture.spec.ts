@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 const sourcePaths = [
   'src/app/features/scenario-runner/application.ts',
   'src/app/features/scenario-runner/core/run-contract.ts',
+  'src/app/features/scenario-runner/core/graph-workspace.ts',
+  'src/app/features/scenario-runner/core/workspace-contract.ts',
   'src/app/features/scenario-runner/core/create-scenario-run-presentation.ts',
   'src/app/features/scenario-runner/page.ts',
   'src/app/features/scenario-runner/page.html',

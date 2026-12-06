@@ -963,10 +963,20 @@ function getOrCreateRecoverySellerCycleState({ state, marketId, createCycleId })
   return cycleState
 }
 
+// Ignore other known strategy owners; keep unowned orders visible so Recovery Seller still fails closed.
 function getRecoverySellerMarketActiveOrders({ state, marketId }) {
   return state.orderRegistry.getActiveOrders()
     .filter((order) => order.market.id === marketId)
-    .map((order) => Object.freeze({
+    .map((order) => ({
+      order,
+      ownership: state.orderRegistry.getOwnership({
+        clientOrderId: order.clientOrderId,
+      }),
+    }))
+    .filter(({ ownership }) =>
+      !ownership || ownership.strategyId === StrategyId.RECOVERY_SELLER,
+    )
+    .map(({ order, ownership }) => Object.freeze({
       clientOrderId: order.clientOrderId,
       brokerOrderId: order.brokerOrderId,
       market: order.market,
@@ -975,9 +985,7 @@ function getRecoverySellerMarketActiveOrders({ state, marketId }) {
       originalQuantity: order.originalQuantity,
       executedQuantity: order.executedQuantity,
       limitPrice: order.limitPrice,
-      ownership: state.orderRegistry.getOwnership({
-        clientOrderId: order.clientOrderId,
-      }),
+      ownership,
     }))
 }
 

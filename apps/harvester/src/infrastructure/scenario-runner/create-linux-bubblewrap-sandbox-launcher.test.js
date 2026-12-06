@@ -2,7 +2,10 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { EventEmitter } from "node:events"
 
-import { createLinuxBubblewrapSandboxLauncher } from "./create-linux-bubblewrap-sandbox-launcher.js"
+import {
+  buildScenarioSeccompFilter,
+  createLinuxBubblewrapSandboxLauncher,
+} from "./create-linux-bubblewrap-sandbox-launcher.js"
 
 const SANDBOX_PROFILE = Object.freeze({
   networkAccess: "deny",
@@ -14,9 +17,44 @@ const SANDBOX_PROFILE = Object.freeze({
   maxOutputBytes: 1_048_576,
 })
 
+function resolveTestExecutableOutput({ executable, args }) {
+  if (args[0] === "--version" && executable === "/usr/bin/bwrap") {
+    return "bubblewrap 0.8.0"
+  }
+  if (args[0] === "--version" && executable === "/usr/bin/prlimit") {
+    return "prlimit 2.39"
+  }
+  if (args[0] === "--help" && executable === "/usr/bin/bwrap") {
+    return "usage: bwrap --seccomp --preserve-fds"
+  }
+  return ""
+}
+
+function hasReadOnlyBind({ argumentsList, source, target }) {
+  for (let index = 0; index < argumentsList.length - 2; index += 1) {
+    if (argumentsList[index] === "--ro-bind" &&
+        argumentsList[index + 1] === source &&
+        argumentsList[index + 2] === target) {
+      return true
+    }
+  }
+  return false
+}
+
+function createSpawnHandler({ spawnChild, onSpawn }) {
+  return (...argumentsList) => {
+    onSpawn(argumentsList)
+    if (spawnChild) {
+      return spawnChild
+    }
+    throw new Error("Sandbox process must not spawn for an invalid worker path")
+  }
+}
+
 function createLauncherHarness({ cleanupError = null, spawnChild = null } = {}) {
   let cleanupCount = 0
   let spawnCount = 0
+  let spawnArguments = null
   const cgroupController = {
     verify() {},
     create() {
@@ -45,32 +83,25 @@ function createLauncherHarness({ cleanupError = null, spawnChild = null } = {}) 
       path,
       sha256: "a".repeat(64),
     }),
-    execFileSync: (...execArguments) => {
-      const [executable, args] = execArguments
-      if (args[0] === "--version" && executable === "/usr/bin/bwrap") {
-        return "bubblewrap 0.8.0"
-      }
-      if (args[0] === "--version" && executable === "/usr/bin/prlimit") {
-        return "prlimit 2.39"
-      }
-      if (args[0] === "--help" && executable === "/usr/bin/bwrap") {
-        return "usage: bwrap --seccomp --preserve-fds"
-      }
-      return ""
-    },
+    execFileSync: (...execArguments) =>
+      resolveTestExecutableOutput({
+        executable: execArguments[0],
+        args: execArguments[1],
+      }),
     cgroupController,
-    spawn() {
-      spawnCount += 1
-      if (spawnChild) {
-        return spawnChild
-      }
-      throw new Error("Sandbox process must not spawn for an invalid worker path")
-    },
+    spawn: createSpawnHandler({
+      spawnChild,
+      onSpawn: (argumentsList) => {
+        spawnCount += 1
+        spawnArguments = argumentsList
+      },
+    }),
   })
   return {
     launcher,
     getCleanupCount: () => cleanupCount,
     getSpawnCount: () => spawnCount,
+    getSpawnArguments: () => spawnArguments,
   }
 }
 
@@ -181,4 +212,78 @@ test("launcher retains cleanup-only handle when spawn and cgroup cleanup fail", 
 
   assert.equal(harness.getSpawnCount(), 1)
   assert.equal(harness.getCleanupCount(), 1)
+})
+
+
+test("Linux sandbox mounts canonical scenario definitions and executors read-only", () => {
+  const child = new EventEmitter()
+  child.stdio = []
+  child.stdio[4] = {
+    once() {},
+    end() {},
+  }
+  const harness = createLauncherHarness({
+    spawnChild: child,
+  })
+
+  harness.launcher({
+    workerPath: "/trusted/repository/apps/harvester/test/scenarios/shared/scenario-worker-entry.js",
+    stdio: ["ignore", "ignore", "ignore", "ipc"],
+    sandboxProfile: SANDBOX_PROFILE,
+  })
+
+  const [, argumentsList] = harness.getSpawnArguments()
+  assert.equal(hasReadOnlyBind({
+    argumentsList,
+    source: "/trusted/repository/apps/harvester/test/scenarios",
+    target: "/workspace/coinzilla/apps/harvester/test/scenarios",
+  }), true,
+  "The OS sandbox must bind canonical scenario definitions and executors read-only at their repository-relative runtime path.")
+  assert.equal(hasReadOnlyBind({
+    argumentsList,
+    source: "/trusted/repository/apps/harvester/package.json",
+    target: "/workspace/coinzilla/apps/harvester/package.json",
+  }), true,
+  "The OS sandbox must mount the Harvester package manifest read-only so Node resolves its ESM package scope.")
+  assert.equal(hasReadOnlyBind({
+    argumentsList,
+    source: "/trusted/repository/apps/harvester/test/bootstrap/broker-test-support.js",
+    target: "/workspace/coinzilla/apps/harvester/test/bootstrap/broker-test-support.js",
+  }), true,
+  "The OS sandbox must bind the production-flow broker test support module read-only so the real Harvester composition can load.")
+})
+
+
+function filterIncludesSyscall({ filter, syscallNumber }) {
+  for (let offset = 0; offset < filter.length; offset += 8) {
+    if (filter.readUInt16LE(offset) === 0x15 &&
+        filter.readUInt32LE(offset + 4) === syscallNumber) {
+      return true
+    }
+  }
+  return false
+}
+
+test("Linux seccomp denies clone3 child-process creation", () => {
+  const architectures = [
+    {
+      arch: "x64",
+      syscallNumbers: [435],
+    },
+    {
+      arch: "arm64",
+      syscallNumbers: [435],
+    },
+  ]
+
+  for (const { arch, syscallNumbers } of architectures) {
+    const filter = buildScenarioSeccompFilter({ arch })
+    for (const syscallNumber of syscallNumbers) {
+      assert.equal(filterIncludesSyscall({
+        filter,
+        syscallNumber,
+      }), true,
+      `The ${arch} seccomp filter must explicitly deny child-process creation syscall ${syscallNumber}.`)
+    }
+  }
 })

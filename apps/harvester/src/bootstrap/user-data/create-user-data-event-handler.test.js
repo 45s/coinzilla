@@ -16,6 +16,8 @@ const createState = (overrides = {}) => ({
   status: "INITIAL_ACCOUNT_SNAPSHOT_PENDING",
   eventQueue: Promise.resolve(),
   eventSequence: 0,
+  lastProcessedEvent: null,
+  lastProcessedFillEvent: null,
   intakeStopped: false,
   ...overrides,
 })
@@ -134,6 +136,18 @@ side: "BUY" },
   await state.eventQueue
 
   assert.equal(state.eventSequence, 1, "Every accepted object event must advance the sequence.")
+  assert.deepEqual(state.lastProcessedEvent, {
+    eventSequence: 1,
+    eventType: "executionReport",
+    executionType: "NEW",
+    fillId: null,
+    ok: true,
+    applied: false,
+    duplicate: false,
+    stagedForTerminalReconciliation: false,
+    waitingForTerminalState: false,
+    terminalFillHistoryReconciled: false,
+  }, "The completed event must retain the canonical accounting result.")
   assert.equal(actions.observations.length, 1, "The normalized event must be delivered to the observer after engine processing.")
   assert.equal(state.ready, true, "A successful event with a valid initial snapshot must restore user-data readiness.")
   assert.equal(state.status, "READY", "The successful event must publish the READY application state.")
@@ -549,8 +563,13 @@ side: "BUY" },
 test("does not duplicate raw trade receipt and generic processed logs at the user-data boundary", async () => {
   const logs = []
   const engine = {
-    processUserDataEvent: async () => ({ ok: true,
-data: { reevaluate: false } }),
+    processUserDataEvent: async () => ({
+      ok: true,
+      data: {
+        reevaluate: false,
+        applied: true,
+      },
+    }),
     getOrders: () => [],
   }
   const { handler, state } = createHandler({
@@ -579,6 +598,9 @@ data: { reevaluate: false } }),
   })
   await state.eventQueue
 
+  assert.equal(state.lastProcessedEvent?.fillId, "fill-1", "The canonical event receipt must retain the exact fill identity.")
+  assert.equal(state.lastProcessedEvent?.applied, true, "The canonical event receipt must retain the accounting application result.")
+  assert.equal(state.lastProcessedFillEvent?.fillId, "fill-1", "The fill receipt must survive subsequent non-fill order updates.")
   assert.deepEqual(
     logs,
     [],

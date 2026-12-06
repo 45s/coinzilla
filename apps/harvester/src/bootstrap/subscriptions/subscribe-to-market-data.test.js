@@ -233,6 +233,47 @@ test("tracks accepted book-ticker work in the per-market shutdown intake state",
   assert.equal(result.ok, true, "The tracked book task must preserve the original processing result.")
 })
 
+test("does not mark a skipped stale book ticker as fresh", async () => {
+  const fixture = createFixture({
+    tradingEnabled: true,
+    processMarketBook: async () => ({
+      ok: true,
+      data: {
+        skipped: true,
+        reason: "STALE_MARKET_BOOK",
+      },
+    }),
+    subscribeForBookTicker: async ({ symbol, onBookTicker }) => {
+      await onBookTicker({
+        symbol,
+        bidPrice: "64999",
+        bidQuantity: "1",
+        askPrice: "65001",
+        askQuantity: "1",
+        timestamp: 10_000,
+      })
+      return {
+        ok: true,
+        data: {
+          unsubscribe: async () => {},
+          stream: "book",
+        },
+      }
+    },
+  })
+
+  await fixture.result
+  const intake = fixture.marketPriceIntake.get("BTCUSDT")
+  const processed = await intake.latestWebSocketBookTask
+
+  assert.equal(processed.data.reason, "STALE_MARKET_BOOK")
+  assert.equal(
+    intake.hasFreshWebSocketBook,
+    false,
+    "A skipped book must not satisfy the first-fresh-book readiness gate.",
+  )
+})
+
 test("skips WebSocket API ticker.price seeding when a fresh stream price arrives during subscription setup", async () => {
   const fixture = createFixture({
     tradingEnabled: true,

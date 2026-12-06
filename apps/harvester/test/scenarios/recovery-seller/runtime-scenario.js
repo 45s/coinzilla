@@ -37,7 +37,12 @@ import { createRecoverySellerStopWorkflow } from "../../../src/use-cases/create-
 import { makeOrderEventWorkflow } from "../../../src/use-cases/order-event-workflow.js"
 import { recordOrderSubmissionIntent } from "../../../src/use-cases/record-order-submission-intent.js"
 import { recordOrderSubmissionOutcome } from "../../../src/use-cases/record-order-submission-outcome.js"
-import { RECOVERY_SELLER_RUNTIME_SCENARIOS } from "./scenarios/runtime.js"
+import { recoverySellerScenarioRegistry } from "./registry/index.js"
+
+const SCENARIO_CLIENT_ORDER_ID_FNV_OFFSET_BASIS = 2_166_136_261
+const SCENARIO_CLIENT_ORDER_ID_FNV_PRIME = 16_777_619
+const SCENARIO_CLIENT_ORDER_ID_PREFIX_LENGTH = 8
+const SCENARIO_CLIENT_ORDER_ID_SEQUENCE_LENGTH = 24
 
 function assertRuntimeScenarioConfig({ input }) {
   if (input.symbol !== `${input.baseAssetCode}${input.quoteAssetCode}`) {
@@ -529,14 +534,14 @@ async function createRuntimeScenarioStopWorkflow({ operationalStateStore }) {
   return result.data
 }
 
-function createRuntimeScenarioBroker({ market, baseAsset, quoteAsset, runId, rejectSellSubmission = false, throwSellSubmission = false }) {
+function createRuntimeScenarioBroker({ market, baseAsset, quoteAsset, scenarioId, rejectSellSubmission = false, throwSellSubmission = false }) {
   let submissionCallCount = 0
   return {
     getSubmissionCallCount: () => submissionCallCount,
     broker: {
       providerInstanceId: "scenario-runner-simulation",
       providerType: "simulation",
-      accountId: `scenario-${runId}`,
+      accountId: `scenario-${scenarioId}`,
       placeOrder: async ({ order }) => {
         submissionCallCount += 1
         if (rejectSellSubmission && order.side === "SELL") {
@@ -553,7 +558,7 @@ function createRuntimeScenarioBroker({ market, baseAsset, quoteAsset, runId, rej
           brokerOrderId: `sim-${order.clientOrderId}`,
           providerInstanceId: "scenario-runner-simulation",
           providerType: "simulation",
-          accountId: `scenario-${runId}`,
+          accountId: `scenario-${scenarioId}`,
           market,
           side: order.side,
           type: order.type,
@@ -583,6 +588,17 @@ function createRuntimeScenarioBroker({ market, baseAsset, quoteAsset, runId, rej
   }
 }
 
+function createRuntimeScenarioClientOrderIdGenerator({ scenarioId }) {
+  // Stable scenario-scoped IDs keep independent DSR and HSR runs comparable.
+  let hash = SCENARIO_CLIENT_ORDER_ID_FNV_OFFSET_BASIS
+  for (const character of scenarioId) {
+    hash = Math.imul(hash ^ character.charCodeAt(0), SCENARIO_CLIENT_ORDER_ID_FNV_PRIME)
+  }
+  let sequence = 0
+  const prefix = (hash >>> 0).toString(16).padStart(SCENARIO_CLIENT_ORDER_ID_PREFIX_LENGTH, "0")
+  return () => `${prefix}${(++sequence).toString(16).padStart(SCENARIO_CLIENT_ORDER_ID_SEQUENCE_LENGTH, "0")}`
+}
+
 function createRuntimeScenarioSubmitter({
   broker,
   workflow,
@@ -610,6 +626,7 @@ function createRuntimeScenarioSubmitter({
     }),
     onOrderValidationFailure: async () => {},
     canSubmit: () => true,
+    createClientOrderId: createRuntimeScenarioClientOrderIdGenerator({ scenarioId }),
     onSellReserved: async ({ order, ownership, durableIntent }) => {
       if (scenarioId === "RS-RUNTIME-SELL-RESERVATION-FAILURE-001") {
         return toResult({
@@ -720,7 +737,6 @@ async function createRuntimeScenarioState({
 }
 
 async function createRuntimeScenarioExecutionPorts({
-  runId,
   scenarioId,
   market,
   baseAsset,
@@ -738,7 +754,7 @@ async function createRuntimeScenarioExecutionPorts({
     market,
     baseAsset,
     quoteAsset,
-    runId,
+    scenarioId,
     rejectSellSubmission: scenarioId === "RS-RUNTIME-SELL-REJECTION-001",
     throwSellSubmission: scenarioId === "RS-RUNTIME-SELL-BROKER-EXCEPTION-001",
   })
@@ -771,7 +787,7 @@ async function createRuntimeScenarioExecutionPorts({
   }
 }
 
-async function createRuntimeScenarioContext({ runId, scenarioId, effectiveInput }) {
+async function createRuntimeScenarioContext({ scenarioId, effectiveInput }) {
   const { recoverySellerPairs, pairConfig } = await resolveRuntimeScenarioConfiguration({
     input: effectiveInput,
   })
@@ -790,7 +806,6 @@ async function createRuntimeScenarioContext({ runId, scenarioId, effectiveInput 
     scenarioId,
   })
   const ports = await createRuntimeScenarioExecutionPorts({
-    runId,
     scenarioId,
     market,
     baseAsset,
@@ -1418,220 +1433,133 @@ function createRuntimeScenarioOutput({
   }
 }
 
-function createRuntimeScenarioSellExpectedBase({ seed, pairConfig }) {
-  return {
-    decisionOutcome: "SUBMIT",
-    actionSide: "SELL",
-    actionQuantity: addDecimal({
-      left: seed.buyQuantity,
-      right: String(pairConfig.sellQuantity),
-    }),
-    submittedOrderCount: 1,
-    reservationMatchesSubmittedOrder: true,
+function createRuntimeScenarioStopAdmissionBusinessState({ actual, expected }) {
+  if (!expected) {
+    return null
   }
+  return Object.fromEntries(Object.keys(expected).map((key) => [
+    key,
+    actual?.[key],
+  ]))
 }
 
-function createRuntimeScenarioTerminalSellExpected({
-  seed,
-  pairConfig,
-  terminalOrderStatus,
-  profitabilityEligible,
-  stopFactAppended = true,
-  stopPersistenceFailure = false,
+function createRuntimeScenarioSubmissionOutcomeBusinessFacts({
+  output,
+  hasSubmissionIntent,
+  hasSubmissionOutcome,
 }) {
-  const expected = {
-    ...createRuntimeScenarioSellExpectedBase({
-      seed,
-      pairConfig,
-    }),
-    terminalOrderStatus,
-    terminalCycleStatus: "UNRESOLVED",
-    terminalReconciled: true,
-    profitabilityEligible,
-    reservationReleased: true,
-    stopFactAppended,
-    eventWorkflowFailedClosed: true,
-    marketPaused: true,
-    buyAdmissionBlocked: true,
-    sellAdmissionBlocked: stopPersistenceFailure,
-  }
-  if (stopPersistenceFailure) {
-    Object.assign(expected, {
-      stopPersistenceFailed: true,
-      postFailureBuyAdmissionBlocked: true,
-      postFailureSellAdmissionBlocked: true,
-      postFailureSubmittedOrderCount: 0,
-      postFailureActionSubmitted: false,
-    })
-  }
-  return expected
-}
-
-function createRuntimeScenarioSubmissionPersistenceFailureExpectation({
-  failureField,
-  stopFactAppended,
-  reservationRetained,
-  brokerSubmissionCallCount,
-  buyAdmissionBlocked,
-  sellAdmissionBlocked,
-} = {}) {
   return {
-    [failureField]: true,
-    submissionRejected: true,
-    submittedOrderCount: 0,
-    stopFactAppended,
-    reservationRetained,
-    brokerSubmissionCallCount,
-    buyAdmissionBlocked,
-    sellAdmissionBlocked,
+    submissionOutcomePersistenceFailed: hasSubmissionIntent && !hasSubmissionOutcome,
+    submissionOutcomeUnknown: output.simulationFacts.some((fact) =>
+      fact.factType === "ORDER_SUBMISSION_OUTCOME" && fact.data?.outcome === "UNKNOWN"),
+    submissionReservationFailure: hasSubmissionIntent && !hasSubmissionOutcome &&
+      output.brokerSubmissionCallCount === 0 && output.reservedSellCycle === null,
   }
 }
 
-function createRuntimeScenarioSubmissionPersistenceFailureExpected({ scenarioId }) {
-  const expectations = {
-    "RS-RUNTIME-SELL-OUTCOME-AND-STOP-PERSISTENCE-FAILURE-001": () =>
-      createRuntimeScenarioSubmissionPersistenceFailureExpectation({
-        failureField: "submissionOutcomePersistenceFailed",
-        stopFactAppended: false,
-        reservationRetained: true,
-        brokerSubmissionCallCount: 1,
-        buyAdmissionBlocked: true,
-        sellAdmissionBlocked: true,
-      }),
-    "RS-RUNTIME-SELL-RESERVATION-FAILURE-001": () =>
-      createRuntimeScenarioSubmissionPersistenceFailureExpectation({
-        failureField: "submissionReservationFailure",
-        stopFactAppended: true,
-        reservationRetained: false,
-        brokerSubmissionCallCount: 0,
-        buyAdmissionBlocked: true,
-        sellAdmissionBlocked: false,
-      }),
-    "RS-RUNTIME-SELL-BROKER-EXCEPTION-001": () =>
-      createRuntimeScenarioSubmissionPersistenceFailureExpectation({
-        failureField: "submissionOutcomeUnknown",
-        stopFactAppended: true,
-        reservationRetained: true,
-        brokerSubmissionCallCount: 1,
-        buyAdmissionBlocked: true,
-        sellAdmissionBlocked: false,
-      }),
-    "RS-RUNTIME-SELL-OUTCOME-PERSISTENCE-FAILURE-001": () =>
-      createRuntimeScenarioSubmissionPersistenceFailureExpectation({
-        failureField: "submissionOutcomePersistenceFailed",
-        stopFactAppended: true,
-        reservationRetained: true,
-        brokerSubmissionCallCount: 1,
-        buyAdmissionBlocked: true,
-        sellAdmissionBlocked: false,
-      }),
-    "RS-RUNTIME-SELL-INTENT-PERSISTENCE-FAILURE-001": () =>
-      createRuntimeScenarioSubmissionPersistenceFailureExpectation({
-        failureField: "submissionIntentPersistenceFailed",
-        stopFactAppended: true,
-        reservationRetained: false,
-        brokerSubmissionCallCount: 0,
-        buyAdmissionBlocked: true,
-        sellAdmissionBlocked: false,
-      }),
-  }
-  return expectations[scenarioId]?.() ?? null
-}
-function createRuntimeScenarioStopAdmissionExpected({ seed, pairConfig }) {
+function createRuntimeScenarioSubmissionBusinessFacts({ output }) {
+  const hasSubmissionIntent = output.simulationFacts.some((fact) =>
+    fact.factType === "ORDER_SUBMISSION_INTENT")
+  const hasSubmissionOutcome = output.simulationFacts.some((fact) =>
+    fact.factType === "ORDER_SUBMISSION_OUTCOME")
+  const reservationClientOrderId = output.terminalSell?.clientOrderId ??
+    output.reservedSellCycle?.clientOrderId
   return {
-    decisionOutcome: "SUBMIT",
-    actionSide: "SELL",
-    actionQuantity: addDecimal({
-      left: seed.buyQuantity,
-      right: String(pairConfig.sellQuantity),
+    decisionOutcome: output.decision?.outcome,
+    actionSide: output.action?.side,
+    actionQuantity: output.action?.quantity,
+    submittedOrderCount: output.submittedOrders.length,
+    reservationMatchesSubmittedOrder: reservationClientOrderId ===
+      output.submittedOrders[0]?.clientOrderId,
+    submissionIntentPersistenceFailed: !hasSubmissionIntent,
+    ...createRuntimeScenarioSubmissionOutcomeBusinessFacts({
+      output,
+      hasSubmissionIntent,
+      hasSubmissionOutcome,
     }),
-    submittedOrderCount: 1,
-    reservationMatchesSubmittedOrder: true,
-    stopAdmissionChecks: {
-      sellActionSide: "SELL",
-      stopStateStatus: "STOPPED",
-      buyAdmissionBlocked: true,
-      sellAdmissionBlocked: false,
-    },
+    submissionRejected: output.submissionRejected,
+    reservationRetained: output.reservedSellCycle !== null,
+    reservationReleased: output.reservedSellCycle === null,
+    brokerSubmissionCallCount: output.brokerSubmissionCallCount,
+    stopFactAppended: output.stopFactAppended,
+    buyAdmissionBlocked: output.terminalSell?.buyAdmissionBlocked ?? output.buyAdmissionBlocked,
+    sellAdmissionBlocked: output.terminalSell?.sellAdmissionBlocked ?? output.sellAdmissionBlocked,
   }
 }
 
-function createTerminalReconciliationPersistenceFailureExpected({ seed, pairConfig }) {
+function createRuntimeScenarioTerminalOrderBusinessFacts({ terminalSell }) {
   return {
-    ...createRuntimeScenarioSellExpectedBase({
-      seed,
-      pairConfig,
-    }),
-    terminalOrderStatus: "FILLED",
-    terminalReconciliationFailed: true,
-    terminalReconciled: false,
-    eventWorkflowFailedClosed: true,
-    stopFactAppended: true,
-    marketPaused: true,
-    buyAdmissionBlocked: true,
-    sellAdmissionBlocked: false,
-    reservationRetained: true,
-    stagedSellFillCount: 1,
+    terminalOrderStatus: terminalSell?.orderStatus,
+    terminalCycleStatus: terminalSell?.cycleState?.status,
+    terminalReconciled: terminalSell?.cycleState?.terminalReconciled ??
+      terminalSell?.terminalReconciled,
+    profitabilityEligible: terminalSell?.cycleState?.profitabilityEligible ??
+      terminalSell?.profitabilityEligible,
+    stagedSellFillCount: terminalSell?.stagedSellFillCount,
   }
 }
 
-function createRuntimeScenarioExpected({ seed, pairConfig, scenarioId }) {
-  const submissionPersistenceExpected = createRuntimeScenarioSubmissionPersistenceFailureExpected({
-    scenarioId,
-  })
-  if (submissionPersistenceExpected) {
-    return submissionPersistenceExpected
+function createRuntimeScenarioTerminalSafetyBusinessFacts({ terminalSell }) {
+  return {
+    eventWorkflowFailedClosed: terminalSell?.eventWorkflowFailedClosed,
+    marketPaused: terminalSell?.marketPaused,
+    terminalReconciliationFailed: terminalSell?.terminalReconciliationFailed,
+    stopPersistenceFailed: terminalSell?.stopPersistenceFailed,
   }
-  if (scenarioId === "RS-RUNTIME-STOP-BLOCK-BUY-ALLOW-SELL-001") {
-    return createRuntimeScenarioStopAdmissionExpected({
-      seed,
-      pairConfig,
-    })
+}
+
+function createRuntimeScenarioTerminalStateBusinessFacts({ terminalSell }) {
+  return {
+    ...createRuntimeScenarioTerminalOrderBusinessFacts({ terminalSell }),
+    ...createRuntimeScenarioTerminalSafetyBusinessFacts({ terminalSell }),
   }
-  if (scenarioId === "RS-RUNTIME-SELL-REJECTION-001") {
-    return {
-      submissionRejected: true,
-      submittedOrderCount: 0,
-      stopFactAppended: true,
-      reservationRetained: true,
+}
+
+function createRuntimeScenarioPostFailureBusinessFacts({ terminalSell }) {
+  return {
+    postFailureBuyAdmissionBlocked: terminalSell?.postFailureBuyAdmissionBlocked,
+    postFailureSellAdmissionBlocked: terminalSell?.postFailureSellAdmissionBlocked,
+    postFailureSubmittedOrderCount: terminalSell?.postFailureSubmittedOrderCount,
+    postFailureActionSubmitted: terminalSell?.postFailureActionSubmitted,
+  }
+}
+
+function createRuntimeScenarioTerminalBusinessFacts({ output: { terminalSell } }) {
+  return {
+    ...createRuntimeScenarioTerminalStateBusinessFacts({ terminalSell }),
+    ...createRuntimeScenarioPostFailureBusinessFacts({ terminalSell }),
+  }
+}
+
+function createRuntimeScenarioBusinessState({ scenario, output, assertions }) {
+  const businessFacts = {
+    scenarioId: scenario.id,
+    productionAssertionsPass: assertions.every((assertion) => assertion.passed),
+    orders: output.submittedOrders.map(({ side, price, quantity }) => ({
+      side,
+      price,
+      quantity,
+    })),
+    buySubmissionCallCount: output.submittedOrders.filter(({ side }) => side === "BUY").length,
+    sellSubmissionCallCount: output.submittedOrders.filter(({ side }) => side === "SELL").length,
+    userDataQueueDrained: output.userDataQueueDrained,
+    stopAdmissionChecks: createRuntimeScenarioStopAdmissionBusinessState({
+      actual: output.stopAdmissionChecks,
+      expected: scenario.then.stopAdmissionChecks,
+    }),
+    ...createRuntimeScenarioSubmissionBusinessFacts({ output }),
+    ...createRuntimeScenarioTerminalBusinessFacts({ output }),
+  }
+  const businessState = {}
+  for (const key of Object.keys(scenario.then)) {
+    if (!Object.hasOwn(businessFacts, key)) {
+      throw new TypeError(
+        `Runtime scenario ${scenario.id} has no actual business-state projection for Then field "${key}".`,
+      )
     }
+    businessState[key] = businessFacts[key]
   }
-  if (scenarioId === "RS-RUNTIME-SELL-TERMINAL-RECONCILIATION-PERSISTENCE-FAILURE-001") {
-    return createTerminalReconciliationPersistenceFailureExpected({
-      seed,
-      pairConfig,
-    })
-  }
-  if (scenarioId === "RS-RUNTIME-SELL-STOP-PERSISTENCE-FAILURE-001") {
-    return createRuntimeScenarioTerminalSellExpected({
-      seed,
-      pairConfig,
-      terminalOrderStatus: "FILLED",
-      profitabilityEligible: false,
-      stopFactAppended: false,
-      stopPersistenceFailure: true,
-    })
-  }
-  if (scenarioId === "RS-RUNTIME-SELL-FILLED-UNDER-TARGET-001") {
-    return createRuntimeScenarioTerminalSellExpected({
-      seed,
-      pairConfig,
-      terminalOrderStatus: "FILLED",
-      profitabilityEligible: false,
-    })
-  }
-  if (scenarioId === "RS-RUNTIME-SELL-PARTIAL-CANCEL-001") {
-    return createRuntimeScenarioTerminalSellExpected({
-      seed,
-      pairConfig,
-      terminalOrderStatus: "CANCELED",
-      profitabilityEligible: true,
-    })
-  }
-  return createRuntimeScenarioSellExpectedBase({
-    seed,
-    pairConfig,
-  })
+  return Object.freeze(businessState)
 }
 
 function createRejectedSellAssertions({ output, expected }) {
@@ -1867,17 +1795,31 @@ function createTerminalReconciliationPersistenceFailureAssertions({ output, expe
   ]
 }
 
+function createTerminalSellOrderIdentityAssertion({ output, expected }) {
+  return createAssertion({
+    name: "terminal SELL reconciliation references the same order acknowledged by the broker",
+    actual: output.terminalSell?.clientOrderId === output.submittedOrders[0]?.clientOrderId,
+    expected: expected.reservationMatchesSubmittedOrder,
+  })
+}
+
 function createPartialSellAssertions({ output, expected }) {
-  if (expected.terminalReconciliationFailed === true) {
-    return createTerminalReconciliationPersistenceFailureAssertions({
+  const assertions = expected.terminalReconciliationFailed === true
+    ? createTerminalReconciliationPersistenceFailureAssertions({
       output,
       expected,
     })
-  }
-  return createStandardPartialSellAssertions({
-    output,
-    expected,
-  })
+    : createStandardPartialSellAssertions({
+      output,
+      expected,
+    })
+  return [
+    createTerminalSellOrderIdentityAssertion({
+      output,
+      expected,
+    }),
+    ...assertions,
+  ]
 }
 
 function createStandardPartialSellAssertions({ output, expected }) {
@@ -2320,7 +2262,7 @@ function resolveRuntimeScenarioInput({ scenarioId, input, signal }) {
   if (signal?.aborted) {
     throw new Error("Scenario worker was cancelled")
   }
-  const scenario = RECOVERY_SELLER_RUNTIME_SCENARIOS.find((item) => item.id === scenarioId)
+  const scenario = recoverySellerScenarioRegistry.find((item) => item.id === scenarioId && item.family === "RS-RUNTIME")
   if (!scenario) {
     throw new TypeError(`Unsupported production Recovery Seller runtime scenario: ${scenarioId}`)
   }
@@ -2433,9 +2375,8 @@ async function executeRuntimeScenarioTerminalSell({ runtime, scenarioId, effecti
   }
 }
 
-async function executeRuntimeScenario({ runId, scenarioId, effectiveInput, signal }) {
+async function executeRuntimeScenario({ scenarioId, effectiveInput, signal }) {
   const runtime = await createRuntimeScenarioContext({
-    runId,
     scenarioId,
     effectiveInput,
   })
@@ -2478,14 +2419,15 @@ function createRuntimeScenarioResult({
     terminalSell,
     stopAdmissionChecks,
   })
-  const expected = createRuntimeScenarioExpected({
-    seed: runtime.seed,
-    pairConfig: runtime.pairConfig,
-    scenarioId: scenario.id,
-  })
+  const expected = scenario.then
   const assertions = createRuntimeScenarioAssertions({
     output,
     expected,
+  })
+  const businessState = createRuntimeScenarioBusinessState({
+    scenario,
+    output,
+    assertions,
   })
   const trace = createRuntimeScenarioTrace({
     runtime,
@@ -2500,6 +2442,7 @@ function createRuntimeScenarioResult({
     scenarioName: scenario.name,
     input: effectiveInput,
     output: Object.freeze(output),
+    businessState,
     expected: Object.freeze(expected),
     assertions: Object.freeze(assertions),
     passed: assertions.every((assertion) => assertion.passed),
@@ -2511,7 +2454,7 @@ function createRuntimeScenarioResult({
 
 export async function executeRecoverySellerRuntimeScenario({
   runId,
-  scenarioId = "RS-RUNTIME-SELL-SUBMISSION-001",
+  scenarioId = "RS-RUNTIME-SELL-DISPATCH-001",
   input,
   signal,
 }) {

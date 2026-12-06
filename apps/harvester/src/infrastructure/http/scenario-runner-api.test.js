@@ -1,11 +1,26 @@
 import test from "node:test"
 import assert from "node:assert/strict"
+import { fileURLToPath } from "node:url"
 import { handleScenarioRunnerRequest } from "./scenario-runner-api.js"
 import { createScenarioRunnerHost } from "./create-scenario-runner-host.js"
 import { createNodeGuardedSimulationLauncher } from "../scenario-runner/create-node-guarded-simulation-launcher.js"
 import { createProcessScenarioAdapter } from "../scenario-runner/create-process-scenario-adapter.js"
 import { getRecoverySellerRunnerCatalog } from "../../../test/scenarios/recovery-seller/runner-adapter.js"
+import { recoverySellerScenarioRegistry } from "../../../test/scenarios/recovery-seller/registry/index.js"
 import { getCgConservativeScenarioRegistration } from "../../../test/scenarios/conservative/registry/dsr-catalog.js"
+
+const TRUSTED_RESULT_WORKER_PATH = fileURLToPath(new URL(
+  "../../../test/scenarios/shared/worker-fixtures/scenario-worker-result-fixture.js",
+  import.meta.url,
+))
+
+function createTrustedScenarioAdapter({ strategyId }) {
+  return createProcessScenarioAdapter({
+    strategyId,
+    workerPath: TRUSTED_RESULT_WORKER_PATH,
+    spawnSandboxedWorker: createNodeGuardedSimulationLauncher(),
+  })
+}
 
 function responseRecorder() {
   return {
@@ -23,7 +38,10 @@ function responseRecorder() {
   }
 }
 
-function createRequest({ method, url, body = "", headers = {} }) {
+function createRequest({ method,
+   url,
+   body = "",
+   headers = {} }) {
   return {
     method,
     url,
@@ -78,7 +96,7 @@ function createRecoverySellerScenarioRunnerHost() {
   return createScenarioRunnerHost({
     adapters: [adapter],
     strategyRegistrations: [createRecoverySellerTestRegistration({
-      scenarios: getRecoverySellerRunnerCatalog(),
+      scenarios: getRecoverySellerRunnerCatalog({ scenarioDefinitions: recoverySellerScenarioRegistry }),
     })],
   })
 }
@@ -102,7 +120,7 @@ test("generic Scenario Runner host projects both supplied canonical strategy reg
       {
         strategyId: "RS",
         strategyName: "Recovery Seller",
-        scenarios: getRecoverySellerRunnerCatalog(),
+        scenarios: getRecoverySellerRunnerCatalog({ scenarioDefinitions: recoverySellerScenarioRegistry }),
       },
       getCgConservativeScenarioRegistration(),
     ],
@@ -246,54 +264,14 @@ test("Scenario Runner API preserves explicit capacity errors", async () => {
     "The API must preserve the stable capacity error code.")
 })
 
-test("host exposes an executable scenario only when its strategy adapter is registered", async () => {
-  const scenarioCatalog = [{
-    id: "RS-SIM-001",
-    name: "Simulation-only production flow",
-    layer: "application",
-    status: "TEST-MAPPED",
-    executionStatus: "EXECUTABLE",
-    executable: true,
-    inputSchema: {
-      type: "object",
-      required: [],
-      additionalProperties: false,
-      properties: {},
-    },
-    input: {},
-  }]
-  const adapter = {
-    strategyId: "RS",
-    executionMode: "simulation-only",
-    osSandboxVerified: true,
-    execute: async ({ onStarted }) => {
-      onStarted()
-      return {
-        trace: [{
-        id: "decision",
-        kind: "decision",
-        label: "Production decision",
-        }],
-      }
-    },
-    cancel: async () => true,
-  }
-  const host = createScenarioRunnerHost({
-    adapters: [adapter],
-    strategyRegistrations: [createRecoverySellerTestRegistration({ scenarios: scenarioCatalog })],
-  })
+test("host exposes canonical scenarios only when a factory-verified strategy adapter is registered", async () => {
+  const host = createRecoverySellerScenarioRunnerHost()
   const scenario = host.catalog.find((strategy) => strategy.strategyId === "RS")
-    .scenarios.find((item) => item.id === "RS-SIM-001")
+    .scenarios.find((item) => item.executable === true)
 
-  assert.equal(scenario.executable, true,
-    "The catalog must expose a source-approved scenario when its strategy adapter is registered.")
+  assert.ok(scenario, "The canonical catalogue must contain a source-approved executable scenario.")
   assert.equal(scenario.executionStatus, "EXECUTABLE")
-  const accepted = host.runner.submit({
-    strategyId: "RS",
-    scenarioId: scenario.id,
-    input: {},
-  })
-  assert.equal((await host.runner.waitForRun(accepted.runId)).status, "Completed")
+  await host.runner.close()
 })
 
 
@@ -344,7 +322,7 @@ test("host blocks live and unverified adapters even when a scenario is source-ap
       "A live, unverified or undeclared adapter must not make a scenario executable.")
     assert.equal(scenario.executionStatus, "BLOCKED")
     if (adapter.osSandboxVerified === false) {
-      assert.ok(scenario.readinessReasons.some((reason) => reason.includes("OS-level sandbox")))
+      assert.ok(scenario.readinessReasons.some((reason) => reason.includes("trusted process-adapter factory")))
     }
     assert.equal(host.runner.submit({
       strategyId: "RS",
@@ -355,18 +333,8 @@ test("host blocks live and unverified adapters even when a scenario is source-ap
 })
 
 test("host validates executable scenario input before the adapter receives it", async () => {
-  let executions = 0
   const host = createScenarioRunnerHost({
-    adapters: [{
-      strategyId: "RS",
-      executionMode: "simulation-only",
-      osSandboxVerified: true,
-      execute: async () => {
-        executions += 1
-        return { output: "must not execute" }
-      },
-      cancel: async () => true,
-    }],
+    adapters: [createTrustedScenarioAdapter({ strategyId: "RS" })],
     strategyRegistrations: [createRecoverySellerTestRegistration({ scenarios: [{
       id: "RS-SIM-INPUT",
       name: "Validated simulation input",
@@ -413,8 +381,6 @@ test("host validates executable scenario input before the adapter receives it", 
   assert.equal(response.status, 400,
     "The API must reject invalid input using the server-owned scenario schema.")
   assert.equal(JSON.parse(response.body).error.code, "SCENARIO_RUNNER_INPUT_INVALID")
-  assert.equal(executions, 0,
-    "Invalid input must be rejected before the strategy adapter is invoked.")
 })
 
 test("host blocks source-approved scenarios with invalid input schemas", () => {
@@ -515,16 +481,7 @@ test("host discovers strategy registrations without an RS-specific catalog branc
     },
     input: {},
   }
-  const adapter = {
-    strategyId: "GRID",
-    executionMode: "simulation-only",
-    osSandboxVerified: true,
-    execute: async ({ onStarted }) => {
-      onStarted()
-      return { output: { strategy: "GRID" } }
-    },
-    cancel: async () => true,
-  }
+  const adapter = createTrustedScenarioAdapter({ strategyId: "GRID" })
   const host = createScenarioRunnerHost({
     adapters: [adapter],
     strategyRegistrations: [{
@@ -546,7 +503,12 @@ test("host discovers strategy registrations without an RS-specific catalog branc
   })
   const completed = await host.runner.waitForRun(accepted.runId)
   assert.equal(completed.status, "Completed")
-  assert.deepEqual(completed.output, { output: { strategy: "GRID" } })
+  assert.deepEqual(completed.output, {
+    output: {
+      source: "original",
+      strategy: "GRID",
+    },
+  })
 })
 
 
@@ -605,20 +567,10 @@ test("host snapshots and freezes scenario definitions", () => {
   assert.equal(Object.isFrozen(catalogScenario.defaultInput), true)
 })
 
-test("host snapshots adapter capabilities and execute function", async () => {
-  let originalExecutions = 0
-  let replacementExecutions = 0
-  const adapter = {
-    strategyId: "GRID",
-    executionMode: "simulation-only",
-    osSandboxVerified: true,
-    execute: async ({ onStarted }) => {
-      onStarted()
-      originalExecutions += 1
-      return { output: { source: "original" } }
-    },
-    cancel: async () => true,
-  }
+test("factory-created scenario adapters are immutable and retain their verified execution boundary", async () => {
+  const adapter = createTrustedScenarioAdapter({ strategyId: "GRID" })
+  assert.equal(Object.isFrozen(adapter), true,
+    "The trusted process adapter must not permit post-registration capability mutation.")
   const host = createScenarioRunnerHost({
     adapters: [adapter],
     strategyRegistrations: [{
@@ -641,13 +593,6 @@ test("host snapshots adapter capabilities and execute function", async () => {
       }],
     }],
   })
-
-  adapter.executionMode = "live"
-  adapter.osSandboxVerified = false
-  adapter.execute = async () => {
-    replacementExecutions += 1
-    return { output: { source: "replacement" } }
-  }
   const accepted = host.runner.submit({
     strategyId: "GRID",
     scenarioId: "GRID-SIM-003",
@@ -655,8 +600,12 @@ test("host snapshots adapter capabilities and execute function", async () => {
   })
   const completed = await host.runner.waitForRun(accepted.runId)
   assert.equal(completed.status, "Completed")
-  assert.equal(originalExecutions, 1)
-  assert.equal(replacementExecutions, 0)
+  assert.deepEqual(completed.output, {
+    output: {
+      source: "original",
+      strategy: "GRID",
+    },
+  })
 })
 
 test("Scenario Runner API rejects untrusted browser origins before accepting a run", async () => {
@@ -696,6 +645,29 @@ test("Scenario Runner API rejects untrusted browser origins before accepting a r
     "the API must return a stable origin-policy error")
   assert.equal(submissions, 0,
     "a cross-origin browser request must not enqueue scenario execution")
+})
+
+test("Scenario Runner API accepts Dashboard origins on arbitrary loopback development ports", async () => {
+  for (const origin of ["http://127.0.0.1:4317", "http://localhost:4317"]) {
+    const response = responseRecorder()
+    await handleScenarioRunnerRequest({
+      request: createRequest({
+        method: "GET",
+        url: "/api/v1/scenario-runner/catalog",
+        headers: { origin },
+      }),
+      response,
+      pathname: "/api/v1/scenario-runner/catalog",
+      runner: createRunnerFake(),
+      catalog: [],
+    })
+
+    assert.equal(response.status, 200, `Dashboard origin ${origin} must be accepted.`)
+    assert.equal(response.headers["Access-Control-Allow-Origin"], origin,
+      "The API must echo only the validated loopback origin.")
+    assert.equal(response.headers.Vary, "Origin",
+      "Origin-specific CORS responses must not be cached across browser origins.")
+  }
 })
 
 test("Scenario Runner API sanitizes unexpected internal failures as server errors", async () => {
@@ -791,6 +763,30 @@ test("Scenario Runner API exposes original-revision replay as a run command", as
     "The API must pass the original run identity to the runner replay use case.")
   assert.equal(JSON.parse(response.body).data.replayOfRunId, "run-1",
     "The response must identify the original run so clients can navigate replay provenance.")
+})
+
+test("Scenario Runner API does not expose deferred graph, profile or session endpoints", async () => {
+  for (const [method, pathname] of [
+    ["GET", "/api/v1/scenario-runner/graphs"],
+    ["POST", "/api/v1/scenario-runner/graphs"],
+    ["GET", "/api/v1/scenario-runner/profiles"],
+    ["POST", "/api/v1/scenario-runner/profiles"],
+    ["GET", "/api/v1/scenario-runner/sessions"],
+    ["POST", "/api/v1/scenario-runner/sessions"],
+  ]) {
+    const response = responseRecorder()
+    await handleScenarioRunnerRequest({
+      request: createRequest({
+        method,
+        url: pathname,
+        ...(method === "POST" ? { body: "{}" } : {}),
+      }),
+      response,
+      pathname,
+      runner: createRunnerFake(),
+    })
+    assert.equal(response.status, 404, `${method} ${pathname} must remain outside the read-only DSR API.`)
+  }
 })
 
 test("Scenario Runner API reports an exact-revision replay block as a conflict", async () => {

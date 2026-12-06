@@ -805,7 +805,81 @@ async function handleSellFilled({ dependencies, order, symbol, recoveryMode } = 
   return null
 }
 
-async function handleRecoverySellerOrderStatus({ dependencies, order, symbol } = {}) {
+function isTerminalRecoverySellerOrderStatus(status) {
+  return ["FILLED", "CANCELED", "EXPIRED", "REJECTED"].includes(status)
+}
+
+function handleRecoverySellerFilledBuy({ state, order, symbol, recoveryMode } = {}) {
+  if (order.side !== "BUY" || order.status !== "FILLED") {
+    return null
+  }
+  if (recoveryMode) {
+    state.deferredEvaluations.add(symbol)
+    return toResult({
+      data: {
+        order,
+        recoverySellerOrder: true,
+        waitingForTerminalState: false,
+        terminalFillHistoryReconciled: true,
+        recoveryReplacementDeferred: true,
+      },
+    })
+  }
+  return toResult({
+    data: {
+      order,
+      recoverySellerOrder: true,
+      waitingForTerminalState: false,
+      terminalFillHistoryReconciled: true,
+      reevaluate: true,
+    },
+  })
+}
+
+async function handleUnreconciledRecoverySellerSell({ state, pause, order, symbol } = {}) {
+  const terminalSell = order.side === "SELL" && isTerminalRecoverySellerOrderStatus(order.status)
+  if (!terminalSell || state.reconciledTerminalOrderClientIds.has(order.clientOrderId)) {
+    return null
+  }
+  const error = new Error("Recovery Seller terminal SELL has no committed mixed-SELL reconciliation")
+  await pause({
+    symbol,
+    reason: "RS_TERMINAL_SELL_RECONCILIATION_MISSING",
+    error,
+  })
+  return failureResult({
+    error,
+    category: "ACCOUNTING_INTEGRITY",
+    stage: "RS_TERMINAL_SELL_RECONCILIATION",
+    retryable: false,
+  })
+}
+
+async function handlePartiallyFilledRecoverySellerBuyTerminal({ pause, order, symbol } = {}) {
+  const terminalNonFilledBuy = order.side === "BUY" &&
+    ["CANCELED", "EXPIRED", "REJECTED"].includes(order.status)
+  const hasExecutedQuantity = compareDecimal({
+    left: order.executedQuantity.amount,
+    right: "0",
+  }) > 0
+  if (!terminalNonFilledBuy || !hasExecutedQuantity) {
+    return null
+  }
+  const error = new Error("Partially filled Recovery Seller BUY reached a terminal non-FILLED state")
+  await pause({
+    symbol,
+    reason: "RS_PARTIALLY_FILLED_BUY_TERMINAL",
+    error,
+  })
+  return failureResult({
+    error,
+    category: "ACCOUNTING_INTEGRITY",
+    stage: "RS_PARTIAL_BUY_TERMINAL",
+    retryable: false,
+  })
+}
+
+async function handleRecoverySellerOrderStatus({ dependencies, order, symbol, recoveryMode } = {}) {
   const { state, pause } = dependencies
   const ownership = state.registry.getOwnership?.({
     clientOrderId: order.clientOrderId,
@@ -815,49 +889,40 @@ async function handleRecoverySellerOrderStatus({ dependencies, order, symbol } =
     return null
   }
 
-  if (order.side === "SELL" &&
-      ["FILLED", "CANCELED", "EXPIRED", "REJECTED"].includes(order.status) &&
-      !state.reconciledTerminalOrderClientIds.has(order.clientOrderId)) {
-    const error = new Error("Recovery Seller terminal SELL has no committed mixed-SELL reconciliation")
-    await pause({
-      symbol,
-      reason: "RS_TERMINAL_SELL_RECONCILIATION_MISSING",
-      error,
-    })
-    return failureResult({
-      error,
-      category: "ACCOUNTING_INTEGRITY",
-      stage: "RS_TERMINAL_SELL_RECONCILIATION",
-      retryable: false,
-    })
+  const unreconciledSellResult = await handleUnreconciledRecoverySellerSell({
+    state,
+    pause,
+    order,
+    symbol,
+  })
+  if (unreconciledSellResult) {
+    return unreconciledSellResult
+  }
+  const partialBuyTerminalResult = await handlePartiallyFilledRecoverySellerBuyTerminal({
+    pause,
+    order,
+    symbol,
+  })
+  if (partialBuyTerminalResult) {
+    return partialBuyTerminalResult
   }
 
-  if (order.side === "BUY" &&
-      ["CANCELED", "EXPIRED", "REJECTED"].includes(order.status) &&
-      compareDecimal({
-        left: order.executedQuantity.amount,
-        right: "0",
-      }) > 0) {
-    const error = new Error("Partially filled Recovery Seller BUY reached a terminal non-FILLED state")
-    await pause({
-      symbol,
-      reason: "RS_PARTIALLY_FILLED_BUY_TERMINAL",
-      error,
-    })
-    return failureResult({
-      error,
-      category: "ACCOUNTING_INTEGRITY",
-      stage: "RS_PARTIAL_BUY_TERMINAL",
-      retryable: false,
-    })
+  const filledBuyResult = handleRecoverySellerFilledBuy({
+    state,
+    order,
+    symbol,
+    recoveryMode,
+  })
+  if (filledBuyResult) {
+    return filledBuyResult
   }
-
+  const terminalOrder = isTerminalRecoverySellerOrderStatus(order.status)
   return toResult({
     data: {
       order,
       recoverySellerOrder: true,
-      waitingForTerminalState: !["FILLED", "CANCELED", "EXPIRED", "REJECTED"].includes(order.status),
-      terminalFillHistoryReconciled: ["FILLED", "CANCELED", "EXPIRED", "REJECTED"].includes(order.status),
+      waitingForTerminalState: !terminalOrder,
+      terminalFillHistoryReconciled: terminalOrder,
     },
   })
 }
@@ -867,6 +932,7 @@ async function handleOrderStatus({ dependencies, order, symbol, recoveryMode } =
     dependencies,
     order,
     symbol,
+    recoveryMode,
   })
   if (recoverySellerResult) {
     return recoverySellerResult

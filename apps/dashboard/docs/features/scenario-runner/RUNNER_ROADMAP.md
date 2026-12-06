@@ -1,42 +1,37 @@
-# Dashboard Scenario Runner implementation roadmap
+# Dashboard Scenario Runner roadmap
 
-Owner: Dashboard application · Tracking: [#2007](https://github.com/45s/coinzilla/issues/2007), [#1836](https://github.com/45s/coinzilla/issues/1836)
+**Scope:** read-only canonical scenario and graph review in PR #2083.
 
-## Current architecture
+## Delivery in PR #2083
 
-DSR is a generic client of Harvester's versioned Scenario Runner API. The HTTP adapter translates transport DTOs into application DTOs. The application and presentation layers operate on a flat catalogue of scenarios, opaque registration tokens, generic input schemas and generic run records.
+- Consume the canonical Harvester scenario catalogue using opaque registration identifiers.
+- Display scenario metadata and execution readiness without inventing client-side semantics.
+- Display canonical Given, ordered When steps, expected Then state and Must not outcomes.
+- Render the exact backend-published directed graph as an SVG and as a readable node/transition list.
+- Keep PARTIAL/BLOCKED scenarios visible for review without offering execution controls.
+- Inspect recent HSR/Scenario Runner records, assertions, traces, diagnostics and original DTO payloads.
+- Refresh run details from the existing event stream.
+- Keep the Dashboard review page read-only: no scenario input editor, run submission, cancellation, replay, graph authoring, manual transition controls, saved profiles, persistent sessions, batch runs or comparisons.
 
-Harvester owns all scenario and execution semantics. Dashboard does not own or recognize strategy registrations, strategy-specific definitions, business decisions, domain graphs or trading fields.
+Harvester owns all scenario definitions, production execution, graph semantics, readiness, assertions and run evidence. HSR executes the canonical executable inventory through the production Harvester composition with run-local simulated external ports. DSR is only a viewer.
 
-## Responsibilities
+## Deferred work
 
-| Layer | Responsibility |
-| --- | --- |
-| Harvester API | Catalogue, scenario metadata/schema, readiness, run submission, history, cancellation, replay, assertions, trace and diagnostics |
-| Dashboard HTTP adapter | HTTP/WebSocket transport and compatibility mapping of the API's legacy routing field to an opaque registration token |
-| Dashboard application | Flat catalogue selection, generic schema validation, API orchestration and run lifecycle |
-| Dashboard presentation | Scenario DTO metadata, JSON input, run status, generic assertion/trace inspection and complete raw payload export |
+| Work | Tracking | Boundary |
+|---|---|---|
+| Residual Conservative category-level scenario duplication audit | [#2086](https://github.com/45s/coinzilla/issues/2086) | Separate scenario-structure task; do not block the first HSR/DSR review release. |
+| Persistent graph sessions and reusable profiles | [#2087](https://github.com/45s/coinzilla/issues/2087) | Includes persistence, resume/restart semantics, profile CRUD, batch execution and comparison. |
+| Cross-strategy concurrent BUY/SELL graph proof | [#2088](https://github.com/45s/coinzilla/issues/2088) | Keep RS-RUNTIME-GRAPH-002 visible but BLOCKED until independent production evidence is complete. |
+| Browser-driven DSR E2E | Follow-up when a browser automation harness is available | Do not claim browser E2E coverage from component tests or manual acceptance. |
 
-## Required invariants
+## Verification boundary
 
-- Scenario discovery comes only from the live Harvester API.
-- No strategy names/IDs or domain concepts enter DSR application or presentation code.
-- The legacy API routing token is opaque outside the HTTP adapter.
-- Scenario IDs, names, metadata and schema fields are backend-supplied data, never hardcoded in Dashboard.
-- The UI never makes a scenario executable; server readiness and server-side submission validation are authoritative.
-- Unknown DTO fields are retained in raw inspection and are not discarded by presentation mapping.
-- Run status, assertions, trace and diagnostics are displayed only when returned by the API.
-- No expected scenario path is drawn or inferred by the frontend.
-- No broker, exchange, database or Harvester private-module access occurs in browser code.
+- API tests verify catalogue flattening and exact scenario-step DTO preservation.
+- Component tests verify scenario-step and graph rendering, run inspection and absence of mutation controls.
+- Harvester tests verify immutable catalogue snapshots and that persistent graph/profile/session endpoints are not part of this release.
+- HSR acceptance verifies only scenarios marked executable by the canonical definition and production executor.
+- Use exact-head GitHub Actions as the verification source. A historical green commit does not verify a later PR head.
 
-## Delivery sequence
+## Non-goals
 
-1. Transport adapter: map the API catalogue and run DTOs without leaking backend registration terminology.
-2. Application core: flatten the catalogue, select by opaque key, validate generic schema input, gate on backend readiness and submit through the API.
-3. Presentation: show backend metadata, run lifecycle, assertions, trace and full raw JSON without domain-specific projections.
-4. Conformance tests: test unknown future metadata/results, opaque registration values, blocked/executable scenarios and absence of strategy/business terminology in the DSR core/UI.
-5. CI verification: build, unit tests, coverage and repository-required checks on the exact PR head.
-
-## Out of scope
-
-Strategy-specific adapters, scenario authoring, trading rules, source registry parsing, business-flow diagrams, real broker/exchange operations, direct persistence, remote execution and operator controls are owned elsewhere and must not be implemented in Dashboard.
+Dashboard must not own strategy registrations, scenario definitions, expected financial outcomes, transition guards, broker behavior, trading decisions or persistence. It must not call exchange APIs or read Harvester files/databases directly.

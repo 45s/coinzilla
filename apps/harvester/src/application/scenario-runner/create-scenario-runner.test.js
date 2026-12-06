@@ -479,6 +479,33 @@ test("run snapshots redact nested secrets while adapters receive the original in
   }
 })
 
+
+test("runner preserves typed worker error identity and operation in failed run diagnostics", async () => {
+  const runner = createScenarioRunner({
+    adapters: [createAdapter(async () => {
+      const error = new Error("NOT_ALLOWED_IN_HSR: broker mutation blocked")
+      error.name = "HsrBrokerOperationBlockedError"
+      error.code = "NOT_ALLOWED_IN_HSR"
+      error.operation = "cancelOrder"
+      throw error
+    })],
+  })
+  const accepted = runner.submit({
+    strategyId: "example",
+    scenarioId: "typed-worker-failure",
+  })
+  const result = await runner.waitForRun(accepted.runId)
+
+  assert.equal(result.status, SCENARIO_RUN_STATUS.FAILED,
+    "A blocked broker operation must fail the scenario run.")
+  assert.match(result.diagnostics[0], /HsrBrokerOperationBlockedError/,
+    "The run diagnostic must preserve the concrete worker error name.")
+  assert.match(result.diagnostics[0], /code=NOT_ALLOWED_IN_HSR/,
+    "The run diagnostic must preserve the stable HSR safety code.")
+  assert.match(result.diagnostics[0], /operation=cancelOrder/,
+    "The run diagnostic must preserve the attempted broker operation.")
+})
+
 test("run diagnostics redact credential values returned by an adapter", async () => {
   const runner = createScenarioRunner({
     adapters: [createAdapter(async () => {
@@ -613,12 +640,51 @@ function createCompleteReplayProvenance() {
   }
 }
 
-test("runner records provenance identity but blocks replay until trusted artifact verification", async () => {
-  const receivedInputs = []
-  let runSequence = 0
-  const replayProvenance = createCompleteReplayProvenance()
-  const sourceRevision = replayProvenance.identity.sourceCommitSha
-  const adapter = {
+function assertOriginalReplayPayloadIsStored({
+  completedOriginal,
+  sourceRevision,
+  replayProvenance,
+  execution,
+}) {
+  assert.equal(completedOriginal.sourceRevision, sourceRevision,
+    "Every run must record the exact source revision supplied by its owning runtime.")
+  assert.equal(completedOriginal.replayProvenance.verified, false,
+    "A caller-supplied verified flag must not count as trusted build-artifact provenance.")
+  assert.ok(completedOriginal.replayProvenance.missing.includes(
+    "caller-supplied verified replay provenance claim is not trusted"),
+  "The run must explain that its caller-supplied verification claim was rejected.")
+  assert.deepEqual(completedOriginal.replayProvenance.identity, replayProvenance.identity,
+    "The run must retain provenance identity fields for diagnostics without trusting them.")
+  assert.equal(typeof completedOriginal.inputSha256, "string",
+    "Every run must retain a digest of its exact unredacted input snapshot.")
+  assert.deepEqual(completedOriginal.execution, execution,
+    "Graph replay data must be stored separately from the original scenario input.")
+  assert.equal(typeof completedOriginal.executionSha256, "string",
+    "Every graph run must retain a digest of its exact execution payload.")
+}
+
+function assertBlockedReplayPreservesOriginalPayload({
+  completedReplay,
+  completedOriginal,
+  originalRunId,
+  sourceRevision,
+}) {
+  assert.equal(completedReplay.status, SCENARIO_RUN_STATUS.BLOCKED,
+    "Exact replay must remain blocked until a trusted build-artifact verifier is integrated.")
+  assert.equal(completedReplay.replayOfRunId, originalRunId,
+    "A replay must retain an explicit link to its original run.")
+  assert.equal(completedReplay.sourceRevision, sourceRevision,
+    "A replay must preserve the original exact source revision.")
+  assert.deepEqual(completedReplay.input, completedOriginal.input,
+    "A replay must reuse the original validated input snapshot rather than current scenario defaults.")
+  assert.deepEqual(completedReplay.execution, completedOriginal.execution,
+    "A blocked replay record must retain the original graph replay sequence separately from scenario input.")
+  assert.equal(completedReplay.executionSha256, completedOriginal.executionSha256,
+    "A replay record must preserve the graph execution payload identity.")
+}
+
+function createGraphReplayTestAdapter({ receivedInputs }) {
+  return {
     strategyId: "example",
     execute: ({ input, onStarted }) => {
       onStarted()
@@ -627,12 +693,40 @@ test("runner records provenance identity but blocks replay until trusted artifac
     },
     cancel: async () => true,
   }
+}
+
+function createGraphReplayTestPayload() {
+  return {
+    mode: "graph",
+    replaySequence: [{
+      transitionId: "observe-market",
+      event: {
+        type: "MARKET_TICK",
+        price: "3",
+      },
+    }],
+    nextStep: {
+      transitionId: "submit-buy",
+      event: {
+        type: "MARKET_TICK",
+        price: "2",
+      },
+    },
+  }
+}
+
+async function executeReplayProvenanceScenario() {
+  const receivedInputs = []
+  let runSequence = 0
+  const replayProvenance = createCompleteReplayProvenance()
+  const sourceRevision = replayProvenance.identity.sourceCommitSha
   const runner = createScenarioRunner({
-    adapters: [adapter],
+    adapters: [createGraphReplayTestAdapter({ receivedInputs })],
     sourceRevision,
     replayProvenance,
     createRunId: () => `run-replay-${++runSequence}`,
   })
+  const execution = createGraphReplayTestPayload()
   const original = runner.submit({
     strategyId: "example",
     scenarioId: "scenario-original",
@@ -640,31 +734,45 @@ test("runner records provenance identity but blocks replay until trusted artifac
       market: "ZROUSDT",
       investment: "100",
     },
+    execution,
   })
   const completedOriginal = await runner.waitForRun(original.runId)
-
-  assert.equal(completedOriginal.sourceRevision, sourceRevision,
-    "Every run must record the exact source revision supplied by its owning runtime.")
-  assert.equal(completedOriginal.replayProvenance.verified, false,
-    "Matching identity hashes and a caller-supplied verified flag must not count as trusted build-artifact provenance.")
-  assert.ok(completedOriginal.replayProvenance.missing.includes(
-    "caller-supplied verified replay provenance claim is not trusted"),
-  "The run must explain that its caller-supplied verification claim was rejected.")
-  assert.deepEqual(completedOriginal.replayProvenance.identity, replayProvenance.identity,
-    "The run must retain supplied provenance identity fields for diagnostics without trusting them.")
-  assert.equal(typeof completedOriginal.inputSha256, "string",
-    "Every run must retain a digest of its exact unredacted input snapshot.")
   const replay = runner.replay(original.runId)
   const completedReplay = await runner.waitForRun(replay.runId)
+  return {
+    receivedInputs,
+    replayProvenance,
+    sourceRevision,
+    execution,
+    original,
+    completedOriginal,
+    completedReplay,
+  }
+}
 
-  assert.equal(completedReplay.status, SCENARIO_RUN_STATUS.BLOCKED,
-    "Exact replay must remain blocked until a trusted build-artifact verifier is integrated.")
-  assert.equal(completedReplay.replayOfRunId, original.runId,
-    "A replay must retain an explicit link to its original run.")
-  assert.equal(completedReplay.sourceRevision, sourceRevision,
-    "A replay must preserve the original exact source revision.")
-  assert.deepEqual(completedReplay.input, completedOriginal.input,
-    "A replay must reuse the original validated input snapshot rather than current scenario defaults.")
+test("runner records provenance identity but blocks replay until trusted artifact verification", async () => {
+  const {
+    receivedInputs,
+    replayProvenance,
+    sourceRevision,
+    execution,
+    original,
+    completedOriginal,
+    completedReplay,
+  } = await executeReplayProvenanceScenario()
+
+  assertOriginalReplayPayloadIsStored({
+    completedOriginal,
+    sourceRevision,
+    replayProvenance,
+    execution,
+  })
+  assertBlockedReplayPreservesOriginalPayload({
+    completedReplay,
+    completedOriginal,
+    originalRunId: original.runId,
+    sourceRevision,
+  })
   assert.deepEqual(receivedInputs, [
     {
       market: "ZROUSDT",
@@ -731,4 +839,60 @@ test("runner rejects caller-supplied verified replay provenance without a truste
     "A caller-provided verified flag and matching hashes must not authorize exact replay without trusted artifact verification.")
   assert.equal(executionCount, 1,
     "The adapter must not execute a replay whose provenance was supplied as an untrusted claim.")
+})
+
+
+test("runner forwards an immutable graph execution payload separately from scenario input", async () => {
+  let receivedExecution
+  const adapter = {
+    strategyId: "example",
+    execute: ({ input, execution, onStarted }) => {
+      onStarted()
+      receivedExecution = structuredClone(execution)
+      return {
+        output: {
+          input,
+          execution,
+        },
+      }
+    },
+    cancel: async () => true,
+  }
+  const runner = createScenarioRunner({
+    adapters: [adapter],
+    createRunId: () => "run-graph-execution-payload",
+  })
+  const execution = {
+    mode: "graph",
+    replaySequence: [{
+      transitionId: "buy-first",
+      event: {
+        type: "BUY_FILLED",
+      },
+    }],
+    nextStep: {
+      transitionId: "sell-second",
+      event: {
+        type: "SELL_FILLED",
+      },
+    },
+  }
+  const expectedExecution = structuredClone(execution)
+  const accepted = runner.submit({
+    strategyId: "example",
+    scenarioId: "scenario-graph",
+    input: {
+      market: "ZROUSDT",
+    },
+    execution,
+  })
+  execution.replaySequence[0].event.type = "MUTATED_AFTER_SUBMIT"
+  const completed = await runner.waitForRun(accepted.runId)
+
+  assert.deepEqual(receivedExecution, expectedExecution,
+    "The adapter must receive the submitted graph execution payload without later caller mutations.")
+  assert.deepEqual(completed.execution, receivedExecution,
+    "The stored run record must preserve the same graph execution payload sent to its adapter.")
+  assert.equal(typeof completed.executionSha256, "string",
+    "Every stored graph execution payload must have a stable digest for replay identity.")
 })

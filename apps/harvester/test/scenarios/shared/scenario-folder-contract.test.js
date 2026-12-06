@@ -1,0 +1,157 @@
+import assert from "node:assert/strict"
+import { existsSync } from "node:fs"
+import { readFile, readdir } from "node:fs/promises"
+import { dirname, join } from "node:path"
+import { fileURLToPath, pathToFileURL } from "node:url"
+import test from "node:test"
+
+import { conservativeScenarioRegistry } from "../conservative/registry/index.js"
+import { recoverySellerScenarioRegistry } from "../recovery-seller/registry/index.js"
+
+const scenarioRoot = join(dirname(fileURLToPath(import.meta.url)), "..")
+const packagePath = new URL("../../../package.json", import.meta.url)
+const executionDiscoveryPath = new URL(
+  "./scenario-execution-discovery.test.js",
+  import.meta.url,
+)
+
+async function collectScenarioDefinitionFiles(directory) {
+  const entries = await readdir(directory, { withFileTypes: true })
+  const nested = await Promise.all(entries.map(async (entry) => {
+    const entryPath = join(directory, entry.name)
+    if (entry.isDirectory()) {
+      return collectScenarioDefinitionFiles(entryPath)
+    }
+    return entry.isFile() && entry.name === "scenario.js"
+      ? [entryPath]
+      : []
+  }))
+  return nested.flat().sort()
+}
+
+async function assertScenarioExecutionContract({ scenarioPath, executionPath, strategyName }) {
+  const scenarioSource = await readFile(scenarioPath, "utf8")
+  const executionSource = await readFile(executionPath, "utf8")
+  assert.match(
+    scenarioSource,
+    /shared\/define-scenario\.js|-factory\.js/,
+    `${strategyName} per-case definitions must use the shared defineScenario factory directly or through a shared factory.`,
+  )
+  assert.match(
+    executionSource,
+    /from ["']\.\/scenario\.js["']/,
+    "A per-case test must import its sibling canonical scenario.",
+  )
+  const scenarioModule = await import(pathToFileURL(scenarioPath).href)
+  const scenario = scenarioModule.scenario ??
+    scenarioModule.default ??
+    Object.values(scenarioModule).find((value) => value && typeof value === "object" &&
+      typeof value.id === "string")
+  assert.ok(scenario, `Canonical scenario export is missing: ${scenarioPath}`)
+  if (scenario.executable === true) {
+    assert.match(
+      executionSource,
+      /executeWithHsr/,
+      "An executable per-case test must execute the canonical scenario through HSR.",
+    )
+    return
+  }
+  assert.equal(scenario.executionStatus, "BLOCKED",
+    "A non-executable canonical scenario must declare BLOCKED readiness.")
+  assert.match(
+    executionSource,
+    /executionStatus/,
+    "A blocked per-case test must assert its non-executable readiness contract.",
+  )
+}
+
+test("every canonical business scenario has a sibling HSR execution or explicit blocked-readiness test", async () => {
+  const strategyRoots = [
+    {
+      name: "Recovery Seller",
+      directory: join(scenarioRoot, "recovery-seller"),
+      expectedCount: 75,
+    },
+    {
+      name: "Conservative",
+      directory: join(scenarioRoot, "conservative"),
+      expectedCount: 23,
+    },
+  ]
+
+  for (const strategy of strategyRoots) {
+    const scenarioFiles = await collectScenarioDefinitionFiles(strategy.directory)
+    assert.equal(
+      scenarioFiles.length,
+      strategy.expectedCount,
+      `${strategy.name} must have one per-case scenario.js for every canonical business case.`,
+    )
+
+    for (const scenarioPath of scenarioFiles) {
+      const executionPath = scenarioPath.replace(/scenario\.js$/, "execution.test.js")
+      assert.ok(
+        existsSync(executionPath),
+        `${strategy.name} scenario is missing its sibling HSR execution.test.js: ${scenarioPath}`,
+      )
+      await assertScenarioExecutionContract({
+        scenarioPath,
+        executionPath,
+        strategyName: strategy.name,
+      })
+    }
+  }
+
+  assert.equal(recoverySellerScenarioRegistry.length, 75)
+  assert.equal(conservativeScenarioRegistry.length, 23)
+})
+
+test("strategy registries recursively discover per-case definitions without manual test-list edits", async () => {
+  const recoverySellerRegistrySource = await readFile(
+    new URL("../recovery-seller/registry/index.js", import.meta.url),
+    "utf8",
+  )
+  const conservativeRegistrySource = await readFile(
+    new URL("../conservative/registry/index.js", import.meta.url),
+    "utf8",
+  )
+  const packageJson = JSON.parse(await readFile(packagePath, "utf8"))
+  const executionDiscoverySource = await readFile(executionDiscoveryPath, "utf8")
+  const { targetedTestFiles } = packageJson.config
+  const recoverySellerScenarioSupport = await readdir(
+    join(scenarioRoot, "recovery-seller", "scenarios"),
+    { withFileTypes: true },
+  )
+
+  assert.match(recoverySellerRegistrySource, /discoverScenarioDefinitions/)
+  assert.match(conservativeRegistrySource, /discoverScenarioDefinitions/)
+  assert.doesNotMatch(
+    conservativeRegistrySource,
+    /from ["']\.\.\/(?:accounting|balances|buy|configuration|decisions|errors|events|fees|filters|market|partial-fills|persistence|recovery|runtime|safety|sell)\//,
+    "The Conservative registry must not maintain a manual category-index import list.",
+  )
+  assert.ok(
+    recoverySellerScenarioSupport.every((entry) => entry.isFile() && entry.name.endsWith("-factory.js")),
+    "Recovery Seller scenario support may contain shared factories, not duplicate category scenario arrays.",
+  )
+  assert.ok(
+    recoverySellerScenarioRegistry.some(({ id }) => id === "RS-005-016"),
+    "The shared registry must discover the per-case Recovery Seller definition for DSR and HSR.",
+  )
+  assert.ok(
+    conservativeScenarioRegistry.some(({ id }) => id === "CON-ACCOUNTING-001"),
+    "The shared registry must discover the per-case Conservative definition for DSR and HSR.",
+  )
+  assert.match(
+    executionDiscoverySource,
+    /execution\.test\.js/,
+    "The shared test discovery entry point must discover per-case execution.test.js files.",
+  )
+  assert.ok(
+    targetedTestFiles.includes("test/scenarios/shared/scenario-execution-discovery.test.js"),
+    "The targeted suite must run the shared scenario-test discovery entry point.",
+  )
+  assert.ok(
+    !targetedTestFiles.some((path) => path.endsWith("/execution.test.js")),
+    "Individual per-case execution tests must not require manual targetedTestFiles registration.",
+  )
+})

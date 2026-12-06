@@ -69,9 +69,13 @@ function createRuntimeEvaluator({
   isStopping,
   hasBlockingOpenOrdersForSymbol,
   recoverySellerPairs,
+  logger,
+  portfolio,
+  getPortfolio,
 }) {
   return createRecoverySellerRuntimeEvaluator({
     recoverySellerWorkflow: {
+      getPortfolio: () => portfolio,
       getTransitionSnapshot: (input) => {
         capture.snapshotInput = input
         return Object.freeze({
@@ -100,6 +104,8 @@ function createRuntimeEvaluator({
       ok: true,
       data: Object.freeze({ submitted: true }),
     }),
+    logger,
+    getPortfolio,
     evaluateBuyDecision: (input) => {
       capture.buyDecisionInput = input
       return Object.freeze({
@@ -122,8 +128,10 @@ function createRuntime({
   isStopping = () => false,
   hasBlockingOpenOrdersForSymbol = () => false,
   recoverySellerPairs = { [symbol]: pairConfig },
+  logger,
 } = {}) {
   const capture = {}
+  const portfolio = new Portfolio()
   const state = {
     prices: new Map([[symbol, marketPrice]]),
     paused: new Set(),
@@ -140,6 +148,9 @@ function createRuntime({
     isStopping,
     hasBlockingOpenOrdersForSymbol,
     recoverySellerPairs,
+    logger,
+    portfolio,
+    getPortfolio: () => portfolio,
   })
   return {
     evaluate,
@@ -151,6 +162,27 @@ function createRuntime({
     getBuyDecisionInput: () => capture.buyDecisionInput,
   }
 }
+test("logs the production Recovery Seller snapshot before policy evaluation", async () => {
+  const records = []
+  const runtime = createRuntime({
+    logger: {
+      debug: (record) => records.push(record),
+    },
+  })
+  await runtime.evaluate(runtime.input)
+  const diagnostic = records.find((record) =>
+    record.message === "Harvester Recovery Seller runtime snapshot")
+
+  assert.ok(diagnostic, "The runtime must emit a structured snapshot diagnostic.")
+  assert.equal(diagnostic.symbol, symbol)
+  assert.equal(diagnostic.cycleState.status, "ACCUMULATING")
+  assert.equal(diagnostic.recoveryPosition, null)
+  assert.equal(diagnostic.portfolioStateShared, true)
+  assert.equal(diagnostic.activeOrders.length, 0)
+  assert.equal(diagnostic.marketPaused, false)
+  assert.equal(diagnostic.reconciliationComplete, true)
+})
+
 test("builds the runtime snapshot from canonical market, account and stop state", async () => {
   const runtime = createRuntime()
   const result = await runtime.evaluate(runtime.input)

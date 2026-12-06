@@ -41,6 +41,39 @@ const market = new Market({
   baseAsset,
   quoteAsset
 })
+
+function getOwnedTestOrderPurpose({ strategyId, side }) {
+  if (strategyId === StrategyId.RECOVERY_SELLER) {
+    return side === "BUY" ? "RECOVERY_BUY" : "RECOVERY_SELL"
+  }
+  return side === "BUY" ? "CONSERVATIVE_BUY" : "CONSERVATIVE_SELL"
+}
+
+function createOwnedOrderRegistry({ orders } = {}) {
+  return new OrderRegistry({
+    orders,
+    ownerships: orders.map((order) => {
+      const strategyId = order.side === "SELL"
+        ? StrategyId.RECOVERY_SELLER
+        : StrategyId.COIN_GRABBER
+      return {
+        clientOrderId: order.clientOrderId,
+        strategyId,
+        positionId: createPositionId({
+          marketId: order.market.id,
+          strategyId,
+        }),
+        purpose: getOwnedTestOrderPurpose({
+          strategyId,
+          side: order.side,
+        }),
+        ...(strategyId === StrategyId.RECOVERY_SELLER
+          ? { cycleId: `test-cycle:${order.clientOrderId}` }
+          : {}),
+      }
+    }),
+  })
+}
 const marketMetadata = {
   market,
   orderType: "LIMIT_MAKER",
@@ -776,7 +809,7 @@ test("subtracts only shared BUY commitments created after the account snapshot",
   const harness = await createHarness({
     quoteFreeBalance: "100",
     committedQuoteBalanceBaseline: "100",
-    initialState: { orderRegistry: new OrderRegistry({ orders: [otherMarketBuy] }) },
+    initialState: { orderRegistry: createOwnedOrderRegistry({ orders: [otherMarketBuy] }) },
   })
 
   const result = await harness.engine.processMarketPrice({
@@ -8694,7 +8727,7 @@ function createSafetyHaltOrders() {
 async function createSafetyHaltHarness({ orders }) {
   const harness = await createHarness({
     initialState: {
-      orderRegistry: new OrderRegistry({
+      orderRegistry: createOwnedOrderRegistry({
         orders: [orders.recoveredFilledBuy, orders.activeBuy, orders.recoverySell],
       }),
       replacementIntents: new Set(["DOGEUSDT"]),
@@ -8801,7 +8834,7 @@ test("shutdown cancellation cancels only strategy-owned BUY orders and preserves
     engine,
     cancellationIds
   } = await createHarness({
-    initialState: { orderRegistry: new OrderRegistry({ orders: [buyOrder, secondBuyOrder, sellOrder] }) },
+    initialState: { orderRegistry: createOwnedOrderRegistry({ orders: [buyOrder, secondBuyOrder, sellOrder] }) },
     eventPublisher: { publish: () => ({ ok: true }) },
   })
 
@@ -8830,7 +8863,7 @@ test("account-integrity safety halt cancels only owned BUY orders and preserves 
     cancellationIds
   } = await createHarness({
     initialState: {
-      orderRegistry: new OrderRegistry({ orders: [initialOwnedBuyOrder, existingRecoverySellOrder] }),
+      orderRegistry: createOwnedOrderRegistry({ orders: [initialOwnedBuyOrder, existingRecoverySellOrder] }),
     },
     eventPublisher: { publish: () => ({ ok: true }) },
   })
@@ -8870,7 +8903,7 @@ test("shutdown cancellation applies partial BUY fills before confirming cancella
     accountedFills,
     pauses
   } = await createHarness({
-    initialState: { orderRegistry: new OrderRegistry({ orders: [buyOrder] }) },
+    initialState: { orderRegistry: createOwnedOrderRegistry({ orders: [buyOrder] }) },
     eventPublisher: { publish: () => ({ ok: true }) },
     cancelWithFill: true,
     accountingApplied: true,
@@ -8898,7 +8931,7 @@ test("shutdown cancellation retains UNKNOWN state when the broker does not confi
     engine,
     cancellationIds
   } = await createHarness({
-    initialState: { orderRegistry: new OrderRegistry({ orders: [buyOrder] }) },
+    initialState: { orderRegistry: createOwnedOrderRegistry({ orders: [buyOrder] }) },
     eventPublisher: { publish: () => ({ ok: true }) },
     cancelFailure: true,
   })
@@ -10431,7 +10464,7 @@ test("preserves an OPEN owned BUY after a locally blocked NOT_SENT shutdown canc
     engine,
     cancellationIds
   } = await createHarness({
-    initialState: { orderRegistry: new OrderRegistry({ orders: [ownedBuyOrder] }) },
+    initialState: { orderRegistry: createOwnedOrderRegistry({ orders: [ownedBuyOrder] }) },
     cancelNotSent: true,
     eventPublisher: { publish: (event) => { events.push(event); return { ok: true } } },
   })
@@ -10776,7 +10809,7 @@ test("per-pair opt-out skips volatility snapshots and never cancels owned BUYs",
   config.strategies[StrategyId.COIN_GRABBER].pairs.DOGEUSDT.enableVolatilityProtection = false
   const harness = await createHarness({
     appConfig: config,
-    initialState: { orderRegistry: new OrderRegistry({ orders: [buyOrder] }) },
+    initialState: { orderRegistry: createOwnedOrderRegistry({ orders: [buyOrder] }) },
     eventPublisher: { publish: () => ({ ok: true }) },
     getVolatilityData: () => highVolatility
   })
@@ -10847,7 +10880,7 @@ test("high volatility cancels only acknowledged owned BUYs and keeps the market 
     },
   }
   const harness = await createHarness({
-    initialState: { orderRegistry: new OrderRegistry({ orders: [buyOrder] }) },
+    initialState: { orderRegistry: createOwnedOrderRegistry({ orders: [buyOrder] }) },
     eventPublisher: { publish: () => ({ ok: true }) },
     getVolatilityData: () => highVolatility,
   })
@@ -10894,7 +10927,7 @@ test("high-volatility BUY cancellation preserves an existing recovery SELL order
     },
   }
   const harness = await createHarness({
-    initialState: { orderRegistry: new OrderRegistry({ orders: [ownedBuyOrder, recoverySellOrder] }) },
+    initialState: { orderRegistry: createOwnedOrderRegistry({ orders: [ownedBuyOrder, recoverySellOrder] }) },
     eventPublisher: { publish: () => ({ ok: true }) },
     getVolatilityData: () => highVolatility,
   })
@@ -10952,7 +10985,7 @@ test("an unconfirmed volatility BUY cancellation stays protected without blockin
     },
   }
   const harness = await createHarness({
-    initialState: { orderRegistry: new OrderRegistry({ orders: [buyOrder] }) },
+    initialState: { orderRegistry: createOwnedOrderRegistry({ orders: [buyOrder] }) },
     eventPublisher: { publish: () => ({ ok: true }) },
     cancelFailure: true,
     getVolatilityData: () => highVolatility,
@@ -11146,7 +11179,7 @@ function createMultiMarketVolatilityFixture() {
 test("volatility cancellation is isolated to the affected trading pair", async () => {
   const { dogeBuy, zroBuy, highVolatility } = createMultiMarketVolatilityFixture()
   const harness = await createHarness({
-    initialState: { orderRegistry: new OrderRegistry({ orders: [dogeBuy, zroBuy] }) },
+    initialState: { orderRegistry: createOwnedOrderRegistry({ orders: [dogeBuy, zroBuy] }) },
     eventPublisher: { publish: () => ({ ok: true }) },
     getVolatilityData: () => highVolatility,
   })
@@ -11189,7 +11222,7 @@ test("retries a volatility BUY cancellation only after a known NOT_SENT outcome 
     },
   })
   const harness = await createHarness({
-    initialState: { orderRegistry: new OrderRegistry({ orders: [buyOrder] }) },
+    initialState: { orderRegistry: createOwnedOrderRegistry({ orders: [buyOrder] }) },
     eventPublisher: { publish: () => ({ ok: true }) },
     cancelNotSent: true,
     getVolatilityData: () => makeSnapshot(0),

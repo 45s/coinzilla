@@ -1,8 +1,9 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ScenarioRunnerApi } from './api';
 import type { ScenarioCatalogEntry } from './application';
 import type { ScenarioRunRecord } from './core/run-contract';
+import type { ScenarioGraphDefinition, ScenarioGraphSession, ScenarioRunProfile } from './core/workspace-contract';
 import { ScenarioRunnerComponent } from './page';
 
 const executable: ScenarioCatalogEntry = {
@@ -17,7 +18,12 @@ const executable: ScenarioCatalogEntry = {
   inputSchema: { type: 'object', required: ['input'], additionalProperties: false, properties: { input: { type: 'string' } } },
   defaultInput: { input: 'default' },
   description: 'Description supplied by the backend.',
+  given: { portfolio: { quantity: '2.5' } },
+  when: [{ type: 'BUY_FILL', quantity: '1.25' }],
+  then: { portfolio: { quantity: '3.75' } },
+  mustNot: ['live order'],
   metadata: { unknownField: { retained: true } },
+  graph: { startNodeId: 'start', maxTransitions: 1, nodes: [{ id: 'start', kind: 'STATE' }, { id: 'done', kind: 'TERMINAL' }], transitions: [{ id: 'advance', from: 'start', to: 'done', eventType: 'MARKET_TICK' }] },
 };
 const blocked: ScenarioCatalogEntry = {
   ...executable,
@@ -49,10 +55,66 @@ const runRecord: ScenarioRunRecord = {
   transitions: [{ status: 'Completed', at: '2026-11-29T00:00:01Z' }],
 };
 
+const graphRecord: ScenarioGraphDefinition = {
+  graphId: 'graph-1',
+  name: 'Concurrent order lifecycle',
+  registrationId: executable.registrationId,
+  scenarioId: executable.id,
+  graph: executable.graph!,
+  updatedAt: '2026-12-05T12:00:00Z',
+};
+
+const profileRecord: ScenarioRunProfile = {
+  profileId: 'profile-1',
+  name: 'Default market tick',
+  registrationId: executable.registrationId,
+  scenarioId: executable.id,
+  input: { input: 'default' },
+  replaySequence: [],
+  currentNodeId: 'start',
+  updatedAt: '2026-12-05T12:00:00Z',
+};
+const sessionRecord: ScenarioGraphSession = {
+  sessionId: 'session-1',
+  registrationId: executable.registrationId,
+  scenarioId: executable.id,
+  input: { input: 'default' },
+  graph: executable.graph!,
+  replaySequence: [],
+  currentNodeId: 'start',
+  status: 'READY',
+  availableTransitionIds: ['advance'],
+  latestRunId: null,
+  latestRunStatus: null,
+  diagnostics: [],
+  createdAt: '2026-12-05T12:00:00Z',
+  updatedAt: '2026-12-05T12:00:00Z',
+};
+
 describe('ScenarioRunnerComponent generic DTO client', () => {
   let component: ScenarioRunnerComponent;
   let nativeElement: HTMLElement;
   let fixture: ComponentFixture<ScenarioRunnerComponent>;
+  let apiGateway: {
+    submit: ReturnType<typeof vi.fn>;
+    getGraph: ReturnType<typeof vi.fn>;
+    saveGraph: ReturnType<typeof vi.fn>;
+    deleteGraph: ReturnType<typeof vi.fn>;
+    createSession: ReturnType<typeof vi.fn>;
+    createSessionFromProfile: ReturnType<typeof vi.fn>;
+    saveProfile: ReturnType<typeof vi.fn>;
+    stepSession: ReturnType<typeof vi.fn>;
+    cancelSession: ReturnType<typeof vi.fn>;
+    deleteProfile: ReturnType<typeof vi.fn>;
+    deleteSession: ReturnType<typeof vi.fn>;
+    resetSession: ReturnType<typeof vi.fn>;
+    getSession: ReturnType<typeof vi.fn>;
+    getRun: ReturnType<typeof vi.fn>;
+  };
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
 
   beforeEach(async () => {
     class MockEventSocket extends EventTarget {
@@ -69,8 +131,65 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
       getRun: vi.fn().mockResolvedValue(runRecord),
       cancel: vi.fn().mockResolvedValue(undefined),
       replay: vi.fn().mockResolvedValue(runRecord),
+      listGraphs: vi.fn().mockResolvedValue([]),
+      getGraph: vi.fn().mockResolvedValue(graphRecord),
+      saveGraph: vi.fn().mockImplementation((input: {
+        readonly graphId?: string;
+        readonly name: string;
+        readonly registrationId: string;
+        readonly scenarioId: string;
+        readonly graph: ScenarioGraphDefinition['graph'];
+      }) => Promise.resolve({
+        ...graphRecord,
+        graphId: input.graphId ?? graphRecord.graphId,
+        name: input.name,
+        registrationId: input.registrationId,
+        scenarioId: input.scenarioId,
+        graph: input.graph,
+      })),
+      deleteGraph: vi.fn().mockResolvedValue(undefined),
+      listProfiles: vi.fn().mockResolvedValue([profileRecord]),
+      saveProfile: vi.fn().mockImplementation((input: {
+      readonly name: string;
+      readonly registrationId: string;
+      readonly scenarioId: string;
+      readonly graphId?: string | null;
+      readonly input: unknown;
+      readonly replaySequence: ScenarioRunProfile['replaySequence'];
+    }) => Promise.resolve({
+      ...profileRecord,
+      profileId: 'profile-2',
+      name: input.name,
+      registrationId: input.registrationId,
+      scenarioId: input.scenarioId,
+      graphId: input.graphId,
+      input: input.input,
+      replaySequence: input.replaySequence,
+    })),
+      deleteProfile: vi.fn().mockResolvedValue(undefined),
+      listSessions: vi.fn().mockResolvedValue([]),
+      createSession: vi.fn().mockImplementation((input: { readonly graphId?: string | null }) =>
+        Promise.resolve({
+          ...sessionRecord,
+          ...(input.graphId ? { graphId: input.graphId } : {}),
+        })),
+      createSessionFromProfile: vi.fn().mockResolvedValue(sessionRecord),
+      getSession: vi.fn().mockResolvedValue(sessionRecord),
+      stepSession: vi.fn().mockResolvedValue({
+        ...sessionRecord,
+        status: 'PAUSED',
+        currentNodeId: 'done',
+        replaySequence: [{ transitionId: 'advance', event: { type: 'MARKET_TICK' } }],
+        latestRunId: runRecord.runId,
+        latestRunStatus: 'Completed',
+        availableTransitionIds: [],
+      }),
+      resetSession: vi.fn().mockResolvedValue(sessionRecord),
+      cancelSession: vi.fn().mockResolvedValue(sessionRecord),
+      deleteSession: vi.fn().mockResolvedValue(undefined),
       createEventSocket: vi.fn().mockReturnValue(socket),
     };
+    apiGateway = api;
     TestBed.configureTestingModule({
       imports: [ScenarioRunnerComponent],
       providers: [{ provide: ScenarioRunnerApi, useValue: api }],
@@ -90,44 +209,59 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
     expect(nativeElement.textContent).not.toContain('Strategy');
   });
 
-  it('renders backend metadata as supplied and gates execution on backend readiness', () => {
+  it('renders backend metadata and exposes only read-only scenario review controls', () => {
     component.selectScenario(blocked.catalogKey);
     fixture.detectChanges();
 
-    const runButton = nativeElement.querySelector<HTMLButtonElement>('.actions button');
-    const inputEditor = nativeElement.querySelector<HTMLTextAreaElement>('.input-label textarea');
-    expect(runButton?.disabled).toBe(true);
-    expect(inputEditor?.disabled).toBe(true);
-    expect(nativeElement.textContent).toContain('Backend has not registered an execution adapter.');
+    expect(nativeElement.querySelector('.input-label'), 'Read-only DSR must not expose editable scenario input.').toBeNull();
+    expect(nativeElement.querySelector('.graph-definition-editor'), 'Read-only DSR must not expose graph authoring.').toBeNull();
+    expect(nativeElement.querySelector('.profile-workspace'), 'Read-only DSR must not expose saved profiles.').toBeNull();
+    expect(nativeElement.querySelector('.graph-step-controls'), 'Read-only DSR must not expose manual graph sessions or steps.').toBeNull();
+    expect(Array.from(nativeElement.querySelectorAll('button')).some((button) => button.textContent?.trim() === 'Run scenario'),
+      'Read-only DSR must not expose a manual scenario execution action.').toBe(false);
+    expect(nativeElement.textContent, 'The UI must explain the backend readiness blocker.').toContain('Backend has not registered an execution adapter.');
 
     component.selectScenario(executable.catalogKey);
     fixture.detectChanges();
-    expect(runButton?.disabled).toBe(false);
-    expect(inputEditor?.disabled).toBe(false);
-    expect(nativeElement.textContent).toContain('Description supplied by the backend.');
-    expect(nativeElement.textContent).toContain('unknownField');
+    expect(nativeElement.textContent, 'Backend-provided scenario descriptions must be visible.').toContain('Description supplied by the backend.');
+    expect(nativeElement.textContent, 'Unknown backend metadata must remain inspectable.').toContain('unknownField');
   });
 
+  it('renders canonical Given, When, Then and forbidden outcomes for review', () => {
+    component.selectScenario(executable.catalogKey);
+    fixture.detectChanges();
+
+    expect(nativeElement.querySelector('[aria-label="Given initial state"]')?.textContent).toContain('2.5');
+    expect(nativeElement.querySelector('[aria-label="When business steps"]')?.textContent).toContain('BUY_FILL');
+    expect(nativeElement.querySelector('[aria-label="Then expected outcome"]')?.textContent).toContain('3.75');
+    expect(nativeElement.querySelector('[aria-label="Forbidden outcomes"]')?.textContent).toContain('live order');
+  });
   it('shows generic execution, trace and assertion evidence without trading-specific projections', async () => {
     await component.selectHistory(runRecord.runId);
     fixture.detectChanges();
 
-    const text = nativeElement.textContent ?? '';
-    expect(text).toContain('A backend event');
-    expect(text).toContain('A backend assertion');
-    expect(text).toContain('1 / 1 passed');
-    expect(text).toContain('Execution mode: simulation-only');
-    expect(text).not.toContain('BUY');
-    expect(text).not.toContain('SELL');
-    expect(text).not.toContain('STOP');
-    expect(text).not.toContain('Trading lifecycle');
-    expect(text).not.toContain('Accounting / cycle');
+    const evidenceText = nativeElement.querySelector('.run-story')?.textContent ?? '';
+    expect(evidenceText).toContain('A backend event');
+    expect(evidenceText).toContain('A backend assertion');
+    expect(evidenceText).toContain('1 / 1 passed');
+    expect(evidenceText).toContain('Execution mode: simulation-only');
+    expect(evidenceText).not.toContain('BUY');
+    expect(evidenceText).not.toContain('SELL');
+    expect(evidenceText).not.toContain('STOP');
+    expect(evidenceText).not.toContain('Trading lifecycle');
+    expect(evidenceText).not.toContain('Accounting / cycle');
   });
 
-  it('submits the selected DTO and uses its defaults', async () => {
-    component.updateInput('{"input":"changed"}');
-    await component.execute();
-    expect(component.run()?.runId).toBe('run-1');
+  it('renders backend graph nodes and directed transitions in a scrollable diagram', () => {
+    component.selectScenario(executable.catalogKey);
+    fixture.detectChanges();
+
+    const viewport = nativeElement.querySelector('[aria-label="Scrollable scenario graph diagram"]');
+    const canvas = nativeElement.querySelector<SVGSVGElement>('.graph-canvas');
+    expect(viewport, 'The graph diagram must be keyboard-focusable and scrollable.').toBeTruthy();
+    expect(canvas, 'The canonical graph must be rendered as an SVG diagram.').toBeTruthy();
+    expect(canvas?.querySelectorAll('.graph-node-visual'), 'Every backend-published graph node must appear in the diagram.').toHaveLength(executable.graph?.nodes.length ?? 0);
+    expect(canvas?.querySelectorAll('.graph-edge'), 'Every backend-published graph transition must appear as a directed edge.').toHaveLength(executable.graph?.transitions.length ?? 0);
   });
 
   it('preserves complete unknown source fields in the technical inspector', async () => {

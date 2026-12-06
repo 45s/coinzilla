@@ -1,10 +1,17 @@
 import { isDeepStrictEqual } from "node:util"
 import { createScenarioExecutorRegistry } from "../../shared/execution-contract.js"
+import {
+  createRecoverySellerHarvesterOptions,
+  executeRecoverySellerHarvesterRuntimeScenario,
+  applyRecoverySellerProductionGraphEvent,
+  captureRecoverySellerProductionGraphEvidence,
+  evaluateRecoverySellerProductionGraphGuard,
+} from "./production-harvester-runtime.js"
 
-function createLazyExecutor({ modulePath, exportName }) {
+function createLazyExecutor({ modulePath, exportName, mapInput = (input) => input }) {
   return async (input = {}) => {
     const executorModule = await import(modulePath)
-    return executorModule[exportName](input)
+    return executorModule[exportName](mapInput(input))
   }
 }
 
@@ -141,10 +148,24 @@ export const RECOVERY_SELLER_SCENARIO_EXECUTORS = createScenarioExecutorRegistry
       }),
     },
     {
+      executorId: "recovery-seller.production-harvester-runtime",
+      createHarvesterOptions: createRecoverySellerHarvesterOptions,
+      execute: executeRecoverySellerHarvesterRuntimeScenario,
+      applyGraphEvent: applyRecoverySellerProductionGraphEvent,
+      captureGraphEvidence: captureRecoverySellerProductionGraphEvidence,
+      evaluateGraphGuard: evaluateRecoverySellerProductionGraphGuard,
+    },
+    {
       executorId: "recovery-seller.production-runtime",
       execute: createLazyExecutor({
         modulePath: "../runtime-scenario.js",
         exportName: "executeRecoverySellerRuntimeScenario",
+        mapInput: ({ definition, runId, input, signal }) => ({
+          runId,
+          scenarioId: definition.id,
+          input,
+          signal,
+        }),
       }),
     },
   ],

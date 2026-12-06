@@ -9,7 +9,6 @@ import { makeConservativeTradingEngine } from "../use-cases/conservative-trading
 import { createCandleHistoryService } from "../use-cases/create-candle-history-service.js"
 import { conservativeStrategyPolicy } from "../domain/strategies/conservative/strategy-policy.js"
 import { loadAppConfig } from "../infrastructure/config/load-app-config.js"
-import { createBinanceBrokerAdapter } from "../infrastructure/brokers/binance-broker-adapter.js"
 import { createPortfolioWorkflow } from "../use-cases/create-portfolio-workflow.js"
 import { createRecoverySellerAccountingWorkflow } from "../use-cases/create-recovery-seller-accounting-workflow.js"
 import { createRecoverySellerStopWorkflow } from "../use-cases/create-recovery-seller-stop-workflow.js"
@@ -581,6 +580,11 @@ export async function prepareHarvesterStartupState({ dependencies, resolved } = 
   }
 }
 
+async function createDefaultBinanceBrokerAdapter(options) {
+  const { createBinanceBrokerAdapter } = await import("../infrastructure/brokers/binance-broker-adapter.js")
+  return createBinanceBrokerAdapter(options)
+}
+
 function resolveHarvesterStartupDependencies({ options = {} } = {}) {
   const logger = options.logger ?? defaultLogger
   return {
@@ -588,7 +592,7 @@ function resolveHarvesterStartupDependencies({ options = {} } = {}) {
     suppliedAppConfig: options.appConfig,
     loadConfig: options.loadConfig ?? loadAppConfig,
     env: options.env ?? process.env,
-    brokerAdapterFactory: options.brokerAdapterFactory ?? createBinanceBrokerAdapter,
+    brokerAdapterFactory: options.brokerAdapterFactory ?? createDefaultBinanceBrokerAdapter,
     evaluateStrategy: options.evaluateStrategy ?? conservativeStrategyPolicy.evaluate,
     logger,
     onMarketPriceError: options.onMarketPriceError,
@@ -699,6 +703,8 @@ function configureRecoverySellerRuntimeDispatch({
     recoverySellerPairs: startup.recoverySellerPairs,
     getRecoverySellerMarketMetadata: context.getRecoverySellerMarketMetadata,
     getAccountSnapshot: context.getAccountSnapshot,
+    getPortfolio: context.getPortfolio,
+    logger: startup.logger,
   })
   assertRecoverySellerEvaluatorConfigured({
     recoverySellerPairs: startup.recoverySellerPairs,
@@ -1183,6 +1189,7 @@ function createHarvesterTradingEngineActivator({ startup,
     resources.tradingEngine = createHarvesterTradingEngine({
       makeConservativeTradingEngine,
       broker: resources.broker,
+      now: startup.now,
       conservativeStrategyPolicy,
       eventPublisher: startup.eventPublisher,
       appConfig: startup.appConfig,
@@ -1662,7 +1669,7 @@ async function subscribeHarvesterMarketData({ startup, portfolio, resources, mar
     pairs,
     settings: startup.settings,
     processMarketPrice: portfolio.processMarketPrice,
-    processMarketBook: portfolio.processMarketBook,
+    processMarketBook: (...args) => portfolio.processMarketBook(...args),
     isMarketPriceFresh: freshness.isMarketPriceFresh,
     now: startup.now,
     isStopped: () => resources.userDataState.marketIntakeStopped === true,
@@ -2104,6 +2111,8 @@ function createHarvesterRuntimePropertyDescriptors({
   startup,
   portfolio,
   resources,
+  accountSnapshots,
+  userDataEvents,
   marketDataLifecycle,
   completeStartup,
 } = {}) {
@@ -2130,7 +2139,9 @@ function createHarvesterRuntimePropertyDescriptors({
     recoveredState: getter(() => portfolio.recoveredState),
     subscriptions: getter(() => [...new Set(resources.subscriptions.map(({ symbol }) => symbol))]),
     getExchangeAccountSnapshot: value(() => resources.broker.getAccountSnapshot()),
+    refreshAccountSnapshot: value(accountSnapshots.refreshAccountSnapshot),
     getExchangeOpenOrders: value(() => resources.broker.getOpenOrders()),
+    getOrderOwnership: value((input) => resources.tradingEngine?.getOrderOwnership(input)),
     subscribeExchangeAccountUpdates: value((listener) => {
       if (typeof listener !== "function") {
         throw new TypeError("Exchange account update listener must be a function")
@@ -2149,6 +2160,7 @@ function createHarvesterRuntimePropertyDescriptors({
       return result
     }),
     stopMarketData: value(marketDataLifecycle.stop),
+    drainUserDataEvents: value(userDataEvents.drainUserDataEvents),
   }
 }
 
@@ -2156,7 +2168,9 @@ function createHarvesterRuntimeResult({
   startup,
   portfolio,
   resources,
+  accountSnapshots,
   stop,
+  userDataEvents,
   marketDataLifecycle,
   completeStartup,
 } = {}) {
@@ -2191,6 +2205,8 @@ function createHarvesterRuntimeResult({
     startup,
     portfolio,
     resources,
+    accountSnapshots,
+    userDataEvents,
     marketDataLifecycle,
     completeStartup,
   }))
@@ -2371,7 +2387,9 @@ export async function startHarvester(options = {}) {
     startup,
     portfolio,
     resources: components.resources,
+    accountSnapshots: components.accountSnapshots,
     stop,
+    userDataEvents: components.userDataEvents,
     marketDataLifecycle: components.marketDataLifecycle,
     completeStartup,
   })

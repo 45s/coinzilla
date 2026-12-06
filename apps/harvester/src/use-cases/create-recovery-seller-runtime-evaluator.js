@@ -41,6 +41,7 @@ async function getRecoverySellerRuntimeSnapshot({
   recoverySellerWorkflow,
   recoverySellerStopWorkflow,
   getAccountSnapshot,
+  getPortfolio,
   isMarketPriceFresh,
   isStopping,
   hasBlockingOpenOrdersForSymbol,
@@ -64,7 +65,7 @@ async function getRecoverySellerRuntimeSnapshot({
     state.requiresReconciliation !== true &&
     state.safetyHaltRequired !== true &&
     state.accountingFailed !== true
-  return recoverySellerWorkflow.getTransitionSnapshot({
+  const snapshot = recoverySellerWorkflow.getTransitionSnapshot({
     marketMetadata,
     pairConfig,
     accountSnapshot,
@@ -76,6 +77,74 @@ async function getRecoverySellerRuntimeSnapshot({
     reconciliationComplete,
     thirdAssetFeeQuoteValue: pairConfig.thirdAssetFeeQuoteValue,
   })
+  const portfolioReaderAvailable = typeof recoverySellerWorkflow.getPortfolio === "function"
+  const canonicalPortfolioReaderAvailable = typeof getPortfolio === "function"
+  const portfolio = portfolioReaderAvailable ? recoverySellerWorkflow.getPortfolio() : undefined
+  const canonicalPortfolio = canonicalPortfolioReaderAvailable ? getPortfolio() : undefined
+  return {
+    ...snapshot,
+    marketId: marketMetadata.market.id,
+    portfolioReaderAvailable,
+    canonicalPortfolioReaderAvailable,
+    portfolioStateShared: canonicalPortfolioReaderAvailable && canonicalPortfolio === portfolio,
+    portfolioPositions: Array.isArray(portfolio?.positions)
+      ? portfolio.positions.map((position) => position.value)
+      : [],
+    canonicalPortfolioPositions: Array.isArray(canonicalPortfolio?.positions)
+      ? canonicalPortfolio.positions.map((position) => position.value)
+      : [],
+  }
+}
+
+function readDiagnosticAmount(value) {
+  return value?.amount ?? value ?? null
+}
+
+function createRecoverySellerPositionDiagnostic({ recoveryPosition }) {
+  const position = recoveryPosition?.value ?? recoveryPosition
+  if (!position) {
+    return null
+  }
+  return Object.freeze({
+    quantity: readDiagnosticAmount(position.quantity),
+    spent: readDiagnosticAmount(position.spent),
+    quoteNetCashFlow: readDiagnosticAmount(position.quoteNetCashFlow),
+  })
+}
+
+function createRecoverySellerActiveOrderDiagnostic({ order }) {
+  return Object.freeze({
+    clientOrderId: order.clientOrderId ?? null,
+    side: order.side ?? null,
+    status: order.status ?? null,
+    executedQuantity: readDiagnosticAmount(order.executedQuantity),
+  })
+}
+
+function createRecoverySellerRuntimeSnapshotDiagnostic({ input, snapshot }) {
+  return Object.freeze({
+    message: "Harvester Recovery Seller runtime snapshot",
+    symbol: input.symbol,
+    marketId: snapshot.marketId ?? input.marketMetadata?.market?.id ?? null,
+    portfolioReaderAvailable: snapshot.portfolioReaderAvailable === true,
+    canonicalPortfolioReaderAvailable: snapshot.canonicalPortfolioReaderAvailable === true,
+    portfolioStateShared: snapshot.portfolioStateShared === true,
+    canonicalPortfolioPositions: snapshot.canonicalPortfolioPositions ?? [],
+    marketPrice: input.marketPrice?.price ?? null,
+    cycleState: snapshot.cycleState ?? null,
+    recoveryPosition: createRecoverySellerPositionDiagnostic({
+      recoveryPosition: snapshot.recoveryPosition,
+    }),
+    planInput: snapshot.planInput ?? null,
+    portfolioPositions: snapshot.portfolioPositions ?? [],
+    activeOrders: Object.freeze(snapshot.activeOrders.map((order) =>
+      createRecoverySellerActiveOrderDiagnostic({ order }))),
+    marketPaused: snapshot.marketPaused,
+    reconciliationComplete: snapshot.reconciliationComplete,
+    strategyStopped: snapshot.strategyStopped,
+    buyAdmissionBlocked: snapshot.buyAdmissionBlocked,
+    sellAdmissionBlocked: snapshot.sellAdmissionBlocked,
+  })
 }
 
 function createRuntimeTransitionEvaluator({
@@ -83,6 +152,7 @@ function createRuntimeTransitionEvaluator({
   recoverySellerStopWorkflow,
   getRecoverySellerMarketMetadata,
   getAccountSnapshot,
+  getPortfolio,
   isMarketPriceFresh,
   isStopping,
   hasBlockingOpenOrdersForSymbol,
@@ -90,27 +160,37 @@ function createRuntimeTransitionEvaluator({
   authorizeAction,
   evaluateBuyDecision,
   evaluateSellDecision,
+  logger,
 }) {
   assertRuntimeDependencies({
     recoverySellerWorkflow,
     recoverySellerStopWorkflow,
     getRecoverySellerMarketMetadata,
     getAccountSnapshot,
+    getPortfolio,
     isMarketPriceFresh,
     isStopping,
     hasBlockingOpenOrdersForSymbol,
     submitOrder,
   })
   return createRecoverySellerTransitionEvaluator({
-    getSnapshot: (input) => getRecoverySellerRuntimeSnapshot({
-      input,
-      recoverySellerWorkflow,
-      recoverySellerStopWorkflow,
-      getAccountSnapshot,
-      isMarketPriceFresh,
-      isStopping,
-      hasBlockingOpenOrdersForSymbol,
-    }),
+    getSnapshot: async (input) => {
+      const snapshot = await getRecoverySellerRuntimeSnapshot({
+        input,
+        recoverySellerWorkflow,
+        recoverySellerStopWorkflow,
+        getAccountSnapshot,
+        getPortfolio,
+        isMarketPriceFresh,
+        isStopping,
+        hasBlockingOpenOrdersForSymbol,
+      })
+      logger?.debug?.(createRecoverySellerRuntimeSnapshotDiagnostic({
+        input,
+        snapshot,
+      }))
+      return snapshot
+    },
     submitOrder,
     authorizeAction,
     evaluateBuyDecision,
@@ -176,6 +256,7 @@ export function createRecoverySellerRuntimeEvaluator({
   recoverySellerPairs,
   getRecoverySellerMarketMetadata,
   getAccountSnapshot,
+  getPortfolio,
   isMarketPriceFresh,
   isStopping,
   hasBlockingOpenOrdersForSymbol,
@@ -183,12 +264,14 @@ export function createRecoverySellerRuntimeEvaluator({
   authorizeAction,
   evaluateBuyDecision,
   evaluateSellDecision,
+  logger,
 } = {}) {
   const evaluateTransition = createRuntimeTransitionEvaluator({
     recoverySellerWorkflow,
     recoverySellerStopWorkflow,
     getRecoverySellerMarketMetadata,
     getAccountSnapshot,
+    getPortfolio,
     isMarketPriceFresh,
     isStopping,
     hasBlockingOpenOrdersForSymbol,
@@ -196,6 +279,7 @@ export function createRecoverySellerRuntimeEvaluator({
     authorizeAction,
     evaluateBuyDecision,
     evaluateSellDecision,
+    logger,
   })
   return (input = {}) => evaluateRecoverySellerRuntimeInput({
     input,

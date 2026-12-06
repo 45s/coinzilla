@@ -1,6 +1,9 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { EventEmitter } from "node:events"
+import { mkdtempSync, rmSync, existsSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { fork } from "node:child_process"
 import { fileURLToPath } from "node:url"
 import { createProcessScenarioAdapter } from "./create-process-scenario-adapter.js"
@@ -416,13 +419,69 @@ test("process adapter does not dispatch work when cancellation races worker crea
 })
 
 
+function assertWorkerNodeApiGuards(result) {
+  assert.deepEqual(result.blockedBuiltinModules, [
+    "node:child_process",
+    "node:net",
+    "node:module",
+    "node:inspector/promises",
+    "node:trace_events",
+  ], "the worker must reject process.getBuiltinModule access to process, network and module-loader escape hatches")
+  assert.deepEqual(result.blockedProcessInternals, [
+    "binding",
+    "_linkedBinding",
+    "dlopen",
+  ], "the worker must reject raw process bindings and native-addon loading escape hatches")
+}
+
+function createWorkerGuardFixturePaths() {
+  const directory = mkdtempSync(join(tmpdir(), "coinzilla-scenario-guard-"))
+  const workspaceDirectory = mkdtempSync(join(
+    fileURLToPath(new URL("../../../test/scenarios/shared/worker-fixtures/", import.meta.url)),
+    "hsr-guard-workspace-",
+  ))
+  const paths = {
+    directory,
+    workspaceDirectory,
+    writePath: join(directory, "worker-write-attempt.txt"),
+    outsideModulePath: join(directory, "outside-module.js"),
+    allowedFilePath: join(workspaceDirectory, "allowed.txt"),
+    allowedDirectoryPath: workspaceDirectory,
+  }
+  writeFileSync(paths.allowedFilePath, "allowed scenario worker read probe")
+  writeFileSync(paths.outsideModulePath, "module.exports = true\\n")
+  writeFileSync(join(workspaceDirectory, ".env.hsr-test"), "sensitive test fixture")
+  return paths
+}
+
+function assertWorkerGuardFixtureResults({ result, writePath }) {
+  assert.deepEqual(result.blockedModules, [
+    "node:child_process",
+    "node:worker_threads",
+    "node:sqlite",
+    "node:http2",
+    "node:net",
+    "node:inspector/promises",
+    "node:trace_events",
+    "@coinzilla/brokers",
+    "@coinzilla/db",
+    "@coinzilla/journal",
+    "../../../../../../packages/brokers/src/index.js",
+  ], "the worker must reject process creation, database access, broker packages and network modules")
+  assertWorkerNodeApiGuards(result)
+  assert.equal(result.esmImportBlocked, true, "the worker must reject ESM imports of forbidden built-ins")
+  assert.equal(result.fetchBlocked, true, "the worker must reject the global fetch API")
+  assert.equal(result.syncWriteBlocked, true, "the worker must reject synchronous filesystem writes")
+  assert.equal(result.promiseWriteBlocked, true, "the worker must reject promise-based filesystem writes")
+  assert.equal(result.esmPromiseWriteBlocked, true, "the worker must reject ESM promise-based filesystem writes")
+  assert.equal(result.writeOpenBlocked, true, "the worker must reject writable file handles")
+  assert.equal(result.secretInherited, false, "Harvester secrets must not be inherited by the worker")
+  assert.equal(existsSync(writePath), false, "the worker must not create a file through guarded filesystem APIs")
+}
+
 test("process worker rejects dangerous Node APIs and does not inherit Harvester secrets", async () => {
   const workerPath = fileURLToPath(new URL("../../../test/scenarios/shared/worker-fixtures/scenario-worker-guard-fixture.js", import.meta.url))
-  const { mkdtempSync, rmSync, existsSync } = await import("node:fs")
-  const { tmpdir } = await import("node:os")
-  const { join } = await import("node:path")
-  const directory = mkdtempSync(join(tmpdir(), "coinzilla-scenario-guard-"))
-  const writePath = join(directory, "worker-write-attempt.txt")
+  const paths = createWorkerGuardFixturePaths()
   const secretName = "COINZILLA_SCENARIO_TEST_SECRET"
   const previousSecret = process.env[secretName]
   process.env[secretName] = "must-not-cross-worker-boundary"
@@ -436,30 +495,28 @@ test("process worker rejects dangerous Node APIs and does not inherit Harvester 
     const result = await adapter.execute({
       runId: "run-worker-guard-acceptance",
       scenarioId: "worker-guard-acceptance",
-      input: { writePath },
+      input: {
+        writePath: paths.writePath,
+        allowedFilePath: paths.allowedFilePath,
+        allowedDirectoryPath: paths.allowedDirectoryPath,
+        outsideModulePath: paths.outsideModulePath,
+      },
     })
-
-    assert.deepEqual(result.blockedModules, [
-      "node:child_process",
-      "node:worker_threads",
-      "node:http2",
-      "node:net",
-    ], "the worker must reject process creation, extra threads and network modules")
-    assert.equal(result.esmImportBlocked, true, "the worker must reject ESM imports of forbidden built-ins")
-    assert.equal(result.fetchBlocked, true, "the worker must reject the global fetch API")
-    assert.equal(result.syncWriteBlocked, true, "the worker must reject synchronous filesystem writes")
-    assert.equal(result.promiseWriteBlocked, true, "the worker must reject promise-based filesystem writes")
-    assert.equal(result.esmPromiseWriteBlocked, true, "the worker must reject ESM promise-based filesystem writes")
-    assert.equal(result.writeOpenBlocked, true, "the worker must reject writable file handles")
-    assert.equal(result.secretInherited, false, "Harvester secrets must not be inherited by the worker")
-    assert.equal(existsSync(writePath), false, "the worker must not create a file through guarded filesystem APIs")
+    assertWorkerGuardFixtureResults({
+      result,
+      writePath: paths.writePath,
+    })
   } finally {
     if (previousSecret === undefined) {
       delete process.env[secretName]
     } else {
       process.env[secretName] = previousSecret
     }
-    rmSync(directory, {
+    rmSync(paths.directory, {
+      recursive: true,
+      force: true,
+    })
+    rmSync(paths.workspaceDirectory, {
       recursive: true,
       force: true,
     })
@@ -932,4 +989,102 @@ test("keeps the Windows guarded simulation boundary distinct from OS sandbox ver
   assert.equal(customAdapter.simulationBoundaryVerified, false,
     "A caller-supplied process launcher must not claim the factory-verified simulation boundary.")
   assert.equal(customAdapter.osSandboxVerified, false)
+})
+
+
+function createGraphExecutionWorker({ runId, messages }) {
+  const child = new EventEmitter()
+  child.exitCode = null
+  child.signalCode = null
+  child.send = (message) => {
+    messages.push(message)
+    if (message.type === "execute") {
+      queueMicrotask(() => {
+        child.emit("message", {
+          type: "started",
+          runId,
+        })
+        child.emit("message", {
+          runId,
+          ok: true,
+          output: {
+            receivedExecution: message.execution,
+          },
+        })
+      })
+    }
+    return true
+  }
+  child.kill = () => {
+    child.exitCode = 0
+    queueMicrotask(() => child.emit("close"))
+    return true
+  }
+  return child
+}
+
+test("process adapter forwards the graph execution payload through worker IPC", async () => {
+  const messages = []
+  const runId = "run-worker-graph-payload"
+  const execution = {
+    mode: "graph",
+    replaySequence: [{
+      transitionId: "buy-first",
+      event: {
+        type: "BUY_FILLED",
+      },
+    }],
+  }
+  const child = createGraphExecutionWorker({
+    runId,
+    messages,
+  })
+  const adapter = createProcessScenarioAdapter({
+    strategyId: "example",
+    spawnSandboxedWorker: createSimulatedSandboxLauncher({
+      spawn: () => {
+        queueMicrotask(() => child.emit("message", {
+          type: "ready",
+        }))
+        return child
+      },
+    }),
+  })
+  const result = await adapter.execute({
+    runId,
+    scenarioId: "scenario-graph",
+    input: {
+      market: "ZROUSDT",
+    },
+    execution,
+  })
+  const executeMessage = messages.find((message) => message.type === "execute")
+
+  assert.deepEqual(executeMessage.execution, execution,
+    "The process adapter must send the accepted graph execution payload to the isolated worker.")
+  assert.deepEqual(result.receivedExecution, execution,
+    "The isolated worker result must prove it received the same graph execution payload.")
+})
+
+test("process adapter preserves typed runtime failure identity from worker IPC", async () => {
+  const workerPath = fileURLToPath(new URL("../../../test/scenarios/shared/worker-fixtures/typed-failure-worker-fixture.js", import.meta.url))
+  const adapter = createProcessScenarioAdapter({
+    strategyId: "RS",
+    workerPath,
+    spawnSandboxedWorker: createSimulatedSandboxLauncher(),
+  })
+
+  await assert.rejects(adapter.execute({
+    runId: "run-worker-typed-failure",
+    scenarioId: "RS-RUNTIME-GRAPH-001",
+    input: {},
+  }), (error) => {
+    assert.equal(error.name, "HsrBrokerOperationBlockedError",
+      "The parent adapter must restore the original typed worker error name.")
+    assert.equal(error.code, "NOT_ALLOWED_IN_HSR",
+      "The parent adapter must preserve the stable broker-boundary error code.")
+    assert.equal(error.operation, "cancelOrder",
+      "The parent adapter must preserve the blocked broker operation.")
+    return true
+  })
 })

@@ -10,6 +10,7 @@ import {
   TradingRules,
 } from "@coinzilla/entities"
 import { StrategyId } from "../domain/strategies/strategy-ids.js"
+import { createPositionId } from "../domain/portfolio/position.js"
 import { Portfolio } from "../domain/portfolio/portfolio.js"
 import { RecoveryLedger } from "../domain/strategies/conservative/recovery-ledger.js"
 import { conservativeStrategyPolicy } from "../domain/strategies/conservative/strategy-policy.js"
@@ -40,6 +41,39 @@ const market = new Market({
   baseAsset,
   quoteAsset,
 })
+
+function getOwnedTestOrderPurpose({ strategyId, side }) {
+  if (strategyId === StrategyId.RECOVERY_SELLER) {
+    return side === "BUY" ? "RECOVERY_BUY" : "RECOVERY_SELL"
+  }
+  return side === "BUY" ? "CONSERVATIVE_BUY" : "CONSERVATIVE_SELL"
+}
+
+function createOwnedOrderRegistry({ orders } = {}) {
+  return new OrderRegistry({
+    orders,
+    ownerships: orders.map((order) => {
+      const strategyId = order.side === "SELL"
+        ? StrategyId.RECOVERY_SELLER
+        : StrategyId.COIN_GRABBER
+      return {
+        clientOrderId: order.clientOrderId,
+        strategyId,
+        positionId: createPositionId({
+          marketId: order.market.id,
+          strategyId,
+        }),
+        purpose: getOwnedTestOrderPurpose({
+          strategyId,
+          side: order.side,
+        }),
+        ...(strategyId === StrategyId.RECOVERY_SELLER
+          ? { cycleId: `test-cycle:${order.clientOrderId}` }
+          : {}),
+      }
+    }),
+  })
+}
 const marketMetadata = {
   market,
   orderType: "LIMIT_MAKER",
@@ -230,6 +264,7 @@ function createSafetyPauseEngine({
     eventPublisher: createSafetyPauseEventPublisher(options.eventPublisher),
     onOperationalStateStrategyMarketPaused: options.onOperationalStateStrategyMarketPaused,
     onSafetyBlockerRaised: options.onSafetyBlockerRaised,
+    recoverySellerWorkflow: options.recoverySellerWorkflow,
     initialState: options.initialState,
     ...createSafetyPauseEngineCallbacks({
       options,
@@ -360,7 +395,7 @@ function makeEventPublisher({ events, publish = () => ({ ok: true }) } = {}) {
 async function createUnknownOwnedBuyHarness({ buyOrder, raisedBlockers }) {
   return createSafetyPauseHarness({
     initialState: {
-      orderRegistry: new OrderRegistry({
+      orderRegistry: createOwnedOrderRegistry({
         orders: [buyOrder],
       }),
     },
@@ -454,7 +489,7 @@ test("gates BUYs before canceling only registered BUYs and reconciles cancellati
   const failure = new Error("forced strategy evaluation failure")
   const harness = await createSafetyPauseHarness({
     initialState: {
-      orderRegistry: new OrderRegistry({
+      orderRegistry: createOwnedOrderRegistry({
         orders: [buyOne, buyTwo, recoverySell],
       }),
     },
@@ -494,11 +529,47 @@ test("gates BUYs before canceling only registered BUYs and reconciles cancellati
   })
 })
 
+function createLateRecoverySellEvent({ recoverySell }) {
+  const filledSell = makeOrder({
+    side: "SELL",
+    clientOrderId: recoverySell.clientOrderId,
+    brokerOrderId: recoverySell.brokerOrderId,
+    status: "FILLED",
+    quantity: "1",
+    executedQuantity: "1",
+  })
+  return {
+    eventType: "executionReport",
+    executionType: "TRADE",
+    executedOrder: filledSell,
+    fill: makeLateSellFill({
+      order: filledSell,
+      tradeId: "late-recovery-sell-fill",
+    }),
+  }
+}
+
 test("accounts a late recovery SELL fill exactly once after safety pause without reopening BUYs", async () => {
   const [buyOne, buyTwo, recoverySell] = makeActiveOrders()
+  const reconciledSellFills = []
+  const recoverySellerWorkflow = {
+    reconcileTerminalMixedSell: async ({ order, canonicalFills }) => {
+      assert.equal(order.status, "FILLED")
+      reconciledSellFills.push(...canonicalFills)
+      return {
+        ok: true,
+        data: {
+          profitability: {
+            eligible: true,
+          },
+        },
+      }
+    },
+  }
   const harness = await createSafetyPauseHarness({
+    recoverySellerWorkflow,
     initialState: {
-      orderRegistry: new OrderRegistry({
+      orderRegistry: createOwnedOrderRegistry({
         orders: [buyOne, buyTwo, recoverySell],
       }),
     },
@@ -520,26 +591,12 @@ test("accounts a late recovery SELL fill exactly once after safety pause without
   assert.deepEqual(harness.engine.getPausedMarkets(), ["DOGEUSDT"], "The DOGE safety pause must remain latched after the late SELL report.")
   assert.deepEqual(harness.cancellationIds, [buyOne.brokerOrderId, buyTwo.brokerOrderId], "The safety pause must cancel only the two current-process-owned BUYs.")
 
-  const filledSell = makeOrder({
-    side: "SELL",
-    clientOrderId: recoverySell.clientOrderId,
-    brokerOrderId: recoverySell.brokerOrderId,
-    status: "FILLED",
-    quantity: "1",
-    executedQuantity: "1",
+  const event = createLateRecoverySellEvent({
+    recoverySell,
   })
-  const event = {
-    eventType: "executionReport",
-    executionType: "TRADE",
-    executedOrder: filledSell,
-    fill: makeLateSellFill({
-      order: filledSell,
-      tradeId: "late-recovery-sell-fill",
-    }),
-  }
   const result = await harness.engine.processUserDataEvent({ event })
-  assert.equal(result.ok, true, "A valid late recovery SELL fill must be accepted after the strategy safety pause.")
-  assert.equal(harness.accountedFills.length, 1, "The late recovery SELL fill must be applied exactly once.")
+  assert.equal(result.ok, true, `A valid late recovery SELL fill must be accepted after the strategy safety pause: ${JSON.stringify(result)}`)
+  assert.equal(reconciledSellFills.length, 1, "The late recovery SELL fill must be reconciled exactly once.")
   assert.equal(
     harness.engine.getOrders().find(({ clientOrderId }) => clientOrderId === recoverySell.clientOrderId).status,
     "FILLED",
@@ -550,7 +607,7 @@ test("accounts a late recovery SELL fill exactly once after safety pause without
 
   const duplicate = await harness.engine.processUserDataEvent({ event })
   assert.equal(duplicate.ok, true, "An identical duplicate late SELL report must be accepted as an idempotent delivery.")
-  assert.equal(harness.accountedFills.length, 1, "Duplicate delivery must not apply the late SELL fill a second time.")
+  assert.equal(reconciledSellFills.length, 1, "Duplicate delivery must not reconcile the late SELL fill a second time.")
   assert.deepEqual(harness.engine.getPausedMarkets(), ["DOGEUSDT"], "Duplicate delivery must not clear the latched DOGE safety pause.")
   assert.equal(harness.orders.length, 0, "Duplicate delivery must not trigger another strategy order submission.")
 })
@@ -620,7 +677,7 @@ test("keeps the BUY gate active when pause fact persistence and publication fail
   const events = []
   const harness = await createSafetyPauseHarness({
     initialState: {
-      orderRegistry: new OrderRegistry({
+      orderRegistry: createOwnedOrderRegistry({
         orders: [buyOrder],
       }),
     },
@@ -805,7 +862,7 @@ test("does not recursively retry a BUY cancellation when its failure raises the 
   })
   const harness = await createSafetyPauseHarness({
     initialState: {
-      orderRegistry: new OrderRegistry({
+      orderRegistry: createOwnedOrderRegistry({
         orders: [buyOrder],
       }),
     },

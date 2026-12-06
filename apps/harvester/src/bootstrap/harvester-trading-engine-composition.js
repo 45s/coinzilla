@@ -1,6 +1,5 @@
 function createRecoveredTradingEngineState(recoveredState) {
-  return {
-    orderRegistry: recoveredState.orderRegistry,
+  const state = {
     journalFills: recoveredState.journalFills,
     pausedMarkets: recoveredState.pausedMarkets,
     durablePausedMarkets: recoveredState.durablePausedMarkets,
@@ -12,6 +11,14 @@ function createRecoveredTradingEngineState(recoveredState) {
     completedOrderClientIds: recoveredState.completedOrderClientIds,
     trailingBuySymbols: recoveredState.trailingBuySymbols,
   }
+  Object.defineProperty(state, "orderRegistry", {
+    enumerable: true,
+    get: () => recoveredState.orderRegistry,
+    set: (orderRegistry) => {
+      recoveredState.orderRegistry = orderRegistry
+    },
+  })
+  return state
 }
 
 export function assertRecoverySellerRuntimeAcceptance({
@@ -103,6 +110,7 @@ function createHarvesterTradingEngineOperationalCallbacks(options = {}) {
 function createHarvesterTradingEngineCoreOptions(options = {}) {
   return {
     broker: options.broker,
+    now: options.now,
     strategyPolicy: options.conservativeStrategyPolicy,
     eventPublisher: options.eventPublisher,
     appConfig: options.appConfig,

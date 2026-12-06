@@ -1,11 +1,28 @@
 import { HttpClient } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
+import { InjectionToken, Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import type {
   ScenarioCatalogEntry,
   ScenarioRunnerGateway,
 } from './application';
 import type { ScenarioRunRecord } from './core/run-contract';
+import type { ScenarioGraphExecution } from './core/graph-workspace';
+
+export const SCENARIO_RUNNER_API_BASE_URL = new InjectionToken<string>(
+  'SCENARIO_RUNNER_API_BASE_URL',
+  {
+    providedIn: 'root',
+    factory: () => 'http://127.0.0.1:4201/api/v1/scenario-runner',
+  },
+);
+
+export const SCENARIO_RUNNER_EVENT_SOCKET_URL = new InjectionToken<string>(
+  'SCENARIO_RUNNER_EVENT_SOCKET_URL',
+  {
+    providedIn: 'root',
+    factory: () => 'ws://127.0.0.1:4201/api/v1/trading/events',
+  },
+);
 
 interface ScenarioRunnerEnvelope<T> {
   readonly ok: true;
@@ -35,8 +52,8 @@ function normalizeRun(record: ScenarioRunTransportDto): ScenarioRunRecord {
 @Injectable({ providedIn: 'root' })
 export class ScenarioRunnerApi implements ScenarioRunnerGateway {
   private readonly http = inject(HttpClient);
-  private readonly base = 'http://127.0.0.1:4201/api/v1/scenario-runner';
-  private readonly wsUrl = 'ws://127.0.0.1:4201/api/v1/trading/events';
+  private readonly base = inject(SCENARIO_RUNNER_API_BASE_URL);
+  private readonly wsUrl = inject(SCENARIO_RUNNER_EVENT_SOCKET_URL);
 
   async loadCatalog(): Promise<readonly ScenarioCatalogEntry[]> {
     const response = await firstValueFrom(
@@ -49,19 +66,13 @@ export class ScenarioRunnerApi implements ScenarioRunnerGateway {
     })));
   }
 
-  async submit(input: {
+  async submit(_input: {
     readonly registrationId: string;
     readonly scenarioId: string;
     readonly input: unknown;
+    readonly execution?: ScenarioGraphExecution;
   }): Promise<ScenarioRunRecord> {
-    const { registrationId, ...request } = input;
-    const response = await firstValueFrom(
-      this.http.post<ScenarioRunnerEnvelope<ScenarioRunTransportDto>>(`${this.base}/runs`, {
-        ...request,
-        strategyId: registrationId,
-      }),
-    );
-    return normalizeRun(response.data);
+    throw new Error('DSR is read-only; HSR owns scenario execution.');
   }
 
   async loadHistory(): Promise<readonly ScenarioRunRecord[]> {
@@ -79,17 +90,11 @@ export class ScenarioRunnerApi implements ScenarioRunnerGateway {
   }
 
   async cancel(runId: string): Promise<unknown> {
-    const response = await firstValueFrom(
-      this.http.post<ScenarioRunnerEnvelope<unknown>>(`${this.base}/runs/${encodeURIComponent(runId)}/cancel`, {}),
-    );
-    return response.data;
+    throw new Error(`DSR is read-only; run cancellation is not available for ${runId}.`);
   }
 
   async replay(runId: string): Promise<ScenarioRunRecord> {
-    const response = await firstValueFrom(
-      this.http.post<ScenarioRunnerEnvelope<ScenarioRunTransportDto>>(`${this.base}/runs/${encodeURIComponent(runId)}/replay`, {}),
-    );
-    return normalizeRun(response.data);
+    throw new Error(`DSR is read-only; exact-run replay is not available for ${runId}.`);
   }
 
   createEventSocket(): WebSocket {

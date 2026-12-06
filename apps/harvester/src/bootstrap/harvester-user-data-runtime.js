@@ -19,6 +19,8 @@ export function createHarvesterUserDataState() {
     lastStatusEventAt: null,
     eventQueue: Promise.resolve(),
     eventSequence: 0,
+    lastProcessedEvent: null,
+    lastProcessedFillEvent: null,
     recoveryGeneration: 0,
     lastAcknowledgedRecoveryGeneration: -1,
     lastReportedRecoveredGeneration: -1,
@@ -100,7 +102,18 @@ export async function drainHarvesterUserDataEvents({ userDataState } = {}) {
   while (true) {
     const queuedEvents = userDataState.eventQueue
     await queuedEvents
-    if (queuedEvents === userDataState.eventQueue) {return}
+    if (queuedEvents === userDataState.eventQueue) {
+      return Object.freeze({
+        eventSequence: userDataState.eventSequence,
+        ready: userDataState.ready,
+        status: userDataState.status,
+        accountingFailed: userDataState.accountingFailed,
+        safetyHaltRequired: userDataState.safetyHaltRequired,
+        requiresReconciliation: userDataState.requiresReconciliation,
+        lastProcessedEvent: userDataState.lastProcessedEvent,
+        lastProcessedFillEvent: userDataState.lastProcessedFillEvent,
+      })
+    }
   }
 }
 

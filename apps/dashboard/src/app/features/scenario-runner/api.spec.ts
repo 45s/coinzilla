@@ -16,6 +16,11 @@ const catalogEntry: Omit<ScenarioCatalogEntry, 'catalogKey' | 'registrationId'> 
   executable: true,
   inputSchema: { type: 'object', required: [], additionalProperties: false, properties: {} },
   defaultInput: {},
+  given: { portfolio: { quantity: '2.5' } },
+  when: [{ type: 'BUY_FILL', quantity: '1.25' }],
+  then: { portfolio: { quantity: '3.75' } },
+  mustNot: ['live order'],
+  graph: { startNodeId: 'start', maxTransitions: 1, nodes: [{ id: 'start', kind: 'STATE' }, { id: 'done', kind: 'TERMINAL' }], transitions: [{ id: 'advance', from: 'start', to: 'done', eventType: 'MARKET_TICK' }] },
 };
 const runRecord: ScenarioRunRecord = {
   runId: 'run/1',
@@ -67,25 +72,6 @@ describe('ScenarioRunnerApi HTTP gateway', () => {
     }]);
   });
 
-  it('translates the internal opaque registration token to the existing API DTO field', async () => {
-    const response = api.submit({
-      registrationId: 'opaque-registration',
-      scenarioId: runRecord.scenarioId,
-      input: { value: 'x' },
-    });
-    const request = http.expectOne(`${API_BASE}/runs`);
-
-    expect(request.request.method).toBe('POST');
-    expect(request.request.body).toEqual({
-      strategyId: 'opaque-registration',
-      scenarioId: runRecord.scenarioId,
-      input: { value: 'x' },
-    });
-    request.flush({ ok: true, data: transportRunRecord });
-
-    await expect(response).resolves.toEqual(runRecord);
-  });
-
   it('normalizes authoritative run history without exposing backend routing terminology', async () => {
     const response = api.loadHistory();
     const request = http.expectOne(`${API_BASE}/runs`);
@@ -94,6 +80,17 @@ describe('ScenarioRunnerApi HTTP gateway', () => {
     request.flush({ ok: true, data: [transportRunRecord] });
 
     await expect(response).resolves.toEqual([runRecord]);
+  });
+
+  it('rejects every DSR mutation request without issuing HTTP calls', async () => {
+    await expect(api.submit({
+      registrationId: 'opaque-registration',
+      scenarioId: 'scenario-one',
+      input: {},
+    })).rejects.toThrow('DSR is read-only');
+    await expect(api.cancel('run-1')).rejects.toThrow('DSR is read-only');
+    await expect(api.replay('run-1')).rejects.toThrow('DSR is read-only');
+    http.expectNone(() => true);
   });
 
   it('loads run status using an encoded run identifier', async () => {
@@ -106,25 +103,5 @@ describe('ScenarioRunnerApi HTTP gateway', () => {
     await expect(response).resolves.toEqual(runRecord);
   });
 
-  it('requests cancellation and leaves terminal-state confirmation to status refresh', async () => {
-    const response = api.cancel('run/1');
-    const request = http.expectOne(`${API_BASE}/runs/run%2F1/cancel`);
 
-    expect(request.request.method).toBe('POST');
-    expect(request.request.body).toEqual({});
-    request.flush({ ok: true, data: { runId: 'run/1', accepted: true } });
-
-    await expect(response).resolves.toEqual({ runId: 'run/1', accepted: true });
-  });
-
-  it('requests exact replay through the server-owned replay gate', async () => {
-    const response = api.replay('run/1');
-    const request = http.expectOne(`${API_BASE}/runs/run%2F1/replay`);
-
-    expect(request.request.method).toBe('POST');
-    expect(request.request.body).toEqual({});
-    request.flush({ ok: true, data: transportRunRecord });
-
-    await expect(response).resolves.toEqual(runRecord);
-  });
 });

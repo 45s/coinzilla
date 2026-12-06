@@ -24,6 +24,18 @@
       "scripts/assert-harvester-process-stopped.test.js",
       "test/scenarios/shared/define-scenario.test.js",
       "test/scenarios/shared/execution-contract.test.js",
+      "test/scenarios/recovery-seller/graph-runner-adapter.test.js",
+      "src/infrastructure/http/create-scenario-runner-host.test.js",
+      "src/infrastructure/scenario-runner/create-hsr-broker-boundary.test.js",
+      "src/infrastructure/scenario-runner/create-linux-bubblewrap-sandbox-launcher.test.js",
+      "src/infrastructure/scenario-runner/scenario-worker-guards.test.js",
+      "test/scenarios/shared/create-harvester-scenario-orchestrator.test.js",
+      "test/scenarios/shared/hsr-acceptance.scenario.test.js",
+      "test/scenarios/shared/scenario-graph-execution-payload.test.js",
+      "test/scenarios/recovery-seller/executors/production-harvester-runtime-execution.test.js",
+      "test/scenarios/shared/scenario-folder-contract.test.js",
+      "test/scenarios/shared/scenario-execution-discovery.test.js",
+      "test/scenarios/shared/worker-adapters.test.js",
       "scripts/archive-testnet-session.test.js",
       "scripts/capture-harvester-archive-process-identity.test.js",
       "scripts/reset-operational-state.test.js",
@@ -183,6 +195,9 @@
       "test/scenarios/recovery-seller/mixed-sell-fill-allocation.scenario.test.js",
       "src/use-cases/create-recovery-seller-action-authorizer.test.js",
       "src/application/scenario-runner/create-scenario-runner.test.js",
+      "src/application/scenario-runner/validate-scenario-graph.test.js",
+      "src/application/scenario-runner/create-scenario-graph-execution.test.js",
+      "src/application/scenario-runner/evaluate-scenario-graph-guard.test.js",
       "src/infrastructure/scenario-runner/create-process-scenario-adapter.test.js",
       "src/infrastructure/scenario-runner/scenario-worker-message-handler.test.js",
       "src/infrastructure/scenario-runner/scenario-worker-dispatch.test.js",
@@ -219,7 +234,6 @@
       "src/use-cases/submission-failure-handling.test.js",
       "test/scenarios/conservative/filter-lifecycle.scenario.test.js",
       "test/scenarios/recovery-seller/stop-admission.scenario.test.js",
-      "test/scenarios/recovery-seller/production-simple-cycle.scenario.test.js",
       "test/scenarios/conservative/sell/ada-recovery.scenario.test.js",
       "test/scenarios/conservative/sell/ada-recovery-dsr.scenario.test.js",
       "test/scenarios/conservative/sell/ada-full-cycle-dsr.scenario.test.js"
@@ -257,6 +271,7 @@
     "archive:debug": "node --env-file=.env.development scripts/archive-debug-session.js",
     "scenarios:conservative": "node scripts/run-conservative-scenarios.js",
     "recovery:account-blockers": "node scripts/recovery-account-blockers.js",
-    "archive:debug:publish": "node --env-file=.env.development scripts/archive-debug-publish.js"
+    "archive:debug:publish": "node --env-file=.env.development scripts/archive-debug-publish.js",
+    "test:hsr": "node --test --test-reporter=spec test/scenarios/shared/hsr-acceptance.scenario.test.js"
   }
 }

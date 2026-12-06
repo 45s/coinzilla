@@ -75,7 +75,10 @@ const REQUIRED_QUERY_METHODS = Object.freeze([
 ])
 
 class TradingHistoryApiRequestError extends SystemCustomError {
-  constructor({ message, code, status, cause } = {}) {
+  constructor({ message,
+     code,
+     status,
+     cause } = {}) {
     super(message, {
       code,
       ...(cause === undefined ? {} : { cause }),
@@ -84,7 +87,10 @@ class TradingHistoryApiRequestError extends SystemCustomError {
   }
 }
 
-function createRequestError({ message, code, status = 400, cause } = {}) {
+function createRequestError({ message,
+   code,
+   status = 400,
+   cause } = {}) {
   return new TradingHistoryApiRequestError({
     message,
     code,
@@ -95,7 +101,7 @@ function createRequestError({ message, code, status = 400, cause } = {}) {
 
 function createResponseHeaders({ origin } = {}) {
   const headers = {
-    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type",
     "Access-Control-Max-Age": "600",
     "Cache-Control": "no-store",
@@ -109,7 +115,9 @@ function createResponseHeaders({ origin } = {}) {
   return headers
 }
 
-function sendJson({ response, status, body } = {}) {
+function sendJson({ response,
+   status,
+   body } = {}) {
   if (response.destroyed || response.writableEnded) {
     return
   }
@@ -117,7 +125,10 @@ function sendJson({ response, status, body } = {}) {
   response.end(JSON.stringify(body))
 }
 
-function sendApiError({ response, status, code, message } = {}) {
+function sendApiError({ response,
+   status,
+   code,
+   message } = {}) {
   sendJson({
     response,
     status,
@@ -131,7 +142,9 @@ function sendApiError({ response, status, code, message } = {}) {
   })
 }
 
-function parseIntegerParameter({ searchParams, name, fallback } = {}) {
+function parseIntegerParameter({ searchParams,
+   name,
+   fallback } = {}) {
   const values = searchParams.getAll(name)
   if (values.length === 0) {
     return fallback
@@ -152,7 +165,8 @@ function parseIntegerParameter({ searchParams, name, fallback } = {}) {
   return value
 }
 
-function parseListQuery({ searchParams, allowedFilters } = {}) {
+function parseListQuery({ searchParams,
+   allowedFilters } = {}) {
   const filters = {}
   for (const key of searchParams.keys()) {
     if (key === "limit" || key === "offset") {
@@ -199,7 +213,9 @@ function decodeRecordId({ encodedId } = {}) {
   }
 }
 
-function sendQueryResult({ response, result, notFound = false } = {}) {
+function sendQueryResult({ response,
+   result,
+   notFound = false } = {}) {
   if (result?.ok !== true) {
     const error = result?.errors?.[0]
     const invalidQuery = error?.code === "HARVESTER_TRADING_HISTORY_QUERY_INVALID"
@@ -240,7 +256,8 @@ function sendQueryResult({ response, result, notFound = false } = {}) {
   })
 }
 
-function logRequestFailure({ logger, error } = {}) {
+function logRequestFailure({ logger,
+   error } = {}) {
   try {
     logger?.error?.({
       message: "Trading-history API request failed",
@@ -252,7 +269,8 @@ function logRequestFailure({ logger, error } = {}) {
   }
 }
 
-function handleOptionsRequest({ request, response } = {}) {
+function handleOptionsRequest({ request,
+   response } = {}) {
   if (request.method !== "OPTIONS") {
     return false
   }
@@ -261,7 +279,9 @@ function handleOptionsRequest({ request, response } = {}) {
   return true
 }
 
-function handleMetadataRequest({ response, queries, environment } = {}) {
+function handleMetadataRequest({ response,
+   queries,
+   environment } = {}) {
   const result = queries.getSummary()
   if (result?.ok !== true) {
     sendQueryResult({
@@ -284,7 +304,9 @@ function handleMetadataRequest({ response, queries, environment } = {}) {
 }
 
 
-async function handleBitunixFuturesMarketsRequest({ response, marketData, logger } = {}) {
+async function handleBitunixFuturesMarketsRequest({ response,
+   marketData,
+   logger } = {}) {
   if (typeof marketData?.getBitunixFuturesMarkets !== "function") {
     sendApiError({
       response,
@@ -319,7 +341,10 @@ async function handleBitunixFuturesMarketsRequest({ response, marketData, logger
 }
 
 
-async function handleBitunixFuturesMarketsRoute({ url, response, marketData, logger } = {}) {
+async function handleBitunixFuturesMarketsRoute({ url,
+   response,
+   marketData,
+   logger } = {}) {
   if (url.pathname !== BITUNIX_FUTURES_MARKETS_ROUTE) {
     return false
   }
@@ -331,7 +356,10 @@ async function handleBitunixFuturesMarketsRoute({ url, response, marketData, log
   return true
 }
 
-function handleListRequest({ response, queries, url, route } = {}) {
+function handleListRequest({ response,
+   queries,
+   url,
+   route } = {}) {
   const input = parseListQuery({
     searchParams: url.searchParams,
     allowedFilters: route.allowedFilters,
@@ -360,7 +388,9 @@ function resolveDetailRoute(route) {
   return null
 }
 
-function handleDetailRequest({ response, queries, route } = {}) {
+function handleDetailRequest({ response,
+   queries,
+   route } = {}) {
   sendQueryResult({
     response,
     result: queries[route.method]({
@@ -372,7 +402,9 @@ function handleDetailRequest({ response, queries, route } = {}) {
   })
 }
 
-function handleRequestPreconditions({ request, response, pathname } = {}) {
+function handleRequestPreconditions({ request,
+   response,
+   pathname } = {}) {
   if (handleOptionsRequest({
     request,
     response,
@@ -403,6 +435,7 @@ async function handleEarlyRequestRoutes({
   exchangeAccounts,
   scenarioRunner,
   scenarioRunnerCatalog,
+  scenarioWorkspace,
 } = {}) {
   if (await handleScenarioRunnerRequest({
     request,
@@ -410,6 +443,7 @@ async function handleEarlyRequestRoutes({
     pathname: url.pathname,
     runner: scenarioRunner,
     catalog: scenarioRunnerCatalog,
+    workspace: scenarioWorkspace,
     logger,
   })) {
     return true
@@ -445,7 +479,8 @@ async function handleEarlyRequestRoutes({
   })
 }
 
-function resolveLedgerRoute({ request, url } = {}) {
+function resolveLedgerRoute({ request,
+   url } = {}) {
   if (url.pathname === LEDGER_ROUTE && request.method === "GET") {
     return "snapshot"
   }
@@ -478,7 +513,8 @@ async function executeLedgerStorageStatus({ ledger } = {}) {
   }
 }
 
-async function executeLedgerRoute({ route, ledger } = {}) {
+async function executeLedgerRoute({ route,
+   ledger } = {}) {
   if (route === "snapshot") {
     return ledger.getSnapshot()
   }
@@ -491,7 +527,11 @@ async function executeLedgerRoute({ route, ledger } = {}) {
   return ledger.getSynchronizationStatuses()
 }
 
-async function handleLedgerRequest({ request, response, url, ledger, logger } = {}) {
+async function handleLedgerRequest({ request,
+   response,
+   url,
+   ledger,
+   logger } = {}) {
   const route = resolveLedgerRoute({
     request,
     url,
@@ -536,7 +576,10 @@ async function handleLedgerRequest({ request, response, url, ledger, logger } = 
   return true
 }
 
-function handleTradingHistoryReadRoute({ response, queries, environment, url } = {}) {
+function handleTradingHistoryReadRoute({ response,
+   queries,
+   environment,
+   url } = {}) {
   if (url.pathname === METADATA_ROUTE) {
     handleMetadataRequest({
       response,
@@ -583,6 +626,7 @@ async function handleTradingHistoryRequest({
   exchangeAccounts,
   scenarioRunner,
   scenarioRunnerCatalog,
+  scenarioWorkspace,
   ledger,
 } = {}) {
   const url = new URL(request.url ?? "/", "http://127.0.0.1")
@@ -596,6 +640,7 @@ async function handleTradingHistoryRequest({
     exchangeAccounts,
     scenarioRunner,
     scenarioRunnerCatalog,
+    scenarioWorkspace,
   })
   if (earlyRouteHandled) {
     return
@@ -618,7 +663,16 @@ async function handleTradingHistoryRequest({
   })
 }
 
-function createRequestHandler({ queries, environment, logger, operator, marketData, exchangeAccounts, scenarioRunner, scenarioRunnerCatalog, ledger } = {}) {
+function createRequestHandler({ queries,
+   environment,
+   logger,
+   operator,
+   marketData,
+   exchangeAccounts,
+   scenarioRunner,
+   scenarioRunnerCatalog,
+   scenarioWorkspace,
+   ledger } = {}) {
   return async (...requestArguments) => {
     const [request, response] = requestArguments
     response.tradingHistoryOrigin = isLocalDashboardOrigin(request.headers.origin)
@@ -637,6 +691,7 @@ function createRequestHandler({ queries, environment, logger, operator, marketDa
         exchangeAccounts,
         scenarioRunner,
         scenarioRunnerCatalog,
+        scenarioWorkspace,
         ledger,
       })
     } catch (error) {
@@ -725,7 +780,16 @@ function validateApiServerConfiguration({
   })
 }
 
-function createConfiguredServer({ queries, environment, logger, operator, marketData, exchangeAccounts, scenarioRunner, scenarioRunnerCatalog, ledger } = {}) {
+function createConfiguredServer({ queries,
+   environment,
+   logger,
+   operator,
+   marketData,
+   exchangeAccounts,
+   scenarioRunner,
+   scenarioRunnerCatalog,
+   scenarioWorkspace,
+   ledger } = {}) {
   const server = createServer({
     maxHeaderSize: MAX_HEADER_SIZE,
   }, createRequestHandler({
@@ -737,6 +801,7 @@ function createConfiguredServer({ queries, environment, logger, operator, market
     exchangeAccounts,
     scenarioRunner,
     scenarioRunnerCatalog,
+    scenarioWorkspace,
     ledger,
   }))
   server.requestTimeout = REQUEST_TIMEOUT_MS
@@ -746,7 +811,9 @@ function createConfiguredServer({ queries, environment, logger, operator, market
   return server
 }
 
-async function listenServer({ server, host, port } = {}) {
+async function listenServer({ server,
+   host,
+   port } = {}) {
   await new Promise((...callbacks) => {
     const [resolve, reject] = callbacks
     server.once("error", reject)
@@ -764,6 +831,42 @@ async function listenServer({ server, host, port } = {}) {
  * @param {{queries: object, environment: "testnet"|"live", host?: string, port?: number, logger?: object, eventBus?: object, operator?: object, marketData?: object}} input
  * @returns {Promise<Readonly<{address: object, close: Function}>>} Bound server and lifecycle handle.
  */
+function createTradingHistoryApiServer({ configuration,
+   logger,
+   eventBus,
+   operator,
+   marketData,
+  exchangeAccounts,
+   subscribeExchangeAccountUpdates,
+   scenarioRunner,
+   scenarioRunnerCatalog,
+  scenarioWorkspace,
+   ledger }) {
+  const server = createConfiguredServer({
+    queries: configuration.queries,
+    environment: configuration.environment,
+    logger,
+    operator,
+    marketData,
+    exchangeAccounts,
+    scenarioRunner,
+    scenarioRunnerCatalog,
+    scenarioWorkspace,
+    ledger,
+  })
+  const websocket = eventBus
+    ? attachTradingHistoryWebSocket({
+        server,
+        eventBus,
+        exchangeAccounts,
+        subscribeExchangeAccountUpdates,
+        operator,
+      })
+    : null
+  return { server,
+     websocket }
+}
+
 export async function startTradingHistoryApiServer({
   queries,
   environment,
@@ -777,6 +880,7 @@ export async function startTradingHistoryApiServer({
   subscribeExchangeAccountUpdates,
   scenarioRunner,
   scenarioRunnerCatalog,
+  scenarioWorkspace,
   ledger,
 } = {}) {
   const configuration = validateApiServerConfiguration({
@@ -785,26 +889,20 @@ export async function startTradingHistoryApiServer({
     host,
     port,
   })
-  const server = createConfiguredServer({
-    queries: configuration.queries,
-    environment: configuration.environment,
+  const { server,
+     websocket } = createTradingHistoryApiServer({
+    configuration,
     logger,
+    eventBus,
     operator,
     marketData,
     exchangeAccounts,
+    subscribeExchangeAccountUpdates,
     scenarioRunner,
     scenarioRunnerCatalog,
+    scenarioWorkspace,
     ledger,
   })
-  const websocket = eventBus
-    ? attachTradingHistoryWebSocket({
-        server,
-        eventBus,
-        exchangeAccounts,
-        subscribeExchangeAccountUpdates,
-        operator,
-      })
-    : null
   try {
     await listenServer({
       server,

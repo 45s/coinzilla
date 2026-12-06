@@ -44,6 +44,21 @@ The diagram distinguishes metadata discovery from execution. Dashboard intent di
 
 The Runner is strategy-neutral application orchestration. Strategy adapters bind declared scenarios to strategy-owned production operations. The Runner core does not contain strategy rules.
 
+## DSR read-only scenario review — 2026-12-06
+
+DSR is a read-only browser client of Harvester's canonical scenario catalogue. It displays scenario metadata/readiness, Given initial state, ordered When steps, expected Then outcomes, Must not constraints, canonical graph nodes/transitions and existing run evidence.
+
+- Harvester publishes immutable canonical scenario step and graph snapshots with the catalogue. Dashboard renders these exact DTO fields; it does not rewrite scenario meaning or infer business behavior.
+- The canonical graph embedded in a scenario remains immutable. DSR does not create, edit, duplicate or delete graph definitions.
+- DSR does not expose manual transition selection/execution, persistent graph sessions, saved profiles, batch execution or profile comparison.
+- The review page reads the catalogue, run history and individual run records and consumes run-update notifications. It does not connect to broker, exchange, database or persistence files.
+- HSR owns automated execution. It dispatches only scenarios marked EXECUTABLE by both their canonical definition and registered production executor, through the isolated production runtime with run-local simulated external ports.
+- PARTIAL/BLOCKED scenarios remain visible for review. They must not be submitted to HSR until their independent production proof is complete.
+
+Deferred work is tracked separately: Conservative per-business-case migration [#2086](https://github.com/45s/coinzilla/issues/2086), persistent graph sessions and reusable profiles [#2087](https://github.com/45s/coinzilla/issues/2087), and completion of the cross-strategy concurrent BUY/SELL graph proof [#2088](https://github.com/45s/coinzilla/issues/2088).
+
+The representative RS-RUNTIME-GRAPH-001 graph remains the small production market-tick/BUY walkthrough. RS-RUNTIME-GRAPH-002 is visible in DSR but is marked PARTIAL/BLOCKED; its intended cross-strategy path matrix is not evidence of completed execution until issue #2088 passes. Browser-driven E2E remains blocked because the repository has no browser automation harness; Dashboard API/component tests and the manual review guide are the current UI verification boundary.
+
 ## Architecture and isolation
 
 - The host accepts run requests and manages lifecycle/result/history.
@@ -396,18 +411,73 @@ A Windows-specific CI job runs the Harvester local API composition integration t
 
 The trusted Linux sandbox E2E workflow is intentionally manual-dispatch only and is not part of pull-request CI. A missing or queued self-hosted Linux runner therefore cannot block ordinary development or merge checks for the Windows local simulation path. Run it only when separately validating the optional Linux OS-isolation layer.
 
-## Current local functional acceptance — 2026-11-27 (supersedes older non-executable host snapshots)
+## Current HSR/DSR acceptance — 2026-12-06
 
-The Windows API composition runs the fixed RS runtime worker in a dedicated Node child process by default, with a minimal environment and the existing module/network/filesystem mutation guards. The host records this as a guarded simulation boundary and keeps `osSandboxVerified: false`; do not describe it as an OS sandbox. All twelve current RS runtime scenarios are exposed for local Windows simulation through simulated infrastructure. A Windows CI job passed the actual local Harvester HTTP test on code checkpoint `14f36a075ed4320b9f6f5fadb8b302db58c7651f`, submitting all twelve scenarios and checking completed results, assertions and traces. The Dashboard HTTP gateway now has focused tests for catalogue, submit, history, status, cancel and replay routes; Dashboard application tests cover event refresh, history, trace graph, cancellation and debug-package behavior. These tests establish local functional integration only. Production acceptance remains PARTIAL, exact replay remains fail-closed, and the optional Linux OS-hardening workflow is manual-dispatch only.
+The canonical scenario source remains `apps/harvester/test/scenarios`; no strategy-specific catalogue or scenario source remains under `apps/harvester/src/application/scenarios`. Generic Scenario Runner infrastructure owns discovery, validation, worker lifecycle, sandbox boundaries and evidence transport only.
 
-## ADA CON-SELL-001 DSR execution — provisional; canonical migration incomplete
+The current public catalogue contains **23 Conservative** and **75 Recovery Seller** scenarios:
 
-The current branch exposes five of the 22 Conservative catalogue entries as executable: `CON-RECOVERY-002`, `CON-RECOVERY-003`, `CON-RECOVERY-004`, `CON-FILTER-002`, and `CON-SELL-001`. The ADA worker invokes production Conservative evaluation, Portfolio accounting, recovery completion and completion recording functions with run-local simulated persistence. Its two cases cover the profitable recovery control and the historical below-minProfit regression.
+- All 23 Conservative scenarios have registered production-flow executors, validated DSR input schemas and per-case sibling scenario.js / execution.test.js definitions. Residual category-level test cleanup is tracked in [#2086](https://github.com/45s/coinzilla/issues/2086); category-level files may remain only as supplemental aggregate tests without duplicate business definitions.
+- All 75 Recovery Seller scenarios have per-case sibling `scenario.js` and `execution.test.js` files and are recursively discovered by the shared registry.
+- DSR and HSR consume the same canonical definitions and production application/domain functions. External effects are replaced with run-local simulation; live broker credentials, account state and production persistence are not used.
+- The Dashboard uses the public Harvester API only for canonical catalogue, run history and individual run detail reads; it renders canonical graph and Given/When/Then DTOs without authoring or execution controls.
+- Recovery Seller transition snapshots include orders owned by Recovery Seller and retain unowned active orders for fail-closed handling, while excluding orders attributed to another known strategy. Conservative applies the symmetric rule: its decision snapshot excludes known Recovery Seller orders but retains unowned orders for fail-closed handling, and cancellation/repricing targets only Conservative-owned orders. Shared account reservations remain the Trading Engine allocator's responsibility.
 
-**This is not yet compliant with the canonical ownership contract in #2043.** Scenario-specific executors and catalogue fragments still live under `src/application/scenarios/conservative/`; the Recovery Seller runtime scenario registry and executor still live under `src/application/scenarios/recovery-seller/`. These are scenario-specific sources outside `test/scenarios`, and the infrastructure catalogue currently imports the duplicate application-owned Conservative catalogue parts. Moving code out of `src/infrastructure/scenario-runner` did not complete the required single-source migration.
+`RS-RUNTIME-GRAPH-001` verifies the production BUY-submission path through the process-backed HSR/API acceptance flow. It does not depend on persistent DSR sessions or profiles.
 
-The ADA acceptance tests currently construct a Scenario Runner host and submit directly to `host.runner`. They do not exercise the public Harvester HTTP API or the actual Dashboard client. They must not be represented as proof of end-to-end Dashboard launchability.
+`RS-RUNTIME-GRAPH-002` defines the intended cross-strategy Conservative BUY / Recovery Seller SELL path matrix, but it remains PARTIAL/BLOCKED and is excluded from HSR execution until issue #2088 completes independent production proof. DSR keeps its canonical steps and graph visible for review.
 
-The canonical Recovery Seller scenarios `RS-009-001` and `RS-005-016` are present in `test/scenarios`, but this branch does not yet connect their canonical executable behavior to DSR discovery and launch. Other canonical Conservative and Recovery Seller scenarios also remain unlaunchable and must retain accurate BLOCKED status with explicit reasons.
+The Windows local runner is a guarded simulation boundary, not an OS sandbox: `osSandboxVerified` remains false. This work does not claim live-broker safety, production-account isolation, durable process-restart recovery or full OS-level sandbox verification.
 
-Issue #2043 remains open. Completion requires moving scenario-specific definitions, executors, catalogue data and case routing into `test/scenarios`, deriving all public catalogue projections from those canonical definitions, and proving the ADA, RS and other launchable cases through the public API consumed by Dashboard.
+## Guard-aware graph execution and concurrent-strategy path matrix
+
+Graph transitions may carry a bounded declarative guard. The supported guard language is intentionally small:
+
+- `input-equals` compares one declared scenario-input field with a literal value from the canonical graph contract.
+- `order-status` compares BUY or SELL status with the latest production business-state snapshot.
+- Missing, malformed or unsupported guards evaluate to unavailable; arbitrary code and callbacks are not accepted.
+
+HSR graph execution evaluates declared guards against the current run-local scenario input and production business-state evidence. The isolated graph worker re-evaluates each guard before applying an event. DSR does not select transitions or display persisted guard/session state; it renders the canonical graph for review.
+
+The concurrent-strategy graph is summarized below. The canonical graph contains separate transition IDs for each side, fill ordering, rejection profile and terminal order event; the diagram groups equivalent cancellation/expiry branches for readability.
+
+```mermaid
+flowchart TD
+  Start[Start] -->|MARKET_TICK / price 2| Setup[Recovery Seller BUY open<br/>Conservative BUY rejected]
+  Setup -->|BUY_FILL / Recovery Seller| Cycle[Recovery cycle active]
+  Cycle -->|MARKET_TICK / rejectSide NONE| Open[Conservative BUY retry open<br/>Recovery Seller SELL open]
+
+  Start -->|MARKET_TICK / rejectSide BUY| BuyRejected[Conservative BUY rejected<br/>Recovery Seller BUY remains open]
+  Cycle -->|MARKET_TICK / rejectSide SELL| SellRejected[Recovery Seller SELL rejected<br/>Conservative BUY remains open]
+
+  Open -->|BUY_PARTIAL_FILL| BuyPartial[BUY partially filled]
+  BuyPartial -->|SELL_PARTIAL_FILL| BothPartialA[Both partially filled]
+  BuyPartial -->|SELL_PARTIAL_FILL| SellPartial[SELL partially filled]
+  SellPartial -->|BUY_FILL| BuyFilled[BUY filled]
+  BuyFilled -->|SELL_FILL| BuyFirstDone[Both filled: BUY first]
+
+  Open -->|SELL_PARTIAL_FILL| SellPartialFirst[SELL partially filled]
+  SellPartialFirst -->|BUY_PARTIAL_FILL| BothPartialB[Both partially filled]
+  SellPartialFirst -->|BUY_PARTIAL_FILL| BuyPartialFirst[BUY partially filled]
+  BuyPartialFirst -->|SELL_FILL| SellFilled[SELL filled]
+  SellFilled -->|BUY_FILL| SellFirstDone[Both filled: SELL first]
+
+  Open -->|BUY or SELL CANCELLED / EXPIRED| TerminalEvent[Terminal order event processed]
+  TerminalEvent -->|next MARKET_TICK| Recovered[Both commitments re-evaluated]
+```
+
+The production runtime executor evaluates order-status guards against the current simulated broker order state. Unsupported guard types fail closed. DSR does not render guard evaluation as execution state.
+
+`RS-RUNTIME-GRAPH-001` remains the small two-market-tick BUY-submission graph used by the process-backed HSR/API acceptance test. No DSR profile/session controls are required.
+
+`RS-RUNTIME-GRAPH-002` records the intended cross-strategy production path matrix. It is currently PARTIAL/BLOCKED and does not execute through HSR. Issue #2088 owns completion of the independent proof. The declared paths include:
+
+1. Both strategy-owned commitments can be open concurrently: Conservative BUY and Recovery Seller SELL.
+2. Partial fills on both orders in BUY-first and SELL-first order, including a terminal partial-only checkpoint.
+3. Full completion in both fill orderings, with exact remaining quantities injected through the production user-data event path.
+4. A broker rejection on either side without preventing the other strategy's independent order.
+5. BUY and SELL cancellation and expiry, followed by a production market tick that must restore both commitments.
+
+The scenario's declared expected outcomes remain reviewable in DSR, but they are not proof that the production paths passed. HSR must not execute this scenario until all required independent assertions pass. The read-only Dashboard review walkthrough is documented in `apps/dashboard/docs/features/scenario-runner/MANUAL_ACCEPTANCE.md`.
+
+The canonical graph embedded in a scenario remains immutable and version-controlled. DSR displays it without editing controls; graph authoring and persistent reusable definitions are deferred to issue #2087.

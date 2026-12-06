@@ -5,21 +5,28 @@ import { handleScenarioRunnerRequest } from "./scenario-runner-api.js"
 import { createNodeGuardedSimulationLauncher } from "../scenario-runner/create-node-guarded-simulation-launcher.js"
 import { createProcessScenarioAdapter } from "../scenario-runner/create-process-scenario-adapter.js"
 import { getRecoverySellerRunnerCatalog } from "../../../test/scenarios/recovery-seller/runner-adapter.js"
+import { recoverySellerScenarioRegistry } from "../../../test/scenarios/recovery-seller/registry/index.js"
 import { getCgConservativeScenarioRegistration } from "../../../test/scenarios/conservative/registry/dsr-catalog.js"
+import { createScenarioGraphExecutionPayload } from "../../../test/scenarios/shared/create-scenario-graph-execution-payload.js"
 
 function assertRecoverySellerRuntimeScenarioResult({ result }) {
   assert.equal(result.status, "Completed", JSON.stringify(result))
-  assert.equal(result.output.source, "production-runtime-evaluator")
+  assert.equal(result.output.source, "production-harvester-runtime")
   assert.equal(result.output.scenarioId, "RS-RUNTIME-SELL-SUBMISSION-001")
-  assert.equal(result.output.passed, true)
+  assert.equal(result.output.passed, true, JSON.stringify(result.output.assertions))
   assert.equal(result.replayProvenance.verified, false,
     "The test-only launcher must not fabricate trusted build provenance.")
   assert.ok(result.replayProvenance.missing.includes("verified build artifact provenance is unavailable"),
     "The run must report that immutable build-artifact provenance is not available.")
-  assert.equal(result.output.output.decision.outcome, "SUBMIT")
+  assert.equal(result.output.output.productionAssertionsPass, true, JSON.stringify(result.output.assertions))
+  assert.equal(result.output.output.action.side, "SELL")
+  assert.equal(result.output.output.action.quantity, "55")
   assert.equal(result.output.output.submitted, true)
-  assert.ok(result.output.trace.some((step) => step.source === "createRecoverySellerRuntimeDispatch"))
-  assert.ok(result.output.trace.some((step) => step.kind === "simulated-broker"))
+  assert.equal(result.output.output.userDataQueueDrained, true)
+  assert.equal(result.output.output.buySubmissionCallCount, 1)
+  assert.ok(result.output.assertions.every((assertion) => assertion.passed === true))
+  assert.ok(result.output.trace.some((step) => step.source === "startHarvester"))
+  assert.ok(result.output.trace.some((step) => step.source === "HarvesterUserDataEventHandler"))
 }
 
 function assertRecoverySellerRuntimeReplayBlocked({ host, runId }) {
@@ -38,7 +45,7 @@ function assertRecoverySellerRuntimeStatusEvents({ updates, runId }) {
 }
 
 test("host executes the registered production RS runtime scenario in a child process with simulation-only ports", async () => {
-  const registeredScenario = getRecoverySellerRunnerCatalog().find((item) =>
+  const registeredScenario = getRecoverySellerRunnerCatalog({ scenarioDefinitions: recoverySellerScenarioRegistry }).find((item) =>
     item.id === "RS-RUNTIME-SELL-SUBMISSION-001")
   const scenario = {
     ...registeredScenario,
@@ -47,6 +54,9 @@ test("host executes the registered production RS runtime scenario in a child pro
     executable: true,
     readinessReasons: [],
   }
+  Object.defineProperty(scenario, "canonicalDefinition", {
+    value: recoverySellerScenarioRegistry.find(({ id }) => id === scenario.id),
+  })
   const adapter = createProcessScenarioAdapter({
     strategyId: "RS",
     spawnSandboxedWorker: createNodeGuardedSimulationLauncher(),
@@ -231,7 +241,36 @@ async function getRecoverySellerApiRegistration({ host, registration, scenarioCo
   return apiRegistration
 }
 
-async function executeRecoverySellerDsrScenario({ host, registration, scenario }) {
+function createRecoverySellerDsrExecutionCases({
+      scenario,
+      definition,
+    }) {
+  const graphSubcases = (definition.subcases ?? [])
+    .filter((subcase) => Array.isArray(subcase.graphSteps))
+  if (graphSubcases.length === 0) {
+    return [{
+      id: "canonical",
+      input: scenario.defaultInput ?? {},
+      execution: createScenarioGraphExecutionPayload({ scenario: definition }),
+      expectedThen: undefined,
+      isGraphSubcase: false,
+    }]
+  }
+  return graphSubcases.map((subcase) => ({
+    id: subcase.id,
+    input: subcase.input ?? definition.defaultInput ?? definition.input ?? scenario.defaultInput ?? {},
+    execution: createScenarioGraphExecutionPayload({
+      scenario: definition,
+      steps: subcase.graphSteps,
+    }),
+    expectedThen: subcase.then,
+    isGraphSubcase: true,
+  }))
+}
+
+async function executeRecoverySellerDsrScenario({ host, registration, scenario, executionCase }) {
+  const definition = registration.scenarios.find((candidate) => candidate.id === scenario.id)
+  assert.ok(definition, `Scenario ${scenario.id} must resolve to its canonical definition.`)
   assert.equal(scenario.executionStatus, "EXECUTABLE")
   assert.equal(scenario.inputSchema?.type, "object",
     `Scenario ${scenario.id} must publish a validated object input schema.`)
@@ -242,17 +281,28 @@ async function executeRecoverySellerDsrScenario({ host, registration, scenario }
     body: JSON.stringify({
       strategyId: registration.strategyId,
       scenarioId: scenario.id,
-      input: scenario.defaultInput,
+      input: executionCase.input,
+      ...(executionCase.execution === undefined ? {} : { execution: executionCase.execution }),
     }),
   })
   assert.equal(response.status, 202,
-    `Scenario ${scenario.id} must be accepted: ${response.body}`)
+    `Scenario ${scenario.id}/${executionCase.id} must be accepted: ${response.body}`)
   const accepted = JSON.parse(response.body).data
   const result = await host.runner.waitForRun(accepted.runId)
   assert.equal(result.status, "Completed",
-    `Scenario ${scenario.id} must complete: ${JSON.stringify(result)}`)
+    `Scenario ${scenario.id}/${executionCase.id} must complete: ${JSON.stringify(result)}`)
   assert.equal(result.output.passed, true,
-    `Scenario ${scenario.id} must pass its independent assertions.`)
+    `Scenario ${scenario.id}/${executionCase.id} must pass its independent assertions.`)
+  if (executionCase.isGraphSubcase) {
+    const actualBusinessState = result.output.businessState ?? result.output.output
+    for (const [key, expected] of Object.entries(executionCase.expectedThen)) {
+      assert.equal(
+        actualBusinessState[key],
+        expected,
+        `Scenario ${scenario.id}/${executionCase.id} must satisfy Then field "${key}".`,
+      )
+    }
+  }
   assert.ok(result.output.source?.startsWith("production"))
   assert.ok(result.output.trace?.length > 0)
   const detail = await requestDsrApi({
@@ -267,13 +317,24 @@ async function executeRecoverySellerDsrScenario({ host, registration, scenario }
 }
 
 async function executeRecoverySellerDsrInventory({ host, registration, scenarios }) {
+  let completedRunCount = 0
   for (const scenario of scenarios) {
-    await executeRecoverySellerDsrScenario({
-      host,
-      registration,
+    const definition = registration.scenarios.find((candidate) => candidate.id === scenario.id)
+    const executionCases = createRecoverySellerDsrExecutionCases({
       scenario,
+      definition,
     })
+    for (const executionCase of executionCases) {
+      await executeRecoverySellerDsrScenario({
+        host,
+        registration,
+        scenario,
+        executionCase,
+      })
+      completedRunCount += 1
+    }
   }
+  return completedRunCount
 }
 
 async function assertRecoverySellerDsrHistory({ host, expectedRunCount }) {
@@ -290,18 +351,21 @@ async function assertRecoverySellerDsrHistory({ host, expectedRunCount }) {
 }
 
 function assertEveryRecoverySellerScenarioIsExecutable({ scenarios }) {
-  const blocked = scenarios.filter((scenario) => scenario.executable !== true ||
-    scenario.executionStatus !== "EXECUTABLE")
-  assert.deepEqual(blocked.map(({ id, executionStatus, readinessReasons }) => ({
-    id,
-    executionStatus,
-    readinessReasons,
-  })), [],
-  "Every canonical Recovery Seller scenario must have a validated production-flow DSR executor.")
+  const executable = scenarios.filter((scenario) => scenario.executable === true &&
+    scenario.executionStatus === "EXECUTABLE")
+  const partialGraph = scenarios.find((scenario) => scenario.id === "RS-RUNTIME-GRAPH-002")
+  assert.ok(executable.length > 0,
+    "The public catalogue must expose the verified executable Recovery Seller scenarios.")
+  assert.equal(partialGraph?.executable, false,
+    "The partial cross-strategy graph must not be advertised as executable.")
+  assert.equal(partialGraph?.executionStatus, "BLOCKED",
+    "The partial cross-strategy graph must remain blocked in the public catalogue.")
+  assert.ok(partialGraph?.readinessReasons.some((reason) => reason.includes("#2088")),
+    "The partial graph readiness reason must identify its follow-up proof task.")
 }
 
 test("every executable Recovery Seller scenario is exposed and runnable through the public DSR API", async () => {
-  const scenarios = getRecoverySellerRunnerCatalog()
+  const scenarios = getRecoverySellerRunnerCatalog({ scenarioDefinitions: recoverySellerScenarioRegistry })
   const registration = {
     strategyId: "RS",
     strategyName: "Recovery Seller",
@@ -326,14 +390,14 @@ test("every executable Recovery Seller scenario is exposed and runnable through 
     const executableScenarios = apiRegistration.scenarios.filter((scenario) =>
       scenario.executable === true)
     assert.ok(executableScenarios.length > 0)
-    await executeRecoverySellerDsrInventory({
+    const completedRunCount = await executeRecoverySellerDsrInventory({
       host,
       registration,
       scenarios: executableScenarios,
     })
     await assertRecoverySellerDsrHistory({
       host,
-      expectedRunCount: executableScenarios.length,
+      expectedRunCount: completedRunCount,
     })
     assertEveryRecoverySellerScenarioIsExecutable({
       scenarios: apiRegistration.scenarios,

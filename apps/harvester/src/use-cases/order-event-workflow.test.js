@@ -1509,3 +1509,115 @@ test("routes a zero-fill REJECTED RS SELL through terminal mixed accounting with
   assert.deepEqual(calls.completedCycles, [])
   assert.deepEqual(calls.sellFills, [])
 })
+
+
+function createRecoverySellerFilledBuyEventFixture() {
+  const clientOrderId = "h-dogeusdt-rs-buy-terminal-reevaluate"
+  const brokerOrderId = "broker-rs-buy-terminal-reevaluate"
+  const pendingOrder = makeOrder({
+    status: "OPEN",
+    quantity: "1",
+    executedQuantity: "0",
+    clientOrderId,
+    brokerOrderId,
+  })
+  const filledOrder = makeOrder({
+    status: "FILLED",
+    quantity: "1",
+    executedQuantity: "1",
+    clientOrderId,
+    brokerOrderId,
+  })
+  const fill = makeFill({
+    quantity: "1",
+    quoteQuantity: "100",
+    clientOrderId,
+    brokerOrderId,
+  })
+  const ownership = {
+    clientOrderId,
+    strategyId: StrategyId.RECOVERY_SELLER,
+    positionId: "doge-recovery-seller-position",
+    purpose: "RECOVERY_BUY",
+    cycleId: "doge-recovery-seller-cycle-1",
+  }
+  const registry = createLifecycleRegistry({
+    currentOrder: pendingOrder,
+    ownership,
+  })
+  const recoverySellerAccountingCalls = []
+  const { workflow, state } = makeWorkflow({
+    registry,
+    terminalFills: [fill],
+    updateRecoverySellerAccounting: async ({ fill: accountedFill }) => {
+      recoverySellerAccountingCalls.push(accountedFill)
+      return toResult({
+        data: {
+          applied: true,
+          duplicate: false,
+        },
+      })
+    },
+  })
+  return {
+    clientOrderId,
+    filledOrder,
+    fill,
+    recoverySellerAccountingCalls,
+    workflow,
+    state,
+  }
+}
+
+test("requests immediate Recovery Seller reevaluation after a fully reconciled BUY fill", async () => {
+  const {
+    clientOrderId,
+    filledOrder,
+    fill,
+    recoverySellerAccountingCalls,
+    workflow,
+    state,
+  } = createRecoverySellerFilledBuyEventFixture()
+
+  const result = await workflow.processUserDataEventTransition({
+    event: {
+      eventType: "executionReport",
+      executionType: "TRADE",
+      executedOrder: filledOrder,
+      fill,
+    },
+  })
+
+  assert.equal(result.ok, true, "A fully filled Recovery Seller BUY must pass complete canonical fill reconciliation.")
+  assert.equal(result.data.reevaluate, true, "A terminal Recovery Seller BUY must request evaluation after its inventory is accounted.")
+  assert.deepEqual(recoverySellerAccountingCalls, [fill], "The canonical BUY fill must be applied through Recovery Seller accounting exactly once.")
+  assert.equal(state.registry.getOrder({ clientOrderId }).status, "FILLED", "The shared order registry must expose the terminal BUY state before reevaluation.")
+})
+
+test("defers Recovery Seller BUY reevaluation while authoritative recovery is active", async () => {
+  const {
+    clientOrderId,
+    filledOrder,
+    fill,
+    recoverySellerAccountingCalls,
+    workflow,
+    state,
+  } = createRecoverySellerFilledBuyEventFixture()
+
+  const result = await workflow.processUserDataEventTransition({
+    event: {
+      eventType: "executionReport",
+      executionType: "TRADE",
+      executedOrder: filledOrder,
+      fill,
+    },
+    recoveryMode: true,
+  })
+
+  assert.equal(result.ok, true, "A fully filled Recovery Seller BUY must remain valid during authoritative recovery.")
+  assert.notEqual(result.data.reevaluate, true, "Recovery mode must not trigger a strategy evaluation before reconciliation barriers complete.")
+  assert.equal(result.data.recoveryReplacementDeferred, true, "The BUY fill must leave an explicit deferred reevaluation outcome.")
+  assert.equal(state.deferredEvaluations.has(filledOrder.market.symbol), true, "The market must be queued for reevaluation after recovery completes.")
+  assert.deepEqual(recoverySellerAccountingCalls, [fill], "The canonical BUY fill must still be accounted exactly once during recovery.")
+  assert.equal(state.registry.getOrder({ clientOrderId }).status, "FILLED", "The shared order registry must retain the terminal BUY state during recovery.")
+})
