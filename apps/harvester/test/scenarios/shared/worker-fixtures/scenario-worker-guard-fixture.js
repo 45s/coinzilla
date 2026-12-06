@@ -10,7 +10,11 @@ const filesystemPromises = require("node:fs/promises")
 async function getOutsideEsmImportResult({ outsideModulePath }) {
   try {
     await import(pathToFileURL(outsideModulePath).href)
-    return { blocked: false, errorCode: null, errorMessage: null }
+    return {
+      blocked: false,
+      errorCode: null,
+      errorMessage: null,
+    }
   } catch (error) {
     return {
       blocked: error.code === "NOT_ALLOWED_IN_HSR" || error.code === "SCENARIO_READ_BLOCKED",
@@ -465,6 +469,7 @@ async function getPromiseWriteResults({ writePath }) {
 }
 
 async function getModuleGuardResults({ writePath, outsideModulePath }) {
+  const outsideEsmImport = await getOutsideEsmImportResult({ outsideModulePath })
   return {
     blockedModules: getBlockedModules(),
     blockedBuiltinModules: getBlockedBuiltinModules(),
@@ -476,7 +481,9 @@ async function getModuleGuardResults({ writePath, outsideModulePath }) {
     directBrokerSourceImportBlocked: await isDirectBrokerSourceImportBlocked(),
     harvesterBrokerAdapterImportBlocked: await isHarvesterBrokerAdapterImportBlocked(),
     blockedPersistenceSourceImports: await getBlockedPersistenceSourceImports(),
-    outsideEsmImportBlocked: await isOutsideEsmImportBlocked({ outsideModulePath }),
+    outsideEsmImportBlocked: outsideEsmImport.blocked,
+    outsideEsmImportErrorCode: outsideEsmImport.errorCode,
+    outsideEsmImportErrorMessage: outsideEsmImport.errorMessage,
     outsideCommonJsRequireBlocked: isOutsideCommonJsRequireBlocked({ outsideModulePath }),
     internalModuleAccessBlocked: isInternalModuleAccessBlocked(),
   }
