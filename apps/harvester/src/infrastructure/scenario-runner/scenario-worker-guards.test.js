@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { mkdtempSync, rmSync } from "node:fs"
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -38,6 +38,8 @@ function assertGuardedWorkerResults({ result }) {
     "The worker must block recursive synchronous copy operations from sensitive files.")
   assert.equal(result.promiseCopyBlocked, true,
     "The worker must block promise-based recursive copy operations from sensitive files.")
+  assertGuardedFilesystemMetadataResults({ result })
+  assertGuardedFileHandleMutationResults({ result })
   assert.equal(result.promiseSensitiveReadBlocked, true)
   assert.equal(result.readOpenBlocked, true)
   assert.equal(result.promiseReadOpenBlocked, true)
@@ -51,10 +53,35 @@ function assertGuardedWorkerResults({ result }) {
   assert.equal(result.fetchBlocked, true)
 }
 
+function assertGuardedFilesystemMetadataResults({ result }) {
+  assert.equal(result.outsideDirectoryReadBlocked, true)
+  assert.equal(result.sensitiveStatBlocked, true)
+  assert.equal(result.sensitivePromiseStatBlocked, true)
+  assert.equal(result.sensitiveAccessBlocked, true)
+  assert.equal(result.sensitiveRealpathBlocked, true)
+  assert.equal(result.sensitiveOpenDirectoryBlocked, true)
+  assert.equal(result.sensitivePromiseOpenDirectoryBlocked, true)
+  assert.equal(result.sensitiveDirectoryEntryFiltered, true)
+  assert.equal(result.sensitivePromiseDirectoryEntryFiltered, true)
+  assert.equal(result.globBlocked, true)
+  assert.equal(result.watchBlocked, true)
+}
+
+function assertGuardedFileHandleMutationResults({ result }) {
+  assert.equal(result.fileDescriptorChmodBlocked, true)
+  assert.equal(result.fileHandleChmodBlocked, true)
+}
+
 test("guarded HSR worker blocks production broker, database and journal access", async () => {
   const previousSecret = process.env.COINZILLA_SCENARIO_TEST_SECRET
   const temporaryDirectory = mkdtempSync(join(tmpdir(), "hsr-guard-"))
   const writePath = join(temporaryDirectory, "write-probe.txt")
+  const workspaceTemporaryDirectory = mkdtempSync(join(
+    fileURLToPath(new URL("../../../test/scenarios/shared/worker-fixtures/", import.meta.url)),
+    "hsr-guard-workspace-",
+  ))
+  const allowedFilePath = join(workspaceTemporaryDirectory, "allowed.txt")
+  writeFileSync(allowedFilePath, "scenario worker read-only file handle probe")
   process.env.COINZILLA_SCENARIO_TEST_SECRET = "hsr-test-only-secret"
   const adapter = createProcessScenarioAdapter({
     strategyId: "HSR-guard-probe",
@@ -68,6 +95,7 @@ test("guarded HSR worker blocks production broker, database and journal access",
       scenarioId: "broker-import-guard",
       input: {
         writePath,
+        allowedFilePath,
       },
     })
     assertGuardedWorkerResults({ result })
@@ -78,6 +106,10 @@ test("guarded HSR worker blocks production broker, database and journal access",
       process.env.COINZILLA_SCENARIO_TEST_SECRET = previousSecret
     }
     rmSync(temporaryDirectory, {
+      recursive: true,
+      force: true,
+    })
+    rmSync(workspaceTemporaryDirectory, {
       recursive: true,
       force: true,
     })
