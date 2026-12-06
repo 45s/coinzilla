@@ -119,6 +119,7 @@ test("generic Scenario Runner host projects both supplied canonical strategy reg
     strategyRegistrations: [
       {
         strategyId: "RS",
+        strategyKey: "RS",
         strategyName: "Recovery Seller",
         scenarios: getRecoverySellerRunnerCatalog({ scenarioDefinitions: recoverySellerScenarioRegistry }),
       },
@@ -128,6 +129,11 @@ test("generic Scenario Runner host projects both supplied canonical strategy reg
   assert.deepEqual(
     host.catalog.map((strategy) => strategy.strategyId),
     ["RS", "CG-conservative"],
+  )
+  assert.deepEqual(
+    host.catalog.map((strategy) => strategy.strategyKey),
+    ["RS", "CG_CONSERVATIVE"],
+    "The public DSR catalogue must expose stable strategy keys separately from opaque routing identifiers.",
   )
   assert.ok(host.catalog[0].scenarios.some((scenario) => scenario.id === "RS-005-016"))
   assert.ok(host.catalog[1].scenarios.some((scenario) => scenario.id === "CON-SELL-001"))
