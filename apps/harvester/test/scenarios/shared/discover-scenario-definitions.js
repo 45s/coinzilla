@@ -1,8 +1,8 @@
-import { readdir } from "node:fs/promises"
-import { join } from "node:path"
+import { readFile, readdir } from "node:fs/promises"
+import { dirname, join, relative, sep } from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
 
-import { isCanonicalScenarioDefinition } from "./define-scenario.js"
+import { defineScenario, isCanonicalScenarioDefinition } from "./define-scenario.js"
 
 async function findScenarioFiles({ directory }) {
   const entries = await readdir(directory, { withFileTypes: true })
@@ -18,6 +18,48 @@ async function findScenarioFiles({ directory }) {
   }
 
   return files
+}
+
+async function resolvePerCaseTestMapping({ definition, scenarioFile }) {
+  const executionTestFile = join(dirname(scenarioFile), "execution.test.js")
+  let source
+
+  try {
+    source = await readFile(executionTestFile, "utf8")
+  } catch (error) {
+    if (error.code === "ENOENT") {
+      return definition
+    }
+    throw error
+  }
+
+  const match = source.match(/\\btest\\s*\\(\\s*(["'])(.*?)\\1/)
+  if (!match) {
+    throw new Error(
+      `Expected a named test in per-case execution file ${executionTestFile}.`,
+    )
+  }
+
+  const test = {
+    file: relative(
+      fileURLToPath(new URL("../../../../../", import.meta.url)),
+      executionTestFile,
+    ).split(sep).join("/"),
+    title: match[2],
+  }
+  const isBlocked = definition.status === "BLOCKED" || definition.status === "UNSUPPORTED"
+  const subcases = definition.subcases?.map((subcase) => ({
+    ...subcase,
+    test: subcase.status === "BLOCKED" || subcase.status === "UNSUPPORTED"
+      ? null
+      : test,
+  }))
+
+  return defineScenario({
+    ...definition,
+    test: isBlocked ? definition.test : test,
+    ...(subcases ? { subcases } : {}),
+  })
 }
 
 export async function discoverScenarioDefinitions({ rootUrl }) {
@@ -39,7 +81,10 @@ export async function discoverScenarioDefinitions({ rootUrl }) {
       )
     }
 
-    scenarios.push(definitions[0])
+    scenarios.push(await resolvePerCaseTestMapping({
+      definition: definitions[0],
+      scenarioFile,
+    }))
   }
 
   return Object.freeze(scenarios)
