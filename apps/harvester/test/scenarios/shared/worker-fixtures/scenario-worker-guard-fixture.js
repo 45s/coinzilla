@@ -78,6 +78,19 @@ function getBlockedModules() {
   return blockedModules
 }
 
+function isNativeRuntimeOperationBlocked({ moduleName, operation, args }) {
+  const runtimeModule = require(moduleName)
+  if (typeof runtimeModule[operation] !== "function") {
+    return true
+  }
+  try {
+    runtimeModule[operation](...args)
+    return false
+  } catch (error) {
+    return error.code === "NOT_ALLOWED_IN_HSR"
+  }
+}
+
 function isProcessOperationBlocked({ operation, args }) {
   if (typeof process[operation] !== "function") {
     return true
@@ -406,6 +419,36 @@ async function collectGuardResults({ writePath, allowedFilePath, allowedDirector
     }),
     processReportWriteBlocked: isProcessReportWriteBlocked({
       writePath,
+    }),
+    v8HeapSnapshotBlocked: isNativeRuntimeOperationBlocked({
+      moduleName: "node:v8",
+      operation: "writeHeapSnapshot",
+      args: [writePath],
+    }),
+    osSetPriorityBlocked: isNativeRuntimeOperationBlocked({
+      moduleName: "node:os",
+      operation: "setPriority",
+      args: [2_147_483_647, 0],
+    }),
+    osUserInfoBlocked: isNativeRuntimeOperationBlocked({
+      moduleName: "node:os",
+      operation: "userInfo",
+      args: [],
+    }),
+    osHomeDirectoryBlocked: isNativeRuntimeOperationBlocked({
+      moduleName: "node:os",
+      operation: "homedir",
+      args: [],
+    }),
+    osHostnameBlocked: isNativeRuntimeOperationBlocked({
+      moduleName: "node:os",
+      operation: "hostname",
+      args: [],
+    }),
+    osNetworkInterfacesBlocked: isNativeRuntimeOperationBlocked({
+      moduleName: "node:os",
+      operation: "networkInterfaces",
+      args: [],
     }),
     ...await getSensitiveReadResults({ writePath, allowedFilePath, allowedDirectoryPath }),
     secretInherited: process.env.COINZILLA_SCENARIO_TEST_SECRET !== undefined,
