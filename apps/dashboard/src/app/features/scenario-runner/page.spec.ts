@@ -213,12 +213,13 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
     const scenarioSelector = nativeElement.querySelector<HTMLSelectElement>('.scenario-control select');
     expect(nativeElement.querySelector('.strategy-control'), 'Strategy must be the first discovery control.').not.toBeNull();
     expect(scenarioSelector?.disabled, 'Scenario selection must remain disabled until a strategy is selected.').toBe(true);
-    expect(scenarioSelector?.querySelectorAll('option')).toHaveLength(0);
+    expect(scenarioSelector?.querySelectorAll('option')).toHaveLength(2);
+    expect(scenarioSelector?.textContent).toContain('Select a scenario');
 
     component.selectStrategy('RS');
     fixture.detectChanges();
     expect(scenarioSelector?.disabled, 'Selecting a strategy must enable its scenario selector.').toBe(false);
-    expect(scenarioSelector?.querySelectorAll('option')).toHaveLength(1);
+    expect(scenarioSelector?.querySelectorAll('option')).toHaveLength(2);
     expect(scenarioSelector?.textContent).toContain('Backend scenario one');
 
     component.selectStrategy('RS');
