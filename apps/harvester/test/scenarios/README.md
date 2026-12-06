@@ -71,6 +71,7 @@ Every runner resolves and invokes an executor through `test/scenarios/shared/exe
 ### Discovery and runner behavior
 
 - Strategy registries compose immutable definitions and reject duplicate scenario IDs. Public DSR catalogues are projections of the same canonical definitions, never independent metadata sources.
+- Per-case folders pair `scenario.js` with `execution.test.js`; registry discovery derives the scenario and subcase test mappings from that sibling file, so category-level tests cannot remain the hidden execution owner.
 - All strategies use the same shared execution contract. Strategy-specific executors and adapters live under their owning `test/scenarios` directories.
 - `src/infrastructure/scenario-runner` is generic infrastructure only: worker lifecycle, scheduling, isolation, cancellation, timeout, transport, and result serialization. It must not contain or statically import strategy-owned scenario definitions, executors, adapters, catalogues, dispatch, or business logic.
 - Generic infrastructure receives strategy execution bindings through an explicit composition boundary; it must not own or discover strategy-specific modules itself.
