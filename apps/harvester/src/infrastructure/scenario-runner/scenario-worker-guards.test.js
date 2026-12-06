@@ -100,6 +100,8 @@ test("guarded HSR worker blocks production broker, database and journal access",
   const previousSecret = process.env.COINZILLA_SCENARIO_TEST_SECRET
   const temporaryDirectory = mkdtempSync(join(tmpdir(), "hsr-guard-"))
   const writePath = join(temporaryDirectory, "write-probe.txt")
+  const outsideModulePath = join(temporaryDirectory, "outside-module.js")
+  writeFileSync(outsideModulePath, "module.exports = true\n")
   const workspaceTemporaryDirectory = mkdtempSync(join(
     fileURLToPath(new URL("../../../test/scenarios/shared/worker-fixtures/", import.meta.url)),
     "hsr-guard-workspace-",
@@ -123,6 +125,7 @@ test("guarded HSR worker blocks production broker, database and journal access",
         writePath,
         allowedFilePath,
         allowedDirectoryPath: workspaceTemporaryDirectory,
+        outsideModulePath,
       },
     })
     assertGuardedWorkerResults({ result })
