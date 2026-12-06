@@ -134,6 +134,7 @@ Run the complete HSR acceptance independently with `pnpm --filter @coinzilla/har
 ### Shared composition
 
 - DSR API composition obtains canonical registrations from `test/scenarios/shared/scenario-runner-strategy-registrations.js`; the isolated worker receives strategy IDs and lazy execution bindings from `test/scenarios/shared/worker-adapters.js`.
+- The public DSR catalogue publishes a stable `strategyKey` and display `strategyName` for generic strategy-first filtering; `strategyId` remains an opaque routing token and is never a UI label.
 - Worker bindings dynamically import only the selected strategy runner after `scenario-worker.js` installs its isolation guards. Catalogue registration stays outside the worker process.
 - Strategy executor registries also resolve executor IDs lazily, importing only the selected executor after the worker guards are active.
 - DSR and HSR consume the same canonical `getScenarioRunnerStrategyRegistrations()` definitions and shared execution contract: ordered scenarios use `executeScenario()` and graph scenarios use `executeScenarioGraph()`. HSR business acceptance checks actual results against the scenario's expected Then state.
