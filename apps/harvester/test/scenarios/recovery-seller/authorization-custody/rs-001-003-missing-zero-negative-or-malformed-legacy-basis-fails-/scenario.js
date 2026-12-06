@@ -136,4 +136,6 @@ export const scenario = makeCase({
         evidence: null,
       })),
     ],
-  })
+      caseTestFile: "apps/harvester/test/scenarios/recovery-seller/authorization-custody/rs-001-003-missing-zero-negative-or-malformed-legacy-basis-fails-/execution.test.js",
+    caseTestTitle: "RS-001-003 executes its canonical authorization/custody business contract through HSR",
+})
