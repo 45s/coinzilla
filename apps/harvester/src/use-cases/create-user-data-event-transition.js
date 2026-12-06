@@ -852,12 +852,14 @@ async function handleRecoverySellerOrderStatus({ dependencies, order, symbol } =
     })
   }
 
+  const reevaluateAfterRecoveryBuyFill = order.side === "BUY" && order.status === "FILLED"
   return toResult({
     data: {
       order,
       recoverySellerOrder: true,
       waitingForTerminalState: !["FILLED", "CANCELED", "EXPIRED", "REJECTED"].includes(order.status),
       terminalFillHistoryReconciled: ["FILLED", "CANCELED", "EXPIRED", "REJECTED"].includes(order.status),
+      ...(reevaluateAfterRecoveryBuyFill ? { reevaluate: true } : {}),
     },
   })
 }

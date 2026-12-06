@@ -1509,3 +1509,68 @@ test("routes a zero-fill REJECTED RS SELL through terminal mixed accounting with
   assert.deepEqual(calls.completedCycles, [])
   assert.deepEqual(calls.sellFills, [])
 })
+
+
+test("requests immediate Recovery Seller reevaluation after a fully reconciled BUY fill", async () => {
+  const clientOrderId = "h-dogeusdt-rs-buy-terminal-reevaluate"
+  const brokerOrderId = "broker-rs-buy-terminal-reevaluate"
+  const pendingOrder = makeOrder({
+    status: "OPEN",
+    quantity: "1",
+    executedQuantity: "0",
+    clientOrderId,
+    brokerOrderId,
+  })
+  const filledOrder = makeOrder({
+    status: "FILLED",
+    quantity: "1",
+    executedQuantity: "1",
+    clientOrderId,
+    brokerOrderId,
+  })
+  const fill = makeFill({
+    quantity: "1",
+    quoteQuantity: "100",
+    clientOrderId,
+    brokerOrderId,
+  })
+  const ownership = {
+    clientOrderId,
+    strategyId: StrategyId.RECOVERY_SELLER,
+    positionId: "doge-recovery-seller-position",
+    purpose: "RECOVERY_BUY",
+    cycleId: "doge-recovery-seller-cycle-1",
+  }
+  const registry = createLifecycleRegistry({
+    currentOrder: pendingOrder,
+    ownership,
+  })
+  const recoverySellerAccountingCalls = []
+  const { workflow, state } = makeWorkflow({
+    registry,
+    terminalFills: [fill],
+    updateRecoverySellerAccounting: async ({ fill: accountedFill }) => {
+      recoverySellerAccountingCalls.push(accountedFill)
+      return toResult({
+        data: {
+          applied: true,
+          duplicate: false,
+        },
+      })
+    },
+  })
+
+  const result = await workflow.processUserDataEventTransition({
+    event: {
+      eventType: "executionReport",
+      executionType: "TRADE",
+      executedOrder: filledOrder,
+      fill,
+    },
+  })
+
+  assert.equal(result.ok, true, "A fully filled Recovery Seller BUY must pass complete canonical fill reconciliation.")
+  assert.equal(result.data.reevaluate, true, "A terminal Recovery Seller BUY must request evaluation after its inventory is accounted.")
+  assert.deepEqual(recoverySellerAccountingCalls, [fill], "The canonical BUY fill must be applied through Recovery Seller accounting exactly once.")
+  assert.equal(state.registry.getOrder({ clientOrderId }).status, "FILLED", "The shared order registry must expose the terminal BUY state before reevaluation.")
+})
