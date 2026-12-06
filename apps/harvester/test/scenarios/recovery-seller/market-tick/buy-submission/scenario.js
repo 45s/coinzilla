@@ -66,6 +66,7 @@ export const recoverySellerGraphMarketTickScenario = defineScenario({
     orders: [
       {
         side: "BUY",
+        type: "LIMIT_MAKER",
         price: "0.997",
         quantity: "100",
         executedQuantity: "0",

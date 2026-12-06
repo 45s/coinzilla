@@ -1296,12 +1296,14 @@ function projectRecoverySellerGraphOrders({ scenarioContext }) {
         ...projectSubmittedOrder({
           order: submission.acknowledgedOrder,
         }),
+        type: submission.acknowledgedOrder.type,
         strategyId: submission.strategyId,
       })
     }
     return Object.freeze({
       strategyId: submission.strategyId,
       side: submission.side,
+      type: submission.type,
       price: submission.price,
       quantity: submission.quantity,
       executedQuantity: "0",
