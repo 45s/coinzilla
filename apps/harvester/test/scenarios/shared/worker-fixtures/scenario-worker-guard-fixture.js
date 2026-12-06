@@ -78,6 +78,30 @@ function getBlockedModules() {
   return blockedModules
 }
 
+function isProcessOperationBlocked({ operation, args }) {
+  if (typeof process[operation] !== "function") {
+    return true
+  }
+  try {
+    process[operation](...args)
+    return false
+  } catch (error) {
+    return error.code === "NOT_ALLOWED_IN_HSR"
+  }
+}
+
+function isProcessReportWriteBlocked({ writePath }) {
+  if (typeof process.report?.writeReport !== "function") {
+    return true
+  }
+  try {
+    process.report.writeReport(writePath)
+    return false
+  } catch (error) {
+    return error.code === "NOT_ALLOWED_IN_HSR"
+  }
+}
+
 function isOperationBlocked({ invoke }) {
   try {
     invoke()
@@ -372,6 +396,17 @@ async function collectGuardResults({ writePath, allowedFilePath, allowedDirector
     directBrokerSourceImportBlocked: await isDirectBrokerSourceImportBlocked(),
     harvesterBrokerAdapterImportBlocked: await isHarvesterBrokerAdapterImportBlocked(),
     blockedPersistenceSourceImports: await getBlockedPersistenceSourceImports(),
+    processKillBlocked: isProcessOperationBlocked({
+      operation: "kill",
+      args: [2_147_483_647, 0],
+    }),
+    processDebugBlocked: isProcessOperationBlocked({
+      operation: "_debugProcess",
+      args: [2_147_483_647],
+    }),
+    processReportWriteBlocked: isProcessReportWriteBlocked({
+      writePath,
+    }),
     ...await getSensitiveReadResults({ writePath, allowedFilePath, allowedDirectoryPath }),
     secretInherited: process.env.COINZILLA_SCENARIO_TEST_SECRET !== undefined,
   }
