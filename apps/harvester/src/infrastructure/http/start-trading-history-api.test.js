@@ -115,7 +115,7 @@ test("allows the Node guarded-simulation launcher only for non-production Window
   }
 })
 
-function assertDsrWorkspaceComposition({ serverInput }) {
+function assertDsrReadOnlyComposition({ serverInput }) {
   assert.equal(serverInput.scenarioWorkspace, undefined,
     "The initial DSR delivery must not expose persistent graph sessions or profiles.")
   const graphScenario = serverInput.scenarioRunnerCatalog
@@ -196,7 +196,7 @@ test("starts the API over Harvester's already-open relational database without o
     address: "127.0.0.1",
     port: 4201,
   }, "The service must expose the HTTP listener address for process diagnostics.")
-  assertDsrWorkspaceComposition({ serverInput })
+  assertDsrReadOnlyComposition({ serverInput })
   await service.close()
   assert.equal(serverCloseCalls, 1, "The service must close its HTTP listener.")
   assert.equal(database.closeCalls, 0, "The API lifecycle must not close the database connection owned by Harvester.")
