@@ -62,7 +62,7 @@ function createGraphUserDataEventHandler({ events, ownership, portfolio, getUser
   return async (event) => {
     events.push(event)
     const eventSequence = getUserDataState().eventSequence + 1
-    const fill = event.fill
+    const { fill } = event
     if (fill) {
       portfolio.appliedFillIds.push(fill.id)
       portfolio.appliedFillFingerprints.push({
