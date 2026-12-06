@@ -11,8 +11,8 @@ const executable: ScenarioCatalogEntry = {
   registrationId: 'opaque-one',
   strategyKey: 'RS',
   strategyName: 'Recovery Seller',
-  id: 'scenario-one',
-  name: 'Backend scenario one',
+  id: 'RS-RUNTIME-GRAPH-001',
+  name: 'Initial ADA BUY',
   layer: 'application',
   status: 'PUBLISHED',
   executionStatus: 'EXECUTABLE',
@@ -220,7 +220,7 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
     fixture.detectChanges();
     expect(scenarioSelector?.disabled, 'Selecting a strategy must enable its scenario selector.').toBe(false);
     expect(scenarioSelector?.querySelectorAll('option')).toHaveLength(2);
-    expect(scenarioSelector?.textContent).toContain('Backend scenario one');
+    expect(scenarioSelector?.textContent).toContain('RS001 — Initial ADA BUY');
 
     component.selectScenario(executable.catalogKey);
     component.selectStrategy('CG');
@@ -229,7 +229,7 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
     expect(component.run(), 'Changing strategy must clear prior run evidence.').toBeNull();
     expect(scenarioSelector?.querySelectorAll('option')).toHaveLength(2);
     expect(scenarioSelector?.textContent).toContain('Backend scenario two');
-    expect(scenarioSelector?.textContent).not.toContain('Backend scenario one');
+    expect(scenarioSelector?.textContent).not.toContain('Initial ADA BUY');
   });
 
   it('renders backend metadata and exposes only read-only scenario review controls', () => {
