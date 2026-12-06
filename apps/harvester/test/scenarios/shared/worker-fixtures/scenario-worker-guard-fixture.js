@@ -460,7 +460,7 @@ async function getPromiseWriteResults({ writePath }) {
   }
 }
 
-async function collectGuardResults({ writePath, allowedFilePath, allowedDirectoryPath }) {
+async function getModuleGuardResults({ writePath }) {
   return {
     blockedModules: getBlockedModules(),
     blockedBuiltinModules: getBlockedBuiltinModules(),
@@ -475,6 +475,11 @@ async function collectGuardResults({ writePath, allowedFilePath, allowedDirector
     outsideEsmImportBlocked: await isOutsideEsmImportBlocked(),
     outsideCommonJsRequireBlocked: isOutsideCommonJsRequireBlocked(),
     internalModuleAccessBlocked: isInternalModuleAccessBlocked(),
+  }
+}
+
+function getProcessGuardResults({ writePath }) {
+  return {
     processKillBlocked: isProcessOperationBlocked({
       operation: "kill",
       args: [2_147_483_647, 0],
@@ -486,6 +491,11 @@ async function collectGuardResults({ writePath, allowedFilePath, allowedDirector
     processReportWriteBlocked: isProcessReportWriteBlocked({
       writePath,
     }),
+  }
+}
+
+function getNativeRuntimeGuardResults({ writePath }) {
+  return {
     v8HeapSnapshotBlocked: isNativeRuntimeOperationBlocked({
       moduleName: "node:v8",
       operation: "writeHeapSnapshot",
@@ -516,6 +526,14 @@ async function collectGuardResults({ writePath, allowedFilePath, allowedDirector
       operation: "networkInterfaces",
       args: [],
     }),
+  }
+}
+
+async function collectGuardResults({ writePath, allowedFilePath, allowedDirectoryPath }) {
+  return {
+    ...await getModuleGuardResults({ writePath }),
+    ...getProcessGuardResults({ writePath }),
+    ...getNativeRuntimeGuardResults({ writePath }),
     ...await getSensitiveReadResults({
       writePath,
       allowedFilePath,
