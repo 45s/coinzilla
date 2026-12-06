@@ -32,7 +32,9 @@ interface ScenarioRunnerEnvelope<T> {
 interface ScenarioCatalogRegistrationDto {
   /** Existing API field retained as an opaque registration routing token. */
   readonly strategyId: string;
-  readonly scenarios: readonly Omit<ScenarioCatalogEntry, 'catalogKey' | 'registrationId'>[];
+  readonly strategyKey: string;
+  readonly strategyName: string;
+  readonly scenarios: readonly Omit<ScenarioCatalogEntry, 'catalogKey' | 'registrationId' | 'strategyKey' | 'strategyName'>[];
 }
 
 type ScenarioRunTransportDto = Omit<ScenarioRunRecord, 'registrationId'> & {
@@ -62,6 +64,8 @@ export class ScenarioRunnerApi implements ScenarioRunnerGateway {
     return response.data.flatMap((registration) => registration.scenarios.map((scenario) => ({
       ...scenario,
       registrationId: registration.strategyId,
+      strategyKey: registration.strategyKey,
+      strategyName: registration.strategyName,
       catalogKey: createCatalogKey(registration.strategyId, scenario.id),
     })));
   }
