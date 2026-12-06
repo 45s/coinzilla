@@ -88,6 +88,7 @@ test("forwards the injected runtime clock to the Conservative engine", () => {
   const now = () => 1_800_000_000_000
   const engineOptions = createHarvesterTradingEngine({
     makeConservativeTradingEngine: (options) => options,
+    recoveredState: {},
     now,
     candleHistoryService: {
       getSnapshot: () => undefined,
