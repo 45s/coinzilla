@@ -129,16 +129,24 @@ describe('framework-independent Scenario Runner application', () => {
     expect(gateway.loadHistory).toHaveBeenCalledOnce();
     expect(workspace.catalog).toEqual([scenario, blockedScenario]);
     expect(workspace.history[0].runId).toBe('run-1');
-    expect(workspace.profiles).toEqual([profile]);
-    expect(workspace.sessions).toEqual([graphSession]);
+    expect(workspace.graphs).toEqual([]);
+    expect(workspace.profiles).toEqual([]);
+    expect(workspace.sessions).toEqual([]);
+    expect(gateway.listGraphs).not.toHaveBeenCalled();
+    expect(gateway.listProfiles).not.toHaveBeenCalled();
+    expect(gateway.listSessions).not.toHaveBeenCalled();
     expect(workspace.workspaceError).toBeNull();
   });
 
-  it('loads reusable graphs independently from profiles and sessions', async () => {
+  it('does not request reusable graphs, profiles or sessions in read-only DSR', async () => {
     const workspace = await application.loadWorkspace();
 
-    expect(workspace.graphs).toEqual([graphDefinition]);
-    expect(gateway.listGraphs).toHaveBeenCalledOnce();
+    expect(workspace.graphs).toEqual([]);
+    expect(workspace.profiles).toEqual([]);
+    expect(workspace.sessions).toEqual([]);
+    expect(gateway.listGraphs).not.toHaveBeenCalled();
+    expect(gateway.listProfiles).not.toHaveBeenCalled();
+    expect(gateway.listSessions).not.toHaveBeenCalled();
   });
 
   it('selects only a reusable graph belonging to the current scenario', async () => {
