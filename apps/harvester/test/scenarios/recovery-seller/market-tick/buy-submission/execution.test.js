@@ -30,7 +30,7 @@ test("RS-RUNTIME-GRAPH-001 loads RS configuration without orders and submits one
   assert.equal(recoveryBuyOrders.length, 1,
     "The first market-price event must produce exactly one Recovery Seller BUY submission.")
   assert.equal(recoveryBuyOrders[0].price, "0.997",
-    "The production BUY must apply the configured 0.05% price step and ARB tick-size rounding to the 2 USDT market price.")
+    "The production BUY must apply the configured 0.3% price step and ARB tick-size rounding to the 1 USDT market price.")
   assert.equal(recoveryBuyOrders[0].quantity, "100",
     "The production BUY must use the ARBUSDT pair's configured orderQuantity.")
   assert.equal(recoveryBuyOrders[0].status, "OPEN",
