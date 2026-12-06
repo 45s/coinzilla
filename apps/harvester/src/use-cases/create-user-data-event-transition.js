@@ -805,6 +805,10 @@ async function handleSellFilled({ dependencies, order, symbol, recoveryMode } = 
   return null
 }
 
+function isTerminalRecoverySellerOrderStatus(status) {
+  return ["FILLED", "CANCELED", "EXPIRED", "REJECTED"].includes(status)
+}
+
 function handleRecoverySellerFilledBuy({ state, order, symbol, recoveryMode } = {}) {
   if (order.side !== "BUY" || order.status !== "FILLED") {
     return null
@@ -888,12 +892,13 @@ async function handleRecoverySellerOrderStatus({ dependencies, order, symbol, re
   if (filledBuyResult) {
     return filledBuyResult
   }
+  const terminalOrder = isTerminalRecoverySellerOrderStatus(order.status)
   return toResult({
     data: {
       order,
       recoverySellerOrder: true,
-      waitingForTerminalState: !["FILLED", "CANCELED", "EXPIRED", "REJECTED"].includes(order.status),
-      terminalFillHistoryReconciled: ["FILLED", "CANCELED", "EXPIRED", "REJECTED"].includes(order.status),
+      waitingForTerminalState: !terminalOrder,
+      terminalFillHistoryReconciled: terminalOrder,
     },
   })
 }
