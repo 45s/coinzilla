@@ -18,4 +18,6 @@ export const scenario = makeCase({
       "allocate the same physical base quantity to both strategies",
     ],
     implementation: [custodySource, "apps/harvester/src/domain/portfolio/portfolio.js"],
-  })
+      caseTestFile: "apps/harvester/test/scenarios/recovery-seller/authorization-custody/rs-001-009-other-strategy-portfolio-allocations-reduce-physical-s/execution.test.js",
+    caseTestTitle: "RS-001-009 executes its canonical authorization/custody business contract through HSR",
+})
