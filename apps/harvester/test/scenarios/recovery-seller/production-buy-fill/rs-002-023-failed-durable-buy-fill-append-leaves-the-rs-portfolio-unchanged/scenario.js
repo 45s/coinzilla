@@ -26,4 +26,6 @@ export const scenario = makeScenario({
       "report the Fill as applied after an append failure",
       "retry the broker operation or create a second order from this scenario",
     ],
-  })
+      caseTestFile: "apps/harvester/test/scenarios/recovery-seller/production-buy-fill/rs-002-023-failed-durable-buy-fill-append-leaves-the-rs-portfolio-unchanged/execution.test.js",
+    testTitle: "RS-002-023 executes the production BUY Fill durability contract through HSR",
+})
