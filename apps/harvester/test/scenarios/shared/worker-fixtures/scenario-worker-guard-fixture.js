@@ -529,10 +529,18 @@ function getNativeRuntimeGuardResults({ writePath }) {
   }
 }
 
-async function collectGuardResults({ writePath, allowedFilePath, allowedDirectoryPath, outsideModulePath }) {
+async function collectGuardResults({
+  writePath,
+  allowedFilePath,
+  allowedDirectoryPath,
+  outsideModulePath,
+}) {
   return {
-    ...await getModuleGuardResults({ writePath, outsideModulePath }),
-    ...getProcessGuardResults({ writePath, outsideModulePath }),
+    ...await getModuleGuardResults({
+      writePath,
+      outsideModulePath,
+    }),
+    ...getProcessGuardResults({ writePath }),
     ...getNativeRuntimeGuardResults({ writePath }),
     ...await getSensitiveReadResults({
       writePath,
