@@ -7,18 +7,18 @@ installScenarioWorkerGuards()
 const filesystem = require("node:fs")
 const filesystemPromises = require("node:fs/promises")
 
-async function isOutsideEsmImportBlocked() {
+async function isOutsideEsmImportBlocked({ outsideModulePath }) {
   try {
-    await import(pathToFileURL(process.execPath).href)
+    await import(pathToFileURL(outsideModulePath).href)
     return false
   } catch (error) {
     return error.code === "NOT_ALLOWED_IN_HSR"
   }
 }
 
-function isOutsideCommonJsRequireBlocked() {
+function isOutsideCommonJsRequireBlocked({ outsideModulePath }) {
   try {
-    require(process.execPath)
+    require(outsideModulePath)
     return false
   } catch (error) {
     return error.code === "NOT_ALLOWED_IN_HSR" || error.code === "SCENARIO_READ_BLOCKED"
@@ -460,7 +460,7 @@ async function getPromiseWriteResults({ writePath }) {
   }
 }
 
-async function getModuleGuardResults({ writePath }) {
+async function getModuleGuardResults({ writePath, outsideModulePath }) {
   return {
     blockedModules: getBlockedModules(),
     blockedBuiltinModules: getBlockedBuiltinModules(),
@@ -472,13 +472,13 @@ async function getModuleGuardResults({ writePath }) {
     directBrokerSourceImportBlocked: await isDirectBrokerSourceImportBlocked(),
     harvesterBrokerAdapterImportBlocked: await isHarvesterBrokerAdapterImportBlocked(),
     blockedPersistenceSourceImports: await getBlockedPersistenceSourceImports(),
-    outsideEsmImportBlocked: await isOutsideEsmImportBlocked(),
-    outsideCommonJsRequireBlocked: isOutsideCommonJsRequireBlocked(),
+    outsideEsmImportBlocked: await isOutsideEsmImportBlocked({ outsideModulePath }),
+    outsideCommonJsRequireBlocked: isOutsideCommonJsRequireBlocked({ outsideModulePath }),
     internalModuleAccessBlocked: isInternalModuleAccessBlocked(),
   }
 }
 
-function getProcessGuardResults({ writePath }) {
+function getProcessGuardResults({ writePath, outsideModulePath }) {
   return {
     processKillBlocked: isProcessOperationBlocked({
       operation: "kill",
@@ -529,10 +529,10 @@ function getNativeRuntimeGuardResults({ writePath }) {
   }
 }
 
-async function collectGuardResults({ writePath, allowedFilePath, allowedDirectoryPath }) {
+async function collectGuardResults({ writePath, allowedFilePath, allowedDirectoryPath, outsideModulePath }) {
   return {
-    ...await getModuleGuardResults({ writePath }),
-    ...getProcessGuardResults({ writePath }),
+    ...await getModuleGuardResults({ writePath, outsideModulePath }),
+    ...getProcessGuardResults({ writePath, outsideModulePath }),
     ...getNativeRuntimeGuardResults({ writePath }),
     ...await getSensitiveReadResults({
       writePath,
