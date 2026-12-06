@@ -39,4 +39,6 @@ export const scenario = makeScenario({
       "accept changed execution facts under an already accepted canonical Fill identity",
       "move commission calculation or accounting policy into start-harvester.js",
     ],
-  })
+      caseTestFile: "apps/harvester/test/scenarios/recovery-seller/production-buy-fill/rs-002-022-production-composition-durably-records-an-owned-buy-fill-before-committing-exact-net-inventory/execution.test.js",
+    testTitle: "RS-002-022 executes the production BUY Fill durability contract through HSR",
+})
