@@ -805,7 +805,7 @@ async function handleSellFilled({ dependencies, order, symbol, recoveryMode } = 
   return null
 }
 
-async function handleRecoverySellerOrderStatus({ dependencies, order, symbol } = {}) {
+async function handleRecoverySellerOrderStatus({ dependencies, order, symbol, recoveryMode } = {}) {
   const { state, pause } = dependencies
   const ownership = state.registry.getOwnership?.({
     clientOrderId: order.clientOrderId,
@@ -853,6 +853,18 @@ async function handleRecoverySellerOrderStatus({ dependencies, order, symbol } =
   }
 
   const reevaluateAfterRecoveryBuyFill = order.side === "BUY" && order.status === "FILLED"
+  if (reevaluateAfterRecoveryBuyFill && recoveryMode) {
+    state.deferredEvaluations.add(symbol)
+    return toResult({
+      data: {
+        order,
+        recoverySellerOrder: true,
+        waitingForTerminalState: false,
+        terminalFillHistoryReconciled: true,
+        recoveryReplacementDeferred: true,
+      },
+    })
+  }
   return toResult({
     data: {
       order,
@@ -869,6 +881,7 @@ async function handleOrderStatus({ dependencies, order, symbol, recoveryMode } =
     dependencies,
     order,
     symbol,
+    recoveryMode,
   })
   if (recoverySellerResult) {
     return recoverySellerResult
