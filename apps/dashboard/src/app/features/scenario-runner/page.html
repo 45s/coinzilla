@@ -5,7 +5,6 @@
   <div class="controls">
     <label class="strategy-control">Strategy
       <select [value]="selectedStrategyKey()" [disabled]="loading()" (change)="selectStrategy($any($event.target).value)">
-        <option value="">Select a strategy</option>
         @for (strategy of strategies(); track strategy.key) {
           <option [value]="strategy.key">{{ strategy.name }}</option>
         }
