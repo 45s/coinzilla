@@ -3,9 +3,18 @@
     <p class="error" role="alert">{{ error() }}</p>
   }
   <div class="controls">
+    <label class="strategy-control">Strategy
+      <select [value]="selectedStrategyKey()" [disabled]="loading()" (change)="selectStrategy($any($event.target).value)">
+        <option value="">Select a strategy</option>
+        @for (strategy of strategies(); track strategy.key) {
+          <option [value]="strategy.key">{{ strategy.name }}</option>
+        }
+      </select>
+    </label>
     <label class="scenario-control">Scenario
-      <select [value]="catalogKey()" [disabled]="loading() || graphStepRunning() || graphCancelRequested()" (change)="selectScenario($any($event.target).value)">
-        @for (item of catalog(); track item.catalogKey) {
+      <select [value]="catalogKey()" [disabled]="!selectedStrategyKey() || loading() || graphStepRunning() || graphCancelRequested()" (change)="selectScenario($any($event.target).value)">
+        <option value="">Select a scenario</option>
+        @for (item of filteredCatalog(); track item.catalogKey) {
           <option [value]="item.catalogKey">{{ item.name }}</option>
         }
       </select>
