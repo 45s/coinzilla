@@ -127,8 +127,14 @@ test("Scenario Runner catalog publishes an immutable validated canonical graph",
 
 test("Scenario Runner catalog publishes immutable Given, When and Then scenario steps", async () => {
   const given = { portfolio: { quantity: "2.5" } }
-  const when = [{ type: "BUY_FILL", quantity: "1.25" }]
-  const then = { portfolio: { quantity: "3.75" }, forbidden: ["live order"] }
+  const when = [{
+    type: "BUY_FILL",
+    quantity: "1.25",
+  }]
+  const then = {
+    portfolio: { quantity: "3.75" },
+    forbidden: ["live order"],
+  }
   const host = createHost({
     scenarios: [createScenario({
       id: "SCENARIO-REVIEW-STEPS",
