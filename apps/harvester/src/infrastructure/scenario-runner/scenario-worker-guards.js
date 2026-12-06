@@ -365,6 +365,15 @@ function installFilesystemReadGuards() {
     })
     return originalPromiseReadFile.apply(this, readArguments)
   }
+  if (typeof filesystem.openAsBlob === "function") {
+    const originalOpenAsBlob = filesystem.openAsBlob
+    filesystem.openAsBlob = async function guardedOpenAsBlob(...openArguments) {
+      assertScenarioReadAllowed({
+        path: openArguments[0],
+      })
+      return originalOpenAsBlob.apply(this, openArguments)
+    }
+  }
 }
 
 function installFilesystemMutationGuards() {
@@ -372,7 +381,7 @@ function installFilesystemMutationGuards() {
     "writeFile", "writeFileSync", "appendFile", "appendFileSync",
     "createWriteStream", "mkdir", "mkdirSync", "mkdtemp", "mkdtempSync",
     "rm", "rmSync", "rmdir", "rmdirSync", "unlink", "unlinkSync",
-    "rename", "renameSync", "copyFile", "copyFileSync", "truncate",
+    "rename", "renameSync", "copyFile", "copyFileSync", "cp", "cpSync", "truncate",
     "truncateSync", "chmod", "chmodSync", "chown", "chownSync",
     "symlink", "symlinkSync", "link", "linkSync",
   ]
@@ -386,7 +395,7 @@ function installFilesystemMutationGuards() {
   }
   const asynchronousMutations = [
     "writeFile", "appendFile", "mkdir", "mkdtemp", "rm", "rmdir",
-    "unlink", "rename", "copyFile", "truncate", "chmod", "chown",
+    "unlink", "rename", "copyFile", "cp", "truncate", "chmod", "chown",
     "symlink", "link",
   ]
   for (const operation of asynchronousMutations) {
