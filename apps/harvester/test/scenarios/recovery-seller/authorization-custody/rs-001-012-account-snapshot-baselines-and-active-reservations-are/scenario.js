@@ -28,4 +28,6 @@ export const scenario = makeCase({
       "release or ignore a current active base reservation",
     ],
     implementation: [allocatorSource, "apps/harvester/src/use-cases/strategy-account-balance-context.js"],
-  })
+      caseTestFile: "apps/harvester/test/scenarios/recovery-seller/authorization-custody/rs-001-012-account-snapshot-baselines-and-active-reservations-are/execution.test.js",
+    caseTestTitle: "RS-001-012 executes its canonical authorization/custody business contract through HSR",
+})
