@@ -325,7 +325,7 @@ function createScenarioOperationalConfig({ definition }) {
       },
       RS_recoverySeller: {
         enabled: configuration.enabled,
-        pairs: configuration.pairs,
+        pairs: structuredClone(configuration.pairs),
       },
     },
   }
@@ -819,7 +819,7 @@ function createScenarioRuntimeContext({
     market: marketContext.market,
     baseAsset: marketContext.baseAsset,
     quoteAsset: marketContext.quoteAsset,
-    input: scenarioInput,
+    input,
     now,
     advanceClock,
     setCurrentPrice: brokerContext.setCurrentPrice,
@@ -903,7 +903,7 @@ export async function createRecoverySellerHarvesterRuntimeOptions({
     brokerContext,
     store,
     marketContext,
-    input,
+    input: scenarioInput,
     now,
     advanceClock,
     loggerRecords: loggerContext.records,
