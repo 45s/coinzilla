@@ -19,10 +19,12 @@ HSR remains the execution and verification host. It discovers canonical executab
 
 The page provides:
 
-- a flat scenario selector using opaque catalogue routing identifiers;
+- a required Strategy selector first, populated only from backend-published strategy keys and display names;
+- a Scenario selector filtered to the selected strategy, disabled until a strategy is selected;
 - scenario identity, layer, status, execution status, description and readiness reasons;
+- readable business situation, pair configuration and initial account state when those structured Given fields are supplied;
 - the canonical Given initial state;
-- the ordered When business steps;
+- ordered When events/actions with their source values;
 - the expected Then outcome;
 - forbidden Must not outcomes;
 - a directed SVG graph plus a textual node/transition listing;
