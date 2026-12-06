@@ -1203,7 +1203,43 @@ export async function executeRecoverySellerHarvesterScenario({
  * The graph controller owns sequencing; this adapter owns only the production
  * event boundary and never manufactures an order or expected business result.
  */
-export async function applyRecoverySellerProductionGraphEvent({
+export async function processGraphMarketTick({ event, harvester, scenarioContext }) {
+  await scenarioContext.startMarketDataOnce({
+    startMarketData: () => harvester.startMarketData(),
+  })
+  const price = String(event.price ?? scenarioContext.input.marketPrice ?? "")
+  if (!price) {
+    throw new TypeError("Recovery Seller MARKET_TICK events require a price.")
+  }
+  if (typeof scenarioContext.advanceClock !== "function") {
+    throw new TypeError("Recovery Seller graph market ticks require the shared runtime clock.")
+  }
+  scenarioContext.advanceClock(GRAPH_MARKET_TICK_INTERVAL_MS)
+  const timestamp = scenarioContext.now()
+  scenarioContext.setCurrentPrice(price)
+  const bookResult = await scenarioContext.emitBookTicker(scenarioContext.market.symbol, createBookTicker({
+    symbol: scenarioContext.market.symbol,
+    price,
+    priceIncrement: scenarioContext.input.priceIncrement,
+    timestamp,
+  }))
+  if (bookResult?.ok !== true || bookResult.data?.skipped === true) {
+    throw new Error(
+      `Recovery Seller graph MARKET_TICK requires an accepted fresh book ticker: ${bookResult?.data?.reason ?? "BOOK_TICKER_NOT_ACCEPTED"}.`,
+    )
+  }
+  const marketResult = await scenarioContext.emitPrice(scenarioContext.market.symbol, {
+    symbol: scenarioContext.market.symbol,
+    price,
+    timestamp,
+  })
+  return Object.freeze({
+    eventType: event.type,
+    marketResult,
+  })
+}
+
+async function applyRecoverySellerProductionGraphEvent({
   event,
   context,
 }) {
@@ -1241,38 +1277,10 @@ export async function applyRecoverySellerProductionGraphEvent({
   if (event.type !== "MARKET_TICK") {
     throw new TypeError(`Unsupported Recovery Seller production graph event "${event.type}".`)
   }
-  await scenarioContext.startMarketDataOnce({
-    startMarketData: () => harvester.startMarketData(),
-  })
-  const price = String(event.price ?? scenarioContext.input.marketPrice ?? "")
-  if (!price) {
-    throw new TypeError("Recovery Seller MARKET_TICK events require a price.")
-  }
-  if (typeof scenarioContext.advanceClock !== "function") {
-    throw new TypeError("Recovery Seller graph market ticks require the shared runtime clock.")
-  }
-  scenarioContext.advanceClock(GRAPH_MARKET_TICK_INTERVAL_MS)
-  const timestamp = scenarioContext.now()
-  scenarioContext.setCurrentPrice(price)
-  const bookResult = await scenarioContext.emitBookTicker(scenarioContext.market.symbol, createBookTicker({
-    symbol: scenarioContext.market.symbol,
-    price,
-    priceIncrement: scenarioContext.input.priceIncrement,
-    timestamp,
-  }))
-  if (bookResult?.ok !== true || bookResult.data?.skipped === true) {
-    throw new Error(
-      `Recovery Seller graph MARKET_TICK requires an accepted fresh book ticker: ${bookResult?.data?.reason ?? "BOOK_TICKER_NOT_ACCEPTED"}.`,
-    )
-  }
-  const marketResult = await scenarioContext.emitPrice(scenarioContext.market.symbol, {
-    symbol: scenarioContext.market.symbol,
-    price,
-    timestamp,
-  })
-  return Object.freeze({
-    eventType: event.type,
-    marketResult,
+  return processGraphMarketTick({
+    event,
+    harvester,
+    scenarioContext,
   })
 }
 
