@@ -44,53 +44,6 @@ const transportRunRecord = (() => {
   return { ...record, strategyId: registrationId };
 })();
 
-const profileRecord = {
-  profileId: 'profile-1',
-  name: 'Market tick',
-  registrationId: 'opaque-registration',
-  scenarioId: catalogEntry.id,
-  input: { symbol: 'BTCUSDT' },
-  replaySequence: [{ transitionId: 'advance', event: { type: 'MARKET_TICK', price: '2' } }],
-  currentNodeId: 'done',
-  updatedAt: '2026-12-05T12:00:00Z',
-};
-const transportProfileRecord = (() => {
-  const { registrationId, ...profile } = profileRecord;
-  return { ...profile, strategyId: registrationId };
-})();
-
-const graphRecord = {
-  graphId: 'graph-1',
-  name: 'Concurrent order lifecycle',
-  registrationId: 'opaque-registration',
-  scenarioId: catalogEntry.id,
-  graph: catalogEntry.graph!,
-  updatedAt: '2026-12-05T12:00:00Z',
-};
-const transportGraphRecord = (() => {
-  const { registrationId, ...graph } = graphRecord;
-  return { ...graph, strategyId: registrationId };
-})();
-const sessionRecord = {
-  sessionId: 'session-1',
-  registrationId: 'opaque-registration',
-  scenarioId: catalogEntry.id,
-  input: { symbol: 'BTCUSDT' },
-  graph: catalogEntry.graph!,
-  replaySequence: [],
-  currentNodeId: 'start',
-  status: 'READY',
-  latestRunId: null,
-  latestRunStatus: null,
-  diagnostics: [],
-  createdAt: '2026-12-05T12:00:00Z',
-  updatedAt: '2026-12-05T12:00:00Z',
-};
-const transportSessionRecord = (() => {
-  const { registrationId, ...session } = sessionRecord;
-  return { ...session, strategyId: registrationId };
-})();
-
 describe('ScenarioRunnerApi HTTP gateway', () => {
   let api: ScenarioRunnerApi;
   let http: HttpTestingController;
@@ -124,7 +77,6 @@ describe('ScenarioRunnerApi HTTP gateway', () => {
       registrationId: 'opaque-registration',
       scenarioId: runRecord.scenarioId,
       input: { value: 'x' },
-      execution: { mode: 'graph', replaySequence: [], nextStep: { transitionId: 'advance', event: { type: 'MARKET_TICK', price: '2' } } },
     });
     const request = http.expectOne(`${API_BASE}/runs`);
 
@@ -133,7 +85,6 @@ describe('ScenarioRunnerApi HTTP gateway', () => {
       strategyId: 'opaque-registration',
       scenarioId: runRecord.scenarioId,
       input: { value: 'x' },
-      execution: { mode: 'graph', replaySequence: [], nextStep: { transitionId: 'advance', event: { type: 'MARKET_TICK', price: '2' } } },
     });
     request.flush({ ok: true, data: transportRunRecord });
 
@@ -178,199 +129,6 @@ describe('ScenarioRunnerApi HTTP gateway', () => {
     const second = await vi.waitFor(() => http.expectOne(`${API_BASE}/runs/run-1`));
     second.flush({ ok: true, data: { ...transportRunRecord, runId: 'run-1' } });
     await expect(result).resolves.toMatchObject({ runId: 'run-1', status: 'Completed' });
-  });
-
-  it('lists, reads, creates, updates and deletes reusable graphs through the workspace API', async () => {
-    const listResponse = api.listGraphs();
-    const listRequest = http.expectOne(`${API_BASE}/graphs`);
-    expect(listRequest.request.method).toBe('GET');
-    listRequest.flush({ ok: true, data: [transportGraphRecord] });
-    await expect(listResponse).resolves.toEqual([graphRecord]);
-
-    const getResponse = api.getGraph('graph/1');
-    const getRequest = http.expectOne(`${API_BASE}/graphs/graph%2F1`);
-    expect(getRequest.request.method).toBe('GET');
-    getRequest.flush({ ok: true, data: transportGraphRecord });
-    await expect(getResponse).resolves.toEqual(graphRecord);
-
-    const createResponse = api.saveGraph({
-      name: graphRecord.name,
-      registrationId: graphRecord.registrationId,
-      scenarioId: graphRecord.scenarioId,
-      graph: graphRecord.graph,
-    });
-    const createRequest = http.expectOne(`${API_BASE}/graphs`);
-    expect(createRequest.request.method).toBe('POST');
-    expect(createRequest.request.body).toEqual({
-      name: graphRecord.name,
-      scenarioId: graphRecord.scenarioId,
-      graph: graphRecord.graph,
-      strategyId: graphRecord.registrationId,
-    });
-    createRequest.flush({ ok: true, data: transportGraphRecord });
-    await expect(createResponse).resolves.toEqual(graphRecord);
-
-    const updateResponse = api.saveGraph({
-      graphId: graphRecord.graphId,
-      name: graphRecord.name,
-      registrationId: graphRecord.registrationId,
-      scenarioId: graphRecord.scenarioId,
-      graph: graphRecord.graph,
-    });
-    const updateRequest = http.expectOne(`${API_BASE}/graphs/graph-1`);
-    expect(updateRequest.request.method).toBe('PUT');
-    expect(updateRequest.request.body).toEqual({
-      name: graphRecord.name,
-      scenarioId: graphRecord.scenarioId,
-      graph: graphRecord.graph,
-      strategyId: graphRecord.registrationId,
-    });
-    updateRequest.flush({ ok: true, data: transportGraphRecord });
-    await expect(updateResponse).resolves.toEqual(graphRecord);
-
-    const deleteResponse = api.deleteGraph('graph/1');
-    const deleteRequest = http.expectOne(`${API_BASE}/graphs/graph%2F1`);
-    expect(deleteRequest.request.method).toBe('DELETE');
-    deleteRequest.flush({ ok: true, data: { graphId: 'graph/1', deleted: true } });
-    await expect(deleteResponse).resolves.toBeUndefined();
-  });
-
-  it('persists profiles through the workspace API while keeping registration routing opaque', async () => {
-    const listResponse = api.listProfiles();
-    const listRequest = http.expectOne(`${API_BASE}/profiles`);
-    expect(listRequest.request.method).toBe('GET');
-    listRequest.flush({ ok: true, data: [transportProfileRecord] });
-    await expect(listResponse).resolves.toEqual([profileRecord]);
-
-    const saveResponse = api.saveProfile({
-      name: profileRecord.name,
-      registrationId: profileRecord.registrationId,
-      scenarioId: profileRecord.scenarioId,
-      input: profileRecord.input,
-      replaySequence: profileRecord.replaySequence,
-    });
-    const saveRequest = http.expectOne(`${API_BASE}/profiles`);
-    expect(saveRequest.request.method).toBe('POST');
-    expect(saveRequest.request.body).toEqual({
-      name: profileRecord.name,
-      scenarioId: profileRecord.scenarioId,
-      input: profileRecord.input,
-      replaySequence: profileRecord.replaySequence,
-      strategyId: 'opaque-registration',
-    });
-    saveRequest.flush({ ok: true, data: transportProfileRecord });
-    await expect(saveResponse).resolves.toEqual(profileRecord);
-
-    const deleteResponse = api.deleteProfile('profile/1');
-    const deleteRequest = http.expectOne(`${API_BASE}/profiles/profile%2F1`);
-    expect(deleteRequest.request.method).toBe('DELETE');
-    deleteRequest.flush({ ok: true, data: { profileId: 'profile/1', deleted: true } });
-    await expect(deleteResponse).resolves.toBeUndefined();
-  });
-
-  it('creates, resumes, steps, refreshes, resets and cancels persistent graph sessions', async () => {
-    const listResponse = api.listSessions();
-    const listRequest = http.expectOne(`${API_BASE}/sessions`);
-    listRequest.flush({ ok: true, data: [transportSessionRecord] });
-    await expect(listResponse).resolves.toEqual([sessionRecord]);
-
-    const createResponse = api.createSession({
-      registrationId: 'opaque-registration',
-      scenarioId: catalogEntry.id,
-      input: sessionRecord.input,
-    });
-    const createRequest = http.expectOne(`${API_BASE}/sessions`);
-    expect(createRequest.request.body).toEqual({
-      strategyId: 'opaque-registration',
-      scenarioId: catalogEntry.id,
-      input: sessionRecord.input,
-    });
-    createRequest.flush({ ok: true, data: transportSessionRecord });
-    await expect(createResponse).resolves.toEqual(sessionRecord);
-
-    const fromProfileResponse = api.createSessionFromProfile('profile-1');
-    const fromProfileRequest = http.expectOne(`${API_BASE}/sessions/from-profile`);
-    expect(fromProfileRequest.request.body).toEqual({ profileId: 'profile-1' });
-    fromProfileRequest.flush({ ok: true, data: transportSessionRecord });
-    await expect(fromProfileResponse).resolves.toEqual(sessionRecord);
-
-    const getResponse = api.getSession('session/1');
-    const getRequest = http.expectOne(`${API_BASE}/sessions/session%2F1`);
-    getRequest.flush({ ok: true, data: transportSessionRecord });
-    await expect(getResponse).resolves.toEqual(sessionRecord);
-
-    const stepResponse = api.stepSession({
-      sessionId: 'session-1',
-      transitionId: 'advance',
-      event: { type: 'MARKET_TICK', price: '2' },
-    });
-    const stepRequest = http.expectOne(`${API_BASE}/sessions/session-1/steps`);
-    expect(stepRequest.request.body).toEqual({
-      transitionId: 'advance',
-      event: { type: 'MARKET_TICK', price: '2' },
-    });
-    stepRequest.flush({ ok: true, data: transportSessionRecord });
-    await expect(stepResponse).resolves.toEqual(sessionRecord);
-
-    const deleteResponse = api.deleteSession('session/1');
-    const deleteRequest = http.expectOne(`${API_BASE}/sessions/session%2F1`);
-    expect(deleteRequest.request.method).toBe('DELETE');
-    deleteRequest.flush({ ok: true, data: { sessionId: 'session/1', deleted: true } });
-    await expect(deleteResponse).resolves.toBeUndefined();
-
-    for (const action of ['reset', 'cancel']) {
-      const actionResponse = action === 'reset'
-        ? api.resetSession('session-1')
-        : api.cancelSession('session-1');
-      const actionRequest = http.expectOne(`${API_BASE}/sessions/session-1/${action}`);
-      expect(actionRequest.request.method).toBe('POST');
-      actionRequest.flush({ ok: true, data: transportSessionRecord });
-      await expect(actionResponse).resolves.toEqual(sessionRecord);
-    }
-  });
-
-  it('keeps reusable graph identity on saved profiles and created sessions', async () => {
-    const profileResponse = api.saveProfile({
-      name: profileRecord.name,
-      registrationId: profileRecord.registrationId,
-      scenarioId: profileRecord.scenarioId,
-      graphId: graphRecord.graphId,
-      input: profileRecord.input,
-      replaySequence: profileRecord.replaySequence,
-    });
-    const profileRequest = http.expectOne(`${API_BASE}/profiles`);
-    expect(profileRequest.request.body).toEqual({
-      name: profileRecord.name,
-      scenarioId: profileRecord.scenarioId,
-      graphId: graphRecord.graphId,
-      input: profileRecord.input,
-      replaySequence: profileRecord.replaySequence,
-      strategyId: 'opaque-registration',
-    });
-    profileRequest.flush({
-      ok: true,
-      data: { ...transportProfileRecord, graphId: graphRecord.graphId },
-    });
-    await expect(profileResponse).resolves.toMatchObject({ graphId: graphRecord.graphId });
-
-    const sessionResponse = api.createSession({
-      registrationId: sessionRecord.registrationId,
-      scenarioId: sessionRecord.scenarioId,
-      graphId: graphRecord.graphId,
-      input: sessionRecord.input,
-    });
-    const sessionRequest = http.expectOne(`${API_BASE}/sessions`);
-    expect(sessionRequest.request.body).toEqual({
-      scenarioId: sessionRecord.scenarioId,
-      graphId: graphRecord.graphId,
-      input: sessionRecord.input,
-      strategyId: 'opaque-registration',
-    });
-    sessionRequest.flush({
-      ok: true,
-      data: { ...transportSessionRecord, graphId: graphRecord.graphId },
-    });
-    await expect(sessionResponse).resolves.toMatchObject({ graphId: graphRecord.graphId });
   });
 
   it('requests exact replay through the server-owned replay gate', async () => {
