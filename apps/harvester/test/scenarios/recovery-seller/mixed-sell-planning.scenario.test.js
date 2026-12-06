@@ -18,7 +18,7 @@ import { calculateRecoverySellerSellPlan } from "../../../src/domain/strategies/
 import {
   recoverySellerScenarioRegistry,
 } from "./registry/index.js"
-import { recoverySellerMixedSellPlanningScenarios } from "./scenarios/mixed-sell-planning.js"
+import { recoverySellerMixedSellPlanningScenarios } from "./registry/index.js"
 import { runRecoverySellerDomainScenario } from "./runners/run-domain-scenario.js"
 
 const isDirectTestExecution = process.env.NODE_TEST_CONTEXT !== undefined &&

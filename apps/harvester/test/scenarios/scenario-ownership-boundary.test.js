@@ -48,20 +48,30 @@ test("all strategy scenario definitions use the single shared defineScenario fac
     .filter((filePath) => filePath.endsWith("define-scenario.js"))
     .map((filePath) => relative(canonicalScenarioRoot, filePath).split(String.fromCharCode(92)).join("/"))
     .sort()
-  const strategyDefinitionFiles = [
-    ...collectJavaScriptFiles(join(canonicalScenarioRoot, "recovery-seller/scenarios")),
-    ...collectJavaScriptFiles(join(canonicalScenarioRoot, "conservative"))
-      .filter((filePath) => {
-        const normalizedPath = filePath.split(String.fromCharCode(92)).join("/")
-        return normalizedPath.endsWith("/index.js") && !normalizedPath.includes("/registry/")
-      }),
+  const strategyScenarioFiles = collectJavaScriptFiles(canonicalScenarioRoot)
+    .filter((filePath) => filePath.endsWith("/scenario.js"))
+  const recoverySellerFactoryFiles = collectJavaScriptFiles(
+    join(canonicalScenarioRoot, "recovery-seller/scenarios"),
+  ).filter((filePath) => filePath.endsWith("-factory.js"))
+  const nonFactoryRecoverySellerScenarioModules = collectJavaScriptFiles(
+    join(canonicalScenarioRoot, "recovery-seller/scenarios"),
+  ).filter((filePath) => !filePath.endsWith("-factory.js"))
+  const missingSharedFactory = [
+    ...strategyScenarioFiles.flatMap((filePath) => {
+      const source = readFileSync(filePath, "utf8")
+      const usesSharedFactory = source.includes("shared/define-scenario.js") ||
+        /from\\s*["'][^"']+-factory\\.js["']/.test(source)
+      return usesSharedFactory
+        ? []
+        : [relative(canonicalScenarioRoot, filePath).split(String.fromCharCode(92)).join("/")]
+    }),
+    ...recoverySellerFactoryFiles.flatMap((filePath) => {
+      const source = readFileSync(filePath, "utf8")
+      return source.includes("shared/define-scenario.js")
+        ? []
+        : [relative(canonicalScenarioRoot, filePath).split(String.fromCharCode(92)).join("/")]
+    }),
   ]
-  const missingSharedFactory = strategyDefinitionFiles.flatMap((filePath) => {
-    const source = readFileSync(filePath, "utf8")
-    return source.includes("defineScenario(") && !source.includes("shared/define-scenario.js")
-      ? [relative(canonicalScenarioRoot, filePath).split(String.fromCharCode(92)).join("/")]
-      : []
-  })
   const legacyFactoryNames = scenarioFiles.flatMap((filePath) => {
     const source = readFileSync(filePath, "utf8")
     return source.includes("defineRecoverySellerScenario") ||
@@ -78,7 +88,12 @@ test("all strategy scenario definitions use the single shared defineScenario fac
   assert.deepEqual(
     missingSharedFactory,
     [],
-    "Every strategy-owned definition must import the shared defineScenario factory.",
+    "Every per-case definition must use the shared defineScenario factory directly or through a shared scenario factory.",
+  )
+  assert.deepEqual(
+    nonFactoryRecoverySellerScenarioModules,
+    [],
+    "Recovery Seller scenario support must not retain duplicate category scenario arrays; only shared factory modules may remain.",
   )
   assert.deepEqual(
     legacyFactoryNames,

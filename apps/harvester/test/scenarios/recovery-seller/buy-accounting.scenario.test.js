@@ -32,7 +32,7 @@ import { makeOrderEventWorkflow } from "../../../src/use-cases/order-event-workf
 import { createRecoverySellerStopWorkflow } from "../../../src/use-cases/create-recovery-seller-stop-workflow.js"
 import { runRecoverySellerApplicationScenario } from "./runners/run-application-scenario.js"
 import { runRecoverySellerDomainScenario } from "./runners/run-domain-scenario.js"
-import { recoverySellerBuyAccountingScenarios } from "./scenarios/buy-accounting.js"
+import { recoverySellerBuyAccountingScenarios } from "./registry/index.js"
 
 const isDirectTestExecution = process.env.NODE_TEST_CONTEXT !== undefined &&
   resolve(process.argv[1] ?? "") === fileURLToPath(import.meta.url)

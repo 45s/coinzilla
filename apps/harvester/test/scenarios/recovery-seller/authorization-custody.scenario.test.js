@@ -32,7 +32,7 @@ import { allocateOrderCommitments } from "../../../src/domain/orders/allocate-or
 import { createRecoverySellerAccountingWorkflow } from "../../../src/use-cases/create-recovery-seller-accounting-workflow.js"
 import { runRecoverySellerDomainScenario } from "./runners/run-domain-scenario.js"
 import { runRecoverySellerApplicationScenario } from "./runners/run-application-scenario.js"
-import { authorizationCustodyScenarios } from "./scenarios/authorization-custody.js"
+import { authorizationCustodyScenarios } from "./registry/index.js"
 
 const isDirectTestExecution = process.env.NODE_TEST_CONTEXT !== undefined &&
   resolve(process.argv[1] ?? "") === fileURLToPath(import.meta.url)

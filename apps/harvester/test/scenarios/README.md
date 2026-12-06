@@ -84,7 +84,7 @@ A scenario that lacks a faithful production-flow executor or verified isolation 
 
 ## Conservative Dashboard Scenario Runner acceptance
 
-The canonical Conservative inventory contains 23 scenarios. DSR readiness is an execution contract, not a test-mapping label:
+The canonical Conservative inventory contains 23 scenarios, each stored in a per-business-case folder with one `scenario.js` and a sibling `execution.test.js`. The Conservative registry recursively discovers those definitions; category-level acceptance tests are supplementary and consume the discovered registry. DSR readiness is an execution contract, not a test-mapping label:
 
 - All 23 canonical IDs must have strategy-owned executor bindings and validated input schemas.
 - The public catalogue must expose all 23 as `EXECUTABLE`; a missing binding or invalid schema is a test failure, not a reason to silently omit a scenario.
@@ -120,7 +120,7 @@ For `EXECUTION_FILL_APPLIED`, the operational-state callback envelope is `{ fill
 
 ## Recovery Seller Dashboard Scenario Runner acceptance
 
-The canonical Recovery Seller inventory contains 71 scenarios. The public API acceptance must discover all 71 from the strategy-owned registry, validate their published input schemas, submit every scenario through the public Harvester run API, verify completion and independent production-function assertions, and check each run through public history detail/list routes. The Windows local Scenario Runner integration must exercise the same complete inventory. DSR executability is not domain verification: TEST-MAPPED/PARTIAL statuses remain unchanged until their named business evidence meets the Recovery Seller scenario-testing playbook. The process worker uses guarded run-local simulation; it does not claim OS-level sandbox isolation, production disk durability, process restart restoration or live exchange behavior.
+The canonical Recovery Seller inventory contains 74 scenarios, all stored in per-business-case folders with sibling `scenario.js` and `execution.test.js` files. Its registry recursively discovers those definitions. Category-level acceptance tests are supplementary and import the discovered registry; duplicate category scenario arrays are not permitted. The public API acceptance must discover all 74 from the strategy-owned registry, validate their published input schemas, submit every scenario through the public Harvester run API, verify completion and independent production-function assertions, and check each run through public history detail/list routes. The Windows local Scenario Runner integration must exercise the same complete inventory. DSR executability is not domain verification: TEST-MAPPED/PARTIAL statuses remain unchanged until their named business evidence meets the Recovery Seller scenario-testing playbook. The process worker uses guarded run-local simulation; it does not claim OS-level sandbox isolation, production disk durability, process restart restoration or live exchange behavior.
 
 ## Harvester Scenario Runner (HSR)
 
@@ -230,9 +230,9 @@ test/scenarios/
 - Shared fixtures, production-flow executors, HSR worker/host infrastructure and strategy-neutral contracts remain in their existing shared/strategy-owned support directories. They are not copied into each business-case folder.
 - DSR and HSR continue to consume the same canonical definition. The per-case test is an execution proof, not a second scenario source or a replacement catalogue.
 
-Migration is incremental: existing canonical scenarios remain in their current locations until each is moved together with its test mapping and documentation. New and migrated per-case definitions are discovered recursively from their strategy folder; the shared registry composes those discovered definitions for DSR and HSR. The shared targeted-test discovery entry point imports every nested `execution.test.js`, so a new per-case scenario does not require a manual registry import or `targetedTestFiles` entry. New and migrated business cases must use this folder layout.
+The current canonical inventory is migrated to the per-business-case layout: 74 Recovery Seller scenarios and 23 Conservative scenarios. Each `scenario.js` is the sole definition; the strategy registry discovers it recursively, and each case has a sibling `execution.test.js` that runs that exact definition through HSR. Category-level `.scenario.test.js` files remain supplementary and import the discovered registry; they must not retain duplicate scenario data. The shared targeted-test discovery entry point imports every nested `execution.test.js`, so new per-case scenarios require neither a manual registry import nor a `targetedTestFiles` entry.
 
-### First migrated self-contained business case
+### Representative self-contained business case
 
 The full Recovery Seller simple cycle is organized at:
 
