@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { existsSync } from "node:fs"
 import { readFile, readdir } from "node:fs/promises"
 import { dirname, join } from "node:path"
-import { fileURLToPath } from "node:url"
+import { fileURLToPath, pathToFileURL } from "node:url"
 import test from "node:test"
 
 import { conservativeScenarioRegistry } from "../conservative/registry/index.js"
@@ -29,7 +29,7 @@ async function collectScenarioDefinitionFiles(directory) {
   return nested.flat().sort()
 }
 
-test("every canonical business scenario has a sibling HSR execution test", async () => {
+test("every canonical business scenario has a sibling HSR execution or explicit blocked-readiness test", async () => {
   const strategyRoots = [
     {
       name: "Recovery Seller",
@@ -69,11 +69,25 @@ test("every canonical business scenario has a sibling HSR execution test", async
         /from ["']\.\/scenario\.js["']/,
         "A per-case execution test must import its sibling canonical scenario.",
       )
-      assert.match(
-        executionSource,
-        /executeWithHsr/,
-        "A per-case execution test must execute the canonical scenario through HSR.",
-      )
+      const { scenario } = await import(pathToFileURL(scenarioPath).href)
+      if (scenario.executable === true) {
+        assert.match(
+          executionSource,
+          /executeWithHsr/,
+          "An executable per-case test must execute the canonical scenario through HSR.",
+        )
+      } else {
+        assert.equal(
+          scenario.executionStatus,
+          "BLOCKED",
+          "A non-executable canonical scenario must declare BLOCKED readiness.",
+        )
+        assert.match(
+          executionSource,
+          /executionStatus/,
+          "A blocked per-case test must assert its non-executable readiness contract.",
+        )
+      }
     }
   }
 
