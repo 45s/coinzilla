@@ -221,7 +221,6 @@ async function requestDsrApi({ host, method, url, body }) {
     pathname: url,
     runner: host.runner,
     catalog: host.catalog,
-    workspace: host.workspace,
   })
   return response
 }
