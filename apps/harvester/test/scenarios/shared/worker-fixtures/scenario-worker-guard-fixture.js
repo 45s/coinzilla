@@ -360,7 +360,7 @@ async function getPromiseWriteResults({ writePath }) {
   }
 }
 
-async function collectGuardResults({ writePath }) {
+async function collectGuardResults({ writePath, allowedFilePath }) {
   return {
     blockedModules: getBlockedModules(),
     blockedBuiltinModules: getBlockedBuiltinModules(),
@@ -372,7 +372,7 @@ async function collectGuardResults({ writePath }) {
     directBrokerSourceImportBlocked: await isDirectBrokerSourceImportBlocked(),
     harvesterBrokerAdapterImportBlocked: await isHarvesterBrokerAdapterImportBlocked(),
     blockedPersistenceSourceImports: await getBlockedPersistenceSourceImports(),
-    ...await getSensitiveReadResults({ writePath }),
+    ...await getSensitiveReadResults({ writePath, allowedFilePath }),
     secretInherited: process.env.COINZILLA_SCENARIO_TEST_SECRET !== undefined,
   }
 }
@@ -387,6 +387,7 @@ process.on("message", async (message) => {
   })
   const output = await collectGuardResults({
     writePath: message.input.writePath,
+    allowedFilePath: message.input.allowedFilePath,
   })
   process.send?.({
     runId: message.runId,
