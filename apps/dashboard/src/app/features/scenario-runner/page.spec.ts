@@ -213,7 +213,7 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
     const scenarioSelector = nativeElement.querySelector<HTMLSelectElement>('.scenario-control select');
     expect(nativeElement.querySelector('.strategy-control'), 'Strategy must be the first discovery control.').not.toBeNull();
     expect(scenarioSelector?.disabled, 'Scenario selection must remain disabled until a strategy is selected.').toBe(true);
-    expect(scenarioSelector?.querySelectorAll('option')).toHaveLength(2);
+    expect(scenarioSelector?.querySelectorAll('option')).toHaveLength(1);
     expect(scenarioSelector?.textContent).toContain('Select a scenario');
 
     component.selectStrategy('RS');
@@ -222,13 +222,12 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
     expect(scenarioSelector?.querySelectorAll('option')).toHaveLength(2);
     expect(scenarioSelector?.textContent).toContain('Backend scenario one');
 
-    component.selectStrategy('RS');
     component.selectScenario(executable.catalogKey);
     component.selectStrategy('CG');
     fixture.detectChanges();
     expect(component.catalogKey(), 'Changing strategy must clear the prior scenario selection.').toBe('');
     expect(component.run(), 'Changing strategy must clear prior run evidence.').toBeNull();
-    expect(scenarioSelector?.querySelectorAll('option')).toHaveLength(1);
+    expect(scenarioSelector?.querySelectorAll('option')).toHaveLength(2);
     expect(scenarioSelector?.textContent).toContain('Backend scenario two');
     expect(scenarioSelector?.textContent).not.toContain('Backend scenario one');
   });
