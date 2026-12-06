@@ -43,7 +43,7 @@ const testTitle = "RS-RUNTIME-GRAPH-001 loads RS configuration without orders an
 export const recoverySellerGraphMarketTickScenario = defineScenario({
   id: "RS-RUNTIME-GRAPH-001",
   family: "RS-RUNTIME",
-  name: "load RS pair configuration, then submit the initial BUY when market price arrives",
+  name: "Initial ADA BUY",
   description: "RS starts with its ADAUSDT pair settings loaded and no open orders. Configuration loading must not trade. When the first market-price event arrives at the configured BUY price, the real Recovery Seller runtime must submit one BUY order.",
   priority: "P0",
   authority: [
