@@ -44,7 +44,7 @@ export const recoverySellerGraphMarketTickScenario = defineScenario({
   id: "RS-RUNTIME-GRAPH-001",
   family: "RS-RUNTIME",
   name: "load RS pair configuration, then submit the initial BUY when market price arrives",
-  description: "RS starts with its ADA-independent ADAUSDT pair settings loaded and no open orders. Configuration loading must not trade. When the first market-price event arrives at the configured BUY price, the real Recovery Seller runtime must submit one BUY order.",
+  description: "RS starts with its ADAUSDT pair settings loaded and no open orders. Configuration loading must not trade. When the first market-price event arrives at the configured BUY price, the real Recovery Seller runtime must submit one BUY order.",
   priority: "P0",
   authority: [
     "apps/harvester/docs/domain/recovery-seller-domain-specification.md",
@@ -74,9 +74,9 @@ export const recoverySellerGraphMarketTickScenario = defineScenario({
     businessSituation: "The RS strategy is enabled for ADAUSDT. Its pair configuration is loaded before any market price is received.",
     configuration: {
       strategy: "Recovery Seller (RS)",
-      symbol: "ZROUSDT",
+      symbol: "ADAUSDT",
       tradingEnvironment: "BOTH (isolated HSR simulation only)",
-      investment: 10,
+      investment: 80,
       orderQuantity: 6,
       sellQuantity: 0.01,
       keepQuantity: 1,
