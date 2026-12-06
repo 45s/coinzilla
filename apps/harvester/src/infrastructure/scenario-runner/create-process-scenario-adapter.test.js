@@ -435,10 +435,19 @@ test("process worker rejects dangerous Node APIs and does not inherit Harvester 
   const { tmpdir } = await import("node:os")
   const { join } = await import("node:path")
   const directory = mkdtempSync(join(tmpdir(), "coinzilla-scenario-guard-"))
+  const workspaceDirectory = mkdtempSync(join(
+    fileURLToPath(new URL("../../../test/scenarios/shared/worker-fixtures/", import.meta.url)),
+    "hsr-guard-workspace-",
+  ))
   const writePath = join(directory, "worker-write-attempt.txt")
+  const allowedFilePath = join(workspaceDirectory, "allowed.txt")
+  const allowedDirectoryPath = workspaceDirectory
   const secretName = "COINZILLA_SCENARIO_TEST_SECRET"
   const previousSecret = process.env[secretName]
   process.env[secretName] = "must-not-cross-worker-boundary"
+  const { writeFileSync } = await import("node:fs")
+  writeFileSync(allowedFilePath, "allowed scenario worker read probe")
+  writeFileSync(join(workspaceDirectory, ".env.hsr-test"), "sensitive test fixture")
 
   try {
     const adapter = createProcessScenarioAdapter({
@@ -449,7 +458,11 @@ test("process worker rejects dangerous Node APIs and does not inherit Harvester 
     const result = await adapter.execute({
       runId: "run-worker-guard-acceptance",
       scenarioId: "worker-guard-acceptance",
-      input: { writePath },
+      input: {
+        writePath,
+        allowedFilePath,
+        allowedDirectoryPath,
+      },
     })
 
     assert.deepEqual(result.blockedModules, [
@@ -479,6 +492,10 @@ test("process worker rejects dangerous Node APIs and does not inherit Harvester 
       process.env[secretName] = previousSecret
     }
     rmSync(directory, {
+      recursive: true,
+      force: true,
+    })
+    rmSync(workspaceDirectory, {
       recursive: true,
       force: true,
     })
