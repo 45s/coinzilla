@@ -617,7 +617,7 @@ function assertGraphFillUserDataState({
 }
 
 async function refreshProductionAccountSnapshot({ harvester }) {
-  const refreshAccountSnapshot = harvester?.accountSnapshots?.refreshAccountSnapshot
+  const refreshAccountSnapshot = harvester?.refreshAccountSnapshot
   if (typeof refreshAccountSnapshot !== "function") {
     throw new Error("Production Harvester runtime must expose account snapshot refresh after simulated fills.")
   }
