@@ -2,6 +2,7 @@ import { conservativeScenarioRegistry } from "./index.js"
 import { CONSERVATIVE_SCENARIO_EXECUTORS } from "../executors/registry.js"
 
 const STRATEGY_ID = "CG-conservative"
+const STRATEGY_KEY = "CG_CONSERVATIVE"
 const STRATEGY_NAME = "Conservative"
 const EXECUTION_BLOCK_REASON = "No canonical production-flow executor and validated input contract are registered."
 
@@ -87,6 +88,7 @@ export function getCgConservativeScenarioRegistration({
   }))
   return deepFreeze({
     strategyId: STRATEGY_ID,
+    strategyKey: STRATEGY_KEY,
     strategyName: STRATEGY_NAME,
     scenarios,
   })
