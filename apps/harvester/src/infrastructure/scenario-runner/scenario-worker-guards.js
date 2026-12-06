@@ -251,6 +251,12 @@ function installCommonJsModuleGuard() {
 }
 
 function assertEsmModuleSpecifierAllowed({ specifier, context, internalParent }) {
+  if (specifier.startsWith("file:")) {
+    assertScenarioModuleReadAllowed({
+      identifier: fileURLToPath(specifier),
+      operation: specifier,
+    })
+  }
   if (internalParent) {
     return
   }
