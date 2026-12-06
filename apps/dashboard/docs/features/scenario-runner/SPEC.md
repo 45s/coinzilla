@@ -18,6 +18,7 @@ HSR remains the execution and verification host. It discovers canonical executab
 ## Read-only scenario review
 
 The page provides:
+
 - a flat scenario selector using opaque catalogue routing identifiers;
 - scenario identity, layer, status, execution status, description and readiness reasons;
 - the canonical Given initial state;
@@ -38,6 +39,7 @@ Harvester remains responsible for API origin validation, run identity, result re
 ## Explicitly deferred
 
 These capabilities are not part of PR #2083:
+
 - Residual Conservative category-level scenario duplication audit — [#2086](https://github.com/45s/coinzilla/issues/2086);
 - persistent graph sessions and reusable profiles, including batch/profile comparison — [#2087](https://github.com/45s/coinzilla/issues/2087);
 - completion of the partial cross-strategy concurrent BUY/SELL graph proof — [#2088](https://github.com/45s/coinzilla/issues/2088).
