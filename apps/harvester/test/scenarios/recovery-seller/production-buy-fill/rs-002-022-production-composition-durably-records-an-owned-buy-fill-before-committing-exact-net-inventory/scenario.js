@@ -3,7 +3,6 @@ import { makeScenario } from "../../scenarios/production-buy-fill-factory.js"
 export const scenario = makeScenario({
     id: "RS-002-022",
     name: "production composition durably records an owned BUY Fill before committing exact net inventory",
-    testTitle: "RS-002-022: the canonical DSR scenario durably records an owned BUY Fill before Portfolio commit",
     input: {
       market: "LINEAUSDT",
       grossBase: "7000",
