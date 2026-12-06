@@ -69,6 +69,9 @@ function assertGuardedFilesystemMetadataResults({ result }) {
 }
 
 function assertGuardedProcessApiResults({ result }) {
+  assert.equal(result.outsideEsmImportBlocked, true)
+  assert.equal(result.outsideCommonJsRequireBlocked, true)
+  assert.equal(result.internalModuleAccessBlocked, true)
   assert.equal(result.processKillBlocked, true)
   assert.equal(result.processDebugBlocked, true)
   assert.equal(result.processReportWriteBlocked, true)
