@@ -82,30 +82,8 @@ function createGraphUserDataEventHandler({ events, ownership, portfolio, getUser
   }
 }
 
-function createGraphEventContext({ order }) {
-  const events = []
-  const appliedFills = []
-  const ownership = {
-    strategyId: order.side === "BUY" ? StrategyId.COIN_GRABBER : StrategyId.RECOVERY_SELLER,
-    positionId: `graph-position:${order.side.toLowerCase()}`,
-  }
-  const portfolio = {
-    positions: [],
-    appliedFillIds: [],
-    appliedFillFingerprints: [],
-  }
-  let userDataState = {
-    eventSequence: 0,
-    ready: true,
-    accountingFailed: false,
-    safetyHaltRequired: false,
-    requiresReconciliation: false,
-  }
-  const getUserDataState = () => userDataState
-  const setUserDataState = (nextState) => {
-    userDataState = nextState
-  }
-  const scenarioContext = {
+function createGraphEventScenarioContext({ order, ownership, events, portfolio, appliedFills, getUserDataState, setUserDataState }) {
+  return {
     brokerState: {
       canonicalOrdersByBrokerId: new Map([[order.brokerOrderId, order]]),
       fillHistoryByOrder: new Map(),
@@ -133,6 +111,40 @@ function createGraphEventContext({ order }) {
     applyFillToBalances: (fill) => appliedFills.push(fill),
     getBlockedBrokerOperations: () => [],
   }
+}
+
+function createGraphEventContext({ order }) {
+  const events = []
+  const appliedFills = []
+  const ownership = {
+    strategyId: order.side === "BUY" ? StrategyId.COIN_GRABBER : StrategyId.RECOVERY_SELLER,
+    positionId: `graph-position:${order.side.toLowerCase()}`,
+  }
+  const portfolio = {
+    positions: [],
+    appliedFillIds: [],
+    appliedFillFingerprints: [],
+  }
+  let userDataState = {
+    eventSequence: 0,
+    ready: true,
+    accountingFailed: false,
+    safetyHaltRequired: false,
+    requiresReconciliation: false,
+  }
+  const getUserDataState = () => userDataState
+  const setUserDataState = (nextState) => {
+    userDataState = nextState
+  }
+  const scenarioContext = createGraphEventScenarioContext({
+    order,
+    ownership,
+    events,
+    portfolio,
+    appliedFills,
+    getUserDataState,
+    setUserDataState,
+  })
   return {
     context: {
       harvester: {
