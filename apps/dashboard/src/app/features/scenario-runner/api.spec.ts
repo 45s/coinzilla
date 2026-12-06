@@ -101,6 +101,17 @@ describe('ScenarioRunnerApi HTTP gateway', () => {
     await expect(response).resolves.toEqual([runRecord]);
   });
 
+  it('rejects every DSR mutation request without issuing HTTP calls', async () => {
+    await expect(api.submit({
+      registrationId: 'opaque-registration',
+      scenarioId: 'scenario-one',
+      input: {},
+    })).rejects.toThrow('DSR is read-only');
+    await expect(api.cancel('run-1')).rejects.toThrow('DSR is read-only');
+    await expect(api.replay('run-1')).rejects.toThrow('DSR is read-only');
+    http.expectNone(() => true);
+  });
+
   it('loads run status using an encoded run identifier', async () => {
     const response = api.getRun('run/1');
     const request = http.expectOne(`${API_BASE}/runs/run%2F1`);
