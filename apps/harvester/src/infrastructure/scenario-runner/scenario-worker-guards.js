@@ -351,9 +351,14 @@ function installProcessApiGuards() {
     }
   }
   if (typeof process.report?.writeReport === "function") {
-    process.report.writeReport = createBlockedOperation({
-      operation: "process.report.writeReport",
-      kind: "filesystem mutation",
+    Object.defineProperty(process.report, "writeReport", {
+      configurable: true,
+      enumerable: true,
+      writable: true,
+      value: createBlockedOperation({
+        operation: "process.report.writeReport",
+        kind: "filesystem mutation",
+      }),
     })
   }
 }
