@@ -41,7 +41,7 @@ The Dashboard Scenario Runner (DSR) is a read-only client of Harvester's canonic
 
 DSR is intentionally review-only in PR #2083. It does not edit scenario inputs or graphs, submit/cancel/replay runs, execute manual graph transitions, save profiles, manage sessions, run batches or compare profiles. Harvester owns the canonical definitions, graph semantics, production execution, readiness and evidence. HSR executes the canonical executable inventory through isolated production-flow simulation; DSR only renders the definitions and results.
 
-Deferred work is tracked separately: Conservative scenario folder migration [#2086](https://github.com/45s/coinzilla/issues/2086), persistent graph sessions and reusable profiles [#2087](https://github.com/45s/coinzilla/issues/2087), and completion of the partial cross-strategy graph proof [#2088](https://github.com/45s/coinzilla/issues/2088).
+Deferred work is tracked separately: Residual Conservative category-level scenario cleanup [#2086](https://github.com/45s/coinzilla/issues/2086), persistent graph sessions and reusable profiles [#2087](https://github.com/45s/coinzilla/issues/2087), and completion of the partial cross-strategy graph proof [#2088](https://github.com/45s/coinzilla/issues/2088).
 
 ### Run and verify DSR
 
