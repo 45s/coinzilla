@@ -176,12 +176,18 @@ function assertCommonJsModuleAccessAllowed({ request, parent }) {
   if (isNodeInternalParent({ identifier: parentIdentifier })) {
     return
   }
-  if (isForbiddenBrokerModule({ request, parent })) {
+  if (isForbiddenBrokerModule({
+    request,
+    parent,
+  })) {
     throw new HsrBrokerOperationBlockedError({
       operation: `${request} (imported by ${parentIdentifier ?? "<unknown>"})`,
     })
   }
-  if (isForbiddenPersistenceModule({ request, parent })) {
+  if (isForbiddenPersistenceModule({
+    request,
+    parent,
+  })) {
     throw new Error(`Scenario isolation policy blocked production persistence module access: ${request}`)
   }
   assertExternalNodeInternalModuleBlocked({
