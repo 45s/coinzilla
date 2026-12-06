@@ -19,4 +19,6 @@ export const scenario = makeCase({
       "change the operator-declared invested amount or original quantity",
     ],
     implementation: [basisSource],
-  })
+      caseTestFile: "apps/harvester/test/scenarios/recovery-seller/authorization-custody/rs-001-001-valid-operator-declared-legacy-invested-quote-and-orig/execution.test.js",
+    caseTestTitle: "RS-001-001 executes its canonical authorization/custody business contract through HSR",
+})
