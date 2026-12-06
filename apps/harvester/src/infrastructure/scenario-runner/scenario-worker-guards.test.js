@@ -1,5 +1,8 @@
 import test from "node:test"
 import assert from "node:assert/strict"
+import { mkdtempSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { createNodeGuardedSimulationLauncher } from "./create-node-guarded-simulation-launcher.js"
 import { createProcessScenarioAdapter } from "./create-process-scenario-adapter.js"
@@ -29,6 +32,12 @@ function assertGuardedWorkerResults({ result }) {
   assert.equal(result.writeOpenBlocked, true)
   assert.equal(result.outsideReadBlocked, true)
   assert.equal(result.sensitiveDbReadBlocked, true)
+  assert.equal(result.openAsBlobReadBlocked, true,
+    "The worker must guard the Blob-based filesystem read API as well as file descriptors.")
+  assert.equal(result.syncCopyBlocked, true,
+    "The worker must block recursive synchronous copy operations from sensitive files.")
+  assert.equal(result.promiseCopyBlocked, true,
+    "The worker must block promise-based recursive copy operations from sensitive files.")
   assert.equal(result.promiseSensitiveReadBlocked, true)
   assert.equal(result.readOpenBlocked, true)
   assert.equal(result.promiseReadOpenBlocked, true)
@@ -44,6 +53,8 @@ function assertGuardedWorkerResults({ result }) {
 
 test("guarded HSR worker blocks production broker, database and journal access", async () => {
   const previousSecret = process.env.COINZILLA_SCENARIO_TEST_SECRET
+  const temporaryDirectory = mkdtempSync(join(tmpdir(), "hsr-guard-"))
+  const writePath = join(temporaryDirectory, "write-probe.txt")
   process.env.COINZILLA_SCENARIO_TEST_SECRET = "hsr-test-only-secret"
   const adapter = createProcessScenarioAdapter({
     strategyId: "HSR-guard-probe",
@@ -56,7 +67,7 @@ test("guarded HSR worker blocks production broker, database and journal access",
       runId: "hsr-broker-import-guard",
       scenarioId: "broker-import-guard",
       input: {
-        writePath: "/tmp/hsr-broker-import-guard",
+        writePath,
       },
     })
     assertGuardedWorkerResults({ result })
@@ -66,6 +77,10 @@ test("guarded HSR worker blocks production broker, database and journal access",
     } else {
       process.env.COINZILLA_SCENARIO_TEST_SECRET = previousSecret
     }
+    rmSync(temporaryDirectory, {
+      recursive: true,
+      force: true,
+    })
   }
 })
 
