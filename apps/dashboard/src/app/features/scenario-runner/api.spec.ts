@@ -7,7 +7,7 @@ import type { ScenarioCatalogEntry } from './application';
 import type { ScenarioRunRecord } from './core/run-contract';
 
 const API_BASE = 'http://127.0.0.1:4201/api/v1/scenario-runner';
-const catalogEntry: Omit<ScenarioCatalogEntry, 'catalogKey' | 'registrationId'> = {
+const catalogEntry: Omit<ScenarioCatalogEntry, 'catalogKey' | 'registrationId' | 'strategyKey' | 'strategyName'> = {
   id: 'example-scenario',
   name: 'Example scenario',
   layer: 'application',
@@ -63,11 +63,13 @@ describe('ScenarioRunnerApi HTTP gateway', () => {
     const request = http.expectOne(`${API_BASE}/catalog`);
 
     expect(request.request.method).toBe('GET');
-    request.flush({ ok: true, data: [{ strategyId: 'opaque-registration', strategyName: 'Backend label', scenarios: [catalogEntry] }] });
+    request.flush({ ok: true, data: [{ strategyId: 'opaque-registration', strategyKey: 'RS', strategyName: 'Recovery Seller', scenarios: [catalogEntry] }] });
 
     await expect(response).resolves.toEqual([{
       ...catalogEntry,
       registrationId: 'opaque-registration',
+      strategyKey: 'RS',
+      strategyName: 'Recovery Seller',
       catalogKey: '["opaque-registration","example-scenario"]',
     }]);
   });
