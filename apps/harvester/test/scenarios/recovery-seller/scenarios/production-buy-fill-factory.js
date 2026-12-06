@@ -96,7 +96,7 @@ export function makeScenario({ id, name, input, expected, mustNot, caseTestFile 
     }],
     implementation,
     test: {
-      file: testFile,
+      file: caseTestFile,
       title,
     },
     status: "TEST-MAPPED",
