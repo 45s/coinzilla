@@ -23,4 +23,6 @@ export const scenario = makeCase({
       "rewrite the original invested amount or average cost",
     ],
     implementation: [basisSource, custodySource],
-  })
+      caseTestFile: "apps/harvester/test/scenarios/recovery-seller/authorization-custody/rs-001-011-authoritative-spot-transfer-changes-availability-but-n/execution.test.js",
+    caseTestTitle: "RS-001-011 executes its canonical authorization/custody business contract through HSR",
+})
