@@ -54,4 +54,6 @@ export const scenario = makeCase({
         evidence: null,
       },
     ],
-  })
+      caseTestFile: "apps/harvester/test/scenarios/recovery-seller/authorization-custody/rs-001-014-missing-balances-and-spot-custody-below-aggregate-port/execution.test.js",
+    caseTestTitle: "RS-001-014 executes its canonical authorization/custody business contract through HSR",
+})
