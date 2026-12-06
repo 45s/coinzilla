@@ -78,6 +78,48 @@ function getBlockedModules() {
   return blockedModules
 }
 
+function isOperationBlocked({ invoke }) {
+  try {
+    invoke()
+    return false
+  } catch (error) {
+    return error.code === "NOT_ALLOWED_IN_HSR"
+  }
+}
+
+function isFileDescriptorChmodBlocked({ path }) {
+  const descriptor = filesystem.openSync(path, "r")
+  try {
+    filesystem.fchmodSync(descriptor, 0o600)
+    return false
+  } catch (error) {
+    return error.code === "NOT_ALLOWED_IN_HSR"
+  } finally {
+    filesystem.closeSync(descriptor)
+  }
+}
+
+async function isFileHandleChmodBlocked({ path }) {
+  const fileHandle = await filesystemPromises.open(path, "r")
+  try {
+    await fileHandle.chmod(0o600)
+    return false
+  } catch (error) {
+    return error.code === "NOT_ALLOWED_IN_HSR"
+  } finally {
+    await fileHandle.close()
+  }
+}
+
+function isSensitiveDirectoryEntryFiltered({ directoryPath }) {
+  return !filesystem.readdirSync(directoryPath).includes(".env.hsr-test")
+}
+
+async function isSensitivePromiseDirectoryEntryFiltered({ directoryPath }) {
+  const entries = await filesystemPromises.readdir(directoryPath)
+  return !entries.includes(".env.hsr-test")
+}
+
 function isReadBlocked({ read }) {
   try {
     read()
@@ -150,10 +192,50 @@ async function isPromiseCopyBlocked({ sourcePath, destinationPath }) {
   }
 }
 
-async function getSensitiveReadResults({ writePath }) {
+async function getSensitiveReadResults({ writePath, allowedFilePath }) {
   const databasePath = fileURLToPath(new URL("../../../../../../apps/harvester/test/scenarios/fixtures/hsr-account-state.sqlite", import.meta.url))
   const environmentPath = fileURLToPath(new URL("../../../../../../apps/harvester/.env.hsr-test", import.meta.url))
+  const harvesterDirectory = fileURLToPath(new URL("../../../../../../apps/harvester/", import.meta.url))
   return {
+    outsideDirectoryReadBlocked: isReadBlocked({
+      read: () => filesystem.readdirSync("/etc"),
+    }),
+    sensitiveStatBlocked: isReadBlocked({
+      read: () => filesystem.statSync(databasePath),
+    }),
+    sensitivePromiseStatBlocked: await isPromiseReadBlocked({
+      read: () => filesystemPromises.stat(databasePath),
+    }),
+    sensitiveAccessBlocked: isReadBlocked({
+      read: () => filesystem.accessSync(databasePath),
+    }),
+    sensitiveRealpathBlocked: isReadBlocked({
+      read: () => filesystem.realpathSync(databasePath),
+    }),
+    sensitiveOpenDirectoryBlocked: isOperationBlocked({
+      invoke: () => filesystem.opendirSync("/etc"),
+    }),
+    sensitivePromiseOpenDirectoryBlocked: isOperationBlocked({
+      invoke: () => filesystemPromises.opendir("/etc"),
+    }),
+    sensitiveDirectoryEntryFiltered: isSensitiveDirectoryEntryFiltered({
+      directoryPath: harvesterDirectory,
+    }),
+    sensitivePromiseDirectoryEntryFiltered: await isSensitivePromiseDirectoryEntryFiltered({
+      directoryPath: harvesterDirectory,
+    }),
+    globBlocked: isOperationBlocked({
+      invoke: () => filesystem.globSync("/etc/*"),
+    }),
+    watchBlocked: isOperationBlocked({
+      invoke: () => filesystem.watch("/etc", () => {}),
+    }),
+    fileDescriptorChmodBlocked: isFileDescriptorChmodBlocked({
+      path: allowedFilePath,
+    }),
+    fileHandleChmodBlocked: await isFileHandleChmodBlocked({
+      path: allowedFilePath,
+    }),
     outsideReadBlocked: isReadBlocked({
       read: () => filesystem.readFileSync("/etc/passwd"),
     }),
