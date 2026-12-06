@@ -77,7 +77,7 @@ HSR must discover and execute every canonical scenario marked EXECUTABLE through
 
 ## Deferred work
 
-- Conservative per-business-case migration: [#2086](https://github.com/45s/coinzilla/issues/2086).
+- Residual Conservative category-level duplication audit: [#2086](https://github.com/45s/coinzilla/issues/2086).
 - Persistent graph sessions and reusable profiles: [#2087](https://github.com/45s/coinzilla/issues/2087).
 - Cross-strategy graph completion: [#2088](https://github.com/45s/coinzilla/issues/2088).
 
