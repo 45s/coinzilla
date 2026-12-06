@@ -108,10 +108,10 @@ export class ScenarioRunnerComponent {
       this.profiles.set(workspace.profiles);
       this.sessions.set(workspace.sessions);
       this.workspaceError.set(workspace.workspaceError);
-      const selectedStrategyKey = workspace.catalog.some((item) =>
-        item.strategyKey === this.selectedStrategyKey())
+      const availableStrategyKeys = [...new Set(workspace.catalog.map((item) => item.strategyKey))];
+      const selectedStrategyKey = availableStrategyKeys.includes(this.selectedStrategyKey())
         ? this.selectedStrategyKey()
-        : '';
+        : availableStrategyKeys[0] ?? '';
       this.selectedStrategyKey.set(selectedStrategyKey);
       const selectedKey = selectedStrategyKey && workspace.catalog.some((item) =>
         item.catalogKey === this.catalogKey() && item.strategyKey === selectedStrategyKey)
