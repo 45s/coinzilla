@@ -507,7 +507,7 @@ function assertGraphFillWasRetained({ event, fill, userDataStateBefore, userData
   )
 }
 
-function assertGraphFillAccountingOutcome({ event, order, fill, processedEvent, portfolio }) {
+function assertGraphFillAccountingOutcome({ event, order, executedOrder, fill, processedEvent, portfolio }) {
   const fillAppliedToPortfolio = portfolio.appliedFillIds.includes(fill.id)
   if (fill.side === "BUY" && !fillAppliedToPortfolio) {
     throw new Error(
@@ -522,7 +522,7 @@ function assertGraphFillAccountingOutcome({ event, order, fill, processedEvent, 
   if (!recoverySellerSell) {
     return
   }
-  if (order.status === "PARTIALLY_FILLED") {
+  if (executedOrder.status === "PARTIALLY_FILLED") {
     const waitingForTerminalState = processedEvent.waitingForTerminalState === true &&
       processedEvent.terminalFillHistoryReconciled !== true &&
       !fillAppliedToPortfolio
@@ -536,7 +536,7 @@ function assertGraphFillAccountingOutcome({ event, order, fill, processedEvent, 
       })}`,
     )
   }
-  const terminalSellReconciled = order.status === "FILLED" &&
+  const terminalSellReconciled = executedOrder.status === "FILLED" &&
     processedEvent.terminalFillHistoryReconciled === true &&
     fillAppliedToPortfolio
   if (!terminalSellReconciled) {
@@ -552,6 +552,7 @@ function assertGraphFillAccountingOutcome({ event, order, fill, processedEvent, 
 function assertGraphFillUserDataState({
   event,
   order,
+  executedOrder,
   fill,
   userDataStateBefore,
   userDataStateAfter,
@@ -576,6 +577,7 @@ function assertGraphFillUserDataState({
   assertGraphFillAccountingOutcome({
     event,
     order,
+    executedOrder,
     fill,
     processedEvent,
     portfolio: harvester.portfolio,
@@ -616,6 +618,7 @@ async function executeGraphFill({ event, order, harvester, scenarioContext, isPa
   assertGraphFillUserDataState({
     event,
     order,
+    executedOrder,
     fill,
     userDataStateBefore,
     userDataStateAfter,
