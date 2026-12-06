@@ -11,6 +11,8 @@ import {
   subtractDecimal,
 } from "@coinzilla/utils"
 import { StrategyId } from "../../../../src/domain/strategies/strategy-ids.js"
+
+const GRAPH_MARKET_TICK_INTERVAL_MS = 1_000
 import { evaluateScenarioGraphGuard } from "../../../../src/application/scenario-runner/evaluate-scenario-graph-guard.js"
 
 function createBookTicker({ symbol, price, priceIncrement, timestamp }) {
@@ -1246,6 +1248,10 @@ export async function applyRecoverySellerProductionGraphEvent({
   if (!price) {
     throw new TypeError("Recovery Seller MARKET_TICK events require a price.")
   }
+  if (typeof scenarioContext.advanceClock !== "function") {
+    throw new TypeError("Recovery Seller graph market ticks require the shared runtime clock.")
+  }
+  scenarioContext.advanceClock(GRAPH_MARKET_TICK_INTERVAL_MS)
   const timestamp = scenarioContext.now()
   scenarioContext.setCurrentPrice(price)
   await scenarioContext.emitBookTicker(scenarioContext.market.symbol, createBookTicker({
