@@ -1,8 +1,8 @@
 # DSR manual acceptance guide
 
-**Scope:** verify the Dashboard Scenario Runner against the local Harvester API, persistent graph sessions and the registered production-runtime graph executor.
+**Scope:** verify read-only review of canonical Harvester scenarios and graphs. HSR execution is verified by the Harvester automated test suite; DSR does not submit or step scenarios.
 
-## 1. Start the application
+## 1. Start the applications
 
 From the repository root:
 
@@ -13,170 +13,72 @@ pnpm run app
 
 The root `pnpm run app` command starts the Harvester server and Dashboard client together. The Dashboard normally opens at `http://127.0.0.1:4200`; use the exact URL printed by Angular CLI if that port is occupied. Harvester's local API listens at `http://127.0.0.1:4201`.
 
-Profiles and sessions persist in `apps/harvester/data/scenario-runner/workspace.json`. To use another location, set `HARVESTER_SCENARIO_WORKSPACE_DIRECTORY` to an absolute directory before starting Harvester.
+Open the Dashboard and select **Scenario Runner** in the left navigation. Keep the API loopback-only. Do not expose it through a LAN, reverse proxy, container port mapping or remote host.
 
-Open the Dashboard and select **Scenario Runner** in the left navigation. The API is loopback-only and requires no token. Do not expose it through a LAN, reverse proxy, container port mapping or remote host.
+## 2. Review a canonical scenario
 
-## 2. Select the concurrent-strategy graph scenario
+1. Select a scenario from the single flat scenario selector.
+2. Confirm the displayed scenario ID, catalogue status, execution status, description and readiness reasons match Harvester's catalogue.
+3. Expand/review the **Given** initial state.
+4. Review the ordered **When** business steps.
+5. Review the **Then** expected outcome and **Must not** forbidden outcomes.
+6. Confirm the displayed values are backend-provided JSON; DSR must not rewrite quantities, financial values, order states or expected outcomes.
+7. Select another scenario and confirm the selector changes the displayed canonical definition without exposing a strategy selector.
 
-Select **RS-RUNTIME-GRAPH-002** from the live Harvester catalogue. Confirm its status is **EXECUTABLE** and inspect the published graph.
+## 3. Review the directed graph
 
-The scenario starts the real Conservative and Recovery Seller production strategies against one run-local simulated broker and the same market:
+1. Find a scenario that publishes a graph.
+2. Confirm every backend-published node is present in the SVG and textual node list.
+3. Confirm every backend-published transition is present as a directed edge and in the textual transition list.
+4. Confirm labels show the node kind, node label/ID, event type and transition ID.
+5. Use the keyboard-focusable, scrollable graph viewport on narrow screens.
+6. Confirm the canonical graph is read-only: there are no graph-definition editors, save/duplicate/delete controls, transition selectors or manual-step controls.
 
-- Conservative owns the BUY commitment.
-- Recovery Seller owns the legacy-inventory SELL commitment.
-- Recovery Seller starts with a valid legacy inventory of 0.01 ZRO funded by 0.01 USDT. The first market tick opens both the Recovery Seller BUY setup order and the Conservative BUY. After the Recovery Seller BUY fill, the next market tick opens the Recovery Seller SELL while the Conservative BUY remains open.
-- No exchange credentials or live/testnet broker are used.
+## 4. Review blocked and partial scenarios
 
-The graph covers BUY-first and SELL-first partial/full fill paths, broker rejection, cancellation and expiry. It uses declarative `input-equals` and `order-status` guards. The Dashboard lists only transitions approved by the backend's current session state; the isolated worker re-checks each guard before applying the event.
+1. Select `RS-RUNTIME-GRAPH-002`.
+2. Confirm it remains visible with catalogue status **PARTIAL** and execution status **BLOCKED**.
+3. Confirm its readiness reason links to issue [#2088](https://github.com/45s/coinzilla/issues/2088).
+4. Confirm DSR still renders its canonical Given/When/Then and graph.
+5. Confirm there is no Run scenario button or editable input for any scenario, including executable scenarios.
 
-The scenario input editor is prefilled from the canonical input. The important values are:
+The partial graph must not be promoted to executable until its cross-strategy BUY/SELL ordering, fill, rejection, cancellation, expiry and accounting assertions are independently proven.
 
-```json
-{
-  "marketPrice": "12.3",
-  "symbol": "ZROUSDT",
-  "baseAssetCode": "ZRO",
-  "quoteAssetCode": "USDT",
-  "venue": "binance",
-  "initialBuyPrice": "2",
-  "quoteBalanceFree": "1000",
-  "priceIncrement": "0.001",
-  "quantityIncrement": "0.01",
-  "minQuantity": "0.01",
-  "minNotional": "5",
-  "investment": 100,
-  "orderQuantity": 5,
-  "sellQuantity": 0.01,
-  "keepQuantity": 1,
-  "minProfit": 0.2,
-  "priceStepPercent": 0.05,
-  "makerPercent": 0,
-  "takerPercent": 0,
-  "thirdAssetFeeQuoteValue": "0",
-  "pricePrecision": 3,
-  "quantityPrecision": 2,
-  "legacyInvested": 0.01,
-  "legacyQuantity": 0.01,
-  "enableVolatilityProtection": false,
-  "externalOrdersPolicy": "IGNORE",
-  "conservativeBuyEnabled": true,
-  "conservativeInvestment": 100,
-  "conservativeOrderQuantity": 5,
-  "conservativeMinProfit": 0.2,
-  "rejectSide": "NONE",
-  "rejectStrategyId": "NONE"
-}
-```
+## 5. Inspect existing execution evidence
 
-Create a new session after changing its input. A session keeps the input snapshot it was created with; editing the input editor does not mutate an existing session.
+1. Select an entry under **Recent runs**.
+2. Confirm the run ID, scenario ID, status and source revision are displayed.
+3. Review the generic assertion summary and individual expected/actual evidence.
+4. Review the ordered trace and select a trace item to inspect its original payload.
+5. Open technical inspection and confirm unknown fields, explicit nulls and false values are preserved in the original DTO.
+6. Confirm copy/download actions only export the selected evidence; they do not mutate Harvester state.
 
-## 3. Create and edit reusable graph definitions
+## 6. Confirm the read-only boundary
 
-1. Keep **RS-RUNTIME-GRAPH-002** selected. In **Reusable graph definitions**, select **Canonical scenario graph**.
-2. Enter a name such as **Concurrent fills - manual variant**.
-3. In the graph JSON editor, add or change a node `label` while keeping node/transition IDs, event types, guards and topology valid.
-4. Select **Save as reusable graph**. Confirm the saved graph appears in the selector and the diagram updates from the backend-returned definition.
-5. Reload the browser. Confirm the reusable graph is still listed; graph definitions are stored by Harvester, not browser state.
-6. Select the saved graph, make another valid edit, and choose **Save graph changes**. Confirm the existing graph ID is updated rather than creating a duplicate.
-7. Choose **Duplicate graph** and confirm a second graph appears without changing the original.
-8. Delete the duplicate and confirm only that reusable definition disappears. The backend rejects deletion of any graph still referenced by a saved profile or session; remove those references first.
-9. Select **Canonical scenario graph** again and confirm the original backend-published graph remains unchanged.
+The DSR page must not expose:
+- scenario input editing or scenario submission;
+- run cancellation or exact-run replay;
+- graph editing or graph CRUD;
+- manual graph transition execution;
+- saved profiles or persistent sessions;
+- batch execution or profile comparison.
 
-Invalid JSON or a graph that fails Harvester validation must show an error and must not create/update a saved graph.
+The page reads the canonical catalogue, run history and individual run records and listens for run-update notifications. It does not connect to a broker, exchange, database or Harvester persistence file.
 
-## 4. Execute a complete BUY-first path
+## 7. Automated HSR verification
 
-1. Leave `rejectSide` and `rejectStrategyId` as `NONE`. Create a new graph session.
-2. Select `initial-orders-open`. Enter `{"price":"2"}` and execute it. Confirm the Recovery Seller BUY and Conservative BUY are both **OPEN**.
-3. Select `recovery-buy-filled`. Enter `{}` and execute it to fill the Recovery Seller BUY.
-4. Select `concurrent-orders-open`. Enter `{"price":"12.3"}` and execute it. Confirm the Conservative BUY remains **OPEN** and the Recovery Seller SELL is **OPEN**.
-5. Select `buy-partial`. Enter `{"quantity":"2","price":"12.3"}` and execute it.
-6. Select `sell-partial-continue`. Enter `{"quantity":"2","price":"12.3"}` and execute it.
-7. Select `buy-fill-after-sell-partial`. Enter `{}` and execute it. An omitted fill quantity means the remaining order quantity.
-8. Select `sell-fill-after-buy-fill`. Enter `{}` and execute it.
-9. Confirm both concurrent orders are **FILLED**, the graph reaches `both-filled-buy-first`, and the run detail contains passing production assertions, trace, diagnostics and raw payload.
-
-## 5. Verify the alternate fill order and partial-fill state
-
-Create a fresh session for each path; a completed graph session cannot be reused.
-
-- **SELL-first:** execute `initial-orders-open`, `recovery-buy-filled`, `concurrent-orders-open`, `sell-partial-first`, `buy-partial-continue`, `sell-fill-after-buy-partial`, then `buy-fill-after-sell-fill`. Confirm both orders finish **FILLED** at `both-filled-sell-first`.
-- **BUY-first partial-only:** execute `initial-orders-open`, `recovery-buy-filled`, `concurrent-orders-open`, `buy-partial`, then `sell-partial-terminal`. Confirm both orders remain **PARTIALLY_FILLED** with executed quantity `2`.
-- **SELL-first partial-only:** execute `initial-orders-open`, `recovery-buy-filled`, `concurrent-orders-open`, `sell-partial-first`, then `buy-partial-terminal`. Confirm the same partial-fill state.
-
-The transition selector must change after each accepted step. Guard-failing transitions must not be selectable, and the API must reject a stale or invalid transition even if a client submits it directly.
-
-## 6. Verify rejection, cancellation and expiry branches
-
-For rejection paths, change `rejectSide` **before creating the session**:
-
-- Set `rejectSide` to `BUY` and keep `rejectStrategyId` as `CG_coinGrabber`. Create a session and execute `buy-rejected` with `{"price":"2"}`. Confirm the Conservative BUY is **REJECTED** and the Recovery Seller BUY is **NOT_SUBMITTED** because the shared market is paused for new BUY admission.
-- Set `rejectSide` to `SELL` and set `rejectStrategyId` to `RS_recoverySeller`. Create a new session, execute `initial-orders-open` with `{"price":"2"}`, fill the Recovery Seller BUY through `recovery-buy-filled`, then execute `sell-rejected` with `{"price":"12.3"}`. Confirm the Recovery Seller SELL is **REJECTED** while the Conservative BUY remains **OPEN**.
-
-For cancellation and expiry, restore both `rejectSide` and `rejectStrategyId` to `NONE`, create a fresh session and execute `initial-orders-open`, `recovery-buy-filled`, `concurrent-orders-open` first:
-
-- BUY cancellation: `buy-cancel`, then `buy-cancel-recover`.
-- SELL cancellation: `sell-cancel`, then `sell-cancel-recover`.
-- BUY expiry: `buy-expire`, then `buy-expire-recover`.
-- SELL expiry: `sell-expire`, then `sell-expire-recover`.
-
-Use `{}` for the cancellation/expiry event and `{"price":"12.3"}` for the following market tick. Confirm the next market tick restores both commitments to **OPEN**. Inspect the run evidence for the accepted exchange event and the resulting order states.
-
-## 7. Save, reload and replay profiles
-
-- Save a completed or paused session as a named profile.
-- Confirm the profile shows its scenario ID, update timestamp and saved transition count.
-- Reload the browser. The profile must still be listed because persistence is owned by Harvester, not browser local storage.
-- Create a new session from the saved profile. Confirm its accepted event prefix replays through the production runner.
-- Execute the next guard-approved transition and inspect the returned run evidence.
-
-Profiles retain the input snapshot and validated graph path. They do not store browser-only state.
-
-## 8. Resume and manage persistent sessions
-
-- Select an existing session. DSR reloads its server-owned current node, accepted path, latest run and diagnostics.
-- Restart Harvester after a completed or reset session, then refresh the Dashboard session/profile lists. Saved profiles and inactive sessions must remain present.
-- Reset a non-running session. It must return to **READY** at the canonical start node with an empty replay path and freshly evaluated start guards.
-- Delete an inactive session and confirm the destructive-operation dialog. The deleted session must disappear from the list.
-- To exercise cancellation manually, start a graph step and select **Cancel active step** while the session is **RUNNING**. This graph is intentionally fast, so the transition may finish before a manual click can race it; automated cancellation tests hold the worker response to verify cancellation deterministically.
-- If Harvester stops while a worker result is unavailable, the session must appear as **INTERRUPTED**. DSR must not assume the event was applied; reset the session before continuing. A graph revision mismatch produces **STALE** and also requires reset.
-
-## 9. Execute and compare a batch
-
-1. Select the same scenario and choose two saved profiles.
-2. Select **Run and compare saved profiles**.
-3. Watch the progress indicator update for each profile. Runs execute sequentially through the normal Harvester Scenario Runner API.
-4. Compare the side-by-side table: profile, terminal run status, backend assertion summary, run ID and error.
-5. Select **Inspect run** for either row. The batch table remains visible while individual run detail opens.
-6. Inspect run identity/status, source revision, input, execution history, assertions, trace, diagnostics, errors and the complete raw backend payload.
-
-Dashboard does not calculate expected trading values. It displays results returned by Harvester.
-
-## 10. Automated verification
-
-Run from the repository root:
+From the repository root, run the canonical HSR command through GitHub Actions for the PR head:
 
 ```sh
-pnpm --filter @coinzilla/dashboard build
-pnpm --filter @coinzilla/dashboard test
-pnpm --filter @coinzilla/dashboard test:coverage
-
-pnpm --filter @coinzilla/harvester test
-pnpm --filter @coinzilla/harvester test:targeted
 pnpm --filter @coinzilla/harvester test:hsr
 ```
 
-The process-backed HTTP acceptance test can be run directly:
+HSR must discover and execute every canonical scenario marked EXECUTABLE through its registered production-flow executor. PARTIAL/BLOCKED scenarios remain visible to DSR but are excluded from executable acceptance until their proof is complete.
 
-```sh
-pnpm --filter @coinzilla/harvester exec node --test src/infrastructure/http/scenario-runner-process-acceptance.test.js
-```
+## Deferred work
 
-It exercises the real Harvester HTTP host, isolated production runtime executor, graph transitions, run evidence, profile replay, session reset/deletion and workspace persistence across host recreation.
+- Conservative per-business-case migration: [#2086](https://github.com/45s/coinzilla/issues/2086).
+- Persistent graph sessions and reusable profiles: [#2087](https://github.com/45s/coinzilla/issues/2087).
+- Cross-strategy graph completion: [#2088](https://github.com/45s/coinzilla/issues/2088).
 
-## 11. Execution safety and current E2E boundary
-
-DSR uses run-local simulation ports and production Harvester application/domain functions. This graph scenario does not submit LIVE or TESTNET exchange orders and does not read broker credentials or production trading state.
-
-**Browser-driven E2E status: BLOCKED.** The repository currently has no Playwright, Cypress, Puppeteer or WebDriver dependency/configuration and no browser E2E runner convention. The verified automated integration boundary is the process-backed Harvester HTTP acceptance test plus Dashboard application/component tests. The walkthrough above is manual browser acceptance, not an automated browser test.
+Browser-driven E2E remains unavailable until a browser automation harness is added. Component/API tests plus this manual guide are the current DSR UI verification boundary.
