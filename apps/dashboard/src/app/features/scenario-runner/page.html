@@ -2,10 +2,6 @@
   @if (error()) {
     <p class="error" role="alert">{{ error() }}</p>
   }
-  @if (workspaceError()) {
-    <p class="error" role="status">Persistent DSR workspace unavailable: {{ workspaceError() }}</p>
-  }
-
   <div class="controls">
     <label class="scenario-control">Scenario
       <select [value]="catalogKey()" [disabled]="loading() || graphStepRunning() || graphCancelRequested()" (change)="selectScenario($any($event.target).value)">
@@ -24,6 +20,30 @@
     </section>
     @if (scenario.description) {
       <p>{{ scenario.description }}</p>
+    }
+    @if (scenario.given !== undefined) {
+      <section class="scenario-review-step" aria-label="Given initial state">
+        <h3>Given</h3>
+        <pre>{{ scenario.given | json }}</pre>
+      </section>
+    }
+    @if (scenario.when !== undefined) {
+      <section class="scenario-review-step" aria-label="When business steps">
+        <h3>When</h3>
+        <pre>{{ scenario.when | json }}</pre>
+      </section>
+    }
+    @if (scenario.then !== undefined) {
+      <section class="scenario-review-step" aria-label="Then expected outcome">
+        <h3>Then</h3>
+        <pre>{{ scenario.then | json }}</pre>
+      </section>
+    }
+    @if (scenario.mustNot !== undefined) {
+      <section class="scenario-review-step" aria-label="Forbidden outcomes">
+        <h3>Must not</h3>
+        <pre>{{ scenario.mustNot | json }}</pre>
+      </section>
     }
     @if (scenario.readinessReasons?.length) {
       <section class="guide-limitations">
@@ -46,82 +66,11 @@
       </details>
     }
     @if (displayGraph; as graph) {
-      <section class="graph-workspace" aria-label="Scenario graph workspace">
+      <section class="graph-review" aria-label="Read-only canonical scenario graph">
         <header>
           <h3>Scenario graph</h3>
-          <p>The canonical scenario graph remains immutable. You can save separate reusable graph definitions and run them in persistent sessions; Harvester validates every graph and owns all guards and production execution.</p>
+          <p>Read-only view of the canonical graph published by Harvester. The graph and its business steps cannot be edited from DSR.</p>
         </header>
-        <section class="graph-definition-editor" aria-label="Reusable graph editor">
-          <h4>Reusable graph definitions</h4>
-          <p>The canonical scenario graph is immutable. Save a separately validated graph definition to customize nodes, transitions and guarded paths without changing the canonical business scenario.</p>
-          <label>Saved graph
-            <select [value]="selectedGraphId()" [disabled]="loading() || graphStepRunning() || graphCancelRequested()" (change)="selectGraph($any($event.target).value)">
-              <option value="">Canonical scenario graph</option>
-              @for (item of scenarioGraphs; track item.graphId) {
-                <option [value]="item.graphId">{{ item.name }} · {{ item.updatedAt }}</option>
-              }
-            </select>
-          </label>
-          <label>Graph name
-            <input type="text" [value]="graphName()" (input)="updateGraphName($any($event.target).value)" [disabled]="loading() || graphStepRunning() || graphCancelRequested()" placeholder="e.g. concurrent event paths" />
-          </label>
-          <label>Graph definition (JSON)
-            <textarea rows="12" spellcheck="false" [value]="graphDefinitionJson()" (input)="updateGraphDefinition($any($event.target).value)" [disabled]="loading() || graphStepRunning() || graphCancelRequested()"></textarea>
-          </label>
-          <div class="actions">
-            <button type="button" [disabled]="loading() || graphStepRunning() || graphCancelRequested() || scenario.executable !== true || !graphName().trim()" (click)="saveGraph()">{{ selectedGraphId() ? 'Save graph changes' : 'Save as reusable graph' }}</button>
-            <button type="button" [disabled]="loading() || graphStepRunning() || graphCancelRequested() || !selectedGraphId()" (click)="duplicateGraph()">Duplicate graph</button>
-            <button type="button" [disabled]="loading() || graphStepRunning() || graphCancelRequested() || !selectedGraphId()" (click)="deleteGraph()">Delete graph</button>
-          </div>
-          @if (profileError()) {
-            <p class="graph-editor-error" role="alert">{{ profileError() }}</p>
-          }
-        </section>
-        <div class="graph-status">
-          <span>Session status: <strong>{{ graphSession()?.status ?? graphSessionView?.status ?? 'READY' }}</strong></span>
-          <span>Current node: <code>{{ graphSessionView?.currentNodeId ?? graph.startNodeId }}</code></span>
-          <span>Steps: <strong>{{ graphSession()?.replaySequence?.length ?? graphSessionView?.completedSteps?.length ?? 0 }} / {{ graph.maxTransitions }}</strong></span>
-          @if (graphSession(); as session) {
-            <span>Session ID: <code>{{ session.sessionId }}</code></span>
-            <span>Updated: <time [attr.datetime]="session.updatedAt">{{ session.updatedAt }}</time></span>
-            @if (session.latestRunId) {
-              <span>Latest run: <code>{{ session.latestRunId }}</code></span>
-            }
-          }
-        </div>
-        @if (scenarioSessions.length) {
-          <div class="graph-step-controls">
-            <label>Saved graph session
-              <select [value]="graphSession()?.sessionId ?? ''" [disabled]="loading() || graphStepRunning() || graphCancelRequested()" (change)="selectGraphSession($any($event.target).value)">
-                <option value="">Select a saved session</option>
-                @for (session of scenarioSessions; track session.sessionId) {
-                  <option [value]="session.sessionId">{{ session.status }} · {{ session.sessionId }}</option>
-                }
-              </select>
-            </label>
-          </div>
-        }
-        <div class="actions">
-          <button type="button" [disabled]="loading() || graphStepRunning() || graphCancelRequested() || scenario.executable !== true" (click)="createGraphSession()">Create session</button>
-          <button type="button" [disabled]="loading() || graphStepRunning() || graphCancelRequested() || !selectedProfileId()" (click)="createGraphSessionFromProfile()">Create session from profile</button>
-        </div>
-        @if (graphSession()) {
-          <div class="actions">
-            <button type="button" [disabled]="loading() || graphStepRunning() || graphCancelRequested()" (click)="refreshGraphSession()">Refresh session</button>
-            <button type="button" [disabled]="loading() || graphStepRunning() || graphCancelRequested() || graphSession()?.status === 'RUNNING'" (click)="resetGraphSession()">Reset session</button>
-            <button type="button" [disabled]="graphCancelRequested() || !(graphStepRunning() || graphSession()?.status === 'RUNNING')" (click)="cancelGraphSession()">Cancel active step</button>
-            <button type="button" [disabled]="loading() || graphStepRunning() || graphCancelRequested() || graphSession()?.status === 'RUNNING'" (click)="deleteGraphSession()">Delete session</button>
-          </div>
-          @if (graphSession()?.status === 'STALE') {
-            <p class="error" role="alert">The canonical graph changed or is no longer executable. Reset this session to start from the current graph definition.</p>
-          }
-          @if (graphSession()?.status === 'INTERRUPTED') {
-            <p class="error" role="alert">The previous worker result was lost during restart. Reset this session before continuing.</p>
-          }
-          @if (graphSession()?.diagnostics?.length) {
-            <pre class="scenario-contract-json">{{ graphSession()?.diagnostics | json }}</pre>
-          }
-        }
         @if (graphLayout(); as layout) {
           <div class="graph-viewport" tabindex="0" role="region" aria-label="Scrollable scenario graph diagram">
             <svg
@@ -132,21 +81,14 @@
               role="img"
               [attr.aria-label]="'Scenario graph with ' + layout.nodes.length + ' nodes and ' + layout.transitions.length + ' transitions'"
             >
-              <title>Scenario graph</title>
+              <title>Canonical scenario graph</title>
               <defs>
                 <marker id="dsr-graph-arrow" markerWidth="9" markerHeight="9" refX="8" refY="4" orient="auto">
                   <path d="M 0 0 L 8 4 L 0 8 z"></path>
                 </marker>
               </defs>
               @for (edge of layout.transitions; track edge.transition.id) {
-                <path
-                  class="graph-edge"
-                  [class.completed]="edge.status === 'COMPLETED'"
-                  [class.available]="edge.status === 'AVAILABLE'"
-                  [class.unavailable]="edge.status === 'UNAVAILABLE'"
-                  [attr.d]="edge.path"
-                  marker-end="url(#dsr-graph-arrow)"
-                />
+                <path class="graph-edge" [class.completed]="edge.status === 'COMPLETED'" [class.available]="edge.status === 'AVAILABLE'" [class.unavailable]="edge.status === 'UNAVAILABLE'" [attr.d]="edge.path" marker-end="url(#dsr-graph-arrow)" />
                 <text class="graph-edge-label" [attr.x]="edge.labelX" [attr.y]="edge.labelY">{{ edge.transition.eventType }}</text>
                 <text class="graph-edge-id" [attr.x]="edge.labelX" [attr.y]="edge.labelY + 14">{{ edge.transition.id }}</text>
               }
@@ -157,28 +99,25 @@
                   <text class="graph-node-kind" [attr.x]="item.x + 12" [attr.y]="item.y + 25">{{ item.node.kind }}</text>
                   <text class="graph-node-label" [attr.x]="item.x + 12" [attr.y]="item.y + 49">{{ item.node.label ?? item.node.id }}</text>
                   @if (item.current) {
-                    <text class="graph-node-current" [attr.x]="item.x + 12" [attr.y]="item.y + 66">CURRENT</text>
+                    <text class="graph-node-current" [attr.x]="item.x + 12" [attr.y]="item.y + 66">START</text>
                   }
                 </g>
               }
             </svg>
           </div>
           <div class="graph-legend" aria-label="Graph state legend">
-            <span><i class="legend-current"></i>Current node</span>
+            <span><i class="legend-current"></i>Start node</span>
             <span><i class="legend-completed"></i>Completed transition</span>
             <span><i class="legend-available"></i>Available transition</span>
-            <span><i class="legend-unavailable"></i>Unavailable transition</span>
+            <span><i class="legend-unavailable"></i>Other transition</span>
           </div>
         }
         <div class="graph-nodes" aria-label="Graph nodes">
           @for (node of graph.nodes; track node.id) {
-            <article class="graph-node" [class.current]="graphSessionView?.currentNodeId === node.id">
+            <article class="graph-node">
               <span>{{ node.kind }}</span>
               <strong>{{ node.label ?? node.id }}</strong>
               <small>{{ node.id }}</small>
-              @if (graphSessionView?.currentNodeId === node.id) {
-                <em>Current</em>
-              }
             </article>
           }
         </div>
@@ -192,168 +131,11 @@
             </div>
           }
         </div>
-        @if (graphSessionView?.availableTransitions?.length) {
-          <div class="graph-step-controls">
-            <h4>Manual step</h4>
-            <label>Next transition
-              <select [value]="selectedGraphTransition?.id ?? ''" [disabled]="!graphSession() || loading() || graphStepRunning() || graphCancelRequested()" (change)="selectGraphTransition($any($event.target).value)">
-                @for (transition of graphSessionView?.availableTransitions ?? []; track transition.id) {
-                  <option [value]="transition.id">{{ transition.id }} · {{ transition.eventType }} · {{ transition.from }} → {{ transition.to }}</option>
-                }
-              </select>
-            </label>
-            <label>Event data (JSON object; event type is supplied by the selected transition)
-              <textarea rows="4" [value]="graphEventJson()" (input)="updateGraphEvent($any($event.target).value)" [disabled]="!graphSession() || !scenario.executable || loading() || graphStepRunning() || graphCancelRequested()"></textarea>
-            </label>
-            <button type="button" [disabled]="!canExecuteGraphStep" (click)="executeGraphStep()">Execute selected graph step</button>
-            @if (!graphSession()) {
-              <p class="graph-help">Create a persistent session before executing a transition.</p>
-            }
-            @if (graphStepRunning()) {
-              <p class="graph-help" role="status">Harvester is executing this transition. You can cancel the active step.</p>
-            }
-            <p class="graph-help">Each step runs in an isolated Harvester worker. Previously accepted steps are replayed first. The backend publishes guard-approved transitions and the worker re-checks each guard before applying an event.</p>
-          </div>
-        } @else {
-          <p class="empty-evidence">No guard-approved graph transitions are available from the current backend session state.</p>
-        }
       </section>
     }
+
   } @else {
     <p class="empty-evidence">No scenarios are currently published by the backend catalogue.</p>
-  }
-
-  @if (selectedScenario?.graph) {
-  <section class="profile-workspace" aria-label="Reusable run profiles">
-    <header>
-      <h3>Run profiles</h3>
-      <p>Save scenario inputs and the accepted graph event path in Harvester's persistent DSR workspace. Profiles never change the canonical backend scenario.</p>
-    </header>
-    <div class="profile-controls">
-      <label>Saved profile
-        <select [value]="selectedProfileId()" [disabled]="loading() || graphStepRunning() || graphCancelRequested()" (change)="selectProfile($any($event.target).value)">
-          <option value="">Choose a saved profile</option>
-          @for (profile of profiles(); track profile.profileId) {
-            <option [value]="profile.profileId">{{ profile.name }}</option>
-          }
-        </select>
-      </label>
-      <label>Profile name
-        <input type="text" [value]="profileName()" [disabled]="loading() || graphStepRunning() || graphCancelRequested()" (input)="updateProfileName($any($event.target).value)" placeholder="e.g. market tick at price 2" />
-      </label>
-    </div>
-    @if (selectedProfile; as profile) {
-      <div class="profile-metadata">
-        <span>Scenario: <code>{{ profile.scenarioId }}</code></span>
-        <span>Updated: <time [attr.datetime]="profile.updatedAt">{{ profile.updatedAt }}</time></span>
-        <span>Saved transitions: {{ profile.replaySequence?.length ?? 0 }}</span>
-      </div>
-    }
-    <div class="actions">
-      <button type="button" [disabled]="loading() || graphStepRunning() || graphCancelRequested() || !selectedScenario || selectedScenario.executable !== true || !profileName().trim()" (click)="saveProfile()">Save profile</button>
-      <button type="button" [disabled]="loading() || graphStepRunning() || graphCancelRequested() || !selectedProfileId()" (click)="duplicateProfile()">Duplicate profile</button>
-      <button type="button" [disabled]="loading() || graphStepRunning() || graphCancelRequested() || !selectedProfileId()" (click)="deleteProfile()">Delete profile</button>
-    </div>
-    <section class="batch-profile-selection" aria-label="Select saved profiles for batch comparison">
-      <h4>Profiles included in batch</h4>
-      @for (profile of comparableProfiles; track profile.profileId) {
-        <label class="batch-profile-option">
-          <input
-            type="checkbox"
-            [checked]="selectedBatchProfileIds().includes(profile.profileId)"
-            [disabled]="batchRunning() || loading() || graphStepRunning() || graphCancelRequested()"
-            (change)="toggleBatchProfile(profile.profileId, $any($event.target).checked)"
-          />
-          <span>{{ profile.name }}</span>
-        </label>
-      }
-      <p>{{ selectedBatchProfileIds().length }} profile(s) selected</p>
-    </section>
-    <div class="actions">
-      <button class="batch-compare-button" type="button" [disabled]="selectedScenario?.executable !== true || selectedBatchProfileIds().length < 2 || batchRunning() || loading() || graphStepRunning() || graphCancelRequested()" (click)="compareSavedProfiles()">
-        {{ batchRunning() ? 'Comparing profiles…' : 'Run and compare selected profiles (' + selectedBatchProfileIds().length + ')' }}
-      </button>
-    </div>
-    @if (batchProgress(); as progress) {
-      <div class="batch-progress" data-batch-progress role="status" aria-live="polite">
-        <span>{{ progress.completed }} / {{ progress.total }} profiles complete</span>
-        <span>{{ progress.currentProfileName }} · {{ progress.phase }}</span>
-        <progress [value]="progress.completed" [max]="progress.total" aria-label="Batch execution progress"></progress>
-      </div>
-    }
-    @if (batchResults().length) {
-      <section class="batch-comparison" aria-label="Saved profile comparison results">
-        <h4>Batch comparison</h4>
-        <div class="batch-results-scroll">
-          <table class="batch-comparison-table">
-            <thead>
-              <tr>
-                <th scope="col">Profile</th>
-                <th scope="col">Run status</th>
-                <th scope="col">Backend assertions</th>
-                <th scope="col">Run ID / error</th>
-                <th scope="col">Evidence</th>
-              </tr>
-            </thead>
-            <tbody>
-              @for (result of batchResults(); track result.profileId) {
-                <tr>
-                  <th scope="row">{{ result.profileName }}</th>
-                  <td>{{ result.run?.status ?? 'FAILED' }}</td>
-                  <td>
-                    @if (result.run; as batchRun) {
-                      @if (getBatchAssertionSummary(batchRun); as summary) {
-                        {{ summary.passed }} / {{ summary.total }} passed · {{ summary.failed }} failed
-                      }
-                    } @else {
-                      <span class="error">{{ result.error }}</span>
-                    }
-                  </td>
-                  <td>
-                    @if (result.run; as batchRun) {
-                      <code>{{ batchRun.runId }}</code>
-                    } @else {
-                      <span class="error">{{ result.error }}</span>
-                    }
-                  </td>
-                  <td>
-                    @if (result.run; as batchRun) {
-                      <button type="button" class="inspect-run-button" (click)="selectHistory(batchRun.runId)">Inspect run</button>
-                    }
-                  </td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-      </section>
-    }
-    @if (profileError()) {
-      <p class="error" role="alert">{{ profileError() }}</p>
-    }
-    <p class="graph-help">{{ profiles().length }} saved profile(s). Profiles and graph sessions are stored separately from Harvester trading state.</p>
-  </section>
-
-  }
-
-  <label class="input-label">Run input (JSON)
-    <textarea rows="8" [disabled]="selectedScenario?.executable !== true || loading() || graphStepRunning() || graphCancelRequested()" [value]="inputJson()" (input)="updateInput($any($event.target).value)"></textarea>
-  </label>
-
-  <div class="actions">
-    <button type="button" [disabled]="loading() || selectedScenario?.executable !== true" (click)="execute()">Run scenario</button>
-    @if (run()) {
-      <button type="button" (click)="refresh()">Refresh</button>
-      <button type="button" (click)="cancel()">Cancel</button>
-      @if (canReplay) {
-        <button type="button" [disabled]="loading()" (click)="replay()">Replay exact revision</button>
-      }
-      <button type="button" (click)="copyDebugPackage()">Copy debug package</button>
-    }
-  </div>
-
-  @if (copied()) {
-    <p role="status" class="copy-status">Evidence copied to clipboard.</p>
   }
 
   @if (history().length) {
