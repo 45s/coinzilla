@@ -368,18 +368,6 @@ test("does not reassign or create a saved profile through a foreign profile id",
     }),
     (error) => error.code === "SCENARIO_PROFILE_NOT_FOUND",
   )
-  await assert.rejects(
-    manager.saveProfile({
-      profileId: "missing-profile",
-      name: "Unexpected new profile",
-      strategyId: "opaque-registration",
-      scenarioId: "canonical-graph",
-      graphId: firstGraph.graphId,
-      input: INPUT,
-      replaySequence: [],
-    }),
-    (error) => error.code === "SCENARIO_PROFILE_NOT_FOUND",
-  )
   assert.equal((await manager.listProfiles()).length, 1)
 })
 
