@@ -119,3 +119,11 @@ select,textarea,input{min-width:0;border:1px solid var(--line);border-radius:8px
 
 
 .scenario-review-step{display:grid;gap:8px;border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0}.scenario-review-step h3{margin:0}.scenario-review-step pre{margin:0;background:var(--surface,#101925);border-radius:8px;padding:12px;max-height:360px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+
+.scenario-summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.scenario-summary-card{display:grid;align-content:start;gap:8px;min-width:0;padding:12px;border:1px solid var(--line);border-radius:9px;background:var(--surface,#101925)}
+.scenario-summary-card h4{margin:0}
+.scenario-summary-card p{margin:0;line-height:1.5}
+.scenario-summary-card pre,.scenario-event-list pre{margin:0;padding:10px;border-radius:7px;background:var(--control-bg,#151e2b);white-space:pre-wrap;overflow-wrap:anywhere}
+.scenario-event-list{display:grid;gap:10px;margin:0;padding-left:24px}
+.scenario-event-list li{display:grid;gap:7px;padding-left:4px}
