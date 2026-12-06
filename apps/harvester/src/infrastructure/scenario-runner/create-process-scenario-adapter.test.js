@@ -1,6 +1,9 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { EventEmitter } from "node:events"
+import { mkdtempSync, rmSync, existsSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { fork } from "node:child_process"
 import { fileURLToPath } from "node:url"
 import { createProcessScenarioAdapter } from "./create-process-scenario-adapter.js"
@@ -429,27 +432,57 @@ function assertWorkerNodeApiGuards(result) {
   ], "the worker must reject raw process bindings and native-addon loading escape hatches")
 }
 
-test("process worker rejects dangerous Node APIs and does not inherit Harvester secrets", async () => {
-  const workerPath = fileURLToPath(new URL("../../../test/scenarios/shared/worker-fixtures/scenario-worker-guard-fixture.js", import.meta.url))
-  const { mkdtempSync, rmSync, existsSync } = await import("node:fs")
-  const { tmpdir } = await import("node:os")
-  const { join } = await import("node:path")
+function createWorkerGuardFixturePaths() {
   const directory = mkdtempSync(join(tmpdir(), "coinzilla-scenario-guard-"))
   const workspaceDirectory = mkdtempSync(join(
     fileURLToPath(new URL("../../../test/scenarios/shared/worker-fixtures/", import.meta.url)),
     "hsr-guard-workspace-",
   ))
-  const writePath = join(directory, "worker-write-attempt.txt")
-  const outsideModulePath = join(directory, "outside-module.js")
-  const allowedFilePath = join(workspaceDirectory, "allowed.txt")
-  const allowedDirectoryPath = workspaceDirectory
+  const paths = {
+    directory,
+    workspaceDirectory,
+    writePath: join(directory, "worker-write-attempt.txt"),
+    outsideModulePath: join(directory, "outside-module.js"),
+    allowedFilePath: join(workspaceDirectory, "allowed.txt"),
+    allowedDirectoryPath: workspaceDirectory,
+  }
+  writeFileSync(paths.allowedFilePath, "allowed scenario worker read probe")
+  writeFileSync(paths.outsideModulePath, "module.exports = true\\n")
+  writeFileSync(join(workspaceDirectory, ".env.hsr-test"), "sensitive test fixture")
+  return paths
+}
+
+function assertWorkerGuardFixtureResults({ result, writePath }) {
+  assert.deepEqual(result.blockedModules, [
+    "node:child_process",
+    "node:worker_threads",
+    "node:sqlite",
+    "node:http2",
+    "node:net",
+    "node:inspector/promises",
+    "node:trace_events",
+    "@coinzilla/brokers",
+    "@coinzilla/db",
+    "@coinzilla/journal",
+    "../../../../../../packages/brokers/src/index.js",
+  ], "the worker must reject process creation, database access, broker packages and network modules")
+  assertWorkerNodeApiGuards(result)
+  assert.equal(result.esmImportBlocked, true, "the worker must reject ESM imports of forbidden built-ins")
+  assert.equal(result.fetchBlocked, true, "the worker must reject the global fetch API")
+  assert.equal(result.syncWriteBlocked, true, "the worker must reject synchronous filesystem writes")
+  assert.equal(result.promiseWriteBlocked, true, "the worker must reject promise-based filesystem writes")
+  assert.equal(result.esmPromiseWriteBlocked, true, "the worker must reject ESM promise-based filesystem writes")
+  assert.equal(result.writeOpenBlocked, true, "the worker must reject writable file handles")
+  assert.equal(result.secretInherited, false, "Harvester secrets must not be inherited by the worker")
+  assert.equal(existsSync(writePath), false, "the worker must not create a file through guarded filesystem APIs")
+}
+
+test("process worker rejects dangerous Node APIs and does not inherit Harvester secrets", async () => {
+  const workerPath = fileURLToPath(new URL("../../../test/scenarios/shared/worker-fixtures/scenario-worker-guard-fixture.js", import.meta.url))
+  const paths = createWorkerGuardFixturePaths()
   const secretName = "COINZILLA_SCENARIO_TEST_SECRET"
   const previousSecret = process.env[secretName]
   process.env[secretName] = "must-not-cross-worker-boundary"
-  const { writeFileSync } = await import("node:fs")
-  writeFileSync(allowedFilePath, "allowed scenario worker read probe")
-  writeFileSync(outsideModulePath, "module.exports = true\n")
-  writeFileSync(join(workspaceDirectory, ".env.hsr-test"), "sensitive test fixture")
 
   try {
     const adapter = createProcessScenarioAdapter({
@@ -461,46 +494,27 @@ test("process worker rejects dangerous Node APIs and does not inherit Harvester 
       runId: "run-worker-guard-acceptance",
       scenarioId: "worker-guard-acceptance",
       input: {
-        writePath,
-        allowedFilePath,
-        allowedDirectoryPath,
-        outsideModulePath,
+        writePath: paths.writePath,
+        allowedFilePath: paths.allowedFilePath,
+        allowedDirectoryPath: paths.allowedDirectoryPath,
+        outsideModulePath: paths.outsideModulePath,
       },
     })
-
-    assert.deepEqual(result.blockedModules, [
-      "node:child_process",
-      "node:worker_threads",
-      "node:sqlite",
-      "node:http2",
-      "node:net",
-      "node:inspector/promises",
-      "node:trace_events",
-      "@coinzilla/brokers",
-      "@coinzilla/db",
-      "@coinzilla/journal",
-      "../../../../../../packages/brokers/src/index.js",
-    ], "the worker must reject process creation, database access, broker packages and network modules")
-    assertWorkerNodeApiGuards(result)
-    assert.equal(result.esmImportBlocked, true, "the worker must reject ESM imports of forbidden built-ins")
-    assert.equal(result.fetchBlocked, true, "the worker must reject the global fetch API")
-    assert.equal(result.syncWriteBlocked, true, "the worker must reject synchronous filesystem writes")
-    assert.equal(result.promiseWriteBlocked, true, "the worker must reject promise-based filesystem writes")
-    assert.equal(result.esmPromiseWriteBlocked, true, "the worker must reject ESM promise-based filesystem writes")
-    assert.equal(result.writeOpenBlocked, true, "the worker must reject writable file handles")
-    assert.equal(result.secretInherited, false, "Harvester secrets must not be inherited by the worker")
-    assert.equal(existsSync(writePath), false, "the worker must not create a file through guarded filesystem APIs")
+    assertWorkerGuardFixtureResults({
+      result,
+      writePath: paths.writePath,
+    })
   } finally {
     if (previousSecret === undefined) {
       delete process.env[secretName]
     } else {
       process.env[secretName] = previousSecret
     }
-    rmSync(directory, {
+    rmSync(paths.directory, {
       recursive: true,
       force: true,
     })
-    rmSync(workspaceDirectory, {
+    rmSync(paths.workspaceDirectory, {
       recursive: true,
       force: true,
     })
