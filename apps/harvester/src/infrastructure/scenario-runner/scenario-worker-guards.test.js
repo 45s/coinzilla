@@ -22,6 +22,7 @@ function assertGuardedWorkerResults({ result }) {
   ], "Direct source imports must not bypass production persistence package restrictions.")
   assert.ok(result.blockedModules.includes("@coinzilla/brokers"),
     "HSR must block the production broker package.")
+  assertGuardedNativeModules({ result })
   assert.equal(result.harvesterBrokerAdapterImportBlocked, true)
   assert.equal(result.directBrokerSourceImportBlocked, true)
   assert.equal(result.secretInherited, false)
@@ -66,6 +67,13 @@ function assertGuardedFilesystemMetadataResults({ result }) {
   assert.equal(result.sensitivePromiseDirectoryEntryFiltered, true)
   assert.equal(result.globBlocked, true)
   assert.equal(result.watchBlocked, true)
+}
+
+function assertGuardedNativeModules({ result }) {
+  assert.ok(result.blockedModules.includes("node:inspector/promises"))
+  assert.ok(result.blockedModules.includes("node:trace_events"))
+  assert.ok(result.blockedBuiltinModules.includes("node:inspector/promises"))
+  assert.ok(result.blockedBuiltinModules.includes("node:trace_events"))
 }
 
 function assertGuardedProcessApiResults({ result }) {
