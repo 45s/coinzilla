@@ -83,6 +83,7 @@ function assertGuardedProcessApiResults({ result }) {
     JSON.stringify({
       errorCode: result.outsideEsmImportErrorCode,
       errorMessage: result.outsideEsmImportErrorMessage,
+      errorStack: result.outsideEsmImportErrorStack,
     }),
   )
   assert.equal(result.outsideCommonJsRequireBlocked, true)
