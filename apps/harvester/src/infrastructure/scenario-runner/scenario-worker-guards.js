@@ -313,9 +313,7 @@ function installEsmModuleGuard() {
       const resolution = nextResolve(specifier, context)
       assertEsmModuleResolutionAllowed({
         specifier,
-        context,
         resolution,
-        internalParent,
       })
       return resolution
     },
