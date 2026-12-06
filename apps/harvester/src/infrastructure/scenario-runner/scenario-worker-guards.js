@@ -254,13 +254,23 @@ function installProcessApiGuards() {
     }
   }
 
-  for (const operation of ["binding", "_linkedBinding", "dlopen"]) {
+  for (const operation of [
+    "binding", "_linkedBinding", "dlopen",
+    "kill", "_debugProcess", "_debugEnd", "_debugPause", "_debugResume",
+    "abort", "setuid", "seteuid", "setgid", "setegid", "setgroups", "initgroups",
+  ]) {
     if (typeof process[operation] === "function") {
       process[operation] = createBlockedOperation({
         operation: `process.${operation}`,
-        kind: "process internals access",
+        kind: "process control or internals access",
       })
     }
+  }
+  if (typeof process.report?.writeReport === "function") {
+    process.report.writeReport = createBlockedOperation({
+      operation: "process.report.writeReport",
+      kind: "filesystem mutation",
+    })
   }
 }
 
