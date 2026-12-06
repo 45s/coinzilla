@@ -507,12 +507,18 @@ function assertGraphFillWasRetained({ event, fill, userDataStateBefore, userData
   )
 }
 
-function assertGraphFillAccountingOutcome({ event, order, executedOrder, fill, processedEvent, portfolio, scenarioContext }) {
+function assertGraphFillAccountingOutcome({ event, order, executedOrder, fill, processedEvent, portfolio, scenarioContext, harvester }) {
+  const orderOwnership = harvester.getOrderOwnership({
+    clientOrderId: order.clientOrderId,
+  })
   const fillAppliedToPortfolio = portfolio.appliedFillIds.includes(fill.id)
   if (fill.side === "BUY" && !fillAppliedToPortfolio) {
     throw new Error(
       `Production graph ${event.type} BUY fill was not applied to the canonical Portfolio: ${JSON.stringify({
         processedEvent,
+        orderStrategyId: order.strategyId,
+        orderOwnership,
+        fillClientOrderId: fill.clientOrderId,
         portfolioAppliedFillIds: portfolio.appliedFillIds,
       })}`,
     )
@@ -548,6 +554,8 @@ function assertGraphFillAccountingOutcome({ event, order, executedOrder, fill, p
     throw new Error(
       `Production graph ${event.type} Recovery Seller terminal SELL was not canonically reconciled: ${JSON.stringify({
         processedEvent,
+        orderStrategyId: order.strategyId,
+        orderOwnership,
         pendingSellFillIds,
         portfolioAppliedFillIds: portfolio.appliedFillIds,
       })}`,
@@ -589,6 +597,7 @@ function assertGraphFillUserDataState({
     processedEvent,
     portfolio: harvester.portfolio,
     scenarioContext,
+    harvester,
   })
   scenarioContext.userDataEventStates ??= []
   scenarioContext.userDataEventStates.push(userDataStateAfter)
