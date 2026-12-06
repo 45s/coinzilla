@@ -67,6 +67,20 @@ function summarizeScenarioOrderSubmissions({ scenarioContext }) {
   }))
 }
 
+const graphExecutionStateByScenarioContext = new WeakMap()
+
+function getGraphExecutionState(scenarioContext) {
+  let executionState = graphExecutionStateByScenarioContext.get(scenarioContext)
+  if (!executionState) {
+    executionState = {
+      userDataEventStates: [],
+      pendingRecoverySellerSellFillIds: [],
+    }
+    graphExecutionStateByScenarioContext.set(scenarioContext, executionState)
+  }
+  return executionState
+}
+
 const RECOVERY_SELLER_TRACE_FIELDS = Object.freeze([
   "outcome",
   "reasonCode",
@@ -124,7 +138,7 @@ function summarizeRecoverySellerRuntimeState({ harvester, scenarioContext }) {
     }),
     portfolioPositions: harvester.portfolio.positions.map((position) => position.value),
     appliedFillIds: harvester.portfolio.appliedFillIds,
-    userDataEventStates: scenarioContext.userDataEventStates ?? [],
+    userDataEventStates: getGraphExecutionState(scenarioContext).userDataEventStates,
   }
 }
 function findScenarioOrder({ brokerState, scenarioContext, side, strategyId }) {
@@ -533,8 +547,7 @@ function assertGraphFillAccountingOutcome({ event, order, executedOrder, fill, p
       processedEvent.terminalFillHistoryReconciled !== true &&
       !fillAppliedToPortfolio
     if (waitingForTerminalState) {
-      scenarioContext.pendingRecoverySellerSellFillIds ??= []
-      scenarioContext.pendingRecoverySellerSellFillIds.push(fill.id)
+      getGraphExecutionState(scenarioContext).pendingRecoverySellerSellFillIds.push(fill.id)
       return
     }
     throw new Error(
@@ -544,7 +557,8 @@ function assertGraphFillAccountingOutcome({ event, order, executedOrder, fill, p
       })}`,
     )
   }
-  const pendingSellFillIds = scenarioContext.pendingRecoverySellerSellFillIds ?? []
+  const executionState = getGraphExecutionState(scenarioContext)
+  const pendingSellFillIds = executionState.pendingRecoverySellerSellFillIds
   const allRecoverySellerSellFillsApplied = [...pendingSellFillIds, fill.id]
     .every((fillId) => portfolio.appliedFillIds.includes(fillId))
   const terminalSellReconciled = executedOrder.status === "FILLED" &&
@@ -561,7 +575,7 @@ function assertGraphFillAccountingOutcome({ event, order, executedOrder, fill, p
       })}`,
     )
   }
-  scenarioContext.pendingRecoverySellerSellFillIds = []
+  executionState.pendingRecoverySellerSellFillIds = []
 }
 
 function assertGraphFillUserDataState({
@@ -599,8 +613,7 @@ function assertGraphFillUserDataState({
     scenarioContext,
     harvester,
   })
-  scenarioContext.userDataEventStates ??= []
-  scenarioContext.userDataEventStates.push(userDataStateAfter)
+  getGraphExecutionState(scenarioContext).userDataEventStates.push(userDataStateAfter)
 }
 
 async function executeGraphFill({ event, order, harvester, scenarioContext, isPartial }) {
