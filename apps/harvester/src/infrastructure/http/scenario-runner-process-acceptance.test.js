@@ -369,6 +369,7 @@ test("every executable Recovery Seller scenario is exposed and runnable through 
   const scenarios = getRecoverySellerRunnerCatalog({ scenarioDefinitions: recoverySellerScenarioRegistry })
   const registration = {
     strategyId: "RS",
+    strategyKey: "RS",
     strategyName: "Recovery Seller",
     scenarios,
   }
