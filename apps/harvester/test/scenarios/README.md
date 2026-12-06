@@ -68,6 +68,8 @@ The scenario architecture is strategy-neutral. Recovery Seller and Conservative 
 
 Every runner resolves and invokes an executor through `test/scenarios/shared/execution-contract.js`. `createScenarioExecutorRegistry()` binds unique executor IDs to functions only. `executeScenario()` accepts only factory-produced canonical definitions, passes the definition, run identity, validated input, strategy context and cancellation signal, then returns a strategy-neutral structured result. DSR catalogue projections must resolve each declared executor ID to a registered function before advertising the scenario as `EXECUTABLE`; an unresolved binding is `BLOCKED` with a readiness reason, before launch. The shared contract does not own worker lifecycle, isolation, scheduling, persistence, or timeout; those remain runner infrastructure responsibilities.
 
+Application-level executors that inject simulated execution reports may call the returned Harvester runtime's `refreshAccountSnapshot()` operation after draining the production user-data queue. This delegates to the same account snapshot manager and broker read used by the runtime; it is not a scenario-side balance mutation or a replacement for production fill accounting. The operation is part of the runtime contract so isolated HSR executions can reconcile their run-local simulated account state through production composition.
+
 ### Discovery and runner behavior
 
 - Strategy registries compose immutable definitions and reject duplicate scenario IDs. Public DSR catalogues are projections of the same canonical definitions, never independent metadata sources.
