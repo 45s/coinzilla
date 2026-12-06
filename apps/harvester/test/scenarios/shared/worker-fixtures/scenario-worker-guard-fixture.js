@@ -7,12 +7,16 @@ installScenarioWorkerGuards()
 const filesystem = require("node:fs")
 const filesystemPromises = require("node:fs/promises")
 
-async function isOutsideEsmImportBlocked({ outsideModulePath }) {
+async function getOutsideEsmImportResult({ outsideModulePath }) {
   try {
     await import(pathToFileURL(outsideModulePath).href)
-    return false
+    return { blocked: false, errorCode: null, errorMessage: null }
   } catch (error) {
-    return error.code === "NOT_ALLOWED_IN_HSR" || error.code === "SCENARIO_READ_BLOCKED"
+    return {
+      blocked: error.code === "NOT_ALLOWED_IN_HSR" || error.code === "SCENARIO_READ_BLOCKED",
+      errorCode: error.code ?? null,
+      errorMessage: error.message ?? String(error),
+    }
   }
 }
 
