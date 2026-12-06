@@ -373,12 +373,12 @@ function getDirectoryEntryName({ entry }) {
 }
 
 function filterDirectoryEntries({ directoryPath, entries }) {
-  return entries.filter((entry) => {
-    const parentPath = typeof entry?.parentPath === "string" ? entry.parentPath : directoryPath
-    return isAllowedScenarioReadPath({
-      path: resolvePath(parentPath, getDirectoryEntryName({ entry })),
-    })
+  const resolvedDirectoryPath = resolveScenarioReadPath({
+    path: directoryPath,
   })
+  return entries.filter((entry) => isAllowedScenarioReadPath({
+    path: resolvePath(resolvedDirectoryPath, getDirectoryEntryName({ entry })),
+  }))
 }
 
 function assertNonRecursiveDirectoryRead({ options }) {
@@ -622,6 +622,10 @@ function installFilesystemMutationGuards() {
     "rm", "rmSync", "rmdir", "rmdirSync", "unlink", "unlinkSync",
     "rename", "renameSync", "copyFile", "copyFileSync", "cp", "cpSync", "truncate",
     "truncateSync", "chmod", "chmodSync", "chown", "chownSync",
+    "utimes", "utimesSync", "lutimes", "lutimesSync",
+    "fchmod", "fchmodSync", "fchown", "fchownSync",
+    "ftruncate", "ftruncateSync", "futimes", "futimesSync",
+    "write", "writeSync", "writev", "writevSync",
     "symlink", "symlinkSync", "link", "linkSync",
   ]
   for (const operation of synchronousMutations) {
@@ -635,6 +639,7 @@ function installFilesystemMutationGuards() {
   const asynchronousMutations = [
     "writeFile", "appendFile", "mkdir", "mkdtemp", "rm", "rmdir",
     "unlink", "rename", "copyFile", "cp", "truncate", "chmod", "chown",
+    "utimes", "lutimes",
     "symlink", "link",
   ]
   for (const operation of asynchronousMutations) {
@@ -645,6 +650,26 @@ function installFilesystemMutationGuards() {
       })
     }
   }
+}
+
+function guardFileHandleMutations({ fileHandle }) {
+  for (const operation of [
+    "appendFile", "chmod", "chown", "createWriteStream", "truncate",
+    "utimes", "write", "writeFile", "writev",
+  ]) {
+    if (typeof fileHandle[operation] !== "function") {
+      continue
+    }
+    Object.defineProperty(fileHandle, operation, {
+      configurable: true,
+      value: createBlockedOperation({
+        operation: `FileHandle.${operation}`,
+        kind: "filesystem mutation",
+      }),
+      writable: true,
+    })
+  }
+  return fileHandle
 }
 
 function installFilesystemOpenGuards() {
@@ -676,7 +701,10 @@ function installFilesystemOpenGuards() {
     assertScenarioReadAllowed({
       path: openArguments[0],
     })
-    return originalPromiseOpen.apply(this, openArguments)
+    const fileHandle = await originalPromiseOpen.apply(this, openArguments)
+    return guardFileHandleMutations({
+      fileHandle,
+    })
   }
 }
 
