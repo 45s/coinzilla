@@ -56,6 +56,7 @@ export const recoverySellerGraphMarketTickScenario = defineScenario({
     required: [],
     additionalProperties: false,
   },
+  defaultInput: {},
 
   then: {
     decision: {
