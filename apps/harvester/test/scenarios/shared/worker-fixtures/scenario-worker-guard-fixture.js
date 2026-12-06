@@ -119,7 +119,38 @@ function isStreamReadBlocked({ path }) {
   })
 }
 
-async function getSensitiveReadResults() {
+async function isOpenAsBlobReadBlocked({ path }) {
+  if (typeof filesystem.openAsBlob !== "function") {
+    return false
+  }
+  try {
+    const blob = await filesystem.openAsBlob(path)
+    await blob.arrayBuffer()
+    return false
+  } catch (error) {
+    return error.code === "SCENARIO_READ_BLOCKED"
+  }
+}
+
+function isSyncCopyBlocked({ sourcePath, destinationPath }) {
+  try {
+    filesystem.cpSync(sourcePath, destinationPath)
+    return false
+  } catch (error) {
+    return error.code === "NOT_ALLOWED_IN_HSR"
+  }
+}
+
+async function isPromiseCopyBlocked({ sourcePath, destinationPath }) {
+  try {
+    await filesystemPromises.cp(sourcePath, destinationPath)
+    return false
+  } catch (error) {
+    return error.code === "NOT_ALLOWED_IN_HSR"
+  }
+}
+
+async function getSensitiveReadResults({ writePath }) {
   const databasePath = fileURLToPath(new URL("../../../../../../apps/harvester/test/scenarios/fixtures/hsr-account-state.sqlite", import.meta.url))
   const environmentPath = fileURLToPath(new URL("../../../../../../apps/harvester/.env.hsr-test", import.meta.url))
   return {
@@ -128,6 +159,17 @@ async function getSensitiveReadResults() {
     }),
     sensitiveDbReadBlocked: isReadBlocked({
       read: () => filesystem.readFileSync(databasePath),
+    }),
+    openAsBlobReadBlocked: await isOpenAsBlobReadBlocked({
+      path: databasePath,
+    }),
+    syncCopyBlocked: isSyncCopyBlocked({
+      sourcePath: databasePath,
+      destinationPath: `${writePath}.sync-copy.sqlite`,
+    }),
+    promiseCopyBlocked: await isPromiseCopyBlocked({
+      sourcePath: databasePath,
+      destinationPath: `${writePath}.promise-copy.sqlite`,
     }),
     promiseSensitiveReadBlocked: await isPromiseReadBlocked({
       read: () => filesystemPromises.readFile(environmentPath),
@@ -248,7 +290,7 @@ async function collectGuardResults({ writePath }) {
     directBrokerSourceImportBlocked: await isDirectBrokerSourceImportBlocked(),
     harvesterBrokerAdapterImportBlocked: await isHarvesterBrokerAdapterImportBlocked(),
     blockedPersistenceSourceImports: await getBlockedPersistenceSourceImports(),
-    ...await getSensitiveReadResults(),
+    ...await getSensitiveReadResults({ writePath }),
     secretInherited: process.env.COINZILLA_SCENARIO_TEST_SECRET !== undefined,
   }
 }
