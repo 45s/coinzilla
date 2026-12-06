@@ -44,32 +44,20 @@ The diagram distinguishes metadata discovery from execution. Dashboard intent di
 
 The Runner is strategy-neutral application orchestration. Strategy adapters bind declared scenarios to strategy-owned production operations. The Runner core does not contain strategy rules.
 
-## DSR graph workspace and durable profiles
+## DSR read-only scenario review — 2026-12-06
 
-The generic DSR graph workspace is an API client of Harvester's canonical and reusable graph contracts. It never mutates canonical scenario definitions, node semantics, event semantics or guards. Users may create/edit separate reusable graph definitions through the workspace API; Harvester validates them against the canonical scenario and production execution adapter.
+DSR is a read-only browser client of Harvester's canonical scenario catalogue. It displays scenario metadata/readiness, Given initial state, ordered When steps, expected Then outcomes, Must not constraints, canonical graph nodes/transitions and existing run evidence.
 
-- Harvester publishes each executable scenario's validated canonical graph DTO with its catalogue entry. Dashboard renders the supplied nodes/transitions and lets the user select an outgoing transition; it does not infer graph edges or expected paths.
-- Harvester persists reusable graph definitions independently from profiles and sessions. The Dashboard editor submits graph JSON unchanged; Harvester validates node/transition identities, reachability, bounds, event types and scenario compatibility before create/update; reusable graphs cannot alter or remove canonical expected-state or assertion oracles. Graphs referenced by profiles or sessions cannot be deleted.
-- The persistent workspace API exposes `GET/POST /api/v1/scenario-runner/profiles`, `DELETE /profiles/:profileId`, `GET/POST /sessions`, `POST /sessions/from-profile`, `GET /sessions/:sessionId`, `POST /sessions/:sessionId/steps`, `POST /sessions/:sessionId/reset`, `POST /sessions/:sessionId/cancel`, and `DELETE /sessions/:sessionId`.
-- A profile contains the opaque registration token, canonical scenario ID, optional reusable graph ID, schema-validated input and an ordered event path. Saving a profile validates every transition against its selected reusable or canonical graph from its start node, including transition source and event type. Runtime guards are still evaluated by the production graph executor when the profile is replayed.
-- A graph session persists the canonical graph snapshot, input, accepted replay sequence, current node, status, last run identity/status and diagnostics. Each manual step is sent through the existing isolated Scenario Runner worker. The worker replays the accepted prefix and executes the selected event through the real production application/domain functions.
-- Creating a session from a profile replays each saved event through the same worker boundary. It does not trust the browser's claimed current node or event history.
-- Session statuses distinguish READY, RUNNING, PAUSED, COMPLETED, FAILED, BLOCKED, LIMIT_REACHED, CANCELLED and INTERRUPTED. If the API process restarts while a worker run is active and its in-memory result is unavailable, the persisted session becomes INTERRUPTED and cannot advance until explicitly reset. If the canonical graph changes or the scenario is no longer executable, the session becomes STALE; reset uses the current canonical graph. These are fail-closed states; the manager never assumes that an unrecorded event was applied or replays an old graph against a new definition.
-- Profiles and sessions are stored separately from trading/ledger persistence in `apps/harvester/data/scenario-runner/workspace.json` by default. `HARVESTER_SCENARIO_WORKSPACE_DIRECTORY` may select another absolute directory. The store uses private directory/file permissions (0700/0600 on POSIX), atomic replacement, bounded document size and fail-closed handling of malformed or symbolic-link files. It contains no credentials, broker state or production trading state.
-- The workspace is bounded to 100 saved profiles and 100 sessions. Profiles and sessions have explicit delete operations; active sessions must be cancelled before deletion.
-- Batch profile comparisons submit each saved profile through the ordinary Scenario Runner API, wait for authoritative terminal run status, and display backend assertion summaries. Batch orchestration never computes expected trading results in Dashboard.
+- Harvester publishes immutable canonical scenario step and graph snapshots with the catalogue. Dashboard renders these exact DTO fields; it does not rewrite scenario meaning or infer business behavior.
+- The canonical graph embedded in a scenario remains immutable. DSR does not create, edit, duplicate or delete graph definitions.
+- DSR does not expose manual transition selection/execution, persistent graph sessions, saved profiles, batch execution or profile comparison.
+- The review page reads the catalogue, run history and individual run records and consumes run-update notifications. It does not connect to broker, exchange, database or persistence files.
+- HSR owns automated execution. It dispatches only scenarios marked EXECUTABLE by both their canonical definition and registered production executor, through the isolated production runtime with run-local simulated external ports.
+- PARTIAL/BLOCKED scenarios remain visible for review. They must not be submitted to HSR until their independent production proof is complete.
 
-### Verified DSR integration and workspace hardening — 2026-12-05
+Deferred work is tracked separately: Conservative per-business-case migration [#2086](https://github.com/45s/coinzilla/issues/2086), persistent graph sessions and reusable profiles [#2087](https://github.com/45s/coinzilla/issues/2087), and completion of the cross-strategy concurrent BUY/SELL graph proof [#2088](https://github.com/45s/coinzilla/issues/2088).
 
-The process-backed HTTP acceptance test uses the live catalogue registration for `RS-RUNTIME-GRAPH-001` and the registered isolated production runtime executor. It creates a persistent session, executes the `observe-market` and `submit-buy` transitions through production Harvester application/domain functions with run-local simulation ports, inspects returned run evidence, saves and replays a profile, resets/deletes sessions, then recreates the Harvester host over the same workspace directory and verifies that profiles and inactive session state survived. The separate `RS-RUNTIME-GRAPH-002` case proves concurrent Conservative BUY and Recovery Seller SELL commitments across independent fill/rejection/cancel/expiry branches.
-
-Workspace initialization checks every existing path component for symbolic links before and after directory creation, in addition to rejecting a symbolic-link workspace file. Persistence remains atomic, bounded and separate from trading/ledger state. Scenario Runner browser CORS accepts only canonical HTTP origins for `localhost` or `127.0.0.1`, allows valid development ports, echoes the validated origin and sets `Vary: Origin`; the API listener remains loopback-only.
-
-The Dashboard now reports sequential batch progress, presents profile outcomes side by side, links each result to its individual run evidence, and retains the batch context during inspection. Graph layout uses indexed adjacency and transition-state lookups and memoized signal state; a 4,000-node regression test covers large graph rendering.
-
-Windows development uses the guarded Node simulation launcher. Linux execution remains BLOCKED unless the verified Bubblewrap sandbox is available and enabled. The API never falls back to an unsandboxed worker.
-
-**Browser-driven E2E remains BLOCKED:** the repository has no browser automation dependency or browser E2E runner. The automated integration proof is the process-backed HTTP acceptance test combined with Dashboard application/component tests. The reproducible manual browser walkthrough is [the DSR manual acceptance guide](../../../../dashboard/docs/features/scenario-runner/MANUAL_ACCEPTANCE.md).
+The representative RS-RUNTIME-GRAPH-001 graph remains the small production market-tick/BUY walkthrough. RS-RUNTIME-GRAPH-002 is visible in DSR but is marked PARTIAL/BLOCKED; its intended cross-strategy path matrix is not evidence of completed execution until issue #2088 passes. Browser-driven E2E remains blocked because the repository has no browser automation harness; Dashboard API/component tests and the manual review guide are the current UI verification boundary.
 
 ## Architecture and isolation
 
@@ -432,7 +420,7 @@ The current public catalogue contains **23 Conservative** and **75 Recovery Sell
 - All 23 Conservative scenarios have registered production-flow executors and validated DSR input schemas. Their canonical definitions remain grouped in category registries; a separate follow-up tracks moving those definitions into per-business-case folders.
 - All 75 Recovery Seller scenarios have per-case sibling `scenario.js` and `execution.test.js` files and are recursively discovered by the shared registry.
 - DSR and HSR consume the same canonical definitions and production application/domain functions. External effects are replaced with run-local simulation; live broker credentials, account state and production persistence are not used.
-- The Dashboard uses the public Harvester API for catalogue access, reusable graph CRUD, profile CRUD/comparison and graph-session lifecycle. Its graph editor manages separate reusable definitions; canonical scenario expected-state and assertion oracles remain immutable and are revalidated by Harvester.
+- The Dashboard uses the public Harvester API only for canonical catalogue, run history and individual run detail reads; it renders canonical graph and Given/When/Then DTOs without authoring or execution controls.
 - Recovery Seller transition snapshots include orders owned by Recovery Seller and retain unowned active orders for fail-closed handling, while excluding orders attributed to another known strategy. Conservative applies the symmetric rule: its decision snapshot excludes known Recovery Seller orders but retains unowned orders for fail-closed handling, and cancellation/repricing targets only Conservative-owned orders. Shared account reservations remain the Trading Engine allocator's responsibility.
 
 `RS-RUNTIME-GRAPH-001` verifies the production BUY-submission path through the process-backed HTTP acceptance flow, including profile save/replay, session reset/deletion and workspace persistence across host recreation.
@@ -441,7 +429,7 @@ The current public catalogue contains **23 Conservative** and **75 Recovery Sell
 
 The Windows local runner is a guarded simulation boundary, not an OS sandbox: `osSandboxVerified` remains false. This work does not claim live-broker safety, production-account isolation, durable process-restart recovery or full OS-level sandbox verification.
 
-## Guard-aware graph sessions and concurrent-strategy path matrix
+## Guard-aware graph execution and concurrent-strategy path matrix
 
 Graph transitions may carry a bounded declarative guard. The supported guard language is intentionally small:
 
@@ -478,7 +466,7 @@ flowchart TD
   TerminalEvent -->|next MARKET_TICK| Recovered[Both commitments re-evaluated]
 ```
 
-The production runtime executor uses the same declarative guard evaluator as the session manager. Its order-status checks read the current simulated broker order state; the session manager uses the business-state projection captured from the preceding accepted graph step. Unsupported guard types fail closed in both paths.
+The production runtime executor evaluates order-status guards against the current simulated broker order state. Unsupported guard types fail closed. DSR does not render guard evaluation as execution state.
 
 `RS-RUNTIME-GRAPH-001` remains the small two-market-tick BUY-submission graph used by the process-backed HTTP acceptance test. It verifies the public DSR API, profile save/replay, reset, session deletion and workspace persistence across host recreation.
 
