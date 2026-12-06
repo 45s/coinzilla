@@ -39,6 +39,16 @@ const CATALOG = [{
   }],
 }]
 const INPUT = { symbol: "BTCUSDT" }
+const OTHER_CATALOG = [
+  ...CATALOG,
+  {
+    strategyId: "other-registration",
+    scenarios: [{
+      ...CATALOG[0].scenarios[0],
+      id: "other-graph",
+    }],
+  },
+]
 
 function createStore(initial = { profiles: [],
    sessions: [] }) {
@@ -286,6 +296,91 @@ test("rejects transitions from another node and mismatched event types before ru
     event: { type: "ORDER_FILLED" },
   }), /event type must be MARKET_TICK/)
   assert.equal(runner.run.submission, undefined)
+})
+
+test("does not reassign a saved graph across strategy or scenario ownership", async () => {
+  let nextId = 0
+  const manager = createScenarioGraphSessionManager({
+    runner: createRunner(),
+    catalog: OTHER_CATALOG,
+    store: createStore(),
+    createId: () => `graph-${++nextId}`,
+  })
+  const graph = await manager.saveGraph({
+    strategyId: "opaque-registration",
+    scenarioId: "canonical-graph",
+    name: "Original graph",
+    graph: GRAPH,
+  })
+
+  await assert.rejects(
+    manager.saveGraph({
+      graphId: graph.graphId,
+      strategyId: "other-registration",
+      scenarioId: "other-graph",
+      name: "Reassigned graph",
+      graph: GRAPH,
+    }),
+    (error) => error.code === "SCENARIO_GRAPH_NOT_FOUND",
+  )
+  assert.equal((await manager.getGraph({ graphId: graph.graphId })).strategyId, "opaque-registration")
+})
+
+test("does not reassign or create a saved profile through a foreign profile id", async () => {
+  let nextId = 0
+  const manager = createScenarioGraphSessionManager({
+    runner: createRunner(),
+    catalog: OTHER_CATALOG,
+    store: createStore(),
+    createId: () => `graph-${++nextId}`,
+  })
+  const firstGraph = await manager.saveGraph({
+    strategyId: "opaque-registration",
+    scenarioId: "canonical-graph",
+    name: "First graph",
+    graph: GRAPH,
+  })
+  const secondGraph = await manager.saveGraph({
+    strategyId: "other-registration",
+    scenarioId: "other-graph",
+    name: "Second graph",
+    graph: GRAPH,
+  })
+  await manager.saveProfile({
+    profileId: "profile-owned-by-first-scenario",
+    name: "First profile",
+    strategyId: "opaque-registration",
+    scenarioId: "canonical-graph",
+    graphId: firstGraph.graphId,
+    input: INPUT,
+    replaySequence: [],
+  })
+
+  await assert.rejects(
+    manager.saveProfile({
+      profileId: "profile-owned-by-first-scenario",
+      name: "Reassigned profile",
+      strategyId: "other-registration",
+      scenarioId: "other-graph",
+      graphId: secondGraph.graphId,
+      input: INPUT,
+      replaySequence: [],
+    }),
+    (error) => error.code === "SCENARIO_PROFILE_NOT_FOUND",
+  )
+  await assert.rejects(
+    manager.saveProfile({
+      profileId: "missing-profile",
+      name: "Unexpected new profile",
+      strategyId: "opaque-registration",
+      scenarioId: "canonical-graph",
+      graphId: firstGraph.graphId,
+      input: INPUT,
+      replaySequence: [],
+    }),
+    (error) => error.code === "SCENARIO_PROFILE_NOT_FOUND",
+  )
+  assert.equal((await manager.listProfiles()).length, 1)
 })
 
 test("persists reusable profiles and restores graph sessions after manager recreation", async () => {
