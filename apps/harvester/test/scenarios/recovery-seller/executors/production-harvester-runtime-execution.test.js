@@ -61,14 +61,29 @@ function createOpenOrder({ side = "BUY" } = {}) {
 function createGraphEventContext({ order }) {
   const events = []
   const appliedFills = []
-  let queueDrained = false
+  const ownership = {
+    strategyId: order.side === "BUY" ? StrategyId.COIN_GRABBER : StrategyId.RECOVERY_SELLER,
+    positionId: `graph-position:${order.side.toLowerCase()}`,
+  }
+  const portfolio = {
+    positions: [],
+    appliedFillIds: [],
+    appliedFillFingerprints: [],
+  }
+  let userDataState = {
+    eventSequence: 0,
+    ready: true,
+    accountingFailed: false,
+    safetyHaltRequired: false,
+    requiresReconciliation: false,
+  }
   const scenarioContext = {
     brokerState: {
       canonicalOrdersByBrokerId: new Map([[order.brokerOrderId, order]]),
       fillHistoryByOrder: new Map(),
     },
     submissions: [{
-      strategyId: order.side === "BUY" ? StrategyId.COIN_GRABBER : StrategyId.RECOVERY_SELLER,
+      strategyId: ownership.strategyId,
       side: order.side,
       acknowledgedOrder: order,
     }],
@@ -84,6 +99,23 @@ function createGraphEventContext({ order }) {
     now: () => 2,
     emitUserDataEvent: async (event) => {
       events.push(event)
+      const eventSequence = userDataState.eventSequence + 1
+      portfolio.appliedFillIds.push(event.fill.id)
+      portfolio.appliedFillFingerprints.push({
+        id: event.fill.id,
+        strategyId: ownership.strategyId,
+        positionId: ownership.positionId,
+      })
+      userDataState = {
+        ...userDataState,
+        eventSequence,
+        lastProcessedFillEvent: {
+          eventSequence,
+          fillId: event.fill.id,
+          waitingForTerminalState: false,
+          terminalFillHistoryReconciled: true,
+        },
+      }
       return {
         ok: true,
       }
@@ -96,18 +128,15 @@ function createGraphEventContext({ order }) {
   return {
     context: {
       harvester: {
-        getOrderOwnership: () => ({
-          strategyId: StrategyId.RECOVERY_SELLER,
-        }),
-        drainUserDataEvents: async () => {
-          queueDrained = true
-        },
+        portfolio,
+        getOrderOwnership: () => ownership,
+        drainUserDataEvents: async () => userDataState,
       },
       scenarioContext,
     },
     events,
     appliedFills,
-    isQueueDrained: () => queueDrained,
+    isQueueDrained: () => userDataState.eventSequence > 0,
     scenarioContext,
   }
 }
@@ -127,32 +156,9 @@ const TERMINAL_GRAPH_DEFINITION = {
     }],
   },
 }
-const TERMINAL_GRAPH_CONTEXT = {
-  submissions: [{
-    strategyId: StrategyId.COIN_GRABBER,
-    side: "BUY",
-    acknowledgedOrder: {
-      side: "BUY",
-      limitPrice: {
-        amount: "12.3",
-      },
-      originalQuantity: {
-        amount: "5",
-      },
-      executedQuantity: {
-        amount: "0",
-      },
-      status: "OPEN",
-    },
-  }],
-  getBlockedBrokerOperations: () => [],
-  market: {
-    symbol: "ZROUSDT",
-  },
-  input: {
-    priceIncrement: "0.001",
-  },
-}
+const TERMINAL_GRAPH_CONTEXT = createGraphEventContext({
+  order: createOpenOrder(),
+}).context
 
 test("production graph evidence uses the selected terminal node Then oracle", () => {
   const evidence = captureRecoverySellerProductionGraphEvidence({
@@ -165,9 +171,7 @@ test("production graph evidence uses the selected terminal node Then oracle", ()
       price: "12.3",
     },
     toNodeId: "buy-submitted",
-    context: {
-      scenarioContext: TERMINAL_GRAPH_CONTEXT,
-    },
+    context: TERMINAL_GRAPH_CONTEXT,
     result: {
       eventType: "MARKET_TICK",
     },
