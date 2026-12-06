@@ -145,6 +145,8 @@ side: "BUY" },
     applied: false,
     duplicate: false,
     stagedForTerminalReconciliation: false,
+    waitingForTerminalState: false,
+    terminalFillHistoryReconciled: false,
   }, "The completed event must retain the canonical accounting result.")
   assert.equal(actions.observations.length, 1, "The normalized event must be delivered to the observer after engine processing.")
   assert.equal(state.ready, true, "A successful event with a valid initial snapshot must restore user-data readiness.")
