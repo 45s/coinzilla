@@ -1,49 +1,37 @@
-# Dashboard Scenario Runner implementation roadmap
+# Dashboard Scenario Runner roadmap
 
-Owner: Dashboard application · Tracking: [#2007](https://github.com/45s/coinzilla/issues/2007), [#1836](https://github.com/45s/coinzilla/issues/1836), [#2076](https://github.com/45s/coinzilla/issues/2076), [PR #2083](https://github.com/45s/coinzilla/pull/2083)
+**Scope:** read-only canonical scenario and graph review in PR #2083.
 
-## Current architecture
+## Delivery in PR #2083
 
-DSR is a generic client of Harvester's versioned Scenario Runner API. The HTTP adapter translates transport DTOs into application DTOs. The application and presentation layers operate on a flat catalogue of scenarios, opaque registration tokens, generic input schemas, generic run records, backend-published canonical graphs, separately persisted reusable graph definitions, run profiles and durable graph sessions.
+- Consume the canonical Harvester scenario catalogue using opaque registration identifiers.
+- Display scenario metadata and execution readiness without inventing client-side semantics.
+- Display canonical Given, ordered When steps, expected Then state and Must not outcomes.
+- Render the exact backend-published directed graph as an SVG and as a readable node/transition list.
+- Keep PARTIAL/BLOCKED scenarios visible for review without offering execution controls.
+- Inspect recent HSR/Scenario Runner records, assertions, traces, diagnostics and original DTO payloads.
+- Refresh run details from the existing event stream.
+- Keep the Dashboard review page read-only: no scenario input editor, run submission, cancellation, replay, graph authoring, manual transition controls, saved profiles, persistent sessions, batch runs or comparisons.
 
-Harvester owns scenario and execution semantics, canonical graph definitions, transition guards, replay validation, isolated production-worker execution and durable workspace storage. Dashboard does not own strategy registrations, strategy-specific definitions, business decisions, domain graphs or trading fields.
+Harvester owns all scenario definitions, production execution, graph semantics, readiness, assertions and run evidence. HSR executes the canonical executable inventory through the production Harvester composition with run-local simulated external ports. DSR is only a viewer.
 
-## Delivered in PR #2083
+## Deferred work
 
-- Catalogue discovery, metadata/schema rendering and EXECUTABLE/BLOCKED/PRELIMINARY readiness display.
-- Canonical graph visualization with current-node, completed-path and available/unavailable transition state. Graph layout is indexed and memoized, and the canvas scrolls for large graphs.
-- Reusable graph definition editor with backend-owned validation and persistent create/update/duplicate/delete operations; canonical scenario graphs remain immutable.
-- Manual transition execution through the persistent Harvester session API and registered isolated production executor.
-- Persistent profile create/edit/load/duplicate/delete and profile-based session replay, with optional reusable graph association.
-- Persistent session create/list/inspect/resume/reset/cancel/delete, including fail-closed INTERRUPTED and STALE states.
-- Sequential batch execution with live per-profile progress, side-by-side results and direct navigation to individual run evidence.
-- Run inspection with source revision, input, history, assertions, trace, diagnostics, errors and complete raw backend payload.
-- Workspace path validation, atomic persistence, request/workspace bounds, loopback-only API and validated loopback CORS.
-- Dashboard application/component/graph-layout tests and Harvester process-backed HTTP acceptance with the production runtime executor.
+| Work | Tracking | Boundary |
+|---|---|---|
+| Conservative per-business-case scenario migration | [#2086](https://github.com/45s/coinzilla/issues/2086) | Separate scenario-structure task; do not block the first HSR/DSR review release. |
+| Persistent graph sessions and reusable profiles | [#2087](https://github.com/45s/coinzilla/issues/2087) | Includes persistence, resume/restart semantics, profile CRUD, batch execution and comparison. |
+| Cross-strategy concurrent BUY/SELL graph proof | [#2088](https://github.com/45s/coinzilla/issues/2088) | Keep RS-RUNTIME-GRAPH-002 visible but BLOCKED until independent production evidence is complete. |
+| Browser-driven DSR E2E | Follow-up when a browser automation harness is available | Do not claim browser E2E coverage from component tests or manual acceptance. |
 
-## Responsibilities
+## Verification boundary
 
-| Layer | Responsibility |
-| --- | --- |
-| Harvester API | Catalogue, metadata/schema, readiness, run submission/history, cancellation/replay, canonical and reusable graph CRUD, profile CRUD, session lifecycle, assertions, trace and diagnostics |
-| Dashboard HTTP adapter | HTTP transport and compatibility mapping of the legacy routing field to an opaque registration token |
-| Dashboard application | Flat catalogue selection, generic schema validation, reusable graph/profile authoring, graph-session orchestration, sequential batch comparison and run lifecycle |
-| Dashboard presentation | Metadata, canonical/reusable graph visualization and editor, manual transition controls, profile/session management, batch progress/comparison and generic run inspection |
+- API tests verify catalogue flattening and exact scenario-step DTO preservation.
+- Component tests verify scenario-step and graph rendering, run inspection and absence of mutation controls.
+- Harvester tests verify immutable catalogue snapshots and that persistent graph/profile/session endpoints are not part of this release.
+- HSR acceptance verifies only scenarios marked executable by the canonical definition and production executor.
+- Use exact-head GitHub Actions as the verification source. A historical green commit does not verify a later PR head.
 
-## Required invariants
+## Non-goals
 
-- Scenario discovery comes only from the live Harvester API.
-- No strategy names/IDs or domain concepts enter DSR application or presentation code.
-- The legacy API routing token is opaque outside the HTTP adapter.
-- Scenario IDs, names, metadata and schema fields are backend-supplied data, never hardcoded in Dashboard.
-- The UI never makes a scenario executable; server readiness and server-side submission validation are authoritative.
-- Unknown DTO fields are retained in raw inspection.
-- Run status, assertions, trace and diagnostics are displayed only when returned by the API.
-- No expected scenario path is inferred by the frontend. Canonical nodes/transitions come from the backend scenario DTO; user-authored reusable graph definitions are submitted unchanged to Harvester for validation and persistence. Current node and accepted path come only from backend session state.
-- No broker, exchange, database or Harvester private-module access occurs in browser code.
-
-## Explicitly blocked
-
-**Browser-driven E2E:** the repository has no Playwright, Cypress, Puppeteer or WebDriver dependency/configuration and no browser E2E runner convention. This PR does not claim browser-level automation. The verified automated integration boundary is the process-backed Harvester HTTP acceptance test plus Dashboard application/component tests; [MANUAL_ACCEPTANCE.md](MANUAL_ACCEPTANCE.md) provides the reproducible browser walkthrough.
-
-A browser E2E harness can be added as a separately scoped repository tooling change when a browser automation standard and CI browser lifecycle are adopted.
+Dashboard must not own strategy registrations, scenario definitions, expected financial outcomes, transition guards, broker behavior, trading decisions or persistence. It must not call exchange APIs or read Harvester files/databases directly.
