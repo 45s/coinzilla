@@ -5,7 +5,7 @@ import { executeWithHsr } from "../../../shared/hsr.js"
 import { getRecoverySellerRunnerCatalog } from "../../runner-adapter.js"
 import { recoverySellerGraphMarketTickScenario as scenario } from "./scenario.js"
 
-test("RS-RUNTIME-GRAPH-001 proves the production initial BUY decision and resulting state", async () => {
+test("RS-RUNTIME-GRAPH-001 proves the initial BUY and prevents a duplicate BUY on the next market tick", async () => {
   const [catalogEntry] = getRecoverySellerRunnerCatalog({
     scenarioDefinitions: [scenario],
   })
@@ -28,16 +28,19 @@ test("RS-RUNTIME-GRAPH-001 proves the production initial BUY decision and result
       `The actual production business state must satisfy Then.${key}.`)
   }
 
-  assert.equal(result.output.history.length, 1,
-    "The graph must execute one market event after its configuration-only root.")
-  assert.equal(result.output.history[0].event.type, "MARKET_TICK")
-  assert.equal(result.output.history[0].event.symbol, "ARBUSDT",
-    "The event must target the market configured by this scenario.")
-  assert.equal(result.output.history[0].event.price, "1",
-    "The first market-price event must trigger the initial BUY decision.")
-
-  assert.deepEqual(result.output.history[0].evidence.orders, scenario.then.orders,
-    "The captured production broker orders must exactly match the scenario's independent expected orders.")
+  assert.equal(result.output.currentNodeId, "no-duplicate-buy",
+    "The graph must complete the initial BUY and subsequent no-duplicate checkpoint.")
+  assert.equal(result.output.history.length, 2,
+    "The graph must process the initial market tick and one subsequent tick.")
+  for (const step of result.output.history) {
+    assert.equal(step.event.type, "MARKET_TICK")
+    assert.equal(step.event.symbol, "ARBUSDT",
+      "Each event must target the market configured by this scenario.")
+    assert.equal(step.event.price, "1",
+      "Each market tick must use the scenario's configured price.")
+    assert.deepEqual(step.evidence.orders, scenario.then.orders,
+      "The captured production broker orders must exactly match the independent expected orders.")
+  }
   assert.deepEqual(result.output.output.orders, scenario.then.orders,
     "The final graph business state must expose the same exact order evidence.")
   assert.deepEqual(result.output.output.positions, [],

@@ -48,6 +48,11 @@ export const recoverySellerGraphMarketTickScenario = defineScenario({
       symbol: "ARBUSDT",
       price: "1",
     },
+    {
+      type: "MARKET_TICK",
+      symbol: "ARBUSDT",
+      price: "1",
+    },
   ],
 
   inputSchema: {
@@ -91,7 +96,7 @@ export const recoverySellerGraphMarketTickScenario = defineScenario({
   ],
   test: {
     file: "apps/harvester/test/scenarios/recovery-seller/market-tick/buy-submission/execution.test.js",
-    title: "RS-RUNTIME-GRAPH-001 proves the production initial BUY decision and resulting state",
+    title: "RS-RUNTIME-GRAPH-001 proves the initial BUY and prevents a duplicate BUY on the next market tick",
   },
   status: "PARTIAL",
   evidence: null,
@@ -103,7 +108,7 @@ export const recoverySellerGraphMarketTickScenario = defineScenario({
 
   graph: {
     startNodeId: "configured",
-    maxTransitions: 1,
+    maxTransitions: 2,
     nodes: [
       {
         id: "configured",
@@ -112,8 +117,13 @@ export const recoverySellerGraphMarketTickScenario = defineScenario({
       },
       {
         id: "buy-order-submitted",
-        kind: "TERMINAL",
+        kind: "CHECKPOINT",
         label: "Production RS BUY submitted",
+      },
+      {
+        id: "no-duplicate-buy",
+        kind: "TERMINAL",
+        label: "Next market tick does not duplicate the open BUY",
       },
     ],
     transitions: [
@@ -121,6 +131,12 @@ export const recoverySellerGraphMarketTickScenario = defineScenario({
         id: "first-market-tick",
         from: "configured",
         to: "buy-order-submitted",
+        eventType: "MARKET_TICK",
+      },
+      {
+        id: "next-market-tick",
+        from: "buy-order-submitted",
+        to: "no-duplicate-buy",
         eventType: "MARKET_TICK",
       },
     ],
