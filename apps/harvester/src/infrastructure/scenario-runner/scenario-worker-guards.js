@@ -274,6 +274,32 @@ function installProcessApiGuards() {
   }
 }
 
+function installNativeRuntimeApiGuards() {
+  const v8 = require("node:v8")
+  for (const operation of [
+    "writeHeapSnapshot", "takeCoverage", "stopCoverage",
+    "setFlagsFromString", "setHeapSnapshotNearHeapLimit",
+  ]) {
+    if (typeof v8[operation] === "function") {
+      v8[operation] = createBlockedOperation({
+        operation: `v8.${operation}`,
+        kind: "runtime filesystem or configuration mutation",
+      })
+    }
+  }
+  const operatingSystem = require("node:os")
+  for (const operation of [
+    "setPriority", "userInfo", "homedir", "hostname", "networkInterfaces",
+  ]) {
+    if (typeof operatingSystem[operation] === "function") {
+      operatingSystem[operation] = createBlockedOperation({
+        operation: `os.${operation}`,
+        kind: "host process or identity access",
+      })
+    }
+  }
+}
+
 function resolveScenarioReadPath({ path }) {
   let candidate
   if (typeof path === "string") {
@@ -740,6 +766,7 @@ function installGlobalNetworkGuards() {
 export function installScenarioWorkerGuards() {
   installModuleGuards()
   installProcessApiGuards()
+  installNativeRuntimeApiGuards()
   installFilesystemGuards()
   installGlobalNetworkGuards()
   return Object.freeze({
