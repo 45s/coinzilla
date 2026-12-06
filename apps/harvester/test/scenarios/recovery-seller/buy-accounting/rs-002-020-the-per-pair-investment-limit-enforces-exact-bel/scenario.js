@@ -165,4 +165,6 @@ export const scenario = makeBuyCase({
       ],
     },
     rules: ["RS_BUY_BUDGET_LIMIT"],
-  })
+      caseTestFile: "apps/harvester/test/scenarios/recovery-seller/buy-accounting/rs-002-020-the-per-pair-investment-limit-enforces-exact-bel/execution.test.js",
+    caseTestTitle: "RS-002-020 executes its canonical Recovery Seller BUY accounting behavior through HSR",
+})
