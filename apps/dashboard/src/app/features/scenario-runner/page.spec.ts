@@ -214,6 +214,9 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
     fixture.detectChanges();
 
     expect(nativeElement.querySelector('.input-label'), 'Read-only DSR must not expose editable scenario input.').toBeNull();
+    expect(nativeElement.querySelector('.graph-definition-editor'), 'Read-only DSR must not expose graph authoring.').toBeNull();
+    expect(nativeElement.querySelector('.profile-workspace'), 'Read-only DSR must not expose saved profiles.').toBeNull();
+    expect(nativeElement.querySelector('.graph-step-controls'), 'Read-only DSR must not expose manual graph sessions or steps.').toBeNull();
     expect(Array.from(nativeElement.querySelectorAll('button')).some((button) => button.textContent?.trim() === 'Run scenario'),
       'Read-only DSR must not expose a manual scenario execution action.').toBe(false);
     expect(nativeElement.textContent, 'The UI must explain the backend readiness blocker.').toContain('Backend has not registered an execution adapter.');
