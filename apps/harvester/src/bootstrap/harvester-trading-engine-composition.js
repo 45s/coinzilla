@@ -110,6 +110,7 @@ function createHarvesterTradingEngineOperationalCallbacks(options = {}) {
 function createHarvesterTradingEngineCoreOptions(options = {}) {
   return {
     broker: options.broker,
+    now: options.now,
     strategyPolicy: options.conservativeStrategyPolicy,
     eventPublisher: options.eventPublisher,
     appConfig: options.appConfig,
