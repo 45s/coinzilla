@@ -31,6 +31,10 @@ export interface ScenarioCatalogEntry {
   readonly defaultInput?: unknown;
   readonly metadata?: unknown;
   readonly details?: unknown;
+  readonly given?: unknown;
+  readonly when?: unknown;
+  readonly then?: unknown;
+  readonly mustNot?: unknown;
   readonly readinessReasons?: readonly string[];
   readonly graph?: ScenarioGraph;
 }
