@@ -6,10 +6,26 @@ import {
 
 const input = Object.freeze({
   ...RUNTIME_CUSTOM_CONFIG_INPUT,
-  // Keep legacy exposure below the per-pair investment limit so the initial BUY is eligible.
-  sellQuantity: 0.01,
-  legacyInvested: 0.01,
-  legacyQuantity: 0.01,
+  symbol: "ARBUSDT",
+  baseAssetCode: "ARB",
+  quoteAssetCode: "USDT",
+  marketPrice: "1",
+  initialBuyPrice: "1",
+  investment: 100,
+  orderQuantity: 100,
+  sellQuantity: 1,
+  legacyInvested: 231,
+  legacyQuantity: 400,
+  minProfit: 0.01,
+  priceStepPercent: 0.3,
+  makerPercent: 0.1,
+  takerPercent: 0.1,
+  priceIncrement: "0.0001",
+  quantityIncrement: "0.1",
+  minQuantity: "0.1",
+  minNotional: "5",
+  pricePrecision: 4,
+  quantityPrecision: 1,
 })
 
 const graph = {
