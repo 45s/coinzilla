@@ -16,6 +16,10 @@ const catalogEntry: Omit<ScenarioCatalogEntry, 'catalogKey' | 'registrationId'> 
   executable: true,
   inputSchema: { type: 'object', required: [], additionalProperties: false, properties: {} },
   defaultInput: {},
+  given: { portfolio: { quantity: '2.5' } },
+  when: [{ type: 'BUY_FILL', quantity: '1.25' }],
+  then: { portfolio: { quantity: '3.75' } },
+  mustNot: ['live order'],
   graph: { startNodeId: 'start', maxTransitions: 1, nodes: [{ id: 'start', kind: 'STATE' }, { id: 'done', kind: 'TERMINAL' }], transitions: [{ id: 'advance', from: 'start', to: 'done', eventType: 'MARKET_TICK' }] },
 };
 const runRecord: ScenarioRunRecord = {
