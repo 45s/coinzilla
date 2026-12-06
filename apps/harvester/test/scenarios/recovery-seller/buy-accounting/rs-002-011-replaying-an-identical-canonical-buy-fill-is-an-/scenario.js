@@ -29,4 +29,6 @@ export const scenario = makeBuyCase({
     },
     rules: ["RS_CANONICAL_FILL_EXACT_ONCE"],
     invariants: ["RS_EXACT_ONCE"],
-  })
+      caseTestFile: "apps/harvester/test/scenarios/recovery-seller/buy-accounting/rs-002-011-replaying-an-identical-canonical-buy-fill-is-an-/execution.test.js",
+    caseTestTitle: "RS-002-011 executes its canonical Recovery Seller BUY accounting behavior through HSR",
+})
