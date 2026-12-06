@@ -530,7 +530,7 @@ function assertGraphFillAccountingOutcome({ event, order, executedOrder, fill, p
     throw new Error(
       `Production graph ${event.type} BUY fill was not applied to the canonical Portfolio: ${JSON.stringify({
         processedEvent,
-        orderStrategyId: order.strategyId,
+        orderStrategyId: event.strategyId,
         orderOwnership,
         fillClientOrderId: fill.clientOrderId,
         portfolioAppliedFillIds: portfolio.appliedFillIds,
@@ -538,7 +538,7 @@ function assertGraphFillAccountingOutcome({ event, order, executedOrder, fill, p
     )
   }
   const recoverySellerSell = fill.side === "SELL" &&
-    order.strategyId === "RS_recoverySeller"
+    event.strategyId === "RS_recoverySeller"
   if (!recoverySellerSell) {
     return
   }
