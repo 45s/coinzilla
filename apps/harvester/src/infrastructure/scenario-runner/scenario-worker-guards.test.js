@@ -84,6 +84,7 @@ function assertGuardedProcessApiResults({ result }) {
       errorCode: result.outsideEsmImportErrorCode,
       errorMessage: result.outsideEsmImportErrorMessage,
       errorStack: result.outsideEsmImportErrorStack,
+      outsideModulePathType: result.outsideModulePathType,
     }),
   )
   assert.equal(result.outsideCommonJsRequireBlocked, true)
