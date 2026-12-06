@@ -83,6 +83,7 @@ function createRunnerFake() {
 function createRecoverySellerTestRegistration({ scenarios }) {
   return {
     strategyId: "RS",
+    strategyKey: "RS",
     strategyName: "Recovery Seller",
     scenarios,
   }
@@ -492,6 +493,7 @@ test("host discovers strategy registrations without an RS-specific catalog branc
     adapters: [adapter],
     strategyRegistrations: [{
       strategyId: "GRID",
+      strategyKey: "GRID",
       strategyName: "Grid Strategy",
       scenarios: [scenario],
     }],
@@ -527,6 +529,7 @@ test("host rejects duplicate scenario IDs within a strategy registration", () =>
   assert.throws(() => createScenarioRunnerHost({
     strategyRegistrations: [{
       strategyId: "GRID",
+      strategyKey: "GRID",
       strategyName: "Grid Strategy",
       scenarios: [scenario, scenario],
     }],
@@ -559,6 +562,7 @@ test("host snapshots and freezes scenario definitions", () => {
   const host = createScenarioRunnerHost({
     strategyRegistrations: [{
       strategyId: "GRID",
+      strategyKey: "GRID",
       strategyName: "Grid Strategy",
       scenarios: [scenario],
     }],
@@ -581,6 +585,7 @@ test("factory-created scenario adapters are immutable and retain their verified 
     adapters: [adapter],
     strategyRegistrations: [{
       strategyId: "GRID",
+      strategyKey: "GRID",
       strategyName: "Grid Strategy",
       scenarios: [{
         id: "GRID-SIM-003",
