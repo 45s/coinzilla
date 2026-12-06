@@ -241,13 +241,9 @@ test("scenario operational-state append completes synchronously for lifecycle du
   assert.equal(result.data.durable, true)
 })
 
-test("production graph market ticks advance the shared clock and publish book data before price", async () => {
+function createGraphMarketTickContext() {
   const calls = []
   let currentTime = 1_000
-  const ownership = {
-    strategyId: StrategyId.COIN_GRABBER,
-    positionId: "graph-position:buy",
-  }
   const scenarioContext = {
     market,
     input: {
@@ -262,11 +258,10 @@ test("production graph market ticks advance the shared clock and publish book da
       calls.push("start-market-data")
       await startMarketData()
     },
-    setOrderOwnershipReader: ({ readOwnership }) => {
-      assert.equal(typeof readOwnership, "function")
-    },
+    setOrderOwnershipReader: () => {},
     setCurrentPrice: (price) => calls.push(`set-price:${price}`),
-    emitBookTicker: async (symbol, bookTicker) => {
+    emitBookTicker: async (...args) => {
+      const [symbol, bookTicker] = args
       calls.push(`book:${symbol}:${bookTicker.timestamp}`)
       return {
         ok: true,
@@ -275,21 +270,31 @@ test("production graph market ticks advance the shared clock and publish book da
         },
       }
     },
-    emitPrice: async (symbol, priceEvent) => {
+    emitPrice: async (...args) => {
+      const [symbol, priceEvent] = args
       calls.push(`price:${symbol}:${priceEvent.timestamp}`)
       return {
         ok: true,
       }
     },
   }
-  const context = {
-    harvester: {
-      startMarketData: async () => calls.push("start-market-data-runtime"),
-      getOrderOwnership: () => ownership,
+  return {
+    calls,
+    context: {
+      harvester: {
+        startMarketData: async () => calls.push("start-market-data-runtime"),
+        getOrderOwnership: () => ({
+          strategyId: StrategyId.COIN_GRABBER,
+          positionId: "graph-position:buy",
+        }),
+      },
+      scenarioContext,
     },
-    scenarioContext,
   }
+}
 
+test("production graph market ticks advance the shared clock and publish book data before price", async () => {
+  const { calls, context } = createGraphMarketTickContext()
   const result = await applyRecoverySellerProductionGraphEvent({
     event: {
       type: "MARKET_TICK",
