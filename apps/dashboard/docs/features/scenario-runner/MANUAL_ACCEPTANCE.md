@@ -56,6 +56,7 @@ The partial graph must not be promoted to executable until its cross-strategy BU
 ## 6. Confirm the read-only boundary
 
 The DSR page must not expose:
+
 - scenario input editing or scenario submission;
 - run cancellation or exact-run replay;
 - graph editing or graph CRUD;
