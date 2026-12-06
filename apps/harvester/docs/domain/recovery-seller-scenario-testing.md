@@ -2866,7 +2866,8 @@ custody.
 
 The scenario's `then` is the independent business oracle. For an initial BUY
 it specifies the observed strategy action, exact submitted order, and
-pre-fill accounting state. The production graph executor compares structured
+pre-fill accounting state. Its second market tick also proves the still-open
+BUY is not duplicated. The production graph executor compares structured
 expected values (including order arrays and Portfolio state) against facts
 captured from the real Harvester runtime and simulated broker. A graph path or
 successful worker status alone is not business acceptance.

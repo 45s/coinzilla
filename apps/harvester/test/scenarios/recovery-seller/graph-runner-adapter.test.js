@@ -37,9 +37,10 @@ test("RS graph runner executes a market event through the production Harvester r
     "Graph-mode requests must execute through the shared graph controller, not the legacy ordered scenario runner.")
   assert.equal(result.currentNodeId, "no-duplicate-buy",
     "The production market event must advance the canonical graph to its BUY-submitted checkpoint.")
-  assert.equal(result.history.length, 1,
-    "The first market-price event must be sufficient to trigger the production BUY.")
+  assert.equal(result.history.length, 2,
+    "The graph must execute the initial BUY tick and the subsequent no-duplicate tick.")
   assert.equal(result.history[0].event.price, "1")
+  assert.equal(result.history[1].event.price, "1")
   const buyOrders = result.history[0].evidence.orders.filter((order) =>
     order.strategyId === "RS_recoverySeller" && order.side === "BUY")
   assert.equal(buyOrders.length, 1)
@@ -47,6 +48,8 @@ test("RS graph runner executes a market event through the production Harvester r
   assert.equal(buyOrders[0].quantity, "100")
   assert.equal(buyOrders[0].status, "OPEN",
     "Graph evidence must capture the actual configured BUY submitted by production Harvester.")
+  assert.deepEqual(result.history[1].evidence.orders, DEFINITION.then.orders,
+    "The second production tick must not submit a duplicate BUY.")
 })
 
 
@@ -113,6 +116,9 @@ test("process-backed HSR transports graph execution separately and injects it in
   assert.equal(buyOrders[0].quantity, "100")
   assert.equal(buyOrders[0].status, "OPEN",
     "The worker must return evidence from the actual production simulation broker.")
+  assert.equal(result.history[1].event.price, "1")
+  assert.deepEqual(result.history[1].evidence.orders, DEFINITION.then.orders,
+    "The worker must preserve the no-duplicate-BUY result on the second tick.")
 })
 
 function createGraphApiHost() {
@@ -184,6 +190,7 @@ test("Scenario Runner API dispatches graph execution through worker IPC into the
     assert.equal(completed.status, "Completed")
     assert.equal(completed.output.currentNodeId, "no-duplicate-buy")
     assert.equal(completed.output.history[0].event.price, "1")
+    assert.equal(completed.output.history.length, 2)
     assert.equal(completed.output.history[1].event.price, "1")
     assert.equal(completed.output.history[1].evidence.orders.some(({ side }) => side === "BUY"), true,
       "The API result must expose actual production BUY evidence.")
