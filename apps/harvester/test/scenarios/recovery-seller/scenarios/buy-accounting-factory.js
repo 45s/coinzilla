@@ -22,19 +22,28 @@ function createBuySubcases({ id, name, status, blocker, title, caseTestFile = te
 }
 
 function createBuyCaseMappings({ id, name, status, blocker, title, subcases, caseTestFile = testFile }) {
-  return {
-    test: status === "BLOCKED" ? null : {
-      file: caseTestFile,
-      title,
-    },
-    subcases: subcases ?? createBuySubcases({
+  const mappedSubcases = subcases
+    ? subcases.map((subcase) => ({
+      ...subcase,
+      test: status === "BLOCKED" ? null : {
+        file: caseTestFile,
+        title,
+      },
+    }))
+    : createBuySubcases({
       id,
       name,
       status,
       blocker,
       title,
       caseTestFile,
-    }),
+    })
+  return {
+    test: status === "BLOCKED" ? null : {
+      file: caseTestFile,
+      title,
+    },
+    subcases: mappedSubcases,
   }
 }
 
