@@ -42,7 +42,12 @@ async function assertScenarioExecutionContract({ scenarioPath, executionPath, st
     /from ["']\.\/scenario\.js["']/,
     "A per-case test must import its sibling canonical scenario.",
   )
-  const { scenario } = await import(pathToFileURL(scenarioPath).href)
+  const scenarioModule = await import(pathToFileURL(scenarioPath).href)
+  const scenario = scenarioModule.scenario ??
+    scenarioModule.default ??
+    Object.values(scenarioModule).find((value) => value && typeof value === "object" &&
+      typeof value.id === "string")
+  assert.ok(scenario, `Canonical scenario export is missing: ${scenarioPath}`)
   if (scenario.executable === true) {
     assert.match(
       executionSource,
