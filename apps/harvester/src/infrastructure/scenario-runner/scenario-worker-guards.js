@@ -522,7 +522,8 @@ function createGuardedReaddir({ original }) {
     }
     const callback = readArguments.at(-1)
     if (typeof callback === "function") {
-      readArguments[readArguments.length - 1] = (error, entries) => {
+      readArguments[readArguments.length - 1] = (...callbackArguments) => {
+        const [error, entries] = callbackArguments
         callback(error, error ? entries : filterDirectoryEntries({
           directoryPath: readArguments[0],
           entries,
