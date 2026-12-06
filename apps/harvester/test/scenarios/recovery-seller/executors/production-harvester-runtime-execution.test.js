@@ -158,6 +158,9 @@ function createGraphEventContext({ order }) {
         portfolio,
         getOrderOwnership: () => ownership,
         drainUserDataEvents: async () => getUserDataState(),
+        refreshAccountSnapshot: async () => ({
+          balances: [],
+        }),
       },
       scenarioContext,
     },
@@ -212,6 +215,68 @@ test("production graph evidence uses the selected terminal node Then oracle", ()
     passed: true,
   })
   assert.equal(evidence.assertions.every((assertion) => assertion.passed), true)
+})
+
+test("production graph market ticks advance the shared clock and publish book data before price", async () => {
+  const calls = []
+  let currentTime = 1_000
+  const ownership = {
+    strategyId: StrategyId.COIN_GRABBER,
+    positionId: "graph-position:buy",
+  }
+  const scenarioContext = {
+    market,
+    input: {
+      priceIncrement: "0.001",
+    },
+    now: () => currentTime,
+    advanceClock: (milliseconds) => {
+      currentTime += milliseconds
+      calls.push(`advance:${milliseconds}`)
+    },
+    startMarketDataOnce: async ({ startMarketData }) => {
+      calls.push("start-market-data")
+      await startMarketData()
+    },
+    setOrderOwnershipReader: ({ readOwnership }) => {
+      assert.equal(typeof readOwnership, "function")
+    },
+    setCurrentPrice: (price) => calls.push(`set-price:${price}`),
+    emitBookTicker: async (symbol, bookTicker) => {
+      calls.push(`book:${symbol}:${bookTicker.timestamp}`)
+    },
+    emitPrice: async (symbol, priceEvent) => {
+      calls.push(`price:${symbol}:${priceEvent.timestamp}`)
+      return {
+        ok: true,
+      }
+    },
+  }
+  const context = {
+    harvester: {
+      startMarketData: async () => calls.push("start-market-data-runtime"),
+      getOrderOwnership: () => ownership,
+    },
+    scenarioContext,
+  }
+
+  const result = await applyRecoverySellerProductionGraphEvent({
+    event: {
+      type: "MARKET_TICK",
+      price: "12.3",
+    },
+    context,
+  })
+
+  assert.equal(result.eventType, "MARKET_TICK")
+  assert.deepEqual(calls, [
+    "start-market-data",
+    "start-market-data-runtime",
+    "advance:1000",
+    "set-price:12.3",
+    "book:ZROUSDT:2000",
+    "price:ZROUSDT:2000",
+  ])
 })
 
 test("production graph applies partial and remaining BUY fills through the user-data event path", async () => {
