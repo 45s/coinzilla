@@ -62,21 +62,28 @@ function createGraphUserDataEventHandler({ events, ownership, portfolio, getUser
   return async (event) => {
     events.push(event)
     const eventSequence = getUserDataState().eventSequence + 1
-    portfolio.appliedFillIds.push(event.fill.id)
-    portfolio.appliedFillFingerprints.push({
-      id: event.fill.id,
-      strategyId: ownership.strategyId,
-      positionId: ownership.positionId,
-    })
+    const fill = event.fill
+    if (fill) {
+      portfolio.appliedFillIds.push(fill.id)
+      portfolio.appliedFillFingerprints.push({
+        id: fill.id,
+        strategyId: ownership.strategyId,
+        positionId: ownership.positionId,
+      })
+    }
+    const processedEvent = {
+      eventSequence,
+      eventType: event.eventType,
+      executionType: event.executionType,
+      fillId: fill?.id ?? null,
+      waitingForTerminalState: false,
+      terminalFillHistoryReconciled: true,
+    }
     setUserDataState({
       ...getUserDataState(),
       eventSequence,
-      lastProcessedFillEvent: {
-        eventSequence,
-        fillId: event.fill.id,
-        waitingForTerminalState: false,
-        terminalFillHistoryReconciled: true,
-      },
+      lastProcessedEvent: processedEvent,
+      ...(fill ? { lastProcessedFillEvent: processedEvent } : {}),
     })
     return { ok: true }
   }
