@@ -129,4 +129,6 @@ export const scenario = makeBuyCase({
     },
     rules: ["RS_STRATEGY_OWNERSHIP_ISOLATION"],
     invariants: ["RS_STABLE_OWNERSHIP", "RS_NO_CROSS_SUBSIDY", "RS_CONFLICT_REJECTION"],
-  })
+      caseTestFile: "apps/harvester/test/scenarios/recovery-seller/buy-accounting/rs-002-014-buy-fills-with-unowned-wrong-strategy-wrong-posi/execution.test.js",
+    caseTestTitle: "RS-002-014 executes its canonical Recovery Seller BUY accounting behavior through HSR",
+})
