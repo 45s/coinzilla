@@ -24,4 +24,6 @@ export const scenario = makeBuyCase({
     },
     rules: ["RS_BUY_NET_BASE_AFTER_FEES"],
     invariants: ["RS_QUANTITY_CONSERVATION"],
-  })
+      caseTestFile: "apps/harvester/test/scenarios/recovery-seller/buy-accounting/rs-002-008-a-buy-base-asset-commission-reduces-net-acquired/execution.test.js",
+    caseTestTitle: "RS-002-008 executes its canonical Recovery Seller BUY accounting behavior through HSR",
+})
