@@ -4,7 +4,7 @@ import test from "node:test"
 import { executeWithHsr } from "../../../shared/hsr.js"
 import { recoverySellerGraphMarketTickScenario as scenario } from "./scenario.js"
 
-test("RS-RUNTIME-GRAPH-001 executes a selected market tick through the production Harvester runtime", async () => {
+test("RS-RUNTIME-GRAPH-001 loads RS configuration without orders and submits one BUY on the first market tick", async () => {
   const result = await executeWithHsr({
     strategyId: "RS",
     scenario,
