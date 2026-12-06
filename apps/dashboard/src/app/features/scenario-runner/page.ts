@@ -207,6 +207,17 @@ export class ScenarioRunnerComponent {
     this.profileName.set('');
   }
 
+  getScenarioField(value: unknown, field: string): unknown {
+    if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+      return undefined;
+    }
+    return (value as Readonly<Record<string, unknown>>)[field];
+  }
+
+  getScenarioSteps(value: unknown): readonly unknown[] {
+    return Array.isArray(value) ? value : [];
+  }
+
   updateGraphEvent(value: string): void {
     this.graphEventJson.set(value);
   }
