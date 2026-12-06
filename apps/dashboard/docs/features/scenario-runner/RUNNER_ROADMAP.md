@@ -19,7 +19,7 @@ Harvester owns all scenario definitions, production execution, graph semantics, 
 
 | Work | Tracking | Boundary |
 |---|---|---|
-| Conservative per-business-case scenario migration | [#2086](https://github.com/45s/coinzilla/issues/2086) | Separate scenario-structure task; do not block the first HSR/DSR review release. |
+| Residual Conservative category-level scenario duplication audit | [#2086](https://github.com/45s/coinzilla/issues/2086) | Separate scenario-structure task; do not block the first HSR/DSR review release. |
 | Persistent graph sessions and reusable profiles | [#2087](https://github.com/45s/coinzilla/issues/2087) | Includes persistence, resume/restart semantics, profile CRUD, batch execution and comparison. |
 | Cross-strategy concurrent BUY/SELL graph proof | [#2088](https://github.com/45s/coinzilla/issues/2088) | Keep RS-RUNTIME-GRAPH-002 visible but BLOCKED until independent production evidence is complete. |
 | Browser-driven DSR E2E | Follow-up when a browser automation harness is available | Do not claim browser E2E coverage from component tests or manual acceptance. |
