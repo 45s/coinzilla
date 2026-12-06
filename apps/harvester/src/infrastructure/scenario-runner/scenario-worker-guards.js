@@ -141,6 +141,16 @@ function createBlockedOperation({ operation, kind }) {
   }
 }
 
+function assertScenarioModuleReadAllowed({ identifier, operation }) {
+  if (!isAbsolute(identifier) || isAllowedScenarioReadPath({ path: identifier })) {
+    return
+  }
+  throw new HsrIsolationOperationBlockedError({
+    operation: `${operation} (${describeBlockedScenarioRead({ path: identifier })})`,
+    kind: "module filesystem read",
+  })
+}
+
 function isNodeInternalParent({ identifier } = {}) {
   return typeof identifier === "string" &&
     (identifier.startsWith("node:internal/") || identifier.startsWith("internal/"))
@@ -184,8 +194,29 @@ function installCommonJsModuleGuard() {
     })) {
       throw new Error(`Scenario isolation policy blocked production persistence module access: ${request}`)
     }
+    if (!internalParent && normalized.startsWith("internal/")) {
+      throw new HsrIsolationOperationBlockedError({
+        operation: `${request} (imported by ${parentIdentifier ?? "<unknown>"})`,
+        kind: "Node internal module access",
+      })
+    }
     if (!internalParent && forbiddenModules.has(normalized)) {
       throw new Error(`Scenario isolation policy blocked module access: ${normalized}`)
+    }
+    if (!internalParent) {
+      try {
+        const resolvedFilename = Module._resolveFilename(request, parent)
+        if (typeof resolvedFilename === "string") {
+          assertScenarioModuleReadAllowed({
+            identifier: resolvedFilename,
+            operation: request,
+          })
+        }
+      } catch (error) {
+        if (error.code === "NOT_ALLOWED_IN_HSR") {
+          throw error
+        }
+      }
     }
     return originalLoad.apply(this, loadArguments)
   }
@@ -215,10 +246,22 @@ function installEsmModuleGuard() {
       if (!internalParent && isPersistenceModuleSpecifier({ specifier })) {
         throw new Error(`Scenario isolation policy blocked production persistence module access: ${specifier}`)
       }
+      if (!internalParent && normalized.startsWith("internal/")) {
+        throw new HsrIsolationOperationBlockedError({
+          operation: `${specifier} (imported by ${context.parentURL ?? "<unknown>"})`,
+          kind: "Node internal module access",
+        })
+      }
       if (!internalParent && forbiddenModules.has(normalized)) {
         throw new Error(`Scenario isolation policy blocked module access: ${normalized}`)
       }
       const resolution = nextResolve(specifier, context)
+      if (!internalParent && resolution.url.startsWith("file:")) {
+        assertScenarioModuleReadAllowed({
+          identifier: fileURLToPath(resolution.url),
+          operation: specifier,
+        })
+      }
       if (isBrokerSourcePath({ identifier: resolution.url })) {
         throw new HsrBrokerOperationBlockedError({
           operation: `${specifier} (imported by ${context.parentURL ?? "<unknown>"})`,
@@ -244,7 +287,7 @@ function installProcessApiGuards() {
       const normalized = typeof identifier === "string"
         ? identifier.replace(/^node:/, "")
         : ""
-      if (forbiddenModules.has(normalized)) {
+      if (normalized.startsWith("internal/") || forbiddenModules.has(normalized)) {
         throw new HsrIsolationOperationBlockedError({
           operation: `process.getBuiltinModule(${identifier})`,
           kind: "module access",
