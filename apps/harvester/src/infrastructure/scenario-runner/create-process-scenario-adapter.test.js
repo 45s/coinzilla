@@ -440,6 +440,7 @@ test("process worker rejects dangerous Node APIs and does not inherit Harvester 
     "hsr-guard-workspace-",
   ))
   const writePath = join(directory, "worker-write-attempt.txt")
+  const outsideModulePath = join(directory, "outside-module.js")
   const allowedFilePath = join(workspaceDirectory, "allowed.txt")
   const allowedDirectoryPath = workspaceDirectory
   const secretName = "COINZILLA_SCENARIO_TEST_SECRET"
@@ -447,6 +448,7 @@ test("process worker rejects dangerous Node APIs and does not inherit Harvester 
   process.env[secretName] = "must-not-cross-worker-boundary"
   const { writeFileSync } = await import("node:fs")
   writeFileSync(allowedFilePath, "allowed scenario worker read probe")
+  writeFileSync(outsideModulePath, "module.exports = true\n")
   writeFileSync(join(workspaceDirectory, ".env.hsr-test"), "sensitive test fixture")
 
   try {
@@ -462,6 +464,7 @@ test("process worker rejects dangerous Node APIs and does not inherit Harvester 
         writePath,
         allowedFilePath,
         allowedDirectoryPath,
+        outsideModulePath,
       },
     })
 
