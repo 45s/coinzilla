@@ -177,7 +177,7 @@ test("Scenario Runner API dispatches graph execution through worker IPC into the
       `The public run API must accept a valid canonical graph execution request: ${response.body}`)
     const accepted = JSON.parse(response.body).data
     const completed = await host.runner.waitForRun(accepted.runId)
-    assert.deepEqual(completed.input, RUNTIME_SELL_SUBMISSION_INPUT,
+    assert.deepEqual(completed.input, DEFINITION.input,
       "Scenario input must remain separate from the graph execution payload.")
     assert.deepEqual(completed.execution, execution,
       "The run record must preserve replay and selected event data separately.")
@@ -217,7 +217,7 @@ test("Scenario Runner API fails graph runs with unknown transitions without inje
     const failed = await host.runner.waitForRun(accepted.runId)
     assert.equal(failed.status, "Failed",
       "An unknown graph transition must fail the run rather than report a successful graph step.")
-    assert.deepEqual(failed.input, RUNTIME_SELL_SUBMISSION_INPUT,
+    assert.deepEqual(failed.input, DEFINITION.input,
       "A failed graph run must retain scenario input independently.")
     assert.deepEqual(failed.execution, execution,
       "A failed graph run must retain its separate execution payload for diagnosis.")
@@ -247,7 +247,7 @@ test("concurrent production graph branches do not share order or event state", a
     },
   }
   const secondInput = {
-    ...RUNTIME_SELL_SUBMISSION_INPUT,
+    ...DEFINITION.input,
     orderQuantity: 4,
   }
   const [first, second] = await Promise.all([
