@@ -16,4 +16,6 @@ export const scenario = makeCase({
       "apply an external/manual Fill to an RS Position",
     ],
     implementation: [workflowSource],
-  })
+      caseTestFile: "apps/harvester/test/scenarios/recovery-seller/authorization-custody/rs-001-008-external-manual-and-startup-snapshot-orders-are-not-ad/execution.test.js",
+    caseTestTitle: "RS-001-008 executes its canonical authorization/custody business contract through HSR",
+})
