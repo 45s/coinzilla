@@ -45,6 +45,7 @@ function createHost({ scenarios }) {
     })],
     strategyRegistrations: [{
       strategyId: "HSR-default-input-test",
+      strategyKey: "HSR_DEFAULT_INPUT_TEST",
       strategyName: "HSR default input test",
       scenarios,
     }],
@@ -177,6 +178,7 @@ test("Scenario Runner host does not trust caller-supplied isolation booleans", a
     }],
     strategyRegistrations: [{
       strategyId: "HSR-forged-isolation-test",
+      strategyKey: "HSR_FORGED_ISOLATION_TEST",
       strategyName: "Forged isolation test",
       scenarios: [createScenario({
         id: "MUST-REMAIN-BLOCKED",
