@@ -3640,3 +3640,28 @@ test("exposes a read-only broker history reader for the optional Ledger synchron
     await runtime.stop()
   }
 })
+
+
+test("exposes account snapshot refresh through the production runtime contract", async () => {
+  const broker = createBroker()
+  const runtime = await startHarvesterForTest({
+    loadConfig: async () => appConfig,
+    env: binanceEnv,
+    brokerAdapterFactory: () => broker,
+  })
+
+  try {
+    assert.equal(
+      typeof runtime.refreshAccountSnapshot,
+      "function",
+      "The production runtime must expose its account snapshot refresh operation to isolated scenario execution.",
+    )
+    const snapshot = await runtime.refreshAccountSnapshot()
+    assert.ok(
+      Array.isArray(snapshot?.balances),
+      "The runtime refresh operation must return the validated canonical account snapshot.",
+    )
+  } finally {
+    await runtime.stop()
+  }
+})
