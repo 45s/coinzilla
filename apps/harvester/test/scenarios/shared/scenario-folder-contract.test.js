@@ -34,7 +34,7 @@ test("every canonical business scenario has a sibling HSR execution test", async
     {
       name: "Recovery Seller",
       directory: join(scenarioRoot, "recovery-seller"),
-      expectedCount: 74,
+      expectedCount: 75,
     },
     {
       name: "Conservative",
@@ -77,7 +77,7 @@ test("every canonical business scenario has a sibling HSR execution test", async
     }
   }
 
-  assert.equal(recoverySellerScenarioRegistry.length, 74)
+  assert.equal(recoverySellerScenarioRegistry.length, 75)
   assert.equal(conservativeScenarioRegistry.length, 23)
 })
 
