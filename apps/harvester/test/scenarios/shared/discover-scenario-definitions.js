@@ -33,19 +33,23 @@ async function resolvePerCaseTestMapping({ definition, scenarioFile }) {
     throw error
   }
 
-  const match = source.match(/\btest\s*\(\s*(["'])(.*?)\1/)
+  const match = source.match(/\btest\s*\(\s*(?:(["'])(.*?)\1|`([^`]+)`)/)
   if (!match) {
     throw new Error(
       `Expected a named test in per-case execution file ${executionTestFile}.`,
     )
   }
 
+  const title = (match[2] ?? match[3])
+    .replaceAll("${scenario.id}", definition.id)
+    .replaceAll("${scenario.name}", definition.name)
+    .replaceAll("${scenario.title}", definition.title ?? definition.name)
   const test = {
     file: relative(
       fileURLToPath(new URL("../../../../../", import.meta.url)),
       executionTestFile,
     ).split(sep).join("/"),
-    title: match[2],
+    title,
   }
   const isBlocked = definition.status === "BLOCKED" || definition.status === "UNSUPPORTED"
   const subcases = definition.subcases?.map((subcase) => ({
