@@ -572,7 +572,7 @@ test("accounts a late recovery SELL fill exactly once after safety pause without
     }),
   }
   const result = await harness.engine.processUserDataEvent({ event })
-  assert.equal(result.ok, true, "A valid late recovery SELL fill must be accepted after the strategy safety pause.")
+  assert.equal(result.ok, true, `A valid late recovery SELL fill must be accepted after the strategy safety pause: ${JSON.stringify(result)}`)
   assert.equal(harness.accountedFills.length, 1, "The late recovery SELL fill must be applied exactly once.")
   assert.equal(
     harness.engine.getOrders().find(({ clientOrderId }) => clientOrderId === recoverySell.clientOrderId).status,
