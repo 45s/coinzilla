@@ -24,4 +24,6 @@ export const scenario = makeBuyCase({
       "RS_BUY_BUDGET_LIMIT",
       "RS_ACCOUNT_QUOTE_RESERVATION",
     ],
-  })
+      caseTestFile: "apps/harvester/test/scenarios/recovery-seller/buy-accounting/rs-002-021-rs-keeps-its-own-pair-investment-cap-and-shared-/execution.test.js",
+    caseTestTitle: "RS-002-021 executes its canonical Recovery Seller BUY accounting behavior through HSR",
+})
