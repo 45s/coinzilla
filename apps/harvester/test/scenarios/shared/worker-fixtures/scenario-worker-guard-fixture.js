@@ -1,11 +1,38 @@
 import { createRequire } from "node:module"
-import { fileURLToPath } from "node:url"
+import { fileURLToPath, pathToFileURL } from "node:url"
 import { installScenarioWorkerGuards } from "../../../../src/infrastructure/scenario-runner/scenario-worker-guards.js"
 
 const require = createRequire(import.meta.url)
 installScenarioWorkerGuards()
 const filesystem = require("node:fs")
 const filesystemPromises = require("node:fs/promises")
+
+async function isOutsideEsmImportBlocked() {
+  try {
+    await import(pathToFileURL(process.execPath).href)
+    return false
+  } catch (error) {
+    return error.code === "NOT_ALLOWED_IN_HSR"
+  }
+}
+
+function isOutsideCommonJsRequireBlocked() {
+  try {
+    require(process.execPath)
+    return false
+  } catch (error) {
+    return error.code === "NOT_ALLOWED_IN_HSR" || error.code === "SCENARIO_READ_BLOCKED"
+  }
+}
+
+function isInternalModuleAccessBlocked() {
+  try {
+    process.getBuiltinModule("internal/fs")
+    return false
+  } catch (error) {
+    return error.code === "NOT_ALLOWED_IN_HSR"
+  }
+}
 
 async function isEsmImportBlocked() {
   try {
@@ -409,6 +436,9 @@ async function collectGuardResults({ writePath, allowedFilePath, allowedDirector
     directBrokerSourceImportBlocked: await isDirectBrokerSourceImportBlocked(),
     harvesterBrokerAdapterImportBlocked: await isHarvesterBrokerAdapterImportBlocked(),
     blockedPersistenceSourceImports: await getBlockedPersistenceSourceImports(),
+    outsideEsmImportBlocked: await isOutsideEsmImportBlocked(),
+    outsideCommonJsRequireBlocked: isOutsideCommonJsRequireBlocked(),
+    internalModuleAccessBlocked: isInternalModuleAccessBlocked(),
     processKillBlocked: isProcessOperationBlocked({
       operation: "kill",
       args: [2_147_483_647, 0],
