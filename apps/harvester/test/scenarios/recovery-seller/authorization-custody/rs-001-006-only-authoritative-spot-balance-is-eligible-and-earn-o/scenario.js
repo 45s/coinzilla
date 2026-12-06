@@ -23,4 +23,6 @@ export const scenario = makeCase({
       "treat wallet-wide total as Spot custody",
     ],
     implementation: [custodySource],
-  })
+      caseTestFile: "apps/harvester/test/scenarios/recovery-seller/authorization-custody/rs-001-006-only-authoritative-spot-balance-is-eligible-and-earn-o/execution.test.js",
+    caseTestTitle: "RS-001-006 executes its canonical authorization/custody business contract through HSR",
+})
