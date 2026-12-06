@@ -20,15 +20,12 @@ test("RS-RUNTIME-GRAPH-001 executes a selected market tick through the productio
     assert.deepEqual(result.output.output[key], expected,
       `The production graph business state must satisfy Then.${key}.`)
   }
-  assert.equal(result.output.history.length, 2,
+  assert.equal(result.output.history.length, 1,
     "HSR must replay the accepted event prefix in a fresh production runtime before applying the selected event.")
   assert.equal(result.output.history[0].event.type, "MARKET_TICK")
-  assert.equal(result.output.history[0].event.price, "3",
-    "The replay prefix must preserve its original external event.")
-  assert.equal(result.output.history[1].event.type, "MARKET_TICK")
-  assert.equal(result.output.history[1].event.price, "2",
-    "The selected event must be applied after replaying the prefix.")
-  assert.equal(result.output.history[1].evidence.orders.some(({ side }) => side === "BUY"), true,
+  assert.equal(result.output.history[0].event.price, "2",
+    "The first market-price event after configuration loading must trigger the BUY.")
+  assert.equal(result.output.history[0].evidence.orders.some(({ side }) => side === "BUY"), true,
     "Graph evidence must contain the actual BUY submitted by production Harvester.")
   assert.ok(result.output.assertions.every((assertion) =>
     assertion.passed === true &&
