@@ -100,4 +100,6 @@ export const scenario = makeBuyCase({
         evidence: null,
       },
     ],
-  })
+      caseTestFile: "apps/harvester/test/scenarios/recovery-seller/buy-accounting/rs-002-002-buy-policy-blocks-known-readiness-failures-and-l/execution.test.js",
+    caseTestTitle: "RS-002-002 executes its canonical Recovery Seller BUY accounting behavior through HSR",
+})
