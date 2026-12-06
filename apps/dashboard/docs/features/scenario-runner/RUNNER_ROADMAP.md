@@ -15,6 +15,14 @@
 
 Harvester owns all scenario definitions, production execution, graph semantics, readiness, assertions and run evidence. HSR executes the canonical executable inventory through the production Harvester composition with run-local simulated external ports. DSR is only a viewer.
 
+## Next UI discovery improvement — [#2089](https://github.com/45s/coinzilla/issues/2089)
+
+- Make strategy selection the first DSR discovery control.
+- Filter the scenario selector strictly by backend-published strategy membership.
+- Clear stale scenario, graph and run/evidence selections when the strategy changes.
+- Keep readiness states visible and preserve the existing read-only boundary.
+- Coordinate any required catalogue DTO extension with Harvester; Dashboard must not hardcode or infer strategy membership.
+
 ## Deferred work
 
 | Work | Tracking | Boundary |
