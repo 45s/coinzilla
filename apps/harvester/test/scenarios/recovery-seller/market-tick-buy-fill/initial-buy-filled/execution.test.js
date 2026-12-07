@@ -39,6 +39,12 @@ test("RS-RUNTIME-GRAPH-003 proves a full BUY fill is processed and applied by th
     "The second graph event must report the full BUY fill.")
   assert.equal(fillStep.event.strategyId, "RS_recoverySeller",
     "The fill event must target the Recovery Seller-owned BUY order.")
+  assert.equal(fillStep.evidence.trace[0].fillQuantity, "100",
+    "The production user-data handler must receive the full remaining BUY quantity.")
+  assert.equal(fillStep.evidence.trace[0].fillPrice, "0.997",
+    "The simulated exchange report must retain the BUY order limit price.")
+  assert.equal(fillStep.evidence.trace[0].fillQuoteQuantity, "99.7",
+    "The production fill must retain the exact quote quantity.")
   assert.equal(fillStep.evidence.businessState.buyOrderStatus, "FILLED",
     "The captured production broker order must be terminal FILLED.")
   assert.equal(fillStep.evidence.businessState.buyExecutedQuantity, "100",
