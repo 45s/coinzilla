@@ -245,14 +245,11 @@ function validateStrategyRegistration({ registration,
       scenarioIds,
     })
   }
-  for (const scenario of registration.scenarios) {
-    if (scenario.nextScenarioId === scenario.id) {
-      throw new TypeError(`Scenario ${registration.strategyId}/${scenario.id} cannot link to itself`)
-    }
-    if (scenario.nextScenarioId !== undefined && !scenarioIds.has(scenario.nextScenarioId)) {
-      throw new TypeError(`Unknown next scenario "${scenario.nextScenarioId}" for ${registration.strategyId}/${scenario.id}`)
-    }
-  }
+  validateNextScenarioLinks({
+    scenarios: registration.scenarios,
+    scenarioIds,
+    strategyId: registration.strategyId,
+  })
 }
 
 function validateStrategyRegistrations({ strategyRegistrations }) {
