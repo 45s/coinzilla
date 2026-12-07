@@ -29,9 +29,10 @@ The page provides:
 - the expected Then outcome;
 - forbidden Must not outcomes;
 - a directed SVG graph plus a textual node/transition listing;
+- an optional **Next scenario** button when the canonical scenario declares a valid `nextScenarioId` within the same strategy registration;
 - recent run history and generic run inspection, including assertions, trace, diagnostics and original DTO fields.
 
-A scenario marked PARTIAL/BLOCKED remains visible for review. It must not be represented as executable. The current cross-strategy concurrent BUY/SELL graph is intentionally blocked pending issue #2088.
+A scenario marked PARTIAL/BLOCKED remains visible for review. It must not be represented as executable. The current cross-strategy concurrent BUY/SELL graph is intentionally blocked pending issue #2088. Following a next-scenario link changes the selected catalogue entry only; HSR runs remain isolated, and no broker order, Portfolio or runtime state is transferred between scenarios.
 
 ## API and runtime boundary
 
