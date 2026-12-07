@@ -99,6 +99,7 @@ export const recoverySellerGraphBuyFilledScenario = defineScenario({
   },
   status: "PARTIAL",
   evidence: null,
+  executionStatus: "EXECUTABLE",
   executable: true,
   execution: {
     executorId: "recovery-seller.production-harvester-runtime",
