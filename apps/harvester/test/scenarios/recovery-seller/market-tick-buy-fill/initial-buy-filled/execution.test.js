@@ -5,7 +5,7 @@ import { executeWithHsr } from "../../../shared/hsr.js"
 import { getScenarioRunnerStrategyRegistrations } from "../../../shared/scenario-runner-strategy-registrations.js"
 import { recoverySellerGraphBuyFilledScenario as scenario } from "./scenario.js"
 
-test("RS-RUNTIME-GRAPH-003 proves a full BUY fill is processed and applied by the production Harvester runtime", async () => {
+function assertScenarioPublishedForDsr({ scenario }) {
   const recoverySellerRegistration = getScenarioRunnerStrategyRegistrations().find(
     ({ strategyId }) => strategyId === "RS",
   )
@@ -23,6 +23,10 @@ test("RS-RUNTIME-GRAPH-003 proves a full BUY fill is processed and applied by th
   )
   assert.equal(initialBuyScenario?.nextScenarioId, scenario.id,
     "The initial-BUY graph must link directly to the published full-fill scenario.")
+}
+
+test("RS-RUNTIME-GRAPH-003 proves a full BUY fill is processed and applied by the production Harvester runtime", async () => {
+  assertScenarioPublishedForDsr({ scenario })
 
   const result = await executeWithHsr({
     strategyId: "RS",
