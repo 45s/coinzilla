@@ -24,6 +24,7 @@ export interface ScenarioCatalogEntry {
   readonly strategyName: string;
   readonly id: string;
   readonly name: string;
+  readonly nextScenarioId?: string;
   readonly layer: string;
   readonly status: string;
   readonly executionStatus: string;
