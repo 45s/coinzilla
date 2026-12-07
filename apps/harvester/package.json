@@ -236,7 +236,15 @@
       "test/scenarios/recovery-seller/stop-admission.scenario.test.js",
       "test/scenarios/conservative/sell/ada-recovery.scenario.test.js",
       "test/scenarios/conservative/sell/ada-recovery-dsr.scenario.test.js",
-      "test/scenarios/conservative/sell/ada-full-cycle-dsr.scenario.test.js"
+      "test/scenarios/conservative/sell/ada-full-cycle-dsr.scenario.test.js",
+      "src/bootstrap/shutdown/create-aggressive-shutdown-participant.test.js",
+      "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+      "src/domain/strategies/aggressive/resolve-aggressive-sell-fill-allocations.test.js",
+      "src/use-cases/create-aggressive-stop-workflow.test.js",
+      "src/use-cases/submit-aggressive-grid-buy-plans.test.js",
+      "src/use-cases/submit-aggressive-grid-sell-plans.test.js",
+      "src/use-cases/update-aggressive-trading-accounting.test.js",
+      "test/scenarios/recovery-seller/production-simple-cycle.scenario.test.js"
     ]
   },
   "scripts": {

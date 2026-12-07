@@ -2,6 +2,7 @@ import nodeTest from "node:test"
 import assert from "node:assert/strict"
 import {
   assertRecoverySellerRuntimeAcceptance,
+  assertAggressiveRuntimeAcceptance,
   assertRecoverySellerEvaluatorConfigured,
   getHarvesterAccountSafetyBlocker,
   createHarvesterTradingEngine,
@@ -126,4 +127,87 @@ test("preserves account-wide reconciliation blockers", () => {
     },
     "A failed account reconciliation must continue to block the account independently of strategy-specific STOP state.",
   )
+})
+
+
+test("forwards the GC accounting workflow into the composed trading engine", () => {
+  const updateAggressiveTradingAccounting = async () => ({ ok: true })
+  const transitionAggressiveGridState = async () => ({})
+  const engine = createHarvesterTradingEngine({
+    makeConservativeTradingEngine: (options) => options,
+    updateAggressiveTradingAccounting,
+    transitionAggressiveGridState,
+    userDataState: {
+      ready: true,
+    },
+    accountSnapshotManagerRef: {
+      current: {
+        hasUnownedOpenOrdersForSymbol: () => false,
+      },
+    },
+    candleHistoryService: {
+      getSnapshot: () => undefined,
+    },
+    recoveredState: {
+      orderRegistry: {},
+      journalFills: [],
+      pausedMarkets: new Set(),
+      durablePausedMarkets: new Set(),
+      recoveryManagedPausedMarkets: new Set(),
+      recoveryManagedCancellationClientOrderIds: new Set(),
+      unrequestedTerminalOrderClientIds: new Set(),
+      replacementIntents: new Map(),
+      trailingBuyRepriceIntents: new Map(),
+      completedOrderClientIds: new Set(),
+      trailingBuySymbols: new Set(),
+    },
+    logger: {},
+  })
+
+  assert.equal(engine.updateAggressiveTradingAccounting, updateAggressiveTradingAccounting)
+  assert.equal(engine.transitionAggressiveGridState, transitionAggressiveGridState)
+})
+
+
+test("rejects configured GC routes before independent runtime and DSR acceptance", () => {
+  assert.throws(() => assertAggressiveRuntimeAcceptance({
+    aggressivePairs: {
+      BTCUSDT: {
+        enabled: true,
+      },
+    },
+    acceptanceComplete: false,
+  }), /GC-aggressive remains disabled/)
+})
+
+test("allows GC composition only after explicit acceptance", () => {
+  assert.doesNotThrow(() => assertAggressiveRuntimeAcceptance({
+    aggressivePairs: {
+      BTCUSDT: {
+        enabled: true,
+      },
+    },
+    acceptanceComplete: true,
+  }))
+  assert.doesNotThrow(() => assertAggressiveRuntimeAcceptance({
+    aggressivePairs: {},
+    acceptanceComplete: false,
+  }))
+})
+
+test("blocks the composed trading engine before broker composition when GC acceptance is incomplete", () => {
+  let engineCreated = false
+  assert.throws(() => createHarvesterTradingEngine({
+    makeConservativeTradingEngine: () => {
+      engineCreated = true
+      return {}
+    },
+    aggressivePairs: {
+      BTCUSDT: {
+        enabled: true,
+      },
+    },
+    aggressiveAcceptanceComplete: false,
+  }), /GC-aggressive remains disabled/)
+  assert.equal(engineCreated, false)
 })

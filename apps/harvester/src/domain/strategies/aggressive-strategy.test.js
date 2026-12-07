@@ -111,7 +111,7 @@ test("is the active Aggressive policy and blocks unsafe initial grid assumptions
   assert.deepEqual(decision.blockers, ["AGGRESSIVE_GRID_STATE_REQUIRED"])
 })
 
-test("exposes the current Position and blocks unresolved SELL pricing", () => {
+test("exposes the current Position and requires complete SELL plan inputs", () => {
   const { portfolio } = new Portfolio().applyFill({
     fill: buyFill,
     strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
@@ -125,7 +125,7 @@ test("exposes the current Position and blocks unresolved SELL pricing", () => {
   })
   assert.equal(decision.action, "NO_ACTION")
   assert.equal(decision.position.baseQuantity.amount, "0.5")
-  assert.ok(decision.blockers.includes("SELL_PRICE_FORMULA_UNRESOLVED"))
+  assert.ok(decision.blockers.includes("AGGRESSIVE_SELL_PLAN_INPUTS_REQUIRED"))
 })
 
 test("treats zero active quantity with retained free inventory as no active Position", () => {
@@ -257,8 +257,8 @@ test("exposes a per-BUY fee-aware SELL plan while keeping execution blocked", ()
   assert.equal(decision.sellPlans[0].quantity, "0.5")
   assert.equal(decision.sellPlans[0].price, "12")
   assert.equal(decision.sellPlans[0].requiredNetProceeds, "6")
-  assert.ok(decision.blockers.includes("AGGRESSIVE_SELL_EXECUTION_NOT_IMPLEMENTED"))
-  assert.ok(decision.blockers.includes("MAX_PRICE_DROP_FORMULA_UNRESOLVED"))
+  assert.ok(!decision.blockers.includes("AGGRESSIVE_SELL_EXECUTION_NOT_IMPLEMENTED"))
+  assert.ok(!decision.blockers.includes("MAX_PRICE_DROP_FORMULA_UNRESOLVED"))
   assert.ok(!decision.blockers.includes("SELL_PRICE_FORMULA_UNRESOLVED"))
 })
 
@@ -409,6 +409,7 @@ test("exposes GRID BUY plans using the configured priceStepPercent while keeping
       investment: 2000,
       orderQuantity: "0.01",
       priceStepPercent: "0.5",
+      gridDepth: 3,
       minProfit: "1",
     },
     portfolio: new Portfolio(),
@@ -433,7 +434,7 @@ test("exposes GRID BUY plans using the configured priceStepPercent while keeping
   assert.deepEqual(decision.buyPlans.map((plan) => plan.level), [1, 2, 3])
   assert.equal(decision.buyPlans[0].price, "64675")
   assert.equal(decision.buyPlans[0].quantity, "0.01")
-  assert.equal(decision.buyPlanSummary.totalReservedQuote, "1932.4953648")
+  assert.equal(decision.buyPlanSummary.totalReservedQuote, "1932.4305")
   assert.ok(decision.blockers.includes("AGGRESSIVE_BUY_EXECUTION_NOT_IMPLEMENTED"))
   assert.ok(!decision.blockers.includes("PRICE_STEP_PERCENTAGE_FORMULA_UNRESOLVED"))
 })
@@ -445,6 +446,7 @@ test("fails closed when the persisted grid reservation state is uncertain", () =
       investment: 2000,
       orderQuantity: "0.01",
       priceStepPercent: "0.5",
+      gridDepth: 3,
       minProfit: "1",
     },
     portfolio: new Portfolio(),
@@ -607,4 +609,169 @@ test("keeps RECOVERY blocked when Portfolio inventory is empty", () => {
   })
   assert.equal(decision.mode, "RECOVERY")
   assert.ok(decision.blockers.includes("AGGRESSIVE_RECOVERY_INVENTORY_EMPTY"))
+})
+
+
+test("does not plan a duplicate GC grid SELL for a lot with an active originating-lot order", () => {
+  const { portfolio } = new Portfolio().applyFill({
+    fill: buyFill,
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+  })
+  const inventoryBasisLedger = applyAggressiveInventoryFill({
+    ledger: createAggressiveInventoryBasisLedger(),
+    fill: buyFill,
+  }).ledger
+  const decision = evaluateAggressiveStrategy({
+    marketPrice,
+    pairConfig: {
+      investment: 20,
+      minProfit: "1",
+    },
+    portfolio,
+    inventoryBasisLedger,
+    feeRate: "0",
+    marketRules: {
+      priceTickSize: "0.01",
+      quantityStepSize: "0.01",
+    },
+    activeSellOrders: [{
+      purpose: "GRID_SELL",
+      inventoryLotId: buyFill.id,
+      remainingQuantity: new Quantity({
+        amount: "0.5",
+        asset: baseAsset,
+      }),
+      limitPrice: new Money({
+        amount: "12",
+        asset: quoteAsset,
+      }),
+    }],
+  })
+
+  assert.deepEqual(decision.sellPlans, [])
+  assert.deepEqual(decision.sellCoverage, [{
+    buyFillId: buyFill.id,
+    lotRemainingBaseQuantity: "0.5",
+    orderRemainingQuantity: "0.5",
+    orderLimitPrice: "12",
+    requiredQuantity: "0.5",
+    requiredPrice: "12",
+  }], "GC must publish the exact lot, order and fee-adjusted coverage facts used to accept the active SELL.")
+  assert.ok(!decision.blockers.includes("AGGRESSIVE_SELL_EXECUTION_NOT_IMPLEMENTED"))
+})
+
+test("blocks GC grid SELL planning when an active SELL lacks originating-lot ownership", () => {
+  const { portfolio } = new Portfolio().applyFill({
+    fill: buyFill,
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+  })
+  const inventoryBasisLedger = applyAggressiveInventoryFill({
+    ledger: createAggressiveInventoryBasisLedger(),
+    fill: buyFill,
+  }).ledger
+  const decision = evaluateAggressiveStrategy({
+    marketPrice,
+    pairConfig: {
+      investment: 20,
+      minProfit: "1",
+    },
+    portfolio,
+    inventoryBasisLedger,
+    feeRate: "0",
+    marketRules: {
+      priceTickSize: "0.01",
+      quantityStepSize: "0.01",
+    },
+    activeSellOrders: [{
+      purpose: "GRID_SELL",
+    }],
+  })
+
+  assert.ok(decision.blockers.includes("AGGRESSIVE_GRID_SELL_ORDER_ALLOCATION_REQUIRED"))
+  assert.deepEqual(decision.sellPlans, undefined)
+})
+
+
+test("blocks an active GC grid SELL whose remaining quantity no longer covers its originating lot", () => {
+  const { portfolio } = new Portfolio().applyFill({
+    fill: buyFill,
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+  })
+  const inventoryBasisLedger = applyAggressiveInventoryFill({
+    ledger: createAggressiveInventoryBasisLedger(),
+    fill: buyFill,
+  }).ledger
+  const decision = evaluateAggressiveStrategy({
+    marketPrice,
+    pairConfig: {
+      investment: 20,
+      minProfit: "1",
+    },
+    portfolio,
+    inventoryBasisLedger,
+    feeRate: "0",
+    marketRules: {
+      priceTickSize: "0.01",
+      quantityStepSize: "0.01",
+    },
+    activeSellOrders: [{
+      purpose: "GRID_SELL",
+      inventoryLotId: buyFill.id,
+      remainingQuantity: new Quantity({
+        amount: "0.4",
+        asset: baseAsset,
+      }),
+      limitPrice: new Money({
+        amount: "12",
+        asset: quoteAsset,
+      }),
+    }],
+  })
+
+  assert.ok(decision.blockers.includes("AGGRESSIVE_GRID_SELL_COVERAGE_RECONCILIATION_REQUIRED"),
+    "An undersized active SELL must not be accepted as full coverage of its originating BUY lot.")
+  assert.equal(decision.sellPlans, undefined,
+    "The evaluator must not submit a replacement SELL until the existing order is authoritatively canceled and reconciled.")
+})
+
+test("blocks an active GC grid SELL whose limit price no longer meets the lot's net-profit requirement", () => {
+  const { portfolio } = new Portfolio().applyFill({
+    fill: buyFill,
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+  })
+  const inventoryBasisLedger = applyAggressiveInventoryFill({
+    ledger: createAggressiveInventoryBasisLedger(),
+    fill: buyFill,
+  }).ledger
+  const decision = evaluateAggressiveStrategy({
+    marketPrice,
+    pairConfig: {
+      investment: 20,
+      minProfit: "1",
+    },
+    portfolio,
+    inventoryBasisLedger,
+    feeRate: "0",
+    marketRules: {
+      priceTickSize: "0.01",
+      quantityStepSize: "0.01",
+    },
+    activeSellOrders: [{
+      purpose: "GRID_SELL",
+      inventoryLotId: buyFill.id,
+      remainingQuantity: new Quantity({
+        amount: "0.5",
+        asset: baseAsset,
+      }),
+      limitPrice: new Money({
+        amount: "11.99",
+        asset: quoteAsset,
+      }),
+    }],
+  })
+
+  assert.ok(decision.blockers.includes("AGGRESSIVE_GRID_SELL_COVERAGE_RECONCILIATION_REQUIRED"),
+    "An active SELL below the required net-profit price must not count as safe lot coverage.")
+  assert.equal(decision.sellPlans, undefined,
+    "A financially insufficient SELL must block replacement until its cancellation and fills are reconciled.")
 })
