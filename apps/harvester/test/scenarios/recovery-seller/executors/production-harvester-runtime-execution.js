@@ -1457,6 +1457,10 @@ function createRecoverySellerGraphBusinessState({ orders, definition, portfolioE
     }),
     orders,
     positions: portfolioEvidence.positions,
+    positionQuantities: portfolioEvidence.positions.map((position) => position.quantity.amount),
+    positionSpentAmounts: portfolioEvidence.positions.map((position) => position.spent.amount),
+    brokerFillCount: portfolioEvidence.brokerFillIds.length,
+    portfolioAppliedFillCount: portfolioEvidence.portfolioAppliedFillIds.length,
     portfolioAppliedFillIds: portfolioEvidence.portfolioAppliedFillIds,
     brokerFillIds: portfolioEvidence.brokerFillIds,
   })
