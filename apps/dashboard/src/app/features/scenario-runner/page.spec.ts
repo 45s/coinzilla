@@ -255,8 +255,8 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
     const nextScenario: ScenarioCatalogEntry = {
       ...executable,
       catalogKey: 'opaque-one::scenario-two',
-      id: 'RS-RUNTIME-GRAPH-002',
-      name: 'BUY fully filled',
+      id: 'RS-RUNTIME-GRAPH-003',
+      name: 'RS BUY fully filled',
     };
     const firstScenario = Object.assign({}, executable, {
       nextScenarioId: nextScenario.id,
@@ -268,11 +268,11 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
 
     const nextButton = nativeElement.querySelector<HTMLButtonElement>('[aria-label="Open next scenario"]');
     expect(nextButton, 'The first graph must expose its explicitly linked next scenario.').not.toBeNull();
-    expect(nextButton?.textContent).toContain('RS002');
+    expect(nextButton?.textContent).toContain('RS003');
     nextButton?.click();
     fixture.detectChanges();
 
-    expect(component.selectedScenario?.id, 'Following the link must select the next canonical scenario.').toBe('RS-RUNTIME-GRAPH-002');
+    expect(component.selectedScenario?.id, 'Following the link must select the next canonical scenario.').toBe('RS-RUNTIME-GRAPH-003');
     expect(component.run(), 'Changing scenarios must clear the previous run.').toBeNull();
     expect(component.graphSession(), 'Changing scenarios must not retain the previous graph session.').toBeNull();
   });
