@@ -31,23 +31,23 @@
     }
     @if (scenario.given !== undefined) {
       <section class="scenario-review-step" aria-label="Given initial state">
-        <h3>Starting Situation</h3>
+        <h3 class="copyable-heading"><button type="button" class="copy-icon-button" aria-label="Copy Starting Situation" title="Copy Starting Situation" (click)="copyJson(scenario.given, 'Starting Situation')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg></button><span>Starting Situation</span></h3>
         <div class="scenario-summary-grid">
           @if (getScenarioField(scenario.given, 'businessSituation'); as situation) {
             <article class="scenario-summary-card">
-              <h4>Business Situation</h4>
+              <h4 class="copyable-heading"><button type="button" class="copy-icon-button" aria-label="Copy Business Situation" title="Copy Business Situation" (click)="copyJson(situation, 'Business Situation')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg></button><span>Business Situation</span></h4>
               <p>{{ situation }}</p>
             </article>
           }
           @if (getScenarioField(scenario.given, 'configuration'); as configuration) {
             <article class="scenario-summary-card">
-              <h4>Pair Configuration</h4>
+              <h4 class="copyable-heading"><button type="button" class="copy-icon-button" aria-label="Copy Pair Configuration" title="Copy Pair Configuration" (click)="copyJson(configuration, 'Pair Configuration')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg></button><span>Pair Configuration</span></h4>
               <pre>{{ configuration | json }}</pre>
             </article>
           }
           @if (getScenarioField(scenario.given, 'initialState'); as initialState) {
             <article class="scenario-summary-card">
-              <h4>Initial Account State</h4>
+              <h4 class="copyable-heading"><button type="button" class="copy-icon-button" aria-label="Copy Initial Account State" title="Copy Initial Account State" (click)="copyJson(initialState, 'Initial Account State')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg></button><span>Initial Account State</span></h4>
               <pre>{{ initialState | json }}</pre>
             </article>
           }
@@ -60,12 +60,12 @@
     }
     @if (scenario.when !== undefined) {
       <section class="scenario-review-step" aria-label="When business steps">
-        <h3>What Happens</h3>
+        <h3 class="copyable-heading"><button type="button" class="copy-icon-button" aria-label="Copy What Happens" title="Copy What Happens" (click)="copyJson(scenario.when, 'What Happens')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg></button><span>What Happens</span></h3>
         <ol class="scenario-event-list">
           @for (step of getScenarioSteps(scenario.when); track $index) {
             <li>
               <strong>{{ getScenarioField(step, 'type') ?? 'Scenario action' }}</strong>
-              <pre>{{ step | json }}</pre>
+              <div class="copyable-content"><button type="button" class="copy-icon-button" aria-label="Copy Event" title="Copy Event" (click)="copyJson(step, 'Event')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg></button><pre>{{ step | json }}</pre></div>
             </li>
           }
         </ol>
@@ -73,14 +73,14 @@
     }
     @if (scenario.then !== undefined) {
       <section class="scenario-review-step" aria-label="Then expected outcome">
-        <h3>Expected Result</h3>
-        <pre>{{ scenario.then | json }}</pre>
+        <h3 class="copyable-heading"><button type="button" class="copy-icon-button" aria-label="Copy Expected Result" title="Copy Expected Result" (click)="copyJson(scenario.then, 'Expected Result')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg></button><span>Expected Result</span></h3>
+        <div class="copyable-content"><button type="button" class="copy-icon-button" aria-label="Copy Expected Result" title="Copy Expected Result" (click)="copyJson(scenario.then, 'Expected Result')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg></button><pre>{{ scenario.then | json }}</pre></div>
       </section>
     }
     @if (scenario.mustNot !== undefined) {
       <section class="scenario-review-step" aria-label="Forbidden outcomes">
-        <h3>Must not</h3>
-        <pre>{{ scenario.mustNot | json }}</pre>
+        <h3 class="copyable-heading"><button type="button" class="copy-icon-button" aria-label="Copy Must not" title="Copy Must not" (click)="copyJson(scenario.mustNot, 'Must not')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg></button><span>Must not</span></h3>
+        <div class="copyable-content"><button type="button" class="copy-icon-button" aria-label="Copy Must not" title="Copy Must not" (click)="copyJson(scenario.mustNot, 'Must not')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg></button><pre>{{ scenario.mustNot | json }}</pre></div>
       </section>
     }
     @if (scenario.readinessReasons?.length) {
@@ -94,12 +94,12 @@
       </section>
     }
     <details class="scenario-contract-details">
-      <summary>Inspect scenario DTO</summary>
+      <summary>Inspect scenario DTO <button type="button" class="copy-icon-button" aria-label="Copy Scenario DTO" title="Copy Scenario DTO" (click)="copyJson(scenario, 'Scenario DTO')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg></button></summary>
       <pre class="scenario-contract-json">{{ scenario | json }}</pre>
     </details>
     @if (scenario.inputSchema) {
       <details class="scenario-contract-details">
-        <summary>Inspect input schema</summary>
+        <summary>Inspect input schema <button type="button" class="copy-icon-button" aria-label="Copy Input schema" title="Copy Input schema" (click)="copyJson(scenario.inputSchema, 'Input schema')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg></button></summary>
         <pre class="scenario-contract-json">{{ scenario.inputSchema | json }}</pre>
       </details>
     }
@@ -191,7 +191,7 @@
 
   @if (run(); as currentRun) {
     <section class="run-summary">
-      <h2>Run {{ currentRun.runId }}</h2>
+      <h2 class="copyable-heading"><button type="button" class="copy-icon-button" aria-label="Copy Run details" title="Copy Run details" (click)="copyJson(currentRun, 'Run details')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg></button><span>Run {{ currentRun.runId }}</span></h2>
       <p>Execution status: <strong>{{ currentRun.status }}</strong></p>
       <p>Scenario ID: <code>{{ currentRun.scenarioId }}</code></p>
       <p>Source revision: <code>{{ currentRun.sourceRevision ?? 'unknown' }}</code></p>
@@ -199,7 +199,7 @@
         <p>Replay of: <code>{{ currentRun.replayOfRunId }}</code></p>
       }
       @if (currentRun.diagnostics.length) {
-        <h3>Diagnostics</h3>
+        <h3 class="copyable-heading"><button type="button" class="copy-icon-button" aria-label="Copy Diagnostics" title="Copy Diagnostics" (click)="copyJson(currentRun.diagnostics, 'Diagnostics')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg></button><span>Diagnostics</span></h3>
         <pre>{{ currentRun.diagnostics | json }}</pre>
       }
     </section>
@@ -208,7 +208,7 @@
   @if (presentation(); as view) {
     <section class="run-story" aria-label="Scenario run evidence">
       <header class="story-heading">
-        <h2>Run evidence</h2>
+        <h2 class="copyable-heading"><button type="button" class="copy-icon-button" aria-label="Copy Run evidence" title="Copy Run evidence" (click)="copyJson(view.rawPayload, 'Run evidence')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg></button><span>Run evidence</span></h2>
         <p>Run: <code>{{ view.identity.runId ?? 'Unavailable' }}</code></p>
         <p>Scenario: <code>{{ view.identity.scenarioId ?? 'Unavailable' }}</code></p>
         @if (view.identity.executionMode) {
@@ -219,7 +219,7 @@
       @if (view.assertionSummary; as summary) {
         <section class="outcome-grid" aria-label="Assertion summary">
           <article class="outcome-card">
-            <h3>Assertions</h3>
+            <h3 class="copyable-heading"><button type="button" class="copy-icon-button" aria-label="Copy Assertions" title="Copy Assertions" (click)="copyJson(view.assertions, 'Assertions')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg></button><span>Assertions</span></h3>
             <strong>{{ summary.passed }} / {{ summary.total }} passed</strong>
             <small>{{ summary.failed }} failed · {{ summary.total - summary.passed - summary.failed }} unknown</small>
           </article>
@@ -243,7 +243,7 @@
               }
               <details>
                 <summary>Original assertion DTO</summary>
-                <pre>{{ assertion.sourceEvidence | json }}</pre>
+                <div class="copyable-content"><button type="button" class="copy-icon-button" aria-label="Copy Original assertion DTO" title="Copy Original assertion DTO" (click)="copyJson(assertion.sourceEvidence, 'Original assertion DTO')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg></button><pre>{{ assertion.sourceEvidence | json }}</pre></div>
               </details>
             </article>
           }
@@ -251,7 +251,7 @@
       }
 
       <section class="timeline-section">
-        <h3>Trace</h3>
+        <h3 class="copyable-heading"><button type="button" class="copy-icon-button" aria-label="Copy Trace" title="Copy Trace" (click)="copyJson(view.steps, 'Trace')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg></button><span>Trace</span></h3>
         @if (view.steps.length) {
           <ol class="timeline-list" aria-label="Ordered backend trace">
             @for (step of view.steps; track step.key) {
@@ -271,7 +271,7 @@
           <section class="step-inspector" aria-live="polite">
             <div class="inspector-heading">
               <div>
-                <h4>{{ step.label ?? 'Selected trace item' }}</h4>
+                <h4 class="copyable-heading"><button type="button" class="copy-icon-button" aria-label="Copy Trace item" title="Copy Trace item" (click)="copyJson(step.sourceEvidence, 'Trace item')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg></button><span>{{ step.label ?? 'Selected trace item' }}</span></h4>
                 <small>{{ step.kind ?? 'Unspecified type' }} · {{ step.id ?? 'ID unavailable' }}</small>
               </div>
               <button type="button" (click)="copySelectedStepEvidence()">Copy trace item</button>

@@ -973,6 +973,27 @@ export class ScenarioRunnerComponent {
     this.selectedStepId.set(stepId);
   }
 
+  async copyJson(value: unknown, label: string): Promise<void> {
+    if (value === undefined) {
+      return;
+    }
+    try {
+      const content = typeof value === 'string'
+        ? value
+        : JSON.stringify(value, null, 2);
+      if (content === undefined) {
+        return;
+      }
+      await this.browserActions.copyText(content);
+      this.copied.set(true);
+      this.error.set(null);
+    } catch (error) {
+      this.error.set(error instanceof Error
+        ? error.message
+        : `${label} could not be copied.`);
+    }
+  }
+
   async copySelectedStepEvidence(): Promise<void> {
     if (!this.selectedStep) {
       return;

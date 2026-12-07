@@ -128,3 +128,12 @@ select,textarea,input{min-width:0;border:1px solid var(--line);border-radius:8px
 .scenario-summary-card pre,.scenario-event-list pre{margin:0;padding:10px;border-radius:7px;background:var(--control-bg,#151e2b);white-space:pre-wrap;overflow-wrap:anywhere}
 .scenario-event-list{display:grid;gap:10px;margin:0;padding-left:24px}
 .scenario-event-list li{display:grid;gap:7px;padding-left:4px}
+
+.copyable-heading{display:flex;align-items:center;gap:8px;min-width:0}
+.copyable-content{position:relative;min-width:0}
+.copy-icon-button{display:inline-grid;place-items:center;flex:0 0 auto;width:28px;height:28px;padding:4px;border:1px solid var(--line);border-radius:6px;background:var(--control-bg,#151e2b);color:var(--muted);cursor:pointer}
+.copy-icon-button:hover{color:var(--text,#e7edf5);border-color:var(--accent,#65d6ad)}
+.copy-icon-button:focus-visible{outline:2px solid var(--accent,#65d6ad);outline-offset:2px}
+.copy-icon-button svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.copyable-content>.copy-icon-button{position:absolute;top:6px;right:6px;z-index:1}
+.copyable-content>pre{padding-right:38px}
