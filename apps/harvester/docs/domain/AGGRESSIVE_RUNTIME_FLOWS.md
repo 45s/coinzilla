@@ -258,4 +258,3 @@ Still required before GC can run:
 - Canonical GC domain scenarios with real production-flow executors and DSR acceptance.
 
 Durable anchor/reservation persistence, operational-state fill replay and process-restart recovery are explicitly deferred to the final phase. They must not block proving the working in-process application. GC remains disabled and unselectable until the in-process runtime and DSR acceptance are complete.
-
