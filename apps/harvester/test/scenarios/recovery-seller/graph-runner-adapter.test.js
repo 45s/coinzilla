@@ -14,6 +14,7 @@ import { createNodeGuardedSimulationLauncher } from "../../../src/infrastructure
 import { createScenarioRunnerHost } from "../../../src/infrastructure/http/create-scenario-runner-host.js"
 import { handleScenarioRunnerRequest } from "../../../src/infrastructure/http/scenario-runner-api.js"
 import { recoverySellerGraphMarketTickScenario as DEFINITION } from "./market-tick/buy-submission/scenario.js"
+import { recoverySellerGraphBuyFilledScenario as NEXT_DEFINITION } from "./market-tick-buy-fill/initial-buy-filled/scenario.js"
 import { createScenarioGraphExecutionPayload } from "../shared/hsr.js"
 
 const [CATALOG_ENTRY] = getRecoverySellerRunnerCatalog({
@@ -132,7 +133,7 @@ function createGraphApiHost() {
       strategyId: "RS",
       strategyKey: "RS",
       strategyName: "Recovery Seller",
-      scenarios: [DEFINITION],
+      scenarios: [DEFINITION, NEXT_DEFINITION],
     }],
   })
 }
