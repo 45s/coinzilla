@@ -5,7 +5,7 @@ import { executeWithHsr } from "../../../shared/hsr.js"
 import { getRecoverySellerRunnerCatalog } from "../../runner-adapter.js"
 import { recoverySellerGraphBuyFilledScenario as scenario } from "./scenario.js"
 
-test("RS-RUNTIME-GRAPH-002 proves a full BUY fill is processed and applied by the production Harvester runtime", async () => {
+test("RS-RUNTIME-GRAPH-003 proves a full BUY fill is processed and applied by the production Harvester runtime", async () => {
   const [catalogEntry] = getRecoverySellerRunnerCatalog({
     scenarioDefinitions: [scenario],
   })
