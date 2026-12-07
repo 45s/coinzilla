@@ -247,7 +247,7 @@ test/scenarios/
 - Shared fixtures, production-flow executors, HSR worker/host infrastructure and strategy-neutral contracts remain in their existing shared/strategy-owned support directories. They are not copied into each business-case folder.
 - DSR and HSR continue to consume the same canonical definition. The per-case test is an execution proof, not a second scenario source or a replacement catalogue.
 
-The current canonical inventory is migrated to the per-business-case layout: 75 Recovery Seller scenarios and 23 Conservative scenarios. Each `scenario.js` is the sole definition; the strategy registry discovers it recursively, and each case has a sibling `execution.test.js` that runs that exact definition through HSR. Category-level `.scenario.test.js` files remain supplementary and import the discovered registry; they must not retain duplicate scenario data. The shared targeted-test discovery entry point imports every nested `execution.test.js`, so new per-case scenarios require neither a manual registry import nor a `targetedTestFiles` entry.
+The current canonical inventory is migrated to the per-business-case layout: 76 Recovery Seller scenarios and 23 Conservative scenarios. Each `scenario.js` is the sole definition; the strategy registry discovers it recursively, and each case has a sibling `execution.test.js` that runs that exact definition through HSR. Category-level `.scenario.test.js` files remain supplementary and import the discovered registry; they must not retain duplicate scenario data. The shared targeted-test discovery entry point imports every nested `execution.test.js`, so new per-case scenarios require neither a manual registry import nor a `targetedTestFiles` entry.
 
 ### Representative self-contained business case
 
