@@ -12,6 +12,8 @@ select,textarea,input{min-width:0;border:1px solid var(--line);border-radius:8px
 .scenario-meta,.run-summary,.run-story{border:1px solid var(--line);border-radius:12px;padding:16px;display:grid;gap:10px;min-width:0}
 .scenario-meta{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
 .scenario-status{margin:0;color:var(--muted);overflow-wrap:anywhere}
+.next-scenario-button{justify-self:start;border:1px solid var(--line);border-radius:8px;padding:9px 13px;background:var(--control-bg,#151e2b);color:var(--text,#e7edf5);font:inherit;cursor:pointer}
+.next-scenario-button:disabled{opacity:.5;cursor:default}
 .scenario-contract-details,.technical-inspection details{display:grid;gap:10px}
 .scenario-contract-json,pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:520px;overflow:auto}
 .run-story{background:var(--surface,#101925);gap:16px}
