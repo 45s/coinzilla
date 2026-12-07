@@ -54,14 +54,6 @@ export const recoverySellerGraphBuyFilledScenario = defineScenario({
     },
   ],
 
-  inputSchema: {
-    type: "object",
-    properties: {},
-    required: [],
-    additionalProperties: false,
-  },
-  defaultInput: {},
-
   then: {
     decision: {
       strategyId: "RS_recoverySeller",
@@ -107,7 +99,6 @@ export const recoverySellerGraphBuyFilledScenario = defineScenario({
   },
   status: "PARTIAL",
   evidence: null,
-  executionStatus: "EXECUTABLE",
   executable: true,
   execution: {
     executorId: "recovery-seller.production-harvester-runtime",
