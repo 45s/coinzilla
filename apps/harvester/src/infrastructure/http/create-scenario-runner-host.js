@@ -209,6 +209,10 @@ function validateScenarioRegistration({ scenario,
     throw new TypeError(`Duplicate Scenario Runner scenario registration: ${strategyId}/${scenario.id}`)
   }
   scenarioIds.add(scenario.id)
+  if (scenario.nextScenarioId !== undefined &&
+      (typeof scenario.nextScenarioId !== "string" || !scenario.nextScenarioId.trim())) {
+    throw new TypeError(`Invalid next-scenario link for ${strategyId}/${scenario.id}`)
+  }
 }
 
 function validateStrategyRegistration({ registration,
@@ -240,6 +244,11 @@ function validateStrategyRegistration({ registration,
       strategyId: registration.strategyId,
       scenarioIds,
     })
+  }
+  for (const scenario of registration.scenarios) {
+    if (scenario.nextScenarioId !== undefined && !scenarioIds.has(scenario.nextScenarioId)) {
+      throw new TypeError(`Unknown next scenario "${scenario.nextScenarioId}" for ${registration.strategyId}/${scenario.id}`)
+    }
   }
 }
 
@@ -313,6 +322,7 @@ function createScenarioCatalogEntry({ scenario,
   return Object.freeze({
     id: scenario.id,
     name: scenario.name,
+    ...(scenario.nextScenarioId === undefined ? {} : { nextScenarioId: scenario.nextScenarioId }),
     layer: scenario.layer,
     status: scenario.status,
     executionStatus: resolveExecutionStatus({
