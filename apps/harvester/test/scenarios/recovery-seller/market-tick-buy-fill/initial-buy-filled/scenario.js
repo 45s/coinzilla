@@ -54,6 +54,13 @@ export const recoverySellerGraphBuyFilledScenario = defineScenario({
     },
   ],
 
+  inputSchema: {
+    type: "object",
+    properties: {},
+    required: [],
+    additionalProperties: false,
+  },
+
   then: {
     decision: {
       strategyId: "RS_recoverySeller",
