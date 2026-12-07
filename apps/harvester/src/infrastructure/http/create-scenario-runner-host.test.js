@@ -167,11 +167,17 @@ test("Scenario Runner catalog publishes immutable Given, When and Then scenario 
 
 test("Scenario Runner catalog publishes the canonical next-scenario link", async () => {
   const host = createHost({
-    scenarios: [createScenario({
-      id: "GRAPH-FIRST",
-      defaultInput: { symbol: "BTCUSDT" },
-      nextScenarioId: "GRAPH-SECOND",
-    })],
+    scenarios: [
+      createScenario({
+        id: "GRAPH-FIRST",
+        defaultInput: { symbol: "BTCUSDT" },
+        nextScenarioId: "GRAPH-SECOND",
+      }),
+      createScenario({
+        id: "GRAPH-SECOND",
+        defaultInput: { symbol: "BTCUSDT" },
+      }),
+    ],
   })
 
   try {
