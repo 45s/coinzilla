@@ -4922,7 +4922,10 @@ function getActiveBuyOrdersToCancel({ state, onlySymbol, strategyId }) {
       return ownership?.strategyId === strategyId &&
         (onlySymbol === undefined || order.market?.symbol === onlySymbol)
     })
-    : getConservativeOwnedActiveOrders({ state, symbol: onlySymbol })
+    : getConservativeOwnedActiveOrders({
+      state,
+      symbol: onlySymbol,
+    })
   return activeOrders.filter((order) =>
     order.side === "BUY" &&
     ["OPEN", "PARTIALLY_FILLED"].includes(order.status))
