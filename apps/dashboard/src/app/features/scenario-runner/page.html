@@ -25,6 +25,11 @@
       <p class="scenario-status">Scenario ID: <code>{{ scenario.id }}</code></p>
       <p class="scenario-status">Catalogue status: {{ scenario.status }}</p>
       <p class="scenario-status">Execution status: {{ scenario.executionStatus }}</p>
+      @if (nextScenario; as next) {
+        <button type="button" class="next-scenario-button" aria-label="Open next scenario" [disabled]="loading() || graphStepRunning() || graphCancelRequested()" (click)="openNextScenario()">
+          Next scenario: {{ scenarioOptionLabel(next) }} →
+        </button>
+      }
     </section>
     @if (scenario.description) {
       <p>{{ scenario.description }}</p>
