@@ -32,7 +32,7 @@ Open the Dashboard at the URL printed by Angular CLI and select **Scenario Runne
 4. Read **What Happens** in order. Do not infer or reorder events.
 5. Review **Expected Result** and **Must not** constraints.
 6. In `RS-RUNTIME-GRAPH-003`, confirm **What Happens** contains a market tick followed by a full `BUY_FILL`, and the expected result shows a FILLED BUY plus the resulting Portfolio quantity and quote cost basis.
-6. Expand complete Given data when the full source contract is needed.
+7. Expand complete Given data when the full source contract is needed.
 
 All values must come from Harvester's canonical scenario definition. DSR must not calculate, rewrite or invent financial values or expected outcomes.
 
@@ -40,8 +40,9 @@ All values must come from Harvester's canonical scenario definition. DSR must no
 
 1. Confirm the root node is **RS configuration loaded — no order submitted**.
 2. Confirm one `MARKET_TICK` transition leads to **Market price received — RS BUY order submitted**.
-3. Confirm the graph displays backend-published node labels, event types and transition IDs.
-4. Confirm the graph is read-only; no graph editor or manual transition controls are available.
+3. For `RS-RUNTIME-GRAPH-003`, confirm the `BUY_FILL` transition leads from the submitted BUY to **Full BUY fill applied to production Portfolio**.
+4. Confirm the graph displays backend-published node labels, event types and transition IDs.
+5. Confirm the graph is read-only; no graph editor or manual transition controls are available.
 
 ## 5. Review blocked scenarios and evidence
 
