@@ -94,13 +94,13 @@
       </section>
     }
     <details class="scenario-contract-details">
-      <summary>Inspect scenario DTO <button type="button" class="copy-icon-button" aria-label="Copy Scenario DTO" title="Copy Scenario DTO" (click)="copyJson(scenario, 'Scenario DTO')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg></button></summary>
-      <pre class="scenario-contract-json">{{ scenario | json }}</pre>
+      <summary>Inspect scenario DTO</summary>
+      <div class="copyable-content"><button type="button" class="copy-icon-button" aria-label="Copy Scenario DTO" title="Copy Scenario DTO" (click)="copyJson(scenario, 'Scenario DTO')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg></button><pre class="scenario-contract-json">{{ scenario | json }}</pre></div>
     </details>
     @if (scenario.inputSchema) {
       <details class="scenario-contract-details">
-        <summary>Inspect input schema <button type="button" class="copy-icon-button" aria-label="Copy Input schema" title="Copy Input schema" (click)="copyJson(scenario.inputSchema, 'Input schema')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg></button></summary>
-        <pre class="scenario-contract-json">{{ scenario.inputSchema | json }}</pre>
+        <summary>Inspect input schema</summary>
+        <div class="copyable-content"><button type="button" class="copy-icon-button" aria-label="Copy Input schema" title="Copy Input schema" (click)="copyJson(scenario.inputSchema, 'Input schema')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg></button><pre class="scenario-contract-json">{{ scenario.inputSchema | json }}</pre></div>
       </details>
     }
     @if (displayGraph; as graph) {
@@ -236,10 +236,10 @@
                 <span>{{ assertion.passed === true ? 'PASSED' : assertion.passed === false ? 'FAILED' : 'RESULT UNKNOWN' }}</span>
               </div>
               @if (assertion.expected !== undefined) {
-                <p>Expected: <code>{{ assertion.expected | json }}</code></p>
+                <p>Expected: <code>{{ assertion.expected | json }}</code> <button type="button" class="copy-icon-button" aria-label="Copy expected assertion" title="Copy expected assertion" (click)="copyJson(assertion.expected, 'Expected assertion')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg></button></p>
               }
               @if (assertion.actual !== undefined) {
-                <p>Actual: <code>{{ assertion.actual | json }}</code></p>
+                <p>Actual: <code>{{ assertion.actual | json }}</code> <button type="button" class="copy-icon-button" aria-label="Copy actual assertion" title="Copy actual assertion" (click)="copyJson(assertion.actual, 'Actual assertion')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg></button></p>
               }
               <details>
                 <summary>Original assertion DTO</summary>
