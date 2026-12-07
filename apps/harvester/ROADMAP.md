@@ -216,9 +216,9 @@ The decomposition is intended to preserve behavior, public exports, strategy/acc
 
 [Issue #2068](https://github.com/45s/coinzilla/issues/2068) owns the separate `GC-aggressive` grid/recovery implementation. The canonical behavior is in [the Aggressive Domain Specification](docs/domain/AGGRESSIVE_DOMAIN_SPECIFICATION.md); the complete visual walkthrough is in [GC-aggressive Runtime Flows](docs/domain/AGGRESSIVE_RUNTIME_FLOWS.md).
 
-The domain/planner foundation from [PR #2069](https://github.com/45s/coinzilla/pull/2069) is continued in draft [PR #2075](https://github.com/45s/coinzilla/pull/2075).
+The domain/planner foundation from [PR #2069](https://github.com/45s/coinzilla/pull/2069) is continued in draft [PR #2092](https://github.com/45s/coinzilla/pull/2075).
 
-Implemented in PR #2075:
+Implemented in PR #2092:
 
 - The pure GRID BUY planner now enforces the approved fixed-anchor linear level formula and required `gridDepth` (integer 1..20), with `gridDepth * priceStepPercent < 100`.
 - Account-local in-memory `aggressiveInventoryBasisLedgers` beside the shared account Portfolio and order registry.
