@@ -276,7 +276,8 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
     expect(component.run(), 'Changing scenarios must clear the previous run.').toBeNull();
     expect(component.graphSession(), 'Changing scenarios must not retain the previous graph session.').toBeNull();
   });
-\n  it('renders canonical Given, When, Then and forbidden outcomes for review', () => {
+
+  it('renders canonical Given, When, Then and forbidden outcomes for review', () => {
     component.selectStrategy('RS');
     component.selectScenario(executable.catalogKey);
     fixture.detectChanges();
