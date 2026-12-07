@@ -1,7 +1,7 @@
 import { defineScenario } from "../../../shared/define-scenario.js"
 
 export const recoverySellerGraphBuyFilledScenario = defineScenario({
-  id: "RS-RUNTIME-GRAPH-002",
+  id: "RS-RUNTIME-GRAPH-003",
   family: "RS-RUNTIME",
   name: "RS BUY fully filled",
   priority: "P0",
@@ -103,7 +103,7 @@ export const recoverySellerGraphBuyFilledScenario = defineScenario({
   ],
   test: {
     file: "apps/harvester/test/scenarios/recovery-seller/market-tick-buy-fill/initial-buy-filled/execution.test.js",
-    title: "RS-RUNTIME-GRAPH-002 proves a full BUY fill is processed and applied by the production Harvester runtime",
+    title: "RS-RUNTIME-GRAPH-003 proves a full BUY fill is processed and applied by the production Harvester runtime",
   },
   status: "PARTIAL",
   evidence: null,
