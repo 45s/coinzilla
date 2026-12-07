@@ -10,6 +10,7 @@ const API_BASE = 'http://127.0.0.1:4201/api/v1/scenario-runner';
 const catalogEntry: Omit<ScenarioCatalogEntry, 'catalogKey' | 'registrationId' | 'strategyKey' | 'strategyName'> = {
   id: 'example-scenario',
   name: 'Example scenario',
+  nextScenarioId: 'example-next-scenario',
   layer: 'application',
   status: 'PUBLISHED',
   executionStatus: 'EXECUTABLE',
