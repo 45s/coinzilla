@@ -268,7 +268,7 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
 
     const nextButton = nativeElement.querySelector<HTMLButtonElement>('[aria-label="Open next scenario"]');
     expect(nextButton, 'The first graph must expose its explicitly linked next scenario.').not.toBeNull();
-    expect(nextButton?.textContent).toContain('RS-RUNTIME-GRAPH-002');
+    expect(nextButton?.textContent).toContain('RS002');
     nextButton?.click();
     fixture.detectChanges();
 
