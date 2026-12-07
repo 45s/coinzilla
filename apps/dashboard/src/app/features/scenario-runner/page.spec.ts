@@ -118,6 +118,7 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
     resetSession: ReturnType<typeof vi.fn>;
     getSession: ReturnType<typeof vi.fn>;
     getRun: ReturnType<typeof vi.fn>;
+    loadCatalog: ReturnType<typeof vi.fn>;
   };
 
   afterEach(() => {
@@ -249,7 +250,33 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
     expect(nativeElement.textContent, 'Unknown backend metadata must remain inspectable.').toContain('unknownField');
   });
 
-  it('renders canonical Given, When, Then and forbidden outcomes for review', () => {
+
+  it('offers a direct next-scenario link and selects the linked scenario', async () => {
+    const nextScenario: ScenarioCatalogEntry = {
+      ...executable,
+      catalogKey: 'opaque-one::scenario-two',
+      id: 'RS-RUNTIME-GRAPH-002',
+      name: 'BUY fully filled',
+    };
+    const firstScenario = Object.assign({}, executable, {
+      nextScenarioId: nextScenario.id,
+    });
+    apiGateway.loadCatalog.mockResolvedValue([firstScenario, nextScenario, blocked]);
+    await component.loadCatalog();
+    component.selectScenario(firstScenario.catalogKey);
+    fixture.detectChanges();
+
+    const nextButton = nativeElement.querySelector<HTMLButtonElement>('[aria-label="Open next scenario"]');
+    expect(nextButton, 'The first graph must expose its explicitly linked next scenario.').not.toBeNull();
+    expect(nextButton?.textContent).toContain('RS-RUNTIME-GRAPH-002');
+    nextButton?.click();
+    fixture.detectChanges();
+
+    expect(component.selectedScenario?.id, 'Following the link must select the next canonical scenario.').toBe('RS-RUNTIME-GRAPH-002');
+    expect(component.run(), 'Changing scenarios must clear the previous run.').toBeNull();
+    expect(component.graphSession(), 'Changing scenarios must not retain the previous graph session.').toBeNull();
+  });
+\n  it('renders canonical Given, When, Then and forbidden outcomes for review', () => {
     component.selectStrategy('RS');
     component.selectScenario(executable.catalogKey);
     fixture.detectChanges();
