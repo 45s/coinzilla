@@ -897,6 +897,20 @@ export class ScenarioRunnerComponent {
     return this.filteredCatalog().find((item) => item.catalogKey === this.catalogKey());
   }
 
+  get nextScenario(): ScenarioCatalogEntry | undefined {
+    const nextScenarioId = this.selectedScenario?.nextScenarioId;
+    return nextScenarioId
+      ? this.filteredCatalog().find((item) => item.id === nextScenarioId)
+      : undefined;
+  }
+
+  openNextScenario(): void {
+    const nextScenario = this.nextScenario;
+    if (nextScenario) {
+      this.selectScenario(nextScenario.catalogKey);
+    }
+  }
+
   get selectedGraph(): ScenarioGraphDefinition | null {
     return this.graphs().find((graph) => graph.graphId === this.selectedGraphId()) ?? null;
   }
