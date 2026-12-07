@@ -22,14 +22,16 @@ Open the Dashboard at the URL printed by Angular CLI and select **Scenario Runne
 5. Confirm the scenario ID, description, catalogue status and execution status are visible.
 6. Switch to **Conservative** and confirm only Conservative scenarios appear.
 7. Confirm switching strategy clears the previous scenario and its run/evidence selection.
+8. On `RS-RUNTIME-GRAPH-001`, confirm the **Next scenario** button links to `RS-RUNTIME-GRAPH-003`; follow it and confirm DSR selects the full-BUY-fill scenario.
 
 ## 3. Understand the scenario
 
 1. Read **Business Situation** to understand what the strategy is expected to do.
-2. Review **Pair Configuration**: values are read from the configured `ARBUSDT` Recovery Seller pair; the market precision comes from the shared token specification.
+2. Review **Pair Configuration**: the complete `ARBUSDT` Recovery Seller pair configuration is owned by the canonical scenario; it does not read the operator's live pair list. Market precision comes from shared HSR market metadata.
 3. Review **Initial Account State**: balances, legacy position and open orders.
 4. Read **What Happens** in order. Do not infer or reorder events.
 5. Review **Expected Result** and **Must not** constraints.
+6. In `RS-RUNTIME-GRAPH-003`, confirm **What Happens** contains a market tick followed by a full `BUY_FILL`, and the expected result shows a FILLED BUY plus the resulting Portfolio quantity and quote cost basis.
 6. Expand complete Given data when the full source contract is needed.
 
 All values must come from Harvester's canonical scenario definition. DSR must not calculate, rewrite or invent financial values or expected outcomes.
