@@ -226,7 +226,7 @@ The Node guarded-simulation launcher is not an OS sandbox; its simulation-bounda
 
 ### DSR presentation
 
-The DSR remains strategy-neutral. Its existing generic presentation renders backend status, independent assertions, ordered trace, diagnostics and the raw result payload. It must not recreate strategy logic or derive expected outcomes in the Dashboard.
+The DSR remains strategy-neutral. Its existing generic presentation renders backend status, independent assertions, ordered trace, diagnostics and the raw result payload. It must not recreate strategy logic or derive expected outcomes in the Dashboard. A canonical scenario may publish `nextScenarioId`; the HSR host validates that the target exists in the same strategy catalogue, and DSR renders a navigation button only when that target is available. Following the link changes the selected scenario; it does not transfer a runtime, broker order, Portfolio or graph session between HSR runs. Each scenario remains independently executable.
 
 ## Per-business-case folder layout
 
@@ -295,7 +295,7 @@ This controller is the shared application primitive. Recovery Seller has canonic
 
 ### Recovery Seller production graph binding
 
-The `recovery-seller.production-harvester-runtime` executor registers both graph ports alongside its normal production executor and startup-options factory. Its graph event adapter accepts the declared `MARKET_TICK` event, starts the production market-data path, and publishes the event through the run-local market-data adapter into the started `startHarvester()` composition. The evidence adapter reads acknowledged orders from that branch's simulation broker submissions; it does not infer or synthesize an order from the graph transition. A graph request must reach `executeScenarioGraph()` through the Recovery Seller runner adapter, keeping `execution.replaySequence` / `execution.nextStep` separate from validated scenario input. The graph integration regression asserts that the selected event advances the graph and that its recorded evidence contains the actual BUY order submitted by the production runtime.
+The `recovery-seller.production-harvester-runtime` executor registers both graph ports alongside its normal production executor and startup-options factory. Its graph event adapter accepts the declared `MARKET_TICK` event, starts the production market-data path, and publishes the event through the run-local market-data adapter into the started `startHarvester()` composition. It also accepts `BUY_FILL` / `BUY_PARTIAL_FILL` as external user-data events and sends the simulated execution report through the production user-data handler. The evidence adapter reads acknowledged orders and fills from that branch's simulation broker submissions/history; it does not infer or synthesize an order or Portfolio result from the graph transition. A graph request must reach `executeScenarioGraph()` through the Recovery Seller runner adapter, keeping `execution.replaySequence` / `execution.nextStep` separate from validated scenario input. The graph integration regression asserts that each selected event advances the graph and that recorded evidence contains the actual production BUY order, fill and Portfolio accounting.
 
 If a graph definition lacks an executor binding with production options, event injection and evidence capture ports, it is not graph-executable. Do not fall back to the ordered scenario executor for graph-mode requests.
 
