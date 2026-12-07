@@ -5,14 +5,14 @@ import { executeWithHsr } from "../../../shared/hsr.js"
 import { getScenarioRunnerStrategyRegistrations } from "../../../shared/scenario-runner-strategy-registrations.js"
 import { recoverySellerGraphBuyFilledScenario as scenario } from "./scenario.js"
 
-function assertScenarioPublishedForDsr({ scenario }) {
+function assertScenarioPublishedForDsr({ scenarioDefinition }) {
   const recoverySellerRegistration = getScenarioRunnerStrategyRegistrations().find(
     ({ strategyId }) => strategyId === "RS",
   )
   assert.ok(recoverySellerRegistration,
     "The canonical Recovery Seller strategy must be published to the DSR catalogue.")
   const publishedScenario = recoverySellerRegistration.scenarios.find(
-    ({ id }) => id === scenario.id,
+    ({ id }) => id === scenarioDefinition.id,
   )
   assert.ok(publishedScenario,
     "The full-fill graph must be discoverable in the same canonical catalogue consumed by DSR.")
@@ -21,12 +21,12 @@ function assertScenarioPublishedForDsr({ scenario }) {
   const initialBuyScenario = recoverySellerRegistration.scenarios.find(
     ({ id }) => id === "RS-RUNTIME-GRAPH-001",
   )
-  assert.equal(initialBuyScenario?.nextScenarioId, scenario.id,
+  assert.equal(initialBuyScenario?.nextScenarioId, scenarioDefinition.id,
     "The initial-BUY graph must link directly to the published full-fill scenario.")
 }
 
 test("RS-RUNTIME-GRAPH-003 proves a full BUY fill is processed and applied by the production Harvester runtime", async () => {
-  assertScenarioPublishedForDsr({ scenario })
+  assertScenarioPublishedForDsr({ scenarioDefinition: scenario })
 
   const result = await executeWithHsr({
     strategyId: "RS",
