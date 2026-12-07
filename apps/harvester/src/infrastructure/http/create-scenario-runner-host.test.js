@@ -19,7 +19,8 @@ function createScenario({ id,
    graph,
    given,
    when,
-   then }) {
+   then,
+   nextScenarioId }) {
   return {
     id,
     name: id,
@@ -34,6 +35,7 @@ function createScenario({ id,
     ...(given === undefined ? {} : { given }),
     ...(when === undefined ? {} : { when }),
     ...(then === undefined ? {} : { then }),
+    ...(nextScenarioId === undefined ? {} : { nextScenarioId }),
   }
 }
 
@@ -158,6 +160,24 @@ test("Scenario Runner catalog publishes immutable Given, When and Then scenario 
       "The public catalogue must not expose mutable references to canonical Given data.")
     assert.ok(Object.isFrozen(published.given) && Object.isFrozen(published.when) && Object.isFrozen(published.then),
       "Published scenario steps must be immutable snapshots.")
+  } finally {
+    await host.runner.close()
+  }
+})
+
+test("Scenario Runner catalog publishes the canonical next-scenario link", async () => {
+  const host = createHost({
+    scenarios: [createScenario({
+      id: "GRAPH-FIRST",
+      defaultInput: { symbol: "BTCUSDT" },
+      nextScenarioId: "GRAPH-SECOND",
+    })],
+  })
+
+  try {
+    const [published] = host.catalog[0].scenarios
+    assert.equal(published.nextScenarioId, "GRAPH-SECOND",
+      "The public DSR catalogue must preserve the canonical next-scenario relationship.")
   } finally {
     await host.runner.close()
   }
