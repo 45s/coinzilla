@@ -70,7 +70,7 @@ test("every canonical business scenario has a sibling HSR execution or explicit 
     {
       name: "Recovery Seller",
       directory: join(scenarioRoot, "recovery-seller"),
-      expectedCount: 75,
+      expectedCount: 76,
     },
     {
       name: "Conservative",
@@ -101,7 +101,7 @@ test("every canonical business scenario has a sibling HSR execution or explicit 
     }
   }
 
-  assert.equal(recoverySellerScenarioRegistry.length, 75)
+  assert.equal(recoverySellerScenarioRegistry.length, 76)
   assert.equal(conservativeScenarioRegistry.length, 23)
 })
 
