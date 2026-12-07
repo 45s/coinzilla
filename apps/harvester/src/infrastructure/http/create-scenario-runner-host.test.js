@@ -189,6 +189,16 @@ test("Scenario Runner catalog publishes the canonical next-scenario link", async
   }
 })
 
+test("Scenario Runner catalog rejects next-scenario links outside the strategy registration", () => {
+  assert.throws(() => createHost({
+    scenarios: [createScenario({
+      id: "GRAPH-ORPHAN",
+      defaultInput: { symbol: "BTCUSDT" },
+      nextScenarioId: "NOT-IN-THIS-STRATEGY",
+    })],
+  }), /Unknown next scenario/)
+})
+
 test("Scenario Runner host does not trust caller-supplied isolation booleans", async () => {
   const host = createScenarioRunnerHost({
     adapters: [{
