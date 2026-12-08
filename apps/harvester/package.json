@@ -19,6 +19,7 @@
   },
   "config": {
     "targetedTestFiles": [
+      "src/use-cases/create-trailing-buy-cancellation-workflow.test.js",
       "src/use-cases/create-recovery-sell-cancellation-workflow.test.js",
       "src/use-cases/create-strategy-safety-pause-workflow.test.js",
       "scripts/archive-debug-session.test.js",

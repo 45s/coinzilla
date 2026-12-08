@@ -226,7 +226,8 @@
         "src/use-cases/reconcile-terminal-order-fills.js",
         "src/use-cases/fetch-account-trade-history.js",
         "src/infrastructure/brokers/binance-broker-adapter.js",
-        "src/use-cases/create-recovery-sell-cancellation-workflow.js"
+        "src/use-cases/create-recovery-sell-cancellation-workflow.js",
+        "src/use-cases/create-trailing-buy-cancellation-workflow.js"
       ],
       "runtimeStatus": "active",
       "tests": [
@@ -252,7 +253,8 @@
       "sourceModules": [
         "src/domain/portfolio/portfolio.js",
         "src/domain/fills/fill-fingerprint.js",
-        "src/use-cases/create-user-data-event-transition.js"
+        "src/use-cases/create-user-data-event-transition.js",
+        "src/use-cases/create-trailing-buy-cancellation-workflow.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -303,7 +305,8 @@
         "src/domain/portfolio/portfolio.js",
         "src/domain/fills/validate-fill-commissions.js",
         "src/domain/portfolio/position-accounting.js",
-        "src/use-cases/create-recovery-sell-cancellation-workflow.js"
+        "src/use-cases/create-recovery-sell-cancellation-workflow.js",
+        "src/use-cases/create-trailing-buy-cancellation-workflow.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -373,7 +376,8 @@
         "src/domain/portfolio/position-accounting.js",
         "src/domain/portfolio/position.js",
         "src/domain/strategies/strategy-ids.js",
-        "src/use-cases/create-recovery-sell-cancellation-workflow.js"
+        "src/use-cases/create-recovery-sell-cancellation-workflow.js",
+        "src/use-cases/create-trailing-buy-cancellation-workflow.js"
       ],
       "tests": [
         {
@@ -434,7 +438,8 @@
         "src/use-cases/conservative-trading-engine.js",
         "src/use-cases/create-submission-gate.js",
         "src/domain/strategies/conservative/state-predicates.js",
-        "src/use-cases/create-recovery-sell-cancellation-workflow.js"
+        "src/use-cases/create-recovery-sell-cancellation-workflow.js",
+        "src/use-cases/create-trailing-buy-cancellation-workflow.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -667,6 +672,11 @@
           "path": "src/use-cases/create-recovery-sell-cancellation-workflow.test.js",
           "name": "recovery SELL cancellation defers while the owned order is pending acknowledgement",
           "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/create-trailing-buy-cancellation-workflow.test.js",
+          "name": "trailing BUY cancellation refuses broker mutation when cancellation eligibility fails",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
@@ -775,7 +785,8 @@
       "title": "Owned-order cancellation, raced fills and unknown outcomes",
       "sourceModules": [
         "src/use-cases/conservative-trading-engine.js",
-        "src/use-cases/create-recovery-sell-cancellation-workflow.js"
+        "src/use-cases/create-recovery-sell-cancellation-workflow.js",
+        "src/use-cases/create-trailing-buy-cancellation-workflow.js"
       ],
       "tests": [
         {
@@ -791,6 +802,16 @@
         {
           "path": "src/use-cases/create-recovery-sell-cancellation-workflow.test.js",
           "name": "recovery SELL cancellation fails closed and pauses when the owned order state is unknown",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/create-trailing-buy-cancellation-workflow.test.js",
+          "name": "trailing BUY cancellation pauses when durable cancellation intent is not committed",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/create-trailing-buy-cancellation-workflow.test.js",
+          "name": "trailing BUY cancellation marks an unknown broker outcome and does not continue",
           "kind": "failure"
         }
       ],

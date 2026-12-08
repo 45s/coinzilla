@@ -43,6 +43,12 @@ The second source-derived engine boundary is the 463-line Recovery SELL cancella
 
 Direct tests cover no active SELLs, pending-acknowledgement deferral and fail-closed unknown order state. The module and tests are registered against the relevant critical behavior owners and in the targeted test inventory. Strict changed-file ESLint identified a context-composition function over the 60-line limit and six object-property formatting violations in the new test; these were corrected by extracting a focused composition helper and formatting the test. The first regression run then exposed an eager context snapshot: `reconcileTerminalOrderFills` is installed on the engine context after composition, so the extracted handler must rebuild its context adapter on each invocation. The handler now preserves that lazy binding. The module's measured coverage baseline is pending a passing regression/coverage run; do not mark this increment verified until it is registered and exact-head CI passes.
 
+## Trailing BUY cancellation workflow extraction — in progress
+
+The third source-derived engine boundary is the 233-line trailing BUY cancellation and post-cancellation fill-reconciliation workflow, now extracted into `src/use-cases/create-trailing-buy-cancellation-workflow.js`. It owns cancellation eligibility, durable intent, broker cancellation outcome, registry transition, fill-history retrieval, execution identity validation, accounting application, quantity reconciliation and fail-closed pause decisions. The shared owned-BUY execution identity predicate remains in the engine and is injected into the workflow; the engine builds its context adapter lazily on each call.
+
+Direct tests cover cancellation ineligibility, non-durable intent and unknown broker outcome. The module and tests are registered against the relevant critical behavior owners and in the targeted test inventory. Its measured module-coverage baseline is pending the first coverage run; do not mark this increment verified until the baseline is registered and exact-head CI passes.
+
 ## 1. Reference and interpretation
 
 The requested reference is [Using Clean Architecture for Microservice APIs in Node.js with MongoDB and Express](https://www.youtube.com/watch?v=CnailTcJV_U).
