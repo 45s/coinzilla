@@ -66,8 +66,8 @@ function assertPartialFillTrace({ result }) {
 }
 
 function assertPartialBuyBusinessState({ result }) {
-  const businessState = result.output.history[1].evidence.businessState
-  const buyOrder = businessState.orders[0]
+  const { businessState } = result.output.history[1].evidence
+  const [buyOrder] = businessState.orders
   assert.equal(businessState.buyOrderStatus, "PARTIALLY_FILLED",
     "The production OrderRegistry projection must retain the BUY as nonterminal.")
   assert.equal(businessState.buyExecutedQuantity, "40",

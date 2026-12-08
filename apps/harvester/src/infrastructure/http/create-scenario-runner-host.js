@@ -193,6 +193,18 @@ function cloneAndFreeze(value) {
   return deepFreeze(structuredClone(value))
 }
 
+function validateNextScenarioBranchShape({ scenario, strategyId }) {
+  const nextScenarioIds = scenario.nextScenarioIds
+  if (nextScenarioIds === undefined) {
+    return
+  }
+  if (!Array.isArray(nextScenarioIds) || nextScenarioIds.length === 0 ||
+      nextScenarioIds.some((scenarioId) =>
+        typeof scenarioId !== "string" || !scenarioId.trim())) {
+    throw new TypeError(`Invalid next-scenario branch links for ${strategyId}/${scenario.id}`)
+  }
+}
+
 function validateScenarioRegistration({ scenario,
    strategyId,
    scenarioIds }) {
@@ -213,13 +225,7 @@ function validateScenarioRegistration({ scenario,
       (typeof scenario.nextScenarioId !== "string" || !scenario.nextScenarioId.trim())) {
     throw new TypeError(`Invalid next-scenario link for ${strategyId}/${scenario.id}`)
   }
-  if (scenario.nextScenarioIds !== undefined &&
-      (!Array.isArray(scenario.nextScenarioIds) ||
-       scenario.nextScenarioIds.length === 0 ||
-       scenario.nextScenarioIds.some((scenarioId) =>
-         typeof scenarioId !== "string" || !scenarioId.trim()))) {
-    throw new TypeError(`Invalid next-scenario branch links for ${strategyId}/${scenario.id}`)
-  }
+  validateNextScenarioBranchShape({ scenario, strategyId })
 }
 
 function validateNextScenarioLinks({ scenarios, scenarioIds, strategyId }) {
