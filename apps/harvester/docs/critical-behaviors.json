@@ -222,6 +222,7 @@
       "sourceModules": [
         "src/use-cases/conservative-trading-engine.js",
         "src/use-cases/collect-owned-order-snapshots.js",
+        "src/use-cases/reconcile-owned-orders.js",
         "src/use-cases/reconcile-terminal-order-fills.js",
         "src/use-cases/fetch-account-trade-history.js",
         "src/infrastructure/brokers/binance-broker-adapter.js"
