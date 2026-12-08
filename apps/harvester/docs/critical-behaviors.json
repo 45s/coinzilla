@@ -167,7 +167,7 @@
           "kind": "integration"
         },
         {
-          "path": "src/use-cases/strategies/coin-grabber-conservative/conservative-trading-engine.test.js",
+          "path": "test/use-cases/conservative-trading-engine.test.js",
           "name": "a pre-existing partially filled BUY is reconciled during recovery SELL acknowledgement and replaces SELL from latest fills",
           "kind": "integration"
         }
@@ -615,7 +615,7 @@
           "kind": "integration"
         },
         {
-          "path": "src/use-cases/strategies/coin-grabber-conservative/conservative-trading-engine.test.js",
+          "path": "test/use-cases/conservative-trading-engine.test.js",
           "name": "a pre-existing partially filled BUY is reconciled during recovery SELL acknowledgement and replaces SELL from latest fills",
           "kind": "integration"
         },
@@ -3257,7 +3257,7 @@
         },
         {
           "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-operator-market-snapshots.test.js",
-          "name": "does not evaluate open-order or volatility blockers for a disabled market",
+          "name": "does not query open-order ownership for a disabled market",
           "kind": "failure"
         }
       ],

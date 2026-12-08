@@ -58,6 +58,54 @@ function sumRemainingSellQuantity({ orders } = {}) {
   return total
 }
 
+function createShutdownRecoveryInventorySummary({
+  symbol,
+  position,
+  recoveryLedger,
+  activeSells,
+  keepQuantity,
+}) {
+  const activeQuantity = position?.quantity.amount ?? "0"
+  const sellableQuantity = maxDecimal({
+    left: "0",
+    right: subtractDecimal({
+      left: activeQuantity,
+      right: keepQuantity,
+    }),
+  })
+  // Position.spent is authoritative accumulated BUY cost, including actual commissions.
+  // RecoveryLedger.buyCost is only a consistency mirror; the ledger contributes confirmed net SELL proceeds.
+  const recoveryCost = position?.spent.amount ?? "0"
+  const outstandingRecoveryAmount = maxDecimal({
+    left: "0",
+    right: subtractDecimal({
+      left: recoveryCost,
+      right: recoveryLedger?.netSellProceeds ?? "0",
+    }),
+  })
+  const committedQuantity = sumRemainingSellQuantity({
+    orders: activeSells,
+  })
+  const common = {
+    symbol,
+    activeQuantity,
+    keepQuantity,
+    sellableQuantity,
+    outstandingRecoveryAmount,
+    activeSellCount: activeSells.length,
+    committedQuantity,
+  }
+  // A recovery SELL is only required while inventory remains above keepQuantity.
+  // An outstanding cost balance cannot justify selling the retained keep quantity.
+  return {
+    common,
+    requiresSell: compareDecimal({
+      left: sellableQuantity,
+      right: "0",
+    }) > 0,
+  }
+}
+
 function buildShutdownRecoveryInventory({
   dependencies,
   symbol,
@@ -70,9 +118,12 @@ function buildShutdownRecoveryInventory({
     strategyId: StrategyId.COIN_GRABBER,
     marketId: metadata.market.id,
   }) ?? positionBySymbol
-  const recoveryLedger = getRecoveryLedger({ marketId: metadata.market.id })
-  const activeSells = state.registry.getActiveOrders({ marketId: metadata.market.id })
-    .filter((order) => order.side === "SELL")
+  const recoveryLedger = getRecoveryLedger({
+    marketId: metadata.market.id,
+  })
+  const activeSells = state.registry.getActiveOrders({
+    marketId: metadata.market.id,
+  }).filter((order) => order.side === "SELL")
   if (!position && activeSells.length === 0) {
     return {
       symbol,
@@ -95,37 +146,13 @@ function buildShutdownRecoveryInventory({
       errorReason: "KEEP_QUANTITY_UNAVAILABLE",
     }
   }
-  const activeQuantity = position?.quantity.amount ?? "0"
-  const keepQuantity = String(pairs[symbol].keepQuantity ?? "0")
-  const sellableQuantity = maxDecimal({
-    left: "0",
-    right: subtractDecimal({ left: activeQuantity,
-      right: keepQuantity }),
-  })
-  // Position.spent is authoritative accumulated BUY cost, including actual commissions.
-  // RecoveryLedger.buyCost is only a consistency mirror; the ledger contributes confirmed net SELL proceeds.
-  const recoveryCost = position?.spent.amount ?? "0"
-  const outstandingRecoveryAmount = maxDecimal({
-    left: "0",
-    right: subtractDecimal({
-      left: recoveryCost,
-      right: recoveryLedger?.netSellProceeds ?? "0",
-    }),
-  })
-  const committedQuantity = sumRemainingSellQuantity({ orders: activeSells })
-  const common = {
+  const summary = createShutdownRecoveryInventorySummary({
     symbol,
-    activeQuantity,
-    keepQuantity,
-    sellableQuantity,
-    outstandingRecoveryAmount,
-    activeSellCount: activeSells.length,
-    committedQuantity,
-  }
-  // A recovery SELL is only required while inventory remains above keepQuantity.
-  // An outstanding cost balance cannot justify selling the retained keep quantity.
-  const requiresSell = compareDecimal({ left: sellableQuantity,
-    right: "0" }) > 0
+    position,
+    recoveryLedger,
+    activeSells,
+    keepQuantity: String(pairs[symbol].keepQuantity ?? "0"),
+  })
   return {
     symbol,
     metadata,
@@ -133,9 +160,8 @@ function buildShutdownRecoveryInventory({
     position,
     recoveryLedger,
     activeSells,
-    common,
-    requiresSell,
-    noRecoveryRequired: !requiresSell && activeSells.length === 0,
+    ...summary,
+    noRecoveryRequired: !summary.requiresSell && activeSells.length === 0,
   }
 }
 
@@ -194,60 +220,98 @@ function getShutdownRecoverySellPlan({ dependencies, symbol, inventory } = {}) {
   }
 }
 
-function compareShutdownRecoverySell({ inventory, plannedSell } = {}) {
-  const { activeSells, common } = inventory
-  if (!plannedSell) {
-    return {
-      covered: false,
-      ...common,
-      reason: "RECOVERY_SELL_UNAVAILABLE",
-      inventoryDisposition: inventory.inventoryDisposition ?? null,
-    }
+function createShutdownRecoverySellFailure({
+  common,
+  plannedSell,
+  reason,
+  inventoryDisposition,
+}) {
+  return {
+    covered: false,
+    ...common,
+    reason,
+    ...(plannedSell
+      ? {
+        requiredQuantity: plannedSell.quantity,
+        requiredPrice: plannedSell.price,
+      }
+      : {}),
+    ...(inventoryDisposition === undefined
+      ? {}
+      : { inventoryDisposition }),
   }
-  if (activeSells.length === 0) {
-    return {
-      covered: false,
-      ...common,
-      reason: "RECOVERY_SELL_MISSING",
-      requiredQuantity: plannedSell.quantity,
-      requiredPrice: plannedSell.price,
-    }
-  }
-  if (activeSells.length !== 1) {
-    return {
-      covered: false,
-      ...common,
-      reason: "MULTIPLE_ACTIVE_RECOVERY_SELLS",
-      requiredQuantity: plannedSell.quantity,
-      requiredPrice: plannedSell.price,
-    }
-  }
-  const [order] = activeSells
-  if (!["OPEN", "PARTIALLY_FILLED"].includes(order.status) ||
-      typeof order.brokerOrderId !== "string" || !order.brokerOrderId.trim()) {
-    return {
-      covered: false,
-      ...common,
-      reason: "RECOVERY_SELL_STATE_UNRESOLVED",
-      requiredQuantity: plannedSell.quantity,
-      requiredPrice: plannedSell.price,
-    }
-  }
+}
+
+function getShutdownRecoverySellOrderFailure({ order } = {}) {
+  const terminalOrUnknown = !["OPEN", "PARTIALLY_FILLED"].includes(order.status)
+  const missingBrokerIdentity = typeof order.brokerOrderId !== "string" ||
+    !order.brokerOrderId.trim()
+  return terminalOrUnknown || missingBrokerIdentity
+    ? "RECOVERY_SELL_STATE_UNRESOLVED"
+    : null
+}
+
+function getShutdownRecoverySellComparisonReason({
+  order,
+  plannedSell,
+  common,
+}) {
   const quantityComparison = compareDecimal({
     left: order.remainingQuantity.amount,
     right: plannedSell.quantity,
   })
-  const quantityMatches = quantityComparison === 0
-  const priceSufficient = compareDecimal({
-    left: order.limitPrice?.amount ?? "0",
-    right: common.outstandingRecoveryAmount === "0" ? "0" : plannedSell.price,
-  }) >= (common.outstandingRecoveryAmount === "0" ? 1 : 0)
-  let reason = null
-  if (!quantityMatches) {
-    reason = quantityComparison < 0 ? "RECOVERY_SELL_UNDERSIZED" : "RECOVERY_SELL_OVERCOMMITTED"
-  } else if (!priceSufficient) {
-    reason = "RECOVERY_SELL_FINANCIALLY_INSUFFICIENT"
+  if (quantityComparison !== 0) {
+    return quantityComparison < 0
+      ? "RECOVERY_SELL_UNDERSIZED"
+      : "RECOVERY_SELL_OVERCOMMITTED"
   }
+  const requiredPrice = common.outstandingRecoveryAmount === "0"
+    ? "0"
+    : plannedSell.price
+  const minimumComparison = common.outstandingRecoveryAmount === "0" ? 1 : 0
+  const priceComparison = compareDecimal({
+    left: order.limitPrice?.amount ?? "0",
+    right: requiredPrice,
+  })
+  return priceComparison < minimumComparison
+    ? "RECOVERY_SELL_FINANCIALLY_INSUFFICIENT"
+    : null
+}
+
+function compareShutdownRecoverySell({ inventory, plannedSell } = {}) {
+  const { activeSells, common } = inventory
+  if (!plannedSell) {
+    return createShutdownRecoverySellFailure({
+      common,
+      reason: "RECOVERY_SELL_UNAVAILABLE",
+      inventoryDisposition: inventory.inventoryDisposition ?? null,
+    })
+  }
+  if (activeSells.length !== 1) {
+    return createShutdownRecoverySellFailure({
+      common,
+      plannedSell,
+      reason: activeSells.length === 0
+        ? "RECOVERY_SELL_MISSING"
+        : "MULTIPLE_ACTIVE_RECOVERY_SELLS",
+    })
+  }
+  const [order] = activeSells
+  const orderFailure = getShutdownRecoverySellOrderFailure({
+    order,
+  })
+  if (orderFailure) {
+    return createShutdownRecoverySellFailure({
+      common,
+      plannedSell,
+      reason: orderFailure,
+    })
+  }
+  const reason = getShutdownRecoverySellComparisonReason({
+    order,
+    plannedSell,
+    common,
+  })
   return {
     covered: reason === null,
     ...common,
@@ -355,9 +419,13 @@ async function cancelStaleShutdownRecoverySells({ dependencies, symbol, assessme
   }
 }
 
-function getShutdownRecoveryReplacementBlocker({ dependencies, symbol } = {}) {
-  const { state } = dependencies
-  const recoveryManagedPause = state.recoveryManagedPausedMarkets?.has(symbol) === true &&
+function hasPendingRecoveryManagedCancellation({ state, symbol }) {
+  return [...(state.recoveryManagedCancellationClientOrderIds ?? [])].some((clientOrderId) =>
+    state.registry.getOrder({ clientOrderId })?.market.symbol === symbol)
+}
+
+function isRecoverableManagedPause({ state, symbol }) {
+  return state.recoveryManagedPausedMarkets?.has(symbol) === true &&
     state.durablePausedMarkets?.has(symbol) !== true &&
     state.operatorPausedMarkets?.has(symbol) !== true &&
     state.replacementIntents?.has(symbol) !== true &&
@@ -365,18 +433,23 @@ function getShutdownRecoveryReplacementBlocker({ dependencies, symbol } = {}) {
     state.safetyHaltRequired !== true &&
     state.accountingFailed !== true &&
     state.requiresReconciliation !== true &&
-    ![...(state.recoveryManagedCancellationClientOrderIds ?? [])].some((clientOrderId) =>
-      state.registry.getOrder({ clientOrderId })?.market.symbol === symbol)
-  if (
-    (state.paused.has(symbol) && !recoveryManagedPause) ||
-    dependencies.hasBlockingOpenOrdersForSymbol({ symbol })
-  ) {
-    return shutdownRecoveryError({
-      code: "SHUTDOWN_RECOVERY_REPLACEMENT_BLOCKED",
-      message: `Shutdown recovery SELL replacement is blocked for ${symbol}`,
-    })
+    !hasPendingRecoveryManagedCancellation({ state, symbol })
+}
+
+function getShutdownRecoveryReplacementBlocker({ dependencies, symbol } = {}) {
+  const { state } = dependencies
+  const strategyPauseBlocksReplacement = state.paused.has(symbol) &&
+    !isRecoverableManagedPause({ state, symbol })
+  const ownershipBlocksReplacement = dependencies.hasBlockingOpenOrdersForSymbol({
+    symbol,
+  })
+  if (!strategyPauseBlocksReplacement && !ownershipBlocksReplacement) {
+    return null
   }
-  return null
+  return shutdownRecoveryError({
+    code: "SHUTDOWN_RECOVERY_REPLACEMENT_BLOCKED",
+    message: `Shutdown recovery SELL replacement is blocked for ${symbol}`,
+  })
 }
 
 function getShutdownRecoveryReplacementDeferredFailure({ replacement, symbol } = {}) {

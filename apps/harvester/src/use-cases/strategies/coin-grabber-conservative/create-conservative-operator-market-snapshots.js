@@ -1,13 +1,28 @@
 import { toResult } from "@coinzilla/utils"
 import { VOLATILITY_PROTECTION_MODES } from "../../../domain/market/volatility-protection-state.js"
 
-function createMarketDataBlockers({ metadata, marketPrice, priceFresh, marketBook, bookRequired, bookFresh }) {
+function createMarketDataBlockers({
+  metadata,
+  marketPrice,
+  priceFresh,
+  marketBook,
+  bookRequired,
+  bookFresh,
+}) {
   const blockers = []
-  if (!metadata?.market) blockers.push("MARKET_METADATA_UNAVAILABLE")
-  if (!marketPrice) blockers.push("MARKET_PRICE_UNAVAILABLE")
-  else if (!priceFresh) blockers.push("MARKET_PRICE_STALE")
-  if (bookRequired && !marketBook) blockers.push("MARKET_BOOK_UNAVAILABLE")
-  else if (bookRequired && !bookFresh) blockers.push("MARKET_BOOK_STALE")
+  if (!metadata?.market) {
+    blockers.push("MARKET_METADATA_UNAVAILABLE")
+  }
+  if (!marketPrice) {
+    blockers.push("MARKET_PRICE_UNAVAILABLE")
+  } else if (!priceFresh) {
+    blockers.push("MARKET_PRICE_STALE")
+  }
+  if (bookRequired && !marketBook) {
+    blockers.push("MARKET_BOOK_UNAVAILABLE")
+  } else if (bookRequired && !bookFresh) {
+    blockers.push("MARKET_BOOK_STALE")
+  }
   return blockers
 }
 
@@ -20,24 +35,45 @@ function createOperatorPauseBlockers({
   trailingBuyRepricePending,
 }) {
   const blockers = []
-  if (safetyPaused) blockers.push("STRATEGY_SAFETY_PAUSED")
-  if (operatorPaused) blockers.push("OPERATOR_PAUSED")
-  if (operatorBuyPaused) blockers.push("OPERATOR_BUYS_PAUSED")
-  if (recoveryManagedPaused) blockers.push("RECOVERY_MANAGED_PAUSED")
-  if (replacementPending) blockers.push("ORDER_REPLACEMENT_PENDING")
-  if (trailingBuyRepricePending) blockers.push("TRAILING_BUY_REPRICE_PENDING")
+  if (safetyPaused) {
+    blockers.push("STRATEGY_SAFETY_PAUSED")
+  }
+  if (operatorPaused) {
+    blockers.push("OPERATOR_PAUSED")
+  }
+  if (operatorBuyPaused) {
+    blockers.push("OPERATOR_BUYS_PAUSED")
+  }
+  if (recoveryManagedPaused) {
+    blockers.push("RECOVERY_MANAGED_PAUSED")
+  }
+  if (replacementPending) {
+    blockers.push("ORDER_REPLACEMENT_PENDING")
+  }
+  if (trailingBuyRepricePending) {
+    blockers.push("TRAILING_BUY_REPRICE_PENDING")
+  }
   return blockers
 }
 
-function createOperatorProtectionBlockers({ volatilityState, openOrderBlockerActive }) {
+function createOperatorProtectionBlockers({
+  volatilityState,
+  openOrderBlockerActive,
+}) {
   const blockers = []
-  if (volatilityState && volatilityState.mode !== VOLATILITY_PROTECTION_MODES.NORMAL) blockers.push("VOLATILITY_PROTECTION_ACTIVE")
-  if (openOrderBlockerActive) blockers.push("OPEN_ORDER_OWNERSHIP_BLOCKER")
+  if (volatilityState && volatilityState.mode !== VOLATILITY_PROTECTION_MODES.NORMAL) {
+    blockers.push("VOLATILITY_PROTECTION_ACTIVE")
+  }
+  if (openOrderBlockerActive) {
+    blockers.push("OPEN_ORDER_OWNERSHIP_BLOCKER")
+  }
   return blockers
 }
 
 function createOperatorMarketBlockers(options) {
-  if (options.pairConfig.enabled !== true) return ["MARKET_DISABLED"]
+  if (options.pairConfig.enabled !== true) {
+    return ["MARKET_DISABLED"]
+  }
   return [
     ...createMarketDataBlockers(options),
     ...createOperatorPauseBlockers(options),
@@ -46,7 +82,9 @@ function createOperatorMarketBlockers(options) {
 }
 
 function createOperatorVolatilityProtectionSnapshot({ volatilityState }) {
-  if (!volatilityState) return null
+  if (!volatilityState) {
+    return null
+  }
   return Object.freeze({
     mode: volatilityState.mode,
     reason: volatilityState.reason,
@@ -95,8 +133,13 @@ function createOperatorMarketSnapshotBlockerFacts({
     volatilityState,
     openOrderBlockerActive,
   })
-  if (safetyPauseCancellation?.status === "INCOMPLETE") blockers.push("STRATEGY_PAUSE_CANCELLATION_INCOMPLETE")
-  return { safetyPauseCancellation, blockers }
+  if (safetyPauseCancellation?.status === "INCOMPLETE") {
+    blockers.push("STRATEGY_PAUSE_CANCELLATION_INCOMPLETE")
+  }
+  return {
+    safetyPauseCancellation,
+    blockers,
+  }
 }
 
 function createOperatorMarketDataFacts({
@@ -124,7 +167,8 @@ function createOperatorMarketDataFacts({
 }
 
 export function isOperatorBuyPauseActive({ state, symbol } = {}) {
-  return state.operatorAllBuysPaused === true || state.operatorBuyPausedMarkets?.has(symbol) === true
+  return state.operatorAllBuysPaused === true ||
+    state.operatorBuyPausedMarkets?.has(symbol) === true
 }
 
 function createOperatorMarketControlFacts({ state, symbol }) {
@@ -146,18 +190,31 @@ function createOperatorMarketProtectionFacts({
   hasBlockingOpenOrdersForSymbol,
   isVolatilityProtectionEnabledForSymbol,
 }) {
-  const openOrderBlockerActive = pairConfig.enabled === true && hasBlockingOpenOrdersForSymbol({ symbol })
+  const openOrderBlockerActive = pairConfig.enabled === true &&
+    hasBlockingOpenOrdersForSymbol({ symbol })
   const volatilityEnabled = isVolatilityProtectionEnabledForSymbol(symbol)
-  const volatilityState = volatilityEnabled ? state.volatilityProtection.get(symbol) : undefined
-  return { openOrderBlockerActive, volatilityState }
+  const volatilityState = volatilityEnabled
+    ? state.volatilityProtection.get(symbol)
+    : undefined
+  return {
+    openOrderBlockerActive,
+    volatilityState,
+  }
 }
 
 function createOperatorMarketSnapshotFacts(options) {
   const { state, symbol, pairConfig } = options
   const dataFacts = createOperatorMarketDataFacts(options)
-  const controlFacts = createOperatorMarketControlFacts({ state, symbol })
+  const controlFacts = createOperatorMarketControlFacts({
+    state,
+    symbol,
+  })
   const protectionFacts = createOperatorMarketProtectionFacts(options)
-  const facts = { ...dataFacts, ...controlFacts, ...protectionFacts }
+  const facts = {
+    ...dataFacts,
+    ...controlFacts,
+    ...protectionFacts,
+  }
   const { safetyPauseCancellation, blockers } = createOperatorMarketSnapshotBlockerFacts({
     state,
     symbol,
@@ -167,13 +224,18 @@ function createOperatorMarketSnapshotFacts(options) {
   return {
     ...facts,
     safetyPauseCancellation,
-    volatilityProtection: createOperatorVolatilityProtectionSnapshot({ volatilityState: facts.volatilityState }),
+    volatilityProtection: createOperatorVolatilityProtectionSnapshot({
+      volatilityState: facts.volatilityState,
+    }),
     blockers,
   }
 }
 
 function createOperatorMarketSnapshotIdentity({ symbol, pairConfig }) {
-  return { symbol, enabled: pairConfig.enabled === true }
+  return {
+    symbol,
+    enabled: pairConfig.enabled === true,
+  }
 }
 
 function createOperatorMarketSnapshotMetadata({ facts, pairConfig }) {
@@ -220,8 +282,14 @@ function createOperatorMarketSnapshot(options) {
   const { symbol, pairConfig } = options
   const facts = createOperatorMarketSnapshotFacts(options)
   return Object.freeze({
-    ...createOperatorMarketSnapshotIdentity({ symbol, pairConfig }),
-    ...createOperatorMarketSnapshotMetadata({ facts, pairConfig }),
+    ...createOperatorMarketSnapshotIdentity({
+      symbol,
+      pairConfig,
+    }),
+    ...createOperatorMarketSnapshotMetadata({
+      facts,
+      pairConfig,
+    }),
     ...createOperatorMarketSnapshotPrice({ facts }),
     ...createOperatorMarketSnapshotBook({ facts }),
     ...createOperatorMarketSnapshotControls({ facts }),
@@ -253,7 +321,11 @@ export function createConservativeOperatorMarketSnapshotsGetter({
           isVolatilityProtectionEnabledForSymbol,
         })
       )
-      return toResult({ data: Object.freeze({ markets: Object.freeze(markets) }) })
+      return toResult({
+        data: Object.freeze({
+          markets: Object.freeze(markets),
+        }),
+      })
     },
   })
 }

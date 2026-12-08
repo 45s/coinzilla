@@ -4,8 +4,17 @@ import { createConservativeOperatorMarketSnapshotsGetter } from "./create-conser
 
 function createState() {
   return {
-    prices: new Map([["ADAUSDT", { price: "0.5", timestamp: 100 }]]),
-    books: new Map([["ADAUSDT", { timestamp: 100 }]]),
+    prices: new Map([
+      ["ADAUSDT", {
+        price: "0.5",
+        timestamp: 100,
+      }],
+    ]),
+    books: new Map([
+      ["ADAUSDT", {
+        timestamp: 100,
+      }],
+    ]),
     operatorPausedMarkets: new Set(),
     operatorBuyPausedMarkets: new Set(),
     operatorAllBuysPaused: false,
@@ -23,8 +32,13 @@ function createGetter({ state = createState(), pairs, overrides = {} } = {}) {
   return createConservativeOperatorMarketSnapshotsGetter({
     state,
     pairs: pairs ?? {
-      ADAUSDT: { enabled: true, orderType: "LIMIT_MAKER" },
-      DOGEUSDT: { enabled: false },
+      ADAUSDT: {
+        enabled: true,
+        orderType: "LIMIT_MAKER",
+      },
+      DOGEUSDT: {
+        enabled: false,
+      },
     },
     runTransition: async ({ task }) => task(),
     getCurrentMarketMetadata: ({ symbol }) => symbol === "ADAUSDT"
@@ -48,9 +62,18 @@ nodeTest("returns immutable per-market operator snapshots with current metadata 
   const result = await createGetter()()
 
   assert.equal(result.ok, true)
-  assert.deepEqual(result.data.markets.map(({ symbol, blockers }) => ({ symbol, blockers })), [
-    { symbol: "ADAUSDT", blockers: [] },
-    { symbol: "DOGEUSDT", blockers: ["MARKET_DISABLED"] },
+  assert.deepEqual(result.data.markets.map(({ symbol, blockers }) => ({
+    symbol,
+    blockers,
+  })), [
+    {
+      symbol: "ADAUSDT",
+      blockers: [],
+    },
+    {
+      symbol: "DOGEUSDT",
+      blockers: ["MARKET_DISABLED"],
+    },
   ])
   assert.equal(result.data.markets[0].baseAsset, "ADA")
   assert.equal(result.data.markets[0].quoteAsset, "USDT")
@@ -68,7 +91,9 @@ nodeTest("reports independent market data, operator, recovery and protection blo
   state.recoveryManagedPausedMarkets.add("ADAUSDT")
   state.replacementIntents.set("ADAUSDT", {})
   state.trailingBuyRepriceIntents.set("ADAUSDT", {})
-  state.strategySafetyPauseStatuses.set("ADAUSDT", { status: "INCOMPLETE" })
+  state.strategySafetyPauseStatuses.set("ADAUSDT", {
+    status: "INCOMPLETE",
+  })
   state.volatilityProtection.set("ADAUSDT", {
     mode: "PROTECTED",
     reason: "VOLATILITY_ACTIVE",
@@ -106,7 +131,7 @@ nodeTest("reports independent market data, operator, recovery and protection blo
   assert.equal(result.data.markets[0].volatilityProtection.mode, "PROTECTED")
 })
 
-nodeTest("does not evaluate open-order or volatility blockers for a disabled market", async () => {
+nodeTest("does not query open-order ownership for a disabled market", async () => {
   const calls = []
   const result = await createGetter({
     overrides: {
@@ -125,5 +150,6 @@ nodeTest("does not evaluate open-order or volatility blockers for a disabled mar
   assert.deepEqual(calls, [
     ["open-orders", "ADAUSDT"],
     ["volatility", "ADAUSDT"],
+    ["volatility", "DOGEUSDT"],
   ])
 })
