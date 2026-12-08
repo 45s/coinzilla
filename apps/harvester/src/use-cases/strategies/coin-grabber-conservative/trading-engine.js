@@ -26,6 +26,8 @@ import {
 export { createMarketBook, isPostOnlyOrderCrossing } from "./create-conservative-market-book.js"
 import { validateConservativeTradingEngineOptions } from "./validate-conservative-trading-engine-options.js"
 
+export { createConservativeEngineOrderEventContext }
+
 function createConservativeTradingEngineDependencies({ options = {} } = {}) {
   const {
     getAdditionalTrackedBaseQuantity = () => [],

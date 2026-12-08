@@ -1,5 +1,6 @@
 import { isMarketDataFresh } from "../../domain/market/is-market-data-fresh.js"
 import { StrategyId } from "../../domain/strategies/strategy-ids.js"
+import { conservativeStrategyPolicy } from "../../domain/strategies/conservative/strategy-policy.js"
 import {
   GC_AGGRESSIVE_CONFIG,
   GC_AGGRESSIVE_RUNTIME_ACCEPTANCE_COMPLETE,
@@ -29,6 +30,7 @@ import {
   resumeHarvesterDeferredStrategyEvaluations,
 } from "../harvester-runtime-setup.js"
 import { createHarvesterReadinessInputs } from "./readiness.js"
+import { drainHarvesterUserDataEvents } from "../harvester-runtime-setup.js"
 
 function createHarvesterAccountSnapshotRuntime({ startup,
   portfolio,

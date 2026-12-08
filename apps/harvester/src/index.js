@@ -1,6 +1,8 @@
 import { pathToFileURL } from "node:url"
 import { createRuntimeShutdownHandler } from "./infrastructure/process/harvester-process-shutdown.js"
 import { createHarvesterProcessIdentity } from "./infrastructure/process/create-harvester-process-identity.js"
+
+const PROCESS_IDENTITY = createHarvesterProcessIdentity()
 import { EventBus } from "@coinzilla/event-bus"
 import { TelegramNotifier } from "@coinzilla/notifiers"
 import { acquireHarvesterProcessLocks } from "./infrastructure/process-lock/acquire-harvester-process-locks.js"

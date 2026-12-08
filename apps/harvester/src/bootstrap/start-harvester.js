@@ -13,7 +13,7 @@ import {
   createHarvesterUserDataEventRuntime,
   createHarvesterUserDataRecoveryRuntime,
 } from "./start-harvester/runtime-contexts.js"
-import { reportHarvesterStartupFailure, startHarvesterPreflightServices } from "./start-harvester/service-startup.js"
+import { reportHarvesterStartupFailure } from "./start-harvester/service-startup.js"
 import { createHarvesterMarketDataLifecycle } from "./start-harvester/market-data-lifecycle.js"
 import { createHarvesterRuntimeStop, startHarvesterServices } from "./start-harvester/shutdown-lifecycle.js"
 export { createHarvesterStartupContext, prepareHarvesterStartupState }

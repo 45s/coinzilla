@@ -767,3 +767,8 @@ Moved failed-start cleanup, preflight/service startup sequencing, explicit Conse
 ### Startup service boundary completion — 2026-12-08
 
 Moved strategy-specific market-data subscription selection and readiness failure reporting into `bootstrap/start-harvester/service-startup.js`; the public start-harvester coordinator now only composes startup services, runtime components and shutdown lifecycle. The service module owns the full preflight/subscription/trading activation sequence and the explicit external-order market filter.
+
+
+### Exact-head CI repair checkpoint — 2026-12-08
+
+The first exact-head run on `dd6870c91d47ea99655ee258cf799a702c53f0d8` exposed integration defects in the startup/process composition extraction: missing imports for the existing user-data drain and Conservative policy, a missing strategy-facade export used by HSR composition, an uninitialized process identity, and a missing optional-Journal import. The startup coordinator also retained an unused preflight-service import after ownership moved to the shutdown-lifecycle coordinator. These are corrected without changing trading policy or lifecycle ordering; exact-head verification must be rerun after the corrective commit.
