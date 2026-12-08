@@ -11,6 +11,7 @@ const catalogEntry: Omit<ScenarioCatalogEntry, 'catalogKey' | 'registrationId' |
   id: 'example-scenario',
   name: 'Example scenario',
   nextScenarioId: 'example-next-scenario',
+  nextScenarioIds: ['example-partial-scenario'],
   layer: 'application',
   status: 'PUBLISHED',
   executionStatus: 'EXECUTABLE',

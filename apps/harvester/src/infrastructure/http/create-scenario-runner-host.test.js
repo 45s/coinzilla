@@ -20,7 +20,8 @@ function createScenario({ id,
    given,
    when,
    then,
-   nextScenarioId }) {
+   nextScenarioId,
+   nextScenarioIds }) {
   return {
     id,
     name: id,
@@ -36,6 +37,7 @@ function createScenario({ id,
     ...(when === undefined ? {} : { when }),
     ...(then === undefined ? {} : { then }),
     ...(nextScenarioId === undefined ? {} : { nextScenarioId }),
+    ...(nextScenarioIds === undefined ? {} : { nextScenarioIds }),
   }
 }
 
@@ -199,6 +201,49 @@ test("Scenario Runner catalog rejects next-scenario links outside the strategy r
   }), /Unknown next scenario/)
 })
 
+test("Scenario Runner catalog publishes all canonical next-scenario branches", async () => {
+  const host = createHost({
+    scenarios: [
+      createScenario({
+        id: "GRAPH-FIRST",
+        defaultInput: { symbol: "BTCUSDT" },
+        nextScenarioId: "GRAPH-SECOND",
+        nextScenarioIds: ["GRAPH-THIRD"],
+      }),
+      createScenario({
+        id: "GRAPH-SECOND",
+        defaultInput: { symbol: "BTCUSDT" },
+      }),
+      createScenario({
+        id: "GRAPH-THIRD",
+        defaultInput: { symbol: "BTCUSDT" },
+      }),
+    ],
+  })
+
+  try {
+    const [published] = host.catalog[0].scenarios
+    assert.equal(published.nextScenarioId, "GRAPH-SECOND",
+      "The existing full-fill continuation must remain published.")
+    assert.deepEqual(published.nextScenarioIds, ["GRAPH-THIRD"],
+      "The public DSR catalogue must publish the additional partial-fill branch.")
+    assert.ok(Object.isFrozen(published.nextScenarioIds),
+      "The public branch list must be an immutable snapshot.")
+  } finally {
+    await host.runner.close()
+  }
+})
+
+test("Scenario Runner catalog rejects an unknown target in the next-scenario branch list", () => {
+  assert.throws(() => createHost({
+    scenarios: [createScenario({
+      id: "GRAPH-ORPHAN-BRANCH",
+      defaultInput: { symbol: "BTCUSDT" },
+      nextScenarioIds: ["NOT-IN-THIS-STRATEGY"],
+    })],
+  }), /Unknown next scenario/)
+})
+
 test("Scenario Runner host does not trust caller-supplied isolation booleans", async () => {
   const host = createScenarioRunnerHost({
     adapters: [{
@@ -234,4 +279,42 @@ test("Scenario Runner host does not trust caller-supplied isolation booleans", a
   } finally {
     await host.runner.close()
   }
+})
+
+
+test("Scenario Runner catalog rejects malformed next-scenario branch metadata", () => {
+  for (const nextScenarioIds of [null, [], [" "]]) {
+    assert.throws(() => createHost({
+      scenarios: [createScenario({
+        id: "GRAPH-INVALID-BRANCH",
+        defaultInput: { symbol: "BTCUSDT" },
+        nextScenarioIds,
+      })],
+    }), /Invalid next-scenario branch links/)
+  }
+})
+
+test("Scenario Runner catalog rejects duplicate and self-referencing branch targets", () => {
+  assert.throws(() => createHost({
+    scenarios: [
+      createScenario({
+        id: "GRAPH-DUPLICATE-BRANCH",
+        defaultInput: { symbol: "BTCUSDT" },
+        nextScenarioId: "GRAPH-BRANCH-TARGET",
+        nextScenarioIds: ["GRAPH-BRANCH-TARGET"],
+      }),
+      createScenario({
+        id: "GRAPH-BRANCH-TARGET",
+        defaultInput: { symbol: "BTCUSDT" },
+      }),
+    ],
+  }), /Duplicate next-scenario link/)
+
+  assert.throws(() => createHost({
+    scenarios: [createScenario({
+      id: "GRAPH-SELF-BRANCH",
+      defaultInput: { symbol: "BTCUSDT" },
+      nextScenarioIds: ["GRAPH-SELF-BRANCH"],
+    })],
+  }), /cannot link to itself/)
 })

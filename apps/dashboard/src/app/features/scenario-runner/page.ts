@@ -897,15 +897,28 @@ export class ScenarioRunnerComponent {
     return this.filteredCatalog().find((item) => item.catalogKey === this.catalogKey());
   }
 
-  get nextScenario(): ScenarioCatalogEntry | undefined {
-    const nextScenarioId = this.selectedScenario?.nextScenarioId;
-    return nextScenarioId
-      ? this.filteredCatalog().find((item) => item.id === nextScenarioId)
-      : undefined;
+  get nextScenarios(): readonly ScenarioCatalogEntry[] {
+    const selectedScenario = this.selectedScenario;
+    if (!selectedScenario) {
+      return [];
+    }
+    const nextScenarioIds = [
+      ...(selectedScenario.nextScenarioId ? [selectedScenario.nextScenarioId] : []),
+      ...(selectedScenario.nextScenarioIds ?? []),
+    ];
+    const seenScenarioIds = new Set<string>();
+    return nextScenarioIds.flatMap((scenarioId) => {
+      if (seenScenarioIds.has(scenarioId)) {
+        return [];
+      }
+      seenScenarioIds.add(scenarioId);
+      const nextScenario = this.filteredCatalog().find((item) => item.id === scenarioId);
+      return nextScenario ? [nextScenario] : [];
+    });
   }
 
-  openNextScenario(): void {
-    const nextScenario = this.nextScenario;
+  openNextScenario(catalogKey: string): void {
+    const nextScenario = this.nextScenarios.find((item) => item.catalogKey === catalogKey);
     if (nextScenario) {
       this.selectScenario(nextScenario.catalogKey);
     }

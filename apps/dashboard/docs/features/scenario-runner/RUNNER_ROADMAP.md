@@ -17,6 +17,10 @@
 
 Harvester owns all scenario definitions, production execution, graph semantics, readiness, assertions and run evidence. HSR executes the canonical executable inventory through the production Harvester composition with run-local simulated external ports. DSR is only a viewer.
 
+## Follow-up — multiple next-scenario branches (#2095)
+
+[PR #2096](https://github.com/45s/coinzilla/pull/2096) extends the generic DSR catalogue presentation to render every backend-published next-scenario target. The legacy `nextScenarioId` field remains supported, and `nextScenarioIds` adds alternative continuations. Selecting a link changes only the reviewed catalogue entry; it does not transfer HSR runtime state.
+
 ## Deferred work
 
 | Work | Tracking | Boundary |
