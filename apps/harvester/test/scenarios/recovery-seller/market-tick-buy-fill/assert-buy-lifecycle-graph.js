@@ -79,17 +79,28 @@ function assertIncrementalFillFacts({
 
 export async function executeAndAssertBuyLifecycleGraph({ scenario, expectedEvents, expectedFills, terminalNodeId, expectedBrokerFillCount }) {
   const registration = getRecoverySellerRegistration()
-  assertScenarioPublishedAndLinked({ scenario, registration })
+  assertScenarioPublishedAndLinked({
+    scenario,
+    registration,
+  })
   const result = await executeWithHsr({
     strategyId: "RS",
     scenario,
   })
-  assertGraphCompleted({ result, scenario, expectedEvents, terminalNodeId })
+  assertGraphCompleted({
+    result,
+    scenario,
+    expectedEvents,
+    terminalNodeId,
+  })
   const finalBusinessState = assertOrderIdentityAndExactOnceAccounting({
     result,
     expectedBrokerFillCount,
   })
-  assertIncrementalFillFacts({ result, expectedFills })
+  assertIncrementalFillFacts({
+    result,
+    expectedFills,
+  })
   const finalBuyOrder = finalBusinessState.orders.find((order) =>
     order.side === "BUY" && order.strategyId === "RS_recoverySeller")
   return {
