@@ -719,3 +719,7 @@ Updated the cancellation behavior inventory to reference the regression that mod
 ### Process resource lifecycle ownership — 2026-12-08
 
 Moved Journal/EventBus/trading-history API/persistence cleanup, observability cleanup reporting and guarded process-lock release from the process entrypoint into `infrastructure/process/process-resource-cleanup.js`. Direct tests verify durable Journal close acknowledgement, process-lock retention when any prerequisite is unconfirmed, and release only after every resource acknowledgement. Process startup sequencing and trading behavior are unchanged.
+
+### Process startup evidence ownership — 2026-12-08
+
+Moved process event-publisher construction, process-start Journal readiness gating and process logger provenance context into `infrastructure/process/process-startup-evidence.js`. Direct tests verify Journal flush ordering, process-start publication readiness, safe skipping on invalid process identity and non-blocking optional logger failures.

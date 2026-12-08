@@ -311,3 +311,5 @@ Aligned initial-state evidence titles with the exact colocated tests, separated 
 - [x] Align the owned-order management critical-behavior mapping with the final in-flight-scope regression name.
 
 - [x] Extract process resource shutdown and process-lock release prerequisites from the Harvester entrypoint into a directly tested infrastructure lifecycle module.
+
+- [x] Extract process-start evidence publication and process logger provenance setup into a directly tested process-startup module.
