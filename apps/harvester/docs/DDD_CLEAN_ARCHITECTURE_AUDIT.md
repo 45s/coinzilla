@@ -772,3 +772,8 @@ Moved strategy-specific market-data subscription selection and readiness failure
 ### Exact-head CI repair checkpoint — 2026-12-08
 
 The first exact-head run on `dd6870c91d47ea99655ee258cf799a702c53f0d8` exposed integration defects in the startup/process composition extraction: missing imports for the existing user-data drain and Conservative policy, a missing strategy-facade export used by HSR composition, an uninitialized process identity, and a missing optional-Journal import. The startup coordinator also retained an unused preflight-service import after ownership moved to the shutdown-lifecycle coordinator. These are corrected without changing trading policy or lifecycle ordering; exact-head verification must be rerun after the corrective commit.
+
+
+### Strategy-folder filename correction — 2026-12-08
+
+The bounded-context directory `src/use-cases/strategies/coin-grabber-conservative/` already identifies the strategy. Removed redundant `conservative-` / `create-conservative-` prefixes from every file basename in that directory. File names now describe their responsibility (for example, `create-owned-buy-cancellation-workflow.js`, `create-engine-runtime-context.js`, `complete-dust-recovery.js`, and `trading-engine.test.js`). The redundant same-folder `conservative-trading-engine.js` re-export was removed; the established parent compatibility entry point `src/use-cases/conservative-trading-engine.js` remains and delegates to the canonical `trading-engine.js`. Updated internal imports, package targeted-test registration, critical-behavior source/test ownership, architecture documentation and test inventory references. This is a naming/path-only migration; trading behavior and public contracts are unchanged.

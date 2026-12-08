@@ -335,3 +335,6 @@ Aligned initial-state evidence titles with the exact colocated tests, separated 
 - [x] Group startup-failure cleanup, readiness-preserving service startup and strategy-aware runtime shutdown under `bootstrap/start-harvester/`.
 
 - [x] Keep strategy market-data pair selection and startup-failure readiness reporting inside the start-harvester service-startup boundary.
+
+
+- [x] #2106: group Conservative application workflows under `src/use-cases/strategies/coin-grabber-conservative/` and use responsibility-based filenames without repeating the strategy name in each basename. The parent `src/use-cases/conservative-trading-engine.js` remains the compatibility entry point. PR #2107 remains in progress pending exact-head verification.

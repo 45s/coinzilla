@@ -1,0 +1,162 @@
+import assert from "node:assert/strict"
+import nodeTest from "node:test"
+import {
+  handleEvaluationFailure,
+  submitConservativeTransition,
+} from "./submit-transition.js"
+
+function createState() {
+  return {
+    lastBuyPrices: new Map([["ADAUSDT", "0.49"]]),
+    buyReferenceOverrides: new Map([["ADAUSDT", "0.48"]]),
+    lastAdjustmentPrices: new Map(),
+    registry: {
+      getActiveOrders: () => [],
+    },
+  }
+}
+
+function createDependencies({ state, calls }) {
+  return {
+    state,
+    logger: {
+      debug: () => undefined,
+    },
+    submit: async (input) => {
+      calls.submit.push(input)
+      return {
+        ok: true,
+        data: {
+          submittedOrders: [{
+            side: "BUY",
+            clientOrderId: "conservative-buy-1",
+          }],
+        },
+      }
+    },
+    setShutdownRecoverySubmissionAllowed: (allowed) => {
+      calls.shutdownRecoveryAllowed.push(allowed)
+    },
+    pause: async (input) => {
+      calls.pauses.push(input)
+    },
+  }
+}
+
+function createContext() {
+  return {
+    evaluationId: "evaluation-1",
+    symbol: "ADAUSDT",
+    decision: {
+      actions: [{
+        side: "BUY",
+      }],
+    },
+    metadata: {
+      market: {
+        id: "ada-usdt",
+        baseAsset: { id: "ada" },
+        quoteAsset: { id: "usdt" },
+      },
+    },
+    marketPrice: {
+      price: "0.5",
+    },
+    operatorSuppressedActions: [],
+  }
+}
+
+function createHarness() {
+  const calls = {
+    submit: [],
+    shutdownRecoveryAllowed: [],
+    pauses: [],
+  }
+  const state = createState()
+  return {
+    calls,
+    state,
+    dependencies: createDependencies({
+      state,
+      calls,
+    }),
+    context: createContext(),
+    allocation: {
+      executableActions: [{
+        side: "BUY",
+      }],
+      deferredActions: [],
+    },
+    balances: {
+      accountSnapshot: {
+        sourceTime: 1,
+        getFreeBalance: () => ({
+          amount: "10",
+        }),
+      },
+      quoteCashFlow: "0",
+      portfolioQuoteCashFlow: "0",
+      quoteCashFlowBaseline: "0",
+      committedQuote: "0",
+      committedQuoteBalance: "0",
+      committedBase: "0",
+      committedBaseBalance: "0",
+      portfolioBaseBalance: "0",
+    },
+  }
+}
+
+nodeTest("submits the allocated executable decision and restores the shutdown recovery gate", async () => {
+  const harness = createHarness()
+
+  const result = await submitConservativeTransition({
+    dependencies: harness.dependencies,
+    context: harness.context,
+    allocation: harness.allocation,
+    balances: harness.balances,
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(result.data.submittedOrders.length, 1)
+  assert.deepEqual(harness.calls.shutdownRecoveryAllowed, [undefined, false])
+  assert.equal(harness.calls.submit.length, 1)
+  assert.equal(harness.state.lastAdjustmentPrices.get("ADAUSDT"), "0.48")
+  assert.equal(harness.state.buyReferenceOverrides.has("ADAUSDT"), false)
+})
+
+nodeTest("returns a failed preflight result without submitting when no replacement BUY exists", async () => {
+  const harness = createHarness()
+  harness.context.preflightOnly = true
+  harness.context.decision.actions = []
+  harness.allocation.executableActions = []
+
+  const result = await submitConservativeTransition({
+    dependencies: harness.dependencies,
+    context: harness.context,
+    allocation: harness.allocation,
+    balances: harness.balances,
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(result.data.preflightValid, false)
+  assert.equal(result.data.reason, "NO_REPLACEMENT_BUY")
+  assert.equal(harness.calls.submit.length, 0)
+})
+
+nodeTest("pauses only the affected market when strategy evaluation fails", async () => {
+  const harness = createHarness()
+  const error = new Error("strategy evaluation failed")
+
+  const result = await handleEvaluationFailure({
+    dependencies: harness.dependencies,
+    symbol: "ADAUSDT",
+    error,
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(result.errors[0], error)
+  assert.equal(harness.calls.pauses.length, 1)
+  assert.equal(harness.calls.pauses[0].symbol, "ADAUSDT")
+  assert.equal(harness.calls.pauses[0].reason, "STRATEGY_EVALUATION_FAILED")
+  assert.equal(harness.calls.pauses[0].error, error)
+})
