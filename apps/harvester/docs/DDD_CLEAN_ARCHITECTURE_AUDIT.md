@@ -671,3 +671,7 @@ Moved market-price/book processing, user-data event serialization, canonical eve
 ### Conservative runtime context composition — 2026-12-08
 
 Moved Conservative runtime-state/context initialization, volatility capability selection, market metadata cache composition, durable event publishing, cancellation boundary setup, and submission-gate/submitter composition into a strategy-owned runtime-context module. The serialized transition queue now lives with that runtime composition and has direct ordering/rejection-continuation tests. The engine remains responsible for composing the resulting context and public runtime operations.
+
+### Conservative public runtime API extraction — 2026-12-08
+
+Moved the frozen public engine API projection into its own strategy-owned module. The engine factory now composes the public surface from the completed runtime context. Direct tests verify immutability, canonical order ownership and live state projections. Public method names and return contracts are unchanged.

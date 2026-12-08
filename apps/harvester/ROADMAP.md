@@ -291,3 +291,5 @@ Aligned initial-state evidence titles with the exact colocated tests, separated 
 - [x] Extract Conservative market/user-data event sequencing and shutdown-proof invalidation into a directly tested strategy workflow.
 
 - [x] Move Conservative runtime context composition, durable publishing, cancellation setup and submission gate composition out of the engine facade.
+
+- [x] Separate the Conservative public runtime API projection from engine construction and test its immutable live-state contract.

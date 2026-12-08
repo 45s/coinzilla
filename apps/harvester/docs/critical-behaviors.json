@@ -3481,7 +3481,8 @@
       "title": "Historical Conservative engine entry points remain stable re-exports of the strategy facade",
       "sourceModules": [
         "src/use-cases/conservative-trading-engine.js",
-        "src/use-cases/strategies/coin-grabber-conservative/conservative-trading-engine.js"
+        "src/use-cases/strategies/coin-grabber-conservative/conservative-trading-engine.js",
+        "src/use-cases/strategies/coin-grabber-conservative/create-conservative-engine-public-api.js"
       ],
       "integrationRequired": false,
       "runtimeStatus": "active",
@@ -3495,6 +3496,11 @@
           "path": "src/use-cases/strategies/coin-grabber-conservative/conservative-trading-engine-compatibility.test.js",
           "name": "rejects invalid market-book input through both historical entry points",
           "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-engine-public-api.test.js",
+          "name": "returns a frozen public facade backed by live strategy state projections",
+          "kind": "normal"
         }
       ],
       "invariants": [
@@ -5530,6 +5536,19 @@
     },
     {
       "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-engine-runtime-context.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-engine-public-api.js",
       "baseline": {
         "lines": 0,
         "branches": 0,

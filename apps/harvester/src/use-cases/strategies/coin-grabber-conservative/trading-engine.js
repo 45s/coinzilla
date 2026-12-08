@@ -21,9 +21,10 @@ import { createConservativeOperatorMarketSnapshotsGetter } from "./create-conser
 import { createConservativeOperatorControlHandlers } from "./create-conservative-operator-control-handlers.js"
 import { createConservativeOrderSubmissionLifecycle } from "./create-conservative-order-submission-lifecycle.js"
 import { createConservativeEngineBaseContext, createConservativeEngineCancellationContext, createConservativeEnginePublishingContext, createConservativeEngineSubmissionContext } from "./create-conservative-engine-runtime-context.js"
+import { createConservativeEnginePublicApi } from "./create-conservative-engine-public-api.js"
 import { createMarketEventOperations } from "./create-conservative-market-event-operations.js"
 import { createDurableIntentPublisher, createRecoveryCycleNotCompletedPublisher } from "./create-conservative-durable-lifecycle-publishers.js"
-import { createCancellationFailureHandlers, createOrderCancellationEventPublishers, getConservativeStrategyActiveOrders } from "./create-conservative-cancellation-event-handlers.js"
+import { createCancellationFailureHandlers, createOrderCancellationEventPublishers } from "./create-conservative-cancellation-event-handlers.js"
 import { createConservativeEngineState, createRecoveryManagedCancellationState } from "./create-conservative-engine-state.js"
 import { createConservativeExecutionFillAccounting } from "./create-conservative-execution-fill-accounting.js"
 import { createConservativeOrderCancellationCommand, createConservativeOwnedBuyCancellationWorkflow, matchesOwnedBuyExecutionIdentity } from "./create-conservative-owned-buy-cancellation-workflow.js"
@@ -651,56 +652,6 @@ function createConservativeEngineRuntimeOperations({ context } = {}) {
   })
 }
 
-function createConservativeEnginePublicApi({ context } = {}) {
-  return Object.freeze({
-    processMarketPrice: context.processMarketPrice,
-    waitForFreshMarketPrice: context.waitForFreshMarketPrice,
-    processBookTicker: context.processBookTicker,
-    beginShutdown: context.beginShutdown,
-    waitForShutdownGate: context.waitForShutdownGate,
-    auditShutdownSafety: context.auditShutdownSafety,
-    getShutdownSafetySnapshot: context.getShutdownSafetySnapshot,
-    processUserDataEvent: context.processUserDataEvent,
-    reconcileOwnedOrders: context.reconcileOwnedOrders,
-    reconcileRecoverySellsForShutdown: context.reconcileRecoverySellsForShutdown,
-    auditShutdownRecoverySellCoverage: context.auditShutdownRecoverySellCoverage,
-    cancelOwnedBuyOrdersForShutdown: context.cancelOwnedBuyOrdersForShutdown,
-    cancelOwnedBuyOrdersForSafetyHalt: context.cancelOwnedBuyOrdersForSafetyHalt,
-    stopAggressiveMarket: context.stopAggressiveMarket,
-    resumeAggressiveMarket: context.resumeAggressiveMarket,
-    isAggressiveMarketStopped: context.isAggressiveMarketStopped,
-    processVolatilitySnapshot: context.processVolatilitySnapshot,
-    getVolatilityProtectionState: ({ symbol } = {}) => context.state.volatilityProtection.get(symbol),
-    getOperatorMarketSnapshots: context.getOperatorMarketSnapshots,
-    evaluateLatest: context.evaluateLatest,
-    resumeDeferredEvaluations: context.resumeDeferredEvaluations,
-    getOrders: () => context.state.registry.orders,
-    getActiveOrders: () => getConservativeStrategyActiveOrders({ state: context.state }),
-    getOrderOwnership: ({ clientOrderId, brokerOrderId } = {}) =>
-      context.state.registry.getOwnership({
-        clientOrderId,
-        brokerOrderId,
-      }),
-    getRecoveryIntents: () => Object.freeze({
-      pausedMarkets: Object.freeze([...context.state.paused]),
-      operatorPausedMarkets: Object.freeze([...context.state.operatorPausedMarkets]),
-      replacementIntents: Object.freeze([...context.state.replacementIntents]),
-      trailingBuyRepriceIntents: Object.freeze([...context.state.trailingBuyRepriceIntents]),
-      deferredEvaluations: Object.freeze([...context.state.deferredEvaluations]),
-    }),
-    getPausedMarkets: () => [...context.state.paused],
-    getOperatorPausedMarkets: () => [...context.state.operatorPausedMarkets],
-    getOperatorBuyPauseState: () => Object.freeze({
-      allBuysPaused: context.state.operatorAllBuysPaused,
-      pausedMarkets: Object.freeze([...context.state.operatorBuyPausedMarkets]),
-    }),
-    pauseMarket: context.pauseMarket,
-    resumeMarket: context.resumeMarket,
-    pauseBuys: context.pauseBuys,
-    resumeBuys: context.resumeBuys,
-    getLastBuyPrice: ({ symbol } = {}) => context.state.lastBuyPrices.get(symbol),
-  })
-}
 
 function createConservativeTradingEngineDependencies({ options = {} } = {}) {
   const {
