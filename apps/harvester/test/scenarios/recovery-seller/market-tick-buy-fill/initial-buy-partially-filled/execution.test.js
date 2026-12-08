@@ -30,14 +30,7 @@ function assertScenarioPublishedForDsr({ scenarioDefinition }) {
     "The initial-BUY graph must publish the partial-fill graph as its second independent continuation.")
 }
 
-test("RS-RUNTIME-GRAPH-004 proves a partial BUY fill updates only confirmed production inventory and leaves the BUY open", async () => {
-  assertScenarioPublishedForDsr({ scenarioDefinition: scenario })
-
-  const result = await executeWithHsr({
-    strategyId: "RS",
-    scenario,
-  })
-
+function assertCompletedGraph({ result }) {
   assert.equal(result.status, "Completed",
     "The HSR worker must complete the canonical partial BUY fill graph.")
   assert.equal(result.output.status, "COMPLETED",
@@ -48,12 +41,13 @@ test("RS-RUNTIME-GRAPH-004 proves a partial BUY fill updates only confirmed prod
     assert.deepEqual(result.output.output[key], expected,
       `The actual production business state must satisfy Then.${key}.`)
   }
-
   assert.equal(result.output.currentNodeId, "buy-partially-filled",
     "The partial-fill event must reach the partial BUY terminal node.")
   assert.equal(result.output.history.length, 2,
     "The graph must submit one BUY before processing exactly one partial-fill event.")
+}
 
+function assertPartialFillTrace({ result }) {
   const [submissionStep, partialFillStep] = result.output.history
   assert.equal(submissionStep.event.type, "MARKET_TICK",
     "The first graph event must create the real production BUY order.")
@@ -69,18 +63,21 @@ test("RS-RUNTIME-GRAPH-004 proves a partial BUY fill updates only confirmed prod
     "The partial fill must retain the acknowledged BUY limit price.")
   assert.equal(partialFillStep.evidence.trace[0].fillQuoteQuantity, "39.88",
     "The partial fill quote cost must be independently exact: 40 ARB multiplied by 0.997 USDT.")
+}
 
-  const businessState = partialFillStep.evidence.businessState
+function assertPartialBuyBusinessState({ result }) {
+  const businessState = result.output.history[1].evidence.businessState
+  const buyOrder = businessState.orders[0]
   assert.equal(businessState.buyOrderStatus, "PARTIALLY_FILLED",
     "The production OrderRegistry projection must retain the BUY as nonterminal.")
   assert.equal(businessState.buyExecutedQuantity, "40",
     "The production order must record only the executed 40 ARB.")
-  assert.equal(businessState.orders[0].quantity, "100",
+  assert.equal(buyOrder.quantity, "100",
     "The open BUY must retain its original accepted quantity.")
   assert.equal(
     subtractDecimal({
-      left: businessState.orders[0].quantity,
-      right: businessState.orders[0].executedQuantity,
+      left: buyOrder.quantity,
+      right: buyOrder.executedQuantity,
     }),
     "60",
     "The original BUY must retain exactly 60 ARB unfilled and open.",
@@ -95,6 +92,17 @@ test("RS-RUNTIME-GRAPH-004 proves a partial BUY fill updates only confirmed prod
     "The canonical broker fill history and production Portfolio must contain the same applied fill identity.")
   assert.equal(businessState.brokerFillIds.length, 1,
     "The simulated broker must record exactly one partial BUY fill.")
-  assert.ok(partialFillStep.evidence.assertions.every((assertion) => assertion.passed === true),
+  assert.ok(result.output.history[1].evidence.assertions.every((assertion) => assertion.passed === true),
     "The captured production evidence must prove exact-once accounting, ownership consistency and broker isolation.")
+}
+
+test("RS-RUNTIME-GRAPH-004 proves a partial BUY fill updates only confirmed production inventory and leaves the BUY open", async () => {
+  assertScenarioPublishedForDsr({ scenarioDefinition: scenario })
+  const result = await executeWithHsr({
+    strategyId: "RS",
+    scenario,
+  })
+  assertCompletedGraph({ result })
+  assertPartialFillTrace({ result })
+  assertPartialBuyBusinessState({ result })
 })

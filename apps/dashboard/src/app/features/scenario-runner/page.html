@@ -28,7 +28,7 @@
       @if (nextScenarios.length) {
         <div class="next-scenario-links" aria-label="Next scenario branches">
           @for (next of nextScenarios; track next.catalogKey) {
-            <button type="button" class="next-scenario-button" aria-label="Open next scenario" [disabled]="loading() || graphStepRunning() || graphCancelRequested()" (click)="openNextScenario(next.catalogKey)">
+            <button type="button" class="next-scenario-button" aria-label="Open next scenario: {{ next.name }}" [disabled]="loading() || graphStepRunning() || graphCancelRequested()" (click)="openNextScenario(next.catalogKey)">
               Next scenario: {{ scenarioOptionLabel(next) }} →
             </button>
           }
