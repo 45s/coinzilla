@@ -249,3 +249,8 @@ GC remains disabled and unselectable until the in-process lifecycle and DSR acce
 ### HSR BUY lifecycle graph continuation — [#2103](https://github.com/45s/coinzilla/issues/2103)
 
 Implemented in PR #2104: GRAPH-005 through GRAPH-008 add a second partial BUY fill, full completion after 40 + 30 + 30 ARB fills, and partial BUY cancellation/expiry. GRAPH-004 publishes the three available next branches, and GRAPH-005 links to GRAPH-006. All four reuse GRAPH-004's ARBUSDT configuration and preserve only confirmed fills. BUY rejection, retry policy and production trading behavior remain out of scope; exact-head CI verification is pending.
+
+
+### Coin Grabber Conservative strategy folder
+
+The DDD refactor groups Conservative strategy-specific application workflows and colocated tests under `src/use-cases/strategies/coin-grabber-conservative/`, with `trading-engine.js` as the composition facade. Tracking: [issue #2106](https://github.com/45s/coinzilla/issues/2106), [PR #2107](https://github.com/45s/coinzilla/pull/2107). The historical engine path is compatibility-only.
