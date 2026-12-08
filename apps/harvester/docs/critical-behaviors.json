@@ -1977,7 +1977,8 @@
         "src/bootstrap/shutdown/phases/execute-phase.js",
         "src/bootstrap/shutdown/phases/phase-timeout.js",
         "src/bootstrap/shutdown/phases/track-pending-operation.js",
-        "src/use-cases/strategies/coin-grabber-conservative/create-shutdown-recovery-workflow.js"
+        "src/use-cases/strategies/coin-grabber-conservative/create-shutdown-recovery-workflow.js",
+        "src/use-cases/strategies/coin-grabber-conservative/create-conservative-engine-runtime-operations.js"
       ],
       "tests": [
         {
@@ -2288,6 +2289,16 @@
         {
           "path": "src/bootstrap/shutdown/diagnostics/shutdown-diagnostics.test.js",
           "name": "builds bounded shutdown diagnostics with safe pending and order summaries",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-engine-runtime-operations.test.js",
+          "name": "invalidates shutdown safety before reconciling owned orders",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-engine-runtime-operations.test.js",
+          "name": "keeps deferred strategy evaluations closed after the shutdown BUY gate is latched",
           "kind": "failure"
         }
       ],
@@ -5549,6 +5560,19 @@
     },
     {
       "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-engine-public-api.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-engine-runtime-operations.js",
       "baseline": {
         "lines": 0,
         "branches": 0,

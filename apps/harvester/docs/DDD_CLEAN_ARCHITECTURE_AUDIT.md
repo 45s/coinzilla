@@ -675,3 +675,7 @@ Moved Conservative runtime-state/context initialization, volatility capability s
 ### Conservative public runtime API extraction — 2026-12-08
 
 Moved the frozen public engine API projection into its own strategy-owned module. The engine factory now composes the public surface from the completed runtime context. Direct tests verify immutability, canonical order ownership and live state projections. Public method names and return contracts are unchanged.
+
+### Conservative runtime operation composition — 2026-12-08
+
+Moved shutdown-proof invalidation around order reconciliation/cancellation, deferred-evaluation shutdown gating, Aggressive stop composition and operator snapshot composition into a dedicated runtime-operations module. Direct tests prove that prior shutdown proof is invalidated before reconciliation and that deferred evaluations cannot reopen after the shutdown BUY gate is latched.
