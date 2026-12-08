@@ -52,7 +52,7 @@
       <div class="scenario-contract-column">
     @if (scenario.given !== undefined) {
       <section class="scenario-review-step" aria-label="Given initial state">
-        <h3 class="copyable-heading"><button type="button" class="copy-icon-button" aria-label="Copy Starting Situation" title="Copy Starting Situation" (click)="copyJson(scenario.given, 'Starting Situation')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg></button><span>Starting Situation</span></h3>
+        <h3 class="copyable-heading"><button type="button" class="copy-icon-button" aria-label="Copy Starting Situation" title="Copy Starting Situation" (click)="copyJson(scenario.given, 'Starting Situation')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg></button><span>Given</span></h3>
         <div class="scenario-summary-grid">
           @if (getScenarioField(scenario.given, 'businessSituation'); as situation) {
             <article class="scenario-summary-card">
@@ -81,7 +81,7 @@
     }
     @if (scenario.when !== undefined) {
       <section class="scenario-review-step" aria-label="When business steps">
-        <h3 class="copyable-heading"><button type="button" class="copy-icon-button" aria-label="Copy What Happens" title="Copy What Happens" (click)="copyJson(scenario.when, 'What Happens')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg></button><span>What Happens</span></h3>
+        <h3 class="copyable-heading"><button type="button" class="copy-icon-button" aria-label="Copy What Happens" title="Copy What Happens" (click)="copyJson(scenario.when, 'What Happens')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg></button><span>When</span></h3>
         <ol class="scenario-event-list">
           @for (step of getScenarioSteps(scenario.when); track $index) {
             <li>
@@ -94,7 +94,7 @@
     }
     @if (scenario.then !== undefined) {
       <section class="scenario-review-step" aria-label="Then expected outcome">
-        <h3 class="copyable-heading"><button type="button" class="copy-icon-button" aria-label="Copy Expected Result" title="Copy Expected Result" (click)="copyJson(scenario.then, 'Expected Result')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg></button><span>Expected Result</span></h3>
+        <h3 class="copyable-heading"><button type="button" class="copy-icon-button" aria-label="Copy Expected Result" title="Copy Expected Result" (click)="copyJson(scenario.then, 'Expected Result')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg></button><span>Then</span></h3>
         <div class="copyable-content"><button type="button" class="copy-icon-button" aria-label="Copy Expected Result" title="Copy Expected Result" (click)="copyJson(scenario.then, 'Expected Result')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg></button><pre>{{ scenario.then | json }}</pre></div>
       </section>
     }
@@ -196,6 +196,8 @@
           </div>
         </details>
       </section>
+    } @else {
+      <p class="empty-evidence">No canonical graph is published for this scenario.</p>
     }
       </div>
     </section>
