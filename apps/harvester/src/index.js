@@ -15,6 +15,7 @@ import { createBinanceBrokerAdapter } from "./infrastructure/brokers/binance-bro
 import { resolveProviderInstances } from "./bootstrap/providers/resolve-provider-instances.js"
 import { startProviderAccounts } from "./bootstrap/providers/start-provider-accounts.js"
 import { startOptionalTradingHistoryApi } from "./bootstrap/trading-history/start-optional-trading-history-api.js"
+import { configureTelegramNotifications } from "./bootstrap/notifications/configure-process-telegram-notifications.js"
 import { HARVESTER_EVENT_NAMES } from "./application/events/event-names.js"
 import { publishLifecycleEvent } from "./application/events/publish-lifecycle-event.js"
 import { mapHarvesterProcessStartedData, mapHarvesterStartedData, mapHarvesterStartupFailedData } from "./application/events/lifecycle-event-dtos.js"
@@ -24,7 +25,6 @@ import { loadAppConfig } from "./infrastructure/config/load-app-config.js"
 import { resolveRuntimeConfig } from "./domain/app-config.js"
 import { configureHarvesterLogging } from "./infrastructure/logging/configure-harvester-logging.js"
 import { createLogCommandInterface } from "./infrastructure/logging/create-log-command-interface.js"
-import { subscribeHarvesterTelegramNotifications } from "./bootstrap/notifications/subscribe-harvester-telegram-notifications.js"
 import { prepareProcessOperationalStateStore } from "./bootstrap/operational-state/prepare-process-operational-state-store.js"
 import { prepareOrderHistoryPersistence as prepareOrderHistoryPersistenceDefault } from "./infrastructure/persistence/prepare-order-history-persistence.js"
 import { closeHarvesterPersistence } from "./infrastructure/persistence/close-harvester-persistence.js"
@@ -586,82 +586,6 @@ async function acquireProcessStartupResources({ options, resources, processStart
     processStartedDataResult,
     resources,
     logger,
-  })
-}
-
-function createTelegramNotificationLogger({ logger, resources }) {
-  if (typeof logger?.error !== "function") {
-    return undefined
-  }
-  return {
-    error: (entry) => logger.error({
-      ...entry,
-      notificationDiagnostics: resources.telegramNotifications?.getDiagnostics?.() ?? null,
-    }),
-  }
-}
-
-async function enableTelegramNotifications({
-  options,
-  resources,
-  telegramToken,
-  telegramChatId,
-  telegramConfig,
-}) {
-  const { logger, createTelegramNotifier } = options
-  try {
-    const notifier = createTelegramNotifier({
-      token: telegramToken,
-      chatId: telegramChatId,
-    })
-    resources.telegramNotifications = await subscribeHarvesterTelegramNotifications({
-      eventBus: resources.eventBus,
-      notifier,
-      logger: createTelegramNotificationLogger({
-        logger,
-        resources,
-      }),
-      telegramConfig,
-    })
-    logSystem({
-      logger,
-      message: "Telegram notifications enabled.",
-    })
-  } catch (error) {
-    logger.error?.({
-      message: "Telegram notifications could not be enabled; Harvester will continue without them.",
-      error,
-    })
-  }
-}
-
-async function configureTelegramNotifications({ options, resources } = {}) {
-  const { env, logger } = options
-  const telegramToken = env.TELEGRAM_BOT_TOKEN?.trim()
-  const telegramChatId = env.TELEGRAM_CHAT_ID?.trim()
-  const telegramConfig = resources.appConfig.notifications?.telegram ?? {}
-  if (telegramConfig.enabled === false) {
-    logSystem({
-      logger,
-      message: "Telegram notifications disabled by app configuration.",
-    })
-    return
-  }
-  if (!telegramToken && !telegramChatId) {
-    return
-  }
-  if (!telegramToken || !telegramChatId) {
-    logger.error?.({
-      message: "Telegram notifications require both TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID; notifications are disabled.",
-    })
-    return
-  }
-  await enableTelegramNotifications({
-    options,
-    resources,
-    telegramToken,
-    telegramChatId,
-    telegramConfig,
   })
 }
 
