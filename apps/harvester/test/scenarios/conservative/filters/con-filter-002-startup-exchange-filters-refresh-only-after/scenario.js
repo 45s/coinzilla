@@ -92,7 +92,7 @@ export const scenario = defineScenario({
     relatedSourceFiles: [
       "src/bootstrap/market/load-market-metadata.js",
       "src/use-cases/create-market-metadata-cache.js",
-      "src/use-cases/conservative-trading-engine.js",
+      "src/use-cases/strategies/coin-grabber-conservative/trading-engine.js",
       "src/use-cases/create-latest-transition-evaluator.js",
       "docs/exchange-trading-constraints.md",
     ],
@@ -128,27 +128,27 @@ export const scenario = defineScenario({
         kind: "failure",
       },
       {
-        path: "src/use-cases/conservative-trading-engine.test.js",
+        path: "src/use-cases/strategies/coin-grabber-conservative/conservative-trading-engine.test.js",
         name: "reuses startup exchange filters for recovery SELL evaluations regardless of elapsed time",
         kind: "normal",
       },
       {
-        path: "src/use-cases/conservative-trading-engine.test.js",
+        path: "src/use-cases/strategies/coin-grabber-conservative/conservative-trading-engine.test.js",
         name: "does not fetch exchange filters before a trailing BUY replacement",
         kind: "normal",
       },
       {
-        path: "src/use-cases/conservative-trading-engine.test.js",
+        path: "src/use-cases/strategies/coin-grabber-conservative/conservative-trading-engine.test.js",
         name: "definite Binance filter rejection refreshes filters once and removes PENDING without marking UNKNOWN",
         kind: "normal",
       },
       {
-        path: "src/use-cases/conservative-trading-engine.test.js",
+        path: "src/use-cases/strategies/coin-grabber-conservative/conservative-trading-engine.test.js",
         name: "does not refresh exchange filters for post-only rejection or an ambiguous broker outcome",
         kind: "failure",
       },
       {
-        path: "src/use-cases/conservative-trading-engine.test.js",
+        path: "src/use-cases/strategies/coin-grabber-conservative/conservative-trading-engine.test.js",
         name: "pauses the market when filters cannot be refreshed after a definite broker filter rejection",
         kind: "failure",
       },
@@ -158,17 +158,17 @@ export const scenario = defineScenario({
         kind: "normal",
       },
       {
-        path: "src/use-cases/conservative-trading-engine.multi-market.test.js",
+        path: "src/use-cases/strategies/coin-grabber-conservative/conservative-trading-engine.multi-market.test.js",
         name: "reuses startup exchange filters when planning a recovery SELL without a runtime request",
         kind: "normal",
       },
       {
-        path: "src/use-cases/conservative-trading-engine.multi-market.test.js",
+        path: "src/use-cases/strategies/coin-grabber-conservative/conservative-trading-engine.multi-market.test.js",
         name: "does not let an unavailable filter endpoint block normal recovery SELL planning",
         kind: "normal",
       },
       {
-        path: "src/use-cases/conservative-trading-engine.multi-market.test.js",
+        path: "src/use-cases/strategies/coin-grabber-conservative/conservative-trading-engine.multi-market.test.js",
         name: "refreshes only after a definite broker filter rejection and pauses if the refresh fails",
         kind: "failure",
       },

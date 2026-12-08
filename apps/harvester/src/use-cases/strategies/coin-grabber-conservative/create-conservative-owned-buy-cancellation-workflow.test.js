@@ -59,35 +59,22 @@ function createBuyOrder({ status, updatedAt = 2 }) {
   })
 }
 
-function createCancellationHarness({ activeOrder } = {}) {
-  const order = activeOrder ?? createBuyOrder({
-    status: "OPEN",
-  })
-  const positionId = createPositionId({
-    marketId: market.id,
-    strategyId: StrategyId.COIN_GRABBER,
-  })
-  const registry = new OrderRegistry({
-    orders: activeOrder ? [order] : [],
-    ownerships: activeOrder ? [{
+function createRegistry({ order, positionId, active }) {
+  return new OrderRegistry({
+    orders: active ? [order] : [],
+    ownerships: active ? [{
       clientOrderId: order.clientOrderId,
       strategyId: StrategyId.COIN_GRABBER,
       positionId,
       purpose: "CONSERVATIVE_BUY",
     }] : [],
   })
-  const canceledOrder = createBuyOrder({
-    status: "CANCELED",
-    updatedAt: 3,
-  })
-  const calls = {
-    brokerCancels: [],
-    published: [],
-    pauses: [],
-  }
-  const broker = {
-    cancelOrder: async ({ order: requestedOrder }) => {
-      calls.brokerCancels.push(requestedOrder.clientOrderId)
+}
+
+function createBroker({ calls, canceledOrder }) {
+  return {
+    cancelOrder: async ({ order }) => {
+      calls.brokerCancels.push(order.clientOrderId)
       return {
         ok: true,
         data: canceledOrder,
@@ -98,7 +85,10 @@ function createCancellationHarness({ activeOrder } = {}) {
       data: [],
     }),
   }
-  const dependencies = {
+}
+
+function createDependencies({ broker }) {
+  return {
     broker,
     logger: {},
     onOperationalStateCancellationIntent: async () => ({
@@ -114,10 +104,10 @@ function createCancellationHarness({ activeOrder } = {}) {
       },
     }),
   }
-  const state = {
-    registry,
-  }
-  const context = {
+}
+
+function createCancellationContext({ state, broker, dependencies, calls }) {
+  return {
     state,
     broker,
     dependencies,
@@ -138,14 +128,53 @@ function createCancellationHarness({ activeOrder } = {}) {
       ok: false,
       errors: [input.error],
     }),
-    publishOrderCancelled: ({ order: publishedOrder }) => {
-      calls.published.push(publishedOrder.clientOrderId)
+    publishOrderCancelled: ({ order }) => {
+      calls.published.push(order.clientOrderId)
     },
     publishOrderCancelFailed: () => undefined,
     pause: async (input) => {
       calls.pauses.push(input)
     },
   }
+}
+
+function createCancellationHarness({ active = false } = {}) {
+  const order = createBuyOrder({
+    status: "OPEN",
+  })
+  const positionId = createPositionId({
+    marketId: market.id,
+    strategyId: StrategyId.COIN_GRABBER,
+  })
+  const state = {
+    registry: createRegistry({
+      order,
+      positionId,
+      active,
+    }),
+  }
+  const calls = {
+    brokerCancels: [],
+    published: [],
+    pauses: [],
+  }
+  const canceledOrder = createBuyOrder({
+    status: "CANCELED",
+    updatedAt: 3,
+  })
+  const broker = createBroker({
+    calls,
+    canceledOrder,
+  })
+  const dependencies = createDependencies({
+    broker,
+  })
+  const context = createCancellationContext({
+    state,
+    broker,
+    dependencies,
+    calls,
+  })
   context.cancelOrderWithOperationalState = createConservativeOrderCancellationCommand({
     dependencies,
     state,
@@ -163,9 +192,7 @@ function createCancellationHarness({ activeOrder } = {}) {
 
 nodeTest("cancels only the owned BUY and reconciles its canonical terminal state and fills", async () => {
   const harness = createCancellationHarness({
-    activeOrder: createBuyOrder({
-      status: "OPEN",
-    }),
+    active: true,
   })
 
   const result = await harness.cancelOwnedBuyOrders({

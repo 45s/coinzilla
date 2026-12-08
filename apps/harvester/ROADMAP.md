@@ -272,3 +272,7 @@ The DDD refactor groups Conservative strategy-specific application workflows and
 
 
 - [x] Extract Conservative runtime-state construction, recovery-managed cancellation pause release and exact fill-accounting helpers into colocated strategy modules with direct tests.
+
+
+- [x] Keep both historical Conservative engine entry points as tested re-exports and synchronize all Conservative HSR scenario evidence with the strategy folder.
+- [x] Extract runtime state initialization and exact execution fill accounting into colocated strategy modules.

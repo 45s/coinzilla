@@ -629,3 +629,12 @@ The historical parent-level `src/use-cases/conservative-trading-engine.js` is a 
 ## Conservative engine state and execution accounting extraction — 2026-12-08
 
 Moved initial-state validation/composition, shared-account registry identity binding and recovery-managed cancellation pause release into `create-conservative-engine-state.js`. Moved canonical fill identity deduplication, exact BUY base/quote totals, average BUY execution price and recovery SELL quantity reconciliation into `create-conservative-execution-fill-accounting.js`. The engine now composes both factories; direct tests cover state validation, shared registry replacement, cancellation pause release and exact fill accounting.
+
+
+## Strategy facade compatibility and evidence correction — 2026-12-08
+
+- Split the remaining engine-state initialization and execution fill accounting into `create-conservative-engine-state.js` and `create-conservative-execution-fill-accounting.js`, with colocated direct tests.
+- Preserved both historical import surfaces as explicit re-exports and added a compatibility test for each.
+- Updated every conservative scenario evidence reference that still named the former root-level engine tests, including startup-filter and ADA recovery-cycle scenarios.
+- Repaired the critical module inventory so moved cancellation modules retain their behavior owners and module-coverage entries.
+- The latest CI evidence exposed two test/lint issues in the owned-BUY cancellation characterization harness; the harness is split into focused fixture helpers. The next exact-head CI run must confirm the correction and report measured module coverage.

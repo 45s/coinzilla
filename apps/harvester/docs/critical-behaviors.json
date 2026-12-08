@@ -3410,6 +3410,26 @@
         "Shared-account order registry replacement must remain reflected by the strategy runtime state.",
         "Recovery-managed pauses are released only after matching cancellation work and all other pause blockers clear."
       ]
+    },
+    {
+      "id": "CONSERVATIVE_ENGINE_PUBLIC_FACADE",
+      "title": "Historical Conservative engine entry points remain stable re-exports of the strategy facade",
+      "sourceModules": [
+        "src/use-cases/conservative-trading-engine.js",
+        "src/use-cases/strategies/coin-grabber-conservative/conservative-trading-engine.js"
+      ],
+      "integrationRequired": false,
+      "runtimeStatus": "active",
+      "tests": [
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/conservative-trading-engine-compatibility.test.js",
+          "name": "preserves both historical entry points as re-exports of the strategy facade",
+          "kind": "normal"
+        }
+      ],
+      "invariants": [
+        "Existing imports of either historical use-case facade resolve to the Coin Grabber Conservative strategy facade without duplicating implementation."
+      ]
     }
   ],
   "coverageBaseline": {
@@ -5160,7 +5180,7 @@
       }
     },
     {
-      "path": "src/use-cases/create-strategy-safety-pause-workflow.js",
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-strategy-safety-pause-workflow.js",
       "baseline": {
         "lines": 94.44,
         "branches": 90.83,
@@ -5175,7 +5195,7 @@
       "baselineSource": "Initial measured coverage for the newly extracted module; no predecessor exists on develop."
     },
     {
-      "path": "src/use-cases/create-recovery-sell-cancellation-workflow.js",
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-recovery-sell-cancellation-workflow.js",
       "baseline": {
         "lines": 75.57,
         "branches": 71.21,
@@ -5190,7 +5210,7 @@
       "baselineSource": "Initial measured coverage after preserving lazy runtime context; the extracted module has no predecessor on develop."
     },
     {
-      "path": "src/use-cases/create-trailing-buy-cancellation-workflow.js",
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-trailing-buy-cancellation-workflow.js",
       "baseline": {
         "lines": 83.79,
         "branches": 78.79,
@@ -5297,6 +5317,32 @@
     },
     {
       "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-execution-fill-accounting.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/use-cases/conservative-trading-engine.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/conservative-trading-engine.js",
       "baseline": {
         "lines": 0,
         "branches": 0,

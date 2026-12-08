@@ -1078,3 +1078,6 @@ The root-level `src/use-cases/conservative-trading-engine.js` remains a compatib
 
 
 Conservative runtime state and execution accounting are owned by `create-conservative-engine-state.js` and `create-conservative-execution-fill-accounting.js` inside the strategy folder. The engine composes these factories instead of owning the state maps, sets and fill aggregation logic.
+
+
+The strategy folder owns the implementation; both historical engine facade paths are tested re-exports. Conservative HSR scenario evidence and implementation paths reference the strategy folder directly. Runtime state initialization and execution fill accounting are separate strategy modules.
