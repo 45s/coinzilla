@@ -78,14 +78,20 @@ test("provider process-lock group releases providers in reverse acquisition orde
         lockScope: "provider-one",
         release: async () => {
           releaseCalls.push("provider-one")
-          return { ok: true, released: true }
+          return {
+            ok: true,
+            released: true,
+          }
         },
       },
       {
         lockScope: "provider-two",
         release: async () => {
           releaseCalls.push("provider-two")
-          return { ok: true, released: true }
+          return {
+            ok: true,
+            released: true,
+          }
         },
       },
     ],
@@ -109,7 +115,10 @@ test("provider process-lock group reports repeated release without releasing twi
       lockScope: "provider-one",
       release: async () => {
         releaseCount += 1
-        return { ok: true, released: true }
+        return {
+            ok: true,
+            released: true,
+          }
       },
     }],
   })
