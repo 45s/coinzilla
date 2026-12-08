@@ -1,7 +1,7 @@
 # Harvester roadmap
 
 **Scope:** current Harvester priorities only. Issue threads own task details and status; domain specifications and ADRs own behavior.
-**Last reviewed:** 2026-12-08
+**Last reviewed:** 2026-12-09
 
 > Historical delivery notes and the pre-cleanup roadmap are preserved in [the consolidated roadmap archive](../../docs/archive/roadmap-history-2026-11-26.md#harvester-roadmap). Earlier extracted history remains in [the audit roadmap history](docs/audits/ROADMAP_HISTORY.md).
 
@@ -367,3 +367,17 @@ Registered the successful constrained-dust completion/re-evaluation regression u
 ## Dispatcher regression strict-lint correction — 2026-12-09
 
 Strict changed-file ESLint on the prior head found the new successful dust-completion regression callback exceeded the 60-line function limit. Moved fixture construction into a named helper; assertions and exercised production path are unchanged.
+
+## Final exact-head verification — 2026-12-09
+
+**Status: implementation complete; PR #2107 ready for owner review, not merged.**
+
+- Exact head: `66f201dc9b0b24edb2630341bd527723a67e707a`; base `develop` at `cd15a582ae4bb20e8383d8030b418e8b57d7d2ed`; 81 commits ahead, 0 behind.
+- Source sizes: Conservative engine facade 91 lines (initial target 5,185); `start-harvester.js` 200 lines (initial 1,336); `src/index.js` 260 lines (initial 1,125).
+- Strategy-specific Conservative workflows and colocated tests are grouped in `src/use-cases/strategies/coin-grabber-conservative/`; filenames describe responsibilities without repeating the strategy name. The parent Conservative engine path remains a compatibility re-export.
+- The final CI run passed all seven required workflows: Harvester Targeted Tests, Unit Tests, Test Coverage, Repository Quality, External Documentation Links, Dependency Audit and Harvester Process Lock.
+- Targeted verification: all 272 configured Harvester regression files passed; Windows Scenario Runner integration passed.
+- Unit verification: all workspace package tests and the full Harvester suite passed. The read-only Binance TESTNET integration step was skipped by workflow configuration; no LIVE/TESTNET exchange writes were performed.
+- Coverage: all 133 critical modules passed. Harvester aggregate coverage: 91.50% statements / 85.01% branches / 96.40% functions. Every formerly provisional zero module floor has now been replaced with a measured non-zero baseline and policy floor; root dispatcher is 100/100/100, Conservative engine facade is 100/100/83.33 with its measured 80% function floor.
+- Architecture, DDD audit, roadmap, critical-behavior inventory, scenario catalog and issue/PR handoff are synchronized with the final source and verification.
+- No merge or auto-merge was performed. PR remains open for owner review.

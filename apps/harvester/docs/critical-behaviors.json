@@ -3734,7 +3734,7 @@
       "branches": 83.22,
       "functions": 96
     },
-    "note": "The original 30 critical-module floors retain their measured baseline provenance. The seven additional critical modules introduced by release PR #1662 were measured from its develop source head and then re-measured with all 37 modules enforced in workflow run 44966859719; their per-module baseline and minimum values are recorded in moduleCoverage. The start-provider-accounts.js module was separately measured from develop 6405aafa1824e61de7fee420f54b436eed30cb5e in workflow run 45934755515 (Harvester job 140295275348); its measured baseline is lines 92.78%, branches 76.83%, functions 97.87%, with policy floors 90%, 75%, and 95%. The Recovery Seller STOP workflow and resolver were measured from develop source SHA 2a030b960ba43a6911a98b2f5b2662b04eef5453 in workflow run 46041844024 (Harvester job 140651244165), before their implementation changes; measured baselines and non-weakened minimum floors are recorded in moduleCoverage. Exact implementation-head coverage from run 46045551059 (Harvester job 140663786408): STOP workflow 96.53% lines / 93.22% branches / 100% functions; STOP resolver 98.78% lines / 92.45% branches / 100% functions. The three offline Recovery Seller BUY replay/account-audit modules were baselined from test-only PR #1938 head 40b63d6af69703ba896cb844a1eea6a5cf0faac4 (coverage workflow run 46040222360, Harvester job 140645766306), with source base develop d9330f58c2238afa8d2b0a7ff20734faaec93032. A source comparison to develop 21f32ad24719875a20cc7ef38c76dfc16beed085 found no changes in these three modules, so the measured values remain the exact develop-source baseline. Exact PR #1939 head dc6665d961570d4b3513486fbeef9313808c39d8 coverage run 46056521344 (Harvester job 140700245057) enforced the expanded 53-module inventory; all critical module floors passed. The lifecycle-event-dtos.js module was separately measured against the current develop source: PR #2016 head 3095ff3139f725c4a951a6b2133b62644902b44b contains the same file blob as develop base 13c3b66a4aa0c48ec37714ff016a2477789fddab. Coverage workflow run 46189582044 (Harvester job 141117081941) measured 95.38% lines, 84.49% branches, and 96.91% functions; policy floors are 95%, 80%, and 95%. Exact PR #2017 implementation head bdeda2692c4b4994cb649cdb4fb7e55e8015f299 coverage workflow run 46242593246 (Harvester job 141282535055): lifecycle-event-dtos.js 95.48% lines / 85.59% branches / 97.06% functions; validate-operational-state-recovery-facts.js 97.10% lines / 93.40% branches / 100% functions. All critical-module floors passed. Exact PR #2017 head e5db3e9233655b1ac7ef371ba39970a1b0da8c8a coverage workflow run 46244922006 (Harvester job 141289792729): lifecycle-event-dtos.js 95.49% lines / 85.61% branches / 97.06% functions; recovery-completion.js 99.19% lines / 97.37% branches / 100% functions; validate-operational-state-recovery-facts.js 96.84% lines / 92.73% branches / 100% functions. All critical-module floors passed. The newly introduced shared sell-price module is covered by its focused five-case unit suite; its module floor is initialized at the measured 100% coverage result from the exact PR implementation head and follows the 95% baseline policy. Aggressive per-BUY domain modules first introduced in PR #2069 are baselined from implementation head dc7ffe7d63320e85c02ceee97f92b5fa44fa74e9 (Unit Tests workflow run 46625110023, Harvester job 142564738348); they do not exist in the develop source baseline. Measured lines/branches/functions: aggressive-strategy.js 95.05/89.61/100; aggressive-inventory-basis.js 90.76/71.11/96.97; aggressive-sell-plan.js 100/100/100; resolve-aggressive-mode.js 97.53/94.12/100; sell-price.js 100/100/100. Floors use the same measured-baseline 5-point policy; latestObserved is refreshed by exact-head coverage. The consolidated Aggressive recovery SELL planner was measured on exact implementation head 81fedfe4e6e7d4f56d851c98ebb84ea9915356c2 (coverage workflow run 46628902846, Harvester job 142578128731): 100% lines / 100% branches / 100% functions; policy floors are 95/95/95. The Aggressive GRID BUY planner was measured on exact implementation head 1246050647ce77c5449dcdd1a4c8ffdf63cf3a77 (coverage workflow run 46631285392, Harvester job 142586288159): 99.23% lines / 96.39% branches / 100% functions; policy floors are 95/95/95. The GC grid BUY submission module first introduced in PR #2075 head cf9ae4c021f60968b974de96604be76ec50dd4e6 was measured in coverage workflow run 47453663815 (Harvester job 145461872276): lines 96.10%, branches 93.06%, functions 96.15%; policy floors are 95%, 90%, and 95%."
+    "note": "The original 30 critical-module floors retain their measured baseline provenance. The seven additional critical modules introduced by release PR #1662 were measured from its develop source head and then re-measured with all 37 modules enforced in workflow run 44966859719; their per-module baseline and minimum values are recorded in moduleCoverage. The start-provider-accounts.js module was separately measured from develop 6405aafa1824e61de7fee420f54b436eed30cb5e in workflow run 45934755515 (Harvester job 140295275348); its measured baseline is lines 92.78%, branches 76.83%, functions 97.87%, with policy floors 90%, 75%, and 95%. The Recovery Seller STOP workflow and resolver were measured from develop source SHA 2a030b960ba43a6911a98b2f5b2662b04eef5453 in workflow run 46041844024 (Harvester job 140651244165), before their implementation changes; measured baselines and non-weakened minimum floors are recorded in moduleCoverage. Exact implementation-head coverage from run 46045551059 (Harvester job 140663786408): STOP workflow 96.53% lines / 93.22% branches / 100% functions; STOP resolver 98.78% lines / 92.45% branches / 100% functions. The three offline Recovery Seller BUY replay/account-audit modules were baselined from test-only PR #1938 head 40b63d6af69703ba896cb844a1eea6a5cf0faac4 (coverage workflow run 46040222360, Harvester job 140645766306), with source base develop d9330f58c2238afa8d2b0a7ff20734faaec93032. A source comparison to develop 21f32ad24719875a20cc7ef38c76dfc16beed085 found no changes in these three modules, so the measured values remain the exact develop-source baseline. Exact PR #1939 head dc6665d961570d4b3513486fbeef9313808c39d8 coverage run 46056521344 (Harvester job 140700245057) enforced the expanded 53-module inventory; all critical module floors passed. The lifecycle-event-dtos.js module was separately measured against the current develop source: PR #2016 head 3095ff3139f725c4a951a6b2133b62644902b44b contains the same file blob as develop base 13c3b66a4aa0c48ec37714ff016a2477789fddab. Coverage workflow run 46189582044 (Harvester job 141117081941) measured 95.38% lines, 84.49% branches, and 96.91% functions; policy floors are 95%, 80%, and 95%. Exact PR #2017 implementation head bdeda2692c4b4994cb649cdb4fb7e55e8015f299 coverage workflow run 46242593246 (Harvester job 141282535055): lifecycle-event-dtos.js 95.48% lines / 85.59% branches / 97.06% functions; validate-operational-state-recovery-facts.js 97.10% lines / 93.40% branches / 100% functions. All critical-module floors passed. Exact PR #2017 head e5db3e9233655b1ac7ef371ba39970a1b0da8c8a coverage workflow run 46244922006 (Harvester job 141289792729): lifecycle-event-dtos.js 95.49% lines / 85.61% branches / 97.06% functions; recovery-completion.js 99.19% lines / 97.37% branches / 100% functions; validate-operational-state-recovery-facts.js 96.84% lines / 92.73% branches / 100% functions. All critical-module floors passed. The newly introduced shared sell-price module is covered by its focused five-case unit suite; its module floor is initialized at the measured 100% coverage result from the exact PR implementation head and follows the 95% baseline policy. Aggressive per-BUY domain modules first introduced in PR #2069 are baselined from implementation head dc7ffe7d63320e85c02ceee97f92b5fa44fa74e9 (Unit Tests workflow run 46625110023, Harvester job 142564738348); they do not exist in the develop source baseline. Measured lines/branches/functions: aggressive-strategy.js 95.05/89.61/100; aggressive-inventory-basis.js 90.76/71.11/96.97; aggressive-sell-plan.js 100/100/100; resolve-aggressive-mode.js 97.53/94.12/100; sell-price.js 100/100/100. Floors use the same measured-baseline 5-point policy; latestObserved is refreshed by exact-head coverage. The consolidated Aggressive recovery SELL planner was measured on exact implementation head 81fedfe4e6e7d4f56d851c98ebb84ea9915356c2 (coverage workflow run 46628902846, Harvester job 142578128731): 100% lines / 100% branches / 100% functions; policy floors are 95/95/95. The Aggressive GRID BUY planner was measured on exact implementation head 1246050647ce77c5449dcdd1a4c8ffdf63cf3a77 (coverage workflow run 46631285392, Harvester job 142586288159): 99.23% lines / 96.39% branches / 100% functions; policy floors are 95/95/95. The GC grid BUY submission module first introduced in PR #2075 head cf9ae4c021f60968b974de96604be76ec50dd4e6 was measured in coverage workflow run 47453663815 (Harvester job 145461872276): lines 96.10%, branches 93.06%, functions 96.15%; policy floors are 95%, 90%, and 95%. Exact PR #2107 head 66f201dc9b0b24edb2630341bd527723a67e707a passed the 133-module critical coverage gate in workflow 48178630470 (Harvester job 147875501085); latestCoverageMeasurement records its aggregate values. All formerly provisional zero floors for the extracted strategy modules have been replaced with measured non-zero baselines and policy floors."
   },
   "moduleCoverage": [
     {
@@ -5062,15 +5062,17 @@
     {
       "path": "src/use-cases/conservative-trading-engine.js",
       "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
       },
       "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      }
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      },
+      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
+      "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
     },
     {
       "path": "src/use-cases/create-aggressive-stop-workflow.js",
@@ -5093,15 +5095,17 @@
     {
       "path": "src/use-cases/create-latest-transition-evaluator.js",
       "baseline": {
-        "lines": 90,
-        "branches": 80,
-        "functions": 90
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
       },
       "minimum": {
-        "lines": 90,
-        "branches": 80,
-        "functions": 90
-      }
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      },
+      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
+      "baselineSource": "Measured exact-head PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; the constrained-dust completion regression covers recursive evaluator re-entry."
     },
     {
       "path": "src/use-cases/create-portfolio-workflow.js",
@@ -5424,145 +5428,167 @@
     {
       "path": "src/use-cases/strategies/coin-grabber-conservative/complete-dust-recovery.js",
       "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 80.49,
+        "branches": 89.47,
+        "functions": 83.33
       },
       "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      }
+        "lines": 80,
+        "branches": 85,
+        "functions": 80
+      },
+      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
+      "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
     },
     {
       "path": "src/use-cases/strategies/coin-grabber-conservative/create-acknowledged-fill-reconciliation-workflow.js",
       "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 92.25,
+        "branches": 94.64,
+        "functions": 100
       },
       "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      }
+        "lines": 90,
+        "branches": 90,
+        "functions": 95
+      },
+      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
+      "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
     },
     {
       "path": "src/use-cases/strategies/coin-grabber-conservative/create-cancellation-event-handlers.js",
       "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 96.18,
+        "branches": 88.46,
+        "functions": 100
       },
       "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      }
+        "lines": 95,
+        "branches": 85,
+        "functions": 95
+      },
+      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
+      "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
     },
     {
       "path": "src/use-cases/strategies/coin-grabber-conservative/create-durable-lifecycle-publishers.js",
       "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 93.14,
+        "branches": 81.4,
+        "functions": 100
       },
       "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      }
+        "lines": 90,
+        "branches": 80,
+        "functions": 95
+      },
+      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
+      "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
     },
     {
       "path": "src/use-cases/strategies/coin-grabber-conservative/create-engine-evaluation-context.js",
       "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 100,
+        "branches": 100,
+        "functions": 91.67
       },
       "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      }
+        "lines": 95,
+        "branches": 95,
+        "functions": 90
+      },
+      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
+      "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
     },
     {
       "path": "src/use-cases/strategies/coin-grabber-conservative/create-engine-order-event-context.js",
       "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 95.77,
+        "branches": 60.87,
+        "functions": 100
       },
       "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      }
+        "lines": 95,
+        "branches": 60,
+        "functions": 95
+      },
+      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
+      "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
     },
     {
       "path": "src/use-cases/strategies/coin-grabber-conservative/create-engine-public-api.js",
       "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
       },
       "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      }
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      },
+      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
+      "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
     },
     {
       "path": "src/use-cases/strategies/coin-grabber-conservative/create-engine-runtime-context.js",
       "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 95.11,
+        "branches": 96.3,
+        "functions": 95.65
       },
       "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      }
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      },
+      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
+      "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
     },
     {
       "path": "src/use-cases/strategies/coin-grabber-conservative/create-engine-runtime-operations.js",
       "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 100,
+        "branches": 91.67,
+        "functions": 66.67
       },
       "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      }
+        "lines": 95,
+        "branches": 90,
+        "functions": 65
+      },
+      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
+      "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
     },
     {
       "path": "src/use-cases/strategies/coin-grabber-conservative/create-engine-state.js",
       "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 96.45,
+        "branches": 92.06,
+        "functions": 100
       },
       "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      }
+        "lines": 95,
+        "branches": 90,
+        "functions": 95
+      },
+      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
+      "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
     },
     {
       "path": "src/use-cases/strategies/coin-grabber-conservative/create-execution-fill-accounting.js",
       "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 98.18,
+        "branches": 96.15,
+        "functions": 100
       },
       "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      }
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      },
+      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
+      "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
     },
     {
       "path": "src/use-cases/strategies/coin-grabber-conservative/create-latest-transition-evaluator.js",
@@ -5582,93 +5608,107 @@
     {
       "path": "src/use-cases/strategies/coin-grabber-conservative/create-market-book.js",
       "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 91.41,
+        "branches": 77.78,
+        "functions": 100
       },
       "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      }
+        "lines": 90,
+        "branches": 75,
+        "functions": 95
+      },
+      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
+      "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
     },
     {
       "path": "src/use-cases/strategies/coin-grabber-conservative/create-market-event-operations.js",
       "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 100,
+        "branches": 86.96,
+        "functions": 100
       },
       "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      }
+        "lines": 95,
+        "branches": 85,
+        "functions": 95
+      },
+      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
+      "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
     },
     {
       "path": "src/use-cases/strategies/coin-grabber-conservative/create-operator-control-handlers.js",
       "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 85.96,
+        "branches": 80.85,
+        "functions": 100
       },
       "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      }
+        "lines": 85,
+        "branches": 80,
+        "functions": 95
+      },
+      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
+      "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
     },
     {
       "path": "src/use-cases/strategies/coin-grabber-conservative/create-operator-market-snapshots.js",
       "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 99.4,
+        "branches": 98.68,
+        "functions": 100
       },
       "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      }
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      },
+      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
+      "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
     },
     {
       "path": "src/use-cases/strategies/coin-grabber-conservative/create-order-submission-lifecycle.js",
       "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 94.13,
+        "branches": 77.89,
+        "functions": 100
       },
       "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      }
+        "lines": 90,
+        "branches": 75,
+        "functions": 95
+      },
+      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
+      "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
     },
     {
       "path": "src/use-cases/strategies/coin-grabber-conservative/create-owned-buy-cancellation-workflow.js",
       "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 81.62,
+        "branches": 75.56,
+        "functions": 100
       },
       "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      }
+        "lines": 80,
+        "branches": 75,
+        "functions": 95
+      },
+      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
+      "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
     },
     {
       "path": "src/use-cases/strategies/coin-grabber-conservative/create-owned-order-management.js",
       "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
       },
       "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      }
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      },
+      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
+      "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
     },
     {
       "path": "src/use-cases/strategies/coin-grabber-conservative/create-recovery-sell-cancellation-workflow.js",
@@ -5688,15 +5728,17 @@
     {
       "path": "src/use-cases/strategies/coin-grabber-conservative/create-shutdown-recovery-workflow.js",
       "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 83.16,
+        "branches": 78.42,
+        "functions": 88.64
       },
       "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      }
+        "lines": 80,
+        "branches": 75,
+        "functions": 85
+      },
+      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
+      "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
     },
     {
       "path": "src/use-cases/strategies/coin-grabber-conservative/create-shutdown-safety.js",
@@ -5749,41 +5791,47 @@
     {
       "path": "src/use-cases/strategies/coin-grabber-conservative/create-trailing-buy-replacement-workflow.js",
       "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 93.73,
+        "branches": 86,
+        "functions": 100
       },
       "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      }
+        "lines": 90,
+        "branches": 85,
+        "functions": 95
+      },
+      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
+      "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
     },
     {
       "path": "src/use-cases/strategies/coin-grabber-conservative/evaluate-read-only-strategy.js",
       "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
       },
       "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      }
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      },
+      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
+      "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
     },
     {
       "path": "src/use-cases/strategies/coin-grabber-conservative/submit-transition.js",
       "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 100,
+        "branches": 97.96,
+        "functions": 100
       },
       "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      }
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      },
+      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
+      "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
     },
     {
       "path": "src/use-cases/strategies/coin-grabber-conservative/trading-engine.js",
@@ -5797,21 +5845,23 @@
         "branches": 95,
         "functions": 80
       },
-      "baselineRevision": "5ca1b65b2d0387a0f47f48ee919474048d06e9ee",
-      "baselineSource": "Measured current composition-facade coverage in PR #2107 Test Coverage run 48177364352, Harvester job 147870841641. The facade has 100% line/branch coverage and 83.33% function coverage; floors follow the repository's measured-baseline policy."
+      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
+      "baselineSource": "Measured exact-head PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; 100% statement/branch and 83.33% function coverage for the composition facade, with floors per the five-point measured-baseline policy."
     },
     {
       "path": "src/use-cases/strategies/coin-grabber-conservative/validate-trading-engine-options.js",
       "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 84.34,
+        "branches": 71.11,
+        "functions": 100
       },
       "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      }
+        "lines": 80,
+        "branches": 70,
+        "functions": 95
+      },
+      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
+      "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
     },
     {
       "path": "src/use-cases/strategies/recovery-seller/evaluate-transition-for-market.js",
@@ -5899,19 +5949,19 @@
     ]
   },
   "latestCoverageMeasurement": {
-    "measuredAt": "2026-11-27T19:26:09Z",
-    "branch": "fix/harvester/offline-rs-buy-replay-implementation-20261127",
-    "prHeadSha": "dc6665d961570d4b3513486fbeef9313808c39d8",
-    "baseDevelopSha": "21f32ad24719875a20cc7ef38c76dfc16beed085",
-    "workflowRunId": 46056521344,
-    "harvesterJobId": 140700245057,
+    "measuredAt": "2026-12-08T22:41:56Z",
+    "branch": "refactor/harvester/ddd-workflows-2106",
+    "prHeadSha": "66f201dc9b0b24edb2630341bd527723a67e707a",
+    "baseDevelopSha": "cd15a582ae4bb20e8383d8030b418e8b57d7d2ed",
+    "workflowRunId": 48178630470,
+    "harvesterJobId": 147875501085,
     "aggregate": {
-      "lines": 91.31,
-      "branches": 84.42,
-      "functions": 96.15
+      "lines": 91.5,
+      "branches": 85.01,
+      "functions": 96.4
     },
-    "checkedCriticalModuleCount": 53,
+    "checkedCriticalModuleCount": 133,
     "gatePassed": true,
-    "note": "Exact PR #1939 head coverage enforced all 53 critical module floors and passed. The read-only Binance TESTNET integration was skipped by workflow configuration; no exchange operations were performed."
+    "note": "Exact PR #2107 head passed the Harvester critical-module coverage gate for all 133 modules. The read-only Binance TESTNET integration step was skipped by workflow configuration; no exchange operations were performed."
   }
 }
