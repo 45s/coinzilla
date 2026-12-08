@@ -60,3 +60,53 @@ nodeTest("routes evaluation through the existing transition when the operator BU
     symbol: "ADAUSDT",
   }])
 })
+
+nodeTest("continues ordinary evaluation when no owned trailing BUY is active", async () => {
+  const calls = []
+  const handler = createConservativeTrailingBuyReplacementWorkflow({
+    context: {
+      state: {
+        shutdownBuyGate: false,
+        operatorAllBuysPaused: false,
+        trailingBuy: new Map(),
+        registry: {
+          getActiveOrders: () => [],
+          getOwnership: () => undefined,
+        },
+      },
+      getCurrentMarketMetadata: () => ({
+        market: {
+          id: "ada-usdt",
+        },
+      }),
+      pairs: {
+        ADAUSDT: {
+          enabled: true,
+        },
+      },
+      evaluateLatestTransition: async (input) => {
+        calls.push(input)
+        return {
+          ok: true,
+          data: {
+            evaluated: true,
+          },
+        }
+      },
+    },
+    dependencies: {},
+  })
+
+  const result = await handler({
+    symbol: "ADAUSDT",
+    marketPrice: {
+      price: "0.5",
+    },
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(result.data.evaluated, true)
+  assert.deepEqual(calls, [{
+    symbol: "ADAUSDT",
+  }])
+})

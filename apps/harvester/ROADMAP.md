@@ -403,3 +403,7 @@ Documented why the market-event regression fixture exercises normal and failed v
 ## Recovery evidence failure branch regression — 2026-12-09
 
 The exact-head coverage run found `submit-transition.js` at 94.12% branch coverage against its 95% floor. Added a direct regression for recovery-decision evidence persistence failure, asserting the market pause reason and preservation of the original causal error. The coverage floor is unchanged.
+
+## Trailing BUY no-active-order regression — 2026-12-09
+
+The exact-head coverage run found `create-trailing-buy-replacement-workflow.js` branch coverage at 84.31% against its 85% floor. Added a direct no-owned-trailing-BUY case proving ordinary market evaluation continues without attempting cancellation/replacement. The measured coverage floor remains unchanged.
