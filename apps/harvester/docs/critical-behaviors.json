@@ -4941,6 +4941,21 @@
       },
       "baselineRevision": "0216cc32afe323bdbe3ab47400b593794b1c9c7c",
       "baselineSource": "Initial measured coverage for the newly extracted module; no predecessor exists on develop."
+    },
+    {
+      "path": "src/use-cases/create-recovery-sell-cancellation-workflow.js",
+      "baseline": {
+        "lines": 75.57,
+        "branches": 71.21,
+        "functions": 89.47
+      },
+      "minimum": {
+        "lines": 75,
+        "branches": 70,
+        "functions": 85
+      },
+      "baselineRevision": "e10006818d10db9e4c5f69d2678f836e27c3cd60",
+      "baselineSource": "Initial measured coverage after preserving lazy runtime context; the extracted module has no predecessor on develop."
     }
   ],
   "runtimeScope": {
