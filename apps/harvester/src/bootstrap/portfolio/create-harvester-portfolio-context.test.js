@@ -1,0 +1,68 @@
+import assert from "node:assert/strict"
+import test from "node:test"
+import { createHarvesterPortfolioContext } from "./create-harvester-portfolio-context.js"
+
+test("composes CG and RS workflows over one provider-account state", () => {
+  const accountSnapshot = { balances: [] }
+  const providerIdentity = {
+    providerInstanceId: "binance:testnet:primary",
+    providerType: "binance",
+    accountId: "account-primary",
+  }
+  const startup = {
+    providerIdentity,
+    tradingMode: "testnet",
+    env: {},
+    logger: {},
+    evaluateStrategy: () => ({ action: "HOLD" }),
+    recoverySellerPairs: {},
+    accountSnapshotManagerRef: {
+      current: {
+        getAccountSnapshot: () => accountSnapshot,
+      },
+    },
+  }
+
+  const context = createHarvesterPortfolioContext({ startup })
+
+  assert.equal(
+    context.accountRuntime.identity.providerInstanceId,
+    providerIdentity.providerInstanceId,
+    "Portfolio composition must retain the configured provider-instance identity",
+  )
+  assert.equal(
+    context.accountRuntime.identity.accountId,
+    providerIdentity.accountId,
+    "Portfolio composition must preserve the account identity for accounting isolation",
+  )
+  assert.equal(
+    context.recoveredState,
+    context.accountRuntime.state,
+    "CG and RS accounting must share the provider-account runtime state",
+  )
+  assert.equal(
+    context.getPortfolio(),
+    context.portfolioWorkflow.getPortfolio(),
+    "The runtime Portfolio API must delegate to the account-owned Portfolio workflow",
+  )
+  assert.equal(
+    context.getAccountSnapshot(),
+    accountSnapshot,
+    "The account snapshot accessor must read the current account snapshot manager",
+  )
+  const marketMetadata = { symbol: "BTCUSDT" }
+  context.marketMetadata.set("BTCUSDT", marketMetadata)
+  assert.equal(
+    context.getMarketMetadata({ symbol: "BTCUSDT" }),
+    marketMetadata,
+    "Market metadata access must resolve from the same account runtime registry",
+  )
+  assert.deepEqual(
+    context.processMarketBook().data,
+    {
+      skipped: true,
+      reason: "TRADING_ENGINE_NOT_READY",
+    },
+    "The pre-engine market-book API must preserve its explicit not-ready result",
+  )
+})

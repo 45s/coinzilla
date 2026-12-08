@@ -997,7 +997,7 @@ User-data event transition handlers remain serialized through the workflow entry
 
 The bootstrap keeps the account snapshot manager behind an explicitly initialized mutable reference so runtime callbacks can access the same manager before and after trading-engine activation.
 
-Bootstrap extraction retains the complete initialization order: broker connection, account snapshot manager creation, portfolio workflow setup, recovered-state construction, subscriptions, trading-engine activation and shutdown registration. The helpers replace only local composition, not lifecycle ordering.
+Account-scoped Portfolio and Recovery Seller accounting composition is owned by `src/bootstrap/portfolio/create-harvester-portfolio-context.js`. It creates the provider-account runtime state, composes the CG Portfolio workflow and RS accounting workflow over that same state, and exposes the runtime-facing Portfolio API; it does not own broker or service lifecycle. Bootstrap extraction retains the complete initialization order: broker connection, account snapshot manager creation, portfolio workflow setup, recovered-state construction, subscriptions, trading-engine activation and shutdown registration. The helpers replace only local composition, not lifecycle ordering.
 
 Transition and submission-gate helpers accept a single context object, keeping dependencies explicit while preserving the original serialized event and exchange-submission decisions.
 
