@@ -8,7 +8,12 @@ nodeTest("latches Recovery Seller submission failures with canonical order ident
     recoverySellerStopWorkflow: {
       latch: async (input) => {
         calls.push(input)
-        return { ok: true, data: { latched: true } }
+        return {
+          ok: true,
+          data: {
+            latched: true,
+          },
+        }
       },
     },
     order: {

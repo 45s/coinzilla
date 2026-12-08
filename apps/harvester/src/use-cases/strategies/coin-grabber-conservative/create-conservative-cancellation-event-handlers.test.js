@@ -1,10 +1,25 @@
 import assert from "node:assert/strict"
 import nodeTest from "node:test"
-import { createCancellationFailureHandlers, getConservativeStrategyActiveOrders } from "./create-conservative-cancellation-event-handlers.js"
+import {
+  createCancellationFailureHandlers,
+  getConservativeStrategyActiveOrders,
+} from "./create-conservative-cancellation-event-handlers.js"
 
 nodeTest("filters active orders to the selected market and Conservative ownership", () => {
-  const conservativeOrder = { clientOrderId: "cg-owned", market: { id: "binance:ADAUSDT", symbol: "ADAUSDT" } }
-  const recoverySellerOrder = { clientOrderId: "rs-owned", market: { id: "binance:ADAUSDT", symbol: "ADAUSDT" } }
+  const conservativeOrder = {
+    clientOrderId: "cg-owned",
+    market: {
+      id: "binance:ADAUSDT",
+      symbol: "ADAUSDT",
+    },
+  }
+  const recoverySellerOrder = {
+    clientOrderId: "rs-owned",
+    market: {
+      id: "binance:ADAUSDT",
+      symbol: "ADAUSDT",
+    },
+  }
   const registry = {
     getActiveOrders: () => [conservativeOrder, recoverySellerOrder],
     getOwnership: ({ clientOrderId }) => ({
@@ -20,14 +35,27 @@ nodeTest("filters active orders to the selected market and Conservative ownershi
 })
 
 nodeTest("marks an unconfirmed cancellation UNKNOWN and pauses the affected market", async () => {
-  const order = { clientOrderId: "cg-buy" }
-  const updatedRegistry = { version: 2 }
-  const calls = { published: [], pauses: [] }
+  const order = {
+    clientOrderId: "cg-buy",
+  }
+  const updatedRegistry = {
+    version: 2,
+  }
+  const calls = {
+    published: [],
+    pauses: [],
+  }
   const state = {
     registry: {
       markCancellationUnknown: ({ clientOrderId }) => {
         assert.equal(clientOrderId, order.clientOrderId, "The exact order must be marked UNKNOWN.")
-        return { ok: true, data: { registry: updatedRegistry, order } }
+        return {
+          ok: true,
+          data: {
+            registry: updatedRegistry,
+            order,
+          },
+        }
       },
     },
   }
@@ -49,15 +77,22 @@ nodeTest("marks an unconfirmed cancellation UNKNOWN and pauses the affected mark
 })
 
 nodeTest("preserves canonical state when the broker proves cancellation was NOT_SENT", async () => {
-  const order = { clientOrderId: "cg-buy" }
+  const order = {
+    clientOrderId: "cg-buy",
+  }
   const originalRegistry = {
     markCancellationUnknown: () => {
       throw new Error("NOT_SENT must not mutate the canonical order registry.")
     },
   }
-  const calls = { published: [], pauses: [] }
+  const calls = {
+    published: [],
+    pauses: [],
+  }
   const handlers = createCancellationFailureHandlers({
-    state: { registry: originalRegistry },
+    state: {
+      registry: originalRegistry,
+    },
     pause: async (input) => calls.pauses.push(input),
     publishOrderCancelFailed: (input) => calls.published.push(input),
   })

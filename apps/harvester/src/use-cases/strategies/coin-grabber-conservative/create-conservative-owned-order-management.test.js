@@ -4,7 +4,10 @@ import { createOwnedOrderManagementHandlers } from "./create-conservative-owned-
 
 nodeTest("returns a no-op cancellation result when the market has no active Conservative BUY orders", async () => {
   const state = {
-    registry: { getActiveOrders: () => [], getOwnership: () => undefined },
+    registry: {
+      getActiveOrders: () => [],
+      getOwnership: () => undefined,
+    },
     ownedBuyCancellationInProgress: new Set(),
     journalFillsById: new Map(),
   }
@@ -28,13 +31,19 @@ nodeTest("returns a no-op cancellation result when the market has no active Cons
     reason: "OPERATOR_BUY_PAUSE",
   })
   assert.equal(result.ok, true, "A market with no owned BUY orders must be a successful no-op.")
-  assert.deepEqual(result.data, { canceled: 0, reconciled: 0 }, "The no-op result must report zero cancellations and zero reconciliations.")
+  assert.deepEqual(result.data, {
+    canceled: 0,
+    reconciled: 0,
+  }, "The no-op result must report zero cancellations and zero reconciliations.")
   assert.equal(state.ownedBuyCancellationInProgress.size, 0, "The cancellation scope lock must always be released.")
 })
 
 nodeTest("rejects a duplicate in-flight market cancellation without starting a second cancellation", async () => {
   const state = {
-    registry: { getActiveOrders: () => [], getOwnership: () => undefined },
+    registry: {
+      getActiveOrders: () => [],
+      getOwnership: () => undefined,
+    },
     ownedBuyCancellationInProgress: new Set(),
     journalFillsById: new Map(),
   }
@@ -58,7 +67,9 @@ nodeTest("rejects a duplicate in-flight market cancellation without starting a s
     publishOrderCancelFailed: () => undefined,
     runTransition: async ({ task }) => {
       transitionCalls += 1
-      if (transitionCalls === 1) await firstGate
+      if (transitionCalls === 1) {
+        await firstGate
+      }
       return task()
     },
   })

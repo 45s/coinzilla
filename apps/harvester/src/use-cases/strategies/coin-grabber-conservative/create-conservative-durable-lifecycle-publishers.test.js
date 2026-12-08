@@ -10,13 +10,21 @@ nodeTest("flushes a synchronously published lifecycle intent before returning du
       publish: (event) => calls.push(["publish", event.name]),
       flushWrites: async () => {
         calls.push(["flush"])
-        return { ok: true, durable: true }
+        return {
+          ok: true,
+          durable: true,
+        }
       },
     },
   })
   const result = await publishDurableIntent({
     eventName: HARVESTER_EVENT_NAMES.ORDER_CANCEL_REQUESTED,
-    dataResult: { ok: true, data: { side: "SELL" } },
+    dataResult: {
+      ok: true,
+      data: {
+        side: "SELL",
+      },
+    },
   })
   assert.equal(result.ok, true, "A flushed lifecycle intent must return success.")
   assert.deepEqual(calls, [
@@ -32,13 +40,21 @@ nodeTest("rejects pending asynchronous recovery intent publication without flush
       publish: () => new Promise(() => undefined),
       flushWrites: async () => {
         flushCalls += 1
-        return { ok: true, durable: true }
+        return {
+          ok: true,
+          durable: true,
+        }
       },
     },
   })
   const result = await publishDurableIntent({
     eventName: HARVESTER_EVENT_NAMES.ORDER_CANCEL_REQUESTED,
-    dataResult: { ok: true, data: { side: "SELL" } },
+    dataResult: {
+      ok: true,
+      data: {
+        side: "SELL",
+      },
+    },
   })
   assert.equal(result.ok, false, "Pending recovery cancellation intent must fail closed.")
   assert.equal(result.errors[0].message, "Durable recovery lifecycle intent publication must complete synchronously before Journal flush")
@@ -52,13 +68,21 @@ nodeTest("does not await optional asynchronous initial BUY intent publication", 
       publish: () => new Promise(() => undefined),
       flushWrites: async () => {
         flushCalls += 1
-        return { ok: true, durable: true }
+        return {
+          ok: true,
+          durable: true,
+        }
       },
     },
   })
   const result = await publishDurableIntent({
     eventName: HARVESTER_EVENT_NAMES.ORDER_SUBMISSION_REQUESTED,
-    dataResult: { ok: true, data: { side: "BUY" } },
+    dataResult: {
+      ok: true,
+      data: {
+        side: "BUY",
+      },
+    },
   })
   assert.equal(result.ok, true, "Optional asynchronous initial BUY observation must not block the workflow.")
   assert.equal(result.data.skipped, true, "The observer-only publication must be reported as skipped.")

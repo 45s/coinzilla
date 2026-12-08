@@ -5,8 +5,16 @@ import { createMarketEventOperations, getUserDataEventSymbol } from "./create-co
 nodeTest("resolves the market symbol from canonical order and fill event records", () => {
   assert.equal(
     getUserDataEventSymbol({
-      executedOrder: { market: { symbol: "ADAUSDT" } },
-      order: { market: { symbol: "DOGEUSDT" } },
+      executedOrder: {
+        market: {
+          symbol: "ADAUSDT",
+        },
+      },
+      order: {
+        market: {
+          symbol: "DOGEUSDT",
+        },
+      },
       symbol: "LINKUSDT",
     }),
     "ADAUSDT",
@@ -14,7 +22,11 @@ nodeTest("resolves the market symbol from canonical order and fill event records
   )
   assert.equal(
     getUserDataEventSymbol({
-      fill: { market: { symbol: "ZROUSDT" } },
+      fill: {
+        market: {
+          symbol: "ZROUSDT",
+        },
+      },
     }),
     "ZROUSDT",
     "A fill market must identify the affected strategy market.",
@@ -31,7 +43,12 @@ nodeTest("invalidates shutdown safety before processing late user-data evidence"
     invalidateShutdownSafety: (input) => calls.push(["invalidate", input]),
     processUserDataEventTransition: async (input) => {
       calls.push(["process", input])
-      return { ok: true, data: { processed: true } }
+      return {
+        ok: true,
+        data: {
+          processed: true,
+        },
+      }
     },
   }
   createMarketEventOperations({ context })
@@ -71,22 +88,30 @@ nodeTest("does not refresh volatility protection after the shutdown BUY gate is 
     },
     refreshVolatilityProtectionIfNeeded: async () => {
       calls.push("refresh")
-      return { ok: true }
+      return {
+        ok: true,
+      }
     },
     runTransition: async ({ task }) => task(),
     processMarketPriceTransition: async (input) => {
       calls.push(input)
-      return { ok: true }
+      return {
+        ok: true,
+      }
     },
   }
   createMarketEventOperations({ context })
   const result = await context.processMarketPrice({
     symbol: "ADAUSDT",
-    priceEvent: { price: "0.5" },
+    priceEvent: {
+      price: "0.5",
+    },
   })
   assert.equal(result.ok, true, "The latched shutdown path must still process the serialized market event.")
   assert.deepEqual(calls, [{
     symbol: "ADAUSDT",
-    priceEvent: { price: "0.5" },
+    priceEvent: {
+      price: "0.5",
+    },
   }], "The shutdown gate must bypass volatility refresh and preserve market processing.")
 })

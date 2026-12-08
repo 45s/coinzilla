@@ -1,6 +1,10 @@
 import assert from "node:assert/strict"
 import nodeTest from "node:test"
-import { createMarketBook, createMarketBookTransitionHandler, isPostOnlyOrderCrossing } from "./create-conservative-market-book.js"
+import {
+  createMarketBook,
+  createMarketBookTransitionHandler,
+  isPostOnlyOrderCrossing,
+} from "./create-conservative-market-book.js"
 
 function createBookTicker(overrides = {}) {
   return {
@@ -15,7 +19,9 @@ function createBookTicker(overrides = {}) {
 }
 
 nodeTest("creates an immutable normalized market book with exact decimal strings", () => {
-  const marketBook = createMarketBook({ bookTicker: createBookTicker() })
+  const marketBook = createMarketBook({
+    bookTicker: createBookTicker(),
+  })
   assert.equal(Object.isFrozen(marketBook), true, "A normalized market book must be immutable.")
   assert.equal(marketBook.bestBidPrice, "0.49", "The best bid must retain its exact decimal representation.")
   assert.equal(marketBook.bestAskPrice, "0.51", "The best ask must retain its exact decimal representation.")
@@ -23,25 +29,53 @@ nodeTest("creates an immutable normalized market book with exact decimal strings
 
 nodeTest("rejects crossed market books and invalid timestamps", () => {
   assert.throws(
-    () => createMarketBook({ bookTicker: createBookTicker({ bestAskPrice: "0.49" }) }),
+    () => createMarketBook({
+      bookTicker: createBookTicker({
+        bestAskPrice: "0.49",
+      }),
+    }),
     /Market book best bid must be below best ask/,
     "A crossed or locked market book must be rejected.",
   )
   assert.throws(
-    () => createMarketBook({ bookTicker: createBookTicker({ timestamp: -0 }) }),
+    () => createMarketBook({
+      bookTicker: createBookTicker({
+        timestamp: -0,
+      }),
+    }),
     /timestamp must be a non-negative safe integer/,
     "Negative zero must not be accepted as a canonical timestamp.",
   )
 })
 
 nodeTest("classifies BUY and SELL post-only crossing against the opposite best quote", () => {
-  const marketBook = createMarketBook({ bookTicker: createBookTicker() })
+  const marketBook = createMarketBook({
+    bookTicker: createBookTicker(),
+  })
   assert.equal(isPostOnlyOrderCrossing({
-    order: { type: "LIMIT_MAKER", side: "BUY", market: { symbol: "ADAUSDT" }, limitPrice: { amount: "0.51" } },
+    order: {
+      type: "LIMIT_MAKER",
+      side: "BUY",
+      market: {
+        symbol: "ADAUSDT",
+      },
+      limitPrice: {
+        amount: "0.51",
+      },
+    },
     marketBook,
   }), true, "A BUY at or above the best ask would cross.")
   assert.equal(isPostOnlyOrderCrossing({
-    order: { type: "LIMIT_MAKER", side: "SELL", market: { symbol: "ADAUSDT" }, limitPrice: { amount: "0.49" } },
+    order: {
+      type: "LIMIT_MAKER",
+      side: "SELL",
+      market: {
+        symbol: "ADAUSDT",
+      },
+      limitPrice: {
+        amount: "0.49",
+      },
+    },
     marketBook,
   }), true, "A SELL at or below the best bid would cross.")
 })
@@ -58,7 +92,12 @@ nodeTest("stores a fresh market book and resumes only a deferred unpaused market
     isMarketBookFresh: () => true,
     evaluateLatestTransition: async (input) => {
       calls.push(input)
-      return { ok: true, data: { evaluated: true } }
+      return {
+        ok: true,
+        data: {
+          evaluated: true,
+        },
+      }
     },
   })
   const result = await processBookTicker({

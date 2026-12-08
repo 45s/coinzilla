@@ -7,24 +7,38 @@ import {
 
 nodeTest("does not create a Recovery Seller authorizer when no Recovery Seller markets are configured", () => {
   const result = createEngineRecoverySellerActionAuthorizer({
-    context: { state: {} },
-    dependencies: { recoverySellerPairs: {} },
+    context: {
+      state: {},
+    },
+    dependencies: {
+      recoverySellerPairs: {},
+    },
   })
   assert.equal(result, undefined, "Conservative-only composition must not create a Recovery Seller authorizer.")
 })
 
 nodeTest("passes current runtime state and injected safety capabilities to the evaluator", () => {
-  const state = { registry: {} }
+  const state = {
+    registry: {},
+  }
   const context = {
     state,
-    pairs: { ADAUSDT: { enabled: true } },
-    settings: { investment: "100" },
+    pairs: {
+      ADAUSDT: {
+        enabled: true,
+      },
+    },
+    settings: {
+      investment: "100",
+    },
     isVolatilityProtectionEnabledForSymbol: () => true,
     hasBlockingOpenOrdersForSymbol: () => false,
     nextEvaluationId: () => 7,
     submit: () => ({ ok: true }),
     evaluateLatestTransition: () => ({ ok: true }),
-    shutdownRecoverySubmission: { allowed: false },
+    shutdownRecoverySubmission: {
+      allowed: false,
+    },
     aggressiveStoppedMarkets: new Set(),
   }
   const dependencies = {

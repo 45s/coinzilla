@@ -303,3 +303,5 @@ Aligned initial-state evidence titles with the exact colocated tests, separated 
 - [x] Extract owned-order snapshot, cancellation serialization and reconciliation composition into a directly tested Conservative workflow.
 
 - [x] Move normalized Conservative market-book validation, post-only crossing policy and market-book transition handling into a directly tested module.
+
+- [x] Add behavior ownership and exact regression evidence for Conservative submission transitions and pre-composition option validation.
