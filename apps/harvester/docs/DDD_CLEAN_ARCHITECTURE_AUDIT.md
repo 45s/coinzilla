@@ -802,3 +802,8 @@ The latest quality/test run identified a duplicate Harvester runtime-setup impor
 ### Runtime-operations import-graph correction — 2026-12-08
 
 The production-flow DSR/HSR scenarios found one stale relative import in `create-engine-runtime-operations.js` that the initial rename commit had retained. It now imports `create-operator-market-snapshots.js` and `create-market-event-operations.js` by their responsibility-based names. The remaining strategy-folder source and test files were checked against the same filename mapping; the exact-head rerun is required to prove the full runtime import graph on Linux and Windows.
+
+
+### Strategy-consumer import tracing — 2026-12-08
+
+Windows production-flow acceptance exposed a stale strategy-module import in the strategy-neutral `create-latest-transition-evaluator.js` composition. Updated it to the renamed `complete-dust-recovery.js` path. This consumer was outside the strategy directory, so the strategy-folder-only filename scan did not catch it; the next exact-head run must verify the full Linux and Windows runtime import graph.

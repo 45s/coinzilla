@@ -9,7 +9,7 @@ import {
   reconcileAggressiveGridRuntimeState,
 } from "../domain/strategies/aggressive/aggressive-grid-runtime-state.js"
 import { getPortfolioBalanceContext } from "./strategy-account-balance-context.js"
-import { completeDustRecoveryIfNeeded } from "./strategies/coin-grabber-conservative/complete-conservative-dust-recovery.js"
+import { completeDustRecoveryIfNeeded } from "./strategies/coin-grabber-conservative/complete-dust-recovery.js"
 import {
   allocateEvaluationActions,
   logOrderAllocation,
