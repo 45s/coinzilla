@@ -138,11 +138,13 @@ function assertCumulativeBusinessState({ result, secondFill }) {
 
 test("RS-RUNTIME-GRAPH-005 proves a second partial BUY fill accumulates on the same production order", async () => {
   const registeredScenario = recoverySellerScenarioRegistry.find(
-    ({ id }) => id === scenarioDefinition.id,
+    ({ id }) => id === scenario.id,
   )
   assert.strictEqual(registeredScenario, scenario,
     "The registry must discover the exact sibling canonical scenario definition.")
-  assertScenarioPublishedForDsr({ scenario })
+  assertScenarioPublishedForDsr({
+    scenarioDefinition: scenario,
+  })
   const result = await executeWithHsr({
     strategyId: "RS",
     scenario,
