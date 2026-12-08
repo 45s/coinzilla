@@ -782,3 +782,8 @@ The bounded-context directory `src/use-cases/strategies/coin-grabber-conservativ
 ### Filename migration integration check — 2026-12-08
 
 The canonical strategy facade and its compatibility test were also updated to import the responsibility-named modules and to verify only the supported parent compatibility entry point. The redundant same-folder facade is deleted, and its stale critical-behavior ownership references are removed. The first post-migration CI attempt must validate the complete import graph and scenario execution; measured module-coverage floors remain pending a successful exact-head coverage run (the earlier report was generated while HSR tests were failing and is not accepted as the baseline).
+
+
+### Direct workflow-test completion — 2026-12-08
+
+Added colocated direct tests for `complete-dust-recovery.js` and `create-shutdown-recovery-workflow.js`, covering dust-completion no-op/identity safety/success publication and shutdown stopping-state/empty-scope reconciliation behavior. Registered both files in the configured Harvester targeted suite and mapped their observable behavior tests in `critical-behaviors.json`. Exact-head CI remains the verification authority.

@@ -19,6 +19,8 @@
   },
   "config": {
     "targetedTestFiles": [
+      "src/use-cases/strategies/coin-grabber-conservative/create-shutdown-recovery-workflow.test.js",
+      "src/use-cases/strategies/coin-grabber-conservative/complete-dust-recovery.test.js",
       "src/bootstrap/start-harvester/shutdown-lifecycle.test.js",
       "src/bootstrap/start-harvester/market-data-lifecycle.test.js",
       "src/bootstrap/start-harvester/service-startup.test.js",

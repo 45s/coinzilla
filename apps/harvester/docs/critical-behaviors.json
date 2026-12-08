@@ -943,6 +943,16 @@
           "path": "src/domain/orders/sell-price.test.js",
           "name": "rejects invalid quantity, proceeds, fee rate, and exchange increments",
           "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/complete-dust-recovery.test.js",
+          "name": "publishes completion and clears the completed Recovery SELL state after eligible dust completion",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/complete-dust-recovery.test.js",
+          "name": "fails closed and pauses when the completed Recovery SELL identity is missing",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
@@ -1040,6 +1050,11 @@
         {
           "path": "src/use-cases/strategies/coin-grabber-conservative/create-owned-order-management.test.js",
           "name": "skips a cancellation scope that is already marked in progress",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-shutdown-recovery-workflow.test.js",
+          "name": "rejects Recovery SELL reconciliation before shutdown has entered the stopping state",
           "kind": "failure"
         }
       ],
@@ -2361,6 +2376,16 @@
           "path": "src/use-cases/strategies/coin-grabber-conservative/create-engine-runtime-operations.test.js",
           "name": "keeps deferred strategy evaluations closed after the shutdown BUY gate is latched",
           "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-shutdown-recovery-workflow.test.js",
+          "name": "audits an explicitly empty market scope without inventing Recovery SELL findings",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-shutdown-recovery-workflow.test.js",
+          "name": "reconciles an empty market scope only while stopping",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "active",
