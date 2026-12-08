@@ -797,3 +797,8 @@ Corrected the documentation migration boundary: only files physically moved into
 ### Exact-head CI corrections — 2026-12-08
 
 The latest quality/test run identified a duplicate Harvester runtime-setup import and an overlong dust-recovery test fixture builder; the import is consolidated and the fixture is decomposed into focused state/call/dependency/context builders. The critical-behavior contract now names the single supported historical compatibility facade accurately (the deleted same-folder alias is no longer described as a supported import). The legacy application-level test path remains unchanged. These corrections are recorded for exact-head rerun; no coverage floors are promoted from failed runs.
+
+
+### Runtime-operations import-graph correction — 2026-12-08
+
+The production-flow DSR/HSR scenarios found one stale relative import in `create-engine-runtime-operations.js` that the initial rename commit had retained. It now imports `create-operator-market-snapshots.js` and `create-market-event-operations.js` by their responsibility-based names. The remaining strategy-folder source and test files were checked against the same filename mapping; the exact-head rerun is required to prove the full runtime import graph on Linux and Windows.
