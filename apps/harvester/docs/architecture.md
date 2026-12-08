@@ -1004,6 +1004,7 @@ The frozen public runtime handle and its read/write property descriptors are ass
 The optional local Trading History API startup path is isolated in `src/bootstrap/trading-history/start-optional-trading-history-api.js`; it is deliberately non-blocking, so API or ledger-persistence startup failures are logged and do not prevent Harvester trading startup.
 Startup readiness report construction, diagnostic logging and stable readiness-blocked errors are owned by `src/bootstrap/readiness/startup-readiness-audit.js`; this boundary only projects existing runtime and market snapshots and does not grant trading authorization.
 Process-level Telegram notification configuration is isolated in `src/bootstrap/notifications/configure-process-telegram-notifications.js`; missing or invalid optional credentials and notifier failures are contained without preventing trading startup.
+Operational-state startup verification, durable process facts, account-safety restart gates and startup readiness callbacks are grouped in `src/bootstrap/operational-state/harvester-startup-state-helpers.js`; the bootstrap entry point consumes these helpers without owning their persistence rules.
 
 Transition and submission-gate helpers accept a single context object, keeping dependencies explicit while preserving the original serialized event and exchange-submission decisions.
 
