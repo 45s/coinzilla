@@ -138,7 +138,12 @@ function createCancellationContext({ state, broker, dependencies, calls }) {
   }
 }
 
-function createCancellationHarness({ active = false } = {}) {
+function createCancellationHarness({
+  active = false,
+  brokerOverrides = {},
+  dependencyOverrides = {},
+  contextOverrides = {},
+} = {}) {
   const order = createBuyOrder({
     status: "OPEN",
   })
@@ -162,19 +167,29 @@ function createCancellationHarness({ active = false } = {}) {
     status: "CANCELED",
     updatedAt: 3,
   })
-  const broker = createBroker({
-    calls,
-    canceledOrder,
-  })
-  const dependencies = createDependencies({
+  const broker = {
+    ...createBroker({
+      calls,
+      canceledOrder,
+    }),
+    ...brokerOverrides,
+  }
+  const dependencies = {
+    ...createDependencies({
+      broker,
+    }),
+    ...dependencyOverrides,
     broker,
-  })
-  const context = createCancellationContext({
-    state,
-    broker,
-    dependencies,
-    calls,
-  })
+  }
+  const context = {
+    ...createCancellationContext({
+      state,
+      broker,
+      dependencies,
+      calls,
+    }),
+    ...contextOverrides,
+  }
   context.cancelOrderWithOperationalState = createConservativeOrderCancellationCommand({
     dependencies,
     state,
@@ -187,6 +202,9 @@ function createCancellationHarness({ active = false } = {}) {
     cancelOwnedBuyOrders,
     order,
     state,
+    dependencies,
+    context,
+    broker,
   }
 }
 
@@ -209,6 +227,89 @@ nodeTest("cancels only the owned BUY and reconciles its canonical terminal state
     clientOrderId: harness.order.clientOrderId,
   }).status, "CANCELED")
   assert.deepEqual(harness.calls.pauses, [])
+})
+
+nodeTest("does not send cancellation when durable operational intent fails", async () => {
+  const error = new Error("durable cancellation intent unavailable")
+  const harness = createCancellationHarness({
+    active: true,
+    dependencyOverrides: {
+      onOperationalStateCancellationIntent: async () => ({
+        ok: false,
+        errors: [error],
+      }),
+    },
+  })
+
+  const result = await harness.cancelOwnedBuyOrders({
+    pauseOnFailure: false,
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(result.errors[0], error)
+  assert.deepEqual(harness.calls.brokerCancels, [])
+  assert.deepEqual(harness.calls.published, [])
+})
+
+nodeTest("fails closed when durable cancellation outcome cannot be recorded", async () => {
+  const error = new Error("durable cancellation outcome unavailable")
+  const harness = createCancellationHarness({
+    active: true,
+    dependencyOverrides: {
+      onOperationalStateCancellationOutcome: async () => ({
+        ok: false,
+        errors: [error],
+      }),
+    },
+  })
+
+  const result = await harness.cancelOwnedBuyOrders({
+    reason: "OPERATOR_BUY_PAUSE",
+    pauseOnFailure: false,
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(result.errors[0], error)
+  assert.deepEqual(harness.calls.brokerCancels, ["conservative-owned-buy"])
+  assert.deepEqual(harness.calls.published, [])
+})
+
+nodeTest("pauses the market when broker fill history cannot be reconciled", async () => {
+  const error = new Error("broker fill history unavailable")
+  const harness = createCancellationHarness({
+    active: true,
+    brokerOverrides: {
+      getFills: async () => ({
+        ok: false,
+        errors: [error],
+      }),
+    },
+  })
+
+  const result = await harness.cancelOwnedBuyOrders({
+    reason: "OPERATOR_BUY_PAUSE",
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(result.errors[0], error)
+  assert.equal(harness.calls.pauses.length, 1)
+  assert.equal(harness.calls.pauses[0].reason, "OPERATOR_BUY_PAUSE_BUY_FILL_RECONCILIATION_FAILED")
+  assert.equal(harness.state.registry.getOrder({
+    clientOrderId: harness.order.clientOrderId,
+  }).status, "CANCELED")
+  assert.deepEqual(harness.calls.published, [])
+})
+
+nodeTest("supports strategy-scoped cancellation and the default shutdown reason", async () => {
+  const harness = createCancellationHarness()
+
+  const result = await harness.cancelOwnedBuyOrders({
+    strategyId: StrategyId.COIN_GRABBER,
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(result.data.canceled, 0)
+  assert.deepEqual(harness.calls.brokerCancels, [])
 })
 
 nodeTest("does not call the broker when no owned BUY is active", async () => {

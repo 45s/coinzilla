@@ -918,3 +918,7 @@ The exact-head coverage run found `submit-transition.js` at 94.12% branch covera
 ## Trailing BUY no-active-order regression — 2026-12-09
 
 The exact-head coverage run found `create-trailing-buy-replacement-workflow.js` branch coverage at 84.31% against its 85% floor. Added a direct no-owned-trailing-BUY case proving ordinary market evaluation continues without attempting cancellation/replacement. The measured coverage floor remains unchanged.
+
+## Owned BUY cancellation failure-path coverage — 2026-12-09
+
+The exact-head coverage run found the owned-BUY cancellation workflow just below its measured 80% statement / 75% branch floors. Expanded its direct harness to test durable intent failure (no broker RPC), durable outcome persistence failure (fail closed), unavailable broker fill history (market pause and no success publication), and strategy-scoped/default-shutdown filtering. These tests exercise safety-critical cancellation barriers without lowering the measured floors.
