@@ -263,3 +263,6 @@ The DDD refactor groups Conservative strategy-specific application workflows and
 
 
 - [x] Extract Conservative order-submission lifecycle callbacks, durable intent ordering, deferral evidence and unknown-outcome handling into the strategy folder with direct tests.
+
+
+- [x] Extract owned Conservative BUY cancellation, canonical terminal-fill reconciliation and trailing BUY replacement into separate strategy-folder workflows with direct tests.

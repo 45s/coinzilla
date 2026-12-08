@@ -614,3 +614,8 @@ Moved market pause/resume and market/all-BUY pause/resume orchestration into `cr
 ## Conservative order-submission lifecycle extraction — 2026-12-08
 
 Moved pending registration and durable intent, broker acknowledgement handling, immediate-FILLED reconciliation dispatch, deferral evidence, order-validation failure, definite rejection and unknown-outcome handling into `create-conservative-order-submission-lifecycle.js`. The engine now composes this callback set into `makeExecuteStrategyDecision`; the submission module owns the ordering contract from PENDING registration through durable intent and terminal/unknown outcomes. Direct tests cover durable-before-pending registration, rollback and market pause when intent persistence fails, deferred evaluation and validation-failure pause.
+
+
+## Conservative owned-BUY cancellation and trailing replacement extraction — 2026-12-08
+
+Moved the owned BUY cancellation pipeline (durable cancellation intent/outcome, broker response identity/state classification, canonical fill-history validation, exact executed-quantity reconciliation, serialized fill accounting, registry reconciliation and cancellation result publication) into `create-conservative-owned-buy-cancellation-workflow.js`. The strategy engine now composes the cancellation command and the market-scoped cancellation workflow. The trailing BUY replacement decision/preflight/replacement lifecycle is separately owned by `create-conservative-trailing-buy-replacement-workflow.js`, which delegates cancellation and fill reconciliation to the owned-BUY cancellation boundary. Direct tests cover canonical cancellation reconciliation, no-op ownership scope, shutdown BUY gate and operator BUY pause behavior.

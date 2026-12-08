@@ -496,7 +496,8 @@
         "src/use-cases/create-submission-gate.js",
         "src/domain/strategies/conservative/state-predicates.js",
         "src/use-cases/strategies/coin-grabber-conservative/create-recovery-sell-cancellation-workflow.js",
-        "src/use-cases/strategies/coin-grabber-conservative/create-trailing-buy-cancellation-workflow.js"
+        "src/use-cases/strategies/coin-grabber-conservative/create-trailing-buy-cancellation-workflow.js",
+        "src/use-cases/strategies/coin-grabber-conservative/create-conservative-trailing-buy-replacement-workflow.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -734,6 +735,16 @@
           "path": "src/use-cases/strategies/coin-grabber-conservative/create-trailing-buy-cancellation-workflow.test.js",
           "name": "trailing BUY cancellation refuses broker mutation when cancellation eligibility fails",
           "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-trailing-buy-replacement-workflow.test.js",
+          "name": "does not replace a trailing BUY after the shutdown BUY gate is latched",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-trailing-buy-replacement-workflow.test.js",
+          "name": "routes evaluation through the existing transition when the operator BUY gate is paused",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "active",
@@ -841,6 +852,7 @@
       "id": "CANCELLATION_UNKNOWN_OUTCOMES",
       "title": "Owned-order cancellation, raced fills and unknown outcomes",
       "sourceModules": [
+        "src/use-cases/strategies/coin-grabber-conservative/create-conservative-owned-buy-cancellation-workflow.js",
         "src/use-cases/strategies/coin-grabber-conservative/trading-engine.js",
         "src/use-cases/strategies/coin-grabber-conservative/create-recovery-sell-cancellation-workflow.js",
         "src/use-cases/strategies/coin-grabber-conservative/create-trailing-buy-cancellation-workflow.js"
@@ -870,6 +882,16 @@
           "path": "src/use-cases/strategies/coin-grabber-conservative/create-trailing-buy-cancellation-workflow.test.js",
           "name": "trailing BUY cancellation marks an unknown broker outcome and does not continue",
           "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-owned-buy-cancellation-workflow.test.js",
+          "name": "cancels only the owned BUY and reconciles its canonical terminal state and fills",
+          "kind": "integration"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-owned-buy-cancellation-workflow.test.js",
+          "name": "does not call the broker when no owned BUY is active",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "active",
