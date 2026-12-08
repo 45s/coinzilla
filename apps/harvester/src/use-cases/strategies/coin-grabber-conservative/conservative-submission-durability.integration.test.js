@@ -1,12 +1,12 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { Asset, Fill, Market, Money, Quantity, TradingRules } from "@coinzilla/entities"
-import { Portfolio } from "../domain/portfolio/portfolio.js"
-import { StrategyId } from "../domain/strategies/strategy-ids.js"
-import { RecoveryLedger } from "../domain/strategies/conservative/recovery-ledger.js"
-import { conservativeStrategyPolicy } from "../domain/strategies/conservative/strategy-policy.js"
+import { Portfolio } from "../../../domain/portfolio/portfolio.js"
+import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
+import { RecoveryLedger } from "../../../domain/strategies/conservative/recovery-ledger.js"
+import { conservativeStrategyPolicy } from "../../../domain/strategies/conservative/strategy-policy.js"
 import { makeConservativeTradingEngine } from "./conservative-trading-engine.js"
-import { createHarnessBroker } from "../../test-support/conservative-trading-engine-harness.js"
+import { createHarnessBroker } from "../../../../test-support/conservative-trading-engine-harness.js"
 
 // This integration fixture uses an in-memory fake broker and never connects to an exchange.
 

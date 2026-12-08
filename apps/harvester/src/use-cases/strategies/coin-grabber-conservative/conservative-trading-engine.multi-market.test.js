@@ -1,4 +1,4 @@
-import { StrategyId } from "../domain/strategies/strategy-ids.js"
+import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
 import nodeTest from "node:test"
 import { resolve } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -21,12 +21,12 @@ import {
   Quantity,
   TradingRules,
 } from "@coinzilla/entities"
-import { Portfolio } from "../domain/portfolio/portfolio.js"
-import { OrderRegistry } from "../domain/orders/order-registry.js"
-import { makeVolatilityProtectionWorkflow } from "./volatility-protection-workflow.js"
-import { RecoveryLedger } from "../domain/strategies/conservative/recovery-ledger.js"
+import { Portfolio } from "../../../domain/portfolio/portfolio.js"
+import { OrderRegistry } from "../../../domain/orders/order-registry.js"
+import { makeVolatilityProtectionWorkflow } from "../../volatility-protection-workflow.js"
+import { RecoveryLedger } from "../../../domain/strategies/conservative/recovery-ledger.js"
 import { makeConservativeTradingEngine } from "./conservative-trading-engine.js"
-import { conservativeStrategyPolicy } from "../domain/strategies/conservative/strategy-policy.js"
+import { conservativeStrategyPolicy } from "../../../domain/strategies/conservative/strategy-policy.js"
 
 const quoteAsset = new Asset({ id: "asset:USDT",
 code: "USDT" })
