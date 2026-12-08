@@ -20,7 +20,6 @@ import {
 } from "./create-conservative-engine-order-event-context.js"
 import { createOwnedOrderManagementHandlers } from "./create-conservative-owned-order-management.js"
 import {
-  createMarketBook,
   createMarketBookTransitionHandler,
   isPostOnlyOrderCrossing,
 } from "./create-conservative-market-book.js"

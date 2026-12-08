@@ -707,3 +707,7 @@ Removed imports that became obsolete after the strategy-owned workflow/context e
 ### Critical inventory and strict-lint correction — 2026-12-08
 
 The first exact-head CI run identified missing behavior ownership for the Conservative submission transition and engine option validator, plus mechanical extraction issues (stale imports, a duplicate export, and formatting violations). The inventory now maps submission success/failure cases and adds a dedicated configuration-validation behavior. The strategy modules and tests are being corrected to meet the repository's strict ESLint conventions before the full suite is rerun.
+
+### Exact-head strict ESLint correction — 2026-12-08
+
+Fixed the remaining strict changed-file ESLint findings: formatted multi-property decimal-comparison arguments, removed the unused compatibility re-export import from the engine facade, and corrected the duplicate in-flight cancellation test to model an already-owned market scope lock rather than bypassing the serialized transition queue. No production trading behavior changed.

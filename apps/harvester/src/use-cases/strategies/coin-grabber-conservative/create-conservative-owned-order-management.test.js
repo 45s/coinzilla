@@ -38,20 +38,15 @@ nodeTest("returns a no-op cancellation result when the market has no active Cons
   assert.equal(state.ownedBuyCancellationInProgress.size, 0, "The cancellation scope lock must always be released.")
 })
 
-nodeTest("rejects a duplicate in-flight market cancellation without starting a second cancellation", async () => {
+nodeTest("skips a cancellation scope that is already marked in progress", async () => {
   const state = {
     registry: {
       getActiveOrders: () => [],
       getOwnership: () => undefined,
     },
-    ownedBuyCancellationInProgress: new Set(),
+    ownedBuyCancellationInProgress: new Set(["ADAUSDT"]),
     journalFillsById: new Map(),
   }
-  let releaseFirst
-  const firstGate = new Promise((resolve) => {
-    releaseFirst = resolve
-  })
-  let transitionCalls = 0
   const handlers = createOwnedOrderManagementHandlers({
     state,
     broker: {},
@@ -65,27 +60,16 @@ nodeTest("rejects a duplicate in-flight market cancellation without starting a s
     markCancellationFailure: async () => ({ ok: true }),
     publishOrderCancelled: () => undefined,
     publishOrderCancelFailed: () => undefined,
-    runTransition: async ({ task }) => {
-      transitionCalls += 1
-      if (transitionCalls === 1) {
-        await firstGate
-      }
-      return task()
-    },
+    runTransition: ({ task }) => task(),
   })
-  const first = handlers.cancelOwnedBuyOrders({
+
+  const result = await handlers.cancelOwnedBuyOrders({
     symbol: "ADAUSDT",
     reason: "OPERATOR_BUY_PAUSE",
   })
-  await Promise.resolve()
-  const second = await handlers.cancelOwnedBuyOrders({
-    symbol: "ADAUSDT",
-    reason: "OPERATOR_BUY_PAUSE",
-  })
-  assert.equal(second.data.skipped, true, "A duplicate in-flight cancellation must be skipped.")
-  assert.equal(second.data.reason, "CANCELLATION_ALREADY_IN_PROGRESS")
-  releaseFirst()
-  const firstResult = await first
-  assert.equal(firstResult.ok, true, "The original cancellation attempt must still complete.")
-  assert.equal(state.ownedBuyCancellationInProgress.size, 0, "The in-flight scope must be released after completion.")
+
+  assert.equal(result.ok, true, "A duplicate cancellation is a safe skipped result.")
+  assert.equal(result.data.skipped, true, "An existing in-flight scope must be skipped.")
+  assert.equal(result.data.reason, "CANCELLATION_ALREADY_IN_PROGRESS")
+  assert.deepEqual([...state.ownedBuyCancellationInProgress], ["ADAUSDT"], "The existing owner's lock must not be released by a duplicate call.")
 })

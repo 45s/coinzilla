@@ -19,7 +19,10 @@ export function createMarketBook({ bookTicker } = {}) {
       value,
       field,
     })
-    if (compareDecimal({ left: value, right: "0" }) <= 0) {
+    if (compareDecimal({
+      left: value,
+      right: "0",
+    }) <= 0) {
       throw new RangeError(`${field} must be positive`)
     }
     return value
@@ -42,7 +45,10 @@ export function createMarketBook({ bookTicker } = {}) {
     field: "bestAskQuantity",
   })
 
-  if (compareDecimal({ left: bestBidPrice, right: bestAskPrice }) >= 0) {
+  if (compareDecimal({
+    left: bestBidPrice,
+    right: bestAskPrice,
+  }) >= 0) {
     throw new RangeError("Market book best bid must be below best ask")
   }
 
@@ -70,10 +76,16 @@ export function isPostOnlyOrderCrossing({ order, marketBook } = {}) {
     field: "post-only limit price",
   })
   if (order.side === "BUY") {
-    return compareDecimal({ left: price, right: marketBook.bestAskPrice }) >= 0
+    return compareDecimal({
+      left: price,
+      right: marketBook.bestAskPrice,
+    }) >= 0
   }
   if (order.side === "SELL") {
-    return compareDecimal({ left: price, right: marketBook.bestBidPrice }) <= 0
+    return compareDecimal({
+      left: price,
+      right: marketBook.bestBidPrice,
+    }) <= 0
   }
   throw new TypeError("Post-only order side must be BUY or SELL")
 }
