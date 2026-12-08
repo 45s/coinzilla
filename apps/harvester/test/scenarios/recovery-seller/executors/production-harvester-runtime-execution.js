@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util"
 import {
   CanonicalOrder,
   Fill,
@@ -1295,12 +1296,14 @@ function projectRecoverySellerGraphOrders({ scenarioContext }) {
         ...projectSubmittedOrder({
           order: submission.acknowledgedOrder,
         }),
+        type: submission.acknowledgedOrder.type,
         strategyId: submission.strategyId,
       })
     }
     return Object.freeze({
       strategyId: submission.strategyId,
       side: submission.side,
+      type: submission.type,
       price: submission.price,
       quantity: submission.quantity,
       executedQuantity: "0",
@@ -1428,6 +1431,12 @@ function createRecoverySellerGraphBusinessState({ orders, definition, portfolioE
     definition,
   })
   return Object.freeze({
+    decision: recoveryBuyOrder
+      ? {
+        strategyId: recoveryBuyOrder.strategyId,
+        action: recoveryBuyOrder.side,
+      }
+      : null,
     buyOrderSubmitted: isScenarioOrderSubmitted({ order: buyOrder }),
     sellOrderSubmitted: isScenarioOrderSubmitted({ order: sellOrder }),
     buyOrderStatus: buyOrder?.status ?? "NOT_SUBMITTED",
@@ -1448,6 +1457,10 @@ function createRecoverySellerGraphBusinessState({ orders, definition, portfolioE
     }),
     orders,
     positions: portfolioEvidence.positions,
+    positionQuantities: portfolioEvidence.positions.map((position) => position.quantity.amount),
+    positionSpentAmounts: portfolioEvidence.positions.map((position) => position.spent.amount),
+    brokerFillCount: portfolioEvidence.brokerFillIds.length,
+    portfolioAppliedFillCount: portfolioEvidence.portfolioAppliedFillIds.length,
     portfolioAppliedFillIds: portfolioEvidence.portfolioAppliedFillIds,
     brokerFillIds: portfolioEvidence.brokerFillIds,
   })
@@ -1472,7 +1485,7 @@ function createRecoverySellerGraphAssertions({
       name: `terminal production graph business state matches canonical Then field "${key}"`,
       actual,
       expected,
-      passed: Object.is(actual, expected),
+      passed: isDeepStrictEqual(actual, expected),
     })
   })
   const eventPath = event?.type === "MARKET_TICK"

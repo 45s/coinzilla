@@ -19,7 +19,8 @@ function createScenario({ id,
    graph,
    given,
    when,
-   then }) {
+   then,
+   nextScenarioId }) {
   return {
     id,
     name: id,
@@ -34,6 +35,7 @@ function createScenario({ id,
     ...(given === undefined ? {} : { given }),
     ...(when === undefined ? {} : { when }),
     ...(then === undefined ? {} : { then }),
+    ...(nextScenarioId === undefined ? {} : { nextScenarioId }),
   }
 }
 
@@ -45,6 +47,7 @@ function createHost({ scenarios }) {
     })],
     strategyRegistrations: [{
       strategyId: "HSR-default-input-test",
+      strategyKey: "HSR_DEFAULT_INPUT_TEST",
       strategyName: "HSR default input test",
       scenarios,
     }],
@@ -162,6 +165,40 @@ test("Scenario Runner catalog publishes immutable Given, When and Then scenario 
   }
 })
 
+test("Scenario Runner catalog publishes the canonical next-scenario link", async () => {
+  const host = createHost({
+    scenarios: [
+      createScenario({
+        id: "GRAPH-FIRST",
+        defaultInput: { symbol: "BTCUSDT" },
+        nextScenarioId: "GRAPH-SECOND",
+      }),
+      createScenario({
+        id: "GRAPH-SECOND",
+        defaultInput: { symbol: "BTCUSDT" },
+      }),
+    ],
+  })
+
+  try {
+    const [published] = host.catalog[0].scenarios
+    assert.equal(published.nextScenarioId, "GRAPH-SECOND",
+      "The public DSR catalogue must preserve the canonical next-scenario relationship.")
+  } finally {
+    await host.runner.close()
+  }
+})
+
+test("Scenario Runner catalog rejects next-scenario links outside the strategy registration", () => {
+  assert.throws(() => createHost({
+    scenarios: [createScenario({
+      id: "GRAPH-ORPHAN",
+      defaultInput: { symbol: "BTCUSDT" },
+      nextScenarioId: "NOT-IN-THIS-STRATEGY",
+    })],
+  }), /Unknown next scenario/)
+})
+
 test("Scenario Runner host does not trust caller-supplied isolation booleans", async () => {
   const host = createScenarioRunnerHost({
     adapters: [{
@@ -177,6 +214,7 @@ test("Scenario Runner host does not trust caller-supplied isolation booleans", a
     }],
     strategyRegistrations: [{
       strategyId: "HSR-forged-isolation-test",
+      strategyKey: "HSR_FORGED_ISOLATION_TEST",
       strategyName: "Forged isolation test",
       scenarios: [createScenario({
         id: "MUST-REMAIN-BLOCKED",

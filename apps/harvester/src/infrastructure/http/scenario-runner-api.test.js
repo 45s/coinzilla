@@ -83,6 +83,7 @@ function createRunnerFake() {
 function createRecoverySellerTestRegistration({ scenarios }) {
   return {
     strategyId: "RS",
+    strategyKey: "RS",
     strategyName: "Recovery Seller",
     scenarios,
   }
@@ -119,6 +120,7 @@ test("generic Scenario Runner host projects both supplied canonical strategy reg
     strategyRegistrations: [
       {
         strategyId: "RS",
+        strategyKey: "RS",
         strategyName: "Recovery Seller",
         scenarios: getRecoverySellerRunnerCatalog({ scenarioDefinitions: recoverySellerScenarioRegistry }),
       },
@@ -128,6 +130,11 @@ test("generic Scenario Runner host projects both supplied canonical strategy reg
   assert.deepEqual(
     host.catalog.map((strategy) => strategy.strategyId),
     ["RS", "CG-conservative"],
+  )
+  assert.deepEqual(
+    host.catalog.map((strategy) => strategy.strategyKey),
+    ["RS", "CG_CONSERVATIVE"],
+    "The public DSR catalogue must expose stable strategy keys separately from opaque routing identifiers.",
   )
   assert.ok(host.catalog[0].scenarios.some((scenario) => scenario.id === "RS-005-016"))
   assert.ok(host.catalog[1].scenarios.some((scenario) => scenario.id === "CON-SELL-001"))
@@ -486,6 +493,7 @@ test("host discovers strategy registrations without an RS-specific catalog branc
     adapters: [adapter],
     strategyRegistrations: [{
       strategyId: "GRID",
+      strategyKey: "GRID",
       strategyName: "Grid Strategy",
       scenarios: [scenario],
     }],
@@ -521,6 +529,7 @@ test("host rejects duplicate scenario IDs within a strategy registration", () =>
   assert.throws(() => createScenarioRunnerHost({
     strategyRegistrations: [{
       strategyId: "GRID",
+      strategyKey: "GRID",
       strategyName: "Grid Strategy",
       scenarios: [scenario, scenario],
     }],
@@ -553,6 +562,7 @@ test("host snapshots and freezes scenario definitions", () => {
   const host = createScenarioRunnerHost({
     strategyRegistrations: [{
       strategyId: "GRID",
+      strategyKey: "GRID",
       strategyName: "Grid Strategy",
       scenarios: [scenario],
     }],
@@ -575,6 +585,7 @@ test("factory-created scenario adapters are immutable and retain their verified 
     adapters: [adapter],
     strategyRegistrations: [{
       strategyId: "GRID",
+      strategyKey: "GRID",
       strategyName: "Grid Strategy",
       scenarios: [{
         id: "GRID-SIM-003",

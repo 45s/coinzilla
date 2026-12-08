@@ -10,8 +10,9 @@ HSR remains the execution and verification host. It discovers canonical executab
 
 - Harvester owns the canonical scenario catalogue, scenario definitions, input schema, expected outcomes, graph nodes/transitions, execution readiness, run records, assertions and diagnostics.
 - HSR owns automated scenario execution and production-flow verification.
-- Dashboard owns only API transport adaptation, scenario browsing, read-only graph rendering, run-history navigation and generic evidence presentation.
-- Dashboard must display Given, When, Then and Must not exactly as supplied by Harvester. It must not infer or rewrite business semantics.
+- Dashboard owns only API transport adaptation, strategy-first scenario browsing, read-only graph rendering, run-history navigation and generic evidence presentation.
+- Strategy options come only from Harvester's published `strategyKey` and `strategyName`. The opaque `strategyId` is used only as a routing token inside the HTTP adapter; it is never displayed or interpreted by Dashboard.
+- Dashboard must display Given, When, Then and Must not exactly as supplied by Harvester. When Given contains `businessSituation`, `configuration` and `initialState`, DSR presents them as separate readable sections while preserving the complete source object. It must not infer or rewrite business semantics.
 - Dashboard renders the exact canonical graph DTO. It does not author graphs, infer guards, select transitions or mutate scenario definitions.
 - The DSR page performs no scenario submission, cancellation, replay, graph mutation, profile/session mutation or batch execution.
 
@@ -19,16 +20,19 @@ HSR remains the execution and verification host. It discovers canonical executab
 
 The page provides:
 
-- a flat scenario selector using opaque catalogue routing identifiers;
+- a required Strategy selector first, populated only from backend-published strategy keys and display names;
+- a Scenario selector filtered to the selected strategy, disabled until a strategy is selected;
 - scenario identity, layer, status, execution status, description and readiness reasons;
+- readable business situation, pair configuration and initial account state when those structured Given fields are supplied;
 - the canonical Given initial state;
-- the ordered When business steps;
+- ordered When events/actions with their source values;
 - the expected Then outcome;
 - forbidden Must not outcomes;
 - a directed SVG graph plus a textual node/transition listing;
+- an optional **Next scenario** button when the canonical scenario declares a valid `nextScenarioId` within the same strategy registration;
 - recent run history and generic run inspection, including assertions, trace, diagnostics and original DTO fields.
 
-A scenario marked PARTIAL/BLOCKED remains visible for review. It must not be represented as executable. The current cross-strategy concurrent BUY/SELL graph is intentionally blocked pending issue #2088.
+A scenario marked PARTIAL/BLOCKED remains visible for review. It must not be represented as executable. The current cross-strategy concurrent BUY/SELL graph is intentionally blocked pending issue #2088. Following a next-scenario link changes the selected catalogue entry only; HSR runs remain isolated, and no broker order, Portfolio or runtime state is transferred between scenarios.
 
 ## API and runtime boundary
 

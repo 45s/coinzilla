@@ -3,7 +3,6 @@ import {
   addDecimal,
   subtractDecimal,
 } from "@coinzilla/utils"
-import { TRADING_ENVIRONMENTS } from "../../../../src/domain/trading-environment.js"
 import { createHsrBrokerBoundary } from "../../../../src/infrastructure/scenario-runner/create-hsr-broker-boundary.js"
 import {
   Asset,
@@ -189,6 +188,43 @@ export function createScenarioOperationalStateStore({ runtimeSessionId, now }) {
   })
 }
 
+function createScenarioRuntimeInput({ definition, input = {} }) {
+  const configuration = definition?.given?.configuration
+  if (!configuration) {
+    return input
+  }
+  const pairEntries = Object.entries(configuration.pairs ?? {})
+  if (configuration.strategy !== "RS_recoverySeller" ||
+      configuration.enabled !== true || pairEntries.length !== 1) {
+    throw new TypeError("HSR requires one enabled, scenario-owned Recovery Seller pair configuration.")
+  }
+  const [[symbol]] = pairEntries
+  const marketEvent = definition.when?.find((event) => event.type === "MARKET_TICK")
+  const quoteAssetCode = "USDT"
+  if (!symbol.endsWith(quoteAssetCode) ||
+      marketEvent?.symbol !== symbol ||
+      marketEvent?.price === undefined) {
+    throw new TypeError("HSR requires a MARKET_TICK for the scenario's configured USDT market.")
+  }
+  return {
+    ...input,
+    symbol,
+    baseAssetCode: symbol.slice(0, -quoteAssetCode.length),
+    quoteAssetCode,
+    venue: "binance",
+    initialBuyPrice: String(marketEvent.price),
+    marketPrice: String(marketEvent.price),
+    priceIncrement: "0.0001",
+    quantityIncrement: "0.1",
+    minQuantity: "0.1",
+    minNotional: "5",
+    quoteBalanceFree: "1000",
+    rejectSide: "NONE",
+    rejectStrategyId: "NONE",
+    conservativeBuyEnabled: false,
+  }
+}
+
 function createScenarioAsset({ code }) {
   return new Asset({
     id: `asset:${code}`,
@@ -272,49 +308,50 @@ function createScenarioMarket({ input }) {
 }
 
 
-function createScenarioLegacyPosition({ input }) {
-  return {
-    invested: input.legacyInvested,
-    quantity: input.legacyQuantity,
+function createScenarioRecoverySellerPairs({ configuration, input }) {
+  if (!configuration) {
+    return {
+      [input.symbol]: {
+        enabled: true,
+        tradingEnvironment: "testnet",
+        enableVolatilityProtection: input.enableVolatilityProtection,
+        minProfit: input.minProfit,
+        makerPercent: input.makerPercent,
+        takerPercent: input.takerPercent,
+        legacyPosition: {
+          invested: input.legacyInvested,
+          quantity: input.legacyQuantity,
+        },
+        sellQuantity: input.sellQuantity,
+        investment: input.investment,
+        orderQuantity: input.orderQuantity,
+        priceStepPercent: input.priceStepPercent,
+        keepQuantity: input.keepQuantity,
+        externalOrdersPolicy: input.externalOrdersPolicy,
+        pricePrecision: input.pricePrecision,
+        quantityPrecision: input.quantityPrecision,
+        thirdAssetFeeQuoteValue: String(input.thirdAssetFeeQuoteValue ?? "0"),
+      },
+    }
   }
+  const pairEntries = Object.entries(configuration.pairs ?? {})
+  if (configuration.strategy !== "RS_recoverySeller" ||
+      configuration.enabled !== true || pairEntries.length !== 1) {
+    throw new TypeError("HSR requires the complete Recovery Seller configuration owned by the canonical scenario.")
+  }
+  const pairs = structuredClone(configuration.pairs)
+  for (const pair of Object.values(pairs)) {
+    pair.pricePrecision ??= 4
+    pair.quantityPrecision ??= 1
+    pair.thirdAssetFeeQuoteValue ??= "0"
+  }
+  return pairs
 }
 
-function createScenarioConservativePair({ input, recoverySellerPair }) {
-  const conservativePair = { ...recoverySellerPair }
-  delete conservativePair.legacyPosition
-  return {
-    ...conservativePair,
-    investment: input.conservativeInvestment,
-    orderQuantity: input.conservativeOrderQuantity,
-    sellQuantity: input.conservativeOrderQuantity,
-    keepQuantity: input.conservativeOrderQuantity,
-    minProfit: input.conservativeMinProfit,
-  }
-}
-
-function createScenarioOperationalConfig({ input }) {
-  const legacyPosition = createScenarioLegacyPosition({ input })
-  const recoverySellerPair = {
-    enabled: true,
-    tradingEnvironment: TRADING_ENVIRONMENTS.BOTH,
-    enableVolatilityProtection: false,
-    externalOrdersPolicy: input.externalOrdersPolicy,
-    investment: input.investment,
-    orderQuantity: input.orderQuantity,
-    sellQuantity: input.sellQuantity,
-    keepQuantity: input.keepQuantity,
-    minProfit: input.minProfit,
-    priceStepPercent: input.priceStepPercent,
-    makerPercent: input.makerPercent,
-    takerPercent: input.takerPercent,
-    thirdAssetFeeQuoteValue: input.thirdAssetFeeQuoteValue,
-    pricePrecision: input.pricePrecision,
-    quantityPrecision: input.quantityPrecision,
-    ...(legacyPosition === undefined ? {} : { legacyPosition }),
-  }
-  const conservativePair = createScenarioConservativePair({
+function createScenarioOperationalConfig({ definition, input }) {
+  const pairs = createScenarioRecoverySellerPairs({
+    configuration: definition?.given?.configuration,
     input,
-    recoverySellerPair,
   })
   return {
     strategies: {
@@ -324,17 +361,11 @@ function createScenarioOperationalConfig({ input }) {
           conservative: { enabled: true },
           aggressive: { enabled: false },
         },
-        pairs: input.conservativeBuyEnabled === true
-          ? {
-            [input.symbol]: conservativePair,
-          }
-          : {},
+        pairs: {},
       },
       RS_recoverySeller: {
         enabled: true,
-        pairs: {
-          [input.symbol]: recoverySellerPair,
-        },
+        pairs,
       },
     },
   }
@@ -391,10 +422,12 @@ function createScenarioAccountSnapshot({ account, baseAsset, quoteAsset, now }) 
     sourceTime,
     quoteCashFlowBaseline: [],
     portfolioBaseQuantityBaseline: [],
-    additionalTrackedBaseQuantityBaseline: [{
-      assetId: baseAsset.id,
-      amount: account.legacyQuantity,
-    }],
+    additionalTrackedBaseQuantityBaseline: account.baseFree === "0"
+      ? []
+      : [{
+        assetId: baseAsset.id,
+        amount: account.baseFree,
+      }],
   })
 }
 
@@ -712,9 +745,8 @@ function createScenarioBrokerState({ input }) {
     orderOwnershipReader: { current: undefined },
     rejectedStrategyIds: new Set(),
     account: {
-      baseFree: String(input.legacyQuantity),
+      baseFree: String(input.baseBalanceFree ?? "0"),
       quoteFree: String(input.quoteBalanceFree),
-      legacyQuantity: String(input.legacyQuantity),
       snapshotSequence: 0,
     },
     priceState: {
@@ -844,6 +876,7 @@ function createScenarioRuntimeContext({
 }
 
 function createHarvesterStartupOptions({
+  definition,
   input,
   providerIdentity,
   broker,
@@ -855,6 +888,7 @@ function createHarvesterStartupOptions({
   const eventPublisher = createScenarioEventPublisher()
   return {
     appConfig: createScenarioOperationalConfig({
+      definition,
       input,
     }),
     env: {
@@ -894,7 +928,11 @@ export async function createRecoverySellerHarvesterRuntimeOptions({
   }
   const runtimeSessionId = `hsr-${runId}`
   const providerIdentity = createScenarioProviderIdentity({ definition })
-  const marketContext = createScenarioMarket({ input })
+  const scenarioInput = createScenarioRuntimeInput({
+    definition,
+    input,
+  })
+  const marketContext = createScenarioMarket({ input: scenarioInput })
   const store = createScenarioOperationalStateStore({
     runtimeSessionId,
     now,
@@ -902,7 +940,7 @@ export async function createRecoverySellerHarvesterRuntimeOptions({
   await store.initializeIfEmpty()
   const loggerContext = createScenarioLogger()
   const brokerContext = createScenarioBroker({
-    input,
+    input: scenarioInput,
     market: marketContext.market,
     marketMetadata: marketContext.marketMetadata,
     baseAsset: marketContext.baseAsset,
@@ -914,14 +952,15 @@ export async function createRecoverySellerHarvesterRuntimeOptions({
     brokerContext,
     store,
     marketContext,
-    input,
+    input: scenarioInput,
     now,
     advanceClock,
     loggerRecords: loggerContext.records,
     orderOwnershipReader: brokerContext.orderOwnershipReader,
   })
   return createHarvesterStartupOptions({
-    input,
+    definition,
+    input: scenarioInput,
     providerIdentity,
     broker: brokerContext.broker,
     store,

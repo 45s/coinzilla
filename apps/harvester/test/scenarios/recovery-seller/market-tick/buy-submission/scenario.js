@@ -1,54 +1,12 @@
 import { defineScenario } from "../../../shared/define-scenario.js"
-import {
-  RUNTIME_FIXTURE,
-  RUNTIME_SELL_SUBMISSION_INPUT,
-} from "../../scenarios/runtime-factory.js"
-
-const graph = {
-  startNodeId: "start",
-  maxTransitions: 2,
-  nodes: [
-    {
-      id: "start",
-      kind: "STATE",
-    },
-    {
-      id: "market-observed",
-      kind: "CHECKPOINT",
-    },
-    {
-      id: "buy-submitted",
-      kind: "TERMINAL",
-    },
-  ],
-  transitions: [
-    {
-      id: "observe-market",
-      from: "start",
-      to: "market-observed",
-      eventType: "MARKET_TICK",
-    },
-    {
-      id: "submit-buy",
-      from: "market-observed",
-      to: "buy-submitted",
-      eventType: "MARKET_TICK",
-    },
-  ],
-}
-
-const testFile = "apps/harvester/test/scenarios/recovery-seller/market-tick/buy-submission/execution.test.js"
-const testTitle = "RS-RUNTIME-GRAPH-001 executes a selected market tick through the production Harvester runtime"
 
 export const recoverySellerGraphMarketTickScenario = defineScenario({
   id: "RS-RUNTIME-GRAPH-001",
   family: "RS-RUNTIME",
-  name: "a selected graph market tick submits a BUY through the production Harvester runtime",
+  name: "RS initial BUY",
+  nextScenarioId: "RS-RUNTIME-GRAPH-003",
   priority: "P0",
-  authority: [
-    "apps/harvester/docs/domain/recovery-seller-domain-specification.md",
-    "issue-2076: HSR graph execution and production isolation",
-  ],
+  authority: ["apps/harvester/docs/domain/recovery-seller-domain-specification.md"],
   layer: "APPLICATION",
   configFields: [],
   covers: {
@@ -58,52 +16,132 @@ export const recoverySellerGraphMarketTickScenario = defineScenario({
     transitions: [],
     invariants: [],
   },
+
   given: {
-    fixture: RUNTIME_FIXTURE.name,
-    // Keep legacy exposure below the per-pair investment limit so the production BUY is eligible.
-    input: Object.freeze({
-      ...RUNTIME_SELL_SUBMISSION_INPUT,
-      sellQuantity: 0.01,
-      legacyInvested: 0.01,
-      legacyQuantity: 0.01,
-    }),
+    businessSituation: "The configured ARBUSDT Recovery Seller market is loaded; no market event or order exists yet.",
+    configuration: {
+      strategy: "RS_recoverySeller",
+      enabled: true,
+      pairs: {
+        ARBUSDT: {
+          enabled: true,
+          tradingEnvironment: "testnet",
+          enableVolatilityProtection: false,
+          minProfit: 0.01,
+          makerPercent: 0.1,
+          takerPercent: 0.1,
+          legacyPosition: {
+            invested: 231,
+            quantity: 400,
+          },
+          sellQuantity: 1,
+          investment: 100,
+          orderQuantity: 100,
+          priceStepPercent: 0.3,
+        },
+      },
+    },
   },
-  when: [{
-    type: "MARKET_TICK",
-    price: "3",
-  }, {
-    type: "MARKET_TICK",
-    price: "2",
-  }],
+
+  when: [
+    {
+      type: "MARKET_TICK",
+      symbol: "ARBUSDT",
+      price: "1",
+    },
+    {
+      type: "MARKET_TICK",
+      symbol: "ARBUSDT",
+      price: "1",
+    },
+  ],
+
+  inputSchema: {
+    type: "object",
+    properties: {},
+    required: [],
+    additionalProperties: false,
+  },
+  defaultInput: {},
+
   then: {
-    buyOrderSubmitted: true,
-    buyOrderStatus: "OPEN",
-    recoveryBuyOrderStatus: "OPEN",
-    recoveryBuyExecutedQuantity: "0",
+    decision: {
+      strategyId: "RS_recoverySeller",
+      action: "BUY",
+    },
+    orders: [
+      {
+        side: "BUY",
+        type: "LIMIT",
+        price: "0.997",
+        quantity: "100",
+        executedQuantity: "0",
+        status: "OPEN",
+        strategyId: "RS_recoverySeller",
+      },
+    ],
+    sellOrderSubmitted: false,
+    sellOrderStatus: "NOT_SUBMITTED",
+    positions: [],
+    brokerFillIds: [],
+    portfolioAppliedFillIds: [],
   },
+
   mustNot: [
-    "replace production Harvester decisions with a synthetic expected result",
-    "submit a LIVE or TESTNET exchange order",
-    "reuse mutable production state from another graph branch",
+    "read or import the live recoverySellerPairs configuration",
+    "treat legacyPosition as exchange free balance or confirmed custody",
+    "submit a SELL or any additional order before a BUY fill",
+    "connect to a real exchange or submit a real exchange order",
   ],
   subcases: [],
   implementation: [
-    "apps/harvester/test/scenarios/recovery-seller/executors/production-harvester-runtime.js",
-    "apps/harvester/test/scenarios/recovery-seller/executors/production-harvester-runtime-execution.js",
+    "apps/harvester/src/domain/strategies/recovery-seller/evaluate-buy-decision.js",
   ],
   test: {
-    file: testFile,
-    title: testTitle,
+    file: "apps/harvester/test/scenarios/recovery-seller/market-tick/buy-submission/execution.test.js",
+    title: "RS-RUNTIME-GRAPH-001 proves the initial BUY and prevents a duplicate BUY on the next market tick",
   },
   status: "PARTIAL",
   evidence: null,
   executionStatus: "EXECUTABLE",
   executable: true,
-  readinessReasons: [],
-  inputSchema: RUNTIME_FIXTURE.inputSchema,
-  input: RUNTIME_SELL_SUBMISSION_INPUT,
   execution: {
     executorId: "recovery-seller.production-harvester-runtime",
   },
-  graph,
+
+  graph: {
+    startNodeId: "configured",
+    maxTransitions: 2,
+    nodes: [
+      {
+        id: "configured",
+        kind: "STATE",
+        label: "RS configured",
+      },
+      {
+        id: "buy-order-submitted",
+        kind: "CHECKPOINT",
+        label: "Production RS BUY submitted",
+      },
+      {
+        id: "no-duplicate-buy",
+        kind: "TERMINAL",
+        label: "Next market tick does not duplicate the open BUY",
+      },
+    ],
+    transitions: [
+      {
+        id: "first-market-tick",
+        from: "configured",
+        to: "buy-order-submitted",
+        eventType: "MARKET_TICK",
+      },
+      {
+        id: "next-market-tick",
+        from: "buy-order-submitted",
+        to: "no-duplicate-buy",
+        eventType: "MARKET_TICK",
+      },
+    ],
+  },
 })

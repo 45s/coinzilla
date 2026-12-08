@@ -209,23 +209,45 @@ function validateScenarioRegistration({ scenario,
     throw new TypeError(`Duplicate Scenario Runner scenario registration: ${strategyId}/${scenario.id}`)
   }
   scenarioIds.add(scenario.id)
+  if (scenario.nextScenarioId !== undefined &&
+      (typeof scenario.nextScenarioId !== "string" || !scenario.nextScenarioId.trim())) {
+    throw new TypeError(`Invalid next-scenario link for ${strategyId}/${scenario.id}`)
+  }
+}
+
+function validateNextScenarioLinks({ scenarios, scenarioIds, strategyId }) {
+  for (const scenario of scenarios) {
+    if (scenario.nextScenarioId === scenario.id) {
+      throw new TypeError(`Scenario ${strategyId}/${scenario.id} cannot link to itself`)
+    }
+    if (scenario.nextScenarioId !== undefined && !scenarioIds.has(scenario.nextScenarioId)) {
+      throw new TypeError(`Unknown next scenario "${scenario.nextScenarioId}" for ${strategyId}/${scenario.id}`)
+    }
+  }
 }
 
 function validateStrategyRegistration({ registration,
-   registeredIds }) {
+   registeredIds,
+   registeredKeys }) {
   if (
     typeof registration?.strategyId !== "string" ||
     !registration.strategyId.trim() ||
+    typeof registration.strategyKey !== "string" ||
+    !/^[A-Z][A-Z0-9_]*$/.test(registration.strategyKey) ||
     typeof registration.strategyName !== "string" ||
     !registration.strategyName.trim() ||
     !Array.isArray(registration.scenarios)
   ) {
-    throw new TypeError("Each strategy registration requires an ID, name and scenario list")
+    throw new TypeError("Each strategy registration requires an opaque ID, stable strategy key, display name and scenario list")
   }
   if (registeredIds.has(registration.strategyId)) {
     throw new TypeError(`Duplicate Scenario Runner strategy registration: ${registration.strategyId}`)
   }
+  if (registeredKeys.has(registration.strategyKey)) {
+    throw new TypeError(`Duplicate Scenario Runner strategy key: ${registration.strategyKey}`)
+  }
   registeredIds.add(registration.strategyId)
+  registeredKeys.add(registration.strategyKey)
   const scenarioIds = new Set()
   for (const scenario of registration.scenarios) {
     validateScenarioRegistration({
@@ -234,6 +256,11 @@ function validateStrategyRegistration({ registration,
       scenarioIds,
     })
   }
+  validateNextScenarioLinks({
+    scenarios: registration.scenarios,
+    scenarioIds,
+    strategyId: registration.strategyId,
+  })
 }
 
 function validateStrategyRegistrations({ strategyRegistrations }) {
@@ -241,10 +268,12 @@ function validateStrategyRegistrations({ strategyRegistrations }) {
     throw new TypeError("Scenario Runner host requires strategy registrations")
   }
   const registeredIds = new Set()
+  const registeredKeys = new Set()
   for (const registration of strategyRegistrations) {
     validateStrategyRegistration({
       registration,
       registeredIds,
+      registeredKeys,
     })
   }
 }
@@ -304,6 +333,7 @@ function createScenarioCatalogEntry({ scenario,
   return Object.freeze({
     id: scenario.id,
     name: scenario.name,
+    ...(scenario.nextScenarioId === undefined ? {} : { nextScenarioId: scenario.nextScenarioId }),
     layer: scenario.layer,
     status: scenario.status,
     executionStatus: resolveExecutionStatus({
@@ -332,6 +362,7 @@ function createStrategyCatalogEntry({ registration,
   const adapterReadiness = resolveAdapterReadiness({ adapter: matchingAdapters[0] })
   return Object.freeze({
     strategyId: registration.strategyId,
+    strategyKey: registration.strategyKey,
     strategyName: registration.strategyName,
     scenarios: Object.freeze(registration.scenarios.map((scenario) =>
       createScenarioCatalogEntry({ scenario,

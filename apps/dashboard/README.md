@@ -37,7 +37,7 @@ pnpm --filter @coinzilla/dashboard test:coverage
 
 ## Scenario Runner
 
-The Dashboard Scenario Runner (DSR) is a read-only client of Harvester's canonical Scenario Runner catalogue. It displays scenario metadata, execution readiness, Given initial state, ordered When steps, expected Then outcomes, Must not constraints, backend-published graph DTOs and existing run evidence. It does not contain strategy-specific UI, trading rules, calculations or a second execution engine.
+The Dashboard Scenario Runner (DSR) is a read-only client of Harvester's canonical Scenario Runner catalogue. It first requires a Strategy selection from backend-published strategy metadata, then filters the Scenario selector to that strategy. It displays business situation, pair configuration, initial account state, ordered events, expected results, Must not constraints, backend-published graph DTOs and existing run evidence. It does not contain strategy-specific UI, trading rules, calculations or a second execution engine.
 
 DSR is intentionally review-only in PR #2083. It does not edit scenario inputs or graphs, submit/cancel/replay runs, execute manual graph transitions, save profiles, manage sessions, run batches or compare profiles. Harvester owns the canonical definitions, graph semantics, production execution, readiness and evidence. HSR executes the canonical executable inventory through isolated production-flow simulation; DSR only renders the definitions and results.
 
