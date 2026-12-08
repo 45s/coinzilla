@@ -1,4 +1,3 @@
-import { assertDecimalString, compareDecimal, toResult } from "@coinzilla/utils"
 import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
 import { createMarketVolatilityProtectionEligibility } from "../../../domain/market/create-market-volatility-protection-eligibility.js"
 import { EXTERNAL_ORDERS_POLICIES } from "../../../domain/external-orders-policy.js"

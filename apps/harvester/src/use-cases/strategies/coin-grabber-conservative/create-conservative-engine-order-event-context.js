@@ -113,7 +113,7 @@ export function createConservativeEngineOrderEventContext({ context, createOwned
 }
 
 
-function createConservativeEngineProtectionContext({ context } = {}) {
+export function createConservativeEngineProtectionContext({ context } = {}) {
   const { dependencies } = context
   const volatilityWorkflow = makeVolatilityProtectionWorkflow({
     state: context.state,

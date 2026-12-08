@@ -6,7 +6,7 @@ import { createShutdownRecoveryWorkflow } from "./create-shutdown-recovery-workf
 import { createRecoverySellCancellationWorkflow } from "./create-recovery-sell-cancellation-workflow.js"
 import { createTrailingBuyCancellationWorkflow } from "./create-trailing-buy-cancellation-workflow.js"
 import { createConservativeTrailingBuyReplacementWorkflow } from "./create-conservative-trailing-buy-replacement-workflow.js"
-import { getConservativeStrategyActiveOrders } from "./create-conservative-cancellation-event-handlers.js"
+import { getConservativeOwnedActiveOrders } from "./create-strategy-safety-pause-workflow.js"
 import { matchesOwnedBuyExecutionIdentity } from "./create-conservative-owned-buy-cancellation-workflow.js"
 
 function createRecoverySellCancellationHandler({ context, dependencies } = {}) {

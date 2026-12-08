@@ -1,18 +1,31 @@
 import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
 import { createStrategyLogger } from "../../../application/logging/create-strategy-logger.js"
-import { createConservativeEngineBaseContext, createConservativeEngineCancellationContext, createConservativeEnginePublishingContext, createConservativeEngineSubmissionContext } from "./create-conservative-engine-runtime-context.js"
+import {
+  createConservativeEngineBaseContext,
+  createConservativeEngineCancellationContext,
+  createConservativeEnginePublishingContext,
+  createConservativeEngineSubmissionContext,
+} from "./create-conservative-engine-runtime-context.js"
 import { createConservativeEnginePublicApi } from "./create-conservative-engine-public-api.js"
 import { createConservativeEngineRuntimeOperations } from "./create-conservative-engine-runtime-operations.js"
-import { createConservativeEngineEvaluationContext, createConservativeEngineMarketEventContext, createConservativeEngineRecoverySubmissionContext } from "./create-conservative-engine-evaluation-context.js"
-import { createConservativeEngineOrderEventContext, createConservativeEngineProtectionContext, latchRecoverySellerSubmissionFailure } from "./create-conservative-engine-order-event-context.js"
+import {
+  createConservativeEngineEvaluationContext,
+  createConservativeEngineMarketEventContext,
+  createConservativeEngineRecoverySubmissionContext,
+} from "./create-conservative-engine-evaluation-context.js"
+import {
+  createConservativeEngineOrderEventContext,
+  createConservativeEngineProtectionContext,
+  latchRecoverySellerSubmissionFailure,
+} from "./create-conservative-engine-order-event-context.js"
 import { createOwnedOrderManagementHandlers } from "./create-conservative-owned-order-management.js"
-import { createMarketBook, createMarketBookTransitionHandler, isPostOnlyOrderCrossing } from "./create-conservative-market-book.js"
+import {
+  createMarketBook,
+  createMarketBookTransitionHandler,
+  isPostOnlyOrderCrossing,
+} from "./create-conservative-market-book.js"
 export { createMarketBook, isPostOnlyOrderCrossing } from "./create-conservative-market-book.js"
 import { validateConservativeTradingEngineOptions } from "./validate-conservative-trading-engine-options.js"
-
-  mapStrategyPausedData,
-} from "../../../application/events/lifecycle-event-dtos.js"
-
 
 function createConservativeTradingEngineDependencies({ options = {} } = {}) {
   const {
@@ -25,6 +38,7 @@ function createConservativeTradingEngineDependencies({ options = {} } = {}) {
     volatilityLogger = logger,
     initialState = {},
   } = options
+
   return {
     ...options,
     getAdditionalTrackedBaseQuantity,
@@ -49,18 +63,27 @@ function createConservativeTradingEngineDependencies({ options = {} } = {}) {
   }
 }
 
-
 export function makeConservativeTradingEngine(options = {}) {
   const dependencies = createConservativeTradingEngineDependencies({ options })
   validateConservativeTradingEngineOptions(dependencies)
   const context = createConservativeEngineBaseContext({ dependencies })
   createConservativeEnginePublishingContext({ context })
   createConservativeEngineCancellationContext({ context })
-  createConservativeEngineSubmissionContext({ context, isPostOnlyOrderCrossing, latchRecoverySellerSubmissionFailure })
+  createConservativeEngineSubmissionContext({
+    context,
+    isPostOnlyOrderCrossing,
+    latchRecoverySellerSubmissionFailure,
+  })
   createConservativeEngineRecoverySubmissionContext({ context })
   createConservativeEngineEvaluationContext({ context })
-  createConservativeEngineMarketEventContext({ context, createMarketBookTransitionHandler })
-  createConservativeEngineOrderEventContext({ context, createOwnedOrderManagementHandlers })
+  createConservativeEngineMarketEventContext({
+    context,
+    createMarketBookTransitionHandler,
+  })
+  createConservativeEngineOrderEventContext({
+    context,
+    createOwnedOrderManagementHandlers,
+  })
   createConservativeEngineProtectionContext({ context })
   createConservativeEngineRuntimeOperations({ context })
   return createConservativeEnginePublicApi({ context })

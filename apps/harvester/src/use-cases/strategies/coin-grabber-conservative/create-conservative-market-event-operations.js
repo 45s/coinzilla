@@ -1,5 +1,3 @@
-import { toResult } from "@coinzilla/utils"
-
 function getEventRecordMarketSymbol({ record }) {
   return record?.market?.symbol
 }
