@@ -261,5 +261,6 @@ export {
   createConservativeEnginePublishingContext,
   createConservativeEngineSubmissionContext,
   createMarketVolatilityRuntime,
+  createSerializedTransitionQueue,
   createRecoverySellerStopAdmissionCallbacks,
 }

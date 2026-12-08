@@ -1,6 +1,6 @@
-import { HARVESTER_EVENT_NAMES } from "../../application/events/event-names.js"
-import { mapHarvesterStartedData } from "../../application/events/lifecycle-event-dtos.js"
-import { publishLifecycleEvent } from "../../application/events/publish-lifecycle-event.js"
+import { HARVESTER_EVENT_NAMES } from "../application/events/event-names.js"
+import { mapHarvesterStartedData } from "../application/events/lifecycle-event-dtos.js"
+import { publishLifecycleEvent } from "../application/events/publish-lifecycle-event.js"
 import { logSystem } from "../infrastructure/process/process-resource-cleanup.js"
 
 function logDisconnectedRuntime({ logger }) {
