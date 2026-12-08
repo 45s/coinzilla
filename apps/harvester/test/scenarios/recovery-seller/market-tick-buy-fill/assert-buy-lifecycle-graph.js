@@ -10,7 +10,10 @@ function getRecoverySellerRegistration() {
   return registration
 }
 
-function assertScenarioPublishedAndLinked({ scenario, registration }) {
+function assertScenarioPublishedAndLinked({
+    scenario,
+    registration,
+  }) {
   const published = registration.scenarios.find((item) => item.id === scenario.id)
   assert.ok(published, `DSR must discover canonical BUY lifecycle scenario ${scenario.id}.`)
   assert.equal(published.executable, true, `DSR must publish ${scenario.id} as HSR-executable: ${JSON.stringify(published.readinessReasons)}`)
@@ -20,7 +23,12 @@ function assertScenarioPublishedAndLinked({ scenario, registration }) {
   assert.ok(prior?.nextScenarioIds?.includes(scenario.id), `DSR navigation from ${priorId} must publish ${scenario.id} as a valid next lifecycle branch.`)
 }
 
-function assertGraphCompleted({ result, scenario, expectedEvents, terminalNodeId }) {
+function assertGraphCompleted({
+    result,
+    scenario,
+    expectedEvents,
+    terminalNodeId,
+  }) {
   assert.equal(result.status, "Completed", `HSR must complete ${scenario.id} using the production Harvester composition.`)
   assert.equal(result.output.status, "COMPLETED", `The production event sequence for ${scenario.id} must reach its terminal graph state.`)
   assert.equal(result.output.passed, true, `Every independent production evidence assertion for ${scenario.id} must pass: ${JSON.stringify(result.output.assertions)}`)
@@ -54,7 +62,10 @@ function assertOrderIdentityAndExactOnceAccounting({ result, expectedBrokerFillC
   return finalState
 }
 
-function assertIncrementalFillFacts({ result, expectedFills }) {
+function assertIncrementalFillFacts({
+    result,
+    expectedFills,
+  }) {
   const fillSteps = result.output.history.filter((step) =>
     step.event.type === "BUY_PARTIAL_FILL" || step.event.type === "BUY_FILL")
   assert.equal(fillSteps.length, expectedFills.length, "The graph must contain exactly the expected number of confirmed BUY execution reports.")
@@ -79,6 +90,10 @@ export async function executeAndAssertBuyLifecycleGraph({ scenario, expectedEven
     expectedBrokerFillCount,
   })
   assertIncrementalFillFacts({ result, expectedFills })
-  const finalBuyOrder = finalBusinessState.orders.find((order) => order.side === "BUY" && order.strategyId === "RS_recoverySeller")
-  return { finalBusinessState, finalBuyOrder }
+  const finalBuyOrder = finalBusinessState.orders.find((order) =>
+    order.side === "BUY" && order.strategyId === "RS_recoverySeller")
+  return {
+    finalBusinessState,
+    finalBuyOrder,
+  }
 }
