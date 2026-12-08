@@ -222,6 +222,7 @@
       "sourceModules": [
         "src/use-cases/conservative-trading-engine.js",
         "src/use-cases/collect-owned-order-snapshots.js",
+        "src/use-cases/reconcile-owned-orders.js",
         "src/use-cases/reconcile-terminal-order-fills.js",
         "src/use-cases/fetch-account-trade-history.js",
         "src/infrastructure/brokers/binance-broker-adapter.js"
@@ -4681,6 +4682,24 @@
       "latestObserved": {
         "lines": 93.74,
         "branches": 88.54,
+        "functions": 100
+      }
+    },
+    {
+      "path": "src/use-cases/reconcile-owned-orders.js",
+      "baseline": {
+        "lines": 87.82,
+        "branches": 80.53,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 85,
+        "branches": 80,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 87.82,
+        "branches": 80.53,
         "functions": 100
       }
     },
