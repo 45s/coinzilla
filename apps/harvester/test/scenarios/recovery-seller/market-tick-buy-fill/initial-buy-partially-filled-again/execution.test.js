@@ -54,6 +54,26 @@ function assertPartialFillEvents({ result }) {
   return { firstFill, secondFill }
 }
 
+function assertFirstPartialFillState({ firstFill }) {
+  const { businessState } = firstFill.evidence
+  assert.equal(businessState.buyOrderStatus, "PARTIALLY_FILLED",
+    "The first fill must leave the original BUY nonterminal.")
+  assert.equal(businessState.buyExecutedQuantity, "40",
+    "The first partial fill must record only 40 executed ARB.")
+  assert.deepEqual(businessState.positionQuantities, ["40"],
+    "After the first event, Portfolio inventory must contain only 40 ARB.")
+  assert.deepEqual(businessState.positionSpentAmounts, ["39.88"],
+    "After the first event, Portfolio cost must be exactly 39.88 USDT.")
+  assert.equal(businessState.brokerFillCount, 1,
+    "The first event must create exactly one broker fill.")
+  assert.equal(businessState.portfolioAppliedFillCount, 1,
+    "The first event must apply exactly one fill to Portfolio.")
+  assert.equal(businessState.sellOrderSubmitted, false,
+    "The first partial fill must not submit a recovery SELL.")
+  assert.ok(firstFill.evidence.assertions.every(({ passed }) => passed === true),
+    "All first-fill production ownership, exact-once and isolation assertions must pass.")
+}
+
 function assertFillEvidence({ firstFill, secondFill }) {
   assert.equal(firstFill.evidence.trace[0].fillQuantity, "40",
     "The production user-data handler must receive the first 40 ARB fill.")
@@ -63,6 +83,8 @@ function assertFillEvidence({ firstFill, secondFill }) {
     "The production user-data handler must receive the second 40 ARB fill.")
   assert.equal(secondFill.evidence.trace[0].fillQuoteQuantity, "39.88",
     "The second fill quote cost must independently equal 40 ARB multiplied by 0.997 USDT.")
+  assert.ok(secondFill.evidence.assertions.every(({ passed }) => passed === true),
+    "All second-fill production ownership, exact-once and isolation assertions must pass.")
 }
 
 function assertCumulativeBusinessState({ result, secondFill }) {
@@ -124,5 +146,6 @@ test("RS-RUNTIME-GRAPH-005 proves a second partial BUY fill accumulates on the s
   assertCompletedGraph({ result })
   const { firstFill, secondFill } = assertPartialFillEvents({ result })
   assertFillEvidence({ firstFill, secondFill })
+  assertFirstPartialFillState({ firstFill })
   assertCumulativeBusinessState({ result, secondFill })
 })
