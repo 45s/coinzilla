@@ -69,7 +69,10 @@ test("skips history synchronization when recovery is disabled", async () => {
   const synchronize = createStartupExchangeHistorySynchronizer({
     synchronizeAccountHistory: async () => {
       calls += 1
-      return { ok: true, data: {} }
+      return {
+        ok: true,
+        data: {},
+      }
     },
   })
 
@@ -89,7 +92,10 @@ test("skips history synchronization for non-Binance providers", async () => {
   const synchronize = createStartupExchangeHistorySynchronizer({
     synchronizeAccountHistory: async () => {
       calls += 1
-      return { ok: true, data: {} }
+      return {
+        ok: true,
+        data: {},
+      }
     },
   })
 
@@ -111,7 +117,10 @@ test("warns and skips when required relational history repositories are incomple
   const synchronize = createStartupExchangeHistorySynchronizer({
     synchronizeAccountHistory: async () => {
       calls += 1
-      return { ok: true, data: {} }
+      return {
+        ok: true,
+        data: {},
+      }
     },
   })
 
