@@ -143,6 +143,27 @@ nodeTest("returns a failed preflight result without submitting when no replaceme
   assert.equal(harness.calls.submit.length, 0)
 })
 
+nodeTest("preserves the original cause for recovery evidence persistence failures", async () => {
+  const harness = createHarness()
+  const cause = new Error("recovery evidence journal write failed")
+  const error = new Error("recovery decision evidence persistence failed", {
+    cause,
+  })
+  error.code = "RECOVERY_DECISION_EVIDENCE_PERSISTENCE_FAILED"
+
+  const result = await handleEvaluationFailure({
+    dependencies: harness.dependencies,
+    symbol: "ADAUSDT",
+    error,
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(result.errors[0], cause)
+  assert.equal(harness.calls.pauses.length, 1)
+  assert.equal(harness.calls.pauses[0].reason, "RECOVERY_DECISION_EVIDENCE_PERSISTENCE_FAILED")
+  assert.equal(harness.calls.pauses[0].error, cause)
+})
+
 nodeTest("pauses only the affected market when strategy evaluation fails", async () => {
   const harness = createHarness()
   const error = new Error("strategy evaluation failed")

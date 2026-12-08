@@ -910,3 +910,7 @@ The market-event regression suite now covers normal and fail-closed price/book p
 ## Final test contract note — 2026-12-09
 
 Documented why the market-event regression fixture exercises normal and failed volatility refresh, latched shutdown, and symbol-less late evidence paths. The exact current test head is intentionally touched so required CI runs against the complete final source/test/doc state.
+
+## Recovery evidence failure branch regression — 2026-12-09
+
+The exact-head coverage run found `submit-transition.js` at 94.12% branch coverage against its 95% floor. Added a direct regression for recovery-decision evidence persistence failure, asserting the market pause reason and preservation of the original causal error. The coverage floor is unchanged.
