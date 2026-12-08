@@ -812,3 +812,8 @@ Windows production-flow acceptance exposed a stale strategy-module import in the
 ### Scenario-consumer filename tracing — 2026-12-08
 
 A broader import/reference trace found three more external references outside the strategy folder: the strategy-neutral latest-transition evaluator imported the old submission module name, a conservative filter scenario listed old engine test paths in its critical-behavior evidence, and the shared-account quote-reservation scenario imported the old multi-market test module. Updated all three to the responsibility-based filenames. The strategy folder and external consumers must both be included in the final stale-reference sweep.
+
+
+### Same-folder compatibility import removal — 2026-12-08
+
+The Windows scenario run then found that several strategy-local tests still imported the deleted same-folder `conservative-trading-engine.js` alias. Updated those tests to import the canonical `trading-engine.js` facade directly. Only the deliberate parent-level compatibility test retains an import of `../../conservative-trading-engine.js`. A full scan of all 65 strategy-folder files found no additional local alias imports.

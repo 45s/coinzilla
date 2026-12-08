@@ -4,7 +4,7 @@ import { Asset, CanonicalOrder, Market, Money, Quantity } from "@coinzilla/entit
 import { OrderRegistry } from "../../../domain/orders/order-registry.js"
 import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
 import { createOrderOwnership } from "../../../domain/orders/order-ownership.js"
-import { createConservativeEngineOrderEventContext } from "./conservative-trading-engine.js"
+import { createConservativeEngineOrderEventContext } from "./trading-engine.js"
 
 const test = (...[name, ...args]) => nodeTest(`[engine-order-event-composition.test.js] ${name}`, ...args)
 const baseAsset = new Asset({
