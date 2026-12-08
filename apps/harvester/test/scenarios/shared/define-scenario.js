@@ -267,6 +267,35 @@ function validateTestMetadata({ definition }) {
   }
 }
 
+function validateNextScenarioMetadata({ definition }) {
+  const nextScenarioIds = [
+    ...(definition.nextScenarioId === undefined ? [] : [definition.nextScenarioId]),
+    ...(definition.nextScenarioIds ?? []),
+  ]
+  if (definition.nextScenarioId !== undefined &&
+      (typeof definition.nextScenarioId !== "string" ||
+       !SCENARIO_ID_PATTERN.test(definition.nextScenarioId))) {
+    throw new TypeError("Scenario definition nextScenarioId must be a valid scenario identifier")
+  }
+  if (definition.nextScenarioIds !== undefined) {
+    assertStringArray({
+      value: definition.nextScenarioIds,
+      path: "nextScenarioIds",
+      nonEmpty: true,
+      identifiers: true,
+    })
+    if (definition.nextScenarioIds.some((scenarioId) => !SCENARIO_ID_PATTERN.test(scenarioId))) {
+      throw new TypeError("Scenario definition nextScenarioIds must contain valid scenario identifiers")
+    }
+  }
+  if (new Set(nextScenarioIds).size !== nextScenarioIds.length) {
+    throw new TypeError("Scenario definition next-scenario links must not contain duplicates")
+  }
+  if (nextScenarioIds.includes(definition.id)) {
+    throw new TypeError("Scenario definition cannot link to itself")
+  }
+}
+
 function validateMetadata({ definition }) {
   assertStringArray({
     value: definition.authority,
@@ -290,6 +319,7 @@ function validateMetadata({ definition }) {
   })
   validateCoverage({ definition })
   validateReadinessMetadata({ definition })
+  validateNextScenarioMetadata({ definition })
   validateTestMetadata({ definition })
 }
 

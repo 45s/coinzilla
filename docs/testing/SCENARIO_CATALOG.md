@@ -273,18 +273,22 @@ The catalog is a navigation and traceability layer. Domain specifications, accep
 
 These APPLICATION-layer cases exercise the production Recovery Seller runtime/use-case path with deterministic simulated broker and run-local operational-state ports. They are tracked separately from the domain scenario matrix above.
 
-| Scenario ID | Claim | Status |
-| --- | --- | --- |
-| `RS-RUNTIME-SELL-SUBMISSION-001` | Normal production-flow SELL submission and reservation | PARTIAL / non-executable |
-| `RS-RUNTIME-SELL-REJECTION-001` | Broker rejection is surfaced and STOP is latched | PARTIAL / non-executable |
-| `RS-RUNTIME-SELL-PARTIAL-CANCEL-001` | Partial terminal SELL is reconciled before STOP | PARTIAL / non-executable |
-| `RS-RUNTIME-SELL-FILLED-UNDER-TARGET-001` | Fully FILLED under-target SELL reconciles accounting, pauses the market and latches STOP | PARTIAL / non-executable |
-| `RS-RUNTIME-SELL-STOP-PERSISTENCE-FAILURE-001` | Failed account STOP persistence is surfaced and new BUY admission fails closed | PARTIAL / non-executable |
-| `RS-RUNTIME-STOP-BLOCK-BUY-ALLOW-SELL-001` | STOP blocks new BUY spending while an eligible first recovery SELL remains allowed | PARTIAL / non-executable |
+| Scenario ID | Claim | HSR catalogue readiness | Domain coverage |
+| --- | --- | --- | --- |
+| `RS-RUNTIME-SELL-SUBMISSION-001` | Normal production-flow SELL submission and reservation | Non-executable | PARTIAL |
+| `RS-RUNTIME-SELL-REJECTION-001` | Broker rejection is surfaced and STOP is latched | Non-executable | PARTIAL |
+| `RS-RUNTIME-SELL-PARTIAL-CANCEL-001` | Partial terminal SELL is reconciled before STOP | Non-executable | PARTIAL |
+| `RS-RUNTIME-SELL-FILLED-UNDER-TARGET-001` | Fully FILLED under-target SELL reconciles accounting, pauses the market and latches STOP | Non-executable | PARTIAL |
+| `RS-RUNTIME-SELL-STOP-PERSISTENCE-FAILURE-001` | Failed account STOP persistence is surfaced and new BUY admission fails closed | Non-executable | PARTIAL |
+| `RS-RUNTIME-STOP-BLOCK-BUY-ALLOW-SELL-001` | STOP blocks new BUY spending while an eligible first recovery SELL remains allowed | Non-executable | PARTIAL |
+| `RS-RUNTIME-GRAPH-001` | Initial production BUY submission and duplicate-BUY prevention | Executable in isolated HSR | PARTIAL |
+| `RS-RUNTIME-GRAPH-002` | Cross-strategy concurrent BUY/SELL graph | BLOCKED | PARTIAL |
+| `RS-RUNTIME-GRAPH-003` | Full initial BUY fill is processed by the production user-data path and applied to Portfolio | Executable in isolated HSR | PARTIAL |
+| `RS-RUNTIME-GRAPH-004` | Partial initial BUY fill applies only 40 ARB / 39.88 USDT and leaves 60 ARB on the open BUY without submitting a SELL | Executable in isolated HSR | PARTIAL |
 
-**Automated test:** `apps/harvester/test/scenarios/recovery-seller/runner-adapter.scenario.test.js`.
+**Automated tests:** the six legacy application cases are exercised by `apps/harvester/test/scenarios/recovery-seller/runner-adapter.scenario.test.js`. The per-case runtime graph tests live beside their canonical definitions under `apps/harvester/test/scenarios/recovery-seller/market-tick/` and `market-tick-buy-fill/`.
 
-**Coverage boundary:** these runtime integration scenarios do not count as domain scenario-suite coverage under issue #1780 and do not mark RS-009 VERIFIED. The broker and operational-state store are simulated/run-local; these tests do not prove production durability, trusted OS isolation, build attestation or live-account safety. Keep the runtime catalogue PARTIAL and non-executable until the Scenario Runner production-adapter and sandbox gates are met.
+**Coverage boundary:** these runtime integration scenarios do not count as domain scenario-suite coverage under issue #1780 and do not mark RS-002 or RS-009 VERIFIED. The broker and operational-state store are simulated/run-local; these tests do not prove production durability, trusted OS isolation, build attestation or live-account safety. HSR executability is a runtime integration property, not a claim that the complete RS business family is verified.
 
 ### Shared packages
 
