@@ -695,3 +695,7 @@ Moved production order-event workflow composition, Recovery Seller failure STOP 
 ### Conservative owned-order management — 2026-12-08
 
 Moved owned-order snapshot collection/application, serialized Conservative BUY cancellation and owned-order reconciliation composition into a dedicated strategy-owned workflow. Direct tests cover empty market scope, in-flight cancellation deduplication and scope-lock release. The underlying canonical order/fill reconciliation use cases remain shared and unchanged.
+
+### Conservative market-book boundary — 2026-12-08
+
+Moved normalized market-book validation, exact-decimal post-only crossing checks and fresh-book/deferred-evaluation transition handling into a dedicated module. The engine re-exports the historical public book helpers unchanged. Direct tests cover immutable normalization, crossed-book/timestamp rejection, BUY/SELL crossing and deferred evaluation ordering.

@@ -301,3 +301,5 @@ Aligned initial-state evidence titles with the exact colocated tests, separated 
 - [x] Separate Conservative order-event composition, volatility/operator-protection wiring and Recovery Seller failure STOP latching into a dedicated strategy module.
 
 - [x] Extract owned-order snapshot, cancellation serialization and reconciliation composition into a directly tested Conservative workflow.
+
+- [x] Move normalized Conservative market-book validation, post-only crossing policy and market-book transition handling into a directly tested module.

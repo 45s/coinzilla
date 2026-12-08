@@ -528,7 +528,8 @@
         "src/use-cases/strategies/coin-grabber-conservative/create-conservative-trailing-buy-replacement-workflow.js",
         "src/use-cases/strategies/coin-grabber-conservative/create-conservative-market-event-operations.js",
         "src/use-cases/strategies/coin-grabber-conservative/create-conservative-engine-runtime-context.js",
-        "src/use-cases/strategies/coin-grabber-conservative/create-conservative-engine-evaluation-context.js"
+        "src/use-cases/strategies/coin-grabber-conservative/create-conservative-engine-evaluation-context.js",
+        "src/use-cases/strategies/coin-grabber-conservative/create-conservative-market-book.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -811,6 +812,26 @@
           "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-engine-evaluation-context.test.js",
           "name": "passes current runtime state and injected safety capabilities to the evaluator",
           "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-market-book.test.js",
+          "name": "creates an immutable normalized market book with exact decimal strings",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-market-book.test.js",
+          "name": "rejects crossed market books and invalid timestamps",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-market-book.test.js",
+          "name": "classifies BUY and SELL post-only crossing against the opposite best quote",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-market-book.test.js",
+          "name": "stores a fresh market book and resumes only a deferred unpaused market",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "active",
@@ -5647,6 +5668,19 @@
     },
     {
       "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-owned-order-management.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-market-book.js",
       "baseline": {
         "lines": 0,
         "branches": 0,
