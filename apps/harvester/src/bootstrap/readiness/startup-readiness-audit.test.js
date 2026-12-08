@@ -1,0 +1,139 @@
+import assert from "node:assert/strict"
+import test from "node:test"
+import {
+  createStartupReadinessBlockedError,
+  runHarvesterStartupReadinessAudit,
+} from "./startup-readiness-audit.js"
+
+function createReadinessFixture({ marketResult, marketError } = {}) {
+  const logs = {
+    info: [],
+    system: [],
+    warn: [],
+    error: [],
+  }
+  const report = {
+    observedAt: 123,
+    checks: [
+      { id: "runtime.lifecycle", status: "PASS", scope: "RUNTIME" },
+      { id: "configuration.validation", status: "WARNING", scope: "RUNTIME" },
+      { id: "broker.connection", status: "NOT_APPLICABLE", scope: "ACCOUNT" },
+      { id: "account.safety", status: "BLOCKED", scope: "ACCOUNT" },
+    ],
+    markets: [{
+      symbol: "BTCUSDT",
+      readiness: "READY",
+      blockers: [],
+      warnings: [],
+      checks: [{
+        id: "market.price",
+        status: "PASS",
+        scope: "MARKET",
+      }],
+    }],
+    status: "READY",
+    summary: { passed: 4 },
+    tradingEnabled: true,
+    tradingGateOpen: true,
+  }
+  const runtime = {
+    observedAt: 123,
+    readinessInputs: {
+      configuration: {
+        validated: true,
+      },
+    },
+  }
+  const resources = {
+    tradingEngine: {
+      getOperatorMarketSnapshots: async () => {
+        if (marketError) {
+          throw marketError
+        }
+        return marketResult ?? {
+          ok: true,
+          data: {
+            markets: [{ symbol: "BTCUSDT" }],
+          },
+        }
+      },
+    },
+  }
+  const accountSnapshots = {
+    getOperatorRuntimeSnapshot: (input) => {
+      assert.equal(input.startupBoundary, true, "The readiness audit must request a startup-boundary runtime snapshot")
+      return runtime
+    },
+  }
+  return {
+    logs,
+    report,
+    runtime,
+    resources,
+    accountSnapshots,
+    startup: {
+      logger: {
+        info: (record) => logs.info.push(record),
+        system: (record) => logs.system.push(record),
+        warn: (record) => logs.warn.push(record),
+        error: (record) => logs.error.push(record),
+      },
+    },
+  }
+}
+
+test("projects market snapshots and startup failure into the readiness report", async () => {
+  const fixture = createReadinessFixture()
+  const startupFailure = { code: "BROKER_CONNECTION_FAILED" }
+  let reportInput
+  const report = await runHarvesterStartupReadinessAudit({
+    ...fixture,
+    startupFailure,
+    createReadinessReport: (input) => {
+      reportInput = input
+      return fixture.report
+    },
+  })
+
+  assert.equal(report, fixture.report, "The readiness audit must return the report produced from its canonical inputs")
+  assert.equal(reportInput.runtime, fixture.runtime, "The readiness audit must use the operator runtime snapshot")
+  assert.deepEqual(reportInput.markets, [{ symbol: "BTCUSDT" }], "Available market snapshots must be included in readiness projection")
+  assert.equal(reportInput.readinessInputs.marketSnapshotAvailable, true, "The report must record authoritative market-snapshot availability")
+  assert.equal(reportInput.readinessInputs.startupFailure, startupFailure, "The original startup failure must be included as diagnostic evidence")
+  assert.ok(fixture.logs.warn.length > 0, "WARNING checks must be logged at WARN")
+  assert.ok(fixture.logs.error.length > 0, "BLOCKED checks must be logged at ERROR")
+  assert.ok(fixture.logs.system.length > 0, "The readiness summary and non-blocking checks must be logged at SYSTEM")
+})
+
+test("fails closed when the trading engine cannot provide market snapshots", async () => {
+  const fixture = createReadinessFixture({
+    marketError: new Error("market snapshot unavailable"),
+  })
+  let reportInput
+  await runHarvesterStartupReadinessAudit({
+    ...fixture,
+    createReadinessReport: (input) => {
+      reportInput = input
+      return fixture.report
+    },
+  })
+
+  assert.equal(reportInput.readinessInputs.marketSnapshotAvailable, false, "A failed market snapshot query must not be treated as current evidence")
+  assert.deepEqual(reportInput.markets, [], "A failed market snapshot query must produce no fabricated market evidence")
+})
+
+test("creates a stable readiness-blocked error with only safe blocker codes", () => {
+  const error = createStartupReadinessBlockedError({
+    report: {
+      runtimeBlockers: [
+        "BROKER_NOT_CONNECTED",
+        "contains unsafe text",
+        "A".repeat(81),
+      ],
+    },
+  })
+
+  assert.equal(error.code, "HARVESTER_STARTUP_READINESS_BLOCKED", "Readiness failures must use the stable operational error code")
+  assert.equal(error.context.blockerCount, 1, "Only validated blocker codes may be included in error context")
+  assert.equal(error.context.blockerCodes, "BROKER_NOT_CONNECTED", "The error must expose only the safe blocker vocabulary")
+})

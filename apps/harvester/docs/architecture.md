@@ -1002,6 +1002,7 @@ Market-data provider identity defaults and immutable runtime metadata projection
 Startup exchange-history synchronization is coordinated by `src/bootstrap/history/create-startup-exchange-history-synchronizer.js`; it applies the recovery-component and Binance-history eligibility gates, requires all relational history repositories, and logs incomplete coverage without blocking runtime startup.
 The frozen public runtime handle and its read/write property descriptors are assembled by `src/bootstrap/runtime/create-harvester-runtime-result.js`; this module maps already-composed account, broker, user-data and market-data services without owning their lifecycle.
 The optional local Trading History API startup path is isolated in `src/bootstrap/trading-history/start-optional-trading-history-api.js`; it is deliberately non-blocking, so API or ledger-persistence startup failures are logged and do not prevent Harvester trading startup.
+Startup readiness report construction, diagnostic logging and stable readiness-blocked errors are owned by `src/bootstrap/readiness/startup-readiness-audit.js`; this boundary only projects existing runtime and market snapshots and does not grant trading authorization.
 
 Transition and submission-gate helpers accept a single context object, keeping dependencies explicit while preserving the original serialized event and exchange-submission decisions.
 

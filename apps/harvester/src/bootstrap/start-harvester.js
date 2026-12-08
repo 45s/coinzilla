@@ -1,13 +1,12 @@
 import { isMarketDataFresh, MARKET_DATA_MAX_AGE_MS } from "../domain/market/is-market-data-fresh.js"
 import { BROKER_PORT_METHODS } from "../application/ports/broker.port.js"
-import { defaultLogger, SystemCustomError } from "@coinzilla/utils"
+import { defaultLogger } from "@coinzilla/utils"
 import { StrategyId } from "../domain/strategies/strategy-ids.js"
 import {
   GC_AGGRESSIVE_CONFIG,
   GC_AGGRESSIVE_RUNTIME_ACCEPTANCE_COMPLETE,
 } from "../../config/strategies/gc-aggressive.js"
 import { createStrategyLogger } from "../application/logging/create-strategy-logger.js"
-import { createHarvesterReadinessReport } from "../application/operator/create-harvester-readiness-report.js"
 import { createMarketPriceErrorHandler } from "./create-market-price-error-handler.js"
 import { ensureHarvesterMarketDataProviderIdentities } from "./runtime/market-data-provider-identities.js"
 import { createHarvesterPortfolioContext } from "./portfolio/create-harvester-portfolio-context.js"
@@ -39,6 +38,7 @@ import { connectBroker } from "./broker/connect-broker.js"
 import { subscribeToUserData } from "./user-data/subscribe-to-user-data.js"
 import { createStartupExchangeHistorySynchronizer } from "./history/create-startup-exchange-history-synchronizer.js"
 import { createHarvesterRuntimeResult } from "./runtime/create-harvester-runtime-result.js"
+import { createStartupReadinessBlockedError, runHarvesterStartupReadinessAudit } from "./readiness/startup-readiness-audit.js"
 import { recordOrderSubmissionIntent } from "../use-cases/record-order-submission-intent.js"
 import { recordOrderSubmissionOutcome } from "../use-cases/record-order-submission-outcome.js"
 import { recordExecutionFill } from "../use-cases/record-execution-fill.js"
@@ -1260,126 +1260,6 @@ async function startHarvesterUserDataServices({
     brokerName: startup.brokerName,
     userDataState: resources.userDataState,
   })
-}
-
-function logHarvesterReadinessCheck({ logger, check, symbol } = {}) {
-  let label = "FAIL"
-  if (check.status === "PASS") {
-    label = "PASS"
-  } else if (check.status === "WARNING") {
-    label = "WARN"
-  } else if (check.status === "NOT_APPLICABLE") {
-    label = "SKIP"
-  }
-  let writer = logger.error
-  if (label === "WARN") {
-    writer = logger.warn
-  } else if (label !== "FAIL") {
-    writer = logger.system ?? logger.info
-  }
-  const subject = symbol ? `${symbol} ` : ""
-  writer?.call(logger, {
-    message: `[HEALTH] [${label}] ${subject}${check.id}`,
-    component: "harvester-startup-readiness",
-    scope: check.scope,
-    code: check.code,
-    severity: check.severity,
-    evidenceState: check.evidenceState,
-    sourceOfTruth: check.sourceOfTruth,
-    observedAt: check.observedAt,
-    expected: check.expected,
-    observed: check.observed,
-    diagnosis: check.diagnosis,
-    possibleCauses: check.possibleCauses,
-    recovery: check.recovery,
-    impact: check.impact,
-    operatorAction: check.operatorAction,
-    blocksTrading: check.blocksTrading,
-  })
-}
-
-function logHarvesterReadinessReport({ logger, report } = {}) {
-  const summaryWriter = logger.system ?? logger.info
-  summaryWriter?.call(logger, {
-    message: "[HARVESTER] Startup Preflight Summary — readiness audit",
-    component: "harvester-startup-readiness",
-    observedAt: report.observedAt,
-  })
-  for (const check of report.checks) {
-    logHarvesterReadinessCheck({ logger,
-check })
-  }
-  for (const market of report.markets) {
-    for (const check of market.checks) {
-      logHarvesterReadinessCheck({ logger,
-check,
-symbol: market.symbol })
-    }
-    logger.system?.({
-      message: `[HEALTH] [${market.readiness}] ${market.symbol}`,
-      component: "harvester-startup-readiness",
-      blockers: market.blockers,
-      warnings: market.warnings,
-    })
-  }
-  summaryWriter?.call(logger, {
-    message: `[HEALTH] Result: ${report.status}`,
-    component: "harvester-startup-readiness",
-    summary: report.summary,
-    tradingEnabled: report.tradingEnabled,
-    tradingGateOpen: report.tradingGateOpen,
-    authorizationGrantedByReport: false,
-  })
-}
-
-async function runHarvesterStartupReadinessAudit({
-  startup,
-  resources,
-  accountSnapshots,
-  startupFailure,
-} = {}) {
-  let marketResult
-  try {
-    marketResult = resources.tradingEngine?.getOperatorMarketSnapshots
-      ? await resources.tradingEngine.getOperatorMarketSnapshots()
-      : { ok: false }
-  } catch {
-    marketResult = { ok: false }
-  }
-  const runtime = accountSnapshots.getOperatorRuntimeSnapshot({ startupBoundary: true })
-  const readinessInputs = {
-    ...runtime.readinessInputs,
-    marketSnapshotAvailable: marketResult?.ok === true &&
-      Array.isArray(marketResult.data?.markets),
-    ...(startupFailure ? { startupFailure } : {}),
-  }
-  const report = createHarvesterReadinessReport({
-    runtime,
-    markets: readinessInputs.marketSnapshotAvailable ? marketResult.data.markets : [],
-    readinessInputs,
-    observedAt: runtime.observedAt,
-  })
-  logHarvesterReadinessReport({ logger: startup.logger,
-report })
-  return report
-}
-
-class HarvesterStartupReadinessBlockedError extends SystemCustomError {
-  constructor({ blockers = [] } = {}) {
-    const safeBlockers = blockers.filter((code) => /^[A-Z0-9_]{1,80}$/.test(code))
-    super(`Harvester startup readiness blocked: ${safeBlockers.join(", ")}`, {
-      code: "HARVESTER_STARTUP_READINESS_BLOCKED",
-      context: {
-        blockerCount: safeBlockers.length,
-        blockerCodes: safeBlockers.join(","),
-      },
-      retryable: false,
-    })
-  }
-}
-
-function createStartupReadinessBlockedError({ report, blockers = report.runtimeBlockers } = {}) {
-  return new HarvesterStartupReadinessBlockedError({ blockers })
 }
 
 async function startHarvesterPreflightServices({ startup,
