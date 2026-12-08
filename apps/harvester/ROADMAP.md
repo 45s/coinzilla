@@ -279,3 +279,4 @@ The DDD refactor groups Conservative strategy-specific application workflows and
 - [x] Align recovery-managed cancellation critical-behavior evidence with the exact state regression test name.
 - [x] Correct execution-fill accounting test fixture formatting reported by strict changed-file ESLint.
 - [x] Complete critical behavior ownership for the historical facade re-exports, Conservative dust completion and shutdown recovery modules.
+- [x] Update the root scenario catalog link to the relocated Conservative strategy test.

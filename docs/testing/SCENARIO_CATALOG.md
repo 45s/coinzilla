@@ -611,7 +611,7 @@ The [Conservative Domain Specification](../../apps/harvester/docs/domain/CONSERV
   - `blocks a Conservative BUY while RecoveryLedger buyCost remains non-zero after Position reset`
   - `fails closed when Conservative recovery admission dependencies are unavailable`
   - `fails closed when Conservative recovery admission accounting contains an invalid decimal`
-- [`conservative-trading-engine.test.js`](../../apps/harvester/src/use-cases/conservative-trading-engine.test.js)
+- [`conservative-trading-engine.test.js`](../../apps/harvester/src/use-cases/strategies/coin-grabber-conservative/conservative-trading-engine.test.js)
   - `does not submit a next standing BUY while the Conservative recovery cycle remains active`
   - `a fully filled BUY keeps subsequent evaluations in recovery-only mode while its SELL remains open`
 - [`doge-zro-conservative-replay.test.js`](../../apps/harvester/test/replays/doge-zro-conservative-replay.test.js)
@@ -700,7 +700,7 @@ The [Conservative Domain Specification](../../apps/harvester/docs/domain/CONSERV
   - `submits the residual SELL on reevaluation after the recovery SELL fill without completing or pausing the cycle`
   - `fails closed before completion or residual SELL submission when recovery evidence cannot be durably flushed`
   - `preserves unknown, rejected, and blocked residual SELL outcomes without completing recovery or placing a BUY`
-- [`conservative-trading-engine.test.js`](../../apps/harvester/src/use-cases/conservative-trading-engine.test.js)
+- [`conservative-trading-engine.test.js`](../../apps/harvester/src/use-cases/strategies/coin-grabber-conservative/conservative-trading-engine.test.js)
   - `reconciles multiple actual SELL fills before completing recovery`
   - `keeps the recovery basis open and classifies exchange-constrained residual after a profitable SELL`
   - `reconciles recovered orders without canceling or replacing any exchange order` (also reevaluates after restart reconciliation and asserts no duplicate recovery SELL)
@@ -767,7 +767,7 @@ The [Conservative Domain Specification](../../apps/harvester/docs/domain/CONSERV
 
 **Automated tests:**
 
-- [`conservative-trading-engine.test.js`](../../apps/harvester/src/use-cases/conservative-trading-engine.test.js)
+- [`conservative-trading-engine.test.js`](../../apps/harvester/src/use-cases/strategies/coin-grabber-conservative/conservative-trading-engine.test.js)
   - `keeps a pre-existing BUY untouched while planning the recovery SELL for its active Position`
   - `reconciles multiple BUY fills racing shutdown cancellation and replaces only the owned recovery SELL`
   - `fails closed when shutdown recovery SELL cancellation or replacement submission is unresolved`
@@ -1167,7 +1167,7 @@ The [Conservative Domain Specification](../../apps/harvester/docs/domain/CONSERV
   - `submits the residual SELL on reevaluation after the recovery SELL fill without completing or pausing the cycle`
   - `fails closed before completion or residual SELL submission when recovery evidence cannot be durably flushed`
   - `preserves unknown, rejected, and blocked residual SELL outcomes without completing recovery or placing a BUY`
-- [`conservative-trading-engine.test.js`](../../apps/harvester/src/use-cases/conservative-trading-engine.test.js)
+- [`conservative-trading-engine.test.js`](../../apps/harvester/src/use-cases/strategies/coin-grabber-conservative/conservative-trading-engine.test.js)
   - `reconciles multiple actual SELL fills before completing recovery`
   - `keeps the recovery basis open and classifies exchange-constrained residual after a profitable SELL`
   - `reconciles recovered orders without canceling or replacing any exchange order` (restart reevaluation asserts no duplicate recovery SELL)

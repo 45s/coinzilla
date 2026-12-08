@@ -650,3 +650,7 @@ The exact-head strict ESLint run found five object-property layout violations in
 ### Critical behavior ownership completion
 
 Aligned engine-state evidence names to the exact colocated regression tests, moved compatibility re-export ownership into the existing state-initialization behavior (which already has failure-path coverage), and assigned the Conservative dust-completion and shutdown-recovery modules to their recovery/shutdown behavior owners. This closes inventory ownership gaps found by the exact-head Harvester test run.
+
+### Repository scenario-catalog link correction
+
+Updated the root scenario catalog's last remaining link to the historical Conservative engine test path so it resolves to the strategy-folder test location. This was the only agent-policy path failure reported by the exact-head workspace quality run.
