@@ -5054,21 +5054,16 @@
       }
     },
     {
-      "path": "src/use-cases/strategies/coin-grabber-conservative/trading-engine.js",
+      "path": "src/use-cases/conservative-trading-engine.js",
       "baseline": {
-        "lines": 85.51,
-        "branches": 79.6,
-        "functions": 95.65
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
       },
       "minimum": {
-        "lines": 85,
-        "branches": 75,
-        "functions": 95
-      },
-      "latestObserved": {
-        "lines": 85.83,
-        "branches": 79.98,
-        "functions": 95.76
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
       }
     },
     {
@@ -5087,24 +5082,6 @@
         "lines": 88.41,
         "branches": 68.42,
         "functions": 93.94
-      }
-    },
-    {
-      "path": "src/use-cases/strategies/coin-grabber-conservative/create-shutdown-safety.js",
-      "baseline": {
-        "lines": 89.28,
-        "branches": 77.65,
-        "functions": 100
-      },
-      "minimum": {
-        "lines": 85,
-        "branches": 75,
-        "functions": 95
-      },
-      "latestObserved": {
-        "lines": 89.28,
-        "branches": 77.65,
-        "functions": 100
       }
     },
     {
@@ -5227,6 +5204,21 @@
         "branches": 81.82,
         "functions": 90.91
       }
+    },
+    {
+      "path": "src/use-cases/get-strategy-evaluation-gate.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 97.14,
+        "functions": 80
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 80
+      },
+      "baselineRevision": "39b7055272bd92ab84abeeef872955f6124ab7da",
+      "baselineSource": "Initial measured per-module coverage from PR #2107 Harvester coverage run 48169196659, job 147842477889."
     },
     {
       "path": "src/use-cases/order-event-workflow.js",
@@ -5409,6 +5401,431 @@
       }
     },
     {
+      "path": "src/use-cases/strategies/aggressive/create-latest-transition-evaluator.js",
+      "baseline": {
+        "lines": 91.38,
+        "branches": 77.78,
+        "functions": 91.43
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 75,
+        "functions": 90
+      },
+      "baselineRevision": "39b7055272bd92ab84abeeef872955f6124ab7da",
+      "baselineSource": "Initial measured per-module coverage from PR #2107 Harvester coverage run 48169196659, job 147842477889."
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/complete-dust-recovery.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-acknowledged-fill-reconciliation-workflow.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-cancellation-event-handlers.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-durable-lifecycle-publishers.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-engine-evaluation-context.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-engine-order-event-context.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-engine-public-api.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-engine-runtime-context.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-engine-runtime-operations.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-engine-state.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-execution-fill-accounting.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-latest-transition-evaluator.js",
+      "baseline": {
+        "lines": 99.01,
+        "branches": 98.72,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      },
+      "baselineRevision": "39b7055272bd92ab84abeeef872955f6124ab7da",
+      "baselineSource": "Initial measured per-module coverage from PR #2107 Harvester coverage run 48169196659, job 147842477889."
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-market-book.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-market-event-operations.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-operator-control-handlers.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-operator-market-snapshots.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-order-submission-lifecycle.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-owned-buy-cancellation-workflow.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-owned-order-management.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-recovery-sell-cancellation-workflow.js",
+      "baseline": {
+        "lines": 75.57,
+        "branches": 71.21,
+        "functions": 89.47
+      },
+      "minimum": {
+        "lines": 75,
+        "branches": 70,
+        "functions": 85
+      },
+      "baselineRevision": "e10006818d10db9e4c5f69d2678f836e27c3cd60",
+      "baselineSource": "Initial measured coverage after preserving lazy runtime context; the extracted module has no predecessor on develop."
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-shutdown-recovery-workflow.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-shutdown-safety.js",
+      "baseline": {
+        "lines": 89.28,
+        "branches": 77.65,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 85,
+        "branches": 75,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 89.28,
+        "branches": 77.65,
+        "functions": 100
+      }
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-strategy-safety-pause-workflow.js",
+      "baseline": {
+        "lines": 94.44,
+        "branches": 90.83,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 90,
+        "functions": 95
+      },
+      "baselineRevision": "0216cc32afe323bdbe3ab47400b593794b1c9c7c",
+      "baselineSource": "Initial measured coverage for the newly extracted module; no predecessor exists on develop."
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-trailing-buy-cancellation-workflow.js",
+      "baseline": {
+        "lines": 83.79,
+        "branches": 78.79,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 80,
+        "branches": 75,
+        "functions": 95
+      },
+      "baselineRevision": "6852a9c161886947690f2a08754f0c3f5c716e3f",
+      "baselineSource": "Initial passing measured coverage after extracting trailing BUY cancellation; the module has no predecessor on develop."
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-trailing-buy-replacement-workflow.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/evaluate-read-only-strategy.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/submit-transition.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/trading-engine.js",
+      "baseline": {
+        "lines": 85.51,
+        "branches": 79.6,
+        "functions": 95.65
+      },
+      "minimum": {
+        "lines": 85,
+        "branches": 75,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 85.83,
+        "branches": 79.98,
+        "functions": 95.76
+      }
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/validate-trading-engine-options.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/use-cases/strategies/recovery-seller/evaluate-transition-for-market.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      },
+      "baselineRevision": "39b7055272bd92ab84abeeef872955f6124ab7da",
+      "baselineSource": "Initial measured per-module coverage from PR #2107 Harvester coverage run 48169196659, job 147842477889."
+    },
+    {
       "path": "src/use-cases/submit-aggressive-grid-buy-plans.js",
       "baseline": {
         "lines": 96.1,
@@ -5460,363 +5877,6 @@
         "lines": 98.45,
         "branches": 88.24,
         "functions": 100
-      }
-    },
-    {
-      "path": "src/use-cases/strategies/coin-grabber-conservative/create-strategy-safety-pause-workflow.js",
-      "baseline": {
-        "lines": 94.44,
-        "branches": 90.83,
-        "functions": 100
-      },
-      "minimum": {
-        "lines": 90,
-        "branches": 90,
-        "functions": 95
-      },
-      "baselineRevision": "0216cc32afe323bdbe3ab47400b593794b1c9c7c",
-      "baselineSource": "Initial measured coverage for the newly extracted module; no predecessor exists on develop."
-    },
-    {
-      "path": "src/use-cases/strategies/coin-grabber-conservative/create-recovery-sell-cancellation-workflow.js",
-      "baseline": {
-        "lines": 75.57,
-        "branches": 71.21,
-        "functions": 89.47
-      },
-      "minimum": {
-        "lines": 75,
-        "branches": 70,
-        "functions": 85
-      },
-      "baselineRevision": "e10006818d10db9e4c5f69d2678f836e27c3cd60",
-      "baselineSource": "Initial measured coverage after preserving lazy runtime context; the extracted module has no predecessor on develop."
-    },
-    {
-      "path": "src/use-cases/strategies/coin-grabber-conservative/create-trailing-buy-cancellation-workflow.js",
-      "baseline": {
-        "lines": 83.79,
-        "branches": 78.79,
-        "functions": 100
-      },
-      "minimum": {
-        "lines": 80,
-        "branches": 75,
-        "functions": 95
-      },
-      "baselineRevision": "6852a9c161886947690f2a08754f0c3f5c716e3f",
-      "baselineSource": "Initial passing measured coverage after extracting trailing BUY cancellation; the module has no predecessor on develop."
-    },
-    {
-      "path": "src/use-cases/strategies/coin-grabber-conservative/create-acknowledged-fill-reconciliation-workflow.js",
-      "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      },
-      "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      }
-    },
-    {
-      "path": "src/use-cases/strategies/coin-grabber-conservative/create-operator-market-snapshots.js",
-      "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      },
-      "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      }
-    },
-    {
-      "path": "src/use-cases/strategies/coin-grabber-conservative/create-operator-control-handlers.js",
-      "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      },
-      "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      }
-    },
-    {
-      "path": "src/use-cases/strategies/coin-grabber-conservative/create-order-submission-lifecycle.js",
-      "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      },
-      "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      }
-    },
-    {
-      "path": "src/use-cases/strategies/coin-grabber-conservative/create-owned-buy-cancellation-workflow.js",
-      "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      },
-      "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      }
-    },
-    {
-      "path": "src/use-cases/strategies/coin-grabber-conservative/create-trailing-buy-replacement-workflow.js",
-      "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      },
-      "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      }
-    },
-    {
-      "path": "src/use-cases/strategies/coin-grabber-conservative/create-engine-state.js",
-      "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      },
-      "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      }
-    },
-    {
-      "path": "src/use-cases/strategies/coin-grabber-conservative/create-execution-fill-accounting.js",
-      "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      },
-      "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      }
-    },
-    {
-      "path": "src/use-cases/conservative-trading-engine.js",
-      "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      },
-      "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      }
-    },
-    {
-      "path": "src/use-cases/strategies/coin-grabber-conservative/complete-dust-recovery.js",
-      "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      },
-      "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      }
-    },
-    {
-      "path": "src/use-cases/strategies/coin-grabber-conservative/create-shutdown-recovery-workflow.js",
-      "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      },
-      "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      }
-    },
-    {
-      "path": "src/use-cases/strategies/coin-grabber-conservative/evaluate-read-only-strategy.js",
-      "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      },
-      "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      }
-    },
-    {
-      "path": "src/use-cases/strategies/coin-grabber-conservative/create-durable-lifecycle-publishers.js",
-      "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      },
-      "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      }
-    },
-    {
-      "path": "src/use-cases/strategies/coin-grabber-conservative/create-cancellation-event-handlers.js",
-      "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      },
-      "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      }
-    },
-    {
-      "path": "src/use-cases/strategies/coin-grabber-conservative/create-market-event-operations.js",
-      "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      },
-      "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      }
-    },
-    {
-      "path": "src/use-cases/strategies/coin-grabber-conservative/create-engine-runtime-context.js",
-      "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      },
-      "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      }
-    },
-    {
-      "path": "src/use-cases/strategies/coin-grabber-conservative/create-engine-public-api.js",
-      "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      },
-      "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      }
-    },
-    {
-      "path": "src/use-cases/strategies/coin-grabber-conservative/create-engine-runtime-operations.js",
-      "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      },
-      "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      }
-    },
-    {
-      "path": "src/use-cases/strategies/coin-grabber-conservative/create-engine-evaluation-context.js",
-      "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      },
-      "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      }
-    },
-    {
-      "path": "src/use-cases/strategies/coin-grabber-conservative/create-engine-order-event-context.js",
-      "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      },
-      "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      }
-    },
-    {
-      "path": "src/use-cases/strategies/coin-grabber-conservative/create-owned-order-management.js",
-      "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      },
-      "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      }
-    },
-    {
-      "path": "src/use-cases/strategies/coin-grabber-conservative/create-market-book.js",
-      "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      },
-      "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      }
-    },
-    {
-      "path": "src/use-cases/strategies/coin-grabber-conservative/submit-transition.js",
-      "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      },
-      "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      }
-    },
-    {
-      "path": "src/use-cases/strategies/coin-grabber-conservative/validate-trading-engine-options.js",
-      "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
-      },
-      "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
       }
     }
   ],

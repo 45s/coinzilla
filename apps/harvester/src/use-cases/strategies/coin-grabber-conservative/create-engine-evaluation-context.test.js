@@ -17,28 +17,18 @@ nodeTest("does not create a Recovery Seller authorizer when no Recovery Seller m
   assert.equal(result, undefined, "Conservative-only composition must not create a Recovery Seller authorizer.")
 })
 
-nodeTest("passes current runtime state and injected safety capabilities to the evaluator", () => {
-  const state = {
-    registry: {},
-  }
+function createEvaluatorFixture() {
+  const state = { registry: {} }
   const context = {
     state,
-    pairs: {
-      ADAUSDT: {
-        enabled: true,
-      },
-    },
-    settings: {
-      investment: "100",
-    },
+    pairs: { ADAUSDT: { enabled: true } },
+    settings: { investment: "100" },
     isVolatilityProtectionEnabledForSymbol: () => true,
     hasBlockingOpenOrdersForSymbol: () => false,
     nextEvaluationId: () => 7,
     submit: () => ({ ok: true }),
     evaluateLatestTransition: () => ({ ok: true }),
-    shutdownRecoverySubmission: {
-      allowed: false,
-    },
+    shutdownRecoverySubmission: { allowed: false },
     aggressiveStoppedMarkets: new Set(),
   }
   const dependencies = {
@@ -55,21 +45,12 @@ nodeTest("passes current runtime state and injected safety capabilities to the e
     recoverySellerPairs: {},
     aggressivePairs: {},
   }
-  const evaluatorDependencies = createLatestTransitionEvaluatorDependencies({
-    context,
-    dependencies,
-  })
-  assert.equal(evaluatorDependencies.state, state, "The evaluator must use the live runtime state.")
-  assert.equal(evaluatorDependencies.pairs, context.pairs, "The evaluator must use configured Conservative markets.")
-  assert.equal(evaluatorDependencies.logger, dependencies.logger, "The evaluator must use the strategy logger.")
-  assert.equal(evaluatorDependencies.isVolatilityProtectionEnabledForSymbol, context.isVolatilityProtectionEnabledForSymbol)
+  return { state, context, dependencies }
+}
+
+function assertTransitionDelegation({ context, evaluatorDependencies }) {
   const transitionOptions = { symbol: "ADAUSDT" }
-  const transitionResult = {
-    ok: true,
-    data: {
-      evaluated: true,
-    },
-  }
+  const transitionResult = { ok: true, data: { evaluated: true } }
   const calls = []
   context.evaluateLatestTransition = (options) => {
     calls.push(options)
@@ -82,4 +63,18 @@ nodeTest("passes current runtime state and injected safety capabilities to the e
   )
   assert.deepEqual(calls, [transitionOptions], "The evaluator wrapper must preserve the transition input.")
   assert.equal(typeof evaluatorDependencies.setShutdownRecoverySubmissionAllowed, "function")
+}
+
+nodeTest("passes current runtime state and injected safety capabilities to the evaluator", () => {
+  const { state, context, dependencies } = createEvaluatorFixture()
+  const evaluatorDependencies = createLatestTransitionEvaluatorDependencies({
+    context,
+    dependencies,
+  })
+
+  assert.equal(evaluatorDependencies.state, state, "The evaluator must use the live runtime state.")
+  assert.equal(evaluatorDependencies.pairs, context.pairs, "The evaluator must use configured Conservative markets.")
+  assert.equal(evaluatorDependencies.logger, dependencies.logger, "The evaluator must use the strategy logger.")
+  assert.equal(evaluatorDependencies.isVolatilityProtectionEnabledForSymbol, context.isVolatilityProtectionEnabledForSymbol)
+  assertTransitionDelegation({ context, evaluatorDependencies })
 })

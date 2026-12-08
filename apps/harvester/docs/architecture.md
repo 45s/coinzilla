@@ -1056,34 +1056,25 @@ The shared order-admission sequence checks active account-scoped safety blockers
 
 Startup readiness performs the same account-blocker check after PREFLIGHT account/open-order capture and before trading activation. The final submission boundary re-reads blocker state immediately before broker I/O so a runtime STOP cannot be bypassed by an already-created engine or in-flight strategy evaluation.
 
-
 ### Coin Grabber Conservative application boundary
 
 All Coin Grabber Conservative-specific application workflows and colocated tests live in `src/use-cases/strategies/coin-grabber-conservative/`. `trading-engine.js` composes them while preserving the public `makeConservativeTradingEngine()` facade and serialized transition boundary. Parent-level use cases remain strategy-neutral or shared across multiple strategy runtimes.
 
-
 The Conservative operator market snapshot projection is owned by `src/use-cases/strategies/coin-grabber-conservative/create-operator-market-snapshots.js`; the engine supplies runtime dependencies and retains serialized execution.
-
 
 Conservative operator pause/resume and BUY admission controls are composed by `src/use-cases/strategies/coin-grabber-conservative/create-operator-control-handlers.js`; durable control facts precede in-memory gate mutations and unresolved owned BUY cancellations keep the pause active.
 
-
 Conservative order-submission lifecycle callbacks are owned by `src/use-cases/strategies/coin-grabber-conservative/create-order-submission-lifecycle.js`; the engine composes these callbacks into the shared strategy executor rather than implementing pending, acknowledgement, deferral and failure handling inline.
-
 
 Owned Conservative BUY cancellation and terminal-fill reconciliation are implemented in `create-owned-buy-cancellation-workflow.js`; trailing BUY replacement decisions are implemented in `create-trailing-buy-replacement-workflow.js`. Both remain within the Coin Grabber Conservative strategy folder and preserve the serialized transition boundary.
 
-
 The root-level `src/use-cases/conservative-trading-engine.js` remains a compatibility re-export only. HSR/DSR scenario evidence and test imports point directly to `src/use-cases/strategies/coin-grabber-conservative/`.
 
-
 Conservative runtime state and execution accounting are owned by `create-engine-state.js` and `create-execution-fill-accounting.js` inside the strategy folder. The engine composes these factories instead of owning the state maps, sets and fill aggregation logic.
-
 
 The strategy folder owns the implementation; both historical engine facade paths are tested re-exports. Conservative HSR scenario evidence and implementation paths reference the strategy folder directly. Runtime state initialization and execution fill accounting are separate strategy modules.
 The root scenario catalog now links to the Conservative strategy-folder tests rather than the retired parent-level test paths.
 Executable Conservative transition submission and engine-option validation are separately tested use cases within the strategy folder and have explicit critical behavior owners.
-
 
 ## Strategy-specific transition evaluation
 

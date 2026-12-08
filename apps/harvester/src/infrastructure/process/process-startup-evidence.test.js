@@ -69,6 +69,7 @@ nodeTest("publishes process-start evidence only after Journal readiness is confi
       eventPublisher: {
         publish: (event) => {
           calls.push(event)
+          return { ok: true }
         },
       },
       journalService: {

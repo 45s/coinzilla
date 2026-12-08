@@ -391,5 +391,4 @@ For state-changing interactions, diagnostics distinguish whether the application
 
 The exact lifecycle events, safe fields, failure interpretation and operational verification limits are documented in the [Telegram Command Center runbook](../operations/telegram-command-center.md) and [Harvester logging standard](../LOGGING.md).
 
-
 Conservative implementation and its strategy-specific workflows are grouped under `src/use-cases/strategies/coin-grabber-conservative/`; `trading-engine.js` is the strategy composition facade. Generic orchestration stays outside this folder.

@@ -250,29 +250,21 @@ GC remains disabled and unselectable until the in-process lifecycle and DSR acce
 
 Implemented in PR #2104: GRAPH-005 through GRAPH-008 add a second partial BUY fill, full completion after 40 + 30 + 30 ARB fills, and partial BUY cancellation/expiry. GRAPH-004 publishes the three available next branches, and GRAPH-005 links to GRAPH-006. All four reuse GRAPH-004's ARBUSDT configuration and preserve only confirmed fills. BUY rejection, retry policy and production trading behavior remain out of scope; exact-head CI verification is pending.
 
-
 ### Coin Grabber Conservative strategy folder
 
 The DDD refactor groups Conservative strategy-specific application workflows and colocated tests under `src/use-cases/strategies/coin-grabber-conservative/`, with `trading-engine.js` as the composition facade. Tracking: [issue #2106](https://github.com/45s/coinzilla/issues/2106), [PR #2107](https://github.com/45s/coinzilla/pull/2107). The historical engine path is compatibility-only.
 
-
 - [x] Extract Conservative operator market snapshot projection into the strategy folder with direct immutable-snapshot and blocker-composition tests.
-
 
 - [x] Extract Conservative operator market and BUY pause/resume workflows into the strategy folder with direct durability and failure-containment tests.
 
-
 - [x] Extract Conservative order-submission lifecycle callbacks, durable intent ordering, deferral evidence and unknown-outcome handling into the strategy folder with direct tests.
-
 
 - [x] Extract owned Conservative BUY cancellation, canonical terminal-fill reconciliation and trailing BUY replacement into separate strategy-folder workflows with direct tests.
 
-
 - [x] Synchronize HSR scenario evidence, shared-account scenario imports, package targeted-test inventory and accounting documentation with the Conservative strategy folder; retain only compatibility re-exports at historical paths.
 
-
 - [x] Extract Conservative runtime-state construction, recovery-managed cancellation pause release and exact fill-accounting helpers into colocated strategy modules with direct tests.
-
 
 - [x] Keep both historical Conservative engine entry points as tested re-exports and synchronize all Conservative HSR scenario evidence with the strategy folder.
 - [x] Extract runtime state initialization and exact execution fill accounting into colocated strategy modules.
@@ -280,7 +272,6 @@ The DDD refactor groups Conservative strategy-specific application workflows and
 - [x] Correct execution-fill accounting test fixture formatting reported by strict changed-file ESLint.
 - [x] Complete critical behavior ownership for the historical facade re-exports, Conservative dust completion and shutdown recovery modules.
 - [x] Update the root scenario catalog link to the relocated Conservative strategy test.
-
 
 ## Critical behavior evidence correction — 2026-12-08
 
@@ -336,8 +327,6 @@ Aligned initial-state evidence titles with the exact colocated tests, separated 
 
 - [x] Keep strategy market-data pair selection and startup-failure readiness reporting inside the start-harvester service-startup boundary.
 
-
 - [x] #2106: group Conservative application workflows under `src/use-cases/strategies/coin-grabber-conservative/` and use responsibility-based filenames without repeating the strategy name in each basename. The parent `src/use-cases/conservative-trading-engine.js` remains the compatibility entry point. PR #2107 remains in progress pending exact-head verification.
-
 
 - [x] #2106: reduce the shared latest-transition evaluator to a strategy dispatcher and colocate Conservative, Aggressive and Recovery Seller evaluation responsibilities under their respective use-case strategy folders; isolate shared market admission gating.

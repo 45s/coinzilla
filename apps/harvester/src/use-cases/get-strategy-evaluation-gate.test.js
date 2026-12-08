@@ -4,6 +4,7 @@ import { getEvaluationGateResult } from "./get-strategy-evaluation-gate.js"
 
 function createGateDependencies(overrides = {}) {
   return {
+    ...overrides,
     state: {
       shutdownBuyGate: false,
       paused: new Set(),
@@ -15,7 +16,6 @@ function createGateDependencies(overrides = {}) {
     isStopping: () => false,
     canTrade: () => true,
     isMarketPriceFresh: () => true,
-    ...overrides,
   }
 }
 

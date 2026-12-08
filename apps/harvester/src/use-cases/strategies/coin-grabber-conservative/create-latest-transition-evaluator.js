@@ -268,14 +268,6 @@ async function executeConservativeLatestTransition({ dependencies, options, gate
 export function createConservativeLatestTransitionEvaluator(dependencies = {}) {
   return async function evaluateConservativeLatestTransition(options = {}) {
     const { symbol, shutdownRecoveryOnly = false } = options
-    if (!dependencies.pairs?.[symbol]) {
-      return toResult({
-        data: {
-          skipped: true,
-          reason: "NO_CONSERVATIVE_EXECUTION_ROUTE",
-        },
-      })
-    }
     const gate = getEvaluationGateResult({
       dependencies,
       symbol,
@@ -283,6 +275,14 @@ export function createConservativeLatestTransitionEvaluator(dependencies = {}) {
     })
     if (gate?.data || gate?.errors) {
       return gate
+    }
+    if (!dependencies.pairs?.[symbol]) {
+      return toResult({
+        data: {
+          skipped: true,
+          reason: "NO_CONSERVATIVE_EXECUTION_ROUTE",
+        },
+      })
     }
     try {
       return await executeConservativeLatestTransition({

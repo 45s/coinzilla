@@ -4,6 +4,7 @@ import { Asset, CanonicalOrder, Market, Money, Quantity } from "@coinzilla/entit
 import { OrderRegistry } from "../../../domain/orders/order-registry.js"
 import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
 import { createOrderOwnership } from "../../../domain/orders/order-ownership.js"
+import { createOwnedOrderManagementHandlers } from "./create-owned-order-management.js"
 import { createConservativeEngineOrderEventContext } from "./trading-engine.js"
 
 const test = (...[name, ...args]) => nodeTest(`[engine-order-event-composition.test.js] ${name}`, ...args)
@@ -115,7 +116,10 @@ test("wires terminal RS SELL reconciliation to the mixed ownership accounting wo
       }
     },
   })
-  createConservativeEngineOrderEventContext({ context })
+  createConservativeEngineOrderEventContext({
+    context,
+    createOwnedOrderManagementHandlers,
+  })
 
   const result = await context.reconcileTerminalOrderFills({ order: terminalOrder })
 

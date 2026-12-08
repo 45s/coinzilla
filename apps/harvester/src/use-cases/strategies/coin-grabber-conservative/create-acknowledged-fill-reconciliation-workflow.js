@@ -162,6 +162,15 @@ async function applyAcknowledgedFillHistory({
 }
 
 async function readAcknowledgedFillHistory({ broker, order, pause }) {
+  if (typeof broker?.getFills !== "function") {
+    const error = new TypeError("Acknowledged fill reconciliation requires broker.getFills")
+    await pause({
+      symbol: order.market.symbol,
+      reason: "ACKNOWLEDGED_BUY_FILL_RECONCILIATION_FAILED",
+      error,
+    })
+    return toResult({ error })
+  }
   const fillsResult = await broker.getFills({
     symbol: order.market.symbol,
     orderId: order.brokerOrderId,
@@ -204,9 +213,6 @@ export function createAcknowledgedFillReconciliationWorkflow({
   processUserDataEventTransition: defaultProcessUserDataEventTransition,
   getProcessUserDataEventTransition,
 } = {}) {
-  if (typeof broker?.getFills !== "function") {
-    throw new TypeError("Acknowledged fill reconciliation requires broker.getFills")
-  }
   if (typeof pause !== "function") {
     throw new TypeError("Acknowledged fill reconciliation requires a market pause capability")
   }

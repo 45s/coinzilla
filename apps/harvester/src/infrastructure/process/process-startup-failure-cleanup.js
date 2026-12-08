@@ -120,7 +120,6 @@ async function closeStartupLogger({ closeLogger, logger } = {}) {
     }
     return true
   } catch (error) {
-    process.exitCode = 1
     try {
       logger.error({
         message: "log transport shutdown failed.",
