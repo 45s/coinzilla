@@ -321,3 +321,5 @@ Aligned initial-state evidence titles with the exact colocated tests, separated 
 - [x] Correct process-startup resource module dependency paths and remove obsolete entrypoint imports after lifecycle extraction.
 
 - [x] Extract process-startup failure cleanup, EventBus flush, logger closure and delayed process-lock release into a directly tested infrastructure module.
+
+- [x] Correct sibling infrastructure logging imports and remove obsolete process-entrypoint dependencies after startup cleanup extraction.

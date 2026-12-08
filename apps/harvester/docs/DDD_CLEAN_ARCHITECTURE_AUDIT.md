@@ -739,3 +739,7 @@ Corrected the new bootstrap resource module's provider/Operational State Store i
 ### Process startup failure cleanup ownership — 2026-12-08
 
 Moved startup EventBus flush, Telegram notification cleanup, failure diagnostics, logger closure and delayed process-lock release into `infrastructure/process/process-startup-failure-cleanup.js`. Direct tests verify that failed flush/cleanup/logger acknowledgements do not release the process lock. The startup failure sequence remains unchanged.
+
+### Process startup cleanup import boundary correction — 2026-12-08
+
+Corrected infrastructure/process cleanup module imports to reference the sibling infrastructure/logging directory and removed process-entrypoint imports that are now owned by the extracted cleanup/status modules. No process startup or shutdown behavior changed.

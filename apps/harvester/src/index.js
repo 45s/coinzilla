@@ -8,7 +8,7 @@ import { createBinanceBrokerAdapter } from "./infrastructure/brokers/binance-bro
 import { startProviderAccounts } from "./bootstrap/providers/start-provider-accounts.js"
 import { startOptionalTradingHistoryApi } from "./bootstrap/trading-history/start-optional-trading-history-api.js"
 import { configureTelegramNotifications } from "./bootstrap/notifications/configure-process-telegram-notifications.js"
-import { mapHarvesterProcessStartedData, mapHarvesterStartupFailedData } from "./application/events/lifecycle-event-dtos.js"
+import { mapHarvesterProcessStartedData } from "./application/events/lifecycle-event-dtos.js"
 import { defaultLogger } from "@coinzilla/utils"
 import { startHarvester } from "./bootstrap/start-harvester.js"
 import { loadAppConfig } from "./infrastructure/config/load-app-config.js"
@@ -18,17 +18,14 @@ import { prepareOrderHistoryPersistence as prepareOrderHistoryPersistenceDefault
 import {
   closeObservability,
   createDefaultJournalService,
-  getCleanupErrors,
-  logSystem,
   logTelegramNotificationSummary,
-  releaseProcessLock,
 } from "./infrastructure/process/process-resource-cleanup.js"
 import { setProcessLoggerContext } from "./infrastructure/process/process-startup-evidence.js"
 import {
   acquireProcessStartupResources,
   ensureProcessJournalReady,
 } from "./bootstrap/process-startup-resources.js"
-import { logRuntimeStartedStatus, publishRuntimeStarted } from "./bootstrap/process-runtime-status.js"
+import { publishRuntimeStarted } from "./bootstrap/process-runtime-status.js"
 import { cleanupProcessStartupFailure } from "./infrastructure/process/process-startup-failure-cleanup.js"
 import { startTradingHistoryApi as startTradingHistoryApiDefault } from "./infrastructure/http/start-trading-history-api.js"
 

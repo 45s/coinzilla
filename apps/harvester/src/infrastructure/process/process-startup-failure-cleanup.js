@@ -1,8 +1,8 @@
 import { HARVESTER_EVENT_NAMES } from "../../application/events/event-names.js"
 import { mapHarvesterStartupFailedData } from "../../application/events/lifecycle-event-dtos.js"
 import { publishLifecycleEvent } from "../../application/events/publish-lifecycle-event.js"
-import { describeProcessError } from "./logging/describe-process-error.js"
-import { resolveHarvesterErrorDiagnostic } from "./logging/harvester-error-catalog.js"
+import { describeProcessError } from "../logging/describe-process-error.js"
+import { resolveHarvesterErrorDiagnostic } from "../logging/harvester-error-catalog.js"
 import {
   closeObservability,
   getCleanupErrors,
