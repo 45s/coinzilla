@@ -10,8 +10,14 @@ import {
 } from "@coinzilla/entities"
 import { createAcknowledgedFillReconciliationWorkflow } from "./create-acknowledged-fill-reconciliation-workflow.js"
 
-const baseAsset = new Asset({ id: "doge", code: "DOGE" })
-const quoteAsset = new Asset({ id: "usdt", code: "USDT" })
+const baseAsset = new Asset({
+  id: "doge",
+  code: "DOGE",
+})
+const quoteAsset = new Asset({
+  id: "usdt",
+  code: "USDT",
+})
 const market = new Market({
   venue: "binance",
   symbol: "DOGEUSDT",
@@ -19,23 +25,39 @@ const market = new Market({
   quoteAsset,
 })
 
-function createFilledOrder({ quantity = "1" } = {}) {
-  const orderQuantity = new Quantity({ amount: quantity, asset: baseAsset })
+function createFilledOrder({ quantity = "1", status = "FILLED" } = {}) {
+  const orderQuantity = new Quantity({
+    amount: quantity,
+    asset: baseAsset,
+  })
   return new CanonicalOrder({
     clientOrderId: "acknowledged-buy",
     brokerOrderId: "broker-acknowledged-buy",
     market,
     side: "BUY",
     type: "LIMIT_MAKER",
-    limitPrice: new Money({ amount: "99.95", asset: quoteAsset }),
+    limitPrice: new Money({
+      amount: "99.95",
+      asset: quoteAsset,
+    }),
     originalQuantity: orderQuantity,
     executedQuantity: orderQuantity,
-    status: "FILLED",
+    status,
     createdAt: 1,
     acknowledgedAt: 2,
     updatedAt: 3,
     completedAt: 3,
   })
+}
+
+function getFillQuoteQuantity({ quantity }) {
+  if (quantity === "0.4") {
+    return "39.98"
+  }
+  if (quantity === "0.6") {
+    return "59.97"
+  }
+  return "99.95"
 }
 
 function createFill({ tradeId, quantity, executedAt, order = createFilledOrder() }) {
@@ -45,9 +67,12 @@ function createFill({ tradeId, quantity, executedAt, order = createFilledOrder()
     market,
     side: order.side,
     price: order.limitPrice,
-    quantity: new Quantity({ amount: quantity, asset: baseAsset }),
+    quantity: new Quantity({
+      amount: quantity,
+      asset: baseAsset,
+    }),
     quoteQuantity: new Money({
-      amount: quantity === "0.4" ? "39.98" : quantity === "0.6" ? "59.97" : "99.95",
+      amount: getFillQuoteQuantity({ quantity }),
       asset: quoteAsset,
     }),
     commissions: [],
@@ -65,30 +90,39 @@ function createHarness({ fills = [], brokerResult, processResult } = {}) {
   const broker = {
     getFills: async (input) => {
       calls.broker.push(input)
-      return brokerResult ?? { ok: true, data: fills }
+      return brokerResult ?? {
+        ok: true,
+        data: fills,
+      }
     },
   }
   const workflow = createAcknowledgedFillReconciliationWorkflow({
     broker,
     processUserDataEventTransition: async ({ event }) => {
       calls.events.push(event)
-      return processResult ?? { ok: true }
+      return processResult ?? {
+        ok: true,
+      }
     },
     pause: async (input) => {
       calls.pauses.push(input)
     },
   })
-  return { calls, workflow }
+  return {
+    calls,
+    workflow,
+  }
 }
 
 nodeTest("does not read or apply fills when the acknowledgement is not FILLED", async () => {
   const { calls, workflow } = createHarness()
-  const order = new CanonicalOrder({
-    ...createFilledOrder(),
+  const order = createFilledOrder({
     status: "OPEN",
   })
 
-  const result = await workflow({ order })
+  const result = await workflow({
+    order,
+  })
 
   assert.equal(result.ok, true, "A non-FILLED acknowledgement must not enter immediate-fill reconciliation.")
   assert.equal(result.data.reconciled, false, "A non-FILLED acknowledgement must report that no reconciliation was required.")
@@ -99,12 +133,26 @@ nodeTest("does not read or apply fills when the acknowledgement is not FILLED", 
 nodeTest("applies canonical fills in execution order with cumulative order quantities", async () => {
   const order = createFilledOrder()
   const fills = [
-    createFill({ tradeId: "second-fill", quantity: "0.6", executedAt: 12, order }),
-    createFill({ tradeId: "first-fill", quantity: "0.4", executedAt: 11, order }),
+    createFill({
+      tradeId: "second-fill",
+      quantity: "0.6",
+      executedAt: 12,
+      order,
+    }),
+    createFill({
+      tradeId: "first-fill",
+      quantity: "0.4",
+      executedAt: 11,
+      order,
+    }),
   ]
-  const { calls, workflow } = createHarness({ fills })
+  const { calls, workflow } = createHarness({
+    fills,
+  })
 
-  const result = await workflow({ order })
+  const result = await workflow({
+    order,
+  })
 
   assert.equal(result.ok, true, "Complete canonical fill history must reconcile successfully.")
   assert.equal(result.data.fills, 2, "The reconciliation result must count both unique canonical fills.")
@@ -116,10 +164,19 @@ nodeTest("applies canonical fills in execution order with cumulative order quant
 
 nodeTest("applies an identical duplicate fill only once", async () => {
   const order = createFilledOrder()
-  const fill = createFill({ tradeId: "duplicate-fill", quantity: "1", executedAt: 11, order })
-  const { calls, workflow } = createHarness({ fills: [fill, fill] })
+  const fill = createFill({
+    tradeId: "duplicate-fill",
+    quantity: "1",
+    executedAt: 11,
+    order,
+  })
+  const { calls, workflow } = createHarness({
+    fills: [fill, fill],
+  })
 
-  const result = await workflow({ order })
+  const result = await workflow({
+    order,
+  })
 
   assert.equal(result.ok, true, "Identical duplicate fill records must be deduplicated before accounting.")
   assert.equal(result.data.fills, 1, "The result must count the unique fill identity rather than duplicate notifications.")
@@ -129,12 +186,26 @@ nodeTest("applies an identical duplicate fill only once", async () => {
 nodeTest("fails closed before applying any fill when duplicate identities contain conflicting facts", async () => {
   const order = createFilledOrder()
   const fills = [
-    createFill({ tradeId: "conflicting-fill", quantity: "1", executedAt: 11, order }),
-    createFill({ tradeId: "conflicting-fill", quantity: "0.4", executedAt: 11, order }),
+    createFill({
+      tradeId: "conflicting-fill",
+      quantity: "1",
+      executedAt: 11,
+      order,
+    }),
+    createFill({
+      tradeId: "conflicting-fill",
+      quantity: "0.4",
+      executedAt: 11,
+      order,
+    }),
   ]
-  const { calls, workflow } = createHarness({ fills })
+  const { calls, workflow } = createHarness({
+    fills,
+  })
 
-  const result = await workflow({ order })
+  const result = await workflow({
+    order,
+  })
 
   assert.equal(result.ok, false, "Conflicting facts for one fill identity must reject reconciliation.")
   assert.equal(calls.events.length, 0, "No fill may be applied before the complete broker history passes identity and duplicate validation.")
@@ -143,10 +214,21 @@ nodeTest("fails closed before applying any fill when duplicate identities contai
 
 nodeTest("pauses when broker execution history does not reconcile to the FILLED quantity", async () => {
   const order = createFilledOrder()
-  const fills = [createFill({ tradeId: "incomplete-fill", quantity: "0.4", executedAt: 11, order })]
-  const { calls, workflow } = createHarness({ fills })
+  const fills = [
+    createFill({
+      tradeId: "incomplete-fill",
+      quantity: "0.4",
+      executedAt: 11,
+      order,
+    }),
+  ]
+  const { calls, workflow } = createHarness({
+    fills,
+  })
 
-  const result = await workflow({ order })
+  const result = await workflow({
+    order,
+  })
 
   assert.equal(result.ok, false, "Incomplete execution history must not be accepted as a completed order.")
   assert.equal(calls.events.length, 0, "Incomplete history must be rejected before any execution is applied.")
@@ -156,10 +238,15 @@ nodeTest("pauses when broker execution history does not reconcile to the FILLED 
 nodeTest("pauses when canonical execution history cannot be read", async () => {
   const brokerError = new Error("broker fill history unavailable")
   const { calls, workflow } = createHarness({
-    brokerResult: { ok: false, errors: [brokerError] },
+    brokerResult: {
+      ok: false,
+      errors: [brokerError],
+    },
   })
 
-  const result = await workflow({ order: createFilledOrder() })
+  const result = await workflow({
+    order: createFilledOrder(),
+  })
 
   assert.equal(result.ok, false, "A failed broker history read must fail the reconciliation workflow.")
   assert.equal(calls.events.length, 0, "A failed broker history read must not apply speculative execution events.")
@@ -170,13 +257,25 @@ nodeTest("pauses when canonical execution history cannot be read", async () => {
 nodeTest("pauses when applying a validated execution event fails", async () => {
   const accountingError = new Error("execution accounting rejected")
   const order = createFilledOrder()
-  const fills = [createFill({ tradeId: "apply-failure-fill", quantity: "1", executedAt: 11, order })]
+  const fills = [
+    createFill({
+      tradeId: "apply-failure-fill",
+      quantity: "1",
+      executedAt: 11,
+      order,
+    }),
+  ]
   const { calls, workflow } = createHarness({
     fills,
-    processResult: { ok: false, errors: [accountingError] },
+    processResult: {
+      ok: false,
+      errors: [accountingError],
+    },
   })
 
-  const result = await workflow({ order })
+  const result = await workflow({
+    order,
+  })
 
   assert.equal(result.ok, false, "A rejected serialized execution transition must fail acknowledgement reconciliation.")
   assert.equal(calls.events.length, 1, "The workflow must attempt the validated canonical execution exactly once.")
