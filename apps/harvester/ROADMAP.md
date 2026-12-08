@@ -307,3 +307,5 @@ Aligned initial-state evidence titles with the exact colocated tests, separated 
 - [x] Add behavior ownership and exact regression evidence for Conservative submission transitions and pre-composition option validation.
 
 - [x] Fix exact-head strict ESLint findings in the Conservative market-book policy and facade imports; align the in-flight cancellation test with the serialized ownership lock contract.
+
+- [x] Align the owned-order management critical-behavior mapping with the final in-flight-scope regression name.

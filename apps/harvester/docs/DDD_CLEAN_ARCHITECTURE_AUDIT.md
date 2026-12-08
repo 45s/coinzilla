@@ -711,3 +711,7 @@ The first exact-head CI run identified missing behavior ownership for the Conser
 ### Exact-head strict ESLint correction — 2026-12-08
 
 Fixed the remaining strict changed-file ESLint findings: formatted multi-property decimal-comparison arguments, removed the unused compatibility re-export import from the engine facade, and corrected the duplicate in-flight cancellation test to model an already-owned market scope lock rather than bypassing the serialized transition queue. No production trading behavior changed.
+
+### Critical behavior test-name correction — 2026-12-08
+
+Updated the cancellation behavior inventory to reference the regression that models an already-owned market cancellation lock. This preserves the serialized transition boundary and tests the intended duplicate-scope guard without introducing an artificial concurrent queue bypass.

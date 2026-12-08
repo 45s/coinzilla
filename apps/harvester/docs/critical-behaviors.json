@@ -1039,7 +1039,7 @@
         },
         {
           "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-owned-order-management.test.js",
-          "name": "rejects a duplicate in-flight market cancellation without starting a second cancellation",
+          "name": "skips a cancellation scope that is already marked in progress",
           "kind": "failure"
         }
       ],
