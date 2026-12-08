@@ -116,7 +116,7 @@ export class ScenarioRunnerComponent {
       const selectedKey = selectedStrategyKey && workspace.catalog.some((item) =>
         item.catalogKey === this.catalogKey() && item.strategyKey === selectedStrategyKey)
         ? this.catalogKey()
-        : '';
+        : this.defaultScenarioForStrategy(selectedStrategyKey)?.catalogKey ?? '';
       this.catalogKey.set(selectedKey);
       if (selectedKey) {
         this.selectedBatchProfileIds.set(this.comparableProfiles.map((profile) => profile.profileId));
@@ -178,6 +178,10 @@ export class ScenarioRunnerComponent {
     this.selectedBatchProfileIds.set([]);
     this.profileError.set(null);
     this.error.set(null);
+    const defaultScenario = this.defaultScenarioForStrategy(strategy?.key ?? '');
+    if (defaultScenario) {
+      this.selectScenario(defaultScenario.catalogKey);
+    }
   }
 
   selectScenario(value: string): void {
@@ -205,6 +209,12 @@ export class ScenarioRunnerComponent {
     }
     this.selectedProfileId.set('');
     this.profileName.set('');
+  }
+
+  private defaultScenarioForStrategy(strategyKey: string): ScenarioCatalogEntry | undefined {
+    const strategyScenarios = this.catalog().filter((item) => item.strategyKey === strategyKey);
+    return strategyScenarios.find((item) =>
+      item.executable && item.executionStatus === 'EXECUTABLE') ?? strategyScenarios[0];
   }
 
   scenarioOptionLabel(item: ScenarioCatalogEntry): string {
