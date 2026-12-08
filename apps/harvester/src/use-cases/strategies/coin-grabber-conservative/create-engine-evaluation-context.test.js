@@ -64,7 +64,12 @@ nodeTest("passes current runtime state and injected safety capabilities to the e
   assert.equal(evaluatorDependencies.logger, dependencies.logger, "The evaluator must use the strategy logger.")
   assert.equal(evaluatorDependencies.isVolatilityProtectionEnabledForSymbol, context.isVolatilityProtectionEnabledForSymbol)
   const transitionOptions = { symbol: "ADAUSDT" }
-  const transitionResult = { ok: true, data: { evaluated: true } }
+  const transitionResult = {
+    ok: true,
+    data: {
+      evaluated: true,
+    },
+  }
   const calls = []
   context.evaluateLatestTransition = (options) => {
     calls.push(options)
