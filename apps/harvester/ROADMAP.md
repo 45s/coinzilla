@@ -245,7 +245,6 @@ GC remains disabled and unselectable until the in-process lifecycle and DSR acce
 - GRAPH-001 retains GRAPH-003 as its full-fill continuation and publishes GRAPH-004 as an additional branch. The HSR host validates every branch target within the same strategy registration; DSR renders each backend-published target without transferring state between scenarios.
 - This graph is APPLICATION-layer runtime evidence only. It does not promote RS-002 domain coverage to VERIFIED and does not cover multiple partial fills, partial-fill terminal outcomes, commission variants or full commitment/reservation conservation.
 
-
 ## RS second partial BUY-fill graph — 2026-12-08
 
 - Follow-up [#2098](https://github.com/45s/coinzilla/issues/2098) adds `RS-RUNTIME-GRAPH-005`, which replays the same initial ARBUSDT BUY and processes two sequential 40 ARB partial fills through the production HSR user-data path.
