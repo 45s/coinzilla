@@ -73,7 +73,10 @@ function createRuntimePortfolio({ accountSnapshot, portfolioValue } = {}) {
 }
 
 function createRuntimeFixture({
-  marketDataStart = async () => ({ ok: true, data: { started: true } }),
+  marketDataStart = async () => ({
+    ok: true,
+    data: { started: true },
+  }),
   tradingEngine,
 } = {}) {
   const accountSnapshot = { balances: [] }
@@ -155,7 +158,14 @@ test("completes startup only after market-data startup succeeds", async () => {
 
   const result = await fixture.runtime.startMarketData()
 
-  assert.deepEqual(result, { ok: true, data: { started: true } }, "The runtime must return the market-data lifecycle result")
+  assert.deepEqual(
+    result,
+    {
+      ok: true,
+      data: { started: true },
+    },
+    "The runtime must return the market-data lifecycle result",
+  )
   assert.equal(fixture.getStartupCompletions(), 1, "Startup completion must be signalled after successful market-data startup")
 })
 
