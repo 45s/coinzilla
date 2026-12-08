@@ -2,12 +2,12 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { createHarvesterRuntimeResult } from "./create-harvester-runtime-result.js"
 
-function createRuntimeResources({ tradingEngine } = {}) {
+function createRuntimeResources({ accountSnapshot, tradingEngine } = {}) {
   return {
     broker: {
       getCanonicalOrderHistory: () => ["orders"],
       getFills: () => ["fills"],
-      getAccountSnapshot: () => ({ balances: [] }),
+      getAccountSnapshot: () => accountSnapshot,
       getOpenOrders: () => ["open-order"],
     },
     tradingEngine,
@@ -78,7 +78,10 @@ function createRuntimeFixture({
 } = {}) {
   const accountSnapshot = { balances: [] }
   const portfolioValue = { id: "portfolio" }
-  const resources = createRuntimeResources({ tradingEngine })
+  const resources = createRuntimeResources({
+    accountSnapshot,
+    tradingEngine,
+  })
   let startupCompletions = 0
   const runtime = createHarvesterRuntimeResult({
     startup: createRuntimeStartup(),
