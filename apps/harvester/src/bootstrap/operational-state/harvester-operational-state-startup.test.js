@@ -5,7 +5,7 @@ import {
   publishInitialUserDataReadiness,
   startPendingUserDataRecovery,
   throwIfStartupCleanupFailed,
-} from "./harvester-startup-state-helpers.js"
+} from "./harvester-operational-state-startup.js"
 
 test("publishes initial user-data readiness only after startup preflight confirms readiness", () => {
   const events = []
