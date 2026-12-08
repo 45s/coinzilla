@@ -37,7 +37,7 @@ Relevant current source: `src/use-cases/conservative-trading-engine.js`, `src/us
 
 The meaningful current correction is documentation/status drift, not a new architecture defect. Keep CG/RS policy and accounting separate; reuse shared lifecycle/execution mechanics where the contracts are strategy-neutral. Do not create a parallel engine or generic strategy abstraction without a concrete duplication/correctness finding.
 
-## Recovery SELL cancellation workflow extraction — in progress
+## Recovery SELL cancellation workflow extraction — verified
 
 The second source-derived engine boundary is the 463-line Recovery SELL cancellation and terminal-fill completion workflow, extracted into `src/use-cases/create-recovery-sell-cancellation-workflow.js`. The engine retains composition and injects its owned-active-order query; the workflow coordinates durable cancellation intent, broker cancellation outcome, authoritative order-state resolution, terminal-fill reconciliation and Recovery cycle completion. It does not own the broker adapter or financial policy.
 
