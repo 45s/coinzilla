@@ -278,12 +278,12 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
     component.selectScenario(firstScenario.catalogKey);
     fixture.detectChanges();
 
-    let nextButtons = nativeElement.querySelectorAll<HTMLButtonElement>('[aria-label="Open next scenario"]');
+    let nextButtons = nativeElement.querySelectorAll<HTMLButtonElement>('[aria-label^="Open next scenario:"]');
     expect(nextButtons, 'The initial BUY must expose both backend-published fill branches.').toHaveLength(2);
-    expect(nextButtons[0].textContent, 'The first branch must retain the existing full-fill continuation.').toContain('RS003');
-    expect(nextButtons[1].textContent, 'The second branch must expose the partial-fill continuation.').toContain('RS004');
+    expect(nextButtons.item(0)?.textContent, 'The first branch must retain the existing full-fill continuation.').toContain('RS003');
+    expect(nextButtons.item(1)?.textContent, 'The second branch must expose the partial-fill continuation.').toContain('RS004');
 
-    nextButtons[0].click();
+    nextButtons.item(0)?.click();
     fixture.detectChanges();
     expect(component.selectedScenario?.id, 'The full-fill link must select its canonical scenario.').toBe('RS-RUNTIME-GRAPH-003');
     expect(component.run(), 'Changing scenarios must clear the previous run.').toBeNull();
@@ -291,8 +291,8 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
 
     component.selectScenario(firstScenario.catalogKey);
     fixture.detectChanges();
-    nextButtons = nativeElement.querySelectorAll<HTMLButtonElement>('[aria-label="Open next scenario"]');
-    nextButtons[1].click();
+    nextButtons = nativeElement.querySelectorAll<HTMLButtonElement>('[aria-label^="Open next scenario:"]');
+    nextButtons.item(1)?.click();
     fixture.detectChanges();
     expect(component.selectedScenario?.id, 'The partial-fill link must select its canonical scenario.').toBe('RS-RUNTIME-GRAPH-004');
   });
