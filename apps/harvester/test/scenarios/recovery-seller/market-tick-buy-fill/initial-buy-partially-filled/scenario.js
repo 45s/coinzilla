@@ -1,0 +1,153 @@
+import { defineScenario } from "../../../shared/define-scenario.js"
+
+export const recoverySellerGraphBuyPartiallyFilledScenario = defineScenario({
+  id: "RS-RUNTIME-GRAPH-004",
+  family: "RS-RUNTIME",
+  name: "RS BUY partially filled",
+  priority: "P0",
+  authority: ["apps/harvester/docs/domain/recovery-seller-domain-specification.md"],
+  layer: "APPLICATION",
+  configFields: [],
+  covers: {
+    rules: [],
+    decisions: [],
+    states: [],
+    transitions: [],
+    invariants: [],
+  },
+
+  given: {
+    businessSituation: "The configured ARBUSDT Recovery Seller market has submitted its initial BUY; the exchange confirms only part of that order has executed.",
+    configuration: {
+      strategy: "RS_recoverySeller",
+      enabled: true,
+      pairs: {
+        ARBUSDT: {
+          enabled: true,
+          tradingEnvironment: "testnet",
+          enableVolatilityProtection: false,
+          minProfit: 0.01,
+          makerPercent: 0.1,
+          takerPercent: 0.1,
+          legacyPosition: {
+            invested: 231,
+            quantity: 400,
+          },
+          sellQuantity: 1,
+          investment: 100,
+          orderQuantity: 100,
+          priceStepPercent: 0.3,
+        },
+      },
+    },
+  },
+
+  when: [
+    {
+      type: "MARKET_TICK",
+      symbol: "ARBUSDT",
+      price: "1",
+    },
+    {
+      type: "BUY_PARTIAL_FILL",
+      strategyId: "RS_recoverySeller",
+      quantity: "40",
+      price: "0.997",
+    },
+  ],
+
+  inputSchema: {
+    type: "object",
+    properties: {},
+    required: [],
+    additionalProperties: false,
+  },
+
+  then: {
+    decision: {
+      strategyId: "RS_recoverySeller",
+      action: "BUY",
+    },
+    buyOrderSubmitted: true,
+    buyOrderStatus: "PARTIALLY_FILLED",
+    buyExecutedQuantity: "40",
+    sellOrderSubmitted: false,
+    sellOrderStatus: "NOT_SUBMITTED",
+    orders: [
+      {
+        side: "BUY",
+        price: "0.997",
+        quantity: "100",
+        executedQuantity: "40",
+        status: "PARTIALLY_FILLED",
+        type: "LIMIT",
+        strategyId: "RS_recoverySeller",
+      },
+    ],
+    positionQuantities: ["40"],
+    positionSpentAmounts: ["39.88"],
+    brokerFillCount: 1,
+    portfolioAppliedFillCount: 1,
+  },
+
+  mustNot: [
+    "treat the unfilled 60 ARB as acquired inventory",
+    "mark the BUY FILLED while its remaining quantity is still open",
+    "submit a recovery SELL from a nonterminal partial BUY",
+    "apply the same canonical BUY fill to the production Portfolio more than once",
+    "read or import the live recoverySellerPairs configuration",
+    "treat legacyPosition as exchange free balance or confirmed custody",
+    "connect to a real exchange or submit a real exchange order",
+  ],
+  subcases: [],
+  implementation: [
+    "apps/harvester/src/bootstrap/start-harvester.js",
+  ],
+  test: {
+    file: "apps/harvester/test/scenarios/recovery-seller/market-tick-buy-fill/initial-buy-partially-filled/execution.test.js",
+    title: "RS-RUNTIME-GRAPH-004 proves a partial BUY fill updates only confirmed production inventory and leaves the BUY open",
+  },
+  status: "PARTIAL",
+  evidence: null,
+  executionStatus: "EXECUTABLE",
+  executable: true,
+  execution: {
+    executorId: "recovery-seller.production-harvester-runtime",
+  },
+
+  graph: {
+    startNodeId: "configured",
+    maxTransitions: 2,
+    nodes: [
+      {
+        id: "configured",
+        kind: "STATE",
+        label: "RS configured",
+      },
+      {
+        id: "buy-order-submitted",
+        kind: "CHECKPOINT",
+        label: "Production RS BUY submitted",
+      },
+      {
+        id: "buy-partially-filled",
+        kind: "TERMINAL",
+        label: "40 ARB applied; 60 ARB remains on the open BUY",
+      },
+    ],
+    transitions: [
+      {
+        id: "submit-initial-buy",
+        from: "configured",
+        to: "buy-order-submitted",
+        eventType: "MARKET_TICK",
+      },
+      {
+        id: "report-partial-buy-fill",
+        from: "buy-order-submitted",
+        to: "buy-partially-filled",
+        eventType: "BUY_PARTIAL_FILL",
+      },
+    ],
+  },
+})

@@ -251,30 +251,50 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
   });
 
 
-  it('offers a direct next-scenario link and selects the linked scenario', async () => {
-    const nextScenario: ScenarioCatalogEntry = {
+  it('renders both backend-published BUY-fill branches and selects each linked scenario', async () => {
+    const fullFillScenario: ScenarioCatalogEntry = {
       ...executable,
-      catalogKey: 'opaque-one::scenario-two',
+      catalogKey: 'opaque-one::scenario-full-fill',
       id: 'RS-RUNTIME-GRAPH-003',
       name: 'RS BUY fully filled',
     };
+    const partialFillScenario: ScenarioCatalogEntry = {
+      ...executable,
+      catalogKey: 'opaque-one::scenario-partial-fill',
+      id: 'RS-RUNTIME-GRAPH-004',
+      name: 'RS BUY partially filled',
+    };
     const firstScenario = Object.assign({}, executable, {
-      nextScenarioId: nextScenario.id,
+      nextScenarioId: fullFillScenario.id,
+      nextScenarioIds: [partialFillScenario.id],
     });
-    apiGateway.loadCatalog.mockResolvedValue([firstScenario, nextScenario, blocked]);
+    apiGateway.loadCatalog.mockResolvedValue([
+      firstScenario,
+      fullFillScenario,
+      partialFillScenario,
+      blocked,
+    ]);
     await component.loadCatalog();
     component.selectScenario(firstScenario.catalogKey);
     fixture.detectChanges();
 
-    const nextButton = nativeElement.querySelector<HTMLButtonElement>('[aria-label="Open next scenario"]');
-    expect(nextButton, 'The first graph must expose its explicitly linked next scenario.').not.toBeNull();
-    expect(nextButton?.textContent).toContain('RS003');
-    nextButton?.click();
-    fixture.detectChanges();
+    let nextButtons = nativeElement.querySelectorAll<HTMLButtonElement>('[aria-label="Open next scenario"]');
+    expect(nextButtons, 'The initial BUY must expose both backend-published fill branches.').toHaveLength(2);
+    expect(nextButtons[0].textContent, 'The first branch must retain the existing full-fill continuation.').toContain('RS003');
+    expect(nextButtons[1].textContent, 'The second branch must expose the partial-fill continuation.').toContain('RS004');
 
-    expect(component.selectedScenario?.id, 'Following the link must select the next canonical scenario.').toBe('RS-RUNTIME-GRAPH-003');
+    nextButtons[0].click();
+    fixture.detectChanges();
+    expect(component.selectedScenario?.id, 'The full-fill link must select its canonical scenario.').toBe('RS-RUNTIME-GRAPH-003');
     expect(component.run(), 'Changing scenarios must clear the previous run.').toBeNull();
     expect(component.graphSession(), 'Changing scenarios must not retain the previous graph session.').toBeNull();
+
+    component.selectScenario(firstScenario.catalogKey);
+    fixture.detectChanges();
+    nextButtons = nativeElement.querySelectorAll<HTMLButtonElement>('[aria-label="Open next scenario"]');
+    nextButtons[1].click();
+    fixture.detectChanges();
+    expect(component.selectedScenario?.id, 'The partial-fill link must select its canonical scenario.').toBe('RS-RUNTIME-GRAPH-004');
   });
 
   it('renders canonical Given, When, Then and forbidden outcomes for review', () => {
