@@ -325,3 +325,5 @@ Aligned initial-state evidence titles with the exact colocated tests, separated 
 - [x] Correct sibling infrastructure logging imports and remove obsolete process-entrypoint dependencies after startup cleanup extraction.
 
 - [x] Group broker connection, runtime resource initialization and readiness input composition under `bootstrap/start-harvester/` with direct tests.
+
+- [x] Group Conservative trading-engine activation, account snapshot, user-data event/recovery, portfolio and market-metadata runtime composition under `bootstrap/start-harvester/`.

@@ -747,3 +747,7 @@ Corrected infrastructure/process cleanup module imports to reference the sibling
 ### Harvester startup readiness boundary — 2026-12-08
 
 Grouped runtime resource initialization, broker connection/capability snapshots, market/account/user-data readiness input composition and safe startup error-code selection in `bootstrap/start-harvester/readiness.js`. The top-level start-harvester module now imports the readiness composition instead of implementing it inline. Direct tests cover resource isolation, missing broker capabilities, Recovery Seller-only route readiness and safe error-code fallback.
+
+### Harvester runtime context composition — 2026-12-08
+
+Moved account snapshot management, user-data event/observation/recovery composition, market freshness, Conservative trading-engine activation, market metadata/legacy basis initialization and portfolio workflow construction into `bootstrap/start-harvester/runtime-contexts.js`. Direct tests verify that market price/book freshness uses the injected startup clock and rejects stale data.

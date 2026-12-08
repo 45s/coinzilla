@@ -19,6 +19,7 @@
   },
   "config": {
     "targetedTestFiles": [
+      "src/bootstrap/start-harvester/runtime-contexts.test.js",
       "src/bootstrap/start-harvester/readiness.test.js",
       "src/infrastructure/process/process-startup-failure-cleanup.test.js",
       "src/bootstrap/process-startup-resources.test.js",

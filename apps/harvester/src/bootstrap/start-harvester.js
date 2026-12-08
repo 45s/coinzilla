@@ -1,11 +1,5 @@
 import { isMarketDataFresh, MARKET_DATA_MAX_AGE_MS } from "../domain/market/is-market-data-fresh.js"
 import { BROKER_PORT_METHODS } from "../application/ports/broker.port.js"
-import { StrategyId } from "../domain/strategies/strategy-ids.js"
-import {
-  GC_AGGRESSIVE_CONFIG,
-  GC_AGGRESSIVE_RUNTIME_ACCEPTANCE_COMPLETE,
-} from "../../config/strategies/gc-aggressive.js"
-import { createStrategyLogger } from "../application/logging/create-strategy-logger.js"
 import { ensureHarvesterMarketDataProviderIdentities } from "./runtime/market-data-provider-identities.js"
 import { createHarvesterPortfolioContext } from "./portfolio/create-harvester-portfolio-context.js"
 import {
@@ -15,23 +9,19 @@ import {
   getSafeStartupErrorCode,
 } from "./start-harvester/readiness.js"
 import { createHarvesterStartupContext, prepareHarvesterStartupState } from "./startup/create-harvester-startup-context.js"
+import {
+  createHarvesterAccountSnapshotRuntime,
+  createHarvesterMarketDataFreshness,
+  createHarvesterPortfolioWorkflow,
+  createHarvesterTradingEngineActivator,
+  createHarvesterUserDataEventRuntime,
+  createHarvesterUserDataRecoveryRuntime,
+  initializeHarvesterMarketMetadata,
+} from "./start-harvester/runtime-contexts.js"
 export { createHarvesterStartupContext, prepareHarvesterStartupState }
 export { createHarvesterPortfolioContext }
-import { makeConservativeTradingEngine } from "../use-cases/strategies/coin-grabber-conservative/trading-engine.js"
 import { createCandleHistoryService } from "../use-cases/create-candle-history-service.js"
-import { conservativeStrategyPolicy } from "../domain/strategies/conservative/strategy-policy.js"
-import { createPortfolioWorkflow } from "../use-cases/create-portfolio-workflow.js"
-import { createLegacyPosition, createLegacyPositionAccounting } from "../domain/strategies/recovery-seller/legacy-position.js"
-import { validateMarketTradingReadiness } from "../domain/market/validate-market-trading-readiness.js"
-import { createAccountIntegritySafetyHalt } from "../use-cases/create-account-integrity-safety-halt.js"
 import { cleanupBroker } from "./broker/cleanup-broker.js"
-import { createAccountSnapshotManager } from "./account/create-account-snapshot-manager.js"
-import { loadMarketMetadata } from "./market/load-market-metadata.js"
-import { createUserDataEventHandler } from "./user-data/create-user-data-event-handler.js"
-import { createExchangeAccountMonitorObserver } from "./user-data/create-exchange-account-monitor-observer.js"
-import { createUserDataObservationHandler } from "./user-data/create-user-data-observation-handler.js"
-import { createUserDataStatusHandler } from "./user-data/create-user-data-status-handler.js"
-import { createUserDataRecoveryHandler } from "./user-data/create-user-data-recovery-handler.js"
 import { createShutdownHandler } from "./shutdown/create-shutdown-handler.js"
 import { createAggressiveShutdownParticipant } from "./shutdown/create-aggressive-shutdown-participant.js"
 import { createConservativeShutdownParticipant } from "./shutdown/create-conservative-shutdown-participant.js"
@@ -48,281 +38,11 @@ import {
 } from "./operational-state/harvester-operational-state-startup.js"
 import { synchronizeAccountHistory } from "../use-cases/synchronize-account-history/index.js"
 import { recordProcessStopped } from "../use-cases/record-process-stopped.js"
-import { HARVESTER_EVENT_NAMES } from "../application/events/event-names.js"
-import { mapUserDataReadinessChangedData } from "../application/events/user-data-readiness-event-dto.js"
-import { publishLifecycleEvent } from "../application/events/publish-lifecycle-event.js"
-import { createHarvesterCandleHistoryService, createHarvesterTradingEngine, createHarvesterUserDataState, drainHarvesterUserDataEvents, getHarvesterOperatorRuntimeSnapshot, getHarvesterAccountSafetyBlocker, handleHarvesterUserDataStatus, isHarvesterMarketBookFresh, isHarvesterMarketPriceFresh, resumeHarvesterDeferredStrategyEvaluations, createHarvesterStop } from "./harvester-runtime-setup.js"
 
 // RS-4/RS-5 offline acceptance is complete. RS is enabled by default; pair-level tradingEnvironment controls eligibility.
 const synchronizeStartupExchangeHistory = createStartupExchangeHistorySynchronizer({ synchronizeAccountHistory })
 
 
-function createHarvesterAccountSnapshotRuntime({ startup,
-  portfolio,
-  resources } = {}) {
-  const { userDataState } = resources
-  const getOperatorRuntimeSnapshot = ({ startupBoundary = false } = {}) => getHarvesterOperatorRuntimeSnapshot({
-    now: startup.now,
-    runtimeStartedAt: startup.runtimeStartedAt,
-    userDataState,
-    brokerName: startup.brokerName,
-    tradingEnabled: startup.tradingEnabled,
-    tradingMode: startup.tradingMode,
-    startupBoundary,
-    readinessInputs: createHarvesterReadinessInputs({ startup,
-portfolio,
-resources }),
-  })
-  startup.accountSnapshotManagerRef.current = createAccountSnapshotManager({
-    broker: resources.broker,
-    eventPublisher: startup.eventPublisher,
-    marketMetadata: portfolio.marketMetadata,
-    getPortfolio: portfolio.getPortfolio,
-    getAdditionalTrackedBaseQuantity: portfolio.getAdditionalTrackedBaseQuantity,
-    getAdditionalTrackedQuoteCashFlow: portfolio.getAdditionalTrackedQuoteCashFlow,
-    getTradingEngine: () => resources.tradingEngine,
-    getRecoveredState: () => portfolio.recoveredState,
-    getHasCanonicalOwnershipReconciliation: () => resources.hasCanonicalOwnershipReconciliation,
-    logger: startup.logger,
-    now: startup.now,
-    monotonicNow: () => globalThis.performance.now(),
-    runtimeSessionId: startup.runtimeSessionId,
-    operationalStateStore: startup.operationalStateStore,
-  })
-  const {
-    refreshAccountSnapshot,
-    publishOpenOrdersSnapshot,
-    publishClosingOpenOrdersSnapshot,
-    publishAccountSnapshot,
-  } = startup.accountSnapshotManagerRef.current
-  const resumeDeferredStrategyEvaluations = () => resumeHarvesterDeferredStrategyEvaluations({
-    tradingEngine: resources.tradingEngine,
-    userDataState,
-    logger: startup.logger,
-  })
-  const cancelOwnedBuysAfterAccountingFailure = createAccountIntegritySafetyHalt({
-    getTradingEngine: () => resources.tradingEngine,
-    isStopped: () => userDataState.stopped || userDataState.shutdownRequested,
-    logger: startup.logger,
-  })
-  return {
-    getOperatorRuntimeSnapshot,
-    refreshAccountSnapshot,
-    publishOpenOrdersSnapshot,
-    publishClosingOpenOrdersSnapshot,
-    publishAccountSnapshot,
-    getAccountReadinessSnapshot: () => startup.accountSnapshotManagerRef.current.getReadinessSnapshot(),
-    resumeDeferredStrategyEvaluations,
-    cancelOwnedBuysAfterAccountingFailure,
-  }
-}
-
-function createHarvesterUserDataEventRuntime({ startup,
-  portfolio,
-  resources,
-  accountSnapshots } = {}) {
-  const { userDataState } = resources
-  const handleUserDataEvent = createUserDataEventHandler({
-    state: userDataState,
-    getTradingEngine: () => resources.tradingEngine,
-    isTradingEnabled: () => startup.tradingEnabled,
-    isStopped: () => userDataState.stopped || userDataState.shutdownRequested,
-    logger: startup.logger,
-    onUserDataEvent: createExchangeAccountMonitorObserver({
-      onUserDataEvent: startup.onUserDataEvent,
-      listeners: resources.exchangeAccountUpdateListeners,
-      logger: startup.logger,
-    }),
-    getPortfolio: portfolio.getPortfolio,
-    getRecoveryLedger: portfolio.getRecoveryLedger,
-    updatePortfolio: portfolio.updatePortfolio,
-    updateTradingAccounting: portfolio.updateTradingAccounting,
-    cancelOwnedBuysAfterAccountingFailure: accountSnapshots.cancelOwnedBuysAfterAccountingFailure,
-    resumeDeferredStrategyEvaluations: accountSnapshots.resumeDeferredStrategyEvaluations,
-    onSafetyBlockerRaised: startup.onSafetyBlockerRaised,
-  })
-  const handleUserDataObservation = createUserDataObservationHandler({
-    logger: startup.logger,
-  })
-  return {
-    handleUserDataEvent,
-    handleUserDataObservation,
-    drainUserDataEvents: () => drainHarvesterUserDataEvents({ userDataState }),
-  }
-}
-
-function createHarvesterUserDataRecoveryRuntime({ startup,
-  resources,
-  accountSnapshots,
-  userDataEvents } = {}) {
-  const { userDataState } = resources
-  const startUserDataRecovery = createUserDataRecoveryHandler({
-    enabled: startup.appConfig.components?.recovery?.enabled !== false,
-    state: userDataState,
-    isStopped: () => userDataState.stopped || userDataState.shutdownRequested,
-    getUserDataSubscription: () => resources.userDataSubscription,
-    getTradingEngine: () => resources.tradingEngine,
-    tradingEnabled: startup.tradingEnabled,
-    broker: resources.broker,
-    drainUserDataEvents: userDataEvents.drainUserDataEvents,
-    setCanonicalOwnershipReconciled: (value) => { resources.hasCanonicalOwnershipReconciliation = value },
-    refreshAccountSnapshot: accountSnapshots.refreshAccountSnapshot,
-    publishAccountSnapshot: accountSnapshots.publishAccountSnapshot,
-    publishOpenOrdersSnapshot: accountSnapshots.publishOpenOrdersSnapshot,
-    logger: startup.logger,
-  })
-  const handleUserDataStatusTransition = createUserDataStatusHandler({
-    state: userDataState,
-    isStopped: () => userDataState.stopped || userDataState.shutdownRequested,
-    eventPublisher: startup.eventPublisher,
-    brokerName: startup.brokerName,
-    logger: startup.logger,
-    tradingEnabled: startup.tradingEnabled,
-    startUserDataRecovery,
-    cancelOwnedBuysAfterAccountingFailure: accountSnapshots.cancelOwnedBuysAfterAccountingFailure,
-    resumeDeferredStrategyEvaluations: accountSnapshots.resumeDeferredStrategyEvaluations,
-    onUserDataStatus: startup.onUserDataStatus,
-  })
-  const handleUserDataStatus = (status = {}) => handleHarvesterUserDataStatus({
-    status,
-    userDataState,
-    now: startup.now,
-    getLastReportedUserDataReady: () => resources.lastReportedUserDataReady,
-    setLastReportedUserDataReady: (value) => { resources.lastReportedUserDataReady = value },
-    handleUserDataStatusTransition,
-    eventPublisher: startup.eventPublisher,
-    brokerName: startup.brokerName,
-    eventNames: HARVESTER_EVENT_NAMES,
-    mapUserDataReadinessChangedData,
-    publishLifecycleEvent,
-  })
-  return { startUserDataRecovery,
-handleUserDataStatus }
-}
-
-function createHarvesterMarketDataFreshness({ startup } = {}) {
-  return {
-    isMarketPriceFresh: (marketPrice) => isHarvesterMarketPriceFresh({
-      marketPrice,
-      isMarketDataFresh,
-      now: startup.now,
-    }),
-    isMarketBookFresh: (marketBook) => isHarvesterMarketBookFresh({
-      marketBook,
-      isMarketDataFresh,
-      now: startup.now,
-    }),
-  }
-}
-
-function createHarvesterTradingEngineActivator({ startup,
-  portfolio,
-  resources,
-  freshness } = {}) {
-  return () => {
-    resources.tradingEngine = createHarvesterTradingEngine({
-      makeConservativeTradingEngine,
-      broker: resources.broker,
-      now: startup.now,
-      conservativeStrategyPolicy,
-      eventPublisher: startup.eventPublisher,
-      appConfig: startup.appConfig,
-      getPortfolio: portfolio.getPortfolio,
-      getRecoveryLedger: portfolio.getRecoveryLedger,
-      getMarketMetadata: portfolio.getMarketMetadata,
-      getAccountSnapshot: portfolio.getAccountSnapshot,
-      getAdditionalTrackedBaseQuantity: portfolio.getAdditionalTrackedBaseQuantity,
-      getAdditionalTrackedQuoteCashFlow: portfolio.getAdditionalTrackedQuoteCashFlow,
-      recoverySellerPairs: startup.recoverySellerPairs,
-      aggressivePairs: GC_AGGRESSIVE_CONFIG.enabled === true ? GC_AGGRESSIVE_CONFIG.pairs : {},
-      aggressiveAcceptanceComplete: GC_AGGRESSIVE_RUNTIME_ACCEPTANCE_COMPLETE,
-      getAggressiveGridState: portfolio.getAggressiveGridState,
-      transitionAggressiveGridState: portfolio.transitionAggressiveGridState,
-      getAggressiveInventoryBasisLedger: portfolio.getAggressiveInventoryBasisLedger,
-      volatilityPairs: startup.pairs,
-      volatilityLogger: startup.logger,
-      recoverySellerWorkflow: portfolio.recoverySellerWorkflow,
-      recoverySellerStopWorkflow: startup.recoverySellerStopWorkflow,
-      evaluateRecoverySellerTransition: startup.evaluateRecoverySellerTransition,
-      getRecoverySellerMarketMetadata: portfolio.getRecoverySellerMarketMetadata,
-      updateTradingAccounting: portfolio.updateTradingAccounting,
-      updateAggressiveTradingAccounting: portfolio.updateAggressiveTradingAccounting,
-      reconcileAggressiveGridBuyOrderTerminal: portfolio.reconcileAggressiveGridBuyOrderTerminal,
-      reconcileAggressiveGridSellOrderTerminal: portfolio.reconcileAggressiveGridSellOrderTerminal,
-      updateRecoverySellerAccounting: portfolio.recoverySellerWorkflow.applyBuyFill,
-      completeRecoveryCycle: portfolio.completeRecoveryCycle,
-      userDataState: resources.userDataState,
-      accountSnapshotManagerRef: startup.accountSnapshotManagerRef,
-      candleHistoryService: resources.candleHistoryService,
-      onOperationalStateSubmissionIntent: startup.onOperationalStateSubmissionIntent,
-      onOperationalStateSubmissionOutcome: startup.onOperationalStateSubmissionOutcome,
-      requireOperationalStateSubmissionDurability: Boolean(startup.operationalStateStore),
-      onOperationalStateCancellationIntent: startup.onOperationalStateCancellationIntent,
-      onOperationalStateCancellationOutcome: startup.onOperationalStateCancellationOutcome,
-      onOperationalStateStrategyMarketPaused: startup.onOperationalStateStrategyMarketPaused,
-      onSafetyBlockerRaised: startup.onSafetyBlockerRaised,
-      logger: startup.logger,
-      recoveredState: portfolio.recoveredState,
-      sharedAccountState: portfolio.accountRuntime.state,
-      isMarketPriceFresh: freshness.isMarketPriceFresh,
-      isMarketBookFresh: freshness.isMarketBookFresh,
-    })
-    portfolio.processMarketPrice = resources.tradingEngine.processMarketPrice
-    portfolio.processMarketBook = resources.tradingEngine.processBookTicker
-  }
-}
-
-async function initializeHarvesterMarketMetadata({ startup, portfolio, resources } = {}) {
-  await loadMarketMetadata({
-    broker: resources.broker,
-    pairs: startup.pairs,
-    marketMetadata: portfolio.marketMetadata,
-    eventPublisher: startup.eventPublisher,
-    logger: startup.logger,
-  })
-  const records = []
-  for (const [symbol, pairConfig] of Object.entries(startup.recoverySellerPairs ?? {})) {
-    const metadata = portfolio.marketMetadata.get(symbol)
-    if (!metadata) {
-      throw new Error(`Recovery Seller market metadata is unavailable for ${symbol}`)
-    }
-    portfolio.recoverySellerMarketMetadata.set(symbol, validateMarketTradingReadiness({
-      symbol,
-      pairConfig,
-      marketMetadata: metadata,
-    }))
-    records.push({
-      market: metadata.market,
-      position: createLegacyPosition({
-        invested: String(pairConfig.legacyPosition.invested),
-        quantity: String(pairConfig.legacyPosition.quantity),
-      }),
-      accounting: createLegacyPositionAccounting(),
-    })
-  }
-  const initialized = await portfolio.recoverySellerWorkflow.initializeLegacyPositions({
-    records,
-  })
-  if (initialized?.ok !== true) {
-    throw initialized?.errors?.[0] ??
-      new Error("Recovery Seller legacy basis initialization was not committed")
-  }
-}
-
-function createHarvesterPortfolioWorkflow({ startup, portfolio } = {}) {
-  return createPortfolioWorkflow({
-    sharedState: portfolio.accountRuntime.state,
-    evaluateStrategy: startup.evaluateStrategy,
-    logger: createStrategyLogger({
-      logger: startup.logger,
-      strategyId: StrategyId.COIN_GRABBER,
-    }),
-    onCommissionAsset: startup.onCommissionAsset,
-    onOperationalStateExecutionFill: startup.onOperationalStateExecutionFill,
-    onOperationalStateRecoveryCycleCompleted: startup.onOperationalStateRecoveryCycleCompleted,
-    onOperationalStateRecoveryCycleNotCompleted: startup.onOperationalStateRecoveryCycleNotCompleted,
-  })
-}
 
 async function startHarvesterUserDataServices({
   startup,
