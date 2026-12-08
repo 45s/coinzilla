@@ -34,7 +34,10 @@ function createRuntimeStartup() {
     environment: "testnet",
     brokerName: "binance",
     providerRequired: true,
-    executionRoutes: [{ strategyId: "CG_conservative", symbol: "BTCUSDT" }],
+    executionRoutes: [{
+      strategyId: "CG_conservative",
+      symbol: "BTCUSDT",
+    }],
     executionSymbols: ["BTCUSDT"],
     pairs: {
       BTCUSDT: {},

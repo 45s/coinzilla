@@ -110,21 +110,11 @@ async function startTradingHistoryApiService({
   }
 }
 
-export async function startOptionalTradingHistoryApi({
+async function prepareTradingHistoryApiPersistence({
   options,
   resources,
-  runtime,
-  prepareLedgerPersistence = prepareLedgerPersistenceDefault,
-  createExchangeAccountReaders = createExchangeAccountReadersDefault,
-  createExchangeAccountUpdateSubscription = createExchangeAccountUpdateSubscriptionDefault,
+  prepareLedgerPersistence,
 } = {}) {
-  if (!shouldStartTradingHistoryApi({
-    runtime,
-    appConfig: resources.appConfig,
-    logger: options.logger,
-  })) {
-    return
-  }
   const database = resources.orderHistoryPersistence?.relationalDatabase
   const environment = resources.runtimeConfig?.tradingMode ?? options.env.TRADING_MODE
   if (!database) {
@@ -153,12 +143,37 @@ export async function startOptionalTradingHistoryApi({
       },
     })
   }
-  await startTradingHistoryApiService({
-    options,
-    resources,
+  return {
     database,
     environment,
     ledgerPersistence,
+  }
+}
+
+export async function startOptionalTradingHistoryApi({
+  options,
+  resources,
+  runtime,
+  prepareLedgerPersistence = prepareLedgerPersistenceDefault,
+  createExchangeAccountReaders = createExchangeAccountReadersDefault,
+  createExchangeAccountUpdateSubscription = createExchangeAccountUpdateSubscriptionDefault,
+} = {}) {
+  if (!shouldStartTradingHistoryApi({
+    runtime,
+    appConfig: resources.appConfig,
+    logger: options.logger,
+  })) {
+    return
+  }
+  const persistence = await prepareTradingHistoryApiPersistence({
+    options,
+    resources,
+    prepareLedgerPersistence,
+  })
+  await startTradingHistoryApiService({
+    options,
+    resources,
+    ...persistence,
     runtime,
     operator: runtime.getOperator?.() ?? runtime.accountRuntimes?.[0]?.getOperator?.(),
     exchangeAccounts: createExchangeAccountReaders({ runtime }),
