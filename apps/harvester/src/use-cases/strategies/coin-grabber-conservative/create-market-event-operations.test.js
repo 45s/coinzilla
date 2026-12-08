@@ -139,7 +139,13 @@ nodeTest("resolves fallback symbol fields and tolerates symbol-less events", () 
     symbol: "LINKUSDT",
     s: "ZROUSDT",
   }), "LINKUSDT")
-  assert.equal(getUserDataEventSymbol({ symbol: null, s: "ZROUSDT" }), "ZROUSDT")
+  assert.equal(
+    getUserDataEventSymbol({
+      symbol: null,
+      s: "ZROUSDT",
+    }),
+    "ZROUSDT",
+  )
   assert.equal(getUserDataEventSymbol({ s: "ZROUSDT" }), "ZROUSDT")
   assert.equal(getUserDataEventSymbol({}), undefined)
   assert.equal(getUserDataEventSymbol(null), undefined)
@@ -174,7 +180,10 @@ nodeTest("refreshes volatility protection before ordinary market events and stop
   })
   const bookResult = await context.processBookTicker({
     symbol: "ADAUSDT",
-    bookTicker: { bidPrice: "0.49", askPrice: "0.51" },
+    bookTicker: {
+      bidPrice: "0.49",
+      askPrice: "0.51",
+    },
   })
   assert.equal(priceResult.ok, true)
   assert.equal(bookResult.ok, true)
@@ -190,7 +199,10 @@ nodeTest("refreshes volatility protection before ordinary market events and stop
   })
   const blockedBook = await context.processBookTicker({
     symbol: "DOGEUSDT",
-    bookTicker: { bidPrice: "0.09", askPrice: "0.11" },
+    bookTicker: {
+      bidPrice: "0.09",
+      askPrice: "0.11",
+    },
   })
   assert.equal(blockedPrice, protectionResult)
   assert.equal(blockedBook, protectionResult)
