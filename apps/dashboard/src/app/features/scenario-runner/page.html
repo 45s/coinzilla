@@ -25,10 +25,14 @@
       <p class="scenario-status">Scenario ID: <code>{{ scenario.id }}</code></p>
       <p class="scenario-status">Catalogue status: {{ scenario.status }}</p>
       <p class="scenario-status">Execution status: {{ scenario.executionStatus }}</p>
-      @if (nextScenario; as next) {
-        <button type="button" class="next-scenario-button" aria-label="Open next scenario" [disabled]="loading() || graphStepRunning() || graphCancelRequested()" (click)="openNextScenario()">
-          Next scenario: {{ scenarioOptionLabel(next) }} →
-        </button>
+      @if (nextScenarios.length) {
+        <div class="next-scenario-links" aria-label="Next scenario branches">
+          @for (next of nextScenarios; track next.catalogKey) {
+            <button type="button" class="next-scenario-button" aria-label="Open next scenario" [disabled]="loading() || graphStepRunning() || graphCancelRequested()" (click)="openNextScenario(next.catalogKey)">
+              Next scenario: {{ scenarioOptionLabel(next) }} →
+            </button>
+          }
+        </div>
       }
     </section>
     @if (scenario.description) {
