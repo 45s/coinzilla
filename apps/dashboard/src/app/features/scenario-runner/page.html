@@ -2,6 +2,13 @@
   @if (error()) {
     <p class="error" role="alert">{{ error() }}</p>
   }
+  <header class="runner-heading">
+    <div>
+      <h1>Scenario Runner</h1>
+      <p>Review canonical strategy scenarios and execution evidence.</p>
+    </div>
+    <span class="runner-mode">READ ONLY · SIMULATION EVIDENCE</span>
+  </header>
   <div class="controls">
     <label class="strategy-control">Strategy
       <select [value]="selectedStrategyKey()" [disabled]="loading()" (change)="selectStrategy($any($event.target).value)">
@@ -21,23 +28,28 @@
   </div>
 
   @if (selectedScenario; as scenario) {
-    <section class="scenario-meta">
-      <p class="scenario-status">Scenario ID: <code>{{ scenario.id }}</code></p>
-      <p class="scenario-status">Catalogue status: {{ scenario.status }}</p>
-      <p class="scenario-status">Execution status: {{ scenario.executionStatus }}</p>
+    <header class="scenario-heading">
+      <div class="scenario-heading-copy">
+        <h2>{{ scenarioOptionLabel(scenario) }}</h2>
+        <p>{{ scenario.description ?? 'Canonical scenario published by Harvester.' }}</p>
+      </div>
+      <div class="scenario-status-list">
+        <span class="scenario-status">ID: {{ scenario.id }}</span>
+        <span class="scenario-status">{{ scenario.status }}</span>
+        <span class="scenario-status" [class.scenario-status-ready]="scenario.executionStatus === 'EXECUTABLE'">{{ scenario.executionStatus }}</span>
+      </div>
       @if (nextScenarios.length) {
         <div class="next-scenario-links" aria-label="Next scenario branches">
           @for (next of nextScenarios; track next.catalogKey) {
             <button type="button" class="next-scenario-button" aria-label="Open next scenario: {{ next.name }}" [disabled]="loading() || graphStepRunning() || graphCancelRequested()" (click)="openNextScenario(next.catalogKey)">
-              Next scenario: {{ scenarioOptionLabel(next) }} →
+              Next: {{ scenarioOptionLabel(next) }} →
             </button>
           }
         </div>
       }
-    </section>
-    @if (scenario.description) {
-      <p>{{ scenario.description }}</p>
-    }
+    </header>
+    <section class="scenario-overview-grid">
+      <div class="scenario-contract-column">
     @if (scenario.given !== undefined) {
       <section class="scenario-review-step" aria-label="Given initial state">
         <h3 class="copyable-heading"><button type="button" class="copy-icon-button" aria-label="Copy Starting Situation" title="Copy Starting Situation" (click)="copyJson(scenario.given, 'Starting Situation')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg></button><span>Starting Situation</span></h3>
@@ -112,6 +124,8 @@
         <div class="copyable-content"><button type="button" class="copy-icon-button" aria-label="Copy Input schema" title="Copy Input schema" (click)="copyJson(scenario.inputSchema, 'Input schema')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"></path></svg></button><pre class="scenario-contract-json">{{ scenario.inputSchema | json }}</pre></div>
       </details>
     }
+      </div>
+      <div class="scenario-graph-column">
     @if (displayGraph; as graph) {
       <section class="graph-workspace" aria-label="Read-only canonical scenario graph">
         <header>
@@ -159,27 +173,32 @@
             <span><i class="legend-unavailable"></i>Other transition</span>
           </div>
         }
-        <div class="graph-nodes" aria-label="Graph nodes">
-          @for (node of graph.nodes; track node.id) {
-            <article class="graph-node">
-              <span>{{ node.kind }}</span>
-              <strong>{{ node.label ?? node.id }}</strong>
-              <small>{{ node.id }}</small>
-            </article>
-          }
-        </div>
-        <div class="graph-transitions" aria-label="Graph transitions">
-          @for (transition of graph.transitions; track transition.id) {
-            <div class="graph-transition">
-              <code>{{ transition.from }}</code>
-              <span aria-hidden="true">→</span>
-              <code>{{ transition.to }}</code>
-              <small>{{ transition.eventType }} · {{ transition.id }}{{ transition.guard === undefined ? '' : ' · guarded' }}</small>
-            </div>
-          }
-        </div>
+        <details class="graph-details">
+          <summary>Inspect graph nodes and transitions</summary>
+          <div class="graph-nodes" aria-label="Graph nodes">
+            @for (node of graph.nodes; track node.id) {
+              <article class="graph-node">
+                <span>{{ node.kind }}</span>
+                <strong>{{ node.label ?? node.id }}</strong>
+                <small>{{ node.id }}</small>
+              </article>
+            }
+          </div>
+          <div class="graph-transitions" aria-label="Graph transitions">
+            @for (transition of graph.transitions; track transition.id) {
+              <div class="graph-transition">
+                <code>{{ transition.from }}</code>
+                <span aria-hidden="true">→</span>
+                <code>{{ transition.to }}</code>
+                <small>{{ transition.eventType }} · {{ transition.id }}{{ transition.guard === undefined ? '' : ' · guarded' }}</small>
+              </div>
+            }
+          </div>
+        </details>
       </section>
     }
+      </div>
+    </section>
 
   } @else {
     <p class="empty-evidence">No scenarios are currently published by the backend catalogue.</p>
