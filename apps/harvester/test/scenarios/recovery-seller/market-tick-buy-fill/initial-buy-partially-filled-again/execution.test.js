@@ -5,6 +5,7 @@ import { subtractDecimal } from "@coinzilla/utils"
 import { executeWithHsr } from "../../../shared/hsr.js"
 import { getScenarioRunnerStrategyRegistrations } from "../../../shared/scenario-runner-strategy-registrations.js"
 import { recoverySellerScenarioRegistry } from "../../registry/index.js"
+import { recoverySellerGraphBuyPartiallyFilledAgainScenario as scenario } from "./scenario.js"
 
 function assertScenarioPublishedForDsr({ scenario }) {
   const registration = getScenarioRunnerStrategyRegistrations().find(
@@ -133,11 +134,11 @@ function assertCumulativeBusinessState({ result, secondFill }) {
 }
 
 test("RS-RUNTIME-GRAPH-005 proves a second partial BUY fill accumulates on the same production order", async () => {
-  const scenario = recoverySellerScenarioRegistry.find(
-    ({ id }) => id === "RS-RUNTIME-GRAPH-005",
+  const registeredScenario = recoverySellerScenarioRegistry.find(
+    ({ id }) => id === scenario.id,
   )
-  assert.ok(scenario,
-    "The canonical Recovery Seller registry must discover GRAPH-005 before it can be reviewed or executed.")
+  assert.strictEqual(registeredScenario, scenario,
+    "The registry must discover the exact sibling canonical scenario definition.")
   assertScenarioPublishedForDsr({ scenario })
   const result = await executeWithHsr({
     strategyId: "RS",
