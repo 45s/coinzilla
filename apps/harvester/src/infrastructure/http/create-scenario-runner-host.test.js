@@ -20,7 +20,8 @@ function createScenario({ id,
    given,
    when,
    then,
-   nextScenarioId }) {
+   nextScenarioId,
+   nextScenarioIds }) {
   return {
     id,
     name: id,
@@ -36,6 +37,7 @@ function createScenario({ id,
     ...(when === undefined ? {} : { when }),
     ...(then === undefined ? {} : { then }),
     ...(nextScenarioId === undefined ? {} : { nextScenarioId }),
+    ...(nextScenarioIds === undefined ? {} : { nextScenarioIds }),
   }
 }
 
@@ -195,6 +197,49 @@ test("Scenario Runner catalog rejects next-scenario links outside the strategy r
       id: "GRAPH-ORPHAN",
       defaultInput: { symbol: "BTCUSDT" },
       nextScenarioId: "NOT-IN-THIS-STRATEGY",
+    })],
+  }), /Unknown next scenario/)
+})
+
+test("Scenario Runner catalog publishes all canonical next-scenario branches", async () => {
+  const host = createHost({
+    scenarios: [
+      createScenario({
+        id: "GRAPH-FIRST",
+        defaultInput: { symbol: "BTCUSDT" },
+        nextScenarioId: "GRAPH-SECOND",
+        nextScenarioIds: ["GRAPH-THIRD"],
+      }),
+      createScenario({
+        id: "GRAPH-SECOND",
+        defaultInput: { symbol: "BTCUSDT" },
+      }),
+      createScenario({
+        id: "GRAPH-THIRD",
+        defaultInput: { symbol: "BTCUSDT" },
+      }),
+    ],
+  })
+
+  try {
+    const [published] = host.catalog[0].scenarios
+    assert.equal(published.nextScenarioId, "GRAPH-SECOND",
+      "The existing full-fill continuation must remain published.")
+    assert.deepEqual(published.nextScenarioIds, ["GRAPH-THIRD"],
+      "The public DSR catalogue must publish the additional partial-fill branch.")
+    assert.ok(Object.isFrozen(published.nextScenarioIds),
+      "The public branch list must be an immutable snapshot.")
+  } finally {
+    await host.runner.close()
+  }
+})
+
+test("Scenario Runner catalog rejects an unknown target in the next-scenario branch list", () => {
+  assert.throws(() => createHost({
+    scenarios: [createScenario({
+      id: "GRAPH-ORPHAN-BRANCH",
+      defaultInput: { symbol: "BTCUSDT" },
+      nextScenarioIds: ["NOT-IN-THIS-STRATEGY"],
     })],
   }), /Unknown next scenario/)
 })

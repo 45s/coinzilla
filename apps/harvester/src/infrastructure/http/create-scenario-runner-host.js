@@ -213,15 +213,32 @@ function validateScenarioRegistration({ scenario,
       (typeof scenario.nextScenarioId !== "string" || !scenario.nextScenarioId.trim())) {
     throw new TypeError(`Invalid next-scenario link for ${strategyId}/${scenario.id}`)
   }
+  if (scenario.nextScenarioIds !== undefined &&
+      (!Array.isArray(scenario.nextScenarioIds) ||
+       scenario.nextScenarioIds.length === 0 ||
+       scenario.nextScenarioIds.some((scenarioId) =>
+         typeof scenarioId !== "string" || !scenarioId.trim()))) {
+    throw new TypeError(`Invalid next-scenario branch links for ${strategyId}/${scenario.id}`)
+  }
 }
 
 function validateNextScenarioLinks({ scenarios, scenarioIds, strategyId }) {
   for (const scenario of scenarios) {
-    if (scenario.nextScenarioId === scenario.id) {
-      throw new TypeError(`Scenario ${strategyId}/${scenario.id} cannot link to itself`)
+    const nextScenarioIds = [
+      ...(scenario.nextScenarioId === undefined ? [] : [scenario.nextScenarioId]),
+      ...(scenario.nextScenarioIds ?? []),
+    ]
+    const uniqueNextScenarioIds = new Set(nextScenarioIds)
+    if (uniqueNextScenarioIds.size !== nextScenarioIds.length) {
+      throw new TypeError(`Duplicate next-scenario link for ${strategyId}/${scenario.id}`)
     }
-    if (scenario.nextScenarioId !== undefined && !scenarioIds.has(scenario.nextScenarioId)) {
-      throw new TypeError(`Unknown next scenario "${scenario.nextScenarioId}" for ${strategyId}/${scenario.id}`)
+    for (const nextScenarioId of nextScenarioIds) {
+      if (nextScenarioId === scenario.id) {
+        throw new TypeError(`Scenario ${strategyId}/${scenario.id} cannot link to itself`)
+      }
+      if (!scenarioIds.has(nextScenarioId)) {
+        throw new TypeError(`Unknown next scenario "${nextScenarioId}" for ${strategyId}/${scenario.id}`)
+      }
     }
   }
 }
@@ -334,6 +351,9 @@ function createScenarioCatalogEntry({ scenario,
     id: scenario.id,
     name: scenario.name,
     ...(scenario.nextScenarioId === undefined ? {} : { nextScenarioId: scenario.nextScenarioId }),
+    ...(scenario.nextScenarioIds === undefined
+      ? {}
+      : { nextScenarioIds: cloneAndFreeze(scenario.nextScenarioIds) }),
     layer: scenario.layer,
     status: scenario.status,
     executionStatus: resolveExecutionStatus({
