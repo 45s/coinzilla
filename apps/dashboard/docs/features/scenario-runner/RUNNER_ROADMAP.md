@@ -13,10 +13,13 @@
 - Keep PARTIAL/BLOCKED scenarios visible for review without offering execution controls.
 - Inspect recent HSR/Scenario Runner records, assertions, traces, diagnostics and original DTO payloads.
 - Refresh run details from the existing event stream.
-- Render every next-scenario target published by Harvester, preserving the legacy single-link field and allowing multiple alternative continuations. Selecting a link only changes the reviewed catalogue entry; no runtime state crosses HSR runs.
 - Keep the Dashboard review page read-only: no scenario input editor, run submission, cancellation, replay, graph authoring, manual transition controls, saved profiles, persistent sessions, batch runs or comparisons.
 
 Harvester owns all scenario definitions, production execution, graph semantics, readiness, assertions and run evidence. HSR executes the canonical executable inventory through the production Harvester composition with run-local simulated external ports. DSR is only a viewer.
+
+## Follow-up — multiple next-scenario branches (#2095)
+
+[PR #2096](https://github.com/45s/coinzilla/pull/2096) extends the generic DSR catalogue presentation to render every backend-published next-scenario target. The legacy `nextScenarioId` field remains supported, and `nextScenarioIds` adds alternative continuations. Selecting a link changes only the reviewed catalogue entry; it does not transfer HSR runtime state.
 
 ## Deferred work
 
