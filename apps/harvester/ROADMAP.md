@@ -313,3 +313,5 @@ Aligned initial-state evidence titles with the exact colocated tests, separated 
 - [x] Extract process resource shutdown and process-lock release prerequisites from the Harvester entrypoint into a directly tested infrastructure lifecycle module.
 
 - [x] Extract process-start evidence publication and process logger provenance setup into a directly tested process-startup module.
+
+- [x] Extract runtime-start evidence and status logging from the process entrypoint into a directly tested bootstrap module.

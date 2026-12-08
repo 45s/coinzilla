@@ -723,3 +723,7 @@ Moved Journal/EventBus/trading-history API/persistence cleanup, observability cl
 ### Process startup evidence ownership — 2026-12-08
 
 Moved process event-publisher construction, process-start Journal readiness gating and process logger provenance context into `infrastructure/process/process-startup-evidence.js`. Direct tests verify Journal flush ordering, process-start publication readiness, safe skipping on invalid process identity and non-blocking optional logger failures.
+
+### Process runtime status composition — 2026-12-08
+
+Moved runtime-start event projection and connected/disconnected/multi-account status logging into `bootstrap/process-runtime-status.js`. Direct tests verify enabled-market evidence and that disconnected runtime is not reported as trading-ready. Process lifecycle sequencing remains in the entrypoint.

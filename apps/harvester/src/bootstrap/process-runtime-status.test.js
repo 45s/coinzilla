@@ -1,0 +1,65 @@
+import assert from "node:assert/strict"
+import nodeTest from "node:test"
+import { HARVESTER_EVENT_NAMES } from "../application/events/event-names.js"
+import { logRuntimeStartedStatus, publishRuntimeStarted } from "./process-runtime-status.js"
+
+nodeTest("publishes runtime status with the enabled market list and trading readiness", () => {
+  const published = []
+  const logged = []
+  publishRuntimeStarted({
+    runtime: {
+      connected: true,
+      brokerName: "binance",
+      strategyMode: "conservative",
+      tradingEnabled: true,
+      subscriptions: ["ADAUSDT"],
+      appConfig: {
+        strategies: {
+          CG_coinGrabber: {
+            pairs: {
+              ADAUSDT: {
+                enabled: true,
+              },
+              DOGEUSDT: {
+                enabled: false,
+              },
+            },
+          },
+        },
+      },
+    },
+    runtimeConfig: {
+      brokerName: "binance",
+      tradingMode: "testnet",
+    },
+    eventPublisher: {
+      publish: (event) => published.push(event),
+    },
+    logger: {
+      system: (message) => logged.push(message),
+    },
+  })
+  assert.equal(published[0].name, HARVESTER_EVENT_NAMES.STARTED, "The runtime-start event must use the canonical event name.")
+  assert.deepEqual(published[0].data.enabledMarkets, ["ADAUSDT"], "Only configured enabled markets belong in runtime-start evidence.")
+  assert.equal(published[0].data.tradingEnabled, true, "The event must preserve the actual trading readiness state.")
+  assert.equal(logged.length, 1, "Runtime status should be reported exactly once.")
+})
+
+nodeTest("reports disconnected runtime without claiming trading readiness", () => {
+  const logged = []
+  logRuntimeStartedStatus({
+    runtime: {
+      connected: false,
+      tradingEnabled: false,
+    },
+    runtimeConfig: {
+      brokerName: "binance",
+      tradingMode: "testnet",
+    },
+    logger: {
+      system: (message) => logged.push(message),
+    },
+  })
+  assert.equal(logged.length, 1, "A disconnected runtime should produce one status log.")
+  assert.match(logged[0], /not established/i, "The log must not imply a connected or trading-ready runtime.")
+})
