@@ -395,7 +395,7 @@ function resolveProcessRecoveryTradingGate({
   return tradingEnabled
 }
 
-async export async function resolveStartupOptionsForProcessRecovery({ resolved,
+export async function resolveStartupOptionsForProcessRecovery({ resolved,
   operationalStateStore,
   logger } = {}) {
   const recoveryEnabled = resolved.appConfig.components?.recovery?.enabled !== false &&
@@ -441,7 +441,7 @@ export function createCommissionAssetPublisher({ accountSnapshotManagerRef }) {
   }
 }
 
-async export async function persistHarvesterProcessStartFromStartup({
+export async function persistHarvesterProcessStartFromStartup({
   dependencies,
   operationalStateStore,
   startupOptions,
