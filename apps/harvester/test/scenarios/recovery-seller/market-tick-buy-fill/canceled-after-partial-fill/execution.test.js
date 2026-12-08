@@ -6,8 +6,19 @@ import { recoverySellerGraphBuyLifecycle007Scenario as scenario } from "./scenar
 test("RS-RUNTIME-GRAPH-007 proves rs buy is canceled after a partial fill through the production Harvester runtime", async () => {
   const { finalBusinessState, finalBuyOrder } = await executeAndAssertBuyLifecycleGraph({
     scenario,
-    expectedEvents: ["MARKET_TICK","BUY_PARTIAL_FILL","BUY_CANCELED"],
-    expectedFills: [{"quantity":"40","quoteQuantity":"39.88"}],
+    expectedEvents:
+      [
+        "MARKET_TICK",
+        "BUY_PARTIAL_FILL",
+        "BUY_CANCELED"
+      ],
+    expectedFills:
+      [
+        {
+          "quantity": "40",
+          "quoteQuantity": "39.88"
+        }
+      ],
     terminalNodeId: "buy-canceled-after-partial-fill",
     expectedBrokerFillCount: 1,
   })

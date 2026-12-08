@@ -6,8 +6,19 @@ import { recoverySellerGraphBuyLifecycle008Scenario as scenario } from "./scenar
 test("RS-RUNTIME-GRAPH-008 proves rs buy expires after a partial fill through the production Harvester runtime", async () => {
   const { finalBusinessState, finalBuyOrder } = await executeAndAssertBuyLifecycleGraph({
     scenario,
-    expectedEvents: ["MARKET_TICK","BUY_PARTIAL_FILL","BUY_EXPIRED"],
-    expectedFills: [{"quantity":"40","quoteQuantity":"39.88"}],
+    expectedEvents:
+      [
+        "MARKET_TICK",
+        "BUY_PARTIAL_FILL",
+        "BUY_EXPIRED"
+      ],
+    expectedFills:
+      [
+        {
+          "quantity": "40",
+          "quoteQuantity": "39.88"
+        }
+      ],
     terminalNodeId: "buy-expired-after-partial-fill",
     expectedBrokerFillCount: 1,
   })

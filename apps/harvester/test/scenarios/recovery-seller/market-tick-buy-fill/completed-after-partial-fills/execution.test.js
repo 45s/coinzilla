@@ -6,8 +6,28 @@ import { recoverySellerGraphBuyLifecycle006Scenario as scenario } from "./scenar
 test("RS-RUNTIME-GRAPH-006 proves rs buy completes after multiple partial fills through the production Harvester runtime", async () => {
   const { finalBusinessState, finalBuyOrder } = await executeAndAssertBuyLifecycleGraph({
     scenario,
-    expectedEvents: ["MARKET_TICK","BUY_PARTIAL_FILL","BUY_PARTIAL_FILL","BUY_FILL"],
-    expectedFills: [{"quantity":"40","quoteQuantity":"39.88"},{"quantity":"30","quoteQuantity":"29.91"},{"quantity":"30","quoteQuantity":"29.91"}],
+    expectedEvents:
+      [
+        "MARKET_TICK",
+        "BUY_PARTIAL_FILL",
+        "BUY_PARTIAL_FILL",
+        "BUY_FILL"
+      ],
+    expectedFills:
+      [
+        {
+          "quantity": "40",
+          "quoteQuantity": "39.88"
+        },
+        {
+          "quantity": "30",
+          "quoteQuantity": "29.91"
+        },
+        {
+          "quantity": "30",
+          "quoteQuantity": "29.91"
+        }
+      ],
     terminalNodeId: "buy-fully-filled-after-partials",
     expectedBrokerFillCount: 3,
   })
