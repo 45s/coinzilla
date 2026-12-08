@@ -363,3 +363,7 @@ The same coverage run exposed the shared dispatcher’s one unexercised recursiv
 ## Recovery completion callback regression registration — 2026-12-09
 
 Registered the successful constrained-dust completion/re-evaluation regression under `RECOVERY_SELL_ECONOMICS`, with the strategy-neutral dispatcher listed as a collaborating source module. This keeps the critical-behavior contract synchronized with the new test that covers the dispatcher’s recursive evaluation callback.
+
+## Dispatcher regression strict-lint correction — 2026-12-09
+
+Strict changed-file ESLint on the prior head found the new successful dust-completion regression callback exceeded the 60-line function limit. Moved fixture construction into a named helper; assertions and exercised production path are unchanged.

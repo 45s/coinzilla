@@ -90,7 +90,7 @@ function createDependencies({ hardPause = false } = {}) {
   }
 }
 
-test("re-evaluates Conservative policy after successful constrained-dust completion", async () => {
+function createDustCompletionFixture() {
   const dependencies = createDependencies()
   const symbol = "DOGEUSDT"
   dependencies.state.shutdownBuyGate = false
@@ -114,8 +114,8 @@ test("re-evaluates Conservative policy after successful constrained-dust complet
   let evaluationCount = 0
   dependencies.strategyPolicy.evaluate = () => {
     evaluationCount += 1
-    if (evaluationCount === 1) {
-      return {
+    return evaluationCount === 1
+      ? {
         actions: [{ side: "SELL" }],
         reason: "RESIDUAL_DUST",
         inventoryDisposition: {
@@ -123,11 +123,10 @@ test("re-evaluates Conservative policy after successful constrained-dust complet
           reason: "MIN_NOTIONAL",
         },
       }
-    }
-    return {
-      actions: [],
-      reason: "NO_ACTION",
-    }
+      : {
+        actions: [],
+        reason: "NO_ACTION",
+      }
   }
   let completionCount = 0
   dependencies.completeRecoveryCycle = async ({ marketId }) => {
@@ -143,12 +142,23 @@ test("re-evaluates Conservative policy after successful constrained-dust complet
       },
     }
   }
+  return {
+    dependencies,
+    symbol,
+    getEvaluationCount: () => evaluationCount,
+    getCompletionCount: () => completionCount,
+  }
+}
+
+test("re-evaluates Conservative policy after successful constrained-dust completion", async () => {
+  const fixture = createDustCompletionFixture()
+  const { dependencies, symbol } = fixture
 
   const result = await createLatestTransitionEvaluator(dependencies)({ symbol })
 
   assert.equal(result.ok, true)
-  assert.equal(evaluationCount, 2, "A successful dust completion must re-enter the shared Conservative evaluator.")
-  assert.equal(completionCount, 1)
+  assert.equal(fixture.getEvaluationCount(), 2, "A successful dust completion must re-enter the shared Conservative evaluator.")
+  assert.equal(fixture.getCompletionCount(), 1)
   assert.equal(dependencies.state.completedRecoverySellSymbols.has(symbol), false)
   assert.equal(dependencies.state.completedRecoverySellOrdersBySymbol.has(symbol), false)
   assert.equal(dependencies.state.trailingBuy.get(symbol), true)
