@@ -329,3 +329,5 @@ Aligned initial-state evidence titles with the exact colocated tests, separated 
 - [x] Group Conservative trading-engine activation, account snapshot, user-data event/recovery, portfolio and market-metadata runtime composition under `bootstrap/start-harvester/`.
 
 - [x] Group Harvester user-data, preflight, market subscription, readiness failure reporting, candle-history and trading activation sequencing under `bootstrap/start-harvester/`.
+
+- [x] Separate market-data subscription start/stop ownership and retryable unsubscribe lifecycle from Harvester startup composition.

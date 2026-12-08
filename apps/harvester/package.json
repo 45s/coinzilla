@@ -19,6 +19,7 @@
   },
   "config": {
     "targetedTestFiles": [
+      "src/bootstrap/start-harvester/market-data-lifecycle.test.js",
       "src/bootstrap/start-harvester/service-startup.test.js",
       "src/bootstrap/start-harvester/runtime-contexts.test.js",
       "src/bootstrap/start-harvester/readiness.test.js",

@@ -755,3 +755,7 @@ Moved account snapshot management, user-data event/observation/recovery composit
 ### Harvester service startup boundary — 2026-12-08
 
 Moved user-data subscription/runtime setup, preflight orchestration, market-data pair filtering/subscription, readiness failure diagnostics, candle-history start and trading activation into `bootstrap/start-harvester/service-startup.js`. Direct tests cover explicit market subscription filtering, Conservative external-order policy exclusions and the rule that readiness blockers/read-only mode cannot activate trading.
+
+### Harvester market-data lifecycle ownership — 2026-12-08
+
+Moved market-data subscription start/stop idempotency, pending-start coordination, reverse-order unsubscribe and retryable failed subscription retention into `bootstrap/start-harvester/market-data-lifecycle.js`. Direct tests verify idempotent start, stop waiting for start completion, book-before-market unsubscribe ordering and retention of failed unsubscribe entries.
