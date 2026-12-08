@@ -323,3 +323,5 @@ Aligned initial-state evidence titles with the exact colocated tests, separated 
 - [x] Extract process-startup failure cleanup, EventBus flush, logger closure and delayed process-lock release into a directly tested infrastructure module.
 
 - [x] Correct sibling infrastructure logging imports and remove obsolete process-entrypoint dependencies after startup cleanup extraction.
+
+- [x] Group broker connection, runtime resource initialization and readiness input composition under `bootstrap/start-harvester/` with direct tests.

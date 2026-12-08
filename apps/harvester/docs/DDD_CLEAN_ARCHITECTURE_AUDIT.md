@@ -743,3 +743,7 @@ Moved startup EventBus flush, Telegram notification cleanup, failure diagnostics
 ### Process startup cleanup import boundary correction — 2026-12-08
 
 Corrected infrastructure/process cleanup module imports to reference the sibling infrastructure/logging directory and removed process-entrypoint imports that are now owned by the extracted cleanup/status modules. No process startup or shutdown behavior changed.
+
+### Harvester startup readiness boundary — 2026-12-08
+
+Grouped runtime resource initialization, broker connection/capability snapshots, market/account/user-data readiness input composition and safe startup error-code selection in `bootstrap/start-harvester/readiness.js`. The top-level start-harvester module now imports the readiness composition instead of implementing it inline. Direct tests cover resource isolation, missing broker capabilities, Recovery Seller-only route readiness and safe error-code fallback.
