@@ -11,7 +11,7 @@ import {
   createHarvesterOperationalStateCallbacks,
   persistHarvesterProcessStartFromStartup,
   resolveStartupOptionsForProcessRecovery,
-} from "../operational-state/harvester-startup-state-helpers.js"
+} from "../operational-state/harvester-operational-state-startup.js"
 
 const RECOVERY_SELLER_RUNTIME_ACCEPTANCE_COMPLETE = true
 
