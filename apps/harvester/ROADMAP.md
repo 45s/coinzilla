@@ -254,3 +254,6 @@ Implemented in PR #2104: GRAPH-005 through GRAPH-008 add a second partial BUY fi
 ### Coin Grabber Conservative strategy folder
 
 The DDD refactor groups Conservative strategy-specific application workflows and colocated tests under `src/use-cases/strategies/coin-grabber-conservative/`, with `trading-engine.js` as the composition facade. Tracking: [issue #2106](https://github.com/45s/coinzilla/issues/2106), [PR #2107](https://github.com/45s/coinzilla/pull/2107). The historical engine path is compatibility-only.
+
+
+- [x] Extract Conservative operator market snapshot projection into the strategy folder with direct immutable-snapshot and blocker-composition tests.

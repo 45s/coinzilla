@@ -1060,3 +1060,6 @@ Startup readiness performs the same account-blocker check after PREFLIGHT accoun
 ### Coin Grabber Conservative application boundary
 
 All Coin Grabber Conservative-specific application workflows and colocated tests live in `src/use-cases/strategies/coin-grabber-conservative/`. `trading-engine.js` composes them while preserving the public `makeConservativeTradingEngine()` facade and serialized transition boundary. Parent-level use cases remain strategy-neutral or shared across multiple strategy runtimes.
+
+
+The Conservative operator market snapshot projection is owned by `src/use-cases/strategies/coin-grabber-conservative/create-conservative-operator-market-snapshots.js`; the engine supplies runtime dependencies and retains serialized execution.

@@ -1896,7 +1896,7 @@ pairConfig }),
     blockers: Object.freeze(facts.blockers),
   })
 }
-function createOperatorMarketSnapshotsGetter({
+function createConservativeOperatorMarketSnapshotsGetter({
   state,
   pairs,
   runTransition,
@@ -2708,7 +2708,7 @@ function createConservativeEngineRuntimeOperations({ context } = {}) {
   createShutdownSafetyOperations({ context })
   createAggressiveStopOperations({ context })
   const { dependencies } = context
-  context.getOperatorMarketSnapshots = createOperatorMarketSnapshotsGetter({
+  context.getOperatorMarketSnapshots = createConservativeOperatorMarketSnapshotsGetter({
     state: context.state,
     pairs: context.pairs,
     runTransition: context.runTransition,
