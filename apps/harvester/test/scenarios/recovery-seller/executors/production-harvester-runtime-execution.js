@@ -1312,6 +1312,17 @@ function projectRecoverySellerGraphOrders({ scenarioContext }) {
   })
 }
 
+function projectRecoverySellerGraphOrderIdentities({ scenarioContext }) {
+  return scenarioContext.submissions
+    .filter((submission) => submission.acknowledgedOrder !== undefined)
+    .map((submission) => Object.freeze({
+      strategyId: submission.strategyId,
+      side: submission.side,
+      brokerOrderId: submission.acknowledgedOrder.brokerOrderId,
+      clientOrderId: submission.acknowledgedOrder.clientOrderId,
+    }))
+}
+
 function findLatestScenarioOrder({ orders, side, strategyId }) {
   return orders
     .filter((order) =>
@@ -1425,7 +1436,7 @@ function appendPortfolioAccountingAssertions({ assertions, portfolioEvidence }) 
   }
 }
 
-function createRecoverySellerGraphBusinessState({ orders, definition, portfolioEvidence }) {
+function createRecoverySellerGraphBusinessState({ orders, definition, portfolioEvidence, scenarioContext }) {
   const { buyOrder, recoveryBuyOrder, sellOrder } = selectRecoverySellerGraphOrders({
     orders,
     definition,
@@ -1456,6 +1467,7 @@ function createRecoverySellerGraphBusinessState({ orders, definition, portfolioE
       strategyId: StrategyId.RECOVERY_SELLER,
     }),
     orders,
+    orderIdentities: Object.freeze(projectRecoverySellerGraphOrderIdentities({ scenarioContext })),
     positions: portfolioEvidence.positions,
     positionQuantities: portfolioEvidence.positions.map((position) => position.quantity.amount),
     positionSpentAmounts: portfolioEvidence.positions.map((position) => position.spent.amount),
@@ -1588,6 +1600,7 @@ export function captureRecoverySellerProductionGraphEvidence({
     orders,
     definition,
     portfolioEvidence,
+    scenarioContext,
   })
   const activeGraph = graph ?? definition.graph
   const targetNode = activeGraph.nodes.find((node) => node.id === toNodeId)
