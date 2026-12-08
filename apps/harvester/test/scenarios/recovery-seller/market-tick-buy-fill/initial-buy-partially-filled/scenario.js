@@ -4,6 +4,7 @@ export const recoverySellerGraphBuyPartiallyFilledScenario = defineScenario({
   id: "RS-RUNTIME-GRAPH-004",
   family: "RS-RUNTIME",
   name: "RS BUY partially filled",
+  nextScenarioIds: ["RS-RUNTIME-GRAPH-005"],
   priority: "P0",
   authority: ["apps/harvester/docs/domain/recovery-seller-domain-specification.md"],
   layer: "APPLICATION",
