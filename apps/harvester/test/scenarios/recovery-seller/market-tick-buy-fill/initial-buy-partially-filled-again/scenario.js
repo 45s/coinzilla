@@ -52,11 +52,13 @@ export const recoverySellerGraphBuyPartiallyFilledAgainScenario = defineScenario
       type: "BUY_PARTIAL_FILL",
       strategyId: "RS_recoverySeller",
       quantity: "40",
+      price: "0.997",
     },
     {
       type: "BUY_PARTIAL_FILL",
       strategyId: "RS_recoverySeller",
       quantity: "40",
+      price: "0.997",
     },
   ],
 
