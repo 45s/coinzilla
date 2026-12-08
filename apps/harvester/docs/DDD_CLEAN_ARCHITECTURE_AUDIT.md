@@ -37,6 +37,12 @@ Relevant current source: `src/use-cases/conservative-trading-engine.js`, `src/us
 
 The meaningful current correction is documentation/status drift, not a new architecture defect. Keep CG/RS policy and accounting separate; reuse shared lifecycle/execution mechanics where the contracts are strategy-neutral. Do not create a parallel engine or generic strategy abstraction without a concrete duplication/correctness finding.
 
+## Recovery SELL cancellation workflow extraction — in progress
+
+The second source-derived engine boundary is the 463-line Recovery SELL cancellation and terminal-fill completion workflow, extracted into `src/use-cases/create-recovery-sell-cancellation-workflow.js`. The engine retains composition and injects its owned-active-order query; the workflow coordinates durable cancellation intent, broker cancellation outcome, authoritative order-state resolution, terminal-fill reconciliation and Recovery cycle completion. It does not own the broker adapter or financial policy.
+
+Direct tests cover no active SELLs, pending-acknowledgement deferral and fail-closed unknown order state. The module and tests are registered against the relevant critical behavior owners and in the targeted test inventory. Its measured module-coverage baseline is intentionally pending the first coverage run for this new module; do not mark this increment verified until that baseline is measured and registered and exact-head CI passes.
+
 ## 1. Reference and interpretation
 
 The requested reference is [Using Clean Architecture for Microservice APIs in Node.js with MongoDB and Express](https://www.youtube.com/watch?v=CnailTcJV_U).

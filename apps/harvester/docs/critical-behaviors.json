@@ -225,7 +225,8 @@
         "src/use-cases/reconcile-owned-orders.js",
         "src/use-cases/reconcile-terminal-order-fills.js",
         "src/use-cases/fetch-account-trade-history.js",
-        "src/infrastructure/brokers/binance-broker-adapter.js"
+        "src/infrastructure/brokers/binance-broker-adapter.js",
+        "src/use-cases/create-recovery-sell-cancellation-workflow.js"
       ],
       "runtimeStatus": "active",
       "tests": [
@@ -301,7 +302,8 @@
         "src/domain/strategies/conservative/recovery-ledger.js",
         "src/domain/portfolio/portfolio.js",
         "src/domain/fills/validate-fill-commissions.js",
-        "src/domain/portfolio/position-accounting.js"
+        "src/domain/portfolio/position-accounting.js",
+        "src/use-cases/create-recovery-sell-cancellation-workflow.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -370,7 +372,8 @@
         "src/domain/strategies/conservative/recovery-ledger.js",
         "src/domain/portfolio/position-accounting.js",
         "src/domain/portfolio/position.js",
-        "src/domain/strategies/strategy-ids.js"
+        "src/domain/strategies/strategy-ids.js",
+        "src/use-cases/create-recovery-sell-cancellation-workflow.js"
       ],
       "tests": [
         {
@@ -430,7 +433,8 @@
         "src/domain/strategies/conservative/strategy.js",
         "src/use-cases/conservative-trading-engine.js",
         "src/use-cases/create-submission-gate.js",
-        "src/domain/strategies/conservative/state-predicates.js"
+        "src/domain/strategies/conservative/state-predicates.js",
+        "src/use-cases/create-recovery-sell-cancellation-workflow.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -658,6 +662,11 @@
           "path": "src/use-cases/create-submission-gate.test.js",
           "name": "fails closed when Conservative recovery admission accounting contains an invalid decimal",
           "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/create-recovery-sell-cancellation-workflow.test.js",
+          "name": "recovery SELL cancellation defers while the owned order is pending acknowledgement",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "active",
@@ -765,7 +774,8 @@
       "id": "CANCELLATION_UNKNOWN_OUTCOMES",
       "title": "Owned-order cancellation, raced fills and unknown outcomes",
       "sourceModules": [
-        "src/use-cases/conservative-trading-engine.js"
+        "src/use-cases/conservative-trading-engine.js",
+        "src/use-cases/create-recovery-sell-cancellation-workflow.js"
       ],
       "tests": [
         {
@@ -776,6 +786,11 @@
         {
           "path": "src/use-cases/conservative-trading-engine.test.js",
           "name": "cancellation intent publication failure prevents broker cancellation and pauses the pair",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/create-recovery-sell-cancellation-workflow.test.js",
+          "name": "recovery SELL cancellation fails closed and pauses when the owned order state is unknown",
           "kind": "failure"
         }
       ],
