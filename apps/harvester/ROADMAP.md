@@ -248,4 +248,4 @@ GC remains disabled and unselectable until the in-process lifecycle and DSR acce
 
 ### HSR BUY lifecycle graph continuation — [#2103](https://github.com/45s/coinzilla/issues/2103)
 
-In progress: add production-backed RS graphs for a second partial BUY fill, completion after multiple partial fills, and partial BUY cancellation/expiry. The scenarios reuse the GRAPH-004 ARBUSDT configuration and preserve confirmed fills. No BUY rejection event, retry policy, or production trading behavior is introduced.
+Implemented in PR #2104: GRAPH-005 through GRAPH-008 add a second partial BUY fill, full completion after 40 + 30 + 30 ARB fills, and partial BUY cancellation/expiry. GRAPH-004 publishes the three available next branches, and GRAPH-005 links to GRAPH-006. All four reuse GRAPH-004's ARBUSDT configuration and preserve only confirmed fills. BUY rejection, retry policy and production trading behavior remain out of scope; exact-head CI verification is pending.

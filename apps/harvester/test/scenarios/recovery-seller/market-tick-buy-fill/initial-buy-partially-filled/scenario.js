@@ -115,6 +115,12 @@ export const recoverySellerGraphBuyPartiallyFilledScenario = defineScenario({
     executorId: "recovery-seller.production-harvester-runtime",
   },
 
+  nextScenarioIds: [
+    "RS-RUNTIME-GRAPH-005",
+    "RS-RUNTIME-GRAPH-007",
+    "RS-RUNTIME-GRAPH-008",
+  ],
+
   graph: {
     startNodeId: "configured",
     maxTransitions: 2,

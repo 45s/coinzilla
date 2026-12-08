@@ -1838,4 +1838,4 @@ The DSR-executable `CON-SELL-001` case `ada-historical-min-profit-dust` replays 
 - `RS-RUNTIME-GRAPH-007`: partial BUY cancellation retains 40 ARB / 39.88 USDT confirmed inventory.
 - `RS-RUNTIME-GRAPH-008`: partial BUY expiry retains 40 ARB / 39.88 USDT confirmed inventory.
 
-These graphs use the real Harvester composition and isolated simulated broker. They do not claim BUY rejection, quote-reservation conservation, restart/replay, or VERIFIED RS domain coverage.
+These graphs use the real Harvester composition and isolated simulated broker. GRAPH-004 links to the second-partial, cancellation and expiry branches; GRAPH-005 links to the full-completion branch. They do not claim BUY rejection, quote-reservation conservation, restart/replay, or VERIFIED RS domain coverage.
