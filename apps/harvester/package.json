@@ -19,6 +19,7 @@
   },
   "config": {
     "targetedTestFiles": [
+      "src/use-cases/create-strategy-safety-pause-workflow.test.js",
       "scripts/archive-debug-session.test.js",
       "scripts/archive-debug-publication.test.js",
       "scripts/assert-harvester-process-stopped.test.js",

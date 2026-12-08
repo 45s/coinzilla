@@ -1,5 +1,15 @@
 # Harvester DDD and Clean Architecture Audit
 
+## Current DDD refactoring checkpoint — 2026-12-08
+
+Owner-approved implementation is tracked by [#2106](https://github.com/45s/coinzilla/issues/2106) and [PR #2107](https://github.com/45s/coinzilla/pull/2107), branch `refactor/harvester/ddd-workflows-2106`. The initial source review identified `conservative-trading-engine.js` (5,185 lines), `start-harvester.js` (1,336 lines), and `src/index.js` (1,125 lines) as orchestration hotspots. These counts are a discovery baseline, not an architectural quality metric.
+
+The first selected cohesive workflow is Conservative strategy safety pause. Its 573-line implementation and the shared current-process-owned active-order query now live in `src/use-cases/create-strategy-safety-pause-workflow.js`; `conservative-trading-engine.js` imports the workflow and query while retaining the public engine facade and serialized transition ownership. Direct normal/failure tests live beside the workflow and are included in the Harvester targeted test inventory. The critical behavior inventory assigns the module to `STRATEGY_SAFETY_PAUSE_BUY_CANCELLATION` and maps its named regressions. The initial measured module-coverage baseline is 94.44% lines / 90.83% branches / 100.00% functions; because the module has no predecessor on `develop`, its initial measurement revision is retained in `docs/critical-behaviors.json`. See #2106 and PR #2107 for the current implementation and exact-head verification record.
+
+The extraction deliberately keeps the existing `makeConservativeTradingEngine()` facade and existing serialized transition ownership. The initial implementation passed the configured Harvester regression tests, full workspace Unit Tests, coverage, strict changed-file lint, Repository Quality, documentation-link validation and Dependency Audit on the verified source tree. The read-only Binance TESTNET integration was skipped; no exchange operations were performed. Keep exact-head status in #2106 and PR #2107. Later engine, bootstrap and process-entrypoint decomposition remains planned, not implemented.
+
+This is a live implementation checkpoint, not a replacement for the historical audit sections below. Keep it synchronized with #2106, PR #2107 and the Harvester roadmap at each material commit.
+
 > **Original audit:** 2026-11-03; baseline `3ad32af9285db23f1f4e587e56f534f7871730aa` (historical assessment).  
 > **Current consistency review:** 2026-11-23, `develop`; reviewed current CG/RS composition, enablement/status documentation, and the Operational State submission callback fix in merged PR #1750.  
 > **Scope:** targeted architecture/documentation consistency review, not a complete line-by-line Harvester audit or live/TESTNET validation. The original 7.5/10 score remains a historical judgment and is not recalculated.

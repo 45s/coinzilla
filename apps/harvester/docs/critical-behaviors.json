@@ -1259,7 +1259,8 @@
       "id": "STRATEGY_SAFETY_PAUSE_BUY_CANCELLATION",
       "title": "Conservative strategy safety pause gates BUYs and cancels current-process-owned BUY orders",
       "sourceModules": [
-        "src/use-cases/conservative-trading-engine.js"
+        "src/use-cases/conservative-trading-engine.js",
+        "src/use-cases/create-strategy-safety-pause-workflow.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -1316,6 +1317,16 @@
         {
           "path": "src/bootstrap/user-data/create-user-data-event-safety-halt.test.js",
           "name": "routes REST/stream reconciliation failures through the account safety halt and applies a late SELL once to real projections",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/create-strategy-safety-pause-workflow.test.js",
+          "name": "strategy safety pause persists the pause before returning a completed status",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/create-strategy-safety-pause-workflow.test.js",
+          "name": "strategy safety pause fails closed when its durable pause fact is not committed",
           "kind": "failure"
         }
       ],
@@ -4900,6 +4911,21 @@
         "branches": 88.24,
         "functions": 100
       }
+    },
+    {
+      "path": "src/use-cases/create-strategy-safety-pause-workflow.js",
+      "baseline": {
+        "lines": 94.44,
+        "branches": 90.83,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 90,
+        "functions": 95
+      },
+      "baselineRevision": "0216cc32afe323bdbe3ab47400b593794b1c9c7c",
+      "baselineSource": "Initial measured coverage for the newly extracted module; no predecessor exists on develop."
     }
   ],
   "runtimeScope": {

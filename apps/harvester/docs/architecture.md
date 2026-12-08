@@ -2,6 +2,10 @@
 
 > **Audit companion:** See [DDD and Clean Architecture Audit](./DDD_CLEAN_ARCHITECTURE_AUDIT.md) for the source-based assessment, scorecard, current architectural risks, and sequenced follow-up roadmap. The audit is pinned to the source revision stated in that report; it is not a live status feed. The roadmap remains authoritative for delivery priority and implementation status.
 >
+## Active DDD refactoring — #2106
+
+The owner-approved incremental refactor is in [PR #2107](https://github.com/45s/coinzilla/pull/2107), tracked by [issue #2106](https://github.com/45s/coinzilla/issues/2106). The first increment extracts the Conservative strategy safety-pause workflow and its shared owned-active-order query into `src/use-cases/create-strategy-safety-pause-workflow.js`; `conservative-trading-engine.js` delegates to it while retaining its public facade and serialized transition boundary. Direct normal/failure tests are colocated, registered in the targeted test inventory, and mapped to `STRATEGY_SAFETY_PAUSE_BUY_CANCELLATION` in the critical behavior inventory. The new module has an initial measured coverage baseline of 94.44% lines / 90.83% branches / 100.00% functions. See #2106 and PR #2107 for the current exact-head verification record. Preserve the existing engine facade, transition serialization and fail-closed safety behavior.
+
 > **Multi-provider audit:** See the [source-verified multi-provider migration audit and implementation plan](../../../docs/architecture/multi-provider-migration-plan.md) for the current Binance-only composition, provider capability matrix, order provenance gaps, account isolation and phased implementation prerequisites under #1339.
 >
 > **Documentation rule:** this guide contains both stable architecture rules and implementation examples/snapshots. Treat claims about what is currently wired or not wired as time-sensitive; verify them against the current source and [Harvester Roadmap](../ROADMAP.md). Historical snapshots must not be used as current implementation instructions.
