@@ -36,7 +36,7 @@ import { createStartupExchangeHistorySynchronizer } from "./history/create-start
 import { createHarvesterRuntimeResult } from "./runtime/create-harvester-runtime-result.js"
 import { createStartupReadinessBlockedError, runHarvesterStartupReadinessAudit } from "./readiness/startup-readiness-audit.js"
 import {
-    publishInitialUserDataReadiness,
+  publishInitialUserDataReadiness,
   startPendingUserDataRecovery,
   throwIfStartupCleanupFailed,
 } from "./operational-state/harvester-startup-state-helpers.js"
@@ -45,7 +45,7 @@ import { recordProcessStopped } from "../use-cases/record-process-stopped.js"
 import { HARVESTER_EVENT_NAMES } from "../application/events/event-names.js"
 import { mapUserDataReadinessChangedData } from "../application/events/user-data-readiness-event-dto.js"
 import { publishLifecycleEvent } from "../application/events/publish-lifecycle-event.js"
-import { createHarvesterCandleHistoryService, createHarvesterTradingEngine, createHarvesterUserDataState, drainHarvesterUserDataEvents, getHarvesterOperatorRuntimeSnapshot, getHarvesterAccountSafetyBlocker, handleHarvesterUserDataStatus, isHarvesterMarketBookFresh, isHarvesterMarketPriceFresh, resumeHarvesterDeferredStrategyEvaluations, createHarvesterStop, } from "./harvester-runtime-setup.js"
+import { createHarvesterCandleHistoryService, createHarvesterTradingEngine, createHarvesterUserDataState, drainHarvesterUserDataEvents, getHarvesterOperatorRuntimeSnapshot, getHarvesterAccountSafetyBlocker, handleHarvesterUserDataStatus, isHarvesterMarketBookFresh, isHarvesterMarketPriceFresh, resumeHarvesterDeferredStrategyEvaluations, createHarvesterStop } from "./harvester-runtime-setup.js"
 
 // RS-4/RS-5 offline acceptance is complete. RS is enabled by default; pair-level tradingEnvironment controls eligibility.
 const synchronizeStartupExchangeHistory = createStartupExchangeHistorySynchronizer({ synchronizeAccountHistory })
