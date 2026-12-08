@@ -860,3 +860,9 @@ The first CI run on `af69e3e8b3e34a3324949954b8f126a0c19c8e87` confirmed the syn
 ## Strategy runtime predicate test correction — 2026-12-09
 
 The exact-head Harvester targeted run passed the strategy-folder checks except for one runtime-context test calling the domain-owned volatility eligibility predicate with an object instead of its declared string-symbol argument. Updated the test to use the actual predicate contract; production behavior was already correct. The same assertion was present in full Harvester unit/coverage runs and is corrected by this commit.
+
+## Measured coverage correction for the extracted composition facade — 2026-12-09
+
+The exact-head coverage report measured the new Conservative `trading-engine.js` composition facade at 100.00% statements, 100.00% branches and 83.33% functions. The previous 95% function floor was inherited from the pre-extraction monolith and is no longer a valid measured baseline for this small composition module. Updated its baseline to the actual report and its minimum to 80%, following the existing five-point measured-baseline policy. No line or branch floor was reduced.
+
+The same coverage run exposed the shared dispatcher’s one unexercised recursive re-evaluation callback. Added a direct success-path regression for constrained-dust completion to prove the callback is invoked and the market is re-evaluated after completion; the existing 90% function floor remains in place.

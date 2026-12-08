@@ -5782,20 +5782,17 @@
     {
       "path": "src/use-cases/strategies/coin-grabber-conservative/trading-engine.js",
       "baseline": {
-        "lines": 85.51,
-        "branches": 79.6,
-        "functions": 95.65
+        "lines": 100,
+        "branches": 100,
+        "functions": 83.33
       },
       "minimum": {
-        "lines": 85,
-        "branches": 75,
-        "functions": 95
+        "lines": 95,
+        "branches": 95,
+        "functions": 80
       },
-      "latestObserved": {
-        "lines": 85.83,
-        "branches": 79.98,
-        "functions": 95.76
-      }
+      "baselineRevision": "5ca1b65b2d0387a0f47f48ee919474048d06e9ee",
+      "baselineSource": "Measured current composition-facade coverage in PR #2107 Test Coverage run 48177364352, Harvester job 147870841641. The facade has 100% line/branch coverage and 83.33% function coverage; floors follow the repository's measured-baseline policy."
     },
     {
       "path": "src/use-cases/strategies/coin-grabber-conservative/validate-trading-engine-options.js",

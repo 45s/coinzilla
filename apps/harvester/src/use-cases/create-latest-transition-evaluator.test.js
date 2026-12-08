@@ -90,6 +90,70 @@ function createDependencies({ hardPause = false } = {}) {
   }
 }
 
+test("re-evaluates Conservative policy after successful constrained-dust completion", async () => {
+  const dependencies = createDependencies()
+  const symbol = "DOGEUSDT"
+  dependencies.state.shutdownBuyGate = false
+  dependencies.state.paused.delete(symbol)
+  dependencies.state.recoveryManagedPausedMarkets.delete(symbol)
+  dependencies.isStopping = () => false
+  dependencies.canTrade = () => true
+  dependencies.state.completedRecoverySellSymbols = new Set([symbol])
+  dependencies.state.completedRecoverySellOrdersBySymbol = new Map([
+    [symbol, {
+      clientOrderId: "completed-sell",
+      brokerOrderId: "completed-broker-sell",
+    }],
+  ])
+  dependencies.state.trailingBuy = new Map()
+  dependencies.pairs[symbol] = {
+    enabled: true,
+    keepQuantity: 1,
+    minProfit: 0.01,
+  }
+  let evaluationCount = 0
+  dependencies.strategyPolicy.evaluate = () => {
+    evaluationCount += 1
+    if (evaluationCount === 1) {
+      return {
+        actions: [{ side: "SELL" }],
+        reason: "RESIDUAL_DUST",
+        inventoryDisposition: {
+          status: "EXCHANGE_CONSTRAINED_DUST",
+          reason: "MIN_NOTIONAL",
+        },
+      }
+    }
+    return {
+      actions: [],
+      reason: "NO_ACTION",
+    }
+  }
+  let completionCount = 0
+  dependencies.completeRecoveryCycle = async ({ marketId }) => {
+    completionCount += 1
+    assert.equal(marketId, symbol)
+    return {
+      ok: true,
+      data: {
+        eligible: true,
+        freeQuantity: "1",
+        realizedNetProfit: "0.01",
+        dust: true,
+      },
+    }
+  }
+
+  const result = await createLatestTransitionEvaluator(dependencies)({ symbol })
+
+  assert.equal(result.ok, true)
+  assert.equal(evaluationCount, 2, "A successful dust completion must re-enter the shared Conservative evaluator.")
+  assert.equal(completionCount, 1)
+  assert.equal(dependencies.state.completedRecoverySellSymbols.has(symbol), false)
+  assert.equal(dependencies.state.completedRecoverySellOrdersBySymbol.has(symbol), false)
+  assert.equal(dependencies.state.trailingBuy.get(symbol), true)
+})
+
 test("allows shutdown recovery evaluation through a recovery-managed pause", async () => {
   const evaluate = createLatestTransitionEvaluator(createDependencies())
   const result = await evaluate({
