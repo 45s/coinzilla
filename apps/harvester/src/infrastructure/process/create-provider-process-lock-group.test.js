@@ -20,14 +20,21 @@ test("provider process-lock group retains a lock until process cleanup", async (
     { ok: true, retained: true },
     "retaining a registered provider lock must report the retained state",
   )
-  assert.deepEqual(
-    await group.releaseProvider("binance:testnet:one"),
-    {
-      ok: false,
-      retained: true,
-      errors: [group.releaseProvider("binance:testnet:one").errors?.[0]],
-    },
-    "a retained provider lock must not be released before process cleanup",
+  const retainedRelease = await group.releaseProvider("binance:testnet:one")
+  assert.equal(
+    retainedRelease.ok,
+    false,
+    "a retained provider lock must reject provider-level release",
+  )
+  assert.equal(
+    retainedRelease.retained,
+    true,
+    "a retained provider lock must report why provider-level release was rejected",
+  )
+  assert.equal(
+    retainedRelease.errors.length,
+    1,
+    "a retained provider lock must provide one actionable cleanup error",
   )
   assert.deepEqual(
     releaseCalls,
