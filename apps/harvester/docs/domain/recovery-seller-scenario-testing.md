@@ -2881,7 +2881,6 @@ The HSR proof asserts the production order remains `PARTIALLY_FILLED`, only 40 A
 
 **Coverage boundary:** GRAPH-004 through GRAPH-008 are APPLICATION runtime graphs, not a replacement for the RS-002 domain scenario matrix under #1780. They now cover repeated partial BUY fills, completion after multiple partial fills, and partial BUY CANCELED/EXPIRED outcomes. They do not cover BUY_REJECTED, commission assets, quote/base balance reconciliation, or complete quote-commitment/reservation conservation. Do not promote RS-002 or any RS family to VERIFIED from these graphs.
 
-
 ## HSR BUY lifecycle graph continuation — #2103
 
 The follow-up runtime graph family implemented in PR #2104 contains GRAPH-005 through GRAPH-008: second partial fill (70 ARB executed / 30 remaining), full completion after 40 + 30 + 30 ARB fills, cancellation after a confirmed 40 ARB partial fill, and expiry after the same confirmed partial fill. These are application-level production-flow scenarios, not VERIFIED RS domain-family coverage. They reuse the GRAPH-004 ARBUSDT configuration and the existing production graph event adapter. BUY rejection remains excluded until a real production event contract exists.

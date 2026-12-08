@@ -1830,7 +1830,6 @@ The Recovery Seller scenario matrix, application/domain boundary, executable map
 
 The DSR-executable `CON-SELL-001` case `ada-historical-min-profit-dust` replays the archived ADA recovery SELL using the exact recorded order and economics: broker order `738736`, SELL `99.8 ADA @ 0.1531`, net proceeds `15.26410062 USDT`, realized profit `0.04910062 USDT` against `minProfit = 0.05 USDT`, and residual `0.1 ADA`. It asserts that production completion remains ineligible and records no completion fact because profit is short by `0.00089938 USDT`, while the production evaluator classifies the residual as valid `MIN_NOTIONAL` dust. The `ada-real-recovery-profit` case remains the separate profitable success control. This simulation uses production domain/application functions and run-local simulated persistence; it does not perform exchange operations.
 
-
 ## Recovery Seller BUY order lifecycle graphs — #2103
 
 - `RS-RUNTIME-GRAPH-005`: second partial BUY fill; 70 ARB executed, 30 ARB remains open, 69.79 USDT actual quote cost.
