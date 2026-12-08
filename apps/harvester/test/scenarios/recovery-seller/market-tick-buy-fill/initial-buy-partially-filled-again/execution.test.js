@@ -1,0 +1,115 @@
+import assert from "node:assert/strict"
+import test from "node:test"
+import { subtractDecimal } from "@coinzilla/utils"
+
+import { executeWithHsr } from "../../../shared/hsr.js"
+import { getScenarioRunnerStrategyRegistrations } from "../../../shared/scenario-runner-strategy-registrations.js"
+import { recoverySellerScenarioRegistry } from "../../registry/index.js"
+
+test("RS-RUNTIME-GRAPH-005 proves a second partial BUY fill accumulates on the same production order", async () => {
+  const scenario = recoverySellerScenarioRegistry.find(
+    ({ id }) => id === "RS-RUNTIME-GRAPH-005",
+  )
+  assert.ok(scenario,
+    "The canonical Recovery Seller registry must discover GRAPH-005 before it can be reviewed or executed.")
+
+  const registration = getScenarioRunnerStrategyRegistrations().find(
+    ({ strategyId }) => strategyId === "RS",
+  )
+  assert.ok(registration,
+    "The Recovery Seller strategy registration must be available to the DSR catalogue.")
+  const publishedScenario = registration.scenarios.find(
+    ({ id }) => id === scenario.id,
+  )
+  assert.ok(publishedScenario,
+    "DSR must publish the exact canonical GRAPH-005 definition.")
+  assert.equal(publishedScenario.executable, true,
+    "DSR must expose GRAPH-005 as executable through the production HSR executor.")
+  assert.equal(publishedScenario.status, "PARTIAL",
+    "Runtime graph executability must not claim complete RS domain coverage.")
+
+  const previousScenario = registration.scenarios.find(
+    ({ id }) => id === "RS-RUNTIME-GRAPH-004",
+  )
+  assert.deepEqual(previousScenario?.nextScenarioIds, [scenario.id],
+    "GRAPH-004 must offer GRAPH-005 as its next graph without replacing earlier navigation.")
+
+  const result = await executeWithHsr({
+    strategyId: "RS",
+    scenario,
+  })
+
+  assert.equal(result.status, "Completed",
+    "The process-backed HSR worker must complete the canonical second-partial-fill graph.")
+  assert.equal(result.output.status, "COMPLETED",
+    "The second partial-fill event must reach its declared terminal graph state.")
+  assert.equal(result.output.passed, true,
+    `Every production graph assertion must pass: ${JSON.stringify(result.output.assertions)}`)
+  assert.equal(result.output.currentNodeId, "second-partial-fill",
+    "The second partial fill must advance the production graph to its terminal node.")
+  assert.equal(result.output.history.length, 3,
+    "The graph must replay one initial market tick and two ordered partial-fill events.")
+
+  const [marketTick, firstFill, secondFill] = result.output.history
+  assert.equal(marketTick.event.type, "MARKET_TICK",
+    "The first event must submit the original production BUY through market data.")
+  assert.equal(firstFill.event.type, "BUY_PARTIAL_FILL",
+    "The first execution event must report the initial partial BUY fill.")
+  assert.equal(secondFill.event.type, "BUY_PARTIAL_FILL",
+    "The second execution event must report another partial fill against that same BUY.")
+  assert.equal(firstFill.event.quantity, "40",
+    "The first exchange report must confirm exactly 40 ARB.")
+  assert.equal(secondFill.event.quantity, "40",
+    "The second exchange report must confirm another 40 ARB.")
+
+  const firstFillEvidence = firstFill.evidence
+  const secondFillEvidence = secondFill.evidence
+  assert.equal(firstFillEvidence.trace[0].fillQuantity, "40",
+    "The production user-data handler must receive the first 40 ARB fill.")
+  assert.equal(firstFillEvidence.trace[0].fillQuoteQuantity, "39.88",
+    "The first fill quote cost must equal 40 ARB multiplied by 0.997 USDT.")
+  assert.equal(secondFillEvidence.trace[0].fillQuantity, "40",
+    "The production user-data handler must receive the second 40 ARB fill.")
+  assert.equal(secondFillEvidence.trace[0].fillQuoteQuantity, "39.88",
+    "The second fill quote cost must independently equal 40 ARB multiplied by 0.997 USDT.")
+
+  const { businessState } = secondFillEvidence
+  assert.equal(businessState.orders.length, 1,
+    "Both partial fills must update one accepted BUY order rather than creating a replacement order.")
+  const [buyOrder] = businessState.orders
+  assert.equal(buyOrder.side, "BUY",
+    "The only submitted order must remain the original BUY.")
+  assert.equal(buyOrder.price, "0.997",
+    "The original BUY limit price must remain unchanged across both partial fills.")
+  assert.equal(buyOrder.quantity, "100",
+    "The original accepted BUY quantity must remain 100 ARB.")
+  assert.equal(buyOrder.executedQuantity, "80",
+    "The same BUY order must accumulate both confirmed fills to 80 ARB.")
+  assert.equal(buyOrder.status, "PARTIALLY_FILLED",
+    "The BUY must remain nonterminal while 20 ARB are still unfilled.")
+  assert.equal(
+    subtractDecimal({ left: buyOrder.quantity, right: buyOrder.executedQuantity }),
+    "20",
+    "Exactly 20 ARB must remain on the original open BUY order.",
+  )
+  assert.deepEqual(businessState.positionQuantities, ["80"],
+    "The production Portfolio must contain only the cumulative 80 confirmed ARB.")
+  assert.deepEqual(businessState.positionSpentAmounts, ["79.76"],
+    "The production Portfolio cost basis must equal 39.88 USDT for each of the two fills.")
+  assert.equal(businessState.brokerFillCount, 2,
+    "The simulated exchange history must contain exactly two canonical fills.")
+  assert.equal(businessState.portfolioAppliedFillCount, 2,
+    "The production Portfolio must apply each of the two canonical fills exactly once.")
+  assert.equal(new Set(businessState.brokerFillIds).size, 2,
+    "The two partial executions must have distinct canonical fill identities.")
+  assert.deepEqual(businessState.portfolioAppliedFillIds, businessState.brokerFillIds,
+    "The two broker fill identities must match the two fills applied to the production Portfolio.")
+  assert.equal(businessState.sellOrderSubmitted, false,
+    "A still-open partial BUY must not cause Recovery Seller to submit a recovery SELL.")
+  assert.equal(businessState.sellOrderStatus, "NOT_SUBMITTED",
+    "No recovery SELL order may exist before the BUY becomes terminal.")
+  assert.equal(result.output.output.orders.length, 1,
+    "The final production state must contain one BUY order and no duplicate BUY or SELL.")
+  assert.ok(result.output.assertions.every(({ passed }) => passed === true),
+    "Every captured HSR production assertion must pass for both partial-fill transitions.")
+})
