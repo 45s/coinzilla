@@ -3595,12 +3595,12 @@
       "tests": [
         {
           "path": "src/use-cases/strategies/coin-grabber-conservative/trading-engine-compatibility.test.js",
-          "name": "preserves both historical entry points as re-exports of the strategy facade",
+          "name": "preserves the historical compatibility entry point as a re-export of the strategy facade",
           "kind": "normal"
         },
         {
           "path": "src/use-cases/strategies/coin-grabber-conservative/trading-engine-compatibility.test.js",
-          "name": "rejects invalid market-book input through both historical entry points",
+          "name": "rejects invalid market-book input through the historical compatibility entry point",
           "kind": "failure"
         },
         {
@@ -3610,8 +3610,8 @@
         }
       ],
       "invariants": [
-        "Existing imports of either historical use-case facade resolve to the Coin Grabber Conservative strategy facade without duplicating implementation.",
-        "Invalid input is rejected consistently through both historical import surfaces."
+        "Existing imports of the historical use-case facade resolve to the Coin Grabber Conservative strategy facade without duplicating implementation.",
+        "Invalid input is rejected consistently through the historical compatibility import surface."
       ]
     },
     {

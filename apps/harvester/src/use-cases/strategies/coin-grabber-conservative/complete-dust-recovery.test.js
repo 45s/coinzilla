@@ -2,25 +2,27 @@ import assert from "node:assert/strict"
 import nodeTest from "node:test"
 import { completeDustRecoveryIfNeeded } from "./complete-dust-recovery.js"
 
-function createDustRecoveryHarness({ completedSellOrder = true } = {}) {
-  const symbol = "ADAUSDT"
-  const sellOrder = completedSellOrder
-    ? { clientOrderId: "recovery-sell-ada" }
-    : undefined
-  const state = {
+function createDustRecoveryState({ symbol, sellOrder }) {
+  return {
     completedRecoverySellSymbols: new Set([symbol]),
     completedRecoverySellOrdersBySymbol: new Map(
       sellOrder ? [[symbol, sellOrder]] : [],
     ),
     trailingBuy: new Map(),
   }
-  const calls = {
+}
+
+function createDustRecoveryCalls() {
+  return {
     pauses: [],
     completions: [],
     events: [],
     evaluations: [],
   }
-  const dependencies = {
+}
+
+function createDustRecoveryDependencies({ symbol, state, calls }) {
+  return {
     state,
     pairs: {
       [symbol]: {
@@ -54,7 +56,10 @@ function createDustRecoveryHarness({ completedSellOrder = true } = {}) {
       calls.events.push(input)
     },
   }
-  const context = {
+}
+
+function createDustRecoveryContext({ symbol }) {
+  return {
     symbol,
     metadata: {
       market: {
@@ -68,10 +73,26 @@ function createDustRecoveryHarness({ completedSellOrder = true } = {}) {
     },
     effectiveActions: [],
   }
+}
+
+function createDustRecoveryHarness({ completedSellOrder = true } = {}) {
+  const symbol = "ADAUSDT"
+  const sellOrder = completedSellOrder
+    ? { clientOrderId: "recovery-sell-ada" }
+    : undefined
+  const state = createDustRecoveryState({
+    symbol,
+    sellOrder,
+  })
+  const calls = createDustRecoveryCalls()
   return {
     calls,
-    context,
-    dependencies,
+    context: createDustRecoveryContext({ symbol }),
+    dependencies: createDustRecoveryDependencies({
+      symbol,
+      state,
+      calls,
+    }),
     state,
     symbol,
     sellOrder,

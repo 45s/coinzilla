@@ -23,6 +23,7 @@ import { createUserDataStatusHandler } from "../user-data/create-user-data-statu
 import { createUserDataRecoveryHandler } from "../user-data/create-user-data-recovery-handler.js"
 import {
   createHarvesterTradingEngine,
+  drainHarvesterUserDataEvents,
   getHarvesterOperatorRuntimeSnapshot,
   handleHarvesterUserDataStatus,
   isHarvesterMarketBookFresh,
@@ -30,7 +31,6 @@ import {
   resumeHarvesterDeferredStrategyEvaluations,
 } from "../harvester-runtime-setup.js"
 import { createHarvesterReadinessInputs } from "./readiness.js"
-import { drainHarvesterUserDataEvents } from "../harvester-runtime-setup.js"
 
 function createHarvesterAccountSnapshotRuntime({ startup,
   portfolio,

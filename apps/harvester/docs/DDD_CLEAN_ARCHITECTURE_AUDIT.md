@@ -792,3 +792,8 @@ Added colocated direct tests for `complete-dust-recovery.js` and `create-shutdow
 ### Historical test-path preservation — 2026-12-08
 
 Corrected the documentation migration boundary: only files physically moved into `src/use-cases/strategies/coin-grabber-conservative/` use the shortened `trading-engine.test.js` basename. The separate legacy application test at `test/use-cases/conservative-trading-engine.test.js` retains its original path. Updated the critical-behavior inventory, domain test inventory, submission-deferral guide and scenario catalog accordingly; all critical-behavior source and test paths resolve against the committed tree.
+
+
+### Exact-head CI corrections — 2026-12-08
+
+The latest quality/test run identified a duplicate Harvester runtime-setup import and an overlong dust-recovery test fixture builder; the import is consolidated and the fixture is decomposed into focused state/call/dependency/context builders. The critical-behavior contract now names the single supported historical compatibility facade accurately (the deleted same-folder alias is no longer described as a supported import). The legacy application-level test path remains unchanged. These corrections are recorded for exact-head rerun; no coverage floors are promoted from failed runs.
