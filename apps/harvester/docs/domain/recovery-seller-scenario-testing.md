@@ -2880,3 +2880,12 @@ The APPLICATION-layer production-runtime walkthrough `RS-RUNTIME-GRAPH-004` exer
 The HSR proof asserts the production order remains `PARTIALLY_FILLED`, only 40 ARB / 39.88 USDT is applied to the Recovery Seller Portfolio, the canonical fill identity is applied exactly once, and no SELL is submitted while the BUY remains nonterminal. DSR exposes GRAPH-004 as a second continuation from GRAPH-001 alongside the existing full-fill GRAPH-003.
 
 **Coverage boundary:** this is an APPLICATION runtime graph, not a replacement for the RS-002 domain scenario matrix under #1780. It does not prove multiple partial fills, terminal CANCELED/EXPIRED/REJECTED outcomes after partial execution, commission assets, or complete quote-commitment/reservation conservation. Do not promote RS-002 or any RS family to VERIFIED from this graph alone.
+
+
+## 2026-12-08 — HSR second partial BUY-fill graph
+
+The APPLICATION-layer graph `RS-RUNTIME-GRAPH-005` replays the initial ARBUSDT BUY and two sequential partial exchange reports of 40 ARB each at the accepted 0.997 USDT limit price. The second report is applied to the same still-open BUY order; it is not a new order or a new HSR runtime session carrying mutable state from GRAPH-004.
+
+The production HSR assertions require one 100 ARB BUY to remain `PARTIALLY_FILLED`, cumulative executed quantity 80 ARB, 20 ARB still open, and Portfolio inventory/cost of exactly 80 ARB / 79.76 USDT. Two distinct canonical fills must appear in broker history and match the two Portfolio-applied fill IDs exactly once. No duplicate BUY or recovery SELL is allowed while the original BUY remains nonterminal. GRAPH-004 publishes GRAPH-005 as its next DSR navigation target.
+
+**Coverage boundary:** GRAPH-005 extends the APPLICATION runtime walkthrough to two partial-fill events; it does not prove terminal CANCELED/EXPIRED/REJECTED outcomes after partial execution, commission variants, or full quote-commitment/reservation conservation. It remains runtime integration evidence, not RS-002 domain scenario coverage. Do not promote RS-002 or any RS family to VERIFIED from this graph.
