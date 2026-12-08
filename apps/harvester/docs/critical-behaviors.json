@@ -912,7 +912,7 @@
         },
         {
           "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-engine-state.test.js",
-          "name": "releases recovery-managed pause only after all matching cancellations and replacement blockers clear",
+          "name": "releases recovery-managed pause after matching cancellations and replacement blockers clear",
           "kind": "normal"
         },
         {

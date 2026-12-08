@@ -638,3 +638,7 @@ Moved initial-state validation/composition, shared-account registry identity bin
 - Updated every conservative scenario evidence reference that still named the former root-level engine tests, including startup-filter and ADA recovery-cycle scenarios.
 - Repaired the critical module inventory so moved cancellation modules retain their behavior owners and module-coverage entries.
 - The latest CI evidence exposed two test/lint issues in the owned-BUY cancellation characterization harness; the harness is split into focused fixture helpers. The next exact-head CI run must confirm the correction and report measured module coverage.
+
+### Critical behavior evidence name correction
+
+Aligned the recovery-managed cancellation pause-release evidence entry with the exact colocated state test title after the latest Harvester unit run identified the mismatch. No production behavior changed.
