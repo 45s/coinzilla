@@ -1,6 +1,6 @@
 import { isMarketDataFresh, MARKET_DATA_MAX_AGE_MS } from "../domain/market/is-market-data-fresh.js"
 import { BROKER_PORT_METHODS } from "../application/ports/broker.port.js"
-import { defaultLogger, SystemCustomError, toResult } from "@coinzilla/utils"
+import { defaultLogger, SystemCustomError } from "@coinzilla/utils"
 import { StrategyId } from "../domain/strategies/strategy-ids.js"
 import {
   GC_AGGRESSIVE_CONFIG,
@@ -9,7 +9,7 @@ import {
 import { createStrategyLogger } from "../application/logging/create-strategy-logger.js"
 import { createHarvesterReadinessReport } from "../application/operator/create-harvester-readiness-report.js"
 import { createMarketPriceErrorHandler } from "./create-market-price-error-handler.js"
-import { ensureHarvesterMarketDataProviderIdentities, resolveHarvesterRuntimeMarketDataMetadata } from "./runtime/market-data-provider-identities.js"
+import { ensureHarvesterMarketDataProviderIdentities } from "./runtime/market-data-provider-identities.js"
 import { createHarvesterPortfolioContext } from "./portfolio/create-harvester-portfolio-context.js"
 export { createHarvesterPortfolioContext }
 import { makeConservativeTradingEngine } from "../use-cases/conservative-trading-engine.js"
@@ -38,6 +38,7 @@ import { subscribeToMarketData } from "./subscriptions/subscribe-to-market-data.
 import { connectBroker } from "./broker/connect-broker.js"
 import { subscribeToUserData } from "./user-data/subscribe-to-user-data.js"
 import { createStartupExchangeHistorySynchronizer } from "./history/create-startup-exchange-history-synchronizer.js"
+import { createHarvesterRuntimeResult } from "./runtime/create-harvester-runtime-result.js"
 import { recordOrderSubmissionIntent } from "../use-cases/record-order-submission-intent.js"
 import { recordOrderSubmissionOutcome } from "../use-cases/record-order-submission-outcome.js"
 import { recordExecutionFill } from "../use-cases/record-execution-fill.js"
@@ -1888,137 +1889,6 @@ function createHarvesterRuntimeStop({
     operationalStateStore: startup.operationalStateStore,
     recordProcessStopped,
   })
-}
-
-function createAggressiveRuntimeControlDescriptors({ resources, value } = {}) {
-  return {
-    stopAggressiveMarket: value((input) => {
-      const operation = resources.tradingEngine?.stopAggressiveMarket
-      return typeof operation === "function"
-        ? operation(input)
-        : toResult({ error: new Error("GC strategy runtime is unavailable") })
-    }),
-    resumeAggressiveMarket: value((input) => {
-      const operation = resources.tradingEngine?.resumeAggressiveMarket
-      return typeof operation === "function"
-        ? operation(input)
-        : toResult({ error: new Error("GC strategy runtime is unavailable") })
-    }),
-    isAggressiveMarketStopped: value((input) =>
-      resources.tradingEngine?.isAggressiveMarketStopped?.(input) === true),
-  }
-}
-
-function createHarvesterRuntimePropertyDescriptors({
-  startup,
-  portfolio,
-  resources,
-  accountSnapshots,
-  userDataEvents,
-  marketDataLifecycle,
-  completeStartup,
-} = {}) {
-  const value = (propertyValue) => ({
-    value: propertyValue,
-    enumerable: true,
-    configurable: true,
-    writable: true,
-  })
-  const getter = (get) => ({
-    get,
-    enumerable: true,
-    configurable: true,
-  })
-  return {
-    getOperator: value(() => startup.operatorControlLifecycle?.getOperator?.()),
-    getBrokerHistoryReader: value(() => Object.freeze({
-      getCanonicalOrderHistory: (input) => resources.broker.getCanonicalOrderHistory(input),
-      getFills: (input) => resources.broker.getFills(input),
-    })),
-    userDataReady: getter(() => resources.userDataState.ready),
-    userDataStatus: getter(() => resources.userDataState.status),
-    portfolio: getter(() => portfolio.getPortfolio()),
-    recoveredState: getter(() => portfolio.recoveredState),
-    subscriptions: getter(() => [...new Set(resources.subscriptions.map(({ symbol }) => symbol))]),
-    getExchangeAccountSnapshot: value(() => resources.broker.getAccountSnapshot()),
-    refreshAccountSnapshot: value(accountSnapshots.refreshAccountSnapshot),
-    getExchangeOpenOrders: value(() => resources.broker.getOpenOrders()),
-    getOrderOwnership: value((input) => resources.tradingEngine?.getOrderOwnership(input)),
-    subscribeExchangeAccountUpdates: value((listener) => {
-      if (typeof listener !== "function") {
-        throw new TypeError("Exchange account update listener must be a function")
-      }
-      resources.exchangeAccountUpdateListeners.add(listener)
-      return () => resources.exchangeAccountUpdateListeners.delete(listener)
-    }),
-    getVolatilityData: value(({ symbol } = {}) => resources.candleHistoryService.getSnapshot({ symbol })),
-    getVolatilityProtectionState: value(({ symbol } = {}) => resources.tradingEngine?.getVolatilityProtectionState({ symbol })),
-    ...createAggressiveRuntimeControlDescriptors({
-      resources,
-      value,
-    }),
-    startMarketData: value(async () => {
-      const result = await marketDataLifecycle.start()
-      if (result?.ok === false) {
-        throw result.errors?.[0] ?? new Error("Harvester market-data startup failed")
-      }
-      completeStartup()
-      return result
-    }),
-    stopMarketData: value(marketDataLifecycle.stop),
-    drainUserDataEvents: value(userDataEvents.drainUserDataEvents),
-  }
-}
-
-function createHarvesterRuntimeResult({
-  startup,
-  portfolio,
-  resources,
-  accountSnapshots,
-  stop,
-  userDataEvents,
-  marketDataLifecycle,
-  completeStartup,
-} = {}) {
-  const { identity } = portfolio.accountRuntime
-  const marketData = resolveHarvesterRuntimeMarketDataMetadata({ startup })
-  const runtime = {
-    appConfig: startup.appConfig,
-    eventPublisher: startup.eventPublisher,
-    environment: startup.environment,
-    brokerName: startup.brokerName,
-    account: identity,
-    providerInstanceId: identity.providerInstanceId,
-    providerType: identity.providerType,
-    accountId: identity.accountId,
-    required: startup.providerRequired !== false,
-    ...marketData,
-    executionRoutes: Object.freeze([...(startup.executionRoutes ?? [])]),
-    executionEnabled: startup.tradingEnabled === true && marketData.executionSymbols.length > 0,
-    tradingMode: startup.tradingMode,
-    tradingEnabled: startup.tradingEnabled === true && marketData.executionSymbols.length > 0,
-    strategyMode: "conservative",
-    processMarketPrice: portfolio.processMarketPrice,
-    updatePortfolio: portfolio.updatePortfolio,
-    updateTradingAccounting: portfolio.updateTradingAccounting,
-    updateAggressiveTradingAccounting: portfolio.updateAggressiveTradingAccounting,
-    getRecoveryLedger: portfolio.getRecoveryLedger,
-    getAggressiveInventoryBasisLedger: portfolio.getAggressiveInventoryBasisLedger,
-    getMarketMetadata: portfolio.getMarketMetadata,
-    getAccountSnapshot: portfolio.getAccountSnapshot,
-    connected: true,
-    stop,
-  }
-  Object.defineProperties(runtime, createHarvesterRuntimePropertyDescriptors({
-    startup,
-    portfolio,
-    resources,
-    accountSnapshots,
-    userDataEvents,
-    marketDataLifecycle,
-    completeStartup,
-  }))
-  return Object.freeze(runtime)
 }
 
 function initializeHarvesterCandleHistoryService({ startup, resources }) {

@@ -1,0 +1,170 @@
+import assert from "node:assert/strict"
+import test from "node:test"
+import { createHarvesterRuntimeResult } from "./create-harvester-runtime-result.js"
+
+function createRuntimeFixture({ marketDataStart = async () => ({ ok: true, data: { started: true } }), tradingEngine } = {}) {
+  const accountSnapshot = { balances: [] }
+  const portfolioValue = { id: "portfolio" }
+  const listeners = new Set()
+  let startupCompletions = 0
+  const resources = {
+    broker: {
+      getCanonicalOrderHistory: () => ["orders"],
+      getFills: () => ["fills"],
+      getAccountSnapshot: () => accountSnapshot,
+      getOpenOrders: () => ["open-order"],
+    },
+    tradingEngine,
+    userDataState: {
+      ready: false,
+      status: "CONNECTING",
+    },
+    subscriptions: [
+      { symbol: "BTCUSDT" },
+      { symbol: "BTCUSDT" },
+      { symbol: "ETHUSDT" },
+    ],
+    exchangeAccountUpdateListeners: listeners,
+    candleHistoryService: {
+      getSnapshot: ({ symbol }) => ({ symbol }),
+    },
+  }
+  const startup = {
+    appConfig: {},
+    eventPublisher: {},
+    environment: "testnet",
+    brokerName: "binance",
+    providerRequired: true,
+    executionRoutes: [{ strategyId: "CG_conservative", symbol: "BTCUSDT" }],
+    executionSymbols: ["BTCUSDT"],
+    pairs: {
+      BTCUSDT: {},
+    },
+    marketDataProviderIdentities: {
+      BTCUSDT: {
+        providerInstanceId: "binance-testnet-primary",
+        providerType: "binance",
+      },
+    },
+    tradingEnabled: true,
+    tradingMode: "testnet",
+  }
+  const portfolio = {
+    accountRuntime: {
+      identity: {
+        providerInstanceId: "binance-testnet-primary",
+        providerType: "binance",
+        accountId: "account-primary",
+      },
+    },
+    processMarketPrice() {},
+    updatePortfolio() {},
+    updateTradingAccounting() {},
+    updateAggressiveTradingAccounting() {},
+    getRecoveryLedger() {},
+    getAggressiveInventoryBasisLedger() {},
+    getMarketMetadata() {},
+    getAccountSnapshot: () => accountSnapshot,
+    getPortfolio: () => portfolioValue,
+    recoveredState: {},
+  }
+  const runtime = createHarvesterRuntimeResult({
+    startup,
+    portfolio,
+    resources,
+    accountSnapshots: {
+      refreshAccountSnapshot: () => accountSnapshot,
+    },
+    stop: () => "stopped",
+    userDataEvents: {
+      drainUserDataEvents: () => "drained",
+    },
+    marketDataLifecycle: {
+      start: marketDataStart,
+      stop: () => "market-data-stopped",
+    },
+    completeStartup: () => {
+      startupCompletions += 1
+    },
+  })
+  return {
+    runtime,
+    resources,
+    accountSnapshot,
+    portfolioValue,
+    listeners,
+    getStartupCompletions: () => startupCompletions,
+  }
+}
+
+test("builds a frozen runtime handle with canonical account and market-data metadata", () => {
+  const fixture = createRuntimeFixture()
+  const { runtime, resources } = fixture
+
+  assert.equal(Object.isFrozen(runtime), true, "The public Harvester runtime handle must be immutable")
+  assert.equal(runtime.providerInstanceId, "binance-testnet-primary", "The runtime must expose the owning account identity")
+  assert.equal(runtime.tradingEnabled, true, "Configured execution markets must retain the trading-enabled state")
+  assert.deepEqual(runtime.executionSymbols, ["BTCUSDT"], "The runtime must expose the canonical execution-symbol list")
+  assert.deepEqual(runtime.marketDataSources, {
+    BTCUSDT: "binance-testnet-primary",
+  }, "The runtime must expose the source identity selected for each market")
+  assert.deepEqual(runtime.subscriptions, ["BTCUSDT", "ETHUSDT"], "Subscriptions must be deduplicated in the runtime view")
+
+  resources.userDataState.ready = true
+  assert.equal(runtime.userDataReady, true, "Runtime readiness properties must remain live getters")
+})
+
+test("delegates account, broker, volatility and event-subscription APIs to composed services", () => {
+  const fixture = createRuntimeFixture()
+  const { runtime, accountSnapshot, portfolioValue, listeners } = fixture
+
+  assert.equal(runtime.portfolio, portfolioValue, "The Portfolio getter must delegate to the account workflow")
+  assert.equal(runtime.getExchangeAccountSnapshot(), accountSnapshot, "Account snapshots must come from the composed broker")
+  assert.equal(runtime.refreshAccountSnapshot(), accountSnapshot, "Refresh must delegate to the account snapshot manager")
+  assert.deepEqual(runtime.getBrokerHistoryReader().getCanonicalOrderHistory(), ["orders"], "History reads must delegate to the broker port")
+  assert.deepEqual(runtime.getVolatilityData({ symbol: "BTCUSDT" }), { symbol: "BTCUSDT" }, "Volatility reads must delegate to candle history")
+  assert.equal(runtime.stop(), "stopped", "Runtime stop must preserve the composed shutdown function")
+
+  const listener = () => {}
+  const unsubscribe = runtime.subscribeExchangeAccountUpdates(listener)
+  assert.equal(listeners.has(listener), true, "The listener must be registered with the account update stream")
+  unsubscribe()
+  assert.equal(listeners.has(listener), false, "The returned unsubscribe callback must remove the listener")
+})
+
+test("completes startup only after market-data startup succeeds", async () => {
+  const fixture = createRuntimeFixture()
+
+  const result = await fixture.runtime.startMarketData()
+
+  assert.deepEqual(result, { ok: true, data: { started: true } }, "The runtime must return the market-data lifecycle result")
+  assert.equal(fixture.getStartupCompletions(), 1, "Startup completion must be signalled after successful market-data startup")
+})
+
+test("does not complete startup when market-data startup reports failure", async () => {
+  const failure = new Error("market data failed")
+  const fixture = createRuntimeFixture({
+    marketDataStart: async () => ({
+      ok: false,
+      errors: [failure],
+    }),
+  })
+
+  await assert.rejects(
+    fixture.runtime.startMarketData(),
+    (error) => error === failure,
+    "The runtime must preserve the original market-data startup failure",
+  )
+  assert.equal(fixture.getStartupCompletions(), 0, "Failed market-data startup must not signal startup completion")
+})
+
+test("returns typed result failures when optional aggressive runtime controls are unavailable", () => {
+  const fixture = createRuntimeFixture({
+    tradingEngine: {},
+  })
+
+  const result = fixture.runtime.stopAggressiveMarket({ symbol: "BTCUSDT" })
+
+  assert.equal(result.ok, false, "Unavailable GC controls must return a failed Result instead of throwing")
+  assert.match(result.errors[0].message, /GC strategy runtime is unavailable/, "The Result must explain the unavailable strategy runtime")
+})

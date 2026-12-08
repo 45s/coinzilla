@@ -89,6 +89,7 @@
       "src/bootstrap/portfolio/create-harvester-portfolio-context.test.js",
       "src/bootstrap/runtime/market-data-provider-identities.test.js",
       "src/bootstrap/history/create-startup-exchange-history-synchronizer.test.js",
+      "src/bootstrap/runtime/create-harvester-runtime-result.test.js",
       "src/bootstrap/operational-state/prepare-process-operational-state-store.test.js",
       "test/bootstrap/account-snapshot-history.test.js",
       "src/infrastructure/telegram/telegram-operator-keyboard.test.js",
