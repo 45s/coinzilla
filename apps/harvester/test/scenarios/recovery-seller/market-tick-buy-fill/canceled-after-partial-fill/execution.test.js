@@ -1,0 +1,19 @@
+import assert from "node:assert/strict"
+import test from "node:test"
+import { subtractDecimal } from "@coinzilla/utils"
+import { executeAndAssertBuyLifecycleGraph } from "../assert-buy-lifecycle-graph.js"
+import { recoverySellerGraphBuyLifecycle007Scenario as scenario } from "./scenario.js"
+
+test("RS-RUNTIME-GRAPH-007 proves rs buy is canceled after a partial fill through the production Harvester runtime", async () => {
+  const { finalBusinessState, finalBuyOrder } = await executeAndAssertBuyLifecycleGraph({
+    scenario,
+    expectedEvents: ["MARKET_TICK","BUY_PARTIAL_FILL","BUY_CANCELED"],
+    expectedFills: [{"quantity":"40","quoteQuantity":"39.88"}],
+    terminalNodeId: "buy-canceled-after-partial-fill",
+    expectedBrokerFillCount: 1,
+  })
+  assert.equal(finalBusinessState.positionQuantities[0], "40", "Portfolio quantity must include only confirmed BUY fills.")
+  assert.equal(finalBusinessState.positionSpentAmounts[0], "39.88", "Portfolio cost basis must equal the sum of actual fill quote quantities.")
+  assert.equal(finalBuyOrder.status, "CANCELED", "The production BUY order must retain the expected lifecycle status.")
+  assert.equal(finalBuyOrder.executedQuantity, "40", "Terminal reconciliation must retain the previously confirmed 40 ARB execution.")
+})

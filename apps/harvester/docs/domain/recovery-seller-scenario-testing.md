@@ -2880,3 +2880,8 @@ The APPLICATION-layer production-runtime walkthrough `RS-RUNTIME-GRAPH-004` exer
 The HSR proof asserts the production order remains `PARTIALLY_FILLED`, only 40 ARB / 39.88 USDT is applied to the Recovery Seller Portfolio, the canonical fill identity is applied exactly once, and no SELL is submitted while the BUY remains nonterminal. DSR exposes GRAPH-004 as a second continuation from GRAPH-001 alongside the existing full-fill GRAPH-003.
 
 **Coverage boundary:** this is an APPLICATION runtime graph, not a replacement for the RS-002 domain scenario matrix under #1780. It does not prove multiple partial fills, terminal CANCELED/EXPIRED/REJECTED outcomes after partial execution, commission assets, or complete quote-commitment/reservation conservation. Do not promote RS-002 or any RS family to VERIFIED from this graph alone.
+
+
+## HSR BUY lifecycle graph continuation — #2103
+
+The follow-up runtime graph family adds GRAPH-005 through GRAPH-008: second partial fill (70 ARB executed / 30 remaining), full completion after 40 + 30 + 30 ARB fills, cancellation after a confirmed 40 ARB partial fill, and expiry after the same confirmed partial fill. These are application-level production-flow scenarios, not VERIFIED RS domain-family coverage. They reuse the GRAPH-004 ARBUSDT configuration and the existing production graph event adapter. BUY rejection remains excluded until a real production event contract exists.
