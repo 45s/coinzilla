@@ -70,7 +70,11 @@ nodeTest("passes current runtime state and injected safety capabilities to the e
     calls.push(options)
     return transitionResult
   }
-  assert.equal(evaluatorDependencies.evaluateLatestTransition(transitionOptions), transitionResult, "The evaluator wrapper must delegate to the current transition function.")
+  assert.equal(
+    evaluatorDependencies.evaluateLatestTransition(transitionOptions),
+    transitionResult,
+    "The evaluator wrapper must delegate to the current transition function.",
+  )
   assert.deepEqual(calls, [transitionOptions], "The evaluator wrapper must preserve the transition input.")
   assert.equal(typeof evaluatorDependencies.setShutdownRecoverySubmissionAllowed, "function")
 })

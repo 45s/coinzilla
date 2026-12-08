@@ -822,3 +822,8 @@ The Windows scenario run then found that several strategy-local tests still impo
 ### Runtime extraction and strategy ownership test corrections — 2026-12-08
 
 The latest regression run found that the extracted top-level `process-startup-resources.js` retained two-level relative imports that resolved outside `src/`; corrected domain/infrastructure imports to the actual `src/domain` and `src/infrastructure` locations. Strategy ownership test fixtures now use the canonical `StrategyId` constants instead of hard-coded display strings. The evaluator-context test now verifies delegation to the current transition function (the composition intentionally wraps it so late replacement remains observable), and the startup-readiness message assertion is case-insensitive. These are integration/test-contract corrections; strategy policy is unchanged.
+
+
+### Strict ESLint formatting correction — 2026-12-08
+
+Applied the repository's multiline object-property formatting rule to the evaluator-context delegation assertion. No runtime behavior changed.
