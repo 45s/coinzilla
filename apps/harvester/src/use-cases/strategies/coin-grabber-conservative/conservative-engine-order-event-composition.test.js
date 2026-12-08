@@ -1,9 +1,9 @@
 import assert from "node:assert/strict"
 import nodeTest from "node:test"
 import { Asset, CanonicalOrder, Market, Money, Quantity } from "@coinzilla/entities"
-import { OrderRegistry } from "../domain/orders/order-registry.js"
-import { StrategyId } from "../domain/strategies/strategy-ids.js"
-import { createOrderOwnership } from "../domain/orders/order-ownership.js"
+import { OrderRegistry } from "../../../domain/orders/order-registry.js"
+import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
+import { createOrderOwnership } from "../../../domain/orders/order-ownership.js"
 import { createConservativeEngineOrderEventContext } from "./conservative-trading-engine.js"
 
 const test = (...[name, ...args]) => nodeTest(`[conservative-engine-order-event-composition.test.js] ${name}`, ...args)

@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { StrategyId } from "../domain/strategies/strategy-ids.js";
+import { StrategyId } from "../../../domain/strategies/strategy-ids.js";
 import { makeConservativeTradingEngine } from "./conservative-trading-engine.js";
-import { conservativeStrategyPolicy } from "../domain/strategies/conservative/strategy-policy.js";
+import { conservativeStrategyPolicy } from "../../../domain/strategies/conservative/strategy-policy.js";
 
 const rsOnlyMarketSymbol = "LINEAUSDT";
 const rsOnlyMarketSnapshot = {
