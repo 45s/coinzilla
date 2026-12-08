@@ -143,57 +143,30 @@ select,textarea,input{min-width:0;border:1px solid var(--line);border-radius:8px
 
 
 /* Compact strategy-first scenario review */
-.runner{gap:10px}
-.runner-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}
-.runner-heading h1{margin:0;font-size:20px;line-height:1.2}
-.runner-heading p{margin:3px 0 0;color:var(--muted);font-size:12px}
-.runner-mode{flex:0 0 auto;border:1px solid var(--line);border-radius:999px;padding:5px 9px;color:var(--accent,#65d6ad);font-size:10px;font-weight:700;letter-spacing:.04em}
-.controls{grid-template-columns:minmax(220px,.85fr) minmax(280px,1.6fr);gap:10px;align-items:end;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface,#101925)}
-.controls label{gap:4px;font-size:11px;font-weight:700}
-.controls select{min-height:38px;padding:8px 10px;font-size:13px}
-.scenario-heading{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px 14px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--control-bg,#151e2b)}
-.scenario-heading-copy{min-width:0}
-.scenario-heading h2{margin:0;font-size:16px;line-height:1.3;overflow-wrap:anywhere}
-.scenario-heading p{margin:3px 0 0;color:var(--muted);font-size:12px;line-height:1.4}
-.scenario-status-list{display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap}
-.scenario-status{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:999px;padding:4px 8px;color:var(--muted);font-size:10px;font-weight:700;white-space:nowrap}
-.scenario-status-ready{border-color:var(--accent,#65d6ad);color:var(--accent,#65d6ad)}
-.scenario-heading .next-scenario-links{grid-column:1/-1}
-.scenario-heading .next-scenario-button{padding:5px 8px;font-size:11px}
-.scenario-overview-grid{display:grid;grid-template-columns:minmax(0,1.02fr) minmax(0,1fr);gap:10px;align-items:start;min-width:0}
-.scenario-contract-column,.scenario-graph-column{display:grid;gap:10px;align-content:start;min-width:0}
-.scenario-review-step{gap:6px;padding:10px;border-radius:9px}
-.scenario-review-step h3{font-size:13px}
-.scenario-review-step pre{max-height:150px;padding:8px;font-size:11px;line-height:1.4}
-.scenario-review-step[aria-label="Given initial state"],.scenario-review-step[aria-label="When business steps"]{grid-column:1/-1}
-.scenario-review-step[aria-label="Then expected outcome"],.scenario-review-step[aria-label="Forbidden outcomes"]{min-width:0}
+.runner{gap:9px}
+.runner-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.runner-heading h1{margin:0;font-size:19px}.runner-heading p,.scenario-heading p{margin:3px 0 0;color:var(--muted);font-size:12px}
+.runner-mode,.scenario-status{border:1px solid var(--line);border-radius:999px;padding:4px 8px;font-size:10px;font-weight:700;white-space:nowrap}
+.runner-mode{color:var(--accent,#65d6ad)}
+.controls{grid-template-columns:minmax(180px,.8fr) minmax(240px,1.5fr);gap:9px;padding:9px;border:1px solid var(--line);border-radius:9px;background:var(--surface,#101925)}
+.controls label{gap:4px;font-size:11px;font-weight:700}.controls select{min-height:36px;padding:7px 9px;font-size:13px}
+.scenario-heading{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px 12px;padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:var(--control-bg,#151e2b)}
+.scenario-heading h2{margin:0;font-size:15px}.scenario-status-list{display:flex;justify-content:flex-end;gap:5px;flex-wrap:wrap}
+.scenario-status{color:var(--muted)}.scenario-status-ready{border-color:var(--accent,#65d6ad);color:var(--accent,#65d6ad)}
+.scenario-heading .next-scenario-links{grid-column:1/-1}.scenario-heading .next-scenario-button{padding:5px 8px;font-size:11px}
+.scenario-overview-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:9px;align-items:start}
+.scenario-contract-column,.scenario-graph-column{display:grid;gap:9px;min-width:0}
 .scenario-contract-column{grid-template-columns:repeat(2,minmax(0,1fr))}
 .scenario-contract-column>.scenario-review-step[aria-label="Given initial state"],.scenario-contract-column>.scenario-review-step[aria-label="When business steps"],.scenario-contract-column>.guide-limitations,.scenario-contract-column>.scenario-contract-details{grid-column:1/-1}
-.scenario-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
-.scenario-summary-card{gap:5px;padding:8px}
-.scenario-summary-card h4{font-size:11px}
-.scenario-summary-card p,.scenario-summary-card pre{font-size:11px}
-.scenario-event-list{gap:6px}
-.scenario-event-list li{gap:4px}
-.scenario-event-list pre{padding:7px;font-size:11px}
-.scenario-contract-details{font-size:12px}
-.scenario-contract-details summary,.graph-details summary{cursor:pointer;color:var(--muted);font-weight:600}
-.graph-workspace{gap:9px;padding:11px;border-radius:9px}
-.graph-workspace header p{font-size:11px}
-.graph-workspace h3{font-size:14px}
-.graph-viewport{max-height:320px}
-.graph-canvas{max-height:300px}
-.graph-legend{gap:8px;font-size:10px}
-.graph-details{display:grid;gap:8px;padding-top:7px;border-top:1px solid var(--line);font-size:11px}
-.graph-nodes{grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:6px}
-.graph-node{padding:8px}
-.graph-transitions{gap:5px}
-.graph-transition{padding:7px;font-size:11px}
-.history{gap:6px}
-.history h2,.run-summary h2,.run-story h2{font-size:14px}
-.history button{padding:8px 10px}
-.run-summary,.run-story{gap:10px;padding:12px}
-.outcome-grid{gap:7px}
-.outcome-card{padding:9px}
+.scenario-review-step{gap:6px;padding:9px}.scenario-review-step h3{font-size:13px}.scenario-review-step pre{max-height:145px;padding:7px;font-size:11px;line-height:1.4}
+.scenario-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.scenario-summary-card{gap:4px;padding:7px}.scenario-summary-card h4,.scenario-summary-card p,.scenario-summary-card pre{font-size:11px}
+.scenario-event-list{gap:5px}.scenario-event-list li{gap:4px}.scenario-event-list pre{padding:6px;font-size:11px}
+.scenario-contract-details,.graph-details{font-size:11px}.scenario-contract-details summary,.graph-details summary{cursor:pointer;color:var(--muted);font-weight:600}
+.graph-workspace{gap:8px;padding:10px}.graph-workspace header p{font-size:11px}.graph-workspace h3{font-size:14px}
+.graph-viewport{max-height:300px}.graph-canvas{max-height:280px}.graph-legend{gap:7px;font-size:10px}
+.graph-details{display:grid;gap:7px;padding-top:7px;border-top:1px solid var(--line)}
+.graph-nodes{grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:5px}.graph-node{padding:7px}.graph-transitions{gap:5px}.graph-transition{padding:6px;font-size:11px}
+.history{gap:6px}.history h2,.run-summary h2,.run-story h2{font-size:14px}.history button{padding:7px 9px}
+.run-summary,.run-story{gap:9px;padding:10px}.outcome-grid{gap:6px}.outcome-card{padding:8px}
 @media(max-width:900px){.scenario-overview-grid{grid-template-columns:1fr}}
-@media(max-width:600px){.runner-heading{align-items:flex-start;flex-direction:column}.runner-mode{align-self:flex-start}.controls,.scenario-heading{grid-template-columns:1fr}.scenario-status-list{justify-content:flex-start}.scenario-contract-column{grid-template-columns:1fr}.scenario-contract-column>.scenario-review-step,.scenario-contract-column>.guide-limitations,.scenario-contract-column>.scenario-contract-details{grid-column:1}.scenario-summary-grid{grid-template-columns:1fr}.scenario-review-step pre{max-height:180px}}
+@media(max-width:600px){.runner-heading{align-items:flex-start;flex-direction:column}.controls,.scenario-heading{grid-template-columns:1fr}.scenario-status-list{justify-content:flex-start}.scenario-contract-column,.scenario-summary-grid{grid-template-columns:1fr}.scenario-contract-column>.scenario-review-step,.scenario-contract-column>.guide-limitations,.scenario-contract-column>.scenario-contract-details{grid-column:1}.scenario-review-step pre{max-height:170px}}
