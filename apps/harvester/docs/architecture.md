@@ -1066,3 +1066,6 @@ The Conservative operator market snapshot projection is owned by `src/use-cases/
 
 
 Conservative operator pause/resume and BUY admission controls are composed by `src/use-cases/strategies/coin-grabber-conservative/create-conservative-operator-control-handlers.js`; durable control facts precede in-memory gate mutations and unresolved owned BUY cancellations keep the pause active.
+
+
+Conservative order-submission lifecycle callbacks are owned by `src/use-cases/strategies/coin-grabber-conservative/create-conservative-order-submission-lifecycle.js`; the engine composes these callbacks into the shared strategy executor rather than implementing pending, acknowledgement, deferral and failure handling inline.

@@ -59,6 +59,7 @@
       "id": "ORDER_SUBMISSION_UNKNOWN",
       "title": "Order submission intent, acknowledgement and unknown outcomes",
       "sourceModules": [
+        "src/use-cases/strategies/coin-grabber-conservative/create-conservative-order-submission-lifecycle.js",
         "src/use-cases/strategies/coin-grabber-conservative/trading-engine.js",
         "src/infrastructure/brokers/binance-broker-adapter.js",
         "src/domain/orders/recovery-seller-submission-ownership.js",
@@ -170,6 +171,26 @@
           "path": "test/use-cases/conservative-trading-engine.test.js",
           "name": "a pre-existing partially filled BUY is reconciled during recovery SELL acknowledgement and replaces SELL from latest fills",
           "kind": "integration"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-order-submission-lifecycle.test.js",
+          "name": "registers pending BUY ownership only after the durable submission intent is accepted",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-order-submission-lifecycle.test.js",
+          "name": "removes pending registration and pauses when durable submission intent is rejected",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-order-submission-lifecycle.test.js",
+          "name": "records a deferred market evaluation without inventing a pending-order event",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-order-submission-lifecycle.test.js",
+          "name": "pauses the affected market when strategy order validation fails",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",

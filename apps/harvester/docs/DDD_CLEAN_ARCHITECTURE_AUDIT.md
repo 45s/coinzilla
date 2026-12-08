@@ -609,3 +609,8 @@ Moved the read-only operator market projection (market metadata, price/book fres
 ## Conservative operator control extraction — 2026-12-08
 
 Moved market pause/resume and market/all-BUY pause/resume orchestration into `create-conservative-operator-control-handlers.js`. The strategy engine now composes these four handlers from explicit runtime dependencies. Direct tests verify durable-before-mutation ordering, resume blockers, owned BUY cancellation and fail-closed behavior when cancellation cannot be reconciled.
+
+
+## Conservative order-submission lifecycle extraction — 2026-12-08
+
+Moved pending registration and durable intent, broker acknowledgement handling, immediate-FILLED reconciliation dispatch, deferral evidence, order-validation failure, definite rejection and unknown-outcome handling into `create-conservative-order-submission-lifecycle.js`. The engine now composes this callback set into `makeExecuteStrategyDecision`; the submission module owns the ordering contract from PENDING registration through durable intent and terminal/unknown outcomes. Direct tests cover durable-before-pending registration, rollback and market pause when intent persistence fails, deferred evaluation and validation-failure pause.
