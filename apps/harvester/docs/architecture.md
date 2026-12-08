@@ -528,7 +528,7 @@ repricing calculations; the engine does not import strategy calculators.
 `createPortfolioWorkflow` remains the owner of Portfolio and RecoveryLedger
 accounting and supplies explicit callbacks.
 
-The engine remains the serialized Conservative application boundary. Its
+The engine remains the serialized Conservative application boundary. The order-reconciliation module is a callback-driven use case, not a second runtime or transition queue; it receives engine-owned state and callbacks and preserves the existing fail-closed reconciliation classifications. Its
 transition queue coordinates the order registry, latest market prices/books,
 BUY reference prices, processed-fill identities and execution totals, durable
 pause/recovery markers, deferred evaluations, volatility state, operator
@@ -554,9 +554,7 @@ P3 has introduced four cohesive use-case boundaries on the current branch:
   evidence collection for registered orders: account-wide open-order reads per
   affected symbol, canonical order-history identity checks, complete paginated
   fill-history retrieval, and parity checks against Journal fill evidence supplied in the engine's initial state.
-  It returns validated snapshots and does not mutate the order registry or
-  accounting. `applyOwnedOrderSnapshotsTransition` remains in the engine and
-  applies those snapshots inside the serialized transition queue.
+  It returns validated snapshots and does not mutate the order registry or accounting. `reconcile-owned-orders.js` owns pending-order acknowledgement lookup and identity validation, broker-order-ID attachment, REST snapshot parity, and snapshot application. The engine supplies its existing serialized transition, fill-accounting, and pause callbacks, so all registry and accounting mutations remain inside the same transition queue.
 - `makeVolatilityProtectionWorkflow` in
   `src/use-cases/volatility-protection-workflow.js` owns per-market volatility
   snapshot deduplication, protection-state transitions, cancellation retry
