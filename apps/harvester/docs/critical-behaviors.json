@@ -777,7 +777,8 @@
       "sourceModules": [
         "src/domain/strategies/conservative/recovery-sell-plan.js",
         "src/domain/strategies/conservative/recovery-completion.js",
-        "src/domain/orders/sell-price.js"
+        "src/domain/orders/sell-price.js",
+        "src/use-cases/strategies/coin-grabber-conservative/complete-conservative-dust-recovery.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -872,7 +873,8 @@
         "src/use-cases/strategies/coin-grabber-conservative/trading-engine.js",
         "src/use-cases/strategies/coin-grabber-conservative/create-recovery-sell-cancellation-workflow.js",
         "src/use-cases/strategies/coin-grabber-conservative/create-trailing-buy-cancellation-workflow.js",
-        "src/use-cases/strategies/coin-grabber-conservative/create-conservative-engine-state.js"
+        "src/use-cases/strategies/coin-grabber-conservative/create-conservative-engine-state.js",
+        "src/use-cases/strategies/coin-grabber-conservative/create-shutdown-recovery-workflow.js"
       ],
       "tests": [
         {
@@ -1914,7 +1916,8 @@
         "src/bootstrap/shutdown/phases/create-phase-runner.js",
         "src/bootstrap/shutdown/phases/execute-phase.js",
         "src/bootstrap/shutdown/phases/phase-timeout.js",
-        "src/bootstrap/shutdown/phases/track-pending-operation.js"
+        "src/bootstrap/shutdown/phases/track-pending-operation.js",
+        "src/use-cases/strategies/coin-grabber-conservative/create-shutdown-recovery-workflow.js"
       ],
       "tests": [
         {
@@ -3383,38 +3386,7 @@
       "id": "CONSERVATIVE_ENGINE_STATE_INITIALIZATION",
       "title": "Conservative engine initial state validates market scope, canonical journal fills and shared registry identity",
       "sourceModules": [
-        "src/use-cases/strategies/coin-grabber-conservative/create-conservative-engine-state.js"
-      ],
-      "integrationRequired": false,
-      "runtimeStatus": "active",
-      "tests": [
-        {
-          "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-engine-state.test.js",
-          "name": "creates isolated runtime state and enables volatility protection only for configured eligible markets",
-          "kind": "normal"
-        },
-        {
-          "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-engine-state.test.js",
-          "name": "rejects invalid initial registries, unconfigured pauses and duplicate journal fill identities",
-          "kind": "failure"
-        },
-        {
-          "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-engine-state.test.js",
-          "name": "keeps shared account order registry identity live across state replacement",
-          "kind": "integration"
-        }
-      ],
-      "invariants": [
-        "Initial operator pause scopes must refer to configured markets.",
-        "Initial journal fills must have unique canonical fill IDs.",
-        "Shared-account order registry replacement must remain reflected by the strategy runtime state.",
-        "Recovery-managed pauses are released only after matching cancellation work and all other pause blockers clear."
-      ]
-    },
-    {
-      "id": "CONSERVATIVE_ENGINE_PUBLIC_FACADE",
-      "title": "Historical Conservative engine entry points remain stable re-exports of the strategy facade",
-      "sourceModules": [
+        "src/use-cases/strategies/coin-grabber-conservative/create-conservative-engine-state.js",
         "src/use-cases/conservative-trading-engine.js",
         "src/use-cases/strategies/coin-grabber-conservative/conservative-trading-engine.js"
       ],
@@ -3422,13 +3394,31 @@
       "runtimeStatus": "active",
       "tests": [
         {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-engine-state.test.js",
+          "name": "creates runtime state and enables volatility protection only for eligible markets",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-engine-state.test.js",
+          "name": "rejects invalid registries, unconfigured pauses and duplicate journal fill identities",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-engine-state.test.js",
+          "name": "keeps shared account registry identity live across state replacement",
+          "kind": "integration"
+        },
+        {
           "path": "src/use-cases/strategies/coin-grabber-conservative/conservative-trading-engine-compatibility.test.js",
           "name": "preserves both historical entry points as re-exports of the strategy facade",
           "kind": "normal"
         }
       ],
       "invariants": [
-        "Existing imports of either historical use-case facade resolve to the Coin Grabber Conservative strategy facade without duplicating implementation."
+        "Initial operator pause scopes must refer to configured markets.",
+        "Initial journal fills must have unique canonical fill IDs.",
+        "Shared-account order registry replacement must remain reflected by the strategy runtime state.",
+        "Recovery-managed pauses are released only after matching cancellation work and all other pause blockers clear."
       ]
     }
   ],
@@ -5343,6 +5333,32 @@
     },
     {
       "path": "src/use-cases/strategies/coin-grabber-conservative/conservative-trading-engine.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/complete-conservative-dust-recovery.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-shutdown-recovery-workflow.js",
       "baseline": {
         "lines": 0,
         "branches": 0,

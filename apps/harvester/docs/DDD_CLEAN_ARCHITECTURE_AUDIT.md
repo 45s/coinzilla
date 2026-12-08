@@ -646,3 +646,7 @@ Aligned the recovery-managed cancellation pause-release evidence entry with the 
 ### Execution-accounting test formatting correction
 
 The exact-head strict ESLint run found five object-property layout violations in the new execution-fill accounting test. The fixture was reformatted without changing its assertions or production behavior; fresh CI must confirm the correction.
+
+### Critical behavior ownership completion
+
+Aligned engine-state evidence names to the exact colocated regression tests, moved compatibility re-export ownership into the existing state-initialization behavior (which already has failure-path coverage), and assigned the Conservative dust-completion and shutdown-recovery modules to their recovery/shutdown behavior owners. This closes inventory ownership gaps found by the exact-head Harvester test run.
