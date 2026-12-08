@@ -30,6 +30,12 @@ function createFilledOrder({ quantity = "1", status = "FILLED" } = {}) {
     amount: quantity,
     asset: baseAsset,
   })
+  const executedQuantity = status === "FILLED"
+    ? orderQuantity
+    : new Quantity({
+      amount: "0",
+      asset: baseAsset,
+    })
   return new CanonicalOrder({
     clientOrderId: "acknowledged-buy",
     brokerOrderId: "broker-acknowledged-buy",
@@ -41,12 +47,12 @@ function createFilledOrder({ quantity = "1", status = "FILLED" } = {}) {
       asset: quoteAsset,
     }),
     originalQuantity: orderQuantity,
-    executedQuantity: orderQuantity,
+    executedQuantity,
     status,
     createdAt: 1,
     acknowledgedAt: 2,
     updatedAt: 3,
-    completedAt: 3,
+    ...(status === "FILLED" ? { completedAt: 3 } : {}),
   })
 }
 

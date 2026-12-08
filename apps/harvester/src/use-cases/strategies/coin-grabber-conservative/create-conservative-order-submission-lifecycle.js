@@ -5,7 +5,6 @@ import {
   classifySubmissionFailure,
   refreshFiltersAfterDefiniteBrokerRejection,
 } from "../../submission-failure-handling.js"
-import { toResult } from "@coinzilla/utils"
 import { HARVESTER_EVENT_NAMES } from "../../../application/events/event-names.js"
 import {
   mapOrderSubmissionDeferredData,

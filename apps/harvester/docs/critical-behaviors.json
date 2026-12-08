@@ -5144,6 +5144,84 @@
       },
       "baselineRevision": "6852a9c161886947690f2a08754f0c3f5c716e3f",
       "baselineSource": "Initial passing measured coverage after extracting trailing BUY cancellation; the module has no predecessor on develop."
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-acknowledged-fill-reconciliation-workflow.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-operator-market-snapshots.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-operator-control-handlers.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-order-submission-lifecycle.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-owned-buy-cancellation-workflow.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-trailing-buy-replacement-workflow.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
     }
   ],
   "runtimeScope": {

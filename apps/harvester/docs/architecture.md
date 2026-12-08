@@ -1072,3 +1072,6 @@ Conservative order-submission lifecycle callbacks are owned by `src/use-cases/st
 
 
 Owned Conservative BUY cancellation and terminal-fill reconciliation are implemented in `create-conservative-owned-buy-cancellation-workflow.js`; trailing BUY replacement decisions are implemented in `create-conservative-trailing-buy-replacement-workflow.js`. Both remain within the Coin Grabber Conservative strategy folder and preserve the serialized transition boundary.
+
+
+The root-level `src/use-cases/conservative-trading-engine.js` remains a compatibility re-export only. HSR/DSR scenario evidence and test imports point directly to `src/use-cases/strategies/coin-grabber-conservative/`.

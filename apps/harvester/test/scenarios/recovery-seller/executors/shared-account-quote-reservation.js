@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from "node:util"
 import {
   createHarness,
   createRecoverySellerSharedQuoteReservationRegistry,
-} from "../../../../src/use-cases/conservative-trading-engine.multi-market.test.js"
+} from "../../../../src/use-cases/strategies/coin-grabber-conservative/conservative-trading-engine.multi-market.test.js"
 
 async function runSharedQuoteReservation({ definition }) {
   const orderRegistry = createRecoverySellerSharedQuoteReservationRegistry()

@@ -619,3 +619,8 @@ Moved pending registration and durable intent, broker acknowledgement handling, 
 ## Conservative owned-BUY cancellation and trailing replacement extraction — 2026-12-08
 
 Moved the owned BUY cancellation pipeline (durable cancellation intent/outcome, broker response identity/state classification, canonical fill-history validation, exact executed-quantity reconciliation, serialized fill accounting, registry reconciliation and cancellation result publication) into `create-conservative-owned-buy-cancellation-workflow.js`. The strategy engine now composes the cancellation command and the market-scoped cancellation workflow. The trailing BUY replacement decision/preflight/replacement lifecycle is separately owned by `create-conservative-trailing-buy-replacement-workflow.js`, which delegates cancellation and fill reconciliation to the owned-BUY cancellation boundary. Direct tests cover canonical cancellation reconciliation, no-op ownership scope, shutdown BUY gate and operator BUY pause behavior.
+
+
+## Strategy folder compatibility and scenario evidence sync — 2026-12-08
+
+The historical parent-level `src/use-cases/conservative-trading-engine.js` is a compatibility re-export of the strategy-folder facade. A same-folder compatibility alias re-exports `./trading-engine.js`. Scenario evidence metadata, the Recovery Seller shared-account scenario executor, package targeted-test inventory and accounting invariant references now point at the strategy folder. The previous duplicate targeted-test entries were removed.

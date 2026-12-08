@@ -191,7 +191,6 @@
       "src/infrastructure/http/start-trading-history-api.test.js",
       "src/infrastructure/http/market-data-api.test.js",
       "src/infrastructure/http/bitunix-futures-market-data.test.js",
-      "src/use-cases/strategies/coin-grabber-conservative/conservative-trading-engine.test.js",
       "test/scenarios/conservative/recovery/recovery-dust.scenario.test.js",
       "test/scenarios/recovery-seller-profitability.scenario.test.js",
       "test/scenarios/recovery-seller-profitability-boundaries.scenario.test.js",

@@ -16,7 +16,7 @@ import { applyOwnedOrderSnapshots, reconcileOwnedOrdersTransition } from "../../
 import { makeOrderEventWorkflow } from "../../order-event-workflow.js"
 import { makeVolatilityProtectionWorkflow } from "../../volatility-protection-workflow.js"
 import { createSubmissionGate } from "../../create-submission-gate.js"
-import { createPauseHandler } from "./create-strategy-safety-pause-workflow.js"
+import { createPauseHandler, getConservativeOwnedActiveOrders } from "./create-strategy-safety-pause-workflow.js"
 import { createRecoverySellCancellationWorkflow } from "./create-recovery-sell-cancellation-workflow.js"
 import { createTrailingBuyCancellationWorkflow } from "./create-trailing-buy-cancellation-workflow.js"
 import { createAcknowledgedFillReconciliationWorkflow } from "./create-acknowledged-fill-reconciliation-workflow.js"
@@ -44,10 +44,7 @@ import { logOrderLifecycle } from "../../../application/logging/order-lifecycle-
 import { validateCancellationEligibility } from "../../../domain/orders/validate-cancellation-eligibility.js"
 import { allocateOrderCommitments } from "../../../domain/orders/allocate-order-commitments.js"
 import { validateMarketTradingReadiness } from "../../../domain/market/validate-market-trading-readiness.js"
-import {
-  createVolatilityProtectionState,
-  VOLATILITY_PROTECTION_MODES,
-} from "../../../domain/market/volatility-protection-state.js"
+import { createVolatilityProtectionState } from "../../../domain/market/volatility-protection-state.js"
 
 export function createMarketBook({ bookTicker } = {}) {
   if (!bookTicker || typeof bookTicker !== "object" || Array.isArray(bookTicker)) {
