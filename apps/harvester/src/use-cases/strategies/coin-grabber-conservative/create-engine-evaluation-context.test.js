@@ -18,17 +18,27 @@ nodeTest("does not create a Recovery Seller authorizer when no Recovery Seller m
 })
 
 function createEvaluatorFixture() {
-  const state = { registry: {} }
+  const state = {
+    registry: {},
+  }
   const context = {
     state,
-    pairs: { ADAUSDT: { enabled: true } },
-    settings: { investment: "100" },
+    pairs: {
+      ADAUSDT: {
+        enabled: true,
+      },
+    },
+    settings: {
+      investment: "100",
+    },
     isVolatilityProtectionEnabledForSymbol: () => true,
     hasBlockingOpenOrdersForSymbol: () => false,
     nextEvaluationId: () => 7,
     submit: () => ({ ok: true }),
     evaluateLatestTransition: () => ({ ok: true }),
-    shutdownRecoverySubmission: { allowed: false },
+    shutdownRecoverySubmission: {
+      allowed: false,
+    },
     aggressiveStoppedMarkets: new Set(),
   }
   const dependencies = {
@@ -45,12 +55,23 @@ function createEvaluatorFixture() {
     recoverySellerPairs: {},
     aggressivePairs: {},
   }
-  return { state, context, dependencies }
+  return {
+    state,
+    context,
+    dependencies,
+  }
 }
 
 function assertTransitionDelegation({ context, evaluatorDependencies }) {
-  const transitionOptions = { symbol: "ADAUSDT" }
-  const transitionResult = { ok: true, data: { evaluated: true } }
+  const transitionOptions = {
+    symbol: "ADAUSDT",
+  }
+  const transitionResult = {
+    ok: true,
+    data: {
+      evaluated: true,
+    },
+  }
   const calls = []
   context.evaluateLatestTransition = (options) => {
     calls.push(options)

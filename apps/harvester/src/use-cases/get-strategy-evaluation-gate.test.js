@@ -17,6 +17,7 @@ function createGateDependencies(overrides = {}) {
       ...overrides.state,
     },
   }
+}
 
 nodeTest("closes ordinary evaluation while the shutdown BUY gate is latched", () => {
   const result = getEvaluationGateResult({
