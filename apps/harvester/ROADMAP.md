@@ -330,3 +330,18 @@ Aligned initial-state evidence titles with the exact colocated tests, separated 
 - [x] #2106: group Conservative application workflows under `src/use-cases/strategies/coin-grabber-conservative/` and use responsibility-based filenames without repeating the strategy name in each basename. The parent `src/use-cases/conservative-trading-engine.js` remains the compatibility entry point. PR #2107 remains in progress pending exact-head verification.
 
 - [x] #2106: reduce the shared latest-transition evaluator to a strategy dispatcher and colocate Conservative, Aggressive and Recovery Seller evaluation responsibilities under their respective use-case strategy folders; isolate shared market admission gating.
+
+## CI regression correction pass — 2026-12-09
+
+The first full Harvester coverage run on the evaluator-extraction head exposed several pre-existing integration points that had not been exercised by the focused tests. The corrections are now committed:
+
+- Fixed `process-runtime-status.js` imports to resolve the event contracts from `src/application/events`; the stale two-level relative paths also prevented process-entrypoint tests from loading.
+- Restored the exported `createSerializedTransitionQueue` helper consumed by its direct test.
+- Kept FILLED-acknowledgement reconciliation fail-closed when broker fill history is unavailable, but moved capability validation to the FILLED reconciliation path so a non-FILLED engine startup does not fail merely because a test or runtime broker has no fill-history method.
+- Applied the shutdown BUY gate before checking for a strategy execution route, preventing the route shortcut from bypassing the gate.
+- Corrected test composition to inject the owned-order management factory explicitly and fixed the gate fixture to preserve overridden capabilities while merging default state.
+- Made process-start evidence tests return the synchronous publication result expected by the lifecycle helper. Logger-close cleanup no longer mutates global `process.exitCode` itself; the outer startup-failure cleanup owns the final exit status.
+- Registered non-zero measured module-coverage floors for the extracted shared gate and strategy evaluators, based on the recorded CI coverage report. These are per-module floors, not a claim that the full coverage workflow passed.
+- Normalized repeated blank lines in the maintained architecture/roadmap documents.
+
+The diagnostic run was on the prior head `39b7055272bd92ab84abeeef872955f6124ab7da`. The fixes are committed through `69e8b5fda5de42eea33eecd2dd51bd8bd7a57bd0`. GitHub currently reports no Actions runs or status checks attached to the new API-created head, so exact-head CI remains unverified; do not treat the diagnostic run or these code corrections as a passing CI result.
