@@ -683,3 +683,7 @@ Moved shutdown-proof invalidation around order reconciliation/cancellation, defe
 ### Remaining Conservative use-case evidence
 
 Added direct regression tests and critical behavior ownership for the extracted executable transition submitter and engine option validator. These were the final two strategy-folder use-case sources not yet owned by the critical-behavior inventory; their coverage floors will be measured in the next successful coverage run.
+
+### Conservative recovery and evaluation context — 2026-12-08
+
+Moved Recovery SELL cancellation, trailing BUY cancellation/replacement wiring, Recovery Seller action authorization, latest-transition evaluator dependency composition, shutdown recovery and market-event context construction into a cohesive strategy-owned context module. Direct tests cover the Conservative-only absence of a Recovery Seller authorizer and explicit evaluator dependency wiring.
