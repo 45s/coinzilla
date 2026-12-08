@@ -2,6 +2,45 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { startOptionalTradingHistoryApi } from "./start-optional-trading-history-api.js"
 
+function createApiOptions({ logs, startedInputs, service, startupError } = {}) {
+  return {
+    env: {
+      TRADING_MODE: "testnet",
+    },
+    logger: {
+      info: (record) => logs.info.push(record),
+      warn: (record) => logs.warn.push(record),
+      error: (record) => logs.error.push(record),
+    },
+    startTradingHistoryApi: async (input) => {
+      startedInputs.push(input)
+      if (startupError) {
+        throw startupError
+      }
+      return service
+    },
+  }
+}
+
+function createApiResources({ enabled, database } = {}) {
+  return {
+    appConfig: {
+      components: {
+        tradingHistoryApi: {
+          enabled,
+        },
+      },
+    },
+    orderHistoryPersistence: {
+      relationalDatabase: database,
+    },
+    runtimeConfig: {
+      tradingMode: "testnet",
+    },
+    eventBus: { id: "event-bus" },
+  }
+}
+
 function createApiFixture({
   enabled = true,
   database = { id: "history-database" },
@@ -22,39 +61,16 @@ function createApiFixture({
       port: 8787,
     },
   }
-  const options = {
-    env: {
-      TRADING_MODE: "testnet",
-    },
-    logger: {
-      info: (record) => logs.info.push(record),
-      warn: (record) => logs.warn.push(record),
-      error: (record) => logs.error.push(record),
-    },
-    startTradingHistoryApi: async (input) => {
-      startedInputs.push(input)
-      if (startupError) {
-        throw startupError
-      }
-      return service
-    },
-  }
-  const resources = {
-    appConfig: {
-      components: {
-        tradingHistoryApi: {
-          enabled,
-        },
-      },
-    },
-    orderHistoryPersistence: {
-      relationalDatabase: database,
-    },
-    runtimeConfig: {
-      tradingMode: "testnet",
-    },
-    eventBus: { id: "event-bus" },
-  }
+  const options = createApiOptions({
+    logs,
+    startedInputs,
+    service,
+    startupError,
+  })
+  const resources = createApiResources({
+    enabled,
+    database,
+  })
   const runtime = {
     stop: runtimeStop,
     getOperator: () => "operator",
@@ -96,7 +112,7 @@ test("does not start the optional API when configuration disables it", async () 
 
 test("does not start the optional API without a stoppable runtime", async () => {
   const fixture = createApiFixture({
-    runtimeStop: undefined,
+    runtimeStop: null,
   })
 
   await startOptionalTradingHistoryApi({
@@ -128,7 +144,7 @@ test("starts the API with injected account readers and logs its bound address", 
 
 test("logs missing database and ledger persistence without blocking optional API startup", async () => {
   const fixture = createApiFixture({
-    database: undefined,
+    database: null,
     ledgerPersistence: {
       available: false,
       code: "LEDGER_PERSISTENCE_UNAVAILABLE",
@@ -143,7 +159,7 @@ test("logs missing database and ledger persistence without blocking optional API
 
   assert.equal(fixture.startedInputs.length, 1, "Unavailable persistence must not prevent the optional API from starting")
   assert.equal(fixture.logs.warn.length, 2, "Missing relational and ledger persistence must each produce a warning")
-  assert.equal(fixture.startedInputs[0].database, undefined, "The API must receive the unavailable database state")
+  assert.equal(fixture.startedInputs[0].database, null, "The API must receive the unavailable database state")
 })
 
 test("contains API startup failure and closes its ledger persistence", async () => {
