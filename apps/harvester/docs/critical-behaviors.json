@@ -4977,6 +4977,21 @@
       },
       "baselineRevision": "e10006818d10db9e4c5f69d2678f836e27c3cd60",
       "baselineSource": "Initial measured coverage after preserving lazy runtime context; the extracted module has no predecessor on develop."
+    },
+    {
+      "path": "src/use-cases/create-trailing-buy-cancellation-workflow.js",
+      "baseline": {
+        "lines": 83.79,
+        "branches": 78.79,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 80,
+        "branches": 75,
+        "functions": 95
+      },
+      "baselineRevision": "6852a9c161886947690f2a08754f0c3f5c716e3f",
+      "baselineSource": "Initial passing measured coverage after extracting trailing BUY cancellation; the module has no predecessor on develop."
     }
   ],
   "runtimeScope": {
