@@ -2,6 +2,10 @@ import { isMarketDataFresh, MARKET_DATA_MAX_AGE_MS } from "../domain/market/is-m
 import { BROKER_PORT_METHODS } from "../application/ports/broker.port.js"
 import { defaultLogger, SystemCustomError, toResult } from "@coinzilla/utils"
 import { StrategyId } from "../domain/strategies/strategy-ids.js"
+import {
+  GC_AGGRESSIVE_CONFIG,
+  GC_AGGRESSIVE_RUNTIME_ACCEPTANCE_COMPLETE,
+} from "../../config/strategies/gc-aggressive.js"
 import { createStrategyLogger } from "../application/logging/create-strategy-logger.js"
 import { createHarvesterReadinessReport } from "../application/operator/create-harvester-readiness-report.js"
 import { createMarketPriceErrorHandler } from "./create-market-price-error-handler.js"
@@ -27,6 +31,7 @@ import { createUserDataObservationHandler } from "./user-data/create-user-data-o
 import { createUserDataStatusHandler } from "./user-data/create-user-data-status-handler.js"
 import { createUserDataRecoveryHandler } from "./user-data/create-user-data-recovery-handler.js"
 import { createShutdownHandler } from "./shutdown/create-shutdown-handler.js"
+import { createAggressiveShutdownParticipant } from "./shutdown/create-aggressive-shutdown-participant.js"
 import { createConservativeShutdownParticipant } from "./shutdown/create-conservative-shutdown-participant.js"
 import { subscribeToMarketData } from "./subscriptions/subscribe-to-market-data.js"
 import { connectBroker } from "./broker/connect-broker.js"
@@ -712,6 +717,29 @@ function configureRecoverySellerRuntimeDispatch({
   })
 }
 
+function attachPortfolioWorkflowApi({ context } = {}) {
+  context.processMarketPrice = (...args) => context.portfolioWorkflow.processMarketPrice(...args)
+  context.processMarketBook = () => toResult({ data: { skipped: true,
+reason: "TRADING_ENGINE_NOT_READY" } })
+  context.updatePortfolio = (...args) => context.portfolioWorkflow.updatePortfolio(...args)
+  context.updateTradingAccounting = (...args) => context.portfolioWorkflow.updateTradingAccounting(...args)
+  context.updateAggressiveTradingAccounting = (...args) =>
+    context.portfolioWorkflow.updateAggressiveTradingAccounting(...args)
+  context.getPortfolio = (...args) => context.portfolioWorkflow.getPortfolio(...args)
+  context.getRecoveryLedger = (...args) => context.portfolioWorkflow.getRecoveryLedger(...args)
+  context.getAggressiveInventoryBasisLedger = (...args) =>
+    context.portfolioWorkflow.getAggressiveInventoryBasisLedger(...args)
+  context.getAggressiveGridState = (...args) =>
+    context.portfolioWorkflow.getAggressiveGridState(...args)
+  context.transitionAggressiveGridState = (...args) =>
+    context.portfolioWorkflow.transitionAggressiveGridState(...args)
+  context.reconcileAggressiveGridBuyOrderTerminal = (...args) =>
+    context.portfolioWorkflow.reconcileAggressiveGridBuyOrderTerminal(...args)
+  context.reconcileAggressiveGridSellOrderTerminal = (...args) =>
+    context.portfolioWorkflow.reconcileAggressiveGridSellOrderTerminal(...args)
+  context.completeRecoveryCycle = (...args) => context.portfolioWorkflow.completeRecoveryCycle(...args)
+}
+
 export function createHarvesterPortfolioContext({ startup } = {}) {
   const providerIdentity = startup.providerIdentity ?? resolveBinanceProviderIdentity({
     tradingMode: startup.tradingMode,
@@ -753,14 +781,7 @@ export function createHarvesterPortfolioContext({ startup } = {}) {
     recoveredState: accountRuntime.state,
     marketMetadata: accountRuntime.marketMetadata,
   }
-  context.processMarketPrice = (...args) => context.portfolioWorkflow.processMarketPrice(...args)
-  context.processMarketBook = () => toResult({ data: { skipped: true,
-reason: "TRADING_ENGINE_NOT_READY" } })
-  context.updatePortfolio = (...args) => context.portfolioWorkflow.updatePortfolio(...args)
-  context.updateTradingAccounting = (...args) => context.portfolioWorkflow.updateTradingAccounting(...args)
-  context.getPortfolio = (...args) => context.portfolioWorkflow.getPortfolio(...args)
-  context.getRecoveryLedger = (...args) => context.portfolioWorkflow.getRecoveryLedger(...args)
-  context.completeRecoveryCycle = (...args) => context.portfolioWorkflow.completeRecoveryCycle(...args)
+  attachPortfolioWorkflowApi({ context })
   context.getMarketMetadata = ({ symbol } = {}) => context.marketMetadata.get(symbol)
   context.getAccountSnapshot = () => startup.accountSnapshotManagerRef.current?.getAccountSnapshot()
   configureRecoverySellerRuntimeDispatch({
@@ -1200,6 +1221,11 @@ function createHarvesterTradingEngineActivator({ startup,
       getAdditionalTrackedBaseQuantity: portfolio.getAdditionalTrackedBaseQuantity,
       getAdditionalTrackedQuoteCashFlow: portfolio.getAdditionalTrackedQuoteCashFlow,
       recoverySellerPairs: startup.recoverySellerPairs,
+      aggressivePairs: GC_AGGRESSIVE_CONFIG.enabled === true ? GC_AGGRESSIVE_CONFIG.pairs : {},
+      aggressiveAcceptanceComplete: GC_AGGRESSIVE_RUNTIME_ACCEPTANCE_COMPLETE,
+      getAggressiveGridState: portfolio.getAggressiveGridState,
+      transitionAggressiveGridState: portfolio.transitionAggressiveGridState,
+      getAggressiveInventoryBasisLedger: portfolio.getAggressiveInventoryBasisLedger,
       volatilityPairs: startup.pairs,
       volatilityLogger: startup.logger,
       recoverySellerWorkflow: portfolio.recoverySellerWorkflow,
@@ -1207,6 +1233,9 @@ function createHarvesterTradingEngineActivator({ startup,
       evaluateRecoverySellerTransition: startup.evaluateRecoverySellerTransition,
       getRecoverySellerMarketMetadata: portfolio.getRecoverySellerMarketMetadata,
       updateTradingAccounting: portfolio.updateTradingAccounting,
+      updateAggressiveTradingAccounting: portfolio.updateAggressiveTradingAccounting,
+      reconcileAggressiveGridBuyOrderTerminal: portfolio.reconcileAggressiveGridBuyOrderTerminal,
+      reconcileAggressiveGridSellOrderTerminal: portfolio.reconcileAggressiveGridSellOrderTerminal,
       updateRecoverySellerAccounting: portfolio.recoverySellerWorkflow.applyBuyFill,
       completeRecoveryCycle: portfolio.completeRecoveryCycle,
       userDataState: resources.userDataState,
@@ -2023,13 +2052,23 @@ function getConservativeShutdownBlockers(userDataState) {
   return blockers
 }
 
-function createHarvesterRuntimeStop({ startup,
+function createHarvesterStrategyShutdownParticipants({
+  startup,
   resources,
-  accountSnapshots,
   userDataEvents,
-  marketDataLifecycle } = {}) {
-  const strategyShutdownParticipants = [
+} = {}) {
+  const aggressivePairs = GC_AGGRESSIVE_CONFIG.enabled === true
+    ? GC_AGGRESSIVE_CONFIG.pairs
+    : {}
+  return [
     ...(startup.strategyShutdownParticipants ?? []),
+    ...(startup.tradingEnabled && Object.keys(aggressivePairs).length > 0
+      ? [createAggressiveShutdownParticipant({
+        engine: resources.tradingEngine,
+        symbols: Object.keys(aggressivePairs),
+        drainUserDataEvents: userDataEvents.drainUserDataEvents,
+      })]
+      : []),
     ...(startup.tradingEnabled
       ? [createConservativeShutdownParticipant({
         engine: resources.tradingEngine,
@@ -2040,6 +2079,20 @@ function createHarvesterRuntimeStop({ startup,
       })]
       : []),
   ]
+}
+
+function createHarvesterRuntimeStop({
+  startup,
+  resources,
+  accountSnapshots,
+  userDataEvents,
+  marketDataLifecycle,
+} = {}) {
+  const strategyShutdownParticipants = createHarvesterStrategyShutdownParticipants({
+    startup,
+    resources,
+    userDataEvents,
+  })
   const stopRuntime = createShutdownHandler({
     state: resources.userDataState,
     strategyShutdownParticipants,
@@ -2107,6 +2160,25 @@ function resolveHarvesterRuntimeMarketDataMetadata({ startup }) {
   }
 }
 
+function createAggressiveRuntimeControlDescriptors({ resources, value } = {}) {
+  return {
+    stopAggressiveMarket: value((input) => {
+      const operation = resources.tradingEngine?.stopAggressiveMarket
+      return typeof operation === "function"
+        ? operation(input)
+        : toResult({ error: new Error("GC strategy runtime is unavailable") })
+    }),
+    resumeAggressiveMarket: value((input) => {
+      const operation = resources.tradingEngine?.resumeAggressiveMarket
+      return typeof operation === "function"
+        ? operation(input)
+        : toResult({ error: new Error("GC strategy runtime is unavailable") })
+    }),
+    isAggressiveMarketStopped: value((input) =>
+      resources.tradingEngine?.isAggressiveMarketStopped?.(input) === true),
+  }
+}
+
 function createHarvesterRuntimePropertyDescriptors({
   startup,
   portfolio,
@@ -2151,6 +2223,10 @@ function createHarvesterRuntimePropertyDescriptors({
     }),
     getVolatilityData: value(({ symbol } = {}) => resources.candleHistoryService.getSnapshot({ symbol })),
     getVolatilityProtectionState: value(({ symbol } = {}) => resources.tradingEngine?.getVolatilityProtectionState({ symbol })),
+    ...createAggressiveRuntimeControlDescriptors({
+      resources,
+      value,
+    }),
     startMarketData: value(async () => {
       const result = await marketDataLifecycle.start()
       if (result?.ok === false) {
@@ -2195,7 +2271,9 @@ function createHarvesterRuntimeResult({
     processMarketPrice: portfolio.processMarketPrice,
     updatePortfolio: portfolio.updatePortfolio,
     updateTradingAccounting: portfolio.updateTradingAccounting,
+    updateAggressiveTradingAccounting: portfolio.updateAggressiveTradingAccounting,
     getRecoveryLedger: portfolio.getRecoveryLedger,
+    getAggressiveInventoryBasisLedger: portfolio.getAggressiveInventoryBasisLedger,
     getMarketMetadata: portfolio.getMarketMetadata,
     getAccountSnapshot: portfolio.getAccountSnapshot,
     connected: true,

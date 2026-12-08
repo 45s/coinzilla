@@ -1,7 +1,7 @@
 # Harvester roadmap
 
 **Scope:** current Harvester priorities only. Issue threads own task details and status; domain specifications and ADRs own behavior.
-**Last reviewed:** 2026-12-05
+**Last reviewed:** 2026-12-08
 
 > Historical delivery notes and the pre-cleanup roadmap are preserved in [the consolidated roadmap archive](../../docs/archive/roadmap-history-2026-11-26.md#harvester-roadmap). Earlier extracted history remains in [the audit roadmap history](docs/audits/ROADMAP_HISTORY.md).
 
@@ -218,17 +218,22 @@ The decomposition is intended to preserve behavior, public exports, strategy/acc
 - `RS-RUNTIME-GRAPH-001` publishes `nextScenarioId: RS-RUNTIME-GRAPH-003`. The HSR catalogue validates that the target belongs to the same strategy registration; DSR displays a button to select it. Navigation does not transfer runtime state between scenarios; each graph is independently executable.
 - The Recovery Seller registry now discovers 17 `RS-RUNTIME` cases. The full-fill scenario remains `PARTIAL` domain coverage; this increment does not implement the partial-fill branch or claim complete Recovery Seller lifecycle coverage. The existing cross-strategy `RS-RUNTIME-GRAPH-002` remains unchanged.
 
-## GC-aggressive strategy — implementation increment 2026-12-01
+## GC-aggressive strategy — in-process runtime implementation
 
-[Issue #2068](https://github.com/45s/coinzilla/issues/2068) owns the separate `GC-aggressive` grid/recovery implementation; [the Aggressive Domain Specification](docs/domain/AGGRESSIVE_DOMAIN_SPECIFICATION.md) is canonical.
+[Issue #2068](https://github.com/45s/coinzilla/issues/2068) owns the separate `GC-aggressive` grid/recovery implementation. The canonical behavior is in [the Aggressive Domain Specification](docs/domain/AGGRESSIVE_DOMAIN_SPECIFICATION.md); the complete visual walkthrough is in [GC-aggressive Runtime Flows](docs/domain/AGGRESSIVE_RUNTIME_FLOWS.md).
 
-Implemented in draft [PR #2069](https://github.com/45s/coinzilla/pull/2069):
+The domain/planner foundation from [PR #2069](https://github.com/45s/coinzilla/pull/2069) is continued in draft [PR #2075](https://github.com/45s/coinzilla/pull/2075).
 
-- Distinct strategy identity, disabled-only configuration/metadata registration, and exact-decimal sticky GRID/RECOVERY mode resolver.
-- Aggressive Portfolio ownership is isolated from Conservative CG inventory.
-- A pure immutable per-BUY inventory-basis ledger accounts for net base and commission-inclusive quote cost, canonical fill idempotency/conflict detection, explicit SELL-to-BUY lot allocations, high-precision proportional partial-sell basis reduction, and exact final lot clearing.
-- The Aggressive evaluator resolves the strict >50% threshold from that ledger only when its active quantity reconciles exactly with the Aggressive Portfolio Position; missing/mismatched basis fails closed.
-- Pure per-BUY fee-aware SELL target plans and a consolidated recovery SELL plan are available offline.
-- A pure GRID BUY planner reuses the existing pair-level `priceStepPercent` and the same `calculateInitialBuyPrice` helper as Conservative for successive levels. It adds no separate grid-step or `gridDepth` configuration; the planner remains offline and unwired. Recovery economics include only active BUY lots, credit their confirmed net SELL proceeds, exclude fully liquidated historical lots, respect fee/step/keep-quantity rules, and use a tick-rounded current market price when the net cost-plus-profit target is already met.
+Implemented in this PR:
 
-**This is still not a runnable trading strategy.** The ledger and planners are not connected to durable fill ingestion/replay or a separate production runtime. Durable anchor/reservation state and investment reservations, BUY order placement, per-BUY SELL submission/acknowledgement, cancellation/fill reconciliation, consolidated recovery execution, runtime selection/configuration and production-flow DSR acceptance remain outstanding. Keep GC-aggressive disabled and unselectable until issue #2068 acceptance is complete.
+- The pure GRID BUY planner now enforces the approved fixed-anchor linear level formula and required `gridDepth` (integer 1..20), with `gridDepth * priceStepPercent < 100`.
+- Account-local in-memory `aggressiveInventoryBasisLedgers` beside the shared account Portfolio and order registry.
+- Atomic immutable GC Portfolio + per-BUY basis accounting, with duplicate identity parity and exact active-base-quantity reconciliation.
+- Account-scoped serialized GC accounting workflow and canonical GC-owned fill routing, isolated from Conservative Position and `RecoveryLedger`.
+- One-lot grid SELL ownership/allocation via application-owned `inventoryLotId`, with net base debit and commission-adjusted quote proceeds derived from canonical Fill facts.
+- Production latest-transition evaluation initializes a missing in-process grid state only after verifying zero GC base inventory, no remaining GC basis-lot quantity, and no active market orders; it reconciles the empty state and captures the fixed anchor in one atomic account transition, so concurrent first evaluations reuse the same anchored state. Existing exposure or uncertain evidence remains fail-closed. A new anchor after recovery is allowed only from a complete empty GRID state.
+- Eligible grid BUY plans reserve their levels atomically before submission through the shared order executor. The reservation ID is the explicit `clientOrderId`; accepted acknowledgements attach the canonical `brokerOrderId`. Confirmed pre-send deferrals release reservations; unknown outcomes retain them and prevent duplicate level use.
+
+**Not yet accepted end-to-end:** grid BUY fill/partial-fill accounting and terminal reservation release are connected to production order events. Originating-lot GRID SELL planning/submission/fill accounting and fail-closed terminal reconciliation are implemented. Existing active SELL coverage now requires exact canonical remaining-quantity and sufficient limit-price agreement with the fee/filter-adjusted lot plan; GC STOP compares its evaluation coverage snapshot with post-drain canonical order and inventory facts, so late fills or order/lot changes invalidate STOP proof. Strict-threshold RECOVERY now latches in account-local grid state; shutdown-only evaluation and operator BUY pauses suppress new BUY plans while allowing existing per-lot SELL management. Remaining in-process work: automatic GC-owned SELL cancellation/fill-race reconciliation and safe replacement; explicit multi-lot consolidated recovery allocation/execution; and canonical GC scenarios with real production-flow executors and DSR acceptance. HSR infrastructure from PR #2083 is already merged into current develop; build GC DSR scenarios on that canonical runner rather than duplicating its architecture. The independent GC STOP/RESUME API and shutdown participant are wired; process shutdown remains blocked while GC inventory or owned orders remain because durable persistence/restart replay are deferred.
+
+GC remains disabled and unselectable until the in-process lifecycle and DSR acceptance are complete. Durable anchor/reservation persistence, operational-state fill replay and process-restart recovery are explicitly the final phase; they must not block the working in-process application and must not be claimed as complete.

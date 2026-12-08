@@ -12,6 +12,8 @@ Harvester uses one shared Trading Engine with multiple strategy policies. The en
 
 This document records the current architectural direction. It does not define implementation APIs or settle the strategy and portfolio decisions listed in the roadmap.
 
+For the owner-approved GC-aggressive target lifecycle, see the [GC-aggressive Domain Specification](./domain/AGGRESSIVE_DOMAIN_SPECIFICATION.md) and its [runtime flow diagrams](./domain/AGGRESSIVE_RUNTIME_FLOWS.md). Those diagrams describe the target contract, not proof that every runtime transition is implemented.
+
 ## Product priority: make the trading loop work first
 
 The architecture exists to deliver a running trading application, not to postpone it. The mandatory first workflow is: load configuration → connect and subscribe to enabled-market prices → evaluate Conservative → validate and submit a broker order → process order updates and actual fills → update trading state → evaluate again and place the next required order. See [Trading First](./TRADING_FIRST.md), which takes precedence over optional architecture work.

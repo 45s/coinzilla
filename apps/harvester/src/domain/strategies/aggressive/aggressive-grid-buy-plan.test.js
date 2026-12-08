@@ -9,6 +9,7 @@ const baseInput = {
     priceStepPercent: "0.5",
     orderQuantity: "2",
     investment: "1000",
+    gridDepth: 20,
   },
   activeBuyCostBasis: "100",
   reservedQuote: "50",
@@ -23,7 +24,7 @@ const baseInput = {
   },
 }
 
-test("plans successive BUY levels with the existing Conservative price-step calculation", () => {
+test("plans bounded BUY levels from the fixed anchor", () => {
   const plan = createAggressiveGridBuyPlan(baseInput)
   assert.deepEqual(plan.orders, [
     {
@@ -56,7 +57,7 @@ test("plans successive BUY levels with the existing Conservative price-step calc
   assert.deepEqual(plan.blockers, [])
 })
 
-test("applies priceStepPercent successively rather than introducing another grid formula", () => {
+test("uses a fixed anchor and linear percentage-point offsets for every bounded level", () => {
   const plan = createAggressiveGridBuyPlan({
     ...baseInput,
     gridAnchorPrice: "100",
@@ -64,12 +65,17 @@ test("applies priceStepPercent successively rather than introducing another grid
       ...baseInput.marketRules,
       priceTickSize: "0.01",
     },
+    pairConfig: {
+      ...baseInput.pairConfig,
+      priceStepPercent: "1.5",
+      investment: "100000",
+      gridDepth: 3,
+    },
   })
   assert.deepEqual(plan.orders.map((order) => order.price), [
-    "99.5",
-    "99",
     "98.5",
-    "98",
+    "97",
+    "95.5",
   ])
 })
 
@@ -186,7 +192,7 @@ test("rejects invalid decimal values, missing market rules, and invalid occupied
       ...baseInput.pairConfig,
       priceStepPercent: "100",
     },
-  }), /less than 100/)
+  }), /gridDepth multiplied/)
 })
 
 test("rejects duplicate occupied levels and invalid fee/filter inputs", () => {
@@ -284,7 +290,8 @@ test("stops adding lower levels when exchange minimum notional is no longer met"
     gridAnchorPrice: "10",
     pairConfig: {
       ...baseInput.pairConfig,
-      priceStepPercent: "50",
+      priceStepPercent: "40",
+      gridDepth: 2,
       orderQuantity: "1",
       investment: "100",
     },
@@ -299,7 +306,7 @@ test("stops adding lower levels when exchange minimum notional is no longer met"
       minNotional: "3",
     },
   })
-  assert.deepEqual(plan.orders.map((order) => order.price), ["5"])
+  assert.deepEqual(plan.orders.map((order) => order.price), ["6"])
   assert.ok(plan.skippedLevels.some((level) => level.reason === "MIN_NOTIONAL"))
 })
 
@@ -310,6 +317,7 @@ test("stops safely when the next price rounds to zero", () => {
     pairConfig: {
       ...baseInput.pairConfig,
       priceStepPercent: "99.9",
+      gridDepth: 1,
       orderQuantity: "1",
       investment: "100",
     },
@@ -326,6 +334,39 @@ test("stops safely when the next price rounds to zero", () => {
   assert.deepEqual(plan.orders, [])
   assert.deepEqual(plan.skippedLevels, [{
     level: 1,
-    reason: "PRICE_CALCULATION_FAILED",
+    reason: "MIN_NOTIONAL",
   }])
+})
+
+
+test("requires gridDepth from 1 through 20 and rejects a grid reaching zero price", () => {
+  for (const gridDepth of [undefined, 0, 21, 1.5, "3"]) {
+    assert.throws(() => createAggressiveGridBuyPlan({
+      ...baseInput,
+      pairConfig: {
+        ...baseInput.pairConfig,
+        gridDepth,
+      },
+    }), /gridDepth/)
+  }
+  assert.throws(() => createAggressiveGridBuyPlan({
+    ...baseInput,
+    pairConfig: {
+      ...baseInput.pairConfig,
+      gridDepth: 2,
+      priceStepPercent: "50",
+    },
+  }), /gridDepth multiplied/)
+})
+
+test("does not create levels beyond the configured gridDepth", () => {
+  const plan = createAggressiveGridBuyPlan({
+    ...baseInput,
+    pairConfig: {
+      ...baseInput.pairConfig,
+      investment: "100000",
+      gridDepth: 2,
+    },
+  })
+  assert.deepEqual(plan.orders.map(({ level }) => level), [1, 2])
 })

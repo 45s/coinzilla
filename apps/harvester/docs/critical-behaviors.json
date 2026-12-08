@@ -11,7 +11,6 @@
     "src/domain/orders/",
     "src/domain/portfolio/",
     "src/domain/strategies/aggressive-strategy.js",
-    "src/domain/strategies/aggressive/",
     "src/domain/strategies/conservative/",
     "src/domain/strategies/strategy-ids.js",
     "src/index.js",
@@ -38,7 +37,22 @@
     "src/use-cases/resolve-user-data-account-blockers.helpers.js",
     "src/use-cases/resolve-user-data-account-blockers.js",
     "src/use-cases/restore-harvester-journal-state.js",
-    "src/use-cases/restore-harvester-operational-state.js"
+    "src/use-cases/restore-harvester-operational-state.js",
+    "src/domain/strategies/aggressive/aggressive-grid-buy-plan.js",
+    "src/domain/strategies/aggressive/aggressive-inventory-basis.js",
+    "src/domain/strategies/aggressive/aggressive-recovery-sell-plan.js",
+    "src/domain/strategies/aggressive/aggressive-sell-plan.js",
+    "src/domain/strategies/aggressive/resolve-aggressive-mode.js",
+    "src/application/providers/account-runtime-registry.js",
+    "src/bootstrap/harvester-trading-engine-composition.js",
+    "src/domain/orders/order-ownership.js",
+    "src/domain/strategies/aggressive/resolve-aggressive-sell-fill-allocations.js",
+    "src/use-cases/create-portfolio-workflow.js",
+    "src/use-cases/execute-strategy-decision.js",
+    "src/use-cases/order-event-workflow.js",
+    "src/use-cases/update-aggressive-trading-accounting.js",
+    "src/domain/strategies/aggressive/aggressive-grid-runtime-state.js",
+    "src/use-cases/"
   ],
   "behaviors": [
     {
@@ -2473,7 +2487,7 @@
     },
     {
       "id": "AGGRESSIVE_GRID_BUY_PLANNING",
-      "title": "GC-aggressive GRID BUY planning using existing priceStepPercent",
+      "title": "GC-aggressive bounded fixed-anchor GRID BUY planning",
       "sourceModules": [
         "src/domain/strategies/aggressive/aggressive-grid-buy-plan.js",
         "src/domain/strategies/aggressive-strategy.js"
@@ -2482,12 +2496,12 @@
       "tests": [
         {
           "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
-          "name": "plans successive BUY levels with the existing Conservative price-step calculation",
+          "name": "plans bounded BUY levels from the fixed anchor",
           "kind": "normal"
         },
         {
           "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
-          "name": "applies priceStepPercent successively rather than introducing another grid formula",
+          "name": "uses a fixed anchor and linear percentage-point offsets for every bounded level",
           "kind": "normal"
         },
         {
@@ -2548,49 +2562,595 @@
         {
           "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
           "name": "blocks an order quantity below the exchange minimum",
-          "kind": "failure"
+          "kind": "normal"
         },
         {
           "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
           "name": "stops adding lower levels when exchange minimum notional is no longer met",
-          "kind": "failure"
+          "kind": "normal"
         },
         {
           "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
           "name": "stops safely when the next price rounds to zero",
-          "kind": "failure"
-        },
-        {
-          "path": "src/domain/strategies/aggressive-strategy.test.js",
-          "name": "exposes GRID BUY plans using the configured priceStepPercent while keeping broker execution blocked",
           "kind": "normal"
         },
         {
-          "path": "src/domain/strategies/aggressive-strategy.test.js",
-          "name": "fails closed when the persisted grid reservation state is uncertain",
-          "kind": "failure"
+          "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
+          "name": "requires gridDepth from 1 through 20 and rejects a grid reaching zero price",
+          "kind": "normal"
         },
         {
-          "path": "src/domain/strategies/aggressive-strategy.test.js",
-          "name": "blocks GRID planning when existing priceStepPercent configuration is missing",
-          "kind": "failure"
-        },
-        {
-          "path": "src/domain/strategies/aggressive-strategy.test.js",
-          "name": "blocks GRID planning when authoritative fee or exchange rules are missing",
-          "kind": "failure"
+          "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.test.js",
+          "name": "does not create levels beyond the configured gridDepth",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "offline-only",
       "invariants": [
-        "GC-aggressive reuses the existing pairConfig.priceStepPercent; no separate grid-step setting or gridDepth configuration is introduced.",
-        "The first BUY level uses the persisted grid anchor; each subsequent level is calculated from the preceding rounded level with the same calculateInitialBuyPrice helper used by Conservative and the exchange price tick.",
+        "GC-aggressive uses pairConfig.priceStepPercent and a required gridDepth integer from 1 through 20; no separate grid-step setting is introduced.",
+        "Capture one fixed gridAnchorPrice per GRID cycle. Level n is anchor * (1 - n * priceStepPercent / 100), rounded down to the exchange price tick; do not compound from the preceding rounded level.",
         "Each level uses configured orderQuantity rounded down to quantityStepSize. The planner never shrinks a configured order to bypass the investment budget and rejects quantities below exchange minimums.",
         "Quote commitment is limit-price notional plus the supplied quote-equivalent fee reserve. Available investment subtracts active remaining BUY basis and authoritative outstanding unfilled BUY reservations before allocating new levels.",
         "Occupied levels are not duplicated. RECOVERY mode creates no BUY plan. Incomplete reservation state or active basis plus existing reservations above investment fails closed.",
-        "The planner is pure and never submits a broker order; the number of planned levels is naturally limited by remaining investment and exchange minimums, not a new gridDepth setting."
+        "The planner is pure and never submits a broker order. It plans no more than gridDepth levels and may stop earlier for budget or exchange minimum-notional constraints."
       ],
-      "limitation": "Offline-only planner: persisted grid anchor, durable BUY reservation lifecycle, level ownership transitions, broker BUY placement/acceptance, partial-fill reservation release, and cancellation/fill race reconciliation are not connected."
+      "limitation": "Offline-only planner: the fixed-anchor bounded calculation is implemented, but the production evaluator, account grid-state transitions, order submission/acceptance, partial-fill reservation lifecycle and cancellation/fill race reconciliation are not connected."
+    },
+    {
+      "id": "AGGRESSIVE_IN_PROCESS_FILL_ACCOUNTING",
+      "title": "GC-aggressive account-scoped fill accounting and strategy ownership",
+      "sourceModules": [
+        "src/application/providers/account-runtime-registry.js",
+        "src/bootstrap/harvester-trading-engine-composition.js",
+        "src/domain/orders/order-ownership.js",
+        "src/domain/strategies/aggressive/aggressive-inventory-basis.js",
+        "src/domain/strategies/aggressive/resolve-aggressive-sell-fill-allocations.js",
+        "src/use-cases/create-portfolio-workflow.js",
+        "src/use-cases/execute-strategy-decision.js",
+        "src/use-cases/order-event-workflow.js",
+        "src/use-cases/update-aggressive-trading-accounting.js"
+      ],
+      "tests": [
+        {
+          "path": "src/application/providers/account-runtime-registry.test.js",
+          "name": "creates independent in-memory trading state for each provider account",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/update-aggressive-trading-accounting.test.js",
+          "name": "applies a GC BUY fill to its own Portfolio position and per-BUY basis ledger atomically",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/update-aggressive-trading-accounting.test.js",
+          "name": "rejects a GC SELL without explicit allocations without changing either projection",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/order-event-workflow.test.js",
+          "name": "routes a GC-owned canonical fill to the GC accounting workflow",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/create-portfolio-workflow.test.js",
+          "name": "serializes GC and Conservative fills through one account Portfolio without cross-attribution",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/resolve-aggressive-sell-fill-allocations.test.js",
+          "name": "maps a GC grid SELL Fill to its originating BUY lot using actual net execution and fee facts",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/resolve-aggressive-sell-fill-allocations.test.js",
+          "name": "rejects a GC SELL whose third-asset fee cannot be valued in quote currency",
+          "kind": "failure"
+        },
+        {
+          "path": "src/domain/orders/order-ownership.test.js",
+          "name": "preserves and validates optional originating inventory lot identity",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/execute-strategy-decision.test.js",
+          "name": "propagates GC originating BUY lot identity through canonical order ownership",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/order-event-workflow.test.js",
+          "name": "routes a GC grid SELL with its registered originating BUY lot allocation",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/harvester-trading-engine-composition.test.js",
+          "name": "forwards the GC accounting workflow into the composed trading engine",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/update-aggressive-trading-accounting.test.js",
+          "name": "rejects invalid accounting inputs before creating either projection",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/update-aggressive-trading-accounting.test.js",
+          "name": "rejects a GC Portfolio whose active quantity disagrees with the per-BUY basis ledger",
+          "kind": "failure"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/resolve-aggressive-sell-fill-allocations.test.js",
+          "name": "rejects non-Fill and non-SELL inputs",
+          "kind": "failure"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/resolve-aggressive-sell-fill-allocations.test.js",
+          "name": "rejects a GC SELL when third-asset commission value exceeds its quote proceeds",
+          "kind": "failure"
+        }
+      ],
+      "runtimeStatus": "active",
+      "invariants": [
+        "Resolve GC fill ownership only from the registered canonical order; never infer ownership from client-order-ID prefixes.",
+        "Apply GC fills only to StrategyId.COIN_GRABBER_AGGRESSIVE and the GC per-BUY inventory-basis ledger; never mutate the Conservative RecoveryLedger or Position.",
+        "Stage Portfolio and per-BUY basis projections immutably and publish them together only after execution-identity parity and exact active-base-quantity reconciliation pass.",
+        "Serialize GC accounting through the same account-level transition queue used by the other strategies.",
+        "Reject GC SELL fills without explicit originating-BUY allocations; never invent FIFO or proportional allocation rules.",
+        "This in-process accounting behavior does not establish a runnable strategy, order-submission safety, or restart durability."
+      ]
+    },
+    {
+      "id": "AGGRESSIVE_GRID_RUNTIME_STATE",
+      "title": "GC-aggressive immutable in-process grid state, reservations and reconciliation",
+      "sourceModules": [
+        "src/domain/strategies/aggressive/aggressive-grid-runtime-state.js",
+        "src/use-cases/create-portfolio-workflow.js",
+        "src/bootstrap/start-harvester.js",
+        "src/use-cases/create-latest-transition-evaluator.js",
+        "src/use-cases/conservative-trading-engine.js",
+        "src/bootstrap/harvester-trading-engine-composition.js",
+        "src/use-cases/submit-aggressive-grid-buy-plans.js",
+        "src/use-cases/order-event-workflow.js",
+        "src/use-cases/submit-aggressive-grid-sell-plans.js",
+        "src/domain/strategies/aggressive-strategy.js",
+        "src/use-cases/create-aggressive-stop-workflow.js",
+        "src/bootstrap/shutdown/create-aggressive-shutdown-participant.js"
+      ],
+      "integrationRequired": false,
+      "tests": [
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "name": "creates isolated immutable GRID state with an incomplete initial reservation snapshot",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "name": "captures one fixed anchor only after a complete empty GRID reconciliation",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "name": "reserves a level once and derives exact quote commitment and occupied levels",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "name": "binds broker acknowledgement and out-of-order fill only to canonical brokerOrderId",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "name": "releases a canceled partial BUY reservation but keeps its level occupied until SELL reconciliation",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "name": "requires terminal order and complete fill evidence before releasing a reservation",
+          "kind": "failure"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "name": "incomplete snapshots preserve last known reservations but fail closed; complete snapshots replace them",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "name": "keeps RECOVERY sticky and resets the anchor only after authoritative empty completion",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "name": "partial BUY fills reduce only the unfilled quote reservation and reject commitment increases",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "name": "deduplicates exact BUY fill replay even after a later partial fill",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "name": "deduplicates a late fill replay after its terminal BUY reservation has been released",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "name": "rejects malformed reservation records during authoritative reconciliation",
+          "kind": "failure"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "name": "rejects duplicate reservation IDs, levels and broker order identities",
+          "kind": "failure"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "name": "rejects malformed active lots and duplicate lot identities",
+          "kind": "failure"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "name": "rejects malformed snapshots and mutable runtime states",
+          "kind": "failure"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "name": "rejects new BUYs without a fixed anchor and in RECOVERY mode",
+          "kind": "failure"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "name": "rejects invalid reservation and broker submission transitions",
+          "kind": "failure"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "name": "rejects malformed and uncorrelated BUY fill facts",
+          "kind": "failure"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "name": "requires terminal fill evidence before releasing a BUY reservation",
+          "kind": "failure"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "name": "rejects contradictory terminal outcomes and requires SELL reconciliation to free a level",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/create-portfolio-workflow.test.js",
+          "name": "serializes immutable GC grid state transitions per account and isolates markets and workflows",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/create-portfolio-workflow.test.js",
+          "name": "rejects GC grid workflow transitions that return mutable or mismatched state",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/start-harvester.test.js",
+          "name": "exposes account-local GC grid state operations through the Harvester portfolio context",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/create-latest-transition-evaluator.test.js",
+          "name": "routes GC symbols through an isolated evaluator with GC-owned orders and account grid state",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/create-latest-transition-evaluator.test.js",
+          "name": "keeps GC shutdown recovery evaluation available behind the normal BUY shutdown gate",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/create-latest-transition-evaluator.test.js",
+          "name": "rejects GC execution routes that overlap Conservative or Recovery Seller",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/harvester-trading-engine-composition.test.js",
+          "name": "rejects configured GC routes before independent runtime and DSR acceptance",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/harvester-trading-engine-composition.test.js",
+          "name": "allows GC composition only after explicit acceptance",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/harvester-trading-engine-composition.test.js",
+          "name": "blocks the composed trading engine before broker composition when GC acceptance is incomplete",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/submit-aggressive-grid-buy-plans.test.js",
+          "name": "submits a reserved GC grid BUY and records the canonical broker order ID",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/submit-aggressive-grid-buy-plans.test.js",
+          "name": "retains the GC grid BUY reservation when broker submission outcome is unknown",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/submit-aggressive-grid-buy-plans.test.js",
+          "name": "fails closed when a submitted GC BUY acknowledgement has no canonical brokerOrderId",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/create-portfolio-workflow.test.js",
+          "name": "accounts partial GC grid BUY fills against the exact reservation and actual fee-inclusive quote cost",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/create-portfolio-workflow.test.js",
+          "name": "rejects a GC grid BUY fill without its matching reservation before publishing accounting",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/create-portfolio-workflow.test.js",
+          "name": "does not release a GC BUY reservation when terminal fill history is incomplete",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/create-portfolio-workflow.test.js",
+          "name": "releases a canceled GC BUY reservation after its partial fills are fully reconciled",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.test.js",
+          "name": "releases unused quote commitment after a fully filled BUY is authoritatively reconciled",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/order-event-workflow.test.js",
+          "name": "reconciles GC BUY fill history before releasing its terminal grid reservation",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/submit-aggressive-grid-sell-plans.test.js",
+          "name": "submits each GC grid SELL with its originating BUY Fill ownership",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/submit-aggressive-grid-sell-plans.test.js",
+          "name": "does not submit grid SELLs when another safety blocker exists",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/submit-aggressive-grid-sell-plans.test.js",
+          "name": "does not submit when every lot already has an active SELL order",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/submit-aggressive-grid-sell-plans.test.js",
+          "name": "does not submit BUY orders after the shared executor defers a grid SELL",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/submit-aggressive-grid-sell-plans.test.js",
+          "name": "fails closed and pauses when a submitted grid SELL has no canonical broker order ID",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/submit-aggressive-grid-sell-plans.test.js",
+          "name": "does not submit a grid SELL with zero quantity or missing price",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/submit-aggressive-grid-sell-plans.test.js",
+          "name": "requires the shared strategy order executor",
+          "kind": "failure"
+        },
+        {
+          "path": "src/domain/strategies/aggressive-strategy.test.js",
+          "name": "does not plan a duplicate GC grid SELL for a lot with an active originating-lot order",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/strategies/aggressive-strategy.test.js",
+          "name": "blocks GC grid SELL planning when an active SELL lacks originating-lot ownership",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/create-latest-transition-evaluator.test.js",
+          "name": "submits originating-lot GRID SELL orders before additional GC grid BUYs",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/create-latest-transition-evaluator.test.js",
+          "name": "does not submit additional GC grid BUYs when the originating-lot SELL is deferred",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/create-portfolio-workflow.test.js",
+          "name": "closes the originating GC grid lot only after complete terminal SELL fill reconciliation",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/create-portfolio-workflow.test.js",
+          "name": "replays identical GC grid SELL terminal history and rejects conflicting fill facts",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/create-portfolio-workflow.test.js",
+          "name": "keeps a partially sold GC grid lot occupied after a canceled SELL is reconciled",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/create-portfolio-workflow.test.js",
+          "name": "rejects GC grid SELL terminal histories with wrong-order, unapplied or duplicate fills",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/create-portfolio-workflow.test.js",
+          "name": "retains GC grid lot occupancy when terminal SELL fill history is incomplete",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/create-latest-transition-evaluator.test.js",
+          "name": "keeps GC SELL coverage active while shutdown closes new BUY admission",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/create-latest-transition-evaluator.test.js",
+          "name": "suppresses GC BUY plans during operator BUY pause without blocking originating-lot SELLs",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/create-latest-transition-evaluator.test.js",
+          "name": "persists the GC RECOVERY transition so later evaluations cannot return to GRID",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/create-portfolio-workflow.test.js",
+          "name": "rejects terminal GC SELL history applied with a different originating-lot allocation",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/create-portfolio-workflow.test.js",
+          "name": "rejects GC terminal SELL history that omits an already-applied fill for the same broker order",
+          "kind": "failure"
+        },
+        {
+          "path": "src/domain/strategies/aggressive/aggressive-inventory-basis.test.js",
+          "name": "fingerprints explicit SELL allocations by their exact lot and financial facts",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/create-aggressive-stop-workflow.test.js",
+          "name": "stops only GC BUY admission, cancels GC BUYs and verifies per-lot SELL coverage",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/create-aggressive-stop-workflow.test.js",
+          "name": "keeps the GC STOP latch closed when any remaining lot lacks SELL coverage",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/create-aggressive-stop-workflow.test.js",
+          "name": "refuses to resume GC BUY admission while inventory or owned orders remain",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/create-aggressive-stop-workflow.test.js",
+          "name": "resumes GC only after all inventory, reservations and owned orders are empty",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/create-aggressive-stop-workflow.test.js",
+          "name": "blocks GC STOP completion while sticky recovery requires consolidated SELL execution",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/shutdown/create-aggressive-shutdown-participant.test.js",
+          "name": "registers GC shutdown independently and stops each configured market",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/shutdown/create-aggressive-shutdown-participant.test.js",
+          "name": "keeps shutdown blocked when a GC market cannot prove originating-lot SELL coverage",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/create-latest-transition-evaluator.test.js",
+          "name": "suppresses GC BUY plans after an independent GC STOP latch while preserving SELL coverage",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/create-aggressive-stop-workflow.test.js",
+          "name": "allows GC shutdown in RECOVERY after all inventory and orders are reconciled",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/shutdown/create-aggressive-shutdown-participant.test.js",
+          "name": "blocks process shutdown while GC inventory remains despite valid per-lot SELL coverage",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/create-aggressive-stop-workflow.test.js",
+          "name": "fails closed when a GC inventory basis ledger belongs to another market",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/create-aggressive-stop-workflow.test.js",
+          "name": "fails closed when a GC inventory basis lot has a negative remaining quantity",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/create-aggressive-stop-workflow.test.js",
+          "name": "rejects incomplete GC STOP dependencies and invalid market requests",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/create-aggressive-stop-workflow.test.js",
+          "name": "fails closed when GC grid state or BUY reservations are not reconciled",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/create-aggressive-stop-workflow.test.js",
+          "name": "fails closed for unresolved GC orders and BUY orders that survive cancellation",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/create-aggressive-stop-workflow.test.js",
+          "name": "does not continue GC STOP reconciliation after BUY cancellation fails",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/create-aggressive-stop-workflow.test.js",
+          "name": "rejects GC RESUME while the grid remains in RECOVERY even without inventory",
+          "kind": "failure"
+        },
+        {
+          "path": "src/domain/strategies/aggressive-strategy.test.js",
+          "name": "blocks an active GC grid SELL whose remaining quantity no longer covers its originating lot",
+          "kind": "failure"
+        },
+        {
+          "path": "src/domain/strategies/aggressive-strategy.test.js",
+          "name": "blocks an active GC grid SELL whose limit price no longer meets the lot's net-profit requirement",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/create-aggressive-stop-workflow.test.js",
+          "name": "keeps GC STOP blocked when the latest production evaluation cannot prove complete SELL coverage",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/create-aggressive-stop-workflow.test.js",
+          "name": "invalidates GC STOP coverage when a late SELL fill changes the canonical order after evaluation",
+          "kind": "failure"
+        }
+      ],
+      "invariants": [
+        "Grid runtime state is an immutable value stored in an account-local Map, isolated from CG and RS state.",
+        "One fixed grid anchor may be captured only once at the start of an empty GRID cycle after complete reservation reconciliation.",
+        "New BUY reservations require complete state, a captured anchor, GRID mode, an unoccupied level and positive exact quote commitment; quote reservation totals are derived with decimal arithmetic.",
+        "Broker acknowledgement and BUY fill identity use canonical brokerOrderId only. clientOrderId is not accepted as ownership identity; a fill arriving before the acknowledgement may bind the canonical brokerOrderId.",
+        "Partial BUY fills reduce only the unfilled quote commitment. A terminal reservation is released only after complete fill reconciliation; an active BUY lot keeps its level occupied until its SELL is fully reconciled.",
+        "Incomplete snapshots preserve last-known state but set reservationStateComplete=false, blocking new BUY reservations until a complete authoritative snapshot replaces it.",
+        "RECOVERY mode is sticky. A new GRID cycle and anchor are allowed only after authoritative recovery completion with no active lots or BUY reservations.",
+        "BUY fill replay is idempotent only when the reservation, canonical brokerOrderId, lot identity and remaining quote commitment facts match; unseen fills after terminal release fail closed.",
+        "The Portfolio workflow reads and transitions GC grid state through an account-local Map, serializing every transition on the same account updateQueue as Portfolio accounting.",
+        "An enabled GC pair is dispatched through an independent latest-transition evaluator before CG or RS evaluation; a symbol cannot overlap GC with CG or RS routes.",
+        "The GC evaluator receives only GC-owned active orders, the account-local grid state and per-BUY inventory basis ledger, plus supported exchange market rules.",
+        "The GC evaluator reuses account readiness, pause, unowned-open-order, fresh-price and shutdown-recovery gates. Eligible grid BUY plans are submitted only after all planned levels are atomically reserved; reservationId is the explicit clientOrderId and accepted acknowledgements record canonical brokerOrderId. Any other strategy blocker suppresses submission.",
+        "Engine composition rejects non-empty GC pair routes until the explicit runtime acceptance flag is true; canonical GC enabled config and runtime acceptance constant remain false.",
+        "Production GC GRID_BUY fill accounting stages the Portfolio, per-BUY basis ledger and grid reservation together on the account update queue; actual fee-inclusive quote cost reduces the remaining commitment exactly once per canonical Fill ID.",
+        "A GC BUY reservation is released only after terminal order fill history is complete and its summed quantity equals the canonical order executed quantity. Partial canceled/expired fills remain active lots and keep their level occupied; incomplete evidence retains the reservation.",
+        "GC grid SELL plans are per originating BUY Fill and carry that Fill ID as inventoryLotId. Existing active GRID_SELL ownership suppresses duplicate coverage; missing or conflicting active SELL attribution blocks both further SELL planning and new BUY spending.",
+        "Eligible GC grid SELL orders are submitted through the shared strategy order executor before any additional grid BUY. Deferred, unknown, incomplete or non-canonical SELL acknowledgements prevent additional BUY submission.",
+        "A terminal GRID_SELL releases its originating level only after unique canonical SELL fills match the order's market, broker identity, applied-fill fingerprints and exact executed quantity; incomplete or conflicting history fails closed.",
+        "A strict-threshold RECOVERY decision is persisted to the account-local grid state before submission; subsequent evaluations remain in RECOVERY even if current active cost basis falls.",
+        "Shutdown-only evaluation and operator BUY pauses close GC BUY admission without suppressing existing originating-lot SELL coverage.",
+        "Terminal GRID_SELL reconciliation must compare the applied SELL allocation fingerprint to the exact registered originating BUY lot, not only the fill identity.",
+        "Terminal GRID_SELL history must contain every already-applied SELL fill for the exact market and broker-order identity; a quantity-matching subset is not sufficient.",
+        "GC STOP and shutdown use an independent market-scoped admission latch, cancel/reconcile only GC-owned BUY orders, and require exactly one active originating-lot SELL for every remaining GC inventory lot before shutdown is safe.",
+        "An active GRID SELL counts as per-lot coverage only when its canonical remaining quantity exactly matches the current fee/filter-adjusted lot plan and its limit price meets the required net-proceeds floor; mismatches block STOP until authoritative cancel/fill reconciliation.",
+        "GC STOP compares its latest evaluation's per-lot SELL coverage snapshot with the post-drain canonical order and inventory facts; any late fill or order/lot mutation invalidates the earlier snapshot."
+      ],
+      "limitation": "In-process GRID BUY planning, atomic reservation/submission, canonical acknowledgement, partial-fill Portfolio/basis/grid accounting and terminal reservation release are implemented and tested. Per-originating-lot GRID SELL planning, shared-executor submission, canonical SELL fill accounting and terminal fill-history reconciliation with lot/level release are implemented and tested. Independent market-scoped GC STOP preserves per-lot SELL coverage and is tested. Process shutdown remains blocked while any GC inventory or owned order remains because durable persistence and restart replay are deferred; sticky RECOVERY with inventory also remains blocked because consolidated multi-lot recovery SELL execution is not implemented. Executable production-flow DSR scenarios remain incomplete.",
+      "runtimeStatus": "offline-only"
     }
   ],
   "coverageBaseline": {
@@ -2606,7 +3166,7 @@
       "branches": 83.22,
       "functions": 96
     },
-    "note": "The original 30 critical-module floors retain their measured baseline provenance. The seven additional critical modules introduced by release PR #1662 were measured from its develop source head and then re-measured with all 37 modules enforced in workflow run 44966859719; their per-module baseline and minimum values are recorded in moduleCoverage. The start-provider-accounts.js module was separately measured from develop 6405aafa1824e61de7fee420f54b436eed30cb5e in workflow run 45934755515 (Harvester job 140295275348); its measured baseline is lines 92.78%, branches 76.83%, functions 97.87%, with policy floors 90%, 75%, and 95%. The Recovery Seller STOP workflow and resolver were measured from develop source SHA 2a030b960ba43a6911a98b2f5b2662b04eef5453 in workflow run 46041844024 (Harvester job 140651244165), before their implementation changes; measured baselines and non-weakened minimum floors are recorded in moduleCoverage. Exact implementation-head coverage from run 46045551059 (Harvester job 140663786408): STOP workflow 96.53% lines / 93.22% branches / 100% functions; STOP resolver 98.78% lines / 92.45% branches / 100% functions. The three offline Recovery Seller BUY replay/account-audit modules were baselined from test-only PR #1938 head 40b63d6af69703ba896cb844a1eea6a5cf0faac4 (coverage workflow run 46040222360, Harvester job 140645766306), with source base develop d9330f58c2238afa8d2b0a7ff20734faaec93032. A source comparison to develop 21f32ad24719875a20cc7ef38c76dfc16beed085 found no changes in these three modules, so the measured values remain the exact develop-source baseline. Exact PR #1939 head dc6665d961570d4b3513486fbeef9313808c39d8 coverage run 46056521344 (Harvester job 140700245057) enforced the expanded 53-module inventory; all critical module floors passed. The lifecycle-event-dtos.js module was separately measured against the current develop source: PR #2016 head 3095ff3139f725c4a951a6b2133b62644902b44b contains the same file blob as develop base 13c3b66a4aa0c48ec37714ff016a2477789fddab. Coverage workflow run 46189582044 (Harvester job 141117081941) measured 95.38% lines, 84.49% branches, and 96.91% functions; policy floors are 95%, 80%, and 95%. Exact PR #2017 implementation head bdeda2692c4b4994cb649cdb4fb7e55e8015f299 coverage workflow run 46242593246 (Harvester job 141282535055): lifecycle-event-dtos.js 95.48% lines / 85.59% branches / 97.06% functions; validate-operational-state-recovery-facts.js 97.10% lines / 93.40% branches / 100% functions. All critical-module floors passed. Exact PR #2017 head e5db3e9233655b1ac7ef371ba39970a1b0da8c8a coverage workflow run 46244922006 (Harvester job 141289792729): lifecycle-event-dtos.js 95.49% lines / 85.61% branches / 97.06% functions; recovery-completion.js 99.19% lines / 97.37% branches / 100% functions; validate-operational-state-recovery-facts.js 96.84% lines / 92.73% branches / 100% functions. All critical-module floors passed. The newly introduced shared sell-price module is covered by its focused five-case unit suite; its module floor is initialized at the measured 100% coverage result from the exact PR implementation head and follows the 95% baseline policy. Aggressive per-BUY domain modules first introduced in PR #2069 are baselined from implementation head dc7ffe7d63320e85c02ceee97f92b5fa44fa74e9 (Unit Tests workflow run 46625110023, Harvester job 142564738348); they do not exist in the develop source baseline. Measured lines/branches/functions: aggressive-strategy.js 95.05/89.61/100; aggressive-inventory-basis.js 90.76/71.11/96.97; aggressive-sell-plan.js 100/100/100; resolve-aggressive-mode.js 97.53/94.12/100; sell-price.js 100/100/100. Floors use the same measured-baseline 5-point policy; latestObserved is refreshed by exact-head coverage. The consolidated Aggressive recovery SELL planner was measured on exact implementation head 81fedfe4e6e7d4f56d851c98ebb84ea9915356c2 (coverage workflow run 46628902846, Harvester job 142578128731): 100% lines / 100% branches / 100% functions; policy floors are 95/95/95. The Aggressive GRID BUY planner was measured on exact implementation head 1246050647ce77c5449dcdd1a4c8ffdf63cf3a77 (coverage workflow run 46631285392, Harvester job 142586288159): 99.23% lines / 96.39% branches / 100% functions; policy floors are 95/95/95."
+    "note": "The original 30 critical-module floors retain their measured baseline provenance. The seven additional critical modules introduced by release PR #1662 were measured from its develop source head and then re-measured with all 37 modules enforced in workflow run 44966859719; their per-module baseline and minimum values are recorded in moduleCoverage. The start-provider-accounts.js module was separately measured from develop 6405aafa1824e61de7fee420f54b436eed30cb5e in workflow run 45934755515 (Harvester job 140295275348); its measured baseline is lines 92.78%, branches 76.83%, functions 97.87%, with policy floors 90%, 75%, and 95%. The Recovery Seller STOP workflow and resolver were measured from develop source SHA 2a030b960ba43a6911a98b2f5b2662b04eef5453 in workflow run 46041844024 (Harvester job 140651244165), before their implementation changes; measured baselines and non-weakened minimum floors are recorded in moduleCoverage. Exact implementation-head coverage from run 46045551059 (Harvester job 140663786408): STOP workflow 96.53% lines / 93.22% branches / 100% functions; STOP resolver 98.78% lines / 92.45% branches / 100% functions. The three offline Recovery Seller BUY replay/account-audit modules were baselined from test-only PR #1938 head 40b63d6af69703ba896cb844a1eea6a5cf0faac4 (coverage workflow run 46040222360, Harvester job 140645766306), with source base develop d9330f58c2238afa8d2b0a7ff20734faaec93032. A source comparison to develop 21f32ad24719875a20cc7ef38c76dfc16beed085 found no changes in these three modules, so the measured values remain the exact develop-source baseline. Exact PR #1939 head dc6665d961570d4b3513486fbeef9313808c39d8 coverage run 46056521344 (Harvester job 140700245057) enforced the expanded 53-module inventory; all critical module floors passed. The lifecycle-event-dtos.js module was separately measured against the current develop source: PR #2016 head 3095ff3139f725c4a951a6b2133b62644902b44b contains the same file blob as develop base 13c3b66a4aa0c48ec37714ff016a2477789fddab. Coverage workflow run 46189582044 (Harvester job 141117081941) measured 95.38% lines, 84.49% branches, and 96.91% functions; policy floors are 95%, 80%, and 95%. Exact PR #2017 implementation head bdeda2692c4b4994cb649cdb4fb7e55e8015f299 coverage workflow run 46242593246 (Harvester job 141282535055): lifecycle-event-dtos.js 95.48% lines / 85.59% branches / 97.06% functions; validate-operational-state-recovery-facts.js 97.10% lines / 93.40% branches / 100% functions. All critical-module floors passed. Exact PR #2017 head e5db3e9233655b1ac7ef371ba39970a1b0da8c8a coverage workflow run 46244922006 (Harvester job 141289792729): lifecycle-event-dtos.js 95.49% lines / 85.61% branches / 97.06% functions; recovery-completion.js 99.19% lines / 97.37% branches / 100% functions; validate-operational-state-recovery-facts.js 96.84% lines / 92.73% branches / 100% functions. All critical-module floors passed. The newly introduced shared sell-price module is covered by its focused five-case unit suite; its module floor is initialized at the measured 100% coverage result from the exact PR implementation head and follows the 95% baseline policy. Aggressive per-BUY domain modules first introduced in PR #2069 are baselined from implementation head dc7ffe7d63320e85c02ceee97f92b5fa44fa74e9 (Unit Tests workflow run 46625110023, Harvester job 142564738348); they do not exist in the develop source baseline. Measured lines/branches/functions: aggressive-strategy.js 95.05/89.61/100; aggressive-inventory-basis.js 90.76/71.11/96.97; aggressive-sell-plan.js 100/100/100; resolve-aggressive-mode.js 97.53/94.12/100; sell-price.js 100/100/100. Floors use the same measured-baseline 5-point policy; latestObserved is refreshed by exact-head coverage. The consolidated Aggressive recovery SELL planner was measured on exact implementation head 81fedfe4e6e7d4f56d851c98ebb84ea9915356c2 (coverage workflow run 46628902846, Harvester job 142578128731): 100% lines / 100% branches / 100% functions; policy floors are 95/95/95. The Aggressive GRID BUY planner was measured on exact implementation head 1246050647ce77c5449dcdd1a4c8ffdf63cf3a77 (coverage workflow run 46631285392, Harvester job 142586288159): 99.23% lines / 96.39% branches / 100% functions; policy floors are 95/95/95. The GC grid BUY submission module first introduced in PR #2075 head cf9ae4c021f60968b974de96604be76ec50dd4e6 was measured in coverage workflow run 47453663815 (Harvester job 145461872276): lines 96.10%, branches 93.06%, functions 96.15%; policy floors are 95%, 90%, and 95%."
   },
   "moduleCoverage": [
     {
@@ -2628,6 +3188,24 @@
       }
     },
     {
+      "path": "src/application/providers/account-runtime-registry.js",
+      "baseline": {
+        "lines": 98.18,
+        "branches": 95.77,
+        "functions": 86.54
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 85
+      },
+      "latestObserved": {
+        "lines": 98.18,
+        "branches": 95.77,
+        "functions": 86.54
+      }
+    },
+    {
       "path": "src/bootstrap/account/create-account-snapshot-manager.js",
       "baseline": {
         "lines": 83.47,
@@ -2643,6 +3221,24 @@
         "lines": 83.47,
         "branches": 81.54,
         "functions": 95.18
+      }
+    },
+    {
+      "path": "src/bootstrap/harvester-trading-engine-composition.js",
+      "baseline": {
+        "lines": 97.33,
+        "branches": 87.5,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 85,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 97.33,
+        "branches": 87.5,
+        "functions": 100
       }
     },
     {
@@ -2715,6 +3311,24 @@
         "lines": 93.1,
         "branches": 78.57,
         "functions": 97.92
+      }
+    },
+    {
+      "path": "src/bootstrap/shutdown/create-aggressive-shutdown-participant.js",
+      "baseline": {
+        "lines": 93.18,
+        "branches": 75,
+        "functions": 92.86
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 75,
+        "functions": 90
+      },
+      "latestObserved": {
+        "lines": 93.18,
+        "branches": 75,
+        "functions": 92.86
       }
     },
     {
@@ -3121,13 +3735,13 @@
     {
       "path": "src/domain/orders/order-ownership.js",
       "baseline": {
-        "lines": 86.5,
-        "branches": 81.03,
+        "lines": 100,
+        "branches": 100,
         "functions": 100
       },
       "minimum": {
-        "lines": 85,
-        "branches": 80,
+        "lines": 95,
+        "branches": 95,
         "functions": 95
       },
       "latestObserved": {
@@ -3263,6 +3877,32 @@
       }
     },
     {
+      "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.js",
+      "baseline": {
+        "lines": 99.23,
+        "branches": 96.39,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      }
+    },
+    {
+      "path": "src/domain/strategies/aggressive/aggressive-grid-runtime-state.js",
+      "baseline": {
+        "lines": 90,
+        "branches": 80,
+        "functions": 90
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 80,
+        "functions": 90
+      }
+    },
+    {
       "path": "src/domain/strategies/aggressive/aggressive-inventory-basis.js",
       "baseline": {
         "lines": 90.76,
@@ -3326,6 +3966,24 @@
       "latestObserved": {
         "lines": 97.53,
         "branches": 94.12,
+        "functions": 100
+      }
+    },
+    {
+      "path": "src/domain/strategies/aggressive/resolve-aggressive-sell-fill-allocations.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 100,
+        "branches": 100,
         "functions": 100
       }
     },
@@ -3852,6 +4510,24 @@
       }
     },
     {
+      "path": "src/use-cases/create-aggressive-stop-workflow.js",
+      "baseline": {
+        "lines": 88.41,
+        "branches": 68.42,
+        "functions": 93.94
+      },
+      "minimum": {
+        "lines": 85,
+        "branches": 65,
+        "functions": 90
+      },
+      "latestObserved": {
+        "lines": 88.41,
+        "branches": 68.42,
+        "functions": 93.94
+      }
+    },
+    {
       "path": "src/use-cases/create-conservative-shutdown-safety.js",
       "baseline": {
         "lines": 89.28,
@@ -3867,6 +4543,37 @@
         "lines": 89.28,
         "branches": 77.65,
         "functions": 100
+      }
+    },
+    {
+      "path": "src/use-cases/create-latest-transition-evaluator.js",
+      "baseline": {
+        "lines": 90,
+        "branches": 80,
+        "functions": 90
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 80,
+        "functions": 90
+      }
+    },
+    {
+      "path": "src/use-cases/create-portfolio-workflow.js",
+      "baseline": {
+        "lines": 86.63,
+        "branches": 81.41,
+        "functions": 87.72
+      },
+      "minimum": {
+        "lines": 85,
+        "branches": 80,
+        "functions": 85
+      },
+      "latestObserved": {
+        "lines": 86.63,
+        "branches": 81.41,
+        "functions": 87.72
       }
     },
     {
@@ -3924,6 +4631,24 @@
       }
     },
     {
+      "path": "src/use-cases/execute-strategy-decision.js",
+      "baseline": {
+        "lines": 88.68,
+        "branches": 88.3,
+        "functions": 97.62
+      },
+      "minimum": {
+        "lines": 85,
+        "branches": 85,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 88.68,
+        "branches": 88.3,
+        "functions": 97.62
+      }
+    },
+    {
       "path": "src/use-cases/fetch-account-trade-history.js",
       "baseline": {
         "lines": 90,
@@ -3939,6 +4664,24 @@
         "lines": 90,
         "branches": 81.82,
         "functions": 90.91
+      }
+    },
+    {
+      "path": "src/use-cases/order-event-workflow.js",
+      "baseline": {
+        "lines": 93.74,
+        "branches": 88.54,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 85,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 93.74,
+        "branches": 88.54,
+        "functions": 100
       }
     },
     {
@@ -4086,16 +4829,57 @@
       }
     },
     {
-      "path": "src/domain/strategies/aggressive/aggressive-grid-buy-plan.js",
+      "path": "src/use-cases/submit-aggressive-grid-buy-plans.js",
       "baseline": {
-        "lines": 99.23,
-        "branches": 96.39,
+        "lines": 96.1,
+        "branches": 93.06,
+        "functions": 96.15
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 90,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 96.1,
+        "branches": 93.06,
+        "functions": 96.15
+      }
+    },
+    {
+      "path": "src/use-cases/submit-aggressive-grid-sell-plans.js",
+      "baseline": {
+        "lines": 91.16,
+        "branches": 83.33,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 80,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 91.16,
+        "branches": 83.33,
+        "functions": 100
+      }
+    },
+    {
+      "path": "src/use-cases/update-aggressive-trading-accounting.js",
+      "baseline": {
+        "lines": 98.45,
+        "branches": 88.24,
         "functions": 100
       },
       "minimum": {
         "lines": 95,
-        "branches": 95,
+        "branches": 85,
         "functions": 95
+      },
+      "latestObserved": {
+        "lines": 98.45,
+        "branches": 88.24,
+        "functions": 100
       }
     }
   ],
