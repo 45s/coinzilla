@@ -219,11 +219,17 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
     expect(scenarioSelector?.disabled, 'Default strategy selection must immediately enable its scenario selector.').toBe(false);
     expect(scenarioSelector?.querySelectorAll('option')).toHaveLength(2);
     expect(scenarioSelector?.textContent).toContain('RS001 — Initial ADA BUY');
+    expect(component.catalogKey(), 'The first executable scenario for the default strategy must be selected automatically.')
+      .toBe(executable.catalogKey);
+    expect(component.selectedScenario?.id).toBe(executable.id);
+    expect(nativeElement.querySelector('input[type="search"]'), 'Scenario discovery must not add a search input.')
+      .toBeNull();
 
-    component.selectScenario(executable.catalogKey);
     component.selectStrategy('CG');
     fixture.detectChanges();
-    expect(component.catalogKey(), 'Changing strategy must clear the prior scenario selection.').toBe('');
+    expect(component.catalogKey(), 'Changing strategy must select its first available backend scenario.')
+      .toBe(blocked.catalogKey);
+    expect(component.selectedScenario?.id).toBe(blocked.id);
     expect(component.run(), 'Changing strategy must clear prior run evidence.').toBeNull();
     expect(scenarioSelector?.querySelectorAll('option')).toHaveLength(2);
     expect(scenarioSelector?.textContent).toContain('Backend scenario two');
@@ -236,6 +242,10 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
     fixture.detectChanges();
 
     expect(nativeElement.querySelector('.input-label'), 'Read-only DSR must not expose editable scenario input.').toBeNull();
+    expect(nativeElement.querySelector('.scenario-overview-grid'), 'Scenario contract and canonical graph must use the compact overview layout.')
+      .not.toBeNull();
+    expect(nativeElement.querySelector('.scenario-contract-column')).not.toBeNull();
+    expect(nativeElement.querySelector('.scenario-graph-column')).not.toBeNull();
     expect(nativeElement.querySelector('.graph-definition-editor'), 'Read-only DSR must not expose graph authoring.').toBeNull();
     expect(nativeElement.querySelector('.profile-workspace'), 'Read-only DSR must not expose saved profiles.').toBeNull();
     expect(nativeElement.querySelector('.graph-step-controls'), 'Read-only DSR must not expose manual graph sessions or steps.').toBeNull();
