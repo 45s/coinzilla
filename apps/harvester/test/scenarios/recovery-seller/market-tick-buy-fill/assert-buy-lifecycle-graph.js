@@ -46,11 +46,20 @@ function assertGraphCompleted({
 function assertOrderIdentityAndExactOnceAccounting({ result, expectedBrokerFillCount }) {
   const firstState = result.output.history[0].evidence.businessState
   const finalState = result.output.history.at(-1).evidence.businessState
-  const firstOrder = firstState.orders.find((order) => order.side === "BUY" && order.strategyId === "RS_recoverySeller")
-  const finalOrder = finalState.orders.find((order) => order.side === "BUY" && order.strategyId === "RS_recoverySeller")
-  assert.ok(firstOrder && finalOrder, "The simulated broker must retain the acknowledged RS BUY order from submission through the final event.")
+  const firstOrder = firstState.orderIdentities.find((order) =>
+    order.side === "BUY" && order.strategyId === "RS_recoverySeller")
+  const finalOrder = finalState.orderIdentities.find((order) =>
+    order.side === "BUY" && order.strategyId === "RS_recoverySeller")
+  assert.ok(firstOrder?.brokerOrderId && finalOrder?.brokerOrderId, "The production evidence must expose the accepted brokerOrderId.")
+  assert.ok(firstOrder?.clientOrderId && finalOrder?.clientOrderId, "The production evidence must expose the original clientOrderId.")
   assert.equal(finalOrder.brokerOrderId, firstOrder.brokerOrderId, "Every fill and terminal report must retain the accepted brokerOrderId.")
   assert.equal(finalOrder.clientOrderId, firstOrder.clientOrderId, "Every event must retain the original BUY client correlation ID.")
+  for (const step of result.output.history) {
+    const identity = step.evidence.businessState.orderIdentities.find((order) =>
+      order.side === "BUY" && order.strategyId === "RS_recoverySeller")
+    assert.equal(identity?.brokerOrderId, firstOrder.brokerOrderId, "Every lifecycle checkpoint must preserve the accepted brokerOrderId.")
+    assert.equal(identity?.clientOrderId, firstOrder.clientOrderId, "Every lifecycle checkpoint must preserve the original clientOrderId.")
+  }
   assert.equal(finalState.sellOrderSubmitted, false, "No BUY fill, cancellation or expiry event may synthesize a recovery SELL.")
   assert.equal(finalState.brokerFillIds.length, expectedBrokerFillCount, "Broker history must contain exactly the expected number of distinct BUY fills.")
   assert.equal(finalState.portfolioAppliedFillIds.length, expectedBrokerFillCount, "Every confirmed BUY fill must be applied to Portfolio exactly once.")

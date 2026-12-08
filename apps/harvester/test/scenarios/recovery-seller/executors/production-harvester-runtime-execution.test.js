@@ -216,6 +216,12 @@ test("production graph evidence uses the selected terminal node Then oracle", ()
     passed: true,
   })
   assert.equal(evidence.assertions.every((assertion) => assertion.passed), true)
+  assert.deepEqual(evidence.businessState.orderIdentities, [{
+    strategyId: StrategyId.COIN_GRABBER,
+    side: "BUY",
+    brokerOrderId: "broker-buy-1",
+    clientOrderId: "graph-buy-1",
+  }], "Production graph evidence must expose the actual broker/client order identity instead of comparing missing fields.")
 })
 
 test("scenario operational-state append completes synchronously for lifecycle durability", () => {
