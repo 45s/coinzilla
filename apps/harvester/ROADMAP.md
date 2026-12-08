@@ -415,3 +415,7 @@ The exact-head coverage run found the owned-BUY cancellation workflow just below
 ## Cancellation test harness lint correction — 2026-12-09
 
 Strict changed-file ESLint found the expanded cancellation harness exceeded the 60-line function limit. Extracted runtime fixture construction into `createCancellationRuntime`; the failure-path cases and assertions are unchanged.
+
+## Cancellation runtime fixture line-limit correction — 2026-12-09
+
+Strict changed-file ESLint found the extracted `createCancellationRuntime` fixture one line over the 60-line limit. Removed unused returned fixture references; the harness still retains the dependencies/context needed to construct the workflow, and the tests are unchanged.
