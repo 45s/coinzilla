@@ -385,3 +385,5 @@ Strict changed-file ESLint on the prior head found the new successful dust-compl
 ## Market-event branch-coverage regression — 2026-12-09
 
 The final documentation/coverage-inventory run measured `create-market-event-operations.js` branch coverage at 83.33%, below its non-weakened 85% floor. Added direct cases for fallback event-symbol precedence, symbol-less late execution evidence, normal volatility-refresh paths, and refresh-failure early returns for both price and book events. Production behavior is unchanged; the regression now exercises the previously uncovered branch outcomes.
+
+The fallback-symbol regression also covers an explicit `null` symbol before the `s` alias, so both the undefined and null outcomes of the candidate predicate are exercised.

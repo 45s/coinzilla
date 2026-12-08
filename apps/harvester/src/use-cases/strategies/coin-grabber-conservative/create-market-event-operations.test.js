@@ -139,6 +139,7 @@ nodeTest("resolves fallback symbol fields and tolerates symbol-less events", () 
     symbol: "LINKUSDT",
     s: "ZROUSDT",
   }), "LINKUSDT")
+  assert.equal(getUserDataEventSymbol({ symbol: null, s: "ZROUSDT" }), "ZROUSDT")
   assert.equal(getUserDataEventSymbol({ s: "ZROUSDT" }), "ZROUSDT")
   assert.equal(getUserDataEventSymbol({}), undefined)
   assert.equal(getUserDataEventSymbol(null), undefined)
