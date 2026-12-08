@@ -345,3 +345,7 @@ The first full Harvester coverage run on the evaluator-extraction head exposed s
 - Normalized repeated blank lines in the maintained architecture/roadmap documents.
 
 The diagnostic run was on the prior head `39b7055272bd92ab84abeeef872955f6124ab7da`. The fixes are committed through `69e8b5fda5de42eea33eecd2dd51bd8bd7a57bd0`. GitHub currently reports no Actions runs or status checks attached to the new API-created head, so exact-head CI remains unverified; do not treat the diagnostic run or these code corrections as a passing CI result.
+
+## Exact-head strict-lint correction — 2026-12-09
+
+The first CI run on `af69e3e8b3e34a3324949954b8f126a0c19c8e87` confirmed the syntax fix and identified one remaining strict `object-property-newline` violation in the evaluator-context test's injected dependency object. Corrected it in the next commit without changing test behavior. Dependency audit and the Linux process-lock job passed on that run; full targeted/Windows/coverage verification remained in progress.

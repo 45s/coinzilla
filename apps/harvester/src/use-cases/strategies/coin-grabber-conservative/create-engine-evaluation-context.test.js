@@ -97,5 +97,8 @@ nodeTest("passes current runtime state and injected safety capabilities to the e
   assert.equal(evaluatorDependencies.pairs, context.pairs, "The evaluator must use configured Conservative markets.")
   assert.equal(evaluatorDependencies.logger, dependencies.logger, "The evaluator must use the strategy logger.")
   assert.equal(evaluatorDependencies.isVolatilityProtectionEnabledForSymbol, context.isVolatilityProtectionEnabledForSymbol)
-  assertTransitionDelegation({ context, evaluatorDependencies })
+  assertTransitionDelegation({
+    context,
+    evaluatorDependencies,
+  })
 })
