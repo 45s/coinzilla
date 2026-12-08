@@ -691,3 +691,7 @@ Moved Recovery SELL cancellation, trailing BUY cancellation/replacement wiring, 
 ### Conservative order-event and protection context — 2026-12-08
 
 Moved production order-event workflow composition, Recovery Seller failure STOP latching, volatility protection and Conservative operator-control wiring into a strategy-owned context module. Direct tests assert canonical order identity in durable STOP evidence and fail-closed behavior when the STOP capability is missing.
+
+### Conservative owned-order management — 2026-12-08
+
+Moved owned-order snapshot collection/application, serialized Conservative BUY cancellation and owned-order reconciliation composition into a dedicated strategy-owned workflow. Direct tests cover empty market scope, in-flight cancellation deduplication and scope-lock release. The underlying canonical order/fill reconciliation use cases remain shared and unchanged.

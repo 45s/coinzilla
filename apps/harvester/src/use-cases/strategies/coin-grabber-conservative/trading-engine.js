@@ -25,6 +25,7 @@ import { createConservativeEnginePublicApi } from "./create-conservative-engine-
 import { createConservativeEngineRuntimeOperations } from "./create-conservative-engine-runtime-operations.js"
 import { createConservativeEngineEvaluationContext, createConservativeEngineMarketEventContext, createConservativeEngineRecoverySubmissionContext } from "./create-conservative-engine-evaluation-context.js"
 import { createConservativeEngineOrderEventContext, createConservativeEngineProtectionContext, latchRecoverySellerSubmissionFailure } from "./create-conservative-engine-order-event-context.js"
+import { createOwnedOrderManagementHandlers } from "./create-conservative-owned-order-management.js"
 import { createMarketEventOperations } from "./create-conservative-market-event-operations.js"
 import { createDurableIntentPublisher, createRecoveryCycleNotCompletedPublisher } from "./create-conservative-durable-lifecycle-publishers.js"
 import { createCancellationFailureHandlers, createOrderCancellationEventPublishers } from "./create-conservative-cancellation-event-handlers.js"
@@ -126,127 +127,6 @@ reason: "STALE_MARKET_BOOK" } })
     }
   }
 }
-
-
-function createOwnedOrderSnapshotHandlers({
-  state,
-  broker,
-  processExecutionFillTransition,
-  processUserDataEventTransition,
-  pause,
-} = {}) {
-  const collectOwnedOrderSnapshots = makeCollectOwnedOrderSnapshots({
-    broker,
-    journalFillsById: state.journalFillsById,
-  })
-  const applyOwnedOrderSnapshotsTransition = (options = {}) => applyOwnedOrderSnapshots({
-    context: {
-      state,
-      processExecutionFillTransition,
-      processUserDataEventTransition,
-      pause,
-      affectedSymbol: undefined,
-    },
-    ...options,
-  })
-  return {
-    collectOwnedOrderSnapshots,
-    applyOwnedOrderSnapshotsTransition,
-  }
-}
-
-function createOwnedOrderCancellationHandlers({
-  state, broker, processExecutionFillTransition, pause, ensureCancellationEligible,
-  publishDurableIntent, cancelOrderWithOperationalState, markCancellationUnknown,
-  markCancellationFailure, publishOrderCancelled, publishOrderCancelFailed, runTransition,
-} = {}) {
-  const cancellationContext = {
-    state,
-    ensureCancellationEligible,
-    publishDurableIntent,
-    cancelOrderWithOperationalState,
-    markCancellationUnknown,
-    markCancellationFailure,
-    broker,
-    pause,
-    processExecutionFillTransition,
-    publishOrderCancelled,
-    publishOrderCancelFailed,
-  }
-  const cancelOwnedBuyOrdersTransition = createConservativeOwnedBuyCancellationWorkflow({
-    context: cancellationContext,
-  })
-  const cancelOwnedBuyOrdersWithinTransition = async (options = {}) => {
-    const scope = options.symbol ?? "*"
-    const alreadyInProgress = scope === "*"
-      ? state.ownedBuyCancellationInProgress.size > 0
-      : state.ownedBuyCancellationInProgress.has("*") ||
-        state.ownedBuyCancellationInProgress.has(scope)
-    if (alreadyInProgress) {
-      return toResult({
-        data: {
-          canceled: 0,
-          reconciled: 0,
-          skipped: true,
-          reason: "CANCELLATION_ALREADY_IN_PROGRESS",
-        },
-      })
-    }
-    state.ownedBuyCancellationInProgress.add(scope)
-    try {
-      return await cancelOwnedBuyOrdersTransition(options)
-    } finally {
-      state.ownedBuyCancellationInProgress.delete(scope)
-    }
-  }
-  const cancelOwnedBuyOrders = (options = {}) => runTransition({
-    task: () => cancelOwnedBuyOrdersWithinTransition(options),
-  })
-  return {
-    cancelOwnedBuyOrdersWithinTransition,
-    cancelOwnedBuyOrders,
-    cancelOwnedBuyOrdersForShutdown: (options = {}) => cancelOwnedBuyOrders(options),
-    cancelOwnedBuyOrdersForSafetyHalt: () => cancelOwnedBuyOrders({
-      reason: "ACCOUNT_INTEGRITY_FAILURE",
-    }),
-  }
-}
-
-function createOwnedOrderReconciliationHandler({
-  state,
-  broker,
-  runTransition,
-  pause,
-  collectOwnedOrderSnapshots,
-  applyOwnedOrderSnapshotsTransition,
-} = {}) {
-  return (options = {}) => reconcileOwnedOrdersTransition({
-    context: {
-      state,
-      broker,
-      runTransition,
-      pause,
-      collectOwnedOrderSnapshots,
-      applyOwnedOrderSnapshotsTransition,
-    },
-    options,
-  })
-}
-
-function createOwnedOrderManagementHandlers(options = {}) {
-  const snapshotHandlers = createOwnedOrderSnapshotHandlers(options)
-  const cancellationHandlers = createOwnedOrderCancellationHandlers(options)
-  const reconcileOwnedOrders = createOwnedOrderReconciliationHandler({
-    ...options,
-    ...snapshotHandlers,
-  })
-  return {
-    ...snapshotHandlers,
-    ...cancellationHandlers,
-    reconcileOwnedOrders,
-  }
-}
-
 
 
 
