@@ -319,3 +319,5 @@ Aligned initial-state evidence titles with the exact colocated tests, separated 
 - [x] Extract process-start resource acquisition, Journal readiness and provider-lock rollback into a directly tested bootstrap module.
 
 - [x] Correct process-startup resource module dependency paths and remove obsolete entrypoint imports after lifecycle extraction.
+
+- [x] Extract process-startup failure cleanup, EventBus flush, logger closure and delayed process-lock release into a directly tested infrastructure module.

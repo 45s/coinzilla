@@ -19,6 +19,7 @@
   },
   "config": {
     "targetedTestFiles": [
+      "src/infrastructure/process/process-startup-failure-cleanup.test.js",
       "src/bootstrap/process-startup-resources.test.js",
       "src/bootstrap/process-runtime-status.test.js",
       "src/infrastructure/process/process-startup-evidence.test.js",
