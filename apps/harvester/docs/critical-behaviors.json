@@ -4686,6 +4686,24 @@
       }
     },
     {
+      "path": "src/use-cases/reconcile-owned-orders.js",
+      "baseline": {
+        "lines": 87.82,
+        "branches": 80.53,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 85,
+        "branches": 80,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 87.82,
+        "branches": 80.53,
+        "functions": 100
+      }
+    },
+    {
       "path": "src/use-cases/reconcile-terminal-order-fills.js",
       "baseline": {
         "lines": 87.44,
