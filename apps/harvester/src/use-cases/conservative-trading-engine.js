@@ -34,6 +34,7 @@ import { HARVESTER_EVENT_NAMES } from "../application/events/event-names.js"
 import {
   mapOrderCancelFailedData,
   mapOrderCancelledData,
+  mapOrderCancellationRequestedData,
   mapOrderSubmissionFailedData,
   mapOrderSubmissionDeferredData,
   mapOrderSubmissionRequestedData,

@@ -14,7 +14,10 @@ function createHarness(overrides = {}) {
     },
     markCancellationUnknown: async ({ reason }) => {
       calls.push(reason)
-      return { ok: false, errors: [error] }
+      return {
+        ok: false,
+        errors: [error],
+      }
     },
     pause: async ({ reason }) => calls.push(reason),
     ...overrides,
