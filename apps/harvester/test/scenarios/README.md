@@ -301,7 +301,7 @@ The `recovery-seller.production-harvester-runtime` executor registers both graph
 
 ### BUY order lifecycle continuation graphs — #2103
 
-The next HSR lifecycle cases are being added under `recovery-seller/market-tick-buy-fill/`: a second partial fill, completion after multiple partial fills, cancellation after a partial fill, and expiry after a partial fill. Each case reuses the canonical ARBUSDT configuration from GRAPH-004 and reports incremental exchange events through the production user-data handler. The proof is limited to actual order status, confirmed fill quantities, exact quote cost, Portfolio exact-once application, and the absence of an unauthorized recovery SELL. BUY rejection is not represented because the production graph adapter has no BUY_REJECTED event contract.
+The test-first definitions and HSR execution tests for the next lifecycle cases are now present in PR #2104 under `recovery-seller/market-tick-buy-fill/`: a second partial fill, completion after multiple partial fills, cancellation after a partial fill, and expiry after a partial fill. Each case reuses the canonical ARBUSDT configuration from GRAPH-004 and reports incremental exchange events through the production user-data handler. The proof is limited to actual order status, confirmed fill quantities, exact quote cost, Portfolio exact-once application, and the absence of an unauthorized recovery SELL. BUY rejection is not represented because the production graph adapter has no BUY_REJECTED event contract.
 
 If a graph definition lacks an executor binding with production options, event injection and evidence capture ports, it is not graph-executable. Do not fall back to the ordered scenario executor for graph-mode requests.
 

@@ -1,6 +1,5 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { subtractDecimal } from "@coinzilla/utils"
 import { executeAndAssertBuyLifecycleGraph } from "../assert-buy-lifecycle-graph.js"
 import { recoverySellerGraphBuyLifecycle006Scenario as scenario } from "./scenario.js"
 
