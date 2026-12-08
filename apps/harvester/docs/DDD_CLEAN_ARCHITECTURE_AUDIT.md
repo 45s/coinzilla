@@ -759,3 +759,7 @@ Moved user-data subscription/runtime setup, preflight orchestration, market-data
 ### Harvester market-data lifecycle ownership — 2026-12-08
 
 Moved market-data subscription start/stop idempotency, pending-start coordination, reverse-order unsubscribe and retryable failed subscription retention into `bootstrap/start-harvester/market-data-lifecycle.js`. Direct tests verify idempotent start, stop waiting for start completion, book-before-market unsubscribe ordering and retention of failed unsubscribe entries.
+
+### Harvester startup/shutdown lifecycle boundary — 2026-12-08
+
+Moved failed-start cleanup, preflight/service startup sequencing, explicit Conservative shutdown blocker projection, strategy shutdown participant composition and runtime stop construction into `bootstrap/start-harvester/shutdown-lifecycle.js`. Direct tests verify blocker completeness and that read-only startup does not construct trading shutdown participants.

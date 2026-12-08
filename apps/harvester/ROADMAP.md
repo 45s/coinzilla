@@ -331,3 +331,5 @@ Aligned initial-state evidence titles with the exact colocated tests, separated 
 - [x] Group Harvester user-data, preflight, market subscription, readiness failure reporting, candle-history and trading activation sequencing under `bootstrap/start-harvester/`.
 
 - [x] Separate market-data subscription start/stop ownership and retryable unsubscribe lifecycle from Harvester startup composition.
+
+- [x] Group startup-failure cleanup, readiness-preserving service startup and strategy-aware runtime shutdown under `bootstrap/start-harvester/`.
