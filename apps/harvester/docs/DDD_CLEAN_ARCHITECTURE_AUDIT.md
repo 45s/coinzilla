@@ -584,3 +584,11 @@ captured handle remains disconnectable by outer bootstrap cleanup.
 These changes improve separation and testability without moving financial
 accounting invariants out of domain/application workflows or changing order,
 fill, recovery, or readiness semantics. Exact-head GitHub Actions on commit `900a4207df64d075608907eeb4f22e63764fc0a8` subsequently passed Harvester unit tests, Harvester coverage, targeted tests, workspace unit tests and coverage, JavaScript syntax, dependency audit, Utils unit tests, and actionlint. The read-only Binance TESTNET integration job was skipped by its workflow condition; no exchange operation was performed.
+
+## Fourth engine workflow extraction — immediate FILLED acknowledgement reconciliation (test-first)
+
+- Target: the existing private `reconcileFilledAcknowledgementTransition` workflow in `src/use-cases/conservative-trading-engine.js`, including canonical history retrieval, identity/duplicate validation, exact cumulative quantity checks, serialized execution application and fail-closed market pause.
+- Intended owner: `src/use-cases/create-acknowledged-fill-reconciliation-workflow.js`; the engine will retain only dependency composition and the existing serialized transition boundary.
+- The source-derived behavior contract is already covered indirectly by the engine's immediate-FILLED acknowledgement regressions. This increment adds direct workflow characterization for non-FILLED no-op, ordered multi-fill application, duplicate idempotency, conflicting duplicate rejection before any application, incomplete quantity, broker read failure and execution-application failure.
+- Test-first checkpoint: direct tests are committed before the production extraction. The expected RED result is the missing workflow module import; implementation will proceed only after the exact-head CI run confirms this expected failure and the test setup itself is valid.
+- No trading rule, broker protocol, fill ownership, accounting calculation, event ordering, or safety behavior is intended to change. No LIVE/TESTNET exchange operations are authorized.
