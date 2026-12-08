@@ -663,3 +663,7 @@ The exact-head behavior inventory now matches the initial-state test names, give
 ### Durable lifecycle and cancellation event extraction — 2026-12-08
 
 Moved the synchronous durable-intent/Journal-flush boundary and Recovery-cycle-not-completed event projection into the Conservative durable lifecycle publisher module. Moved strategy-owned active-order filtering, cancellation lifecycle publication and NOT_SENT/UNKNOWN failure handling into a separate Conservative cancellation event-handler module. Added direct tests for durable-before-side-effect ordering, pending observer behavior, ownership filtering and fail-closed cancellation outcomes. The engine remains the composition boundary; behavior and public contracts are unchanged.
+
+### Conservative market and user-data event operations — 2026-12-08
+
+Moved market-price/book processing, user-data event serialization, canonical event-market resolution and late-evidence shutdown-proof invalidation into a dedicated strategy workflow. Direct tests assert canonical market selection, invalidation-before-event-application ordering, and shutdown-gate behavior. The production event ordering and serialized transition queue are unchanged.
