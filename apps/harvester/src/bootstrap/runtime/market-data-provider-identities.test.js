@@ -31,8 +31,14 @@ test("defaults market-data identity to the single configured account runtime", (
   assert.deepEqual(
     startup.marketDataProviderIdentities,
     {
-      BTCUSDT: { ...identity, environment: "testnet" },
-      ETHUSDT: { ...identity, environment: "testnet" },
+      BTCUSDT: {
+        ...identity,
+        environment: "testnet",
+      },
+      ETHUSDT: {
+        ...identity,
+        environment: "testnet",
+      },
     },
     "Single-provider startup must assign the account identity to every configured market",
   )
