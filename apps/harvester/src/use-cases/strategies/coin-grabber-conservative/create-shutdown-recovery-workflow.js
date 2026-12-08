@@ -433,13 +433,19 @@ function isRecoverableManagedPause({ state, symbol }) {
     state.safetyHaltRequired !== true &&
     state.accountingFailed !== true &&
     state.requiresReconciliation !== true &&
-    !hasPendingRecoveryManagedCancellation({ state, symbol })
+    !hasPendingRecoveryManagedCancellation({
+      state,
+      symbol,
+    })
 }
 
 function getShutdownRecoveryReplacementBlocker({ dependencies, symbol } = {}) {
   const { state } = dependencies
   const strategyPauseBlocksReplacement = state.paused.has(symbol) &&
-    !isRecoverableManagedPause({ state, symbol })
+    !isRecoverableManagedPause({
+      state,
+      symbol,
+    })
   const ownershipBlocksReplacement = dependencies.hasBlockingOpenOrdersForSymbol({
     symbol,
   })

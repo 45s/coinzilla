@@ -1,20 +1,31 @@
 import { CanonicalOrder, Fill, Quantity } from "@coinzilla/entities"
 import { addDecimal, compareDecimal, toResult } from "@coinzilla/utils"
 
-function inspectAcknowledgedFillHistory({ order, fills }) {
+function getAcknowledgedFillIdentityFailure({ order, fill }) {
+  const identityMatches = fill instanceof Fill &&
+    fill.market.id === order.market.id &&
+    fill.side === order.side &&
+    fill.brokerOrderId === order.brokerOrderId &&
+    (fill.clientOrderId === undefined || fill.clientOrderId === order.clientOrderId)
+  if (identityMatches) {
+    return null
+  }
+  return {
+    ok: false,
+    reason: "ACKNOWLEDGED_FILL_IDENTITY_MISMATCH",
+    error: new Error("Execution history does not match the FILLED acknowledged order"),
+  }
+}
+
+function getUniqueAcknowledgedFills({ order, fills }) {
   const fillsById = new Map()
   for (const fill of fills) {
-    const identityMatches = fill instanceof Fill &&
-      fill.market.id === order.market.id &&
-      fill.side === order.side &&
-      fill.brokerOrderId === order.brokerOrderId &&
-      (fill.clientOrderId === undefined || fill.clientOrderId === order.clientOrderId)
-    if (!identityMatches) {
-      return {
-        ok: false,
-        reason: "ACKNOWLEDGED_FILL_IDENTITY_MISMATCH",
-        error: new Error("Execution history does not match the FILLED acknowledged order"),
-      }
+    const identityFailure = getAcknowledgedFillIdentityFailure({
+      order,
+      fill,
+    })
+    if (identityFailure) {
+      return identityFailure
     }
     const previous = fillsById.get(fill.id)
     if (previous && JSON.stringify(previous.value) !== JSON.stringify(fill.value)) {
@@ -39,7 +50,21 @@ function inspectAcknowledgedFillHistory({ order, fills }) {
     }
     return left.tradeId.localeCompare(right.tradeId)
   })
-  const reconciledQuantity = uniqueFills.reduce((...entries) => {
+  return {
+    ok: true,
+    fills: uniqueFills,
+  }
+}
+
+function inspectAcknowledgedFillHistory({ order, fills }) {
+  const uniqueResult = getUniqueAcknowledgedFills({
+    order,
+    fills,
+  })
+  if (!uniqueResult.ok) {
+    return uniqueResult
+  }
+  const reconciledQuantity = uniqueResult.fills.reduce((...entries) => {
     const [total, fill] = entries
     return addDecimal({
       left: total,
@@ -61,10 +86,7 @@ function inspectAcknowledgedFillHistory({ order, fills }) {
       error: new Error("Execution history does not fully reconcile with the FILLED acknowledged order quantity"),
     }
   }
-  return {
-    ok: true,
-    fills: uniqueFills,
-  }
+  return uniqueResult
 }
 
 function createAcknowledgedExecutionOrder({ order, cumulativeQuantity, isFinalExecution }) {
@@ -139,6 +161,43 @@ async function applyAcknowledgedFillHistory({
   })
 }
 
+async function readAcknowledgedFillHistory({ broker, order, pause }) {
+  const fillsResult = await broker.getFills({
+    symbol: order.market.symbol,
+    orderId: order.brokerOrderId,
+  })
+  if (!fillsResult?.ok || !Array.isArray(fillsResult.data)) {
+    const error = fillsResult?.errors?.[0] ?? new Error("Unable to retrieve executions for FILLED acknowledgement")
+    await pause({
+      symbol: order.market.symbol,
+      reason: "ACKNOWLEDGED_BUY_FILL_RECONCILIATION_FAILED",
+      error,
+    })
+    return toResult({
+      error,
+    })
+  }
+  const history = inspectAcknowledgedFillHistory({
+    order,
+    fills: fillsResult.data,
+  })
+  if (!history.ok) {
+    await pause({
+      symbol: order.market.symbol,
+      reason: history.reason,
+      error: history.error,
+    })
+    return toResult({
+      error: history.error,
+    })
+  }
+  return toResult({
+    data: {
+      fills: history.fills,
+    },
+  })
+}
+
 export function createAcknowledgedFillReconciliationWorkflow({
   broker,
   pause,
@@ -162,34 +221,13 @@ export function createAcknowledgedFillReconciliationWorkflow({
         },
       })
     }
-    const fillsResult = await broker.getFills({
-      symbol: order.market.symbol,
-      orderId: order.brokerOrderId,
-    })
-    if (!fillsResult?.ok || !Array.isArray(fillsResult.data)) {
-      const error = fillsResult?.errors?.[0] ?? new Error("Unable to retrieve executions for FILLED acknowledgement")
-      await pause({
-        symbol: order.market.symbol,
-        reason: "ACKNOWLEDGED_BUY_FILL_RECONCILIATION_FAILED",
-        error,
-      })
-      return toResult({
-        error,
-      })
-    }
-    const history = inspectAcknowledgedFillHistory({
+    const historyResult = await readAcknowledgedFillHistory({
+      broker,
       order,
-      fills: fillsResult.data,
+      pause,
     })
-    if (!history.ok) {
-      await pause({
-        symbol: order.market.symbol,
-        reason: history.reason,
-        error: history.error,
-      })
-      return toResult({
-        error: history.error,
-      })
+    if (!historyResult.ok) {
+      return historyResult
     }
     const processTransition = processUserDataEventTransition ??
       getProcessUserDataEventTransition?.()
@@ -206,7 +244,7 @@ export function createAcknowledgedFillReconciliationWorkflow({
     }
     return applyAcknowledgedFillHistory({
       order,
-      fills: history.fills,
+      fills: historyResult.data.fills,
       processUserDataEventTransition: processTransition,
       pause,
     })

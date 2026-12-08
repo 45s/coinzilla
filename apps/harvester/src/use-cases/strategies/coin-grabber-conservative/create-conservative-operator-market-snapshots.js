@@ -174,7 +174,10 @@ export function isOperatorBuyPauseActive({ state, symbol } = {}) {
 function createOperatorMarketControlFacts({ state, symbol }) {
   return {
     operatorPaused: state.operatorPausedMarkets.has(symbol),
-    operatorBuyPaused: isOperatorBuyPauseActive({ state, symbol }),
+    operatorBuyPaused: isOperatorBuyPauseActive({
+      state,
+      symbol,
+    }),
     safetyPaused: state.durablePausedMarkets.has(symbol) ||
       (state.paused.has(symbol) && !state.recoveryManagedPausedMarkets.has(symbol)),
     recoveryManagedPaused: state.recoveryManagedPausedMarkets.has(symbol),
