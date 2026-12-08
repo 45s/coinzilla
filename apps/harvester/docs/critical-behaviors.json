@@ -882,7 +882,8 @@
         "src/domain/strategies/conservative/recovery-sell-plan.js",
         "src/domain/strategies/conservative/recovery-completion.js",
         "src/domain/orders/sell-price.js",
-        "src/use-cases/strategies/coin-grabber-conservative/complete-dust-recovery.js"
+        "src/use-cases/strategies/coin-grabber-conservative/complete-dust-recovery.js",
+        "src/use-cases/create-latest-transition-evaluator.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -970,6 +971,11 @@
           "path": "src/use-cases/strategies/coin-grabber-conservative/complete-dust-recovery.test.js",
           "name": "fails closed and pauses when the completed Recovery SELL identity is missing",
           "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/create-latest-transition-evaluator.test.js",
+          "name": "re-evaluates Conservative policy after successful constrained-dust completion",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "active",

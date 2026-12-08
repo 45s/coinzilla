@@ -866,3 +866,7 @@ The exact-head Harvester targeted run passed the strategy-folder checks except f
 The exact-head coverage report measured the new Conservative `trading-engine.js` composition facade at 100.00% statements, 100.00% branches and 83.33% functions. The previous 95% function floor was inherited from the pre-extraction monolith and is no longer a valid measured baseline for this small composition module. Updated its baseline to the actual report and its minimum to 80%, following the existing five-point measured-baseline policy. No line or branch floor was reduced.
 
 The same coverage run exposed the shared dispatcher’s one unexercised recursive re-evaluation callback. Added a direct success-path regression for constrained-dust completion to prove the callback is invoked and the market is re-evaluated after completion; the existing 90% function floor remains in place.
+
+## Recovery completion callback regression registration — 2026-12-09
+
+Registered the successful constrained-dust completion/re-evaluation regression under `RECOVERY_SELL_ECONOMICS`, with the strategy-neutral dispatcher listed as a collaborating source module. This keeps the critical-behavior contract synchronized with the new test that covers the dispatcher’s recursive evaluation callback.
