@@ -244,3 +244,10 @@ GC remains disabled and unselectable until the in-process lifecycle and DSR acce
 - The scenario uses the same canonical configuration as GRAPH-001/003: BUY limit price 0.997 USDT, original quantity 100 ARB, and a confirmed partial fill of 40 ARB (39.88 USDT). The expected order remains `PARTIALLY_FILLED` with 60 ARB unfilled; only the confirmed 40 ARB and 39.88 USDT enter the Portfolio, and no SELL is submitted.
 - GRAPH-001 retains GRAPH-003 as its full-fill continuation and publishes GRAPH-004 as an additional branch. The HSR host validates every branch target within the same strategy registration; DSR renders each backend-published target without transferring state between scenarios.
 - This graph is APPLICATION-layer runtime evidence only. It does not promote RS-002 domain coverage to VERIFIED and does not cover multiple partial fills, partial-fill terminal outcomes, commission variants or full commitment/reservation conservation.
+
+
+## RS second partial BUY-fill graph — 2026-12-08
+
+- Follow-up [#2098](https://github.com/45s/coinzilla/issues/2098) adds `RS-RUNTIME-GRAPH-005`, which replays the same initial ARBUSDT BUY and processes two sequential 40 ARB partial fills through the production HSR user-data path.
+- Expected final state is one original 100 ARB BUY still `PARTIALLY_FILLED`, 80 ARB executed, 20 ARB remaining, and exact Portfolio inventory/cost of 80 ARB / 79.76 USDT. Both canonical fill IDs must be applied exactly once; no duplicate BUY or recovery SELL is allowed.
+- GRAPH-004 publishes GRAPH-005 as its next DSR navigation target. The graph remains APPLICATION runtime evidence only; terminal partial-fill outcomes, commission variants and quote-commitment/reservation conservation remain outside this proof.
