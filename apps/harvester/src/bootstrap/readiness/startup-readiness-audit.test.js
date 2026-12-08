@@ -5,20 +5,30 @@ import {
   runHarvesterStartupReadinessAudit,
 } from "./startup-readiness-audit.js"
 
-function createReadinessFixture({ marketResult, marketError } = {}) {
-  const logs = {
-    info: [],
-    system: [],
-    warn: [],
-    error: [],
-  }
-  const report = {
+function createReadinessReportFixture() {
+  return {
     observedAt: 123,
     checks: [
-      { id: "runtime.lifecycle", status: "PASS", scope: "RUNTIME" },
-      { id: "configuration.validation", status: "WARNING", scope: "RUNTIME" },
-      { id: "broker.connection", status: "NOT_APPLICABLE", scope: "ACCOUNT" },
-      { id: "account.safety", status: "BLOCKED", scope: "ACCOUNT" },
+      {
+        id: "runtime.lifecycle",
+        status: "PASS",
+        scope: "RUNTIME",
+      },
+      {
+        id: "configuration.validation",
+        status: "WARNING",
+        scope: "RUNTIME",
+      },
+      {
+        id: "broker.connection",
+        status: "NOT_APPLICABLE",
+        scope: "ACCOUNT",
+      },
+      {
+        id: "account.safety",
+        status: "BLOCKED",
+        scope: "ACCOUNT",
+      },
     ],
     markets: [{
       symbol: "BTCUSDT",
@@ -35,6 +45,24 @@ function createReadinessFixture({ marketResult, marketError } = {}) {
     summary: { passed: 4 },
     tradingEnabled: true,
     tradingGateOpen: true,
+  }
+}
+
+function createReadinessLogger(logs) {
+  return {
+    info: (record) => logs.info.push(record),
+    system: (record) => logs.system.push(record),
+    warn: (record) => logs.warn.push(record),
+    error: (record) => logs.error.push(record),
+  }
+}
+
+function createReadinessFixture({ marketResult, marketError } = {}) {
+  const logs = {
+    info: [],
+    system: [],
+    warn: [],
+    error: [],
   }
   const runtime = {
     observedAt: 123,
@@ -67,17 +95,12 @@ function createReadinessFixture({ marketResult, marketError } = {}) {
   }
   return {
     logs,
-    report,
+    report: createReadinessReportFixture(),
     runtime,
     resources,
     accountSnapshots,
     startup: {
-      logger: {
-        info: (record) => logs.info.push(record),
-        system: (record) => logs.system.push(record),
-        warn: (record) => logs.warn.push(record),
-        error: (record) => logs.error.push(record),
-      },
+      logger: createReadinessLogger(logs),
     },
   }
 }
