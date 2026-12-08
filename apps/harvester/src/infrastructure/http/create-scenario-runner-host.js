@@ -194,7 +194,7 @@ function cloneAndFreeze(value) {
 }
 
 function validateNextScenarioBranchShape({ scenario, strategyId }) {
-  const nextScenarioIds = scenario.nextScenarioIds
+  const { nextScenarioIds } = scenario
   if (nextScenarioIds === undefined) {
     return
   }
@@ -225,7 +225,10 @@ function validateScenarioRegistration({ scenario,
       (typeof scenario.nextScenarioId !== "string" || !scenario.nextScenarioId.trim())) {
     throw new TypeError(`Invalid next-scenario link for ${strategyId}/${scenario.id}`)
   }
-  validateNextScenarioBranchShape({ scenario, strategyId })
+  validateNextScenarioBranchShape({
+    scenario,
+    strategyId,
+  })
 }
 
 function validateNextScenarioLinks({ scenarios, scenarioIds, strategyId }) {
