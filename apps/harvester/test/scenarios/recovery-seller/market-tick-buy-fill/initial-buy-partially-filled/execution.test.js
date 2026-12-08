@@ -20,6 +20,8 @@ function assertScenarioPublishedForDsr({ scenarioDefinition }) {
     "The partial-fill graph must be discoverable in the same canonical catalogue consumed by DSR.")
   assert.equal(publishedScenario.executable, true,
     `The DSR catalogue must publish the partial-fill graph as HSR-executable: ${JSON.stringify(publishedScenario.readinessReasons)}`)
+  assert.equal(publishedScenario.status, "PARTIAL",
+    "HSR executability must not promote this APPLICATION graph to VERIFIED domain coverage.")
 
   const initialBuyScenario = recoverySellerRegistration.scenarios.find(
     ({ id }) => id === "RS-RUNTIME-GRAPH-001",
@@ -28,6 +30,8 @@ function assertScenarioPublishedForDsr({ scenarioDefinition }) {
     "The initial-BUY graph must retain its existing full-fill continuation.")
   assert.deepEqual(initialBuyScenario?.nextScenarioIds, [scenarioDefinition.id],
     "The initial-BUY graph must publish the partial-fill graph as its second independent continuation.")
+  assert.equal(Object.isFrozen(initialBuyScenario?.nextScenarioIds), true,
+    "Canonical branch metadata must remain immutable after registry discovery.")
 }
 
 function assertCompletedGraph({ result }) {
