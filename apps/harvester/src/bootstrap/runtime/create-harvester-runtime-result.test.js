@@ -2,16 +2,12 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { createHarvesterRuntimeResult } from "./create-harvester-runtime-result.js"
 
-function createRuntimeFixture({ marketDataStart = async () => ({ ok: true, data: { started: true } }), tradingEngine } = {}) {
-  const accountSnapshot = { balances: [] }
-  const portfolioValue = { id: "portfolio" }
-  const listeners = new Set()
-  let startupCompletions = 0
-  const resources = {
+function createRuntimeResources({ tradingEngine } = {}) {
+  return {
     broker: {
       getCanonicalOrderHistory: () => ["orders"],
       getFills: () => ["fills"],
-      getAccountSnapshot: () => accountSnapshot,
+      getAccountSnapshot: () => ({ balances: [] }),
       getOpenOrders: () => ["open-order"],
     },
     tradingEngine,
@@ -24,12 +20,15 @@ function createRuntimeFixture({ marketDataStart = async () => ({ ok: true, data:
       { symbol: "BTCUSDT" },
       { symbol: "ETHUSDT" },
     ],
-    exchangeAccountUpdateListeners: listeners,
+    exchangeAccountUpdateListeners: new Set(),
     candleHistoryService: {
       getSnapshot: ({ symbol }) => ({ symbol }),
     },
   }
-  const startup = {
+}
+
+function createRuntimeStartup() {
+  return {
     appConfig: {},
     eventPublisher: {},
     environment: "testnet",
@@ -49,7 +48,10 @@ function createRuntimeFixture({ marketDataStart = async () => ({ ok: true, data:
     tradingEnabled: true,
     tradingMode: "testnet",
   }
-  const portfolio = {
+}
+
+function createRuntimePortfolio({ accountSnapshot, portfolioValue } = {}) {
+  return {
     accountRuntime: {
       identity: {
         providerInstanceId: "binance-testnet-primary",
@@ -68,9 +70,22 @@ function createRuntimeFixture({ marketDataStart = async () => ({ ok: true, data:
     getPortfolio: () => portfolioValue,
     recoveredState: {},
   }
+}
+
+function createRuntimeFixture({
+  marketDataStart = async () => ({ ok: true, data: { started: true } }),
+  tradingEngine,
+} = {}) {
+  const accountSnapshot = { balances: [] }
+  const portfolioValue = { id: "portfolio" }
+  const resources = createRuntimeResources({ tradingEngine })
+  let startupCompletions = 0
   const runtime = createHarvesterRuntimeResult({
-    startup,
-    portfolio,
+    startup: createRuntimeStartup(),
+    portfolio: createRuntimePortfolio({
+      accountSnapshot,
+      portfolioValue,
+    }),
     resources,
     accountSnapshots: {
       refreshAccountSnapshot: () => accountSnapshot,
@@ -92,7 +107,7 @@ function createRuntimeFixture({ marketDataStart = async () => ({ ok: true, data:
     resources,
     accountSnapshot,
     portfolioValue,
-    listeners,
+    listeners: resources.exchangeAccountUpdateListeners,
     getStartupCompletions: () => startupCompletions,
   }
 }
