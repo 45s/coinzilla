@@ -34,8 +34,8 @@ if (recoverySellerMixedSellFillAccountingScenarios.length !== 6) {
 const RECOVERY_SELLER_RUNTIME_SCENARIOS = discoveredScenarioDefinitions.filter(
   ({ family }) => family === "RS-RUNTIME",
 )
-if (RECOVERY_SELLER_RUNTIME_SCENARIOS.length !== 18) {
-  throw new Error(`Expected 18 discovered Recovery Seller runtime scenarios; found ${RECOVERY_SELLER_RUNTIME_SCENARIOS.length}.`)
+if (RECOVERY_SELLER_RUNTIME_SCENARIOS.length !== 19) {
+  throw new Error(`Expected 19 discovered Recovery Seller runtime scenarios; found ${RECOVERY_SELLER_RUNTIME_SCENARIOS.length}.`)
 }
 const recoverySellerMixedSellPlanningScenarios = discoveredScenarioDefinitions.filter(
   ({ family }) => family === "RS-003",
