@@ -2881,7 +2881,6 @@ The HSR proof asserts the production order remains `PARTIALLY_FILLED`, only 40 A
 
 **Coverage boundary:** this is an APPLICATION runtime graph, not a replacement for the RS-002 domain scenario matrix under #1780. It does not prove multiple partial fills, terminal CANCELED/EXPIRED/REJECTED outcomes after partial execution, commission assets, or complete quote-commitment/reservation conservation. Do not promote RS-002 or any RS family to VERIFIED from this graph alone.
 
-
 ## 2026-12-08 — HSR second partial BUY-fill graph
 
 The APPLICATION-layer graph `RS-RUNTIME-GRAPH-005` replays the initial ARBUSDT BUY and two sequential partial exchange reports of 40 ARB each at the accepted 0.997 USDT limit price. The second report is applied to the same still-open BUY order; it is not a new order or a new HSR runtime session carrying mutable state from GRAPH-004.
