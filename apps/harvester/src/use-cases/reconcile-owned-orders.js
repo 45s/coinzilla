@@ -158,7 +158,7 @@ async function applyOwnedOrderSnapshotTransitions({ context, snapshots, recovery
 }
 
 
-async function applyOwnedOrderSnapshots({ context, snapshots, symbols, recoveryMode, requestedSymbols = null }) {
+export async function applyOwnedOrderSnapshots({ context, snapshots, symbols, recoveryMode, requestedSymbols = null }) {
   const [firstSymbol] = symbols
   context.affectedSymbol = firstSymbol
   try {
@@ -496,7 +496,7 @@ function reconcileCollectedOwnedOrderSnapshots({
   })
 }
 
-async function reconcileOwnedOrdersTransition({ context, options }) {
+export async function reconcileOwnedOrdersTransition({ context, options }) {
   let requestedSymbols = null
   if (Array.isArray(options.symbols)) {
     requestedSymbols = new Set(options.symbols)
