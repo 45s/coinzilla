@@ -2872,3 +2872,12 @@ BUY is not duplicated. The production graph executor compares structured
 expected values (including order arrays and Portfolio state) against facts
 captured from the real Harvester runtime and simulated broker. A graph path or
 successful worker status alone is not business acceptance.
+
+
+## 2026-12-08 — HSR initial BUY partial-fill graph
+
+The APPLICATION-layer production-runtime walkthrough `RS-RUNTIME-GRAPH-004` exercises one partial fill against the same scenario-owned ARBUSDT configuration used by GRAPH-001/003. The submitted BUY is 100 ARB at 0.997 USDT; the simulated exchange reports 40 ARB, so the independent expected execution is 39.88 USDT and the unfilled order remainder is 60 ARB.
+
+The HSR proof asserts the production order remains `PARTIALLY_FILLED`, only 40 ARB / 39.88 USDT is applied to the Recovery Seller Portfolio, the canonical fill identity is applied exactly once, and no SELL is submitted while the BUY remains nonterminal. DSR exposes GRAPH-004 as a second continuation from GRAPH-001 alongside the existing full-fill GRAPH-003.
+
+**Coverage boundary:** this is an APPLICATION runtime graph, not a replacement for the RS-002 domain scenario matrix under #1780. It does not prove multiple partial fills, terminal CANCELED/EXPIRED/REJECTED outcomes after partial execution, commission assets, or complete quote-commitment/reservation conservation. Do not promote RS-002 or any RS family to VERIFIED from this graph alone.

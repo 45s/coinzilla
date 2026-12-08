@@ -5,6 +5,7 @@ export const recoverySellerGraphMarketTickScenario = defineScenario({
   family: "RS-RUNTIME",
   name: "RS initial BUY",
   nextScenarioId: "RS-RUNTIME-GRAPH-003",
+  nextScenarioIds: ["RS-RUNTIME-GRAPH-004"],
   priority: "P0",
   authority: ["apps/harvester/docs/domain/recovery-seller-domain-specification.md"],
   layer: "APPLICATION",

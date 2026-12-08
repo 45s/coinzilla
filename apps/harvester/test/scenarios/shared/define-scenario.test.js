@@ -640,3 +640,36 @@ test("defineScenario rejects invalid graph references, reachability, bounds and 
   }), /positive bounded transition limit/)
   assert.throws(() => defineWithGraph(MISSING_TERMINAL_GRAPH), /terminal node/)
 })
+
+
+test("defineScenario validates and freezes multiple next-scenario branch links", () => {
+  const definition = defineScenario(validScenario({
+    nextScenarioId: "RS-TEST-002",
+    nextScenarioIds: ["RS-TEST-003"],
+  }))
+
+  assert.equal(definition.nextScenarioId, "RS-TEST-002",
+    "The existing single next-scenario link must remain backward compatible.")
+  assert.deepEqual(definition.nextScenarioIds, ["RS-TEST-003"],
+    "The canonical definition must preserve every additional branch target.")
+  assert.equal(Object.isFrozen(definition.nextScenarioIds), true,
+    "The additional branch targets must be immutable with the canonical definition.")
+
+  assert.throws(() => defineScenario(validScenario({
+    nextScenarioIds: [],
+  })), /non-empty array/,
+  "An explicitly supplied branch list must contain at least one target.")
+  assert.throws(() => defineScenario(validScenario({
+    nextScenarioIds: ["invalid target"],
+  })), /invalid string/,
+  "Branch targets must be valid scenario identifiers.")
+  assert.throws(() => defineScenario(validScenario({
+    nextScenarioId: "RS-TEST-002",
+    nextScenarioIds: ["RS-TEST-002"],
+  })), /must not contain duplicates/,
+  "The legacy link and additional branch list must not repeat the same target.")
+  assert.throws(() => defineScenario(validScenario({
+    nextScenarioIds: ["RS-TEST-FACTORY-001"],
+  })), /cannot link to itself/,
+  "A canonical scenario must not link to itself.")
+})
