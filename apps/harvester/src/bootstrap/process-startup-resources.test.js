@@ -1,0 +1,105 @@
+import assert from "node:assert/strict"
+import nodeTest from "node:test"
+import {
+  acquireEnvironmentProcessLocks,
+  ensureProcessJournalReady,
+  prepareOrderHistoryPersistenceResources,
+} from "./process-startup-resources.js"
+
+nodeTest("requires Journal readiness and durable flush capability before process startup", async () => {
+  await assert.rejects(
+    ensureProcessJournalReady({
+      journalService: {
+        ready: Promise.resolve({ ok: true }),
+      },
+    }),
+    /ready Journal with durable flush\(\) support/,
+    "A Journal without durable flush support must block process startup.",
+  )
+  await assert.rejects(
+    ensureProcessJournalReady({
+      journalService: {
+        flush: async () => ({ ok: true }),
+        ready: Promise.resolve({ ok: false }),
+      },
+    }),
+    /Journal is unavailable/,
+    "A failed Journal readiness result must block process startup.",
+  )
+  await assert.doesNotReject(ensureProcessJournalReady({
+    journalService: {
+      flush: async () => ({ ok: true }),
+      ready: Promise.resolve({ ok: true }),
+    },
+  }))
+})
+
+nodeTest("keeps optional order-history persistence failure non-blocking and diagnosable", async () => {
+  const logged = []
+  const result = await prepareOrderHistoryPersistenceResources({
+    runtimeConfig: {
+      tradingMode: "testnet",
+    },
+    env: {},
+    logger: {
+      error: (entry) => logged.push(entry),
+    },
+    eventBus: {},
+    prepareOrderHistoryPersistence: async () => {
+      throw new Error("SQLite unavailable")
+    },
+    processIdentity: {
+      runtimeSessionId: "session-1",
+    },
+    errorBuffer: [],
+  })
+  assert.equal(result, null, "Optional order-history persistence must not block Harvester startup.")
+  assert.equal(logged.length, 1, "The unavailable optional persistence must be logged.")
+  assert.equal(logged[0].errorCode, "HARVESTER_ORDER_HISTORY_PERSISTENCE_FAILED")
+})
+
+nodeTest("rolls back acquired provider locks in reverse order when later acquisition fails", async () => {
+  const calls = []
+  const providers = [
+    {
+      providerType: "BINANCE",
+      providerInstanceId: "provider-1",
+      accountId: "account-1",
+      environment: "TESTNET",
+    },
+    {
+      providerType: "BINANCE",
+      providerInstanceId: "provider-2",
+      accountId: "account-2",
+      environment: "TESTNET",
+    },
+  ]
+  await assert.rejects(
+    acquireEnvironmentProcessLocks({
+      providers,
+      logger: {},
+      acquireProcessLock: async ({ providerInstanceId }) => {
+        calls.push(["acquire", providerInstanceId])
+        if (providerInstanceId === "provider-2") {
+          throw new Error("Second provider lock is already held")
+        }
+        return {
+          ok: true,
+          release: async () => {
+            calls.push(["release", providerInstanceId])
+            return {
+              ok: true,
+              released: true,
+            }
+          },
+        }
+      },
+    }),
+    /Second provider lock is already held/,
+  )
+  assert.deepEqual(calls, [
+    ["acquire", "provider-1"],
+    ["acquire", "provider-2"],
+    ["release", "provider-1"],
+  ], "Previously acquired provider locks must be rolled back after later acquisition fails.")
+})

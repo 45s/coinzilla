@@ -727,3 +727,7 @@ Moved process event-publisher construction, process-start Journal readiness gati
 ### Process runtime status composition — 2026-12-08
 
 Moved runtime-start event projection and connected/disconnected/multi-account status logging into `bootstrap/process-runtime-status.js`. Direct tests verify enabled-market evidence and that disconnected runtime is not reported as trading-ready. Process lifecycle sequencing remains in the entrypoint.
+
+### Process startup resource acquisition — 2026-12-08
+
+Moved process startup resource acquisition, provider-instance resolution, environment-scoped process-lock acquisition/rollback, Operational State Store preparation, Journal creation/readiness and optional order-history persistence setup into `bootstrap/process-startup-resources.js`. Direct tests verify Journal readiness gating, optional persistence failure containment and reverse-order provider-lock rollback.

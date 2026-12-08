@@ -315,3 +315,5 @@ Aligned initial-state evidence titles with the exact colocated tests, separated 
 - [x] Extract process-start evidence publication and process logger provenance setup into a directly tested process-startup module.
 
 - [x] Extract runtime-start evidence and status logging from the process entrypoint into a directly tested bootstrap module.
+
+- [x] Extract process-start resource acquisition, Journal readiness and provider-lock rollback into a directly tested bootstrap module.
