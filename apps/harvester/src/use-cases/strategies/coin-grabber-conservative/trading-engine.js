@@ -1,13 +1,10 @@
 import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
 import { createMarketVolatilityProtectionEligibility } from "../../../domain/market/create-market-volatility-protection-eligibility.js"
 import { createMarketComponentLogger } from "../../../application/logging/create-market-component-logger.js"
-import { linkSharedAccountOrderRegistry } from "../../../application/providers/account-runtime-registry.js"
 import { createStrategyLogger } from "../../../application/logging/create-strategy-logger.js"
-import { Fill } from "@coinzilla/entities"
-import { addDecimal, assertDecimalString, compareDecimal, divideDecimal, subtractDecimal, toResult } from "@coinzilla/utils"
+import { assertDecimalString, compareDecimal, subtractDecimal, toResult } from "@coinzilla/utils"
 import { isCanonicalNonNegativeSafeInteger } from "../../../domain/time/is-canonical-non-negative-safe-integer.js"
 import { EXTERNAL_ORDERS_POLICIES } from "../../../domain/external-orders-policy.js"
-import { OrderRegistry } from "../../../domain/orders/order-registry.js"
 import { makeExecuteStrategyDecision } from "../../execute-strategy-decision.js"
 import { createRecoverySellerOrderSubmitter } from "../../create-recovery-seller-order-submitter.js"
 import { createRecoverySellerActionAuthorizer } from "../../create-recovery-seller-action-authorizer.js"
@@ -23,6 +20,8 @@ import { createAcknowledgedFillReconciliationWorkflow } from "./create-acknowled
 import { createConservativeOperatorMarketSnapshotsGetter } from "./create-conservative-operator-market-snapshots.js"
 import { createConservativeOperatorControlHandlers } from "./create-conservative-operator-control-handlers.js"
 import { createConservativeOrderSubmissionLifecycle } from "./create-conservative-order-submission-lifecycle.js"
+import { createConservativeEngineState, createRecoveryManagedCancellationState } from "./create-conservative-engine-state.js"
+import { createConservativeExecutionFillAccounting } from "./create-conservative-execution-fill-accounting.js"
 import { createConservativeOrderCancellationCommand, createConservativeOwnedBuyCancellationWorkflow, matchesOwnedBuyExecutionIdentity } from "./create-conservative-owned-buy-cancellation-workflow.js"
 import { createConservativeTrailingBuyReplacementWorkflow } from "./create-conservative-trailing-buy-replacement-workflow.js"
 import { createShutdownRecoveryWorkflow } from "./create-shutdown-recovery-workflow.js"
@@ -44,7 +43,6 @@ import { logOrderLifecycle } from "../../../application/logging/order-lifecycle-
 import { validateCancellationEligibility } from "../../../domain/orders/validate-cancellation-eligibility.js"
 import { allocateOrderCommitments } from "../../../domain/orders/allocate-order-commitments.js"
 import { validateMarketTradingReadiness } from "../../../domain/market/validate-market-trading-readiness.js"
-import { createVolatilityProtectionState } from "../../../domain/market/volatility-protection-state.js"
 
 export function createMarketBook({ bookTicker } = {}) {
   if (!bookTicker || typeof bookTicker !== "object" || Array.isArray(bookTicker)) {
@@ -103,135 +101,6 @@ right: marketBook.bestBidPrice }) <= 0}
 }
 
 /** Coordinate an injected strategy policy, in-process order ownership, and actual fills. */
-function createRecoveryManagedCancellationState({ state } = {}) {
-  const hasPendingRecoveryManagedCancellation = ({ symbol, side } = {}) =>
-    [...state.recoveryManagedCancellationClientOrderIds].some((clientOrderId) => {
-      const order = state.registry.getOrder({ clientOrderId })
-      return order?.market.symbol === symbol && (side === undefined || order.side === side)
-    })
-  const releaseRecoveryManagedPause = ({ symbol } = {}) => {
-    if (
-      !state.recoveryManagedPausedMarkets.has(symbol) ||
-      hasPendingRecoveryManagedCancellation({ symbol }) ||
-      state.durablePausedMarkets.has(symbol) ||
-      state.replacementIntents.has(symbol) ||
-      state.trailingBuyRepriceIntents.has(symbol)
-    ) {
-      return false
-    }
-    state.recoveryManagedPausedMarkets.delete(symbol)
-    state.paused.delete(symbol)
-    return true
-  }
-  const resolveRecoveryManagedCancellation = ({ order } = {}) => {
-    if (!state.recoveryManagedCancellationClientOrderIds.delete(order.clientOrderId)) {
-      return false
-    }
-    const { market: { symbol } } = order
-    if (order.side === "SELL" &&
-        !hasPendingRecoveryManagedCancellation({ symbol,
-side: "SELL" })) {
-      state.replacementIntents.delete(symbol)
-    }
-    if (order.side === "BUY" &&
-        !hasPendingRecoveryManagedCancellation({ symbol,
-side: "BUY" })) {
-      state.trailingBuyRepriceIntents.delete(symbol)
-    }
-    releaseRecoveryManagedPause({ symbol })
-    return true
-  }
-  return {
-    hasPendingRecoveryManagedCancellation,
-    releaseRecoveryManagedPause,
-    resolveRecoveryManagedCancellation,
-  }
-}
-
-function createProcessedFillTracker({ state } = {}) {
-  return ({ fill }) => {
-    const fillIds = state.processedFillIdsByOrder.get(fill.brokerOrderId) ?? new Set()
-    if (fillIds.has(fill.id)) {
-      return false
-    }
-    fillIds.add(fill.id)
-    state.processedFillIdsByOrder.set(fill.brokerOrderId, fillIds)
-    const fills = state.processedFillsByOrder.get(fill.brokerOrderId) ?? new Map()
-    fills.set(fill.id, fill)
-    state.processedFillsByOrder.set(fill.brokerOrderId, fills)
-    return true
-  }
-}
-
-function createExecutionFillRecorder({
-  rememberProcessedFill,
-  totalsByOrder,
-  includeQuoteQuantity = false,
-} = {}) {
-  return ({ fill }) => {
-    if (!rememberProcessedFill({ fill })) {
-      return
-    }
-    const current = totalsByOrder.get(fill.brokerOrderId) ?? {
-      quantity: "0",
-      ...(includeQuoteQuantity ? { quoteQuantity: "0" } : {}),
-      fillIds: new Set(),
-    }
-    current.quantity = addDecimal({ left: current.quantity,
-right: fill.quantity.amount })
-    if (includeQuoteQuantity) {
-      current.quoteQuantity = addDecimal({ left: current.quoteQuantity,
-right: fill.quoteQuantity.amount })
-    }
-    current.fillIds.add(fill.id)
-    totalsByOrder.set(fill.brokerOrderId, current)
-  }
-}
-
-function createExecutionFillAccounting({ state, rememberProcessedFill } = {}) {
-  const recordBuyExecutionFill = createExecutionFillRecorder({
-    rememberProcessedFill,
-    totalsByOrder: state.buyExecutionTotals,
-    includeQuoteQuantity: true,
-  })
-  const recordSellExecutionFill = createExecutionFillRecorder({
-    rememberProcessedFill,
-    totalsByOrder: state.sellExecutionTotals,
-  })
-  const getReconciledBuyExecutionPrice = ({ order }) => {
-    const totals = state.buyExecutionTotals.get(order.brokerOrderId)
-    if (!totals ||
-        compareDecimal({ left: totals.quantity,
-right: order.executedQuantity.amount }) !== 0 ||
-        compareDecimal({ left: order.executedQuantity.amount,
-right: order.originalQuantity.amount }) !== 0) {
-      throw new Error("Completed BUY execution history does not reconcile with the filled order quantity")
-    }
-    return divideDecimal({
-      left: totals.quoteQuantity,
-      right: totals.quantity,
-      scale: 18,
-      rounding: "half-up",
-    })
-  }
-  const assertReconciledSellExecution = ({ order }) => {
-    const totals = state.sellExecutionTotals.get(order.brokerOrderId)
-    if (!totals ||
-        compareDecimal({ left: totals.quantity,
-right: order.executedQuantity.amount }) !== 0 ||
-        compareDecimal({ left: order.executedQuantity.amount,
-right: order.originalQuantity.amount }) !== 0) {
-      throw new Error("Completed recovery SELL execution history does not reconcile with the filled order quantity")
-    }
-  }
-  return {
-    recordBuyExecutionFill,
-    getReconciledBuyExecutionPrice,
-    recordSellExecutionFill,
-    assertReconciledSellExecution,
-  }
-}
-
 function observeDurableIntentPublication({ published, eventName, dataResult } = {}) {
   if (published?.pending === true ||
       (published && typeof published.then === "function")) {
@@ -573,150 +442,6 @@ reason: "STALE_MARKET_BOOK" } })
   }
 }
 
-function validateInitialEngineState({ initialState, pairs } = {}) {
-  const initialRegistry = initialState.orderRegistry ?? OrderRegistry.empty()
-  if (!(initialRegistry instanceof OrderRegistry)) {
-    throw new TypeError("initialState.orderRegistry must be an OrderRegistry")
-  }
-  for (const field of ["pausedMarkets", "operatorPausedMarkets", "durablePausedMarkets", "recoveryManagedPausedMarkets", "recoveryManagedCancellationClientOrderIds", "unrequestedTerminalOrderClientIds", "replacementIntents", "trailingBuyRepriceIntents", "completedOrderClientIds", "reconciledTerminalOrderClientIds", "trailingBuySymbols"]) {
-    const values = initialState[field]
-    if (values !== undefined && (
-      !(Array.isArray(values) || values instanceof Set) ||
-      [...values].some((value) => typeof value !== "string" || !value.trim())
-    )) {
-      throw new TypeError(`initialState.${  field  } must contain non-empty strings`)
-    }
-  }
-  for (const symbol of initialState.operatorPausedMarkets ?? []) {
-    if (!Object.hasOwn(pairs, symbol)) {
-      throw new TypeError(`initialState.operatorPausedMarkets contains an unconfigured market: ${  symbol}`)
-    }
-  }
-  if (initialState.journalFills !== undefined && !Array.isArray(initialState.journalFills)) {
-    throw new TypeError("initialState.journalFills must be an array")
-  }
-  return initialRegistry
-}
-
-function createInitialJournalFillIndex({ journalFills } = {}) {
-  const journalFillsById = new Map()
-  for (const journalFill of journalFills ?? []) {
-    if (typeof journalFill?.fillId !== "string" || !journalFill.fillId.trim() ||
-        journalFillsById.has(journalFill.fillId)) {
-      throw new TypeError("initialState.journalFills must contain unique canonical fill IDs")
-    }
-    journalFillsById.set(journalFill.fillId, journalFill)
-  }
-  return journalFillsById
-}
-
-function getInitialStateArray({ initialState, key }) {
-  return initialState[key] ?? []
-}
-
-function createInitialVolatilityProtection({ markets }) {
-  return new Map(Object.entries(markets)
-    .filter(([, marketConfig]) => marketConfig?.enabled === true && marketConfig?.enableVolatilityProtection !== false)
-    .map(([symbol]) => [symbol, createVolatilityProtectionState({ symbol })]))
-}
-
-function createInitialEngineStateCore({ initialRegistry, journalFillsById }) {
-  return {
-    registry: initialRegistry,
-    journalFillsById,
-    prices: new Map(),
-    books: new Map(),
-    lastBuyPrices: new Map(),
-    buyExecutionTotals: new Map(),
-    sellExecutionTotals: new Map(),
-    processedFillIdsByOrder: new Map(),
-    processedFillsByOrder: new Map(),
-    lastAdjustmentPrices: new Map(),
-    buyReferenceOverrides: new Map(),
-    deferredEvaluations: new Set(),
-    operatorAllBuysPaused: false,
-    operatorBuyPausedMarkets: new Set(),
-    completedRecoverySellSymbols: new Set(),
-    completedRecoverySellOrdersBySymbol: new Map(),
-    shutdownRecoveryReplanSymbols: new Set(),
-    marketPriceEventIds: new Map(),
-    volatilityCancellationAttemptBySymbol: new Map(),
-    volatilitySnapshotSignatureBySymbol: new Map(),
-  }
-}
-
-function createInitialEngineTrackingState({ initialState }) {
-  return {
-    strategySafetyPauseStatuses: new Map(),
-    strategySafetyPauseCancellationInProgress: new Set(),
-    ownedBuyCancellationInProgress: new Set(),
-    trailingBuy: new Map([...getInitialStateArray({
-      initialState,
-      key: "trailingBuySymbols",
-    })].map((symbol) => [symbol, true])),
-    paused: new Set(getInitialStateArray({
-      initialState,
-      key: "pausedMarkets",
-    })),
-    operatorPausedMarkets: new Set(getInitialStateArray({
-      initialState,
-      key: "operatorPausedMarkets",
-    })),
-    durablePausedMarkets: new Set(getInitialStateArray({
-      initialState,
-      key: "durablePausedMarkets",
-    })),
-    recoveryManagedPausedMarkets: new Set(getInitialStateArray({
-      initialState,
-      key: "recoveryManagedPausedMarkets",
-    })),
-    recoveryManagedCancellationClientOrderIds: new Set(getInitialStateArray({
-      initialState,
-      key: "recoveryManagedCancellationClientOrderIds",
-    })),
-    unrequestedTerminalOrderClientIds: new Set(getInitialStateArray({
-      initialState,
-      key: "unrequestedTerminalOrderClientIds",
-    })),
-    replacementIntents: new Set(getInitialStateArray({
-      initialState,
-      key: "replacementIntents",
-    })),
-    trailingBuyRepriceIntents: new Set(getInitialStateArray({
-      initialState,
-      key: "trailingBuyRepriceIntents",
-    })),
-    completedOrderTransitions: new Set(getInitialStateArray({
-      initialState,
-      key: "completedOrderClientIds",
-    })),
-    reconciledTerminalOrderClientIds: new Set(getInitialStateArray({
-      initialState,
-      key: "reconciledTerminalOrderClientIds",
-    })),
-  }
-}
-
-function createInitialEngineState({ initialState = {}, pairs, volatilityPairs = pairs, initialRegistry } = {}) {
-  const journalFillsById = createInitialJournalFillIndex({
-    journalFills: initialState.journalFills,
-  })
-  const state = {
-    ...createInitialEngineStateCore({
-      initialRegistry,
-      journalFillsById,
-    }),
-    ...createInitialEngineTrackingState({ initialState }),
-    volatilityProtection: createInitialVolatilityProtection({ markets: volatilityPairs }),
-  }
-  linkSharedAccountOrderRegistry({
-    state,
-    initialState,
-  })
-  return { journalFillsById,
-state }
-}
-
 function createSerializedTransitionQueue() {
   let transitionTail = Promise.resolve()
   return ({ task } = {}) => {
@@ -845,30 +570,6 @@ function createOwnedOrderManagementHandlers(options = {}) {
   }
 }
 
-function bindSharedAccountOrderRegistry({ state, sharedAccountState } = {}) {
-  if (sharedAccountState === undefined) {
-    return
-  }
-  if (!sharedAccountState ||
-      typeof sharedAccountState !== "object" ||
-      !(sharedAccountState.orderRegistry instanceof OrderRegistry)) {
-    throw new TypeError("sharedAccountState must expose an OrderRegistry")
-  }
-  if (state.registry !== sharedAccountState.orderRegistry) {
-    throw new TypeError("initialState.orderRegistry must match sharedAccountState.orderRegistry")
-  }
-  Object.defineProperty(state, "registry", {
-    enumerable: true,
-    get: () => sharedAccountState.orderRegistry,
-    set: (registry) => {
-      if (!(registry instanceof OrderRegistry)) {
-        throw new TypeError("sharedAccountState.orderRegistry must remain an OrderRegistry")
-      }
-      sharedAccountState.orderRegistry = registry
-    },
-  })
-}
-
 function createConservativeMarketMetadataCache({ dependencies, getMarketMetadata } = {}) {
   return createMarketMetadataCache({
     getMarketMetadata,
@@ -890,24 +591,6 @@ function createMarketVolatilityRuntime({ dependencies, pairs } = {}) {
     volatilityProtectionEnabled,
     isVolatilityProtectionEnabledForSymbol,
   }
-}
-
-function createConservativeEngineState({ initialState, pairs, volatilityPairs = pairs, sharedAccountState } = {}) {
-  const initialRegistry = validateInitialEngineState({
-    initialState,
-    pairs,
-  })
-  const { state } = createInitialEngineState({
-    initialState,
-    pairs,
-    volatilityPairs,
-    initialRegistry,
-  })
-  bindSharedAccountOrderRegistry({
-    state,
-    sharedAccountState,
-  })
-  return state
 }
 
 function createConservativeEngineBaseContext({ dependencies } = {}) {
@@ -945,11 +628,7 @@ function createConservativeEngineBaseContext({ dependencies } = {}) {
   let strategyEvaluationSequence = 0
   let marketPriceEventSequence = 0
   const recoveryCancellationState = createRecoveryManagedCancellationState({ state })
-  const rememberProcessedFill = createProcessedFillTracker({ state })
-  const executionFillAccounting = createExecutionFillAccounting({
-    state,
-    rememberProcessedFill,
-  })
+  const executionFillAccounting = createConservativeExecutionFillAccounting({ state })
   return {
     dependencies,
     settings,

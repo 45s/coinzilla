@@ -624,3 +624,8 @@ Moved the owned BUY cancellation pipeline (durable cancellation intent/outcome, 
 ## Strategy folder compatibility and scenario evidence sync — 2026-12-08
 
 The historical parent-level `src/use-cases/conservative-trading-engine.js` is a compatibility re-export of the strategy-folder facade. A same-folder compatibility alias re-exports `./trading-engine.js`. Scenario evidence metadata, the Recovery Seller shared-account scenario executor, package targeted-test inventory and accounting invariant references now point at the strategy folder. The previous duplicate targeted-test entries were removed.
+
+
+## Conservative engine state and execution accounting extraction — 2026-12-08
+
+Moved initial-state validation/composition, shared-account registry identity binding and recovery-managed cancellation pause release into `create-conservative-engine-state.js`. Moved canonical fill identity deduplication, exact BUY base/quote totals, average BUY execution price and recovery SELL quantity reconciliation into `create-conservative-execution-fill-accounting.js`. The engine now composes both factories; direct tests cover state validation, shared registry replacement, cancellation pause release and exact fill accounting.

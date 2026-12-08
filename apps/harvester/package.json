@@ -19,6 +19,8 @@
   },
   "config": {
     "targetedTestFiles": [
+      "src/use-cases/strategies/coin-grabber-conservative/create-conservative-execution-fill-accounting.test.js",
+      "src/use-cases/strategies/coin-grabber-conservative/create-conservative-engine-state.test.js",
       "src/use-cases/strategies/coin-grabber-conservative/create-conservative-trailing-buy-replacement-workflow.test.js",
       "src/use-cases/strategies/coin-grabber-conservative/create-conservative-owned-buy-cancellation-workflow.test.js",
       "src/use-cases/strategies/coin-grabber-conservative/create-conservative-order-submission-lifecycle.test.js",

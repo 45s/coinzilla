@@ -269,3 +269,6 @@ The DDD refactor groups Conservative strategy-specific application workflows and
 
 
 - [x] Synchronize HSR scenario evidence, shared-account scenario imports, package targeted-test inventory and accounting documentation with the Conservative strategy folder; retain only compatibility re-exports at historical paths.
+
+
+- [x] Extract Conservative runtime-state construction, recovery-managed cancellation pause release and exact fill-accounting helpers into colocated strategy modules with direct tests.

@@ -1075,3 +1075,6 @@ Owned Conservative BUY cancellation and terminal-fill reconciliation are impleme
 
 
 The root-level `src/use-cases/conservative-trading-engine.js` remains a compatibility re-export only. HSR/DSR scenario evidence and test imports point directly to `src/use-cases/strategies/coin-grabber-conservative/`.
+
+
+Conservative runtime state and execution accounting are owned by `create-conservative-engine-state.js` and `create-conservative-execution-fill-accounting.js` inside the strategy folder. The engine composes these factories instead of owning the state maps, sets and fill aggregation logic.

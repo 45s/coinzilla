@@ -249,7 +249,8 @@
         "src/infrastructure/brokers/binance-broker-adapter.js",
         "src/use-cases/strategies/coin-grabber-conservative/create-recovery-sell-cancellation-workflow.js",
         "src/use-cases/strategies/coin-grabber-conservative/create-trailing-buy-cancellation-workflow.js",
-        "src/use-cases/strategies/coin-grabber-conservative/create-acknowledged-fill-reconciliation-workflow.js"
+        "src/use-cases/strategies/coin-grabber-conservative/create-acknowledged-fill-reconciliation-workflow.js",
+        "src/use-cases/strategies/coin-grabber-conservative/create-conservative-execution-fill-accounting.js"
       ],
       "runtimeStatus": "active",
       "tests": [
@@ -296,6 +297,21 @@
         {
           "path": "src/use-cases/strategies/coin-grabber-conservative/create-acknowledged-fill-reconciliation-workflow.test.js",
           "name": "pauses when applying a validated execution event fails",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-execution-fill-accounting.test.js",
+          "name": "deduplicates BUY fills before accumulating exact base and quote quantities",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-execution-fill-accounting.test.js",
+          "name": "reconciles SELL execution totals against the exact completed order quantity",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-execution-fill-accounting.test.js",
+          "name": "rejects completed execution accounting when fills do not cover the canonical order quantity",
           "kind": "failure"
         }
       ],
@@ -855,7 +871,8 @@
         "src/use-cases/strategies/coin-grabber-conservative/create-conservative-owned-buy-cancellation-workflow.js",
         "src/use-cases/strategies/coin-grabber-conservative/trading-engine.js",
         "src/use-cases/strategies/coin-grabber-conservative/create-recovery-sell-cancellation-workflow.js",
-        "src/use-cases/strategies/coin-grabber-conservative/create-trailing-buy-cancellation-workflow.js"
+        "src/use-cases/strategies/coin-grabber-conservative/create-trailing-buy-cancellation-workflow.js",
+        "src/use-cases/strategies/coin-grabber-conservative/create-conservative-engine-state.js"
       ],
       "tests": [
         {
@@ -892,6 +909,16 @@
           "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-owned-buy-cancellation-workflow.test.js",
           "name": "does not call the broker when no owned BUY is active",
           "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-engine-state.test.js",
+          "name": "releases recovery-managed pause only after all matching cancellations and replacement blockers clear",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-engine-state.test.js",
+          "name": "retains recovery-managed pause while a durable pause remains active",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
@@ -3351,6 +3378,38 @@
         "Operator BUY pause closes the selected BUY gate before owned BUY cancellation; unresolved cancellation never reopens the gate.",
         "Operator controls remain market-scoped unless the explicit all-BUY control is requested."
       ]
+    },
+    {
+      "id": "CONSERVATIVE_ENGINE_STATE_INITIALIZATION",
+      "title": "Conservative engine initial state validates market scope, canonical journal fills and shared registry identity",
+      "sourceModules": [
+        "src/use-cases/strategies/coin-grabber-conservative/create-conservative-engine-state.js"
+      ],
+      "integrationRequired": false,
+      "runtimeStatus": "active",
+      "tests": [
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-engine-state.test.js",
+          "name": "creates isolated runtime state and enables volatility protection only for configured eligible markets",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-engine-state.test.js",
+          "name": "rejects invalid initial registries, unconfigured pauses and duplicate journal fill identities",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-engine-state.test.js",
+          "name": "keeps shared account order registry identity live across state replacement",
+          "kind": "integration"
+        }
+      ],
+      "invariants": [
+        "Initial operator pause scopes must refer to configured markets.",
+        "Initial journal fills must have unique canonical fill IDs.",
+        "Shared-account order registry replacement must remain reflected by the strategy runtime state.",
+        "Recovery-managed pauses are released only after matching cancellation work and all other pause blockers clear."
+      ]
     }
   ],
   "coverageBaseline": {
@@ -5212,6 +5271,32 @@
     },
     {
       "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-trailing-buy-replacement-workflow.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-engine-state.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-execution-fill-accounting.js",
       "baseline": {
         "lines": 0,
         "branches": 0,
