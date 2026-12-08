@@ -327,3 +327,5 @@ Aligned initial-state evidence titles with the exact colocated tests, separated 
 - [x] Group broker connection, runtime resource initialization and readiness input composition under `bootstrap/start-harvester/` with direct tests.
 
 - [x] Group Conservative trading-engine activation, account snapshot, user-data event/recovery, portfolio and market-metadata runtime composition under `bootstrap/start-harvester/`.
+
+- [x] Group Harvester user-data, preflight, market subscription, readiness failure reporting, candle-history and trading activation sequencing under `bootstrap/start-harvester/`.

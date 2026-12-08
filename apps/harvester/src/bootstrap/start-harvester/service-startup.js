@@ -1,0 +1,279 @@
+import { conservativeStrategyPolicy } from "../../domain/strategies/conservative/strategy-policy.js"
+import { createStartupExchangeHistorySynchronizer } from "../history/create-startup-exchange-history-synchronizer.js"
+import { synchronizeAccountHistory } from "../../use-cases/synchronize-account-history/index.js"
+import { subscribeToMarketData } from "../subscriptions/subscribe-to-market-data.js"
+import { subscribeToUserData } from "../user-data/subscribe-to-user-data.js"
+import { createStartupReadinessBlockedError, runHarvesterStartupReadinessAudit } from "../readiness/startup-readiness-audit.js"
+import { publishInitialUserDataReadiness } from "../operational-state/harvester-operational-state-startup.js"
+import { getHarvesterAccountSafetyBlocker } from "../harvester-runtime-setup.js"
+import { getSafeStartupErrorCode } from "./readiness.js"
+import { createHarvesterPortfolioWorkflow, initializeHarvesterMarketMetadata } from "./runtime-contexts.js"
+
+const synchronizeStartupExchangeHistory = createStartupExchangeHistorySynchronizer({
+  synchronizeAccountHistory,
+})
+
+async function startHarvesterUserDataServices({
+  startup,
+  portfolio,
+  resources,
+  accountSnapshots,
+  userDataEvents,
+  recoveryRuntime,
+} = {}) {
+  portfolio.portfolioWorkflow = createHarvesterPortfolioWorkflow({
+    startup,
+    portfolio,
+  })
+  const userDataSetup = await subscribeToUserData({
+    broker: resources.broker,
+    brokerName: startup.brokerName,
+    eventPublisher: startup.eventPublisher,
+    logger: startup.logger,
+    state: resources.userDataState,
+    tradingMode: startup.tradingMode,
+    tradingEnabled: startup.tradingEnabled,
+    enabledSymbols: startup.marketSymbols ?? startup.enabledSymbols,
+    onEvent: userDataEvents.handleUserDataEvent,
+    onObservation: userDataEvents.handleUserDataObservation,
+    onStatus: recoveryRuntime.handleUserDataStatus,
+    onSubscriptionEstablished: (subscription) => { resources.userDataSubscription = subscription },
+    publishAccountSnapshot: accountSnapshots.publishAccountSnapshot,
+    publishOpenOrdersSnapshot: accountSnapshots.publishOpenOrdersSnapshot,
+    getAccountReadinessSnapshot: accountSnapshots.getAccountReadinessSnapshot,
+    getAccountSnapshot: portfolio.getAccountSnapshot,
+    getAccountSafetyBlocker: () => getHarvesterAccountSafetyBlocker({
+      userDataState: resources.userDataState,
+      recoverySellerStopWorkflow: startup.recoverySellerStopWorkflow,
+    }),
+    resumeDeferredStrategyEvaluations: accountSnapshots.resumeDeferredStrategyEvaluations,
+    deferTradingActivation: startup.tradingEnabled === true,
+  })
+  if (startup.tradingEnabled === true) {
+    resources.userDataSubscription = userDataSetup.subscription
+    resources.activateTrading = userDataSetup.activateTrading
+  } else {
+    resources.userDataSubscription = userDataSetup
+  }
+  resources.lastReportedUserDataReady = resources.userDataState.ready
+  publishInitialUserDataReadiness({
+    lastReportedUserDataReady: resources.lastReportedUserDataReady,
+    eventPublisher: startup.eventPublisher,
+    brokerName: startup.brokerName,
+    userDataState: resources.userDataState,
+  })
+}
+
+async function startHarvesterPreflightServices({ startup,
+  portfolio,
+  resources,
+  accountSnapshots,
+  userDataEvents,
+  recoveryRuntime,
+  activateTradingEngine } = {}) {
+  try {
+    await initializeHarvesterMarketMetadata({
+      startup,
+      portfolio,
+      resources,
+    })
+    await synchronizeStartupExchangeHistory({
+      startup,
+      portfolio,
+      resources,
+    })
+    activateTradingEngine()
+    await startup.operatorControlLifecycle.start({
+      engine: resources.tradingEngine,
+      eventPublisher: startup.eventPublisher,
+      getRuntimeSnapshot: accountSnapshots.getOperatorRuntimeSnapshot,
+      getPortfolio: portfolio.getPortfolio,
+      getRecoveryLedger: portfolio.getRecoveryLedger,
+      getAccountSnapshot: portfolio.getAccountSnapshot,
+      getOpenOrders: () => resources.broker.getOpenOrders(),
+      recoverySellerStopWorkflow: startup.recoverySellerStopWorkflow,
+    })
+    await startHarvesterUserDataServices({
+      startup,
+      portfolio,
+      resources,
+      accountSnapshots,
+      userDataEvents,
+      recoveryRuntime,
+    })
+  } catch (error) {
+    try {
+      await runHarvesterStartupReadinessAudit({
+        startup,
+        resources,
+        accountSnapshots,
+        startupFailure: {
+          component: "PREFLIGHT",
+          code: error?.code ?? "HARVESTER_PREFLIGHT_FAILED",
+        },
+      })
+    } catch (diagnosticError) {
+      startup.logger.error?.({
+        message: "[HEALTH] Startup readiness diagnostics failed; original startup error is preserved",
+        errorName: diagnosticError?.name,
+        errorCode: diagnosticError?.code,
+      })
+    }
+    throw error
+  }
+}
+
+async function subscribeHarvesterMarketData({ startup, portfolio, resources, marketDataPairs, freshness } = {}) {
+  const pairs = resolveStrategyMarketDataPairs({
+    pairs: marketDataPairs,
+    strategyPolicy: conservativeStrategyPolicy,
+    executionRoutes: startup.executionRoutes,
+    hasUnownedOpenOrdersForSymbol: startup.accountSnapshotManagerRef.current.hasUnownedOpenOrdersForSymbol,
+    logger: startup.logger,
+  })
+  await subscribeToMarketData({
+    broker: resources.broker,
+    providerInstanceId: startup.marketDataProviderInstanceId ?? startup.providerIdentity?.providerInstanceId,
+    brokerName: startup.brokerName,
+    eventPublisher: startup.eventPublisher,
+    logger: startup.logger,
+    tradingEnabled: startup.tradingEnabled,
+    pairs,
+    settings: startup.settings,
+    processMarketPrice: portfolio.processMarketPrice,
+    processMarketBook: (...args) => portfolio.processMarketBook(...args),
+    isMarketPriceFresh: freshness.isMarketPriceFresh,
+    now: startup.now,
+    isStopped: () => resources.userDataState.marketIntakeStopped === true,
+    onMarketPriceError: startup.onMarketPriceError,
+    getMarketDataBroker: startup.getMarketDataBroker,
+    marketDataSources: startup.marketDataSources,
+    marketDataProviderTypes: startup.marketDataProviderTypes,
+    marketDataProviderIdentities: startup.marketDataProviderIdentities,
+    marketDataEnvironment: startup.tradingMode,
+    subscriptions: resources.subscriptions,
+    bookSubscriptions: resources.bookSubscriptions,
+    marketPriceIntake: resources.marketPriceIntake,
+  })
+}
+
+function getHarvesterMarketDataPairs({ startup } = {}) {
+  if (startup.marketDataSymbols === undefined) {
+    return startup.pairs
+  }
+  return Object.fromEntries(Object.entries(startup.pairs)
+    .filter(([symbol]) => startup.marketDataSymbols.includes(symbol)))
+}
+
+async function reportHarvesterStartupFailure({ startup, resources, accountSnapshots, startupError, component, fallbackCode } = {}) {
+  try {
+    await runHarvesterStartupReadinessAudit({
+      startup,
+      resources,
+      accountSnapshots,
+      startupFailure: {
+        component,
+        code: getSafeStartupErrorCode({ error: startupError,
+fallbackCode }),
+      },
+    })
+  } catch (diagnosticError) {
+    const {logger} = startup
+    const writer = logger?.system ?? logger?.error ?? logger?.info
+    writer?.call(logger, {
+      message: "[HEALTH] Startup readiness diagnostics could not complete after the original startup failure.",
+      component: "harvester-startup-readiness",
+      startupComponent: component,
+      startupErrorCode: getSafeStartupErrorCode({ error: startupError,
+fallbackCode }),
+      diagnosticErrorCode: getSafeStartupErrorCode({
+        error: diagnosticError,
+        fallbackCode: "READINESS_DIAGNOSTIC_FAILED",
+      }),
+    })
+  }
+}
+
+async function startHarvesterCandleHistory({ resources, marketDataPairs } = {}) {
+  await resources.candleHistoryService.start({
+    pairs: marketDataPairs,
+    subscriptions: resources.subscriptions,
+  })
+}
+
+async function activateHarvesterTrading({ startup, resources, report } = {}) {
+  if (startup.tradingEnabled !== true) {
+    return
+  }
+  if (report.runtimeBlockers.length > 0) {
+    throw createStartupReadinessBlockedError({ report })
+  }
+  if (typeof resources.activateTrading !== "function") {
+    throw createStartupReadinessBlockedError({
+      report,
+      blockers: ["TRADING_ACTIVATION_UNAVAILABLE"],
+    })
+  }
+  await resources.activateTrading()
+  resources.lastReportedUserDataReady = resources.userDataState.ready
+  publishInitialUserDataReadiness({
+    lastReportedUserDataReady: resources.lastReportedUserDataReady,
+    eventPublisher: startup.eventPublisher,
+    brokerName: startup.brokerName,
+    userDataState: resources.userDataState,
+  })
+}
+
+async function startHarvesterMarketServices({ startup, portfolio, resources, freshness, accountSnapshots } = {}) {
+  const marketDataPairs = getHarvesterMarketDataPairs({ startup })
+  try {
+    await subscribeHarvesterMarketData({
+      startup,
+      portfolio,
+      resources,
+      marketDataPairs,
+      freshness,
+    })
+  } catch (startupError) {
+    await reportHarvesterStartupFailure({
+      startup,
+      resources,
+      accountSnapshots,
+      startupError,
+      component: "MARKET_DATA",
+      fallbackCode: "MARKET_DATA_SUBSCRIPTION_FAILED",
+    })
+    throw startupError
+  }
+  try {
+    await startHarvesterCandleHistory({ resources,
+marketDataPairs })
+  } catch (startupError) {
+    await reportHarvesterStartupFailure({
+      startup,
+      resources,
+      accountSnapshots,
+      startupError,
+      component: "CANDLE_HISTORY",
+      fallbackCode: "CANDLE_HISTORY_STARTUP_FAILED",
+    })
+    throw startupError
+  }
+  const report = await runHarvesterStartupReadinessAudit({
+    startup,
+    resources,
+    accountSnapshots,
+  })
+  await activateHarvesterTrading({ startup,
+resources,
+report })
+}
+
+export {
+  activateHarvesterTrading,
+  getHarvesterMarketDataPairs,
+  resolveStrategyMarketDataPairs,
+  startHarvesterMarketServices,
+  startHarvesterPreflightServices,
+  startHarvesterUserDataServices,
+}

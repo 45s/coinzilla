@@ -751,3 +751,7 @@ Grouped runtime resource initialization, broker connection/capability snapshots,
 ### Harvester runtime context composition — 2026-12-08
 
 Moved account snapshot management, user-data event/observation/recovery composition, market freshness, Conservative trading-engine activation, market metadata/legacy basis initialization and portfolio workflow construction into `bootstrap/start-harvester/runtime-contexts.js`. Direct tests verify that market price/book freshness uses the injected startup clock and rejects stale data.
+
+### Harvester service startup boundary — 2026-12-08
+
+Moved user-data subscription/runtime setup, preflight orchestration, market-data pair filtering/subscription, readiness failure diagnostics, candle-history start and trading activation into `bootstrap/start-harvester/service-startup.js`. Direct tests cover explicit market subscription filtering, Conservative external-order policy exclusions and the rule that readiness blockers/read-only mode cannot activate trading.
