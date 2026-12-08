@@ -20,8 +20,8 @@ nodeTest("enables volatility protection only when market data capability is inje
     },
   })
   assert.equal(runtime.volatilityProtectionEnabled, true, "The injected volatility-data capability enables the feature.")
-  assert.equal(runtime.isVolatilityProtectionEnabledForSymbol({ symbol: "ADAUSDT" }), true, "Configured enabled markets must be eligible.")
-  assert.equal(runtime.isVolatilityProtectionEnabledForSymbol({ symbol: "DOGEUSDT" }), false, "Disabled markets must not be eligible.")
+  assert.equal(runtime.isVolatilityProtectionEnabledForSymbol("ADAUSDT"), true, "Configured enabled markets must be eligible.")
+  assert.equal(runtime.isVolatilityProtectionEnabledForSymbol("DOGEUSDT"), false, "Disabled markets must not be eligible.")
 })
 
 nodeTest("serializes concurrent transition tasks and continues after a rejected task", async () => {

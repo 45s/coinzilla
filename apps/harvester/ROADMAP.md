@@ -349,3 +349,7 @@ The diagnostic run was on the prior head `39b7055272bd92ab84abeeef872955f6124ab7
 ## Exact-head strict-lint correction — 2026-12-09
 
 The first CI run on `af69e3e8b3e34a3324949954b8f126a0c19c8e87` confirmed the syntax fix and identified one remaining strict `object-property-newline` violation in the evaluator-context test's injected dependency object. Corrected it in the next commit without changing test behavior. Dependency audit and the Linux process-lock job passed on that run; full targeted/Windows/coverage verification remained in progress.
+
+## Strategy runtime predicate test correction — 2026-12-09
+
+The exact-head Harvester targeted run passed the strategy-folder checks except for one runtime-context test calling the domain-owned volatility eligibility predicate with an object instead of its declared string-symbol argument. Updated the test to use the actual predicate contract; production behavior was already correct. The same assertion was present in full Harvester unit/coverage runs and is corrected by this commit.
