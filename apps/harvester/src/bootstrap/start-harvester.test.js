@@ -3620,6 +3620,26 @@ test("exposes a read-only broker history reader for the optional Ledger synchron
   })
 
   try {
+    assert.equal(typeof runtime.stopAggressiveMarket, "function",
+      "The Harvester runtime must expose the market-scoped GC STOP control.")
+    assert.equal(typeof runtime.resumeAggressiveMarket, "function",
+      "The Harvester runtime must expose the guarded GC RESUME control.")
+    assert.equal(typeof runtime.isAggressiveMarketStopped, "function",
+      "The Harvester runtime must expose GC STOP state without leaking mutable internals.")
+    const stopResult = await runtime.stopAggressiveMarket({
+      symbol: "DOGEUSDT",
+    })
+    const resumeResult = await runtime.resumeAggressiveMarket({
+      symbol: "DOGEUSDT",
+    })
+    assert.equal(stopResult.ok, false,
+      "GC STOP must fail closed when no GC market is configured or its runtime is unavailable.")
+    assert.equal(resumeResult.ok, false,
+      "GC RESUME must fail closed when no GC market is configured or its runtime is unavailable.")
+    assert.equal(runtime.isAggressiveMarketStopped({
+      marketId: "binance:DOGEUSDT",
+    }), false,
+    "The GC STOP state reader must not invent a stopped market.")
     const reader = runtime.getBrokerHistoryReader()
     assert.equal(typeof reader?.getCanonicalOrderHistory, "function",
       "The runtime must expose canonical broker order history through the Ledger read boundary.")
@@ -3638,6 +3658,51 @@ test("exposes a read-only broker history reader for the optional Ledger synchron
     assert.equal(fills.ok, true, "The reader must delegate canonical fill history to the connected broker.")
   } finally {
     await runtime.stop()
+  }
+})
+
+
+test("exposes account-local GC grid state operations through the Harvester portfolio context", async () => {
+  const { directory, store } = await createRsOnlyOperationalStateStore()
+  try {
+    const fixture = await createRsExecutionFillFixture({
+      store,
+    })
+    assert.equal(typeof fixture.context.getAggressiveGridState, "function")
+    assert.equal(typeof fixture.context.transitionAggressiveGridState, "function")
+    assert.equal(typeof fixture.context.reconcileAggressiveGridBuyOrderTerminal, "function")
+    assert.equal(typeof fixture.context.reconcileAggressiveGridSellOrderTerminal, "function")
+    const marketId = fixture.fill.market.id
+    const bookResult = fixture.context.processMarketBook()
+    assert.equal(bookResult.ok, true,
+      "The portfolio context must preserve the not-ready order-book result.")
+    assert.equal(bookResult.data.skipped, true,
+      "The portfolio context must report that the trading engine is not ready.")
+    const aggressiveAccounting = await fixture.context.updateAggressiveTradingAccounting({})
+    assert.equal(aggressiveAccounting.ok, false,
+      "Invalid GC accounting input must be rejected by the real Portfolio workflow.")
+    assert.equal(fixture.context.getAggressiveInventoryBasisLedger({ marketId }), undefined,
+      "The GC basis reader must not attribute the fixture's Recovery Seller fill to GC.")
+    const buyTerminal = await fixture.context.reconcileAggressiveGridBuyOrderTerminal({})
+    assert.equal(buyTerminal.ok, false,
+      "GC BUY terminal reconciliation must reject missing canonical order and fill evidence.")
+    const sellTerminal = await fixture.context.reconcileAggressiveGridSellOrderTerminal({})
+    assert.equal(sellTerminal.ok, false,
+      "GC SELL terminal reconciliation must reject missing canonical order and fill evidence.")
+    const state = await fixture.context.transitionAggressiveGridState({
+      marketId,
+      gridDepth: 3,
+      transition: (currentState) => currentState,
+    })
+    assert.equal(fixture.context.getAggressiveGridState({
+      marketId,
+    }), state)
+    assert.equal(state.reservationStateComplete, false)
+  } finally {
+    await rm(directory, {
+      recursive: true,
+      force: true,
+    })
   }
 })
 

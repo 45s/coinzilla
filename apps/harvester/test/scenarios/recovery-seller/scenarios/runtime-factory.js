@@ -4,7 +4,7 @@ export const RUNTIME_FIXTURE = Object.freeze({
     type: "object",
     required: [
       "marketPrice", "symbol", "baseAssetCode", "quoteAssetCode", "venue",
-      "initialBuyPrice", "quoteBalanceFree", "priceIncrement", "quantityIncrement",
+      "initialBuyPrice", "quoteBalanceFree", "baseBalanceFree", "priceIncrement", "quantityIncrement",
       "minQuantity", "minNotional", "investment", "orderQuantity", "sellQuantity",
       "keepQuantity", "minProfit", "priceStepPercent", "makerPercent", "takerPercent",
       "thirdAssetFeeQuoteValue", "pricePrecision", "quantityPrecision",
@@ -44,6 +44,10 @@ properties: Object.freeze({
         type: "string",
         pattern: "^(?:0|[1-9][0-9]*)(?:[.][0-9]+)?$",
         exclusiveMinimum: "0",
+      }),
+      baseBalanceFree: Object.freeze({
+        type: "string",
+        pattern: "^(?:0|[1-9][0-9]*)(?:[.][0-9]+)?$",
       }),
       priceIncrement: Object.freeze({
         type: "string",
@@ -142,6 +146,7 @@ properties: Object.freeze({
     venue: "binance",
     initialBuyPrice: "2",
     quoteBalanceFree: "1000",
+    baseBalanceFree: "50",
     priceIncrement: "0.001",
     quantityIncrement: "0.01",
     minQuantity: "0.01",
@@ -175,6 +180,7 @@ properties: Object.freeze({
 export const RUNTIME_SELL_SUBMISSION_INPUT = Object.freeze({
   ...RUNTIME_FIXTURE.input,
   investment: 10,
+  baseBalanceFree: "50",
 })
 
 export const RUNTIME_CUSTOM_CONFIG_INPUT = Object.freeze({
@@ -187,6 +193,7 @@ export const RUNTIME_CUSTOM_CONFIG_INPUT = Object.freeze({
   sellQuantity: 40,
   legacyInvested: 80,
   legacyQuantity: 40,
+  baseBalanceFree: "40",
   priceIncrement: "0.01",
   quantityIncrement: "0.1",
   minQuantity: "0.1",

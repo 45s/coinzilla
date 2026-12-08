@@ -1466,3 +1466,79 @@ test("tracks current-process client IDs explicitly without encoding ownership in
   assert.equal(execute.isCurrentProcessClientOrderId("h-legacy-prior-process-id"), false,
     "Legacy ID spelling must not confer current-process ownership.")
 })
+
+test("propagates GC originating BUY lot identity through canonical order ownership", async () => {
+  const observed = []
+  let brokerOrder
+  const ownership = {
+    strategyId: StrategyId.COIN_GRABBER_AGGRESSIVE,
+    positionId: "gc-position-doge",
+    purpose: "GRID_SELL",
+    inventoryLotId: "gc-buy-fill-1",
+  }
+  const execute = createOwnershipRecordingExecutor({
+    observed,
+    setBrokerOrder: (order) => {
+      brokerOrder = order
+    },
+  })
+
+  const result = await execute({
+    decision: {
+      actions: [{
+        ...decision.actions[0],
+        side: "SELL",
+        ...ownership,
+      }],
+    },
+    marketMetadata,
+  })
+
+  assert.equal(result.ok, true)
+  assert.ok(observed.length > 0)
+  for (const callback of observed) {
+    assert.equal(callback.ownership.inventoryLotId, "gc-buy-fill-1")
+  }
+  assert.equal(Object.hasOwn(brokerOrder, "inventoryLotId"), false,
+    "Application-only lot attribution must not leak into the broker order request.")
+})
+
+
+test("uses an explicit action clientOrderId for GC reservation correlation", async () => {
+  const clientOrderId = "a1b2c3d4e5f60718293a4b5c6d7e8f90"
+  const calls = []
+  const execute = makeExecuteStrategyDecision({
+    broker: {
+      placeOrder: async ({ order }) => {
+        calls.push(order)
+        return {
+          ok: true,
+          data: makeAcknowledgement(order),
+        }
+      },
+    },
+    onPendingOrder: async ({ order }) => calls.push(order),
+    onAcknowledgedOrder: async ({ order }) => calls.push(order),
+    onSubmissionFailure: async () => assert.fail("unexpected submission failure"),
+  })
+
+  const result = await execute({
+    decision: {
+      actions: [{
+        ...decision.actions[0],
+        clientOrderId,
+      }],
+    },
+    marketMetadata,
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(calls.length, 3)
+  assert.deepEqual(calls.map((order) => order.clientOrderId), [
+    clientOrderId,
+    clientOrderId,
+    clientOrderId,
+  ])
+  assert.equal(execute.isCurrentProcessClientOrderId(clientOrderId), true,
+    "The caller-supplied correlation ID must be registered as a current-process order ID.")
+})

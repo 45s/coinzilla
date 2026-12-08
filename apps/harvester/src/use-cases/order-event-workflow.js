@@ -2,6 +2,7 @@ import { CanonicalOrder, Fill } from "@coinzilla/entities"
 import { assertProviderIdentityMatches, hasProviderIdentity } from "../domain/orders/provider-provenance.js"
 import { toResult } from "@coinzilla/utils"
 import { StrategyId } from "../domain/strategies/strategy-ids.js"
+import { resolveAggressiveSellFillAllocations } from "../domain/strategies/aggressive/resolve-aggressive-sell-fill-allocations.js"
 import { HARVESTER_EVENT_NAMES } from "../application/events/event-names.js"
 import {
   mapExecutionInvalidFillData,
@@ -185,9 +186,93 @@ async function reconcileRecoverySellerTerminalSell({
   return result
 }
 
-function createRecoverySellerTerminalOrderReconciler({
+async function reconcileAggressiveGridBuyTerminalOrder({
   state,
   pause,
+  reconcileAggressiveGridBuyOrderTerminal,
+  order,
+  ownership,
+  canonicalFills,
+} = {}) {
+  if (ownership?.strategyId !== StrategyId.COIN_GRABBER_AGGRESSIVE ||
+      ownership.purpose !== "GRID_BUY" ||
+      order?.side !== "BUY") {
+    return undefined
+  }
+  if (typeof reconcileAggressiveGridBuyOrderTerminal !== "function") {
+    const error = new Error("GC grid BUY terminal reconciliation workflow is unavailable")
+    await pause({
+      symbol: order.market.symbol,
+      reason: "AGGRESSIVE_GRID_BUY_TERMINAL_RECONCILIATION_FAILED",
+      error,
+    })
+    return toResult({ error })
+  }
+  const result = await reconcileAggressiveGridBuyOrderTerminal({
+    order,
+    ownership,
+    canonicalFills,
+  })
+  if (result?.ok !== true) {
+    const error = result?.errors?.[0] ??
+      new Error("GC grid BUY terminal fill history was not reconciled")
+    await pause({
+      symbol: order.market.symbol,
+      reason: "AGGRESSIVE_GRID_BUY_TERMINAL_RECONCILIATION_FAILED",
+      error,
+    })
+    return result?.ok === false ? result : toResult({ error })
+  }
+  state.reconciledTerminalOrderClientIds.add(order.clientOrderId)
+  return result
+}
+
+async function reconcileAggressiveGridSellTerminalOrder({
+  state,
+  pause,
+  reconcileAggressiveGridSellOrderTerminal,
+  order,
+  ownership,
+  canonicalFills,
+} = {}) {
+  if (ownership?.strategyId !== StrategyId.COIN_GRABBER_AGGRESSIVE ||
+      ownership.purpose !== "GRID_SELL" ||
+      order?.side !== "SELL") {
+    return undefined
+  }
+  if (typeof reconcileAggressiveGridSellOrderTerminal !== "function") {
+    const error = new Error("GC grid SELL terminal reconciliation workflow is unavailable")
+    await pause({
+      symbol: order.market.symbol,
+      reason: "AGGRESSIVE_GRID_SELL_TERMINAL_RECONCILIATION_FAILED",
+      error,
+    })
+    return toResult({ error })
+  }
+  const result = await reconcileAggressiveGridSellOrderTerminal({
+    order,
+    ownership,
+    canonicalFills,
+  })
+  if (result?.ok !== true) {
+    const error = result?.errors?.[0] ??
+      new Error("GC grid SELL terminal fill history was not reconciled")
+    await pause({
+      symbol: order.market.symbol,
+      reason: "AGGRESSIVE_GRID_SELL_TERMINAL_RECONCILIATION_FAILED",
+      error,
+    })
+    return result?.ok === false ? result : toResult({ error })
+  }
+  state.reconciledTerminalOrderClientIds.add(order.clientOrderId)
+  return result
+}
+
+function createTerminalOrderReconciler({
+  state,
+  pause,
+  reconcileAggressiveGridBuyOrderTerminal,
+  reconcileAggressiveGridSellOrderTerminal,
   reconcileRecoverySellerMixedSell,
   latchRecoverySellerStop,
 } = {}) {
@@ -196,6 +281,28 @@ function createRecoverySellerTerminalOrderReconciler({
       clientOrderId: order?.clientOrderId,
       brokerOrderId: order?.brokerOrderId,
     })
+    const aggressiveResult = await reconcileAggressiveGridBuyTerminalOrder({
+      state,
+      pause,
+      reconcileAggressiveGridBuyOrderTerminal,
+      order,
+      ownership,
+      canonicalFills,
+    })
+    if (aggressiveResult !== undefined) {
+      return aggressiveResult
+    }
+    const aggressiveSellResult = await reconcileAggressiveGridSellTerminalOrder({
+      state,
+      pause,
+      reconcileAggressiveGridSellOrderTerminal,
+      order,
+      ownership,
+      canonicalFills,
+    })
+    if (aggressiveSellResult !== undefined) {
+      return aggressiveSellResult
+    }
     if (!isRecoverySellerTerminalSell({
       ownership,
       order,
@@ -225,6 +332,8 @@ function createReconcileTerminalOrderFillsTransition({
   state,
   pause,
   processExecutionFillTransition,
+  reconcileAggressiveGridBuyOrderTerminal,
+  reconcileAggressiveGridSellOrderTerminal,
   reconcileRecoverySellerMixedSell,
   latchRecoverySellerStop,
 }) {
@@ -234,9 +343,11 @@ function createReconcileTerminalOrderFillsTransition({
     state,
     ordersByBrokerId,
   })
-  const onTerminalOrderReconciled = createRecoverySellerTerminalOrderReconciler({
+  const onTerminalOrderReconciled = createTerminalOrderReconciler({
     state,
     pause,
+    reconcileAggressiveGridBuyOrderTerminal,
+    reconcileAggressiveGridSellOrderTerminal,
     reconcileRecoverySellerMixedSell,
     latchRecoverySellerStop,
   })
@@ -280,6 +391,7 @@ function createProcessExecutionFillTransition({
   state,
   eventPublisher,
   updateTradingAccounting,
+  updateAggressiveTradingAccounting,
   updateRecoverySellerAccounting,
   recordBuyExecutionFill,
   recordSellExecutionFill,
@@ -290,6 +402,7 @@ function createProcessExecutionFillTransition({
     state,
     eventPublisher,
     updateTradingAccounting,
+    updateAggressiveTradingAccounting,
     updateRecoverySellerAccounting,
     recordBuyExecutionFill,
     recordSellExecutionFill,
@@ -359,6 +472,9 @@ export function makeOrderEventWorkflow(options = {}) {
     broker,
     eventPublisher,
     updateTradingAccounting,
+    updateAggressiveTradingAccounting,
+    reconcileAggressiveGridBuyOrderTerminal,
+    reconcileAggressiveGridSellOrderTerminal,
     updateRecoverySellerAccounting,
     recordBuyExecutionFill,
     recordSellExecutionFill,
@@ -376,6 +492,7 @@ export function makeOrderEventWorkflow(options = {}) {
     state,
     eventPublisher,
     updateTradingAccounting,
+    updateAggressiveTradingAccounting,
     updateRecoverySellerAccounting,
     recordBuyExecutionFill,
     recordSellExecutionFill,
@@ -387,6 +504,8 @@ export function makeOrderEventWorkflow(options = {}) {
     state,
     pause,
     processExecutionFillTransition,
+    reconcileAggressiveGridBuyOrderTerminal,
+    reconcileAggressiveGridSellOrderTerminal,
     reconcileRecoverySellerMixedSell,
     latchRecoverySellerStop,
   })
@@ -661,10 +780,62 @@ function attachOrderProviderIdentity({
   })
 }
 
+async function resolveAggressiveFillAccounting({
+  updateAggressiveTradingAccounting,
+  fill,
+  order,
+  ownership,
+  isRecoverySellerOwned,
+} = {}) {
+  if (typeof updateAggressiveTradingAccounting !== "function") {
+    return {
+      isRecoverySellerOwned,
+      accounting: toResult({
+        error: new Error("GC-aggressive accounting workflow is unavailable for a GC-owned fill"),
+      }),
+    }
+  }
+  let allocations = []
+  try {
+    if (fill.side === "SELL") {
+      allocations = resolveAggressiveSellFillAllocations({
+        fill,
+        inventoryLotId: ownership.inventoryLotId,
+      })
+    }
+  } catch (error) {
+    return {
+      isRecoverySellerOwned,
+      accounting: toResult({ error }),
+    }
+  }
+  return {
+    isRecoverySellerOwned,
+    accounting: await updateAggressiveTradingAccounting({
+      fill,
+      order,
+      ownership,
+      allocations,
+    }),
+  }
+}
+
+function createStagedRecoverySellerSellAccounting({ isRecoverySellerOwned } = {}) {
+  return {
+    isRecoverySellerOwned,
+    accounting: toResult({
+      data: {
+        stagedForTerminalReconciliation: true,
+      },
+    }),
+  }
+}
+
 async function resolveExecutionFillAccounting({ dependencies, order, fill }) {
   const {
     state,
     updateTradingAccounting,
+    updateAggressiveTradingAccounting,
     updateRecoverySellerAccounting,
   } = dependencies
   const ownership = state.registry?.getOwnership?.({
@@ -673,14 +844,7 @@ async function resolveExecutionFillAccounting({ dependencies, order, fill }) {
   })
   const isRecoverySellerOwned = ownership?.strategyId === StrategyId.RECOVERY_SELLER
   if (isRecoverySellerOwned && fill.side === "SELL") {
-    return {
-      isRecoverySellerOwned,
-      accounting: toResult({
-        data: {
-          stagedForTerminalReconciliation: true,
-        },
-      }),
-    }
+    return createStagedRecoverySellerSellAccounting({ isRecoverySellerOwned })
   }
   if (isRecoverySellerOwned && typeof updateRecoverySellerAccounting !== "function") {
     return {
@@ -700,14 +864,45 @@ async function resolveExecutionFillAccounting({ dependencies, order, fill }) {
       }),
     }
   }
-  if (ownership && ownership.strategyId !== StrategyId.COIN_GRABBER) {
-    return {
+  if (ownership?.strategyId === StrategyId.COIN_GRABBER_AGGRESSIVE) {
+    return resolveAggressiveFillAccounting({
+      updateAggressiveTradingAccounting,
+      fill,
+      order,
+      ownership,
       isRecoverySellerOwned,
-      accounting: toResult({
-        error: new Error(`Execution fill has unsupported registered strategy ownership: ${ownership.strategyId}`),
-      }),
-    }
+    })
   }
+  if (ownership && ownership.strategyId !== StrategyId.COIN_GRABBER) {
+    return resolveUnsupportedStrategyFillAccounting({
+      ownership,
+      isRecoverySellerOwned,
+    })
+  }
+  return resolveConservativeFillAccounting({
+    updateTradingAccounting,
+    fill,
+    isRecoverySellerOwned,
+  })
+}
+
+function resolveUnsupportedStrategyFillAccounting({
+  ownership,
+  isRecoverySellerOwned,
+} = {}) {
+  return {
+    isRecoverySellerOwned,
+    accounting: toResult({
+      error: new Error(`Execution fill has unsupported registered strategy ownership: ${ownership.strategyId}`),
+    }),
+  }
+}
+
+async function resolveConservativeFillAccounting({
+  updateTradingAccounting,
+  fill,
+  isRecoverySellerOwned,
+} = {}) {
   return {
     isRecoverySellerOwned,
     accounting: await updateTradingAccounting({ fill }),

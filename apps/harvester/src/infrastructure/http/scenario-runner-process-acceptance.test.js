@@ -70,6 +70,7 @@ test("host executes the registered production RS runtime scenario in a child pro
     adapters: [adapter],
     strategyRegistrations: [{
       strategyId: "RS",
+      strategyKey: "RS",
       strategyName: "Recovery Seller",
       scenarios: [scenario],
     }],
@@ -368,6 +369,7 @@ test("every executable Recovery Seller scenario is exposed and runnable through 
   const scenarios = getRecoverySellerRunnerCatalog({ scenarioDefinitions: recoverySellerScenarioRegistry })
   const registration = {
     strategyId: "RS",
+    strategyKey: "RS",
     strategyName: "Recovery Seller",
     scenarios,
   }

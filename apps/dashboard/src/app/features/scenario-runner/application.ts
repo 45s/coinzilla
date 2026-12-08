@@ -20,8 +20,11 @@ export interface ScenarioCatalogEntry {
   readonly catalogKey: string;
   /** Opaque routing token supplied by the API adapter. */
   readonly registrationId: string;
+  readonly strategyKey: string;
+  readonly strategyName: string;
   readonly id: string;
   readonly name: string;
+  readonly nextScenarioId?: string;
   readonly layer: string;
   readonly status: string;
   readonly executionStatus: string;

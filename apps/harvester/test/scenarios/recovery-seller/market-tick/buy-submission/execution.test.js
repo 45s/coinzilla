@@ -2,9 +2,16 @@ import assert from "node:assert/strict"
 import test from "node:test"
 
 import { executeWithHsr } from "../../../shared/hsr.js"
+import { getRecoverySellerRunnerCatalog } from "../../runner-adapter.js"
 import { recoverySellerGraphMarketTickScenario as scenario } from "./scenario.js"
 
-test("RS-RUNTIME-GRAPH-001 executes a selected market tick through the production Harvester runtime", async () => {
+test("RS-RUNTIME-GRAPH-001 proves the initial BUY and prevents a duplicate BUY on the next market tick", async () => {
+  const [catalogEntry] = getRecoverySellerRunnerCatalog({
+    scenarioDefinitions: [scenario],
+  })
+  assert.equal(catalogEntry.executable, true,
+    `The canonical graph must be discoverable as executable: ${JSON.stringify(catalogEntry.readinessReasons)}`)
+
   const result = await executeWithHsr({
     strategyId: "RS",
     scenario,
@@ -18,18 +25,34 @@ test("RS-RUNTIME-GRAPH-001 executes a selected market tick through the productio
     `The production graph behavior must satisfy its independent assertions: ${JSON.stringify(result.output.assertions)}`)
   for (const [key, expected] of Object.entries(scenario.then)) {
     assert.deepEqual(result.output.output[key], expected,
-      `The production graph business state must satisfy Then.${key}.`)
+      `The actual production business state must satisfy Then.${key}.`)
   }
+
+  assert.equal(result.output.currentNodeId, "no-duplicate-buy",
+    "The graph must complete the initial BUY and subsequent no-duplicate checkpoint.")
   assert.equal(result.output.history.length, 2,
-    "HSR must replay the accepted event prefix in a fresh production runtime before applying the selected event.")
-  assert.equal(result.output.history[0].event.type, "MARKET_TICK")
-  assert.equal(result.output.history[0].event.price, "3",
-    "The replay prefix must preserve its original external event.")
-  assert.equal(result.output.history[1].event.type, "MARKET_TICK")
-  assert.equal(result.output.history[1].event.price, "2",
-    "The selected event must be applied after replaying the prefix.")
-  assert.equal(result.output.history[1].evidence.orders.some(({ side }) => side === "BUY"), true,
-    "Graph evidence must contain the actual BUY submitted by production Harvester.")
+    "The graph must process the initial market tick and one subsequent tick.")
+  for (const step of result.output.history) {
+    assert.equal(step.event.type, "MARKET_TICK")
+    assert.equal(step.event.symbol, "ARBUSDT",
+      "Each event must target the market configured by this scenario.")
+    assert.equal(step.event.price, "1",
+      "Each market tick must use the scenario's configured price.")
+    assert.deepEqual(step.evidence.orders, scenario.then.orders,
+      "The captured production broker orders must exactly match the independent expected orders.")
+  }
+  assert.deepEqual(result.output.output.orders, scenario.then.orders,
+    "The final graph business state must expose the same exact order evidence.")
+  assert.deepEqual(result.output.output.positions, [],
+    "An OPEN unfilled BUY must not create a production Portfolio position.")
+  assert.deepEqual(result.output.output.brokerFillIds, [],
+    "No broker fill may exist before the simulated exchange reports a fill.")
+  assert.deepEqual(result.output.output.portfolioAppliedFillIds, [],
+    "No fill may be applied to the production Portfolio before a fill event.")
+  assert.equal(result.output.output.sellOrderSubmitted, false,
+    "The initial BUY event must not submit a SELL order.")
+  assert.equal(result.output.output.sellOrderStatus, "NOT_SUBMITTED",
+    "No recovery SELL may exist before the BUY is filled.")
   assert.ok(result.output.assertions.every((assertion) =>
     assertion.passed === true &&
     typeof assertion.name === "string" &&

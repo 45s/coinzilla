@@ -1,6 +1,7 @@
 :host{display:block}
 .runner{display:grid;gap:18px;min-width:0}
-.controls{display:grid;grid-template-columns:minmax(220px,1fr);gap:12px}
+.controls{display:grid;grid-template-columns:minmax(220px,1fr) minmax(0,3fr);gap:12px;align-items:end}
+.controls select{width:100%}
 .controls label,.input-label,.technical-inspection label{display:grid;gap:6px;color:var(--muted)}
 select,textarea,input{min-width:0;border:1px solid var(--line);border-radius:8px;background:var(--control-bg,#151e2b);color:var(--text,#e7edf5);padding:10px;font:inherit}
 .actions{display:flex;gap:10px;flex-wrap:wrap}
@@ -11,6 +12,8 @@ select,textarea,input{min-width:0;border:1px solid var(--line);border-radius:8px
 .scenario-meta,.run-summary,.run-story{border:1px solid var(--line);border-radius:12px;padding:16px;display:grid;gap:10px;min-width:0}
 .scenario-meta{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
 .scenario-status{margin:0;color:var(--muted);overflow-wrap:anywhere}
+.next-scenario-button{justify-self:start;border:1px solid var(--line);border-radius:8px;padding:9px 13px;background:var(--control-bg,#151e2b);color:var(--text,#e7edf5);font:inherit;cursor:pointer}
+.next-scenario-button:disabled{opacity:.5;cursor:default}
 .scenario-contract-details,.technical-inspection details{display:grid;gap:10px}
 .scenario-contract-json,pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:520px;overflow:auto}
 .run-story{background:var(--surface,#101925);gap:16px}
@@ -119,3 +122,20 @@ select,textarea,input{min-width:0;border:1px solid var(--line);border-radius:8px
 
 
 .scenario-review-step{display:grid;gap:8px;border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0}.scenario-review-step h3{margin:0}.scenario-review-step pre{margin:0;background:var(--surface,#101925);border-radius:8px;padding:12px;max-height:360px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+
+.scenario-summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.scenario-summary-card{display:grid;align-content:start;gap:8px;min-width:0;padding:12px;border:1px solid var(--line);border-radius:9px;background:var(--surface,#101925)}
+.scenario-summary-card h4{margin:0}
+.scenario-summary-card p{margin:0;line-height:1.5}
+.scenario-summary-card pre,.scenario-event-list pre{margin:0;padding:10px;border-radius:7px;background:var(--control-bg,#151e2b);white-space:pre-wrap;overflow-wrap:anywhere}
+.scenario-event-list{display:grid;gap:10px;margin:0;padding-left:24px}
+.scenario-event-list li{display:grid;gap:7px;padding-left:4px}
+
+.copyable-heading{display:flex;align-items:center;gap:8px;min-width:0}
+.copyable-content{position:relative;min-width:0}
+.copy-icon-button{display:inline-grid;place-items:center;flex:0 0 auto;width:28px;height:28px;padding:4px;border:1px solid var(--line);border-radius:6px;background:var(--control-bg,#151e2b);color:var(--muted);cursor:pointer}
+.copy-icon-button:hover{color:var(--text,#e7edf5);border-color:var(--accent,#65d6ad)}
+.copy-icon-button:focus-visible{outline:2px solid var(--accent,#65d6ad);outline-offset:2px}
+.copy-icon-button svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.copyable-content>.copy-icon-button{position:absolute;top:6px;right:6px;z-index:1}
+.copyable-content>pre{padding-right:38px}

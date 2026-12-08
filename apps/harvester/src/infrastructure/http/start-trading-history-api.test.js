@@ -371,6 +371,7 @@ test("Scenario Runner host marks runtime simulation executable only with a facto
     sourceRevision: "c".repeat(40),
     strategyRegistrations: [{
       strategyId: "RS",
+      strategyKey: "RS",
       strategyName: "Recovery Seller",
       scenarios: getRecoverySellerRunnerCatalog({ scenarioDefinitions: recoverySellerScenarioRegistry }),
     }],

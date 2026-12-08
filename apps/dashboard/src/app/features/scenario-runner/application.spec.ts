@@ -6,6 +6,8 @@ import type { ScenarioGraphDefinition, ScenarioGraphSession, ScenarioRunProfile 
 const scenario = {
   catalogKey: 'opaque-registration::example-scenario',
   registrationId: 'opaque-registration',
+  strategyKey: 'RS',
+  strategyName: 'Recovery Seller',
   id: 'example-scenario',
   name: 'Example scenario',
   layer: 'application',
@@ -27,6 +29,8 @@ const blockedScenario = {
   ...scenario,
   catalogKey: 'another-opaque-registration::blocked-example',
   registrationId: 'another-opaque-registration',
+  strategyKey: 'CG',
+  strategyName: 'Conservative',
   id: 'blocked-example',
   executionStatus: 'BLOCKED' as const,
   executable: false,
