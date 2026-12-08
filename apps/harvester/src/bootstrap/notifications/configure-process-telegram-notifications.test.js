@@ -2,24 +2,8 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { configureTelegramNotifications } from "./configure-process-telegram-notifications.js"
 
-function createTelegramFixture({
-  enabled = true,
-  token = "telegram-token",
-  chatId = "telegram-chat",
-  notifierError,
-  subscriptionError,
-} = {}) {
-  const logs = {
-    system: [],
-    info: [],
-    error: [],
-  }
-  const notifierCalls = []
-  const subscriptionCalls = []
-  const notifications = {
-    getDiagnostics: () => ({ delivered: 2 }),
-  }
-  const options = {
+function createTelegramOptions({ logs, notifierCalls, token, chatId, notifierError } = {}) {
+  return {
     env: {
       TELEGRAM_BOT_TOKEN: token,
       TELEGRAM_CHAT_ID: chatId,
@@ -37,7 +21,10 @@ function createTelegramFixture({
       return { id: "telegram-notifier" }
     },
   }
-  const resources = {
+}
+
+function createTelegramResources({ enabled } = {}) {
+  return {
     appConfig: {
       notifications: {
         telegram: {
@@ -49,6 +36,33 @@ function createTelegramFixture({
     eventBus: { id: "event-bus" },
     telegramNotifications: null,
   }
+}
+
+function createTelegramFixture({
+  enabled = true,
+  token = "telegram-token",
+  chatId = "telegram-chat",
+  notifierError,
+  subscriptionError,
+} = {}) {
+  const logs = {
+    system: [],
+    info: [],
+    error: [],
+  }
+  const notifierCalls = []
+  const subscriptionCalls = []
+  const notifications = {
+    getDiagnostics: () => ({ delivered: 2 }),
+  }
+  const options = createTelegramOptions({
+    logs,
+    notifierCalls,
+    token,
+    chatId,
+    notifierError,
+  })
+  const resources = createTelegramResources({ enabled })
   const subscribe = async (input) => {
     subscriptionCalls.push(input)
     if (subscriptionError) {
