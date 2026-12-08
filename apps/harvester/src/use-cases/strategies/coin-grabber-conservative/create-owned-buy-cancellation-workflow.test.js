@@ -138,11 +138,11 @@ function createCancellationContext({ state, broker, dependencies, calls }) {
   }
 }
 
-function createCancellationHarness({
-  active = false,
-  brokerOverrides = {},
-  dependencyOverrides = {},
-  contextOverrides = {},
+function createCancellationRuntime({
+  active,
+  brokerOverrides,
+  dependencyOverrides,
+  contextOverrides,
 } = {}) {
   const order = createBuyOrder({
     status: "OPEN",
@@ -190,21 +190,27 @@ function createCancellationHarness({
     }),
     ...contextOverrides,
   }
-  context.cancelOrderWithOperationalState = createConservativeOrderCancellationCommand({
-    dependencies,
-    state,
-  })
-  const cancelOwnedBuyOrders = createConservativeOwnedBuyCancellationWorkflow({
-    context,
-  })
   return {
     calls,
-    cancelOwnedBuyOrders,
     order,
     state,
+    broker,
     dependencies,
     context,
-    broker,
+  }
+}
+
+function createCancellationHarness(options = {}) {
+  const runtime = createCancellationRuntime(options)
+  runtime.context.cancelOrderWithOperationalState = createConservativeOrderCancellationCommand({
+    dependencies: runtime.dependencies,
+    state: runtime.state,
+  })
+  return {
+    ...runtime,
+    cancelOwnedBuyOrders: createConservativeOwnedBuyCancellationWorkflow({
+      context: runtime.context,
+    }),
   }
 }
 
