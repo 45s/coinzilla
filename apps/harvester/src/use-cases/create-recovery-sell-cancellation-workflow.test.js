@@ -10,10 +10,19 @@ function createHarness({ order } = {}) {
   const context = {
     state,
     logger: {
-      info: (event) => calls.push({ type: "log", event }),
+      info: (event) => calls.push({
+        type: "log",
+        event,
+      }),
     },
-    publishOrderCancelFailed: (event) => calls.push({ type: "cancel-failed", event }),
-    pause: async (event) => calls.push({ type: "pause", event }),
+    publishOrderCancelFailed: (event) => calls.push({
+      type: "cancel-failed",
+      event,
+    }),
+    pause: async (event) => calls.push({
+      type: "pause",
+      event,
+    }),
   }
   const workflow = createRecoverySellCancellationWorkflow({
     getOwnedActiveOrders: ({ state: queryState, marketId }) => {
@@ -22,7 +31,12 @@ function createHarness({ order } = {}) {
       return order ? [order] : []
     },
   })
-  return { calls, state, context, workflow }
+  return {
+    calls,
+    state,
+    context,
+    workflow,
+  }
 }
 
 nodeTest("recovery SELL cancellation returns zero when no owned active SELL orders exist", async () => {

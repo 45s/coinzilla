@@ -2216,34 +2216,42 @@ function createConservativeEngineSubmissionContext({ context } = {}) {
   })
 }
 
-function createConservativeEngineRecoverySubmissionContext({ context } = {}) {
-  const { dependencies } = context
-  const cancelRecoverySells = createRecoverySellCancellationWorkflow({
+function createRecoverySellCancellationHandler({ context, dependencies } = {}) {
+  const workflow = createRecoverySellCancellationWorkflow({
     getOwnedActiveOrders: ({ state, marketId }) => getConservativeOwnedActiveOrders({
       state,
       marketId,
     }),
   })
-  context.cancelAndReconcileRecoverySells = (options = {}) => cancelRecoverySells({
-    context: {
-      state: context.state,
-      logger: dependencies.logger,
-      ensureCancellationEligible: context.ensureCancellationEligible,
-      publishDurableIntent: context.publishDurableIntent,
-      cancelOrderWithOperationalState: context.cancelOrderWithOperationalState,
-      markCancellationUnknown: context.markCancellationUnknown,
-      markCancellationFailure: context.markCancellationFailure,
-      publishOrderCancelFailed: context.publishOrderCancelFailed,
-      publishOrderCancelled: context.publishOrderCancelled,
-      reconcileTerminalOrderFills: context.reconcileTerminalOrderFills,
-      assertReconciledSellExecution: context.assertReconciledSellExecution,
-      completeRecoveryCycle: dependencies.completeRecoveryCycle,
-      publishRecoveryCycleNotCompleted: context.publishRecoveryCycleNotCompleted,
-      pause: context.pause,
-      pairs: context.pairs,
-      eventPublisher: dependencies.eventPublisher,
-    },
+  const cancellationContext = {
+    state: context.state,
+    logger: dependencies.logger,
+    ensureCancellationEligible: context.ensureCancellationEligible,
+    publishDurableIntent: context.publishDurableIntent,
+    cancelOrderWithOperationalState: context.cancelOrderWithOperationalState,
+    markCancellationUnknown: context.markCancellationUnknown,
+    markCancellationFailure: context.markCancellationFailure,
+    publishOrderCancelFailed: context.publishOrderCancelFailed,
+    publishOrderCancelled: context.publishOrderCancelled,
+    reconcileTerminalOrderFills: context.reconcileTerminalOrderFills,
+    assertReconciledSellExecution: context.assertReconciledSellExecution,
+    completeRecoveryCycle: dependencies.completeRecoveryCycle,
+    publishRecoveryCycleNotCompleted: context.publishRecoveryCycleNotCompleted,
+    pause: context.pause,
+    pairs: context.pairs,
+    eventPublisher: dependencies.eventPublisher,
+  }
+  return (options = {}) => workflow({
+    context: cancellationContext,
     ...options,
+  })
+}
+
+function createConservativeEngineRecoverySubmissionContext({ context } = {}) {
+  const { dependencies } = context
+  context.cancelAndReconcileRecoverySells = createRecoverySellCancellationHandler({
+    context,
+    dependencies,
   })
   context.cancelAndReconcileTrailingBuy = (options = {}) => cancelAndReconcileTrailingBuyTransition({
     context: {

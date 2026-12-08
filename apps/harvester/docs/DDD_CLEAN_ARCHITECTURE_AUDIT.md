@@ -41,7 +41,7 @@ The meaningful current correction is documentation/status drift, not a new archi
 
 The second source-derived engine boundary is the 463-line Recovery SELL cancellation and terminal-fill completion workflow, extracted into `src/use-cases/create-recovery-sell-cancellation-workflow.js`. The engine retains composition and injects its owned-active-order query; the workflow coordinates durable cancellation intent, broker cancellation outcome, authoritative order-state resolution, terminal-fill reconciliation and Recovery cycle completion. It does not own the broker adapter or financial policy.
 
-Direct tests cover no active SELLs, pending-acknowledgement deferral and fail-closed unknown order state. The module and tests are registered against the relevant critical behavior owners and in the targeted test inventory. Its measured module-coverage baseline is intentionally pending the first coverage run for this new module; do not mark this increment verified until that baseline is measured and registered and exact-head CI passes.
+Direct tests cover no active SELLs, pending-acknowledgement deferral and fail-closed unknown order state. The module and tests are registered against the relevant critical behavior owners and in the targeted test inventory. Strict changed-file ESLint identified a context-composition function over the 60-line limit and six object-property formatting violations in the new test; these were corrected by extracting a focused composition helper and formatting the test. The module's measured coverage baseline is pending the first coverage run; do not mark this increment verified until it is registered and exact-head CI passes.
 
 ## 1. Reference and interpretation
 
