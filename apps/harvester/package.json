@@ -19,6 +19,7 @@
   },
   "config": {
     "targetedTestFiles": [
+      "src/use-cases/strategies/coin-grabber-conservative/create-conservative-engine-runtime-context.test.js",
       "src/use-cases/strategies/coin-grabber-conservative/create-conservative-market-event-operations.test.js",
       "src/use-cases/strategies/coin-grabber-conservative/create-conservative-cancellation-event-handlers.test.js",
       "src/use-cases/strategies/coin-grabber-conservative/create-conservative-durable-lifecycle-publishers.test.js",

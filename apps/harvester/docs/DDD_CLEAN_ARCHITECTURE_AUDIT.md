@@ -667,3 +667,7 @@ Moved the synchronous durable-intent/Journal-flush boundary and Recovery-cycle-n
 ### Conservative market and user-data event operations — 2026-12-08
 
 Moved market-price/book processing, user-data event serialization, canonical event-market resolution and late-evidence shutdown-proof invalidation into a dedicated strategy workflow. Direct tests assert canonical market selection, invalidation-before-event-application ordering, and shutdown-gate behavior. The production event ordering and serialized transition queue are unchanged.
+
+### Conservative runtime context composition — 2026-12-08
+
+Moved Conservative runtime-state/context initialization, volatility capability selection, market metadata cache composition, durable event publishing, cancellation boundary setup, and submission-gate/submitter composition into a strategy-owned runtime-context module. The serialized transition queue now lives with that runtime composition and has direct ordering/rejection-continuation tests. The engine remains responsible for composing the resulting context and public runtime operations.

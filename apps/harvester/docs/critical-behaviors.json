@@ -525,7 +525,8 @@
         "src/use-cases/strategies/coin-grabber-conservative/create-recovery-sell-cancellation-workflow.js",
         "src/use-cases/strategies/coin-grabber-conservative/create-trailing-buy-cancellation-workflow.js",
         "src/use-cases/strategies/coin-grabber-conservative/create-conservative-trailing-buy-replacement-workflow.js",
-        "src/use-cases/strategies/coin-grabber-conservative/create-conservative-market-event-operations.js"
+        "src/use-cases/strategies/coin-grabber-conservative/create-conservative-market-event-operations.js",
+        "src/use-cases/strategies/coin-grabber-conservative/create-conservative-engine-runtime-context.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -788,6 +789,16 @@
           "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-market-event-operations.test.js",
           "name": "does not refresh volatility protection after the shutdown BUY gate is latched",
           "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-engine-runtime-context.test.js",
+          "name": "enables volatility protection only when market data capability is injected",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-engine-runtime-context.test.js",
+          "name": "serializes concurrent transition tasks and continues after a rejected task",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
@@ -5506,6 +5517,19 @@
     },
     {
       "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-market-event-operations.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-engine-runtime-context.js",
       "baseline": {
         "lines": 0,
         "branches": 0,

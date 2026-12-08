@@ -289,3 +289,5 @@ Aligned initial-state evidence titles with the exact colocated tests, separated 
 - [x] Extract Conservative durable lifecycle intent publication and cancellation failure/event handling into colocated strategy workflows with direct success/failure tests.
 
 - [x] Extract Conservative market/user-data event sequencing and shutdown-proof invalidation into a directly tested strategy workflow.
+
+- [x] Move Conservative runtime context composition, durable publishing, cancellation setup and submission gate composition out of the engine facade.

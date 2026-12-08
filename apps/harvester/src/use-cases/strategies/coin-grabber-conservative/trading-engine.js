@@ -20,6 +20,7 @@ import { createAcknowledgedFillReconciliationWorkflow } from "./create-acknowled
 import { createConservativeOperatorMarketSnapshotsGetter } from "./create-conservative-operator-market-snapshots.js"
 import { createConservativeOperatorControlHandlers } from "./create-conservative-operator-control-handlers.js"
 import { createConservativeOrderSubmissionLifecycle } from "./create-conservative-order-submission-lifecycle.js"
+import { createConservativeEngineBaseContext, createConservativeEngineCancellationContext, createConservativeEnginePublishingContext, createConservativeEngineSubmissionContext } from "./create-conservative-engine-runtime-context.js"
 import { createMarketEventOperations } from "./create-conservative-market-event-operations.js"
 import { createDurableIntentPublisher, createRecoveryCycleNotCompletedPublisher } from "./create-conservative-durable-lifecycle-publishers.js"
 import { createCancellationFailureHandlers, createOrderCancellationEventPublishers, getConservativeStrategyActiveOrders } from "./create-conservative-cancellation-event-handlers.js"
@@ -122,14 +123,6 @@ reason: "STALE_MARKET_BOOK" } })
   }
 }
 
-function createSerializedTransitionQueue() {
-  let transitionTail = Promise.resolve()
-  return ({ task } = {}) => {
-    const current = transitionTail.then(task)
-    transitionTail = current.catch(() => undefined)
-    return current
-  }
-}
 
 function createOwnedOrderSnapshotHandlers({
   state,
@@ -250,231 +243,6 @@ function createOwnedOrderManagementHandlers(options = {}) {
   }
 }
 
-function createConservativeMarketMetadataCache({ dependencies, getMarketMetadata } = {}) {
-  return createMarketMetadataCache({
-    getMarketMetadata,
-    now: dependencies.now,
-    getSymbolFilters: ({ symbol }) => dependencies.broker.getSymbolFilters({ symbol }),
-    validateMarketMetadata: validateMarketTradingReadiness,
-  })
-}
-
-function createMarketVolatilityRuntime({ dependencies, pairs } = {}) {
-  const volatilityPairs = dependencies.volatilityPairs ?? pairs
-  const volatilityProtectionEnabled = typeof dependencies.getVolatilityData === "function"
-  const isVolatilityProtectionEnabledForSymbol = createMarketVolatilityProtectionEligibility({
-    markets: volatilityPairs,
-    volatilityProtectionEnabled,
-  })
-  return {
-    volatilityPairs,
-    volatilityProtectionEnabled,
-    isVolatilityProtectionEnabledForSymbol,
-  }
-}
-
-function createConservativeEngineBaseContext({ dependencies } = {}) {
-  const {
-    appConfig,
-    getMarketMetadata,
-    initialState,
-    hasUnownedOpenOrdersForSymbol,
-    sharedAccountState,
-  } = dependencies
-  const { settings, pairs } = appConfig.strategies[StrategyId.COIN_GRABBER]
-  const volatilityRuntime = createMarketVolatilityRuntime({
-    dependencies,
-    pairs,
-  })
-  const hasBlockingOpenOrdersForSymbol = ({ symbol } = {}) =>
-    pairs[symbol]?.externalOrdersPolicy === EXTERNAL_ORDERS_POLICIES.BLOCK &&
-    hasUnownedOpenOrdersForSymbol({ symbol })
-  const state = createConservativeEngineState({
-    initialState,
-    pairs,
-    volatilityPairs: volatilityRuntime.volatilityPairs,
-    sharedAccountState,
-  })
-  const marketMetadataCache = createConservativeMarketMetadataCache({
-    dependencies,
-    getMarketMetadata,
-  })
-  const runTransition = sharedAccountState?.runTransition ?? createSerializedTransitionQueue()
-  const shutdownSafety = createConservativeShutdownSafety({
-    state,
-    pairs,
-    runTransition,
-  })
-  let strategyEvaluationSequence = 0
-  let marketPriceEventSequence = 0
-  const recoveryCancellationState = createRecoveryManagedCancellationState({ state })
-  const executionFillAccounting = createConservativeExecutionFillAccounting({ state })
-  return {
-    dependencies,
-    settings,
-    pairs,
-    ...volatilityRuntime,
-    hasBlockingOpenOrdersForSymbol,
-    marketMetadataCache,
-    ...marketMetadataCache,
-    state,
-    aggressiveStoppedMarkets: new Set(),
-    runTransition,
-    nextEvaluationId: () => ++strategyEvaluationSequence,
-    nextMarketPriceEventId: () => ++marketPriceEventSequence,
-    ...recoveryCancellationState,
-    ...executionFillAccounting,
-    ...shutdownSafety,
-  }
-}
-
-function createConservativeEnginePublishingContext({ context } = {}) {
-  const {
-    eventPublisher, getPortfolio, getRecoveryLedger, logger, onPause,
-    onOperationalStateStrategyMarketPaused, onSafetyBlockerRaised,
-  } = context.dependencies
-  context.publishDurableIntent = createDurableIntentPublisher({
-    eventPublisher,
-  })
-  context.publishRecoveryCycleNotCompleted = createRecoveryCycleNotCompletedPublisher({
-    eventPublisher,
-    getPortfolio,
-    getRecoveryLedger,
-    pairs: context.pairs,
-  })
-  const publishStrategyPaused = ({ symbol, reason, error } = {}) => publishLifecycleEvent({
-    eventPublisher,
-    eventName: HARVESTER_EVENT_NAMES.STRATEGY_PAUSED,
-    dataResult: mapStrategyPausedData({
-      symbol,
-      reason,
-      error,
-    }),
-  })
-  context.pause = createPauseHandler({
-    state: context.state,
-    onOperationalStateStrategyMarketPaused,
-    onSafetyBlockerRaised,
-    logger,
-    eventPublisher,
-    publishStrategyPaused,
-    onPause,
-    cancelOwnedBuyOrdersWithinTransition: (options = {}) =>
-      context.cancelOwnedBuyOrdersWithinTransition(options),
-  })
-}
-
-function createConservativeEngineCancellationContext({ context } = {}) {
-  const { broker, eventPublisher, logger } = context.dependencies
-  const reconcileFilledAcknowledgement = createAcknowledgedFillReconciliationWorkflow({
-    broker,
-    pause: context.pause,
-    getProcessUserDataEventTransition: () => context.processUserDataEventTransition,
-  })
-  context.reconcileFilledAcknowledgement = (options = {}) => reconcileFilledAcknowledgement(options)
-  const cancellationEventPublishers = createOrderCancellationEventPublishers({
-    eventPublisher,
-    logger,
-    state: context.state,
-  })
-  context.publishOrderCancelled = cancellationEventPublishers.publishOrderCancelled
-  context.publishOrderCancelFailed = cancellationEventPublishers.publishOrderCancelFailed
-  const cancellationFailureHandlers = createCancellationFailureHandlers({
-    state: context.state,
-    pause: context.pause,
-    publishOrderCancelFailed: context.publishOrderCancelFailed,
-  })
-  context.markCancellationUnknown = cancellationFailureHandlers.markCancellationUnknown
-  context.markCancellationFailure = cancellationFailureHandlers.markCancellationFailure
-  context.ensureCancellationEligible = async ({
-    symbol,
-    order,
-    reason,
-    pauseOnFailure = true,
-  }) => {
-    const result = validateCancellationEligibility({ order })
-    if (result.ok) {return result}
-    const [error] = result.errors
-    context.publishOrderCancelFailed({
-      order,
-      outcome: "INVALID_CANCELLATION_REQUEST",
-      error,
-    })
-    if (pauseOnFailure) {await context.pause({ symbol,
-reason,
-error })}
-    return result
-  }
-  context.cancelOrderWithOperationalState = createConservativeOrderCancellationCommand({
-    dependencies: context.dependencies,
-    state: context.state,
-  })
-}
-
-function createRecoverySellerStopAdmissionCallbacks({ dependencies } = {}) {
-  return {
-    isRecoverySellerBuyAdmissionBlocked: () =>
-      dependencies.recoverySellerStopWorkflow?.isBuyAdmissionBlocked?.() === true,
-    isRecoverySellerSellAdmissionBlocked: () =>
-      dependencies.recoverySellerStopWorkflow?.isSellAdmissionBlocked?.() === true,
-  }
-}
-
-function createConservativeEngineSubmissionContext({ context } = {}) {
-  const { dependencies } = context
-  context.shutdownRecoverySubmission = { allowed: false }
-  context.canSubmit = createSubmissionGate({
-    state: context.state,
-    getPortfolio: dependencies.getPortfolio,
-    getRecoveryLedger: dependencies.getRecoveryLedger,
-    canTrade: dependencies.canTrade,
-    isStopping: dependencies.isStopping,
-    isMarketPriceFresh: dependencies.isMarketPriceFresh,
-    isMarketBookFresh: dependencies.isMarketBookFresh,
-    getVolatilityData: dependencies.getVolatilityData,
-    isVolatilityProtectionEnabledForSymbol: context.isVolatilityProtectionEnabledForSymbol,
-    hasBlockingOpenOrdersForSymbol: context.hasBlockingOpenOrdersForSymbol,
-    getAccountSafetyBlocker: dependencies.getAccountSafetyBlocker,
-    ...createRecoverySellerStopAdmissionCallbacks({ dependencies }),
-    isPostOnlyOrderCrossing,
-    isShutdownRecoverySubmissionAllowed: () => context.shutdownRecoverySubmission.allowed,
-  })
-  if (Object.keys(dependencies.recoverySellerPairs ?? {}).length > 0) {
-    const latchSubmissionFailure = (input = {}) => latchRecoverySellerSubmissionFailure({
-      recoverySellerStopWorkflow: dependencies.recoverySellerStopWorkflow,
-      ...input,
-    })
-    context.submitRecoverySellerOrder = createRecoverySellerOrderSubmitter({
-      broker: dependencies.broker,
-      recoverySellerAccountingWorkflow: dependencies.recoverySellerWorkflow,
-      onDurableSubmissionIntent: dependencies.onOperationalStateSubmissionIntent,
-      onDurableSubmissionOutcome: dependencies.onOperationalStateSubmissionOutcome,
-      onUnresolvedSubmission: latchSubmissionFailure,
-      onOrderValidationFailure: latchSubmissionFailure,
-      canSubmit: context.canSubmit,
-      onSellReserved: dependencies.onRecoverySellerSellReserved ??
-        dependencies.recoverySellerWorkflow?.reserveSellCycle,
-    })
-  }
-  context.submit = makeExecuteStrategyDecision({
-    broker: dependencies.broker,
-    onDurableSubmissionIntent: dependencies.onOperationalStateSubmissionIntent,
-    onDurableSubmissionOutcome: dependencies.onOperationalStateSubmissionOutcome,
-    requireDurableSubmission: dependencies.requireOperationalStateSubmissionDurability,
-    canSubmit: context.canSubmit,
-    ...createConservativeOrderSubmissionLifecycle({
-      state: context.state,
-      publishDurableIntent: context.publishDurableIntent,
-      pause: context.pause,
-      eventPublisher: dependencies.eventPublisher,
-      reconcileFilledAcknowledgement: context.reconcileFilledAcknowledgement,
-      logger: dependencies.logger,
-      pairs: context.pairs,
-      getCurrentMarketMetadata: context.getCurrentMarketMetadata,
-      refreshMarketMetadata: context.refreshMarketMetadata,
-    }),
-  })
-}
 
 function createRecoverySellCancellationHandler({ context, dependencies } = {}) {
   const workflow = createRecoverySellCancellationWorkflow({
@@ -976,7 +744,7 @@ export function makeConservativeTradingEngine(options = {}) {
   const context = createConservativeEngineBaseContext({ dependencies })
   createConservativeEnginePublishingContext({ context })
   createConservativeEngineCancellationContext({ context })
-  createConservativeEngineSubmissionContext({ context })
+  createConservativeEngineSubmissionContext({ context, isPostOnlyOrderCrossing, latchRecoverySellerSubmissionFailure })
   createConservativeEngineRecoverySubmissionContext({ context })
   createConservativeEngineEvaluationContext({ context })
   createConservativeEngineMarketEventContext({ context })
