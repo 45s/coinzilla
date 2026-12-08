@@ -15,7 +15,7 @@ import {
   logOrderAllocation,
 } from "./strategy-order-commitments.js"
 export { allocateStrategyOrderCommitments } from "./strategy-order-commitments.js"
-import { handleEvaluationFailure, submitConservativeTransition } from "./strategies/coin-grabber-conservative/submit-conservative-transition.js"
+import { handleEvaluationFailure, submitConservativeTransition } from "./strategies/coin-grabber-conservative/submit-transition.js"
 import { publishStrategyDecision } from "./publish-strategy-decision.js"
 
 function hasShutdownRecoveryBlocker({ state, symbol } = {}) {

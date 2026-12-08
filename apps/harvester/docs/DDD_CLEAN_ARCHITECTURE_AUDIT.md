@@ -807,3 +807,8 @@ The production-flow DSR/HSR scenarios found one stale relative import in `create
 ### Strategy-consumer import tracing — 2026-12-08
 
 Windows production-flow acceptance exposed a stale strategy-module import in the strategy-neutral `create-latest-transition-evaluator.js` composition. Updated it to the renamed `complete-dust-recovery.js` path. This consumer was outside the strategy directory, so the strategy-folder-only filename scan did not catch it; the next exact-head run must verify the full Linux and Windows runtime import graph.
+
+
+### Scenario-consumer filename tracing — 2026-12-08
+
+A broader import/reference trace found three more external references outside the strategy folder: the strategy-neutral latest-transition evaluator imported the old submission module name, a conservative filter scenario listed old engine test paths in its critical-behavior evidence, and the shared-account quote-reservation scenario imported the old multi-market test module. Updated all three to the responsibility-based filenames. The strategy folder and external consumers must both be included in the final stale-reference sweep.
