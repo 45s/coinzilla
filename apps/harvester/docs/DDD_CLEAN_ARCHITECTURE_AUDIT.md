@@ -763,3 +763,7 @@ Moved market-data subscription start/stop idempotency, pending-start coordinatio
 ### Harvester startup/shutdown lifecycle boundary — 2026-12-08
 
 Moved failed-start cleanup, preflight/service startup sequencing, explicit Conservative shutdown blocker projection, strategy shutdown participant composition and runtime stop construction into `bootstrap/start-harvester/shutdown-lifecycle.js`. Direct tests verify blocker completeness and that read-only startup does not construct trading shutdown participants.
+
+### Startup service boundary completion — 2026-12-08
+
+Moved strategy-specific market-data subscription selection and readiness failure reporting into `bootstrap/start-harvester/service-startup.js`; the public start-harvester coordinator now only composes startup services, runtime components and shutdown lifecycle. The service module owns the full preflight/subscription/trading activation sequence and the explicit external-order market filter.

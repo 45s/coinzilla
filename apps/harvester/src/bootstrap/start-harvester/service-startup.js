@@ -1,3 +1,4 @@
+import { StrategyId } from "../../domain/strategies/strategy-ids.js"
 import { conservativeStrategyPolicy } from "../../domain/strategies/conservative/strategy-policy.js"
 import { createStartupExchangeHistorySynchronizer } from "../history/create-startup-exchange-history-synchronizer.js"
 import { synchronizeAccountHistory } from "../../use-cases/synchronize-account-history/index.js"
@@ -269,8 +270,47 @@ resources,
 report })
 }
 
+function resolveStrategyMarketDataPairs({
+  pairs,
+  strategyPolicy,
+  executionRoutes = [],
+  hasUnownedOpenOrdersForSymbol,
+  logger,
+} = {}) {
+  const marketDataSubscriptionSymbols = new Set(
+    strategyPolicy.getMarketDataSubscriptionSymbols({
+      pairs,
+      hasUnownedOpenOrdersForSymbol,
+    }),
+  )
+  const strategyIdsBySymbol = new Map()
+  for (const route of executionRoutes) {
+    const strategyIds = strategyIdsBySymbol.get(route.symbol) ?? new Set()
+    strategyIds.add(route.strategyId)
+    strategyIdsBySymbol.set(route.symbol, strategyIds)
+  }
+  const strategyBlockedMarketSymbols = Object.entries(pairs)
+    .filter(([symbol, pairConfig]) => pairConfig.enabled === true && !marketDataSubscriptionSymbols.has(symbol))
+    .map(([symbol]) => symbol)
+  if (logger && strategyBlockedMarketSymbols.length > 0) {
+    const strategyIds = [...new Set(strategyBlockedMarketSymbols.flatMap((symbol) => [
+      ...(strategyIdsBySymbol.get(symbol) ?? []),
+    ]))]
+    logger.info?.({
+      message: "Market data subscriptions skipped for strategy-blocked markets",
+      strategyIds: strategyIds.length > 0 ? strategyIds : [StrategyId.COIN_GRABBER],
+      symbols: strategyBlockedMarketSymbols,
+      reason: "EXTERNAL_ORDERS_POLICY_BLOCK",
+    })
+  }
+  return Object.fromEntries(
+    Object.entries(pairs).filter(([symbol]) => marketDataSubscriptionSymbols.has(symbol)),
+  )
+}
+
 export {
   activateHarvesterTrading,
+  reportHarvesterStartupFailure,
   getHarvesterMarketDataPairs,
   resolveStrategyMarketDataPairs,
   startHarvesterMarketServices,
