@@ -659,3 +659,7 @@ Updated the root scenario catalog's last remaining link to the historical Conser
 ### Critical behavior evidence correction — 2026-12-08
 
 The exact-head behavior inventory now matches the initial-state test names, gives the two historical facade re-exports their own normal/failure contract, and records normal/failure evidence for the read-only fallback. Read-only Portfolio lookup errors remain visible and cannot be mistaken for a successful empty position. No production trading behavior changed. A measured coverage baseline for the newly inventoried read-only module remains pending exact-head CI.
+
+### Durable lifecycle and cancellation event extraction — 2026-12-08
+
+Moved the synchronous durable-intent/Journal-flush boundary and Recovery-cycle-not-completed event projection into the Conservative durable lifecycle publisher module. Moved strategy-owned active-order filtering, cancellation lifecycle publication and NOT_SENT/UNKNOWN failure handling into a separate Conservative cancellation event-handler module. Added direct tests for durable-before-side-effect ordering, pending observer behavior, ownership filtering and fail-closed cancellation outcomes. The engine remains the composition boundary; behavior and public contracts are unchanged.
