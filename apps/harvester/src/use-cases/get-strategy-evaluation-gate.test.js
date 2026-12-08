@@ -4,6 +4,10 @@ import { getEvaluationGateResult } from "./get-strategy-evaluation-gate.js"
 
 function createGateDependencies(overrides = {}) {
   return {
+    hasBlockingOpenOrdersForSymbol: () => false,
+    isStopping: () => false,
+    canTrade: () => true,
+    isMarketPriceFresh: () => true,
     ...overrides,
     state: {
       shutdownBuyGate: false,
@@ -12,12 +16,7 @@ function createGateDependencies(overrides = {}) {
       prices: new Map([["ADAUSDT", { price: "0.5" }]]),
       ...overrides.state,
     },
-    hasBlockingOpenOrdersForSymbol: () => false,
-    isStopping: () => false,
-    canTrade: () => true,
-    isMarketPriceFresh: () => true,
   }
-}
 
 nodeTest("closes ordinary evaluation while the shutdown BUY gate is latched", () => {
   const result = getEvaluationGateResult({
