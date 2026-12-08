@@ -19,6 +19,7 @@
   },
   "config": {
     "targetedTestFiles": [
+      "src/infrastructure/process/process-resource-cleanup.test.js",
       "src/use-cases/strategies/coin-grabber-conservative/create-conservative-market-book.test.js",
       "src/use-cases/strategies/coin-grabber-conservative/create-conservative-owned-order-management.test.js",
       "src/use-cases/strategies/coin-grabber-conservative/create-conservative-engine-order-event-context.test.js",

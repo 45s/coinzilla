@@ -715,3 +715,7 @@ Fixed the remaining strict changed-file ESLint findings: formatted multi-propert
 ### Critical behavior test-name correction — 2026-12-08
 
 Updated the cancellation behavior inventory to reference the regression that models an already-owned market cancellation lock. This preserves the serialized transition boundary and tests the intended duplicate-scope guard without introducing an artificial concurrent queue bypass.
+
+### Process resource lifecycle ownership — 2026-12-08
+
+Moved Journal/EventBus/trading-history API/persistence cleanup, observability cleanup reporting and guarded process-lock release from the process entrypoint into `infrastructure/process/process-resource-cleanup.js`. Direct tests verify durable Journal close acknowledgement, process-lock retention when any prerequisite is unconfirmed, and release only after every resource acknowledgement. Process startup sequencing and trading behavior are unchanged.
