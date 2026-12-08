@@ -817,3 +817,8 @@ A broader import/reference trace found three more external references outside th
 ### Same-folder compatibility import removal — 2026-12-08
 
 The Windows scenario run then found that several strategy-local tests still imported the deleted same-folder `conservative-trading-engine.js` alias. Updated those tests to import the canonical `trading-engine.js` facade directly. Only the deliberate parent-level compatibility test retains an import of `../../conservative-trading-engine.js`. A full scan of all 65 strategy-folder files found no additional local alias imports.
+
+
+### Runtime extraction and strategy ownership test corrections — 2026-12-08
+
+The latest regression run found that the extracted top-level `process-startup-resources.js` retained two-level relative imports that resolved outside `src/`; corrected domain/infrastructure imports to the actual `src/domain` and `src/infrastructure` locations. Strategy ownership test fixtures now use the canonical `StrategyId` constants instead of hard-coded display strings. The evaluator-context test now verifies delegation to the current transition function (the composition intentionally wraps it so late replacement remains observable), and the startup-readiness message assertion is case-insensitive. These are integration/test-contract corrections; strategy policy is unchanged.

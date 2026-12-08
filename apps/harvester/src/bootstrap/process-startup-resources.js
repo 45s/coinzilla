@@ -1,11 +1,11 @@
 import os from "node:os"
 import path from "node:path"
-import { resolveRuntimeConfig } from "../../domain/app-config.js"
-import { createProviderProcessLockGroup } from "../../infrastructure/process/create-provider-process-lock-group.js"
+import { resolveRuntimeConfig } from "../domain/app-config.js"
+import { createProviderProcessLockGroup } from "../infrastructure/process/create-provider-process-lock-group.js"
 import { resolveProviderInstances } from "./providers/resolve-provider-instances.js"
 import { prepareProcessOperationalStateStore } from "./operational-state/prepare-process-operational-state-store.js"
-import { getCleanupErrors, isProcessLockReleaseConfirmed } from "../../infrastructure/process/process-resource-cleanup.js"
-import { createProcessEventPublisher, publishProcessStartedEvidence } from "../../infrastructure/process/process-startup-evidence.js"
+import { getCleanupErrors, isProcessLockReleaseConfirmed } from "../infrastructure/process/process-resource-cleanup.js"
+import { createProcessEventPublisher, publishProcessStartedEvidence } from "../infrastructure/process/process-startup-evidence.js"
 
 const resolveHostProcessLockDirectory = () =>
   path.join(os.homedir(), ".coinzilla", "harvester", "process-locks")

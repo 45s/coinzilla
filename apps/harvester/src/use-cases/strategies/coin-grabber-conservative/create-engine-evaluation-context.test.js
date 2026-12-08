@@ -63,6 +63,14 @@ nodeTest("passes current runtime state and injected safety capabilities to the e
   assert.equal(evaluatorDependencies.pairs, context.pairs, "The evaluator must use configured Conservative markets.")
   assert.equal(evaluatorDependencies.logger, dependencies.logger, "The evaluator must use the strategy logger.")
   assert.equal(evaluatorDependencies.isVolatilityProtectionEnabledForSymbol, context.isVolatilityProtectionEnabledForSymbol)
-  assert.equal(evaluatorDependencies.evaluateLatestTransition, context.evaluateLatestTransition)
+  const transitionOptions = { symbol: "ADAUSDT" }
+  const transitionResult = { ok: true, data: { evaluated: true } }
+  const calls = []
+  context.evaluateLatestTransition = (options) => {
+    calls.push(options)
+    return transitionResult
+  }
+  assert.equal(evaluatorDependencies.evaluateLatestTransition(transitionOptions), transitionResult, "The evaluator wrapper must delegate to the current transition function.")
+  assert.deepEqual(calls, [transitionOptions], "The evaluator wrapper must preserve the transition input.")
   assert.equal(typeof evaluatorDependencies.setShutdownRecoverySubmissionAllowed, "function")
 })

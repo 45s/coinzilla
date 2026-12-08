@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import nodeTest from "node:test"
+import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
 import {
   createCancellationFailureHandlers,
   getConservativeStrategyActiveOrders,
@@ -23,7 +24,7 @@ nodeTest("filters active orders to the selected market and Conservative ownershi
   const registry = {
     getActiveOrders: () => [conservativeOrder, recoverySellerOrder],
     getOwnership: ({ clientOrderId }) => ({
-      strategyId: clientOrderId === "cg-owned" ? "COIN_GRABBER" : "RECOVERY_SELLER",
+      strategyId: clientOrderId === "cg-owned" ? StrategyId.COIN_GRABBER : StrategyId.RECOVERY_SELLER,
     }),
   }
   const orders = getConservativeStrategyActiveOrders({

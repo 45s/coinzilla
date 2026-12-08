@@ -72,7 +72,7 @@ nodeTest("does not activate trading when startup readiness has blockers", async 
         runtimeBlockers: ["USER_DATA_NOT_READY"],
       },
     }),
-    /Startup readiness/,
+    /startup readiness/i,
   )
   assert.equal(activationCalls, 0, "Trading must not activate while readiness blockers remain.")
 })

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import nodeTest from "node:test"
+import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
 import { createConservativeEnginePublicApi } from "./create-engine-public-api.js"
 
 nodeTest("returns a frozen public facade backed by live strategy state projections", () => {
@@ -40,7 +41,7 @@ nodeTest("returns a frozen public facade backed by live strategy state projectio
       registry: {
         orders: [ownedOrder],
         getActiveOrders: () => [ownedOrder],
-        getOwnership: () => ({ strategyId: "COIN_GRABBER" }),
+        getOwnership: () => ({ strategyId: StrategyId.COIN_GRABBER }),
       },
       paused: new Set(["ADAUSDT"]),
       operatorPausedMarkets: new Set(["DOGEUSDT"]),
