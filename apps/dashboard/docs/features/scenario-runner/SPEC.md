@@ -20,9 +20,12 @@ HSR remains the execution and verification host. It discovers canonical executab
 
 The page provides:
 
-- a required Strategy selector first, populated only from backend-published strategy keys and display names;
-- a Scenario selector filtered to the selected strategy, disabled until a strategy is selected;
+- compact native Strategy and Scenario dropdowns, with no scenario search field;
+- Strategy options populated only from backend-published strategy keys and display names, defaulting to the first published strategy;
+- Scenario options filtered to the selected strategy, defaulting to its first backend-published executable scenario, or its first published scenario when none is executable;
+- changing Strategy automatically selects that strategy's default scenario and clears stale run/evidence selection;
 - scenario identity, layer, status, execution status, description and readiness reasons;
+- a compact two-column overview with the Given/When/Then/Must not contract on one side and the canonical graph on the other, stacking on narrow viewports;
 - readable business situation, pair configuration and initial account state when those structured Given fields are supplied;
 - the canonical Given initial state;
 - ordered When events/actions with their source values;
