@@ -93,6 +93,7 @@
       "src/bootstrap/trading-history/start-optional-trading-history-api.test.js",
       "src/bootstrap/readiness/startup-readiness-audit.test.js",
       "src/bootstrap/notifications/configure-process-telegram-notifications.test.js",
+      "src/bootstrap/startup/create-harvester-startup-context.test.js",
       "src/bootstrap/operational-state/harvester-startup-state-helpers.test.js",
       "src/bootstrap/operational-state/prepare-process-operational-state-store.test.js",
       "test/bootstrap/account-snapshot-history.test.js",

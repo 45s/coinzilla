@@ -1,26 +1,23 @@
 import { isMarketDataFresh, MARKET_DATA_MAX_AGE_MS } from "../domain/market/is-market-data-fresh.js"
 import { BROKER_PORT_METHODS } from "../application/ports/broker.port.js"
-import { defaultLogger } from "@coinzilla/utils"
 import { StrategyId } from "../domain/strategies/strategy-ids.js"
 import {
   GC_AGGRESSIVE_CONFIG,
   GC_AGGRESSIVE_RUNTIME_ACCEPTANCE_COMPLETE,
 } from "../../config/strategies/gc-aggressive.js"
 import { createStrategyLogger } from "../application/logging/create-strategy-logger.js"
-import { createMarketPriceErrorHandler } from "./create-market-price-error-handler.js"
 import { ensureHarvesterMarketDataProviderIdentities } from "./runtime/market-data-provider-identities.js"
 import { createHarvesterPortfolioContext } from "./portfolio/create-harvester-portfolio-context.js"
+import { createHarvesterStartupContext, prepareHarvesterStartupState } from "./startup/create-harvester-startup-context.js"
+export { createHarvesterStartupContext, prepareHarvesterStartupState }
 export { createHarvesterPortfolioContext }
 import { makeConservativeTradingEngine } from "../use-cases/conservative-trading-engine.js"
 import { createCandleHistoryService } from "../use-cases/create-candle-history-service.js"
 import { conservativeStrategyPolicy } from "../domain/strategies/conservative/strategy-policy.js"
-import { loadAppConfig } from "../infrastructure/config/load-app-config.js"
 import { createPortfolioWorkflow } from "../use-cases/create-portfolio-workflow.js"
-import { createRecoverySellerStopWorkflow } from "../use-cases/create-recovery-seller-stop-workflow.js"
 import { createLegacyPosition, createLegacyPositionAccounting } from "../domain/strategies/recovery-seller/legacy-position.js"
 import { validateMarketTradingReadiness } from "../domain/market/validate-market-trading-readiness.js"
 import { createAccountIntegritySafetyHalt } from "../use-cases/create-account-integrity-safety-halt.js"
-import { resolveHarvesterOptions } from "./config/resolve-harvester-options.js"
 import { cleanupBroker } from "./broker/cleanup-broker.js"
 import { createAccountSnapshotManager } from "./account/create-account-snapshot-manager.js"
 import { loadMarketMetadata } from "./market/load-market-metadata.js"
@@ -39,215 +36,19 @@ import { createStartupExchangeHistorySynchronizer } from "./history/create-start
 import { createHarvesterRuntimeResult } from "./runtime/create-harvester-runtime-result.js"
 import { createStartupReadinessBlockedError, runHarvesterStartupReadinessAudit } from "./readiness/startup-readiness-audit.js"
 import {
-  createCommissionAssetPublisher,
-  createHarvesterOperationalStateCallbacks,
-  persistHarvesterProcessStartFromStartup,
-  publishInitialUserDataReadiness,
-  resolveStartupOptionsForProcessRecovery,
+    publishInitialUserDataReadiness,
   startPendingUserDataRecovery,
   throwIfStartupCleanupFailed,
 } from "./operational-state/harvester-startup-state-helpers.js"
 import { synchronizeAccountHistory } from "../use-cases/synchronize-account-history/index.js"
 import { recordProcessStopped } from "../use-cases/record-process-stopped.js"
-import { prepareTelegramOperatorControl } from "./operator-control/prepare-telegram-operator-control.js"
 import { HARVESTER_EVENT_NAMES } from "../application/events/event-names.js"
 import { mapUserDataReadinessChangedData } from "../application/events/user-data-readiness-event-dto.js"
 import { publishLifecycleEvent } from "../application/events/publish-lifecycle-event.js"
-import { createHarvesterCandleHistoryService, createHarvesterTradingEngine, createHarvesterUserDataState, drainHarvesterUserDataEvents, getHarvesterOperatorRuntimeSnapshot, getHarvesterAccountSafetyBlocker, handleHarvesterUserDataStatus, isHarvesterMarketBookFresh, isHarvesterMarketPriceFresh, resumeHarvesterDeferredStrategyEvaluations, createHarvesterStop, assertRecoverySellerRuntimeAcceptance } from "./harvester-runtime-setup.js"
+import { createHarvesterCandleHistoryService, createHarvesterTradingEngine, createHarvesterUserDataState, drainHarvesterUserDataEvents, getHarvesterOperatorRuntimeSnapshot, getHarvesterAccountSafetyBlocker, handleHarvesterUserDataStatus, isHarvesterMarketBookFresh, isHarvesterMarketPriceFresh, resumeHarvesterDeferredStrategyEvaluations, createHarvesterStop, } from "./harvester-runtime-setup.js"
 
 // RS-4/RS-5 offline acceptance is complete. RS is enabled by default; pair-level tradingEnvironment controls eligibility.
-const RECOVERY_SELLER_RUNTIME_ACCEPTANCE_COMPLETE = true
 const synchronizeStartupExchangeHistory = createStartupExchangeHistorySynchronizer({ synchronizeAccountHistory })
-
-async function prepareHarvesterOperatorControl({ dependencies, resolved } = {}) {
-  const {
-    env,
-    runtimeSessionId,
-    suppliedOperationalStateStore,
-    createOperationalStateStore,
-    createTelegramOperatorAdapterFactory,
-    telegramOperatorFetchImpl,
-    logger,
-  } = dependencies
-  const recoveryComponentEnabled = resolved.appConfig.components?.recovery?.enabled !== false
-  const recoverySellerEnabled = Object.keys(resolved.recoverySellerPairs ?? {}).length > 0
-  const retainOperationalStateStore = recoveryComponentEnabled || recoverySellerEnabled
-  const telegramConfig = recoveryComponentEnabled
-    ? resolved.appConfig.operatorControl?.telegram
-    : {
-        enabled: false,
-        allowedUserIds: [],
-      }
-  const suppliedStore = retainOperationalStateStore ? suppliedOperationalStateStore : undefined
-  const operatorControlLifecycle = await prepareTelegramOperatorControl({
-    telegramConfig,
-    env,
-    runtimeSessionId,
-    operationalStateStore: suppliedStore,
-    createOperationalStateStore,
-    createAdapter: createTelegramOperatorAdapterFactory,
-    fetchImpl: telegramOperatorFetchImpl,
-    logger,
-  })
-  return {
-    operatorControlLifecycle,
-    operationalStateStore: retainOperationalStateStore
-      ? suppliedStore ?? operatorControlLifecycle.operationalStateStore
-      : undefined,
-  }
-}
-
-export async function prepareHarvesterStartupState({ dependencies, resolved } = {}) {
-  const {
-    operatorControlLifecycle,
-    operationalStateStore,
-  } = await prepareHarvesterOperatorControl({
-    dependencies,
-    resolved,
-  })
-  const recoverySellerEnabled = Object.keys(resolved.recoverySellerPairs ?? {}).length > 0
-  const {
-    startupOptions,
-    processContinuity,
-  } = await resolveStartupOptionsForProcessRecovery({
-    resolved,
-    operationalStateStore,
-    logger: dependencies.logger,
-  })
-  let recoverySellerStopWorkflow
-  if (recoverySellerEnabled) {
-    if (!operationalStateStore) {
-      const error = new Error("Configured Recovery Seller routes require a verified durable Operational State Store")
-      error.code = "RECOVERY_SELLER_OPERATIONAL_STATE_STORE_REQUIRED"
-      throw error
-    }
-    const stopWorkflowResult = await createRecoverySellerStopWorkflow({
-      operationalStateStore,
-    })
-    if (stopWorkflowResult?.ok !== true) {
-      throw stopWorkflowResult?.errors?.[0] ??
-        new Error("Recovery Seller durable STOP state could not be restored before process start")
-    }
-    recoverySellerStopWorkflow = stopWorkflowResult.data
-  }
-  await persistHarvesterProcessStartFromStartup({
-    dependencies,
-    operationalStateStore,
-    startupOptions,
-  })
-  return {
-    operatorControlLifecycle,
-    operationalStateStore,
-    startupOptions,
-    processContinuity,
-    recoverySellerStopWorkflow,
-  }
-}
-
-async function createDefaultBinanceBrokerAdapter(options) {
-  const { createBinanceBrokerAdapter } = await import("../infrastructure/brokers/binance-broker-adapter.js")
-  return createBinanceBrokerAdapter(options)
-}
-
-function resolveHarvesterStartupDependencies({ options = {} } = {}) {
-  const logger = options.logger ?? defaultLogger
-  return {
-    ...options,
-    suppliedAppConfig: options.appConfig,
-    loadConfig: options.loadConfig ?? loadAppConfig,
-    env: options.env ?? process.env,
-    brokerAdapterFactory: options.brokerAdapterFactory ?? createDefaultBinanceBrokerAdapter,
-    evaluateStrategy: options.evaluateStrategy ?? conservativeStrategyPolicy.evaluate,
-    logger,
-    onMarketPriceError: options.onMarketPriceError,
-    onUserDataEvent: options.onUserDataEvent ?? (async () => {}),
-    onUserDataStatus: options.onUserDataStatus ?? (() => {}),
-    now: options.now ?? Date.now,
-    suppliedOperationalStateStore: options.operationalStateStore,
-    createTelegramOperatorAdapterFactory: options.createTelegramOperatorAdapter,
-  }
-}
-
-async function resolveHarvesterStartupConfiguration({ dependencies }) {
-  const resolved = await resolveHarvesterOptions({
-    configSource: dependencies.configSource,
-    appConfig: dependencies.suppliedAppConfig,
-    loadConfig: dependencies.loadConfig,
-    env: dependencies.env,
-    eventPublisher: dependencies.eventPublisher,
-    logger: dependencies.logger,
-    executionSymbols: dependencies.executionSymbols,
-    executionRoutes: dependencies.executionRoutes,
-  })
-  const providerResolved = dependencies.providerIdentity === undefined
-    ? resolved
-    : Object.freeze({
-      ...resolved,
-      brokerName: dependencies.providerIdentity.providerType,
-    })
-  assertRecoverySellerRuntimeAcceptance({
-    recoverySellerPairs: providerResolved.recoverySellerPairs,
-    acceptanceComplete: RECOVERY_SELLER_RUNTIME_ACCEPTANCE_COMPLETE,
-  })
-  return { resolved: providerResolved }
-}
-
-export async function createHarvesterStartupContext({ options } = {}) {
-  const dependencies = resolveHarvesterStartupDependencies({ options })
-  const runtimeStartedAt = dependencies.now()
-  const { resolved } = await resolveHarvesterStartupConfiguration({ dependencies })
-  const startupState = await prepareHarvesterStartupState({
-    dependencies,
-    resolved,
-  })
-  const operationalStateCallbacks = createHarvesterOperationalStateCallbacks({
-    operationalStateStore: startupState.operationalStateStore,
-  })
-  const accountSnapshotManagerRef = { current: null }
-  const onCommissionAsset = createCommissionAssetPublisher({ accountSnapshotManagerRef })
-  return {
-    ...startupState.startupOptions,
-    processContinuity: startupState.processContinuity,
-    env: dependencies.env,
-    brokerAdapterFactory: dependencies.brokerAdapterFactory,
-    orderHistoryPersistence: dependencies.orderHistoryPersistence,
-    providerIdentity: dependencies.providerIdentity,
-    providerRequired: dependencies.providerRequired !== false,
-    marketDataProviderInstanceId: dependencies.marketDataProviderInstanceId,
-    marketDataSymbols: dependencies.marketDataSymbols,
-    executionSymbols: resolved.executionSymbols,
-    marketSymbols: resolved.marketSymbols,
-    recoverySellerPairs: resolved.recoverySellerPairs,
-    evaluateRecoverySellerTransition: dependencies.evaluateRecoverySellerTransition,
-    executionRoutes: Object.freeze([...(resolved.executionRoutes ?? [])]),
-    marketDataSources: dependencies.marketDataSources,
-    marketDataProviderTypes: dependencies.marketDataProviderTypes,
-    marketDataProviderIdentities: dependencies.marketDataProviderIdentities,
-    getMarketDataBroker: dependencies.getMarketDataBroker,
-    onBrokerConnected: dependencies.onBrokerConnected,
-    requiredCapabilities: dependencies.requiredCapabilities ?? [],
-    deferMarketDataStart: dependencies.deferMarketDataStart === true,
-    evaluateStrategy: dependencies.evaluateStrategy,
-    logger: dependencies.logger,
-    eventPublisher: dependencies.eventPublisher,
-    onMarketPriceError: dependencies.onMarketPriceError ?? createMarketPriceErrorHandler({
-      logger: dependencies.logger,
-      strategyIdsBySymbol: resolved.marketPriceStrategyIds,
-    }),
-    onUserDataEvent: dependencies.onUserDataEvent,
-    onUserDataStatus: dependencies.onUserDataStatus,
-    now: dependencies.now,
-    runtimeStartedAt,
-    runtimeSessionId: dependencies.runtimeSessionId,
-    strategyShutdownParticipants: dependencies.strategyShutdownParticipants,
-    operatorControlLifecycle: startupState.operatorControlLifecycle,
-    operationalStateStore: startupState.operationalStateStore,
-    recoverySellerStopWorkflow: startupState.recoverySellerStopWorkflow,
-    accountSnapshotManagerRef,
-    onCommissionAsset,
-    ...operationalStateCallbacks,
-  }
-}
 
 function createHarvesterRuntimeResources() {
   return {
