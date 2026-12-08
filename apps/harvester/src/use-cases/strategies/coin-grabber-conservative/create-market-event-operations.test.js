@@ -151,7 +151,7 @@ nodeTest("resolves fallback symbol fields and tolerates symbol-less events", () 
   assert.equal(getUserDataEventSymbol(null), undefined)
 })
 
-nodeTest("refreshes volatility protection before ordinary market events and stops on refresh failure", async () => {
+function createMarketEventProtectionFixture() {
   const calls = []
   let protectionResult = { ok: true }
   const context = {
@@ -173,6 +173,18 @@ nodeTest("refreshes volatility protection before ordinary market events and stop
     },
   }
   createMarketEventOperations({ context })
+  return {
+    calls,
+    context,
+    setProtectionResult: (result) => {
+      protectionResult = result
+    },
+  }
+}
+
+nodeTest("refreshes volatility protection before ordinary market events and stops on refresh failure", async () => {
+  const fixture = createMarketEventProtectionFixture()
+  const { calls, context } = fixture
 
   const priceResult = await context.processMarketPrice({
     symbol: "ADAUSDT",
@@ -189,10 +201,11 @@ nodeTest("refreshes volatility protection before ordinary market events and stop
   assert.equal(bookResult.ok, true)
   assert.deepEqual(calls.map(([kind]) => kind), ["refresh", "price", "refresh", "book"])
 
-  protectionResult = {
+  const protectionFailure = {
     ok: false,
     errors: [new Error("volatility refresh unavailable")],
   }
+  fixture.setProtectionResult(protectionFailure)
   const blockedPrice = await context.processMarketPrice({
     symbol: "DOGEUSDT",
     priceEvent: { price: "0.1" },
@@ -204,8 +217,8 @@ nodeTest("refreshes volatility protection before ordinary market events and stop
       askPrice: "0.11",
     },
   })
-  assert.equal(blockedPrice, protectionResult)
-  assert.equal(blockedBook, protectionResult)
+  assert.equal(blockedPrice, protectionFailure)
+  assert.equal(blockedBook, protectionFailure)
   assert.deepEqual(calls.map(([kind]) => kind), [
     "refresh",
     "price",

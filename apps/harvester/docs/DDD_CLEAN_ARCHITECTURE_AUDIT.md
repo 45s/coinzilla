@@ -898,3 +898,7 @@ The fallback-symbol regression also covers an explicit `null` symbol before the 
 ## Market-event test formatting correction — 2026-12-09
 
 Strict workspace ESLint identified three multiline-object formatting violations in the new market-event branch tests. Reformatted the symbol fallback assertion and nested book-ticker inputs; assertions and production behavior are unchanged.
+
+## Market-event test helper extraction — 2026-12-09
+
+Strict changed-file ESLint found the market-event volatility regression callback at 62 lines, two above the repository limit. Extracted its setup into `createMarketEventProtectionFixture`; the success and fail-closed assertions are unchanged.
