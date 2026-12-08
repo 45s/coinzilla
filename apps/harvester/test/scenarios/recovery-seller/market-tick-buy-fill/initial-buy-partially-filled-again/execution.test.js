@@ -7,14 +7,14 @@ import { getScenarioRunnerStrategyRegistrations } from "../../../shared/scenario
 import { recoverySellerScenarioRegistry } from "../../registry/index.js"
 import { recoverySellerGraphBuyPartiallyFilledAgainScenario as scenario } from "./scenario.js"
 
-function assertScenarioPublishedForDsr({ scenario }) {
+function assertScenarioPublishedForDsr({ scenarioDefinition }) {
   const registration = getScenarioRunnerStrategyRegistrations().find(
     ({ strategyId }) => strategyId === "RS",
   )
   assert.ok(registration,
     "The Recovery Seller strategy registration must be available to the DSR catalogue.")
   const publishedScenario = registration.scenarios.find(
-    ({ id }) => id === scenario.id,
+    ({ id }) => id === scenarioDefinition.id,
   )
   assert.ok(publishedScenario,
     "DSR must publish the exact canonical GRAPH-005 definition.")
@@ -25,7 +25,7 @@ function assertScenarioPublishedForDsr({ scenario }) {
   const previousScenario = registration.scenarios.find(
     ({ id }) => id === "RS-RUNTIME-GRAPH-004",
   )
-  assert.deepEqual(previousScenario?.nextScenarioIds, [scenario.id],
+  assert.deepEqual(previousScenario?.nextScenarioIds, [scenarioDefinition.id],
     "GRAPH-004 must offer GRAPH-005 as its next graph without replacing earlier navigation.")
 }
 
@@ -52,7 +52,10 @@ function assertPartialFillEvents({ result }) {
     assert.equal(fillStep.event.quantity, "40",
       "Each exchange report must confirm exactly 40 ARB.")
   }
-  return { firstFill, secondFill }
+  return {
+    firstFill,
+    secondFill,
+  }
 }
 
 function assertFirstPartialFillState({ firstFill }) {
@@ -135,7 +138,7 @@ function assertCumulativeBusinessState({ result, secondFill }) {
 
 test("RS-RUNTIME-GRAPH-005 proves a second partial BUY fill accumulates on the same production order", async () => {
   const registeredScenario = recoverySellerScenarioRegistry.find(
-    ({ id }) => id === scenario.id,
+    ({ id }) => id === scenarioDefinition.id,
   )
   assert.strictEqual(registeredScenario, scenario,
     "The registry must discover the exact sibling canonical scenario definition.")
@@ -146,7 +149,13 @@ test("RS-RUNTIME-GRAPH-005 proves a second partial BUY fill accumulates on the s
   })
   assertCompletedGraph({ result })
   const { firstFill, secondFill } = assertPartialFillEvents({ result })
-  assertFillEvidence({ firstFill, secondFill })
+  assertFillEvidence({
+    firstFill,
+    secondFill,
+  })
   assertFirstPartialFillState({ firstFill })
-  assertCumulativeBusinessState({ result, secondFill })
+  assertCumulativeBusinessState({
+    result,
+    secondFill,
+  })
 })
