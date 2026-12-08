@@ -285,6 +285,7 @@ These APPLICATION-layer cases exercise the production Recovery Seller runtime/us
 | `RS-RUNTIME-GRAPH-002` | Cross-strategy concurrent BUY/SELL graph | BLOCKED | PARTIAL |
 | `RS-RUNTIME-GRAPH-003` | Full initial BUY fill is processed by the production user-data path and applied to Portfolio | Executable in isolated HSR | PARTIAL |
 | `RS-RUNTIME-GRAPH-004` | Partial initial BUY fill applies only 40 ARB / 39.88 USDT and leaves 60 ARB on the open BUY without submitting a SELL | Executable in isolated HSR | PARTIAL |
+| `RS-RUNTIME-GRAPH-005` | A second 40 ARB partial fill updates the same BUY order to 80 ARB / 79.76 USDT, leaves 20 ARB open, and submits no SELL | Executable in isolated HSR | PARTIAL |
 
 **Automated tests:** the six legacy application cases are exercised by `apps/harvester/test/scenarios/recovery-seller/runner-adapter.scenario.test.js`. The per-case runtime graph tests live beside their canonical definitions under `apps/harvester/test/scenarios/recovery-seller/market-tick/` and `market-tick-buy-fill/`.
 
