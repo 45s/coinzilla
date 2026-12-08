@@ -654,3 +654,8 @@ Aligned engine-state evidence names to the exact colocated regression tests, mov
 ### Repository scenario-catalog link correction
 
 Updated the root scenario catalog's last remaining link to the historical Conservative engine test path so it resolves to the strategy-folder test location. This was the only agent-policy path failure reported by the exact-head workspace quality run.
+
+
+### Critical behavior evidence correction — 2026-12-08
+
+The exact-head behavior inventory now matches the initial-state test names, gives the two historical facade re-exports their own normal/failure contract, and records normal/failure evidence for the read-only fallback. Read-only Portfolio lookup errors remain visible and cannot be mistaken for a successful empty position. No production trading behavior changed. A measured coverage baseline for the newly inventoried read-only module remains pending exact-head CI.

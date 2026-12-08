@@ -15,7 +15,7 @@ const pairs = {
   },
 }
 
-nodeTest("creates runtime state and enables volatility protection only for eligible markets", () => {
+nodeTest("creates isolated runtime state and enables volatility protection only for configured eligible markets", () => {
   const state = createConservativeEngineState({
     initialState: {
       pausedMarkets: ["ADAUSDT"],
@@ -36,7 +36,7 @@ nodeTest("creates runtime state and enables volatility protection only for eligi
   assert.deepEqual([...state.volatilityProtection.keys()], ["ADAUSDT"])
 })
 
-nodeTest("rejects invalid registries, unconfigured pauses and duplicate journal fill identities", () => {
+nodeTest("rejects invalid initial registries, unconfigured pauses and duplicate journal fill identities", () => {
   assert.throws(() => createConservativeEngineState({
     initialState: { orderRegistry: {} },
     pairs,
@@ -56,7 +56,7 @@ nodeTest("rejects invalid registries, unconfigured pauses and duplicate journal 
   }), /unique canonical fill IDs/)
 })
 
-nodeTest("keeps shared account registry identity live across state replacement", () => {
+nodeTest("keeps shared account order registry identity live across state replacement", () => {
   const orderRegistry = OrderRegistry.empty()
   const sharedAccountState = { orderRegistry }
   const state = createConservativeEngineState({

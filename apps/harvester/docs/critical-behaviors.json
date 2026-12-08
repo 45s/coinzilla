@@ -3395,23 +3395,18 @@
       "tests": [
         {
           "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-engine-state.test.js",
-          "name": "creates runtime state and enables volatility protection only for eligible markets",
+          "name": "creates isolated runtime state and enables volatility protection only for configured eligible markets",
           "kind": "normal"
         },
         {
           "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-engine-state.test.js",
-          "name": "rejects invalid registries, unconfigured pauses and duplicate journal fill identities",
+          "name": "rejects invalid initial registries, unconfigured pauses and duplicate journal fill identities",
           "kind": "failure"
         },
         {
           "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-engine-state.test.js",
-          "name": "keeps shared account registry identity live across state replacement",
+          "name": "keeps shared account order registry identity live across state replacement",
           "kind": "integration"
-        },
-        {
-          "path": "src/use-cases/strategies/coin-grabber-conservative/conservative-trading-engine-compatibility.test.js",
-          "name": "preserves both historical entry points as re-exports of the strategy facade",
-          "kind": "normal"
         }
       ],
       "invariants": [
@@ -3419,6 +3414,57 @@
         "Initial journal fills must have unique canonical fill IDs.",
         "Shared-account order registry replacement must remain reflected by the strategy runtime state.",
         "Recovery-managed pauses are released only after matching cancellation work and all other pause blockers clear."
+      ]
+    },
+    {
+      "id": "CONSERVATIVE_ENGINE_PUBLIC_FACADE",
+      "title": "Historical Conservative engine entry points remain stable re-exports of the strategy facade",
+      "sourceModules": [
+        "src/use-cases/conservative-trading-engine.js",
+        "src/use-cases/strategies/coin-grabber-conservative/conservative-trading-engine.js"
+      ],
+      "integrationRequired": false,
+      "runtimeStatus": "active",
+      "tests": [
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/conservative-trading-engine-compatibility.test.js",
+          "name": "preserves both historical entry points as re-exports of the strategy facade",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/conservative-trading-engine-compatibility.test.js",
+          "name": "rejects invalid market-book input through both historical entry points",
+          "kind": "failure"
+        }
+      ],
+      "invariants": [
+        "Existing imports of either historical use-case facade resolve to the Coin Grabber Conservative strategy facade without duplicating implementation.",
+        "Invalid input is rejected consistently through both historical import surfaces."
+      ]
+    },
+    {
+      "id": "CONSERVATIVE_READ_ONLY_FALLBACK",
+      "title": "Read-only Conservative fallback never fabricates Portfolio state when trading is disabled",
+      "sourceModules": [
+        "src/use-cases/strategies/coin-grabber-conservative/evaluate-read-only-conservative-strategy.js"
+      ],
+      "integrationRequired": false,
+      "runtimeStatus": "active",
+      "tests": [
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/evaluate-read-only-conservative-strategy.test.js",
+          "name": "returns a frozen no-action decision with the current symbol position",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/evaluate-read-only-conservative-strategy.test.js",
+          "name": "propagates a portfolio lookup failure without manufacturing a read-only position",
+          "kind": "failure"
+        }
+      ],
+      "invariants": [
+        "The read-only fallback always returns NO_ACTION and never submits orders.",
+        "Portfolio lookup failures propagate rather than being converted into fabricated position data."
       ]
     }
   ],
@@ -5359,6 +5405,19 @@
     },
     {
       "path": "src/use-cases/strategies/coin-grabber-conservative/create-shutdown-recovery-workflow.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/evaluate-read-only-conservative-strategy.js",
       "baseline": {
         "lines": 0,
         "branches": 0,

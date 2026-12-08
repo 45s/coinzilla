@@ -16,3 +16,15 @@ nodeTest("preserves both historical entry points as re-exports of the strategy f
     )
   }
 })
+
+nodeTest("rejects invalid market-book input through both historical entry points", () => {
+  for (const historicalFacade of [compatibilityFacade, localCompatibilityFacade]) {
+    assert.throws(
+      () => historicalFacade.createMarketBook({}),
+      {
+        name: "TypeError",
+        message: "createMarketBook requires a normalized bookTicker object",
+      },
+    )
+  }
+})

@@ -18,3 +18,23 @@ price: "65000" },
   assert.equal(result.position, position, "The decision must expose the current immutable position projection.")
   assert.equal(Object.isFrozen(result), true, "The returned decision must be immutable.")
 })
+
+test("propagates a portfolio lookup failure without manufacturing a read-only position", () => {
+  const portfolio = {
+    getPosition() {
+      throw new Error("Portfolio projection unavailable")
+    },
+  }
+
+  assert.throws(
+    () => evaluateReadOnlyConservativeStrategy({
+      marketPrice: {
+        symbol: "ADAUSDT",
+      },
+      portfolio,
+    }),
+    {
+      message: "Portfolio projection unavailable",
+    },
+  )
+})

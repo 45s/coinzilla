@@ -280,3 +280,8 @@ The DDD refactor groups Conservative strategy-specific application workflows and
 - [x] Correct execution-fill accounting test fixture formatting reported by strict changed-file ESLint.
 - [x] Complete critical behavior ownership for the historical facade re-exports, Conservative dust completion and shutdown recovery modules.
 - [x] Update the root scenario catalog link to the relocated Conservative strategy test.
+
+
+## Critical behavior evidence correction — 2026-12-08
+
+Aligned initial-state evidence titles with the exact colocated tests, separated historical facade compatibility into its own normal/failure contract, and added explicit normal/failure evidence for the read-only Conservative fallback. Dust completion and shutdown recovery remain owned by the recovery-economics and shutdown/cancellation behavior contracts. These are traceability and regression-test corrections; production trading policy is unchanged. The new read-only module's coverage floor is provisional pending exact-head measurement.
