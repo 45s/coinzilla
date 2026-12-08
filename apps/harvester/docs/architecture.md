@@ -528,11 +528,14 @@ repricing calculations; the engine does not import strategy calculators.
 `createPortfolioWorkflow` remains the owner of Portfolio and RecoveryLedger
 accounting and supplies explicit callbacks.
 
-The engine remains the serialized Conservative application boundary. The order-reconciliation module is a callback-driven use case, not a second runtime or transition queue; it receives engine-owned state and callbacks and preserves the existing fail-closed reconciliation classifications. Its
+The engine remains the serialized Conservative application boundary. Its
 transition queue coordinates the order registry, latest market prices/books,
 BUY reference prices, processed-fill identities and execution totals, durable
 pause/recovery markers, deferred evaluations, volatility state, operator
-pause/resume, broker order lifecycle and shutdown-facing order operations.
+pause/resume, broker order lifecycle and shutdown-facing order operations. The
+extracted `reconcile-owned-orders.js` module is a callback-driven use case, not
+a second runtime or transition queue; it receives engine-owned state and
+callbacks and preserves the existing fail-closed reconciliation classifications.
 The central final order-submission gate and serialized state application remain
 engine-owned; the engine is not a domain policy and does not parse raw Binance
 messages.
