@@ -6,13 +6,7 @@ import { executeWithHsr } from "../../../shared/hsr.js"
 import { getScenarioRunnerStrategyRegistrations } from "../../../shared/scenario-runner-strategy-registrations.js"
 import { recoverySellerScenarioRegistry } from "../../registry/index.js"
 
-test("RS-RUNTIME-GRAPH-005 proves a second partial BUY fill accumulates on the same production order", async () => {
-  const scenario = recoverySellerScenarioRegistry.find(
-    ({ id }) => id === "RS-RUNTIME-GRAPH-005",
-  )
-  assert.ok(scenario,
-    "The canonical Recovery Seller registry must discover GRAPH-005 before it can be reviewed or executed.")
-
+function assertScenarioPublishedForDsr({ scenario }) {
   const registration = getScenarioRunnerStrategyRegistrations().find(
     ({ strategyId }) => strategyId === "RS",
   )
@@ -27,18 +21,14 @@ test("RS-RUNTIME-GRAPH-005 proves a second partial BUY fill accumulates on the s
     "DSR must expose GRAPH-005 as executable through the production HSR executor.")
   assert.equal(publishedScenario.status, "PARTIAL",
     "Runtime graph executability must not claim complete RS domain coverage.")
-
   const previousScenario = registration.scenarios.find(
     ({ id }) => id === "RS-RUNTIME-GRAPH-004",
   )
   assert.deepEqual(previousScenario?.nextScenarioIds, [scenario.id],
     "GRAPH-004 must offer GRAPH-005 as its next graph without replacing earlier navigation.")
+}
 
-  const result = await executeWithHsr({
-    strategyId: "RS",
-    scenario,
-  })
-
+function assertCompletedGraph({ result }) {
   assert.equal(result.status, "Completed",
     "The process-backed HSR worker must complete the canonical second-partial-fill graph.")
   assert.equal(result.output.status, "COMPLETED",
@@ -49,31 +39,34 @@ test("RS-RUNTIME-GRAPH-005 proves a second partial BUY fill accumulates on the s
     "The second partial fill must advance the production graph to its terminal node.")
   assert.equal(result.output.history.length, 3,
     "The graph must replay one initial market tick and two ordered partial-fill events.")
+}
 
+function assertPartialFillEvents({ result }) {
   const [marketTick, firstFill, secondFill] = result.output.history
   assert.equal(marketTick.event.type, "MARKET_TICK",
     "The first event must submit the original production BUY through market data.")
-  assert.equal(firstFill.event.type, "BUY_PARTIAL_FILL",
-    "The first execution event must report the initial partial BUY fill.")
-  assert.equal(secondFill.event.type, "BUY_PARTIAL_FILL",
-    "The second execution event must report another partial fill against that same BUY.")
-  assert.equal(firstFill.event.quantity, "40",
-    "The first exchange report must confirm exactly 40 ARB.")
-  assert.equal(secondFill.event.quantity, "40",
-    "The second exchange report must confirm another 40 ARB.")
+  for (const fillStep of [firstFill, secondFill]) {
+    assert.equal(fillStep.event.type, "BUY_PARTIAL_FILL",
+      "Each execution event must report a partial fill against the same BUY.")
+    assert.equal(fillStep.event.quantity, "40",
+      "Each exchange report must confirm exactly 40 ARB.")
+  }
+  return { firstFill, secondFill }
+}
 
-  const firstFillEvidence = firstFill.evidence
-  const secondFillEvidence = secondFill.evidence
-  assert.equal(firstFillEvidence.trace[0].fillQuantity, "40",
+function assertFillEvidence({ firstFill, secondFill }) {
+  assert.equal(firstFill.evidence.trace[0].fillQuantity, "40",
     "The production user-data handler must receive the first 40 ARB fill.")
-  assert.equal(firstFillEvidence.trace[0].fillQuoteQuantity, "39.88",
+  assert.equal(firstFill.evidence.trace[0].fillQuoteQuantity, "39.88",
     "The first fill quote cost must equal 40 ARB multiplied by 0.997 USDT.")
-  assert.equal(secondFillEvidence.trace[0].fillQuantity, "40",
+  assert.equal(secondFill.evidence.trace[0].fillQuantity, "40",
     "The production user-data handler must receive the second 40 ARB fill.")
-  assert.equal(secondFillEvidence.trace[0].fillQuoteQuantity, "39.88",
+  assert.equal(secondFill.evidence.trace[0].fillQuoteQuantity, "39.88",
     "The second fill quote cost must independently equal 40 ARB multiplied by 0.997 USDT.")
+}
 
-  const { businessState } = secondFillEvidence
+function assertCumulativeBusinessState({ result, secondFill }) {
+  const { businessState } = secondFill.evidence
   assert.equal(businessState.orders.length, 1,
     "Both partial fills must update one accepted BUY order rather than creating a replacement order.")
   const [buyOrder] = businessState.orders
@@ -88,7 +81,10 @@ test("RS-RUNTIME-GRAPH-005 proves a second partial BUY fill accumulates on the s
   assert.equal(buyOrder.status, "PARTIALLY_FILLED",
     "The BUY must remain nonterminal while 20 ARB are still unfilled.")
   assert.equal(
-    subtractDecimal({ left: buyOrder.quantity, right: buyOrder.executedQuantity }),
+    subtractDecimal({
+      left: buyOrder.quantity,
+      right: buyOrder.executedQuantity,
+    }),
     "20",
     "Exactly 20 ARB must remain on the original open BUY order.",
   )
@@ -112,4 +108,21 @@ test("RS-RUNTIME-GRAPH-005 proves a second partial BUY fill accumulates on the s
     "The final production state must contain one BUY order and no duplicate BUY or SELL.")
   assert.ok(result.output.assertions.every(({ passed }) => passed === true),
     "Every captured HSR production assertion must pass for both partial-fill transitions.")
+}
+
+test("RS-RUNTIME-GRAPH-005 proves a second partial BUY fill accumulates on the same production order", async () => {
+  const scenario = recoverySellerScenarioRegistry.find(
+    ({ id }) => id === "RS-RUNTIME-GRAPH-005",
+  )
+  assert.ok(scenario,
+    "The canonical Recovery Seller registry must discover GRAPH-005 before it can be reviewed or executed.")
+  assertScenarioPublishedForDsr({ scenario })
+  const result = await executeWithHsr({
+    strategyId: "RS",
+    scenario,
+  })
+  assertCompletedGraph({ result })
+  const { firstFill, secondFill } = assertPartialFillEvents({ result })
+  assertFillEvidence({ firstFill, secondFill })
+  assertCumulativeBusinessState({ result, secondFill })
 })
