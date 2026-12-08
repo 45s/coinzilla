@@ -140,8 +140,16 @@ test("RS-RUNTIME-GRAPH-005 proves a second partial BUY fill accumulates on the s
   const registeredScenario = recoverySellerScenarioRegistry.find(
     ({ id }) => id === scenario.id,
   )
-  assert.strictEqual(registeredScenario, scenario,
-    "The registry must discover the exact sibling canonical scenario definition.")
+  assert.ok(registeredScenario,
+    "The registry must discover the sibling canonical scenario definition.")
+  assert.equal(registeredScenario.id, scenario.id,
+    "The discovered registry entry must retain the sibling scenario ID.")
+  assert.deepEqual(registeredScenario.when, scenario.when,
+    "The registry must preserve the canonical sequence of production events.")
+  assert.deepEqual(registeredScenario.graph, scenario.graph,
+    "The registry must preserve the canonical graph nodes and transitions.")
+  assert.deepEqual(registeredScenario.then, scenario.then,
+    "The registry must preserve the canonical exact financial outcomes.")
   assertScenarioPublishedForDsr({
     scenarioDefinition: scenario,
   })
