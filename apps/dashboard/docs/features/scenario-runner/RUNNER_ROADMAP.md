@@ -5,7 +5,8 @@
 ## Delivery in PR #2083
 
 - Consume the canonical Harvester scenario catalogue using opaque registration identifiers and backend-published strategy display metadata.
-- Require Strategy selection first and filter Scenario options by the published stable strategy key; clear stale scenario/run selection on strategy changes.
+- Use compact native Strategy and Scenario dropdowns with no search field; default to the first backend-published strategy and its first executable scenario (falling back to the first published scenario), and clear stale run evidence when changing strategy.
+- Present a compact two-column review: Given/When/Then/Must not contract alongside the canonical graph, stacking on narrow screens.
 - Present structured Given data as Business Situation, Pair Configuration and Initial Account State, followed by ordered events and expected results.
 - Display scenario metadata and execution readiness without inventing client-side semantics.
 - Display canonical Given, ordered When steps, expected Then state and Must not outcomes.
