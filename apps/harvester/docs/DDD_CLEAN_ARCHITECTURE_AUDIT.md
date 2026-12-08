@@ -731,3 +731,7 @@ Moved runtime-start event projection and connected/disconnected/multi-account st
 ### Process startup resource acquisition — 2026-12-08
 
 Moved process startup resource acquisition, provider-instance resolution, environment-scoped process-lock acquisition/rollback, Operational State Store preparation, Journal creation/readiness and optional order-history persistence setup into `bootstrap/process-startup-resources.js`. Direct tests verify Journal readiness gating, optional persistence failure containment and reverse-order provider-lock rollback.
+
+### Process startup module dependency cleanup — 2026-12-08
+
+Corrected the new bootstrap resource module's provider/Operational State Store import paths and removed imports that were only needed by extracted resource/evidence modules. No runtime behavior changed.

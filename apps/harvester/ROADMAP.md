@@ -317,3 +317,5 @@ Aligned initial-state evidence titles with the exact colocated tests, separated 
 - [x] Extract runtime-start evidence and status logging from the process entrypoint into a directly tested bootstrap module.
 
 - [x] Extract process-start resource acquisition, Journal readiness and provider-lock rollback into a directly tested bootstrap module.
+
+- [x] Correct process-startup resource module dependency paths and remove obsolete entrypoint imports after lifecycle extraction.

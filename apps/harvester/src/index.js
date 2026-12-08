@@ -5,14 +5,12 @@ import { createRuntimeShutdownHandler } from "./infrastructure/process/harvester
 import { createHarvesterProcessIdentity } from "./infrastructure/process/create-harvester-process-identity.js"
 import { EventBus } from "@coinzilla/event-bus"
 import { TelegramNotifier } from "@coinzilla/notifiers"
-import { prepareOptionalJournal } from "./infrastructure/journal/prepare-optional-journal.js"
 import { acquireHarvesterProcessLocks } from "./infrastructure/process-lock/acquire-harvester-process-locks.js"
 import { createBinanceBrokerAdapter } from "./infrastructure/brokers/binance-broker-adapter.js"
 import { startProviderAccounts } from "./bootstrap/providers/start-provider-accounts.js"
 import { startOptionalTradingHistoryApi } from "./bootstrap/trading-history/start-optional-trading-history-api.js"
 import { configureTelegramNotifications } from "./bootstrap/notifications/configure-process-telegram-notifications.js"
-import { HARVESTER_EVENT_NAMES } from "./application/events/event-names.js"
-import { mapHarvesterProcessStartedData, mapHarvesterStartedData, mapHarvesterStartupFailedData } from "./application/events/lifecycle-event-dtos.js"
+import { mapHarvesterProcessStartedData, mapHarvesterStartupFailedData } from "./application/events/lifecycle-event-dtos.js"
 import { defaultLogger } from "@coinzilla/utils"
 import { startHarvester } from "./bootstrap/start-harvester.js"
 import { loadAppConfig } from "./infrastructure/config/load-app-config.js"
@@ -26,9 +24,6 @@ import {
   logSystem,
   logTelegramNotificationSummary,
   releaseProcessLock,
-  closeJournalService,
-  closeEventBus,
-  closeTradingHistoryApi,
 } from "./infrastructure/process/process-resource-cleanup.js"
 import { setProcessLoggerContext } from "./infrastructure/process/process-startup-evidence.js"
 import {
