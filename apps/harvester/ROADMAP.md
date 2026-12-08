@@ -395,3 +395,7 @@ Strict workspace ESLint identified three multiline-object formatting violations 
 ## Market-event test helper extraction — 2026-12-09
 
 Strict changed-file ESLint found the market-event volatility regression callback at 62 lines, two above the repository limit. Extracted its setup into `createMarketEventProtectionFixture`; the success and fail-closed assertions are unchanged.
+
+## Final test contract note — 2026-12-09
+
+Documented why the market-event regression fixture exercises normal and failed volatility refresh, latched shutdown, and symbol-less late evidence paths. The exact current test head is intentionally touched so required CI runs against the complete final source/test/doc state.

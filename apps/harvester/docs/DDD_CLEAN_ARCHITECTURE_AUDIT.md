@@ -906,3 +906,7 @@ Strict changed-file ESLint found the market-event volatility regression callback
 ## Final handoff update — 2026-12-09
 
 The market-event regression suite now covers normal and fail-closed price/book paths, null/undefined symbol aliases, and symbol-less late user-data evidence. Its measured branch floor remains 85%; the final coverage run passed after these cases were added. The strict-lint follow-up only extracted test fixture construction and did not alter behavior. The latest branch revision is awaiting the final exact-head CI run; use the current PR head/checks as authoritative.
+
+## Final test contract note — 2026-12-09
+
+Documented why the market-event regression fixture exercises normal and failed volatility refresh, latched shutdown, and symbol-less late evidence paths. The exact current test head is intentionally touched so required CI runs against the complete final source/test/doc state.

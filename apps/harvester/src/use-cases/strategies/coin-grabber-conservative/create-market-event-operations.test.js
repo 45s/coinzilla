@@ -151,6 +151,7 @@ nodeTest("resolves fallback symbol fields and tolerates symbol-less events", () 
   assert.equal(getUserDataEventSymbol(null), undefined)
 })
 
+// Cover normal, failed-refresh, shutdown-latched and symbol-less event paths explicitly.
 function createMarketEventProtectionFixture() {
   const calls = []
   let protectionResult = { ok: true }
