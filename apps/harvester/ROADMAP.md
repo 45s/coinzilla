@@ -381,3 +381,7 @@ Strict changed-file ESLint on the prior head found the new successful dust-compl
 - Coverage: all 133 critical modules passed. Harvester aggregate coverage: 91.50% statements / 85.01% branches / 96.40% functions. Every formerly provisional zero module floor has now been replaced with a measured non-zero baseline and policy floor; root dispatcher is 100/100/100, Conservative engine facade is 100/100/83.33 with its measured 80% function floor.
 - Architecture, DDD audit, roadmap, critical-behavior inventory, scenario catalog and issue/PR handoff are synchronized with the final source and verification.
 - No merge or auto-merge was performed. PR remains open for owner review.
+
+## Market-event branch-coverage regression — 2026-12-09
+
+The final documentation/coverage-inventory run measured `create-market-event-operations.js` branch coverage at 83.33%, below its non-weakened 85% floor. Added direct cases for fallback event-symbol precedence, symbol-less late execution evidence, normal volatility-refresh paths, and refresh-failure early returns for both price and book events. Production behavior is unchanged; the regression now exercises the previously uncovered branch outcomes.

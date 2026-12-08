@@ -115,3 +115,128 @@ nodeTest("does not refresh volatility protection after the shutdown BUY gate is 
     },
   }], "The shutdown gate must bypass volatility refresh and preserve market processing.")
 })
+
+nodeTest("resolves fallback symbol fields and tolerates symbol-less events", () => {
+  assert.equal(getUserDataEventSymbol({
+    order: {
+      market: {
+        symbol: "DOGEUSDT",
+      },
+    },
+    market: {
+      symbol: "ADAUSDT",
+    },
+    symbol: "LINKUSDT",
+    s: "ZROUSDT",
+  }), "DOGEUSDT")
+  assert.equal(getUserDataEventSymbol({
+    market: {
+      symbol: "ADAUSDT",
+    },
+    symbol: "LINKUSDT",
+  }), "ADAUSDT")
+  assert.equal(getUserDataEventSymbol({
+    symbol: "LINKUSDT",
+    s: "ZROUSDT",
+  }), "LINKUSDT")
+  assert.equal(getUserDataEventSymbol({ s: "ZROUSDT" }), "ZROUSDT")
+  assert.equal(getUserDataEventSymbol({}), undefined)
+  assert.equal(getUserDataEventSymbol(null), undefined)
+})
+
+nodeTest("refreshes volatility protection before ordinary market events and stops on refresh failure", async () => {
+  const calls = []
+  let protectionResult = { ok: true }
+  const context = {
+    state: {
+      shutdownBuyGate: false,
+    },
+    refreshVolatilityProtectionIfNeeded: async ({ symbol }) => {
+      calls.push(["refresh", symbol])
+      return protectionResult
+    },
+    runTransition: async ({ task }) => task(),
+    processMarketPriceTransition: async (input) => {
+      calls.push(["price", input])
+      return { ok: true }
+    },
+    processMarketBookTransition: async (input) => {
+      calls.push(["book", input])
+      return { ok: true }
+    },
+  }
+  createMarketEventOperations({ context })
+
+  const priceResult = await context.processMarketPrice({
+    symbol: "ADAUSDT",
+    priceEvent: { price: "0.5" },
+  })
+  const bookResult = await context.processBookTicker({
+    symbol: "ADAUSDT",
+    bookTicker: { bidPrice: "0.49", askPrice: "0.51" },
+  })
+  assert.equal(priceResult.ok, true)
+  assert.equal(bookResult.ok, true)
+  assert.deepEqual(calls.map(([kind]) => kind), ["refresh", "price", "refresh", "book"])
+
+  protectionResult = {
+    ok: false,
+    errors: [new Error("volatility refresh unavailable")],
+  }
+  const blockedPrice = await context.processMarketPrice({
+    symbol: "DOGEUSDT",
+    priceEvent: { price: "0.1" },
+  })
+  const blockedBook = await context.processBookTicker({
+    symbol: "DOGEUSDT",
+    bookTicker: { bidPrice: "0.09", askPrice: "0.11" },
+  })
+  assert.equal(blockedPrice, protectionResult)
+  assert.equal(blockedBook, protectionResult)
+  assert.deepEqual(calls.map(([kind]) => kind), [
+    "refresh",
+    "price",
+    "refresh",
+    "book",
+    "refresh",
+    "refresh",
+  ])
+})
+
+nodeTest("invalidates symbol-less late evidence and skips invalidation outside shutdown", async () => {
+  const calls = []
+  const event = {}
+  const context = {
+    state: {
+      shutdownBuyGate: true,
+    },
+    runTransition: async ({ task }) => task(),
+    invalidateShutdownSafety: (input) => calls.push(["invalidate", input]),
+    processUserDataEventTransition: async (input) => {
+      calls.push(["process", input])
+      return { ok: true }
+    },
+  }
+  createMarketEventOperations({ context })
+
+  await context.processUserDataEvent({
+    event,
+    recoveryMode: true,
+  })
+  context.state.shutdownBuyGate = false
+  await context.processUserDataEvent({ event })
+
+  assert.deepEqual(calls, [
+    ["invalidate", {
+      reason: "LATE_ORDER_EXECUTION_EVIDENCE",
+    }],
+    ["process", {
+      event,
+      recoveryMode: true,
+    }],
+    ["process", {
+      event,
+      recoveryMode: false,
+    }],
+  ])
+})
