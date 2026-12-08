@@ -14,10 +14,7 @@ import { acquireHarvesterProcessLocks } from "./infrastructure/process-lock/acqu
 import { createBinanceBrokerAdapter } from "./infrastructure/brokers/binance-broker-adapter.js"
 import { resolveProviderInstances } from "./bootstrap/providers/resolve-provider-instances.js"
 import { startProviderAccounts } from "./bootstrap/providers/start-provider-accounts.js"
-import {
-  createExchangeAccountReaders,
-  createExchangeAccountUpdateSubscription,
-} from "./bootstrap/providers/create-exchange-account-readers.js"
+import { startOptionalTradingHistoryApi } from "./bootstrap/trading-history/start-optional-trading-history-api.js"
 import { HARVESTER_EVENT_NAMES } from "./application/events/event-names.js"
 import { publishLifecycleEvent } from "./application/events/publish-lifecycle-event.js"
 import { mapHarvesterProcessStartedData, mapHarvesterStartedData, mapHarvesterStartupFailedData } from "./application/events/lifecycle-event-dtos.js"
@@ -30,7 +27,6 @@ import { createLogCommandInterface } from "./infrastructure/logging/create-log-c
 import { subscribeHarvesterTelegramNotifications } from "./bootstrap/notifications/subscribe-harvester-telegram-notifications.js"
 import { prepareProcessOperationalStateStore } from "./bootstrap/operational-state/prepare-process-operational-state-store.js"
 import { prepareOrderHistoryPersistence as prepareOrderHistoryPersistenceDefault } from "./infrastructure/persistence/prepare-order-history-persistence.js"
-import { prepareLedgerPersistence as prepareLedgerPersistenceDefault } from "./infrastructure/persistence/prepare-ledger-persistence.js"
 import { closeHarvesterPersistence } from "./infrastructure/persistence/close-harvester-persistence.js"
 import { startTradingHistoryApi as startTradingHistoryApiDefault } from "./infrastructure/http/start-trading-history-api.js"
 
@@ -773,140 +769,6 @@ function publishRuntimeStarted({
     runtime,
     runtimeConfig,
     logger,
-  })
-}
-
-function shouldStartTradingHistoryApi({ runtime, appConfig, logger } = {}) {
-  if (appConfig?.components?.tradingHistoryApi?.enabled === false) {
-    logOptionalTradingHistoryApi({
-      logger,
-      level: "info",
-      details: {
-        message: "Harvester local API disabled by app configuration.",
-      },
-    })
-    return false
-  }
-  return typeof runtime?.stop === "function"
-}
-
-function describeLedgerPersistenceFailure({ ledgerPersistence } = {}) {
-  return ledgerPersistence.cause
-    ? describeProcessError(ledgerPersistence.cause)
-    : undefined
-}
-
-function logOptionalTradingHistoryApi({ logger, level, details } = {}) {
-  try {
-    logger?.[level]?.(details)
-  } catch {
-    // Optional API diagnostics must never block trading startup or shutdown.
-  }
-}
-
-function createTradingHistoryApiStartInput({ options, resources, database, environment, operator, exchangeAccounts, subscribeExchangeAccountUpdates, ledgerPersistence, runtime } = {}) {
-  return {
-    database,
-    environment,
-    env: options.env,
-    logger: options.logger,
-    eventBus: resources.eventBus,
-    ...(operator === undefined ? {} : { operator }),
-    exchangeAccounts,
-    subscribeExchangeAccountUpdates,
-    ledgerPersistence,
-    runtime,
-  }
-}
-
-async function startTradingHistoryApiService({ options, resources, database, environment, operator, exchangeAccounts, subscribeExchangeAccountUpdates, ledgerPersistence, runtime } = {}) {
-  try {
-    const service = await options.startTradingHistoryApi(
-      createTradingHistoryApiStartInput({
-        options,
-        resources,
-        database,
-        environment,
-        operator,
-        exchangeAccounts,
-        subscribeExchangeAccountUpdates,
-        ledgerPersistence,
-        runtime,
-      }),
-    )
-    resources.tradingHistoryApi = service
-    if (service?.address) {
-      logOptionalTradingHistoryApi({
-        logger: options.logger,
-        level: "info",
-        details: {
-          message: "Harvester local API started.",
-          environment,
-          host: service.address.address,
-          port: service.address.port,
-        },
-      })
-    }
-  } catch (error) {
-    await ledgerPersistence?.close?.()
-    logOptionalTradingHistoryApi({
-      logger: options.logger,
-      level: "error",
-      details: {
-        message: "Harvester local API startup failed; trading will continue without the optional API.",
-        errorName: error?.name ?? "Error",
-        errorCode: error?.code ?? "HARVESTER_TRADING_HISTORY_API_STARTUP_FAILED",
-      },
-    })
-  }
-}
-
-async function startOptionalTradingHistoryApi({ options, resources, runtime } = {}) {
-  if (!shouldStartTradingHistoryApi({
-    runtime,
-    appConfig: resources.appConfig,
-    logger: options.logger,
-  })) {
-    return
-  }
-  const database = resources.orderHistoryPersistence?.relationalDatabase
-  const environment = resources.runtimeConfig?.tradingMode ?? options.env.TRADING_MODE
-  if (!database) {
-    logOptionalTradingHistoryApi({
-      logger: options.logger,
-      level: "warn",
-      details: {
-        message: "Relational trading-history persistence is unavailable; the local runtime API will start with persisted-history routes returning HTTP 503.",
-        environment: environment ?? "unknown",
-      },
-    })
-  }
-  const ledgerPersistence = await prepareLedgerPersistenceDefault({
-    env: options.env,
-    logger: options.logger,
-  })
-  if (!ledgerPersistence.available) {
-    logOptionalTradingHistoryApi({
-      logger: options.logger,
-      level: "warn",
-      details: {
-        message: "Ledger persistence is unavailable; Dashboard Ledger routes will return HTTP 503.",
-        code: ledgerPersistence.code,
-        failure: describeLedgerPersistenceFailure({ ledgerPersistence }),
-        environment: environment ?? "unknown",
-      },
-    })
-  }
-  await startTradingHistoryApiService({
-    options,
-    resources,
-    database,
-    environment,
-    ledgerPersistence,
-    runtime,
-    operator: runtime.getOperator?.() ?? runtime.accountRuntimes?.[0]?.getOperator?.(),
-    exchangeAccounts: createExchangeAccountReaders({ runtime }),
-    subscribeExchangeAccountUpdates: createExchangeAccountUpdateSubscription({ runtime }),
   })
 }
 
