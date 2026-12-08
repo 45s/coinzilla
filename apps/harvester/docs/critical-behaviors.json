@@ -3266,6 +3266,48 @@
         "Each configured market reports metadata, price/book freshness, operator controls, recovery-managed state, volatility and open-order ownership blockers independently.",
         "A disabled market reports MARKET_DISABLED; a safety-pause cancellation that remains incomplete is surfaced as a market-local blocker."
       ]
+    },
+    {
+      "id": "CONSERVATIVE_OPERATOR_CONTROL",
+      "title": "Conservative operator market and BUY controls preserve durable-before-mutation ordering",
+      "sourceModules": [
+        "src/use-cases/strategies/coin-grabber-conservative/create-conservative-operator-control-handlers.js"
+      ],
+      "integrationRequired": false,
+      "runtimeStatus": "active",
+      "tests": [
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-operator-control-handlers.test.js",
+          "name": "persists a market pause before mutating operator pause state",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-operator-control-handlers.test.js",
+          "name": "refuses market resume while a strategy safety blocker remains active",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-operator-control-handlers.test.js",
+          "name": "persists a BUY pause and reconciles owned BUY cancellation",
+          "kind": "integration"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-operator-control-handlers.test.js",
+          "name": "keeps BUY pause active and reports incomplete cancellation when reconciliation fails",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-operator-control-handlers.test.js",
+          "name": "persists BUY resume before reopening the selected market's BUY gate",
+          "kind": "normal"
+        }
+      ],
+      "invariants": [
+        "Operator pause/resume facts are durably committed before the in-memory gate is changed whenever a durable callback is configured.",
+        "Market resume remains blocked by safety, recovery, replacement, pending cancellation or active volatility protection.",
+        "Operator BUY pause closes the selected BUY gate before owned BUY cancellation; unresolved cancellation never reopens the gate.",
+        "Operator controls remain market-scoped unless the explicit all-BUY control is requested."
+      ]
     }
   ],
   "coverageBaseline": {

@@ -1063,3 +1063,6 @@ All Coin Grabber Conservative-specific application workflows and colocated tests
 
 
 The Conservative operator market snapshot projection is owned by `src/use-cases/strategies/coin-grabber-conservative/create-conservative-operator-market-snapshots.js`; the engine supplies runtime dependencies and retains serialized execution.
+
+
+Conservative operator pause/resume and BUY admission controls are composed by `src/use-cases/strategies/coin-grabber-conservative/create-conservative-operator-control-handlers.js`; durable control facts precede in-memory gate mutations and unresolved owned BUY cancellations keep the pause active.

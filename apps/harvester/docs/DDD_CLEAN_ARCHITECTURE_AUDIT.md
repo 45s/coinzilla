@@ -604,3 +604,8 @@ Immediate FILLED acknowledgement reconciliation is an explicit workflow. It retr
 ## Conservative operator market snapshot extraction — 2026-12-08
 
 Moved the read-only operator market projection (market metadata, price/book freshness, pause state, recovery-managed blockers, volatility/open-order protection, safety-pause cancellation status and immutable snapshot assembly) into `src/use-cases/strategies/coin-grabber-conservative/create-conservative-operator-market-snapshots.js`. The engine composes the snapshot getter and retains the serialized transition queue. Direct tests cover immutable snapshots, independent blocker composition and disabled-market behavior.
+
+
+## Conservative operator control extraction — 2026-12-08
+
+Moved market pause/resume and market/all-BUY pause/resume orchestration into `create-conservative-operator-control-handlers.js`. The strategy engine now composes these four handlers from explicit runtime dependencies. Direct tests verify durable-before-mutation ordering, resume blockers, owned BUY cancellation and fail-closed behavior when cancellation cannot be reconciled.

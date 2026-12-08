@@ -257,3 +257,6 @@ The DDD refactor groups Conservative strategy-specific application workflows and
 
 
 - [x] Extract Conservative operator market snapshot projection into the strategy folder with direct immutable-snapshot and blocker-composition tests.
+
+
+- [x] Extract Conservative operator market and BUY pause/resume workflows into the strategy folder with direct durability and failure-containment tests.
