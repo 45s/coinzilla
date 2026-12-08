@@ -9,6 +9,7 @@ import {
 import { createStrategyLogger } from "../application/logging/create-strategy-logger.js"
 import { createHarvesterReadinessReport } from "../application/operator/create-harvester-readiness-report.js"
 import { createMarketPriceErrorHandler } from "./create-market-price-error-handler.js"
+import { ensureHarvesterMarketDataProviderIdentities, resolveHarvesterRuntimeMarketDataMetadata } from "./runtime/market-data-provider-identities.js"
 import { createHarvesterPortfolioContext } from "./portfolio/create-harvester-portfolio-context.js"
 export { createHarvesterPortfolioContext }
 import { makeConservativeTradingEngine } from "../use-cases/conservative-trading-engine.js"
@@ -2026,36 +2027,6 @@ function createHarvesterRuntimeStop({
   })
 }
 
-function resolveHarvesterRuntimeMarketDataMetadata({ startup }) {
-  const executionSymbols = Object.freeze([...(startup.executionSymbols ?? Object.keys(startup.pairs))])
-  const marketDataProviderIdentities = Object.freeze({ ...(startup.marketDataProviderIdentities ?? {}) })
-  const marketDataSources = Object.freeze({
-    ...(startup.marketDataSources ?? Object.fromEntries(
-      Object.entries(marketDataProviderIdentities).map(([symbol, source]) => [
-        symbol,
-        source.providerInstanceId,
-      ]),
-    )),
-  })
-  const marketDataProviderTypes = Object.freeze({
-    ...(startup.marketDataProviderTypes ?? Object.fromEntries(
-      Object.entries(marketDataProviderIdentities).map(([symbol, source]) => [
-        symbol,
-        source.providerType,
-      ]),
-    )),
-  })
-  const sourceProviderIds = [...new Set(Object.values(marketDataSources).filter(Boolean))]
-  return {
-    executionSymbols,
-    marketDataProviderIdentities,
-    marketDataSources,
-    marketDataProviderTypes,
-    marketDataProviderInstanceId: startup.marketDataProviderInstanceId
-      ?? (sourceProviderIds.length === 1 ? sourceProviderIds[0] : null),
-  }
-}
-
 function createAggressiveRuntimeControlDescriptors({ resources, value } = {}) {
   return {
     stopAggressiveMarket: value((input) => {
@@ -2185,21 +2156,6 @@ function createHarvesterRuntimeResult({
     completeStartup,
   }))
   return Object.freeze(runtime)
-}
-
-function ensureHarvesterMarketDataProviderIdentities({ startup, portfolio }) {
-  if (startup.marketDataProviderIdentities) {
-    return
-  }
-  if (typeof startup.getMarketDataBroker === "function") {
-    throw new TypeError("Multi-provider market-data routing requires an explicit source identity for every execution market")
-  }
-  startup.marketDataProviderIdentities = Object.freeze(Object.fromEntries(
-    Object.keys(startup.pairs).map((symbol) => [symbol, Object.freeze({
-      ...portfolio.accountRuntime.identity,
-      environment: startup.tradingMode,
-    })]),
-  ))
 }
 
 function initializeHarvesterCandleHistoryService({ startup, resources }) {
