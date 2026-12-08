@@ -280,3 +280,41 @@ test("Scenario Runner host does not trust caller-supplied isolation booleans", a
     await host.runner.close()
   }
 })
+
+
+test("Scenario Runner catalog rejects malformed next-scenario branch metadata", () => {
+  for (const nextScenarioIds of [null, [], [" "]]) {
+    assert.throws(() => createHost({
+      scenarios: [createScenario({
+        id: "GRAPH-INVALID-BRANCH",
+        defaultInput: { symbol: "BTCUSDT" },
+        nextScenarioIds,
+      })],
+    }), /Invalid next-scenario branch links/)
+  }
+})
+
+test("Scenario Runner catalog rejects duplicate and self-referencing branch targets", () => {
+  assert.throws(() => createHost({
+    scenarios: [
+      createScenario({
+        id: "GRAPH-DUPLICATE-BRANCH",
+        defaultInput: { symbol: "BTCUSDT" },
+        nextScenarioId: "GRAPH-BRANCH-TARGET",
+        nextScenarioIds: ["GRAPH-BRANCH-TARGET"],
+      }),
+      createScenario({
+        id: "GRAPH-BRANCH-TARGET",
+        defaultInput: { symbol: "BTCUSDT" },
+      }),
+    ],
+  }), /Duplicate next-scenario link/)
+
+  assert.throws(() => createHost({
+    scenarios: [createScenario({
+      id: "GRAPH-SELF-BRANCH",
+      defaultInput: { symbol: "BTCUSDT" },
+      nextScenarioIds: ["GRAPH-SELF-BRANCH"],
+    })],
+  }), /cannot link to itself/)
+})

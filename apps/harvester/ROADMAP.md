@@ -238,7 +238,6 @@ Implemented in this PR:
 
 GC remains disabled and unselectable until the in-process lifecycle and DSR acceptance are complete. Durable anchor/reservation persistence, operational-state fill replay and process-restart recovery are explicitly the final phase; they must not block the working in-process application and must not be claimed as complete.
 
-
 ## RS partial BUY-fill graph branch — 2026-12-08
 
 - Follow-up [#2095](https://github.com/45s/coinzilla/issues/2095) adds `RS-RUNTIME-GRAPH-004`, an isolated production-runtime HSR case for one partial execution of the initial ARBUSDT BUY.
