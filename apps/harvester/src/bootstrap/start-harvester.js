@@ -39,7 +39,7 @@ import {
   publishInitialUserDataReadiness,
   startPendingUserDataRecovery,
   throwIfStartupCleanupFailed,
-} from "./operational-state/harvester-startup-state-helpers.js"
+} from "./operational-state/harvester-operational-state-startup.js"
 import { synchronizeAccountHistory } from "../use-cases/synchronize-account-history/index.js"
 import { recordProcessStopped } from "../use-cases/record-process-stopped.js"
 import { HARVESTER_EVENT_NAMES } from "../application/events/event-names.js"
