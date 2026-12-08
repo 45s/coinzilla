@@ -777,3 +777,8 @@ The first exact-head run on `dd6870c91d47ea99655ee258cf799a702c53f0d8` exposed i
 ### Strategy-folder filename correction — 2026-12-08
 
 The bounded-context directory `src/use-cases/strategies/coin-grabber-conservative/` already identifies the strategy. Removed redundant `conservative-` / `create-conservative-` prefixes from every file basename in that directory. File names now describe their responsibility (for example, `create-owned-buy-cancellation-workflow.js`, `create-engine-runtime-context.js`, `complete-dust-recovery.js`, and `trading-engine.test.js`). The redundant same-folder `conservative-trading-engine.js` re-export was removed; the established parent compatibility entry point `src/use-cases/conservative-trading-engine.js` remains and delegates to the canonical `trading-engine.js`. Updated internal imports, package targeted-test registration, critical-behavior source/test ownership, architecture documentation and test inventory references. This is a naming/path-only migration; trading behavior and public contracts are unchanged.
+
+
+### Filename migration integration check — 2026-12-08
+
+The canonical strategy facade and its compatibility test were also updated to import the responsibility-named modules and to verify only the supported parent compatibility entry point. The redundant same-folder facade is deleted, and its stale critical-behavior ownership references are removed. The first post-migration CI attempt must validate the complete import graph and scenario execution; measured module-coverage floors remain pending a successful exact-head coverage run (the earlier report was generated while HSR tests were failing and is not accepted as the baseline).

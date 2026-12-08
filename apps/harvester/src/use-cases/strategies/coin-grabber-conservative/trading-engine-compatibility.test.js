@@ -3,7 +3,7 @@ import nodeTest from "node:test"
 import * as compatibilityFacade from "../../conservative-trading-engine.js"
 import * as strategyFacade from "./trading-engine.js"
 
-nodeTest("preserves both historical entry points as re-exports of the strategy facade", () => {
+nodeTest("preserves the historical compatibility entry point as re-exports of the strategy facade", () => {
   for (const facade of [compatibilityFacade]) {
     assert.equal(
       facade.makeConservativeTradingEngine,
@@ -17,7 +17,7 @@ nodeTest("preserves both historical entry points as re-exports of the strategy f
 })
 
 nodeTest("rejects invalid market-book input through both historical entry points", () => {
-  for (const historicalFacade of [compatibilityFacade, localCompatibilityFacade]) {
+  for (const historicalFacade of [compatibilityFacade]) {
     assert.throws(
       () => historicalFacade.createMarketBook({}),
       {

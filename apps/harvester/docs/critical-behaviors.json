@@ -3530,8 +3530,7 @@
       "title": "Conservative engine initial state validates market scope, canonical journal fills and shared registry identity",
       "sourceModules": [
         "src/use-cases/strategies/coin-grabber-conservative/create-engine-state.js",
-        "src/use-cases/conservative-trading-engine.js",
-        "src/use-cases/strategies/coin-grabber-conservative/conservative-trading-engine.js"
+        "src/use-cases/conservative-trading-engine.js"
       ],
       "integrationRequired": false,
       "runtimeStatus": "active",
@@ -3564,7 +3563,6 @@
       "title": "Historical Conservative engine entry points remain stable re-exports of the strategy facade",
       "sourceModules": [
         "src/use-cases/conservative-trading-engine.js",
-        "src/use-cases/strategies/coin-grabber-conservative/conservative-trading-engine.js",
         "src/use-cases/strategies/coin-grabber-conservative/create-engine-public-api.js"
       ],
       "integrationRequired": false,
