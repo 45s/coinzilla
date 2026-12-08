@@ -1,0 +1,149 @@
+import { defineScenario } from "../../../shared/define-scenario.js"
+import { recoverySellerGraphBuyPartiallyFilledScenario as firstPartialScenario } from "../initial-buy-partially-filled/scenario.js"
+
+export const recoverySellerGraphBuyLifecycle008Scenario = defineScenario({
+  id: "RS-RUNTIME-GRAPH-008",
+  family: "RS-RUNTIME",
+  name: "RS BUY expires after a partial fill",
+  priority: "P0",
+  authority: ["apps/harvester/docs/domain/recovery-seller-domain-specification.md"],
+  layer: "APPLICATION",
+  configFields: [],
+  covers: {
+    rules: [],
+    decisions: [],
+    states: [],
+    transitions: [],
+    invariants: [],
+  },
+  given: {
+    ...firstPartialScenario.given,
+    businessSituation: "The initial 100 ARB Recovery Seller BUY has received 40 ARB; the exchange then expires the remaining open quantity.",
+  },
+  when:
+    [
+      {
+        "type": "MARKET_TICK",
+        "symbol": "ARBUSDT",
+        "price": "1"
+      },
+      {
+        "type": "BUY_PARTIAL_FILL",
+        "strategyId": "RS_recoverySeller",
+        "quantity": "40",
+        "price": "0.997"
+      },
+      {
+        "type": "BUY_EXPIRED",
+        "strategyId": "RS_recoverySeller"
+      }
+    ],
+  inputSchema: {
+    type: "object",
+    properties: {},
+    required: [],
+    additionalProperties: false,
+  },
+  then: {
+    decision: {
+      strategyId: "RS_recoverySeller",
+      action: "BUY",
+    },
+    buyOrderSubmitted: true,
+    buyOrderStatus: "EXPIRED",
+    buyExecutedQuantity: "40",
+    recoveryBuyOrderStatus: "EXPIRED",
+    recoveryBuyExecutedQuantity: "40",
+    sellOrderSubmitted: false,
+    sellOrderStatus: "NOT_SUBMITTED",
+    orders:
+      [
+        {
+          "side": "BUY",
+          "price": "0.997",
+          "quantity": "100",
+          "executedQuantity": "40",
+          "status": "EXPIRED",
+          "type": "LIMIT",
+          "strategyId": "RS_recoverySeller"
+        }
+      ],
+    positionQuantities: ["40"],
+    positionSpentAmounts: ["39.88"],
+    brokerFillCount: 1,
+    portfolioAppliedFillCount: 1,
+  },
+  mustNot: [
+    "count an unfilled BUY remainder as acquired inventory",
+    "change the accepted broker order identity during subsequent fills or terminal reconciliation",
+    "discard confirmed BUY fills when the remaining order is canceled or expires",
+    "submit a recovery SELL from a nonterminal partial BUY or solely because the remaining BUY was canceled or expired",
+    "apply any canonical BUY fill to the production Portfolio more than once",
+    "read or import the operator's live recoverySellerPairs configuration",
+    "treat legacyPosition as exchange free balance or confirmed custody",
+    "connect to a real exchange or submit a real exchange order",
+  ],
+  subcases: [],
+  implementation: [
+    "apps/harvester/src/bootstrap/start-harvester.js",
+  ],
+  test: {
+    file: "apps/harvester/test/scenarios/recovery-seller/market-tick-buy-fill/expired-after-partial-fill/execution.test.js",
+    title: "RS-RUNTIME-GRAPH-008 proves rs buy expires after a partial fill through the production Harvester runtime",
+  },
+  status: "PARTIAL",
+  evidence: null,
+  executionStatus: "EXECUTABLE",
+  executable: true,
+  execution: {
+    executorId: "recovery-seller.production-harvester-runtime",
+  },
+  graph: {
+    startNodeId: "configured",
+    maxTransitions: 3,
+    nodes:
+      [
+        {
+          "id": "configured",
+          "kind": "STATE",
+          "label": "RS configured"
+        },
+        {
+          "id": "buy-order-submitted",
+          "kind": "CHECKPOINT",
+          "label": "Production RS BUY submitted"
+        },
+        {
+          "id": "buy-partially-filled",
+          "kind": "CHECKPOINT",
+          "label": "40 ARB fill applied; 60 ARB remains open"
+        },
+        {
+          "id": "buy-expired-after-partial-fill",
+          "kind": "TERMINAL",
+          "label": "RS BUY expires after a partial fill"
+        }
+      ],
+    transitions:
+      [
+        {
+          "id": "submit-initial-buy",
+          "from": "configured",
+          "to": "buy-order-submitted",
+          "eventType": "MARKET_TICK"
+        },
+        {
+          "id": "report-first-partial-fill",
+          "from": "buy-order-submitted",
+          "to": "buy-partially-filled",
+          "eventType": "BUY_PARTIAL_FILL"
+        },
+        {
+          "id": "report-buy-expired-2",
+          "from": "buy-partially-filled",
+          "to": "buy-expired-after-partial-fill",
+          "eventType": "BUY_EXPIRED"
+        }
+      ],
+  },
+})
