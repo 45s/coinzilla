@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
-import { executeWithHsr } from "../../../shared/hsr.js"
-import { getScenarioRunnerStrategyRegistrations } from "../../../shared/scenario-runner-strategy-registrations.js"
+import { executeWithHsr } from "../../shared/hsr.js"
+import { getScenarioRunnerStrategyRegistrations } from "../../shared/scenario-runner-strategy-registrations.js"
 
 function getRecoverySellerRegistration() {
   const registration = getScenarioRunnerStrategyRegistrations().find(
@@ -86,7 +86,7 @@ function assertIncrementalFillFacts({
   }
 }
 
-export async function executeAndAssertBuyLifecycleGraph({ scenario, expectedEvents, expectedFills, terminalNodeId, expectedBrokerFillCount }) {
+export async function executeWithHsrAndAssertBuyLifecycleGraph({ scenario, expectedEvents, expectedFills, terminalNodeId, expectedBrokerFillCount }) {
   const registration = getRecoverySellerRegistration()
   assertScenarioPublishedAndLinked({
     scenario,

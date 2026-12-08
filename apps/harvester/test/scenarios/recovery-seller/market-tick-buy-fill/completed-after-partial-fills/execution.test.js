@@ -1,10 +1,10 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { executeAndAssertBuyLifecycleGraph } from "../assert-buy-lifecycle-graph.js"
+import { executeWithHsrAndAssertBuyLifecycleGraph } from "../assert-buy-lifecycle-graph.js"
 import { recoverySellerGraphBuyLifecycle006Scenario as scenario } from "./scenario.js"
 
 test("RS-RUNTIME-GRAPH-006 proves rs buy completes after multiple partial fills through the production Harvester runtime", async () => {
-  const { finalBusinessState, finalBuyOrder } = await executeAndAssertBuyLifecycleGraph({
+  const { finalBusinessState, finalBuyOrder } = await executeWithHsrAndAssertBuyLifecycleGraph({
     scenario,
     expectedEvents:
       [
