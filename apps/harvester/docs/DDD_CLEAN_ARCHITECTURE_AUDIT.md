@@ -642,3 +642,7 @@ Moved initial-state validation/composition, shared-account registry identity bin
 ### Critical behavior evidence name correction
 
 Aligned the recovery-managed cancellation pause-release evidence entry with the exact colocated state test title after the latest Harvester unit run identified the mismatch. No production behavior changed.
+
+### Execution-accounting test formatting correction
+
+The exact-head strict ESLint run found five object-property layout violations in the new execution-fill accounting test. The fixture was reformatted without changing its assertions or production behavior; fresh CI must confirm the correction.

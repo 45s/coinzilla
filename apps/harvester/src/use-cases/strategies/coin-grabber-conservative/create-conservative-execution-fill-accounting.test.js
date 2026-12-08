@@ -9,8 +9,14 @@ import {
 } from "@coinzilla/entities"
 import { createConservativeExecutionFillAccounting } from "./create-conservative-execution-fill-accounting.js"
 
-const baseAsset = new Asset({ id: "ada", code: "ADA" })
-const quoteAsset = new Asset({ id: "usdt", code: "USDT" })
+const baseAsset = new Asset({
+  id: "ada",
+  code: "ADA",
+})
+const quoteAsset = new Asset({
+  id: "usdt",
+  code: "USDT",
+})
 const market = new Market({
   venue: "binance",
   symbol: "ADAUSDT",
@@ -24,9 +30,18 @@ function createFill({ tradeId, side, quantity, quoteQuantity }) {
     brokerOrderId: `${side.toLowerCase()}-order`,
     market,
     side,
-    price: new Money({ amount: "99.95", asset: quoteAsset }),
-    quantity: new Quantity({ amount: quantity, asset: baseAsset }),
-    quoteQuantity: new Money({ amount: quoteQuantity, asset: quoteAsset }),
+    price: new Money({
+      amount: "99.95",
+      asset: quoteAsset,
+    }),
+    quantity: new Quantity({
+      amount: quantity,
+      asset: baseAsset,
+    }),
+    quoteQuantity: new Money({
+      amount: quoteQuantity,
+      asset: quoteAsset,
+    }),
     commissions: [],
     commissionStatus: "COMPLETE",
     executedAt: 1,
