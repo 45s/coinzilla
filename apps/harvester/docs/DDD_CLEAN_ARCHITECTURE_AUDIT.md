@@ -699,3 +699,7 @@ Moved owned-order snapshot collection/application, serialized Conservative BUY c
 ### Conservative market-book boundary — 2026-12-08
 
 Moved normalized market-book validation, exact-decimal post-only crossing checks and fresh-book/deferred-evaluation transition handling into a dedicated module. The engine re-exports the historical public book helpers unchanged. Direct tests cover immutable normalization, crossed-book/timestamp rejection, BUY/SELL crossing and deferred evaluation ordering.
+
+### Engine facade dependency cleanup — 2026-12-08
+
+Removed imports that became obsolete after the strategy-owned workflow/context extractions. The engine facade now imports only its runtime composition factories, public API projection, market-book compatibility exports and option validator. No runtime behavior changed.
