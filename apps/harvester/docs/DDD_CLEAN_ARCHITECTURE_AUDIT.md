@@ -687,3 +687,7 @@ Added direct regression tests and critical behavior ownership for the extracted 
 ### Conservative recovery and evaluation context — 2026-12-08
 
 Moved Recovery SELL cancellation, trailing BUY cancellation/replacement wiring, Recovery Seller action authorization, latest-transition evaluator dependency composition, shutdown recovery and market-event context construction into a cohesive strategy-owned context module. Direct tests cover the Conservative-only absence of a Recovery Seller authorizer and explicit evaluator dependency wiring.
+
+### Conservative order-event and protection context — 2026-12-08
+
+Moved production order-event workflow composition, Recovery Seller failure STOP latching, volatility protection and Conservative operator-control wiring into a strategy-owned context module. Direct tests assert canonical order identity in durable STOP evidence and fail-closed behavior when the STOP capability is missing.

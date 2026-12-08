@@ -338,7 +338,8 @@
         "src/domain/portfolio/portfolio.js",
         "src/domain/fills/fill-fingerprint.js",
         "src/use-cases/create-user-data-event-transition.js",
-        "src/use-cases/strategies/coin-grabber-conservative/create-trailing-buy-cancellation-workflow.js"
+        "src/use-cases/strategies/coin-grabber-conservative/create-trailing-buy-cancellation-workflow.js",
+        "src/use-cases/strategies/coin-grabber-conservative/create-conservative-engine-order-event-context.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -1475,7 +1476,8 @@
       "title": "Conservative strategy safety pause gates BUYs and cancels current-process-owned BUY orders",
       "sourceModules": [
         "src/use-cases/strategies/coin-grabber-conservative/trading-engine.js",
-        "src/use-cases/strategies/coin-grabber-conservative/create-strategy-safety-pause-workflow.js"
+        "src/use-cases/strategies/coin-grabber-conservative/create-strategy-safety-pause-workflow.js",
+        "src/use-cases/strategies/coin-grabber-conservative/create-conservative-engine-order-event-context.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -2330,7 +2332,8 @@
         "src/use-cases/resolve-recovery-seller-stop.js",
         "src/infrastructure/security/local-operator-identity.js",
         "src/use-cases/record-safety-control-facts.js",
-        "src/infrastructure/operational-state/project-harvester.js"
+        "src/infrastructure/operational-state/project-harvester.js",
+        "src/use-cases/strategies/coin-grabber-conservative/create-conservative-engine-order-event-context.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -2422,6 +2425,16 @@
         {
           "path": "src/use-cases/resolve-recovery-seller-stop.test.js",
           "name": "does not clear STOP when the Operational State Store cannot durably record the resolution",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-engine-order-event-context.test.js",
+          "name": "latches Recovery Seller submission failures with canonical order identity",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-engine-order-event-context.test.js",
+          "name": "fails closed when Recovery Seller failure cannot reach the durable STOP workflow",
           "kind": "failure"
         }
       ],
@@ -5597,6 +5610,19 @@
     },
     {
       "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-engine-evaluation-context.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-engine-order-event-context.js",
       "baseline": {
         "lines": 0,
         "branches": 0,

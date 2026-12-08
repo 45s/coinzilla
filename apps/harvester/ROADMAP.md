@@ -297,3 +297,5 @@ Aligned initial-state evidence titles with the exact colocated tests, separated 
 - [x] Move shutdown-proof invalidation, deferred-evaluation gating and runtime operation composition out of the Conservative engine facade.
 
 - [x] Move Recovery Seller authorization, recovery/trailing cancellation composition and Conservative market evaluation context into a dedicated strategy workflow module.
+
+- [x] Separate Conservative order-event composition, volatility/operator-protection wiring and Recovery Seller failure STOP latching into a dedicated strategy module.
