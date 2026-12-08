@@ -338,3 +338,6 @@ Aligned initial-state evidence titles with the exact colocated tests, separated 
 
 
 - [x] #2106: group Conservative application workflows under `src/use-cases/strategies/coin-grabber-conservative/` and use responsibility-based filenames without repeating the strategy name in each basename. The parent `src/use-cases/conservative-trading-engine.js` remains the compatibility entry point. PR #2107 remains in progress pending exact-head verification.
+
+
+- [x] #2106: reduce the shared latest-transition evaluator to a strategy dispatcher and colocate Conservative, Aggressive and Recovery Seller evaluation responsibilities under their respective use-case strategy folders; isolate shared market admission gating.

@@ -827,3 +827,8 @@ The latest regression run found that the extracted top-level `process-startup-re
 ### Strict ESLint formatting correction — 2026-12-08
 
 Applied the repository's multiline object-property formatting rule to the evaluator-context delegation assertion. No runtime behavior changed.
+
+
+### Multi-strategy evaluator DDD extraction — 2026-12-08
+
+Reduced the shared `create-latest-transition-evaluator.js` from 1,145 lines to a small dispatcher. Conservative transition evaluation now lives in the approved `strategies/coin-grabber-conservative/` folder; Aggressive evaluation lives in `strategies/aggressive/`; Recovery Seller routing/logging lives in `strategies/recovery-seller/`; the shared admission gate is isolated in `get-strategy-evaluation-gate.js`. This removes direct strategy policy imports from the dispatcher and makes strategy ownership explicit. Added colocated direct tests for each extracted strategy evaluator and the shared gate, registered them in the targeted suite and critical-behavior inventory. Exact-head tests and measured coverage remain required.

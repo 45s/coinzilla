@@ -1083,3 +1083,8 @@ Conservative runtime state and execution accounting are owned by `create-engine-
 The strategy folder owns the implementation; both historical engine facade paths are tested re-exports. Conservative HSR scenario evidence and implementation paths reference the strategy folder directly. Runtime state initialization and execution fill accounting are separate strategy modules.
 The root scenario catalog now links to the Conservative strategy-folder tests rather than the retired parent-level test paths.
 Executable Conservative transition submission and engine-option validation are separately tested use cases within the strategy folder and have explicit critical behavior owners.
+
+
+## Strategy-specific transition evaluation
+
+The shared `create-latest-transition-evaluator.js` is now a small dispatcher. Strategy policy and execution decisions live in their bounded-context folders: `strategies/coin-grabber-conservative/create-latest-transition-evaluator.js`, `strategies/aggressive/create-latest-transition-evaluator.js`, and `strategies/recovery-seller/evaluate-transition-for-market.js`. The shared strategy evaluation gate remains in `get-strategy-evaluation-gate.js`. The Coin Grabber Conservative engine composes this dispatcher without moving Conservative dust completion or submission policy into the shared use-case layer.

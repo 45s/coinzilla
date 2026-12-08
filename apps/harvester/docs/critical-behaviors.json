@@ -545,7 +545,9 @@
         "src/use-cases/strategies/coin-grabber-conservative/create-market-event-operations.js",
         "src/use-cases/strategies/coin-grabber-conservative/create-engine-runtime-context.js",
         "src/use-cases/strategies/coin-grabber-conservative/create-engine-evaluation-context.js",
-        "src/use-cases/strategies/coin-grabber-conservative/create-market-book.js"
+        "src/use-cases/strategies/coin-grabber-conservative/create-market-book.js",
+        "src/use-cases/get-strategy-evaluation-gate.js",
+        "src/use-cases/strategies/coin-grabber-conservative/create-latest-transition-evaluator.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -848,6 +850,21 @@
           "path": "src/use-cases/strategies/coin-grabber-conservative/create-market-book.test.js",
           "name": "stores a fresh market book and resumes only a deferred unpaused market",
           "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/get-strategy-evaluation-gate.test.js",
+          "name": "closes ordinary evaluation while the shutdown BUY gate is latched",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/get-strategy-evaluation-gate.test.js",
+          "name": "allows only managed shutdown recovery through its own pause",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-latest-transition-evaluator.test.js",
+          "name": "honors the shutdown BUY gate before evaluating Conservative policy",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
@@ -2406,7 +2423,8 @@
         "src/infrastructure/security/local-operator-identity.js",
         "src/use-cases/record-safety-control-facts.js",
         "src/infrastructure/operational-state/project-harvester.js",
-        "src/use-cases/strategies/coin-grabber-conservative/create-engine-order-event-context.js"
+        "src/use-cases/strategies/coin-grabber-conservative/create-engine-order-event-context.js",
+        "src/use-cases/strategies/recovery-seller/evaluate-transition-for-market.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -2509,6 +2527,16 @@
           "path": "src/use-cases/strategies/coin-grabber-conservative/create-engine-order-event-context.test.js",
           "name": "fails closed when Recovery Seller failure cannot reach the durable STOP workflow",
           "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/evaluate-transition-for-market.test.js",
+          "name": "returns the Conservative result unchanged when the market has no Recovery Seller route",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/evaluate-transition-for-market.test.js",
+          "name": "combines a successful Recovery Seller result for its explicitly owned market",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "offline-only",
@@ -3037,7 +3065,8 @@
         "src/use-cases/submit-aggressive-grid-sell-plans.js",
         "src/domain/strategies/aggressive-strategy.js",
         "src/use-cases/create-aggressive-stop-workflow.js",
-        "src/bootstrap/shutdown/create-aggressive-shutdown-participant.js"
+        "src/bootstrap/shutdown/create-aggressive-shutdown-participant.js",
+        "src/use-cases/strategies/aggressive/create-latest-transition-evaluator.js"
       ],
       "integrationRequired": false,
       "tests": [
@@ -3444,6 +3473,16 @@
         {
           "path": "src/use-cases/create-aggressive-stop-workflow.test.js",
           "name": "invalidates GC STOP coverage when a late SELL fill changes the canonical order after evaluation",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/aggressive/create-latest-transition-evaluator.test.js",
+          "name": "skips symbols without an enabled Aggressive execution route",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/aggressive/create-latest-transition-evaluator.test.js",
+          "name": "rejects an Aggressive route that overlaps a Conservative market",
           "kind": "failure"
         }
       ],
