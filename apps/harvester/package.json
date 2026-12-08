@@ -19,6 +19,8 @@
   },
   "config": {
     "targetedTestFiles": [
+      "src/use-cases/strategies/coin-grabber-conservative/validate-conservative-trading-engine-options.test.js",
+      "src/use-cases/strategies/coin-grabber-conservative/submit-conservative-transition.test.js",
       "src/use-cases/strategies/coin-grabber-conservative/create-conservative-engine-runtime-operations.test.js",
       "src/use-cases/strategies/coin-grabber-conservative/create-conservative-engine-public-api.test.js",
       "src/use-cases/strategies/coin-grabber-conservative/create-conservative-engine-runtime-context.test.js",

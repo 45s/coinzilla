@@ -1082,3 +1082,4 @@ Conservative runtime state and execution accounting are owned by `create-conserv
 
 The strategy folder owns the implementation; both historical engine facade paths are tested re-exports. Conservative HSR scenario evidence and implementation paths reference the strategy folder directly. Runtime state initialization and execution fill accounting are separate strategy modules.
 The root scenario catalog now links to the Conservative strategy-folder tests rather than the retired parent-level test paths.
+Executable Conservative transition submission and engine-option validation are separately tested use cases within the strategy folder and have explicit critical behavior owners.

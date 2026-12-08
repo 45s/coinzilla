@@ -679,3 +679,7 @@ Moved the frozen public engine API projection into its own strategy-owned module
 ### Conservative runtime operation composition — 2026-12-08
 
 Moved shutdown-proof invalidation around order reconciliation/cancellation, deferred-evaluation shutdown gating, Aggressive stop composition and operator snapshot composition into a dedicated runtime-operations module. Direct tests prove that prior shutdown proof is invalidated before reconciliation and that deferred evaluations cannot reopen after the shutdown BUY gate is latched.
+
+### Remaining Conservative use-case evidence
+
+Added direct regression tests and critical behavior ownership for the extracted executable transition submitter and engine option validator. These were the final two strategy-folder use-case sources not yet owned by the critical-behavior inventory; their coverage floors will be measured in the next successful coverage run.

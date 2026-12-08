@@ -64,7 +64,8 @@
         "src/infrastructure/brokers/binance-broker-adapter.js",
         "src/domain/orders/recovery-seller-submission-ownership.js",
         "src/infrastructure/operational-state/helpers/validate-operational-state-order-facts.js",
-        "src/use-cases/strategies/coin-grabber-conservative/create-conservative-durable-lifecycle-publishers.js"
+        "src/use-cases/strategies/coin-grabber-conservative/create-conservative-durable-lifecycle-publishers.js",
+        "src/use-cases/strategies/coin-grabber-conservative/submit-conservative-transition.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -201,6 +202,21 @@
         {
           "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-durable-lifecycle-publishers.test.js",
           "name": "rejects pending asynchronous recovery intent publication without flushing",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/submit-conservative-transition.test.js",
+          "name": "submits the allocated executable decision and restores the shutdown recovery gate",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/submit-conservative-transition.test.js",
+          "name": "returns a failed preflight result without submitting when no replacement BUY exists",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/submit-conservative-transition.test.js",
+          "name": "pauses only the affected market when strategy evaluation fails",
           "kind": "failure"
         }
       ],
@@ -3459,7 +3475,8 @@
       "sourceModules": [
         "src/use-cases/strategies/coin-grabber-conservative/create-conservative-engine-state.js",
         "src/use-cases/conservative-trading-engine.js",
-        "src/use-cases/strategies/coin-grabber-conservative/conservative-trading-engine.js"
+        "src/use-cases/strategies/coin-grabber-conservative/conservative-trading-engine.js",
+        "src/use-cases/strategies/coin-grabber-conservative/validate-conservative-trading-engine-options.js"
       ],
       "integrationRequired": false,
       "runtimeStatus": "active",
@@ -3478,6 +3495,26 @@
           "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-engine-state.test.js",
           "name": "keeps shared account order registry identity live across state replacement",
           "kind": "integration"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/validate-conservative-trading-engine-options.test.js",
+          "name": "accepts the complete required Conservative engine ports and callbacks",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/validate-conservative-trading-engine-options.test.js",
+          "name": "rejects missing required callbacks and incomplete strategy policies",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/validate-conservative-trading-engine-options.test.js",
+          "name": "requires durable submission callbacks as a complete pair when configured",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/validate-conservative-trading-engine-options.test.js",
+          "name": "rejects invalid initial state before engine composition",
+          "kind": "failure"
         }
       ],
       "invariants": [
@@ -5573,6 +5610,32 @@
     },
     {
       "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-engine-runtime-operations.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/submit-conservative-transition.js",
+      "baseline": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      },
+      "minimum": {
+        "lines": 0,
+        "branches": 0,
+        "functions": 0
+      }
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/validate-conservative-trading-engine-options.js",
       "baseline": {
         "lines": 0,
         "branches": 0,

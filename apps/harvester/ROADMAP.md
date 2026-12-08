@@ -295,3 +295,4 @@ Aligned initial-state evidence titles with the exact colocated tests, separated 
 - [x] Separate the Conservative public runtime API projection from engine construction and test its immutable live-state contract.
 
 - [x] Move shutdown-proof invalidation, deferred-evaluation gating and runtime operation composition out of the Conservative engine facade.
+- [x] Add direct tests and critical behavior ownership for executable Conservative transition submission and engine-option validation.
