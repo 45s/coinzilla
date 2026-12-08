@@ -200,7 +200,7 @@ The catalog is a navigation and traceability layer. Domain specifications, accep
   - `coalesces concurrent rejection-triggered refreshes for the same symbol`
   - `retains the last validated snapshot and reports failure when rejection-triggered refresh is unavailable`
   - `rejects a rejection-triggered filter snapshot for a different market`
-- `apps/harvester/src/use-cases/trading-engine.test.js`
+- `apps/harvester/src/use-cases/strategies/coin-grabber-conservative/trading-engine.test.js`
   - `reuses startup exchange filters for recovery SELL evaluations regardless of elapsed time`
   - `does not fetch exchange filters before a trailing BUY replacement`
   - `definite Binance filter rejection refreshes filters once and removes PENDING without marking UNKNOWN`
@@ -773,7 +773,7 @@ The [Conservative Domain Specification](../../apps/harvester/docs/domain/CONSERV
   - `fails closed when shutdown recovery SELL cancellation or replacement submission is unresolved`
   - `does not cancel a recovery SELL when its durable cancellation intent flush fails`
   - `reconciles the recovery SELL after any partial BUY fill without completing the BUY lifecycle`
-- [`trading-engine.test.js`](../../apps/harvester/test/use-cases/trading-engine.test.js)
+- [`trading-engine.test.js`](../../apps/harvester/test/use-cases/conservative-trading-engine.test.js)
   - `a pre-existing partially filled BUY is reconciled during recovery SELL acknowledgement and replaces SELL from latest fills`
 
 **Evidence note:** The existing-order path is a separate application lifecycle guarantee from the no-new-BUY policy. It remains TEST-MAPPED until the exact current PR head passes the named regression cases and required CI checks.

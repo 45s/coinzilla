@@ -148,7 +148,7 @@ Deferred evaluations are retained by symbol. A fresh book update can trigger ree
 
 ## Regression coverage and source references
 
-The regression tests in `apps/harvester/test/use-cases/trading-engine.test.js` cover:
+The regression tests in `apps/harvester/test/use-cases/conservative-trading-engine.test.js` cover:
 
 - Structured deferral reason/details propagation and zero broker calls across every stable gate-reason category.
 - A gate changing after PENDING registration, including local PENDING cleanup and zero broker calls.

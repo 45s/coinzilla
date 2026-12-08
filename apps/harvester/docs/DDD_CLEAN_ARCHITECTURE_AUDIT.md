@@ -787,3 +787,8 @@ The canonical strategy facade and its compatibility test were also updated to im
 ### Direct workflow-test completion — 2026-12-08
 
 Added colocated direct tests for `complete-dust-recovery.js` and `create-shutdown-recovery-workflow.js`, covering dust-completion no-op/identity safety/success publication and shutdown stopping-state/empty-scope reconciliation behavior. Registered both files in the configured Harvester targeted suite and mapped their observable behavior tests in `critical-behaviors.json`. Exact-head CI remains the verification authority.
+
+
+### Historical test-path preservation — 2026-12-08
+
+Corrected the documentation migration boundary: only files physically moved into `src/use-cases/strategies/coin-grabber-conservative/` use the shortened `trading-engine.test.js` basename. The separate legacy application test at `test/use-cases/conservative-trading-engine.test.js` retains its original path. Updated the critical-behavior inventory, domain test inventory, submission-deferral guide and scenario catalog accordingly; all critical-behavior source and test paths resolve against the committed tree.

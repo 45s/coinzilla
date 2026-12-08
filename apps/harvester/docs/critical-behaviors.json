@@ -170,7 +170,7 @@
           "kind": "integration"
         },
         {
-          "path": "test/use-cases/trading-engine.test.js",
+          "path": "test/use-cases/conservative-trading-engine.test.js",
           "name": "a pre-existing partially filled BUY is reconciled during recovery SELL acknowledgement and replaces SELL from latest fills",
           "kind": "integration"
         },
@@ -685,7 +685,7 @@
           "kind": "integration"
         },
         {
-          "path": "test/use-cases/trading-engine.test.js",
+          "path": "test/use-cases/conservative-trading-engine.test.js",
           "name": "a pre-existing partially filled BUY is reconciled during recovery SELL acknowledgement and replaces SELL from latest fills",
           "kind": "integration"
         },
