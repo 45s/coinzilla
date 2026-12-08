@@ -9,13 +9,13 @@ import {
   reconcileAggressiveGridRuntimeState,
 } from "../domain/strategies/aggressive/aggressive-grid-runtime-state.js"
 import { getPortfolioBalanceContext } from "./strategy-account-balance-context.js"
-import { completeDustRecoveryIfNeeded } from "./complete-conservative-dust-recovery.js"
+import { completeDustRecoveryIfNeeded } from "./strategies/coin-grabber-conservative/complete-conservative-dust-recovery.js"
 import {
   allocateEvaluationActions,
   logOrderAllocation,
 } from "./strategy-order-commitments.js"
 export { allocateStrategyOrderCommitments } from "./strategy-order-commitments.js"
-import { handleEvaluationFailure, submitConservativeTransition } from "./submit-conservative-transition.js"
+import { handleEvaluationFailure, submitConservativeTransition } from "./strategies/coin-grabber-conservative/submit-conservative-transition.js"
 import { publishStrategyDecision } from "./publish-strategy-decision.js"
 
 function hasShutdownRecoveryBlocker({ state, symbol } = {}) {

@@ -11,7 +11,7 @@ import { createHarvesterPortfolioContext } from "./portfolio/create-harvester-po
 import { createHarvesterStartupContext, prepareHarvesterStartupState } from "./startup/create-harvester-startup-context.js"
 export { createHarvesterStartupContext, prepareHarvesterStartupState }
 export { createHarvesterPortfolioContext }
-import { makeConservativeTradingEngine } from "../use-cases/conservative-trading-engine.js"
+import { makeConservativeTradingEngine } from "../use-cases/strategies/coin-grabber-conservative/trading-engine.js"
 import { createCandleHistoryService } from "../use-cases/create-candle-history-service.js"
 import { conservativeStrategyPolicy } from "../domain/strategies/conservative/strategy-policy.js"
 import { createPortfolioWorkflow } from "../use-cases/create-portfolio-workflow.js"

@@ -1,7 +1,7 @@
 import { toResult } from "@coinzilla/utils"
-import { HARVESTER_EVENT_NAMES } from "../application/events/event-names.js"
-import { mapRecoveryCycleCompletedData } from "../application/events/lifecycle-event-dtos.js"
-import { publishLifecycleEvent } from "../application/events/publish-lifecycle-event.js"
+import { HARVESTER_EVENT_NAMES } from "../../../application/events/event-names.js"
+import { mapRecoveryCycleCompletedData } from "../../../application/events/lifecycle-event-dtos.js"
+import { publishLifecycleEvent } from "../../../application/events/publish-lifecycle-event.js"
 
 function isDustRecoveryCompletionRequired({ state, symbol, decision } = {}) {
   return decision.inventoryDisposition?.status === "EXCHANGE_CONSTRAINED_DUST" &&

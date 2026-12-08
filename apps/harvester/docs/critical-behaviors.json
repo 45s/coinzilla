@@ -1823,7 +1823,7 @@
         "src/bootstrap/shutdown/create-conservative-shutdown-participant.js",
         "src/bootstrap/shutdown/create-strategy-shutdown-coordinator.js",
         "src/infrastructure/process/create-harvester-process-identity.js",
-        "src/use-cases/create-conservative-shutdown-safety.js",
+        "src/use-cases/strategies/coin-grabber-conservative/create-conservative-shutdown-safety.js",
         "src/bootstrap/providers/start-provider-accounts.js",
         "src/bootstrap/shutdown/create-shutdown-phase-runner.js",
         "src/bootstrap/shutdown/shutdown-phase-errors.js",
@@ -1888,7 +1888,7 @@
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/create-conservative-shutdown-safety.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-shutdown-safety.test.js",
           "name": "drains in-flight transitions before clearing deferred evaluations for shutdown",
           "kind": "failure"
         },
@@ -4576,7 +4576,7 @@
       }
     },
     {
-      "path": "src/use-cases/conservative-trading-engine.js",
+      "path": "src/use-cases/strategies/coin-grabber-conservative/trading-engine.js",
       "baseline": {
         "lines": 85.51,
         "branches": 79.6,
@@ -4612,7 +4612,7 @@
       }
     },
     {
-      "path": "src/use-cases/create-conservative-shutdown-safety.js",
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-conservative-shutdown-safety.js",
       "baseline": {
         "lines": 89.28,
         "branches": 77.65,
