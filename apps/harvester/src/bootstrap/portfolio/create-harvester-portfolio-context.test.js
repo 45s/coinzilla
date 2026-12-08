@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { createHarvesterPortfolioContext } from "./create-harvester-portfolio-context.js"
 
-test("composes CG and RS workflows over one provider-account state", () => {
+function createPortfolioContextFixture() {
   const accountSnapshot = { balances: [] }
   const providerIdentity = {
     providerInstanceId: "binance:testnet:primary",
@@ -22,8 +22,15 @@ test("composes CG and RS workflows over one provider-account state", () => {
       },
     },
   }
+  return {
+    context: createHarvesterPortfolioContext({ startup }),
+    accountSnapshot,
+    providerIdentity,
+  }
+}
 
-  const context = createHarvesterPortfolioContext({ startup })
+test("composes CG and RS workflows over one provider-account state", () => {
+  const { context, providerIdentity } = createPortfolioContextFixture()
 
   assert.equal(
     context.accountRuntime.identity.providerInstanceId,
@@ -40,6 +47,11 @@ test("composes CG and RS workflows over one provider-account state", () => {
     context.accountRuntime.state,
     "CG and RS accounting must share the provider-account runtime state",
   )
+})
+
+test("exposes Portfolio and account snapshot APIs from the composed account context", () => {
+  const { context, accountSnapshot } = createPortfolioContextFixture()
+
   assert.equal(
     context.getPortfolio(),
     context.portfolioWorkflow.getPortfolio(),
