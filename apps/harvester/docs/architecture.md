@@ -999,6 +999,7 @@ The bootstrap keeps the account snapshot manager behind an explicitly initialize
 
 Account-scoped Portfolio and Recovery Seller accounting composition is owned by `src/bootstrap/portfolio/create-harvester-portfolio-context.js`. It creates the provider-account runtime state, composes the CG Portfolio workflow and RS accounting workflow over that same state, and exposes the runtime-facing Portfolio API; it does not own broker or service lifecycle. Bootstrap extraction retains the complete initialization order: broker connection, account snapshot manager creation, portfolio workflow setup, recovered-state construction, subscriptions, trading-engine activation and shutdown registration. The helpers replace only local composition, not lifecycle ordering.
 Market-data provider identity defaults and immutable runtime metadata projection are owned by `src/bootstrap/runtime/market-data-provider-identities.js`; explicit multi-provider source identities remain mandatory and are never inferred from a generic broker callback.
+Startup exchange-history synchronization is coordinated by `src/bootstrap/history/create-startup-exchange-history-synchronizer.js`; it applies the recovery-component and Binance-history eligibility gates, requires all relational history repositories, and logs incomplete coverage without blocking runtime startup.
 
 Transition and submission-gate helpers accept a single context object, keeping dependencies explicit while preserving the original serialized event and exchange-submission decisions.
 
