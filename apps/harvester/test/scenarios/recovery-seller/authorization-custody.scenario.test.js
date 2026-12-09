@@ -29,7 +29,7 @@ import {
 } from "../../../src/domain/strategies/recovery-seller/legacy-spot-allocation.js"
 import { createLegacyPositionMap } from "../../../src/domain/strategies/recovery-seller/legacy-accounting-state.js"
 import { allocateOrderCommitments } from "../../../src/domain/orders/allocate-order-commitments.js"
-import { createRecoverySellerAccountingWorkflow } from "../../../src/use-cases/strategies/recovery-seller/create-recovery-seller-accounting-workflow.js"
+import { createRecoverySellerAccountingWorkflow } from "../../../src/use-cases/strategies/recovery-seller/create-accounting-workflow.js"
 import { runRecoverySellerDomainScenario } from "./runners/run-domain-scenario.js"
 import { runRecoverySellerApplicationScenario } from "./runners/run-application-scenario.js"
 import { authorizationCustodyScenarios } from "./registry/index.js"

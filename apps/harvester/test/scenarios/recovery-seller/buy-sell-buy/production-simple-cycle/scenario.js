@@ -130,10 +130,10 @@ export const recoverySellerSimpleCycleScenario = defineScenario({
   implementation: [
     "apps/harvester/test/scenarios/recovery-seller/executors/production-simple-cycle.js",
     "apps/harvester/src/bootstrap/create-recovery-seller-runtime-dispatch.js",
-    "apps/harvester/src/use-cases/strategies/recovery-seller/create-recovery-seller-runtime-evaluator.js",
-    "apps/harvester/src/use-cases/strategies/recovery-seller/create-recovery-seller-transition-evaluator.js",
-    "apps/harvester/src/use-cases/strategies/recovery-seller/create-recovery-seller-order-submitter.js",
-    "apps/harvester/src/use-cases/strategies/recovery-seller/create-recovery-seller-accounting-workflow.js",
+    "apps/harvester/src/use-cases/strategies/recovery-seller/create-runtime-evaluator.js",
+    "apps/harvester/src/use-cases/strategies/recovery-seller/create-transition-evaluator.js",
+    "apps/harvester/src/use-cases/strategies/recovery-seller/create-order-submitter.js",
+    "apps/harvester/src/use-cases/strategies/recovery-seller/create-accounting-workflow.js",
   ],
   test: {
     file: testFile,

@@ -25,8 +25,8 @@ import {
 } from "../../src/domain/strategies/recovery-seller/stop-decision.js"
 import { createRecoverySellerCycleState } from "../../src/domain/strategies/recovery-seller/cycle-state.js"
 import { evaluateRecoverySellerSellDecision } from "../../src/domain/strategies/recovery-seller/evaluate-sell-decision.js"
-import { createRecoverySellerAccountingWorkflow } from "../../src/use-cases/strategies/recovery-seller/create-recovery-seller-accounting-workflow.js"
-import { createRecoverySellerTransitionEvaluator } from "../../src/use-cases/strategies/recovery-seller/create-recovery-seller-transition-evaluator.js"
+import { createRecoverySellerAccountingWorkflow } from "../../src/use-cases/strategies/recovery-seller/create-accounting-workflow.js"
+import { createRecoverySellerTransitionEvaluator } from "../../src/use-cases/strategies/recovery-seller/create-transition-evaluator.js"
 
 const symbol = "ZROUSDT"
 const cycleId = "rs-zro-planner-cycle-001"

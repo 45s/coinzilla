@@ -20,16 +20,16 @@ import { createRecoverySellerStopState } from "../../../src/domain/strategies/re
 import { Portfolio } from "../../../src/domain/portfolio/portfolio.js"
 import { createOrderOwnership } from "../../../src/domain/orders/order-ownership.js"
 import { OrderRegistry } from "../../../src/domain/orders/order-registry.js"
-import { createRecoverySellerAccountingWorkflow } from "../../../src/use-cases/strategies/recovery-seller/create-recovery-seller-accounting-workflow.js"
+import { createRecoverySellerAccountingWorkflow } from "../../../src/use-cases/strategies/recovery-seller/create-accounting-workflow.js"
 import {
   createLegacyPosition,
   createLegacyPositionAccounting,
 } from "../../../src/domain/strategies/recovery-seller/legacy-position.js"
 import { allocateOrderCommitments } from "../../../src/domain/orders/allocate-order-commitments.js"
-import { createRecoverySellerActionAuthorizer } from "../../../src/use-cases/strategies/recovery-seller/create-recovery-seller-action-authorizer.js"
-import { createRecoverySellerOrderSubmitter } from "../../../src/use-cases/strategies/recovery-seller/create-recovery-seller-order-submitter.js"
+import { createRecoverySellerActionAuthorizer } from "../../../src/use-cases/strategies/recovery-seller/create-action-authorizer.js"
+import { createRecoverySellerOrderSubmitter } from "../../../src/use-cases/strategies/recovery-seller/create-order-submitter.js"
 import { makeOrderEventWorkflow } from "../../../src/use-cases/order-event-workflow.js"
-import { createRecoverySellerStopWorkflow } from "../../../src/use-cases/strategies/recovery-seller/create-recovery-seller-stop-workflow.js"
+import { createRecoverySellerStopWorkflow } from "../../../src/use-cases/strategies/recovery-seller/create-stop-workflow.js"
 import { runRecoverySellerApplicationScenario } from "./runners/run-application-scenario.js"
 import { runRecoverySellerDomainScenario } from "./runners/run-domain-scenario.js"
 import { recoverySellerBuyAccountingScenarios } from "./registry/index.js"

@@ -1,7 +1,7 @@
 import { defineScenario } from "../../shared/define-scenario.js"
 
 const testFile = "apps/harvester/test/scenarios/recovery-seller/buy-accounting.scenario.test.js"
-const workflowSource = "apps/harvester/src/use-cases/strategies/recovery-seller/create-recovery-seller-accounting-workflow.js"
+const workflowSource = "apps/harvester/src/use-cases/strategies/recovery-seller/create-accounting-workflow.js"
 const portfolioSource = "apps/harvester/src/domain/portfolio/portfolio.js"
 const buyPolicySource = "apps/harvester/src/domain/strategies/recovery-seller/evaluate-buy-decision.js"
 const orderOwnershipSource = "apps/harvester/src/domain/orders/order-ownership.js"
