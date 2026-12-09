@@ -482,7 +482,7 @@ test("Bitunix Futures REST rejects invalid coordinator delays without dispatch",
         path: "/api/v1/futures/account",
       }),
       /non-negative safe-integer delay/i,
-      "a coordinator must return a valid bounded integer delay before a request can be dispatched",
+      "a coordinator must return a valid non-negative safe-integer delay before a request can be dispatched",
     )
     assert.equal(requestCount, 0, "invalid coordinator delay must never reach the exchange transport")
   }
