@@ -77,7 +77,7 @@ test("strategy-owned filenames rely on their bounded-context folder for strategy
 
     for (const entry of entries) {
       if (entry.isFile() && redundantNamePattern.test(entry.name)) {
-        redundantNames.push(path.relative(harvesterRoot, path.join(strategyPath, entry.name)).replaceAll("\\\\", "/"))
+        redundantNames.push(path.relative(harvesterRoot, path.join(strategyPath, entry.name)).replaceAll("\\", "/"))
       }
     }
   }
