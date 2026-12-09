@@ -185,7 +185,10 @@ nodeTest("pauses only the affected market when strategy evaluation fails", async
 nodeTest("validates an executable replacement BUY during preflight without submitting it", async () => {
   const harness = createHarness()
   harness.context.preflightOnly = true
-  const validatedOrders = [{ side: "BUY", clientOrderId: "replacement-buy-1" }]
+  const validatedOrders = [{
+    side: "BUY",
+    clientOrderId: "replacement-buy-1",
+  }]
   const validationCalls = []
   harness.dependencies.submit.validate = async (input) => {
     validationCalls.push(input)
