@@ -78,6 +78,10 @@ const futuresBroker = new Broker({
   providerOptions: {
     allowLiveOrderMutations: false,
     allowLiveAccountMutations: false,
+    rateLimitScope: uidRateLimitScope,
+    dependencies: {
+      rateLimitCoordinator: sharedRateLimitCoordinator,
+    },
   },
 })
 ```
@@ -85,6 +89,8 @@ const futuresBroker = new Broker({
 The provider must be exactly `"binance"`, `"bitunix"`, or `"bitunix-futures"`. Environment selection is explicit: Binance requires `tradingMode: "testnet" | "live"`; Bitunix Spot and Bitunix USDT Futures currently require `tradingMode: "live"` because Bitunix Spot and Futures are LIVE-only; Bitunix does not provide a Futures TESTNET. Provider-specific options (such as `baseUrl`, `websocketApiUrl`, `requestTimeout`, or injected dependencies) belong inside `providerOptions`. Common credentials, environment selection, and the optional logger cannot be overridden there.
 
 The constructor returns the existing concrete provider instance, preserving its behavior and concrete `instanceof` checks. Both instances also satisfy `instanceof Broker` through the shared structural contract. Existing direct constructors remain supported. The factory selects an adapter only; application-specific account/market routing remains with the consuming application.
+
+For Bitunix Futures REST pacing, `providerOptions.rateLimitScope` is an optional stable, non-secret identifier for one Bitunix UID. API keys configured with the same scope share the in-process limiter. For multi-process deployments, inject `providerOptions.dependencies.rateLimitCoordinator` with an atomic `reserve({ scope, path, globalIntervalMs, pathIntervalMs })` operation that returns a non-negative delay in milliseconds. The coordinator must reserve the UID-wide and endpoint-specific slots across every participating process; it may also enforce any additional deployment-wide IP budget. A coordinator requires an explicit `rateLimitScope`. Reservation errors fail closed before REST dispatch. Coinzilla does not ship a distributed coordinator implementation: without one, pacing remains process-local and cannot establish production-wide rate-limit safety.
 
 Both providers expose an immutable `BrokerCapabilities` declaration. The canonical three statuses are `SUPPORTED`, `UNSUPPORTED`, and `UNKNOWN`; environment selection and runtime readiness are metadata/conditions, never a fourth status. Supported declarations require method and guarantee evidence; unsupported/unknown declarations require reasons.
 
@@ -609,6 +615,7 @@ The acknowledgement is a consumer attestation only. Private observations are not
 ### Remaining blockers
 
 - Bitunix Futures has no TESTNET. Automated verification remains offline; LIVE mutation tests are prohibited.
+- Multi-process rate-limit safety still requires a deployment-provided atomic coordinator; the optional injection contract does not itself provide a shared backend or prove that every worker uses it.
 - Private events remain non-authoritative and non-replayable; no gap-free session or process-restart recovery guarantee exists.
 - Account snapshots, server time, complete account-wide fill history and common Spot-shaped Futures order projections remain unsupported/unknown where the documented contract cannot satisfy the common API.
 - Order-level TP/SL place/modify and isolated-position-margin adjustment remain unsupported for the documented reasons above.
