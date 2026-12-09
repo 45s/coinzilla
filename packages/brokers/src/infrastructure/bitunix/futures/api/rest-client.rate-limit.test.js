@@ -378,23 +378,20 @@ test("Bitunix Futures REST does not dispatch when the shared coordinator cannot 
 })
 
 
-test("Bitunix Futures REST keeps different explicit UID scopes isolated even when the API key is the same", async () => {
-  let firstClock = 0
-  let secondClock = 0
-  const calls = []
-  const firstClient = new BitunixFuturesRestClient({
+function createScopedRateLimitTestClient({ apiKey, rateLimitScope, clock, calls }) {
+  return new BitunixFuturesRestClient({
     config: createConfig({
-      apiKey: "bitunix-multi-scope-same-key",
-      rateLimitScope: "uid-scope-isolation-a",
+      apiKey,
+      rateLimitScope,
     }),
-    rateLimitNow: () => firstClock,
+    rateLimitNow: () => clock.value,
     sleepFn: async (delay) => {
-      firstClock += delay
+      clock.value += delay
     },
     fetchFn: async () => {
       calls.push({
-        scope: "uid-scope-isolation-a",
-        time: firstClock,
+        scope: rateLimitScope,
+        time: clock.value,
       })
       return {
         ok: true,
@@ -406,29 +403,23 @@ test("Bitunix Futures REST keeps different explicit UID scopes isolated even whe
       }
     },
   })
-  const secondClient = new BitunixFuturesRestClient({
-    config: createConfig({
-      apiKey: "bitunix-multi-scope-same-key",
-      rateLimitScope: "uid-scope-isolation-b",
-    }),
-    rateLimitNow: () => secondClock,
-    sleepFn: async (delay) => {
-      secondClock += delay
-    },
-    fetchFn: async () => {
-      calls.push({
-        scope: "uid-scope-isolation-b",
-        time: secondClock,
-      })
-      return {
-        ok: true,
-        status: 200,
-        json: async () => ({
-          code: 0,
-          data: {},
-        }),
-      }
-    },
+}
+
+test("Bitunix Futures REST keeps different explicit UID scopes isolated even when the API key is the same", async () => {
+  const clockA = { value: 0 }
+  const clockB = { value: 0 }
+  const calls = []
+  const firstClient = createScopedRateLimitTestClient({
+    apiKey: "bitunix-multi-scope-same-key",
+    rateLimitScope: "uid-scope-isolation-a",
+    clock: clockA,
+    calls,
+  })
+  const secondClient = createScopedRateLimitTestClient({
+    apiKey: "bitunix-multi-scope-same-key",
+    rateLimitScope: "uid-scope-isolation-b",
+    clock: clockB,
+    calls,
   })
 
   await firstClient.request({
