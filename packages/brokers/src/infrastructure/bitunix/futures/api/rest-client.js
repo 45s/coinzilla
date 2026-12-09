@@ -443,7 +443,7 @@ export class BitunixFuturesRestClient {
     this.now = now
     this.nonceFactory = nonceFactory
     this.#rateLimiter = getSharedRateLimiter({
-      scope: config.rateLimitScope === null
+      scope: config.rateLimitScope === null || config.rateLimitScope === undefined
         ? `api-key:${config.apiKey}`
         : `uid:${config.rateLimitScope}`,
       rateLimitNow,
