@@ -75,7 +75,7 @@ test("Bitunix Futures configuration accepts a stable non-secret UID rate-limit s
       ...credentials,
       rateLimitScope: "   ",
     }),
-    /rateLimitScope must not be blank/i,
+    /rateLimitScope must be a non-empty string/i,
     "blank rate-limit scopes must not silently fall back to an API-key scope",
   )
   assert.throws(
