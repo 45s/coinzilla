@@ -4,7 +4,7 @@ status: active
 type: testing
 owner: harvester
 created: 2026-11-10
-last_verified: 2026-11-30
+last_verified: 2026-12-09
 ---
 
 # Harvester domain logic test inventory
@@ -469,7 +469,6 @@ These cases are independent of the production bootstrap regressions in `src/boot
 - **RS-009-001 — TEST-MAPPED / PARTIAL:** `test/scenarios/recovery-seller/scenarios/stop-admission.js` and `stop-admission.scenario.test.js` define and test the sticky STOP contract. STOP blocks new BUY spending, allows identity-based reconciliation of an already-owned UNKNOWN BUY, permits an otherwise-eligible first SELL, and is not cleared. This does not prove runtime dispatch, durable terminal reconciliation or administrator resolution. It is not VERIFIED and is not connected to DSR discovery/launch.
 - **RS-005-016 — TEST-MAPPED / PARTIAL:** `test/scenarios/recovery-seller/scenarios/production-simple-cycle.js` and `production-simple-cycle.scenario.test.js` exercise the offline production BUY/SELL cycle, canonical fills/accounting, mixed SELL allocation/reconciliation, durable accounting, reservation release, cycle close and next-cycle BUY. The closed-cycle accounting correction resets recovery cost basis; zero quantity plus zero spend is absent state, while zero quantity plus non-zero spend remains fail-closed. This scenario is not connected to DSR discovery/launch.
 - Both scenarios use deterministic offline broker effects. Their current test implementations remain scenario-specific code under the canonical test tree, but the DSR runtime adapter does not yet discover or execute them. Issue #2043 remains open for the canonical DSR integration and public API acceptance.
-
 
 ### Recovery Seller order callback ownership
 
