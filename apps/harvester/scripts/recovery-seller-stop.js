@@ -9,7 +9,7 @@ import {
 } from "../src/infrastructure/security/local-operator-identity.js"
 import { createFileOperationalStateStore } from "../src/infrastructure/operational-state/create-file-store.js"
 import { resolveOperationalStateDirectory } from "../src/infrastructure/operational-state/resolve-directory.js"
-import { createRecoverySellerStopWorkflow } from "../src/use-cases/create-recovery-seller-stop-workflow.js"
+import { createRecoverySellerStopWorkflow } from "../src/use-cases/strategies/recovery-seller/create-recovery-seller-stop-workflow.js"
 
 const VALUE_OPTIONS = Object.freeze({
   "--context": "contextPath",

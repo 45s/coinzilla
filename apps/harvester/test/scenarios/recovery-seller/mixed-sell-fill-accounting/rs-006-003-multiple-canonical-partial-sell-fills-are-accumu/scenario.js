@@ -88,7 +88,7 @@ const definition = {
       "apps/harvester/src/domain/strategies/recovery-seller/mixed-sell-fill-allocation.js",
       "apps/harvester/src/domain/strategies/recovery-seller/mixed-sell-fill-reconciliation.js",
       "apps/harvester/src/domain/strategies/recovery-seller/mixed-sell-fill-accounting.js",
-      "apps/harvester/src/use-cases/create-recovery-seller-accounting-workflow.js",
+      "apps/harvester/src/use-cases/strategies/recovery-seller/create-recovery-seller-accounting-workflow.js",
     ],
     test: {
       file: testFile,

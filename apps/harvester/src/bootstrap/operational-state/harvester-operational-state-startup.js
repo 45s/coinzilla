@@ -6,7 +6,7 @@ import { recordOrderCancellationIntent } from "../../use-cases/record-order-canc
 import { recordOrderCancellationOutcome } from "../../use-cases/record-order-cancellation-outcome.js"
 import { recordRecoveryCycleCompleted } from "../../use-cases/record-recovery-cycle-completed.js"
 import { recordRecoveryCycleNotCompleted } from "../../use-cases/record-recovery-cycle-not-completed.js"
-import { recordRecoverySellerMixedSellReconciled } from "../../use-cases/record-recovery-seller-mixed-sell-reconciled.js"
+import { recordRecoverySellerMixedSellReconciled } from "../../use-cases/strategies/recovery-seller/record-recovery-seller-mixed-sell-reconciled.js"
 import { recordConfigurationBaseline } from "../../use-cases/record-configuration-baseline.js"
 import { recordProcessStarted } from "../../use-cases/record-process-started.js"
 import { recordSafetyBlockerRaised, recordStrategyMarketControl } from "../../use-cases/record-safety-control-facts.js"

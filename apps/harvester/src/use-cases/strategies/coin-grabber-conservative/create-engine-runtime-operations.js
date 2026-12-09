@@ -1,5 +1,5 @@
 import { toResult } from "@coinzilla/utils"
-import { createAggressiveStopWorkflow } from "../../create-aggressive-stop-workflow.js"
+import { createAggressiveStopWorkflow } from "../coin-grabber-aggressive/create-aggressive-stop-workflow.js"
 import { createConservativeOperatorMarketSnapshotsGetter } from "./create-operator-market-snapshots.js"
 import { createMarketEventOperations } from "./create-market-event-operations.js"
 

@@ -1000,3 +1000,10 @@ Added explicit behavior owners and mapped integration/replay evidence for Recove
 ### Recovery Seller callback test lint correction — 2026-12-09
 
 The direct order-callback test was reformatted to comply with the repository's strict object-property-newline rule; test semantics are unchanged. The critical behavior inventory now maps production HSR integration evidence for the RS order-submission, accounting/reconciliation and runtime-evaluation behaviors. Temporary zero coverage placeholders remain explicitly non-final and must be replaced with measured values.
+
+
+## HSR import-graph and scenario metadata migration — 2026-12-09
+
+The next HSR/unit run found additional consumers that are not discoverable from the primary runtime composition alone. Updated imports in the Recovery Seller stop script, account-runtime-registry tests, operational-state startup, Portfolio bootstrap, Recovery Seller runtime integration, Conservative engine runtime operations/evaluation context, Aggressive transition evaluator, and Recovery Seller sell-planner tests. Updated the scenario implementation metadata in the Recovery Seller authorization-custody, BUY-accounting, production BUY-fill, simple-cycle and mixed-SELL scenario definitions/factories so registry entries resolve to the strategy-owned source paths. Updated the Recovery Seller policy-blockers documentation link.
+
+The HSR run also showed that scenario implementation metadata is an architecture boundary in its own right: moving source files without updating factory-generated `implementation` lists leaves scenario registry entries pointing at deleted files. Future strategy-folder migrations must update production imports, tests, scenario factories/definitions, targeted-test registration, critical behavior ownership and docs together.
