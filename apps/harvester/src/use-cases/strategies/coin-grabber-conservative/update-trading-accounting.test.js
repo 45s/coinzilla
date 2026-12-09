@@ -230,7 +230,7 @@ function createFeeAdjustedRecoveryFills() {
   ]
 }
 
-function createZroFill({ tradeId, brokerOrderId, market, price, quoteQuantity }) {
+function createZroFill({ tradeId, brokerOrderId, fillMarket, price, quoteQuantity }) {
   return new Fill({
     tradeId,
     brokerOrderId,
@@ -279,14 +279,14 @@ function createZroTestnetFixture() {
     createZroFill({
       tradeId: "9939",
       brokerOrderId: "698704",
-      market: zroMarket,
+      fillMarket: zroMarket,
       price: "1.792",
       quoteQuantity: "8.96",
     }),
     createZroFill({
       tradeId: "9940",
       brokerOrderId: "698746",
-      market: zroMarket,
+      fillMarket: zroMarket,
       price: "1.789",
       quoteQuantity: "8.945",
     }),
