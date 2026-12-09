@@ -195,6 +195,7 @@ function createCancellationRuntime({
     order,
     state,
     dependencies,
+    context,
   }
 }
 

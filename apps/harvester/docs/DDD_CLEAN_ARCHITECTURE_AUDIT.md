@@ -930,3 +930,8 @@ Strict changed-file ESLint found the expanded cancellation harness exceeded the 
 ## Cancellation runtime fixture line-limit correction — 2026-12-09
 
 Strict changed-file ESLint found the extracted `createCancellationRuntime` fixture one line over the 60-line limit. Removed unused returned fixture references; the harness still retains the dependencies/context needed to construct the workflow, and the tests are unchanged.
+
+
+## Cancellation runtime fixture regression — 2026-12-09
+
+The exact-head CI run on `f8f08d6611ee06ed41762075faf7da0f4394479e` exposed a regression in `createCancellationRuntime`: the extracted fixture constructed its cancellation `context` but omitted it from the returned runtime object. The harness then attempted to attach the operational-state cancellation command through `runtime.context`, causing the owned-BUY cancellation tests to fail before exercising the workflow. The same omission left the local `context` variable unused, failing strict ESLint and the use-case lint regression. Restored `context` to the fixture return value; production behavior and safety policy are unchanged. Exact-head CI rerun is required.
