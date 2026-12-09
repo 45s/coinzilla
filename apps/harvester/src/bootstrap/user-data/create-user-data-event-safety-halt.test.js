@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { Asset, Commission, Fill, Market, Money, Quantity } from "@coinzilla/entities"
 import { Portfolio } from "../../domain/portfolio/portfolio.js"
 import { RecoveryLedger } from "../../domain/strategies/conservative/recovery-ledger.js"
-import { updateTradingAccounting } from "../../use-cases/update-trading-accounting.js"
+import { updateTradingAccounting } from "../../use-cases/strategies/coin-grabber-conservative/update-trading-accounting.js"
 import { createUserDataEventHandler } from "./create-user-data-event-handler.js"
 import { createAccountIntegritySafetyHalt } from "../../use-cases/create-account-integrity-safety-halt.js"
 

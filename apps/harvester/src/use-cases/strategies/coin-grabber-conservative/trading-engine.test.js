@@ -25,7 +25,7 @@ import { createHarnessBroker } from "../../../../test-support/conservative-tradi
 import { conservativeStrategyPolicy } from "../../../domain/strategies/conservative/strategy-policy.js"
 import { addDecimal, compareDecimal, multiplyDecimal, subtractDecimal } from "@coinzilla/utils"
 import { evaluateConservativeStrategy } from "../../../domain/strategies/conservative/strategy.js"
-import { updateTradingAccounting } from "../../update-trading-accounting.js"
+import { updateTradingAccounting } from "./update-trading-accounting.js"
 
 const baseAsset = new Asset({
   id: "doge",

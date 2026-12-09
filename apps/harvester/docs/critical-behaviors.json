@@ -5646,6 +5646,21 @@
       }
     },
     {
+      "path": "src/use-cases/strategies/coin-grabber-aggressive/create-latest-transition-evaluator.js",
+      "baseline": {
+        "lines": 91.38,
+        "branches": 77.78,
+        "functions": 91.43
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 75,
+        "functions": 90
+      },
+      "baselineRevision": "39b7055272bd92ab84abeeef872955f6124ab7da",
+      "baselineSource": "Initial measured per-module coverage from PR #2107 Harvester coverage run 48169196659, job 147842477889."
+    },
+    {
       "path": "src/use-cases/strategies/coin-grabber-aggressive/create-stop-workflow.js",
       "baseline": {
         "lines": 88.41,
@@ -5662,21 +5677,6 @@
         "branches": 68.42,
         "functions": 93.94
       }
-    },
-    {
-      "path": "src/use-cases/strategies/coin-grabber-aggressive/create-latest-transition-evaluator.js",
-      "baseline": {
-        "lines": 91.38,
-        "branches": 77.78,
-        "functions": 91.43
-      },
-      "minimum": {
-        "lines": 90,
-        "branches": 75,
-        "functions": 90
-      },
-      "baselineRevision": "39b7055272bd92ab84abeeef872955f6124ab7da",
-      "baselineSource": "Initial measured per-module coverage from PR #2107 Harvester coverage run 48169196659, job 147842477889."
     },
     {
       "path": "src/use-cases/strategies/coin-grabber-aggressive/submit-grid-buy-plans.js",
@@ -6156,6 +6156,24 @@
       "baselineSource": "Measured exact-head PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; 100% statement/branch and 83.33% function coverage for the composition facade, with floors per the five-point measured-baseline policy."
     },
     {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/update-trading-accounting.js",
+      "baseline": {
+        "lines": 92.45,
+        "branches": 85.71,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 80,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 92.45,
+        "branches": 85.71,
+        "functions": 100
+      }
+    },
+    {
       "path": "src/use-cases/strategies/coin-grabber-conservative/validate-trading-engine-options.js",
       "baseline": {
         "lines": 84.34,
@@ -6294,24 +6312,6 @@
       "baselineSource": "Initial measured per-module coverage from PR #2107 Harvester coverage run 48169196659, job 147842477889."
     },
     {
-      "path": "src/use-cases/strategies/recovery-seller/record-mixed-sell-reconciled.js",
-      "baseline": {
-        "lines": 80.92,
-        "branches": 60.61,
-        "functions": 91.67
-      },
-      "minimum": {
-        "lines": 80,
-        "branches": 60,
-        "functions": 90
-      },
-      "latestObserved": {
-        "lines": 80.92,
-        "branches": 60.61,
-        "functions": 91.67
-      }
-    },
-    {
       "path": "src/use-cases/strategies/recovery-seller/order-callbacks.js",
       "baseline": {
         "lines": 92.47,
@@ -6327,6 +6327,24 @@
         "lines": 92.47,
         "branches": 76.92,
         "functions": 100
+      }
+    },
+    {
+      "path": "src/use-cases/strategies/recovery-seller/record-mixed-sell-reconciled.js",
+      "baseline": {
+        "lines": 80.92,
+        "branches": 60.61,
+        "functions": 91.67
+      },
+      "minimum": {
+        "lines": 80,
+        "branches": 60,
+        "functions": 90
+      },
+      "latestObserved": {
+        "lines": 80.92,
+        "branches": 60.61,
+        "functions": 91.67
       }
     },
     {
