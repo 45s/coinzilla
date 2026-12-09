@@ -436,3 +436,8 @@ Moved Aggressive stop/grid BUY/grid SELL/accounting workflows and Recovery Selle
 ### Strategy ownership import-graph correction — 2026-12-09
 
 The first migration CI run found production and scenario consumers still importing the old generic use-case paths. Updated the shared Portfolio workflow, Conservative runtime composition and Recovery Seller HSR scenario roots/executors to use the canonical strategy-owned Aggressive/Recovery Seller modules. Critical-behavior owners were added for RS accounting/reconciliation, order submission/ownership and runtime evaluation. The RS accounting workflow remains a separate test-first decomposition candidate; shared Portfolio serialization must remain account-scoped.
+
+
+### Critical behavior coverage baseline collection — 2026-12-09
+
+Recovery Seller accounting/reconciliation, order submission/ownership and runtime evaluation now have explicit behavior ownership and mapped HSR integration evidence. Seven newly tracked RS application modules temporarily use zero-valued coverage placeholders to unblock the coverage measurement workflow; these must be replaced by exact measured baseline/minimum/latestObserved values before the migration is considered complete or ready for review.

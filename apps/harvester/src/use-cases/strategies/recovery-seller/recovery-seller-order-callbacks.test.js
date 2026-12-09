@@ -5,8 +5,14 @@ import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
 import { OrderRegistry } from "../../../domain/orders/order-registry.js"
 import { createRecoverySellerExecutionCallbacks } from "./recovery-seller-order-callbacks.js"
 
-const baseAsset = new Asset({ id: "binance:ZRO", code: "ZRO" })
-const quoteAsset = new Asset({ id: "binance:USDT", code: "USDT" })
+const baseAsset = new Asset({
+  id: "binance:ZRO",
+  code: "ZRO",
+})
+const quoteAsset = new Asset({
+  id: "binance:USDT",
+  code: "USDT",
+})
 const market = new Market({
   venue: "binance",
   symbol: "ZROUSDT",
@@ -27,12 +33,24 @@ function createOrder({ status = "PENDING", brokerOrderId, clientOrderId = "rs-bu
     market,
     side: "BUY",
     type: "LIMIT_MAKER",
-    limitPrice: new Money({ amount: "2", asset: quoteAsset }),
-    originalQuantity: new Quantity({ amount: "5", asset: baseAsset }),
-    executedQuantity: new Quantity({ amount: "0", asset: baseAsset }),
+    limitPrice: new Money({
+      amount: "2",
+      asset: quoteAsset,
+    }),
+    originalQuantity: new Quantity({
+      amount: "5",
+      asset: baseAsset,
+    }),
+    executedQuantity: new Quantity({
+      amount: "0",
+      asset: baseAsset,
+    }),
     status,
     createdAt: 100,
-    ...(status === "PENDING" ? {} : { acknowledgedAt: 101, updatedAt: 102 }),
+    ...(status === "PENDING" ? {} : {
+      acknowledgedAt: 101,
+      updatedAt: 102,
+    }),
   })
 }
 
@@ -58,7 +76,10 @@ test("registers pending RS order ownership and preserves it through broker ackno
   }, "The pending order must be attributed to the exact RS Position and cycle before submission.")
 
   const acknowledgement = callbacks.onAcknowledgedOrder({
-    order: createOrder({ status: "OPEN", brokerOrderId: "broker-rs-buy-1" }),
+    order: createOrder({
+      status: "OPEN",
+      brokerOrderId: "broker-rs-buy-1",
+    }),
   })
   assert.equal(acknowledgement.ownership.positionId, ownership.positionId,
     "Broker acknowledgement must return the original RS Position ownership.")
