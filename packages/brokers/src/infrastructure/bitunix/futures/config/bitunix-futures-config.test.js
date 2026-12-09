@@ -61,3 +61,29 @@ test("Bitunix Futures configuration accepts its documented options", () => {
   assert.equal(config.allowLiveAccountMutations, false)
   assert.equal(config.allowLivePositionMutations, false)
 })
+
+
+test("Bitunix Futures configuration accepts a stable non-secret UID rate-limit scope and rejects blank scopes", () => {
+  const config = new BitunixFuturesConfig({
+    ...credentials,
+    rateLimitScope: " bitunix-uid-scope-42 ",
+  })
+
+  assert.equal(config.rateLimitScope, "bitunix-uid-scope-42", "the configured UID scope must be normalized once and retained for rate-limit coordination")
+  assert.throws(
+    () => new BitunixFuturesConfig({
+      ...credentials,
+      rateLimitScope: "   ",
+    }),
+    /rateLimitScope must be a non-empty string/i,
+    "blank rate-limit scopes must not silently fall back to an API-key scope",
+  )
+  assert.throws(
+    () => new BitunixFuturesConfig({
+      ...credentials,
+      rateLimitScope: 42,
+    }),
+    /rateLimitScope.*string/i,
+    "rate-limit scopes must be explicit strings rather than coerced identifiers",
+  )
+})

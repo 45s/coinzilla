@@ -325,22 +325,28 @@ function validateExchangeEnvelope({ payload, request }) {
 }
 
 /** Signed and unsigned REST transport for the official Bitunix USDT Futures API. */
-function createRateLimiterKey({ apiKey }) {
+function createRateLimiterKey({ scope }) {
   return createHmac("sha256", RATE_LIMITER_KEY_SECRET)
-    .update(apiKey, "utf8")
+    .update(scope, "utf8")
     .digest("hex")
 }
 
-function getSharedRateLimiter({ apiKey, rateLimitNow, sleepFn }) {
+function getSharedRateLimiter({ scope, rateLimitNow, sleepFn, rateLimitCoordinator }) {
   const now = rateLimitNow()
   if (!Number.isSafeInteger(now) || now < 0) {
     throw new TypeError("Bitunix Futures rate-limit clock must return a non-negative safe integer")
   }
   const key = createRateLimiterKey({
-    apiKey,
+    scope,
   })
   const existing = RATE_LIMITERS.get(key)
   if (existing) {
+    if ((existing.rateLimitCoordinator === undefined) !== (rateLimitCoordinator === undefined)) {
+      throw new TypeError("Bitunix Futures clients sharing one rate-limit scope must all use the same rate-limit coordinator mode")
+    }
+    if (existing.rateLimitCoordinator !== rateLimitCoordinator) {
+      throw new TypeError("Bitunix Futures clients sharing one rate-limit scope must use the same rate-limit coordinator instance")
+    }
     return existing
   }
   const limiter = {
@@ -349,17 +355,51 @@ function getSharedRateLimiter({ apiKey, rateLimitNow, sleepFn }) {
     rateLimitNow,
     requestQueue: Promise.resolve(),
     sleepFn,
+    rateLimitCoordinator,
   }
   RATE_LIMITERS.set(key, limiter)
   return limiter
 }
 
-export class BitunixFuturesRestClient {
-  /**
-   * @param {{config: object, fetchFn?: typeof fetch, now?: () => number, nonceFactory?: () => string}} input
-   */
-  #rateLimiter
+function validateRateLimitCoordinator({ rateLimitCoordinator, rateLimitScope }) {
+  if (rateLimitCoordinator === undefined) {
+    return
+  }
+  if (rateLimitCoordinator === null || typeof rateLimitCoordinator !== "object" || Array.isArray(rateLimitCoordinator)) {
+    throw new TypeError("Bitunix Futures rateLimitCoordinator must be an object with a reserve function")
+  }
+  ensure.function({
+    value: rateLimitCoordinator.reserve,
+    name: "rateLimitCoordinator.reserve",
+  })
+  ensure.nonEmptyString({
+    value: rateLimitScope,
+    name: "rateLimitScope",
+    errMsg: "Bitunix Futures distributed rate-limit coordination requires an explicit non-secret rateLimitScope",
+  })
+}
 
+/**
+ * @typedef {object} BitunixFuturesRateLimitReservation
+ * @property {string} scope - Stable, non-secret identifier shared by API keys for one Bitunix UID.
+ * @property {string} path - Exact REST endpoint path.
+ * @property {number} globalIntervalMs - Minimum interval across all Futures REST requests for the UID.
+ * @property {number} pathIntervalMs - Minimum interval for this endpoint for the UID.
+ */
+
+/**
+ * @typedef {object} BitunixFuturesRateLimitCoordinator
+ * @property {(reservation: BitunixFuturesRateLimitReservation) => Promise<number>|number} reserve
+ *   Atomically reserves both UID and endpoint slots and returns the delay in milliseconds before dispatch.
+ */
+
+export class BitunixFuturesRestClient {
+  #rateLimiter
+  #rateLimitCoordinator
+
+  /**
+   * @param {{config: object, fetchFn?: typeof fetch, now?: () => number, nonceFactory?: () => string, rateLimitCoordinator?: BitunixFuturesRateLimitCoordinator}} input
+   */
   constructor({
     config,
     fetchFn = fetch,
@@ -367,6 +407,7 @@ export class BitunixFuturesRestClient {
     nonceFactory = () => randomBytes(16).toString("hex"),
     rateLimitNow = Date.now,
     sleepFn = (delay) => new Promise((resolve) => setTimeout(resolve, delay)),
+    rateLimitCoordinator,
   } = {}) {
     if (!config || config.baseUrl !== "https://fapi.bitunix.com") {
       throw new TypeError("Bitunix Futures REST client requires validated Futures configuration")
@@ -391,7 +432,12 @@ export class BitunixFuturesRestClient {
       value: sleepFn,
       name: "sleepFn",
     })
+    validateRateLimitCoordinator({
+      rateLimitCoordinator,
+      rateLimitScope: config.rateLimitScope,
+    })
     this.config = config
+    this.#rateLimitCoordinator = rateLimitCoordinator
     this.apiKey = config.apiKey
     this.apiSecret = config.apiSecret
     this.baseUrl = config.baseUrl
@@ -400,9 +446,12 @@ export class BitunixFuturesRestClient {
     this.now = now
     this.nonceFactory = nonceFactory
     this.#rateLimiter = getSharedRateLimiter({
-      apiKey: config.apiKey,
+      scope: config.rateLimitScope === null || config.rateLimitScope === undefined
+        ? `api-key:${config.apiKey}`
+        : `uid:${config.rateLimitScope}`,
       rateLimitNow,
       sleepFn,
+      rateLimitCoordinator,
     })
   }
 
@@ -423,12 +472,26 @@ export class BitunixFuturesRestClient {
       if (delay > 0) {
         await limiter.sleepFn(delay)
       }
+      const pathInterval = MIN_REQUEST_INTERVAL_MS_BY_PATH[path] ?? MIN_REQUEST_INTERVAL_MS
+      if (this.#rateLimitCoordinator) {
+        const delayMs = await this.#rateLimitCoordinator.reserve({
+          scope: this.config.rateLimitScope,
+          path,
+          globalIntervalMs: MIN_REQUEST_INTERVAL_MS,
+          pathIntervalMs: pathInterval,
+        })
+        if (!Number.isSafeInteger(delayMs) || delayMs < 0) {
+          throw new TypeError("Bitunix Futures rate-limit coordinator must return a non-negative safe-integer delay in milliseconds")
+        }
+        if (delayMs > 0) {
+          await limiter.sleepFn(delayMs)
+        }
+      }
       const dispatchedAt = limiter.rateLimitNow()
       if (!Number.isSafeInteger(dispatchedAt) || dispatchedAt < 0) {
         throw new TypeError("Bitunix Futures rate-limit clock must return a non-negative safe integer")
       }
       limiter.nextRequestAt = Math.max(dispatchedAt, limiter.nextRequestAt) + MIN_REQUEST_INTERVAL_MS
-      const pathInterval = MIN_REQUEST_INTERVAL_MS_BY_PATH[path] ?? MIN_REQUEST_INTERVAL_MS
       limiter.nextRequestAtByPath.set(
         path,
         Math.max(dispatchedAt, nextPathRequestAt) + pathInterval,
