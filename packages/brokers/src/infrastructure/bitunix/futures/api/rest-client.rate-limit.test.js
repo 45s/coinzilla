@@ -406,19 +406,18 @@ function createScopedRateLimitTestClient({ apiKey, rateLimitScope, clock, calls 
 }
 
 test("Bitunix Futures REST keeps different explicit UID scopes isolated even when the API key is the same", async () => {
-  const clockA = { value: 0 }
-  const clockB = { value: 0 }
+  const clock = { value: 0 }
   const calls = []
   const firstClient = createScopedRateLimitTestClient({
     apiKey: "bitunix-multi-scope-same-key",
     rateLimitScope: "uid-scope-isolation-a",
-    clock: clockA,
+    clock,
     calls,
   })
   const secondClient = createScopedRateLimitTestClient({
     apiKey: "bitunix-multi-scope-same-key",
     rateLimitScope: "uid-scope-isolation-b",
-    clock: clockB,
+    clock,
     calls,
   })
 
@@ -501,29 +500,27 @@ test("Bitunix Futures clients sharing one scope cannot mix local-only and distri
 
 test("Bitunix Futures REST keeps explicit UID scopes isolated from API-key fallback scopes with the same text", async () => {
   const sharedText = "same-visible-scope-identifier"
-  const defaultScopeCalls = []
-  const explicitScopeCalls = []
-  const defaultClock = { value: 0 }
-  const explicitClock = { value: 0 }
+  const calls = []
+  const clock = { value: 0 }
   const defaultClient = new BitunixFuturesRestClient({
     config: createConfig({ apiKey: sharedText }),
-    rateLimitNow: () => defaultClock.value,
+    rateLimitNow: () => clock.value,
     sleepFn: async (delay) => {
-      defaultClock.value += delay
+      clock.value += delay
     },
     fetchFn: async () => {
-      defaultScopeCalls.push(defaultClock.value)
+      calls.push({ scope: "api-key", time: clock.value })
       return { ok: true, status: 200, json: async () => ({ code: 0, data: {} }) }
     },
   })
   const explicitScopeClient = new BitunixFuturesRestClient({
     config: createConfig({ apiKey: "different-api-key", rateLimitScope: sharedText }),
-    rateLimitNow: () => explicitClock.value,
+    rateLimitNow: () => clock.value,
     sleepFn: async (delay) => {
-      explicitClock.value += delay
+      clock.value += delay
     },
     fetchFn: async () => {
-      explicitScopeCalls.push(explicitClock.value)
+      calls.push({ scope: "uid", time: clock.value })
       return { ok: true, status: 200, json: async () => ({ code: 0, data: {} }) }
     },
   })
@@ -533,6 +530,8 @@ test("Bitunix Futures REST keeps explicit UID scopes isolated from API-key fallb
     explicitScopeClient.request({ method: "GET", path: "/api/v1/futures/account" }),
   ])
 
-  assert.deepEqual(defaultScopeCalls, [0], "the legacy API-key fallback namespace must remain independent")
-  assert.deepEqual(explicitScopeCalls, [0], "an explicit UID scope must not collide with an identical API-key string")
+  assert.deepEqual(calls, [
+    { scope: "api-key", time: 0 },
+    { scope: "uid", time: 0 },
+  ], "the legacy API-key fallback namespace and explicit UID namespace must remain independent even when their identifiers have identical text")
 })
