@@ -503,35 +503,72 @@ test("Bitunix Futures REST keeps explicit UID scopes isolated from API-key fallb
   const calls = []
   const clock = { value: 0 }
   const defaultClient = new BitunixFuturesRestClient({
-    config: createConfig({ apiKey: sharedText }),
+    config: createConfig({
+      apiKey: sharedText,
+    }),
     rateLimitNow: () => clock.value,
     sleepFn: async (delay) => {
       clock.value += delay
     },
     fetchFn: async () => {
-      calls.push({ scope: "api-key", time: clock.value })
-      return { ok: true, status: 200, json: async () => ({ code: 0, data: {} }) }
+      calls.push({
+        scope: "api-key",
+        time: clock.value,
+      })
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          code: 0,
+          data: {},
+        }),
+      }
     },
   })
   const explicitScopeClient = new BitunixFuturesRestClient({
-    config: createConfig({ apiKey: "different-api-key", rateLimitScope: sharedText }),
+    config: createConfig({
+      apiKey: "different-api-key",
+      rateLimitScope: sharedText,
+    }),
     rateLimitNow: () => clock.value,
     sleepFn: async (delay) => {
       clock.value += delay
     },
     fetchFn: async () => {
-      calls.push({ scope: "uid", time: clock.value })
-      return { ok: true, status: 200, json: async () => ({ code: 0, data: {} }) }
+      calls.push({
+        scope: "uid",
+        time: clock.value,
+      })
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          code: 0,
+          data: {},
+        }),
+      }
     },
   })
 
   await Promise.all([
-    defaultClient.request({ method: "GET", path: "/api/v1/futures/account" }),
-    explicitScopeClient.request({ method: "GET", path: "/api/v1/futures/account" }),
+    defaultClient.request({
+      method: "GET",
+      path: "/api/v1/futures/account",
+    }),
+    explicitScopeClient.request({
+      method: "GET",
+      path: "/api/v1/futures/account",
+    }),
   ])
 
   assert.deepEqual(calls, [
-    { scope: "api-key", time: 0 },
-    { scope: "uid", time: 0 },
+    {
+      scope: "api-key",
+      time: 0,
+    },
+    {
+      scope: "uid",
+      time: 0,
+    },
   ], "the legacy API-key fallback namespace and explicit UID namespace must remain independent even when their identifiers have identical text")
 })
