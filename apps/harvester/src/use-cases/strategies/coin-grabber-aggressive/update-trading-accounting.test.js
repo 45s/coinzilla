@@ -7,7 +7,7 @@ import {
   createAggressiveInventoryBasisLedger,
   getAggressiveInventorySnapshot,
 } from "../../../domain/strategies/aggressive/aggressive-inventory-basis.js"
-import { updateAggressiveTradingAccounting } from "./update-aggressive-trading-accounting.js"
+import { updateAggressiveTradingAccounting } from "./update-trading-accounting.js"
 
 const baseAsset = new Asset({
   id: "doge",

@@ -3,7 +3,7 @@ import test from "node:test"
 import { Asset, CanonicalOrder, Market, Money, Quantity } from "@coinzilla/entities"
 import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
 import { OrderRegistry } from "../../../domain/orders/order-registry.js"
-import { createRecoverySellerExecutionCallbacks } from "./recovery-seller-order-callbacks.js"
+import { createRecoverySellerExecutionCallbacks } from "./order-callbacks.js"
 
 const baseAsset = new Asset({
   id: "binance:ZRO",

@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { Asset, CanonicalOrder, Fill, Market, Money, Quantity } from "@coinzilla/entities"
 import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
-import { recordRecoverySellerMixedSellReconciled } from "./record-recovery-seller-mixed-sell-reconciled.js"
+import { recordRecoverySellerMixedSellReconciled } from "./record-mixed-sell-reconciled.js"
 
 const baseAsset = new Asset({
   id: "binance:ZRO",

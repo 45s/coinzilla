@@ -1,5 +1,5 @@
 import { allocateOrderCommitments } from "../../../domain/orders/allocate-order-commitments.js"
-import { createRecoverySellerActionAuthorizer } from "../recovery-seller/create-recovery-seller-action-authorizer.js"
+import { createRecoverySellerActionAuthorizer } from "../recovery-seller/create-action-authorizer.js"
 import { createLatestTransitionEvaluator } from "../../create-latest-transition-evaluator.js"
 import { createFreshMarketPriceWaiter, createMarketPriceTransitionHandler } from "../../create-market-price-transition-handler.js"
 import { createShutdownRecoveryWorkflow } from "./create-shutdown-recovery-workflow.js"

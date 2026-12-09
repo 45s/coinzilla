@@ -18,8 +18,8 @@ import {
   createLegacyPosition,
   createLegacyPositionAccounting,
 } from "../../../domain/strategies/recovery-seller/legacy-position.js"
-import { createRecoverySellerAccountingWorkflow } from "./create-recovery-seller-accounting-workflow.js"
-import { createRecoverySellerRuntimeEvaluator } from "./create-recovery-seller-runtime-evaluator.js"
+import { createRecoverySellerAccountingWorkflow } from "./create-accounting-workflow.js"
+import { createRecoverySellerRuntimeEvaluator } from "./create-runtime-evaluator.js"
 
 const symbol = "ZROUSDT"
 const marketPrice = Object.freeze({

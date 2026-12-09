@@ -12,8 +12,8 @@ import { RecoveryLedger } from "../domain/strategies/conservative/recovery-ledge
 import { StrategyId } from "../domain/strategies/strategy-ids.js"
 import { conservativeStrategyPolicy } from "../domain/strategies/conservative/strategy-policy.js"
 import { makeConservativeTradingEngine } from "./conservative-trading-engine.js"
-import { createRecoverySellerAccountingWorkflow } from "./strategies/recovery-seller/create-recovery-seller-accounting-workflow.js"
-import { createRecoverySellerStopWorkflow } from "./strategies/recovery-seller/create-recovery-seller-stop-workflow.js"
+import { createRecoverySellerAccountingWorkflow } from "./strategies/recovery-seller/create-accounting-workflow.js"
+import { createRecoverySellerStopWorkflow } from "./strategies/recovery-seller/create-stop-workflow.js"
 import { createHarnessBroker } from "../../test-support/conservative-trading-engine-harness.js"
 
 const baseAsset = new Asset({

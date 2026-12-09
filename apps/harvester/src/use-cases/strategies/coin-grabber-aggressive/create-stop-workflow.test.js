@@ -3,7 +3,7 @@ import test from "node:test"
 
 import { compareDecimal } from "@coinzilla/utils"
 import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
-import { createAggressiveStopWorkflow } from "./create-aggressive-stop-workflow.js"
+import { createAggressiveStopWorkflow } from "./create-stop-workflow.js"
 
 const market = Object.freeze({
   id: "market:DOGEUSDT",

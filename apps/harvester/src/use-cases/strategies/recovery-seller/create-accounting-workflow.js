@@ -36,7 +36,7 @@ import {
 } from "../../../domain/strategies/recovery-seller/legacy-accounting-state.js"
 import {
   createRecoverySellerExecutionCallbacks,
-} from "./recovery-seller-order-callbacks.js"
+} from "./order-callbacks.js"
 
 const TERMINAL_ORDER_STATUSES = new Set(["FILLED", "CANCELED", "REJECTED", "EXPIRED"])
 

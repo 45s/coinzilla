@@ -7,7 +7,7 @@ import { authenticateLocalOperator } from "../../../infrastructure/security/loca
 import { createRecoverySellerStopDecision, createRecoverySellerStopState, latchRecoverySellerStop } from "../../../domain/strategies/recovery-seller/stop-decision.js"
 import { createFileOperationalStateStore } from "../../../infrastructure/operational-state/create-file-store.js"
 import { recordSafetyBlockerRaised } from "../../record-safety-control-facts.js"
-import { resolveRecoverySellerStop } from "./resolve-recovery-seller-stop.js"
+import { resolveRecoverySellerStop } from "./resolve-stop.js"
 
 
 function createValidEvidence({ blockerId }) {

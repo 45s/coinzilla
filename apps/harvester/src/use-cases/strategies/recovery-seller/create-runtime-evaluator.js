@@ -1,5 +1,5 @@
 import { toResult } from "@coinzilla/utils"
-import { createRecoverySellerTransitionEvaluator } from "./create-recovery-seller-transition-evaluator.js"
+import { createRecoverySellerTransitionEvaluator } from "./create-transition-evaluator.js"
 
 function assertRuntimeDependencies({
   recoverySellerWorkflow,

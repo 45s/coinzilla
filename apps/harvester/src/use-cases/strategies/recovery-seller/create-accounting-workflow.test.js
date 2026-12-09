@@ -15,7 +15,7 @@ import {
   createMixedSellFillReconciliation,
   stageMixedSellFillAllocation,
 } from "../../../domain/strategies/recovery-seller/mixed-sell-fill-reconciliation.js"
-import { createRecoverySellerAccountingWorkflow } from "./create-recovery-seller-accounting-workflow.js"
+import { createRecoverySellerAccountingWorkflow } from "./create-accounting-workflow.js"
 import { createPortfolioWorkflow } from "../../create-portfolio-workflow.js"
 
 const baseAsset = new Asset({

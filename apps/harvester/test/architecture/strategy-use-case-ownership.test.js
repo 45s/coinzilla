@@ -62,3 +62,29 @@ test("every production module in a strategy use-case folder has a colocated dire
     "Every production module in a strategy use-case bounded context must have a directly colocated .test.js proving its contract; add the missing direct test instead of relying only on distant composition coverage.",
   )
 })
+
+test("strategy-owned filenames rely on their bounded-context folder for strategy identity", async () => {
+  const redundantStrategyNameByFolder = new Map([
+    ["coin-grabber-aggressive", /aggressive/],
+    ["coin-grabber-conservative", /conservative/],
+    ["recovery-seller", /recovery-seller/],
+  ])
+  const redundantNames = []
+
+  for (const [strategyFolder, redundantNamePattern] of redundantStrategyNameByFolder) {
+    const strategyPath = path.join(useCasesRoot, "strategies", strategyFolder)
+    const entries = await readdir(strategyPath, { withFileTypes: true })
+
+    for (const entry of entries) {
+      if (entry.isFile() && redundantNamePattern.test(entry.name)) {
+        redundantNames.push(path.relative(harvesterRoot, path.join(strategyPath, entry.name)).replaceAll("\\\\", "/"))
+      }
+    }
+  }
+
+  assert.deepEqual(
+    redundantNames.sort(),
+    [],
+    "The strategy folder already supplies strategy identity; filenames must describe module responsibility without repeating the strategy name.",
+  )
+})
