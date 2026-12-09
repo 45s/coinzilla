@@ -525,6 +525,30 @@ function createRateLimitNamespaceTestClient({ apiKey, rateLimitScope, label, clo
   })
 }
 
+test("Bitunix Futures clients sharing one UID scope must use the same coordinator instance", () => {
+  const config = createConfig({
+    apiKey: "bitunix-distinct-coordinator-instance-key",
+    rateLimitScope: "uid-scope-distinct-coordinator-instance",
+  })
+  const firstCoordinator = {
+    reserve: async () => 0,
+  }
+  const secondCoordinator = {
+    reserve: async () => 0,
+  }
+
+  const firstClient = new BitunixFuturesRestClient({
+    config,
+    rateLimitCoordinator: firstCoordinator,
+  })
+  assert.ok(firstClient)
+
+  assert.throws(() => new BitunixFuturesRestClient({
+    config,
+    rateLimitCoordinator: secondCoordinator,
+  }), /must use the same rate-limit coordinator instance/i, "clients sharing a UID scope must not split reservations across independent coordinator instances")
+})
+
 test("Bitunix Futures REST keeps explicit UID scopes isolated from API-key fallback scopes with the same text", async () => {
   const sharedText = "same-visible-scope-identifier"
   const calls = []
