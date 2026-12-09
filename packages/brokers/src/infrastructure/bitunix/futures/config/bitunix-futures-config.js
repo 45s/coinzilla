@@ -11,6 +11,7 @@ const CONFIGURATION_OPTIONS = new Set([
   "publicWebSocketUrl",
   "privateWebSocketUrl",
   "requestTimeout",
+  "rateLimitScope",
   "allowLiveOrderMutations",
   "allowLiveAccountMutations",
   "allowLivePositionMutations",
@@ -62,6 +63,19 @@ function validateEndpoints({ baseUrl, publicWebSocketUrl, privateWebSocketUrl })
   })
 }
 
+function validateRateLimitScope({ rateLimitScope }) {
+  if (rateLimitScope === undefined) {
+    return
+  }
+  ensure.nonEmptyString({
+    value: rateLimitScope,
+    name: "rateLimitScope",
+  })
+  if (rateLimitScope.trim().length === 0) {
+    throw new TypeError("Bitunix Futures rateLimitScope must not be blank")
+  }
+}
+
 function validateSafetyOptions({ requestTimeout, allowLiveOrderMutations, allowLiveAccountMutations, allowLivePositionMutations }) {
   ensure.positiveInteger({
     value: requestTimeout,
@@ -84,7 +98,7 @@ function validateSafetyOptions({ requestTimeout, allowLiveOrderMutations, allowL
 /** Validated configuration for the Bitunix USDT-margined Futures API. */
 export class BitunixFuturesConfig {
   /**
-   * @param {{apiKey: string, apiSecret: string, tradingMode: "live", baseUrl?: string, publicWebSocketUrl?: string, privateWebSocketUrl?: string, requestTimeout?: number, allowLiveOrderMutations?: boolean, allowLiveAccountMutations?: boolean, allowLivePositionMutations?: boolean}} input
+   * @param {{apiKey: string, apiSecret: string, tradingMode: "live", baseUrl?: string, publicWebSocketUrl?: string, privateWebSocketUrl?: string, requestTimeout?: number, rateLimitScope?: string, allowLiveOrderMutations?: boolean, allowLiveAccountMutations?: boolean, allowLivePositionMutations?: boolean}} input
    */
   constructor(input = {}) {
     validateConfigurationInput({
@@ -98,6 +112,7 @@ export class BitunixFuturesConfig {
       publicWebSocketUrl = DEFAULT_PUBLIC_WS_URL,
       privateWebSocketUrl = DEFAULT_PRIVATE_WS_URL,
       requestTimeout = 10_000,
+      rateLimitScope,
       allowLiveOrderMutations = false,
       allowLiveAccountMutations = false,
       allowLivePositionMutations = false,
@@ -111,6 +126,9 @@ export class BitunixFuturesConfig {
       baseUrl,
       publicWebSocketUrl,
       privateWebSocketUrl,
+    })
+    validateRateLimitScope({
+      rateLimitScope,
     })
     validateSafetyOptions({
       requestTimeout,
@@ -126,6 +144,7 @@ export class BitunixFuturesConfig {
     this.publicWebSocketUrl = publicWebSocketUrl
     this.privateWebSocketUrl = privateWebSocketUrl
     this.requestTimeout = requestTimeout
+    this.rateLimitScope = rateLimitScope?.trim() ?? null
     this.allowLiveOrderMutations = allowLiveOrderMutations
     this.allowLiveAccountMutations = allowLiveAccountMutations
     this.allowLivePositionMutations = allowLivePositionMutations
