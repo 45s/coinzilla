@@ -431,3 +431,8 @@ No trading behavior, strategy policy, broker protocol or exchange operation is c
 ### Phase-2 strategy ownership checkpoint — 2026-12-09
 
 Moved Aggressive stop/grid BUY/grid SELL/accounting workflows and Recovery Seller accounting/authorization/order submission/runtime evaluation/durable STOP/transition evaluation/STOP resolution/mixed-SELL reconciliation/order callbacks into their explicit strategy use-case folders with colocated tests. Added direct tests for RS order callback ownership and an architecture guard for strategy-folder ownership/test colocation. Shared execution/commitment/order-registry and bootstrap composition remain shared. The 1,306-line RS accounting workflow remains a separately tracked decomposition target because it owns a shared atomic accounting boundary; do not split it mechanically during this migration. Exact-head CI remains pending.
+
+
+### Strategy ownership import-graph correction — 2026-12-09
+
+The first migration CI run found production and scenario consumers still importing the old generic use-case paths. Updated the shared Portfolio workflow, Conservative runtime composition and Recovery Seller HSR scenario roots/executors to use the canonical strategy-owned Aggressive/Recovery Seller modules. Critical-behavior owners were added for RS accounting/reconciliation, order submission/ownership and runtime evaluation. The RS accounting workflow remains a separate test-first decomposition candidate; shared Portfolio serialization must remain account-scoped.

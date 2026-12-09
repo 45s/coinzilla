@@ -23,9 +23,9 @@ import {
   createLegacyPositionAccounting,
 } from "../../../../src/domain/strategies/recovery-seller/legacy-position.js"
 import { createRecoverySellerRuntimeDispatch } from "../../../../src/bootstrap/create-recovery-seller-runtime-dispatch.js"
-import { createRecoverySellerAccountingWorkflow } from "../../../../src/use-cases/create-recovery-seller-accounting-workflow.js"
-import { createRecoverySellerOrderSubmitter } from "../../../../src/use-cases/create-recovery-seller-order-submitter.js"
-import { createRecoverySellerStopWorkflow } from "../../../../src/use-cases/create-recovery-seller-stop-workflow.js"
+import { createRecoverySellerAccountingWorkflow } from "../../../../src/use-cases/strategies/recovery-seller/create-recovery-seller-accounting-workflow.js"
+import { createRecoverySellerOrderSubmitter } from "../../../../src/use-cases/strategies/recovery-seller/create-recovery-seller-order-submitter.js"
+import { createRecoverySellerStopWorkflow } from "../../../../src/use-cases/strategies/recovery-seller/create-recovery-seller-stop-workflow.js"
 import { makeOrderEventWorkflow } from "../../../../src/use-cases/order-event-workflow.js"
 
 const baseAsset = new Asset({

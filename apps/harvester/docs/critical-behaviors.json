@@ -3724,7 +3724,6 @@
       "id": "RECOVERY_SELLER_ORDER_SUBMISSION_OWNERSHIP",
       "title": "Recovery Seller order callbacks preserve canonical strategy, Position and cycle ownership",
       "sourceModules": [
-        "src/use-cases/strategies/recovery-seller/recovery-seller-order-callbacks.js",
         "src/domain/orders/order-registry.js",
         "src/domain/orders/order-ownership.js"
       ],
@@ -3762,6 +3761,209 @@
         "Broker acknowledgement adds canonical broker identity without changing the original client identity or ownership.",
         "UNKNOWN submission outcomes retain the order and ownership until authoritative reconciliation; they must not be treated as rejection or resubmitted.",
         "Definitive rejection and registered deferral remove pending order and ownership together; unregistered deferral must not mutate registry state."
+      ]
+    },
+    {
+      "id": "RECOVERY_SELLER_ACCOUNTING_AND_RECONCILIATION",
+      "title": "Recovery Seller BUY accounting, terminal mixed-SELL reconciliation and shared account serialization",
+      "sourceModules": [
+        "src/use-cases/strategies/recovery-seller/create-recovery-seller-accounting-workflow.js",
+        "src/use-cases/strategies/recovery-seller/record-recovery-seller-mixed-sell-reconciled.js",
+        "src/domain/strategies/recovery-seller/mixed-sell-fill-accounting.js",
+        "src/domain/strategies/recovery-seller/cycle-state.js",
+        "src/domain/portfolio/portfolio.js",
+        "src/domain/orders/order-registry.js"
+      ],
+      "integrationRequired": true,
+      "tests": [
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-recovery-seller-accounting-workflow.test.js",
+          "name": "keeps a stable current cycle identity until the cycle is completed",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-recovery-seller-accounting-workflow.test.js",
+          "name": "builds a normalized transition snapshot from active SELL and verified legacy Spot state",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-recovery-seller-accounting-workflow.test.js",
+          "name": "reserves one durable RS SELL per cycle before shared order registration",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-recovery-seller-accounting-workflow.test.js",
+          "name": "commits reconciled RS projections and releases the shared SELL reservation atomically",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-recovery-seller-accounting-workflow.test.js",
+          "name": "keeps both accounting projections and the SELL reservation unchanged when durable reconciliation commit fails",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-recovery-seller-accounting-workflow.test.js",
+          "name": "keeps the SELL reservation and both projections unchanged when terminal fill history is incomplete",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-recovery-seller-accounting-workflow.test.js",
+          "name": "treats a repeated terminal RS accounting event as an exact no-op",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-recovery-seller-accounting-workflow.test.js",
+          "name": "applies RS BUY fills to the registered Position exactly once and rejects mismatched order identity",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-recovery-seller-accounting-workflow.test.js",
+          "name": "tracks cycle-scoped actual BUY execution VWAP from distinct canonical fills",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-recovery-seller-accounting-workflow.test.js",
+          "name": "persists a BUY execution fact before publishing RS Portfolio accounting",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-recovery-seller-accounting-workflow.test.js",
+          "name": "does not publish RS BUY accounting when the durable execution-fill append fails",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-recovery-seller-accounting-workflow.test.js",
+          "name": "commits a zero-fill REJECTED Recovery Seller SELL as reconciled UNRESOLVED",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-recovery-seller-accounting-workflow.test.js",
+          "name": "accounts concurrent CG and RS fills on the same market without cross-attribution",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-recovery-seller-accounting-workflow.test.js",
+          "name": "accounts concurrent CG and RS fills on different markets within one account",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-recovery-seller-accounting-workflow.test.js",
+          "name": "Conservative and RS accounting workflows can share one serialized account Portfolio",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/record-recovery-seller-mixed-sell-reconciled.test.js",
+          "name": "persists a durable reconciliation boundary for the exact terminal RS SELL and fill set",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/record-recovery-seller-mixed-sell-reconciled.test.js",
+          "name": "does not persist a terminal boundary for incomplete or foreign accounting evidence",
+          "kind": "failure"
+        }
+      ],
+      "runtimeStatus": "active",
+      "invariants": [
+        "Recovery Seller BUY fills are applied only to the registered RS Position and are idempotent by canonical fill identity.",
+        "BUY execution facts are durably committed before Portfolio accounting is published.",
+        "A terminal mixed SELL reconciliation commits canonical fill allocation, Portfolio/legacy projections, cycle state and reservation release atomically.",
+        "Only actual canonical fills change accounting; zero-fill terminal transitions must not claim fill accounting was applied.",
+        "CG and RS workflows serialize through one account Portfolio without cross-attribution or duplicate application."
+      ]
+    },
+    {
+      "id": "RECOVERY_SELLER_RUNTIME_EVALUATION",
+      "title": "Recovery Seller runtime snapshot, transition evaluation and single-cycle order decisions",
+      "sourceModules": [
+        "src/use-cases/strategies/recovery-seller/create-recovery-seller-runtime-evaluator.js",
+        "src/use-cases/strategies/recovery-seller/create-recovery-seller-transition-evaluator.js",
+        "src/domain/strategies/recovery-seller/evaluate-buy-decision.js",
+        "src/domain/strategies/recovery-seller/evaluate-sell-decision.js"
+      ],
+      "integrationRequired": true,
+      "tests": [
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-recovery-seller-runtime-evaluator.test.js",
+          "name": "logs the production Recovery Seller snapshot before policy evaluation",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-recovery-seller-runtime-evaluator.test.js",
+          "name": "builds the runtime snapshot from canonical market, account and stop state",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-recovery-seller-runtime-evaluator.test.js",
+          "name": "fails closed for stopped, paused or unreconciled runtime state",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-recovery-seller-runtime-evaluator.test.js",
+          "name": "blocks new BUY admission while allowing the runtime to remain active for eligible SELLs",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-recovery-seller-runtime-evaluator.test.js",
+          "name": "skips evaluation when market price is missing or stale",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-recovery-seller-runtime-evaluator.test.js",
+          "name": "skips symbols without an enabled Recovery Seller pair",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-recovery-seller-runtime-evaluator.test.js",
+          "name": "composes a filled recovery BUY into one reserved mixed SELL and blocks a duplicate transition",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-recovery-seller-runtime-evaluator.test.js",
+          "name": "keeps RS SELL admission closed while STOP persistence is pending",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-recovery-seller-transition-evaluator.test.js",
+          "name": "submits one owned SELL only after the current market reaches the profitable plan price",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-recovery-seller-transition-evaluator.test.js",
+          "name": "keeps accumulating with the next BUY while the market remains below the profitable SELL price",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-recovery-seller-transition-evaluator.test.js",
+          "name": "does not evaluate SELL before the first recovery Position exists",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-recovery-seller-transition-evaluator.test.js",
+          "name": "allows an eligible first SELL while the RS STOP blocks new BUY spending",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-recovery-seller-transition-evaluator.test.js",
+          "name": "does not submit a BUY after the SELL policy latches STOP",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-recovery-seller-transition-evaluator.test.js",
+          "name": "does not submit when an owned active order is awaiting reconciliation",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-recovery-seller-transition-evaluator.test.js",
+          "name": "does not evaluate a first recovery SELL while STOP persistence is unverified",
+          "kind": "failure"
+        }
+      ],
+      "runtimeStatus": "active",
+      "invariants": [
+        "Runtime evaluation consumes canonical market, account, STOP and order state; it does not reconstruct or infer strategy ownership.",
+        "RS BUY and SELL decisions remain separate domain policies and use the same canonical single-cycle reservation contract.",
+        "A filled recovery BUY can create only one reserved mixed SELL; duplicate transition attempts must not create a second SELL.",
+        "Missing/stale prices, paused or unreconciled state, active orders and unverified STOP persistence fail closed."
       ]
     }
   ],

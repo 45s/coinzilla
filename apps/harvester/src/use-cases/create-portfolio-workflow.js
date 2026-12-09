@@ -7,7 +7,7 @@ import { assertTerminalRecoverySellOrder } from "../domain/orders/assert-termina
 import { evaluateRecoveryCompletion } from "../domain/strategies/conservative/recovery-completion.js"
 import { makeProcessMarketPrice } from "./process-market-price.js"
 import { updateTradingAccounting as applyTradingAccounting } from "./update-trading-accounting.js"
-import { updateAggressiveTradingAccounting as applyAggressiveTradingAccounting } from "./update-aggressive-trading-accounting.js"
+import { updateAggressiveTradingAccounting as applyAggressiveTradingAccounting } from "./strategies/coin-grabber-aggressive/update-aggressive-trading-accounting.js"
 import {
   createAggressiveInventoryBasisLedger,
   createAggressiveSellAllocationFingerprint,
