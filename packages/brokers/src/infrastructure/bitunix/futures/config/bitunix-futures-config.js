@@ -71,9 +71,6 @@ function validateRateLimitScope({ rateLimitScope }) {
     value: rateLimitScope,
     name: "rateLimitScope",
   })
-  if (rateLimitScope.trim().length === 0) {
-    throw new TypeError("Bitunix Futures rateLimitScope must not be blank")
-  }
 }
 
 function validateSafetyOptions({ requestTimeout, allowLiveOrderMutations, allowLiveAccountMutations, allowLivePositionMutations }) {
