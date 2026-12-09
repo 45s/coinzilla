@@ -101,7 +101,7 @@ test("Bitunix Futures broker forwards its UID-scoped rate-limit coordinator to t
     reserve: async () => 0,
   }
   let restClientOptions
-  const broker = new Broker({
+  const coordinatorBroker = new Broker({
     provider: "bitunix-futures",
     apiKey: "bitunix-futures-coordinator-wiring-key",
     apiSecret: "bitunix-futures-coordinator-wiring-secret",
@@ -118,7 +118,7 @@ test("Bitunix Futures broker forwards its UID-scoped rate-limit coordinator to t
     },
   })
 
-  assert.ok(broker, "the Futures broker must still construct when a coordinator is injected")
+  assert.ok(coordinatorBroker, "the Futures broker must still construct when a coordinator is injected")
   assert.equal(restClientOptions.config.rateLimitScope, "uid-scope-broker-wiring", "the configured UID scope must reach the REST client configuration")
   assert.strictEqual(restClientOptions.rateLimitCoordinator, coordinator, "the injected coordinator must reach the REST transport without being copied or wrapped")
 })
