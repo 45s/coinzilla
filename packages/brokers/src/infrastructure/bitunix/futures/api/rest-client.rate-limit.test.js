@@ -275,7 +275,7 @@ test("Bitunix Futures REST waits for an injected atomic UID coordinator reservat
     rateLimitCoordinator: {
       async reserve(input) {
         reservations.push(input)
-        return input.now + 250
+        return 250
       },
     },
     fetchFn: async () => {
