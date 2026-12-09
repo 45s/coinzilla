@@ -1,0 +1,64 @@
+import assert from "node:assert/strict"
+import { access, readdir } from "node:fs/promises"
+import path from "node:path"
+import test from "node:test"
+import { fileURLToPath } from "node:url"
+
+const harvesterRoot = fileURLToPath(new URL("../../", import.meta.url))
+const useCasesRoot = path.join(harvesterRoot, "src/use-cases")
+const strategyFolders = [
+  "coin-grabber-aggressive",
+  "coin-grabber-conservative",
+  "recovery-seller",
+]
+const strategyOwnedRootFilePattern = /^(?:create|submit|update|record|resolve)-(?:aggressive|recovery-seller)-|^recovery-seller-order-callbacks/
+
+test("strategy-owned use cases live in their explicit strategy bounded contexts", async () => {
+  const rootEntries = await readdir(useCasesRoot, { withFileTypes: true })
+  const misplacedFiles = rootEntries
+    .filter((entry) => entry.isFile() && entry.name.endsWith(".js"))
+    .map((entry) => entry.name)
+    .filter((fileName) => strategyOwnedRootFilePattern.test(fileName))
+    .sort()
+
+  assert.deepEqual(
+    misplacedFiles,
+    [],
+    "Aggressive and Recovery Seller application workflows must not remain at the generic use-case root; move implementations and their direct tests into coin-grabber-aggressive/ or recovery-seller/ while keeping shared workflows strategy-neutral.",
+  )
+
+  for (const strategyFolder of strategyFolders) {
+    const strategyPath = path.join(useCasesRoot, "strategies", strategyFolder)
+    await assert.doesNotReject(
+      () => access(strategyPath),
+      `The canonical strategy application boundary ${strategyFolder} must exist under src/use-cases/strategies/.`,
+    )
+  }
+})
+
+test("every production module in a strategy use-case folder has a colocated direct test", async () => {
+  const missingTests = []
+
+  for (const strategyFolder of strategyFolders) {
+    const strategyPath = path.join(useCasesRoot, "strategies", strategyFolder)
+    const entries = await readdir(strategyPath, { withFileTypes: true })
+
+    for (const entry of entries) {
+      if (!entry.isFile() || !entry.name.endsWith(".js") || entry.name.endsWith(".test.js")) {
+        continue
+      }
+      const testPath = path.join(strategyPath, entry.name.replace(/\.js$/, ".test.js"))
+      try {
+        await access(testPath)
+      } catch {
+        missingTests.push(path.relative(harvesterRoot, testPath).replaceAll("\\", "/"))
+      }
+    }
+  }
+
+  assert.deepEqual(
+    missingTests.sort(),
+    [],
+    "Every production module in a strategy use-case bounded context must have a directly colocated .test.js proving its contract; add the missing direct test instead of relying only on distant composition coverage.",
+  )
+})

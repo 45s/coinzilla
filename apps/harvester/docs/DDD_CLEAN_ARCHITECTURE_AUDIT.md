@@ -1,3 +1,14 @@
+## Phase 2 strategy ownership migration — 2026-12-09
+
+The initial DDD refactor [PR #2107](https://github.com/45s/coinzilla/pull/2107) is merged at `c277c5802a23f55a323eea616c1f81110bcebb73`. Phase 2 continues under [issue #2106](https://github.com/45s/coinzilla/issues/2106) and branch `refactor/harvester/strategy-owned-use-cases-2110`.
+
+A source-tree audit confirms that several strategy-owned application workflows still sit at the generic `src/use-cases/` root. Confirmed candidates include four Aggressive workflows (stop, BUY grid submission, SELL grid submission, and trading accounting) and six Recovery Seller workflows (accounting, action authorization, order submission, runtime evaluation, durable STOP, and transition evaluation). Additional RS-specific order callbacks and mixed-SELL reconciliation/fact workflows require caller tracing and will be moved only when ownership is confirmed. `create-recovery-seller-runtime-dispatch.js` remains in bootstrap because it composes strategy dependencies; the strategy evaluator itself belongs to the RS use-case context.
+
+The current increment introduces `test/architecture/strategy-use-case-ownership.test.js` to enforce two concrete rules: strategy-owned use cases do not remain at the generic use-case root, and every production module in the strategy use-case folders has a directly colocated `.test.js`. The first test is intentionally expected to fail against the pre-migration tree; it is the RED evidence for the next move increment. This is an architecture guard, not a blanket rule that every shared use case must be placed under a strategy.
+
+This phase changes module ownership/import paths and test registration only. It must preserve all public contracts, serialized engine behavior, fill/accounting semantics, exact-decimal operations, durable barriers, STOP behavior and fail-closed unknown outcomes. No LIVE or TESTNET exchange writes are authorized.
+
+---
 # Harvester DDD and Clean Architecture Audit
 
 ## Current DDD refactoring checkpoint — 2026-12-09
