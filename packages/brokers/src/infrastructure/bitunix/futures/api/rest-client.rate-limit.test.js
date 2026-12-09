@@ -494,9 +494,10 @@ test("Bitunix Futures clients sharing one scope cannot mix local-only and distri
     apiKey: "bitunix-mixed-scheduler-mode-key",
     rateLimitScope: "uid-scope-mixed-scheduler-mode",
   })
-  new BitunixFuturesRestClient({
+  const localOnlyClient = new BitunixFuturesRestClient({
     config,
   })
+  assert.ok(localOnlyClient)
 
   assert.throws(() => new BitunixFuturesRestClient({
     config,
