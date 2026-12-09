@@ -303,9 +303,8 @@ test("Bitunix Futures REST waits for an injected atomic UID coordinator reservat
     path: "/api/v1/futures/trade/close_all_position",
     globalIntervalMs: 100,
     pathIntervalMs: 1_000,
-    now: 0,
   }], "the coordinator must atomically reserve the shared UID and endpoint-specific rate-limit slot")
-  assert.deepEqual(calls, [250], "REST dispatch must wait until the coordinator's absolute not-before timestamp")
+  assert.deepEqual(calls, [250], "REST dispatch must wait for the delay returned by the coordinator")
 })
 
 test("Bitunix Futures REST rejects malformed distributed rate-limit coordinators before network I/O", async () => {
