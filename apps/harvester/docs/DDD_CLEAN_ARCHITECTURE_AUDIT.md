@@ -1012,3 +1012,8 @@ The HSR run also showed that scenario implementation metadata is an architecture
 ### Startup and archived-audit source-link correction — 2026-12-09
 
 The exact HSR run found one remaining production import in `create-harvester-startup-context.js`; it now resolves the Recovery Seller STOP workflow from the strategy-owned folder. The repository agent-policy check also identified seven source links in the archived 2026-11-25 Recovery Seller runtime audit that still pointed at the pre-migration paths; those links now target the canonical strategy folder. This completes the reported source import and audit-link corrections for the current migration set; exact-head CI must confirm no further references remain.
+
+
+## Agent handoff rules added — 2026-12-09
+
+The canonical strategy ownership, direct test colocation, bootstrap composition, compatibility-facade and scenario implementation-metadata rules are now recorded in `apps/harvester/AGENTS.md`. The executable guard is `test/architecture/strategy-use-case-ownership.test.js`. The remaining shared Portfolio/Aggressive coupling is explicitly transitional and must be removed through injected strategy capabilities without relocating the account-wide serialization owner.
