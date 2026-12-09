@@ -1,6 +1,6 @@
 import { defaultLogger } from "@coinzilla/utils"
 import { loadAppConfig } from "../../infrastructure/config/load-app-config.js"
-import { createRecoverySellerStopWorkflow } from "../../use-cases/create-recovery-seller-stop-workflow.js"
+import { createRecoverySellerStopWorkflow } from "../../use-cases/strategies/recovery-seller/create-recovery-seller-stop-workflow.js"
 import { resolveHarvesterOptions } from "../config/resolve-harvester-options.js"
 import { prepareTelegramOperatorControl } from "../operator-control/prepare-telegram-operator-control.js"
 import { assertRecoverySellerRuntimeAcceptance } from "../harvester-runtime-setup.js"
