@@ -181,3 +181,73 @@ nodeTest("pauses only the affected market when strategy evaluation fails", async
   assert.equal(harness.calls.pauses[0].reason, "STRATEGY_EVALUATION_FAILED")
   assert.equal(harness.calls.pauses[0].error, error)
 })
+
+nodeTest("validates an executable replacement BUY during preflight without submitting it", async () => {
+  const harness = createHarness()
+  harness.context.preflightOnly = true
+  const validatedOrders = [{ side: "BUY", clientOrderId: "replacement-buy-1" }]
+  const validationCalls = []
+  harness.dependencies.submit.validate = async (input) => {
+    validationCalls.push(input)
+    return {
+      ok: true,
+      data: { validatedOrders },
+    }
+  }
+
+  const result = await submitConservativeTransition({
+    dependencies: harness.dependencies,
+    context: harness.context,
+    allocation: harness.allocation,
+    balances: harness.balances,
+  })
+
+  assert.equal(result.ok, true, "A valid replacement BUY must complete preflight successfully.")
+  assert.equal(result.data.preflightValid, true, "A valid executable replacement BUY must be marked preflight-valid.")
+  assert.deepEqual(result.data.validatedOrders, validatedOrders, "Preflight must return the exact validated replacement orders.")
+  assert.equal(validationCalls.length, 1, "Preflight must validate the executable decision exactly once.")
+  assert.equal(validationCalls[0].notifyValidationFailure, false, "Preflight validation must not publish a duplicate failure notification.")
+  assert.equal(harness.calls.submit.length, 0, "Preflight must never submit an exchange order.")
+})
+
+nodeTest("returns a replacement BUY validation failure without submitting it", async () => {
+  const harness = createHarness()
+  harness.context.preflightOnly = true
+  const validationError = new Error("replacement BUY violates current trading rules")
+  const validationResult = {
+    ok: false,
+    errors: [validationError],
+  }
+  harness.dependencies.submit.validate = async () => validationResult
+
+  const result = await submitConservativeTransition({
+    dependencies: harness.dependencies,
+    context: harness.context,
+    allocation: harness.allocation,
+    balances: harness.balances,
+  })
+
+  assert.equal(result, validationResult, "Preflight must preserve the original replacement BUY validation failure.")
+  assert.equal(harness.calls.submit.length, 0, "A failed replacement BUY preflight must not submit an order.")
+})
+
+nodeTest("reports unavailable market data when replacement BUY preflight is deferred", async () => {
+  const harness = createHarness()
+  harness.context.preflightOnly = true
+  harness.dependencies.submit.validate = async () => ({
+    ok: true,
+    data: { deferred: true },
+  })
+
+  const result = await submitConservativeTransition({
+    dependencies: harness.dependencies,
+    context: harness.context,
+    allocation: harness.allocation,
+    balances: harness.balances,
+  })
+
+  assert.equal(result.ok, true, "Deferred preflight is a valid non-error result.")
+  assert.equal(result.data.preflightValid, false, "Unavailable market data must not validate the replacement BUY.")
+  assert.equal(result.data.reason, "REPLACEMENT_MARKET_DATA_UNAVAILABLE", "Deferred preflight must expose its stable reason.")
+  assert.equal(harness.calls.submit.length, 0, "Deferred preflight must not submit an exchange order.")
+})
