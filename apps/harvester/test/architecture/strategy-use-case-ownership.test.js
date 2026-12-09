@@ -12,13 +12,29 @@ const strategyFolders = [
   "recovery-seller",
 ]
 const strategyOwnedRootFilePattern = /^(?:create|submit|update|record|resolve)-(?:aggressive|recovery-seller)-|^recovery-seller-order-callbacks/
+const strategyOwnedRootFileNames = new Set([
+  "create-stop-workflow.js",
+  "create-latest-transition-evaluator.js",
+  "submit-grid-buy-plans.js",
+  "submit-grid-sell-plans.js",
+  "update-trading-accounting.js",
+  "create-accounting-workflow.js",
+  "create-action-authorizer.js",
+  "create-order-submitter.js",
+  "create-runtime-evaluator.js",
+  "create-transition-evaluator.js",
+  "record-mixed-sell-reconciled.js",
+  "order-callbacks.js",
+  "resolve-stop.js",
+  "evaluate-transition-for-market.js",
+])
 
 test("strategy-owned use cases live in their explicit strategy bounded contexts", async () => {
   const rootEntries = await readdir(useCasesRoot, { withFileTypes: true })
   const misplacedFiles = rootEntries
     .filter((entry) => entry.isFile() && entry.name.endsWith(".js"))
     .map((entry) => entry.name)
-    .filter((fileName) => strategyOwnedRootFilePattern.test(fileName))
+    .filter((fileName) => strategyOwnedRootFilePattern.test(fileName) || strategyOwnedRootFileNames.has(fileName.replace(/\.test\.js$/, ".js")))
     .sort()
 
   assert.deepEqual(
