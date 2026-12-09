@@ -4,11 +4,12 @@ import test from "node:test"
 import { BitunixFuturesConfig } from "../config/bitunix-futures-config.js"
 import { BitunixFuturesRestClient } from "./rest-client.js"
 
-function createConfig({ apiKey = "bitunix-rate-limit-test-key" } = {}) {
+function createConfig({ apiKey = "bitunix-rate-limit-test-key", rateLimitScope } = {}) {
   return new BitunixFuturesConfig({
     apiKey,
     apiSecret: "bitunix-rate-limit-test-secret",
     tradingMode: "live",
+    ...(rateLimitScope === undefined ? {} : { rateLimitScope }),
   })
 }
 
@@ -206,4 +207,121 @@ test("Bitunix Futures REST applies the documented slower limits to close-positio
       time: 1_300,
     },
   ], "close-all and flash-close requests must respect their documented per-UID rates while preserving the global queue")
+})
+
+
+test("Bitunix Futures REST shares one in-process schedule across API keys with the same explicit UID scope", async () => {
+  let clock = 0
+  const calls = []
+  const dependencies = {
+    rateLimitNow: () => clock,
+    sleepFn: async (delay) => {
+      clock += delay
+    },
+    fetchFn: async () => {
+      calls.push(clock)
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          code: 0,
+          data: {},
+        }),
+      }
+    },
+  }
+  const firstClient = new BitunixFuturesRestClient({
+    ...dependencies,
+    config: createConfig({
+      apiKey: "bitunix-uid-scope-key-a",
+      rateLimitScope: "uid-scope-test-42",
+    }),
+  })
+  const secondClient = new BitunixFuturesRestClient({
+    ...dependencies,
+    config: createConfig({
+      apiKey: "bitunix-uid-scope-key-b",
+      rateLimitScope: "uid-scope-test-42",
+    }),
+  })
+
+  await Promise.all([
+    firstClient.request({
+      method: "GET",
+      path: "/api/v1/futures/account",
+    }),
+    secondClient.request({
+      method: "GET",
+      path: "/api/v1/futures/account",
+    }),
+  ])
+
+  assert.deepEqual(calls, [0, 100], "different API keys configured for one UID must consume one shared in-process rate-limit schedule")
+})
+
+test("Bitunix Futures REST waits for an injected atomic UID coordinator reservation before dispatch", async () => {
+  let clock = 0
+  const reservations = []
+  const calls = []
+  const client = new BitunixFuturesRestClient({
+    config: createConfig({
+      apiKey: "bitunix-distributed-scheduler-key",
+      rateLimitScope: "uid-scope-distributed-test",
+    }),
+    rateLimitNow: () => clock,
+    sleepFn: async (delay) => {
+      clock += delay
+    },
+    rateLimitCoordinator: {
+      async reserve(input) {
+        reservations.push(input)
+        return input.now + 250
+      },
+    },
+    fetchFn: async () => {
+      calls.push(clock)
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          code: 0,
+          data: {},
+        }),
+      }
+    },
+  })
+
+  await client.request({
+    method: "POST",
+    path: "/api/v1/futures/trade/close_all_position",
+    body: {},
+    stateChanging: true,
+  })
+
+  assert.deepEqual(reservations, [{
+    scope: "uid-scope-distributed-test",
+    path: "/api/v1/futures/trade/close_all_position",
+    globalIntervalMs: 100,
+    pathIntervalMs: 1_000,
+    now: 0,
+  }], "the coordinator must atomically reserve the shared UID and endpoint-specific rate-limit slot")
+  assert.deepEqual(calls, [250], "REST dispatch must wait until the coordinator's absolute not-before timestamp")
+})
+
+test("Bitunix Futures REST rejects malformed distributed rate-limit coordinators before network I/O", async () => {
+  let requestCount = 0
+  assert.throws(() => new BitunixFuturesRestClient({
+    config: createConfig({
+      apiKey: "bitunix-invalid-coordinator-key",
+      rateLimitScope: "uid-scope-invalid-coordinator",
+    }),
+    rateLimitCoordinator: {
+      reserve: true,
+    },
+    fetchFn: async () => {
+      requestCount += 1
+    },
+  }), /rateLimitCoordinator.*reserve/i, "a coordinator without a callable atomic reserve operation must be rejected during client construction")
+
+  assert.equal(requestCount, 0, "invalid coordinator configuration must fail before any REST dispatch")
 })
