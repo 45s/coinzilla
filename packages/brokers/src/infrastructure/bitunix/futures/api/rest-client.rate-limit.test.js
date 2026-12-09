@@ -487,3 +487,21 @@ test("Bitunix Futures REST rejects invalid coordinator delays without dispatch",
     assert.equal(requestCount, 0, "invalid coordinator delay must never reach the exchange transport")
   }
 })
+
+
+test("Bitunix Futures clients sharing one scope cannot mix local-only and distributed pacing", () => {
+  const config = createConfig({
+    apiKey: "bitunix-mixed-scheduler-mode-key",
+    rateLimitScope: "uid-scope-mixed-scheduler-mode",
+  })
+  new BitunixFuturesRestClient({
+    config,
+  })
+
+  assert.throws(() => new BitunixFuturesRestClient({
+    config,
+    rateLimitCoordinator: {
+      reserve: async () => 0,
+    },
+  }), /must all use the same rate-limit coordinator mode/i, "one client must not bypass a distributed coordinator used by another client for the same UID scope")
+})
