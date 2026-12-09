@@ -432,21 +432,17 @@ No trading behavior, strategy policy, broker protocol or exchange operation is c
 
 Moved Aggressive stop/grid BUY/grid SELL/accounting workflows and Recovery Seller accounting/authorization/order submission/runtime evaluation/durable STOP/transition evaluation/STOP resolution/mixed-SELL reconciliation/order callbacks into their explicit strategy use-case folders with colocated tests. Added direct tests for RS order callback ownership and an architecture guard for strategy-folder ownership/test colocation. Shared execution/commitment/order-registry and bootstrap composition remain shared. The 1,306-line RS accounting workflow remains a separately tracked decomposition target because it owns a shared atomic accounting boundary; do not split it mechanically during this migration. Exact-head CI remains pending.
 
-
 ### Strategy ownership import-graph correction — 2026-12-09
 
 The first migration CI run found production and scenario consumers still importing the old generic use-case paths. Updated the shared Portfolio workflow, Conservative runtime composition and Recovery Seller HSR scenario roots/executors to use the canonical strategy-owned Aggressive/Recovery Seller modules. Critical-behavior owners were added for RS accounting/reconciliation, order submission/ownership and runtime evaluation. The RS accounting workflow remains a separate test-first decomposition candidate; shared Portfolio serialization must remain account-scoped.
-
 
 ### Critical behavior coverage baseline collection — 2026-12-09
 
 Recovery Seller accounting/reconciliation, order submission/ownership and runtime evaluation now have explicit behavior ownership and mapped HSR integration evidence. Seven newly tracked RS application modules temporarily use zero-valued coverage placeholders to unblock the coverage measurement workflow; these must be replaced by exact measured baseline/minimum/latestObserved values before the migration is considered complete or ready for review.
 
-
 ### Recovery Seller callback test lint correction — 2026-12-09
 
 The direct order-callback test was reformatted to comply with the repository's strict object-property-newline rule; test semantics are unchanged. The critical behavior inventory now maps production HSR integration evidence for the RS order-submission, accounting/reconciliation and runtime-evaluation behaviors. Temporary zero coverage placeholders remain explicitly non-final and must be replaced with measured values.
-
 
 ## HSR import-graph and scenario metadata migration — 2026-12-09
 
@@ -454,22 +450,18 @@ The next HSR/unit run found additional consumers that are not discoverable from 
 
 The HSR run also showed that scenario implementation metadata is an architecture boundary in its own right: moving source files without updating factory-generated `implementation` lists leaves scenario registry entries pointing at deleted files. Future strategy-folder migrations must update production imports, tests, scenario factories/definitions, targeted-test registration, critical behavior ownership and docs together.
 
-
 ### Startup and archived-audit source-link correction — 2026-12-09
 
 The exact HSR run found one remaining production import in `create-harvester-startup-context.js`; it now resolves the Recovery Seller STOP workflow from the strategy-owned folder. The repository agent-policy check also identified seven source links in the archived 2026-11-25 Recovery Seller runtime audit that still pointed at the pre-migration paths; those links now target the canonical strategy folder. This completes the reported source import and audit-link corrections for the current migration set; exact-head CI must confirm no further references remain.
-
 
 ### Agent handoff contract
 
 `apps/harvester/AGENTS.md` now records the canonical strategy application folders, direct-test colocation requirement, bootstrap composition boundary, compatibility-facade policy and complete scenario-metadata migration checklist. `test/architecture/strategy-use-case-ownership.test.js` enforces folder ownership and direct test colocation.
 
-
 ### Test bootstrap consumer correction — 2026-12-09
 
 The Windows Scenario Runner exposed one remaining test-support import of the pre-migration Recovery Seller STOP path in `test/bootstrap/start-harvester-test-support.js`. Updated it to the strategy-owned STOP workflow. This is test composition only; production startup behavior is unchanged. Exact-head Linux/Windows Scenario Runner and full Harvester regression results are still required.
 
-
 ### Measured Recovery Seller coverage baselines — 2026-12-09
 
-Replaced the temporary zero placeholders with measured line/branch/function coverage for all seven new Recovery Seller application modules. The measured baselines are 89.05/83.90/93.33 (accounting), 81.68/66.67/100 (authorizer), 90.03/74.63/100 (order submitter), 96.56/81.03/100 (runtime evaluator), 90.19/73.13/100 (transition evaluator), 80.92/60.61/91.67 (mixed-SELL reconciliation), and 92.47/76.92/100 (order callbacks). Minimum floors are set below the measured baseline to prevent regression. The coverage run also identified one remaining test import in `shared-order-registry.integration.test.js`, corrected in the same migration increment; final exact-head coverage must refresh `latestObserved` after that test executes.
+Replaced the temporary zero placeholders with measured line/branch/function coverage for all seven new Recovery Seller application modules. The measured baselines are 89.05/83.90/93.33 (accounting), 81.68/66.67/100 (authorizer), 90.03/74.63/100 (order submitter), 96.56/81.03/100 (runtime evaluator), 90.19/73.13/100 (transition evaluator), 80.92/60.61/91.67 (mixed-SELL reconciliation), and 92.47/76.92/100 (order callbacks). Minimum floors are set below the measured baseline to prevent regression. The exact-head CI run on `0426ab7` failed because `shared-order-registry.integration.test.js` retained a stale Recovery Seller STOP import; the same failure blocked the Harvester coverage run before the new coverage observations could be refreshed. That import is corrected on the current branch. Repository Quality also identified repeated blank lines in the three changed maintained Markdown documents; those formatting violations are corrected without changing their content. All required workflows must be rerun on the new exact head before this migration is ready.
