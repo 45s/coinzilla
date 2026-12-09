@@ -43,18 +43,25 @@ asset: quoteAsset }),
   })
 }
 
-function applyAccountingFills(fills, { fillMarket = market } = {}) {
+function applyAccountingFills({ fills, fillMarket = market }) {
   let portfolio = new Portfolio()
   let recoveryLedger = RecoveryLedger.empty({ market: fillMarket })
 
   for (const fill of fills) {
-    const result = updateTradingAccounting({ portfolio, recoveryLedger, fill })
+    const result = updateTradingAccounting({
+      portfolio,
+      recoveryLedger,
+      fill,
+    })
     assert.equal(result.ok, true, result.errors?.[0]?.message)
     assert.equal(result.data.applied, true)
     ;({ portfolio, recoveryLedger } = result.data)
   }
 
-  return { portfolio, recoveryLedger }
+  return {
+    portfolio,
+    recoveryLedger,
+  }
 }
 
 function makeCommissionedFill({
@@ -71,16 +78,32 @@ function makeCommissionedFill({
     quantity,
     quoteQuantity,
     commissions: [
-      new Commission({ amount: new Money({ amount: baseCommission, asset: baseAsset }) }),
-      new Commission({ amount: new Money({ amount: quoteCommission, asset: quoteAsset }) }),
+      new Commission({
+        amount: new Money({
+          amount: baseCommission,
+          asset: baseAsset,
+        }),
+      }),
+      new Commission({
+        amount: new Money({
+          amount: quoteCommission,
+          asset: quoteAsset,
+        }),
+      }),
     ],
   })
 }
 
-function makeThirdAssetCommission(amount, quoteValue, asset) {
+function makeThirdAssetCommission({ amount, quoteValue, asset }) {
   return new Commission({
-    amount: new Money({ amount, asset }),
-    quoteValue: new Money({ amount: quoteValue, asset: quoteAsset }),
+    amount: new Money({
+      amount,
+      asset,
+    }),
+    quoteValue: new Money({
+      amount: quoteValue,
+      asset: quoteAsset,
+    }),
   })
 }
 
@@ -91,29 +114,55 @@ function createThirdAssetCommissionFills(thirdAsset) {
       quantity: "100",
       quoteQuantity: "10",
       commissions: [
-        makeThirdAssetCommission("0.001", "0.02", thirdAsset),
-        makeThirdAssetCommission("0.002", "0.01", thirdAsset),
+        makeThirdAssetCommission({
+          amount: "0.001",
+          quoteValue: "0.02",
+          asset: thirdAsset,
+        }),
+        makeThirdAssetCommission({
+          amount: "0.002",
+          quoteValue: "0.01",
+          asset: thirdAsset,
+        }),
       ],
     }),
     makeFill({
       tradeId: "third-fee-buy-2",
       quantity: "50",
       quoteQuantity: "5",
-      commissions: [makeThirdAssetCommission("0.002", "0.03", thirdAsset)],
+      commissions: [
+        makeThirdAssetCommission({
+          amount: "0.002",
+          quoteValue: "0.03",
+          asset: thirdAsset,
+        }),
+      ],
     }),
     makeFill({
       tradeId: "third-fee-sell-1",
       side: "SELL",
       quantity: "40",
       quoteQuantity: "4.4",
-      commissions: [makeThirdAssetCommission("0.001", "0.02", thirdAsset)],
+      commissions: [
+        makeThirdAssetCommission({
+          amount: "0.001",
+          quoteValue: "0.02",
+          asset: thirdAsset,
+        }),
+      ],
     }),
     makeFill({
       tradeId: "third-fee-sell-2",
       side: "SELL",
       quantity: "50",
       quoteQuantity: "5.5",
-      commissions: [makeThirdAssetCommission("0.001", "0.01", thirdAsset)],
+      commissions: [
+        makeThirdAssetCommission({
+          amount: "0.001",
+          quoteValue: "0.01",
+          asset: thirdAsset,
+        }),
+      ],
     }),
   ]
 }
@@ -181,9 +230,45 @@ function createFeeAdjustedRecoveryFills() {
   ]
 }
 
+function createZroFill({ tradeId, brokerOrderId, market, price, quoteQuantity }) {
+  return new Fill({
+    tradeId,
+    brokerOrderId,
+    market,
+    side: "BUY",
+    price: new Money({
+      amount: price,
+      asset: market.quoteAsset,
+    }),
+    quantity: new Quantity({
+      amount: "5",
+      asset: market.baseAsset,
+    }),
+    quoteQuantity: new Money({
+      amount: quoteQuantity,
+      asset: market.quoteAsset,
+    }),
+    commissions: [
+      new Commission({
+        amount: new Money({
+          amount: "0.005",
+          asset: market.baseAsset,
+        }),
+      }),
+    ],
+    commissionStatus: "COMPLETE",
+  })
+}
+
 function createZroTestnetFixture() {
-  const zroAsset = new Asset({ id: "zro", code: "ZRO" })
-  const usdtAsset = new Asset({ id: "usdt-zro-test", code: "USDT" })
+  const zroAsset = new Asset({
+    id: "zro",
+    code: "ZRO",
+  })
+  const usdtAsset = new Asset({
+    id: "usdt-zro-test",
+    code: "USDT",
+  })
   const zroMarket = new Market({
     venue: "binance",
     symbol: "ZROUSDT",
@@ -191,31 +276,26 @@ function createZroTestnetFixture() {
     quoteAsset: usdtAsset,
   })
   const fills = [
-    new Fill({
+    createZroFill({
       tradeId: "9939",
       brokerOrderId: "698704",
       market: zroMarket,
-      side: "BUY",
-      price: new Money({ amount: "1.792", asset: usdtAsset }),
-      quantity: new Quantity({ amount: "5", asset: zroAsset }),
-      quoteQuantity: new Money({ amount: "8.96", asset: usdtAsset }),
-      commissions: [new Commission({ amount: new Money({ amount: "0.005", asset: zroAsset }) })],
-      commissionStatus: "COMPLETE",
+      price: "1.792",
+      quoteQuantity: "8.96",
     }),
-    new Fill({
+    createZroFill({
       tradeId: "9940",
       brokerOrderId: "698746",
       market: zroMarket,
-      side: "BUY",
-      price: new Money({ amount: "1.789", asset: usdtAsset }),
-      quantity: new Quantity({ amount: "5", asset: zroAsset }),
-      quoteQuantity: new Money({ amount: "8.945", asset: usdtAsset }),
-      commissions: [new Commission({ amount: new Money({ amount: "0.005", asset: zroAsset }) })],
-      commissionStatus: "COMPLETE",
+      price: "1.789",
+      quoteQuantity: "8.945",
     }),
   ]
 
-  return { zroMarket, fills }
+  return {
+    zroMarket,
+    fills,
+  }
 }
 
 
@@ -331,10 +411,13 @@ asset: quoteAsset }),
 })
 
 test("preserves third-asset commission accounting across multiple BUY and SELL fills", () => {
-  const thirdAsset = new Asset({ id: "bnb", code: "BNB" })
-  const { portfolio, recoveryLedger } = applyAccountingFills(
-    createThirdAssetCommissionFills(thirdAsset),
-  )
+  const thirdAsset = new Asset({
+    id: "bnb",
+    code: "BNB",
+  })
+  const { portfolio, recoveryLedger } = applyAccountingFills({
+    fills: createThirdAssetCommissionFills(thirdAsset),
+  })
   const position = portfolio.getPosition({ marketId: market.id })
 
   assert.equal(position.baseQuantity.amount, "60")
@@ -561,7 +644,9 @@ asset: quoteAsset }) }),
 })
 
 test("reconciles multiple commission-bearing fills exactly across Portfolio and RecoveryLedger", () => {
-  const { portfolio, recoveryLedger } = applyAccountingFills(createCommissionBearingFills())
+  const { portfolio, recoveryLedger } = applyAccountingFills({
+    fills: createCommissionBearingFills(),
+  })
   const position = portfolio.getPosition({ marketId: market.id })
 
   assert.equal(position.baseQuantity.amount, "57.6")
@@ -578,7 +663,9 @@ test("reconciles multiple commission-bearing fills exactly across Portfolio and 
 })
 
 test("reconciles fee-adjusted Portfolio cash flow with RecoveryLedger cycle profit", () => {
-  const { portfolio, recoveryLedger } = applyAccountingFills(createFeeAdjustedRecoveryFills())
+  const { portfolio, recoveryLedger } = applyAccountingFills({
+    fills: createFeeAdjustedRecoveryFills(),
+  })
   const position = portfolio.getPosition({ marketId: market.id })
   const completion = evaluateRecoveryCompletion({
     sellOrderFullyFilled: true,
@@ -647,7 +734,10 @@ quoteQuantity: "9.9" }),
 
 test("reconciles the two observed ZROUSDT TESTNET executions exactly and deduplicates replays", () => {
   const { zroMarket, fills } = createZroTestnetFixture()
-  const { portfolio, recoveryLedger } = applyAccountingFills(fills, { fillMarket: zroMarket })
+  const { portfolio, recoveryLedger } = applyAccountingFills({
+    fills,
+    fillMarket: zroMarket,
+  })
   const position = portfolio.getPosition({ marketId: zroMarket.id })
 
   assert.equal(position.baseQuantity.amount, "9.99")
@@ -658,7 +748,11 @@ test("reconciles the two observed ZROUSDT TESTNET executions exactly and dedupli
   assert.equal(portfolio.appliedFillIds.length, 2)
   assert.equal(recoveryLedger.appliedFillIds.length, 2)
 
-  const duplicate = updateTradingAccounting({ portfolio, recoveryLedger, fill: fills[1] })
+  const duplicate = updateTradingAccounting({
+    portfolio,
+    recoveryLedger,
+    fill: fills[1],
+  })
   assert.equal(duplicate.ok, true)
   assert.equal(duplicate.data.applied, false)
   assert.equal(duplicate.data.duplicate, true)
