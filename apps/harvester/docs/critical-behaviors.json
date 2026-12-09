@@ -478,7 +478,8 @@
         "src/domain/portfolio/position.js",
         "src/domain/strategies/strategy-ids.js",
         "src/use-cases/strategies/coin-grabber-conservative/create-recovery-sell-cancellation-workflow.js",
-        "src/use-cases/strategies/coin-grabber-conservative/create-trailing-buy-cancellation-workflow.js"
+        "src/use-cases/strategies/coin-grabber-conservative/create-trailing-buy-cancellation-workflow.js",
+        "src/use-cases/strategies/coin-grabber-conservative/update-trading-accounting.js"
       ],
       "tests": [
         {
@@ -520,6 +521,36 @@
           "path": "test/replays/ada-conservative-recovery-replay.test.js",
           "name": "replays ADA below-target accounting from a late fill on one pre-existing BUY and preserves fail-closed shutdown",
           "kind": "integration"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/update-trading-accounting.test.js",
+          "name": "applies a canonical BUY fill to Portfolio and RecoveryLedger together",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/update-trading-accounting.test.js",
+          "name": "applies SELL proceeds net of actual quote commission to the recovery ledger",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/update-trading-accounting.test.js",
+          "name": "applies identical duplicate fills idempotently to both projections",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/update-trading-accounting.test.js",
+          "name": "fails closed on third-asset fees without quote valuation and accepts a reliable valuation",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/update-trading-accounting.test.js",
+          "name": "rejects a wrong-market fill atomically when Portfolio accepts but RecoveryLedger rejects",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/update-trading-accounting.test.js",
+          "name": "reconciles multiple commission-bearing fills exactly across Portfolio and RecoveryLedger",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "active",
