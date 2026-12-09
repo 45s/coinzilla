@@ -1135,6 +1135,7 @@ export class BitunixFuturesBroker {
       fetchFn,
       now,
       nonceFactory,
+      rateLimitCoordinator,
       privateEventTimeoutMs = 5_000,
     } = dependencies
     ensure.function({
@@ -1158,6 +1159,7 @@ export class BitunixFuturesBroker {
       fetchFn,
       now,
       nonceFactory,
+      rateLimitCoordinator,
     })
     this.webSocketClientFactory = webSocketClientFactory
     this.publicWebSocketClient = null
