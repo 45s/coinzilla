@@ -940,3 +940,16 @@ The exact-head CI run on `f8f08d6611ee06ed41762075faf7da0f4394479e` exposed a re
 ## Aggressive application strategy-folder naming — 2026-12-09
 
 Renamed the application evaluator folder from `strategies/aggressive/` to `strategies/coin-grabber-aggressive/` to match its actual `StrategyId.COIN_GRABBER_AGGRESSIVE` ownership and the explicit strategy-folder convention used by Coin Grabber Conservative. Updated the dispatcher import, targeted-test registration, critical-behavior source/test paths and architecture references in the same change. Domain-owned `src/domain/strategies/aggressive/` modules are intentionally unchanged: they are the Aggressive domain model/policy folder, not the application use-case folder being renamed.
+
+
+## Corrected exact-head verification — 2026-12-09
+
+**Status: implementation and required CI complete; PR #2107 remains open for owner review/merge.**
+
+- Exact PR head: `72d4267c799b62a82ac827575849a0fece6e3d20`; base `develop`: `cd15a582ae4bb20e8383d8030b418e8b57d7d2ed`; 96 commits ahead, 0 behind.
+- All seven required workflows passed on this exact head: Harvester Targeted Tests, Unit Tests, Test Coverage, Repository Quality, External Documentation Links, Dependency Audit and Harvester Process Lock.
+- Harvester configured regression matrix: 272/272 files passed; HSR production scenario execution: 23 scenarios passed.
+- Harvester critical-module coverage gate passed for all 133 registered modules. Workspace unit tests, workspace JavaScript quality, strict changed-file ESLint, JavaScript syntax, external documentation links, production dependency audit, Windows Scenario Runner and Linux/Windows process-lock checks all passed.
+- Read-only Binance TESTNET integration was skipped by workflow configuration. No LIVE or TESTNET exchange writes were performed.
+- The final two corrections are test-fixture-only context restoration and the application evaluator folder rename to `coin-grabber-aggressive/`; neither changes trading policy or broker protocol.
+- The PR remains draft/open pending owner review. Do not merge or enable auto-merge.
