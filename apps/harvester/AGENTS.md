@@ -151,7 +151,6 @@ test/scenarios/<strategy>/<business-sequence>/<case-name>/
 
 For per-case folders, the strategy registry must discover canonical `scenario.js` exports recursively under the strategy directory. Do not add per-case imports to the central registry. The shared Harvester targeted-test discovery entry point must recursively import every `execution.test.js`; do not add individual case tests to `config.targetedTestFiles`. Adding a new per-case business scenario must require only its folder, `scenario.js`, and `execution.test.js`. Preserve the same canonical `defineScenario({...})` object for DSR and HSR.
 
-
 ## Strategy application ownership and test boundaries
 
 - Strategy-specific application workflows belong under `src/use-cases/strategies/<canonical-strategy-id>/`, not directly under the generic `src/use-cases/` root. Canonical application folders are `coin-grabber-aggressive/`, `coin-grabber-conservative/`, and `recovery-seller/`. Do not create a generic `aggressive/` application folder; `aggressive/` under `src/domain/strategies/` is a separate domain-model namespace and remains valid.
