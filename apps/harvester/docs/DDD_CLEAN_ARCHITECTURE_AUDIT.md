@@ -831,7 +831,7 @@ Applied the repository's multiline object-property formatting rule to the evalua
 
 ### Multi-strategy evaluator DDD extraction — 2026-12-08
 
-Reduced the shared `create-latest-transition-evaluator.js` from 1,145 lines to a small dispatcher. Conservative transition evaluation now lives in the approved `strategies/coin-grabber-conservative/` folder; Aggressive evaluation lives in `strategies/aggressive/`; Recovery Seller routing/logging lives in `strategies/recovery-seller/`; the shared admission gate is isolated in `get-strategy-evaluation-gate.js`. This removes direct strategy policy imports from the dispatcher and makes strategy ownership explicit. Added colocated direct tests for each extracted strategy evaluator and the shared gate, registered them in the targeted suite and critical-behavior inventory. Exact-head tests and measured coverage remain required.
+Reduced the shared `create-latest-transition-evaluator.js` from 1,145 lines to a small dispatcher. Conservative transition evaluation now lives in the approved `strategies/coin-grabber-conservative/` folder; Coin Grabber Aggressive evaluation lives in `strategies/coin-grabber-aggressive/`; Recovery Seller routing/logging lives in `strategies/recovery-seller/`; the shared admission gate is isolated in `get-strategy-evaluation-gate.js`. This removes direct strategy policy imports from the dispatcher and makes strategy ownership explicit. Added colocated direct tests for each extracted strategy evaluator and the shared gate, registered them in the targeted suite and critical-behavior inventory. Exact-head tests and measured coverage remain required.
 
 
 ### Nested test-object formatting correction — 2026-12-08
@@ -935,3 +935,8 @@ Strict changed-file ESLint found the extracted `createCancellationRuntime` fixtu
 ## Cancellation runtime fixture regression — 2026-12-09
 
 The exact-head CI run on `f8f08d6611ee06ed41762075faf7da0f4394479e` exposed a regression in `createCancellationRuntime`: the extracted fixture constructed its cancellation `context` but omitted it from the returned runtime object. The harness then attempted to attach the operational-state cancellation command through `runtime.context`, causing the owned-BUY cancellation tests to fail before exercising the workflow. The same omission left the local `context` variable unused, failing strict ESLint and the use-case lint regression. Restored `context` to the fixture return value; production behavior and safety policy are unchanged. Exact-head CI rerun is required.
+
+
+## Aggressive application strategy-folder naming — 2026-12-09
+
+Renamed the application evaluator folder from `strategies/aggressive/` to `strategies/coin-grabber-aggressive/` to match its actual `StrategyId.COIN_GRABBER_AGGRESSIVE` ownership and the explicit strategy-folder convention used by Coin Grabber Conservative. Updated the dispatcher import, targeted-test registration, critical-behavior source/test paths and architecture references in the same change. Domain-owned `src/domain/strategies/aggressive/` modules are intentionally unchanged: they are the Aggressive domain model/policy folder, not the application use-case folder being renamed.

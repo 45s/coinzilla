@@ -1,4 +1,4 @@
-import { createAggressiveLatestTransitionEvaluator } from "./strategies/aggressive/create-latest-transition-evaluator.js"
+import { createAggressiveLatestTransitionEvaluator } from "./strategies/coin-grabber-aggressive/create-latest-transition-evaluator.js"
 import { createConservativeLatestTransitionEvaluator } from "./strategies/coin-grabber-conservative/create-latest-transition-evaluator.js"
 import { evaluateRecoverySellerTransitionForMarket } from "./strategies/recovery-seller/evaluate-transition-for-market.js"
 

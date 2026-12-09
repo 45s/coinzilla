@@ -3072,7 +3072,7 @@
         "src/domain/strategies/aggressive-strategy.js",
         "src/use-cases/create-aggressive-stop-workflow.js",
         "src/bootstrap/shutdown/create-aggressive-shutdown-participant.js",
-        "src/use-cases/strategies/aggressive/create-latest-transition-evaluator.js"
+        "src/use-cases/strategies/coin-grabber-aggressive/create-latest-transition-evaluator.js"
       ],
       "integrationRequired": false,
       "tests": [
@@ -3482,12 +3482,12 @@
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/strategies/aggressive/create-latest-transition-evaluator.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-latest-transition-evaluator.test.js",
           "name": "skips symbols without an enabled Aggressive execution route",
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/strategies/aggressive/create-latest-transition-evaluator.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-latest-transition-evaluator.test.js",
           "name": "rejects an Aggressive route that overlaps a Conservative market",
           "kind": "failure"
         }
@@ -5411,7 +5411,7 @@
       }
     },
     {
-      "path": "src/use-cases/strategies/aggressive/create-latest-transition-evaluator.js",
+      "path": "src/use-cases/strategies/coin-grabber-aggressive/create-latest-transition-evaluator.js",
       "baseline": {
         "lines": 91.38,
         "branches": 77.78,
