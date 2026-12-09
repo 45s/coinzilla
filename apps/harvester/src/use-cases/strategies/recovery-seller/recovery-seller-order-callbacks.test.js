@@ -66,7 +66,10 @@ test("registers pending RS order ownership and preserves it through broker ackno
   const { state, callbacks } = createFixture()
   const pendingOrder = createOrder()
 
-  const pending = callbacks.onPendingOrder({ order: pendingOrder, ownership })
+  const pending = callbacks.onPendingOrder({
+    order: pendingOrder,
+    ownership,
+  })
   assert.equal(pending.applied, true, "The first valid RS pending order must be registered before broker submission.")
   assert.equal(state.orderRegistry.getOrder({ clientOrderId: pendingOrder.clientOrderId }).status, "PENDING",
     "The registry must retain the pending state until a broker acknowledgement is received.")
@@ -95,9 +98,15 @@ test("registers pending RS order ownership and preserves it through broker ackno
 test("retains UNKNOWN submission outcomes and their ownership for reconciliation", () => {
   const { state, callbacks } = createFixture()
   const pendingOrder = createOrder()
-  callbacks.onPendingOrder({ order: pendingOrder, ownership })
+  callbacks.onPendingOrder({
+    order: pendingOrder,
+    ownership,
+  })
 
-  const result = callbacks.onSubmissionFailure({ order: pendingOrder, outcome: "UNKNOWN" })
+  const result = callbacks.onSubmissionFailure({
+    order: pendingOrder,
+    outcome: "UNKNOWN",
+  })
 
   assert.equal(result.applied, true, "An ambiguous submission outcome must transition the pending order to UNKNOWN.")
   assert.equal(state.orderRegistry.getOrder({ clientOrderId: pendingOrder.clientOrderId }).status, "UNKNOWN",
@@ -111,9 +120,15 @@ test("retains UNKNOWN submission outcomes and their ownership for reconciliation
 test("removes a rejected pending RS order and its ownership without retaining a false active order", () => {
   const { state, callbacks } = createFixture()
   const pendingOrder = createOrder()
-  callbacks.onPendingOrder({ order: pendingOrder, ownership })
+  callbacks.onPendingOrder({
+    order: pendingOrder,
+    ownership,
+  })
 
-  const result = callbacks.onSubmissionFailure({ order: pendingOrder, outcome: "REJECTED" })
+  const result = callbacks.onSubmissionFailure({
+    order: pendingOrder,
+    outcome: "REJECTED",
+  })
 
   assert.equal(result.removed, true, "A definitive broker rejection must remove the never-accepted pending order.")
   assert.equal(state.orderRegistry.getOrder({ clientOrderId: pendingOrder.clientOrderId }), undefined,
@@ -125,13 +140,22 @@ test("removes a rejected pending RS order and its ownership without retaining a 
 test("distinguishes an unregistered deferral from a registered pending-order deferral", () => {
   const { state, callbacks } = createFixture()
   const pendingOrder = createOrder()
-  const unregistered = callbacks.onSubmissionDeferred({ order: pendingOrder, registered: false })
+  const unregistered = callbacks.onSubmissionDeferred({
+    order: pendingOrder,
+    registered: false,
+  })
   assert.equal(unregistered.removed, false, "A deferral before pending registration must not mutate the order registry.")
   assert.equal(state.orderRegistry.getOrder({ clientOrderId: pendingOrder.clientOrderId }), undefined,
     "An unregistered deferred order must remain absent from canonical order state.")
 
-  callbacks.onPendingOrder({ order: pendingOrder, ownership })
-  const registered = callbacks.onSubmissionDeferred({ order: pendingOrder, registered: true })
+  callbacks.onPendingOrder({
+    order: pendingOrder,
+    ownership,
+  })
+  const registered = callbacks.onSubmissionDeferred({
+    order: pendingOrder,
+    registered: true,
+  })
   assert.equal(registered.removed, true, "A registered pending order must be removed when submission is deferred.")
   assert.equal(state.orderRegistry.getOrder({ clientOrderId: pendingOrder.clientOrderId }), undefined,
     "A deferred registered order must not remain as a phantom pending order.")
@@ -146,7 +170,10 @@ test("rejects pending RS orders without complete strategy and cycle ownership", 
   assert.throws(
     () => callbacks.onPendingOrder({
       order: pendingOrder,
-      ownership: { ...ownership, cycleId: "" },
+      ownership: {
+        ...ownership,
+        cycleId: "",
+      },
     }),
     /Recovery Seller submission requires matching RS strategy, Position, purpose and cycle ownership/,
     "A pending RS order without a valid cycle identity must fail before entering the shared order registry.",

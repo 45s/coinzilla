@@ -441,3 +441,8 @@ The first migration CI run found production and scenario consumers still importi
 ### Critical behavior coverage baseline collection — 2026-12-09
 
 Recovery Seller accounting/reconciliation, order submission/ownership and runtime evaluation now have explicit behavior ownership and mapped HSR integration evidence. Seven newly tracked RS application modules temporarily use zero-valued coverage placeholders to unblock the coverage measurement workflow; these must be replaced by exact measured baseline/minimum/latestObserved values before the migration is considered complete or ready for review.
+
+
+### Recovery Seller callback test lint correction — 2026-12-09
+
+The direct order-callback test was reformatted to comply with the repository's strict object-property-newline rule; test semantics are unchanged. The critical behavior inventory now maps production HSR integration evidence for the RS order-submission, accounting/reconciliation and runtime-evaluation behaviors. Temporary zero coverage placeholders remain explicitly non-final and must be replaced with measured values.

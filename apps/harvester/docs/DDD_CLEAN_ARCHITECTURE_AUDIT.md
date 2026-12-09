@@ -995,3 +995,8 @@ The critical behavior inventory now gives explicit owners to Recovery Seller acc
 Added explicit behavior owners and mapped integration/replay evidence for Recovery Seller order submission/ownership, accounting/reconciliation and runtime evaluation. The mapped production scenario evidence includes canonical RS SELL submission, terminal mixed-SELL reconciliation and runtime SELL dispatch. The new direct order-callback tests cover pending registration, acknowledgement identity, UNKNOWN retention, definitive rejection, deferral and invalid ownership.
 
 **Temporary coverage collection note:** seven newly registered RS application modules have zero-valued baseline/minimum placeholders solely to let the critical-behavior contract proceed to the actual coverage run. These are not acceptable final thresholds and must be replaced with exact measured coverage values before the PR is review-ready. Do not merge this temporary inventory state or claim coverage passed until the measured floors are committed and exact-head CI is green.
+
+
+### Recovery Seller callback test lint correction — 2026-12-09
+
+The direct order-callback test was reformatted to comply with the repository's strict object-property-newline rule; test semantics are unchanged. The critical behavior inventory now maps production HSR integration evidence for the RS order-submission, accounting/reconciliation and runtime-evaluation behaviors. Temporary zero coverage placeholders remain explicitly non-final and must be replaced with measured values.
