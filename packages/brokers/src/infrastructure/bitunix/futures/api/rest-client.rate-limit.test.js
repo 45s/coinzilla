@@ -325,3 +325,55 @@ test("Bitunix Futures REST rejects malformed distributed rate-limit coordinators
 
   assert.equal(requestCount, 0, "invalid coordinator configuration must fail before any REST dispatch")
 })
+
+
+test("Bitunix Futures REST requires an explicit UID scope when a distributed coordinator is injected", () => {
+  assert.throws(() => new BitunixFuturesRestClient({
+    config: createConfig({
+      apiKey: "bitunix-missing-scope-key",
+    }),
+    rateLimitCoordinator: {
+      reserve: async () => 0,
+    },
+  }), /requires an explicit non-secret rateLimitScope/i, "a distributed coordinator must never receive an API key as an implicit scope")
+})
+
+test("Bitunix Futures REST does not dispatch when the shared coordinator cannot reserve a UID slot", async () => {
+  let requestCount = 0
+  const client = new BitunixFuturesRestClient({
+    config: createConfig({
+      apiKey: "bitunix-coordinator-failure-key",
+      rateLimitScope: "uid-scope-coordinator-failure",
+    }),
+    rateLimitCoordinator: {
+      reserve: async () => {
+        throw new Error("shared scheduler unavailable")
+      },
+    },
+    fetchFn: async () => {
+      requestCount += 1
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          code: 0,
+          data: {},
+        }),
+      }
+    },
+  })
+
+  await assert.rejects(
+    client.request({
+      method: "POST",
+      path: "/api/v1/futures/trade/place_order",
+      body: {
+        symbol: "BTCUSDT",
+      },
+      stateChanging: true,
+    }),
+    /shared scheduler unavailable/i,
+    "a failed distributed reservation must propagate instead of falling back to process-local pacing",
+  )
+  assert.equal(requestCount, 0, "a state-changing REST request must not be sent without a successful shared UID reservation")
+})
