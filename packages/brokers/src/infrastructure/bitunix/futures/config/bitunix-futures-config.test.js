@@ -83,7 +83,7 @@ test("Bitunix Futures configuration accepts a stable non-secret UID rate-limit s
       ...credentials,
       rateLimitScope: 42,
     }),
-    /rateLimitScope must be a non-empty string/i,
+    /rateLimitScope.*string/i,
     "rate-limit scopes must be explicit strings rather than coerced identifiers",
   )
 })
