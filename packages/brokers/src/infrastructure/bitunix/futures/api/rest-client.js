@@ -331,7 +331,7 @@ function createRateLimiterKey({ scope }) {
     .digest("hex")
 }
 
-function getSharedRateLimiter({ scope, rateLimitNow, sleepFn }) {
+function getSharedRateLimiter({ scope, rateLimitNow, sleepFn, usesRateLimitCoordinator }) {
   const now = rateLimitNow()
   if (!Number.isSafeInteger(now) || now < 0) {
     throw new TypeError("Bitunix Futures rate-limit clock must return a non-negative safe integer")
@@ -341,6 +341,9 @@ function getSharedRateLimiter({ scope, rateLimitNow, sleepFn }) {
   })
   const existing = RATE_LIMITERS.get(key)
   if (existing) {
+    if (existing.usesRateLimitCoordinator !== usesRateLimitCoordinator) {
+      throw new TypeError("Bitunix Futures clients sharing one rate-limit scope must all use the same rate-limit coordinator mode")
+    }
     return existing
   }
   const limiter = {
@@ -349,6 +352,7 @@ function getSharedRateLimiter({ scope, rateLimitNow, sleepFn }) {
     rateLimitNow,
     requestQueue: Promise.resolve(),
     sleepFn,
+    usesRateLimitCoordinator,
   }
   RATE_LIMITERS.set(key, limiter)
   return limiter
@@ -442,6 +446,7 @@ export class BitunixFuturesRestClient {
       scope: config.rateLimitScope ?? config.apiKey,
       rateLimitNow,
       sleepFn,
+      usesRateLimitCoordinator: rateLimitCoordinator !== undefined,
     })
   }
 
