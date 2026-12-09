@@ -1,0 +1,190 @@
+import { GC_AGGRESSIVE_CONFIG } from "../../../config/strategies/gc-aggressive.js"
+import { recordProcessStopped } from "../../use-cases/record-process-stopped.js"
+import { cleanupBroker } from "../broker/cleanup-broker.js"
+import { createShutdownHandler } from "../shutdown/create-shutdown-handler.js"
+import { createAggressiveShutdownParticipant } from "../shutdown/create-aggressive-shutdown-participant.js"
+import { createConservativeShutdownParticipant } from "../shutdown/create-conservative-shutdown-participant.js"
+import { createHarvesterStop } from "../harvester-runtime-setup.js"
+import { throwIfStartupCleanupFailed } from "../operational-state/harvester-operational-state-startup.js"
+import { startHarvesterPreflightServices } from "./service-startup.js"
+
+async function cleanupFailedHarvesterStartup({ error,
+  startup,
+  resources } = {}) {
+  startup.logger.error?.({
+    message: "Broker startup step failed",
+    errorName: error?.name,
+    errorMessage: error?.message ?? String(error),
+    errorStack: error?.stack,
+  })
+  await resources.userDataState.eventQueue
+  const operatorCleanupErrors = []
+  try {
+    await startup.operatorControlLifecycle.stop()
+  } catch (cleanupError) {
+    operatorCleanupErrors.push(cleanupError)
+  }
+  const brokerCleanupErrors = await cleanupBroker({
+    broker: resources.broker,
+    brokerName: startup.brokerName,
+    eventPublisher: startup.eventPublisher,
+    subscriptions: resources.subscriptions,
+    bookSubscriptions: resources.bookSubscriptions,
+    userDataSubscription: resources.userDataSubscription,
+  })
+  const cleanupErrors = [...operatorCleanupErrors, ...brokerCleanupErrors]
+  throwIfStartupCleanupFailed({ error,
+cleanupErrors })
+  if (error !== null && typeof error === "object") {
+    try {
+      Object.defineProperty(error, "startupCleanupConfirmed", {
+        value: true,
+        configurable: true,
+      })
+    } catch {
+      // Preserve the original startup error if it cannot carry cleanup metadata.
+    }
+  }
+  throw error
+}
+
+async function startHarvesterServices({
+  startup,
+  portfolio,
+  resources,
+  accountSnapshots,
+  userDataEvents,
+  recoveryRuntime,
+  activateTradingEngine,
+  marketDataLifecycle,
+} = {}) {
+  try {
+    await startHarvesterPreflightServices({
+      startup,
+      portfolio,
+      resources,
+      accountSnapshots,
+      userDataEvents,
+      recoveryRuntime,
+      activateTradingEngine,
+    })
+    if (!startup.deferMarketDataStart) {
+      await marketDataLifecycle.start()
+    }
+  } catch (error) {
+    await cleanupFailedHarvesterStartup({
+      error,
+      startup,
+      resources,
+    })
+  }
+}
+
+function getConservativeShutdownBlockers(userDataState) {
+  const blockers = []
+  if (userDataState.accountingFailed === true) {
+    blockers.push("ACCOUNTING_FAILED")
+  }
+  if (userDataState.requiresReconciliation === true) {
+    blockers.push("USER_DATA_RECONCILIATION_REQUIRED")
+  }
+  if (userDataState.streamUnsafe === true) {
+    blockers.push("USER_DATA_STREAM_UNSAFE")
+  }
+  if (userDataState.pendingRecovery === true) {
+    blockers.push("USER_DATA_RECOVERY_PENDING")
+  }
+  if (userDataState.safetyHaltRequired === true) {
+    blockers.push("SAFETY_HALT_REQUIRED")
+  }
+  if (userDataState.retryableRecoveryFailure) {
+    blockers.push("RETRYABLE_RECOVERY_FAILURE_PENDING")
+  }
+  return blockers
+}
+
+function createHarvesterStrategyShutdownParticipants({
+  startup,
+  resources,
+  userDataEvents,
+} = {}) {
+  const aggressivePairs = GC_AGGRESSIVE_CONFIG.enabled === true
+    ? GC_AGGRESSIVE_CONFIG.pairs
+    : {}
+  return [
+    ...(startup.strategyShutdownParticipants ?? []),
+    ...(startup.tradingEnabled && Object.keys(aggressivePairs).length > 0
+      ? [createAggressiveShutdownParticipant({
+        engine: resources.tradingEngine,
+        symbols: Object.keys(aggressivePairs),
+        drainUserDataEvents: userDataEvents.drainUserDataEvents,
+      })]
+      : []),
+    ...(startup.tradingEnabled
+      ? [createConservativeShutdownParticipant({
+        engine: resources.tradingEngine,
+        eventPublisher: startup.eventPublisher,
+        drainUserDataEvents: userDataEvents.drainUserDataEvents,
+        getShutdownBlockers: () => getConservativeShutdownBlockers(resources.userDataState),
+        logger: startup.logger,
+      })]
+      : []),
+  ]
+}
+
+function createHarvesterRuntimeStop({
+  startup,
+  resources,
+  accountSnapshots,
+  userDataEvents,
+  marketDataLifecycle,
+} = {}) {
+  const strategyShutdownParticipants = createHarvesterStrategyShutdownParticipants({
+    startup,
+    resources,
+    userDataEvents,
+  })
+  const stopRuntime = createShutdownHandler({
+    state: resources.userDataState,
+    strategyShutdownParticipants,
+    logger: startup.logger,
+    tradingEnabled: startup.tradingEnabled,
+    getTradingEngine: () => resources.tradingEngine,
+    subscriptions: resources.subscriptions,
+    bookSubscriptions: resources.bookSubscriptions,
+    marketPriceIntake: resources.marketPriceIntake,
+    getUserDataSubscription: () => resources.userDataSubscription,
+    broker: resources.broker,
+    brokerName: startup.brokerName,
+    eventPublisher: startup.eventPublisher,
+    publishAccountSnapshot: accountSnapshots.publishAccountSnapshot,
+    publishClosingOpenOrdersSnapshot: accountSnapshots.publishClosingOpenOrdersSnapshot,
+    now: () => globalThis.performance.now(),
+    runtimeSessionId: startup.runtimeSessionId,
+  })
+  const stopRuntimeAndMarkMarketDataStopped = async (...args) => {
+    const runtimeResult = await stopRuntime(...args)
+    if (runtimeResult?.ok !== true || runtimeResult.status !== "STOPPED") {
+      throw new Error("Runtime shutdown did not return an explicit STOPPED confirmation")
+    }
+    marketDataLifecycle.markStopped()
+    return runtimeResult
+  }
+  return createHarvesterStop({
+    userDataState: resources.userDataState,
+    logger: startup.logger,
+    runtimeSessionId: startup.runtimeSessionId,
+    operatorControlLifecycle: startup.operatorControlLifecycle,
+    stopRuntime: stopRuntimeAndMarkMarketDataStopped,
+    operationalStateStore: startup.operationalStateStore,
+    recordProcessStopped,
+  })
+}
+
+export {
+  cleanupFailedHarvesterStartup,
+  createHarvesterRuntimeStop,
+  createHarvesterStrategyShutdownParticipants,
+  getConservativeShutdownBlockers,
+  startHarvesterServices,
+}

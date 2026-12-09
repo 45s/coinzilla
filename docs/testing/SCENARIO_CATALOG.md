@@ -200,7 +200,7 @@ The catalog is a navigation and traceability layer. Domain specifications, accep
   - `coalesces concurrent rejection-triggered refreshes for the same symbol`
   - `retains the last validated snapshot and reports failure when rejection-triggered refresh is unavailable`
   - `rejects a rejection-triggered filter snapshot for a different market`
-- `apps/harvester/src/use-cases/conservative-trading-engine.test.js`
+- `apps/harvester/src/use-cases/strategies/coin-grabber-conservative/trading-engine.test.js`
   - `reuses startup exchange filters for recovery SELL evaluations regardless of elapsed time`
   - `does not fetch exchange filters before a trailing BUY replacement`
   - `definite Binance filter rejection refreshes filters once and removes PENDING without marking UNKNOWN`
@@ -208,7 +208,7 @@ The catalog is a navigation and traceability layer. Domain specifications, accep
   - `pauses the market when filters cannot be refreshed after a definite broker filter rejection`
 - `apps/harvester/src/use-cases/create-latest-transition-evaluator.test.js`
   - `does not refresh exchange filters before Conservative strategy evaluation`
-- `apps/harvester/src/use-cases/conservative-trading-engine.multi-market.test.js`
+- `apps/harvester/src/use-cases/trading-engine.multi-market.test.js`
   - `reuses startup exchange filters when planning a recovery SELL without a runtime request`
   - `does not let an unavailable filter endpoint block normal recovery SELL planning`
   - `refreshes only after a definite broker filter rejection and pauses if the refresh fails`
@@ -611,7 +611,7 @@ The [Conservative Domain Specification](../../apps/harvester/docs/domain/CONSERV
   - `blocks a Conservative BUY while RecoveryLedger buyCost remains non-zero after Position reset`
   - `fails closed when Conservative recovery admission dependencies are unavailable`
   - `fails closed when Conservative recovery admission accounting contains an invalid decimal`
-- [`conservative-trading-engine.test.js`](../../apps/harvester/src/use-cases/conservative-trading-engine.test.js)
+- [`trading-engine.test.js`](../../apps/harvester/src/use-cases/strategies/coin-grabber-conservative/trading-engine.test.js)
   - `does not submit a next standing BUY while the Conservative recovery cycle remains active`
   - `a fully filled BUY keeps subsequent evaluations in recovery-only mode while its SELL remains open`
 - [`doge-zro-conservative-replay.test.js`](../../apps/harvester/test/replays/doge-zro-conservative-replay.test.js)
@@ -700,7 +700,7 @@ The [Conservative Domain Specification](../../apps/harvester/docs/domain/CONSERV
   - `submits the residual SELL on reevaluation after the recovery SELL fill without completing or pausing the cycle`
   - `fails closed before completion or residual SELL submission when recovery evidence cannot be durably flushed`
   - `preserves unknown, rejected, and blocked residual SELL outcomes without completing recovery or placing a BUY`
-- [`conservative-trading-engine.test.js`](../../apps/harvester/src/use-cases/conservative-trading-engine.test.js)
+- [`trading-engine.test.js`](../../apps/harvester/src/use-cases/strategies/coin-grabber-conservative/trading-engine.test.js)
   - `reconciles multiple actual SELL fills before completing recovery`
   - `keeps the recovery basis open and classifies exchange-constrained residual after a profitable SELL`
   - `reconciles recovered orders without canceling or replacing any exchange order` (also reevaluates after restart reconciliation and asserts no duplicate recovery SELL)
@@ -767,13 +767,13 @@ The [Conservative Domain Specification](../../apps/harvester/docs/domain/CONSERV
 
 **Automated tests:**
 
-- [`conservative-trading-engine.test.js`](../../apps/harvester/src/use-cases/conservative-trading-engine.test.js)
+- [`trading-engine.test.js`](../../apps/harvester/src/use-cases/strategies/coin-grabber-conservative/trading-engine.test.js)
   - `keeps a pre-existing BUY untouched while planning the recovery SELL for its active Position`
   - `reconciles multiple BUY fills racing shutdown cancellation and replaces only the owned recovery SELL`
   - `fails closed when shutdown recovery SELL cancellation or replacement submission is unresolved`
   - `does not cancel a recovery SELL when its durable cancellation intent flush fails`
   - `reconciles the recovery SELL after any partial BUY fill without completing the BUY lifecycle`
-- [`conservative-trading-engine.test.js`](../../apps/harvester/test/use-cases/conservative-trading-engine.test.js)
+- [`trading-engine.test.js`](../../apps/harvester/test/use-cases/conservative-trading-engine.test.js)
   - `a pre-existing partially filled BUY is reconciled during recovery SELL acknowledgement and replaces SELL from latest fills`
 
 **Evidence note:** The existing-order path is a separate application lifecycle guarantee from the no-new-BUY policy. It remains TEST-MAPPED until the exact current PR head passes the named regression cases and required CI checks.
@@ -1167,7 +1167,7 @@ The [Conservative Domain Specification](../../apps/harvester/docs/domain/CONSERV
   - `submits the residual SELL on reevaluation after the recovery SELL fill without completing or pausing the cycle`
   - `fails closed before completion or residual SELL submission when recovery evidence cannot be durably flushed`
   - `preserves unknown, rejected, and blocked residual SELL outcomes without completing recovery or placing a BUY`
-- [`conservative-trading-engine.test.js`](../../apps/harvester/src/use-cases/conservative-trading-engine.test.js)
+- [`trading-engine.test.js`](../../apps/harvester/src/use-cases/strategies/coin-grabber-conservative/trading-engine.test.js)
   - `reconciles multiple actual SELL fills before completing recovery`
   - `keeps the recovery basis open and classifies exchange-constrained residual after a profitable SELL`
   - `reconciles recovered orders without canceling or replacing any exchange order` (restart reevaluation asserts no duplicate recovery SELL)
@@ -1453,7 +1453,7 @@ At `20.00 USDT/ZRO`, recovery receives `20.00 USDT` (profit `+10.00`), legacy re
 
 **Implementation:** shared commitment allocator, account runtime registry, engine transition queue and strategy-owned order routing.
 
-**Tests:** [RS-008-017-A/B/C/D/E volatility scenarios and RS-008-018-A shared quote reservation](../../apps/harvester/test/bootstrap/market-evaluation.test.js); RS-008-018-B same-market accounting concurrency: `apps/harvester/src/use-cases/create-recovery-seller-accounting-workflow.test.js` (`RS-008-018-B: concurrent same-market CG and RS fills retain independent Positions`); registry `apps/harvester/test/scenarios/recovery-seller/scenarios/shared-market-volatility-gate.js` and `scenarios/shared-account-quote-reservation.js`. A proves RS-only routing consumes the shared volatility gate; B proves resolver rejection; C proves disabled protection avoids volatility reads while other gates remain; D proves the recovery-SELL exception still respects an independent market pause; E proves cancellation includes CG/RS owned BUYs and excludes SELL/external orders; RS-008-018-A proves an RS quote commitment blocks CG spending across markets; RS-008-018-B proves concurrent same-market fills retain independent CG/RS Positions in one Portfolio. RS-008-018-E maps `RS-008-018-E: concurrent CG BUY intents serialize against a shared RS quote reservation` in `apps/harvester/src/use-cases/conservative-trading-engine.multi-market.test.js`; it exercises concurrent public engine entry points against the shared serialized queue and a seeded RS quote commitment. RS-008-018-F maps `RS-008-018-F: runtime CG SELL is rejected when an RS SELL reserves all shared free base` in the same test file; it exercises the real Conservative engine allocator against a seeded RS-owned active SELL and zero exchange-free base. F proves runtime enforcement, not a concurrent CG/RS SELL race. Exact-head full CI is recorded in issue #1780; no scenario is VERIFIED.
+**Tests:** [RS-008-017-A/B/C/D/E volatility scenarios and RS-008-018-A shared quote reservation](../../apps/harvester/test/bootstrap/market-evaluation.test.js); RS-008-018-B same-market accounting concurrency: `apps/harvester/src/use-cases/create-recovery-seller-accounting-workflow.test.js` (`RS-008-018-B: concurrent same-market CG and RS fills retain independent Positions`); registry `apps/harvester/test/scenarios/recovery-seller/scenarios/shared-market-volatility-gate.js` and `scenarios/shared-account-quote-reservation.js`. A proves RS-only routing consumes the shared volatility gate; B proves resolver rejection; C proves disabled protection avoids volatility reads while other gates remain; D proves the recovery-SELL exception still respects an independent market pause; E proves cancellation includes CG/RS owned BUYs and excludes SELL/external orders; RS-008-018-A proves an RS quote commitment blocks CG spending across markets; RS-008-018-B proves concurrent same-market fills retain independent CG/RS Positions in one Portfolio. RS-008-018-E maps `RS-008-018-E: concurrent CG BUY intents serialize against a shared RS quote reservation` in `apps/harvester/src/use-cases/trading-engine.multi-market.test.js`; it exercises concurrent public engine entry points against the shared serialized queue and a seeded RS quote commitment. RS-008-018-F maps `RS-008-018-F: runtime CG SELL is rejected when an RS SELL reserves all shared free base` in the same test file; it exercises the real Conservative engine allocator against a seeded RS-owned active SELL and zero exchange-free base. F proves runtime enforcement, not a concurrent CG/RS SELL race. Exact-head full CI is recorded in issue #1780; no scenario is VERIFIED.
 
 ### RS-009 — STOP blocks additional BUY spending only
 
@@ -1750,7 +1750,7 @@ The package entries below make the repository-wide scope visible, but their exac
 
 **Scope controls:** market-scoped blockers affect only their symbol. ADR-0008's Recovery Seller SELL exception applies only to its market-level strategy pause and is subordinate to any account-scoped blocker. An audit `readiness: BLOCKED` classification is not itself a global stop.
 
-**Coverage:** `create-recovery-seller-stop-workflow.test.js`, `create-submission-gate.test.js`, `subscribe-to-user-data.test.js`, and `start-harvester.test.js` (including `rejects an unprojectable account-blocker ledger before broker connection for every recovery configuration` and `rejects a durable unresolved account blocker in Conservative-only mode when CG recovery is disabled`), plus `conservative-trading-engine.test.js` (`rechecks a newly raised account blocker after durable intent and before broker submission`) and `create-submission-gate.test.js` (`market-scoped strategy safety pause blocks only its symbol and preserves the recovery SELL exception`).
+**Coverage:** `create-recovery-seller-stop-workflow.test.js`, `create-submission-gate.test.js`, `subscribe-to-user-data.test.js`, and `start-harvester.test.js` (including `rejects an unprojectable account-blocker ledger before broker connection for every recovery configuration` and `rejects a durable unresolved account blocker in Conservative-only mode when CG recovery is disabled`), plus `trading-engine.test.js` (`rechecks a newly raised account blocker after durable intent and before broker submission`) and `create-submission-gate.test.js` (`market-scoped strategy safety pause blocks only its symbol and preserves the recovery SELL exception`).
 
 ## HARVESTER-ACC-004 — Offline authenticated resolution of user-data ACCOUNT blockers
 

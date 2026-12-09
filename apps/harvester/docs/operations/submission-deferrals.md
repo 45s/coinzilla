@@ -18,7 +18,7 @@ Issue #1025 reported that ZROFDUSD repeatedly produced an executable BUY `LIMIT_
 
 The affected runtime was reported as commit `73cab82d0bdbd3998f6d1ed65783e0aaf1f536be`. At that commit, the two affected use-case files match the source versions reviewed for this fix:
 
-- `src/use-cases/conservative-trading-engine.js`, blob `aa1fb96f794c46e5b5899515934ce139dd5ec646`.
+- `src/use-cases/strategies/coin-grabber-conservative/trading-engine.js`, blob `aa1fb96f794c46e5b5899515934ce139dd5ec646`.
 - `src/use-cases/execute-strategy-decision.js`, blob `7126fdb2f80540f71da8f92d909517d6f5fc4129`.
 
 Source inspection confirms that a failed `canSubmit()` gate was converted into a successful deferred result, without calling `broker.placeOrder()`. The old engine log did not include the deferral flag or cause.
@@ -160,7 +160,7 @@ The regression tests in `apps/harvester/test/use-cases/conservative-trading-engi
 
 Implementation references:
 
-- [Conservative Trading Engine](../../src/use-cases/conservative-trading-engine.js)
+- [Conservative Trading Engine](../../src/use-cases/strategies/coin-grabber-conservative/trading-engine.js)
 - [Strategy decision execution](../../src/use-cases/execute-strategy-decision.js)
 - [Strategy decision execution tests](../../src/use-cases/execute-strategy-decision.test.js)
 - [Market-data subscriptions](../../src/bootstrap/subscriptions/subscribe-to-market-data.js)

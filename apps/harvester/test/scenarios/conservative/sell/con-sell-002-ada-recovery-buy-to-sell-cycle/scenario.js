@@ -115,7 +115,7 @@ export const scenario = defineScenario({
     relatedCriticalBehaviors: [],
     relatedSourceFiles: [
       "src/bootstrap/harvester-trading-engine-composition.js",
-      "src/use-cases/conservative-trading-engine.js",
+      "src/use-cases/strategies/coin-grabber-conservative/trading-engine.js",
       "src/use-cases/order-event-workflow.js",
       "src/use-cases/create-portfolio-workflow.js",
       "src/use-cases/record-execution-fill.js",

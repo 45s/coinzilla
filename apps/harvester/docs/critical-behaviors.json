@@ -25,7 +25,7 @@
     "src/use-cases/audit-recovered-account-state.js",
     "src/use-cases/collect-owned-order-snapshots.js",
     "src/use-cases/conservative-trading-engine.js",
-    "src/use-cases/create-conservative-shutdown-safety.js",
+    "src/use-cases/create-shutdown-safety.js",
     "src/use-cases/create-recovery-seller-stop-workflow.js",
     "src/use-cases/create-submission-gate.js",
     "src/use-cases/create-user-data-event-transition.js",
@@ -59,40 +59,43 @@
       "id": "ORDER_SUBMISSION_UNKNOWN",
       "title": "Order submission intent, acknowledgement and unknown outcomes",
       "sourceModules": [
-        "src/use-cases/conservative-trading-engine.js",
+        "src/use-cases/strategies/coin-grabber-conservative/create-order-submission-lifecycle.js",
+        "src/use-cases/strategies/coin-grabber-conservative/trading-engine.js",
         "src/infrastructure/brokers/binance-broker-adapter.js",
         "src/domain/orders/recovery-seller-submission-ownership.js",
-        "src/infrastructure/operational-state/helpers/validate-operational-state-order-facts.js"
+        "src/infrastructure/operational-state/helpers/validate-operational-state-order-facts.js",
+        "src/use-cases/strategies/coin-grabber-conservative/create-durable-lifecycle-publishers.js",
+        "src/use-cases/strategies/coin-grabber-conservative/submit-transition.js"
       ],
       "integrationRequired": true,
       "tests": [
         {
-          "path": "src/use-cases/conservative-trading-engine.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-conservative/trading-engine.test.js",
           "name": "durably journals the submission intent before calling the broker",
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/conservative-submission-durability.integration.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-conservative/submission-durability.integration.test.js",
           "name": "commits the operational-state submission intent and outcome around Conservative broker placement",
           "kind": "integration"
         },
         {
-          "path": "src/use-cases/conservative-submission-durability.integration.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-conservative/submission-durability.integration.test.js",
           "name": "fails closed before Conservative broker placement when the operational-state intent cannot commit",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/conservative-submission-durability.integration.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-conservative/submission-durability.integration.test.js",
           "name": "does not report success when Conservative outcome persistence fails after broker placement",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/conservative-submission-durability.integration.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-conservative/submission-durability.integration.test.js",
           "name": "rejects a missing operational-state submission callback before creating a tradable Conservative engine",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/conservative-trading-engine.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-conservative/trading-engine.test.js",
           "name": "publishes unknown submission outcome after a transport exception",
           "kind": "failure"
         },
@@ -170,6 +173,51 @@
           "path": "test/use-cases/conservative-trading-engine.test.js",
           "name": "a pre-existing partially filled BUY is reconciled during recovery SELL acknowledgement and replaces SELL from latest fills",
           "kind": "integration"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-order-submission-lifecycle.test.js",
+          "name": "registers pending BUY ownership only after the durable submission intent is accepted",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-order-submission-lifecycle.test.js",
+          "name": "removes pending registration and pauses when durable submission intent is rejected",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-order-submission-lifecycle.test.js",
+          "name": "records a deferred market evaluation without inventing a pending-order event",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-order-submission-lifecycle.test.js",
+          "name": "pauses the affected market when strategy order validation fails",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-durable-lifecycle-publishers.test.js",
+          "name": "flushes a synchronously published lifecycle intent before returning durable success",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-durable-lifecycle-publishers.test.js",
+          "name": "rejects pending asynchronous recovery intent publication without flushing",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/submit-transition.test.js",
+          "name": "submits the allocated executable decision and restores the shutdown recovery gate",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/submit-transition.test.js",
+          "name": "returns a failed preflight result without submitting when no replacement BUY exists",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/submit-transition.test.js",
+          "name": "pauses only the affected market when strategy evaluation fails",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
@@ -220,23 +268,77 @@
       "id": "BROKER_HISTORY_RECONCILIATION",
       "title": "REST order/fill reconciliation with stream overlap and incomplete-history gates",
       "sourceModules": [
-        "src/use-cases/conservative-trading-engine.js",
+        "src/use-cases/strategies/coin-grabber-conservative/trading-engine.js",
         "src/use-cases/collect-owned-order-snapshots.js",
         "src/use-cases/reconcile-owned-orders.js",
         "src/use-cases/reconcile-terminal-order-fills.js",
         "src/use-cases/fetch-account-trade-history.js",
-        "src/infrastructure/brokers/binance-broker-adapter.js"
+        "src/infrastructure/brokers/binance-broker-adapter.js",
+        "src/use-cases/strategies/coin-grabber-conservative/create-recovery-sell-cancellation-workflow.js",
+        "src/use-cases/strategies/coin-grabber-conservative/create-trailing-buy-cancellation-workflow.js",
+        "src/use-cases/strategies/coin-grabber-conservative/create-acknowledged-fill-reconciliation-workflow.js",
+        "src/use-cases/strategies/coin-grabber-conservative/create-execution-fill-accounting.js"
       ],
       "runtimeStatus": "active",
       "tests": [
         {
-          "path": "src/use-cases/conservative-trading-engine.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-conservative/trading-engine.test.js",
           "name": "reconciles missing REST fills for an owned order and deduplicates overlapping stream delivery",
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/conservative-trading-engine.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-conservative/trading-engine.test.js",
           "name": "fails closed without applying partial REST fills when cumulative history is incomplete",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-acknowledged-fill-reconciliation-workflow.test.js",
+          "name": "does not read or apply fills when the acknowledgement is not FILLED",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-acknowledged-fill-reconciliation-workflow.test.js",
+          "name": "applies canonical fills in execution order with cumulative order quantities",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-acknowledged-fill-reconciliation-workflow.test.js",
+          "name": "applies an identical duplicate fill only once",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-acknowledged-fill-reconciliation-workflow.test.js",
+          "name": "fails closed before applying any fill when duplicate identities contain conflicting facts",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-acknowledged-fill-reconciliation-workflow.test.js",
+          "name": "pauses when broker execution history does not reconcile to the FILLED quantity",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-acknowledged-fill-reconciliation-workflow.test.js",
+          "name": "pauses when canonical execution history cannot be read",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-acknowledged-fill-reconciliation-workflow.test.js",
+          "name": "pauses when applying a validated execution event fails",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-execution-fill-accounting.test.js",
+          "name": "deduplicates BUY fills before accumulating exact base and quote quantities",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-execution-fill-accounting.test.js",
+          "name": "reconciles SELL execution totals against the exact completed order quantity",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-execution-fill-accounting.test.js",
+          "name": "rejects completed execution accounting when fills do not cover the canonical order quantity",
           "kind": "failure"
         }
       ],
@@ -251,7 +353,9 @@
       "sourceModules": [
         "src/domain/portfolio/portfolio.js",
         "src/domain/fills/fill-fingerprint.js",
-        "src/use-cases/create-user-data-event-transition.js"
+        "src/use-cases/create-user-data-event-transition.js",
+        "src/use-cases/strategies/coin-grabber-conservative/create-trailing-buy-cancellation-workflow.js",
+        "src/use-cases/strategies/coin-grabber-conservative/create-engine-order-event-context.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -266,7 +370,7 @@
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/conservative-trading-engine.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-conservative/trading-engine.test.js",
           "name": "reconciles missing REST fills for an owned order and deduplicates overlapping stream delivery",
           "kind": "integration"
         },
@@ -301,7 +405,9 @@
         "src/domain/strategies/conservative/recovery-ledger.js",
         "src/domain/portfolio/portfolio.js",
         "src/domain/fills/validate-fill-commissions.js",
-        "src/domain/portfolio/position-accounting.js"
+        "src/domain/portfolio/position-accounting.js",
+        "src/use-cases/strategies/coin-grabber-conservative/create-recovery-sell-cancellation-workflow.js",
+        "src/use-cases/strategies/coin-grabber-conservative/create-trailing-buy-cancellation-workflow.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -370,7 +476,9 @@
         "src/domain/strategies/conservative/recovery-ledger.js",
         "src/domain/portfolio/position-accounting.js",
         "src/domain/portfolio/position.js",
-        "src/domain/strategies/strategy-ids.js"
+        "src/domain/strategies/strategy-ids.js",
+        "src/use-cases/strategies/coin-grabber-conservative/create-recovery-sell-cancellation-workflow.js",
+        "src/use-cases/strategies/coin-grabber-conservative/create-trailing-buy-cancellation-workflow.js"
       ],
       "tests": [
         {
@@ -428,19 +536,28 @@
       "title": "Conservative BUY/SELL ordering and active-position trailing gates",
       "sourceModules": [
         "src/domain/strategies/conservative/strategy.js",
-        "src/use-cases/conservative-trading-engine.js",
+        "src/use-cases/strategies/coin-grabber-conservative/trading-engine.js",
         "src/use-cases/create-submission-gate.js",
-        "src/domain/strategies/conservative/state-predicates.js"
+        "src/domain/strategies/conservative/state-predicates.js",
+        "src/use-cases/strategies/coin-grabber-conservative/create-recovery-sell-cancellation-workflow.js",
+        "src/use-cases/strategies/coin-grabber-conservative/create-trailing-buy-cancellation-workflow.js",
+        "src/use-cases/strategies/coin-grabber-conservative/create-trailing-buy-replacement-workflow.js",
+        "src/use-cases/strategies/coin-grabber-conservative/create-market-event-operations.js",
+        "src/use-cases/strategies/coin-grabber-conservative/create-engine-runtime-context.js",
+        "src/use-cases/strategies/coin-grabber-conservative/create-engine-evaluation-context.js",
+        "src/use-cases/strategies/coin-grabber-conservative/create-market-book.js",
+        "src/use-cases/get-strategy-evaluation-gate.js",
+        "src/use-cases/strategies/coin-grabber-conservative/create-latest-transition-evaluator.js"
       ],
       "integrationRequired": true,
       "tests": [
         {
-          "path": "src/use-cases/conservative-trading-engine.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-conservative/trading-engine.test.js",
           "name": "suppresses trailing BUY repricing while an actual active Position exists",
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/conservative-trading-engine.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-conservative/trading-engine.test.js",
           "name": "does not submit the next standing BUY when recovery SELL submission fails",
           "kind": "failure"
         },
@@ -480,22 +597,22 @@
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/conservative-submission-durability.integration.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-conservative/submission-durability.integration.test.js",
           "name": "does not submit repeated recovery SELL intents for one active Conservative Position",
           "kind": "integration"
         },
         {
-          "path": "src/use-cases/conservative-submission-durability.integration.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-conservative/submission-durability.integration.test.js",
           "name": "retains a PENDING recovery SELL reservation while its broker acknowledgement is delayed",
           "kind": "integration"
         },
         {
-          "path": "src/use-cases/conservative-submission-durability.integration.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-conservative/submission-durability.integration.test.js",
           "name": "retains an active recovery SELL across recoverable market-data failures",
           "kind": "integration"
         },
         {
-          "path": "src/use-cases/conservative-submission-durability.integration.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-conservative/submission-durability.integration.test.js",
           "name": "keeps the active recovery SELL and pauses safely when a later strategy evaluation fails",
           "kind": "failure"
         },
@@ -535,7 +652,7 @@
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/conservative-trading-engine.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-conservative/trading-engine.test.js",
           "name": "does not submit a next standing BUY while the Conservative recovery cycle remains active",
           "kind": "integration"
         },
@@ -555,17 +672,17 @@
           "kind": "integration"
         },
         {
-          "path": "src/use-cases/conservative-trading-engine.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-conservative/trading-engine.test.js",
           "name": "a fully filled BUY keeps subsequent evaluations in recovery-only mode while its SELL remains open",
           "kind": "integration"
         },
         {
-          "path": "src/use-cases/conservative-trading-engine.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-conservative/trading-engine.test.js",
           "name": "completes the full Conservative lifecycle with the supported zero keepQuantity",
           "kind": "integration"
         },
         {
-          "path": "src/use-cases/conservative-trading-engine.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-conservative/trading-engine.test.js",
           "name": "completes the full Conservative lifecycle with the configured retained quantity",
           "kind": "integration"
         },
@@ -600,27 +717,27 @@
           "kind": "integration"
         },
         {
-          "path": "src/use-cases/conservative-trading-engine.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-conservative/trading-engine.test.js",
           "name": "keeps a pre-existing BUY untouched while planning the recovery SELL for its active Position",
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/conservative-trading-engine.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-conservative/trading-engine.test.js",
           "name": "reconciles multiple BUY fills racing shutdown cancellation and replaces only the owned recovery SELL",
           "kind": "integration"
         },
         {
-          "path": "src/use-cases/conservative-trading-engine.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-conservative/trading-engine.test.js",
           "name": "fails closed when shutdown recovery SELL cancellation or replacement submission is unresolved",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/conservative-trading-engine.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-conservative/trading-engine.test.js",
           "name": "does not cancel a recovery SELL when its durable cancellation intent flush fails",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/conservative-trading-engine.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-conservative/trading-engine.test.js",
           "name": "reconciles the recovery SELL after any partial BUY fill without completing the BUY lifecycle",
           "kind": "integration"
         },
@@ -658,6 +775,96 @@
           "path": "src/use-cases/create-submission-gate.test.js",
           "name": "fails closed when Conservative recovery admission accounting contains an invalid decimal",
           "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-recovery-sell-cancellation-workflow.test.js",
+          "name": "recovery SELL cancellation defers while the owned order is pending acknowledgement",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-trailing-buy-cancellation-workflow.test.js",
+          "name": "trailing BUY cancellation refuses broker mutation when cancellation eligibility fails",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-trailing-buy-replacement-workflow.test.js",
+          "name": "does not replace a trailing BUY after the shutdown BUY gate is latched",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-trailing-buy-replacement-workflow.test.js",
+          "name": "routes evaluation through the existing transition when the operator BUY gate is paused",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-market-event-operations.test.js",
+          "name": "resolves the market symbol from canonical order and fill event records",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-market-event-operations.test.js",
+          "name": "invalidates shutdown safety before processing late user-data evidence",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-market-event-operations.test.js",
+          "name": "does not refresh volatility protection after the shutdown BUY gate is latched",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-engine-runtime-context.test.js",
+          "name": "enables volatility protection only when market data capability is injected",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-engine-runtime-context.test.js",
+          "name": "serializes concurrent transition tasks and continues after a rejected task",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-engine-evaluation-context.test.js",
+          "name": "does not create a Recovery Seller authorizer when no Recovery Seller markets are configured",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-engine-evaluation-context.test.js",
+          "name": "passes current runtime state and injected safety capabilities to the evaluator",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-market-book.test.js",
+          "name": "creates an immutable normalized market book with exact decimal strings",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-market-book.test.js",
+          "name": "rejects crossed market books and invalid timestamps",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-market-book.test.js",
+          "name": "classifies BUY and SELL post-only crossing against the opposite best quote",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-market-book.test.js",
+          "name": "stores a fresh market book and resumes only a deferred unpaused market",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/get-strategy-evaluation-gate.test.js",
+          "name": "closes ordinary evaluation while the shutdown BUY gate is latched",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/get-strategy-evaluation-gate.test.js",
+          "name": "allows only managed shutdown recovery through its own pause",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-latest-transition-evaluator.test.js",
+          "name": "honors the shutdown BUY gate before evaluating Conservative policy",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "active",
@@ -674,7 +881,9 @@
       "sourceModules": [
         "src/domain/strategies/conservative/recovery-sell-plan.js",
         "src/domain/strategies/conservative/recovery-completion.js",
-        "src/domain/orders/sell-price.js"
+        "src/domain/orders/sell-price.js",
+        "src/use-cases/strategies/coin-grabber-conservative/complete-dust-recovery.js",
+        "src/use-cases/create-latest-transition-evaluator.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -752,6 +961,21 @@
           "path": "src/domain/orders/sell-price.test.js",
           "name": "rejects invalid quantity, proceeds, fee rate, and exchange increments",
           "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/complete-dust-recovery.test.js",
+          "name": "publishes completion and clears the completed Recovery SELL state after eligible dust completion",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/complete-dust-recovery.test.js",
+          "name": "fails closed and pauses when the completed Recovery SELL identity is missing",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/create-latest-transition-evaluator.test.js",
+          "name": "re-evaluates Conservative policy after successful constrained-dust completion",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "active",
@@ -765,17 +989,95 @@
       "id": "CANCELLATION_UNKNOWN_OUTCOMES",
       "title": "Owned-order cancellation, raced fills and unknown outcomes",
       "sourceModules": [
-        "src/use-cases/conservative-trading-engine.js"
+        "src/use-cases/strategies/coin-grabber-conservative/create-owned-buy-cancellation-workflow.js",
+        "src/use-cases/strategies/coin-grabber-conservative/trading-engine.js",
+        "src/use-cases/strategies/coin-grabber-conservative/create-recovery-sell-cancellation-workflow.js",
+        "src/use-cases/strategies/coin-grabber-conservative/create-trailing-buy-cancellation-workflow.js",
+        "src/use-cases/strategies/coin-grabber-conservative/create-engine-state.js",
+        "src/use-cases/strategies/coin-grabber-conservative/create-shutdown-recovery-workflow.js",
+        "src/use-cases/strategies/coin-grabber-conservative/create-durable-lifecycle-publishers.js",
+        "src/use-cases/strategies/coin-grabber-conservative/create-cancellation-event-handlers.js",
+        "src/use-cases/strategies/coin-grabber-conservative/create-owned-order-management.js"
       ],
       "tests": [
         {
-          "path": "src/use-cases/conservative-trading-engine.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-conservative/trading-engine.test.js",
           "name": "publishes thrown cancellation outcomes as UNKNOWN and pauses the pair",
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/conservative-trading-engine.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-conservative/trading-engine.test.js",
           "name": "cancellation intent publication failure prevents broker cancellation and pauses the pair",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-recovery-sell-cancellation-workflow.test.js",
+          "name": "recovery SELL cancellation fails closed and pauses when the owned order state is unknown",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-trailing-buy-cancellation-workflow.test.js",
+          "name": "trailing BUY cancellation pauses when durable cancellation intent is not committed",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-trailing-buy-cancellation-workflow.test.js",
+          "name": "trailing BUY cancellation marks an unknown broker outcome and does not continue",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-owned-buy-cancellation-workflow.test.js",
+          "name": "cancels only the owned BUY and reconciles its canonical terminal state and fills",
+          "kind": "integration"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-owned-buy-cancellation-workflow.test.js",
+          "name": "does not call the broker when no owned BUY is active",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-engine-state.test.js",
+          "name": "releases recovery-managed pause after matching cancellations and replacement blockers clear",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-engine-state.test.js",
+          "name": "retains recovery-managed pause while a durable pause remains active",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-durable-lifecycle-publishers.test.js",
+          "name": "rejects pending asynchronous recovery intent publication without flushing",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-cancellation-event-handlers.test.js",
+          "name": "filters active orders to the selected market and Conservative ownership",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-cancellation-event-handlers.test.js",
+          "name": "marks an unconfirmed cancellation UNKNOWN and pauses the affected market",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-cancellation-event-handlers.test.js",
+          "name": "preserves canonical state when the broker proves cancellation was NOT_SENT",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-owned-order-management.test.js",
+          "name": "returns a no-op cancellation result when the market has no active Conservative BUY orders",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-owned-order-management.test.js",
+          "name": "skips a cancellation scope that is already marked in progress",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-shutdown-recovery-workflow.test.js",
+          "name": "rejects Recovery SELL reconciliation before shutdown has entered the stopping state",
           "kind": "failure"
         }
       ],
@@ -1016,7 +1318,7 @@
       "sourceModules": [
         "src/domain/orders/allocate-order-commitments.js",
         "src/bootstrap/start-harvester.js",
-        "src/use-cases/conservative-trading-engine.js"
+        "src/use-cases/strategies/coin-grabber-conservative/trading-engine.js"
       ],
       "invariants": [
         "Allocate pair actions against shared account-level free quote/base after existing commitments, applying only snapshot-relative commitment changes.",
@@ -1045,12 +1347,12 @@
           "kind": "integration"
         },
         {
-          "path": "src/use-cases/conservative-trading-engine.multi-market.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-conservative/trading-engine.multi-market.test.js",
           "name": "shared quote-asset BUY commitments are reserved across markets",
           "kind": "integration"
         },
         {
-          "path": "src/use-cases/conservative-trading-engine.multi-market.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-conservative/trading-engine.multi-market.test.js",
           "name": "the four-market incident fixture reconciles one market without pausing the other three",
           "kind": "integration"
         }
@@ -1061,7 +1363,7 @@
       "id": "RECOVERY_SELL_MARKET_METADATA_FRESHNESS",
       "title": "Startup exchange-filter snapshot and definite-rejection refresh for Conservative trading",
       "sourceModules": [
-        "src/use-cases/conservative-trading-engine.js"
+        "src/use-cases/strategies/coin-grabber-conservative/trading-engine.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -1101,42 +1403,42 @@
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/conservative-trading-engine.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-conservative/trading-engine.test.js",
           "name": "reuses startup exchange filters for recovery SELL evaluations regardless of elapsed time",
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/conservative-trading-engine.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-conservative/trading-engine.test.js",
           "name": "does not fetch exchange filters before a trailing BUY replacement",
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/conservative-trading-engine.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-conservative/trading-engine.test.js",
           "name": "does not refresh exchange filters for post-only rejection or an ambiguous broker outcome",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/conservative-trading-engine.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-conservative/trading-engine.test.js",
           "name": "definite Binance filter rejection refreshes filters once and removes PENDING without marking UNKNOWN",
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/conservative-trading-engine.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-conservative/trading-engine.test.js",
           "name": "pauses the market when filters cannot be refreshed after a definite broker filter rejection",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/conservative-trading-engine.multi-market.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-conservative/trading-engine.multi-market.test.js",
           "name": "reuses startup exchange filters when planning a recovery SELL without a runtime request",
           "kind": "integration"
         },
         {
-          "path": "src/use-cases/conservative-trading-engine.multi-market.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-conservative/trading-engine.multi-market.test.js",
           "name": "does not let an unavailable filter endpoint block normal recovery SELL planning",
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/conservative-trading-engine.multi-market.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-conservative/trading-engine.multi-market.test.js",
           "name": "refreshes only after a definite broker filter rejection and pauses if the refresh fails",
           "kind": "failure"
         },
@@ -1259,42 +1561,44 @@
       "id": "STRATEGY_SAFETY_PAUSE_BUY_CANCELLATION",
       "title": "Conservative strategy safety pause gates BUYs and cancels current-process-owned BUY orders",
       "sourceModules": [
-        "src/use-cases/conservative-trading-engine.js"
+        "src/use-cases/strategies/coin-grabber-conservative/trading-engine.js",
+        "src/use-cases/strategies/coin-grabber-conservative/create-strategy-safety-pause-workflow.js",
+        "src/use-cases/strategies/coin-grabber-conservative/create-engine-order-event-context.js"
       ],
       "integrationRequired": true,
       "tests": [
         {
-          "path": "src/use-cases/conservative-strategy-safety-pause.integration.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-conservative/strategy-safety-pause.integration.test.js",
           "name": "gates BUYs before canceling only registered BUYs and reconciles cancellation-racing fills once",
           "kind": "integration"
         },
         {
-          "path": "src/use-cases/conservative-strategy-safety-pause.integration.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-conservative/strategy-safety-pause.integration.test.js",
           "name": "reports a complete safety pause when there are no owned BUYs",
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/conservative-strategy-safety-pause.integration.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-conservative/strategy-safety-pause.integration.test.js",
           "name": "keeps an UNKNOWN owned BUY blocked and raises a durable safety blocker",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/conservative-strategy-safety-pause.integration.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-conservative/strategy-safety-pause.integration.test.js",
           "name": "keeps the BUY gate active when pause fact persistence and publication fail",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/conservative-strategy-safety-pause.integration.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-conservative/strategy-safety-pause.integration.test.js",
           "name": "continues Recovery Seller evaluation when the Conservative strategy is safety-paused",
           "kind": "integration"
         },
         {
-          "path": "src/use-cases/conservative-strategy-safety-pause.integration.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-conservative/strategy-safety-pause.integration.test.js",
           "name": "allows only purpose-tagged RECOVERY_SELL through the strategy safety BUY gate",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/conservative-strategy-safety-pause.integration.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-conservative/strategy-safety-pause.integration.test.js",
           "name": "passes the durable safety blocker callback through Harvester engine composition",
           "kind": "normal"
         },
@@ -1304,18 +1608,28 @@
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/conservative-strategy-safety-pause.integration.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-conservative/strategy-safety-pause.integration.test.js",
           "name": "does not recursively retry a BUY cancellation when its failure raises the strategy safety pause",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/conservative-strategy-safety-pause.integration.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-conservative/strategy-safety-pause.integration.test.js",
           "name": "accounts a late recovery SELL fill exactly once after safety pause without reopening BUYs",
           "kind": "integration"
         },
         {
           "path": "src/bootstrap/user-data/create-user-data-event-safety-halt.test.js",
           "name": "routes REST/stream reconciliation failures through the account safety halt and applies a late SELL once to real projections",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-strategy-safety-pause-workflow.test.js",
+          "name": "strategy safety pause persists the pause before returning a completed status",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-strategy-safety-pause-workflow.test.js",
+          "name": "strategy safety pause fails closed when its durable pause fact is not committed",
           "kind": "failure"
         }
       ],
@@ -1333,7 +1647,7 @@
       "id": "ACCOUNT_SAFETY_BLOCKER_ADMISSION",
       "title": "Account-scoped safety blockers close every strategy submission path",
       "sourceModules": [
-        "src/use-cases/conservative-trading-engine.js",
+        "src/use-cases/strategies/coin-grabber-conservative/trading-engine.js",
         "src/bootstrap/start-harvester.js"
       ],
       "integrationRequired": true,
@@ -1379,7 +1693,7 @@
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/conservative-trading-engine.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-conservative/trading-engine.test.js",
           "name": "rechecks a newly raised account blocker after durable intent and before broker submission",
           "kind": "integration"
         },
@@ -1740,7 +2054,7 @@
         "src/bootstrap/shutdown/create-conservative-shutdown-participant.js",
         "src/bootstrap/shutdown/create-strategy-shutdown-coordinator.js",
         "src/infrastructure/process/create-harvester-process-identity.js",
-        "src/use-cases/create-conservative-shutdown-safety.js",
+        "src/use-cases/strategies/coin-grabber-conservative/create-shutdown-safety.js",
         "src/bootstrap/providers/start-provider-accounts.js",
         "src/bootstrap/shutdown/create-shutdown-phase-runner.js",
         "src/bootstrap/shutdown/shutdown-phase-errors.js",
@@ -1761,7 +2075,9 @@
         "src/bootstrap/shutdown/phases/create-phase-runner.js",
         "src/bootstrap/shutdown/phases/execute-phase.js",
         "src/bootstrap/shutdown/phases/phase-timeout.js",
-        "src/bootstrap/shutdown/phases/track-pending-operation.js"
+        "src/bootstrap/shutdown/phases/track-pending-operation.js",
+        "src/use-cases/strategies/coin-grabber-conservative/create-shutdown-recovery-workflow.js",
+        "src/use-cases/strategies/coin-grabber-conservative/create-engine-runtime-operations.js"
       ],
       "tests": [
         {
@@ -1805,7 +2121,7 @@
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/create-conservative-shutdown-safety.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-shutdown-safety.test.js",
           "name": "drains in-flight transitions before clearing deferred evaluations for shutdown",
           "kind": "failure"
         },
@@ -2073,6 +2389,26 @@
           "path": "src/bootstrap/shutdown/diagnostics/shutdown-diagnostics.test.js",
           "name": "builds bounded shutdown diagnostics with safe pending and order summaries",
           "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-engine-runtime-operations.test.js",
+          "name": "invalidates shutdown safety before reconciling owned orders",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-engine-runtime-operations.test.js",
+          "name": "keeps deferred strategy evaluations closed after the shutdown BUY gate is latched",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-shutdown-recovery-workflow.test.js",
+          "name": "audits an explicitly empty market scope without inventing Recovery SELL findings",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-shutdown-recovery-workflow.test.js",
+          "name": "reconciles an empty market scope only while stopping",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "active",
@@ -2092,7 +2428,9 @@
         "src/use-cases/resolve-recovery-seller-stop.js",
         "src/infrastructure/security/local-operator-identity.js",
         "src/use-cases/record-safety-control-facts.js",
-        "src/infrastructure/operational-state/project-harvester.js"
+        "src/infrastructure/operational-state/project-harvester.js",
+        "src/use-cases/strategies/coin-grabber-conservative/create-engine-order-event-context.js",
+        "src/use-cases/strategies/recovery-seller/evaluate-transition-for-market.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -2185,6 +2523,26 @@
           "path": "src/use-cases/resolve-recovery-seller-stop.test.js",
           "name": "does not clear STOP when the Operational State Store cannot durably record the resolution",
           "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-engine-order-event-context.test.js",
+          "name": "latches Recovery Seller submission failures with canonical order identity",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-engine-order-event-context.test.js",
+          "name": "fails closed when Recovery Seller failure cannot reach the durable STOP workflow",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/evaluate-transition-for-market.test.js",
+          "name": "returns the Conservative result unchanged when the market has no Recovery Seller route",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/evaluate-transition-for-market.test.js",
+          "name": "combines a successful Recovery Seller result for its explicitly owned market",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "offline-only",
@@ -2706,14 +3064,15 @@
         "src/use-cases/create-portfolio-workflow.js",
         "src/bootstrap/start-harvester.js",
         "src/use-cases/create-latest-transition-evaluator.js",
-        "src/use-cases/conservative-trading-engine.js",
+        "src/use-cases/strategies/coin-grabber-conservative/trading-engine.js",
         "src/bootstrap/harvester-trading-engine-composition.js",
         "src/use-cases/submit-aggressive-grid-buy-plans.js",
         "src/use-cases/order-event-workflow.js",
         "src/use-cases/submit-aggressive-grid-sell-plans.js",
         "src/domain/strategies/aggressive-strategy.js",
         "src/use-cases/create-aggressive-stop-workflow.js",
-        "src/bootstrap/shutdown/create-aggressive-shutdown-participant.js"
+        "src/bootstrap/shutdown/create-aggressive-shutdown-participant.js",
+        "src/use-cases/strategies/coin-grabber-aggressive/create-latest-transition-evaluator.js"
       ],
       "integrationRequired": false,
       "tests": [
@@ -3121,6 +3480,16 @@
           "path": "src/use-cases/create-aggressive-stop-workflow.test.js",
           "name": "invalidates GC STOP coverage when a late SELL fill changes the canonical order after evaluation",
           "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-latest-transition-evaluator.test.js",
+          "name": "skips symbols without an enabled Aggressive execution route",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-latest-transition-evaluator.test.js",
+          "name": "rejects an Aggressive route that overlaps a Conservative market",
+          "kind": "failure"
         }
       ],
       "invariants": [
@@ -3152,6 +3521,204 @@
       ],
       "limitation": "In-process GRID BUY planning, atomic reservation/submission, canonical acknowledgement, partial-fill Portfolio/basis/grid accounting and terminal reservation release are implemented and tested. Per-originating-lot GRID SELL planning, shared-executor submission, canonical SELL fill accounting and terminal fill-history reconciliation with lot/level release are implemented and tested. Independent market-scoped GC STOP preserves per-lot SELL coverage and is tested. Process shutdown remains blocked while any GC inventory or owned order remains because durable persistence and restart replay are deferred; sticky RECOVERY with inventory also remains blocked because consolidated multi-lot recovery SELL execution is not implemented. Executable production-flow DSR scenarios remain incomplete.",
       "runtimeStatus": "offline-only"
+    },
+    {
+      "id": "CONSERVATIVE_OPERATOR_MARKET_SNAPSHOT",
+      "title": "Conservative operator market snapshots expose current market readiness and strategy-local blockers",
+      "sourceModules": [
+        "src/use-cases/strategies/coin-grabber-conservative/create-operator-market-snapshots.js"
+      ],
+      "integrationRequired": false,
+      "runtimeStatus": "active",
+      "tests": [
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-operator-market-snapshots.test.js",
+          "name": "returns immutable per-market operator snapshots with current metadata and freshness",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-operator-market-snapshots.test.js",
+          "name": "reports independent market data, operator, recovery and protection blockers",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-operator-market-snapshots.test.js",
+          "name": "does not query open-order ownership for a disabled market",
+          "kind": "failure"
+        }
+      ],
+      "invariants": [
+        "Operator snapshots are read-only and execute through the engine's existing serialized transition queue.",
+        "Each configured market reports metadata, price/book freshness, operator controls, recovery-managed state, volatility and open-order ownership blockers independently.",
+        "A disabled market reports MARKET_DISABLED; a safety-pause cancellation that remains incomplete is surfaced as a market-local blocker."
+      ]
+    },
+    {
+      "id": "CONSERVATIVE_OPERATOR_CONTROL",
+      "title": "Conservative operator market and BUY controls preserve durable-before-mutation ordering",
+      "sourceModules": [
+        "src/use-cases/strategies/coin-grabber-conservative/create-operator-control-handlers.js"
+      ],
+      "integrationRequired": false,
+      "runtimeStatus": "active",
+      "tests": [
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-operator-control-handlers.test.js",
+          "name": "persists a market pause before mutating operator pause state",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-operator-control-handlers.test.js",
+          "name": "refuses market resume while a strategy safety blocker remains active",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-operator-control-handlers.test.js",
+          "name": "persists a BUY pause and reconciles owned BUY cancellation",
+          "kind": "integration"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-operator-control-handlers.test.js",
+          "name": "keeps BUY pause active and reports incomplete cancellation when reconciliation fails",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-operator-control-handlers.test.js",
+          "name": "persists BUY resume before reopening the selected market's BUY gate",
+          "kind": "normal"
+        }
+      ],
+      "invariants": [
+        "Operator pause/resume facts are durably committed before the in-memory gate is changed whenever a durable callback is configured.",
+        "Market resume remains blocked by safety, recovery, replacement, pending cancellation or active volatility protection.",
+        "Operator BUY pause closes the selected BUY gate before owned BUY cancellation; unresolved cancellation never reopens the gate.",
+        "Operator controls remain market-scoped unless the explicit all-BUY control is requested."
+      ]
+    },
+    {
+      "id": "CONSERVATIVE_ENGINE_STATE_INITIALIZATION",
+      "title": "Conservative engine initial state validates market scope, canonical journal fills and shared registry identity",
+      "sourceModules": [
+        "src/use-cases/strategies/coin-grabber-conservative/create-engine-state.js",
+        "src/use-cases/conservative-trading-engine.js"
+      ],
+      "integrationRequired": false,
+      "runtimeStatus": "active",
+      "tests": [
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-engine-state.test.js",
+          "name": "creates isolated runtime state and enables volatility protection only for configured eligible markets",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-engine-state.test.js",
+          "name": "rejects invalid initial registries, unconfigured pauses and duplicate journal fill identities",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-engine-state.test.js",
+          "name": "keeps shared account order registry identity live across state replacement",
+          "kind": "integration"
+        }
+      ],
+      "invariants": [
+        "Initial operator pause scopes must refer to configured markets.",
+        "Initial journal fills must have unique canonical fill IDs.",
+        "Shared-account order registry replacement must remain reflected by the strategy runtime state.",
+        "Recovery-managed pauses are released only after matching cancellation work and all other pause blockers clear."
+      ]
+    },
+    {
+      "id": "CONSERVATIVE_ENGINE_PUBLIC_FACADE",
+      "title": "Historical Conservative engine entry points remain stable re-exports of the strategy facade",
+      "sourceModules": [
+        "src/use-cases/conservative-trading-engine.js",
+        "src/use-cases/strategies/coin-grabber-conservative/create-engine-public-api.js"
+      ],
+      "integrationRequired": false,
+      "runtimeStatus": "active",
+      "tests": [
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/trading-engine-compatibility.test.js",
+          "name": "preserves the historical compatibility entry point as a re-export of the strategy facade",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/trading-engine-compatibility.test.js",
+          "name": "rejects invalid market-book input through the historical compatibility entry point",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-engine-public-api.test.js",
+          "name": "returns a frozen public facade backed by live strategy state projections",
+          "kind": "normal"
+        }
+      ],
+      "invariants": [
+        "Existing imports of the historical use-case facade resolve to the Coin Grabber Conservative strategy facade without duplicating implementation.",
+        "Invalid input is rejected consistently through the historical compatibility import surface."
+      ]
+    },
+    {
+      "id": "CONSERVATIVE_READ_ONLY_FALLBACK",
+      "title": "Read-only Conservative fallback never fabricates Portfolio state when trading is disabled",
+      "sourceModules": [
+        "src/use-cases/strategies/coin-grabber-conservative/evaluate-read-only-strategy.js"
+      ],
+      "integrationRequired": false,
+      "runtimeStatus": "active",
+      "tests": [
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/evaluate-read-only-strategy.test.js",
+          "name": "returns a frozen no-action decision with the current symbol position",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/evaluate-read-only-strategy.test.js",
+          "name": "propagates a portfolio lookup failure without manufacturing a read-only position",
+          "kind": "failure"
+        }
+      ],
+      "invariants": [
+        "The read-only fallback always returns NO_ACTION and never submits orders.",
+        "Portfolio lookup failures propagate rather than being converted into fabricated position data."
+      ]
+    },
+    {
+      "id": "CONSERVATIVE_ENGINE_CONFIGURATION_VALIDATION",
+      "title": "Conservative engine ports and configuration are validated before runtime composition",
+      "sourceModules": [
+        "src/use-cases/strategies/coin-grabber-conservative/validate-trading-engine-options.js"
+      ],
+      "integrationRequired": false,
+      "runtimeStatus": "active",
+      "tests": [
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/validate-trading-engine-options.test.js",
+          "name": "accepts the complete required Conservative engine ports and callbacks",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/validate-trading-engine-options.test.js",
+          "name": "rejects missing required callbacks and incomplete strategy policies",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/validate-trading-engine-options.test.js",
+          "name": "requires durable submission callbacks as a complete pair when configured",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/validate-trading-engine-options.test.js",
+          "name": "rejects invalid initial state before engine composition",
+          "kind": "failure"
+        }
+      ],
+      "invariants": [
+        "All required Conservative ports and callbacks are validated before runtime composition.",
+        "Durable submission callbacks are provided as a complete pair whenever durable submission is required.",
+        "Invalid initial state and malformed configuration fail before any runtime side effect."
+      ]
     }
   ],
   "coverageBaseline": {
@@ -3167,7 +3734,7 @@
       "branches": 83.22,
       "functions": 96
     },
-    "note": "The original 30 critical-module floors retain their measured baseline provenance. The seven additional critical modules introduced by release PR #1662 were measured from its develop source head and then re-measured with all 37 modules enforced in workflow run 44966859719; their per-module baseline and minimum values are recorded in moduleCoverage. The start-provider-accounts.js module was separately measured from develop 6405aafa1824e61de7fee420f54b436eed30cb5e in workflow run 45934755515 (Harvester job 140295275348); its measured baseline is lines 92.78%, branches 76.83%, functions 97.87%, with policy floors 90%, 75%, and 95%. The Recovery Seller STOP workflow and resolver were measured from develop source SHA 2a030b960ba43a6911a98b2f5b2662b04eef5453 in workflow run 46041844024 (Harvester job 140651244165), before their implementation changes; measured baselines and non-weakened minimum floors are recorded in moduleCoverage. Exact implementation-head coverage from run 46045551059 (Harvester job 140663786408): STOP workflow 96.53% lines / 93.22% branches / 100% functions; STOP resolver 98.78% lines / 92.45% branches / 100% functions. The three offline Recovery Seller BUY replay/account-audit modules were baselined from test-only PR #1938 head 40b63d6af69703ba896cb844a1eea6a5cf0faac4 (coverage workflow run 46040222360, Harvester job 140645766306), with source base develop d9330f58c2238afa8d2b0a7ff20734faaec93032. A source comparison to develop 21f32ad24719875a20cc7ef38c76dfc16beed085 found no changes in these three modules, so the measured values remain the exact develop-source baseline. Exact PR #1939 head dc6665d961570d4b3513486fbeef9313808c39d8 coverage run 46056521344 (Harvester job 140700245057) enforced the expanded 53-module inventory; all critical module floors passed. The lifecycle-event-dtos.js module was separately measured against the current develop source: PR #2016 head 3095ff3139f725c4a951a6b2133b62644902b44b contains the same file blob as develop base 13c3b66a4aa0c48ec37714ff016a2477789fddab. Coverage workflow run 46189582044 (Harvester job 141117081941) measured 95.38% lines, 84.49% branches, and 96.91% functions; policy floors are 95%, 80%, and 95%. Exact PR #2017 implementation head bdeda2692c4b4994cb649cdb4fb7e55e8015f299 coverage workflow run 46242593246 (Harvester job 141282535055): lifecycle-event-dtos.js 95.48% lines / 85.59% branches / 97.06% functions; validate-operational-state-recovery-facts.js 97.10% lines / 93.40% branches / 100% functions. All critical-module floors passed. Exact PR #2017 head e5db3e9233655b1ac7ef371ba39970a1b0da8c8a coverage workflow run 46244922006 (Harvester job 141289792729): lifecycle-event-dtos.js 95.49% lines / 85.61% branches / 97.06% functions; recovery-completion.js 99.19% lines / 97.37% branches / 100% functions; validate-operational-state-recovery-facts.js 96.84% lines / 92.73% branches / 100% functions. All critical-module floors passed. The newly introduced shared sell-price module is covered by its focused five-case unit suite; its module floor is initialized at the measured 100% coverage result from the exact PR implementation head and follows the 95% baseline policy. Aggressive per-BUY domain modules first introduced in PR #2069 are baselined from implementation head dc7ffe7d63320e85c02ceee97f92b5fa44fa74e9 (Unit Tests workflow run 46625110023, Harvester job 142564738348); they do not exist in the develop source baseline. Measured lines/branches/functions: aggressive-strategy.js 95.05/89.61/100; aggressive-inventory-basis.js 90.76/71.11/96.97; aggressive-sell-plan.js 100/100/100; resolve-aggressive-mode.js 97.53/94.12/100; sell-price.js 100/100/100. Floors use the same measured-baseline 5-point policy; latestObserved is refreshed by exact-head coverage. The consolidated Aggressive recovery SELL planner was measured on exact implementation head 81fedfe4e6e7d4f56d851c98ebb84ea9915356c2 (coverage workflow run 46628902846, Harvester job 142578128731): 100% lines / 100% branches / 100% functions; policy floors are 95/95/95. The Aggressive GRID BUY planner was measured on exact implementation head 1246050647ce77c5449dcdd1a4c8ffdf63cf3a77 (coverage workflow run 46631285392, Harvester job 142586288159): 99.23% lines / 96.39% branches / 100% functions; policy floors are 95/95/95. The GC grid BUY submission module first introduced in PR #2075 head cf9ae4c021f60968b974de96604be76ec50dd4e6 was measured in coverage workflow run 47453663815 (Harvester job 145461872276): lines 96.10%, branches 93.06%, functions 96.15%; policy floors are 95%, 90%, and 95%."
+    "note": "The original 30 critical-module floors retain their measured baseline provenance. The seven additional critical modules introduced by release PR #1662 were measured from its develop source head and then re-measured with all 37 modules enforced in workflow run 44966859719; their per-module baseline and minimum values are recorded in moduleCoverage. The start-provider-accounts.js module was separately measured from develop 6405aafa1824e61de7fee420f54b436eed30cb5e in workflow run 45934755515 (Harvester job 140295275348); its measured baseline is lines 92.78%, branches 76.83%, functions 97.87%, with policy floors 90%, 75%, and 95%. The Recovery Seller STOP workflow and resolver were measured from develop source SHA 2a030b960ba43a6911a98b2f5b2662b04eef5453 in workflow run 46041844024 (Harvester job 140651244165), before their implementation changes; measured baselines and non-weakened minimum floors are recorded in moduleCoverage. Exact implementation-head coverage from run 46045551059 (Harvester job 140663786408): STOP workflow 96.53% lines / 93.22% branches / 100% functions; STOP resolver 98.78% lines / 92.45% branches / 100% functions. The three offline Recovery Seller BUY replay/account-audit modules were baselined from test-only PR #1938 head 40b63d6af69703ba896cb844a1eea6a5cf0faac4 (coverage workflow run 46040222360, Harvester job 140645766306), with source base develop d9330f58c2238afa8d2b0a7ff20734faaec93032. A source comparison to develop 21f32ad24719875a20cc7ef38c76dfc16beed085 found no changes in these three modules, so the measured values remain the exact develop-source baseline. Exact PR #1939 head dc6665d961570d4b3513486fbeef9313808c39d8 coverage run 46056521344 (Harvester job 140700245057) enforced the expanded 53-module inventory; all critical module floors passed. The lifecycle-event-dtos.js module was separately measured against the current develop source: PR #2016 head 3095ff3139f725c4a951a6b2133b62644902b44b contains the same file blob as develop base 13c3b66a4aa0c48ec37714ff016a2477789fddab. Coverage workflow run 46189582044 (Harvester job 141117081941) measured 95.38% lines, 84.49% branches, and 96.91% functions; policy floors are 95%, 80%, and 95%. Exact PR #2017 implementation head bdeda2692c4b4994cb649cdb4fb7e55e8015f299 coverage workflow run 46242593246 (Harvester job 141282535055): lifecycle-event-dtos.js 95.48% lines / 85.59% branches / 97.06% functions; validate-operational-state-recovery-facts.js 97.10% lines / 93.40% branches / 100% functions. All critical-module floors passed. Exact PR #2017 head e5db3e9233655b1ac7ef371ba39970a1b0da8c8a coverage workflow run 46244922006 (Harvester job 141289792729): lifecycle-event-dtos.js 95.49% lines / 85.61% branches / 97.06% functions; recovery-completion.js 99.19% lines / 97.37% branches / 100% functions; validate-operational-state-recovery-facts.js 96.84% lines / 92.73% branches / 100% functions. All critical-module floors passed. The newly introduced shared sell-price module is covered by its focused five-case unit suite; its module floor is initialized at the measured 100% coverage result from the exact PR implementation head and follows the 95% baseline policy. Aggressive per-BUY domain modules first introduced in PR #2069 are baselined from implementation head dc7ffe7d63320e85c02ceee97f92b5fa44fa74e9 (Unit Tests workflow run 46625110023, Harvester job 142564738348); they do not exist in the develop source baseline. Measured lines/branches/functions: aggressive-strategy.js 95.05/89.61/100; aggressive-inventory-basis.js 90.76/71.11/96.97; aggressive-sell-plan.js 100/100/100; resolve-aggressive-mode.js 97.53/94.12/100; sell-price.js 100/100/100. Floors use the same measured-baseline 5-point policy; latestObserved is refreshed by exact-head coverage. The consolidated Aggressive recovery SELL planner was measured on exact implementation head 81fedfe4e6e7d4f56d851c98ebb84ea9915356c2 (coverage workflow run 46628902846, Harvester job 142578128731): 100% lines / 100% branches / 100% functions; policy floors are 95/95/95. The Aggressive GRID BUY planner was measured on exact implementation head 1246050647ce77c5449dcdd1a4c8ffdf63cf3a77 (coverage workflow run 46631285392, Harvester job 142586288159): 99.23% lines / 96.39% branches / 100% functions; policy floors are 95/95/95. The GC grid BUY submission module first introduced in PR #2075 head cf9ae4c021f60968b974de96604be76ec50dd4e6 was measured in coverage workflow run 47453663815 (Harvester job 145461872276): lines 96.10%, branches 93.06%, functions 96.15%; policy floors are 95%, 90%, and 95%. Exact PR #2107 head 66f201dc9b0b24edb2630341bd527723a67e707a passed the 133-module critical coverage gate in workflow 48178630470 (Harvester job 147875501085); latestCoverageMeasurement records its aggregate values. All formerly provisional zero floors for the extracted strategy modules have been replaced with measured non-zero baselines and policy floors."
   },
   "moduleCoverage": [
     {
@@ -4495,20 +5062,17 @@
     {
       "path": "src/use-cases/conservative-trading-engine.js",
       "baseline": {
-        "lines": 85.51,
-        "branches": 79.6,
-        "functions": 95.65
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
       },
       "minimum": {
-        "lines": 85,
-        "branches": 75,
+        "lines": 95,
+        "branches": 95,
         "functions": 95
       },
-      "latestObserved": {
-        "lines": 85.83,
-        "branches": 79.98,
-        "functions": 95.76
-      }
+      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
+      "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
     },
     {
       "path": "src/use-cases/create-aggressive-stop-workflow.js",
@@ -4529,35 +5093,19 @@
       }
     },
     {
-      "path": "src/use-cases/create-conservative-shutdown-safety.js",
-      "baseline": {
-        "lines": 89.28,
-        "branches": 77.65,
-        "functions": 100
-      },
-      "minimum": {
-        "lines": 85,
-        "branches": 75,
-        "functions": 95
-      },
-      "latestObserved": {
-        "lines": 89.28,
-        "branches": 77.65,
-        "functions": 100
-      }
-    },
-    {
       "path": "src/use-cases/create-latest-transition-evaluator.js",
       "baseline": {
-        "lines": 90,
-        "branches": 80,
-        "functions": 90
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
       },
       "minimum": {
-        "lines": 90,
-        "branches": 80,
-        "functions": 90
-      }
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      },
+      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
+      "baselineSource": "Measured exact-head PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; the constrained-dust completion regression covers recursive evaluator re-entry."
     },
     {
       "path": "src/use-cases/create-portfolio-workflow.js",
@@ -4666,6 +5214,21 @@
         "branches": 81.82,
         "functions": 90.91
       }
+    },
+    {
+      "path": "src/use-cases/get-strategy-evaluation-gate.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 97.14,
+        "functions": 80
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 80
+      },
+      "baselineRevision": "39b7055272bd92ab84abeeef872955f6124ab7da",
+      "baselineSource": "Initial measured per-module coverage from PR #2107 Harvester coverage run 48169196659, job 147842477889."
     },
     {
       "path": "src/use-cases/order-event-workflow.js",
@@ -4848,6 +5411,474 @@
       }
     },
     {
+      "path": "src/use-cases/strategies/coin-grabber-aggressive/create-latest-transition-evaluator.js",
+      "baseline": {
+        "lines": 91.38,
+        "branches": 77.78,
+        "functions": 91.43
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 75,
+        "functions": 90
+      },
+      "baselineRevision": "39b7055272bd92ab84abeeef872955f6124ab7da",
+      "baselineSource": "Initial measured per-module coverage from PR #2107 Harvester coverage run 48169196659, job 147842477889."
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/complete-dust-recovery.js",
+      "baseline": {
+        "lines": 80.49,
+        "branches": 89.47,
+        "functions": 83.33
+      },
+      "minimum": {
+        "lines": 80,
+        "branches": 85,
+        "functions": 80
+      },
+      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
+      "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-acknowledged-fill-reconciliation-workflow.js",
+      "baseline": {
+        "lines": 92.25,
+        "branches": 94.64,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 90,
+        "functions": 95
+      },
+      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
+      "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-cancellation-event-handlers.js",
+      "baseline": {
+        "lines": 96.18,
+        "branches": 88.46,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 85,
+        "functions": 95
+      },
+      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
+      "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-durable-lifecycle-publishers.js",
+      "baseline": {
+        "lines": 93.14,
+        "branches": 81.4,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 80,
+        "functions": 95
+      },
+      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
+      "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-engine-evaluation-context.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 91.67
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 90
+      },
+      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
+      "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-engine-order-event-context.js",
+      "baseline": {
+        "lines": 95.77,
+        "branches": 60.87,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 60,
+        "functions": 95
+      },
+      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
+      "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-engine-public-api.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      },
+      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
+      "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-engine-runtime-context.js",
+      "baseline": {
+        "lines": 95.11,
+        "branches": 96.3,
+        "functions": 95.65
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      },
+      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
+      "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-engine-runtime-operations.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 91.67,
+        "functions": 66.67
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 90,
+        "functions": 65
+      },
+      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
+      "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-engine-state.js",
+      "baseline": {
+        "lines": 96.45,
+        "branches": 92.06,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 90,
+        "functions": 95
+      },
+      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
+      "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-execution-fill-accounting.js",
+      "baseline": {
+        "lines": 98.18,
+        "branches": 96.15,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      },
+      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
+      "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-latest-transition-evaluator.js",
+      "baseline": {
+        "lines": 99.01,
+        "branches": 98.72,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      },
+      "baselineRevision": "39b7055272bd92ab84abeeef872955f6124ab7da",
+      "baselineSource": "Initial measured per-module coverage from PR #2107 Harvester coverage run 48169196659, job 147842477889."
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-market-book.js",
+      "baseline": {
+        "lines": 91.41,
+        "branches": 77.78,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 75,
+        "functions": 95
+      },
+      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
+      "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-market-event-operations.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 86.96,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 85,
+        "functions": 95
+      },
+      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
+      "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-operator-control-handlers.js",
+      "baseline": {
+        "lines": 85.96,
+        "branches": 80.85,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 85,
+        "branches": 80,
+        "functions": 95
+      },
+      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
+      "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-operator-market-snapshots.js",
+      "baseline": {
+        "lines": 99.4,
+        "branches": 98.68,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      },
+      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
+      "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-order-submission-lifecycle.js",
+      "baseline": {
+        "lines": 94.13,
+        "branches": 77.89,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 75,
+        "functions": 95
+      },
+      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
+      "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-owned-buy-cancellation-workflow.js",
+      "baseline": {
+        "lines": 81.62,
+        "branches": 75.56,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 80,
+        "branches": 75,
+        "functions": 95
+      },
+      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
+      "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-owned-order-management.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      },
+      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
+      "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-recovery-sell-cancellation-workflow.js",
+      "baseline": {
+        "lines": 75.57,
+        "branches": 71.21,
+        "functions": 89.47
+      },
+      "minimum": {
+        "lines": 75,
+        "branches": 70,
+        "functions": 85
+      },
+      "baselineRevision": "e10006818d10db9e4c5f69d2678f836e27c3cd60",
+      "baselineSource": "Initial measured coverage after preserving lazy runtime context; the extracted module has no predecessor on develop."
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-shutdown-recovery-workflow.js",
+      "baseline": {
+        "lines": 83.16,
+        "branches": 78.42,
+        "functions": 88.64
+      },
+      "minimum": {
+        "lines": 80,
+        "branches": 75,
+        "functions": 85
+      },
+      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
+      "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-shutdown-safety.js",
+      "baseline": {
+        "lines": 89.28,
+        "branches": 77.65,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 85,
+        "branches": 75,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 89.28,
+        "branches": 77.65,
+        "functions": 100
+      }
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-strategy-safety-pause-workflow.js",
+      "baseline": {
+        "lines": 94.44,
+        "branches": 90.83,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 90,
+        "functions": 95
+      },
+      "baselineRevision": "0216cc32afe323bdbe3ab47400b593794b1c9c7c",
+      "baselineSource": "Initial measured coverage for the newly extracted module; no predecessor exists on develop."
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-trailing-buy-cancellation-workflow.js",
+      "baseline": {
+        "lines": 83.79,
+        "branches": 78.79,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 80,
+        "branches": 75,
+        "functions": 95
+      },
+      "baselineRevision": "6852a9c161886947690f2a08754f0c3f5c716e3f",
+      "baselineSource": "Initial passing measured coverage after extracting trailing BUY cancellation; the module has no predecessor on develop."
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/create-trailing-buy-replacement-workflow.js",
+      "baseline": {
+        "lines": 93.73,
+        "branches": 86,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 85,
+        "functions": 95
+      },
+      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
+      "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/evaluate-read-only-strategy.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      },
+      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
+      "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/submit-transition.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 97.96,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      },
+      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
+      "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/trading-engine.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 83.33
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 80
+      },
+      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
+      "baselineSource": "Measured exact-head PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; 100% statement/branch and 83.33% function coverage for the composition facade, with floors per the five-point measured-baseline policy."
+    },
+    {
+      "path": "src/use-cases/strategies/coin-grabber-conservative/validate-trading-engine-options.js",
+      "baseline": {
+        "lines": 84.34,
+        "branches": 71.11,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 80,
+        "branches": 70,
+        "functions": 95
+      },
+      "baselineRevision": "66f201dc9b0b24edb2630341bd527723a67e707a",
+      "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
+    },
+    {
+      "path": "src/use-cases/strategies/recovery-seller/evaluate-transition-for-market.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      },
+      "baselineRevision": "39b7055272bd92ab84abeeef872955f6124ab7da",
+      "baselineSource": "Initial measured per-module coverage from PR #2107 Harvester coverage run 48169196659, job 147842477889."
+    },
+    {
       "path": "src/use-cases/submit-aggressive-grid-buy-plans.js",
       "baseline": {
         "lines": 96.1,
@@ -4918,19 +5949,19 @@
     ]
   },
   "latestCoverageMeasurement": {
-    "measuredAt": "2026-11-27T19:26:09Z",
-    "branch": "fix/harvester/offline-rs-buy-replay-implementation-20261127",
-    "prHeadSha": "dc6665d961570d4b3513486fbeef9313808c39d8",
-    "baseDevelopSha": "21f32ad24719875a20cc7ef38c76dfc16beed085",
-    "workflowRunId": 46056521344,
-    "harvesterJobId": 140700245057,
+    "measuredAt": "2026-12-08T22:41:56Z",
+    "branch": "refactor/harvester/ddd-workflows-2106",
+    "prHeadSha": "66f201dc9b0b24edb2630341bd527723a67e707a",
+    "baseDevelopSha": "cd15a582ae4bb20e8383d8030b418e8b57d7d2ed",
+    "workflowRunId": 48178630470,
+    "harvesterJobId": 147875501085,
     "aggregate": {
-      "lines": 91.31,
-      "branches": 84.42,
-      "functions": 96.15
+      "lines": 91.5,
+      "branches": 85.01,
+      "functions": 96.4
     },
-    "checkedCriticalModuleCount": 53,
+    "checkedCriticalModuleCount": 133,
     "gatePassed": true,
-    "note": "Exact PR #1939 head coverage enforced all 53 critical module floors and passed. The read-only Binance TESTNET integration was skipped by workflow configuration; no exchange operations were performed."
+    "note": "Exact PR #2107 head passed the Harvester critical-module coverage gate for all 133 modules. The read-only Binance TESTNET integration step was skipped by workflow configuration; no exchange operations were performed."
   }
 }

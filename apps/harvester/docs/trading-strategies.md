@@ -22,7 +22,7 @@ The Conservative strategy's complete and exclusive rule definition is [Conservat
 
 This page intentionally does not restate Conservative BUY/SELL rules, accounting formulas, fee reserves, retained inventory, partial-fill behavior, cancellation/replacement behavior, or completion criteria. Older Conservative-specific text in this file is superseded by the canonical specification.
 
-Implementation code is under src/domain/strategies/conservative/ and src/use-cases/conservative-trading-engine.js. Its behavior is implementation evidence, not an alternate rule source. Current blockers and verification status are tracked in [ROADMAP](../ROADMAP.md).
+Implementation code is under src/domain/strategies/conservative/ and src/use-cases/strategies/coin-grabber-conservative/trading-engine.js. Its behavior is implementation evidence, not an alternate rule source. Current blockers and verification status are tracked in [ROADMAP](../ROADMAP.md).
 
 ### Recovery Seller (RS) — proposed strategy
 

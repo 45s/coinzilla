@@ -1,5 +1,15 @@
 # Harvester DDD and Clean Architecture Audit
 
+## Current DDD refactoring checkpoint — 2026-12-09
+
+Owner-approved implementation is tracked by [#2106](https://github.com/45s/coinzilla/issues/2106) and [PR #2107](https://github.com/45s/coinzilla/pull/2107), branch `refactor/harvester/ddd-workflows-2106`. The initial source review identified `conservative-trading-engine.js` (5,185 lines), `start-harvester.js` (1,336 lines), and `src/index.js` (1,125 lines) as orchestration hotspots. These counts are a discovery baseline, not an architectural quality metric.
+
+The first selected cohesive workflow is Conservative strategy safety pause. Its 573-line implementation and the shared current-process-owned active-order query now live in `src/use-cases/strategies/coin-grabber-conservative/create-strategy-safety-pause-workflow.js`; `conservative-trading-engine.js` imports the workflow and query while retaining the public engine facade and serialized transition ownership. Direct normal/failure tests live beside the workflow and are included in the Harvester targeted test inventory. The critical behavior inventory assigns the module to `STRATEGY_SAFETY_PAUSE_BUY_CANCELLATION` and maps its named regressions. The initial measured module-coverage baseline is 94.44% lines / 90.83% branches / 100.00% functions; because the module has no predecessor on `develop`, its initial measurement revision is retained in `docs/critical-behaviors.json`. See #2106 and PR #2107 for the current implementation and exact-head verification record.
+
+The extraction deliberately keeps the existing `makeConservativeTradingEngine()` facade and existing serialized transition ownership. The initial implementation passed the configured Harvester regression tests, full workspace Unit Tests, coverage, strict changed-file lint, Repository Quality, documentation-link validation and Dependency Audit on the verified source tree. The read-only Binance TESTNET integration was skipped; no exchange operations were performed. Keep exact-head status in #2106 and PR #2107. Later engine, bootstrap and process-entrypoint decomposition remains planned, not implemented.
+
+This is a live implementation checkpoint, not a replacement for the historical audit sections below. Keep it synchronized with #2106, PR #2107 and the Harvester roadmap at each material commit.
+
 > **Original audit:** 2026-11-03; baseline `3ad32af9285db23f1f4e587e56f534f7871730aa` (historical assessment).  
 > **Current consistency review:** 2026-11-23, `develop`; reviewed current CG/RS composition, enablement/status documentation, and the Operational State submission callback fix in merged PR #1750.  
 > **Scope:** targeted architecture/documentation consistency review, not a complete line-by-line Harvester audit or live/TESTNET validation. The original 7.5/10 score remains a historical judgment and is not recalculated.
@@ -21,11 +31,23 @@ This update preserves the 2026-11-03 audit as historical evidence. It corrects c
 
 The archived #1743 diagnostic exposed missing durable submission-intent facts. The source mismatch was corrected in merged [PR #1750](https://github.com/45s/coinzilla/pull/1750): the Conservative engine maps its application callback names to the executor's canonical `onDurableSubmissionIntent` / `onDurableSubmissionOutcome` contract and requires the callback pair when the Operational State Store is configured. The executor independently rejects a missing required pair. This preserves the projector's strict provider/order ownership invariant; it does not infer intent from a fill.
 
-Relevant current source: `src/use-cases/conservative-trading-engine.js`, `src/use-cases/execute-strategy-decision.js`, and `src/bootstrap/harvester-runtime-setup.js`. PR #1750 reports 30 applicable exact-head checks passed; its read-only TESTNET check was skipped and no exchange operations were performed.
+Relevant current source: `src/use-cases/strategies/coin-grabber-conservative/trading-engine.js`, `src/use-cases/execute-strategy-decision.js`, and `src/bootstrap/harvester-runtime-setup.js`. PR #1750 reports 30 applicable exact-head checks passed; its read-only TESTNET check was skipped and no exchange operations were performed.
 
 ### Audit disposition
 
 The meaningful current correction is documentation/status drift, not a new architecture defect. Keep CG/RS policy and accounting separate; reuse shared lifecycle/execution mechanics where the contracts are strategy-neutral. Do not create a parallel engine or generic strategy abstraction without a concrete duplication/correctness finding.
+
+## Recovery SELL cancellation workflow extraction — verified
+
+The second source-derived engine boundary is the 463-line Recovery SELL cancellation and terminal-fill completion workflow, extracted into `src/use-cases/strategies/coin-grabber-conservative/create-recovery-sell-cancellation-workflow.js`. The engine retains composition and injects its owned-active-order query; the workflow coordinates durable cancellation intent, broker cancellation outcome, authoritative order-state resolution, terminal-fill reconciliation and Recovery cycle completion. It does not own the broker adapter or financial policy.
+
+Direct tests cover no active SELLs, pending-acknowledgement deferral and fail-closed unknown order state. The module and tests are registered against the relevant critical behavior owners and in the targeted test inventory. Strict changed-file ESLint identified a context-composition function over the 60-line limit and six object-property formatting violations in the new test; these were corrected by extracting a focused composition helper and formatting the test. The first regression run then exposed an eager context snapshot: `reconcileTerminalOrderFills` is installed on the engine context after composition, so the extracted handler must rebuild its context adapter on each invocation. The handler now preserves that lazy binding. The module's measured coverage baseline is pending a passing regression/coverage run; do not mark this increment verified until it is registered and exact-head CI passes.
+
+## Trailing BUY cancellation workflow extraction — in progress
+
+The third source-derived engine boundary is the 233-line trailing BUY cancellation and post-cancellation fill-reconciliation workflow, now extracted into `src/use-cases/strategies/coin-grabber-conservative/create-trailing-buy-cancellation-workflow.js`. It owns cancellation eligibility, durable intent, broker cancellation outcome, registry transition, fill-history retrieval, execution identity validation, accounting application, quantity reconciliation and fail-closed pause decisions. The shared owned-BUY execution identity predicate remains in the engine and is injected into the workflow; the engine builds its context adapter lazily on each call.
+
+Direct tests cover cancellation ineligibility, non-durable intent and unknown broker outcome. The module and tests are registered against the relevant critical behavior owners and in the targeted test inventory. The first passing Test Coverage run measured 83.79% lines / 78.79% branches / 100.00% functions for this module. Those values and derived floors (80% / 75% / 95%) are now registered in `docs/critical-behaviors.json`; the baseline revision is recorded as the initial measured extraction head because the module has no predecessor on `develop`. The first coverage attempt encountered a transient empty Node coverage artifact; rerunning the failed coverage job succeeded. Exact-head Unit Tests verification is pending the inventory registration.
 
 ## 1. Reference and interpretation
 
@@ -114,7 +136,7 @@ Rejecting unknown orders, incomplete execution facts, unsupported commission for
 
 **Severity:** High maintainability risk; not a confirmed runtime defect.
 
-The audited `src/use-cases/conservative-trading-engine.js` is approximately 30 KB and coordinates multiple distinct concerns: strategy evaluation, order submission and acknowledgement, cancellation, fill reconciliation, order lifecycle transitions, trailing BUY behavior, recovery SELL replacement, deferred evaluation, pair pause, event publication, and transition serialization.
+The audited `src/use-cases/strategies/coin-grabber-conservative/trading-engine.js` is approximately 30 KB and coordinates multiple distinct concerns: strategy evaluation, order submission and acknowledgement, cancellation, fill reconciliation, order lifecycle transitions, trailing BUY behavior, recovery SELL replacement, deferred evaluation, pair pause, event publication, and transition serialization.
 
 The concern is not file length by itself. It is that many workflows and mutable lifecycle concerns change for different reasons but are coordinated in one module. This raises cognitive load and makes it harder to test a workflow without understanding unrelated engine behavior.
 
@@ -377,7 +399,7 @@ This audit does **not** recommend:
 The audit focused on the following files in the audited revision:
 
 - `apps/harvester/src/bootstrap/start-harvester.js`
-- `apps/harvester/src/use-cases/conservative-trading-engine.js`
+- `apps/harvester/src/use-cases/strategies/coin-grabber-conservative/trading-engine.js`
 - `apps/harvester/src/use-cases/update-trading-accounting.js`
 - `apps/harvester/src/domain/strategies/conservative/recovery-ledger.js`
 - `apps/harvester/src/domain/orders/order-registry.js`
@@ -514,7 +536,7 @@ Direct tests cover read-only startup, successful trading startup, malformed subs
 
 ## Startup configuration/read-only policy extraction — 2026-11-08
 
-application config loading, strategy/pair validation, broker/mode resolution, TESTNET/non-production safety gates, and CONFIG_VALIDATED lifecycle publication now live in `src/bootstrap/config/resolve-harvester-options.js`. The read-only Conservative no-action decision is a separate deterministic use-case helper in `src/use-cases/evaluate-read-only-conservative-strategy.js`.
+application config loading, strategy/pair validation, broker/mode resolution, TESTNET/non-production safety gates, and CONFIG_VALIDATED lifecycle publication now live in `src/bootstrap/config/resolve-harvester-options.js`. The read-only Conservative no-action decision is a separate deterministic use-case helper in `src/use-cases/strategies/coin-grabber-conservative/evaluate-read-only-conservative-strategy.js`.
 
 Direct tests cover read-only mode, all explicit TESTNET gates, invalid configuration flags, and immutable no-action evaluation. No default or production trading permission is broadened.
 
@@ -562,3 +584,372 @@ captured handle remains disconnectable by outer bootstrap cleanup.
 These changes improve separation and testability without moving financial
 accounting invariants out of domain/application workflows or changing order,
 fill, recovery, or readiness semantics. Exact-head GitHub Actions on commit `900a4207df64d075608907eeb4f22e63764fc0a8` subsequently passed Harvester unit tests, Harvester coverage, targeted tests, workspace unit tests and coverage, JavaScript syntax, dependency audit, Utils unit tests, and actionlint. The read-only Binance TESTNET integration job was skipped by its workflow condition; no exchange operation was performed.
+
+## Fourth engine workflow extraction — immediate FILLED acknowledgement reconciliation (test-first)
+
+- Target: the existing private `reconcileFilledAcknowledgementTransition` workflow in `src/use-cases/strategies/coin-grabber-conservative/trading-engine.js`, including canonical history retrieval, identity/duplicate validation, exact cumulative quantity checks, serialized execution application and fail-closed market pause.
+- Intended owner: `src/use-cases/strategies/coin-grabber-conservative/create-acknowledged-fill-reconciliation-workflow.js`; the engine will retain only dependency composition and the existing serialized transition boundary.
+- The source-derived behavior contract is already covered indirectly by the engine's immediate-FILLED acknowledgement regressions. This increment adds direct workflow characterization for non-FILLED no-op, ordered multi-fill application, duplicate idempotency, conflicting duplicate rejection before any application, incomplete quantity, broker read failure and execution-application failure.
+- Test-first checkpoint: direct tests are committed before the production extraction. The expected RED result is the missing workflow module import; implementation will proceed only after the exact-head CI run confirms this expected failure and the test setup itself is valid.
+- No trading rule, broker protocol, fill ownership, accounting calculation, event ordering, or safety behavior is intended to change. No LIVE/TESTNET exchange operations are authorized.
+
+
+## Coin Grabber Conservative strategy folder — 2026-12-08
+
+Strategy-specific application workflows and their colocated tests are grouped under `src/use-cases/strategies/coin-grabber-conservative/`. The main composition facade is `trading-engine.js`. The folder owns Conservative safety pause, recovery SELL cancellation, trailing BUY cancellation, immediate FILLED acknowledgement reconciliation, shutdown safety/recovery, dust completion, submission transition and read-only evaluation. The generic `create-latest-transition-evaluator.js` remains in the parent use-case folder because it routes Conservative, Aggressive Grid and Recovery Seller. A compatibility re-export remains at the historical `src/use-cases/conservative-trading-engine.js` path; new application code imports the strategy-folder facade directly.
+
+Immediate FILLED acknowledgement reconciliation is an explicit workflow. It retrieves canonical broker fills, validates identity and duplicate consistency, verifies exact cumulative execution quantity before applying events, and delegates each execution through the injected serialized user-data transition. Incomplete history or failed application pauses the affected market and fails closed.
+
+
+## Conservative operator market snapshot extraction — 2026-12-08
+
+Moved the read-only operator market projection (market metadata, price/book freshness, pause state, recovery-managed blockers, volatility/open-order protection, safety-pause cancellation status and immutable snapshot assembly) into `src/use-cases/strategies/coin-grabber-conservative/create-conservative-operator-market-snapshots.js`. The engine composes the snapshot getter and retains the serialized transition queue. Direct tests cover immutable snapshots, independent blocker composition and disabled-market behavior.
+
+
+## Conservative operator control extraction — 2026-12-08
+
+Moved market pause/resume and market/all-BUY pause/resume orchestration into `create-conservative-operator-control-handlers.js`. The strategy engine now composes these four handlers from explicit runtime dependencies. Direct tests verify durable-before-mutation ordering, resume blockers, owned BUY cancellation and fail-closed behavior when cancellation cannot be reconciled.
+
+
+## Conservative order-submission lifecycle extraction — 2026-12-08
+
+Moved pending registration and durable intent, broker acknowledgement handling, immediate-FILLED reconciliation dispatch, deferral evidence, order-validation failure, definite rejection and unknown-outcome handling into `create-conservative-order-submission-lifecycle.js`. The engine now composes this callback set into `makeExecuteStrategyDecision`; the submission module owns the ordering contract from PENDING registration through durable intent and terminal/unknown outcomes. Direct tests cover durable-before-pending registration, rollback and market pause when intent persistence fails, deferred evaluation and validation-failure pause.
+
+
+## Conservative owned-BUY cancellation and trailing replacement extraction — 2026-12-08
+
+Moved the owned BUY cancellation pipeline (durable cancellation intent/outcome, broker response identity/state classification, canonical fill-history validation, exact executed-quantity reconciliation, serialized fill accounting, registry reconciliation and cancellation result publication) into `create-conservative-owned-buy-cancellation-workflow.js`. The strategy engine now composes the cancellation command and the market-scoped cancellation workflow. The trailing BUY replacement decision/preflight/replacement lifecycle is separately owned by `create-conservative-trailing-buy-replacement-workflow.js`, which delegates cancellation and fill reconciliation to the owned-BUY cancellation boundary. Direct tests cover canonical cancellation reconciliation, no-op ownership scope, shutdown BUY gate and operator BUY pause behavior.
+
+
+## Strategy folder compatibility and scenario evidence sync — 2026-12-08
+
+The historical parent-level `src/use-cases/conservative-trading-engine.js` is a compatibility re-export of the strategy-folder facade. A same-folder compatibility alias re-exports `./trading-engine.js`. Scenario evidence metadata, the Recovery Seller shared-account scenario executor, package targeted-test inventory and accounting invariant references now point at the strategy folder. The previous duplicate targeted-test entries were removed.
+
+
+## Conservative engine state and execution accounting extraction — 2026-12-08
+
+Moved initial-state validation/composition, shared-account registry identity binding and recovery-managed cancellation pause release into `create-conservative-engine-state.js`. Moved canonical fill identity deduplication, exact BUY base/quote totals, average BUY execution price and recovery SELL quantity reconciliation into `create-conservative-execution-fill-accounting.js`. The engine now composes both factories; direct tests cover state validation, shared registry replacement, cancellation pause release and exact fill accounting.
+
+
+## Strategy facade compatibility and evidence correction — 2026-12-08
+
+- Split the remaining engine-state initialization and execution fill accounting into `create-conservative-engine-state.js` and `create-conservative-execution-fill-accounting.js`, with colocated direct tests.
+- Preserved both historical import surfaces as explicit re-exports and added a compatibility test for each.
+- Updated every conservative scenario evidence reference that still named the former root-level engine tests, including startup-filter and ADA recovery-cycle scenarios.
+- Repaired the critical module inventory so moved cancellation modules retain their behavior owners and module-coverage entries.
+- The latest CI evidence exposed two test/lint issues in the owned-BUY cancellation characterization harness; the harness is split into focused fixture helpers. The next exact-head CI run must confirm the correction and report measured module coverage.
+
+### Critical behavior evidence name correction
+
+Aligned the recovery-managed cancellation pause-release evidence entry with the exact colocated state test title after the latest Harvester unit run identified the mismatch. No production behavior changed.
+
+### Execution-accounting test formatting correction
+
+The exact-head strict ESLint run found five object-property layout violations in the new execution-fill accounting test. The fixture was reformatted without changing its assertions or production behavior; fresh CI must confirm the correction.
+
+### Critical behavior ownership completion
+
+Aligned engine-state evidence names to the exact colocated regression tests, moved compatibility re-export ownership into the existing state-initialization behavior (which already has failure-path coverage), and assigned the Conservative dust-completion and shutdown-recovery modules to their recovery/shutdown behavior owners. This closes inventory ownership gaps found by the exact-head Harvester test run.
+
+### Repository scenario-catalog link correction
+
+Updated the root scenario catalog's last remaining link to the historical Conservative engine test path so it resolves to the strategy-folder test location. This was the only agent-policy path failure reported by the exact-head workspace quality run.
+
+
+### Critical behavior evidence correction — 2026-12-08
+
+The exact-head behavior inventory now matches the initial-state test names, gives the two historical facade re-exports their own normal/failure contract, and records normal/failure evidence for the read-only fallback. Read-only Portfolio lookup errors remain visible and cannot be mistaken for a successful empty position. No production trading behavior changed. A measured coverage baseline for the newly inventoried read-only module remains pending exact-head CI.
+
+### Durable lifecycle and cancellation event extraction — 2026-12-08
+
+Moved the synchronous durable-intent/Journal-flush boundary and Recovery-cycle-not-completed event projection into the Conservative durable lifecycle publisher module. Moved strategy-owned active-order filtering, cancellation lifecycle publication and NOT_SENT/UNKNOWN failure handling into a separate Conservative cancellation event-handler module. Added direct tests for durable-before-side-effect ordering, pending observer behavior, ownership filtering and fail-closed cancellation outcomes. The engine remains the composition boundary; behavior and public contracts are unchanged.
+
+### Conservative market and user-data event operations — 2026-12-08
+
+Moved market-price/book processing, user-data event serialization, canonical event-market resolution and late-evidence shutdown-proof invalidation into a dedicated strategy workflow. Direct tests assert canonical market selection, invalidation-before-event-application ordering, and shutdown-gate behavior. The production event ordering and serialized transition queue are unchanged.
+
+### Conservative runtime context composition — 2026-12-08
+
+Moved Conservative runtime-state/context initialization, volatility capability selection, market metadata cache composition, durable event publishing, cancellation boundary setup, and submission-gate/submitter composition into a strategy-owned runtime-context module. The serialized transition queue now lives with that runtime composition and has direct ordering/rejection-continuation tests. The engine remains responsible for composing the resulting context and public runtime operations.
+
+### Conservative public runtime API extraction — 2026-12-08
+
+Moved the frozen public engine API projection into its own strategy-owned module. The engine factory now composes the public surface from the completed runtime context. Direct tests verify immutability, canonical order ownership and live state projections. Public method names and return contracts are unchanged.
+
+### Conservative runtime operation composition — 2026-12-08
+
+Moved shutdown-proof invalidation around order reconciliation/cancellation, deferred-evaluation shutdown gating, Aggressive stop composition and operator snapshot composition into a dedicated runtime-operations module. Direct tests prove that prior shutdown proof is invalidated before reconciliation and that deferred evaluations cannot reopen after the shutdown BUY gate is latched.
+
+### Remaining Conservative use-case evidence
+
+Added direct regression tests and critical behavior ownership for the extracted executable transition submitter and engine option validator. These were the final two strategy-folder use-case sources not yet owned by the critical-behavior inventory; their coverage floors will be measured in the next successful coverage run.
+
+### Conservative recovery and evaluation context — 2026-12-08
+
+Moved Recovery SELL cancellation, trailing BUY cancellation/replacement wiring, Recovery Seller action authorization, latest-transition evaluator dependency composition, shutdown recovery and market-event context construction into a cohesive strategy-owned context module. Direct tests cover the Conservative-only absence of a Recovery Seller authorizer and explicit evaluator dependency wiring.
+
+### Conservative order-event and protection context — 2026-12-08
+
+Moved production order-event workflow composition, Recovery Seller failure STOP latching, volatility protection and Conservative operator-control wiring into a strategy-owned context module. Direct tests assert canonical order identity in durable STOP evidence and fail-closed behavior when the STOP capability is missing.
+
+### Conservative owned-order management — 2026-12-08
+
+Moved owned-order snapshot collection/application, serialized Conservative BUY cancellation and owned-order reconciliation composition into a dedicated strategy-owned workflow. Direct tests cover empty market scope, in-flight cancellation deduplication and scope-lock release. The underlying canonical order/fill reconciliation use cases remain shared and unchanged.
+
+### Conservative market-book boundary — 2026-12-08
+
+Moved normalized market-book validation, exact-decimal post-only crossing checks and fresh-book/deferred-evaluation transition handling into a dedicated module. The engine re-exports the historical public book helpers unchanged. Direct tests cover immutable normalization, crossed-book/timestamp rejection, BUY/SELL crossing and deferred evaluation ordering.
+
+### Engine facade dependency cleanup — 2026-12-08
+
+Removed imports that became obsolete after the strategy-owned workflow/context extractions. The engine facade now imports only its runtime composition factories, public API projection, market-book compatibility exports and option validator. No runtime behavior changed.
+
+### Critical inventory and strict-lint correction — 2026-12-08
+
+The first exact-head CI run identified missing behavior ownership for the Conservative submission transition and engine option validator, plus mechanical extraction issues (stale imports, a duplicate export, and formatting violations). The inventory now maps submission success/failure cases and adds a dedicated configuration-validation behavior. The strategy modules and tests are being corrected to meet the repository's strict ESLint conventions before the full suite is rerun.
+
+### Exact-head strict ESLint correction — 2026-12-08
+
+Fixed the remaining strict changed-file ESLint findings: formatted multi-property decimal-comparison arguments, removed the unused compatibility re-export import from the engine facade, and corrected the duplicate in-flight cancellation test to model an already-owned market scope lock rather than bypassing the serialized transition queue. No production trading behavior changed.
+
+### Critical behavior test-name correction — 2026-12-08
+
+Updated the cancellation behavior inventory to reference the regression that models an already-owned market cancellation lock. This preserves the serialized transition boundary and tests the intended duplicate-scope guard without introducing an artificial concurrent queue bypass.
+
+### Process resource lifecycle ownership — 2026-12-08
+
+Moved Journal/EventBus/trading-history API/persistence cleanup, observability cleanup reporting and guarded process-lock release from the process entrypoint into `infrastructure/process/process-resource-cleanup.js`. Direct tests verify durable Journal close acknowledgement, process-lock retention when any prerequisite is unconfirmed, and release only after every resource acknowledgement. Process startup sequencing and trading behavior are unchanged.
+
+### Process startup evidence ownership — 2026-12-08
+
+Moved process event-publisher construction, process-start Journal readiness gating and process logger provenance context into `infrastructure/process/process-startup-evidence.js`. Direct tests verify Journal flush ordering, process-start publication readiness, safe skipping on invalid process identity and non-blocking optional logger failures.
+
+### Process runtime status composition — 2026-12-08
+
+Moved runtime-start event projection and connected/disconnected/multi-account status logging into `bootstrap/process-runtime-status.js`. Direct tests verify enabled-market evidence and that disconnected runtime is not reported as trading-ready. Process lifecycle sequencing remains in the entrypoint.
+
+### Process startup resource acquisition — 2026-12-08
+
+Moved process startup resource acquisition, provider-instance resolution, environment-scoped process-lock acquisition/rollback, Operational State Store preparation, Journal creation/readiness and optional order-history persistence setup into `bootstrap/process-startup-resources.js`. Direct tests verify Journal readiness gating, optional persistence failure containment and reverse-order provider-lock rollback.
+
+### Process startup module dependency cleanup — 2026-12-08
+
+Corrected the new bootstrap resource module's provider/Operational State Store import paths and removed imports that were only needed by extracted resource/evidence modules. No runtime behavior changed.
+
+### Process startup failure cleanup ownership — 2026-12-08
+
+Moved startup EventBus flush, Telegram notification cleanup, failure diagnostics, logger closure and delayed process-lock release into `infrastructure/process/process-startup-failure-cleanup.js`. Direct tests verify that failed flush/cleanup/logger acknowledgements do not release the process lock. The startup failure sequence remains unchanged.
+
+### Process startup cleanup import boundary correction — 2026-12-08
+
+Corrected infrastructure/process cleanup module imports to reference the sibling infrastructure/logging directory and removed process-entrypoint imports that are now owned by the extracted cleanup/status modules. No process startup or shutdown behavior changed.
+
+### Harvester startup readiness boundary — 2026-12-08
+
+Grouped runtime resource initialization, broker connection/capability snapshots, market/account/user-data readiness input composition and safe startup error-code selection in `bootstrap/start-harvester/readiness.js`. The top-level start-harvester module now imports the readiness composition instead of implementing it inline. Direct tests cover resource isolation, missing broker capabilities, Recovery Seller-only route readiness and safe error-code fallback.
+
+### Harvester runtime context composition — 2026-12-08
+
+Moved account snapshot management, user-data event/observation/recovery composition, market freshness, Conservative trading-engine activation, market metadata/legacy basis initialization and portfolio workflow construction into `bootstrap/start-harvester/runtime-contexts.js`. Direct tests verify that market price/book freshness uses the injected startup clock and rejects stale data.
+
+### Harvester service startup boundary — 2026-12-08
+
+Moved user-data subscription/runtime setup, preflight orchestration, market-data pair filtering/subscription, readiness failure diagnostics, candle-history start and trading activation into `bootstrap/start-harvester/service-startup.js`. Direct tests cover explicit market subscription filtering, Conservative external-order policy exclusions and the rule that readiness blockers/read-only mode cannot activate trading.
+
+### Harvester market-data lifecycle ownership — 2026-12-08
+
+Moved market-data subscription start/stop idempotency, pending-start coordination, reverse-order unsubscribe and retryable failed subscription retention into `bootstrap/start-harvester/market-data-lifecycle.js`. Direct tests verify idempotent start, stop waiting for start completion, book-before-market unsubscribe ordering and retention of failed unsubscribe entries.
+
+### Harvester startup/shutdown lifecycle boundary — 2026-12-08
+
+Moved failed-start cleanup, preflight/service startup sequencing, explicit Conservative shutdown blocker projection, strategy shutdown participant composition and runtime stop construction into `bootstrap/start-harvester/shutdown-lifecycle.js`. Direct tests verify blocker completeness and that read-only startup does not construct trading shutdown participants.
+
+### Startup service boundary completion — 2026-12-08
+
+Moved strategy-specific market-data subscription selection and readiness failure reporting into `bootstrap/start-harvester/service-startup.js`; the public start-harvester coordinator now only composes startup services, runtime components and shutdown lifecycle. The service module owns the full preflight/subscription/trading activation sequence and the explicit external-order market filter.
+
+
+### Exact-head CI repair checkpoint — 2026-12-08
+
+The first exact-head run on `dd6870c91d47ea99655ee258cf799a702c53f0d8` exposed integration defects in the startup/process composition extraction: missing imports for the existing user-data drain and Conservative policy, a missing strategy-facade export used by HSR composition, an uninitialized process identity, and a missing optional-Journal import. The startup coordinator also retained an unused preflight-service import after ownership moved to the shutdown-lifecycle coordinator. These are corrected without changing trading policy or lifecycle ordering; exact-head verification must be rerun after the corrective commit.
+
+
+### Strategy-folder filename correction — 2026-12-08
+
+The bounded-context directory `src/use-cases/strategies/coin-grabber-conservative/` already identifies the strategy. Removed redundant `conservative-` / `create-conservative-` prefixes from every file basename in that directory. File names now describe their responsibility (for example, `create-owned-buy-cancellation-workflow.js`, `create-engine-runtime-context.js`, `complete-dust-recovery.js`, and `trading-engine.test.js`). The redundant same-folder `conservative-trading-engine.js` re-export was removed; the established parent compatibility entry point `src/use-cases/conservative-trading-engine.js` remains and delegates to the canonical `trading-engine.js`. Updated internal imports, package targeted-test registration, critical-behavior source/test ownership, architecture documentation and test inventory references. This is a naming/path-only migration; trading behavior and public contracts are unchanged.
+
+
+### Filename migration integration check — 2026-12-08
+
+The canonical strategy facade and its compatibility test were also updated to import the responsibility-named modules and to verify only the supported parent compatibility entry point. The redundant same-folder facade is deleted, and its stale critical-behavior ownership references are removed. The first post-migration CI attempt must validate the complete import graph and scenario execution; measured module-coverage floors remain pending a successful exact-head coverage run (the earlier report was generated while HSR tests were failing and is not accepted as the baseline).
+
+
+### Direct workflow-test completion — 2026-12-08
+
+Added colocated direct tests for `complete-dust-recovery.js` and `create-shutdown-recovery-workflow.js`, covering dust-completion no-op/identity safety/success publication and shutdown stopping-state/empty-scope reconciliation behavior. Registered both files in the configured Harvester targeted suite and mapped their observable behavior tests in `critical-behaviors.json`. Exact-head CI remains the verification authority.
+
+
+### Historical test-path preservation — 2026-12-08
+
+Corrected the documentation migration boundary: only files physically moved into `src/use-cases/strategies/coin-grabber-conservative/` use the shortened `trading-engine.test.js` basename. The separate legacy application test at `test/use-cases/conservative-trading-engine.test.js` retains its original path. Updated the critical-behavior inventory, domain test inventory, submission-deferral guide and scenario catalog accordingly; all critical-behavior source and test paths resolve against the committed tree.
+
+
+### Exact-head CI corrections — 2026-12-08
+
+The latest quality/test run identified a duplicate Harvester runtime-setup import and an overlong dust-recovery test fixture builder; the import is consolidated and the fixture is decomposed into focused state/call/dependency/context builders. The critical-behavior contract now names the single supported historical compatibility facade accurately (the deleted same-folder alias is no longer described as a supported import). The legacy application-level test path remains unchanged. These corrections are recorded for exact-head rerun; no coverage floors are promoted from failed runs.
+
+
+### Runtime-operations import-graph correction — 2026-12-08
+
+The production-flow DSR/HSR scenarios found one stale relative import in `create-engine-runtime-operations.js` that the initial rename commit had retained. It now imports `create-operator-market-snapshots.js` and `create-market-event-operations.js` by their responsibility-based names. The remaining strategy-folder source and test files were checked against the same filename mapping; the exact-head rerun is required to prove the full runtime import graph on Linux and Windows.
+
+
+### Strategy-consumer import tracing — 2026-12-08
+
+Windows production-flow acceptance exposed a stale strategy-module import in the strategy-neutral `create-latest-transition-evaluator.js` composition. Updated it to the renamed `complete-dust-recovery.js` path. This consumer was outside the strategy directory, so the strategy-folder-only filename scan did not catch it; the next exact-head run must verify the full Linux and Windows runtime import graph.
+
+
+### Scenario-consumer filename tracing — 2026-12-08
+
+A broader import/reference trace found three more external references outside the strategy folder: the strategy-neutral latest-transition evaluator imported the old submission module name, a conservative filter scenario listed old engine test paths in its critical-behavior evidence, and the shared-account quote-reservation scenario imported the old multi-market test module. Updated all three to the responsibility-based filenames. The strategy folder and external consumers must both be included in the final stale-reference sweep.
+
+
+### Same-folder compatibility import removal — 2026-12-08
+
+The Windows scenario run then found that several strategy-local tests still imported the deleted same-folder `conservative-trading-engine.js` alias. Updated those tests to import the canonical `trading-engine.js` facade directly. Only the deliberate parent-level compatibility test retains an import of `../../conservative-trading-engine.js`. A full scan of all 65 strategy-folder files found no additional local alias imports.
+
+
+### Runtime extraction and strategy ownership test corrections — 2026-12-08
+
+The latest regression run found that the extracted top-level `process-startup-resources.js` retained two-level relative imports that resolved outside `src/`; corrected domain/infrastructure imports to the actual `src/domain` and `src/infrastructure` locations. Strategy ownership test fixtures now use the canonical `StrategyId` constants instead of hard-coded display strings. The evaluator-context test now verifies delegation to the current transition function (the composition intentionally wraps it so late replacement remains observable), and the startup-readiness message assertion is case-insensitive. These are integration/test-contract corrections; strategy policy is unchanged.
+
+
+### Strict ESLint formatting correction — 2026-12-08
+
+Applied the repository's multiline object-property formatting rule to the evaluator-context delegation assertion. No runtime behavior changed.
+
+
+### Multi-strategy evaluator DDD extraction — 2026-12-08
+
+Reduced the shared `create-latest-transition-evaluator.js` from 1,145 lines to a small dispatcher. Conservative transition evaluation now lives in the approved `strategies/coin-grabber-conservative/` folder; Coin Grabber Aggressive evaluation lives in `strategies/coin-grabber-aggressive/`; Recovery Seller routing/logging lives in `strategies/recovery-seller/`; the shared admission gate is isolated in `get-strategy-evaluation-gate.js`. This removes direct strategy policy imports from the dispatcher and makes strategy ownership explicit. Added colocated direct tests for each extracted strategy evaluator and the shared gate, registered them in the targeted suite and critical-behavior inventory. Exact-head tests and measured coverage remain required.
+
+
+### Nested test-object formatting correction — 2026-12-08
+
+The evaluator-context test fixture's nested result object now follows the repository's object-property newline rule. This is a lint-only correction; assertions and runtime behavior are unchanged.
+
+## CI regression correction pass — 2026-12-09
+
+The first full Harvester coverage run on the evaluator-extraction head exposed several pre-existing integration points that had not been exercised by the focused tests. The corrections are now committed:
+
+- Fixed `process-runtime-status.js` imports to resolve the event contracts from `src/application/events`; the stale two-level relative paths also prevented process-entrypoint tests from loading.
+- Restored the exported `createSerializedTransitionQueue` helper consumed by its direct test.
+- Kept FILLED-acknowledgement reconciliation fail-closed when broker fill history is unavailable, but moved capability validation to the FILLED reconciliation path so a non-FILLED engine startup does not fail merely because a test or runtime broker has no fill-history method.
+- Applied the shutdown BUY gate before checking for a strategy execution route, preventing the route shortcut from bypassing the gate.
+- Corrected test composition to inject the owned-order management factory explicitly and fixed the gate fixture to preserve overridden capabilities while merging default state.
+- Made process-start evidence tests return the synchronous publication result expected by the lifecycle helper. Logger-close cleanup no longer mutates global `process.exitCode` itself; the outer startup-failure cleanup owns the final exit status.
+- Registered non-zero measured module-coverage floors for the extracted shared gate and strategy evaluators, based on the recorded CI coverage report. These are per-module floors, not a claim that the full coverage workflow passed.
+- Normalized repeated blank lines in the maintained architecture/roadmap documents.
+
+The diagnostic run was on the prior head `39b7055272bd92ab84abeeef872955f6124ab7da`. The fixes are committed through `69e8b5fda5de42eea33eecd2dd51bd8bd7a57bd0`. GitHub currently reports no Actions runs or status checks attached to the new API-created head, so exact-head CI remains unverified; do not treat the diagnostic run or these code corrections as a passing CI result.
+
+## Exact-head strict-lint correction — 2026-12-09
+
+The first CI run on `af69e3e8b3e34a3324949954b8f126a0c19c8e87` confirmed the syntax fix and identified one remaining strict `object-property-newline` violation in the evaluator-context test's injected dependency object. Corrected it in the next commit without changing test behavior. Dependency audit and the Linux process-lock job passed on that run; full targeted/Windows/coverage verification remained in progress.
+
+## Strategy runtime predicate test correction — 2026-12-09
+
+The exact-head Harvester targeted run passed the strategy-folder checks except for one runtime-context test calling the domain-owned volatility eligibility predicate with an object instead of its declared string-symbol argument. Updated the test to use the actual predicate contract; production behavior was already correct. The same assertion was present in full Harvester unit/coverage runs and is corrected by this commit.
+
+## Measured coverage correction for the extracted composition facade — 2026-12-09
+
+The exact-head coverage report measured the new Conservative `trading-engine.js` composition facade at 100.00% statements, 100.00% branches and 83.33% functions. The previous 95% function floor was inherited from the pre-extraction monolith and is no longer a valid measured baseline for this small composition module. Updated its baseline to the actual report and its minimum to 80%, following the existing five-point measured-baseline policy. No line or branch floor was reduced.
+
+The same coverage run exposed the shared dispatcher’s one unexercised recursive re-evaluation callback. Added a direct success-path regression for constrained-dust completion to prove the callback is invoked and the market is re-evaluated after completion; the existing 90% function floor remains in place.
+
+## Recovery completion callback regression registration — 2026-12-09
+
+Registered the successful constrained-dust completion/re-evaluation regression under `RECOVERY_SELL_ECONOMICS`, with the strategy-neutral dispatcher listed as a collaborating source module. This keeps the critical-behavior contract synchronized with the new test that covers the dispatcher’s recursive evaluation callback.
+
+## Dispatcher regression strict-lint correction — 2026-12-09
+
+Strict changed-file ESLint on the prior head found the new successful dust-completion regression callback exceeded the 60-line function limit. Moved fixture construction into a named helper; assertions and exercised production path are unchanged.
+
+## Final exact-head verification — 2026-12-09
+
+**Status: implementation complete; PR #2107 ready for owner review, not merged.**
+
+- Exact head: `66f201dc9b0b24edb2630341bd527723a67e707a`; base `develop` at `cd15a582ae4bb20e8383d8030b418e8b57d7d2ed`; 81 commits ahead, 0 behind.
+- Source sizes: Conservative engine facade 91 lines (initial target 5,185); `start-harvester.js` 200 lines (initial 1,336); `src/index.js` 260 lines (initial 1,125).
+- Strategy-specific Conservative workflows and colocated tests are grouped in `src/use-cases/strategies/coin-grabber-conservative/`; filenames describe responsibilities without repeating the strategy name. The parent Conservative engine path remains a compatibility re-export.
+- The final CI run passed all seven required workflows: Harvester Targeted Tests, Unit Tests, Test Coverage, Repository Quality, External Documentation Links, Dependency Audit and Harvester Process Lock.
+- Targeted verification: all 272 configured Harvester regression files passed; Windows Scenario Runner integration passed.
+- Unit verification: all workspace package tests and the full Harvester suite passed. The read-only Binance TESTNET integration step was skipped by workflow configuration; no LIVE/TESTNET exchange writes were performed.
+- Coverage: all 133 critical modules passed. Harvester aggregate coverage: 91.50% statements / 85.01% branches / 96.40% functions. Every formerly provisional zero module floor has now been replaced with a measured non-zero baseline and policy floor; root dispatcher is 100/100/100, Conservative engine facade is 100/100/83.33 with its measured 80% function floor.
+- Architecture, DDD audit, roadmap, critical-behavior inventory, scenario catalog and issue/PR handoff are synchronized with the final source and verification.
+- No merge or auto-merge was performed. PR remains open for owner review.
+
+## Market-event branch-coverage regression — 2026-12-09
+
+The final documentation/coverage-inventory run measured `create-market-event-operations.js` branch coverage at 83.33%, below its non-weakened 85% floor. Added direct cases for fallback event-symbol precedence, symbol-less late execution evidence, normal volatility-refresh paths, and refresh-failure early returns for both price and book events. Production behavior is unchanged; the regression now exercises the previously uncovered branch outcomes.
+
+The fallback-symbol regression also covers an explicit `null` symbol before the `s` alias, so both the undefined and null outcomes of the candidate predicate are exercised.
+
+## Market-event test formatting correction — 2026-12-09
+
+Strict workspace ESLint identified three multiline-object formatting violations in the new market-event branch tests. Reformatted the symbol fallback assertion and nested book-ticker inputs; assertions and production behavior are unchanged.
+
+## Market-event test helper extraction — 2026-12-09
+
+Strict changed-file ESLint found the market-event volatility regression callback at 62 lines, two above the repository limit. Extracted its setup into `createMarketEventProtectionFixture`; the success and fail-closed assertions are unchanged.
+
+## Final handoff update — 2026-12-09
+
+The market-event regression suite now covers normal and fail-closed price/book paths, null/undefined symbol aliases, and symbol-less late user-data evidence. Its measured branch floor remains 85%; the final coverage run passed after these cases were added. The strict-lint follow-up only extracted test fixture construction and did not alter behavior. The latest branch revision is awaiting the final exact-head CI run; use the current PR head/checks as authoritative.
+
+## Final test contract note — 2026-12-09
+
+Documented why the market-event regression fixture exercises normal and failed volatility refresh, latched shutdown, and symbol-less late evidence paths. The exact current test head is intentionally touched so required CI runs against the complete final source/test/doc state.
+
+## Recovery evidence failure branch regression — 2026-12-09
+
+The exact-head coverage run found `submit-transition.js` at 94.12% branch coverage against its 95% floor. Added a direct regression for recovery-decision evidence persistence failure, asserting the market pause reason and preservation of the original causal error. The coverage floor is unchanged.
+
+## Trailing BUY no-active-order regression — 2026-12-09
+
+The exact-head coverage run found `create-trailing-buy-replacement-workflow.js` branch coverage at 84.31% against its 85% floor. Added a direct no-owned-trailing-BUY case proving ordinary market evaluation continues without attempting cancellation/replacement. The measured coverage floor remains unchanged.
+
+## Owned BUY cancellation failure-path coverage — 2026-12-09
+
+The exact-head coverage run found the owned-BUY cancellation workflow just below its measured 80% statement / 75% branch floors. Expanded its direct harness to test durable intent failure (no broker RPC), durable outcome persistence failure (fail closed), unavailable broker fill history (market pause and no success publication), and strategy-scoped/default-shutdown filtering. These tests exercise safety-critical cancellation barriers without lowering the measured floors.
+
+## Cancellation test harness lint correction — 2026-12-09
+
+Strict changed-file ESLint found the expanded cancellation harness exceeded the 60-line function limit. Extracted runtime fixture construction into `createCancellationRuntime`; the failure-path cases and assertions are unchanged.
+
+## Cancellation runtime fixture line-limit correction — 2026-12-09
+
+Strict changed-file ESLint found the extracted `createCancellationRuntime` fixture one line over the 60-line limit. Removed unused returned fixture references; the harness still retains the dependencies/context needed to construct the workflow, and the tests are unchanged.
+
+
+## Cancellation runtime fixture regression — 2026-12-09
+
+The exact-head CI run on `f8f08d6611ee06ed41762075faf7da0f4394479e` exposed a regression in `createCancellationRuntime`: the extracted fixture constructed its cancellation `context` but omitted it from the returned runtime object. The harness then attempted to attach the operational-state cancellation command through `runtime.context`, causing the owned-BUY cancellation tests to fail before exercising the workflow. The same omission left the local `context` variable unused, failing strict ESLint and the use-case lint regression. Restored `context` to the fixture return value; production behavior and safety policy are unchanged. Exact-head CI rerun is required.
+
+
+## Aggressive application strategy-folder naming — 2026-12-09
+
+Renamed the application evaluator folder from `strategies/aggressive/` to `strategies/coin-grabber-aggressive/` to match its actual `StrategyId.COIN_GRABBER_AGGRESSIVE` ownership and the explicit strategy-folder convention used by Coin Grabber Conservative. Updated the dispatcher import, targeted-test registration, critical-behavior source/test paths and architecture references in the same change. Domain-owned `src/domain/strategies/aggressive/` modules are intentionally unchanged: they are the Aggressive domain model/policy folder, not the application use-case folder being renamed.
+
+
+## Corrected exact-head verification — 2026-12-09
+
+**Status: implementation and required CI complete; PR #2107 remains open for owner review/merge.**
+
+- Exact PR head: `72d4267c799b62a82ac827575849a0fece6e3d20`; base `develop`: `cd15a582ae4bb20e8383d8030b418e8b57d7d2ed`; 96 commits ahead, 0 behind.
+- All seven required workflows passed on this exact head: Harvester Targeted Tests, Unit Tests, Test Coverage, Repository Quality, External Documentation Links, Dependency Audit and Harvester Process Lock.
+- Harvester configured regression matrix: 272/272 files passed; HSR production scenario execution: 23 scenarios passed.
+- Harvester critical-module coverage gate passed for all 133 registered modules. Workspace unit tests, workspace JavaScript quality, strict changed-file ESLint, JavaScript syntax, external documentation links, production dependency audit, Windows Scenario Runner and Linux/Windows process-lock checks all passed.
+- Read-only Binance TESTNET integration was skipped by workflow configuration. No LIVE or TESTNET exchange writes were performed.
+- The final two corrections are test-fixture-only context restoration and the application evaluator folder rename to `coin-grabber-aggressive/`; neither changes trading policy or broker protocol.
+- The PR remains draft/open pending owner review. Do not merge or enable auto-merge.

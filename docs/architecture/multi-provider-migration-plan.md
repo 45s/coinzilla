@@ -134,7 +134,7 @@ The target subscription identity should include at least `(providerInstanceId, c
 Relevant source:
 
 - `apps/harvester/src/use-cases/place-order.js`
-- `apps/harvester/src/use-cases/conservative-trading-engine.js`
+- `apps/harvester/src/use-cases/strategies/coin-grabber-conservative/trading-engine.js`
 - `apps/harvester/src/domain/orders/order-registry.js`
 - `apps/harvester/src/use-cases/record-order-submission-intent.js`
 - `apps/harvester/src/use-cases/record-order-submission-outcome.js`
