@@ -1017,3 +1017,8 @@ The exact HSR run found one remaining production import in `create-harvester-sta
 ## Agent handoff rules added — 2026-12-09
 
 The canonical strategy ownership, direct test colocation, bootstrap composition, compatibility-facade and scenario implementation-metadata rules are now recorded in `apps/harvester/AGENTS.md`. The executable guard is `test/architecture/strategy-use-case-ownership.test.js`. The remaining shared Portfolio/Aggressive coupling is explicitly transitional and must be removed through injected strategy capabilities without relocating the account-wide serialization owner.
+
+
+### Test bootstrap consumer correction — 2026-12-09
+
+The Windows Scenario Runner exposed one remaining test-support import of the pre-migration Recovery Seller STOP path in `test/bootstrap/start-harvester-test-support.js`. Updated it to the strategy-owned STOP workflow. This is test composition only; production startup behavior is unchanged. Exact-head Linux/Windows Scenario Runner and full Harvester regression results are still required.

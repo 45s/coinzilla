@@ -463,3 +463,8 @@ The exact HSR run found one remaining production import in `create-harvester-sta
 ### Agent handoff contract
 
 `apps/harvester/AGENTS.md` now records the canonical strategy application folders, direct-test colocation requirement, bootstrap composition boundary, compatibility-facade policy and complete scenario-metadata migration checklist. `test/architecture/strategy-use-case-ownership.test.js` enforces folder ownership and direct test colocation.
+
+
+### Test bootstrap consumer correction — 2026-12-09
+
+The Windows Scenario Runner exposed one remaining test-support import of the pre-migration Recovery Seller STOP path in `test/bootstrap/start-harvester-test-support.js`. Updated it to the strategy-owned STOP workflow. This is test composition only; production startup behavior is unchanged. Exact-head Linux/Windows Scenario Runner and full Harvester regression results are still required.
