@@ -565,3 +565,44 @@ test("Bitunix Futures REST keeps explicit UID scopes isolated from API-key fallb
     },
   ], "the legacy API-key fallback namespace and explicit UID namespace must remain independent even when their identifiers have identical text")
 })
+
+test("Bitunix Futures REST preserves API-key fallback when a supplied config omits rateLimitScope", async () => {
+  const clock = { value: 0 }
+  const calls = []
+  const createClient = (apiKey) => new BitunixFuturesRestClient({
+    config: {
+      ...createConfig({ apiKey }),
+      rateLimitScope: undefined,
+    },
+    rateLimitNow: () => clock.value,
+    sleepFn: async (delay) => {
+      clock.value += delay
+    },
+    fetchFn: async () => {
+      calls.push(clock.value)
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          code: 0,
+          data: {},
+        }),
+      }
+    },
+  })
+  const firstClient = createClient("bitunix-undefined-scope-key-a")
+  const secondClient = createClient("bitunix-undefined-scope-key-b")
+
+  await Promise.all([
+    firstClient.request({
+      method: "GET",
+      path: "/api/v1/futures/account",
+    }),
+    secondClient.request({
+      method: "GET",
+      path: "/api/v1/futures/account",
+    }),
+  ])
+
+  assert.deepEqual(calls, [0, 0], "configs without a rateLimitScope must retain independent API-key-derived local schedules")
+})
