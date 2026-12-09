@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { createRecoverySellerTransitionEvaluator } from "./create-recovery-seller-transition-evaluator.js"
+import { createRecoverySellerTransitionEvaluator } from "./create-transition-evaluator.js"
 
 const marketPrice = Object.freeze({
   symbol: "ZROUSDT",

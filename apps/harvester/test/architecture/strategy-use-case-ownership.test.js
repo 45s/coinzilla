@@ -14,7 +14,6 @@ const strategyFolders = [
 const strategyOwnedRootFilePattern = /^(?:create|submit|update|record|resolve)-(?:aggressive|recovery-seller)-|^recovery-seller-order-callbacks/
 const strategyOwnedRootFileNames = new Set([
   "create-stop-workflow.js",
-  "create-latest-transition-evaluator.js",
   "submit-grid-buy-plans.js",
   "submit-grid-sell-plans.js",
   "update-trading-accounting.js",
@@ -40,7 +39,7 @@ test("strategy-owned use cases live in their explicit strategy bounded contexts"
   assert.deepEqual(
     misplacedFiles,
     [],
-    "Aggressive and Recovery Seller application workflows must not remain at the generic use-case root; move implementations and their direct tests into coin-grabber-aggressive/ or recovery-seller/ while keeping shared workflows strategy-neutral.",
+    "Strategy-owned application workflows must not remain at the generic use-case root; move implementations and their direct tests into the canonical strategy bounded contexts while keeping shared workflows strategy-neutral.",
   )
 
   for (const strategyFolder of strategyFolders) {

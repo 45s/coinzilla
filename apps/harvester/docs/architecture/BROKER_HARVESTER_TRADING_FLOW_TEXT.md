@@ -125,7 +125,7 @@ Sometimes the submission acknowledgement already reports the order as FILLED. In
 - [Bootstrap composition and subscriptions](../../src/bootstrap/start-harvester.js)
 - [Conservative Trading Engine](../../src/use-cases/strategies/coin-grabber-conservative/trading-engine.js)
 - [Market-price use case](../../src/use-cases/process-market-price.js)
-- [Trading accounting use case](../../src/use-cases/update-trading-accounting.js)
+- [Trading accounting use case](../../src/use-cases/strategies/coin-grabber-conservative/update-trading-accounting.js)
 - [Volatility protection state machine](../../src/domain/market/volatility-protection-state.js)
 - [Volatility protection state-machine tests](../../src/domain/market/volatility-protection-state.test.js)
 - [Harvester Broker Port and Adapter](../infrastructure/broker-port-and-adapter.md)

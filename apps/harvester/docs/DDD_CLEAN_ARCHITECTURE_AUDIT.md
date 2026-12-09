@@ -3,6 +3,8 @@
 PR #2107 is merged at `c277c5802a23f55a323eea616c1f81110bcebb73`. Phase 2 is tracked by #2106 and PR #2108. The source-owned strategy folders now contain the previously misplaced Aggressive and Recovery Seller application workflows and their direct tests. Filenames use responsibility-based names without repeating the strategy identifier already supplied by the bounded-context directory, as required by the repository Modularity Standard:
 
 - Aggressive stop, grid BUY submission, grid SELL submission and fill accounting are under `src/use-cases/strategies/coin-grabber-aggressive/`.
+- Conservative Portfolio/RecoveryLedger fill accounting is under `src/use-cases/strategies/coin-grabber-conservative/update-trading-accounting.js`; it is strategy-owned accounting, not a strategy-neutral helper.
+- The root `src/use-cases/create-latest-transition-evaluator.js` remains shared composition: it dispatches across Conservative, Aggressive and Recovery Seller. The Aggressive-specific evaluator remains inside the Aggressive bounded context.
 - Recovery Seller accounting, action authorization, order submission, runtime evaluation, durable STOP, transition evaluation, STOP resolution, mixed-SELL reconciliation fact recording and order callbacks are under `src/use-cases/strategies/recovery-seller/`.
 - `src/bootstrap/create-recovery-seller-runtime-dispatch.js` remains in bootstrap: it composes the RS evaluator with account runtime dependencies and is not strategy policy.
 - Strategy-neutral `execute-strategy-decision.js`, `strategy-order-commitments.js`, order-event processing, `OrderRegistry`, and account-wide serialization remain shared because their contracts coordinate more than one strategy.
@@ -427,7 +429,7 @@ The audit focused on the following files in the audited revision:
 
 - `apps/harvester/src/bootstrap/start-harvester.js`
 - `apps/harvester/src/use-cases/strategies/coin-grabber-conservative/trading-engine.js`
-- `apps/harvester/src/use-cases/update-trading-accounting.js`
+- `apps/harvester/src/use-cases/strategies/coin-grabber-conservative/update-trading-accounting.js`
 - `apps/harvester/src/domain/strategies/conservative/recovery-ledger.js`
 - `apps/harvester/src/domain/orders/order-registry.js`
 - `apps/harvester/src/domain/portfolio/portfolio.js`

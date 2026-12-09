@@ -13,7 +13,7 @@ import { Portfolio } from "../domain/portfolio/portfolio.js"
 import { RecoveryLedger } from "../domain/strategies/conservative/recovery-ledger.js"
 import { OrderRegistry } from "../domain/orders/order-registry.js"
 import { createOrderOwnership } from "../domain/orders/order-ownership.js"
-import { updateTradingAccounting } from "./update-trading-accounting.js"
+import { updateTradingAccounting } from "./strategies/coin-grabber-conservative/update-trading-accounting.js"
 
 function requireMarket({ marketMetadata, symbol }) {
   let entry
