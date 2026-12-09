@@ -91,7 +91,7 @@ HTTP status is validated before parsing the response body. This preserves the co
 
 Offline regression evidence:
 
-- `rest-client.rate-limit.test.js` — `Bitunix Futures REST applies the documented slower limits to close-position endpoints`; explicit UID scopes share the in-process schedule across API keys; injected coordinator reservations are honored; missing/invalid/unavailable coordinators and mixed coordinator modes fail before dispatch.
+- `rest-client.rate-limit.test.js` — `Bitunix Futures REST applies the documented slower limits to close-position endpoints`; explicit UID scopes share the in-process schedule across API keys; injected coordinator reservations are honored; missing/invalid/unavailable coordinators, mixed coordinator modes and separate coordinator instances for one scope fail before dispatch.
 - `bitunix-futures-config.test.js` — stable UID scopes are normalized and blank/non-string scopes are rejected.
 - `broker.capabilities.test.js` — the Futures broker forwards the configured scope and injected coordinator to its REST client.
 - `rest-client.test.js` — `Bitunix Futures REST classifies non-JSON HTTP mutation failures by status before parsing the body`.
