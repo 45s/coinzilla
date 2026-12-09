@@ -6,7 +6,7 @@ import { Portfolio } from "../../portfolio/portfolio.js"
 import { RecoveryLedger } from "./recovery-ledger.js"
 import { calculateRecoverySellPlan } from "./recovery-sell-plan.js"
 import { evaluateRecoveryCompletion } from "./recovery-completion.js"
-import { updateTradingAccounting } from "../../../use-cases/update-trading-accounting.js"
+import { updateTradingAccounting } from "../../../use-cases/strategies/coin-grabber-conservative/update-trading-accounting.js"
 
 const baseAsset = new Asset({ id: "asset:DOGE",
 code: "DOGE" })

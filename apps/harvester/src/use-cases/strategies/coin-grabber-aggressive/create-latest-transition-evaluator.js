@@ -1,8 +1,8 @@
 import { compareDecimal, toResult } from "@coinzilla/utils"
 import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
 import { evaluateAggressiveStrategy } from "../../../domain/strategies/aggressive-strategy.js"
-import { submitAggressiveGridBuyPlans } from "../../submit-aggressive-grid-buy-plans.js"
-import { submitAggressiveGridSellPlans } from "../../submit-aggressive-grid-sell-plans.js"
+import { submitAggressiveGridBuyPlans } from "./submit-grid-buy-plans.js"
+import { submitAggressiveGridSellPlans } from "./submit-grid-sell-plans.js"
 import {
   captureAggressiveGridAnchor,
   enterAggressiveGridRecovery,

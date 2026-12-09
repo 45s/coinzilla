@@ -3,10 +3,10 @@ import { mkdtemp, rm } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
 import test from "node:test"
-import { createFileOperationalStateStore } from "../infrastructure/operational-state/create-file-store.js"
-import { createRecoverySellerStopWorkflow } from "./create-recovery-seller-stop-workflow.js"
-import { authenticateLocalOperator } from "../infrastructure/security/local-operator-identity.js"
-import { recordSafetyBlockerRaised } from "./record-safety-control-facts.js"
+import { createFileOperationalStateStore } from "../../../infrastructure/operational-state/create-file-store.js"
+import { createRecoverySellerStopWorkflow } from "./create-stop-workflow.js"
+import { authenticateLocalOperator } from "../../../infrastructure/security/local-operator-identity.js"
+import { recordSafetyBlockerRaised } from "../../record-safety-control-facts.js"
 
 async function createStore(t) {
   const directory = await mkdtemp(path.join(os.tmpdir(), "harvester-rs-stop-workflow-"))

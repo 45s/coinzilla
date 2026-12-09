@@ -4,7 +4,7 @@ import { Asset, Commission, Fill, Market, Money, Quantity } from "@coinzilla/ent
 import { Portfolio } from "../../../domain/portfolio/portfolio.js"
 import { RecoveryLedger } from "../../../domain/strategies/conservative/recovery-ledger.js"
 import { evaluateConservativeStrategy } from "../../../domain/strategies/conservative/strategy.js"
-import { updateTradingAccounting } from "../../update-trading-accounting.js"
+import { updateTradingAccounting } from "./update-trading-accounting.js"
 
 const baseAsset = new Asset({
   id: "doge",

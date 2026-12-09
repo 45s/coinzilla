@@ -11,7 +11,7 @@ import {
 } from "../../application/events/lifecycle-event-dtos.js"
 import { Portfolio } from "../../domain/portfolio/portfolio.js"
 import { RecoveryLedger } from "../../domain/strategies/conservative/recovery-ledger.js"
-import { updateTradingAccounting } from "../../use-cases/update-trading-accounting.js"
+import { updateTradingAccounting } from "../../use-cases/strategies/coin-grabber-conservative/update-trading-accounting.js"
 import { StrategyId } from "../../domain/strategies/strategy-ids.js"
 
 const record = (...args) => {

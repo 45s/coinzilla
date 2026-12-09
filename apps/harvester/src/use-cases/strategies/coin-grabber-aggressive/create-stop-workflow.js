@@ -1,5 +1,5 @@
 import { compareDecimal, toResult } from "@coinzilla/utils"
-import { StrategyId } from "../domain/strategies/strategy-ids.js"
+import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
 
 const ACTIVE_ORDER_STATUSES = new Set(["OPEN", "PARTIALLY_FILLED"])
 const UNRESOLVED_ORDER_STATUSES = new Set([

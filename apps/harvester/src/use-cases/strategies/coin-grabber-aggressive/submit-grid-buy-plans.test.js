@@ -4,9 +4,9 @@ import {
   captureAggressiveGridAnchor,
   createAggressiveGridRuntimeState,
   reconcileAggressiveGridRuntimeState,
-} from "../domain/strategies/aggressive/aggressive-grid-runtime-state.js"
-import { StrategyId } from "../domain/strategies/strategy-ids.js"
-import { submitAggressiveGridBuyPlans } from "./submit-aggressive-grid-buy-plans.js"
+} from "../../../domain/strategies/aggressive/aggressive-grid-runtime-state.js"
+import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
+import { submitAggressiveGridBuyPlans } from "./submit-grid-buy-plans.js"
 
 function createGridState() {
   const initialState = createAggressiveGridRuntimeState({

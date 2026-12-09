@@ -1,3 +1,32 @@
+## Phase 2 strategy-owned application workflow migration — 2026-12-09
+
+PR #2107 is merged at `c277c5802a23f55a323eea616c1f81110bcebb73`. Phase 2 is tracked by #2106 and PR #2108. The source-owned strategy folders now contain the previously misplaced Aggressive and Recovery Seller application workflows and their direct tests. Filenames use responsibility-based names without repeating the strategy identifier already supplied by the bounded-context directory, as required by the repository Modularity Standard:
+
+- Aggressive stop, grid BUY submission, grid SELL submission and fill accounting are under `src/use-cases/strategies/coin-grabber-aggressive/`.
+- Conservative Portfolio/RecoveryLedger fill accounting is under `src/use-cases/strategies/coin-grabber-conservative/update-trading-accounting.js`; it is strategy-owned accounting, not a strategy-neutral helper.
+- The root `src/use-cases/create-latest-transition-evaluator.js` remains shared composition: it dispatches across Conservative, Aggressive and Recovery Seller. The Aggressive-specific evaluator remains inside the Aggressive bounded context.
+- Recovery Seller accounting, action authorization, order submission, runtime evaluation, durable STOP, transition evaluation, STOP resolution, mixed-SELL reconciliation fact recording and order callbacks are under `src/use-cases/strategies/recovery-seller/`.
+- `src/bootstrap/create-recovery-seller-runtime-dispatch.js` remains in bootstrap: it composes the RS evaluator with account runtime dependencies and is not strategy policy.
+- Strategy-neutral `execute-strategy-decision.js`, `strategy-order-commitments.js`, order-event processing, `OrderRegistry`, and account-wide serialization remain shared because their contracts coordinate more than one strategy.
+
+The architecture regression `test/architecture/strategy-use-case-ownership.test.js` now guards strategy-folder ownership and requires a colocated `.test.js` for every production module in the three strategy use-case folders. It was first run RED on the pre-migration tree: the ownership assertion listed 24 misplaced source/test files while the colocated-test assertion passed. The migration moves those implementations/tests and adds a direct Recovery Seller order-callback test for pending registration, acknowledgement identity, UNKNOWN retention, definitive rejection cleanup, deferral and complete ownership validation.
+
+**Remaining source-derived risk:** `create-accounting-workflow.js` remains a 1,306-line stateful application workflow with a 1,781-line direct test. It has multiple cohesive internal responsibilities (BUY fill application/VWAP, terminal mixed-SELL reconciliation/atomic commit, cycle reservation/state and transition snapshots). It is intentionally not split in this path-only migration because these responsibilities share account state and serialization; a separate test-first decomposition must preserve the single atomic accounting boundary. This is a confirmed maintainability risk, not a claim of a current behavior defect.
+
+All changes in this increment preserve public exports, strategy decisions, broker protocols, canonical order identity, exact decimal arithmetic, fill accounting, durable barriers, STOP semantics and fail-closed unknown outcomes. No LIVE or TESTNET exchange writes.
+
+---
+## Phase 2 strategy ownership migration — 2026-12-09
+
+The initial DDD refactor [PR #2107](https://github.com/45s/coinzilla/pull/2107) is merged at `c277c5802a23f55a323eea616c1f81110bcebb73`. Phase 2 continues under [issue #2106](https://github.com/45s/coinzilla/issues/2106) and branch `refactor/harvester/strategy-owned-use-cases-2110`.
+
+A source-tree audit confirms that several strategy-owned application workflows still sit at the generic `src/use-cases/` root. Confirmed candidates include four Aggressive workflows (stop, BUY grid submission, SELL grid submission, and trading accounting) and six Recovery Seller workflows (accounting, action authorization, order submission, runtime evaluation, durable STOP, and transition evaluation). Additional RS-specific order callbacks and mixed-SELL reconciliation/fact workflows require caller tracing and will be moved only when ownership is confirmed. `create-recovery-seller-runtime-dispatch.js` remains in bootstrap because it composes strategy dependencies; the strategy evaluator itself belongs to the RS use-case context.
+
+The current increment introduces `test/architecture/strategy-use-case-ownership.test.js` to enforce two concrete rules: strategy-owned use cases do not remain at the generic use-case root, and every production module in the strategy use-case folders has a directly colocated `.test.js`. The first test is intentionally expected to fail against the pre-migration tree; it is the RED evidence for the next move increment. This is an architecture guard, not a blanket rule that every shared use case must be placed under a strategy.
+
+This phase changes module ownership/import paths and test registration only. It must preserve all public contracts, serialized engine behavior, fill/accounting semantics, exact-decimal operations, durable barriers, STOP behavior and fail-closed unknown outcomes. No LIVE or TESTNET exchange writes are authorized.
+
+---
 # Harvester DDD and Clean Architecture Audit
 
 ## Current DDD refactoring checkpoint — 2026-12-09
@@ -400,7 +429,7 @@ The audit focused on the following files in the audited revision:
 
 - `apps/harvester/src/bootstrap/start-harvester.js`
 - `apps/harvester/src/use-cases/strategies/coin-grabber-conservative/trading-engine.js`
-- `apps/harvester/src/use-cases/update-trading-accounting.js`
+- `apps/harvester/src/use-cases/strategies/coin-grabber-conservative/update-trading-accounting.js`
 - `apps/harvester/src/domain/strategies/conservative/recovery-ledger.js`
 - `apps/harvester/src/domain/orders/order-registry.js`
 - `apps/harvester/src/domain/portfolio/portfolio.js`
@@ -953,3 +982,50 @@ Renamed the application evaluator folder from `strategies/aggressive/` to `strat
 - Read-only Binance TESTNET integration was skipped by workflow configuration. No LIVE or TESTNET exchange writes were performed.
 - The final two corrections are test-fixture-only context restoration and the application evaluator folder rename to `coin-grabber-aggressive/`; neither changes trading policy or broker protocol.
 - The PR remains draft/open pending owner review. Do not merge or enable auto-merge.
+
+## Strategy migration import-graph correction — 2026-12-09
+
+The first moved-code CI run correctly exposed consumers outside the moved folders. Updated the shared Portfolio workflow's Aggressive accounting import, the Conservative engine runtime context's RS order-submitter import, and all production scenario composition entry points that directly import RS accounting/authorization/submission/STOP workflows. The HSR failure evidence identified the affected scenario roots (`authorization-custody`, `buy-accounting`, `runtime-scenario`, `mixed-sell-fill-allocation`, and `executors/production-simple-cycle`); those imports now target the canonical RS strategy folder. The strategy-neutral Recovery Seller runtime dispatcher remains in bootstrap and now imports the strategy-owned runtime evaluator.
+
+The critical behavior inventory now gives explicit owners to Recovery Seller accounting/reconciliation, order submission/ownership, and runtime evaluation, and keeps STOP resolution registered under its existing behavior. The direct RS order-callback test is included in the order-ownership regression set. The callback module is not yet registered as a measured critical coverage module; do not invent a coverage baseline. Measure it in a successful exact-head coverage run before adding a non-zero floor.
+
+**Further DDD finding:** `create-portfolio-workflow.js` remains an account-level shared workflow, but its implementation still contains Aggressive-specific grid state, inventory-basis mutation and a direct import of Aggressive accounting. It must remain the account Portfolio serialization owner; a later test-first increment should extract the Aggressive-specific responsibilities behind an injected strategy capability without moving the account-wide queue or shared Portfolio ownership. This is a confirmed coupling, not a reason to move the shared Portfolio workflow wholesale into the Aggressive folder.
+
+
+## Critical-behavior and coverage inventory hardening — 2026-12-09
+
+Added explicit behavior owners and mapped integration/replay evidence for Recovery Seller order submission/ownership, accounting/reconciliation and runtime evaluation. The mapped production scenario evidence includes canonical RS SELL submission, terminal mixed-SELL reconciliation and runtime SELL dispatch. The new direct order-callback tests cover pending registration, acknowledgement identity, UNKNOWN retention, definitive rejection, deferral and invalid ownership.
+
+**Temporary coverage collection note:** seven newly registered RS application modules have zero-valued baseline/minimum placeholders solely to let the critical-behavior contract proceed to the actual coverage run. These are not acceptable final thresholds and must be replaced with exact measured coverage values before the PR is review-ready. Do not merge this temporary inventory state or claim coverage passed until the measured floors are committed and exact-head CI is green.
+
+
+### Recovery Seller callback test lint correction — 2026-12-09
+
+The direct order-callback test was reformatted to comply with the repository's strict object-property-newline rule; test semantics are unchanged. The critical behavior inventory now maps production HSR integration evidence for the RS order-submission, accounting/reconciliation and runtime-evaluation behaviors. Temporary zero coverage placeholders remain explicitly non-final and must be replaced with measured values.
+
+
+## HSR import-graph and scenario metadata migration — 2026-12-09
+
+The next HSR/unit run found additional consumers that are not discoverable from the primary runtime composition alone. Updated imports in the Recovery Seller stop script, account-runtime-registry tests, operational-state startup, Portfolio bootstrap, Recovery Seller runtime integration, Conservative engine runtime operations/evaluation context, Aggressive transition evaluator, and Recovery Seller sell-planner tests. Updated the scenario implementation metadata in the Recovery Seller authorization-custody, BUY-accounting, production BUY-fill, simple-cycle and mixed-SELL scenario definitions/factories so registry entries resolve to the strategy-owned source paths. Updated the Recovery Seller policy-blockers documentation link.
+
+The HSR run also showed that scenario implementation metadata is an architecture boundary in its own right: moving source files without updating factory-generated `implementation` lists leaves scenario registry entries pointing at deleted files. Future strategy-folder migrations must update production imports, tests, scenario factories/definitions, targeted-test registration, critical behavior ownership and docs together.
+
+
+### Startup and archived-audit source-link correction — 2026-12-09
+
+The exact HSR run found one remaining production import in `create-harvester-startup-context.js`; it now resolves the Recovery Seller STOP workflow from the strategy-owned folder. The repository agent-policy check also identified seven source links in the archived 2026-11-25 Recovery Seller runtime audit that still pointed at the pre-migration paths; those links now target the canonical strategy folder. This completes the reported source import and audit-link corrections for the current migration set; exact-head CI must confirm no further references remain.
+
+
+## Agent handoff rules added — 2026-12-09
+
+The canonical strategy ownership, direct test colocation, bootstrap composition, compatibility-facade and scenario implementation-metadata rules are now recorded in `apps/harvester/AGENTS.md`. The executable guard is `test/architecture/strategy-use-case-ownership.test.js`. The remaining shared Portfolio/Aggressive coupling is explicitly transitional and must be removed through injected strategy capabilities without relocating the account-wide serialization owner.
+
+
+### Test bootstrap consumer correction — 2026-12-09
+
+The Windows Scenario Runner exposed one remaining test-support import of the pre-migration Recovery Seller STOP path in `test/bootstrap/start-harvester-test-support.js`. Updated it to the strategy-owned STOP workflow. This is test composition only; production startup behavior is unchanged. Exact-head Linux/Windows Scenario Runner and full Harvester regression results are still required.
+
+
+### Measured Recovery Seller coverage baselines — 2026-12-09
+
+Replaced the temporary zero placeholders with measured line/branch/function coverage for all seven new Recovery Seller application modules. The measured baselines are 89.05/83.90/93.33 (accounting), 81.68/66.67/100 (authorizer), 90.03/74.63/100 (order submitter), 96.56/81.03/100 (runtime evaluator), 90.19/73.13/100 (transition evaluator), 80.92/60.61/91.67 (mixed-SELL reconciliation), and 92.47/76.92/100 (order callbacks). Minimum floors are set below the measured baseline to prevent regression. The coverage run also identified one remaining test import in `shared-order-registry.integration.test.js`, corrected in the same migration increment; final exact-head coverage must refresh `latestObserved` after that test executes.

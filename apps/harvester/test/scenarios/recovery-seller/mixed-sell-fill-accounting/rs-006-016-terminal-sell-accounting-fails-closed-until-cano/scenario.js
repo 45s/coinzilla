@@ -51,7 +51,7 @@ const definition = {
     }],
     implementation: [
       "apps/harvester/src/domain/strategies/recovery-seller/mixed-sell-fill-reconciliation.js",
-      "apps/harvester/src/use-cases/create-recovery-seller-accounting-workflow.js",
+      "apps/harvester/src/use-cases/strategies/recovery-seller/create-accounting-workflow.js",
     ],
     test: {
       file: testFile,

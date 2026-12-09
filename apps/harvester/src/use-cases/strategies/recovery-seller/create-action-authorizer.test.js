@@ -1,8 +1,8 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { allocateOrderCommitments } from "../domain/orders/allocate-order-commitments.js"
-import { StrategyId } from "../domain/strategies/strategy-ids.js"
-import { createRecoverySellerActionAuthorizer } from "./create-recovery-seller-action-authorizer.js"
+import { allocateOrderCommitments } from "../../../domain/orders/allocate-order-commitments.js"
+import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
+import { createRecoverySellerActionAuthorizer } from "./create-action-authorizer.js"
 
 const symbol = "ZROUSDT"
 const action = Object.freeze({

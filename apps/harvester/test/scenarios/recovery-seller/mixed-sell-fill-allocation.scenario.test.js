@@ -30,7 +30,7 @@ import {
   createMixedSellFillReconciliation,
   stageMixedSellFillAllocation,
 } from "../../../src/domain/strategies/recovery-seller/mixed-sell-fill-reconciliation.js"
-import { createRecoverySellerAccountingWorkflow } from "../../../src/use-cases/create-recovery-seller-accounting-workflow.js"
+import { createRecoverySellerAccountingWorkflow } from "../../../src/use-cases/strategies/recovery-seller/create-accounting-workflow.js"
 
 const isDirectTestExecution = process.env.NODE_TEST_CONTEXT !== undefined &&
   resolve(process.argv[1] ?? "") === fileURLToPath(import.meta.url)

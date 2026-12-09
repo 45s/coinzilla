@@ -17,9 +17,9 @@ import {
   createLegacyPositionAccounting,
 } from "../domain/strategies/recovery-seller/legacy-position.js"
 import { createRecoverySellerRuntimeDispatch } from "./create-recovery-seller-runtime-dispatch.js"
-import { createRecoverySellerAccountingWorkflow } from "../use-cases/create-recovery-seller-accounting-workflow.js"
-import { createRecoverySellerOrderSubmitter } from "../use-cases/create-recovery-seller-order-submitter.js"
-import { createRecoverySellerStopWorkflow } from "../use-cases/create-recovery-seller-stop-workflow.js"
+import { createRecoverySellerAccountingWorkflow } from "../use-cases/strategies/recovery-seller/create-accounting-workflow.js"
+import { createRecoverySellerOrderSubmitter } from "../use-cases/strategies/recovery-seller/create-order-submitter.js"
+import { createRecoverySellerStopWorkflow } from "../use-cases/strategies/recovery-seller/create-stop-workflow.js"
 
 const baseAsset = new Asset({
   id: "zro",

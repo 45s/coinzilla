@@ -19,7 +19,7 @@ import { conservativeStrategyPolicy } from "../../src/domain/strategies/conserva
 import { OrderRegistry } from "../../src/domain/orders/order-registry.js"
 import { makeExecuteStrategyDecision } from "../../src/use-cases/execute-strategy-decision.js"
 import { makeConservativeTradingEngine } from "../../src/use-cases/conservative-trading-engine.js"
-import { updateTradingAccounting as applyTradingAccounting } from "../../src/use-cases/update-trading-accounting.js"
+import { updateTradingAccounting as applyTradingAccounting } from "../../src/use-cases/strategies/coin-grabber-conservative/update-trading-accounting.js"
 import { validateCancellationEligibility } from "../../src/domain/orders/validate-cancellation-eligibility.js"
 
 async function waitForDeferred({ promise, label, timeoutMs = 10_000 }) {

@@ -58,15 +58,15 @@ Primary evidence:
 - [conservative-trading-engine.js](../../../src/use-cases/conservative-trading-engine.js#L1117) — fresh market-book update only resumes an already-deferred symbol; the shared engine also owns the serialized `evaluateLatest` entry.
 - [create-user-data-event-transition.js](../../../src/use-cases/create-user-data-event-transition.js#L788) — RS-owned order-status handling; [same file](../../../src/use-cases/create-user-data-event-transition.js#L976) — user-data transition.
 - [create-user-data-event-handler.js](../../../src/bootstrap/user-data/create-user-data-event-handler.js) — conditional `reevaluate` and deferred-evaluation resumption.
-- [create-recovery-seller-runtime-evaluator.js](../../../src/use-cases/create-recovery-seller-runtime-evaluator.js#L37) — runtime snapshot and readiness facts.
-- [create-recovery-seller-transition-evaluator.js](../../../src/use-cases/create-recovery-seller-transition-evaluator.js#L65) — SELL eligibility and current STOP gate.
+- [create-runtime-evaluator.js](../../../src/use-cases/strategies/recovery-seller/create-runtime-evaluator.js#L37) — runtime snapshot and readiness facts.
+- [create-transition-evaluator.js](../../../src/use-cases/strategies/recovery-seller/create-transition-evaluator.js#L65) — SELL eligibility and current STOP gate.
 - [evaluate-buy-decision.js](../../../src/domain/strategies/recovery-seller/evaluate-buy-decision.js) and [evaluate-sell-decision.js](../../../src/domain/strategies/recovery-seller/evaluate-sell-decision.js) — pure policy decisions.
 - [calculate-sell-plan.js](../../../src/domain/strategies/recovery-seller/calculate-sell-plan.js) and [calculate-profitability.js](../../../src/domain/strategies/recovery-seller/calculate-profitability.js) — mixed SELL plan and independent profitability gates.
-- [create-recovery-seller-action-authorizer.js](../../../src/use-cases/create-recovery-seller-action-authorizer.js) and [create-recovery-seller-order-submitter.js](../../../src/use-cases/create-recovery-seller-order-submitter.js) — shared account allocation and durable submission.
-- [create-recovery-seller-accounting-workflow.js](../../../src/use-cases/create-recovery-seller-accounting-workflow.js#L436) — terminal mixed-SELL outcome publication.
+- [create-action-authorizer.js](../../../src/use-cases/strategies/recovery-seller/create-action-authorizer.js) and [create-order-submitter.js](../../../src/use-cases/strategies/recovery-seller/create-order-submitter.js) — shared account allocation and durable submission.
+- [create-accounting-workflow.js](../../../src/use-cases/strategies/recovery-seller/create-accounting-workflow.js#L436) — terminal mixed-SELL outcome publication.
 - [order-event-workflow.js](../../../src/use-cases/order-event-workflow.js#L117) — terminal RS SELL reconciliation result handling.
 - [cycle-state.js](../../../src/domain/strategies/recovery-seller/cycle-state.js#L209) — canonical domain terminal-cycle transition and [state validation](../../../src/domain/strategies/recovery-seller/cycle-state.js#L295).
-- [create-recovery-seller-stop-workflow.js](../../../src/use-cases/create-recovery-seller-stop-workflow.js#L162), [resolve-recovery-seller-stop.js](../../../src/use-cases/resolve-recovery-seller-stop.js) and [create-submission-gate.js](../../../src/use-cases/create-submission-gate.js#L255) — durable STOP, internal resolution and account-scoped admission.
+- [create-stop-workflow.js](../../../src/use-cases/strategies/recovery-seller/create-stop-workflow.js#L162), [resolve-stop.js](../../../src/use-cases/strategies/recovery-seller/resolve-stop.js) and [create-submission-gate.js](../../../src/use-cases/create-submission-gate.js#L255) — durable STOP, internal resolution and account-scoped admission.
 - [RS global config](../../../config/strategies/rs-recovery-seller.js) and [per-market routes](../../../rs-recovery-seller.js).
 
 Relevant tests inspected included the RS runtime-evaluator, transition-evaluator, accounting-workflow, order-event, STOP-workflow and pure cycle-state suites. The accounting-workflow test file did not provide an application-level CANCELED/REJECTED/EXPIRED terminal SELL regression for the outcome-publication branch described below.
@@ -97,7 +97,7 @@ This must be fixed by separating the RS investment STOP from generic account-sco
 **Disposition:** [#1842](https://github.com/45s/coinzilla/issues/1842)
 **Confidence:** High
 
-At [`publishTerminalMixedSellAccounting`](../../../src/use-cases/create-recovery-seller-accounting-workflow.js#L436), the application publishes:
+At [`publishTerminalMixedSellAccounting`](../../../src/use-cases/strategies/recovery-seller/create-accounting-workflow.js#L436), the application publishes:
 
 ```js
 status: eligible ? "CLOSED" : "UNRESOLVED"

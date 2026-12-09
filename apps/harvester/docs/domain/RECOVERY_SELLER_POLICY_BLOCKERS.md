@@ -70,7 +70,7 @@ Focused CG evidence files include `state-predicates.test.js`, `initial-buy-price
 ### Runtime boundary
 
 - [Harvester bootstrap](../../src/bootstrap/start-harvester.js) composes the Conservative engine and policy; it does not register RS.
-- [Isolated RS accounting workflow](../../src/use-cases/create-recovery-seller-accounting-workflow.js) is accounting infrastructure, not an RS trading engine.
+- [Isolated RS accounting workflow](../../src/use-cases/strategies/recovery-seller/create-accounting-workflow.js) is accounting infrastructure, not an RS trading engine.
 
 ### Recovery Seller source and tests
 

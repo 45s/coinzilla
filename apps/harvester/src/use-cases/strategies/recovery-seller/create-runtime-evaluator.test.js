@@ -10,16 +10,16 @@ import {
   Quantity,
   TradingRules,
 } from "@coinzilla/entities"
-import { Portfolio } from "../domain/portfolio/portfolio.js"
-import { OrderRegistry } from "../domain/orders/order-registry.js"
-import { createOrderOwnership } from "../domain/orders/order-ownership.js"
-import { StrategyId } from "../domain/strategies/strategy-ids.js"
+import { Portfolio } from "../../../domain/portfolio/portfolio.js"
+import { OrderRegistry } from "../../../domain/orders/order-registry.js"
+import { createOrderOwnership } from "../../../domain/orders/order-ownership.js"
+import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
 import {
   createLegacyPosition,
   createLegacyPositionAccounting,
-} from "../domain/strategies/recovery-seller/legacy-position.js"
-import { createRecoverySellerAccountingWorkflow } from "./create-recovery-seller-accounting-workflow.js"
-import { createRecoverySellerRuntimeEvaluator } from "./create-recovery-seller-runtime-evaluator.js"
+} from "../../../domain/strategies/recovery-seller/legacy-position.js"
+import { createRecoverySellerAccountingWorkflow } from "./create-accounting-workflow.js"
+import { createRecoverySellerRuntimeEvaluator } from "./create-runtime-evaluator.js"
 
 const symbol = "ZROUSDT"
 const marketPrice = Object.freeze({

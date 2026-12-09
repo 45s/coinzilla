@@ -1,0 +1,183 @@
+import assert from "node:assert/strict"
+import test from "node:test"
+import { Asset, CanonicalOrder, Market, Money, Quantity } from "@coinzilla/entities"
+import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
+import { OrderRegistry } from "../../../domain/orders/order-registry.js"
+import { createRecoverySellerExecutionCallbacks } from "./order-callbacks.js"
+
+const baseAsset = new Asset({
+  id: "binance:ZRO",
+  code: "ZRO",
+})
+const quoteAsset = new Asset({
+  id: "binance:USDT",
+  code: "USDT",
+})
+const market = new Market({
+  venue: "binance",
+  symbol: "ZROUSDT",
+  baseAsset,
+  quoteAsset,
+})
+const ownership = {
+  strategyId: StrategyId.RECOVERY_SELLER,
+  positionId: "rs-position-1",
+  purpose: "RECOVERY_BUY",
+  cycleId: "rs-cycle-1",
+}
+
+function createOrder({ status = "PENDING", brokerOrderId, clientOrderId = "rs-buy-1" } = {}) {
+  return new CanonicalOrder({
+    clientOrderId,
+    ...(brokerOrderId === undefined ? {} : { brokerOrderId }),
+    market,
+    side: "BUY",
+    type: "LIMIT_MAKER",
+    limitPrice: new Money({
+      amount: "2",
+      asset: quoteAsset,
+    }),
+    originalQuantity: new Quantity({
+      amount: "5",
+      asset: baseAsset,
+    }),
+    executedQuantity: new Quantity({
+      amount: "0",
+      asset: baseAsset,
+    }),
+    status,
+    createdAt: 100,
+    ...(status === "PENDING" ? {} : {
+      acknowledgedAt: 101,
+      updatedAt: 102,
+    }),
+  })
+}
+
+function createFixture() {
+  const state = { orderRegistry: OrderRegistry.empty() }
+  return {
+    state,
+    callbacks: createRecoverySellerExecutionCallbacks({ state }),
+  }
+}
+
+test("registers pending RS order ownership and preserves it through broker acknowledgement", () => {
+  const { state, callbacks } = createFixture()
+  const pendingOrder = createOrder()
+
+  const pending = callbacks.onPendingOrder({
+    order: pendingOrder,
+    ownership,
+  })
+  assert.equal(pending.applied, true, "The first valid RS pending order must be registered before broker submission.")
+  assert.equal(state.orderRegistry.getOrder({ clientOrderId: pendingOrder.clientOrderId }).status, "PENDING",
+    "The registry must retain the pending state until a broker acknowledgement is received.")
+  assert.deepEqual(state.orderRegistry.getOwnership({ clientOrderId: pendingOrder.clientOrderId }), {
+    clientOrderId: pendingOrder.clientOrderId,
+    ...ownership,
+  }, "The pending order must be attributed to the exact RS Position and cycle before submission.")
+
+  const acknowledgement = callbacks.onAcknowledgedOrder({
+    order: createOrder({
+      status: "OPEN",
+      brokerOrderId: "broker-rs-buy-1",
+    }),
+  })
+  assert.equal(acknowledgement.ownership.positionId, ownership.positionId,
+    "Broker acknowledgement must return the original RS Position ownership.")
+  assert.equal(state.orderRegistry.getOrder({ clientOrderId: pendingOrder.clientOrderId }).status, "UNKNOWN",
+    "Acknowledgement attaches canonical broker identity but remains unresolved until authoritative order state arrives.")
+  assert.deepEqual(state.orderRegistry.getOwnership({ brokerOrderId: "broker-rs-buy-1" }), {
+    clientOrderId: pendingOrder.clientOrderId,
+    brokerOrderId: "broker-rs-buy-1",
+    ...ownership,
+  }, "The canonical broker order ID must inherit the same immutable RS Position and cycle ownership.")
+})
+
+test("retains UNKNOWN submission outcomes and their ownership for reconciliation", () => {
+  const { state, callbacks } = createFixture()
+  const pendingOrder = createOrder()
+  callbacks.onPendingOrder({
+    order: pendingOrder,
+    ownership,
+  })
+
+  const result = callbacks.onSubmissionFailure({
+    order: pendingOrder,
+    outcome: "UNKNOWN",
+  })
+
+  assert.equal(result.applied, true, "An ambiguous submission outcome must transition the pending order to UNKNOWN.")
+  assert.equal(state.orderRegistry.getOrder({ clientOrderId: pendingOrder.clientOrderId }).status, "UNKNOWN",
+    "An uncertain RS submission must remain registered and block duplicate submission until reconciliation.")
+  assert.deepEqual(state.orderRegistry.getOwnership({ clientOrderId: pendingOrder.clientOrderId }), {
+    clientOrderId: pendingOrder.clientOrderId,
+    ...ownership,
+  }, "Unknown-order reconciliation must retain the original RS Position and cycle attribution.")
+})
+
+test("removes a rejected pending RS order and its ownership without retaining a false active order", () => {
+  const { state, callbacks } = createFixture()
+  const pendingOrder = createOrder()
+  callbacks.onPendingOrder({
+    order: pendingOrder,
+    ownership,
+  })
+
+  const result = callbacks.onSubmissionFailure({
+    order: pendingOrder,
+    outcome: "REJECTED",
+  })
+
+  assert.equal(result.removed, true, "A definitive broker rejection must remove the never-accepted pending order.")
+  assert.equal(state.orderRegistry.getOrder({ clientOrderId: pendingOrder.clientOrderId }), undefined,
+    "A rejected order must not remain in the active canonical order registry.")
+  assert.equal(state.orderRegistry.getOwnership({ clientOrderId: pendingOrder.clientOrderId }), undefined,
+    "Ownership must be removed together with the definitively rejected pending order.")
+})
+
+test("distinguishes an unregistered deferral from a registered pending-order deferral", () => {
+  const { state, callbacks } = createFixture()
+  const pendingOrder = createOrder()
+  const unregistered = callbacks.onSubmissionDeferred({
+    order: pendingOrder,
+    registered: false,
+  })
+  assert.equal(unregistered.removed, false, "A deferral before pending registration must not mutate the order registry.")
+  assert.equal(state.orderRegistry.getOrder({ clientOrderId: pendingOrder.clientOrderId }), undefined,
+    "An unregistered deferred order must remain absent from canonical order state.")
+
+  callbacks.onPendingOrder({
+    order: pendingOrder,
+    ownership,
+  })
+  const registered = callbacks.onSubmissionDeferred({
+    order: pendingOrder,
+    registered: true,
+  })
+  assert.equal(registered.removed, true, "A registered pending order must be removed when submission is deferred.")
+  assert.equal(state.orderRegistry.getOrder({ clientOrderId: pendingOrder.clientOrderId }), undefined,
+    "A deferred registered order must not remain as a phantom pending order.")
+  assert.equal(state.orderRegistry.getOwnership({ clientOrderId: pendingOrder.clientOrderId }), undefined,
+    "Removing a deferred pending order must remove its ownership record atomically.")
+})
+
+test("rejects pending RS orders without complete strategy and cycle ownership", () => {
+  const { state, callbacks } = createFixture()
+  const pendingOrder = createOrder()
+
+  assert.throws(
+    () => callbacks.onPendingOrder({
+      order: pendingOrder,
+      ownership: {
+        ...ownership,
+        cycleId: "",
+      },
+    }),
+    /Recovery Seller submission requires matching RS strategy, Position, purpose and cycle ownership/,
+    "A pending RS order without a valid cycle identity must fail before entering the shared order registry.",
+  )
+  assert.equal(state.orderRegistry.orders.length, 0,
+    "Invalid RS ownership must leave the canonical order registry unchanged.")
+})
