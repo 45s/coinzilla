@@ -387,13 +387,12 @@ function validateRateLimitCoordinator({ rateLimitCoordinator, rateLimitScope }) 
  */
 
 export class BitunixFuturesRestClient {
+  #rateLimiter
   #rateLimitCoordinator
 
   /**
    * @param {{config: object, fetchFn?: typeof fetch, now?: () => number, nonceFactory?: () => string, rateLimitCoordinator?: BitunixFuturesRateLimitCoordinator}} input
    */
-  #rateLimiter
-
   constructor({
     config,
     fetchFn = fetch,
