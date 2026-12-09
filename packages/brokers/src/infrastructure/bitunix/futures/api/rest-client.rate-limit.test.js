@@ -497,3 +497,42 @@ test("Bitunix Futures clients sharing one scope cannot mix local-only and distri
     },
   }), /must all use the same rate-limit coordinator mode/i, "one client must not bypass a distributed coordinator used by another client for the same UID scope")
 })
+
+
+test("Bitunix Futures REST keeps explicit UID scopes isolated from API-key fallback scopes with the same text", async () => {
+  const sharedText = "same-visible-scope-identifier"
+  const defaultScopeCalls = []
+  const explicitScopeCalls = []
+  const defaultClock = { value: 0 }
+  const explicitClock = { value: 0 }
+  const defaultClient = new BitunixFuturesRestClient({
+    config: createConfig({ apiKey: sharedText }),
+    rateLimitNow: () => defaultClock.value,
+    sleepFn: async (delay) => {
+      defaultClock.value += delay
+    },
+    fetchFn: async () => {
+      defaultScopeCalls.push(defaultClock.value)
+      return { ok: true, status: 200, json: async () => ({ code: 0, data: {} }) }
+    },
+  })
+  const explicitScopeClient = new BitunixFuturesRestClient({
+    config: createConfig({ apiKey: "different-api-key", rateLimitScope: sharedText }),
+    rateLimitNow: () => explicitClock.value,
+    sleepFn: async (delay) => {
+      explicitClock.value += delay
+    },
+    fetchFn: async () => {
+      explicitScopeCalls.push(explicitClock.value)
+      return { ok: true, status: 200, json: async () => ({ code: 0, data: {} }) }
+    },
+  })
+
+  await Promise.all([
+    defaultClient.request({ method: "GET", path: "/api/v1/futures/account" }),
+    explicitScopeClient.request({ method: "GET", path: "/api/v1/futures/account" }),
+  ])
+
+  assert.deepEqual(defaultScopeCalls, [0], "the legacy API-key fallback namespace must remain independent")
+  assert.deepEqual(explicitScopeCalls, [0], "an explicit UID scope must not collide with an identical API-key string")
+})
