@@ -94,3 +94,31 @@ test("Bitunix Futures capability declarations match implemented operations and e
   })
   assert.match(userData.limitation, /no canonical event, replay cursor, sequence number or replay guarantee is claimed/i)
 })
+
+
+test("Bitunix Futures broker forwards its UID-scoped rate-limit coordinator to the REST client", () => {
+  const coordinator = {
+    reserve: async () => 0,
+  }
+  let restClientOptions
+  const broker = new Broker({
+    provider: "bitunix-futures",
+    apiKey: "bitunix-futures-coordinator-wiring-key",
+    apiSecret: "bitunix-futures-coordinator-wiring-secret",
+    tradingMode: "live",
+    providerOptions: {
+      rateLimitScope: "uid-scope-broker-wiring",
+      dependencies: {
+        rateLimitCoordinator: coordinator,
+        restClientFactory: (options) => {
+          restClientOptions = options
+          return {}
+        },
+      },
+    },
+  })
+
+  assert.ok(broker, "the Futures broker must still construct when a coordinator is injected")
+  assert.equal(restClientOptions.config.rateLimitScope, "uid-scope-broker-wiring", "the configured UID scope must reach the REST client configuration")
+  assert.strictEqual(restClientOptions.rateLimitCoordinator, coordinator, "the injected coordinator must reach the REST transport without being copied or wrapped")
+})
