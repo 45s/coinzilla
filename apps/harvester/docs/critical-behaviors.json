@@ -6164,7 +6164,7 @@
       },
       "minimum": {
         "lines": 90,
-        "branches": 80,
+        "branches": 85,
         "functions": 95
       },
       "latestObserved": {
