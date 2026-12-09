@@ -254,3 +254,24 @@ nodeTest("reports unavailable market data when replacement BUY preflight is defe
   assert.equal(result.data.reason, "REPLACEMENT_MARKET_DATA_UNAVAILABLE", "Deferred preflight must expose its stable reason.")
   assert.equal(harness.calls.submit.length, 0, "Deferred preflight must not submit an exchange order.")
 })
+
+
+nodeTest("retains the recovery persistence wrapper when its cause is not an Error", async () => {
+  const harness = createHarness()
+  const error = new Error("recovery decision evidence persistence failed", {
+    cause: "journal returned a non-Error failure",
+  })
+  error.code = "RECOVERY_DECISION_EVIDENCE_PERSISTENCE_FAILED"
+
+  const result = await handleEvaluationFailure({
+    dependencies: harness.dependencies,
+    symbol: "ADAUSDT",
+    error,
+  })
+
+  assert.equal(result.ok, false, "A recovery evidence persistence failure must remain a failed evaluation.")
+  assert.equal(result.errors[0], error, "A non-Error cause must not replace the original persistence error.")
+  assert.equal(harness.calls.pauses.length, 1, "The affected market must still be paused exactly once.")
+  assert.equal(harness.calls.pauses[0].reason, "RECOVERY_DECISION_EVIDENCE_PERSISTENCE_FAILED", "The recovery evidence failure must retain its specific pause reason.")
+  assert.equal(harness.calls.pauses[0].error, error, "The pause must receive the original persistence error when its cause is not an Error.")
+})
