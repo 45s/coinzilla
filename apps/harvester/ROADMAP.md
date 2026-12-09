@@ -468,3 +468,8 @@ The exact HSR run found one remaining production import in `create-harvester-sta
 ### Test bootstrap consumer correction — 2026-12-09
 
 The Windows Scenario Runner exposed one remaining test-support import of the pre-migration Recovery Seller STOP path in `test/bootstrap/start-harvester-test-support.js`. Updated it to the strategy-owned STOP workflow. This is test composition only; production startup behavior is unchanged. Exact-head Linux/Windows Scenario Runner and full Harvester regression results are still required.
+
+
+### Measured Recovery Seller coverage baselines — 2026-12-09
+
+Replaced the temporary zero placeholders with measured line/branch/function coverage for all seven new Recovery Seller application modules. The measured baselines are 89.05/83.90/93.33 (accounting), 81.68/66.67/100 (authorizer), 90.03/74.63/100 (order submitter), 96.56/81.03/100 (runtime evaluator), 90.19/73.13/100 (transition evaluator), 80.92/60.61/91.67 (mixed-SELL reconciliation), and 92.47/76.92/100 (order callbacks). Minimum floors are set below the measured baseline to prevent regression. The coverage run also identified one remaining test import in `shared-order-registry.integration.test.js`, corrected in the same migration increment; final exact-head coverage must refresh `latestObserved` after that test executes.

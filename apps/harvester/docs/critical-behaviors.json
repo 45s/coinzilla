@@ -6142,73 +6142,73 @@
     {
       "path": "src/use-cases/strategies/recovery-seller/create-recovery-seller-accounting-workflow.js",
       "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 89.05,
+        "branches": 83.9,
+        "functions": 93.33
       },
       "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 85,
+        "branches": 80,
+        "functions": 90
       },
       "latestObserved": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 89.05,
+        "branches": 83.9,
+        "functions": 93.33
       }
     },
     {
       "path": "src/use-cases/strategies/recovery-seller/create-recovery-seller-action-authorizer.js",
       "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 81.68,
+        "branches": 66.67,
+        "functions": 100
       },
       "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 80,
+        "branches": 65,
+        "functions": 95
       },
       "latestObserved": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 81.68,
+        "branches": 66.67,
+        "functions": 100
       }
     },
     {
       "path": "src/use-cases/strategies/recovery-seller/create-recovery-seller-order-submitter.js",
       "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 90.03,
+        "branches": 74.63,
+        "functions": 100
       },
       "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 90,
+        "branches": 70,
+        "functions": 95
       },
       "latestObserved": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 90.03,
+        "branches": 74.63,
+        "functions": 100
       }
     },
     {
       "path": "src/use-cases/strategies/recovery-seller/create-recovery-seller-runtime-evaluator.js",
       "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 96.56,
+        "branches": 81.03,
+        "functions": 100
       },
       "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 95,
+        "branches": 80,
+        "functions": 95
       },
       "latestObserved": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 96.56,
+        "branches": 81.03,
+        "functions": 100
       }
     },
     {
@@ -6232,19 +6232,19 @@
     {
       "path": "src/use-cases/strategies/recovery-seller/create-recovery-seller-transition-evaluator.js",
       "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 90.19,
+        "branches": 73.13,
+        "functions": 100
       },
       "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 90,
+        "branches": 70,
+        "functions": 95
       },
       "latestObserved": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 90.19,
+        "branches": 73.13,
+        "functions": 100
       }
     },
     {
@@ -6265,37 +6265,37 @@
     {
       "path": "src/use-cases/strategies/recovery-seller/record-recovery-seller-mixed-sell-reconciled.js",
       "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 80.92,
+        "branches": 60.61,
+        "functions": 91.67
       },
       "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 80,
+        "branches": 60,
+        "functions": 90
       },
       "latestObserved": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 80.92,
+        "branches": 60.61,
+        "functions": 91.67
       }
     },
     {
       "path": "src/use-cases/strategies/recovery-seller/recovery-seller-order-callbacks.js",
       "baseline": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 92.47,
+        "branches": 76.92,
+        "functions": 100
       },
       "minimum": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 90,
+        "branches": 75,
+        "functions": 95
       },
       "latestObserved": {
-        "lines": 0,
-        "branches": 0,
-        "functions": 0
+        "lines": 92.47,
+        "branches": 76.92,
+        "functions": 100
       }
     },
     {
