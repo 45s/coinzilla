@@ -498,13 +498,11 @@ test("Bitunix Futures clients sharing one scope cannot mix local-only and distri
 })
 
 
-test("Bitunix Futures REST keeps explicit UID scopes isolated from API-key fallback scopes with the same text", async () => {
-  const sharedText = "same-visible-scope-identifier"
-  const calls = []
-  const clock = { value: 0 }
-  const defaultClient = new BitunixFuturesRestClient({
+function createRateLimitNamespaceTestClient({ apiKey, rateLimitScope, label, clock, calls }) {
+  return new BitunixFuturesRestClient({
     config: createConfig({
-      apiKey: sharedText,
+      apiKey,
+      rateLimitScope,
     }),
     rateLimitNow: () => clock.value,
     sleepFn: async (delay) => {
@@ -512,7 +510,7 @@ test("Bitunix Futures REST keeps explicit UID scopes isolated from API-key fallb
     },
     fetchFn: async () => {
       calls.push({
-        scope: "api-key",
+        scope: label,
         time: clock.value,
       })
       return {
@@ -525,29 +523,24 @@ test("Bitunix Futures REST keeps explicit UID scopes isolated from API-key fallb
       }
     },
   })
-  const explicitScopeClient = new BitunixFuturesRestClient({
-    config: createConfig({
-      apiKey: "different-api-key",
-      rateLimitScope: sharedText,
-    }),
-    rateLimitNow: () => clock.value,
-    sleepFn: async (delay) => {
-      clock.value += delay
-    },
-    fetchFn: async () => {
-      calls.push({
-        scope: "uid",
-        time: clock.value,
-      })
-      return {
-        ok: true,
-        status: 200,
-        json: async () => ({
-          code: 0,
-          data: {},
-        }),
-      }
-    },
+}
+
+test("Bitunix Futures REST keeps explicit UID scopes isolated from API-key fallback scopes with the same text", async () => {
+  const sharedText = "same-visible-scope-identifier"
+  const calls = []
+  const clock = { value: 0 }
+  const defaultClient = createRateLimitNamespaceTestClient({
+    apiKey: sharedText,
+    label: "api-key",
+    clock,
+    calls,
+  })
+  const explicitScopeClient = createRateLimitNamespaceTestClient({
+    apiKey: "different-api-key",
+    rateLimitScope: sharedText,
+    label: "uid",
+    clock,
+    calls,
   })
 
   await Promise.all([
