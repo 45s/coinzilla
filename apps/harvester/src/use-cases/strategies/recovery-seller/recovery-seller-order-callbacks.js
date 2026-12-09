@@ -1,6 +1,6 @@
 import { CanonicalOrder } from "@coinzilla/entities"
 import { ensure } from "@coinzilla/utils"
-import { StrategyId } from "../domain/strategies/strategy-ids.js"
+import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
 
 function getRecoverySellerPurposeForSide({ side } = {}) {
   if (side === "BUY") {return "RECOVERY_BUY"}

@@ -8,8 +8,8 @@ import {
   Quantity,
   TradingRules,
 } from "@coinzilla/entities"
-import { Portfolio } from "../domain/portfolio/portfolio.js"
-import { OrderRegistry } from "../domain/orders/order-registry.js"
+import { Portfolio } from "../../../domain/portfolio/portfolio.js"
+import { OrderRegistry } from "../../../domain/orders/order-registry.js"
 import { createRecoverySellerAccountingWorkflow } from "./create-recovery-seller-accounting-workflow.js"
 import { createRecoverySellerOrderSubmitter } from "./create-recovery-seller-order-submitter.js"
 import { createRecoverySellerStopWorkflow } from "./create-recovery-seller-stop-workflow.js"

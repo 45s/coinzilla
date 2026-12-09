@@ -1,3 +1,19 @@
+## Phase 2 strategy-owned application workflow migration — 2026-12-09
+
+PR #2107 is merged at `c277c5802a23f55a323eea616c1f81110bcebb73`. Phase 2 is tracked by #2106 and PR #2108. The source-owned strategy folders now contain the previously misplaced Aggressive and Recovery Seller application workflows and their direct tests:
+
+- Aggressive stop, grid BUY submission, grid SELL submission and fill accounting are under `src/use-cases/strategies/coin-grabber-aggressive/`.
+- Recovery Seller accounting, action authorization, order submission, runtime evaluation, durable STOP, transition evaluation, STOP resolution, mixed-SELL reconciliation fact recording and order callbacks are under `src/use-cases/strategies/recovery-seller/`.
+- `src/bootstrap/create-recovery-seller-runtime-dispatch.js` remains in bootstrap: it composes the RS evaluator with account runtime dependencies and is not strategy policy.
+- Strategy-neutral `execute-strategy-decision.js`, `strategy-order-commitments.js`, order-event processing, `OrderRegistry`, and account-wide serialization remain shared because their contracts coordinate more than one strategy.
+
+The architecture regression `test/architecture/strategy-use-case-ownership.test.js` now guards strategy-folder ownership and requires a colocated `.test.js` for every production module in the three strategy use-case folders. It was first run RED on the pre-migration tree: the ownership assertion listed 24 misplaced source/test files while the colocated-test assertion passed. The migration moves those implementations/tests and adds a direct Recovery Seller order-callback test for pending registration, acknowledgement identity, UNKNOWN retention, definitive rejection cleanup, deferral and complete ownership validation.
+
+**Remaining source-derived risk:** `create-recovery-seller-accounting-workflow.js` remains a 1,306-line stateful application workflow with a 1,781-line direct test. It has multiple cohesive internal responsibilities (BUY fill application/VWAP, terminal mixed-SELL reconciliation/atomic commit, cycle reservation/state and transition snapshots). It is intentionally not split in this path-only migration because these responsibilities share account state and serialization; a separate test-first decomposition must preserve the single atomic accounting boundary. This is a confirmed maintainability risk, not a claim of a current behavior defect.
+
+All changes in this increment preserve public exports, strategy decisions, broker protocols, canonical order identity, exact decimal arithmetic, fill accounting, durable barriers, STOP semantics and fail-closed unknown outcomes. No LIVE or TESTNET exchange writes.
+
+---
 ## Phase 2 strategy ownership migration — 2026-12-09
 
 The initial DDD refactor [PR #2107](https://github.com/45s/coinzilla/pull/2107) is merged at `c277c5802a23f55a323eea616c1f81110bcebb73`. Phase 2 continues under [issue #2106](https://github.com/45s/coinzilla/issues/2106) and branch `refactor/harvester/strategy-owned-use-cases-2110`.

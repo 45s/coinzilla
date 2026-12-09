@@ -1,6 +1,6 @@
 import { toResult } from "@coinzilla/utils"
-import { StrategyId } from "../domain/strategies/strategy-ids.js"
-import { makeExecuteStrategyDecision } from "./execute-strategy-decision.js"
+import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
+import { makeExecuteStrategyDecision } from "../../execute-strategy-decision.js"
 
 function validateRecoverySellerAction({ action } = {}) {
   if (!action || typeof action !== "object" || Array.isArray(action)) {

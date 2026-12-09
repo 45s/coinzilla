@@ -26,14 +26,14 @@
     "src/use-cases/collect-owned-order-snapshots.js",
     "src/use-cases/conservative-trading-engine.js",
     "src/use-cases/create-shutdown-safety.js",
-    "src/use-cases/create-recovery-seller-stop-workflow.js",
+    "src/use-cases/strategies/recovery-seller/create-recovery-seller-stop-workflow.js",
     "src/use-cases/create-submission-gate.js",
     "src/use-cases/create-user-data-event-transition.js",
     "src/use-cases/fetch-account-trade-history.js",
     "src/use-cases/reconcile-terminal-order-fills.js",
     "src/use-cases/record-safety-control-facts.js",
     "src/use-cases/resolve-offline-user-data-account-blockers.js",
-    "src/use-cases/resolve-recovery-seller-stop.js",
+    "src/use-cases/strategies/recovery-seller/resolve-recovery-seller-stop.js",
     "src/use-cases/resolve-user-data-account-blockers.helpers.js",
     "src/use-cases/resolve-user-data-account-blockers.js",
     "src/use-cases/restore-harvester-journal-state.js",
@@ -50,7 +50,7 @@
     "src/use-cases/create-portfolio-workflow.js",
     "src/use-cases/execute-strategy-decision.js",
     "src/use-cases/order-event-workflow.js",
-    "src/use-cases/update-aggressive-trading-accounting.js",
+    "src/use-cases/strategies/coin-grabber-aggressive/update-aggressive-trading-accounting.js",
     "src/domain/strategies/aggressive/aggressive-grid-runtime-state.js",
     "src/use-cases/"
   ],
@@ -1653,7 +1653,7 @@
       "integrationRequired": true,
       "tests": [
         {
-          "path": "src/use-cases/create-recovery-seller-stop-workflow.test.js",
+          "path": "src/use-cases/strategies/recovery-seller/create-recovery-seller-stop-workflow.test.js",
           "name": "closes RS BUY and SELL admission before awaiting durable STOP persistence",
           "kind": "failure"
         },
@@ -1688,7 +1688,7 @@
           "kind": "integration"
         },
         {
-          "path": "src/use-cases/create-recovery-seller-stop-workflow.test.js",
+          "path": "src/use-cases/strategies/recovery-seller/create-recovery-seller-stop-workflow.test.js",
           "name": "keeps account admission blocked when durable STOP resolution persistence fails",
           "kind": "failure"
         },
@@ -1703,7 +1703,7 @@
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/create-recovery-seller-stop-workflow.test.js",
+          "path": "src/use-cases/strategies/recovery-seller/create-recovery-seller-stop-workflow.test.js",
           "name": "does not restore Recovery Seller STOP from a user-data blocker with the same reason",
           "kind": "failure"
         },
@@ -1964,7 +1964,7 @@
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/create-recovery-seller-stop-workflow.test.js",
+          "path": "src/use-cases/strategies/recovery-seller/create-recovery-seller-stop-workflow.test.js",
           "name": "clears RS STOP only after explicit operator evidence is durably recorded",
           "kind": "normal"
         },
@@ -2424,8 +2424,8 @@
       "id": "RECOVERY_SELLER_STOP_RESOLUTION",
       "title": "Authenticated Recovery Seller STOP resolution and no-auto-resume boundary",
       "sourceModules": [
-        "src/use-cases/create-recovery-seller-stop-workflow.js",
-        "src/use-cases/resolve-recovery-seller-stop.js",
+        "src/use-cases/strategies/recovery-seller/create-recovery-seller-stop-workflow.js",
+        "src/use-cases/strategies/recovery-seller/resolve-recovery-seller-stop.js",
         "src/infrastructure/security/local-operator-identity.js",
         "src/use-cases/record-safety-control-facts.js",
         "src/infrastructure/operational-state/project-harvester.js",
@@ -2435,42 +2435,42 @@
       "integrationRequired": true,
       "tests": [
         {
-          "path": "src/use-cases/create-recovery-seller-stop-workflow.test.js",
+          "path": "src/use-cases/strategies/recovery-seller/create-recovery-seller-stop-workflow.test.js",
           "name": "clears RS STOP only after explicit operator evidence is durably recorded",
           "kind": "integration"
         },
         {
-          "path": "src/use-cases/create-recovery-seller-stop-workflow.test.js",
+          "path": "src/use-cases/strategies/recovery-seller/create-recovery-seller-stop-workflow.test.js",
           "name": "keeps RS BUY and SELL admission blocked after durable STOP resolution",
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/create-recovery-seller-stop-workflow.test.js",
+          "path": "src/use-cases/strategies/recovery-seller/create-recovery-seller-stop-workflow.test.js",
           "name": "rejects forged OS-account identity when resolving Recovery Seller STOP",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/create-recovery-seller-stop-workflow.test.js",
+          "path": "src/use-cases/strategies/recovery-seller/create-recovery-seller-stop-workflow.test.js",
           "name": "rejects non-authoritative reconciliation evidence for Recovery Seller STOP resolution",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/create-recovery-seller-stop-workflow.test.js",
+          "path": "src/use-cases/strategies/recovery-seller/create-recovery-seller-stop-workflow.test.js",
           "name": "rejects stale reconciliation evidence before resolving Recovery Seller STOP",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/create-recovery-seller-stop-workflow.test.js",
+          "path": "src/use-cases/strategies/recovery-seller/create-recovery-seller-stop-workflow.test.js",
           "name": "rejects incomplete configured-market reconciliation before resolving Recovery Seller STOP",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/create-recovery-seller-stop-workflow.test.js",
+          "path": "src/use-cases/strategies/recovery-seller/create-recovery-seller-stop-workflow.test.js",
           "name": "rejects inconsistent accounting before resolving Recovery Seller STOP",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/create-recovery-seller-stop-workflow.test.js",
+          "path": "src/use-cases/strategies/recovery-seller/create-recovery-seller-stop-workflow.test.js",
           "name": "requires cause-fixed acknowledgement before resolving Recovery Seller STOP",
           "kind": "failure"
         },
@@ -2510,17 +2510,17 @@
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/resolve-recovery-seller-stop.test.js",
+          "path": "src/use-cases/strategies/recovery-seller/resolve-recovery-seller-stop.test.js",
           "name": "persists an explicit operator STOP resolution before returning a clear state",
           "kind": "integration"
         },
         {
-          "path": "src/use-cases/resolve-recovery-seller-stop.test.js",
+          "path": "src/use-cases/strategies/recovery-seller/resolve-recovery-seller-stop.test.js",
           "name": "does not persist or clear STOP when reconciliation or accounting evidence is incomplete",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/resolve-recovery-seller-stop.test.js",
+          "path": "src/use-cases/strategies/recovery-seller/resolve-recovery-seller-stop.test.js",
           "name": "does not clear STOP when the Operational State Store cannot durably record the resolution",
           "kind": "failure"
         },
@@ -2967,7 +2967,7 @@
         "src/use-cases/create-portfolio-workflow.js",
         "src/use-cases/execute-strategy-decision.js",
         "src/use-cases/order-event-workflow.js",
-        "src/use-cases/update-aggressive-trading-accounting.js"
+        "src/use-cases/strategies/coin-grabber-aggressive/update-aggressive-trading-accounting.js"
       ],
       "tests": [
         {
@@ -2976,12 +2976,12 @@
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/update-aggressive-trading-accounting.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-aggressive/update-aggressive-trading-accounting.test.js",
           "name": "applies a GC BUY fill to its own Portfolio position and per-BUY basis ledger atomically",
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/update-aggressive-trading-accounting.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-aggressive/update-aggressive-trading-accounting.test.js",
           "name": "rejects a GC SELL without explicit allocations without changing either projection",
           "kind": "failure"
         },
@@ -3026,12 +3026,12 @@
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/update-aggressive-trading-accounting.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-aggressive/update-aggressive-trading-accounting.test.js",
           "name": "rejects invalid accounting inputs before creating either projection",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/update-aggressive-trading-accounting.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-aggressive/update-aggressive-trading-accounting.test.js",
           "name": "rejects a GC Portfolio whose active quantity disagrees with the per-BUY basis ledger",
           "kind": "failure"
         },
@@ -3066,11 +3066,11 @@
         "src/use-cases/create-latest-transition-evaluator.js",
         "src/use-cases/strategies/coin-grabber-conservative/trading-engine.js",
         "src/bootstrap/harvester-trading-engine-composition.js",
-        "src/use-cases/submit-aggressive-grid-buy-plans.js",
+        "src/use-cases/strategies/coin-grabber-aggressive/submit-aggressive-grid-buy-plans.js",
         "src/use-cases/order-event-workflow.js",
-        "src/use-cases/submit-aggressive-grid-sell-plans.js",
+        "src/use-cases/strategies/coin-grabber-aggressive/submit-aggressive-grid-sell-plans.js",
         "src/domain/strategies/aggressive-strategy.js",
-        "src/use-cases/create-aggressive-stop-workflow.js",
+        "src/use-cases/strategies/coin-grabber-aggressive/create-aggressive-stop-workflow.js",
         "src/bootstrap/shutdown/create-aggressive-shutdown-participant.js",
         "src/use-cases/strategies/coin-grabber-aggressive/create-latest-transition-evaluator.js"
       ],
@@ -3222,17 +3222,17 @@
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/submit-aggressive-grid-buy-plans.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-aggressive/submit-aggressive-grid-buy-plans.test.js",
           "name": "submits a reserved GC grid BUY and records the canonical broker order ID",
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/submit-aggressive-grid-buy-plans.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-aggressive/submit-aggressive-grid-buy-plans.test.js",
           "name": "retains the GC grid BUY reservation when broker submission outcome is unknown",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/submit-aggressive-grid-buy-plans.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-aggressive/submit-aggressive-grid-buy-plans.test.js",
           "name": "fails closed when a submitted GC BUY acknowledgement has no canonical brokerOrderId",
           "kind": "failure"
         },
@@ -3267,37 +3267,37 @@
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/submit-aggressive-grid-sell-plans.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-aggressive/submit-aggressive-grid-sell-plans.test.js",
           "name": "submits each GC grid SELL with its originating BUY Fill ownership",
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/submit-aggressive-grid-sell-plans.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-aggressive/submit-aggressive-grid-sell-plans.test.js",
           "name": "does not submit grid SELLs when another safety blocker exists",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/submit-aggressive-grid-sell-plans.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-aggressive/submit-aggressive-grid-sell-plans.test.js",
           "name": "does not submit when every lot already has an active SELL order",
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/submit-aggressive-grid-sell-plans.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-aggressive/submit-aggressive-grid-sell-plans.test.js",
           "name": "does not submit BUY orders after the shared executor defers a grid SELL",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/submit-aggressive-grid-sell-plans.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-aggressive/submit-aggressive-grid-sell-plans.test.js",
           "name": "fails closed and pauses when a submitted grid SELL has no canonical broker order ID",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/submit-aggressive-grid-sell-plans.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-aggressive/submit-aggressive-grid-sell-plans.test.js",
           "name": "does not submit a grid SELL with zero quantity or missing price",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/submit-aggressive-grid-sell-plans.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-aggressive/submit-aggressive-grid-sell-plans.test.js",
           "name": "requires the shared strategy order executor",
           "kind": "failure"
         },
@@ -3377,27 +3377,27 @@
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/create-aggressive-stop-workflow.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-aggressive-stop-workflow.test.js",
           "name": "stops only GC BUY admission, cancels GC BUYs and verifies per-lot SELL coverage",
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/create-aggressive-stop-workflow.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-aggressive-stop-workflow.test.js",
           "name": "keeps the GC STOP latch closed when any remaining lot lacks SELL coverage",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/create-aggressive-stop-workflow.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-aggressive-stop-workflow.test.js",
           "name": "refuses to resume GC BUY admission while inventory or owned orders remain",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/create-aggressive-stop-workflow.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-aggressive-stop-workflow.test.js",
           "name": "resumes GC only after all inventory, reservations and owned orders are empty",
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/create-aggressive-stop-workflow.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-aggressive-stop-workflow.test.js",
           "name": "blocks GC STOP completion while sticky recovery requires consolidated SELL execution",
           "kind": "failure"
         },
@@ -3417,7 +3417,7 @@
           "kind": "normal"
         },
         {
-          "path": "src/use-cases/create-aggressive-stop-workflow.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-aggressive-stop-workflow.test.js",
           "name": "allows GC shutdown in RECOVERY after all inventory and orders are reconciled",
           "kind": "normal"
         },
@@ -3427,37 +3427,37 @@
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/create-aggressive-stop-workflow.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-aggressive-stop-workflow.test.js",
           "name": "fails closed when a GC inventory basis ledger belongs to another market",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/create-aggressive-stop-workflow.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-aggressive-stop-workflow.test.js",
           "name": "fails closed when a GC inventory basis lot has a negative remaining quantity",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/create-aggressive-stop-workflow.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-aggressive-stop-workflow.test.js",
           "name": "rejects incomplete GC STOP dependencies and invalid market requests",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/create-aggressive-stop-workflow.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-aggressive-stop-workflow.test.js",
           "name": "fails closed when GC grid state or BUY reservations are not reconciled",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/create-aggressive-stop-workflow.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-aggressive-stop-workflow.test.js",
           "name": "fails closed for unresolved GC orders and BUY orders that survive cancellation",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/create-aggressive-stop-workflow.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-aggressive-stop-workflow.test.js",
           "name": "does not continue GC STOP reconciliation after BUY cancellation fails",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/create-aggressive-stop-workflow.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-aggressive-stop-workflow.test.js",
           "name": "rejects GC RESUME while the grid remains in RECOVERY even without inventory",
           "kind": "failure"
         },
@@ -3472,12 +3472,12 @@
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/create-aggressive-stop-workflow.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-aggressive-stop-workflow.test.js",
           "name": "keeps GC STOP blocked when the latest production evaluation cannot prove complete SELL coverage",
           "kind": "failure"
         },
         {
-          "path": "src/use-cases/create-aggressive-stop-workflow.test.js",
+          "path": "src/use-cases/strategies/coin-grabber-aggressive/create-aggressive-stop-workflow.test.js",
           "name": "invalidates GC STOP coverage when a late SELL fill changes the canonical order after evaluation",
           "kind": "failure"
         },
@@ -3718,6 +3718,50 @@
         "All required Conservative ports and callbacks are validated before runtime composition.",
         "Durable submission callbacks are provided as a complete pair whenever durable submission is required.",
         "Invalid initial state and malformed configuration fail before any runtime side effect."
+      ]
+    },
+    {
+      "id": "RECOVERY_SELLER_ORDER_SUBMISSION_OWNERSHIP",
+      "title": "Recovery Seller order callbacks preserve canonical strategy, Position and cycle ownership",
+      "sourceModules": [
+        "src/use-cases/strategies/recovery-seller/recovery-seller-order-callbacks.js",
+        "src/domain/orders/order-registry.js",
+        "src/domain/orders/order-ownership.js"
+      ],
+      "integrationRequired": false,
+      "tests": [
+        {
+          "path": "src/use-cases/strategies/recovery-seller/recovery-seller-order-callbacks.test.js",
+          "name": "registers pending RS order ownership and preserves it through broker acknowledgement",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/recovery-seller-order-callbacks.test.js",
+          "name": "retains UNKNOWN submission outcomes and their ownership for reconciliation",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/recovery-seller-order-callbacks.test.js",
+          "name": "removes a rejected pending RS order and its ownership without retaining a false active order",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/recovery-seller-order-callbacks.test.js",
+          "name": "distinguishes an unregistered deferral from a registered pending-order deferral",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/recovery-seller-order-callbacks.test.js",
+          "name": "rejects pending RS orders without complete strategy and cycle ownership",
+          "kind": "failure"
+        }
+      ],
+      "runtimeStatus": "active",
+      "invariants": [
+        "Register pending RS orders with immutable strategy, Position, purpose and cycle ownership before submission.",
+        "Broker acknowledgement adds canonical broker identity without changing the original client identity or ownership.",
+        "UNKNOWN submission outcomes retain the order and ownership until authoritative reconciliation; they must not be treated as rejection or resubmitted.",
+        "Definitive rejection and registered deferral remove pending order and ownership together; unregistered deferral must not mutate registry state."
       ]
     }
   ],
@@ -5075,7 +5119,7 @@
       "baselineSource": "Measured from the exact PR #2107 Test Coverage run 48178630470, Harvester job 147875501085; floors follow the repository's five-point measured-baseline policy."
     },
     {
-      "path": "src/use-cases/create-aggressive-stop-workflow.js",
+      "path": "src/use-cases/strategies/coin-grabber-aggressive/create-aggressive-stop-workflow.js",
       "baseline": {
         "lines": 88.41,
         "branches": 68.42,
@@ -5126,7 +5170,7 @@
       }
     },
     {
-      "path": "src/use-cases/create-recovery-seller-stop-workflow.js",
+      "path": "src/use-cases/strategies/recovery-seller/create-recovery-seller-stop-workflow.js",
       "baseline": {
         "lines": 96.59,
         "branches": 92.59,
@@ -5321,7 +5365,7 @@
       }
     },
     {
-      "path": "src/use-cases/resolve-recovery-seller-stop.js",
+      "path": "src/use-cases/strategies/recovery-seller/resolve-recovery-seller-stop.js",
       "baseline": {
         "lines": 100,
         "branches": 88.89,
@@ -5879,7 +5923,7 @@
       "baselineSource": "Initial measured per-module coverage from PR #2107 Harvester coverage run 48169196659, job 147842477889."
     },
     {
-      "path": "src/use-cases/submit-aggressive-grid-buy-plans.js",
+      "path": "src/use-cases/strategies/coin-grabber-aggressive/submit-aggressive-grid-buy-plans.js",
       "baseline": {
         "lines": 96.1,
         "branches": 93.06,
@@ -5897,7 +5941,7 @@
       }
     },
     {
-      "path": "src/use-cases/submit-aggressive-grid-sell-plans.js",
+      "path": "src/use-cases/strategies/coin-grabber-aggressive/submit-aggressive-grid-sell-plans.js",
       "baseline": {
         "lines": 91.16,
         "branches": 83.33,
@@ -5915,7 +5959,7 @@
       }
     },
     {
-      "path": "src/use-cases/update-aggressive-trading-accounting.js",
+      "path": "src/use-cases/strategies/coin-grabber-aggressive/update-aggressive-trading-accounting.js",
       "baseline": {
         "lines": 98.45,
         "branches": 88.24,

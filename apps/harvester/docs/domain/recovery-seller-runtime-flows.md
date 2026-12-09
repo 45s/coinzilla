@@ -64,7 +64,7 @@ Important startup boundaries:
 5. Legacy configuration establishes an operator-authorized historical basis. It does not prove wallet custody or sellable quantity; current Spot balances and reservations are checked again during planning/authorization.
 6. The current runtime does not restore an RS cycle from a process-restart/replay contract. That work remains explicitly deferred.
 
-Primary source: [start-harvester.js](../../src/bootstrap/start-harvester.js), [create-recovery-seller-runtime-dispatch.js](../../src/bootstrap/create-recovery-seller-runtime-dispatch.js), [create-recovery-seller-accounting-workflow.js](../../src/use-cases/create-recovery-seller-accounting-workflow.js).
+Primary source: [start-harvester.js](../../src/bootstrap/start-harvester.js), [create-recovery-seller-runtime-dispatch.js](../../src/bootstrap/create-recovery-seller-runtime-dispatch.js), [create-recovery-seller-accounting-workflow.js](../../src/use-cases/strategies/recovery-seller/create-recovery-seller-accounting-workflow.js).
 
 ## 3. Actual entry points and event triggers
 
@@ -281,7 +281,7 @@ Lifecycle decisions and order actions are separate concepts:
 - A submitted action carries side-specific purpose plus `strategyId`, `positionId` and `cycleId`. BUY uses `RECOVERY_BUY`; SELL uses `RECOVERY_SELL`.
 - The shared OrderRegistry stores ownership; a symbol or side alone is not sufficient to attribute an order to RS.
 
-Sources: [create-recovery-seller-runtime-evaluator.js](../../src/use-cases/create-recovery-seller-runtime-evaluator.js), [create-recovery-seller-accounting-workflow.js](../../src/use-cases/create-recovery-seller-accounting-workflow.js), [recovery-seller-order-callbacks.js](../../src/use-cases/recovery-seller-order-callbacks.js), [cycle-state.js](../../src/domain/strategies/recovery-seller/cycle-state.js).
+Sources: [create-recovery-seller-runtime-evaluator.js](../../src/use-cases/strategies/recovery-seller/create-recovery-seller-runtime-evaluator.js), [create-recovery-seller-accounting-workflow.js](../../src/use-cases/strategies/recovery-seller/create-recovery-seller-accounting-workflow.js), [recovery-seller-order-callbacks.js](../../src/use-cases/strategies/recovery-seller/recovery-seller-order-callbacks.js), [cycle-state.js](../../src/domain/strategies/recovery-seller/cycle-state.js).
 
 ## 6. RS decision policy: SELL first, then BUY when appropriate
 
@@ -365,7 +365,7 @@ When no eligible SELL is submitted, the BUY policy:
 
 The BUY policy creates an intent only. Shared account quote/base balances and concurrent strategy reservations are authorized by the Trading Engine allocator.
 
-Sources: [create-recovery-seller-transition-evaluator.js](../../src/use-cases/create-recovery-seller-transition-evaluator.js), [evaluate-buy-decision.js](../../src/domain/strategies/recovery-seller/evaluate-buy-decision.js), [evaluate-sell-decision.js](../../src/domain/strategies/recovery-seller/evaluate-sell-decision.js), [calculate-sell-plan.js](../../src/domain/strategies/recovery-seller/calculate-sell-plan.js), [calculate-profitability.js](../../src/domain/strategies/recovery-seller/calculate-profitability.js).
+Sources: [create-recovery-seller-transition-evaluator.js](../../src/use-cases/strategies/recovery-seller/create-recovery-seller-transition-evaluator.js), [evaluate-buy-decision.js](../../src/domain/strategies/recovery-seller/evaluate-buy-decision.js), [evaluate-sell-decision.js](../../src/domain/strategies/recovery-seller/evaluate-sell-decision.js), [calculate-sell-plan.js](../../src/domain/strategies/recovery-seller/calculate-sell-plan.js), [calculate-profitability.js](../../src/domain/strategies/recovery-seller/calculate-profitability.js).
 
 ## 7. Shared account authorization and order submission
 
@@ -419,7 +419,7 @@ SELL has an additional ordering invariant: durable submission intent is recorded
 
 A generic account-scoped safety blocker continues to block every order side. The RS-specific STOP contract below must not be implemented by weakening that generic account blocker.
 
-Sources: [create-recovery-seller-action-authorizer.js](../../src/use-cases/create-recovery-seller-action-authorizer.js), [strategy-order-commitments.js](../../src/use-cases/strategy-order-commitments.js), [create-recovery-seller-order-submitter.js](../../src/use-cases/create-recovery-seller-order-submitter.js), [create-submission-gate.js](../../src/use-cases/create-submission-gate.js).
+Sources: [create-recovery-seller-action-authorizer.js](../../src/use-cases/strategies/recovery-seller/create-recovery-seller-action-authorizer.js), [strategy-order-commitments.js](../../src/use-cases/strategy-order-commitments.js), [create-recovery-seller-order-submitter.js](../../src/use-cases/strategies/recovery-seller/create-recovery-seller-order-submitter.js), [create-submission-gate.js](../../src/use-cases/create-submission-gate.js).
 
 ## 8. Fill and terminal SELL reconciliation
 
@@ -463,7 +463,7 @@ Safety boundaries:
 - Missing history, mismatched identity, failed accounting commit or missing durable acknowledgement fails closed; the order-event workflow pauses and attempts to latch durable STOP.
 - The durable fact and actual fill set are the replay boundary for exact-once accounting; a stream event alone is not proof that the whole terminal order has been reconciled.
 
-Sources: [order-event-workflow.js](../../src/use-cases/order-event-workflow.js), [create-user-data-event-transition.js](../../src/use-cases/create-user-data-event-transition.js), [create-recovery-seller-accounting-workflow.js](../../src/use-cases/create-recovery-seller-accounting-workflow.js), [recovery-seller-order-callbacks.js](../../src/use-cases/recovery-seller-order-callbacks.js).
+Sources: [order-event-workflow.js](../../src/use-cases/order-event-workflow.js), [create-user-data-event-transition.js](../../src/use-cases/create-user-data-event-transition.js), [create-recovery-seller-accounting-workflow.js](../../src/use-cases/strategies/recovery-seller/create-recovery-seller-accounting-workflow.js), [recovery-seller-order-callbacks.js](../../src/use-cases/strategies/recovery-seller/recovery-seller-order-callbacks.js).
 
 ## 9. Recovery-cycle state machine and terminal outcomes
 
@@ -550,7 +550,7 @@ Do **not** weaken the generic account-scoped safety blocker to implement the RS 
 
 Tracked in [#1843](https://github.com/45s/coinzilla/issues/1843).
 
-Sources: [create-recovery-seller-runtime-evaluator.js](../../src/use-cases/create-recovery-seller-runtime-evaluator.js), [create-recovery-seller-transition-evaluator.js](../../src/use-cases/create-recovery-seller-transition-evaluator.js), [create-recovery-seller-stop-workflow.js](../../src/use-cases/create-recovery-seller-stop-workflow.js), [stop-decision.js](../../src/domain/strategies/recovery-seller/stop-decision.js), [resolve-recovery-seller-stop.js](../../src/use-cases/resolve-recovery-seller-stop.js), [create-submission-gate.js](../../src/use-cases/create-submission-gate.js).
+Sources: [create-recovery-seller-runtime-evaluator.js](../../src/use-cases/strategies/recovery-seller/create-recovery-seller-runtime-evaluator.js), [create-recovery-seller-transition-evaluator.js](../../src/use-cases/strategies/recovery-seller/create-recovery-seller-transition-evaluator.js), [create-recovery-seller-stop-workflow.js](../../src/use-cases/strategies/recovery-seller/create-recovery-seller-stop-workflow.js), [stop-decision.js](../../src/domain/strategies/recovery-seller/stop-decision.js), [resolve-recovery-seller-stop.js](../../src/use-cases/strategies/recovery-seller/resolve-recovery-seller-stop.js), [create-submission-gate.js](../../src/use-cases/create-submission-gate.js).
 
 ## 11. Source map
 
@@ -561,18 +561,18 @@ Sources: [create-recovery-seller-runtime-evaluator.js](../../src/use-cases/creat
 | Fresh-price acceptance and normal market trigger | [create-market-price-transition-handler.js](../../src/use-cases/create-market-price-transition-handler.js) |
 | Serialized market-book, deferred-evaluation and public engine entry points | [conservative-trading-engine.js](../../src/use-cases/conservative-trading-engine.js) |
 | Conservative-first / RS-second shared dispatch | [create-latest-transition-evaluator.js](../../src/use-cases/create-latest-transition-evaluator.js) |
-| Fresh price, pair config, metadata and runtime readiness snapshot | [create-recovery-seller-runtime-evaluator.js](../../src/use-cases/create-recovery-seller-runtime-evaluator.js) |
-| SELL-first / BUY-fallback composition | [create-recovery-seller-transition-evaluator.js](../../src/use-cases/create-recovery-seller-transition-evaluator.js) |
+| Fresh price, pair config, metadata and runtime readiness snapshot | [create-recovery-seller-runtime-evaluator.js](../../src/use-cases/strategies/recovery-seller/create-recovery-seller-runtime-evaluator.js) |
+| SELL-first / BUY-fallback composition | [create-recovery-seller-transition-evaluator.js](../../src/use-cases/strategies/recovery-seller/create-recovery-seller-transition-evaluator.js) |
 | BUY policy | [evaluate-buy-decision.js](../../src/domain/strategies/recovery-seller/evaluate-buy-decision.js) |
 | SELL policy and order-type/fee-role selection | [evaluate-sell-decision.js](../../src/domain/strategies/recovery-seller/evaluate-sell-decision.js) |
 | Mixed SELL quantity, allocation, fee and minimum-price planning | [calculate-sell-plan.js](../../src/domain/strategies/recovery-seller/calculate-sell-plan.js) |
 | Actual recovery / legacy / combined profitability gates | [calculate-profitability.js](../../src/domain/strategies/recovery-seller/calculate-profitability.js) |
-| Shared account quote/base authorization | [create-recovery-seller-action-authorizer.js](../../src/use-cases/create-recovery-seller-action-authorizer.js) |
-| Durable submission intent, sole-SELL reservation and broker submission | [create-recovery-seller-order-submitter.js](../../src/use-cases/create-recovery-seller-order-submitter.js) |
-| Ownership callbacks and pending-order registration | [recovery-seller-order-callbacks.js](../../src/use-cases/recovery-seller-order-callbacks.js) |
+| Shared account quote/base authorization | [create-recovery-seller-action-authorizer.js](../../src/use-cases/strategies/recovery-seller/create-recovery-seller-action-authorizer.js) |
+| Durable submission intent, sole-SELL reservation and broker submission | [create-recovery-seller-order-submitter.js](../../src/use-cases/strategies/recovery-seller/create-recovery-seller-order-submitter.js) |
+| Ownership callbacks and pending-order registration | [recovery-seller-order-callbacks.js](../../src/use-cases/strategies/recovery-seller/recovery-seller-order-callbacks.js) |
 | Terminal order fill-history reconciliation and RS STOP on reconciliation failure | [order-event-workflow.js](../../src/use-cases/order-event-workflow.js) |
-| Shared RS Portfolio/legacy/cycle accounting | [create-recovery-seller-accounting-workflow.js](../../src/use-cases/create-recovery-seller-accounting-workflow.js) |
-| Durable STOP restore/latch and internal resolver | [create-recovery-seller-stop-workflow.js](../../src/use-cases/create-recovery-seller-stop-workflow.js), [resolve-recovery-seller-stop.js](../../src/use-cases/resolve-recovery-seller-stop.js) |
+| Shared RS Portfolio/legacy/cycle accounting | [create-recovery-seller-accounting-workflow.js](../../src/use-cases/strategies/recovery-seller/create-recovery-seller-accounting-workflow.js) |
+| Durable STOP restore/latch and internal resolver | [create-recovery-seller-stop-workflow.js](../../src/use-cases/strategies/recovery-seller/create-recovery-seller-stop-workflow.js), [resolve-recovery-seller-stop.js](../../src/use-cases/strategies/recovery-seller/resolve-recovery-seller-stop.js) |
 | Final shared order admission gate | [create-submission-gate.js](../../src/use-cases/create-submission-gate.js) |
 | Global RS enabled flag | [rs-recovery-seller.js](../../config/strategies/rs-recovery-seller.js) |
 | Per-market RS route map | [rs-recovery-seller.js](../../rs-recovery-seller.js) |

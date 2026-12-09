@@ -1,5 +1,5 @@
 import { toResult } from "@coinzilla/utils"
-import { createRecoverySellerRuntimeEvaluator } from "../use-cases/create-recovery-seller-runtime-evaluator.js"
+import { createRecoverySellerRuntimeEvaluator } from "../use-cases/strategies/recovery-seller/create-recovery-seller-runtime-evaluator.js"
 
 async function latchMissingActionAuthorizer({ recoverySellerStopWorkflow } = {}) {
   const error = new Error("Recovery Seller cannot submit without the shared account quote/base reservation allocator")

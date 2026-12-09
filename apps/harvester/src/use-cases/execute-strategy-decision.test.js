@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { Asset, CanonicalOrder, Fill, Market, Money, Quantity, TradingRules } from "@coinzilla/entities"
 import { makeExecuteStrategyDecision } from "./execute-strategy-decision.js"
 import { StrategyId } from "../domain/strategies/strategy-ids.js"
-import { createRecoverySellerAccountingWorkflow } from "./create-recovery-seller-accounting-workflow.js"
+import { createRecoverySellerAccountingWorkflow } from "./strategies/recovery-seller/create-recovery-seller-accounting-workflow.js"
 
 const baseAsset = new Asset({ id: "doge",
 code: "DOGE" })
