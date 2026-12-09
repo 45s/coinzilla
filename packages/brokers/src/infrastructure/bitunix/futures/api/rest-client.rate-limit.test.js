@@ -376,3 +376,114 @@ test("Bitunix Futures REST does not dispatch when the shared coordinator cannot 
   )
   assert.equal(requestCount, 0, "a state-changing REST request must not be sent without a successful shared UID reservation")
 })
+
+
+test("Bitunix Futures REST keeps different explicit UID scopes isolated even when the API key is the same", async () => {
+  let firstClock = 0
+  let secondClock = 0
+  const calls = []
+  const firstClient = new BitunixFuturesRestClient({
+    config: createConfig({
+      apiKey: "bitunix-multi-scope-same-key",
+      rateLimitScope: "uid-scope-isolation-a",
+    }),
+    rateLimitNow: () => firstClock,
+    sleepFn: async (delay) => {
+      firstClock += delay
+    },
+    fetchFn: async () => {
+      calls.push({
+        scope: "uid-scope-isolation-a",
+        time: firstClock,
+      })
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          code: 0,
+          data: {},
+        }),
+      }
+    },
+  })
+  const secondClient = new BitunixFuturesRestClient({
+    config: createConfig({
+      apiKey: "bitunix-multi-scope-same-key",
+      rateLimitScope: "uid-scope-isolation-b",
+    }),
+    rateLimitNow: () => secondClock,
+    sleepFn: async (delay) => {
+      secondClock += delay
+    },
+    fetchFn: async () => {
+      calls.push({
+        scope: "uid-scope-isolation-b",
+        time: secondClock,
+      })
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          code: 0,
+          data: {},
+        }),
+      }
+    },
+  })
+
+  await firstClient.request({
+    method: "GET",
+    path: "/api/v1/futures/account",
+  })
+  await secondClient.request({
+    method: "GET",
+    path: "/api/v1/futures/account",
+  })
+
+  assert.deepEqual(calls, [
+    {
+      scope: "uid-scope-isolation-a",
+      time: 0,
+    },
+    {
+      scope: "uid-scope-isolation-b",
+      time: 0,
+    },
+  ], "distinct explicit UID scopes must not share a limiter merely because they use the same API key")
+})
+
+test("Bitunix Futures REST rejects invalid coordinator delays without dispatch", async () => {
+  for (const delayMs of [-1, 1.5, Number.NaN]) {
+    let requestCount = 0
+    const client = new BitunixFuturesRestClient({
+      config: createConfig({
+        apiKey: `bitunix-invalid-coordinator-delay-${String(delayMs)}`,
+        rateLimitScope: `uid-scope-invalid-delay-${String(delayMs)}`,
+      }),
+      rateLimitCoordinator: {
+        reserve: async () => delayMs,
+      },
+      fetchFn: async () => {
+        requestCount += 1
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            code: 0,
+            data: {},
+          }),
+        }
+      },
+    })
+
+    await assert.rejects(
+      client.request({
+        method: "GET",
+        path: "/api/v1/futures/account",
+      }),
+      /non-negative safe-integer delay/i,
+      "a coordinator must return a valid bounded integer delay before a request can be dispatched",
+    )
+    assert.equal(requestCount, 0, "invalid coordinator delay must never reach the exchange transport")
+  }
+})
