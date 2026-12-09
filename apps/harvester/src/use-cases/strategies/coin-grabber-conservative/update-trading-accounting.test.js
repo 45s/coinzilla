@@ -234,25 +234,25 @@ function createZroFill({ tradeId, brokerOrderId, fillMarket, price, quoteQuantit
   return new Fill({
     tradeId,
     brokerOrderId,
-    market,
+    market: fillMarket,
     side: "BUY",
     price: new Money({
       amount: price,
-      asset: market.quoteAsset,
+      asset: fillMarket.quoteAsset,
     }),
     quantity: new Quantity({
       amount: "5",
-      asset: market.baseAsset,
+      asset: fillMarket.baseAsset,
     }),
     quoteQuantity: new Money({
       amount: quoteQuantity,
-      asset: market.quoteAsset,
+      asset: fillMarket.quoteAsset,
     }),
     commissions: [
       new Commission({
         amount: new Money({
           amount: "0.005",
-          asset: market.baseAsset,
+          asset: fillMarket.baseAsset,
         }),
       }),
     ],
