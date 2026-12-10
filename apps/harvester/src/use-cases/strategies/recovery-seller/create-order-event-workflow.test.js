@@ -28,7 +28,7 @@ test("does not claim ownership of order events from another strategy", async () 
         },
       },
       pause: async () => {
-        throw new Error("non-Recovery-Seller events must not pause this workflow")
+        throw new Error("non-LPR events must not pause this workflow")
       },
     },
     order,
@@ -62,3 +62,29 @@ test("returns an explicit non-terminal result for an owned Legacy Position Reduc
   assert.equal(result.data.waitingForTerminalState, true, "A NEW BUY order must remain in the non-terminal event lifecycle.")
   assert.equal(result.data.terminalFillHistoryReconciled, false, "A non-terminal order must not claim terminal fill-history reconciliation.")
 })
+
+test("dispatches historical RS-owned order events through the canonical LPR lifecycle", async () => {
+  const order = makeOrder()
+  const result = await handleLegacyPositionReducerOrderStatus({
+    dependencies: {
+      state: {
+        registry: {
+          getOwnership: () => ({ strategyId: "RS_recoverySeller" }),
+        },
+        replacementIntents: new Set(),
+        reconciledTerminalOrderClientIds: new Set(),
+      },
+      pause: async () => {
+        throw new Error("a historical NEW BUY order must not pause the Legacy Position Reducer workflow")
+      },
+    },
+    order,
+    symbol: "ADAUSDT",
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(result.data.legacyPositionReducerOrder, true)
+  assert.equal(result.data.waitingForTerminalState, true)
+  assert.equal(result.data.terminalFillHistoryReconciled, false)
+})
+
