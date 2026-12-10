@@ -7,6 +7,8 @@ export const StrategyId = Object.freeze({
   COIN_GRABBER: "CG_coinGrabber",
   COIN_GRABBER_AGGRESSIVE: "GC-aggressive",
   LEGACY_POSITION_REDUCER: "legacy-position-reducer",
+  // Source-level compatibility only; normalization and all persisted writes use LPR.
+  RECOVERY_SELLER: "legacy-position-reducer",
 })
 
 /**
