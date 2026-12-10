@@ -432,7 +432,7 @@ function createProcessExecutionFillTransition({
     eventPublisher,
     updateTradingAccounting,
     updateAggressiveTradingAccounting,
-    updateLegacyPositionReducerAccounting = options.updateRecoverySellerAccounting,
+    updateLegacyPositionReducerAccounting,
     recordBuyExecutionFill,
     recordSellExecutionFill,
     pause,
@@ -510,7 +510,7 @@ export function makeOrderEventWorkflow(options = {}) {
     updateAggressiveTradingAccounting,
     reconcileAggressiveGridBuyOrderTerminal,
     reconcileAggressiveGridSellOrderTerminal,
-    updateLegacyPositionReducerAccounting,
+    updateLegacyPositionReducerAccounting = options.updateRecoverySellerAccounting,
     recordBuyExecutionFill,
     recordSellExecutionFill,
     pause,
@@ -547,6 +547,9 @@ export function makeOrderEventWorkflow(options = {}) {
   })
   const processUserDataEventTransition = createWorkflowUserDataEventTransition({
     ...options,
+    getLegacyPositionReducerSellPlan,
+    reconcileLegacyPositionReducerMixedSell,
+    latchLegacyPositionReducerStop,
     processExecutionFillTransition,
     reconcileTerminalOrderFills,
   })
