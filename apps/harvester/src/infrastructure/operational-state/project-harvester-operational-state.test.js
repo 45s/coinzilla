@@ -89,7 +89,7 @@ test("projects verified durable order facts into a candidate recovery projection
     records: [record(0, "LEDGER_INITIALIZED", { schemaVersion: 1 }, "durable-facts:genesis"), baseline(), started(), ...preflightFacts(), ...orderFacts()],
   })
 
-  assert.equal(result.ok, true, result.errors?.map(({ message }) => message).join("; "), "Durable RS lifecycle facts must project into a candidate without enabling trading.")
+  assert.equal(result.ok, true, result.errors?.map(({ message }) => message).join("; "), "Durable LPR lifecycle facts must project into a candidate without enabling trading.")
   assert.equal(result.data.source, "DURABLE_FACTS")
   assert.equal(result.data.candidateOnly, true, "Durable projection must remain a candidate, not active runtime state.")
   assert.equal(result.data.restorationEnabled, false, "Projection must never enable automatic restart restoration.")
@@ -244,7 +244,7 @@ test("requires structured operator action for user-data ACCOUNT blocker resoluti
   }
 })
 
-test("projects legacy and structured Recovery Seller STOP operator actions without account-wide bypass", () => {
+test("projects legacy and structured Legacy Position Reducer STOP operator actions without account-wide bypass", () => {
   const raisedBlocker = {
     blockerId,
     producer: "RECOVERY_SELLER_STOP_WORKFLOW",
@@ -300,11 +300,11 @@ test("projects legacy and structured Recovery Seller STOP operator actions witho
   assert.equal(structured.ok, true, "A structured OS-account action must project the durable STOP resolution.")
   assert.deepEqual(structured.data.stickySafetyBlockers, [])
   assert.equal(invalidStructured.ok, false, "Non-OS-account structured resolution must remain blocking.")
-  assert.equal(legacyUnattributed.ok, true, "Legacy untagged Recovery Seller STOP facts retain their dedicated resolver")
+  assert.equal(legacyUnattributed.ok, true, "Legacy untagged Legacy Position Reducer STOP facts retain their dedicated resolver")
   assert.deepEqual(legacyUnattributed.data.stickySafetyBlockers, [])
 })
 
-test("rejects structured user-data resolution when the Recovery Seller STOP reason has conflicting provenance", () => {
+test("rejects structured user-data resolution when the Legacy Position Reducer STOP reason has conflicting provenance", () => {
   const userDataBlocker = {
     blockerId,
     producer: "USER_DATA_EVENT_HANDLER",
@@ -335,10 +335,10 @@ test("rejects structured user-data resolution when the Recovery Seller STOP reas
     ],
   })
 
-  assert.equal(result.ok, false, "A reserved Recovery Seller reason with user-data provenance must remain blocking")
+  assert.equal(result.ok, false, "A reserved Legacy Position Reducer reason with user-data provenance must remain blocking")
 })
 
-test("keeps Recovery Seller STOP reason with user-data provenance unresolved", () => {
+test("keeps Legacy Position Reducer STOP reason with user-data provenance unresolved", () => {
   const raisedBlocker = {
     blockerId,
     producer: "USER_DATA_EVENT_HANDLER",
@@ -363,7 +363,7 @@ test("keeps Recovery Seller STOP reason with user-data provenance unresolved", (
     ],
   })
 
-  assert.equal(result.ok, false, "An ambiguous Recovery Seller reason must not be resolved by either workflow.")
+  assert.equal(result.ok, false, "An ambiguous Legacy Position Reducer reason must not be resolved by either workflow.")
 })
 
 test("fails closed for missing configuration baseline, orphan facts, or resolution without a raised blocker", () => {
@@ -631,7 +631,7 @@ test("rejects a completed-cycle fact that names a different terminal SELL order"
 })
 
 
-const recoverySellerProvider = Object.freeze({
+const legacyPositionReducerProvider = Object.freeze({
   providerInstanceId: "binance:spot:account-1",
   providerType: "BINANCE",
   accountId: "account-1",
@@ -642,11 +642,11 @@ const recoverySellerProvider = Object.freeze({
   quoteAssetId: "asset:USDT",
 })
 
-function createRecoverySellerIntent({ clientOrderId, side, purpose, sequence, cycleId, positionId }) {
+function createLegacyPositionReducerIntent({ clientOrderId, side, purpose, sequence, cycleId, positionId }) {
   return record(sequence, "ORDER_SUBMISSION_INTENT", {
-    ...recoverySellerProvider,
+    ...legacyPositionReducerProvider,
     clientOrderId,
-    strategyId: "RS_recoverySeller",
+    strategyId: "legacy-position-reducer",
     positionId,
     cycleId,
     side,
@@ -657,11 +657,11 @@ function createRecoverySellerIntent({ clientOrderId, side, purpose, sequence, cy
   }, `rs-order-intent:${clientOrderId}`)
 }
 
-function createRecoverySellerOutcome({ clientOrderId, side, purpose, sequence, brokerOrderId, status = "OPEN" }) {
+function createLegacyPositionReducerOutcome({ clientOrderId, side, purpose, sequence, brokerOrderId, status = "OPEN" }) {
   return record(sequence, "ORDER_SUBMISSION_OUTCOME", {
-    ...recoverySellerProvider,
+    ...legacyPositionReducerProvider,
     clientOrderId,
-    strategyId: "RS_recoverySeller",
+    strategyId: "legacy-position-reducer",
     positionId: "rs-position-1",
     cycleId: "c".repeat(64),
     side,
@@ -676,9 +676,9 @@ function createRecoverySellerOutcome({ clientOrderId, side, purpose, sequence, b
   }, `rs-order-outcome:${clientOrderId}`)
 }
 
-function createRecoverySellerFill({ clientOrderId, brokerOrderId, side, fillId, sequence }) {
+function createLegacyPositionReducerFill({ clientOrderId, brokerOrderId, side, fillId, sequence }) {
   return record(sequence, "EXECUTION_FILL_APPLIED", {
-    ...recoverySellerProvider,
+    ...legacyPositionReducerProvider,
     fillId,
     tradeId: fillId,
     clientOrderId,
@@ -694,9 +694,9 @@ function createRecoverySellerFill({ clientOrderId, brokerOrderId, side, fillId, 
   }, `rs-fill:${fillId}`)
 }
 
-function createRecoverySellerSellCancellationRecords({ cycleId, positionId }) {
+function createLegacyPositionReducerSellCancellationRecords({ cycleId, positionId }) {
   return [
-    createRecoverySellerIntent({
+    createLegacyPositionReducerIntent({
       clientOrderId: "rs-sell-1",
       side: "SELL",
       purpose: "RECOVERY_SELL",
@@ -704,7 +704,7 @@ function createRecoverySellerSellCancellationRecords({ cycleId, positionId }) {
       cycleId,
       positionId,
     }),
-    createRecoverySellerOutcome({
+    createLegacyPositionReducerOutcome({
       clientOrderId: "rs-sell-1",
       side: "SELL",
       purpose: "RECOVERY_SELL",
@@ -712,7 +712,7 @@ function createRecoverySellerSellCancellationRecords({ cycleId, positionId }) {
       brokerOrderId: "rs-broker-sell-1",
     }),
     record(10, "ORDER_CANCELLATION_INTENT", {
-      ...recoverySellerProvider,
+      ...legacyPositionReducerProvider,
       clientOrderId: "rs-sell-1",
       brokerOrderId: "rs-broker-sell-1",
       side: "SELL",
@@ -724,7 +724,7 @@ function createRecoverySellerSellCancellationRecords({ cycleId, positionId }) {
       status: "OPEN",
     }, "rs-sell-cancel-intent"),
     record(11, "ORDER_CANCELLATION_OUTCOME", {
-      ...recoverySellerProvider,
+      ...legacyPositionReducerProvider,
       clientOrderId: "rs-sell-1",
       brokerOrderId: "rs-broker-sell-1",
       side: "SELL",
@@ -736,7 +736,7 @@ function createRecoverySellerSellCancellationRecords({ cycleId, positionId }) {
   ]
 }
 
-function createRecoverySellerLifecycleRecords() {
+function createLegacyPositionReducerLifecycleRecords() {
   const cycleId = "c".repeat(64)
   const positionId = "rs-position-1"
   const buyRecords = [
@@ -744,7 +744,7 @@ function createRecoverySellerLifecycleRecords() {
     baseline(),
     started(),
     ...preflightFacts(),
-    createRecoverySellerIntent({
+    createLegacyPositionReducerIntent({
       clientOrderId: "rs-buy-1",
       side: "BUY",
       purpose: "RECOVERY_BUY",
@@ -752,7 +752,7 @@ function createRecoverySellerLifecycleRecords() {
       cycleId,
       positionId,
     }),
-    createRecoverySellerOutcome({
+    createLegacyPositionReducerOutcome({
       clientOrderId: "rs-buy-1",
       side: "BUY",
       purpose: "RECOVERY_BUY",
@@ -760,7 +760,7 @@ function createRecoverySellerLifecycleRecords() {
       brokerOrderId: "rs-broker-buy-1",
       status: "FILLED",
     }),
-    createRecoverySellerFill({
+    createLegacyPositionReducerFill({
       clientOrderId: "rs-buy-1",
       brokerOrderId: "rs-broker-buy-1",
       side: "BUY",
@@ -770,20 +770,20 @@ function createRecoverySellerLifecycleRecords() {
   ]
   return [
     ...buyRecords,
-    ...createRecoverySellerSellCancellationRecords({
+    ...createLegacyPositionReducerSellCancellationRecords({
       cycleId,
       positionId,
     }),
   ]
 }
-function createRecoverySellerOrphanFillRecords() {
+function createLegacyPositionReducerOrphanFillRecords() {
   return [
     record(0, "LEDGER_INITIALIZED", { schemaVersion: 1 }, "durable-facts:genesis"),
     baseline(),
     started(),
     ...preflightFacts(),
     record(5, "EXECUTION_FILL_APPLIED", {
-      ...recoverySellerProvider,
+      ...legacyPositionReducerProvider,
       fillId: "rs-orphan-fill",
       tradeId: "rs-orphan-trade",
       brokerOrderId: "rs-orphan-broker-order",
@@ -804,7 +804,7 @@ function createMixedStrategyRecoveryProjectionRecords() {
   const { records: conservativeRecords } = createCompletedRecoveryCycleProjectionRecords()
   const cycleId = "e".repeat(64)
   const rsRecords = [
-    createRecoverySellerIntent({
+    createLegacyPositionReducerIntent({
       clientOrderId: "rs-buy-isolated",
       side: "BUY",
       purpose: "RECOVERY_BUY",
@@ -813,7 +813,7 @@ function createMixedStrategyRecoveryProjectionRecords() {
       positionId: "rs-position-isolated",
     }),
     record(4, "ORDER_SUBMISSION_OUTCOME", {
-      ...recoverySellerProvider,
+      ...legacyPositionReducerProvider,
       clientOrderId: "rs-buy-isolated",
       side: "BUY",
       type: "LIMIT",
@@ -824,11 +824,11 @@ function createMixedStrategyRecoveryProjectionRecords() {
       outcome: "ACKNOWLEDGED",
       brokerOrderId: "rs-broker-buy-isolated",
       status: "FILLED",
-      strategyId: "RS_recoverySeller",
+      strategyId: "legacy-position-reducer",
       positionId: "rs-position-isolated",
       cycleId,
     }, "rs-order-outcome:rs-buy-isolated"),
-    createRecoverySellerFill({
+    createLegacyPositionReducerFill({
       clientOrderId: "rs-buy-isolated",
       brokerOrderId: "rs-broker-buy-isolated",
       side: "BUY",
@@ -846,11 +846,11 @@ function createMixedStrategyRecoveryProjectionRecords() {
   ]
 }
 
-test("projects RS order ownership, fills and fail-closed SELL reservations across restart candidates", () => {
-  const result = projectHarvesterOperationalState({ records: createRecoverySellerLifecycleRecords() })
+test("projects LPR order ownership, fills and fail-closed SELL reservations across restart candidates", () => {
+  const result = projectHarvesterOperationalState({ records: createLegacyPositionReducerLifecycleRecords() })
   assert.equal(result.ok, true, result.errors?.map(({ message }) => message).join("; "))
-  const lifecycle = result.data.recoverySellerLifecycle
-  assert.equal(lifecycle.candidateOnly, true, "The RS lifecycle projection must remain a non-executable candidate.")
+  const lifecycle = result.data.legacyPositionReducerLifecycle
+  assert.equal(lifecycle.candidateOnly, true, "The LPR lifecycle projection must remain a non-executable candidate.")
   assert.equal(lifecycle.restorationEnabled, false, "The candidate must never restore trading readiness by itself.")
   assert.equal(lifecycle.requiresExchangeReconciliation, true, "Exchange and history reconciliation must remain mandatory.")
   assert.deepEqual(
@@ -874,16 +874,16 @@ test("projects RS order ownership, fills and fail-closed SELL reservations acros
 })
 
 test("fails closed when an execution fill has no durable owned submission intent", () => {
-  const result = projectHarvesterOperationalState({ records: createRecoverySellerOrphanFillRecords() })
+  const result = projectHarvesterOperationalState({ records: createLegacyPositionReducerOrphanFillRecords() })
   assert.equal(result.ok, false, "A fill without a preceding durable owned order intent must fail closed.")
 })
 
-test("keeps RS BUY fills out of the Conservative recovery-cycle fill boundary for the same market", () => {
+test("keeps LPR BUY fills out of the Conservative recovery-cycle fill boundary for the same market", () => {
   const result = projectHarvesterOperationalState({ records: createMixedStrategyRecoveryProjectionRecords() })
   assert.equal(result.ok, true, result.errors?.map(({ message }) => message).join("; "))
   assert.equal(result.data.recoveryCycles.length, 1)
   assert.deepEqual(result.data.recoveryCycles[0].appliedFillIds, ["binance:BTCUSDT:recovery-trade-1"])
-  assert.deepEqual(result.data.recoverySellerLifecycle.appliedFillsByCycle[0].fills.map(({ fillId }) => fillId), [
+  assert.deepEqual(result.data.legacyPositionReducerLifecycle.appliedFillsByCycle[0].fills.map(({ fillId }) => fillId), [
     "rs-buy-fill-isolated",
   ])
 })
