@@ -45,5 +45,5 @@ export const scenario = makeBuyCase({
       },
     ],
       caseTestFile: "apps/harvester/test/scenarios/recovery-seller/buy-accounting/rs-002-018-an-unknown-buy-submission-is-durably-retained-af/execution.test.js",
-    caseTestTitle: "RS-002-018 executes its canonical Recovery Seller BUY accounting behavior through HSR",
+    caseTestTitle: "RS-002-018 executes its canonical Legacy Position Reducer BUY accounting behavior through HSR",
 })
