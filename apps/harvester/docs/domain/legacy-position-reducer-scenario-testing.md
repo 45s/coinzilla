@@ -8,7 +8,7 @@ created: 2026-11-24
 
 # Legacy Position Reducer (LPR) domain scenario testing playbook
 
-**Identity compatibility:** DSR and all user-facing strategy metadata use `Legacy Position Reducer` / `LPR` with strategy ID `legacy-position-reducer`. The internal scenario source directory remains `test/scenarios/recovery-seller/`, and existing `RS-...` scenario IDs plus `recovery-seller.*` executor IDs remain stable so historical scenario references and run evidence are not rewritten.
+**Identity compatibility:** DSR and all user-facing strategy metadata use `Legacy Position Reducer` / `LPR` with strategy ID `legacy-position-reducer`. The internal scenario source directory remains `test/scenarios/recovery-seller/`, and existing `RS-...` scenario IDs and previously published `recovery-seller.*` executor IDs remain stable as historical references; new executors use the canonical `legacy-position-reducer.*` prefix.
 
 **Purpose:** this is the implementation contract for an AI agent asked to build or extend Legacy Position Reducer domain scenarios. An agent must be able to follow it from a clean repository checkout without relying on chat history, guessing architecture, or asking the owner to restate decisions.
 
