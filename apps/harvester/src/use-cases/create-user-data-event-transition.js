@@ -4,7 +4,7 @@
  * This module owns strategy-neutral event normalization, ownership lookup,
  * queue/commit ordering, and shared event publication. Strategy-specific order
  * lifecycle decisions are delegated to the owning strategy workflow, including
- * Recovery Seller's order-event entry point. Follow-up decomposition should
+ * Legacy Position Reducer's order-event entry point. Follow-up decomposition should
  * separate event-type handlers only after direct tests preserve ordering,
  * idempotency, ownership, and accounting-commit semantics.
  */
@@ -817,14 +817,14 @@ async function handleSellFilled({ dependencies, order, symbol, recoveryMode } = 
 }
 
 async function handleOrderStatus({ dependencies, order, symbol, recoveryMode } = {}) {
-  const recoverySellerResult = await handleLegacyPositionReducerOrderStatus({
+  const legacyPositionReducerResult = await handleLegacyPositionReducerOrderStatus({
     dependencies,
     order,
     symbol,
     recoveryMode,
   })
-  if (recoverySellerResult) {
-    return recoverySellerResult
+  if (legacyPositionReducerResult) {
+    return legacyPositionReducerResult
   }
   const handlers = [
     handleOpenSellReplacement,
