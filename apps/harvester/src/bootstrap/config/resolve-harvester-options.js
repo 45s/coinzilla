@@ -79,7 +79,7 @@ function resolveExecutionRouteSymbols({ executionRoutes, executionSymbols } = {}
     const symbols = symbolsByStrategy.get(route.strategyId)
     const seen = seenByStrategy.get(route.strategyId)
     if (seen.has(route.symbol)) {
-      const strategyName = route.strategyId === StrategyId.COIN_GRABBER ? "CG" : "RS"
+      const strategyName = route.strategyId === StrategyId.COIN_GRABBER ? "CG" : "LPR"
       throw new TypeError(`Execution routes contain a duplicate ${strategyName} market: ${route.symbol}`)
     }
     seen.add(route.symbol)
@@ -120,14 +120,14 @@ function resolveRecoverySellerPairs({ strategyConfig, tradingMode, executionSymb
   for (const symbol of executionSymbols) {
     const pair = strategyConfig.pairs[symbol]
     if (!pair || pair.enabled !== true) {
-      throw new Error(`RS execution route references market ${symbol}, which is not explicitly enabled`)
+      throw new Error(`LPR execution route references market ${symbol}, which is not explicitly enabled`)
     }
     if (![TRADING_ENVIRONMENTS.TESTNET, TRADING_ENVIRONMENTS.LIVE, TRADING_ENVIRONMENTS.BOTH].includes(pair.tradingEnvironment)) {
-      throw new Error(`RS market ${symbol} has an unsupported tradingEnvironment`)
+      throw new Error(`LPR market ${symbol} has an unsupported tradingEnvironment`)
     }
     if (pair.tradingEnvironment !== TRADING_ENVIRONMENTS.BOTH &&
         pair.tradingEnvironment !== tradingMode) {
-      throw new Error(`RS market ${symbol} is not enabled for TRADING_MODE=${tradingMode}`)
+      throw new Error(`LPR market ${symbol} is not enabled for TRADING_MODE=${tradingMode}`)
     }
     selectedPairs[symbol] = Object.fromEntries(
       Object.entries(pair).filter(([key]) => key !== "tradingEnvironment"),
@@ -263,7 +263,7 @@ function createEffectiveAppConfig({
     },
   }
   if (recoverySellerStrategyConfig) {
-    strategies.Legacy Position Reducer = {
+    strategies[StrategyId.LEGACY_POSITION_REDUCER] = {
       ...recoverySellerStrategyConfig,
       enabled: Object.keys(recoverySellerPairs).length > 0,
       pairs: recoverySellerPairs,
@@ -356,7 +356,7 @@ function createResolvedHarvesterRuntime({
     environment: env.NODE_ENV,
   })
   const recoveryComponentEnabled = configuredAppConfig.components?.recovery?.enabled !== false
-  const configuredRecoverySellerStrategy = configuredAppConfig.strategies?.Legacy Position Reducer
+  const configuredRecoverySellerStrategy = configuredAppConfig.strategies?.[StrategyId.LEGACY_POSITION_REDUCER]
   // Recovery is an application-wide master switch. A statically enabled RS
   // config or an externally supplied RS route must never reactivate it.
   let recoverySellerStrategyConfig = configuredRecoverySellerStrategy
