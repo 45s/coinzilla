@@ -130,5 +130,3 @@ export function createConservativeEngineProtectionContext({ context } = {}) {
     cancelOwnedBuyOrders: context.cancelOwnedBuyOrders,
   }))
 }
-
-export { latchRecoverySellerSubmissionFailure }
