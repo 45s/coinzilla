@@ -88,7 +88,13 @@ function createEngineLegacyPositionReducerActionAuthorizer({ context, dependenci
   })
 }
 
-function createLatestTransitionEvaluatorDependencies({ context, dependencies, authorizeLegacyPositionReducerAction } = {}) {
+function createLatestTransitionEvaluatorDependencies({
+  context,
+  dependencies,
+  authorizeLegacyPositionReducerAction,
+  authorizeRecoverySellerAction,
+} = {}) {
+  const actionAuthorizer = authorizeLegacyPositionReducerAction ?? authorizeRecoverySellerAction
   return {
     state: context.state,
     getCurrentMarketMetadata: context.getCurrentMarketMetadata,
@@ -108,7 +114,7 @@ function createLatestTransitionEvaluatorDependencies({ context, dependencies, au
     legacyPositionReducerLogger: dependencies.legacyPositionReducerLogger ?? dependencies.recoverySellerLogger,
     strategyPolicy: dependencies.strategyPolicy,
     evaluateLegacyPositionReducerTransition: dependencies.evaluateLegacyPositionReducerTransition ?? dependencies.evaluateRecoverySellerTransition,
-    authorizeLegacyPositionReducerAction,
+    authorizeLegacyPositionReducerAction: actionAuthorizer,
     legacyPositionReducerPairs: dependencies.legacyPositionReducerPairs ?? dependencies.recoverySellerPairs,
     aggressivePairs: dependencies.aggressivePairs ?? {},
     getAggressiveGridState: dependencies.getAggressiveGridState,
