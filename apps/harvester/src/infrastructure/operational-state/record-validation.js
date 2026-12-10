@@ -25,6 +25,11 @@ maxLength: 64 })
   if (!FACT_TYPES.includes(factType) || factType === "LEDGER_INITIALIZED") {
     throw new TypeError(`Operational State record type is not allowlisted: ${  factType}`)
   }
+  if (factType === "RECOVERY_SELLER_MIXED_SELL_RECONCILED") {
+    throw new TypeError(
+      "Historical Recovery Seller reconciliation facts are read-only; new writes must use the canonical Legacy Position Reducer fact type",
+    )
+  }
   return {
     factId,
     factType,
