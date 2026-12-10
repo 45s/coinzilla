@@ -4,7 +4,7 @@ import { createScenarioRunnerHost } from "./create-scenario-runner-host.js"
 import { handleScenarioRunnerRequest } from "./scenario-runner-api.js"
 import { createNodeGuardedSimulationLauncher } from "../scenario-runner/create-node-guarded-simulation-launcher.js"
 import { createProcessScenarioAdapter } from "../scenario-runner/create-process-scenario-adapter.js"
-import { getRecoverySellerRunnerCatalog } from "../../../test/scenarios/recovery-seller/runner-adapter.js"
+import { getLegacyPositionReducerRunnerCatalog } from "../../../test/scenarios/recovery-seller/runner-adapter.js"
 import { recoverySellerScenarioRegistry } from "../../../test/scenarios/recovery-seller/registry/index.js"
 import { getCgConservativeScenarioRegistration } from "../../../test/scenarios/conservative/registry/dsr-catalog.js"
 import { createScenarioGraphExecutionPayload } from "../../../test/scenarios/shared/create-scenario-graph-execution-payload.js"
@@ -45,7 +45,7 @@ function assertRecoverySellerRuntimeStatusEvents({ updates, runId }) {
 }
 
 test("host executes the registered production RS runtime scenario in a child process with simulation-only ports", async () => {
-  const registeredScenario = getRecoverySellerRunnerCatalog({ scenarioDefinitions: recoverySellerScenarioRegistry }).find((item) =>
+  const registeredScenario = getLegacyPositionReducerRunnerCatalog({ scenarioDefinitions: recoverySellerScenarioRegistry }).find((item) =>
     item.id === "RS-RUNTIME-SELL-SUBMISSION-001")
   const scenario = {
     ...registeredScenario,
@@ -366,7 +366,7 @@ function assertEveryRecoverySellerScenarioIsExecutable({ scenarios }) {
 }
 
 test("every executable Recovery Seller scenario is exposed and runnable through the public DSR API", async () => {
-  const scenarios = getRecoverySellerRunnerCatalog({ scenarioDefinitions: recoverySellerScenarioRegistry })
+  const scenarios = getLegacyPositionReducerRunnerCatalog({ scenarioDefinitions: recoverySellerScenarioRegistry })
   const registration = {
     strategyId: "RS",
     strategyKey: "RS",
