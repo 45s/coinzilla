@@ -27,7 +27,7 @@ async function cancelActiveLegacyPositionReducerSell({ dependencies, order, symb
   const cancellation = await dependencies.cancelAndReconcileRecoverySells({
     symbol,
     marketId: order.market.id,
-    strategyId: StrategyId.RECOVERY_SELLER,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
     positionId: ownership?.positionId,
     cycleId: ownership?.cycleId,
   })
