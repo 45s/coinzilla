@@ -657,7 +657,7 @@ async function createIntegrationFixture({ placeOrderFailure = false, initialBuyP
   const stopResult = await createLegacyPositionReducerStopWorkflow({
     operationalStateStore: store,
   })
-  assert.equal(stopResult.ok, true, `Stop workflow initialization failed: ${JSON.stringify(stopResult)}`)
+  assert.equal(stopResult.ok, true, `Stop workflow initialization failed: ${JSON.stringify(describeResultErrors(stopResult))}`)
   const stopWorkflow = stopResult.data
   const sharedState = createSharedState()
   const fillAppendSnapshots = []
@@ -881,9 +881,9 @@ async function submitAndAssertRecoverySell({
     fixture,
     price: sellPrice,
   })
-  assert.equal(transition.ok, true, `SELL dispatch failed: ${JSON.stringify(transition)}`)
+  assert.equal(transition.ok, true, `SELL dispatch failed: ${JSON.stringify(describeResultErrors(transition))}`)
   assert.equal(transition.data?.submitted, true,
-    `The real SELL policy must submit after its profitability trigger is reached: ${JSON.stringify(transition)}`)
+    `The real SELL policy must submit after its profitability trigger is reached: ${JSON.stringify(describeResultErrors(transition))}`)
 
   const order = fixture.offlineBroker.getAcknowledgedOrder()
   assert.equal(order.side, "SELL")
@@ -1042,8 +1042,8 @@ async function completeInitialBuy({ fixture, initialBuyPrice }) {
     fixture,
     initialBuyPrice,
   })
-  assert.equal(initialBuy.ok, true, `Initial BUY dispatch failed: ${JSON.stringify(initialBuy)}`)
-  assert.equal(initialBuy.data?.submitted, true, `Initial BUY was not submitted: ${JSON.stringify(initialBuy)}`)
+  assert.equal(initialBuy.ok, true, `Initial BUY dispatch failed: ${JSON.stringify(describeResultErrors(initialBuy))}`)
+  assert.equal(initialBuy.data?.submitted, true, `Initial BUY was not submitted: ${JSON.stringify(describeResultErrors(initialBuy))}`)
   const buyOrder = fixture.offlineBroker.getAcknowledgedOrder()
   assert.equal(buyOrder.side, "BUY")
   const ownership = fixture.accounting.getOrderRegistry().getOwnership({
