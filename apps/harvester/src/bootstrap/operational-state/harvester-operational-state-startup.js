@@ -6,7 +6,7 @@ import { recordOrderCancellationIntent } from "../../use-cases/record-order-canc
 import { recordOrderCancellationOutcome } from "../../use-cases/record-order-cancellation-outcome.js"
 import { recordRecoveryCycleCompleted } from "../../use-cases/record-recovery-cycle-completed.js"
 import { recordRecoveryCycleNotCompleted } from "../../use-cases/record-recovery-cycle-not-completed.js"
-import { recordRecoverySellerMixedSellReconciled } from "../../use-cases/strategies/recovery-seller/record-mixed-sell-reconciled.js"
+import { recordLegacyPositionReducerMixedSellReconciled } from "../../use-cases/strategies/recovery-seller/record-mixed-sell-reconciled.js"
 import { recordConfigurationBaseline } from "../../use-cases/record-configuration-baseline.js"
 import { recordProcessStarted } from "../../use-cases/record-process-started.js"
 import { recordSafetyBlockerRaised, recordStrategyMarketControl } from "../../use-cases/record-safety-control-facts.js"
@@ -19,7 +19,7 @@ import { createOperationalStateCallbacks } from "../harvester-runtime-setup.js"
 const RECOVERY_SELLER_STOP_PRODUCER = "RECOVERY_SELLER_STOP_WORKFLOW"
 const RECOVERY_SELLER_STOP_REASON = "RECOVERY_SELLER_UNEXPECTED_CONDITION"
 
-function isRecoverySellerStopRestartBlocker(blocker) {
+function isLegacyPositionReducerStopRestartBlocker(blocker) {
   return blocker?.scope === "ACCOUNT" &&
     blocker?.reason === RECOVERY_SELLER_STOP_REASON &&
     (
@@ -71,7 +71,7 @@ function assertNoUnresolvedAccountSafetyBlockers({ projection } = {}) {
   const blockers = (projection?.data?.stickySafetyBlockers ?? [])
     .filter((blocker) =>
       blocker.scope === "ACCOUNT" &&
-      !isRecoverySellerStopRestartBlocker(blocker)
+      !isLegacyPositionReducerStopRestartBlocker(blocker)
     )
   if (blockers.length === 0) {
     return
@@ -171,14 +171,14 @@ function isAllowedOperationalStateRestart({
   const stickySafetyBlockers = projection.data.stickySafetyBlockers ?? []
   const observationOnlyRestart = latestProcessStart.data.tradingEnabled === false &&
     stickySafetyBlockers.length === 0
-  const singleRecoverySellerStop = stickySafetyBlockers.length === 1 &&
-    isRecoverySellerStopRestartBlocker(stickySafetyBlockers[0])
+  const singleLegacyPositionReducerStop = stickySafetyBlockers.length === 1 &&
+    isLegacyPositionReducerStopRestartBlocker(stickySafetyBlockers[0])
   const accountBlockerResolutionRestart = accountRecoverySnapshotRequired === true &&
     stickySafetyBlockers.every((blocker) => blocker.scope !== "ACCOUNT")
   return projection.data.candidateOnly === true &&
     projection.data.restorationEnabled === false &&
     allSessionsStopped &&
-    (observationOnlyRestart || singleRecoverySellerStop || accountBlockerResolutionRestart)
+    (observationOnlyRestart || singleLegacyPositionReducerStop || accountBlockerResolutionRestart)
 }
 
 function assertOperationalStateCanStart({
@@ -199,7 +199,7 @@ function assertOperationalStateCanStart({
     return true
   }
   throw new Error(
-    "Automatic Harvester trading-state restoration remains disabled until ADR-0001 Step 9 crash/restart proof and exchange reconciliation are accepted; only a clean prior session with an RS STOP latch, an observation-only session, or a durably resolved user-data ACCOUNT blocker awaiting fresh PREFLIGHT reconciliation may restart; trading remains disabled.",
+    "Automatic Harvester trading-state restoration remains disabled until ADR-0001 Step 9 crash/restart proof and exchange reconciliation are accepted; only a clean prior session with an LPR STOP latch, an observation-only session, or a durably resolved user-data ACCOUNT blocker awaiting fresh PREFLIGHT reconciliation may restart; trading remains disabled.",
   )
 }
 
@@ -354,7 +354,7 @@ export function createHarvesterOperationalStateCallbacks({ operationalStateStore
     recordExecutionFill,
     recordRecoveryCycleCompleted,
     recordRecoveryCycleNotCompleted,
-    recordRecoverySellerMixedSellReconciled,
+    recordLegacyPositionReducerMixedSellReconciled,
     recordOrderSubmissionIntent,
     recordOrderSubmissionOutcome,
     recordOrderCancellationIntent,
