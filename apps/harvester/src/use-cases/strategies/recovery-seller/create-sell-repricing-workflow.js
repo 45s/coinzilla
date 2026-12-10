@@ -713,5 +713,17 @@ export async function handleLegacyPositionReducerBuyOrderStatus({
 }
 
 
-// Historical strategy API alias; all ownership and persistence writes remain canonical LPR.
-export const handleRecoverySellerBuyFill = handleLegacyPositionReducerBuyFill
+// Explicit compatibility boundary for historical Recovery Seller callers.
+export async function handleRecoverySellerBuyFill(options = {}) {
+  const { dependencies = {}, ...input } = options
+  return handleLegacyPositionReducerBuyFill({
+    ...input,
+    dependencies: {
+      ...dependencies,
+      getLegacyPositionReducerSellPlan:
+        dependencies.getLegacyPositionReducerSellPlan ?? dependencies.getRecoverySellerSellPlan,
+      latchLegacyPositionReducerStop:
+        dependencies.latchLegacyPositionReducerStop ?? dependencies.latchRecoverySellerStop,
+    },
+  })
+}
