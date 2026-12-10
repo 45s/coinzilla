@@ -355,10 +355,18 @@ function createMixedSellEventReconciler({ accounting, sharedState, accountSnapsh
       minProfit: String(pairConfig.minProfit),
     })
     if (result?.ok === true) {
-      const soldBaseQuantity = canonicalFills.reduce((total, fill) =>
-        addDecimal({ left: total, right: fill.quantity.amount }), "0")
-      const receivedQuoteQuantity = canonicalFills.reduce((total, fill) =>
-        addDecimal({ left: total, right: fill.quoteQuantity.amount }), "0")
+      let soldBaseQuantity = "0"
+      let receivedQuoteQuantity = "0"
+      for (const fill of canonicalFills) {
+        soldBaseQuantity = addDecimal({
+          left: soldBaseQuantity,
+          right: fill.quantity.amount,
+        })
+        receivedQuoteQuantity = addDecimal({
+          left: receivedQuoteQuantity,
+          right: fill.quoteQuantity.amount,
+        })
+      }
       accountSnapshotRef.baseQuantity = subtractDecimal({
         left: accountSnapshotRef.baseQuantity,
         right: soldBaseQuantity,
@@ -536,20 +544,7 @@ async function initializeLegacyInventory({ accounting }) {
   assert.equal(result.ok, true, `SELL fill reconciliation failed: ${JSON.stringify(result)}`)
 }
 
-function createIntegrationRuntime({
-  store,
-  accounting,
-  stopWorkflow,
-  sharedState,
-  placeOrderFailure,
-  initialBuyPrice,
-}) {
-  const offlineBroker = createOfflineBroker({ placeOrderFailure })
-  const executionState = createOrderEventState({ sharedState })
-  const accountSnapshotRef = {
-    baseQuantity: String(pairConfig.legacyPosition.quantity),
-    quoteQuantity: String(pairConfig.investment),
-  }
+function createProductionGates({ executionState, accounting, stopWorkflow, accountSnapshotRef }) {
   const getAccountSnapshot = async () => createAccountSnapshot(accountSnapshotRef)
   const hasBlockingOpenOrdersForSymbol = () =>
     executionState.registry.getActiveOrders({ marketId: market.id }).some((order) =>
@@ -577,23 +572,54 @@ function createIntegrationRuntime({
     canTrade: () => true,
     isMarketPriceFresh: () => true,
     getVolatilityData: () => toResult({
-      data: { status: { isReady: true }, metrics: { volatilityRatio: "0" } },
+      data: {
+        status: { isReady: true },
+        metrics: { volatilityRatio: "0" },
+      },
     }),
     isVolatilityProtectionEnabledForSymbol: () => pairConfig.enableVolatilityProtection === true,
     isMarketBookFresh: () => true,
     isPostOnlyOrderCrossing,
+  })
+  return {
+    getAccountSnapshot,
+    hasBlockingOpenOrdersForSymbol,
+    authorizeLegacyPositionReducerAction,
+    canSubmit,
+  }
+}
+
+function createIntegrationRuntime({
+  store,
+  accounting,
+  stopWorkflow,
+  sharedState,
+  placeOrderFailure,
+  initialBuyPrice,
+}) {
+  const offlineBroker = createOfflineBroker({ placeOrderFailure })
+  const executionState = createOrderEventState({ sharedState })
+  const accountSnapshotRef = {
+    baseQuantity: String(pairConfig.legacyPosition.quantity),
+    quoteQuantity: String(pairConfig.investment),
+  }
+  const gates = createProductionGates({
+    executionState,
+    accounting,
+    stopWorkflow,
+    accountSnapshotRef,
   })
   const submitter = createSubmitterFixture({
     store,
     accounting,
     stopWorkflow,
     broker: offlineBroker.broker,
-    canSubmit,
+    canSubmit: gates.canSubmit,
   })
   const dispatch = createDispatchFixture({
     accounting,
     stopWorkflow,
-    getAccountSnapshot,
+    getAccountSnapshot: gates.getAccountSnapshot,
   })
   const orderEvents = createOrderEventWorkflow({
     accounting,
@@ -607,9 +633,7 @@ function createIntegrationRuntime({
     offlineBroker,
     executionState,
     accountSnapshotRef,
-    getAccountSnapshot,
-    hasBlockingOpenOrdersForSymbol,
-    authorizeLegacyPositionReducerAction,
+    ...gates,
     submitter,
     dispatch,
     orderEvents,
@@ -666,14 +690,23 @@ function updateExecutionMarketState({ fixture, price }) {
   })
   fixture.executionState.books.set(market.symbol, {
     symbol: market.symbol,
-    bestBidPrice: subtractDecimal({ left: price, right: "0.01" }),
-    bestAskPrice: addDecimal({ left: price, right: "0.01" }),
+    bestBidPrice: subtractDecimal({
+      left: price,
+      right: "0.01",
+    }),
+    bestAskPrice: addDecimal({
+      left: price,
+      right: "0.01",
+    }),
     timestamp: 1,
   })
 }
 
 async function dispatchInitialBuy({ fixture, initialBuyPrice }) {
-  updateExecutionMarketState({ fixture, price: initialBuyPrice })
+  updateExecutionMarketState({
+    fixture,
+    price: initialBuyPrice,
+  })
   return fixture.dispatch({
     symbol: market.symbol,
     state: fixture.executionState,
@@ -749,7 +782,14 @@ async function assertAppliedBuyFill({ fixture, order, ownership, initialBuyPrice
     },
   })
   assert.equal(applied.ok, true, `BUY fill event failed: ${JSON.stringify(applied)}`)
-  assertAppliedBuyFillAccounting({ fixture, order, ownership, initialBuyPrice })
+  assert.equal(applied.data?.reevaluate, true,
+    "The production user-data workflow must schedule the next LPR policy evaluation after a confirmed BUY Fill.")
+  assertAppliedBuyFillAccounting({
+    fixture,
+    order,
+    ownership,
+    initialBuyPrice,
+  })
   return {
     fill,
     terminalOrder,
@@ -795,7 +835,10 @@ async function dispatchAtPrice({
   fixture,
   price,
 }) {
-  updateExecutionMarketState({ fixture, price })
+  updateExecutionMarketState({
+    fixture,
+    price,
+  })
   return fixture.dispatch({
     symbol: market.symbol,
     state: fixture.executionState,
@@ -868,27 +911,40 @@ function createLegacyPositionReducerSellFill({ order, sellPrice }) {
   })
 }
 
-async function reconcileRecoverySellFill({
-  fixture,
-  order,
-  cycleId,
-  sellPrice,
-}) {
-  const fill = createLegacyPositionReducerSellFill({ order, sellPrice })
+async function processRecoverySellTerminalEvent({ fixture, order, sellPrice }) {
+  const fill = createLegacyPositionReducerSellFill({
+    order,
+    sellPrice,
+  })
   const terminalOrder = createFilledOrder({
     order,
     executedQuantity: order.originalQuantity.amount,
     completedAt: 6,
   })
   fixture.offlineBroker.setFills([fill])
-  const result = await fixture.orderEvents.processUserDataEvent({
+  return fixture.orderEvents.processUserDataEvent({
     event: {
       eventType: "executionReport",
       executionType: "NEW",
       executedOrder: terminalOrder,
     },
   })
-  assert.equal(result.ok, true, `Next BUY dispatch failed: ${JSON.stringify(result)}`)
+}
+
+async function reconcileRecoverySellFill({
+  fixture,
+  order,
+  cycleId,
+  sellPrice,
+}) {
+  const result = await processRecoverySellTerminalEvent({
+    fixture,
+    order,
+    sellPrice,
+  })
+  assert.equal(result.ok, true, `SELL terminal reconciliation failed: ${JSON.stringify(result)}`)
+  assert.equal(result.data?.terminalFillHistoryReconciled, true,
+    "The production user-data workflow must confirm terminal SELL Fill reconciliation.")
   assertLegacyPositionReducerOrderOwnership({
     accounting: fixture.accounting,
     order,
@@ -960,7 +1016,10 @@ async function submitNextCycleBuy({
 }
 
 async function completeInitialBuy({ fixture, initialBuyPrice }) {
-  const initialBuy = await dispatchInitialBuy({ fixture, initialBuyPrice })
+  const initialBuy = await dispatchInitialBuy({
+    fixture,
+    initialBuyPrice,
+  })
   assert.equal(initialBuy.ok, true, `Initial BUY dispatch failed: ${JSON.stringify(initialBuy)}`)
   assert.equal(initialBuy.data?.submitted, true, `Initial BUY was not submitted: ${JSON.stringify(initialBuy)}`)
   const buyOrder = fixture.offlineBroker.getAcknowledgedOrder()
