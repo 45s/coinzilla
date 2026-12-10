@@ -20,12 +20,6 @@ function getCanonicalStrategyId(strategyId) {
   }
 }
 
-function isSupportedStrategyId(strategyId) {
-  const canonicalStrategyId = getCanonicalStrategyId(strategyId)
-  return canonicalStrategyId !== undefined &&
-    Object.hasOwn(strategyMetadataById, canonicalStrategyId)
-}
-
 function createStrategyLogData({ data, strategyId } = {}) {
   if (data instanceof Error) {
     return {
