@@ -43,9 +43,8 @@ function resolveActiveLegacyPositionReducerBlocker({ records } = {}) {
     .map((record) => record.data?.blockerId))
   const activeBlockers = records.filter((record) =>
     record.factType === "SAFETY_BLOCKER_RAISED" &&
-    (record.data?.producer === "RECOVERY_SELLER_STOP_WORKFLOW" || record.data?.producer === undefined) &&
     record.data?.scope === "ACCOUNT" &&
-    record.data?.reason === RECOVERY_SELLER_STOP_REASON &&
+    isLegacyPositionReducerStopBlocker(record) &&
     !resolvedBlockerIds.has(record.data?.blockerId)
   )
   if (activeBlockers.length > 1) {
