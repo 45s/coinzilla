@@ -264,3 +264,5 @@ export {
   createSerializedTransitionQueue,
   createLegacyPositionReducerStopAdmissionCallbacks,
 }
+// Compatibility export for older submission-gate integrations.
+export const createRecoverySellerStopAdmissionCallbacks = createLegacyPositionReducerStopAdmissionCallbacks
