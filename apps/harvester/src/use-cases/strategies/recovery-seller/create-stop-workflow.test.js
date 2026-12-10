@@ -25,6 +25,31 @@ async function createStore(t) {
   return store
 }
 
+async function appendHistoricalStopBlocker({
+  operationalStateStore,
+  producer,
+  reason = "RECOVERY_SELLER_UNEXPECTED_CONDITION",
+  evidenceDigest = "a".repeat(64),
+}) {
+  const blockerId = createHash("sha256")
+    .update(["ACCOUNT", "", reason, evidenceDigest].join("\\0"))
+    .digest("hex")
+  const appended = await operationalStateStore.append({
+    factId: `safety-blocker-raised:${blockerId}`,
+    factType: "SAFETY_BLOCKER_RAISED",
+    data: {
+      blockerId,
+      ...(producer ? { producer } : {}),
+      scope: "ACCOUNT",
+      symbol: null,
+      reason,
+      evidenceDigest,
+    },
+  })
+  assert.equal(appended.ok, true, appended.errors?.[0]?.message)
+  return blockerId
+}
+
 async function createWorkflow(t) {
   const operationalStateStore = await createStore(t)
   const created = await createLegacyPositionReducerStopWorkflow({
@@ -106,14 +131,10 @@ test("persists an LPR investment STOP before exposing the stopped state", async 
 
 test("restores historical Recovery Seller STOP facts only through the compatibility boundary", async (t) => {
   const operationalStateStore = await createStore(t)
-  const historical = await recordSafetyBlockerRaised({
+  const blockerId = await appendHistoricalStopBlocker({
     operationalStateStore,
     producer: "RECOVERY_SELLER_STOP_WORKFLOW",
-    scope: "ACCOUNT",
-    reason: "RECOVERY_SELLER_UNEXPECTED_CONDITION",
-    evidenceDigest: "a".repeat(64),
   })
-  assert.equal(historical.ok, true, historical.errors?.[0]?.message)
 
   const restored = await createLegacyPositionReducerStopWorkflow({
     operationalStateStore,
@@ -121,7 +142,7 @@ test("restores historical Recovery Seller STOP facts only through the compatibil
 
   assert.equal(restored.ok, true, restored.errors?.[0]?.message)
   assert.equal(restored.data.getStopState().status, "STOPPED")
-  assert.equal(restored.data.getBlockerId(), historical.data.record.data.blockerId)
+  assert.equal(restored.data.getBlockerId(), blockerId)
 })
 
 test("restores explicitly untagged historical Recovery Seller STOP facts only at the compatibility boundary", async (t) => {

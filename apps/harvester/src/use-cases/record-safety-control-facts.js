@@ -137,11 +137,13 @@ export function isLegacyPositionReducerStopBlocker(raisedFact) {
 }
 
 function validateSafetyBlockerProducer({ producer, reason }) {
+  if (producer === HISTORICAL_RECOVERY_SELLER_STOP_PRODUCER) {
+    throw new TypeError("Historical Recovery Seller STOP producer is read-only; new writes must use the canonical Legacy Position Reducer producer")
+  }
   const validProducer = producer === undefined ||
     [
       "USER_DATA_EVENT_HANDLER",
       LEGACY_POSITION_REDUCER_STOP_PRODUCER,
-      HISTORICAL_RECOVERY_SELLER_STOP_PRODUCER,
     ].includes(producer)
   if (!validProducer) {
     throw new TypeError(`Safety blocker producer ${String(producer)} must identify a supported producer`)
@@ -149,10 +151,6 @@ function validateSafetyBlockerProducer({ producer, reason }) {
   if (producer === LEGACY_POSITION_REDUCER_STOP_PRODUCER &&
       reason !== LEGACY_POSITION_REDUCER_STOP_REASON) {
     throw new TypeError("Legacy Position Reducer STOP producer may emit only its canonical blocker reason")
-  }
-  if (producer === HISTORICAL_RECOVERY_SELLER_STOP_PRODUCER &&
-      reason !== HISTORICAL_RECOVERY_SELLER_STOP_REASON) {
-    throw new TypeError("Historical Recovery Seller STOP producer may emit only its historical blocker reason")
   }
   if (producer === "USER_DATA_EVENT_HANDLER" &&
       [LEGACY_POSITION_REDUCER_STOP_REASON, HISTORICAL_RECOVERY_SELLER_STOP_REASON].includes(reason)) {
