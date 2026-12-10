@@ -37,68 +37,74 @@ function configureNoReplayHistoryBroker(broker) {
   return historicalReads
 }
 
+function createHistoricalLegacyPositionReducerStopRecord({
+  priorRecord,
+  previousManifestDigest,
+  runtimeSessionId,
+  evidenceDigest,
+}) {
+  const reason = "RECOVERY_SELLER_UNEXPECTED_CONDITION"
+  const blockerId = createHash("sha256")
+    .update(["ACCOUNT", "", reason, evidenceDigest].join("\0"))
+    .digest("hex")
+  const recordBody = {
+    formatVersion: 1,
+    schemaVersion: 1,
+    sequence: (BigInt(priorRecord.sequence) + 1n).toString(),
+    factId: `safety-blocker-raised:${blockerId}`,
+    factType: "SAFETY_BLOCKER_RAISED",
+    runtimeSessionId,
+    recordedAt: new Date(Date.parse(priorRecord.recordedAt) + 1).toISOString(),
+    previousDigest: priorRecord.digest,
+    data: {
+      blockerId,
+      producer: "RECOVERY_SELLER_STOP_WORKFLOW",
+      scope: "ACCOUNT",
+      symbol: null,
+      reason,
+      evidenceDigest,
+    },
+  }
+  const record = {
+    ...recordBody,
+    digest: digestOperationalStateRecord(recordBody),
+  }
+  const checkpoint = createManifestCheckpoint({
+    schemaVersion: 1,
+    record,
+    previousManifestDigest,
+  })
+  return { blockerId, record, checkpoint }
+}
+
 async function appendHistoricalLegacyPositionReducerStopFact({
   directory,
   previousStore,
   evidenceDigest,
 }) {
-const priorState = await previousStore.readAll()
-assert.equal(priorState.ok, true, priorState.errors?.[0]?.message)
-const priorManifest = (await readFile(path.join(directory, "manifest.jsonl"), "utf8"))
-  .trim()
-  .split("\n")
-  .map((line) => JSON.parse(line))
-const priorRecord = priorState.data.records.at(-1)
-const reason = "RECOVERY_SELLER_UNEXPECTED_CONDITION"
-const blockerId = createHash("sha256")
-  .update(["ACCOUNT", "", reason, evidenceDigest].join("\0"))
-  .digest("hex")
-const recordBody = {
-  formatVersion: 1,
-  schemaVersion: 1,
-  sequence: (BigInt(priorRecord.sequence) + 1n).toString(),
-  factId: `safety-blocker-raised:${blockerId}`,
-  factType: "SAFETY_BLOCKER_RAISED",
-  runtimeSessionId: previousStore.runtimeSessionId,
-  recordedAt: new Date(Date.parse(priorRecord.recordedAt) + 1).toISOString(),
-  previousDigest: priorRecord.digest,
-  data: {
-    blockerId,
-    producer: "RECOVERY_SELLER_STOP_WORKFLOW",
-    scope: "ACCOUNT",
-    symbol: null,
-    reason,
+  const priorState = await previousStore.readAll()
+  assert.equal(priorState.ok, true, priorState.errors?.[0]?.message)
+  const manifest = await readFile(path.join(directory, "manifest.jsonl"), "utf8")
+  const priorManifest = manifest.trim().split("\n").map((line) => JSON.parse(line))
+  const { blockerId, record, checkpoint } = createHistoricalLegacyPositionReducerStopRecord({
+    priorRecord: priorState.data.records.at(-1),
+    previousManifestDigest: priorManifest.at(-1).digest,
+    runtimeSessionId: previousStore.runtimeSessionId,
     evidenceDigest,
-  },
-}
-const record = {
-  ...recordBody,
-  digest: digestOperationalStateRecord(recordBody),
-}
-const checkpoint = createManifestCheckpoint({
-  schemaVersion: 1,
-  record,
-  previousManifestDigest: priorManifest.at(-1).digest,
-})
-await appendFile(
-  path.join(directory, "facts.jsonl"),
-  `${canonicalStringifyOperationalStateValue(record)}\n`,
-  "utf8",
-)
-await appendFile(
-  path.join(directory, "manifest.jsonl"),
-  `${canonicalStringifyOperationalStateValue(checkpoint)}\n`,
-  "utf8",
-)
-const verified = await previousStore.verify()
-assert.equal(verified.ok, true, verified.errors?.[0]?.message)
-const blocker = {
-  ok: true,
-  data: {
-    record,
-  },
-}
-
+  })
+  await appendFile(
+    path.join(directory, "facts.jsonl"),
+    `${canonicalStringifyOperationalStateValue(record)}\n`,
+    "utf8",
+  )
+  await appendFile(
+    path.join(directory, "manifest.jsonl"),
+    `${canonicalStringifyOperationalStateValue(checkpoint)}\n`,
+    "utf8",
+  )
+  const verified = await previousStore.verify()
+  assert.equal(verified.ok, true, verified.errors?.[0]?.message)
+  return { blockerId, record }
 }
 
 async function seedHistoricalLegacyPositionReducerStopStore({ directory } = {}) {
