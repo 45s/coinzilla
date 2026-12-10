@@ -1,14 +1,17 @@
 import { requireNonEmptyString, sha256OperationalStateValue } from "../operational-state-canonical.js"
 import { MAX_FACT_ID_LENGTH } from "./operational-state-fact-schema.js"
 
-function createReconciliationFactId({ marketId, cycleId, sellOrderClientId, sellOrderBrokerOrderId }) {
+function createReconciliationFactId({ factType, marketId, cycleId, sellOrderClientId, sellOrderBrokerOrderId }) {
   const identity = JSON.stringify([
     marketId,
     cycleId,
     sellOrderClientId,
     sellOrderBrokerOrderId,
   ])
-  return `recovery-seller-mixed-sell-reconciled:${sha256OperationalStateValue(identity)}`
+  const prefix = factType === "LEGACY_POSITION_REDUCER_MIXED_SELL_RECONCILED"
+    ? "legacy-position-reducer-mixed-sell-reconciled"
+    : "recovery-seller-mixed-sell-reconciled"
+  return `${prefix}:${sha256OperationalStateValue(identity)}`
 }
 
 function validateAssetIdentity({ canonicalData }) {
@@ -27,7 +30,7 @@ function validateAssetIdentity({ canonicalData }) {
   }
 }
 
-function validateIdentity({ canonicalData, factId }) {
+function validateIdentity({ canonicalData, factId, factType }) {
   const marketId = requireNonEmptyString({
     value: canonicalData.marketId,
     field: "data.marketId",
@@ -64,6 +67,7 @@ function validateIdentity({ canonicalData, factId }) {
     !/^[A-Z0-9]{3,30}$/.test(symbol) ||
     marketId !== `${venue}:${symbol}` ||
     factId !== createReconciliationFactId({
+      factType,
       marketId,
       cycleId,
       sellOrderClientId,
@@ -91,8 +95,11 @@ function validateAppliedFillIds({ appliedFillIds }) {
   }
 }
 
-export function validateRecoverySellerMixedSellReconciledFact({ factType, canonicalData, factId }) {
-  if (factType !== "RECOVERY_SELLER_MIXED_SELL_RECONCILED") {
+export function validateLegacyPositionReducerMixedSellReconciledFact({ factType, canonicalData, factId }) {
+  if (
+    factType !== "LEGACY_POSITION_REDUCER_MIXED_SELL_RECONCILED" &&
+    factType !== "RECOVERY_SELLER_MIXED_SELL_RECONCILED"
+  ) {
     return
   }
   const allowedFields = new Set([
@@ -115,6 +122,7 @@ export function validateRecoverySellerMixedSellReconciledFact({ factType, canoni
   validateIdentity({
     canonicalData,
     factId,
+    factType,
   })
   validateAppliedFillIds({ appliedFillIds: canonicalData.appliedFillIds })
   if (
@@ -125,3 +133,6 @@ export function validateRecoverySellerMixedSellReconciledFact({ factType, canoni
     throw new TypeError("Recovery Seller mixed-SELL reconciliation requires a terminal order, committed accounting and an explicit eligibility result")
   }
 }
+
+// Historical validator export retained for internal callers during the persisted-fact migration.
+export const validateRecoverySellerMixedSellReconciledFact = validateLegacyPositionReducerMixedSellReconciledFact
