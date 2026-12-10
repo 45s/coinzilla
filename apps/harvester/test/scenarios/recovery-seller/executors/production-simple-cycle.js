@@ -34,6 +34,7 @@ import { createLegacyPositionReducerAccountingWorkflow } from "../../../../src/u
 import { createLegacyPositionReducerOrderSubmitter } from "../../../../src/use-cases/strategies/recovery-seller/create-order-submitter.js"
 import { createLegacyPositionReducerStopWorkflow } from "../../../../src/use-cases/strategies/recovery-seller/create-stop-workflow.js"
 import { makeOrderEventWorkflow } from "../../../../src/use-cases/order-event-workflow.js"
+import { createUserDataEventHandler } from "../../../../src/bootstrap/user-data/create-user-data-event-handler.js"
 import { StrategyId } from "../../../../src/domain/strategies/strategy-ids.js"
 import {
   createConservativeEngineState,
@@ -496,6 +497,7 @@ function createOrderEventWorkflow({
   executionState,
   offlineBroker,
   dispatchTransition,
+  refreshAccountSnapshot,
 }) {
   const observability = createOrderEventWorkflowObservability()
   const fillAccounting = createConservativeExecutionFillAccounting({ state: executionState })
@@ -529,6 +531,55 @@ function createOrderEventWorkflow({
       failUnexpected: observability.failUnexpected,
     }),
   })
+  const userDataEventState = {
+    eventQueue: Promise.resolve(),
+    eventSequence: 0,
+    intakeStopped: false,
+    requiresReconciliation: false,
+    recoveryTask: null,
+    initialAccountSnapshotReady: true,
+    accountingFailed: false,
+    safetyHaltRequired: false,
+    recoveryGeneration: 0,
+    ready: true,
+    status: "READY",
+  }
+  let lastProcessResult
+  let lastEvaluationResult
+  const tradingEngine = {
+    processUserDataEvent: async ({ event, recoveryMode }) => {
+      lastProcessResult = await workflow.processUserDataEventTransition({
+        event,
+        recoveryMode,
+      })
+      return lastProcessResult
+    },
+    evaluateLatest: async ({ symbol }) => {
+      lastEvaluationResult = await dispatchTransition({
+        symbol,
+        source: "user-data-event",
+      })
+      return lastEvaluationResult
+    },
+  }
+  const handleUserDataEvent = createUserDataEventHandler({
+    state: userDataEventState,
+    getTradingEngine: () => tradingEngine,
+    isTradingEnabled: () => true,
+    isStopped: () => sharedState.stopping === true,
+    refreshAccountSnapshot,
+    logger: observability.logger,
+    onUserDataEvent: async () => {},
+    getPortfolio: () => accounting.getPortfolio(),
+    getRecoveryLedger: () => undefined,
+    updatePortfolio: async () => {},
+    updateTradingAccounting: async () => {},
+    cancelOwnedBuysAfterAccountingFailure: observability.failUnexpected(
+      "cancelOwnedBuysAfterAccountingFailure",
+    ),
+    resumeDeferredStrategyEvaluations: () => {},
+    onSafetyBlockerRaised: stopWorkflow.latch,
+  })
   return {
     events: observability.events,
     pauseCalls: observability.pauseCalls,
@@ -538,7 +589,24 @@ function createOrderEventWorkflow({
     state: executionState,
     processUserDataEvent: async ({ event }) => {
       observability.events.push(event)
-      return workflow.processUserDataEventTransition({ event })
+      lastProcessResult = undefined
+      lastEvaluationResult = undefined
+      handleUserDataEvent({ event })
+      await userDataEventState.eventQueue
+      if (!lastProcessResult) {
+        return toResult({
+          error: new Error("Production user-data event handler did not process the submitted event"),
+        })
+      }
+      if (lastEvaluationResult && !lastEvaluationResult.ok) {
+        return lastEvaluationResult
+      }
+      return toResult({
+        data: {
+          ...lastProcessResult.data,
+          postFillTransition: lastEvaluationResult?.data ?? null,
+        },
+      })
     },
   }
 }
@@ -781,6 +849,7 @@ function createIntegrationRuntime({
     executionState,
     offlineBroker,
     dispatchTransition,
+    refreshAccountSnapshot: gates.getAccountSnapshot,
   })
   return {
     offlineBroker,
