@@ -1284,88 +1284,119 @@ const EXPECTED_SIMPLE_CYCLE = Object.freeze({
   nextCycleIdentityDistinct: true,
 })
 
-function createScenarioAssertions({ output, evidence }) {
-  const assertions = Object.entries(EXPECTED_SIMPLE_CYCLE).map(([name, expected]) =>
-    Object.freeze({ name, passed: output[name] === expected, actual: output[name], expected }))
-  assertions.push(Object.freeze({
-    name: "BUY Fill append precedes Portfolio publication",
-    passed: evidence.buyFillDurableBeforePortfolioCommit,
-    actual: evidence.buyFillDurableBeforePortfolioCommit,
-    expected: true,
-  }))
-  assertions.push(Object.freeze({
-    name: "mixed-SELL append precedes both accounting projection commits",
-    passed: evidence.mixedSellDurableBeforeProjectionCommit,
-    actual: evidence.mixedSellDurableBeforeProjectionCommit,
-    expected: true,
-  }))
-  assertions.push(Object.freeze({
-    name: "BUY and SELL terminal updates enter the production user-data event workflow",
-    passed: evidence.userDataEventCount === 2 && evidence.userDataEvents.every((event) =>
-      event.eventType === "executionReport" && event.executionType === "TRADE" &&
-      event.orderStatus === "FILLED"),
-    actual: evidence.userDataEvents,
-    expected: 2,
-  }))
+function createScenarioAssertion({ name, passed, actual, expected }) {
+  return Object.freeze({
+    name,
+    passed,
+    actual,
+    expected,
+  })
+}
+
+function createScenarioOutputAssertions({ output }) {
+  return Object.entries(EXPECTED_SIMPLE_CYCLE).map(([name, expected]) =>
+    createScenarioAssertion({
+      name,
+      passed: output[name] === expected,
+      actual: output[name],
+      expected,
+    }))
+}
+
+function createScenarioLifecycleAssertions({ evidence }) {
   const eventDispatches = evidence.transitionDispatches.filter(({ source }) =>
     source === "user-data-event")
-  assertions.push(Object.freeze({
-    name: "BUY Fill event automatically dispatches the mixed recovery SELL",
-    passed: eventDispatches[0]?.ok === true && eventDispatches[0]?.submitted === true &&
-      eventDispatches[0]?.action === "SELL",
-    actual: eventDispatches[0] ?? null,
-    expected: {
-      ok: true,
-      action: "SELL",
-      submitted: true,
-    },
-  }))
-  assertions.push(Object.freeze({
-    name: "terminal SELL Fill event automatically dispatches the next BUY",
-    passed: eventDispatches[1]?.ok === true && eventDispatches[1]?.submitted === true &&
-      eventDispatches[1]?.action === "BUY",
-    actual: eventDispatches[1] ?? null,
-    expected: {
-      ok: true,
-      action: "BUY",
-      submitted: true,
-    },
-  }))
-  assertions.push(Object.freeze({
-    name: "runtime dispatch and order-event workflow share the same production state",
-    passed: evidence.orderEventStateShared,
-    actual: evidence.orderEventStateShared,
-    expected: true,
-  }))
-  assertions.push(Object.freeze({
-    name: "terminal SELL Fill identity is recorded by production fill accounting",
-    passed: evidence.sellFillRecorded,
-    actual: evidence.sellFillRecorded,
-    expected: true,
-  }))
-  assertions.push(Object.freeze({
-    name: "no out-of-scope production callback is silently accepted",
-    passed: evidence.unexpectedCallbackCount === 0,
-    actual: evidence.unexpectedCallbackCount,
-    expected: 0,
-  }))
-  assertions.push(Object.freeze({
-    name: "all broker interactions use the deterministic offline broker port",
-    passed: evidence.offlineBrokerCalls.placeOrder === 3 &&
-      evidence.offlineBrokerCalls.getFills === 2,
-    actual: evidence.offlineBrokerCalls,
-    expected: {
-      placeOrder: 3,
-      getFills: 2,
-    },
-  }))
-  assertions.push(Object.freeze({
-    name: "the event workflow does not request an emergency pause",
-    passed: evidence.pauseCount === 0,
-    actual: evidence.pauseCount,
-    expected: 0,
-  }))
-  return Object.freeze(assertions)
+  return [
+    createScenarioAssertion({
+      name: "BUY Fill append precedes Portfolio publication",
+      passed: evidence.buyFillDurableBeforePortfolioCommit,
+      actual: evidence.buyFillDurableBeforePortfolioCommit,
+      expected: true,
+    }),
+    createScenarioAssertion({
+      name: "mixed-SELL append precedes both accounting projection commits",
+      passed: evidence.mixedSellDurableBeforeProjectionCommit,
+      actual: evidence.mixedSellDurableBeforeProjectionCommit,
+      expected: true,
+    }),
+    createScenarioAssertion({
+      name: "BUY and SELL terminal updates enter the production user-data event workflow",
+      passed: evidence.userDataEventCount === 2 && evidence.userDataEvents.every((event) =>
+        event.eventType === "executionReport" && event.executionType === "TRADE" &&
+        event.orderStatus === "FILLED"),
+      actual: evidence.userDataEvents,
+      expected: 2,
+    }),
+    createScenarioAssertion({
+      name: "BUY Fill event automatically dispatches the mixed recovery SELL",
+      passed: eventDispatches[0]?.ok === true && eventDispatches[0]?.submitted === true &&
+        eventDispatches[0]?.action === "SELL",
+      actual: eventDispatches[0] ?? null,
+      expected: {
+        ok: true,
+        action: "SELL",
+        submitted: true,
+      },
+    }),
+    createScenarioAssertion({
+      name: "terminal SELL Fill event automatically dispatches the next BUY",
+      passed: eventDispatches[1]?.ok === true && eventDispatches[1]?.submitted === true &&
+        eventDispatches[1]?.action === "BUY",
+      actual: eventDispatches[1] ?? null,
+      expected: {
+        ok: true,
+        action: "BUY",
+        submitted: true,
+      },
+    }),
+    createScenarioAssertion({
+      name: "runtime dispatch and order-event workflow share the same production state",
+      passed: evidence.orderEventStateShared,
+      actual: evidence.orderEventStateShared,
+      expected: true,
+    }),
+    createScenarioAssertion({
+      name: "terminal SELL Fill identity is recorded by production fill accounting",
+      passed: evidence.sellFillRecorded,
+      actual: evidence.sellFillRecorded,
+      expected: true,
+    }),
+  ]
+}
+
+function createScenarioOperationalAssertions({ evidence }) {
+  return [
+    createScenarioAssertion({
+      name: "no out-of-scope production callback is silently accepted",
+      passed: evidence.unexpectedCallbackCount === 0,
+      actual: evidence.unexpectedCallbackCount,
+      expected: 0,
+    }),
+    createScenarioAssertion({
+      name: "all broker interactions use the deterministic offline broker port",
+      passed: evidence.offlineBrokerCalls.placeOrder === 3 &&
+        evidence.offlineBrokerCalls.getFills === 2,
+      actual: evidence.offlineBrokerCalls,
+      expected: {
+        placeOrder: 3,
+        getFills: 2,
+      },
+    }),
+    createScenarioAssertion({
+      name: "the event workflow does not request an emergency pause",
+      passed: evidence.pauseCount === 0,
+      actual: evidence.pauseCount,
+      expected: 0,
+    }),
+  ]
+}
+
+function createScenarioAssertions({ output, evidence }) {
+  return Object.freeze([
+    ...createScenarioOutputAssertions({ output }),
+    ...createScenarioLifecycleAssertions({ evidence }),
+    ...createScenarioOperationalAssertions({ evidence }),
+  ])
 }
 
 function createScenarioTrace({ evidence }) {
