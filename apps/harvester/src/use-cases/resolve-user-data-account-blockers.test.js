@@ -409,14 +409,14 @@ test("fails closed when durable resolution readback fails", async () => {
   assert.equal(result.ok, false, "resolution requires successful durable projection/readback")
 })
 
-test("does not resolve Recovery Seller STOP when a user-data ACCOUNT blocker is present", async () => {
+test("does not resolve Legacy Position Reducer STOP when a user-data ACCOUNT blocker is present", async () => {
   const store = makeStore()
   const recoverySellerEvidenceDigest = "b".repeat(64)
   const recoverySellerBlockerId = createHash("sha256")
     .update([
       "ACCOUNT",
       "",
-      "RECOVERY_SELLER_UNEXPECTED_CONDITION",
+      "LEGACY_POSITION_REDUCER_UNEXPECTED_CONDITION",
       recoverySellerEvidenceDigest,
     ].join("\0"))
     .digest("hex")
@@ -425,10 +425,10 @@ test("does not resolve Recovery Seller STOP when a user-data ACCOUNT blocker is 
     factType: "SAFETY_BLOCKER_RAISED",
     data: {
       blockerId: recoverySellerBlockerId,
-      producer: "RECOVERY_SELLER",
+      producer: "LEGACY_POSITION_REDUCER_STOP_WORKFLOW",
       scope: "ACCOUNT",
       symbol: null,
-      reason: "RECOVERY_SELLER_UNEXPECTED_CONDITION",
+      reason: "LEGACY_POSITION_REDUCER_UNEXPECTED_CONDITION",
       evidenceDigest: recoverySellerEvidenceDigest,
     },
     factId: `safety-blocker-raised:${recoverySellerBlockerId}`,
@@ -447,13 +447,13 @@ test("does not resolve Recovery Seller STOP when a user-data ACCOUNT blocker is 
     actionId: "action-unique-011",
   }))
 
-  assert.equal(result.ok, false, "mixed Recovery Seller and user-data ACCOUNT blockers must remain fail-closed")
-  assert.match(result.errors[0].message, /verified user-data producer provenance/, "Recovery Seller STOP must be rejected by producer isolation")
+  assert.equal(result.ok, false, "mixed Legacy Position Reducer and user-data ACCOUNT blockers must remain fail-closed")
+  assert.match(result.errors[0].message, /verified user-data producer provenance/, "Legacy Position Reducer STOP must be rejected by producer isolation")
   assert.equal(store.records.length, recordsBeforeResolution, "rejected mixed blocker set must append no resolution facts")
   assert.equal(
     store.records.some((fact) => fact.factType === "SAFETY_BLOCKER_RESOLVED" && fact.data.blockerId === recoverySellerBlockerId),
     false,
-    "Recovery Seller STOP must never receive a user-data resolution fact"
+    "Legacy Position Reducer STOP must never receive a user-data resolution fact"
   )
 })
 
