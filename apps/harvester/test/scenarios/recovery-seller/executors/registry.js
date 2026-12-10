@@ -141,7 +141,7 @@ export const LEGACY_POSITION_REDUCER_SCENARIO_EXECUTORS = createScenarioExecutor
     },
 
     {
-      executorId: "recovery-seller.production-simple-cycle",
+      executorId: "legacy-position-reducer.production-simple-cycle",
       execute: createLazyExecutor({
         modulePath: "./production-simple-cycle.js",
         exportName: "executeProductionSimpleCycleScenario",
