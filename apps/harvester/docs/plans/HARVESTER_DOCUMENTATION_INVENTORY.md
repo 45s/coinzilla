@@ -118,8 +118,8 @@ The complete recursive tree at `7590d332a307c7ef7bea37f0ba8721b399bd96e8` contai
 | `apps/harvester/docs/audits/sessions/AUDIT_SESSION_2026-11-13_15-50-59Z.md` | Preserved session audit. |
 | `apps/harvester/docs/audits/sessions/AUDIT_SESSION_2026-11-13_15-50-59Z_ORDER_FILL_LEDGER.md` | Matching session order/fill ledger. |
 | `apps/harvester/docs/audits/sessions/AUDIT_SESSION_2026-11-14_23-41-12Z.md` | Preserved session audit. |
-| `apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md` | Proposed Legacy Position Reducer domain specification. |
-| `apps/harvester/docs/domain/legacy-position-reducer-implementation-roadmap.md` | Proposed Legacy Position Reducer implementation roadmap. |
+| `apps/harvester/docs/domain/legacy-position-reducer-domain-specification.md` | Legacy Position Reducer domain specification. |
+| `apps/harvester/docs/domain/legacy-position-reducer-implementation-roadmap.md` | Legacy Position Reducer implementation roadmap. |
 | `apps/harvester/docs/operations/submission-deferrals.md` | Order-submission deferral operations guide. |
 | `apps/harvester/docs/operations/telegram-command-center.md` | Telegram Command Center runbook. |
 | `apps/harvester/docs/operator-control/README.md` | Operator-control capability index. |
