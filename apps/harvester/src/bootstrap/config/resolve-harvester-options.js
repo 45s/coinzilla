@@ -2,7 +2,7 @@ import { HARVESTER_EVENT_NAMES } from "../../application/events/event-names.js"
 import { publishLifecycleEvent } from "../../application/events/publish-lifecycle-event.js"
 import { mapConfigValidatedData } from "../../application/events/lifecycle-event-dtos.js"
 import { resolveRuntimeConfig, selectPairsForTradingMode } from "../../domain/app-config.js"
-import { StrategyId } from "../../domain/strategies/strategy-ids.js"
+import { StrategyId, normalizeStrategyId } from "../../domain/strategies/strategy-ids.js"
 import { TRADING_ENVIRONMENTS } from "../../domain/trading-environment.js"
 import {
   createEffectiveHarvesterConfigurationFingerprint,
@@ -31,10 +31,11 @@ function validateExecutionRoute({ route } = {}) {
       !route.symbol.trim()) {
     throw new TypeError("executionRoutes must contain strategyId and non-empty symbol values")
   }
-  if (![StrategyId.COIN_GRABBER, StrategyId.RECOVERY_SELLER].includes(route.strategyId)) {
+  const strategyId = normalizeStrategyId({ strategyId: route.strategyId })
+  if (![StrategyId.COIN_GRABBER, StrategyId.LEGACY_POSITION_REDUCER].includes(strategyId)) {
     throw new TypeError(`Unsupported execution strategy route: ${route.strategyId}`)
   }
-  return route
+  return { ...route, strategyId }
 }
 
 function validateExecutionSymbolList({ executionSymbols, routeSymbols } = {}) {
@@ -67,11 +68,11 @@ function resolveExecutionRouteSymbols({ executionRoutes, executionSymbols } = {}
   }
   const symbolsByStrategy = new Map([
     [StrategyId.COIN_GRABBER, []],
-    [StrategyId.RECOVERY_SELLER, []],
+    [StrategyId.LEGACY_POSITION_REDUCER, []],
   ])
   const seenByStrategy = new Map([
     [StrategyId.COIN_GRABBER, new Set()],
-    [StrategyId.RECOVERY_SELLER, new Set()],
+    [StrategyId.LEGACY_POSITION_REDUCER, new Set()],
   ])
   for (const input of executionRoutes) {
     const route = validateExecutionRoute({ route: input })
@@ -85,7 +86,7 @@ function resolveExecutionRouteSymbols({ executionRoutes, executionSymbols } = {}
     symbols.push(route.symbol)
   }
   const conservativeExecutionSymbols = symbolsByStrategy.get(StrategyId.COIN_GRABBER)
-  const recoverySellerExecutionSymbols = symbolsByStrategy.get(StrategyId.RECOVERY_SELLER)
+  const recoverySellerExecutionSymbols = symbolsByStrategy.get(StrategyId.LEGACY_POSITION_REDUCER)
   if (conservativeExecutionSymbols.length === 0 && recoverySellerExecutionSymbols.length === 0) {
     throw new Error("This provider account has no enabled strategy execution routes")
   }
@@ -110,10 +111,10 @@ function resolveRecoverySellerPairs({ strategyConfig, tradingMode, executionSymb
     return {}
   }
   if (strategyConfig?.enabled !== true) {
-    throw new Error("RS_recoverySeller strategy must be explicitly enabled before it can receive execution routes")
+    throw new Error("Legacy Position Reducer strategy must be explicitly enabled before it can receive execution routes")
   }
   if (!strategyConfig.pairs || typeof strategyConfig.pairs !== "object" || Array.isArray(strategyConfig.pairs)) {
-    throw new TypeError("RS_recoverySeller.pairs must be an object")
+    throw new TypeError("Legacy Position Reducer.pairs must be an object")
   }
   const selectedPairs = {}
   for (const symbol of executionSymbols) {
@@ -262,7 +263,7 @@ function createEffectiveAppConfig({
     },
   }
   if (recoverySellerStrategyConfig) {
-    strategies.RS_recoverySeller = {
+    strategies.Legacy Position Reducer = {
       ...recoverySellerStrategyConfig,
       enabled: Object.keys(recoverySellerPairs).length > 0,
       pairs: recoverySellerPairs,
@@ -355,7 +356,7 @@ function createResolvedHarvesterRuntime({
     environment: env.NODE_ENV,
   })
   const recoveryComponentEnabled = configuredAppConfig.components?.recovery?.enabled !== false
-  const configuredRecoverySellerStrategy = configuredAppConfig.strategies?.RS_recoverySeller
+  const configuredRecoverySellerStrategy = configuredAppConfig.strategies?.Legacy Position Reducer
   // Recovery is an application-wide master switch. A statically enabled RS
   // config or an externally supplied RS route must never reactivate it.
   let recoverySellerStrategyConfig = configuredRecoverySellerStrategy
@@ -368,7 +369,7 @@ function createResolvedHarvesterRuntime({
   }
   const effectiveExecutionRoutes = executionRoutes === undefined || recoveryComponentEnabled
     ? executionRoutes
-    : executionRoutes.filter((route) => route?.strategyId !== StrategyId.RECOVERY_SELLER)
+    : executionRoutes.filter((route) => route?.strategyId !== StrategyId.LEGACY_POSITION_REDUCER)
   let effectiveExecutionSymbols = executionSymbols
   if (!recoveryComponentEnabled && executionRoutes !== undefined) {
     effectiveExecutionSymbols = effectiveExecutionRoutes.map((route) => route.symbol)
@@ -415,7 +416,7 @@ function resolveMarketPriceStrategyIds({ marketPairs, conservativePairs, recover
     }
     strategyIdsBySymbol[symbol] = isConservativeOwner
       ? StrategyId.COIN_GRABBER
-      : StrategyId.RECOVERY_SELLER
+      : StrategyId.LEGACY_POSITION_REDUCER
   }
   return Object.freeze(strategyIdsBySymbol)
 }
