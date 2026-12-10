@@ -1987,6 +1987,8 @@ function createLegacyPositionReducerAccountingWorkflowApi({ state, operations, c
  * @param {object} options - Domain entities, durable-fact ports, and account-level accounting dependencies.
  * @returns {object} Accounting operations for BUY-fill attribution, SELL reservation, and terminal mixed-SELL settlement.
  */
+export const createRecoverySellerAccountingWorkflow = createLegacyPositionReducerAccountingWorkflow
+
 export function createLegacyPositionReducerAccountingWorkflow({
   initialPortfolio,
   initialOrderRegistry,
