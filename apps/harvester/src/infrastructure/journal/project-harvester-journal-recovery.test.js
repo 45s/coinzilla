@@ -2368,11 +2368,14 @@ test("restores historical RS-owned journal orders with canonical LPR registry ow
   assert.equal(projected.ok, true, projected.errors?.map(({ message }) => message).join("; "))
 
   const historicalProjection = {
-    ...projected.data,
-    orders: projected.data.orders.map((order) => ({
-      ...order,
-      strategyId: "RS_recoverySeller",
-    })),
+    ok: true,
+    data: {
+      ...projected.data,
+      orders: projected.data.orders.map((order) => ({
+        ...order,
+        strategyId: "RS_recoverySeller",
+      })),
+    },
   }
   const restored = restoreHarvesterJournalState({
     projection: historicalProjection,
