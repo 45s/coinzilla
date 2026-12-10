@@ -37,9 +37,13 @@ function createStrategyLogData({ data, strategyId } = {}) {
   if (data && typeof data === "object" && !Array.isArray(data)) {
     return {
       ...data,
-      strategyId: isSupportedStrategyId(data.strategyId)
-        ? data.strategyId
-        : strategyId,
+      strategyId: (() => {
+        const dataStrategyId = getCanonicalStrategyId(data.strategyId)
+        return dataStrategyId !== undefined &&
+          Object.hasOwn(strategyMetadataById, dataStrategyId)
+          ? dataStrategyId
+          : strategyId
+      })(),
     }
   }
   return {
