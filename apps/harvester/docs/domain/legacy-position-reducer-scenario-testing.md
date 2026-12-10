@@ -113,7 +113,7 @@ apps/harvester/
     ├── domain/
     │   ├── app-config.js
     │   └── strategies/
-    │       └── legacy-position-reducer/
+    │       └── recovery-seller/
     │           ├── calculate-profitability.js
     │           ├── calculate-sell-plan.js
     │           ├── cycle-state.js
@@ -194,11 +194,11 @@ apps/harvester/test/
 
 PR #1823 adds five nested scenario files:
 
-- `legacy-position-reducer/registry-and-runner.scenario.test.js` — registry and runner contract tests.
-- `legacy-position-reducer/authorization-custody.scenario.test.js` — RS-001 authorization/custody.
-- `legacy-position-reducer/buy-accounting.scenario.test.js` — RS-002 BUY accounting.
-- `legacy-position-reducer/mixed-sell-planning.scenario.test.js` — RS-003-001…008 planner/custody/reservation and Fill-allocation cases, plus RS-003-009-A (tiny exponent-notation quantity/price-step boundary) and RS-003-009-B (post-snapshot CG SELL commitment), both TEST-MAPPED. The exponent case exercises the exact shared decimal parser and planner; it does not claim full exchange-filter coverage. RS-003-010-A additionally maps a real supported MIN_NOTIONAL violation through the production SELL evaluator and asserts BLOCK, sticky STOP and no order intent. RS-003-011-A maps missing required MIN_NOTIONAL metadata to the same fail-closed result; these are narrow filter cases, not full exchange-filter verification.
-- `legacy-position-reducer/mixed-sell-fill-allocation.scenario.test.js` — RS-003-008 exact canonical SELL Fill recovery/legacy split and base, quote-proceeds and quote-commission conservation.
+- `recovery-seller/registry-and-runner.scenario.test.js` — registry and runner contract tests.
+- `recovery-seller/authorization-custody.scenario.test.js` — RS-001 authorization/custody.
+- `recovery-seller/buy-accounting.scenario.test.js` — RS-002 BUY accounting.
+- `recovery-seller/mixed-sell-planning.scenario.test.js` — RS-003-001…008 planner/custody/reservation and Fill-allocation cases, plus RS-003-009-A (tiny exponent-notation quantity/price-step boundary) and RS-003-009-B (post-snapshot CG SELL commitment), both TEST-MAPPED. The exponent case exercises the exact shared decimal parser and planner; it does not claim full exchange-filter coverage. RS-003-010-A additionally maps a real supported MIN_NOTIONAL violation through the production SELL evaluator and asserts BLOCK, sticky STOP and no order intent. RS-003-011-A maps missing required MIN_NOTIONAL metadata to the same fail-closed result; these are narrow filter cases, not full exchange-filter verification.
+- `recovery-seller/mixed-sell-fill-allocation.scenario.test.js` — RS-003-008 exact canonical SELL Fill recovery/legacy split and base, quote-proceeds and quote-commission conservation.
 
 **Exact named-test mapping is mandatory.** A scenario's `test.file` and `test.title` (and every subcase mapping) must point to a real test declaration in the current tree. Path existence alone is insufficient. The registry-and-runner test suite checks every mapping by reading the referenced file and requiring either the exact literal title or an explicit `test(scenario.test.title)` registration that consumes scenario-owned title records. When tests move or are renamed, update the scenario registry in the same change; never leave a plausible but nonexistent title in a `TEST-MAPPED` record.
 
@@ -212,7 +212,7 @@ The following is the target structure for the first framework PR and later famil
 
 ~~~text
 apps/harvester/test/scenarios/
-├── legacy-position-reducer/                         # New LPR framework
+├── recovery-seller/                         # New LPR framework
 │   ├── registry/
 │   │   ├── index.js                         # Stable scenario registry export
 │   │   ├── define-scenario.js               # Scenario record validation/factory
