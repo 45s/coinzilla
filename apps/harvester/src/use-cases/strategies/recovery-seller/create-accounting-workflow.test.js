@@ -17,7 +17,7 @@ import {
   stageMixedSellFillAllocation,
 } from "../../../domain/strategies/recovery-seller/mixed-sell-fill-reconciliation.js"
 import {
-  RECOVERY_SELLER_ACCOUNTING_ERROR_CODES,
+  LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES,
 } from "../../../domain/strategies/recovery-seller/recovery-seller-accounting-error.js"
 import { createLegacyPositionReducerAccountingWorkflow } from "./create-accounting-workflow.js"
 import { createPortfolioWorkflow } from "../../create-portfolio-workflow.js"
@@ -2050,7 +2050,7 @@ test("fails closed when the active SELL legacy reservation is missing or over-co
   })
   assert.throws(
     () => missingWorkflow.getRemainingLegacySellReservationQuantity({ order }),
-    (error) => error.code === RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.RESERVATION_MISSING,
+    (error) => error.code === LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.RESERVATION_MISSING,
   )
 
   const reservedOrder = makeOrder({ status: "PENDING" })
@@ -2087,6 +2087,6 @@ test("fails closed when the active SELL legacy reservation is missing or over-co
   }
   assert.throws(
     () => workflow.getRemainingLegacySellReservationQuantity({ order: overConsumedOrder }),
-    (error) => error.code === RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.RECONCILIATION_INVALID,
+    (error) => error.code === LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.RECONCILIATION_INVALID,
   )
 })
