@@ -12,7 +12,7 @@ import {
 } from "@coinzilla/entities"
 import { addDecimal, multiplyDecimal, subtractDecimal, toResult } from "@coinzilla/utils"
 import { createSubmissionGate } from "../../../../src/use-cases/create-submission-gate.js"
-import { allocateStrategyOrderCommitments } from "../../../../src/use-cases/strategy-order-commitments.js"
+import { allocateOrderCommitments } from "../../../../src/domain/orders/allocate-order-commitments.js"
 import { createLegacyPositionReducerActionAuthorizer } from "../../../../src/use-cases/strategies/recovery-seller/create-action-authorizer.js"
 import { isPostOnlyOrderCrossing } from "../../../../src/use-cases/conservative-trading-engine.js"
 import { legacyPositionReducerPairs } from "../../../../legacy-position-reducer.js"
@@ -40,11 +40,11 @@ const marketSpecification = tokenSpecification.ARB.markets.ARBUSDT
 const priceIncrement = `0.${"0".repeat(marketSpecification.pricePrecision - 1)}1`
 const quantityIncrement = `0.${"0".repeat(marketSpecification.quantityPrecision - 1)}1`
 const baseAsset = new Asset({
-  id: "arb",
+  id: "ARB",
   code: "ARB",
 })
 const quoteAsset = new Asset({
-  id: "usdt",
+  id: marketSpecification.quoteAsset,
   code: marketSpecification.quoteAsset,
 })
 const market = new Market({
@@ -163,6 +163,18 @@ function createAccountSnapshot({
         }),
       }),
     ],
+    getFreeBalance: ({ assetId }) => ({
+      amount: assetId === quoteAsset.id
+        ? quoteQuantity
+        : assetId === baseAsset.id
+          ? baseQuantity
+          : "0",
+    }),
+    getPortfolioBaseQuantityBaseline: () => "0",
+    getAdditionalTrackedBaseQuantityBaseline: () => "0",
+    getQuoteCashFlowBaseline: () => "0",
+    getCommittedQuoteBalanceBaseline: () => "0",
+    getCommittedBaseBalanceBaseline: () => "0",
   }
 }
 
@@ -558,9 +570,9 @@ function createProductionGates({ executionState, accounting, stopWorkflow, accou
     legacyPositionReducerStopWorkflow: stopWorkflow,
     getPortfolio: () => accounting.getPortfolio(),
     getAccountSnapshot,
-    getAdditionalTrackedBaseQuantity: () => "0",
-    getAdditionalTrackedQuoteCashFlow: () => "0",
-    allocateOrderCommitments: allocateStrategyOrderCommitments,
+    getAdditionalTrackedBaseQuantity: () => [],
+    getAdditionalTrackedQuoteCashFlow: () => [],
+    allocateOrderCommitments,
   })
   const canSubmit = createSubmissionGate({
     state: executionState,
