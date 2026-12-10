@@ -58,13 +58,13 @@ flowchart TD
 Important startup boundaries:
 
 1. If an LPR route is configured, startup requires a verified Operational State Store. Failure to restore durable STOP state prevents process start.
-2. `createRecoverySellerAccountingWorkflow` is created with the account runtime's shared state; it is not an isolated Portfolio or OrderRegistry.
-3. `createRecoverySellerRuntimeDispatch` composes the runtime evaluator, account-wide action authorizer and engine-owned submitter.
+2. `createLegacyPositionReducerAccountingWorkflow` is created with the account runtime's shared state; it is not an isolated Portfolio or OrderRegistry.
+3. `createLegacyPositionReducerRuntimeDispatch` composes the runtime evaluator, account-wide action authorizer and engine-owned submitter.
 4. Canonical market metadata is loaded before legacy-position initialization and engine activation.
 5. Legacy configuration establishes an operator-authorized historical basis. It does not prove wallet custody or sellable quantity; current Spot balances and reservations are checked again during planning/authorization.
 6. The current runtime does not restore an LPR cycle from a process-restart/replay contract. That work remains explicitly deferred.
 
-Primary source: [start-harvester.js](../../src/bootstrap/start-harvester.js), [create-recovery-seller-runtime-dispatch.js](../../src/bootstrap/create-recovery-seller-runtime-dispatch.js), [create-accounting-workflow.js](../../src/use-cases/strategies/recovery-seller/create-accounting-workflow.js).
+Primary source: [start-harvester.js](../../src/bootstrap/start-harvester.js), [create-legacy-position-reducer-runtime-dispatch.js](../../src/bootstrap/create-legacy-position-reducer-runtime-dispatch.js), [create-accounting-workflow.js](../../src/use-cases/strategies/recovery-seller/create-accounting-workflow.js).
 
 ## 3. Actual entry points and event triggers
 
@@ -167,7 +167,7 @@ A Conservative **skip** can still be an `ok` result, so an LPR-only market can r
 
 The dispatch supplies the current engine state, market readiness predicates, account snapshot, canonical LPR market metadata, account-wide action authorizer and LPR order submitter. A missing account-wide authorizer is a fail-closed condition and attempts to latch durable STOP.
 
-Sources: [create-latest-transition-evaluator.js](../../src/use-cases/create-latest-transition-evaluator.js), [create-recovery-seller-runtime-dispatch.js](../../src/bootstrap/create-recovery-seller-runtime-dispatch.js).
+Sources: [create-latest-transition-evaluator.js](../../src/use-cases/create-latest-transition-evaluator.js), [create-legacy-position-reducer-runtime-dispatch.js](../../src/bootstrap/create-legacy-position-reducer-runtime-dispatch.js).
 
 ## 5. Runtime input and snapshot schema
 
@@ -541,8 +541,8 @@ flowchart TD
 The inspected implementation still behaves more restrictively than that approved contract:
 
 1. `getLegacyPositionReducerRuntimeSnapshot` maps durable STOPPED state into `strategyStopped`.
-2. `createRecoverySellerTransitionEvaluator.canEvaluateSell` requires STOP to be clear and `strategyStopped === false`; the SELL transition also returns early when STOP is active. This prevents an otherwise-valid first recovery SELL.
-3. `createRecoverySellerStopWorkflow` persists LPR STOP as an account-scoped safety blocker and activates the shared account admission blocker. The shared submission gate correctly treats a generic account-scoped blocker as a block on every order side, so the LPR STOP currently blocks SELL as well as BUY.
+2. `createLegacyPositionReducerTransitionEvaluator.canEvaluateSell` requires STOP to be clear and `strategyStopped === false`; the SELL transition also returns early when STOP is active. This prevents an otherwise-valid first recovery SELL.
+3. `createLegacyPositionReducerStopWorkflow` persists LPR STOP as an account-scoped safety blocker and activates the shared account admission blocker. The shared submission gate correctly treats a generic account-scoped blocker as a block on every order side, so the LPR STOP currently blocks SELL as well as BUY.
 4. The stop workflow has an evidence-backed internal `resolve` operation, but the operator facade exposes read-only STOP status; the authorized administrator command is not wired through that facade.
 5. The scenario matrix still needs application-level proof that existing UNKNOWN orders continue to reconcile while STOP is active.
 
@@ -557,7 +557,7 @@ Sources: [create-runtime-evaluator.js](../../src/use-cases/strategies/recovery-s
 | Responsibility | Source |
 |---|---|
 | Process startup, durable STOP restore, runtime composition, legacy initialization | [start-harvester.js](../../src/bootstrap/start-harvester.js) |
-| LPR dispatch factory | [create-recovery-seller-runtime-dispatch.js](../../src/bootstrap/create-recovery-seller-runtime-dispatch.js) |
+| LPR dispatch factory | [create-legacy-position-reducer-runtime-dispatch.js](../../src/bootstrap/create-legacy-position-reducer-runtime-dispatch.js) |
 | Fresh-price acceptance and normal market trigger | [create-market-price-transition-handler.js](../../src/use-cases/create-market-price-transition-handler.js) |
 | Serialized market-book, deferred-evaluation and public engine entry points | [conservative-trading-engine.js](../../src/use-cases/conservative-trading-engine.js) |
 | Conservative-first / LPR-second shared dispatch | [create-latest-transition-evaluator.js](../../src/use-cases/create-latest-transition-evaluator.js) |
