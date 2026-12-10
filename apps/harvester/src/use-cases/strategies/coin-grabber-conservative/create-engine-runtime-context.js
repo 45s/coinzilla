@@ -199,13 +199,36 @@ function createLegacyPositionReducerStopAdmissionCallbacks({ dependencies } = {}
   }
 }
 
+function createLegacyPositionReducerSubmission({ context, dependencies, latchSubmissionFailure } = {}) {
+  if (Object.keys(dependencies.legacyPositionReducerPairs ?? dependencies.recoverySellerPairs ?? {}).length === 0) {
+    return
+  }
+  const latchStrategySubmissionFailure = typeof latchSubmissionFailure === "function"
+    ? (input = {}) => latchSubmissionFailure({
+      legacyPositionReducerStopWorkflow: dependencies.legacyPositionReducerStopWorkflow ?? dependencies.recoverySellerStopWorkflow,
+      ...input,
+    })
+    : undefined
+  context.submitLegacyPositionReducerOrder = createLegacyPositionReducerOrderSubmitter({
+    broker: dependencies.broker,
+    legacyPositionReducerAccountingWorkflow: dependencies.legacyPositionReducerWorkflow ?? dependencies.recoverySellerWorkflow,
+    onDurableSubmissionIntent: dependencies.onOperationalStateSubmissionIntent,
+    onDurableSubmissionOutcome: dependencies.onOperationalStateSubmissionOutcome,
+    onUnresolvedSubmission: latchStrategySubmissionFailure,
+    onOrderValidationFailure: latchStrategySubmissionFailure,
+    canSubmit: context.canSubmit,
+    onSellReserved: dependencies.onLegacyPositionReducerSellReserved ?? dependencies.onRecoverySellerSellReserved ??
+      (dependencies.legacyPositionReducerWorkflow ?? dependencies.recoverySellerWorkflow)?.reserveSellCycle,
+  })
+}
+
 function createConservativeEngineSubmissionContext({
   context,
   isPostOnlyOrderCrossing,
   latchLegacyPositionReducerSubmissionFailure,
   latchRecoverySellerSubmissionFailure,
 } = {}) {
-  const latchSubmissionFailure = latchLegacyPositionReducerSubmissionFailure ??
+  const latchSubmissionFailureHandler = latchLegacyPositionReducerSubmissionFailure ??
     latchRecoverySellerSubmissionFailure
   const { dependencies } = context
   context.shutdownRecoverySubmission = { allowed: false }
@@ -225,23 +248,11 @@ function createConservativeEngineSubmissionContext({
     isPostOnlyOrderCrossing,
     isShutdownRecoverySubmissionAllowed: () => context.shutdownRecoverySubmission.allowed,
   })
-  if (Object.keys(dependencies.legacyPositionReducerPairs ?? dependencies.recoverySellerPairs ?? {}).length > 0) {
-    const latchSubmissionFailure = (input = {}) => latchSubmissionFailure({
-      legacyPositionReducerStopWorkflow: dependencies.legacyPositionReducerStopWorkflow ?? dependencies.recoverySellerStopWorkflow,
-      ...input,
-    })
-    context.submitLegacyPositionReducerOrder = createLegacyPositionReducerOrderSubmitter({
-      broker: dependencies.broker,
-      legacyPositionReducerAccountingWorkflow: dependencies.legacyPositionReducerWorkflow ?? dependencies.recoverySellerWorkflow,
-      onDurableSubmissionIntent: dependencies.onOperationalStateSubmissionIntent,
-      onDurableSubmissionOutcome: dependencies.onOperationalStateSubmissionOutcome,
-      onUnresolvedSubmission: latchSubmissionFailure,
-      onOrderValidationFailure: latchSubmissionFailure,
-      canSubmit: context.canSubmit,
-      onSellReserved: dependencies.onLegacyPositionReducerSellReserved ?? dependencies.onRecoverySellerSellReserved ??
-        (dependencies.legacyPositionReducerWorkflow ?? dependencies.recoverySellerWorkflow)?.reserveSellCycle,
-    })
-  }
+  createLegacyPositionReducerSubmission({
+    context,
+    dependencies,
+    latchSubmissionFailure: latchSubmissionFailureHandler,
+  })
   context.submit = makeExecuteStrategyDecision({
     broker: dependencies.broker,
     onDurableSubmissionIntent: dependencies.onOperationalStateSubmissionIntent,
