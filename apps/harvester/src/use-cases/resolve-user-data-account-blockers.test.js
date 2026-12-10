@@ -411,27 +411,27 @@ test("fails closed when durable resolution readback fails", async () => {
 
 test("does not resolve Legacy Position Reducer STOP when a user-data ACCOUNT blocker is present", async () => {
   const store = makeStore()
-  const recoverySellerEvidenceDigest = "b".repeat(64)
-  const recoverySellerBlockerId = createHash("sha256")
+  const legacyPositionReducerEvidenceDigest = "b".repeat(64)
+  const legacyPositionReducerBlockerId = createHash("sha256")
     .update([
       "ACCOUNT",
       "",
       "LEGACY_POSITION_REDUCER_UNEXPECTED_CONDITION",
-      recoverySellerEvidenceDigest,
+      legacyPositionReducerEvidenceDigest,
     ].join("\0"))
     .digest("hex")
   store.records.push(record({
     sequence: 6,
     factType: "SAFETY_BLOCKER_RAISED",
     data: {
-      blockerId: recoverySellerBlockerId,
+      blockerId: legacyPositionReducerBlockerId,
       producer: "LEGACY_POSITION_REDUCER_STOP_WORKFLOW",
       scope: "ACCOUNT",
       symbol: null,
       reason: "LEGACY_POSITION_REDUCER_UNEXPECTED_CONDITION",
-      evidenceDigest: recoverySellerEvidenceDigest,
+      evidenceDigest: legacyPositionReducerEvidenceDigest,
     },
-    factId: `safety-blocker-raised:${recoverySellerBlockerId}`,
+    factId: `safety-blocker-raised:${legacyPositionReducerBlockerId}`,
   }))
   const stopped = await recordProcessStopped({
     operationalStateStore: store,
@@ -451,7 +451,7 @@ test("does not resolve Legacy Position Reducer STOP when a user-data ACCOUNT blo
   assert.match(result.errors[0].message, /verified user-data producer provenance/, "Legacy Position Reducer STOP must be rejected by producer isolation")
   assert.equal(store.records.length, recordsBeforeResolution, "rejected mixed blocker set must append no resolution facts")
   assert.equal(
-    store.records.some((fact) => fact.factType === "SAFETY_BLOCKER_RESOLVED" && fact.data.blockerId === recoverySellerBlockerId),
+    store.records.some((fact) => fact.factType === "SAFETY_BLOCKER_RESOLVED" && fact.data.blockerId === legacyPositionReducerBlockerId),
     false,
     "Legacy Position Reducer STOP must never receive a user-data resolution fact"
   )
