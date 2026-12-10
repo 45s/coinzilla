@@ -172,7 +172,7 @@ test("RS-RUNTIME-GRAPH-009 proves a second partial BUY fill recalculates the sin
     scenarioDefinition: scenario,
   })
   const result = await executeWithHsr({
-    strategyId: "RS",
+    strategyId: "legacy-position-reducer",
     scenario,
   })
   assertCompletedGraph({ result })
