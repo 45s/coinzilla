@@ -101,3 +101,5 @@ export async function executeLegacyPositionReducerScenarioSteps({
     results: Object.freeze(results),
   })
 }
+// Compatibility export for existing scenario definitions during the LPR migration.
+export const executeRecoverySellerScenarioSteps = executeLegacyPositionReducerScenarioSteps
