@@ -1131,7 +1131,10 @@ function isRecoverySellCancellationTarget({
     clientOrderId: order.clientOrderId,
     brokerOrderId: order.brokerOrderId,
   })
-  return ownership?.strategyId === strategyId &&
+  const sameStrategy = isLegacyPositionReducerStrategyId(strategyId)
+    ? isLegacyPositionReducerStrategyId(ownership?.strategyId)
+    : ownership?.strategyId === strategyId
+  return sameStrategy &&
     ownership.positionId === positionId &&
     ownership.cycleId === cycleId
 }
