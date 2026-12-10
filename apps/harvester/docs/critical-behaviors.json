@@ -2506,6 +2506,21 @@
       "tests": [
         {
           "path": "src/use-cases/strategies/recovery-seller/create-stop-workflow.test.js",
+          "name": "persists an LPR investment STOP before exposing the stopped state",
+          "kind": "integration"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-stop-workflow.test.js",
+          "name": "restores historical Recovery Seller STOP facts only through the compatibility boundary",
+          "kind": "integration"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-stop-workflow.test.js",
+          "name": "restores explicitly untagged historical Recovery Seller STOP facts only at the compatibility boundary",
+          "kind": "integration"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-stop-workflow.test.js",
           "name": "clears LPR STOP only after explicit operator evidence is durably recorded",
           "kind": "integration"
         },
@@ -2548,6 +2563,21 @@
           "path": "src/use-cases/record-safety-control-facts.test.js",
           "name": "requires authenticated structured operator action to resolve historical Recovery Seller STOP facts",
           "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/record-safety-control-facts.test.js",
+          "name": "requires authenticated operator action for canonical Legacy Position Reducer STOP facts",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/record-safety-control-facts.test.js",
+          "name": "rejects mixed canonical and historical Legacy Position Reducer STOP producer/reason pairs",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/record-safety-control-facts.test.js",
+          "name": "rejects user-data resolution when it uses the historical Recovery Seller STOP reason",
+          "kind": "failure"
         },
         {
           "path": "src/infrastructure/operational-state/project-harvester-operational-state.test.js",
