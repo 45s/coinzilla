@@ -213,9 +213,9 @@ test("routes eligible LPR actions through the engine-owned submitter with immuta
   assert.equal(authorizationInput.marketMetadata, marketMetadata, "Authorization must receive canonical market metadata.")
   assert.equal(authorizationInput.pairConfig, pairConfig, "Authorization must receive the configured LPR pair.")
   assert.equal(authorizationSnapshot.planInput.recoveryQuantity, "0", "Authorization must receive the snapshot that produced the action.")
-  assert.equal(authorizedAction.strategyId, StrategyId.RECOVERY_SELLER, "Authorization must receive the LPR-owned action.")
+  assert.equal(authorizedAction.strategyId, StrategyId.LEGACY_POSITION_REDUCER, "Authorization must receive the LPR-owned action.")
   assert.equal(runtime.getLatchCount(), 0, "A successful authorization must not latch durable STOP.")
-  assert.equal(submission.action.strategyId, StrategyId.RECOVERY_SELLER, "The submitted action must retain LPR ownership.")
+  assert.equal(submission.action.strategyId, StrategyId.LEGACY_POSITION_REDUCER, "The submitted action must retain LPR ownership.")
   assert.equal(submission.action.cycleId, "rs-cycle-1", "The submitted action must retain its cycle identity.")
 })
 
