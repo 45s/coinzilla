@@ -208,7 +208,7 @@ The plan-input fields are deliberately not equivalent to wallet balances:
 type LifecycleOutcome = "SUBMIT" | "WAIT" | "BLOCK" | "RECONCILE";
 
 type LegacyPositionReducerOwnership = {
-  strategyId: "RECOVERY_SELLER";
+  strategyId: "legacy-position-reducer";
   purpose: "RECOVERY_BUY" | "RECOVERY_SELL";
   positionId: string;
   cycleId: string;
