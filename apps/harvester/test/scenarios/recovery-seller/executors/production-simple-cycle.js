@@ -634,7 +634,6 @@ function createProductionOrderEventWorkflow({
       failUnexpected: observability.failUnexpected,
     }),
   })
-  })
 }
 
 function createOrderEventWorkflow({
