@@ -18,7 +18,7 @@ import {
 import {
   RECOVERY_SELLER_ACCOUNTING_ERROR_CODES,
 } from "../../../domain/strategies/recovery-seller/recovery-seller-accounting-error.js"
-import { createRecoverySellerAccountingWorkflow } from "./create-accounting-workflow.js"
+import { createLegacyPositionReducerAccountingWorkflow } from "./create-accounting-workflow.js"
 import { createPortfolioWorkflow } from "../../create-portfolio-workflow.js"
 
 const baseAsset = new Asset({
@@ -226,12 +226,12 @@ function makeTransitionSnapshotInput() {
 
 function makeWorkflow({
   context,
-  onOperationalStateRecoverySellerMixedSellReconciled = async () => ({
+  onOperationalStateLegacyPositionReducerMixedSellReconciled = async () => ({
     ok: true,
     data: { durable: true },
   }),
 } = {}) {
-  return createRecoverySellerAccountingWorkflow({
+  return createLegacyPositionReducerAccountingWorkflow({
     initialPortfolio: context.portfolio,
     initialOrderRegistry: context.openRegistry,
     initialLegacyPositions: [{
@@ -239,7 +239,7 @@ function makeWorkflow({
       position: context.legacyPosition,
       accounting: context.legacyAccounting,
     }],
-    onOperationalStateRecoverySellerMixedSellReconciled,
+    onOperationalStateLegacyPositionReducerMixedSellReconciled,
   })
 }
 
@@ -250,13 +250,13 @@ test("initializes missing shared workflow maps and rejects malformed frozen stat
     legacyPositions: new Map(),
     updateQueue: Promise.resolve(),
   }
-  const workflow = createRecoverySellerAccountingWorkflow({ sharedState })
+  const workflow = createLegacyPositionReducerAccountingWorkflow({ sharedState })
 
   for (const key of [
-    "recoverySellerBuyExecutionByCycle",
-    "recoverySellerSellReservations",
-    "recoverySellerCycleStates",
-    "recoverySellerCycleOutcomes",
+    "legacyPositionReducerBuyExecutionByCycle",
+    "legacyPositionReducerSellReservations",
+    "legacyPositionReducerCycleStates",
+    "legacyPositionReducerCycleOutcomes",
   ]) {
     assert.equal(sharedState[key] instanceof Map, true, `sharedState.${key} must be initialized as a Map.`)
   }
@@ -269,14 +269,14 @@ test("initializes missing shared workflow maps and rejects malformed frozen stat
     updateQueue: Promise.resolve(),
   })
   assert.throws(
-    () => createRecoverySellerAccountingWorkflow({ sharedState: frozenState }),
-    /sharedState\.recoverySellerBuyExecutionByCycle must be a Map/,
+    () => createLegacyPositionReducerAccountingWorkflow({ sharedState: frozenState }),
+    /sharedState\.legacyPositionReducerBuyExecutionByCycle must be a Map/,
   )
 })
 
 test("keeps a stable current cycle identity until the cycle is completed", () => {
   let nextCycle = 0
-  const workflow = createRecoverySellerAccountingWorkflow({
+  const workflow = createLegacyPositionReducerAccountingWorkflow({
     createCycleId: () => `rs-cycle-${++nextCycle}`,
   })
 
@@ -410,7 +410,7 @@ test("includes pending BUY quote commitment in the transition snapshot", () => {
 test("creates a stable first-cycle snapshot when the market has no active orders or BUY fills", () => {
   let nextCycle = 0
   const context = makeContext()
-  const workflow = createRecoverySellerAccountingWorkflow({
+  const workflow = createLegacyPositionReducerAccountingWorkflow({
     initialPortfolio: context.portfolio,
     initialOrderRegistry: new OrderRegistry(),
     initialLegacyPositions: [{
@@ -432,7 +432,7 @@ test("creates a stable first-cycle snapshot when the market has no active orders
 
 
 
-function createReservedRecoverySellerSellFixture() {
+function createReservedLegacyPositionReducerSellFixture() {
   const context = makeContext()
   const workflow = makeWorkflow({
     context: {
@@ -457,8 +457,8 @@ function createReservedRecoverySellerSellFixture() {
   }
 }
 
-test("reserves one durable RS SELL per cycle before shared order registration", async () => {
-  const { workflow, ownership, order } = createReservedRecoverySellerSellFixture()
+test("reserves one durable LPR SELL per cycle before shared order registration", async () => {
+  const { workflow, ownership, order } = createReservedLegacyPositionReducerSellFixture()
   const withoutDurableIntent = await workflow.reserveSellCycle({
     order,
     ownership,
@@ -489,7 +489,7 @@ test("reserves one durable RS SELL per cycle before shared order registration", 
 })
 
 test("rejects a second SELL reservation for the same recovery cycle", async () => {
-  const { workflow, ownership, order } = createReservedRecoverySellerSellFixture()
+  const { workflow, ownership, order } = createReservedLegacyPositionReducerSellFixture()
   await workflow.reserveSellCycle({
     order,
     ownership,
@@ -555,7 +555,7 @@ function assertSuccessfulTerminalMixedSellCommit({ workflow, result } = {}) {
     "A fully reconciled profitable cycle may transition to a fresh accumulating cycle.")
 }
 
-async function reserveRecoverySellerSell({ workflow, openOrder } = {}) {
+async function reserveLegacyPositionReducerSell({ workflow, openOrder } = {}) {
   const ownership = createOrderOwnership({
     ownership: {
       strategyId,
@@ -573,7 +573,7 @@ async function reserveRecoverySellerSell({ workflow, openOrder } = {}) {
   })
 }
 
-async function ensureRecoverySellerSellReserved({ workflow, context } = {}) {
+async function ensureLegacyPositionReducerSellReserved({ workflow, context } = {}) {
   const cycleState = workflow.getCycleStateForMarket({ marketId: market.id })
   if (["SELL_SUBMITTED", "RECONCILIATION_REQUIRED"].includes(cycleState?.status)) {
     return
@@ -581,17 +581,17 @@ async function ensureRecoverySellerSellReserved({ workflow, context } = {}) {
   const openOrder = context.openRegistry.getOrder({
     clientOrderId: context.terminalOrder.clientOrderId,
   })
-  const reservation = await reserveRecoverySellerSell({
+  const reservation = await reserveLegacyPositionReducerSell({
     workflow,
     openOrder,
   })
   if (reservation?.ok !== true) {
-    throw reservation?.errors?.[0] ?? new Error("Recovery Seller SELL reservation was not created")
+    throw reservation?.errors?.[0] ?? new Error("Legacy Position Reducer SELL reservation was not created")
   }
 }
 
 async function reconcileTerminalMixedSell({ workflow, context, minProfit = "0.2" } = {}) {
-  await ensureRecoverySellerSellReserved({
+  await ensureLegacyPositionReducerSellReserved({
     workflow,
     context,
   })
@@ -604,11 +604,11 @@ async function reconcileTerminalMixedSell({ workflow, context, minProfit = "0.2"
   })
 }
 
-test("commits reconciled RS projections and releases the shared SELL reservation atomically", async () => {
+test("commits reconciled LPR projections and releases the shared SELL reservation atomically", async () => {
   const context = makeContext()
   const workflow = makeWorkflow({ context })
   const openOrder = context.openRegistry.getOrder({ clientOrderId: "rs-sell-1" })
-  const reservation = await reserveRecoverySellerSell({
+  const reservation = await reserveLegacyPositionReducerSell({
     workflow,
     openOrder,
   })
@@ -620,7 +620,7 @@ test("commits reconciled RS projections and releases the shared SELL reservation
     "The cycle reservation must retain the exact SELL identity until terminal reconciliation commits.",
   )
   assert.equal(workflow.getOrderRegistry().getActiveOrders().length, 1,
-    "An open RS SELL must remain in the shared reservation registry before terminal reconciliation.")
+    "An open LPR SELL must remain in the shared reservation registry before terminal reconciliation.")
   const result = await reconcileTerminalMixedSell({
     workflow,
     context,
@@ -668,7 +668,7 @@ test("reconciles a canonical terminal SELL from its durable reserved allocation 
 test("rejects canonical terminal reconciliation when the durable reservation has no SELL plan", async () => {
   const context = makeContext()
   const workflow = makeWorkflow({ context })
-  await ensureRecoverySellerSellReserved({
+  await ensureLegacyPositionReducerSellReserved({
     workflow,
     context,
   })
@@ -688,7 +688,7 @@ test("keeps both accounting projections and the SELL reservation unchanged when 
   const context = makeContext()
   const workflow = makeWorkflow({
     context,
-    onOperationalStateRecoverySellerMixedSellReconciled: async () => ({
+    onOperationalStateLegacyPositionReducerMixedSellReconciled: async () => ({
       ok: false,
       errors: [new Error("durable fact append failed")],
     }),
@@ -721,7 +721,7 @@ test("keeps both accounting projections and the SELL reservation unchanged when 
   })
 
   assert.equal(result.ok, false, "A failed durable reconciliation append must abort the terminal accounting transition.")
-  assert.equal(result.errors[0].code, "RS_MIXED_SELL_DURABLE_FACT_COMMIT_FAILED", "A durable append failure must expose a stable Recovery Seller error code.")
+  assert.equal(result.errors[0].code, "RS_MIXED_SELL_DURABLE_FACT_COMMIT_FAILED", "A durable append failure must expose a stable Legacy Position Reducer error code.")
   assert.match(result.errors[0].cause.message, /durable fact append failed/, "The original durable append failure must remain available as the native cause.")
   assert.equal(workflow.getPortfolio(), portfolioBefore, "Portfolio publication must wait for durable reconciliation.")
   assert.equal(workflow.getLegacyPosition({ marketId: market.id }), legacyBefore, "Legacy accounting publication must wait for durable reconciliation.")
@@ -740,7 +740,7 @@ test("keeps the SELL reservation and both projections unchanged when terminal fi
   const legacyBefore = workflow.getLegacyPosition({ marketId: market.id })
   const registryBefore = workflow.getOrderRegistry()
 
-  await ensureRecoverySellerSellReserved({
+  await ensureLegacyPositionReducerSellReserved({
     workflow,
     context,
   })
@@ -823,10 +823,10 @@ test("fails closed when the legacy Spot base asset is missing from the authorita
   )
 })
 
-test("treats a repeated terminal RS accounting event as an exact no-op", async () => {
+test("treats a repeated terminal LPR accounting event as an exact no-op", async () => {
   const context = makeContext()
   const workflow = makeWorkflow({ context })
-  await ensureRecoverySellerSellReserved({
+  await ensureLegacyPositionReducerSellReserved({
     workflow,
     context,
   })
@@ -868,7 +868,7 @@ test("accounts a loss-making legacy allocation but marks the mixed SELL ineligib
     invested: "150",
     quantity: "50",
   })
-  const workflow = createRecoverySellerAccountingWorkflow({
+  const workflow = createLegacyPositionReducerAccountingWorkflow({
     initialPortfolio: context.portfolio,
     initialOrderRegistry: context.openRegistry,
     initialLegacyPositions: [{
@@ -876,7 +876,7 @@ test("accounts a loss-making legacy allocation but marks the mixed SELL ineligib
       position: legacyPosition,
       accounting: createLegacyPositionAccounting(),
     }],
-    onOperationalStateRecoverySellerMixedSellReconciled: async () => ({
+    onOperationalStateLegacyPositionReducerMixedSellReconciled: async () => ({
       ok: true,
       data: { durable: true },
     }),
@@ -911,7 +911,7 @@ test("commits actual fills when the combined cycle misses minProfit", async () =
     invested: "150",
     quantity: "50",
   })
-  const workflow = createRecoverySellerAccountingWorkflow({
+  const workflow = createLegacyPositionReducerAccountingWorkflow({
     initialPortfolio: context.portfolio,
     initialOrderRegistry: context.openRegistry,
     initialLegacyPositions: [{
@@ -919,7 +919,7 @@ test("commits actual fills when the combined cycle misses minProfit", async () =
       position: legacyPosition,
       accounting: createLegacyPositionAccounting(),
     }],
-    onOperationalStateRecoverySellerMixedSellReconciled: async () => ({
+    onOperationalStateLegacyPositionReducerMixedSellReconciled: async () => ({
       ok: true,
       data: { durable: true },
     }),
@@ -1007,7 +1007,7 @@ test("allocates quote, base and valued third-asset commissions before independen
 test("rejects inconsistent restored legacy basis before exposing custody providers", () => {
   const context = makeContext()
   assert.throws(
-    () => createRecoverySellerAccountingWorkflow({
+    () => createLegacyPositionReducerAccountingWorkflow({
       initialPortfolio: context.portfolio,
       initialOrderRegistry: context.openRegistry,
       initialLegacyPositions: [{
@@ -1103,9 +1103,9 @@ function makeRecoveryBuyRegistry({ order, targetPositionId = positionId } = {}) 
   })
 }
 
-test("applies RS BUY fills to the registered Position exactly once and rejects mismatched order identity", async () => {
+test("applies LPR BUY fills to the registered Position exactly once and rejects mismatched order identity", async () => {
   const order = makeRecoveryBuyOrder()
-  const workflow = createRecoverySellerAccountingWorkflow({
+  const workflow = createLegacyPositionReducerAccountingWorkflow({
     initialPortfolio: new Portfolio(),
     initialOrderRegistry: makeRecoveryBuyRegistry({ order }),
   })
@@ -1124,7 +1124,7 @@ test("applies RS BUY fills to the registered Position exactly once and rejects m
   const second = await workflow.applyBuyFill({ fill: secondFill })
   const portfolioAfterFills = workflow.getPortfolio()
   const duplicate = await workflow.applyBuyFill({ fill: firstFill })
-  const replayedWorkflow = createRecoverySellerAccountingWorkflow({
+  const replayedWorkflow = createLegacyPositionReducerAccountingWorkflow({
     initialPortfolio: portfolioAfterFills,
     initialOrderRegistry: workflow.getOrderRegistry(),
   })
@@ -1155,13 +1155,13 @@ test("applies RS BUY fills to the registered Position exactly once and rejects m
   assert.equal(position.strategyId, strategyId)
   assert.equal(position.baseQuantity.amount, "5.01")
   assert.equal(position.spent.amount, "10.02",
-    "Accumulated RS BUY basis must use the actual quote quantities of both canonical fills.")
+    "Accumulated LPR BUY basis must use the actual quote quantities of both canonical fills.")
   assert.equal(workflow.getPortfolio().appliedFillIds.length, 2)
   assert.equal(first.data.ownership.cycleId, "rs-cycle-1")
   assert.equal(mismatched.ok, false,
     "A Fill attributed to a different broker order must fail closed.")
   assert.equal(workflow.getPortfolio(), portfolioAfterFills,
-    "A rejected Fill must not mutate the RS Portfolio.")
+    "A rejected Fill must not mutate the LPR Portfolio.")
 })
 
 
@@ -1206,7 +1206,7 @@ function makeAcknowledgedRecoveryBuyOrder({ pendingOrder, brokerOrderId = "broke
   })
 }
 
-function makeRecoverySellerVwapBuyOrder() {
+function makeLegacyPositionReducerVwapBuyOrder() {
   return new CanonicalOrder({
     clientOrderId: "rs-buy-vwap-1",
     brokerOrderId: "broker-rs-buy-vwap-1",
@@ -1232,7 +1232,7 @@ function makeRecoverySellerVwapBuyOrder() {
   })
 }
 
-function makeRecoverySellerVwapFills({ buyOrder } = {}) {
+function makeLegacyPositionReducerVwapFills({ buyOrder } = {}) {
   return [
     new Fill({
       tradeId: "rs-buy-vwap-fill-1",
@@ -1279,7 +1279,7 @@ function makeRecoverySellerVwapFills({ buyOrder } = {}) {
   ]
 }
 
-function makeRecoverySellerVwapWorkflow({ buyOrder } = {}) {
+function makeLegacyPositionReducerVwapWorkflow({ buyOrder } = {}) {
   const ownership = createOrderOwnership({
     ownership: {
       strategyId,
@@ -1290,7 +1290,7 @@ function makeRecoverySellerVwapWorkflow({ buyOrder } = {}) {
     clientOrderId: buyOrder.clientOrderId,
     brokerOrderId: buyOrder.brokerOrderId,
   })
-  return createRecoverySellerAccountingWorkflow({
+  return createLegacyPositionReducerAccountingWorkflow({
     initialPortfolio: new Portfolio(),
     initialOrderRegistry: new OrderRegistry({
       orders: [buyOrder],
@@ -1305,9 +1305,9 @@ function makeRecoverySellerVwapWorkflow({ buyOrder } = {}) {
 }
 
 test("tracks cycle-scoped actual BUY execution VWAP from distinct canonical fills", async () => {
-  const buyOrder = makeRecoverySellerVwapBuyOrder()
-  const workflow = makeRecoverySellerVwapWorkflow({ buyOrder })
-  const fills = makeRecoverySellerVwapFills({ buyOrder })
+  const buyOrder = makeLegacyPositionReducerVwapBuyOrder()
+  const workflow = makeLegacyPositionReducerVwapWorkflow({ buyOrder })
+  const fills = makeLegacyPositionReducerVwapFills({ buyOrder })
 
   for (const fill of fills) {
     const result = await workflow.applyBuyFill({
@@ -1326,14 +1326,14 @@ test("tracks cycle-scoped actual BUY execution VWAP from distinct canonical fill
   assert.equal(workflow.getBuyExecutionVwap({ cycleId: "different-cycle" }), undefined)
 })
 
-test("exposes RS submission callbacks that preserve ownership across acknowledgement, uncertainty, rejection and deferral", () => {
+test("exposes LPR submission callbacks that preserve ownership across acknowledgement, uncertainty, rejection and deferral", () => {
   const ownership = {
     strategyId,
     positionId,
     purpose: "RECOVERY_BUY",
     cycleId: "rs-cycle-callbacks",
   }
-  const workflow = createRecoverySellerAccountingWorkflow()
+  const workflow = createLegacyPositionReducerAccountingWorkflow()
   const callbacks = workflow.getExecutionCallbacks()
   const pendingOrder = makePendingRecoveryBuyOrder()
 
@@ -1357,7 +1357,7 @@ test("exposes RS submission callbacks that preserve ownership across acknowledge
   assert.equal(workflow.getOrderRegistry().getOrder({ clientOrderId: pendingOrder.clientOrderId }).status, "UNKNOWN")
   assert.deepEqual(workflow.getOrderRegistry().getOwnership({ brokerOrderId: "broker-buy-ack" }).positionId, positionId)
 
-  const rejectedWorkflow = createRecoverySellerAccountingWorkflow()
+  const rejectedWorkflow = createLegacyPositionReducerAccountingWorkflow()
   const rejectedCallbacks = rejectedWorkflow.getExecutionCallbacks()
   const rejectedOrder = makePendingRecoveryBuyOrder({ clientOrderId: "rs-buy-rejected" })
   rejectedCallbacks.onPendingOrder({
@@ -1372,7 +1372,7 @@ test("exposes RS submission callbacks that preserve ownership across acknowledge
   assert.equal(rejectedWorkflow.getOrderRegistry().getOrder({ clientOrderId: rejectedOrder.clientOrderId }), undefined)
   assert.equal(rejectedWorkflow.getOrderRegistry().getOwnership({ clientOrderId: rejectedOrder.clientOrderId }), undefined)
 
-  const deferredWorkflow = createRecoverySellerAccountingWorkflow()
+  const deferredWorkflow = createLegacyPositionReducerAccountingWorkflow()
   const deferredCallbacks = deferredWorkflow.getExecutionCallbacks()
   const deferredOrder = makePendingRecoveryBuyOrder({ clientOrderId: "rs-buy-deferred" })
   deferredCallbacks.onPendingOrder({
@@ -1401,7 +1401,7 @@ test("rejects malformed restored legacy Fill identity records", () => {
   }
 
   assert.throws(
-    () => createRecoverySellerAccountingWorkflow({
+    () => createLegacyPositionReducerAccountingWorkflow({
       initialPortfolio: context.portfolio,
       initialOrderRegistry: context.openRegistry,
       initialLegacyPositions: [{
@@ -1412,14 +1412,14 @@ test("rejects malformed restored legacy Fill identity records", () => {
     }),
     {
       name: "TypeError",
-      message: "Recovery Seller legacy Fill identity history is invalid",
+      message: "Legacy Position Reducer legacy Fill identity history is invalid",
     },
     "Malformed restored Fill identity records must fail closed instead of recursing or being accepted.",
   )
 })
 
 
-test("persists a BUY execution fact before publishing RS Portfolio accounting", async () => {
+test("persists a BUY execution fact before publishing LPR Portfolio accounting", async () => {
   const order = makeRecoveryBuyOrder()
   const fill = makeRecoveryBuyFill({
     tradeId: "rs-buy-durable-1",
@@ -1427,13 +1427,13 @@ test("persists a BUY execution fact before publishing RS Portfolio accounting", 
     quoteQuantity: "10.02",
   })
   const persistenceCalls = []
-  const workflow = createRecoverySellerAccountingWorkflow({
+  const workflow = createLegacyPositionReducerAccountingWorkflow({
     initialPortfolio: new Portfolio(),
     initialOrderRegistry: makeRecoveryBuyRegistry({ order }),
     onOperationalStateExecutionFill: async ({ fill: received }) => {
       persistenceCalls.push(received)
       assert.equal(workflow.getPortfolio().positions.length, 0,
-        "RS Portfolio state must remain unchanged while the durable fill append is pending.")
+        "LPR Portfolio state must remain unchanged while the durable fill append is pending.")
       return {
         ok: true,
         data: { durable: true },
@@ -1453,14 +1453,14 @@ test("persists a BUY execution fact before publishing RS Portfolio accounting", 
   assert.equal(workflow.getPortfolio().getPosition({ positionId }).spent.amount, "10.02")
 })
 
-test("does not publish RS BUY accounting when the durable execution-fill append fails", async () => {
+test("does not publish LPR BUY accounting when the durable execution-fill append fails", async () => {
   const order = makeRecoveryBuyOrder()
   const fill = makeRecoveryBuyFill({
     tradeId: "rs-buy-durable-failure",
     quantity: "5.01",
     quoteQuantity: "10.02",
   })
-  const workflow = createRecoverySellerAccountingWorkflow({
+  const workflow = createLegacyPositionReducerAccountingWorkflow({
     initialPortfolio: new Portfolio(),
     initialOrderRegistry: makeRecoveryBuyRegistry({ order }),
     onOperationalStateExecutionFill: async () => ({
@@ -1472,7 +1472,7 @@ test("does not publish RS BUY accounting when the durable execution-fill append 
   const result = await workflow.applyBuyFill({ fill })
 
   assert.equal(result.ok, false,
-    "A BUY Fill must not be committed to the RS Portfolio before its durable fact is confirmed.")
+    "A BUY Fill must not be committed to the LPR Portfolio before its durable fact is confirmed.")
   assert.match(result.errors[0].message, /execution fact fsync failed/)
   assert.equal(workflow.getPortfolio().positions.length, 0)
   assert.deepEqual(workflow.getPortfolio().appliedFillIds, [])
@@ -1486,7 +1486,7 @@ function createSharedAccountWorkflowFixture() {
     recoveryLedgers: new Map(),
     orderRegistry: makeRecoveryBuyRegistry({ order: buyOrder }),
     legacyPositions: new Map(),
-    recoverySellerBuyExecutionByCycle: new Map(),
+    legacyPositionReducerBuyExecutionByCycle: new Map(),
     updateQueue: Promise.resolve(),
   }
   const conservative = createPortfolioWorkflow({
@@ -1494,7 +1494,7 @@ function createSharedAccountWorkflowFixture() {
     evaluateStrategy: () => ({ action: "NO_ACTION" }),
     logger: {},
   })
-  const recoverySeller = createRecoverySellerAccountingWorkflow({ sharedState })
+  const legacyPositionReducer = createLegacyPositionReducerAccountingWorkflow({ sharedState })
   const recoveryBuyFill = makeRecoveryBuyFill({
     tradeId: "shared-account-rs-buy",
     quantity: "5.01",
@@ -1524,7 +1524,7 @@ function createSharedAccountWorkflowFixture() {
   return {
     sharedState,
     conservative,
-    recoverySeller,
+    legacyPositionReducer,
     recoveryBuyFill,
     conservativeBuyFill,
   }
@@ -1536,10 +1536,10 @@ test("initializes operator-authorized legacy positions once in the shared accoun
     recoveryLedgers: new Map(),
     orderRegistry: OrderRegistry.empty(),
     legacyPositions: new Map(),
-    recoverySellerBuyExecutionByCycle: new Map(),
+    legacyPositionReducerBuyExecutionByCycle: new Map(),
     updateQueue: Promise.resolve(),
   }
-  const workflow = createRecoverySellerAccountingWorkflow({ sharedState })
+  const workflow = createLegacyPositionReducerAccountingWorkflow({ sharedState })
   const record = {
     market,
     position: createLegacyPosition({
@@ -1568,7 +1568,7 @@ test("initializes operator-authorized legacy positions once in the shared accoun
 })
 
 for (const terminalOrderStatus of ["CANCELED", "EXPIRED"]) {
-  test(`keeps a reconciled ${terminalOrderStatus} Recovery Seller SELL unresolved`, async () => {
+  test(`keeps a reconciled ${terminalOrderStatus} Legacy Position Reducer SELL unresolved`, async () => {
     const partialFill = makeFill({
       quantity: "2.5",
       quoteQuantity: "10.5",
@@ -1583,7 +1583,7 @@ for (const terminalOrderStatus of ["CANCELED", "EXPIRED"]) {
     })
     const workflow = makeWorkflow({ context })
     const openOrder = context.openRegistry.getOrder({ clientOrderId: "rs-sell-1" })
-    const reservation = await reserveRecoverySellerSell({
+    const reservation = await reserveLegacyPositionReducerSell({
       workflow,
       openOrder,
     })
@@ -1598,7 +1598,7 @@ for (const terminalOrderStatus of ["CANCELED", "EXPIRED"]) {
       "The partial CANCELED/EXPIRED fixture must be profitable so terminal status alone controls cycle closure.")
     const cycleState = workflow.getCycleStateForMarket({ marketId: market.id })
     assert.equal(cycleState.status, "UNRESOLVED",
-      "Only a FILLED terminal SELL may close the Recovery Seller cycle.")
+      "Only a FILLED terminal SELL may close the Legacy Position Reducer cycle.")
     assert.equal(cycleState.terminalOrderStatus, terminalOrderStatus,
       "The canonical cycle state must retain the exact non-FILLED terminal status.")
     assert.equal(cycleState.terminalReconciled, true,
@@ -1626,7 +1626,7 @@ test("releases a reconciled profitable partial SELL for an explicitly authorized
   })
   const workflow = makeWorkflow({ context })
   const openOrder = context.openRegistry.getOrder({ clientOrderId: "rs-sell-1" })
-  const reservation = await reserveRecoverySellerSell({
+  const reservation = await reserveLegacyPositionReducerSell({
     workflow,
     openOrder,
   })
@@ -1653,7 +1653,7 @@ test("releases a reconciled profitable partial SELL for an explicitly authorized
     "The canceled SELL reservation must be released before its replacement is submitted.")
 })
 
-async function assertZeroFillRejectedRecoverySellerTerminal({
+async function assertZeroFillRejectedLegacyPositionReducerTerminal({
   workflow,
   context,
   durableFacts,
@@ -1702,7 +1702,7 @@ async function assertZeroFillRejectedRecoverySellerTerminal({
     "Replaying the zero-fill terminal boundary must not append a second durable fact.")
 }
 
-test("commits a zero-fill REJECTED Recovery Seller SELL as reconciled UNRESOLVED", async () => {
+test("commits a zero-fill REJECTED Legacy Position Reducer SELL as reconciled UNRESOLVED", async () => {
   const context = makeContext({
     terminalOrderStatus: "REJECTED",
     executedQuantity: "0",
@@ -1710,7 +1710,7 @@ test("commits a zero-fill REJECTED Recovery Seller SELL as reconciled UNRESOLVED
   const durableFacts = []
   const workflow = makeWorkflow({
     context,
-    onOperationalStateRecoverySellerMixedSellReconciled: async (fact) => {
+    onOperationalStateLegacyPositionReducerMixedSellReconciled: async (fact) => {
       durableFacts.push(fact)
       return {
         ok: true,
@@ -1723,23 +1723,23 @@ test("commits a zero-fill REJECTED Recovery Seller SELL as reconciled UNRESOLVED
   const openOrder = context.openRegistry.getOrder({
     clientOrderId: "rs-sell-1",
   })
-  const reservation = await reserveRecoverySellerSell({
+  const reservation = await reserveLegacyPositionReducerSell({
     workflow,
     openOrder,
   })
   assert.equal(reservation.ok, true, reservation.errors?.[0]?.message)
-  await assertZeroFillRejectedRecoverySellerTerminal({
+  await assertZeroFillRejectedLegacyPositionReducerTerminal({
     workflow,
     context,
     durableFacts,
   })
 })
 
-test("keeps a FILLED but under-target Recovery Seller SELL unresolved", async () => {
+test("keeps a FILLED but under-target Legacy Position Reducer SELL unresolved", async () => {
   const context = makeContext()
   const workflow = makeWorkflow({ context })
   const openOrder = context.openRegistry.getOrder({ clientOrderId: "rs-sell-1" })
-  const reservation = await reserveRecoverySellerSell({
+  const reservation = await reserveLegacyPositionReducerSell({
       workflow,
       openOrder,
     })
@@ -1812,7 +1812,7 @@ async function assertConcurrentStrategyAccounting({ recoveryMarket, conservative
       targetPositionId: `rs-position-${scenario}`,
     }),
     legacyPositions: new Map(),
-    recoverySellerBuyExecutionByCycle: new Map(),
+    legacyPositionReducerBuyExecutionByCycle: new Map(),
     updateQueue: Promise.resolve(),
   }
   const conservative = createPortfolioWorkflow({
@@ -1820,7 +1820,7 @@ async function assertConcurrentStrategyAccounting({ recoveryMarket, conservative
     evaluateStrategy: () => ({ action: "NO_ACTION" }),
     logger: {},
   })
-  const recoverySeller = createRecoverySellerAccountingWorkflow({ sharedState })
+  const legacyPositionReducer = createLegacyPositionReducerAccountingWorkflow({ sharedState })
   const recoveryFill = makeRecoveryBuyFill({
     tradeId: `rs-fill-${scenario}`,
     brokerOrderId: recoveryOrder.brokerOrderId,
@@ -1835,13 +1835,13 @@ async function assertConcurrentStrategyAccounting({ recoveryMarket, conservative
   })
 
   const [recoveryResult, conservativeResult] = await Promise.all([
-    recoverySeller.applyBuyFill({ fill: recoveryFill }),
+    legacyPositionReducer.applyBuyFill({ fill: recoveryFill }),
     conservative.updateTradingAccounting({ fill: conservativeFill }),
   ])
 
   assert.equal(recoveryResult.ok, true, recoveryResult.errors?.[0]?.message)
   assert.equal(conservativeResult.ok, true, conservativeResult.errors?.[0]?.message)
-  assert.strictEqual(conservative.getPortfolio(), recoverySeller.getPortfolio(),
+  assert.strictEqual(conservative.getPortfolio(), legacyPositionReducer.getPortfolio(),
     "Both strategies must publish into the exact same account Portfolio instance.")
   assert.equal(sharedState.portfolio.positions.length, 2,
     "Concurrent strategy fills must create two independently owned Positions.")
@@ -1852,7 +1852,7 @@ async function assertConcurrentStrategyAccounting({ recoveryMarket, conservative
     strategyId: StrategyId.LEGACY_POSITION_REDUCER,
     positionId: `rs-position-${scenario}`,
   }).baseQuantity.amount, "5.01",
-  "The RS fill must update only its owned Position with its exact base quantity.")
+  "The LPR fill must update only its owned Position with its exact base quantity.")
   assert.equal(sharedState.portfolio.getPosition({
     marketId: conservativeMarket.id,
     strategyId: StrategyId.COIN_GRABBER,
@@ -1860,7 +1860,7 @@ async function assertConcurrentStrategyAccounting({ recoveryMarket, conservative
   "The CG fill must update only its owned Position with its exact base quantity.")
 }
 
-test("accounts concurrent CG and RS fills on the same market without cross-attribution", async () => {
+test("accounts concurrent CG and LPR fills on the same market without cross-attribution", async () => {
   await assertConcurrentStrategyAccounting({
     recoveryMarket: market,
     conservativeMarket: market,
@@ -1868,7 +1868,7 @@ test("accounts concurrent CG and RS fills on the same market without cross-attri
   })
 })
 
-test("accounts concurrent CG and RS fills on different markets within one account", async () => {
+test("accounts concurrent CG and LPR fills on different markets within one account", async () => {
   await assertConcurrentStrategyAccounting({
     recoveryMarket: market,
     conservativeMarket: createAdditionalTestMarket(),
@@ -1876,17 +1876,17 @@ test("accounts concurrent CG and RS fills on different markets within one accoun
   })
 })
 
-test("Conservative and RS accounting workflows can share one serialized account Portfolio", async () => {
+test("Conservative and LPR accounting workflows can share one serialized account Portfolio", async () => {
   const fixture = createSharedAccountWorkflowFixture()
-  const { sharedState, conservative, recoverySeller } = fixture
-  const rsResult = await recoverySeller.applyBuyFill({ fill: fixture.recoveryBuyFill })
+  const { sharedState, conservative, legacyPositionReducer } = fixture
+  const rsResult = await legacyPositionReducer.applyBuyFill({ fill: fixture.recoveryBuyFill })
   const cgResult = await conservative.updateTradingAccounting({ fill: fixture.conservativeBuyFill })
 
   assert.equal(rsResult.ok, true, rsResult.errors?.[0]?.message)
   assert.equal(cgResult.ok, true, cgResult.errors?.[0]?.message)
-  assert.equal(conservative.getPortfolio(), recoverySeller.getPortfolio())
+  assert.equal(conservative.getPortfolio(), legacyPositionReducer.getPortfolio())
   assert.equal(conservative.getPortfolio(), sharedState.portfolio)
-  assert.equal(recoverySeller.getOrderRegistry(), sharedState.orderRegistry)
+  assert.equal(legacyPositionReducer.getOrderRegistry(), sharedState.orderRegistry)
   assert.equal(
     conservative.getPortfolio().getPosition({
       marketId: market.id,
@@ -1904,7 +1904,7 @@ test("Conservative and RS accounting workflows can share one serialized account 
 })
 
 
-test("RS-008-018-B: concurrent same-market CG and RS fills retain independent Positions", async () => {
+test("RS-008-018-B: concurrent same-market CG and LPR fills retain independent Positions", async () => {
   await assertConcurrentStrategyAccounting({
     recoveryMarket: market,
     conservativeMarket: market,
@@ -1913,7 +1913,7 @@ test("RS-008-018-B: concurrent same-market CG and RS fills retain independent Po
 })
 
 async function createSellReservationWorkflow({ order, ownership, sellPlan } = {}) {
-  const workflow = createRecoverySellerAccountingWorkflow({
+  const workflow = createLegacyPositionReducerAccountingWorkflow({
     initialPortfolio: makeRecoveryBuyPortfolio(),
     initialOrderRegistry: OrderRegistry.empty(),
     initialLegacyPositions: [{
@@ -1966,7 +1966,7 @@ test("returns the remaining legacy quantity owned by the matching active SELL re
     clientOrderId: order.clientOrderId,
     brokerOrderId: order.brokerOrderId,
   })
-  const workflow = createRecoverySellerAccountingWorkflow({
+  const workflow = createLegacyPositionReducerAccountingWorkflow({
     initialPortfolio: makeRecoveryBuyPortfolio(),
     initialOrderRegistry: OrderRegistry.empty(),
     initialLegacyPositions: [{
