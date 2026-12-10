@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { defaultLogger } from "@coinzilla/utils"
+import { printCliIdentity } from "../../../scripts/cli-identity.js"
 import {
   authenticateLocalOperator,
   hasControlCharacters,
@@ -10,6 +11,11 @@ import {
 import { createFileOperationalStateStore } from "../src/infrastructure/operational-state/create-file-store.js"
 import { resolveOperationalStateDirectory } from "../src/infrastructure/operational-state/resolve-directory.js"
 import { createLegacyPositionReducerStopWorkflow } from "../src/use-cases/strategies/recovery-seller/create-stop-workflow.js"
+
+const scriptDirectory = path.dirname(fileURLToPath(import.meta.url))
+const packageRoot = path.resolve(scriptDirectory, "..")
+const repositoryRoot = path.resolve(packageRoot, "../..")
+const DEFAULT_SCRIPT_NAME = "legacy-position-reducer:stop"
 
 const VALUE_OPTIONS = Object.freeze({
   "--context": "contextPath",
@@ -22,6 +28,7 @@ const HELP = [
   "Usage: node scripts/legacy-position-reducer-stop.js --context <evidence.json> --operator-id <local-user> --action-id <unique-id> --resolution-reason <text> --cause-fixed",
   "",
   "Offline-only durable Legacy Position Reducer STOP resolution.",
+  "Use --version to print source identity without reading evidence or changing state.",
   "Does not query exchanges, restart processes, clear admission gates, or resume trading.",
 ].join("\n")
 
@@ -38,6 +45,11 @@ function validateCommandMetadata({ actionId, resolutionReason }) {
   }
 }
 
+/**
+ * Parse the offline STOP-resolution command arguments.
+ * @param {string[]} args
+ * @returns {{contextPath: string|null, operatorId: string|null, actionId: string|null, resolutionReason: string|null, causeFixed: boolean, help: boolean, version: boolean}}
+ */
 export function parseLegacyPositionReducerStopArguments(args = []) {
   const parsed = {
     contextPath: null,
@@ -46,9 +58,20 @@ export function parseLegacyPositionReducerStopArguments(args = []) {
     resolutionReason: null,
     causeFixed: false,
     help: false,
+    version: false,
   }
   for (let index = 0; index < args.length; index += 1) {
     const argument = args[index]
+    if (argument === "--version") {
+      if (args.length !== 1) {
+        throw new Error("--version must be used alone")
+      }
+      parsed.version = true
+      continue
+    }
+    if (parsed.version) {
+      throw new Error("--version must be used alone")
+    }
     if (argument === "--help") {
       parsed.help = true
       continue
@@ -74,7 +97,7 @@ export function parseLegacyPositionReducerStopArguments(args = []) {
     parsed[key] = value
     index += 1
   }
-  if (parsed.help) {
+  if (parsed.help || parsed.version) {
     return parsed
   }
   for (const key of ["contextPath", "operatorId", "actionId", "resolutionReason"]) {
@@ -287,6 +310,11 @@ async function executeResolution({
   return 0
 }
 
+/**
+ * Print source identity before parsing or operator work. --version exits without authentication, evidence reads, store creation or mutations.
+ * @param {object} options
+ * @returns {Promise<0|1>}
+ */
 export async function runLegacyPositionReducerStopCommand({
   args = process.argv.slice(2),
   env = process.env,
@@ -297,13 +325,30 @@ export async function runLegacyPositionReducerStopCommand({
   createWorkflow = createLegacyPositionReducerStopWorkflow,
   writeOutput = (value) => process.stdout.write(`${value}\n`),
   writeError = (value) => defaultLogger.error(value),
+  scriptName = DEFAULT_SCRIPT_NAME,
+  printIdentity = printCliIdentity,
+  identityStdout = process.stdout,
 } = {}) {
+  try {
+    printIdentity({
+      packageRoot,
+      repositoryRoot,
+      scriptName,
+      stdout: identityStdout,
+    })
+  } catch (error) {
+    writeError(error.message)
+    return 1
+  }
   let parsed
   try {
     parsed = parseLegacyPositionReducerStopArguments(args)
   } catch (error) {
     writeError(error.message)
     return 1
+  }
+  if (parsed.version) {
+    return 0
   }
   if (parsed.help) {
     writeOutput(HELP)

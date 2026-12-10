@@ -14,5 +14,7 @@ export const parseRecoverySellerStopArguments = parseLegacyPositionReducerStopAr
 export const runRecoverySellerStopCommand = runLegacyPositionReducerStopCommand
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  process.exitCode = await runLegacyPositionReducerStopCommand()
+  process.exitCode = await runLegacyPositionReducerStopCommand({
+    scriptName: "recovery-seller-stop (compatibility alias)",
+  })
 }

@@ -12,14 +12,20 @@ The canonical policy is defined in [Engineering Standards](../../ENGINEERING_STA
 | --- | --- | --- | --- |
 | `@coinzilla/brokers` | `bitunix:healthcheck` | `packages/brokers/scripts/bitunix/run-healthcheck.js` | Prints identity before mode parsing or environment-file loading; `--version` does not load credentials or contact Bitunix. |
 | `@coinzilla/notifiers` | `test:telegram-smoke` | `packages/notifiers/scripts/telegram-smoke.js` | Prints identity before lazy-loading the Telegram adapter; `--version` does not require credentials or send a message. |
+| `@coinzilla/harvester` | `legacy-position-reducer:stop` | `apps/harvester/scripts/legacy-position-reducer-stop.js` | Prints identity before parsing/authentication; `--version` does not inspect OS identity, read evidence, create a store, or resolve STOP. |
+
+## Compatibility entrypoints
+
+The historical `apps/harvester/scripts/recovery-seller-stop.js` path is a thin compatibility wrapper over the canonical Legacy Position Reducer command. It preserves the old parser/runner exports and reports the compatibility alias in its source-identity banner.
 
 ## Inventory boundary and remaining work
 
-This is an incremental inventory, not a claim that every repository script is a user-facing CLI. Harvester operational commands and root developer-maintenance commands still require entrypoint-by-entrypoint classification and migration under [issue #1631](https://github.com/45s/coinzilla/issues/1631). Test files, helper modules, generated files, and non-user-invoked tooling are not treated as independent operational CLIs. Record each justified exception before declaring the repository-wide inventory complete.
+This is an incremental inventory, not a claim that every repository script is a user-facing CLI. The Legacy Position Reducer STOP command is migrated. Other Harvester operational commands and root developer-maintenance commands still require entrypoint-by-entrypoint classification and migration under [issue #1631](https://github.com/45s/coinzilla). Test files, helper modules, generated files, and non-user-invoked tooling are not treated as independent operational CLIs. Record each justified exception before declaring the repository-wide inventory complete.
 
 ## Verification
 
 - Shared helper: `node --test scripts/cli-identity.test.js`.
+- Harvester STOP command: `node --test apps/harvester/src/application/operator/legacy-position-reducer-stop-command.test.js`.
 - Notifiers: `pnpm --filter @coinzilla/notifiers test`.
 - Brokers: `pnpm --filter @coinzilla/brokers test`.
 - Repository JavaScript syntax and strict ESLint checks are required on the exact PR head.

@@ -150,6 +150,7 @@ test("authenticates the local OS account before attempting Legacy Position Reduc
   const errors = []
   const exitCode = await runLegacyPositionReducerStopCommand({
     args: createArguments(),
+    printIdentity: () => {},
     getUserInfo: () => ({ username: "operator-45s" }),
     readContext: async () => JSON.stringify(createContext()),
     createStore: harness.createStore,
@@ -171,6 +172,7 @@ test("reports durable STOP resolution while keeping readiness blocked and not re
   const output = []
   const exitCode = await runLegacyPositionReducerStopCommand({
     args: createArguments(),
+    printIdentity: () => {},
     getUserInfo: () => ({ username: "operator-45s" }),
     readContext: async () => JSON.stringify(createContext()),
     createStore: harness.createStore,
@@ -197,6 +199,7 @@ test("rejects a mismatched OS account before reading evidence or creating the st
   let readContextCalls = 0
   const exitCode = await runLegacyPositionReducerStopCommand({
     args: createArguments(),
+    printIdentity: () => {},
     getUserInfo: () => ({ username: "different-user" }),
     readContext: async () => {
       readContextCalls += 1
@@ -218,6 +221,7 @@ test("rejects stale blocker identity without invoking the resolver", async () =>
   const harness = createHarness({ activeBlockerId: "d".repeat(64) })
   const exitCode = await runLegacyPositionReducerStopCommand({
     args: createArguments(),
+    printIdentity: () => {},
     getUserInfo: () => ({ username: "operator-45s" }),
     readContext: async () => JSON.stringify(createContext()),
     createStore: harness.createStore,
@@ -238,6 +242,53 @@ test("requires explicit cause-fixed confirmation and rejects unknown authenticat
   )
 })
 
+
+test("prints source identity before parsing and keeps --version side-effect-free", async () => {
+  const calls = []
+  const identityOutput = []
+  const errors = []
+  const exitCode = await runLegacyPositionReducerStopCommand({
+    args: ["--version"],
+    printIdentity: ({ packageRoot: resolvedPackageRoot, repositoryRoot: resolvedRepositoryRoot, scriptName, stdout }) => {
+      calls.push("identity")
+      assert.ok(resolvedPackageRoot)
+      assert.ok(resolvedRepositoryRoot)
+      assert.equal(scriptName, "legacy-position-reducer:stop")
+      stdout.write("identity\\n")
+    },
+    identityStdout: {
+      write: (value) => identityOutput.push(value),
+    },
+    getUserInfo: () => {
+      calls.push("authentication")
+      throw new Error("Authentication must not run for --version")
+    },
+    readContext: async () => {
+      calls.push("evidence")
+      throw new Error("Evidence must not be read for --version")
+    },
+    createStore: async () => {
+      calls.push("store")
+      throw new Error("Store must not be created for --version")
+    },
+    createWorkflow: async () => {
+      calls.push("workflow")
+      throw new Error("Workflow must not be created for --version")
+    },
+    writeOutput: () => calls.push("output"),
+    writeError: (value) => errors.push(value),
+  })
+
+  assert.equal(exitCode, 0)
+  assert.deepEqual(calls, ["identity"])
+  assert.deepEqual(identityOutput, ["identity\\n"])
+  assert.deepEqual(errors, [])
+  assert.equal(parseLegacyPositionReducerStopArguments(["--version"]).version, true)
+  assert.throws(
+    () => parseLegacyPositionReducerStopArguments(["--version", "--help"]),
+    /must be used alone/,
+  )
+})
 
 test("keeps historical Recovery Seller CLI exports as explicit aliases", () => {
   assert.equal(
