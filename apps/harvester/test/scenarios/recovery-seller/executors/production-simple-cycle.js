@@ -644,13 +644,12 @@ function createProductionGates({
   }
 }
 
-function createIntegrationRuntime({
+function createIntegrationRuntimeDependencies({
   store,
   accounting,
   stopWorkflow,
   sharedState,
   placeOrderFailure,
-  initialBuyPrice,
 }) {
   const offlineBroker = createOfflineBroker({ placeOrderFailure })
   const executionState = createConservativeEngineState({
@@ -681,6 +680,38 @@ function createIntegrationRuntime({
     stopWorkflow,
     getAccountSnapshot: gates.getAccountSnapshot,
   })
+  return {
+    offlineBroker,
+    executionState,
+    accountSnapshotRef,
+    gates,
+    submitter,
+    dispatch,
+  }
+}
+
+function createIntegrationRuntime({
+  store,
+  accounting,
+  stopWorkflow,
+  sharedState,
+  placeOrderFailure,
+}) {
+  const dependencies = createIntegrationRuntimeDependencies({
+    store,
+    accounting,
+    stopWorkflow,
+    sharedState,
+    placeOrderFailure,
+  })
+  const {
+    offlineBroker,
+    executionState,
+    accountSnapshotRef,
+    gates,
+    submitter,
+    dispatch,
+  } = dependencies
   const transitionDispatches = []
   const dispatchTransition = async ({ symbol = market.symbol, source = "market-tick" } = {}) => {
     const result = await dispatch({
@@ -746,7 +777,6 @@ async function createIntegrationFixture({ placeOrderFailure = false, initialBuyP
     stopWorkflow,
     sharedState,
     placeOrderFailure,
-    initialBuyPrice,
   })
   return {
     store,
