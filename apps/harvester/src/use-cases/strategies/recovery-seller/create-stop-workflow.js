@@ -118,7 +118,7 @@ async function persistLegacyPositionReducerBlocker({
     operationalStateStore,
     producer: LEGACY_POSITION_REDUCER_STOP_PRODUCER,
     scope: "ACCOUNT",
-    reason: RECOVERY_SELLER_STOP_REASON,
+    reason: LEGACY_POSITION_REDUCER_STOP_REASON,
     evidenceDigest,
   })
 }
