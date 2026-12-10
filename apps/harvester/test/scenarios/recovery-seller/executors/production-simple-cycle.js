@@ -1177,7 +1177,22 @@ async function completeInitialBuy({ fixture, initialBuyPrice, sellPrice }) {
     initialBuyPrice,
     sellPrice,
   })
-  assert.equal(fixture.accounting.getActiveOrders().length, 1)
+  const activeOrders = fixture.accounting.getActiveOrders()
+  assert.equal(
+    activeOrders.length,
+    1,
+    `Expected the production user-data transition to submit one recovery SELL after the BUY Fill. Dispatch evidence: ${JSON.stringify(
+      fixture.transitionDispatches.map(({ source, symbol, result }) => ({
+        source,
+        symbol,
+        result: {
+          ok: result?.ok,
+          data: result?.data,
+          errors: describeResultErrors(result),
+        },
+      })),
+    )}`,
+  )
   return {
     ownership,
     initialBuySubmitted: initialBuy.data.submitted,
