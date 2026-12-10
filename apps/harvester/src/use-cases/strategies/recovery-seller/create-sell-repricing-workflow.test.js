@@ -100,7 +100,7 @@ function makeDependencies({ activeSell, stopping = false } = {}) {
     executedQuantity: "20",
   })
   const ownership = {
-    strategyId: "RS_recoverySeller",
+    strategyId: "legacy-position-reducer",
     positionId: "position-1",
     cycleId: "cycle-1",
   }
@@ -180,7 +180,7 @@ test("re-evaluates SELL coverage for every terminal partial-BUY status after dur
     assert.equal(fixture.calls.filter((call) => call.type === "cancel").length, 1,
       `${status} partial BUY must cancel stale SELL coverage before the queued replacement evaluation.`)
     const cancellation = fixture.calls.find((call) => call.type === "cancel")
-    assert.equal(cancellation.options.strategyId, "RS_recoverySeller",
+    assert.equal(cancellation.options.strategyId, "legacy-position-reducer",
       `${status} partial BUY cancellation must remain scoped to Legacy Position Reducer.`)
     assert.equal(cancellation.options.positionId, "position-1",
       `${status} partial BUY cancellation must remain scoped to its owning Legacy Position Reducer Position.`)
