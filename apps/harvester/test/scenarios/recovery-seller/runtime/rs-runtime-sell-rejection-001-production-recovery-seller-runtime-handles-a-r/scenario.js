@@ -4,7 +4,7 @@ import { RUNTIME_FIXTURE, RUNTIME_SCENARIO_READINESS_REASONS } from "../../scena
 export const scenario = defineScenario({
     id: "RS-RUNTIME-SELL-REJECTION-001",
     family: "RS-RUNTIME",
-    name: "Production Recovery Seller runtime handles a rejected SELL submission",
+    name: "Production Legacy Position Reducer runtime handles a rejected SELL submission",
     priority: "P0",
     authority: ["apps/harvester/docs/domain/recovery-seller-domain-specification.md"],
     layer: "APPLICATION",
