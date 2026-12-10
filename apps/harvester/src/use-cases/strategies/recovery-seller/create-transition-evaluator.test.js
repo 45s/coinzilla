@@ -150,7 +150,7 @@ test("submits one owned SELL only after the current market reaches the profitabl
   assert.equal(result.ok, true)
   assert.equal(submitted.action.side, "SELL")
   assert.equal(submitted.action.purpose, "RECOVERY_SELL")
-  assert.equal(submitted.action.strategyId, "RS_recoverySeller")
+  assert.equal(submitted.action.strategyId, "legacy-position-reducer")
   assert.equal(submitted.action.positionId, cycleState.positionId)
   assert.equal(submitted.action.cycleId, cycleState.cycleId)
   assert.equal(submitted.action.price, "12.3")
@@ -311,7 +311,7 @@ test("submits eligible recovery SELL coverage while the owned BUY remains partia
         clientOrderId: "rs-buy-1",
         brokerOrderId: "exchange-buy-1",
         ownership: {
-          strategyId: "RS_recoverySeller",
+          strategyId: "legacy-position-reducer",
           positionId: cycleState.positionId,
           cycleId: cycleState.cycleId,
           purpose: "RECOVERY_BUY",
