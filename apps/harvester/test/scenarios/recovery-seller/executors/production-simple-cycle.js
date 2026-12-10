@@ -138,15 +138,15 @@ function createSharedState() {
 
 function resolveFreeBalanceAmount({
   assetId,
-  baseAsset,
-  quoteAsset,
+  baseAssetMetadata,
+  quoteAssetMetadata,
   baseQuantity,
   quoteQuantity,
 }) {
-  if (assetId === quoteAsset.id) {
+  if (assetId === quoteAssetMetadata.id) {
     return quoteQuantity
   }
-  if (assetId === baseAsset.id) {
+  if (assetId === baseAssetMetadata.id) {
     return baseQuantity
   }
   return "0"
@@ -182,14 +182,14 @@ function createAccountSnapshot({
     getFreeBalance: ({ assetId }) => ({
       amount: resolveFreeBalanceAmount({
         assetId,
-        baseAsset,
-        quoteAsset,
+        baseAssetMetadata: baseAsset,
+        quoteAssetMetadata: quoteAsset,
         baseQuantity,
         quoteQuantity,
       }),
     }),
     getPortfolioBaseQuantityBaseline: () => "0",
-    getAdditionalTrackedBaseQuantityBaseline: () => "0",
+    getAdditionalTrackedBaseQuantityBaseline: () => baseQuantity,
     getQuoteCashFlowBaseline: () => "0",
     getCommittedQuoteBalanceBaseline: () => "0",
     getCommittedBaseBalanceBaseline: () => "0",
@@ -357,7 +357,7 @@ function createOrderEventState({ sharedState }) {
   }
 }
 
-function createMixedSellEventReconciler({ accounting, sharedState, accountSnapshotRef }) {
+function createMixedSellEventReconciler({ accounting, sharedState }) {
   return async ({ order, canonicalFills }) => {
     const reconciliation = createMixedSellFillReconciliation({
       order,
@@ -385,26 +385,6 @@ function createMixedSellEventReconciler({ accounting, sharedState, accountSnapsh
       minProfit: String(pairConfig.minProfit),
     })
     if (result?.ok === true) {
-      let soldBaseQuantity = "0"
-      let receivedQuoteQuantity = "0"
-      for (const fill of canonicalFills) {
-        soldBaseQuantity = addDecimal({
-          left: soldBaseQuantity,
-          right: fill.quantity.amount,
-        })
-        receivedQuoteQuantity = addDecimal({
-          left: receivedQuoteQuantity,
-          right: fill.quoteQuantity.amount,
-        })
-      }
-      accountSnapshotRef.baseQuantity = subtractDecimal({
-        left: accountSnapshotRef.baseQuantity,
-        right: soldBaseQuantity,
-      })
-      accountSnapshotRef.quoteQuantity = addDecimal({
-        left: accountSnapshotRef.quoteQuantity,
-        right: receivedQuoteQuantity,
-      })
     }
     return result
   }
@@ -416,23 +396,11 @@ function createOrderEventCallbacks({
   sharedState,
   pauseCalls,
   initialBuyPrice,
-  accountSnapshotRef,
 }) {
   return {
     updateTradingAccounting: async () => toResult({ data: { applied: true } }),
     updateLegacyPositionReducerAccounting: ({ fill }) => {
-      const result = accounting.applyBuyFill({ fill })
-      if (result?.ok === true) {
-        accountSnapshotRef.baseQuantity = addDecimal({
-          left: accountSnapshotRef.baseQuantity,
-          right: fill.quantity.amount,
-        })
-        accountSnapshotRef.quoteQuantity = subtractDecimal({
-          left: accountSnapshotRef.quoteQuantity,
-          right: fill.quoteQuantity.amount,
-        })
-      }
-      return result
+      return accounting.applyBuyFill({ fill })
     },
     recordBuyExecutionFill: async () => {},
     recordSellExecutionFill: async () => {},
@@ -443,7 +411,6 @@ function createOrderEventCallbacks({
     reconcileLegacyPositionReducerMixedSell: createMixedSellEventReconciler({
       accounting,
       sharedState,
-      accountSnapshotRef,
     }),
     latchLegacyPositionReducerStop: stopWorkflow.latch,
     resolveRecoveryManagedCancellation: () => false,
@@ -496,7 +463,6 @@ function createOrderEventWorkflow({
       sharedState,
       pauseCalls,
       initialBuyPrice,
-      accountSnapshotRef,
     }),
   })
   const events = []
@@ -588,8 +554,8 @@ function createProductionGates({ executionState, accounting, stopWorkflow, accou
     legacyPositionReducerStopWorkflow: stopWorkflow,
     getPortfolio: () => accounting.getPortfolio(),
     getAccountSnapshot,
-    getAdditionalTrackedBaseQuantity: () => [],
-    getAdditionalTrackedQuoteCashFlow: () => [],
+    getAdditionalTrackedBaseQuantity: accounting.getAdditionalTrackedBaseQuantity,
+    getAdditionalTrackedQuoteCashFlow: accounting.getAdditionalTrackedQuoteCashFlow,
     allocateOrderCommitments,
   })
   const canSubmit = createSubmissionGate({
