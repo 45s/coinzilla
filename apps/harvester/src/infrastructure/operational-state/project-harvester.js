@@ -594,20 +594,27 @@ function validateLegacyPositionReducerStopResolution(resolution) {
   const validLegacyActor = typeof resolution.resolvedBy === "string" &&
     /^operator:[A-Za-z0-9][A-Za-z0-9._@-]{2,127}:[A-Za-z0-9][A-Za-z0-9._:@-]{7,127}$/.test(resolution.resolvedBy)
   if (!validLegacyActor) {
-    throw new Error("Legacy Legacy Position Reducer STOP resolution requires its dedicated operator-action identity")
+    throw new Error("Legacy Position Reducer STOP resolution requires its dedicated operator-action identity")
   }
 }
 
 function validateSafetyBlockerResolutionOwnership({ raisedBlocker, resolution }) {
-  const isLegacyPositionReducerStopReason = raisedBlocker.reason === "RECOVERY_SELLER_UNEXPECTED_CONDITION"
-  const isLegacyPositionReducerStop = isLegacyPositionReducerStopReason &&
+  const isCanonicalLprStopReason =
+    raisedBlocker.reason === "LEGACY_POSITION_REDUCER_UNEXPECTED_CONDITION"
+  const isCanonicalLprStop = isCanonicalLprStopReason &&
+    raisedBlocker.producer === "LEGACY_POSITION_REDUCER_STOP_WORKFLOW"
+  const isHistoricalRsStopReason =
+    raisedBlocker.reason === "RECOVERY_SELLER_UNEXPECTED_CONDITION"
+  const isHistoricalRsStop = isHistoricalRsStopReason &&
     (raisedBlocker.producer === "RECOVERY_SELLER_STOP_WORKFLOW" ||
       raisedBlocker.producer === undefined)
+  const isLprStopReason = isCanonicalLprStopReason || isHistoricalRsStopReason
+  const isLprStop = isCanonicalLprStop || isHistoricalRsStop
   const hasOperatorMetadata = hasStructuredOperatorActionMetadata(resolution)
-  if (isLegacyPositionReducerStopReason && !isLegacyPositionReducerStop) {
+  if (isLprStopReason && !isLprStop) {
     throw new Error("Legacy Position Reducer STOP reason has ambiguous producer provenance and must remain blocking")
   }
-  if (isLegacyPositionReducerStop) {
+  if (isLprStop) {
     if (resolution.resolution !== "OPERATOR_ACTION") {
       throw new Error("Legacy Position Reducer STOP must remain exclusively owned by its operator-action resolver")
     }
