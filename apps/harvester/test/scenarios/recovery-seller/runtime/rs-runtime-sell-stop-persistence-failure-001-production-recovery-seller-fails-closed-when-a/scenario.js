@@ -4,7 +4,7 @@ import { RUNTIME_FIXTURE, RUNTIME_SCENARIO_READINESS_REASONS } from "../../scena
 export const scenario = defineScenario({
     id: "RS-RUNTIME-SELL-STOP-PERSISTENCE-FAILURE-001",
     family: "RS-RUNTIME",
-    name: "Production Recovery Seller fails closed when account STOP persistence fails after a FILLED SELL",
+    name: "Production Legacy Position Reducer fails closed when account STOP persistence fails after a FILLED SELL",
     priority: "P0",
     authority: ["apps/harvester/docs/domain/recovery-seller-domain-specification.md"],
     layer: "APPLICATION",
