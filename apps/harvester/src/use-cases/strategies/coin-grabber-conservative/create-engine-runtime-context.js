@@ -203,12 +203,16 @@ function createLegacyPositionReducerSubmission({ context, dependencies, latchSub
   if (Object.keys(dependencies.legacyPositionReducerPairs ?? {}).length === 0) {
     return
   }
-  const latchStrategySubmissionFailure = typeof latchSubmissionFailure === "function"
-    ? (input = {}) => latchSubmissionFailure({
-      legacyPositionReducerStopWorkflow: dependencies.legacyPositionReducerStopWorkflow,
-      ...input,
-    })
-    : undefined
+  if (typeof dependencies.legacyPositionReducerStopWorkflow?.latch !== "function") {
+    throw new TypeError("Legacy Position Reducer submission requires the durable STOP workflow")
+  }
+  if (typeof latchSubmissionFailure !== "function") {
+    throw new TypeError("Legacy Position Reducer submission requires the durable STOP failure handler")
+  }
+  const latchStrategySubmissionFailure = (input = {}) => latchSubmissionFailure({
+    legacyPositionReducerStopWorkflow: dependencies.legacyPositionReducerStopWorkflow,
+    ...input,
+  })
   context.submitLegacyPositionReducerOrder = createLegacyPositionReducerOrderSubmitter({
     broker: dependencies.broker,
     legacyPositionReducerAccountingWorkflow: dependencies.legacyPositionReducerWorkflow,
