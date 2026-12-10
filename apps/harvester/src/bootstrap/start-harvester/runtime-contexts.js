@@ -196,7 +196,7 @@ function createHarvesterTradingEngineActivator({ startup,
   resources,
   freshness } = {}) {
   return () => {
-    startup.evaluateRecoverySellerTransition?.setMarketPriceFreshness?.(freshness.isMarketPriceFresh)
+    startup.evaluateLegacyPositionReducerTransition?.setMarketPriceFreshness?.(freshness.isMarketPriceFresh)
     resources.tradingEngine = createHarvesterTradingEngine({
       makeConservativeTradingEngine,
       broker: resources.broker,
@@ -209,7 +209,7 @@ function createHarvesterTradingEngineActivator({ startup,
       getMarketMetadata: portfolio.getMarketMetadata,
       getAccountSnapshot: portfolio.getAccountSnapshot,
       refreshAccountSnapshot: startup.accountSnapshotManagerRef.current.refreshAccountSnapshot,
-      getRecoverySellerSellPlan: startup.evaluateRecoverySellerTransition?.getSellPlan,
+      getLegacyPositionReducerSellPlan: startup.evaluateLegacyPositionReducerTransition?.getSellPlan,
       getAdditionalTrackedBaseQuantity: portfolio.getAdditionalTrackedBaseQuantity,
       getAdditionalTrackedQuoteCashFlow: portfolio.getAdditionalTrackedQuoteCashFlow,
       legacyPositionReducerPairs: startup.legacyPositionReducerPairs,
@@ -220,15 +220,15 @@ function createHarvesterTradingEngineActivator({ startup,
       getAggressiveInventoryBasisLedger: portfolio.getAggressiveInventoryBasisLedger,
       volatilityPairs: startup.pairs,
       volatilityLogger: startup.logger,
-      recoverySellerWorkflow: portfolio.recoverySellerWorkflow,
-      recoverySellerStopWorkflow: startup.recoverySellerStopWorkflow,
-      evaluateRecoverySellerTransition: startup.evaluateRecoverySellerTransition,
-      getRecoverySellerMarketMetadata: portfolio.getRecoverySellerMarketMetadata,
+      legacyPositionReducerWorkflow: portfolio.legacyPositionReducerWorkflow,
+      legacyPositionReducerStopWorkflow: startup.legacyPositionReducerStopWorkflow,
+      evaluateLegacyPositionReducerTransition: startup.evaluateLegacyPositionReducerTransition,
+      getLegacyPositionReducerMarketMetadata: portfolio.getLegacyPositionReducerMarketMetadata,
       updateTradingAccounting: portfolio.updateTradingAccounting,
       updateAggressiveTradingAccounting: portfolio.updateAggressiveTradingAccounting,
       reconcileAggressiveGridBuyOrderTerminal: portfolio.reconcileAggressiveGridBuyOrderTerminal,
       reconcileAggressiveGridSellOrderTerminal: portfolio.reconcileAggressiveGridSellOrderTerminal,
-      updateRecoverySellerAccounting: portfolio.recoverySellerWorkflow.applyBuyFill,
+      updateLegacyPositionReducerAccounting: portfolio.legacyPositionReducerWorkflow.applyBuyFill,
       completeRecoveryCycle: portfolio.completeRecoveryCycle,
       userDataState: resources.userDataState,
       accountSnapshotManagerRef: startup.accountSnapshotManagerRef,
@@ -263,9 +263,9 @@ async function initializeHarvesterMarketMetadata({ startup, portfolio, resources
   for (const [symbol, pairConfig] of Object.entries(startup.legacyPositionReducerPairs ?? {})) {
     const metadata = portfolio.marketMetadata.get(symbol)
     if (!metadata) {
-      throw new Error(`Recovery Seller market metadata is unavailable for ${symbol}`)
+      throw new Error(`Legacy Position Reducer market metadata is unavailable for ${symbol}`)
     }
-    portfolio.recoverySellerMarketMetadata.set(symbol, validateMarketTradingReadiness({
+    portfolio.legacyPositionReducerMarketMetadata.set(symbol, validateMarketTradingReadiness({
       symbol,
       pairConfig,
       marketMetadata: metadata,
@@ -279,12 +279,12 @@ async function initializeHarvesterMarketMetadata({ startup, portfolio, resources
       accounting: createLegacyPositionAccounting(),
     })
   }
-  const initialized = await portfolio.recoverySellerWorkflow.initializeLegacyPositions({
+  const initialized = await portfolio.legacyPositionReducerWorkflow.initializeLegacyPositions({
     records,
   })
   if (initialized?.ok !== true) {
     throw initialized?.errors?.[0] ??
-      new Error("Recovery Seller legacy basis initialization was not committed")
+      new Error("Legacy Position Reducer legacy basis initialization was not committed")
   }
 }
 
