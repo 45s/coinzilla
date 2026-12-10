@@ -1333,7 +1333,7 @@
         },
         {
           "path": "src/infrastructure/operational-state/helpers/validate-operational-state-recovery-seller-facts.test.js",
-          "name": "accepts an explicit durable terminal mixed-SELL accounting boundary",
+          "name": "accepts the canonical durable terminal LPR mixed-SELL accounting boundary",
           "kind": "normal"
         },
         {
