@@ -616,7 +616,7 @@ test("rejects historical Recovery Seller STOP facts on append while preserving r
     assert.throws(
       () => validateFactInput({
         fact: {
-          factId: "safety-blocker-raised:" + blockerId,
+          factId: `safety-blocker-raised:${blockerId}`,
           factType: "SAFETY_BLOCKER_RAISED",
           data,
         },
@@ -630,7 +630,7 @@ test("rejects historical Recovery Seller STOP facts on append while preserving r
       formatVersion: 1,
       schemaVersion: SCHEMA_VERSION,
       sequence: "1",
-      factId: "safety-blocker-raised:" + blockerId,
+      factId: `safety-blocker-raised:${blockerId}`,
       factType: "SAFETY_BLOCKER_RAISED",
       runtimeSessionId: "test-session",
       recordedAt: "2026-11-17T00:00:00.001Z",

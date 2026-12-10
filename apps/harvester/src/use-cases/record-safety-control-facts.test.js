@@ -21,7 +21,7 @@ function createHistoricalStopStore({
     .update(["ACCOUNT", "", reason, evidenceDigest].join("\0"))
     .digest("hex")
   const raisedRecord = {
-    factId: "safety-blocker-raised:" + blockerId,
+    factId: `safety-blocker-raised:${blockerId}`,
     factType: "SAFETY_BLOCKER_RAISED",
     data: {
       blockerId,

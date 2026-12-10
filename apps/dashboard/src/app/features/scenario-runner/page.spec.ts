@@ -312,7 +312,7 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
       ...executable,
       strategyKey: 'LPR',
       id: 'RS-RUNTIME-GRAPH-2',
-    })).toBe('RS002 — Example scenario');
+    })).toBe('RS002 — Initial ADA BUY');
     expect(component.scenarioOptionLabel({
       ...executable,
       strategyKey: 'OTHER',
