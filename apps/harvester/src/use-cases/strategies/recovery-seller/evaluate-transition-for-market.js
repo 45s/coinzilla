@@ -4,15 +4,15 @@ function shouldEvaluateLegacyPositionReducerTransition({
   dependencies,
   options,
 } = {}) {
-  return typeof (dependencies.evaluateLegacyPositionReducerTransition ?? dependencies.evaluateRecoverySellerTransition) === "function" &&
-    Object.hasOwn(dependencies.legacyPositionReducerPairs ?? dependencies.recoverySellerPairs ?? {}, options.symbol) &&
+  return typeof dependencies.evaluateLegacyPositionReducerTransition === "function" &&
+    Object.hasOwn(dependencies.legacyPositionReducerPairs ?? {}, options.symbol) &&
     options.preflightOnly !== true &&
     options.shutdownRecoveryOnly !== true
 }
 
 function logLegacyPositionReducerEvaluationStarted({ logger, symbol } = {}) {
   logger?.debug?.({
-    message: "Harvester Recovery Seller evaluation started",
+    message: "Harvester Legacy Position Reducer evaluation started",
     symbol,
   })
 }
@@ -20,7 +20,7 @@ function logLegacyPositionReducerEvaluationStarted({ logger, symbol } = {}) {
 function logLegacyPositionReducerEvaluationCompleted({ logger, symbol, result } = {}) {
   const decision = result.data?.decision
   logger?.debug?.({
-    message: "Harvester Recovery Seller evaluation completed",
+    message: "Harvester Legacy Position Reducer evaluation completed",
     symbol,
     outcome: decision?.outcome ?? (result.data?.skipped === true ? "SKIPPED" : "COMPLETED"),
     reasonCode: decision?.reasonCode,
@@ -30,7 +30,7 @@ function logLegacyPositionReducerEvaluationCompleted({ logger, symbol, result } 
 
 function logLegacyPositionReducerEvaluationFailed({ logger, symbol, error } = {}) {
   logger?.error?.({
-    message: "Harvester Recovery Seller evaluation failed",
+    message: "Harvester Legacy Position Reducer evaluation failed",
     symbol,
     error,
   })
@@ -56,16 +56,16 @@ async function runLegacyPositionReducerTransition({
   options,
   logger,
 } = {}) {
-  return (dependencies.evaluateLegacyPositionReducerTransition ?? dependencies.evaluateRecoverySellerTransition)({
+  return dependencies.evaluateLegacyPositionReducerTransition({
     ...options,
     state: dependencies.state,
     hasBlockingOpenOrdersForSymbol: dependencies.hasBlockingOpenOrdersForSymbol,
-    authorizeLegacyPositionReducerAction: dependencies.authorizeLegacyPositionReducerAction ?? dependencies.authorizeRecoverySellerAction,
-    legacyPositionReducerPairs: dependencies.legacyPositionReducerPairs ?? dependencies.recoverySellerPairs,
-    legacyPositionReducerWorkflow: dependencies.legacyPositionReducerWorkflow ?? dependencies.recoverySellerWorkflow,
-    legacyPositionReducerStopWorkflow: dependencies.legacyPositionReducerStopWorkflow ?? dependencies.recoverySellerStopWorkflow,
-    submitLegacyPositionReducerOrder: dependencies.submitLegacyPositionReducerOrder ?? dependencies.submitRecoverySellerOrder,
-    getLegacyPositionReducerMarketMetadata: dependencies.getLegacyPositionReducerMarketMetadata ?? dependencies.getRecoverySellerMarketMetadata,
+    authorizeLegacyPositionReducerAction: dependencies.authorizeLegacyPositionReducerAction,
+    legacyPositionReducerPairs: dependencies.legacyPositionReducerPairs,
+    legacyPositionReducerWorkflow: dependencies.legacyPositionReducerWorkflow,
+    legacyPositionReducerStopWorkflow: dependencies.legacyPositionReducerStopWorkflow,
+    submitLegacyPositionReducerOrder: dependencies.submitLegacyPositionReducerOrder,
+    getLegacyPositionReducerMarketMetadata: dependencies.getLegacyPositionReducerMarketMetadata,
     getPortfolio: dependencies.getPortfolio,
     getRecoveryLedger: dependencies.getRecoveryLedger,
     getCurrentMarketMetadata: dependencies.getCurrentMarketMetadata,
@@ -120,7 +120,7 @@ export async function evaluateLegacyPositionReducerTransitionForMarket({
     return conservativeResult
   }
   const { symbol } = options
-  const logger = dependencies.legacyPositionReducerLogger ?? dependencies.recoverySellerLogger ?? dependencies.logger
+  const logger = dependencies.legacyPositionReducerLogger ?? dependencies.logger
   logLegacyPositionReducerEvaluationStarted({
     logger,
     symbol,
@@ -146,5 +146,36 @@ export async function evaluateLegacyPositionReducerTransitionForMarket({
     return toResult({ error })
   }
 }
-// Compatibility export for historical runtime composition callers.
-export const evaluateRecoverySellerTransitionForMarket = evaluateLegacyPositionReducerTransitionForMarket
+// Compatibility boundary for historical runtime composition callers.
+export function evaluateRecoverySellerTransitionForMarket({
+  dependencies = {},
+  options,
+  conservativeResult,
+} = {}) {
+  return evaluateLegacyPositionReducerTransitionForMarket({
+    dependencies: {
+      ...dependencies,
+      evaluateLegacyPositionReducerTransition:
+        dependencies.evaluateLegacyPositionReducerTransition ??
+        dependencies.evaluateRecoverySellerTransition,
+      authorizeLegacyPositionReducerAction:
+        dependencies.authorizeLegacyPositionReducerAction ??
+        dependencies.authorizeRecoverySellerAction,
+      legacyPositionReducerPairs:
+        dependencies.legacyPositionReducerPairs ?? dependencies.recoverySellerPairs,
+      legacyPositionReducerWorkflow:
+        dependencies.legacyPositionReducerWorkflow ?? dependencies.recoverySellerWorkflow,
+      legacyPositionReducerStopWorkflow:
+        dependencies.legacyPositionReducerStopWorkflow ?? dependencies.recoverySellerStopWorkflow,
+      submitLegacyPositionReducerOrder:
+        dependencies.submitLegacyPositionReducerOrder ?? dependencies.submitRecoverySellerOrder,
+      getLegacyPositionReducerMarketMetadata:
+        dependencies.getLegacyPositionReducerMarketMetadata ??
+        dependencies.getRecoverySellerMarketMetadata,
+      legacyPositionReducerLogger:
+        dependencies.legacyPositionReducerLogger ?? dependencies.recoverySellerLogger,
+    },
+    options,
+    conservativeResult,
+  })
+}
