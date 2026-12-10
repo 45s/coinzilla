@@ -2114,7 +2114,7 @@ test("reconciles an UNKNOWN active Recovery Seller SELL before preserving an unc
     "An UNKNOWN SELL must be canonically reconciled before its target can be preserved.")
   assert.equal(reconciliationCalls[0].reconcileOnly, true,
     "An unchanged UNKNOWN SELL must be resolved without requesting cancellation.")
-  assert.equal(reconciliationCalls[0].strategyId, "RS_recoverySeller")
+  assert.equal(reconciliationCalls[0].strategyId, "legacy-position-reducer")
   assert.equal(typeof reconciliationCalls[0].positionId, "string")
   assert.equal(typeof reconciliationCalls[0].cycleId, "string")
   assert.equal(result.ok, true)
