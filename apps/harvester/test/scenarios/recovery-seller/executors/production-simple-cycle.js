@@ -10,7 +10,7 @@ import {
   Quantity,
   TradingRules,
 } from "@coinzilla/entities"
-import { addDecimal, multiplyDecimal, toResult } from "@coinzilla/utils"
+import { addDecimal, multiplyDecimal, subtractDecimal, toResult } from "@coinzilla/utils"
 import { legacyPositionReducerPairs } from "../../../../legacy-position-reducer.js"
 import { Portfolio } from "../../../../src/domain/portfolio/portfolio.js"
 import { OrderRegistry } from "../../../../src/domain/orders/order-registry.js"
@@ -328,7 +328,7 @@ function createMixedSellEventReconciler({ accounting, sharedState }) {
       terminalOrder: order,
       canonicalFills,
       canonicalFillAllocations: allocations,
-      minProfit: "0.01",
+      minProfit: String(pairConfig.minProfit),
     })
   }
 }
@@ -827,7 +827,10 @@ async function reconcileRecoverySellFill({
     "A profitable closed cycle must leave no outstanding recovery cost basis.")
   assert.equal(fixture.accounting.getLegacyPosition({
     marketId: market.id,
-  }).remainingQuantity, "0")
+  }).remainingQuantity, subtractDecimal({
+    left: String(pairConfig.legacyPosition.quantity),
+    right: String(pairConfig.sellQuantity),
+  }))
   assert.equal(durableMixedSellRecorded, true,
     "The mixed-SELL accounting result must be durably recorded.")
   const appendSnapshot = fixture.mixedSellAppendSnapshots.at(-1)
