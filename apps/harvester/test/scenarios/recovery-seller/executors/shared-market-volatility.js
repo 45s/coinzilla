@@ -72,7 +72,7 @@ function createConflictingSharedMarketConfig({ input }) {
           [input.marketSymbol]: {
             enabled: true,
             tradingEnvironment: "testnet",
-            enableVolatilityProtection: input.rsProtectionEnabled,
+            enableVolatilityProtection: input.lprProtectionEnabled,
             legacyPosition: {
               invested: 10,
               quantity: 1,
