@@ -15,14 +15,14 @@ export const RECOVERY_SELLER_ACCOUNTING_ERROR_CODES = Object.freeze({
 const ALLOWED_CODES = Object.values(RECOVERY_SELLER_ACCOUNTING_ERROR_CODES)
 
 /**
- * Typed failure for Recovery Seller accounting, ownership and durable reservation boundaries.
+ * Typed failure for Legacy Position Reducer accounting, ownership and durable reservation boundaries.
  *
  * @extends {SystemCustomError}
  */
-export class RecoverySellerAccountingError extends SystemCustomError {
+export class LegacyPositionReducerAccountingError extends SystemCustomError {
   /**
    * @param {object} options
-   * @param {string} options.code - Registered Recovery Seller accounting failure code.
+   * @param {string} options.code - Registered Legacy Position Reducer accounting failure code.
    * @param {string} options.message - Safe, actionable failure description.
    * @param {object} [options.context] - Bounded scalar diagnostic context.
    * @param {Error} [options.cause] - Original lower-level failure.
