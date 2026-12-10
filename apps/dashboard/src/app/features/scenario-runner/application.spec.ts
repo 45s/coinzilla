@@ -6,8 +6,8 @@ import type { ScenarioGraphDefinition, ScenarioGraphSession, ScenarioRunProfile 
 const scenario = {
   catalogKey: 'opaque-registration::example-scenario',
   registrationId: 'opaque-registration',
-  strategyKey: 'RS',
-  strategyName: 'Recovery Seller',
+  strategyKey: 'LPR',
+  strategyName: 'Legacy Position Reducer',
   id: 'example-scenario',
   name: 'Example scenario',
   layer: 'application',
