@@ -2,18 +2,18 @@ import assert from "node:assert/strict"
 import test from "node:test"
 
 import { executeWithHsr } from "../../../shared/hsr.js"
-import { recoverySellerSharedMarketVolatilityScenario as scenario } from "./scenario.js"
+import { legacyPositionReducerSharedMarketVolatilityScenario as scenario } from "./scenario.js"
 
 test("RS-008-017 executes shared-market volatility configuration through HSR", async () => {
   const result = await executeWithHsr({
-    strategyId: "RS",
+    strategyId: "legacy-position-reducer",
     scenario,
   })
 
   assert.equal(
     result.output?.passed,
     true,
-    `The production shared-market configuration gate must reject conflicting CG/RS settings: ${JSON.stringify(result.output?.assertions)}`,
+    `The production shared-market configuration gate must reject conflicting CG/LPR settings: ${JSON.stringify(result.output?.assertions)}`,
   )
   assert.deepEqual(
     result.output.expected,
