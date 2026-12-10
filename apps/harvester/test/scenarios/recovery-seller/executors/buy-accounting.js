@@ -1,25 +1,25 @@
 import { isDeepStrictEqual } from "node:util"
 import {
-  recoverySellerBuyApplicationHandlers,
-  recoverySellerBuyDomainHandlers,
+  legacyPositionReducerBuyApplicationHandlers,
+  legacyPositionReducerBuyDomainHandlers,
 } from "../buy-accounting.scenario.test.js"
-import { runRecoverySellerDomainScenario } from "../runners/run-domain-scenario.js"
-import { runRecoverySellerApplicationScenario } from "../runners/run-application-scenario.js"
+import { runLegacyPositionReducerDomainScenario } from "../runners/run-domain-scenario.js"
+import { runLegacyPositionReducerApplicationScenario } from "../runners/run-application-scenario.js"
 
 const TRACE_SOURCES = Object.freeze({
-  "evaluate-recovery-buy-policy-scenario": "evaluateRecoverySellerBuyDecision",
-  "apply-recovery-buy-scenario": "createRecoverySellerAccountingWorkflow.applyBuyFill",
+  "evaluate-recovery-buy-policy-scenario": "evaluateLegacyPositionReducerBuyDecision",
+  "apply-recovery-buy-scenario": "createLegacyPositionReducerAccountingWorkflow.applyBuyFill",
   "apply-recovery-buy-fee-record-scenarios":
-    "createRecoverySellerAccountingWorkflow.applyBuyFill",
+    "createLegacyPositionReducerAccountingWorkflow.applyBuyFill",
   "evaluate-initial-buy-and-accounting-scenario":
-    "createRecoverySellerAccountingWorkflow.applyBuyFill",
+    "createLegacyPositionReducerAccountingWorkflow.applyBuyFill",
   "reject-invalid-buy-fill-ownership":
-    "createRecoverySellerAccountingWorkflow.applyBuyFill",
+    "createLegacyPositionReducerAccountingWorkflow.applyBuyFill",
   "validate-rejected-buy-fill-values":
-    "createRecoverySellerAccountingWorkflow.applyBuyFill",
+    "createLegacyPositionReducerAccountingWorkflow.applyBuyFill",
   "process-recovery-buy-order-event-orderings": "makeOrderEventWorkflow",
-  "submit-recovery-buy-with-unknown-outcome": "createRecoverySellerOrderSubmitter",
-  "evaluate-recovery-buy-budget-isolation": "createRecoverySellerActionAuthorizer",
+  "submit-recovery-buy-with-unknown-outcome": "createLegacyPositionReducerOrderSubmitter",
+  "evaluate-recovery-buy-budget-isolation": "createLegacyPositionReducerActionAuthorizer",
 })
 
 function createTrace({ definition, actual }) {
@@ -50,11 +50,11 @@ export async function executeBuyAccountingScenario({
   }
   const domain = definition.layer === "DOMAIN"
   const run = domain
-    ? runRecoverySellerDomainScenario
-    : runRecoverySellerApplicationScenario
+    ? runLegacyPositionReducerDomainScenario
+    : runLegacyPositionReducerApplicationScenario
   const handlers = domain
-    ? recoverySellerBuyDomainHandlers
-    : recoverySellerBuyApplicationHandlers
+    ? legacyPositionReducerBuyDomainHandlers
+    : legacyPositionReducerBuyApplicationHandlers
   const execution = await run({
     scenario: definition,
     handlers,
@@ -72,7 +72,7 @@ export async function executeBuyAccountingScenario({
   })
   return Object.freeze({
     runId,
-    strategyId: "RS",
+    strategyId: "legacy-position-reducer",
     scenarioId: definition.id,
     scenarioName: definition.name,
     input,
