@@ -4,7 +4,7 @@ import os from "node:os"
 import path from "node:path"
 import test from "node:test"
 import { authenticateLocalOperator } from "../../../infrastructure/security/local-operator-identity.js"
-import { createRecoverySellerStopDecision, createRecoverySellerStopState, latchRecoverySellerStop } from "../../../domain/strategies/recovery-seller/stop-decision.js"
+import { createLegacyPositionReducerStopDecision, createLegacyPositionReducerStopState, latchLegacyPositionReducerStop } from "../../../domain/strategies/recovery-seller/stop-decision.js"
 import { createFileOperationalStateStore } from "../../../infrastructure/operational-state/create-file-store.js"
 import { recordSafetyBlockerRaised } from "../../record-safety-control-facts.js"
 import { resolveRecoverySellerStop } from "./resolve-stop.js"
@@ -81,9 +81,9 @@ async function createStoppedBlocker(t) {
     evidenceDigest: "a".repeat(64),
   })
   assert.equal(raised.ok, true, "The triggering RS STOP blocker must be durably recorded first.")
-  const stopState = latchRecoverySellerStop({
-    state: createRecoverySellerStopState(),
-    decision: createRecoverySellerStopDecision({
+  const stopState = latchLegacyPositionReducerStop({
+    state: createLegacyPositionReducerStopState(),
+    decision: createLegacyPositionReducerStopDecision({
       explanation: "An unexpected RS execution outcome requires reconciliation",
     }),
   })
