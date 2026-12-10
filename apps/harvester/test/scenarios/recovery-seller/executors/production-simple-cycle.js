@@ -777,7 +777,7 @@ async function assertAppliedBuyFill({ fixture, order, ownership, initialBuyPrice
   const applied = await fixture.orderEvents.processUserDataEvent({
     event: {
       eventType: "executionReport",
-      executionType: "NEW",
+      executionType: "TRADE",
       executedOrder: terminalOrder,
     },
   })
@@ -925,7 +925,7 @@ async function processRecoverySellTerminalEvent({ fixture, order, sellPrice }) {
   return fixture.orderEvents.processUserDataEvent({
     event: {
       eventType: "executionReport",
-      executionType: "NEW",
+      executionType: "TRADE",
       executedOrder: terminalOrder,
     },
   })
@@ -1188,7 +1188,7 @@ function createScenarioAssertions({ output, evidence }) {
     passed: evidence.userDataEventCount === 2 &&
       evidence.userDataEvents.every((event) =>
         event.eventType === "executionReport" &&
-        event.executionType === "NEW" &&
+        event.executionType === "TRADE" &&
         event.orderStatus === "FILLED"),
     actual: evidence.userDataEvents,
     expected: 2,
