@@ -3,7 +3,7 @@ import { CanonicalOrder, Fill } from "@coinzilla/entities"
 import { ensure, toResult } from "@coinzilla/utils"
 import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
 import {
-  RECOVERY_SELLER_ACCOUNTING_ERROR_CODES,
+  LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES,
   LegacyPositionReducerAccountingError,
 } from "../../../domain/strategies/recovery-seller/recovery-seller-accounting-error.js"
 
@@ -17,12 +17,12 @@ function createFactId({ marketId, cycleId, sellOrderClientId, sellOrderBrokerOrd
     sellOrderBrokerOrderId,
   ])
   const digest = createHash("sha256").update(identity).digest("hex")
-  return `recovery-seller-mixed-sell-reconciled:${digest}`
+  return `legacy-position-reducer-mixed-sell-reconciled:${digest}`
 }
 
 function createReconciliationInputError({ message, options, cause }) {
   return new LegacyPositionReducerAccountingError({
-    code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.RECONCILIATION_INVALID,
+    code: LEGACY_POSITION_REDUCER_ACCOUNTING_ERROR_CODES.RECONCILIATION_INVALID,
     message,
     context: {
       marketId: options.terminalOrder?.market?.id ?? null,
@@ -47,7 +47,7 @@ function validateTerminalOrder({ terminalOrder, options }) {
 
 function validateLegacyPositionReducerOwnership({ ownership, options }) {
   if (
-    ownership?.strategyId !== StrategyId.RECOVERY_SELLER ||
+    ownership?.strategyId !== StrategyId.LEGACY_POSITION_REDUCER ||
     ownership.purpose !== "RECOVERY_SELL" ||
     typeof ownership.cycleId !== "string" || !ownership.cycleId.trim() ||
     typeof ownership.positionId !== "string" || !ownership.positionId.trim()
@@ -187,7 +187,7 @@ function createLegacyPositionReducerMixedSellReconciledFact({
   })
   return {
     factId,
-    factType: "RECOVERY_SELLER_MIXED_SELL_RECONCILED",
+    factType: "LEGACY_POSITION_REDUCER_MIXED_SELL_RECONCILED",
     data: {
       cycleId: ownership.cycleId,
       marketId: market.id,
