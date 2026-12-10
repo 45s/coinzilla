@@ -618,7 +618,15 @@ function validateSafetyBlockerResolutionOwnership({ raisedBlocker, resolution })
     if (resolution.resolution !== "OPERATOR_ACTION") {
       throw new Error("Legacy Position Reducer STOP must remain exclusively owned by its operator-action resolver")
     }
-    if (hasOperatorMetadata) {
+    if (isCanonicalLprStop) {
+      if (!hasOperatorMetadata) {
+        throw new Error("Canonical Legacy Position Reducer STOP resolution requires structured OS-account action metadata")
+      }
+      validateStructuredLegacyPositionReducerStopResolution({
+        raisedBlocker,
+        resolution,
+      })
+    } else if (hasOperatorMetadata) {
       validateStructuredLegacyPositionReducerStopResolution({
         raisedBlocker,
         resolution,
