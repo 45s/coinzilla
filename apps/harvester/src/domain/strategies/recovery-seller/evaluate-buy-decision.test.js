@@ -1,17 +1,17 @@
 import test from "node:test"
 import assert from "node:assert/strict"
 import { StrategyId } from "../strategy-ids.js"
-import { evaluateRecoverySellerBuyDecision } from "./evaluate-buy-decision.js"
+import { evaluateLegacyPositionReducerBuyDecision } from "./evaluate-buy-decision.js"
 import {
-  createRecoverySellerCycleState,
-  reconcileRecoverySellerCycleSell,
-  recordRecoverySellerCycleSellSubmission,
-  startNextRecoverySellerCycle,
+  createLegacyPositionReducerCycleState,
+  reconcileLegacyPositionReducerCycleSell,
+  recordLegacyPositionReducerCycleSellSubmission,
+  startNextLegacyPositionReducerCycle,
 } from "./cycle-state.js"
 import {
-  createRecoverySellerStopDecision,
-  createRecoverySellerStopState,
-  latchRecoverySellerStop,
+  createLegacyPositionReducerStopDecision,
+  createLegacyPositionReducerStopState,
+  latchLegacyPositionReducerStop,
 } from "./stop-decision.js"
 
 const marketPrice = {
@@ -119,13 +119,13 @@ function ownedOrder({
 }
 
 function evaluate(overrides = {}) {
-  return evaluateRecoverySellerBuyDecision({
-    stopState: createRecoverySellerStopState(),
+  return evaluateLegacyPositionReducerBuyDecision({
+    stopState: createLegacyPositionReducerStopState(),
     marketPrice,
     pairConfig,
     marketMetadata,
     activeOrders: [],
-    cycleState: createRecoverySellerCycleState({
+    cycleState: createLegacyPositionReducerCycleState({
       cycleId: "rs-cycle-1",
       positionId: "rs-position-1",
     }),
@@ -142,7 +142,7 @@ test("plans the initial BUY using Conservative cadence, tranche size and downwar
   const result = evaluate()
 
   assert.equal(result.decision.outcome, "SUBMIT",
-    "An eligible initial RS tranche must produce a pure SUBMIT decision.")
+    "An eligible initial LPR tranche must produce a pure SUBMIT decision.")
   assert.deepEqual(result.action, {
     side: "BUY",
     purpose: "RECOVERY_BUY",
@@ -178,7 +178,7 @@ test("prices the next tranche from the reconciled completed-BUY VWAP, not the cu
     "An existing recovery Position must be distinguished from the initial tranche.")
 })
 
-test("blocks the next BUY when the RS per-pair investment limit would be exceeded", () => {
+test("blocks the next BUY when the LPR per-pair investment limit would be exceeded", () => {
   const result = evaluate({
     pairConfig: {
       ...pairConfig,
@@ -193,7 +193,7 @@ test("blocks the next BUY when the RS per-pair investment limit would be exceede
   })
 
   assert.equal(result.decision.outcome, "BLOCK",
-    "The RS investment limit must block only a new BUY intent.")
+    "The LPR investment limit must block only a new BUY intent.")
   assert.equal(result.decision.reasonCode, "INVESTMENT_LIMIT_REACHED",
     "Investment-limit blocks must have a stable policy reason.")
   assert.equal(result.action, undefined,
@@ -215,7 +215,7 @@ test("latches STOP when a BUY commitment exists without an identifiable active o
     "No additional BUY may be planned while an unowned commitment remains unresolved.")
 })
 
-test("waits for an existing acknowledged RS order instead of creating a duplicate BUY", () => {
+test("waits for an existing acknowledged LPR order instead of creating a duplicate BUY", () => {
   const result = evaluate({
     activeOrders: [ownedOrder({
       side: "BUY",
@@ -226,7 +226,7 @@ test("waits for an existing acknowledged RS order instead of creating a duplicat
   })
 
   assert.equal(result.decision.outcome, "WAIT",
-    "An acknowledged active RS order must suppress another BUY until its authoritative update.")
+    "An acknowledged active LPR order must suppress another BUY until its authoritative update.")
   assert.deepEqual(result.decision.orderIdentity, {
     clientOrderId: "rs-buy-1",
     brokerOrderId: "exchange-1",
@@ -235,7 +235,7 @@ test("waits for an existing acknowledged RS order instead of creating a duplicat
     "An active order must never produce a duplicate action.")
 })
 
-test("latches STOP and reconciles the original identity for an unknown or unacknowledged RS order", () => {
+test("latches STOP and reconciles the original identity for an unknown or unacknowledged LPR order", () => {
   const result = evaluate({
     activeOrders: [ownedOrder({
       side: "BUY",
@@ -258,11 +258,11 @@ test("latches STOP and reconciles the original identity for an unknown or unackn
 })
 
 test("keeps a previously latched STOP sticky and returns no new BUY action", () => {
-  const originalStop = createRecoverySellerStopDecision({
+  const originalStop = createLegacyPositionReducerStopDecision({
     explanation: "The prior SELL execution has an unmodeled terminal result",
   })
-  const stopState = latchRecoverySellerStop({
-    state: createRecoverySellerStopState(),
+  const stopState = latchLegacyPositionReducerStop({
+    state: createLegacyPositionReducerStopState(),
     decision: originalStop,
   })
   const result = evaluate({
@@ -345,7 +345,7 @@ test("latches STOP for malformed or unmodeled active-order snapshots", () => {
 })
 
 
-test("blocks new BUYs when RS is operator-stopped, the market is paused, or reconciliation is incomplete", () => {
+test("blocks new BUYs when LPR is operator-stopped, the market is paused, or reconciliation is incomplete", () => {
   const operatorStopped = evaluate({
     strategyStopped: true,
   })
@@ -383,14 +383,14 @@ test("fails closed when an explicit readiness flag is missing", () => {
 
 
 test("waits on the still-open BUY after a canceled SELL is reconciled for recalculation", () => {
-  const submitted = recordRecoverySellerCycleSellSubmission({
-    state: createRecoverySellerCycleState({
+  const submitted = recordLegacyPositionReducerCycleSellSubmission({
+    state: createLegacyPositionReducerCycleState({
       cycleId: "rs-cycle-1",
       positionId: "rs-position-1",
     }),
     orderIdentity: { clientOrderId: "rs-sell-1" },
   })
-  const unresolved = reconcileRecoverySellerCycleSell({
+  const unresolved = reconcileLegacyPositionReducerCycleSell({
     state: submitted,
     orderIdentity: { clientOrderId: "rs-sell-1" },
     terminalOrderStatus: "CANCELED",
@@ -420,8 +420,8 @@ test("waits on the still-open BUY after a canceled SELL is reconciled for recalc
 })
 
 test("latches STOP and reconciles the recorded sole SELL when its active-order evidence is missing", () => {
-  const cycleState = recordRecoverySellerCycleSellSubmission({
-    state: createRecoverySellerCycleState({
+  const cycleState = recordLegacyPositionReducerCycleSellSubmission({
+    state: createLegacyPositionReducerCycleState({
       cycleId: "rs-cycle-1",
       positionId: "rs-position-1",
     }),
@@ -448,8 +448,8 @@ test("latches STOP and reconciles the recorded sole SELL when its active-order e
 })
 
 test("waits on the cycle's existing SELL without canceling or replacing it", () => {
-  const cycleState = recordRecoverySellerCycleSellSubmission({
-    state: createRecoverySellerCycleState({
+  const cycleState = recordLegacyPositionReducerCycleSellSubmission({
+    state: createLegacyPositionReducerCycleState({
       cycleId: "rs-cycle-1",
       positionId: "rs-position-1",
     }),
@@ -489,14 +489,14 @@ test("waits on the cycle's existing SELL without canceling or replacing it", () 
 })
 
 test("allows the next BUY only after the previous cycle is closed and a new cycle state is created", () => {
-  const submitted = recordRecoverySellerCycleSellSubmission({
-    state: createRecoverySellerCycleState({
+  const submitted = recordLegacyPositionReducerCycleSellSubmission({
+    state: createLegacyPositionReducerCycleState({
       cycleId: "rs-cycle-1",
       positionId: "rs-position-1",
     }),
     orderIdentity: { clientOrderId: "rs-sell-1" },
   })
-  const closed = reconcileRecoverySellerCycleSell({
+  const closed = reconcileLegacyPositionReducerCycleSell({
     state: submitted,
     orderIdentity: { clientOrderId: "rs-sell-1" },
     terminalOrderStatus: "FILLED",
@@ -506,7 +506,7 @@ test("allows the next BUY only after the previous cycle is closed and a new cycl
   const closedResult = evaluate({
     cycleState: closed,
   })
-  const nextCycle = startNextRecoverySellerCycle({
+  const nextCycle = startNextLegacyPositionReducerCycle({
     previousState: closed,
     nextCycleId: "rs-cycle-2",
   })
@@ -612,7 +612,7 @@ test("fails closed when an accumulating cycle already has SELL proceeds", () => 
 })
 
 
-test("fails closed and reconciles an RS order owned by a different recovery cycle", () => {
+test("fails closed and reconciles an LPR order owned by a different recovery cycle", () => {
   const result = evaluate({
     activeOrders: [ownedOrder({
       side: "BUY",
@@ -634,7 +634,7 @@ test("fails closed and reconciles an RS order owned by a different recovery cycl
 test("requires the stable Recovery Position identity for every BUY intent", () => {
   const missingPositionId = evaluate({
     cycleState: Object.freeze({
-      ...createRecoverySellerCycleState({
+      ...createLegacyPositionReducerCycleState({
         cycleId: "rs-cycle-1",
         positionId: "rs-position-1",
       }),
@@ -658,7 +658,7 @@ test("requires the stable Recovery Position identity for every BUY intent", () =
   assert.equal(mismatchedPosition.action, undefined)
 })
 
-test("reconciles an active RS order whose Position ownership does not match the current policy context", () => {
+test("reconciles an active LPR order whose Position ownership does not match the current policy context", () => {
   const result = evaluate({
     activeOrders: [ownedOrder({
       side: "BUY",
@@ -671,7 +671,7 @@ test("reconciles an active RS order whose Position ownership does not match the 
   assert.equal(result.stopState.status, "STOPPED",
     "A same-cycle order owned by a different Position must not be adopted.")
   assert.equal(result.decision.outcome, "RECONCILE",
-    "The mismatched RS order must remain available for reconciliation by its original identity.")
+    "The mismatched LPR order must remain available for reconciliation by its original identity.")
   assert.equal(result.decision.orderIdentity.clientOrderId, "rs-buy-other-position")
   assert.equal(result.action, undefined)
 })
