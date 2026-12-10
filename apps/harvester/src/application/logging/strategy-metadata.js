@@ -13,4 +13,13 @@ export const strategyMetadataById = Object.freeze({
     displayName: "Legacy Position Reducer",
     logMarker: "🟣 LPR",
   }),
+  // Historical log records retain their original serialized identity.
+  "RS_recoverySeller": Object.freeze({
+    displayName: "Legacy Position Reducer",
+    logMarker: "🟣 LPR",
+  }),
+  "recovery-seller": Object.freeze({
+    displayName: "Legacy Position Reducer",
+    logMarker: "🟣 LPR",
+  }),
 })
