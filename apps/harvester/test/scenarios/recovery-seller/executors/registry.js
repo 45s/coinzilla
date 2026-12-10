@@ -1,11 +1,11 @@
 import { isDeepStrictEqual } from "node:util"
 import { createScenarioExecutorRegistry } from "../../shared/execution-contract.js"
 import {
-  createRecoverySellerHarvesterOptions,
-  executeRecoverySellerHarvesterRuntimeScenario,
-  applyRecoverySellerProductionGraphEvent,
-  captureRecoverySellerProductionGraphEvidence,
-  evaluateRecoverySellerProductionGraphGuard,
+  createLegacyPositionReducerHarvesterOptions,
+  executeLegacyPositionReducerHarvesterRuntimeScenario,
+  applyLegacyPositionReducerProductionGraphEvent,
+  captureLegacyPositionReducerProductionGraphEvidence,
+  evaluateLegacyPositionReducerProductionGraphGuard,
 } from "./production-harvester-runtime.js"
 
 function createLazyExecutor({ modulePath, exportName, mapInput = (input) => input }) {
@@ -25,10 +25,10 @@ async function executeProfitabilityScenario({
   if (signal?.aborted) {
     throw new Error("Scenario worker was cancelled")
   }
-  const { calculateRecoverySellerProfitability } = await import(
+  const { calculateLegacyPositionReducerProfitability } = await import(
     "../../../../src/domain/strategies/recovery-seller/calculate-profitability.js"
   )
-  const actual = calculateRecoverySellerProfitability(input)
+  const actual = calculateLegacyPositionReducerProfitability(input)
   if (signal?.aborted) {
     throw new Error("Scenario worker was cancelled")
   }
@@ -41,7 +41,7 @@ async function executeProfitabilityScenario({
   })
   return Object.freeze({
     runId,
-    strategyId: "RS",
+    strategyId: "legacy-position-reducer",
     scenarioId: definition.id,
     scenarioName: definition.name,
     input,
@@ -59,8 +59,8 @@ async function executeProfitabilityScenario({
       Object.freeze({
         id: "decision-1",
         kind: "production-domain-function",
-        label: "Recovery Seller profitability calculation",
-        source: "calculateRecoverySellerProfitability",
+        label: "Legacy Position Reducer profitability calculation",
+        source: "calculateLegacyPositionReducerProfitability",
         inputs: input,
         outputs: actual,
       }),
@@ -77,7 +77,7 @@ async function executeProfitabilityScenario({
   })
 }
 
-export const RECOVERY_SELLER_SCENARIO_EXECUTORS = createScenarioExecutorRegistry({
+export const LEGACY_POSITION_REDUCER_SCENARIO_EXECUTORS = createScenarioExecutorRegistry({
   bindings: [
     {
       executorId: "recovery-seller.authorization-custody",
@@ -149,17 +149,17 @@ export const RECOVERY_SELLER_SCENARIO_EXECUTORS = createScenarioExecutorRegistry
     },
     {
       executorId: "recovery-seller.production-harvester-runtime",
-      createHarvesterOptions: createRecoverySellerHarvesterOptions,
-      execute: executeRecoverySellerHarvesterRuntimeScenario,
-      applyGraphEvent: applyRecoverySellerProductionGraphEvent,
-      captureGraphEvidence: captureRecoverySellerProductionGraphEvidence,
-      evaluateGraphGuard: evaluateRecoverySellerProductionGraphGuard,
+      createHarvesterOptions: createLegacyPositionReducerHarvesterOptions,
+      execute: executeLegacyPositionReducerHarvesterRuntimeScenario,
+      applyGraphEvent: applyLegacyPositionReducerProductionGraphEvent,
+      captureGraphEvidence: captureLegacyPositionReducerProductionGraphEvidence,
+      evaluateGraphGuard: evaluateLegacyPositionReducerProductionGraphGuard,
     },
     {
       executorId: "recovery-seller.production-runtime",
       execute: createLazyExecutor({
         modulePath: "../runtime-scenario.js",
-        exportName: "executeRecoverySellerRuntimeScenario",
+        exportName: "executeLegacyPositionReducerRuntimeScenario",
         mapInput: ({ definition, runId, input, signal }) => ({
           runId,
           scenarioId: definition.id,
