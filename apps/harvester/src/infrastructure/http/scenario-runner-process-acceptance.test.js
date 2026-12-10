@@ -237,7 +237,10 @@ async function getLegacyPositionReducerApiRegistration({ host, registration, sce
     item.strategyId === registration.strategyId)
   assert.ok(apiRegistration,
     `The public DSR API must publish the canonical Legacy Position Reducer registration. ` +
-    `Host catalog: ${JSON.stringify(host.catalog.map(({ strategyId, strategyKey }) => ({ strategyId, strategyKey })))}; ` +
+    `Host catalog: ${JSON.stringify(host.catalog.map(({ strategyId, strategyKey }) => ({
+      strategyId,
+      strategyKey,
+    })))}; ` +
     `API response: ${response.body}`)
   assert.equal(apiRegistration.scenarios.length, scenarioCount,
     "The public DSR API must expose the complete canonical Legacy Position Reducer inventory.")
