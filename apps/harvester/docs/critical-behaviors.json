@@ -128,7 +128,7 @@
         },
         {
           "path": "src/infrastructure/operational-state/helpers/validate-operational-state-order-facts.test.js",
-          "name": "requires complete Position and cycle identity for an RS-owned durable SELL intent",
+          "name": "requires complete Position and cycle identity for a Legacy Position Reducer-owned durable SELL intent",
           "kind": "normal"
         },
         {
@@ -4385,6 +4385,53 @@
         "A failed durable SELL-intent persistence attempt before order registration must latch the run-local account STOP without registering an active UNKNOWN order or invoking the broker.",
         "SELL-plan preview uses a valid hypothetical ACCUMULATING cycle with prior SELL identity and terminal fields cleared, without mutating persisted cycle state or reservation.",
         "Post-fill SELL-plan preview merges event and last-runtime price maps so an empty event state cannot erase the latest fresh market price."
+      ]
+    },
+    {
+      "id": "LEGACY_POSITION_REDUCER_MIXED_SELL_ACCOUNTING",
+      "title": "Legacy Position Reducer mixed SELL allocation, reconciliation and atomic accounting projections",
+      "sourceModules": [
+        "src/domain/strategies/recovery-seller/mixed-sell-fill-accounting.js"
+      ],
+      "integrationRequired": true,
+      "tests": [
+        {
+          "path": "src/domain/strategies/recovery-seller/mixed-sell-fill-accounting.test.js",
+          "name": "commits a fully reconciled mixed SELL to recovery and legacy projections together",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/strategies/recovery-seller/mixed-sell-fill-accounting.test.js",
+          "name": "commits every partial canonical Fill only after the complete terminal order reconciles",
+          "kind": "integration"
+        },
+        {
+          "path": "src/domain/strategies/recovery-seller/mixed-sell-fill-accounting.test.js",
+          "name": "treats a repeated complete mixed SELL accounting commit as an exact no-op",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/strategies/recovery-seller/mixed-sell-fill-accounting.test.js",
+          "name": "rejects a partial projection replay instead of silently repairing split accounting history",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-accounting-workflow.test.js",
+          "name": "commits reconciled LPR projections and releases the shared SELL reservation atomically",
+          "kind": "integration"
+        },
+        {
+          "path": "test/scenarios/recovery-seller/buy-sell-buy/production-simple-cycle/execution.test.js",
+          "name": "RS-005-016 executes the configured Legacy Position Reducer BUY-to-SELL-to-next-BUY production cycle through user-data event reconciliation",
+          "kind": "integration"
+        }
+      ],
+      "runtimeStatus": "active",
+      "invariants": [
+        "Reconcile terminal mixed SELL accounting from canonical Fill history and the registered allocation plan.",
+        "Commit recovery and legacy accounting projections atomically only after durable reconciliation succeeds.",
+        "A duplicate terminal mixed SELL replay is an exact no-op; split projection history fails closed.",
+        "Debit only the configured legacy slice and preserve the remaining legacy quantity after the recovery cycle closes."
       ]
     }
   ],
