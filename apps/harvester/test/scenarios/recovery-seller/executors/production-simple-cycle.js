@@ -35,7 +35,12 @@ import { createLegacyPositionReducerOrderSubmitter } from "../../../../src/use-c
 import { createLegacyPositionReducerStopWorkflow } from "../../../../src/use-cases/strategies/recovery-seller/create-stop-workflow.js"
 import { makeOrderEventWorkflow } from "../../../../src/use-cases/order-event-workflow.js"
 
-const pairConfig = legacyPositionReducerPairs.ARBUSDT
+const pairConfig = Object.freeze({
+  ...legacyPositionReducerPairs.ARBUSDT,
+  makerPercent: 0,
+  takerPercent: 0,
+  thirdAssetFeeQuoteValue: "0",
+})
 const marketSpecification = tokenSpecification.ARB.markets.ARBUSDT
 const priceIncrement = `0.${"0".repeat(marketSpecification.pricePrecision - 1)}1`
 const quantityIncrement = `0.${"0".repeat(marketSpecification.quantityPrecision - 1)}1`
@@ -134,6 +139,22 @@ function createSharedState() {
     legacyPositionReducerCycleOutcomes: new Map(),
     updateQueue: Promise.resolve(),
   }
+}
+
+function resolveFreeBalanceAmount({
+  assetId,
+  baseAsset,
+  quoteAsset,
+  baseQuantity,
+  quoteQuantity,
+}) {
+  if (assetId === quoteAsset.id) {
+    return quoteQuantity
+  }
+  if (assetId === baseAsset.id) {
+    return baseQuantity
+  }
+  return "0"
 }
 
 function createAccountSnapshot({

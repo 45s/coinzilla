@@ -74,7 +74,11 @@ function createHistoricalLegacyPositionReducerStopRecord({
     record,
     previousManifestDigest,
   })
-  return { blockerId, record, checkpoint }
+  return {
+    blockerId,
+    record,
+    checkpoint,
+  }
 }
 
 async function appendHistoricalLegacyPositionReducerStopFact({
@@ -104,7 +108,10 @@ async function appendHistoricalLegacyPositionReducerStopFact({
   )
   const verified = await previousStore.verify()
   assert.equal(verified.ok, true, verified.errors?.[0]?.message)
-  return { blockerId, record }
+  return {
+    blockerId,
+    record,
+  }
 }
 
 async function seedHistoricalLegacyPositionReducerStopStore({ directory } = {}) {
