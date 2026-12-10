@@ -281,7 +281,9 @@ function createDispatchFixture({ accounting, stopWorkflow }) {
     },
     getLegacyPositionReducerMarketMetadata: async () => marketMetadata,
     getAccountSnapshot: async () => createAccountSnapshot(),
-   })
+    getPortfolio: () => accounting.getPortfolio(),
+    evaluateBuyDecision: evaluateLegacyPositionReducerBuyDecision,
+  })
 }
 
 function createOrderEventState({ sharedState }) {
