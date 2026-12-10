@@ -409,7 +409,7 @@ async function executeScenarioThroughApi({
   apiBase,
   scenario,
   definition = scenario,
-  strategyId = "RS",
+  strategyId = "legacy-position-reducer",
   input = scenario.defaultInput ?? {},
   execution,
 }) {
