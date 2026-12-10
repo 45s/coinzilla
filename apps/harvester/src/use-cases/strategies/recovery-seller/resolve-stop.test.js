@@ -97,7 +97,7 @@ async function appendHistoricalStopBlocker({
     formatVersion: 1,
     schemaVersion: 1,
     sequence: (BigInt(priorRecord.sequence) + 1n).toString(),
-    factId: \`safety-blocker-raised:\${blockerId}\`,
+    factId: factId: `safety-blocker-raised:${blockerId}`,
     factType: "SAFETY_BLOCKER_RAISED",
     runtimeSessionId: store.runtimeSessionId,
     recordedAt: new Date(Date.parse(priorRecord.recordedAt) + 1).toISOString(),
@@ -122,12 +122,12 @@ async function appendHistoricalStopBlocker({
   })
   await appendFile(
     path.join(directory, "facts.jsonl"),
-    \`\${canonicalStringifyOperationalStateValue(record)}\n\`,
+    `${canonicalStringifyOperationalStateValue(record)}\n`,
     "utf8",
   )
   await appendFile(
     path.join(directory, "manifest.jsonl"),
-    \`\${canonicalStringifyOperationalStateValue(checkpoint)}\n\`,
+    `${canonicalStringifyOperationalStateValue(checkpoint)}\n`,
     "utf8",
   )
   const verified = await store.verify()
