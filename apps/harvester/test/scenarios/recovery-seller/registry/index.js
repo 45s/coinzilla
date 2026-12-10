@@ -102,5 +102,6 @@ export {
 export const legacyPositionReducerScenarioRegistry = Object.freeze([
   ...discoveredScenarioDefinitions,
 ])
-// Compatibility export for older scenario catalog consumers.
+// Compatibility exports for existing scenario catalog consumers.
+export const recoverySellerScenarioRegistry = legacyPositionReducerScenarioRegistry
 export const recoverySellerMixedSellPlanningScenarios = legacyPositionReducerMixedSellPlanningScenarios
