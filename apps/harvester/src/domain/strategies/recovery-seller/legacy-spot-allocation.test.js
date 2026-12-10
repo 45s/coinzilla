@@ -104,7 +104,7 @@ test("tracks only Spot base quantity left after every Portfolio Position for the
           quoteQuantity: "300",
         }),
         positionId: "position:rs:btcfdusd",
-        strategyId: StrategyId.RECOVERY_SELLER,
+        strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       },
     ],
   })
