@@ -674,3 +674,24 @@ test("rejects commission asset codes that do not match canonical market assets",
     "Fee identity must use the canonical market asset ID and code.",
   )
 })
+
+
+test("reads historical Recovery Seller Positions as LPR without rewriting their stable Position ID", () => {
+  const historicalPositionId = '["market:binance:BTCUSDT","RS_recoverySeller"]'
+  const historicalPosition = new Position({
+    positionId: historicalPositionId,
+    strategyId: "RS_recoverySeller",
+    market,
+    baseQuantity: new Quantity({ amount: "2", asset: baseAsset }),
+    quoteNetCashFlow: new Money({ amount: "-200", asset: quoteAsset }),
+    spent: new Money({ amount: "200", asset: quoteAsset }),
+  })
+
+  assert.equal(historicalPosition.strategyId, StrategyId.LEGACY_POSITION_REDUCER,
+    "Historical persisted strategy ownership must normalize to the canonical LPR identity.")
+  assert.equal(historicalPosition.positionId, historicalPositionId,
+    "The original historical Position key must remain unchanged for existing references and audit provenance.")
+  assert.equal(Position.empty({ market, strategyId: "RS_recoverySeller" }).positionId,
+    Position.empty({ market, strategyId: StrategyId.LEGACY_POSITION_REDUCER }).positionId,
+    "New Position IDs created through a historical alias must use the canonical LPR identity.")
+})
