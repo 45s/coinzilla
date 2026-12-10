@@ -30,7 +30,7 @@ async function latchMissingActionAuthorizer({ recoverySellerStopWorkflow } = {})
 function assertRuntimeDispatchDependencies({
   recoverySellerWorkflow,
   recoverySellerStopWorkflow,
-  recoverySellerPairs,
+  legacyPositionReducerPairs,
   getRecoverySellerMarketMetadata,
   getAccountSnapshot,
 } = {}) {
@@ -41,8 +41,8 @@ function assertRuntimeDispatchDependencies({
       typeof recoverySellerStopWorkflow?.latch !== "function") {
     throw new TypeError("Recovery Seller runtime dispatch requires the durable global STOP workflow")
   }
-  if (!recoverySellerPairs || typeof recoverySellerPairs !== "object" ||
-      Array.isArray(recoverySellerPairs) || Object.keys(recoverySellerPairs).length === 0) {
+  if (!legacyPositionReducerPairs || typeof legacyPositionReducerPairs !== "object" ||
+      Array.isArray(legacyPositionReducerPairs) || Object.keys(legacyPositionReducerPairs).length === 0) {
     throw new TypeError("Recovery Seller runtime dispatch requires configured RS pairs")
   }
   if (typeof getRecoverySellerMarketMetadata !== "function" ||
@@ -55,7 +55,7 @@ function createRuntimeEvaluatorFactory({ dependencies, getMarketPriceFreshness }
   const {
     recoverySellerWorkflow,
     recoverySellerStopWorkflow,
-    recoverySellerPairs,
+    legacyPositionReducerPairs,
     getRecoverySellerMarketMetadata,
     getAccountSnapshot,
     getPortfolio,
@@ -76,7 +76,7 @@ function createRuntimeEvaluatorFactory({ dependencies, getMarketPriceFreshness }
     return createRecoverySellerRuntimeEvaluator({
       recoverySellerWorkflow,
       recoverySellerStopWorkflow,
-      recoverySellerPairs,
+      legacyPositionReducerPairs,
       getRecoverySellerMarketMetadata,
       getAccountSnapshot,
       getPortfolio,
