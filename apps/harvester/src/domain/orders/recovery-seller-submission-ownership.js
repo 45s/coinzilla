@@ -109,4 +109,4 @@ export function validateStrategySubmissionOwnership({ order, purpose, ownership 
 }
 
 // Compatibility alias for historical Recovery Seller accounting callers.
-export const validateRecoverySellerSubmissionOwnership = validateStrategySubmissionOwnership
+export const validateLegacyPositionReducerSubmissionOwnership = validateStrategySubmissionOwnership
