@@ -44,7 +44,7 @@ Follow [the canonical Harvester scenario source contract](./test/scenarios/READM
 
 ## Canonical scenario definition and execution architecture — mandatory
 
-Follow the complete, strategy-neutral [Harvester scenario source contract](./test/scenarios/README.md). Its shared `defineScenario({...})` factory, shared execution contract, strategy-specific validators/executors, canonical discovery, and DSR acceptance rules apply to Recovery Seller, Conservative, and every future strategy. Use plain immutable objects only; never introduce a `Scenario` class or strategy-specific definition factory.
+Follow the complete, strategy-neutral [Harvester scenario source contract](./test/scenarios/README.md). Its shared `defineScenario({...})` factory, shared execution contract, strategy-specific validators/executors, canonical discovery, and DSR acceptance rules apply to Legacy Position Reducer, Conservative, and every future strategy. Use plain immutable objects only; never introduce a `Scenario` class or strategy-specific definition factory.
 
 Scenario definitions and scenario-specific executors belong under `test/scenarios`; executor bindings must not create a duplicate scenario catalogue. DSR and every runner must consume the same canonical definitions. `src/infrastructure/scenario-runner` remains generic lifecycle/isolation/cancellation/result infrastructure only. No strategy-specific adapter, catalogue, dispatch, or business logic belongs there. A test-only handler is not proof of DSR execution. Migrate legacy paths rather than adding allowlist exceptions.
 
@@ -70,7 +70,7 @@ This boundary applies repository-wide to every AI agent, coding assistant, human
 
 ## Legacy Position Reducer scenario work — mandatory
 
-For any Recovery Seller domain-scenario task, read [recovery-seller-scenario-testing.md](./docs/domain/legacy-position-reducer-scenario-testing.md) and the live [RS scenario matrix, issue #1780](https://github.com/45s/coinzilla/issues/1780) before editing. The playbook owns the RS-001…RS-010 family/subcase schema, A–K matrix crosswalk, file trees, domain/application boundaries, canonical fixture and fake-port contracts, independent financial oracles, test registration/commands, evidence requirements and phased delivery.
+For any Legacy Position Reducer domain-scenario task, read [legacy-position-reducer-scenario-testing.md](./docs/domain/legacy-position-reducer-scenario-testing.md) and the historical [RS scenario matrix, issue #1780](https://github.com/45s/coinzilla/issues/1780) before editing. The canonical runtime/config/persisted strategy ID is `legacy-position-reducer`; RS remains only in historical scenario IDs. The playbook owns the RS-001…RS-010 family/subcase schema, A–K matrix crosswalk, file trees, domain/application boundaries, canonical fixture and fake-port contracts, independent financial oracles, test registration/commands, evidence requirements and phased delivery.
 
 Do not treat existing RS unit/workflow/runtime/operator tests as scenario coverage. Do not invent or resolve STOP, third-asset valuation, restart/replay, or other deferred behavior in a scenario PR. Keep #1780, the repository scenario catalog, Harvester/root roadmaps and affected domain docs synchronized.
 
