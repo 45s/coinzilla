@@ -71,7 +71,8 @@
         "src/domain/orders/recovery-seller-submission-ownership.js",
         "src/infrastructure/operational-state/helpers/validate-operational-state-order-facts.js",
         "src/use-cases/strategies/coin-grabber-conservative/create-durable-lifecycle-publishers.js",
-        "src/use-cases/strategies/coin-grabber-conservative/submit-transition.js"
+        "src/use-cases/strategies/coin-grabber-conservative/submit-transition.js",
+        "src/use-cases/record-order-submission-outcome.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -137,7 +138,7 @@
         },
         {
           "path": "src/domain/orders/recovery-seller-submission-ownership.test.js",
-          "name": "returns immutable ownership for a matching Recovery Seller submission",
+          "name": "returns immutable ownership for a matching Legacy Position Reducer submission",
           "kind": "normal"
         },
         {
@@ -147,7 +148,7 @@
         },
         {
           "path": "src/domain/orders/recovery-seller-submission-ownership.test.js",
-          "name": "rejects Recovery Seller ownership metadata for an unowned submission",
+          "name": "rejects Legacy Position Reducer ownership metadata for an unowned submission",
           "kind": "failure"
         },
         {
@@ -157,12 +158,12 @@
         },
         {
           "path": "src/domain/orders/recovery-seller-submission-ownership.test.js",
-          "name": "rejects a CG owner using the Recovery Seller BUY purpose",
+          "name": "rejects a CG owner using the Legacy Position Reducer BUY purpose",
           "kind": "failure"
         },
         {
           "path": "src/domain/orders/recovery-seller-submission-ownership.test.js",
-          "name": "rejects an RS owner using a Conservative-only purpose",
+          "name": "rejects an LPR owner using a Conservative-only purpose",
           "kind": "failure"
         },
         {
@@ -1722,7 +1723,7 @@
       "tests": [
         {
           "path": "src/use-cases/strategies/recovery-seller/create-stop-workflow.test.js",
-          "name": "closes RS BUY and SELL admission before awaiting durable STOP persistence",
+          "name": "closes LPR BUY and SELL admission before awaiting durable STOP persistence",
           "kind": "failure"
         },
         {
@@ -1742,7 +1743,7 @@
         },
         {
           "path": "src/bootstrap/start-harvester.test.js",
-          "name": "restores a persisted RS STOP and keeps a restarted runtime observation-only",
+          "name": "restores a persisted LPR STOP and keeps a restarted runtime observation-only",
           "kind": "integration"
         },
         {
@@ -1772,7 +1773,7 @@
         },
         {
           "path": "src/use-cases/strategies/recovery-seller/create-stop-workflow.test.js",
-          "name": "does not restore Recovery Seller STOP from a user-data blocker with the same reason",
+          "name": "does not restore Legacy Position Reducer STOP from a user-data blocker with the same reason",
           "kind": "failure"
         },
         {
@@ -1812,7 +1813,7 @@
         },
         {
           "path": "src/bootstrap/start-harvester.test.js",
-          "name": "rejects a user-data ACCOUNT blocker with the RS STOP reason instead of treating it as an RS restart latch",
+          "name": "rejects a user-data ACCOUNT blocker with the LPR STOP reason instead of treating it as an LPR restart latch",
           "kind": "failure"
         }
       ],
@@ -2033,7 +2034,7 @@
         },
         {
           "path": "src/use-cases/strategies/recovery-seller/create-stop-workflow.test.js",
-          "name": "clears RS STOP only after explicit operator evidence is durably recorded",
+          "name": "clears LPR STOP only after explicit operator evidence is durably recorded",
           "kind": "normal"
         },
         {
@@ -2505,42 +2506,42 @@
       "tests": [
         {
           "path": "src/use-cases/strategies/recovery-seller/create-stop-workflow.test.js",
-          "name": "clears RS STOP only after explicit operator evidence is durably recorded",
+          "name": "clears LPR STOP only after explicit operator evidence is durably recorded",
           "kind": "integration"
         },
         {
           "path": "src/use-cases/strategies/recovery-seller/create-stop-workflow.test.js",
-          "name": "keeps RS BUY and SELL admission blocked after durable STOP resolution",
+          "name": "keeps LPR BUY and SELL admission blocked after durable STOP resolution",
           "kind": "normal"
         },
         {
           "path": "src/use-cases/strategies/recovery-seller/create-stop-workflow.test.js",
-          "name": "rejects forged OS-account identity when resolving Recovery Seller STOP",
+          "name": "rejects forged OS-account identity when resolving Legacy Position Reducer STOP",
           "kind": "failure"
         },
         {
           "path": "src/use-cases/strategies/recovery-seller/create-stop-workflow.test.js",
-          "name": "rejects non-authoritative reconciliation evidence for Recovery Seller STOP resolution",
+          "name": "rejects non-authoritative reconciliation evidence for Legacy Position Reducer STOP resolution",
           "kind": "failure"
         },
         {
           "path": "src/use-cases/strategies/recovery-seller/create-stop-workflow.test.js",
-          "name": "rejects stale reconciliation evidence before resolving Recovery Seller STOP",
+          "name": "rejects stale reconciliation evidence before resolving Legacy Position Reducer STOP",
           "kind": "failure"
         },
         {
           "path": "src/use-cases/strategies/recovery-seller/create-stop-workflow.test.js",
-          "name": "rejects incomplete configured-market reconciliation before resolving Recovery Seller STOP",
+          "name": "rejects incomplete configured-market reconciliation before resolving Legacy Position Reducer STOP",
           "kind": "failure"
         },
         {
           "path": "src/use-cases/strategies/recovery-seller/create-stop-workflow.test.js",
-          "name": "rejects inconsistent accounting before resolving Recovery Seller STOP",
+          "name": "rejects inconsistent accounting before resolving Legacy Position Reducer STOP",
           "kind": "failure"
         },
         {
           "path": "src/use-cases/strategies/recovery-seller/create-stop-workflow.test.js",
-          "name": "requires cause-fixed acknowledgement before resolving Recovery Seller STOP",
+          "name": "requires cause-fixed acknowledgement before resolving Legacy Position Reducer STOP",
           "kind": "failure"
         },
         {
@@ -2615,17 +2616,17 @@
         },
         {
           "path": "src/domain/strategies/recovery-seller/recovery-seller-transition-error.test.js",
-          "name": "Recovery Seller transition errors preserve stable codes and safe diagnostic context",
+          "name": "Legacy Position Reducer transition errors preserve stable codes and safe diagnostic context",
           "kind": "normal"
         },
         {
           "path": "src/domain/strategies/recovery-seller/recovery-seller-transition-error.test.js",
-          "name": "Recovery Seller STOP acknowledgement errors expose their stable failure identity",
+          "name": "Legacy Position Reducer STOP acknowledgement errors expose their stable failure identity",
           "kind": "normal"
         },
         {
           "path": "src/domain/strategies/recovery-seller/recovery-seller-transition-error.test.js",
-          "name": "Recovery Seller transition errors reject unregistered failure codes",
+          "name": "Legacy Position Reducer transition errors reject unregistered failure codes",
           "kind": "failure"
         }
       ],
@@ -3818,7 +3819,7 @@
       "tests": [
         {
           "path": "src/use-cases/strategies/recovery-seller/order-callbacks.test.js",
-          "name": "registers pending RS order ownership and preserves it through broker acknowledgement",
+          "name": "registers pending LPR order ownership and preserves it through broker acknowledgement",
           "kind": "normal"
         },
         {
@@ -3828,7 +3829,7 @@
         },
         {
           "path": "src/use-cases/strategies/recovery-seller/order-callbacks.test.js",
-          "name": "removes a rejected pending RS order and its ownership without retaining a false active order",
+          "name": "removes a rejected pending LPR order and its ownership without retaining a false active order",
           "kind": "normal"
         },
         {
@@ -3838,7 +3839,7 @@
         },
         {
           "path": "src/use-cases/strategies/recovery-seller/order-callbacks.test.js",
-          "name": "rejects pending RS orders without complete strategy and cycle ownership",
+          "name": "rejects pending LPR orders without complete strategy and cycle ownership",
           "kind": "failure"
         },
         {
@@ -3860,7 +3861,9 @@
       "title": "Recovery Seller BUY accounting, terminal mixed-SELL reconciliation and shared account serialization",
       "sourceModules": [
         "src/use-cases/strategies/recovery-seller/create-accounting-workflow.js",
-        "src/use-cases/strategies/recovery-seller/record-mixed-sell-reconciled.js"
+        "src/use-cases/strategies/recovery-seller/record-mixed-sell-reconciled.js",
+        "src/domain/strategies/recovery-seller/mixed-sell-fill-allocation.js",
+        "src/domain/strategies/recovery-seller/mixed-sell-fill-reconciliation.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -3876,12 +3879,12 @@
         },
         {
           "path": "src/use-cases/strategies/recovery-seller/create-accounting-workflow.test.js",
-          "name": "reserves one durable RS SELL per cycle before shared order registration",
+          "name": "reserves one durable LPR SELL per cycle before shared order registration",
           "kind": "normal"
         },
         {
           "path": "src/use-cases/strategies/recovery-seller/create-accounting-workflow.test.js",
-          "name": "commits reconciled RS projections and releases the shared SELL reservation atomically",
+          "name": "commits reconciled LPR projections and releases the shared SELL reservation atomically",
           "kind": "normal"
         },
         {
@@ -3896,12 +3899,12 @@
         },
         {
           "path": "src/use-cases/strategies/recovery-seller/create-accounting-workflow.test.js",
-          "name": "treats a repeated terminal RS accounting event as an exact no-op",
+          "name": "treats a repeated terminal LPR accounting event as an exact no-op",
           "kind": "normal"
         },
         {
           "path": "src/use-cases/strategies/recovery-seller/create-accounting-workflow.test.js",
-          "name": "applies RS BUY fills to the registered Position exactly once and rejects mismatched order identity",
+          "name": "applies LPR BUY fills to the registered Position exactly once and rejects mismatched order identity",
           "kind": "failure"
         },
         {
@@ -3911,32 +3914,32 @@
         },
         {
           "path": "src/use-cases/strategies/recovery-seller/create-accounting-workflow.test.js",
-          "name": "persists a BUY execution fact before publishing RS Portfolio accounting",
+          "name": "persists a BUY execution fact before publishing LPR Portfolio accounting",
           "kind": "normal"
         },
         {
           "path": "src/use-cases/strategies/recovery-seller/create-accounting-workflow.test.js",
-          "name": "does not publish RS BUY accounting when the durable execution-fill append fails",
+          "name": "does not publish LPR BUY accounting when the durable execution-fill append fails",
           "kind": "failure"
         },
         {
           "path": "src/use-cases/strategies/recovery-seller/create-accounting-workflow.test.js",
-          "name": "commits a zero-fill REJECTED Recovery Seller SELL as reconciled UNRESOLVED",
+          "name": "commits a zero-fill REJECTED Legacy Position Reducer SELL as reconciled UNRESOLVED",
           "kind": "normal"
         },
         {
           "path": "src/use-cases/strategies/recovery-seller/create-accounting-workflow.test.js",
-          "name": "accounts concurrent CG and RS fills on the same market without cross-attribution",
+          "name": "accounts concurrent CG and LPR fills on the same market without cross-attribution",
           "kind": "normal"
         },
         {
           "path": "src/use-cases/strategies/recovery-seller/create-accounting-workflow.test.js",
-          "name": "accounts concurrent CG and RS fills on different markets within one account",
+          "name": "accounts concurrent CG and LPR fills on different markets within one account",
           "kind": "normal"
         },
         {
           "path": "src/use-cases/strategies/recovery-seller/create-accounting-workflow.test.js",
-          "name": "Conservative and RS accounting workflows can share one serialized account Portfolio",
+          "name": "Conservative and LPR accounting workflows can share one serialized account Portfolio",
           "kind": "normal"
         },
         {
@@ -3969,13 +3972,19 @@
       "title": "Recovery Seller runtime snapshot, transition evaluation and single-cycle order decisions",
       "sourceModules": [
         "src/use-cases/strategies/recovery-seller/create-runtime-evaluator.js",
-        "src/use-cases/strategies/recovery-seller/create-transition-evaluator.js"
+        "src/use-cases/strategies/recovery-seller/create-transition-evaluator.js",
+        "src/domain/strategies/recovery-seller/calculate-profitability.js",
+        "src/domain/strategies/recovery-seller/calculate-sell-plan.js",
+        "src/domain/strategies/recovery-seller/evaluate-sell-decision.js",
+        "src/domain/strategies/recovery-seller/lifecycle-decision.js",
+        "src/domain/strategies/recovery-seller/lifecycle-state.js",
+        "src/domain/strategies/recovery-seller/stop-decision.js"
       ],
       "integrationRequired": true,
       "tests": [
         {
           "path": "src/use-cases/strategies/recovery-seller/create-runtime-evaluator.test.js",
-          "name": "logs the production Recovery Seller snapshot before policy evaluation",
+          "name": "logs the production Legacy Position Reducer snapshot before policy evaluation",
           "kind": "normal"
         },
         {
@@ -4000,7 +4009,7 @@
         },
         {
           "path": "src/use-cases/strategies/recovery-seller/create-runtime-evaluator.test.js",
-          "name": "skips symbols without an enabled Recovery Seller pair",
+          "name": "skips symbols without an enabled Legacy Position Reducer pair",
           "kind": "failure"
         },
         {
@@ -4030,7 +4039,7 @@
         },
         {
           "path": "src/use-cases/strategies/recovery-seller/create-transition-evaluator.test.js",
-          "name": "allows an eligible first SELL while the RS STOP blocks new BUY spending",
+          "name": "allows an eligible first SELL while the LPR STOP blocks new BUY spending",
           "kind": "failure"
         },
         {
@@ -4115,7 +4124,7 @@
           "kind": "integration"
         },
         {
-          "path": "src/bootstrap/create-recovery-seller-runtime-dispatch.test.js",
+          "path": "src/bootstrap/create-legacy-position-reducer-runtime-dispatch.test.js",
           "name": "retains market runtime dependencies for the post-fill SELL-plan preview",
           "kind": "normal"
         },
@@ -4196,7 +4205,7 @@
         },
         {
           "path": "src/use-cases/strategies/recovery-seller/create-order-event-workflow.test.js",
-          "name": "returns an explicit non-terminal result for an owned Recovery Seller BUY order",
+          "name": "returns an explicit non-terminal result for an owned Legacy Position Reducer BUY order",
           "kind": "normal"
         },
         {
@@ -4206,12 +4215,12 @@
         },
         {
           "path": "src/use-cases/strategies/recovery-seller/create-unknown-sell-reconciliation-workflow.test.js",
-          "name": "fails closed when more than one active SELL belongs to the same Recovery Seller Position",
+          "name": "fails closed when more than one active SELL belongs to the same Legacy Position Reducer Position",
           "kind": "failure"
         },
         {
           "path": "src/use-cases/strategies/recovery-seller/create-unknown-sell-reconciliation-workflow.test.js",
-          "name": "classifies terminal Recovery Seller order states explicitly",
+          "name": "classifies terminal Legacy Position Reducer order states explicitly",
           "kind": "normal"
         },
         {
@@ -4246,17 +4255,17 @@
         },
         {
           "path": "src/domain/strategies/recovery-seller/recovery-seller-transition-error.test.js",
-          "name": "Recovery Seller transition errors preserve stable codes and safe diagnostic context",
+          "name": "Legacy Position Reducer transition errors preserve stable codes and safe diagnostic context",
           "kind": "normal"
         },
         {
           "path": "src/domain/strategies/recovery-seller/recovery-seller-transition-error.test.js",
-          "name": "Recovery Seller STOP acknowledgement errors expose their stable failure identity",
+          "name": "Legacy Position Reducer STOP acknowledgement errors expose their stable failure identity",
           "kind": "normal"
         },
         {
           "path": "src/domain/strategies/recovery-seller/recovery-seller-transition-error.test.js",
-          "name": "Recovery Seller transition errors reject unregistered failure codes",
+          "name": "Legacy Position Reducer transition errors reject unregistered failure codes",
           "kind": "failure"
         },
         {
