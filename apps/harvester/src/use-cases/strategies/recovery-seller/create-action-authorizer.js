@@ -200,5 +200,14 @@ export function createRecoverySellerActionAuthorizer(dependencies = {}) {
     ...input,
   })
 }
-// Compatibility export for existing scenario/runtime consumers during the LPR migration.
-export const createLegacyPositionReducerActionAuthorizer = createRecoverySellerActionAuthorizer
+// Canonical LPR adapter maps renamed dependencies onto the stable allocation implementation.
+export function createLegacyPositionReducerActionAuthorizer(dependencies = {}) {
+  return createRecoverySellerActionAuthorizer({
+    ...dependencies,
+    recoverySellerPairs: dependencies.legacyPositionReducerPairs,
+    recoverySellerStopWorkflow: dependencies.legacyPositionReducerStopWorkflow,
+  })
+}
+
+// Compatibility export for older scenario/runtime consumers during the LPR migration.
+export const createRecoverySellerActionAuthorizer = createLegacyPositionReducerActionAuthorizer
