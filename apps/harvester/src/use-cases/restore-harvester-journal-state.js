@@ -747,10 +747,10 @@ function restoreOrderState({ data, marketMetadata, durablePausedMarkets, pausedM
       order,
       market,
     }))
-    if (order.strategyId === StrategyId.LEGACY_POSITION_REDUCER) {
+    if (isLegacyPositionReducerStrategyId(order.strategyId)) {
       state.restoredOwnerships.push(createOrderOwnership({
         ownership: {
-          strategyId: order.strategyId,
+          strategyId: StrategyId.LEGACY_POSITION_REDUCER,
           positionId: order.positionId,
           purpose: order.purpose,
           cycleId: order.cycleId,
