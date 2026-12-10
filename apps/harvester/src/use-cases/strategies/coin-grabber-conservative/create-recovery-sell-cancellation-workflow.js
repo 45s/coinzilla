@@ -17,7 +17,7 @@ import {
   RecoverySellCancellationError,
 } from "../../../domain/orders/recovery-sell-cancellation-error.js"
 import { compareDecimal, toResult } from "@coinzilla/utils"
-import { isLegacyPositionReducerStrategyId, StrategyId } from "../../../domain/strategies/strategy-ids.js"
+import { isLegacyPositionReducerStrategyId } from "../../../domain/strategies/strategy-ids.js"
 import { failureResult, withFailure } from "../../recovery-failure.js"
 import { HARVESTER_EVENT_NAMES } from "../../../application/events/event-names.js"
 import {
