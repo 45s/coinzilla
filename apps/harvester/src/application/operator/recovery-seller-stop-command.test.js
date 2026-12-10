@@ -140,7 +140,7 @@ function createHarness({ activeBlockerId = blockerId } = {}) {
     }),
   }
 }
-test("authenticates the local OS account before attempting RS STOP resolution", async () => {
+test("authenticates the local OS account before attempting Legacy Position Reducer STOP resolution", async () => {
   const harness = createHarness()
   const output = []
   const errors = []
