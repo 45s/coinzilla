@@ -15,7 +15,7 @@ function assertScenarioInputMatchesProductionFixture({ input, fixture }) {
     baseCommission: fixture.fill.commissions[0].amount.amount,
     netBase: "6993",
     actualQuoteCost: fixture.fill.quoteQuantity.amount,
-    strategyId: StrategyId.RECOVERY_SELLER,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
     positionId: fixture.ownership.positionId,
     cycleId: fixture.ownership.cycleId,
   }
