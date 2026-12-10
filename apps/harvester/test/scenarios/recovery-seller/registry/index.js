@@ -31,11 +31,11 @@ const legacyPositionReducerMixedSellFillAccountingScenarios = discoveredScenario
 if (legacyPositionReducerMixedSellFillAccountingScenarios.length !== 6) {
   throw new Error(`Expected six discovered RS-006 cases; found ${legacyPositionReducerMixedSellFillAccountingScenarios.length}.`)
 }
-const RECOVERY_SELLER_RUNTIME_SCENARIOS = discoveredScenarioDefinitions.filter(
+const LEGACY_POSITION_REDUCER_RUNTIME_SCENARIOS = discoveredScenarioDefinitions.filter(
   ({ family }) => family === "RS-RUNTIME",
 )
-if (RECOVERY_SELLER_RUNTIME_SCENARIOS.length !== 23) {
-  throw new Error(`Expected 23 discovered Legacy Position Reducer runtime scenarios; found ${RECOVERY_SELLER_RUNTIME_SCENARIOS.length}.`)
+if (LEGACY_POSITION_REDUCER_RUNTIME_SCENARIOS.length !== 23) {
+  throw new Error(`Expected 23 discovered Legacy Position Reducer runtime scenarios; found ${LEGACY_POSITION_REDUCER_RUNTIME_SCENARIOS.length}.`)
 }
 const legacyPositionReducerMixedSellPlanningScenarios = discoveredScenarioDefinitions.filter(
   ({ family }) => family === "RS-003",
@@ -96,7 +96,7 @@ export {
   legacyPositionReducerSharedQuoteReservationScenario,
   legacyPositionReducerMixedSellPlanningScenarios,
   legacyPositionReducerMixedSellFillAccountingScenarios,
-  RECOVERY_SELLER_RUNTIME_SCENARIOS,
+  LEGACY_POSITION_REDUCER_RUNTIME_SCENARIOS,
 }
 
 export const legacyPositionReducerScenarioRegistry = Object.freeze([
