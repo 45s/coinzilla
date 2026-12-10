@@ -133,6 +133,3 @@ export function validateLegacyPositionReducerMixedSellReconciledFact({ factType,
     throw new TypeError("Recovery Seller mixed-SELL reconciliation requires a terminal order, committed accounting and an explicit eligibility result")
   }
 }
-
-// Historical validator export retained for internal callers during the persisted-fact migration.
-export const validateRecoverySellerMixedSellReconciledFact = validateLegacyPositionReducerMixedSellReconciledFact
