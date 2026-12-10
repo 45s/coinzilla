@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { createRecoverySellerTransitionEvaluator } from "./create-transition-evaluator.js"
+import { createLegacyPositionReducerTransitionEvaluator } from "./create-transition-evaluator.js"
 
 const marketPrice = Object.freeze({
   symbol: "ZROUSDT",
@@ -113,7 +113,7 @@ function createEvaluator({
   buyDecision = createBuyDecision(),
   onSubmit = () => undefined,
 } = {}) {
-  return createRecoverySellerTransitionEvaluator({
+  return createLegacyPositionReducerTransitionEvaluator({
     getSnapshot: async () => state,
     evaluateSellDecision: () => sellDecision,
     evaluateBuyDecision: () => buyDecision,
@@ -186,7 +186,7 @@ test("keeps accumulating with the next BUY while the market remains below the pr
 test("does not evaluate SELL before the first recovery Position exists", async () => {
   let sellEvaluations = 0
   let submitted
-  const evaluate = createRecoverySellerTransitionEvaluator({
+  const evaluate = createLegacyPositionReducerTransitionEvaluator({
     getSnapshot: async () => ({
       ...snapshot,
       recoveryPosition: null,
@@ -219,7 +219,7 @@ test("does not evaluate SELL before the first recovery Position exists", async (
   assert.equal(submitted.action.side, "BUY")
 })
 
-test("allows an eligible first SELL while the RS STOP blocks new BUY spending", async () => {
+test("allows an eligible first SELL while the LPR STOP blocks new BUY spending", async () => {
   let submitted
   const stoppedSnapshot = Object.freeze({
     ...snapshot,
@@ -234,7 +234,7 @@ test("allows an eligible first SELL while the RS STOP blocks new BUY spending", 
     buyAdmissionBlocked: true,
     strategyStopped: false,
   })
-  const evaluate = createRecoverySellerTransitionEvaluator({
+  const evaluate = createLegacyPositionReducerTransitionEvaluator({
     getSnapshot: async () => stoppedSnapshot,
     evaluateSellDecision: () => createSellDecision(),
     evaluateBuyDecision: () => createBuyDecision({
@@ -302,7 +302,7 @@ test("does not submit a BUY after the SELL policy latches STOP", async () => {
 test("submits eligible recovery SELL coverage while the owned BUY remains partially filled", async () => {
   let sellEvaluations = 0
   let submitted
-  const evaluate = createRecoverySellerTransitionEvaluator({
+  const evaluate = createLegacyPositionReducerTransitionEvaluator({
     getSnapshot: async () => ({
       ...snapshot,
       activeOrders: [{
@@ -363,7 +363,7 @@ test("does not evaluate a first recovery SELL while STOP persistence is unverifi
     sellAdmissionBlocked: true,
     strategyStopped: false,
   })
-  const evaluate = createRecoverySellerTransitionEvaluator({
+  const evaluate = createLegacyPositionReducerTransitionEvaluator({
     getSnapshot: async () => pendingStopSnapshot,
     evaluateSellDecision: () => {
       sellEvaluations += 1
