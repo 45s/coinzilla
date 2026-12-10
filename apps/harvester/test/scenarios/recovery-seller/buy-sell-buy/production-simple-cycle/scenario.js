@@ -1,53 +1,39 @@
 import { defineScenario } from "../../../shared/define-scenario.js"
 
 const testFile = "apps/harvester/test/scenarios/recovery-seller/buy-sell-buy/production-simple-cycle/execution.test.js"
-const testTitle = "RS-005-016 executes the full BUY-to-SELL-to-next-BUY production cycle through user-data event reconciliation"
+const testTitle = "RS-005-016 executes the configured Legacy Position Reducer BUY-to-SELL-to-next-BUY production cycle through user-data event reconciliation"
 
 const simpleCycleInput = Object.freeze({
-  market: "ZROUSDT",
-  execution: "offline deterministic broker",
-  initialBuyQuantity: "5",
-  legacyQuantity: "50",
-  marketPriceAtSell: "2.1",
-  minProfit: "0.01",
+  initialBuyPrice: "0.5",
+  sellPrice: "0.6",
 })
 
 const simpleCycleInputSchema = Object.freeze({
   type: "object",
-  required: [
-    "market",
-    "execution",
-    "initialBuyQuantity",
-    "legacyQuantity",
-    "marketPriceAtSell",
-    "minProfit",
-  ],
+  required: ["initialBuyPrice", "sellPrice"],
   properties: Object.freeze({
-    market: Object.freeze({ type: "string" }),
-    execution: Object.freeze({ type: "string" }),
-    initialBuyQuantity: Object.freeze({ type: "string" }),
-    legacyQuantity: Object.freeze({ type: "string" }),
-    marketPriceAtSell: Object.freeze({ type: "string" }),
-    minProfit: Object.freeze({ type: "string" }),
+    initialBuyPrice: Object.freeze({ type: "string" }),
+    sellPrice: Object.freeze({ type: "string" }),
   }),
   additionalProperties: false,
 })
 
-export const recoverySellerSimpleCycleScenario = defineScenario({
+export const legacyPositionReducerSimpleCycleScenario = defineScenario({
   id: "RS-005-016",
   family: "RS-005",
-  name: "the production RS runtime completes one simple BUY-to-SELL-to-next-BUY cycle",
+  name: "the production Legacy Position Reducer runtime completes one configured BUY-to-SELL-to-next-BUY cycle",
   priority: "P0",
   authority: [
-    "apps/harvester/docs/domain/recovery-seller-scenario-testing.md#rs-005--one-sell-lifecycle-per-recovery-cycle-p0",
+    "apps/harvester/docs/domain/legacy-position-reducer-scenario-testing.md#rs-005--one-sell-lifecycle-per-recovery-cycle-p0",
     "issue-1780: owner-required full simple-cycle application proof",
   ],
   layer: "APPLICATION",
   configFields: [
-    "RS_PAIR.orderQuantity",
-    "RS_PAIR.sellQuantity",
-    "RS_PAIR.investment",
-    "RS_PAIR.minProfit",
+    "LEGACY_POSITION_REDUCER_CONFIG.pairs.ARBUSDT.orderQuantity",
+    "LEGACY_POSITION_REDUCER_CONFIG.pairs.ARBUSDT.sellQuantity",
+    "LEGACY_POSITION_REDUCER_CONFIG.pairs.ARBUSDT.investment",
+    "LEGACY_POSITION_REDUCER_CONFIG.pairs.ARBUSDT.minProfit",
+    "LEGACY_POSITION_REDUCER_CONFIG.pairs.ARBUSDT.legacyPosition",
   ],
   covers: {
     rules: [
@@ -66,11 +52,7 @@ export const recoverySellerSimpleCycleScenario = defineScenario({
       "RS_SELL_PLAN",
       "RS_TERMINAL_RECONCILIATION",
     ],
-    states: [
-      "ACCUMULATING",
-      "SELL_SUBMITTED",
-      "CLOSED",
-    ],
+    states: ["ACCUMULATING", "SELL_SUBMITTED", "CLOSED"],
     transitions: [
       "RS_ACCUMULATING_TO_SELL_SUBMITTED",
       "RS_RECONCILED_FILLED_TO_CLOSED",
@@ -92,7 +74,7 @@ export const recoverySellerSimpleCycleScenario = defineScenario({
   inputSchema: simpleCycleInputSchema,
   input: simpleCycleInput,
   when: [{
-    type: "execute-real-production-rs-simple-cycle",
+    type: "execute-real-production-lpr-simple-cycle",
     inputKey: "input",
     saveAs: "actual",
   }],
@@ -115,11 +97,11 @@ export const recoverySellerSimpleCycleScenario = defineScenario({
     "release the SELL reservation before durable mixed accounting commits",
     "start the next BUY cycle before the prior SELL is terminally reconciled and closed",
     "connect to an exchange or place a LIVE/TESTNET order",
-    "claim that this deterministic ZROUSDT scenario reproduces the historical LINEA market facts",
+    "copy strategy quantities or legacy basis into the scenario instead of reading the configured ARBUSDT pair",
   ],
   subcases: [{
     id: "RS-005-016-A",
-    description: "the real runtime BUY policy, SELL policy, durable submitter, mixed SELL accounting and next-cycle BUY compose into one offline simple cycle",
+    description: "the real runtime BUY policy, SELL policy, durable submitter, mixed SELL accounting and next-cycle BUY compose into one offline simple cycle using configured ARBUSDT strategy data",
     status: "TEST-MAPPED",
     test: {
       file: testFile,
@@ -144,6 +126,5 @@ export const recoverySellerSimpleCycleScenario = defineScenario({
   executable: true,
   executionStatus: "EXECUTABLE",
   readinessReasons: Object.freeze([]),
-  execution: { executorId: "recovery-seller.production-simple-cycle" },
+  execution: { executorId: "legacy-position-reducer.production-simple-cycle" },
 })
-
