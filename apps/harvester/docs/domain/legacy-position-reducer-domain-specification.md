@@ -514,6 +514,7 @@ New STOP facts use producer `LEGACY_POSITION_REDUCER_STOP_WORKFLOW` and reason `
 ### Mixed-SELL reconciliation fact identity
 
 New terminal mixed-SELL reconciliation writes use fact type `LEGACY_POSITION_REDUCER_MIXED_SELL_RECONCILED` and the `legacy-position-reducer-mixed-sell-reconciled:` fact-ID prefix. Historical `RECOVERY_SELLER_MIXED_SELL_RECONCILED` records remain readable through the operational-state fact validator and projector, but the append boundary rejects new writes using that historical fact type. Preserve the historical read path without re-emitting or rewriting old facts; canonical LPR writes must use the new type and prefix.
+
 - STOP is durable for this runtime. An authorized administrator may explicitly clear it only after the cause is fixed, authoritative reconciliation/accounting evidence is complete, and the durable resolution fact is acknowledged. No automatic clear or self-resume is permitted.
 - Do not seed Portfolio with synthetic fills or treat wallet balances as LPR inventory.
 - Preserve existing CG_coinGrabber and Conservative behavior and all shared Portfolio/broker safety invariants. Any required shared Portfolio extension must be focused, test-first, and preserve canonical exact-once fill accounting.
