@@ -24,3 +24,6 @@ export {
 } from "./harvester-operational-state-callbacks.js"
 
 export { createHarvesterStop } from "./create-harvester-stop.js"
+
+// Historical source-level API alias retained for existing bootstrap consumers.
+export const assertRecoverySellerRuntimeAcceptance = assertLegacyPositionReducerRuntimeAcceptance
