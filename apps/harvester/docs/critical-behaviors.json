@@ -4176,12 +4176,12 @@
         },
         {
           "path": "test/scenarios/recovery-seller/market-tick-buy-fill/second-partial-fill/execution.test.js",
-          "name": "RS-RUNTIME-GRAPH-005 proves rs buy receives a second partial fill through the production Harvester runtime",
+          "name": "RS-RUNTIME-GRAPH-005 proves LPR buy receives a second partial fill through the production Harvester runtime",
           "kind": "integration"
         },
         {
           "path": "test/scenarios/recovery-seller/market-tick-buy-fill/completed-after-partial-fills/execution.test.js",
-          "name": "RS-RUNTIME-GRAPH-006 proves rs buy completes after multiple partial fills through the production Harvester runtime",
+          "name": "RS-RUNTIME-GRAPH-006 proves LPR buy completes after multiple partial fills through the production Harvester runtime",
           "kind": "integration"
         },
         {
@@ -4331,7 +4331,7 @@
         },
         {
           "path": "test/scenarios/recovery-seller/market-tick-buy-fill/canceled-after-partial-fill/execution.test.js",
-          "name": "RS-RUNTIME-GRAPH-007 proves rs buy is canceled after a partial fill through the production Harvester runtime",
+          "name": "RS-RUNTIME-GRAPH-007 proves LPR buy is canceled after a partial fill through the production Harvester runtime",
           "kind": "integration"
         }
       ],
