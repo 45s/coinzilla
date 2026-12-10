@@ -15,7 +15,7 @@ function createPortfolioContextFixture() {
     env: {},
     logger: {},
     evaluateStrategy: () => ({ action: "HOLD" }),
-    recoverySellerPairs: {},
+    legacyPositionReducerPairs: {},
     accountSnapshotManagerRef: {
       current: {
         getAccountSnapshot: () => accountSnapshot,
