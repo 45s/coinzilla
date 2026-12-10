@@ -7,7 +7,8 @@ test("StrategyId exposes the canonical Legacy Position Reducer identity", () => 
     COIN_GRABBER: "CG_coinGrabber",
     COIN_GRABBER_AGGRESSIVE: "GC-aggressive",
     LEGACY_POSITION_REDUCER: "legacy-position-reducer",
-  }, "The strategy registry must publish the canonical LPR identity without the former RS identity.")
+    RECOVERY_SELLER: "legacy-position-reducer",
+  }, "The source-compatibility alias must resolve to the canonical LPR identity, never the historical persisted ID.")
 })
 
 test("StrategyId is immutable", () => {
