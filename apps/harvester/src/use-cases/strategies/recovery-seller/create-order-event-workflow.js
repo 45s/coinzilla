@@ -31,7 +31,7 @@ export async function handleLegacyPositionReducerOrderStatus({ dependencies, ord
     clientOrderId: order.clientOrderId,
     brokerOrderId: order.brokerOrderId,
   })
-  if (ownership?.strategyId !== StrategyId.RECOVERY_SELLER) {
+  if (ownership?.strategyId !== StrategyId.LEGACY_POSITION_REDUCER) {
     return null
   }
 
