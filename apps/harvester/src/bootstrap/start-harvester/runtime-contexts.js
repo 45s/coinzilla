@@ -212,7 +212,7 @@ function createHarvesterTradingEngineActivator({ startup,
       getRecoverySellerSellPlan: startup.evaluateRecoverySellerTransition?.getSellPlan,
       getAdditionalTrackedBaseQuantity: portfolio.getAdditionalTrackedBaseQuantity,
       getAdditionalTrackedQuoteCashFlow: portfolio.getAdditionalTrackedQuoteCashFlow,
-      recoverySellerPairs: startup.recoverySellerPairs,
+      legacyPositionReducerPairs: startup.legacyPositionReducerPairs,
       aggressivePairs: GC_AGGRESSIVE_CONFIG.enabled === true ? GC_AGGRESSIVE_CONFIG.pairs : {},
       aggressiveAcceptanceComplete: GC_AGGRESSIVE_RUNTIME_ACCEPTANCE_COMPLETE,
       getAggressiveGridState: portfolio.getAggressiveGridState,
@@ -260,7 +260,7 @@ async function initializeHarvesterMarketMetadata({ startup, portfolio, resources
     logger: startup.logger,
   })
   const records = []
-  for (const [symbol, pairConfig] of Object.entries(startup.recoverySellerPairs ?? {})) {
+  for (const [symbol, pairConfig] of Object.entries(startup.legacyPositionReducerPairs ?? {})) {
     const metadata = portfolio.marketMetadata.get(symbol)
     if (!metadata) {
       throw new Error(`Recovery Seller market metadata is unavailable for ${symbol}`)
