@@ -97,7 +97,7 @@ async function appendHistoricalStopBlocker({
     formatVersion: 1,
     schemaVersion: 1,
     sequence: (BigInt(priorRecord.sequence) + 1n).toString(),
-    factId: factId: `safety-blocker-raised:${blockerId}`,
+    factId: `safety-blocker-raised:${blockerId}`,
     factType: "SAFETY_BLOCKER_RAISED",
     runtimeSessionId: store.runtimeSessionId,
     recordedAt: new Date(Date.parse(priorRecord.recordedAt) + 1).toISOString(),
