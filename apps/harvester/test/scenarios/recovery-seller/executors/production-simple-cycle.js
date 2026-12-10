@@ -559,7 +559,7 @@ async function initializeLegacyInventory({ accounting }) {
 }
 
 function createProductionGates({ executionState, accounting, stopWorkflow, accountSnapshotRef }) {
-  const getAccountSnapshot = async () => createAccountSnapshot(accountSnapshotRef)
+  const getAccountSnapshot = () => createAccountSnapshot(accountSnapshotRef)
   const hasBlockingOpenOrdersForSymbol = () =>
     executionState.registry.getActiveOrders({ marketId: market.id }).some((order) =>
       !executionState.registry.getOwnership({
