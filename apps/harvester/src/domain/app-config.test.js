@@ -524,3 +524,26 @@ test("validates the master recovery component selection", () => {
     "The master recovery component must reject string booleans.",
   )
 })
+
+
+test("registers and validates the canonical Legacy Position Reducer configuration", async () => {
+  const effectiveConfig = await loadAppConfig()
+  const lprConfig = effectiveConfig.strategies[StrategyId.LEGACY_POSITION_REDUCER]
+
+  assert.equal(lprConfig.enabled, true, "The configured LPR strategy must remain explicitly enabled.")
+  assert.deepEqual(
+    Object.keys(lprConfig.pairs).sort(),
+    ["ARBUSDT", "LINEAUSDT"],
+    "The rename must preserve the existing operator-authorized markets.",
+  )
+  assert.equal(
+    Object.hasOwn(effectiveConfig.strategies, "RS_recoverySeller"),
+    false,
+    "The default configuration must not publish the former strategy identity.",
+  )
+  assert.equal(
+    validateAppConfig(effectiveConfig),
+    effectiveConfig,
+    "Canonical LPR configuration must pass the same strict application validation.",
+  )
+})
