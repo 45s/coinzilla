@@ -18,7 +18,7 @@ export const recoverySellerGraphBuyPartiallyFilledAgainScenario = defineScenario
 
   given: {
     accountBalances: { baseFree: "1" },
-    businessSituation: "The configured ARBUSDT Recovery Seller BUY has already received a 40 ARB partial fill; the same open order receives another partial execution.",
+    businessSituation: "The configured ARBUSDT Legacy Position Reducer BUY has already received a 40 ARB partial fill; the same open order receives another partial execution.",
     configuration: {
       strategy: "legacy-position-reducer",
       enabled: true,
@@ -121,7 +121,7 @@ export const recoverySellerGraphBuyPartiallyFilledAgainScenario = defineScenario
     "cancel the still-open BUY to enable SELL recalculation",
     "have more than one active recovery SELL for the Position",
     "apply either canonical BUY fill to the production Portfolio more than once",
-    "read or import the live recoverySellerPairs configuration",
+    "read or import the live legacyPositionReducerPairs configuration",
     "treat legacyPosition as exchange free balance or confirmed custody",
     "connect to a real exchange or submit a real exchange order",
   ],
