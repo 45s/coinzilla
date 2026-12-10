@@ -335,7 +335,7 @@ export function createReservationScenario({ id, name, input, expected, subcases 
       "subtract a reservation already reflected in the AccountSnapshot more than once",
       "ignore a SELL reservation because it belongs to another market or strategy",
       "allow a new SELL to consume base quantity already reserved by an existing order",
-      "treat account-wide Portfolio quantity as Recovery Seller-owned active inventory",
+      "treat account-wide Portfolio quantity as Legacy Position Reducer-owned active inventory",
     ],
     subcases,
     implementation: [
