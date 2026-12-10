@@ -930,7 +930,7 @@ function createCanceledRSSellRegistry() {
   }
 }
 
-test("normalizes historical RS ownership to LPR through registration, fills, cancellation and replay", () => {
+test("normalizes historical LPR ownership to LPR through registration, fills, cancellation and replay", () => {
   const buy = createFilledRSBuyRegistry()
   assert.deepEqual(buy.acknowledgedRegistry.getOwnership({ brokerOrderId: "rs-broker-buy" }).positionId, "rs-position-1")
   assert.equal(buy.partialRegistry.getOwnership({ clientOrderId: buy.clientOrderId }).cycleId, "rs-cycle-1")
