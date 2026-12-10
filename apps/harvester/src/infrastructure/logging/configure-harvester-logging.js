@@ -685,7 +685,7 @@ function writeStandardConsoleRecord({ output, color, timestamp, level, method, s
   const levelLabel = normalizedMethod === "info" || normalizedMethod === "system"
     ? ""
     : `${normalizedMethod.toUpperCase()} `
-  const strategyMarker = strategyLogMarkers[strategyId]
+  const strategyMarker = resolveStrategyLogMarker(strategyId)
   const strategyPrefix = strategyMarker ? `${strategyMarker} ` : ""
   const summaryMessage = formatStartupConsoleMessage(summary.message)
 
