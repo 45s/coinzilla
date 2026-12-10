@@ -28,16 +28,16 @@ import {
   createLegacyPosition,
   createLegacyPositionAccounting,
 } from "../../../src/domain/strategies/recovery-seller/legacy-position.js"
-import { createRecoverySellerRuntimeDispatch } from "../../../src/bootstrap/create-recovery-seller-runtime-dispatch.js"
+import { createLegacyPositionReducerRuntimeDispatch } from "../../../src/bootstrap/create-recovery-seller-runtime-dispatch.js"
 import { resolveHarvesterOptions } from "../../../src/bootstrap/config/resolve-harvester-options.js"
-import { createRecoverySellerAccountingWorkflow } from "../../../src/use-cases/strategies/recovery-seller/create-accounting-workflow.js"
-import { createRecoverySellerActionAuthorizer } from "../../../src/use-cases/strategies/recovery-seller/create-action-authorizer.js"
-import { createRecoverySellerOrderSubmitter } from "../../../src/use-cases/strategies/recovery-seller/create-order-submitter.js"
-import { createRecoverySellerStopWorkflow } from "../../../src/use-cases/strategies/recovery-seller/create-stop-workflow.js"
+import { createLegacyPositionReducerAccountingWorkflow } from "../../../src/use-cases/strategies/recovery-seller/create-accounting-workflow.js"
+import { createLegacyPositionReducerActionAuthorizer } from "../../../src/use-cases/strategies/recovery-seller/create-action-authorizer.js"
+import { createLegacyPositionReducerOrderSubmitter } from "../../../src/use-cases/strategies/recovery-seller/create-order-submitter.js"
+import { createLegacyPositionReducerStopWorkflow } from "../../../src/use-cases/strategies/recovery-seller/create-stop-workflow.js"
 import { makeOrderEventWorkflow } from "../../../src/use-cases/order-event-workflow.js"
 import { recordOrderSubmissionIntent } from "../../../src/use-cases/record-order-submission-intent.js"
 import { recordOrderSubmissionOutcome } from "../../../src/use-cases/record-order-submission-outcome.js"
-import { recoverySellerScenarioRegistry } from "./registry/index.js"
+import { legacyPositionReducerScenarioRegistry } from "./registry/index.js"
 
 const SCENARIO_CLIENT_ORDER_ID_FNV_OFFSET_BASIS = 2_166_136_261
 const SCENARIO_CLIENT_ORDER_ID_FNV_PRIME = 16_777_619
@@ -98,7 +98,7 @@ function createRuntimeScenarioAppConfig({ input }) {
         },
         pairs: {},
       },
-      RS_recoverySeller: {
+      "legacy-position-reducer": {
         enabled: true,
         pairs: {
           [input.symbol]: pair,
@@ -117,7 +117,7 @@ async function resolveRuntimeScenarioConfiguration({ input }) {
       TRADING_MODE: "testnet",
     },
     executionRoutes: [{
-      strategyId: StrategyId.RECOVERY_SELLER,
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       symbol: input.symbol,
     }],
     eventPublisher: {
@@ -125,13 +125,13 @@ async function resolveRuntimeScenarioConfiguration({ input }) {
     },
     logger: {},
   })
-  const { recoverySellerPairs } = resolved
-  const pairConfig = recoverySellerPairs[input.symbol]
+  const { legacyPositionReducerPairs } = resolved
+  const pairConfig = legacyPositionReducerPairs[input.symbol]
   if (!pairConfig) {
-    throw new Error(`Validated Recovery Seller configuration is unavailable for ${input.symbol}`)
+    throw new Error(`Validated Legacy Position Reducer configuration is unavailable for ${input.symbol}`)
   }
   return {
-    recoverySellerPairs,
+    legacyPositionReducerPairs,
     pairConfig,
   }
 }
@@ -371,7 +371,7 @@ function createRuntimeScenarioBuyOrder({
   })
   const ownership = createOrderOwnership({
     ownership: {
-      strategyId: StrategyId.RECOVERY_SELLER,
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       positionId: "rs-scenario-position-1",
       purpose: "RECOVERY_BUY",
       cycleId: "rs-scenario-cycle-1",
@@ -464,7 +464,7 @@ function createRuntimeScenarioWorkflowOptions({
       accounting: createLegacyPositionAccounting(),
     }],
     createCycleId: () => "rs-scenario-cycle-2",
-    onOperationalStateRecoverySellerMixedSellReconciled:
+    onOperationalStateLegacyPositionReducerMixedSellReconciled:
       createRuntimeScenarioReconciliationRecorder({ operationalStateStore }),
   }
 }
@@ -492,7 +492,7 @@ async function createRuntimeScenarioWorkflow({
     buyQuantity,
     buyPrice,
   })
-  const workflow = createRecoverySellerAccountingWorkflow(
+  const workflow = createLegacyPositionReducerAccountingWorkflow(
     createRuntimeScenarioWorkflowOptions({
       market,
       buyOrder,
@@ -513,7 +513,7 @@ async function createRuntimeScenarioWorkflow({
   })
   const applied = await workflow.applyBuyFill({ fill })
   if (applied?.ok !== true) {
-    throw applied?.errors?.[0] ?? new Error("Simulation seed BUY Fill could not be applied to the production RS accounting workflow")
+    throw applied?.errors?.[0] ?? new Error("Simulation seed BUY Fill could not be applied to the production LPR accounting workflow")
   }
   return {
     workflow,
@@ -525,7 +525,7 @@ async function createRuntimeScenarioWorkflow({
 }
 
 async function createRuntimeScenarioStopWorkflow({ operationalStateStore }) {
-  const result = await createRecoverySellerStopWorkflow({
+  const result = await createLegacyPositionReducerStopWorkflow({
     operationalStateStore,
   })
   if (result?.ok !== true) {
@@ -547,7 +547,7 @@ function createRuntimeScenarioBroker({ market, baseAsset, quoteAsset, scenarioId
         if (rejectSellSubmission && order.side === "SELL") {
           return {
             ok: false,
-            errors: [new Error("Simulated exchange rejection of Recovery Seller SELL")],
+            errors: [new Error("Simulated exchange rejection of Legacy Position Reducer SELL")],
           }
         }
         if (throwSellSubmission && order.side === "SELL") {
@@ -606,9 +606,9 @@ function createRuntimeScenarioSubmitter({
   operationalStateStore,
   scenarioId,
 }) {
-  return createRecoverySellerOrderSubmitter({
+  return createLegacyPositionReducerOrderSubmitter({
     broker,
-    recoverySellerAccountingWorkflow: workflow,
+    legacyPositionReducerAccountingWorkflow: workflow,
     onDurableSubmissionIntent: (input) => recordOrderSubmissionIntent({
       operationalStateStore,
       ...input,
@@ -656,17 +656,17 @@ function createRuntimeScenarioAuthorizer({
   workflow,
   stopWorkflow,
   accountSnapshot,
-  recoverySellerPairs,
+  legacyPositionReducerPairs,
 }) {
   const state = {
     get registry() {
       return workflow.getOrderRegistry()
     },
   }
-  return createRecoverySellerActionAuthorizer({
+  return createLegacyPositionReducerActionAuthorizer({
     state,
-    recoverySellerPairs,
-    recoverySellerStopWorkflow: stopWorkflow,
+    legacyPositionReducerPairs,
+    legacyPositionReducerStopWorkflow: stopWorkflow,
     getPortfolio: () => workflow.getPortfolio(),
     getAccountSnapshot: () => accountSnapshot,
     getAdditionalTrackedBaseQuantity: (input) =>
@@ -741,7 +741,7 @@ async function createRuntimeScenarioExecutionPorts({
   market,
   baseAsset,
   quoteAsset,
-  recoverySellerPairs,
+  legacyPositionReducerPairs,
   seed,
   accountSnapshot,
   operationalStateStore,
@@ -769,13 +769,13 @@ async function createRuntimeScenarioExecutionPorts({
     workflow: seed.workflow,
     stopWorkflow,
     accountSnapshot,
-    recoverySellerPairs,
+    legacyPositionReducerPairs,
   })
-  const dispatch = createRecoverySellerRuntimeDispatch({
-    recoverySellerWorkflow: seed.workflow,
-    recoverySellerStopWorkflow: stopWorkflow,
-    recoverySellerPairs,
-    getRecoverySellerMarketMetadata: async () => marketMetadata,
+  const dispatch = createLegacyPositionReducerRuntimeDispatch({
+    legacyPositionReducerWorkflow: seed.workflow,
+    legacyPositionReducerStopWorkflow: stopWorkflow,
+    legacyPositionReducerPairs,
+    getLegacyPositionReducerMarketMetadata: async () => marketMetadata,
     getAccountSnapshot: async () => accountSnapshot,
   })
   return {
@@ -788,7 +788,7 @@ async function createRuntimeScenarioExecutionPorts({
 }
 
 async function createRuntimeScenarioContext({ scenarioId, effectiveInput }) {
-  const { recoverySellerPairs, pairConfig } = await resolveRuntimeScenarioConfiguration({
+  const { legacyPositionReducerPairs, pairConfig } = await resolveRuntimeScenarioConfiguration({
     input: effectiveInput,
   })
   const { baseAsset, quoteAsset, market } = createRuntimeScenarioMarket({
@@ -810,7 +810,7 @@ async function createRuntimeScenarioContext({ scenarioId, effectiveInput }) {
     market,
     baseAsset,
     quoteAsset,
-    recoverySellerPairs,
+    legacyPositionReducerPairs,
     ...state,
   })
   return {
@@ -818,7 +818,7 @@ async function createRuntimeScenarioContext({ scenarioId, effectiveInput }) {
     baseAsset,
     quoteAsset,
     pairConfig,
-    recoverySellerPairs,
+    legacyPositionReducerPairs,
     ...state,
     ...ports,
   }
@@ -845,15 +845,15 @@ async function executeRuntimeScenarioDispatch({
     isMarketPriceFresh: () => true,
     isStopping: () => false,
     hasBlockingOpenOrdersForSymbol: () => false,
-    authorizeRecoverySellerAction: runtime.authorize,
-    submitRecoverySellerOrder: async (submission) => {
+    authorizeLegacyPositionReducerAction: runtime.authorize,
+    submitLegacyPositionReducerOrder: async (submission) => {
       const { action } = submission
       submittedAction = action
       return runtime.submitter(submission)
     },
   })
   if (dispatchResult?.ok !== true && !expectRejection && !expectBlocked) {
-    throw dispatchResult?.errors?.[0] ?? new Error("Production Recovery Seller runtime evaluation failed")
+    throw dispatchResult?.errors?.[0] ?? new Error("Production Legacy Position Reducer runtime evaluation failed")
   }
   return {
     data: dispatchResult?.data ?? {},
@@ -1122,7 +1122,7 @@ function createRuntimeScenarioEventAccountingPorts({ stagedSellFills }) {
         duplicate: false,
       },
     }),
-    updateRecoverySellerAccounting: async () => toResult({
+    updateLegacyPositionReducerAccounting: async () => toResult({
       data: {
         applied: true,
         duplicate: false,
@@ -1158,10 +1158,10 @@ function createRuntimeScenarioEventControlPorts({ pauses }) {
   }
 }
 
-function createRuntimeScenarioEventSafetyPorts({ runtime, reconcileRecoverySellerMixedSell }) {
+function createRuntimeScenarioEventSafetyPorts({ runtime, reconcileLegacyPositionReducerMixedSell }) {
   return {
-    reconcileRecoverySellerMixedSell,
-    latchRecoverySellerStop: async ({ order, reason, error }) => runtime.stopWorkflow.latch({
+    reconcileLegacyPositionReducerMixedSell,
+    latchLegacyPositionReducerStop: async ({ order, reason, error }) => runtime.stopWorkflow.latch({
       explanation: `Scenario Runner terminal reconciliation failed: ${reason}: ${error?.message ?? "unknown"}`,
       orderIdentity: {
         clientOrderId: order.clientOrderId,
@@ -1177,7 +1177,7 @@ function createRuntimeScenarioOrderEventWorkflow({
   fill,
   stagedSellFills,
   pauses,
-  reconcileRecoverySellerMixedSell,
+  reconcileLegacyPositionReducerMixedSell,
 }) {
   return makeOrderEventWorkflow({
     state: eventState,
@@ -1194,7 +1194,7 @@ function createRuntimeScenarioOrderEventWorkflow({
     }),
     ...createRuntimeScenarioEventSafetyPorts({
       runtime,
-      reconcileRecoverySellerMixedSell,
+      reconcileLegacyPositionReducerMixedSell,
     }),
   })
 }
@@ -1245,7 +1245,7 @@ function assertRuntimeScenarioTerminalSellReconciled({
   }
   throw eventResult?.errors?.[0] ??
     terminalAccountingResult?.errors?.[0] ??
-    new Error("Production Recovery Seller terminal SELL did not fail closed with the expected account STOP persistence outcome")
+    new Error("Production Legacy Position Reducer terminal SELL did not fail closed with the expected account STOP persistence outcome")
 }
 
 function resolveSubmittedRuntimeSellOrder({ runtime, execution }) {
@@ -1292,7 +1292,7 @@ async function reconcileRuntimeScenarioTerminalSell({
   const eventState = createRuntimeScenarioEventState({
     orderRegistry,
   })
-  const reconcileRecoverySellerMixedSell = createRuntimeScenarioMixedSellReconciler({
+  const reconcileLegacyPositionReducerMixedSell = createRuntimeScenarioMixedSellReconciler({
     runtime,
     state: eventState,
     fullCycle,
@@ -1306,7 +1306,7 @@ async function reconcileRuntimeScenarioTerminalSell({
     fill,
     stagedSellFills,
     pauses,
-    reconcileRecoverySellerMixedSell,
+    reconcileLegacyPositionReducerMixedSell,
   })
   const eventResult = await processRuntimeScenarioTerminalSellEvent({
     eventWorkflow,
@@ -1590,7 +1590,7 @@ function createRejectedSellAssertions({ output, expected }) {
 function createSubmittedSellAssertions({ output, expected }) {
   return [
     createAssertion({
-      name: "production RS transition selects a SELL action",
+      name: "production LPR transition selects a SELL action",
       actual: output.decision?.outcome,
       expected: expected.decisionOutcome,
     }),
@@ -1635,12 +1635,12 @@ function createPartialSellSafetyAssertions({ output, expected }) {
       expected: expected.marketPaused,
     }),
     createAssertion({
-      name: "RS BUY admission remains blocked after terminal SELL STOP",
+      name: "LPR BUY admission remains blocked after terminal SELL STOP",
       actual: output.terminalSell?.buyAdmissionBlocked,
       expected: expected.buyAdmissionBlocked,
     }),
     createAssertion({
-      name: "RS SELL admission remains closed only while STOP persistence is unverified",
+      name: "LPR SELL admission remains closed only while STOP persistence is unverified",
       actual: output.terminalSell?.sellAdmissionBlocked,
       expected: expected.sellAdmissionBlocked,
     }),
@@ -1668,12 +1668,12 @@ function createStopPersistenceFailureAssertions({ output, expected }) {
       expected: true,
     }),
     createAssertion({
-      name: "the production runtime keeps RS BUY admission blocked after STOP persistence fails",
+      name: "the production runtime keeps LPR BUY admission blocked after STOP persistence fails",
       actual: output.terminalSell?.postFailureBuyAdmissionBlocked,
       expected: expected.postFailureBuyAdmissionBlocked,
     }),
     createAssertion({
-      name: "the production runtime keeps RS SELL admission blocked after STOP persistence fails",
+      name: "the production runtime keeps LPR SELL admission blocked after STOP persistence fails",
       actual: output.terminalSell?.postFailureSellAdmissionBlocked,
       expected: expected.postFailureSellAdmissionBlocked,
     }),
@@ -1774,12 +1774,12 @@ function createTerminalReconciliationPersistenceFailureAssertions({ output, expe
       expected: expected.marketPaused,
     }),
     createAssertion({
-      name: "RS BUY admission remains blocked after terminal reconciliation persistence fails",
+      name: "LPR BUY admission remains blocked after terminal reconciliation persistence fails",
       actual: output.terminalSell?.buyAdmissionBlocked,
       expected: expected.buyAdmissionBlocked,
     }),
     createAssertion({
-      name: "durable RS STOP leaves the first recovery SELL gate available",
+      name: "durable LPR STOP leaves the first recovery SELL gate available",
       actual: output.terminalSell?.sellAdmissionBlocked,
       expected: expected.sellAdmissionBlocked,
     }),
@@ -1825,7 +1825,7 @@ function createPartialSellAssertions({ output, expected }) {
 function createStandardPartialSellAssertions({ output, expected }) {
   return [
     createAssertion({
-      name: "production RS transition selects a SELL action",
+      name: "production LPR transition selects a SELL action",
       actual: output.decision?.outcome,
       expected: expected.decisionOutcome,
     }),
@@ -1896,7 +1896,7 @@ function createStopAdmissionAssertions({ output, expected }) {
       expected: expected.stopAdmissionChecks.stopStateStatus,
     }),
     createAssertion({
-      name: "durable RS STOP leaves SELL admission available",
+      name: "durable LPR STOP leaves SELL admission available",
       actual: output.stopAdmissionChecks?.sellAdmissionBlocked,
       expected: expected.stopAdmissionChecks.sellAdmissionBlocked,
     }),
@@ -1936,12 +1936,12 @@ function createSubmissionIntentPersistenceFailureAssertions({ output, expected }
       expected: expected.reservationRetained,
     }),
     createAssertion({
-      name: "RS BUY admission remains blocked after intent persistence failure",
+      name: "LPR BUY admission remains blocked after intent persistence failure",
       actual: output.buyAdmissionBlocked,
       expected: expected.buyAdmissionBlocked,
     }),
     createAssertion({
-      name: "durable RS STOP leaves the first recovery SELL gate available after intent failure",
+      name: "durable LPR STOP leaves the first recovery SELL gate available after intent failure",
       actual: output.sellAdmissionBlocked,
       expected: expected.sellAdmissionBlocked,
     }),
@@ -1981,12 +1981,12 @@ function createSubmissionOutcomePersistenceFailureAssertions({ output, expected 
       expected: expected.reservationRetained,
     }),
     createAssertion({
-      name: "RS BUY admission remains blocked after outcome persistence failure",
+      name: "LPR BUY admission remains blocked after outcome persistence failure",
       actual: output.buyAdmissionBlocked,
       expected: expected.buyAdmissionBlocked,
     }),
     createAssertion({
-      name: "durable RS STOP leaves the first recovery SELL gate available after outcome failure",
+      name: "durable LPR STOP leaves the first recovery SELL gate available after outcome failure",
       actual: output.sellAdmissionBlocked,
       expected: expected.sellAdmissionBlocked,
     }),
@@ -2027,12 +2027,12 @@ function createBrokerPlacementExceptionAssertions({ output, expected }) {
       expected: expected.reservationRetained,
     }),
     createAssertion({
-      name: "RS BUY admission remains blocked after broker transport failure",
+      name: "LPR BUY admission remains blocked after broker transport failure",
       actual: output.buyAdmissionBlocked,
       expected: expected.buyAdmissionBlocked,
     }),
     createAssertion({
-      name: "durable RS STOP leaves the first recovery SELL gate available after broker transport failure",
+      name: "durable LPR STOP leaves the first recovery SELL gate available after broker transport failure",
       actual: output.sellAdmissionBlocked,
       expected: expected.sellAdmissionBlocked,
     }),
@@ -2067,12 +2067,12 @@ function createSubmissionReservationFailureAssertions({ output, expected }) {
       expected: expected.stopFactAppended,
     }),
     createAssertion({
-      name: "RS BUY admission remains blocked after reservation failure",
+      name: "LPR BUY admission remains blocked after reservation failure",
       actual: output.buyAdmissionBlocked,
       expected: expected.buyAdmissionBlocked,
     }),
     createAssertion({
-      name: "durable RS STOP leaves the first recovery SELL gate available after reservation failure",
+      name: "durable LPR STOP leaves the first recovery SELL gate available after reservation failure",
       actual: output.sellAdmissionBlocked,
       expected: expected.sellAdmissionBlocked,
     }),
@@ -2130,7 +2130,7 @@ function createRuntimeScenarioEvaluationTrace({ runtime, effectiveInput, output 
   return {
     id: "runtime-1",
     kind: "production-runtime",
-    label: "Evaluate production Recovery Seller runtime transition",
+    label: "Evaluate production Legacy Position Reducer runtime transition",
     inputs: {
       symbol: runtime.market.symbol,
       marketPrice: effectiveInput.marketPrice,
@@ -2146,7 +2146,7 @@ function createRuntimeScenarioEvaluationTrace({ runtime, effectiveInput, output 
       },
     },
     outputs: output.decision,
-    source: "createRecoverySellerRuntimeDispatch",
+    source: "createLegacyPositionReducerRuntimeDispatch",
   }
 }
 
@@ -2165,7 +2165,7 @@ function createRuntimeScenarioFillTraceStep({ runtime }) {
       recoveryBuyApplied: true,
       recoveryPositionId: "rs-scenario-position-1",
     },
-    source: "createRecoverySellerAccountingWorkflow.applyBuyFill",
+    source: "createLegacyPositionReducerAccountingWorkflow.applyBuyFill",
   }
 }
 
@@ -2178,7 +2178,7 @@ function createRuntimeScenarioStopTraceStep({ output }) {
       stopFactAppended: output.stopFactAppended,
       reservedSellCycle: output.reservedSellCycle,
     },
-    source: "createRecoverySellerStopWorkflow.latch",
+    source: "createLegacyPositionReducerStopWorkflow.latch",
   }
 }
 
@@ -2203,7 +2203,7 @@ function createRuntimeScenarioTerminalTraceStep({ output }) {
       marketPaused: output.terminalSell.marketPaused,
       pauseReasons: output.terminalSell.pauseReasons,
     },
-    source: "makeOrderEventWorkflow.processUserDataEventTransition → createRecoverySellerAccountingWorkflow.reconcileTerminalMixedSell",
+    source: "makeOrderEventWorkflow.processUserDataEventTransition → createLegacyPositionReducerAccountingWorkflow.reconcileTerminalMixedSell",
   }
 }
 
@@ -2231,7 +2231,7 @@ function createRuntimeScenarioTrace({ runtime, effectiveInput, output, assertion
         submittedOrders: output.submittedOrders,
         brokerSubmissionCallCount: output.brokerSubmissionCallCount,
       },
-      source: "createRecoverySellerOrderSubmitter",
+      source: "createLegacyPositionReducerOrderSubmitter",
     },
   ]
   if (output.submissionRejected) {
@@ -2246,7 +2246,7 @@ function createRuntimeScenarioTrace({ runtime, effectiveInput, output, assertion
       kind: "safety-stop",
       label: "Verify STOP remains active while an eligible first recovery SELL is submitted",
       outputs: output.stopAdmissionChecks,
-      source: "createRecoverySellerRuntimeEvaluator",
+      source: "createLegacyPositionReducerRuntimeEvaluator",
     })
   }
   steps.push({
@@ -2262,9 +2262,9 @@ function resolveRuntimeScenarioInput({ scenarioId, input, signal }) {
   if (signal?.aborted) {
     throw new Error("Scenario worker was cancelled")
   }
-  const scenario = recoverySellerScenarioRegistry.find((item) => item.id === scenarioId && item.family === "RS-RUNTIME")
+  const scenario = legacyPositionReducerScenarioRegistry.find((item) => item.id === scenarioId && item.family === "RS-RUNTIME")
   if (!scenario) {
-    throw new TypeError(`Unsupported production Recovery Seller runtime scenario: ${scenarioId}`)
+    throw new TypeError(`Unsupported production Legacy Position Reducer runtime scenario: ${scenarioId}`)
   }
   const effectiveInput = validateScenarioInput({
     schema: scenario.inputSchema,
@@ -2437,7 +2437,7 @@ function createRuntimeScenarioResult({
   })
   return Object.freeze({
     runId,
-    strategyId: "RS",
+    strategyId: "legacy-position-reducer",
     scenarioId: scenario.id,
     scenarioName: scenario.name,
     input: effectiveInput,
@@ -2452,7 +2452,7 @@ function createRuntimeScenarioResult({
   })
 }
 
-export async function executeRecoverySellerRuntimeScenario({
+export async function executeLegacyPositionReducerRuntimeScenario({
   runId,
   scenarioId = "RS-RUNTIME-SELL-DISPATCH-001",
   input,
