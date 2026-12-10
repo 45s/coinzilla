@@ -1,8 +1,10 @@
+import { createHash } from "node:crypto"
 import nodeTest from "node:test"
 import assert from "node:assert/strict"
 import * as shared from "./start-harvester-test-support.js"
+import { recordSafetyBlockerRaised } from "../../src/use-cases/record-safety-control-facts.js"
 
-const { mkdtemp, rm, os, path, prepareHarvesterStartupState, resolveHarvesterOptions, createLegacyPositionReducerStopWorkflow, createFileOperationalStateStore, recordConfigurationBaseline, recordProcessStarted, recordProcessStopped, testEventPublisher, appConfig, createBroker, binanceEnv, startHarvesterForTest, createPriorProcessHistory } = shared
+const { mkdtemp, rm, os, path, prepareHarvesterStartupState, resolveHarvesterOptions, createFileOperationalStateStore, recordConfigurationBaseline, recordProcessStarted, recordProcessStopped, testEventPublisher, appConfig, createBroker, binanceEnv, startHarvesterForTest, createPriorProcessHistory } = shared
 const test = (...args) => nodeTest(`[process-lifecycle-recovery.test.js] ${args[0]}`, ...args.slice(1))
 
 function configureNoReplayHistoryBroker(broker) {
@@ -30,10 +32,10 @@ function configureNoReplayHistoryBroker(broker) {
   return historicalReads
 }
 
-async function seedLegacyPositionReducerStopStore({ directory } = {}) {
+async function seedHistoricalRecoverySellerStopStore({ directory } = {}) {
   const previousStore = createFileOperationalStateStore({
     directory,
-    runtimeSessionId: "rs-stop-bootstrap-previous-session",
+    runtimeSessionId: "historical-rs-stop-bootstrap-previous-session",
   })
   const initialized = await previousStore.initialize()
   assert.equal(initialized.ok, true, initialized.errors?.[0]?.message)
@@ -50,15 +52,15 @@ async function seedLegacyPositionReducerStopStore({ directory } = {}) {
     tradingEnabled: true,
   })
   assert.equal(previousProcess.ok, true, previousProcess.errors?.[0]?.message)
-  const workflow = await createLegacyPositionReducerStopWorkflow({
+  const evidenceDigest = createHash("sha256")
+    .update("Persisted historical Recovery Seller STOP test blocker")
+    .digest("hex")
+  const blocker = await recordSafetyBlockerRaised({
     operationalStateStore: previousStore,
-  })
-  assert.equal(workflow.ok, true, workflow.errors?.[0]?.message)
-  const blocker = await workflow.data.latch({
-    explanation: "Persisted RS test blocker",
-    orderIdentity: {
-      clientOrderId: "h-btcusdt-rs-stop-test",
-    },
+    producer: "RECOVERY_SELLER_STOP_WORKFLOW",
+    scope: "ACCOUNT",
+    reason: "RECOVERY_SELLER_UNEXPECTED_CONDITION",
+    evidenceDigest,
   })
   assert.equal(blocker.ok, true, blocker.errors?.[0]?.message)
   const stopped = await recordProcessStopped({
@@ -73,7 +75,7 @@ async function seedLegacyPositionReducerStopStore({ directory } = {}) {
 function createObservedLegacyPositionReducerStore({ directory } = {}) {
   const store = createFileOperationalStateStore({
     directory,
-    runtimeSessionId: "rs-stop-bootstrap-current-session",
+    runtimeSessionId: "historical-rs-stop-bootstrap-current-session",
   })
   const calls = []
   const operationalStateStore = {
@@ -198,18 +200,18 @@ test("verifies an injected Operational State Store before connecting to the brok
 })
 
 test("restores the durable RS STOP latch before writing PROCESS_STARTED", async (t) => {
-  const directory = await mkdtemp(path.join(os.tmpdir(), "harvester-rs-stop-bootstrap-"))
+  const directory = await mkdtemp(path.join(os.tmpdir(), "harvester-historical-rs-stop-bootstrap-"))
   t.after(() => rm(directory, {
     recursive: true,
     force: true,
   }))
-  const blocker = await seedLegacyPositionReducerStopStore({ directory })
+  const blocker = await seedHistoricalRecoverySellerStopStore({ directory })
   const { calls, operationalStateStore } = createObservedLegacyPositionReducerStore({ directory })
   const resolved = await createLegacyPositionReducerStartupConfig()
   const startup = await prepareHarvesterStartupState({
     dependencies: {
       env: binanceEnv,
-      runtimeSessionId: "rs-stop-bootstrap-current-session",
+      runtimeSessionId: "historical-rs-stop-bootstrap-current-session",
       suppliedOperationalStateStore: operationalStateStore,
       logger: {},
     },

@@ -144,7 +144,7 @@ function validateSafetyBlockerProducer({ producer, reason }) {
       HISTORICAL_RECOVERY_SELLER_STOP_PRODUCER,
     ].includes(producer)
   if (!validProducer) {
-    throw new TypeError("Safety blocker producer must identify a supported producer")
+    throw new TypeError(`Safety blocker producer ${String(producer)} must identify a supported producer`)
   }
   if (producer === LEGACY_POSITION_REDUCER_STOP_PRODUCER &&
       reason !== LEGACY_POSITION_REDUCER_STOP_REASON) {
