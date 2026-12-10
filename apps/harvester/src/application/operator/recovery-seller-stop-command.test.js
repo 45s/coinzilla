@@ -7,7 +7,7 @@ import {
 } from "../../../scripts/recovery-seller-stop.js"
 
 const blockerId = "b".repeat(64)
-const actionId = "rs-stop-action-001"
+const actionId = "lpr-stop-action-001"
 const resolutionReason = "Cause fixed and authoritative reconciliation completed"
 
 function createArguments({ causeFixed = true } = {}) {
@@ -29,7 +29,7 @@ function createArguments({ causeFixed = true } = {}) {
 
 function createContext() {
   return {
-    runtimeSessionId: "rs-stop-cli-test-session",
+    runtimeSessionId: "lpr-stop-cli-test-session",
     blockerId,
     reconciliation: {
       source: "AUTHORITATIVE_ACCOUNT_RECONCILIATION",
@@ -38,7 +38,7 @@ function createContext() {
       allConfiguredMarketsAudited: true,
       configuredMarkets: ["BTCUSDT"],
       auditedMarkets: ["BTCUSDT"],
-      reconciliationId: "rs-stop-cli-audit",
+      reconciliationId: "lpr-stop-cli-audit",
       capturedAt: new Date().toISOString(),
       ordersReconciled: true,
       fillsReconciled: true,
