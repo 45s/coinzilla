@@ -307,6 +307,55 @@ test("routes order list filters and bounded pagination to the application query 
   }, "The HTTP adapter must translate query parameters into the transport-independent application query shape.")
 });
 
+
+test("publishes backend strategy display names without rewriting historical ownership IDs", async (t) => {
+  const page = (record) => ({
+    items: [record],
+    pagination: { limit: 50, offset: 0, total: 1, hasMore: false },
+  })
+  const { queries } = createQueries({
+    listOrders: () => ({
+      ok: true,
+      data: page({ id: "order-historical", strategyId: "RS_recoverySeller" }),
+    }),
+    listFills: () => ({
+      ok: true,
+      data: page({ id: "fill-canonical", strategyId: "legacy-position-reducer" }),
+    }),
+    listCommissions: () => ({
+      ok: true,
+      data: page({ id: 1, strategyId: "recovery-seller" }),
+    }),
+    getFill: ({ id }) => ({
+      ok: true,
+      data: {
+        id,
+        strategyId: "legacy-position-reducer",
+        commissions: [{ id: 1, strategyId: "RS_recoverySeller" }],
+      },
+    }),
+  })
+  const { baseUrl } = await startApi({ t, queries })
+
+  for (const [resource, expectedId] of [
+    ["orders", "RS_recoverySeller"],
+    ["fills", "legacy-position-reducer"],
+    ["commissions", "recovery-seller"],
+  ]) {
+    const response = await fetch(`${baseUrl}/api/v1/trading/${resource}`)
+    assert.equal(response.status, 200)
+    const item = (await response.json()).data.items[0]
+    assert.equal(item.strategyId, expectedId, "The persisted strategy identifier must remain unchanged.")
+    assert.equal(item.strategyName, "Legacy Position Reducer",
+      "Canonical and historical strategy identifiers must share the backend-owned display name.")
+  }
+
+  const detail = await fetch(`${baseUrl}/api/v1/trading/fills/fill-detail`)
+  const detailPayload = (await detail.json()).data
+  assert.equal(detailPayload.strategyName, "Legacy Position Reducer")
+  assert.equal(detailPayload.commissions[0].strategyName, "Legacy Position Reducer")
+})
+
 test("decodes record identifiers, returns fill commissions, and reports missing records", async (t) => {
   const { queries, calls } = createQueries()
   const { baseUrl } = await startApi({
