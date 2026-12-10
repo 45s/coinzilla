@@ -146,4 +146,5 @@ export async function evaluateLegacyPositionReducerTransitionForMarket({
     return toResult({ error })
   }
 }
-
+// Compatibility export for historical runtime composition callers.
+export const evaluateRecoverySellerTransitionForMarket = evaluateLegacyPositionReducerTransitionForMarket
