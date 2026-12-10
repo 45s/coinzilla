@@ -35,7 +35,10 @@ function validateExecutionRoute({ route } = {}) {
   if (![StrategyId.COIN_GRABBER, StrategyId.LEGACY_POSITION_REDUCER].includes(strategyId)) {
     throw new TypeError(`Unsupported execution strategy route: ${route.strategyId}`)
   }
-  return { ...route, strategyId }
+  return {
+    ...route,
+    strategyId,
+  }
 }
 
 function validateExecutionSymbolList({ executionSymbols, routeSymbols } = {}) {
