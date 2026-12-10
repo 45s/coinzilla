@@ -73,13 +73,13 @@ function createConservativeEngineRecoverySubmissionContext({ context } = {}) {
 }
 
 function createEngineLegacyPositionReducerActionAuthorizer({ context, dependencies } = {}) {
-  if (Object.keys(dependencies.legacyPositionReducerPairs ?? dependencies.recoverySellerPairs ?? {}).length === 0) {
+  if (Object.keys(dependencies.legacyPositionReducerPairs ?? {}).length === 0) {
     return undefined
   }
   return createLegacyPositionReducerActionAuthorizer({
     state: context.state,
-    legacyPositionReducerPairs: dependencies.legacyPositionReducerPairs ?? dependencies.recoverySellerPairs,
-    legacyPositionReducerStopWorkflow: dependencies.legacyPositionReducerStopWorkflow ?? dependencies.recoverySellerStopWorkflow,
+    legacyPositionReducerPairs: dependencies.legacyPositionReducerPairs,
+    legacyPositionReducerStopWorkflow: dependencies.legacyPositionReducerStopWorkflow,
     getPortfolio: dependencies.getPortfolio,
     getAccountSnapshot: dependencies.getAccountSnapshot,
     getAdditionalTrackedBaseQuantity: dependencies.getAdditionalTrackedBaseQuantity,
@@ -92,9 +92,8 @@ function createLatestTransitionEvaluatorDependencies({
   context,
   dependencies,
   authorizeLegacyPositionReducerAction,
-  authorizeRecoverySellerAction,
 } = {}) {
-  const actionAuthorizer = authorizeLegacyPositionReducerAction ?? authorizeRecoverySellerAction
+  const actionAuthorizer = authorizeLegacyPositionReducerAction
   return {
     state: context.state,
     getCurrentMarketMetadata: context.getCurrentMarketMetadata,
@@ -111,11 +110,11 @@ function createLatestTransitionEvaluatorDependencies({
     pairs: context.pairs,
     settings: context.settings,
     logger: dependencies.logger,
-    legacyPositionReducerLogger: dependencies.legacyPositionReducerLogger ?? dependencies.recoverySellerLogger,
+    legacyPositionReducerLogger: dependencies.legacyPositionReducerLogger,
     strategyPolicy: dependencies.strategyPolicy,
-    evaluateLegacyPositionReducerTransition: dependencies.evaluateLegacyPositionReducerTransition ?? dependencies.evaluateRecoverySellerTransition,
+    evaluateLegacyPositionReducerTransition: dependencies.evaluateLegacyPositionReducerTransition,
     authorizeLegacyPositionReducerAction: actionAuthorizer,
-    legacyPositionReducerPairs: dependencies.legacyPositionReducerPairs ?? dependencies.recoverySellerPairs,
+    legacyPositionReducerPairs: dependencies.legacyPositionReducerPairs,
     aggressivePairs: dependencies.aggressivePairs ?? {},
     getAggressiveGridState: dependencies.getAggressiveGridState,
     transitionAggressiveGridState: dependencies.transitionAggressiveGridState,
@@ -123,10 +122,10 @@ function createLatestTransitionEvaluatorDependencies({
     isAggressiveMarketStopped: ({ marketId } = {}) =>
       context.aggressiveStoppedMarkets.has(marketId),
     evaluateAggressiveStrategy: dependencies.evaluateAggressiveStrategy,
-    legacyPositionReducerWorkflow: dependencies.legacyPositionReducerWorkflow ?? dependencies.recoverySellerWorkflow,
-    legacyPositionReducerStopWorkflow: dependencies.legacyPositionReducerStopWorkflow ?? dependencies.recoverySellerStopWorkflow,
-    submitLegacyPositionReducerOrder: context.submitLegacyPositionReducerOrder ?? context.submitRecoverySellerOrder,
-    getLegacyPositionReducerMarketMetadata: dependencies.getLegacyPositionReducerMarketMetadata ?? dependencies.getRecoverySellerMarketMetadata,
+    legacyPositionReducerWorkflow: dependencies.legacyPositionReducerWorkflow,
+    legacyPositionReducerStopWorkflow: dependencies.legacyPositionReducerStopWorkflow,
+    submitLegacyPositionReducerOrder: context.submitLegacyPositionReducerOrder,
+    getLegacyPositionReducerMarketMetadata: dependencies.getLegacyPositionReducerMarketMetadata,
     pause: context.pause,
     completeRecoveryCycle: dependencies.completeRecoveryCycle,
     eventPublisher: dependencies.eventPublisher,
@@ -210,4 +209,15 @@ export {
   createLatestTransitionEvaluatorDependencies,
 }
 // Compatibility export for older engine composition tests and integrations.
-export const createEngineRecoverySellerActionAuthorizer = createEngineLegacyPositionReducerActionAuthorizer
+export function createEngineRecoverySellerActionAuthorizer({ context, dependencies = {} } = {}) {
+  return createEngineLegacyPositionReducerActionAuthorizer({
+    context,
+    dependencies: {
+      ...dependencies,
+      legacyPositionReducerPairs:
+        dependencies.legacyPositionReducerPairs ?? dependencies.recoverySellerPairs,
+      legacyPositionReducerStopWorkflow:
+        dependencies.legacyPositionReducerStopWorkflow ?? dependencies.recoverySellerStopWorkflow,
+    },
+  })
+}
