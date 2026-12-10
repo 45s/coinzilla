@@ -19,7 +19,7 @@ async function appendHistoricalStopBlocker({
   evidenceDigest = "a".repeat(64),
 }) {
   const blockerId = createHash("sha256")
-    .update(["ACCOUNT", "", reason, evidenceDigest].join("\\0"))
+    .update(["ACCOUNT", "", reason, evidenceDigest].join("\0"))
     .digest("hex")
   const appended = await operationalStateStore.append({
     factId: `safety-blocker-raised:${blockerId}`,
