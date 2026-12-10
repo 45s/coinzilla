@@ -312,3 +312,11 @@ export function applyLegacyPositionReducerStopGate({ stopState, decision } = {})
     decision,
   })
 }
+
+// Historical source-level API aliases retained for existing domain consumers.
+export const createRecoverySellerStopDecision = createLegacyPositionReducerStopDecision
+export const createRecoverySellerStopState = createLegacyPositionReducerStopState
+export const assertRecoverySellerStopState = assertLegacyPositionReducerStopState
+export const latchRecoverySellerStop = latchLegacyPositionReducerStop
+export const resolveRecoverySellerStopState = resolveLegacyPositionReducerStopState
+export const applyRecoverySellerStopGate = applyLegacyPositionReducerStopGate
