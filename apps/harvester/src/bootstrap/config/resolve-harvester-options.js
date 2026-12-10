@@ -106,7 +106,7 @@ function resolveExecutionRouteSymbols({ executionRoutes, executionSymbols } = {}
   }
 }
 
-function resolveRecoverySellerPairs({ strategyConfig, tradingMode, executionSymbols } = {}) {
+function resolveLegacyPositionReducerPairs({ strategyConfig, tradingMode, executionSymbols } = {}) {
   if (executionSymbols === undefined || executionSymbols.length === 0) {
     return {}
   }
@@ -182,24 +182,24 @@ function resolveEffectivePairs({ strategyConfig, tradingMode, executionSymbols }
   return pairs
 }
 
-function hasMarketVolatilityConfigurationConflict({ conservativePair, recoverySellerPair } = {}) {
+function hasMarketVolatilityConfigurationConflict({ conservativePair, legacyPositionReducerPair } = {}) {
   return conservativePair?.enabled === true &&
-    recoverySellerPair?.enabled === true &&
+    legacyPositionReducerPair?.enabled === true &&
     typeof conservativePair.enableVolatilityProtection === "boolean" &&
-    typeof recoverySellerPair.enableVolatilityProtection === "boolean" &&
-    conservativePair.enableVolatilityProtection !== recoverySellerPair.enableVolatilityProtection
+    typeof legacyPositionReducerPair.enableVolatilityProtection === "boolean" &&
+    conservativePair.enableVolatilityProtection !== legacyPositionReducerPair.enableVolatilityProtection
 }
 
 function assertConsistentMarketVolatilityConfiguration({
   strategyConfig,
-  recoverySellerStrategyConfig,
+  legacyPositionReducerStrategyConfig,
 } = {}) {
   const conservativePairs = strategyConfig?.pairs ?? {}
-  const recoverySellerPairs = recoverySellerStrategyConfig?.pairs ?? {}
+  const legacyPositionReducerPairs = legacyPositionReducerStrategyConfig?.pairs ?? {}
   for (const [symbol, conservativePair] of Object.entries(conservativePairs)) {
     if (hasMarketVolatilityConfigurationConflict({
       conservativePair,
-      recoverySellerPair: recoverySellerPairs[symbol],
+      legacyPositionReducerPair: legacyPositionReducerPairs[symbol],
     })) {
       throw new TypeError(`Market ${symbol} has conflicting volatility protection settings for CG and RS`)
     }
@@ -208,14 +208,14 @@ function assertConsistentMarketVolatilityConfiguration({
 
 function resolveConservativeRuntimePairs({
   strategyConfig,
-  recoverySellerStrategyConfig,
+  legacyPositionReducerStrategyConfig,
   tradingMode,
   executionSymbols,
   executionRoutes,
 } = {}) {
   assertConsistentMarketVolatilityConfiguration({
     strategyConfig,
-    recoverySellerStrategyConfig,
+    legacyPositionReducerStrategyConfig,
   })
   const routes = resolveExecutionRouteSymbols({
     executionRoutes,
@@ -226,22 +226,22 @@ function resolveConservativeRuntimePairs({
     tradingMode,
     executionSymbols: routes.conservativeExecutionSymbols,
   })
-  const recoverySellerPairs = resolveRecoverySellerPairs({
-    strategyConfig: recoverySellerStrategyConfig,
+  const legacyPositionReducerPairs = resolveLegacyPositionReducerPairs({
+    strategyConfig: legacyPositionReducerStrategyConfig,
     tradingMode,
     executionSymbols: routes.recoverySellerExecutionSymbols,
   })
   const marketPairs = {
     ...conservativePairs,
   }
-  for (const [symbol, pair] of Object.entries(recoverySellerPairs)) {
+  for (const [symbol, pair] of Object.entries(legacyPositionReducerPairs)) {
     if (!Object.hasOwn(marketPairs, symbol)) {
       marketPairs[symbol] = pair
     }
   }
   return {
     conservativePairs,
-    recoverySellerPairs,
+    legacyPositionReducerPairs,
     marketPairs,
     executionSymbols: routes.executionSymbols ?? Object.keys(marketPairs),
     executionRoutes: routes.executionRoutes,
@@ -252,8 +252,8 @@ function createEffectiveAppConfig({
   configuredAppConfig,
   strategyConfig,
   conservativePairs,
-  recoverySellerStrategyConfig,
-  recoverySellerPairs,
+  legacyPositionReducerStrategyConfig,
+  legacyPositionReducerPairs,
 }) {
   const strategies = {
     ...configuredAppConfig.strategies,
@@ -262,11 +262,11 @@ function createEffectiveAppConfig({
       pairs: conservativePairs,
     },
   }
-  if (recoverySellerStrategyConfig) {
+  if (legacyPositionReducerStrategyConfig) {
     strategies[StrategyId.LEGACY_POSITION_REDUCER] = {
-      ...recoverySellerStrategyConfig,
-      enabled: Object.keys(recoverySellerPairs).length > 0,
-      pairs: recoverySellerPairs,
+      ...legacyPositionReducerStrategyConfig,
+      enabled: Object.keys(legacyPositionReducerPairs).length > 0,
+      pairs: legacyPositionReducerPairs,
     }
   }
   return {
@@ -359,9 +359,9 @@ function createResolvedHarvesterRuntime({
   const configuredRecoverySellerStrategy = configuredAppConfig.strategies?.[StrategyId.LEGACY_POSITION_REDUCER]
   // Recovery is an application-wide master switch. A statically enabled RS
   // config or an externally supplied RS route must never reactivate it.
-  let recoverySellerStrategyConfig = configuredRecoverySellerStrategy
+  let legacyPositionReducerStrategyConfig = configuredRecoverySellerStrategy
   if (!recoveryComponentEnabled && configuredRecoverySellerStrategy) {
-    recoverySellerStrategyConfig = {
+    legacyPositionReducerStrategyConfig = {
       ...configuredRecoverySellerStrategy,
       enabled: false,
       pairs: {},
@@ -374,12 +374,12 @@ function createResolvedHarvesterRuntime({
   if (!recoveryComponentEnabled && executionRoutes !== undefined) {
     effectiveExecutionSymbols = effectiveExecutionRoutes.map((route) => route.symbol)
   }
-  if (recoverySellerStrategyConfig?.enabled === true && effectiveExecutionRoutes === undefined) {
+  if (legacyPositionReducerStrategyConfig?.enabled === true && effectiveExecutionRoutes === undefined) {
     throw new Error("Enabled RS markets require explicit strategy/market execution routes")
   }
   const resolvedPairs = resolveConservativeRuntimePairs({
     strategyConfig,
-    recoverySellerStrategyConfig,
+    legacyPositionReducerStrategyConfig,
     tradingMode: runtime.tradingMode,
     executionSymbols: effectiveExecutionSymbols,
     executionRoutes: effectiveExecutionRoutes,
@@ -388,8 +388,8 @@ function createResolvedHarvesterRuntime({
     configuredAppConfig,
     strategyConfig,
     conservativePairs: resolvedPairs.conservativePairs,
-    recoverySellerStrategyConfig,
-    recoverySellerPairs: resolvedPairs.recoverySellerPairs,
+    legacyPositionReducerStrategyConfig,
+    legacyPositionReducerPairs: resolvedPairs.legacyPositionReducerPairs,
   })
   const evidence = createConfigurationEvidence({
     appConfig,
@@ -405,12 +405,12 @@ function createResolvedHarvesterRuntime({
   }
 }
 
-function resolveMarketPriceStrategyIds({ marketPairs, conservativePairs, recoverySellerPairs } = {}) {
+function resolveMarketPriceStrategyIds({ marketPairs, conservativePairs, legacyPositionReducerPairs } = {}) {
   const strategyIdsBySymbol = {}
   for (const symbol of Object.keys(marketPairs ?? {})) {
     const isConservativeOwner = Object.hasOwn(conservativePairs ?? {}, symbol)
-    const isRecoverySellerOwner = Object.hasOwn(recoverySellerPairs ?? {}, symbol)
-    if (isConservativeOwner === isRecoverySellerOwner) {
+    const isLegacyPositionReducerOwner = Object.hasOwn(legacyPositionReducerPairs ?? {}, symbol)
+    if (isConservativeOwner === isLegacyPositionReducerOwner) {
       strategyIdsBySymbol[symbol] = null
       continue
     }
@@ -433,7 +433,7 @@ function createResolvedHarvesterOptions({ resolved, eventPublisher, logger, exec
     settings: resolved.strategyConfig.settings,
     pairs: Object.freeze(resolved.resolvedPairs.marketPairs),
     conservativePairs: Object.freeze(resolved.resolvedPairs.conservativePairs),
-    recoverySellerPairs: Object.freeze(resolved.resolvedPairs.recoverySellerPairs),
+    legacyPositionReducerPairs: Object.freeze(resolved.resolvedPairs.legacyPositionReducerPairs),
     enabledSymbols: Object.freeze(resolved.evidence.enabledSymbols),
     marketSymbols: Object.freeze(Object.keys(resolved.resolvedPairs.marketPairs)),
     executionSymbols: Object.freeze(resolved.resolvedPairs.executionSymbols),
@@ -446,7 +446,7 @@ function createResolvedHarvesterOptions({ resolved, eventPublisher, logger, exec
     marketPriceStrategyIds: resolveMarketPriceStrategyIds({
       marketPairs: resolved.resolvedPairs.marketPairs,
       conservativePairs: resolved.resolvedPairs.conservativePairs,
-      recoverySellerPairs: resolved.resolvedPairs.recoverySellerPairs,
+      legacyPositionReducerPairs: resolved.resolvedPairs.legacyPositionReducerPairs,
     }),
   })
 }
