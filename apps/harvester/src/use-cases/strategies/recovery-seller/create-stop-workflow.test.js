@@ -172,6 +172,7 @@ test("clears LPR STOP only after explicit operator evidence is durably recorded"
   )
   const raisedRecord = read.data.records.find((entry) => entry.factType === "SAFETY_BLOCKER_RAISED")
   assert.equal(raisedRecord.data.producer, "LEGACY_POSITION_REDUCER_STOP_WORKFLOW")
+  assert.equal(raisedRecord.data.reason, "LEGACY_POSITION_REDUCER_UNEXPECTED_CONDITION")
   const resolvedRecord = read.data.records.find((entry) => entry.factType === "SAFETY_BLOCKER_RESOLVED")
   assert.equal(resolvedRecord.data.operatorId, "operator-45s")
   assert.equal(resolvedRecord.data.operatorAuthMethod, "OS_ACCOUNT")
