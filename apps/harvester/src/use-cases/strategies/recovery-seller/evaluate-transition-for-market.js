@@ -1,23 +1,23 @@
 import { toResult } from "@coinzilla/utils"
 
-function shouldEvaluateRecoverySellerTransition({
+function shouldEvaluateLegacyPositionReducerTransition({
   dependencies,
   options,
 } = {}) {
-  return typeof dependencies.evaluateRecoverySellerTransition === "function" &&
-    Object.hasOwn(dependencies.recoverySellerPairs ?? {}, options.symbol) &&
+  return typeof dependencies.evaluateLegacyPositionReducerTransition === "function" &&
+    Object.hasOwn(dependencies.legacyPositionReducerPairs ?? {}, options.symbol) &&
     options.preflightOnly !== true &&
     options.shutdownRecoveryOnly !== true
 }
 
-function logRecoverySellerEvaluationStarted({ logger, symbol } = {}) {
+function logLegacyPositionReducerEvaluationStarted({ logger, symbol } = {}) {
   logger?.debug?.({
     message: "Harvester Recovery Seller evaluation started",
     symbol,
   })
 }
 
-function logRecoverySellerEvaluationCompleted({ logger, symbol, result } = {}) {
+function logLegacyPositionReducerEvaluationCompleted({ logger, symbol, result } = {}) {
   const decision = result.data?.decision
   logger?.debug?.({
     message: "Harvester Recovery Seller evaluation completed",
@@ -28,7 +28,7 @@ function logRecoverySellerEvaluationCompleted({ logger, symbol, result } = {}) {
   })
 }
 
-function logRecoverySellerEvaluationFailed({ logger, symbol, error } = {}) {
+function logLegacyPositionReducerEvaluationFailed({ logger, symbol, error } = {}) {
   logger?.error?.({
     message: "Harvester Recovery Seller evaluation failed",
     symbol,
@@ -36,36 +36,36 @@ function logRecoverySellerEvaluationFailed({ logger, symbol, error } = {}) {
   })
 }
 
-function combineStrategyTransitionResults({ conservativeResult, recoverySellerResult } = {}) {
-  if (recoverySellerResult.data?.skipped === true) {
+function combineStrategyTransitionResults({ conservativeResult, legacyPositionReducerResult } = {}) {
+  if (legacyPositionReducerResult.data?.skipped === true) {
     return conservativeResult
   }
   if (conservativeResult?.ok !== true || conservativeResult.data?.skipped === true) {
-    return recoverySellerResult
+    return legacyPositionReducerResult
   }
   return toResult({
     data: {
       ...conservativeResult.data,
-      recoverySeller: recoverySellerResult.data,
+      legacyPositionReducer: legacyPositionReducerResult.data,
     },
   })
 }
 
-async function runRecoverySellerTransition({
+async function runLegacyPositionReducerTransition({
   dependencies,
   options,
   logger,
 } = {}) {
-  return dependencies.evaluateRecoverySellerTransition({
+  return dependencies.evaluateLegacyPositionReducerTransition({
     ...options,
     state: dependencies.state,
     hasBlockingOpenOrdersForSymbol: dependencies.hasBlockingOpenOrdersForSymbol,
-    authorizeRecoverySellerAction: dependencies.authorizeRecoverySellerAction,
-    recoverySellerPairs: dependencies.recoverySellerPairs,
-    recoverySellerWorkflow: dependencies.recoverySellerWorkflow,
-    recoverySellerStopWorkflow: dependencies.recoverySellerStopWorkflow,
-    submitRecoverySellerOrder: dependencies.submitRecoverySellerOrder,
-    getRecoverySellerMarketMetadata: dependencies.getRecoverySellerMarketMetadata,
+    authorizeLegacyPositionReducerAction: dependencies.authorizeLegacyPositionReducerAction,
+    legacyPositionReducerPairs: dependencies.legacyPositionReducerPairs,
+    legacyPositionReducerWorkflow: dependencies.legacyPositionReducerWorkflow,
+    legacyPositionReducerStopWorkflow: dependencies.legacyPositionReducerStopWorkflow,
+    submitLegacyPositionReducerOrder: dependencies.submitLegacyPositionReducerOrder,
+    getLegacyPositionReducerMarketMetadata: dependencies.getLegacyPositionReducerMarketMetadata,
     getPortfolio: dependencies.getPortfolio,
     getRecoveryLedger: dependencies.getRecoveryLedger,
     getCurrentMarketMetadata: dependencies.getCurrentMarketMetadata,
@@ -83,62 +83,62 @@ async function runRecoverySellerTransition({
   })
 }
 
-function handleRecoverySellerTransitionResult({
+function handleLegacyPositionReducerTransitionResult({
   conservativeResult,
-  recoverySellerResult,
+  legacyPositionReducerResult,
   logger,
   symbol,
 } = {}) {
-  if (recoverySellerResult?.ok !== true) {
-    logRecoverySellerEvaluationFailed({
+  if (legacyPositionReducerResult?.ok !== true) {
+    logLegacyPositionReducerEvaluationFailed({
       logger,
       symbol,
-      error: recoverySellerResult?.errors?.[0],
+      error: legacyPositionReducerResult?.errors?.[0],
     })
-    return recoverySellerResult
+    return legacyPositionReducerResult
   }
-  logRecoverySellerEvaluationCompleted({
+  logLegacyPositionReducerEvaluationCompleted({
     logger,
     symbol,
-    result: recoverySellerResult,
+    result: legacyPositionReducerResult,
   })
   return combineStrategyTransitionResults({
     conservativeResult,
-    recoverySellerResult,
+    legacyPositionReducerResult,
   })
 }
 
-export async function evaluateRecoverySellerTransitionForMarket({
+export async function evaluateLegacyPositionReducerTransitionForMarket({
   dependencies,
   options,
   conservativeResult,
 } = {}) {
-  if (!shouldEvaluateRecoverySellerTransition({
+  if (!shouldEvaluateLegacyPositionReducerTransition({
     dependencies,
     options,
   })) {
     return conservativeResult
   }
   const { symbol } = options
-  const logger = dependencies.recoverySellerLogger ?? dependencies.logger
-  logRecoverySellerEvaluationStarted({
+  const logger = dependencies.legacyPositionReducerLogger ?? dependencies.logger
+  logLegacyPositionReducerEvaluationStarted({
     logger,
     symbol,
   })
   try {
-    const recoverySellerResult = await runRecoverySellerTransition({
+    const legacyPositionReducerResult = await runLegacyPositionReducerTransition({
       dependencies,
       options,
       logger,
     })
-    return handleRecoverySellerTransitionResult({
+    return handleLegacyPositionReducerTransitionResult({
       conservativeResult,
-      recoverySellerResult,
+      legacyPositionReducerResult,
       logger,
       symbol,
     })
   } catch (error) {
-    logRecoverySellerEvaluationFailed({
+    logLegacyPositionReducerEvaluationFailed({
       logger,
       symbol,
       error,
