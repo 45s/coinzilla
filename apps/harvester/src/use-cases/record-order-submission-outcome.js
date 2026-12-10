@@ -1,6 +1,6 @@
 import { CanonicalOrder } from "@coinzilla/entities"
 import { toResult } from "@coinzilla/utils"
-import { validateRecoverySellerSubmissionOwnership } from "../domain/orders/recovery-seller-submission-ownership.js"
+import { validateStrategySubmissionOwnership } from "../domain/orders/recovery-seller-submission-ownership.js"
 
 const OUTCOMES = new Set(["ACKNOWLEDGED", "REJECTED", "REJECTED_OR_UNKNOWN", "UNKNOWN"])
 const SUPPORTED_PURPOSES = new Set([null, "CONSERVATIVE_BUY", "CONSERVATIVE_SELL", "RECOVERY_BUY", "RECOVERY_SELL"])
@@ -24,7 +24,7 @@ function validateSubmissionStoreAndOrder({
   if (!SUPPORTED_PURPOSES.has(purpose)) {
     throw new TypeError("Order-submission outcome purpose must be null or a supported CG/RS strategy purpose")
   }
-  return validateRecoverySellerSubmissionOwnership({
+  return validateStrategySubmissionOwnership({
     order,
     purpose,
     ownership,
