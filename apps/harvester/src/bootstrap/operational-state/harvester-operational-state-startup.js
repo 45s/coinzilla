@@ -16,6 +16,7 @@ import { mapUserDataReadinessChangedData } from "../../application/events/user-d
 import { publishLifecycleEvent } from "../../application/events/publish-lifecycle-event.js"
 import { createOperationalStateCallbacks } from "../harvester-runtime-setup.js"
 
+// Persisted operational-state producer/reason IDs remain stable for historical fact replay.
 const RECOVERY_SELLER_STOP_PRODUCER = "RECOVERY_SELLER_STOP_WORKFLOW"
 const RECOVERY_SELLER_STOP_REASON = "RECOVERY_SELLER_UNEXPECTED_CONDITION"
 
