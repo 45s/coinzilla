@@ -200,3 +200,5 @@ export function createRecoverySellerActionAuthorizer(dependencies = {}) {
     ...input,
   })
 }
+// Compatibility export for existing scenario/runtime consumers during the LPR migration.
+export const createLegacyPositionReducerActionAuthorizer = createRecoverySellerActionAuthorizer
