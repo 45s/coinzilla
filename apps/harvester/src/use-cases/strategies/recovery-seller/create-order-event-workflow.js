@@ -1,5 +1,5 @@
 import { toResult } from "@coinzilla/utils"
-import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
+import { isLegacyPositionReducerStrategyId } from "../../../domain/strategies/strategy-ids.js"
 import {
   handleUnreconciledLegacyPositionReducerSell,
   isTerminalLegacyPositionReducerOrderStatus,
@@ -33,7 +33,7 @@ export async function handleLegacyPositionReducerOrderStatus({ dependencies, ord
     clientOrderId: order.clientOrderId,
     brokerOrderId: order.brokerOrderId,
   })
-  if (ownership?.strategyId !== StrategyId.LEGACY_POSITION_REDUCER) {
+  if (!isLegacyPositionReducerStrategyId(ownership?.strategyId)) {
     return null
   }
 
