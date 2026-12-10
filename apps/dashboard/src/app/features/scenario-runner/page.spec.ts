@@ -317,6 +317,7 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
       ...executable,
       strategyKey: 'OTHER',
       id: 'OTHER-RUNTIME-GRAPH-7',
+      name: 'Example scenario',
     })).toBe('OTHER007 — Example scenario');
   });
 
