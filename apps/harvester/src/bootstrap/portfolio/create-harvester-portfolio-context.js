@@ -7,8 +7,8 @@ import { createRecoverySellerRuntimeDispatch } from "../create-recovery-seller-r
 import { createAccountRuntimeRegistry } from "../../application/providers/account-runtime-registry.js"
 import { resolveBinanceProviderIdentity } from "../../domain/provider-identity.js"
 import {
-  assertRecoverySellerEvaluatorConfigured,
-  assertRecoverySellerRuntimeAcceptance,
+  assertLegacyPositionReducerEvaluatorConfigured,
+  assertLegacyPositionReducerRuntimeAcceptance,
 } from "../harvester-runtime-setup.js"
 
 const RECOVERY_SELLER_RUNTIME_ACCEPTANCE_COMPLETE = true
@@ -16,27 +16,27 @@ const RECOVERY_SELLER_RUNTIME_ACCEPTANCE_COMPLETE = true
 function configureRecoverySellerRuntimeDispatch({
   startup,
   context,
-  recoverySellerWorkflow,
+  legacyPositionReducerWorkflow,
 } = {}) {
   if (Object.keys(startup.legacyPositionReducerPairs ?? {}).length === 0) {
     return
   }
-  assertRecoverySellerRuntimeAcceptance({
+  assertLegacyPositionReducerRuntimeAcceptance({
     legacyPositionReducerPairs: startup.legacyPositionReducerPairs,
     acceptanceComplete: RECOVERY_SELLER_RUNTIME_ACCEPTANCE_COMPLETE,
   })
-  startup.evaluateRecoverySellerTransition ??= createRecoverySellerRuntimeDispatch({
-    recoverySellerWorkflow,
-    recoverySellerStopWorkflow: startup.recoverySellerStopWorkflow,
+  startup.evaluateLegacyPositionReducerTransition ??= createRecoverySellerRuntimeDispatch({
+    legacyPositionReducerWorkflow,
+    legacyPositionReducerStopWorkflow: startup.legacyPositionReducerStopWorkflow,
     legacyPositionReducerPairs: startup.legacyPositionReducerPairs,
-    getRecoverySellerMarketMetadata: context.getRecoverySellerMarketMetadata,
+    getLegacyPositionReducerMarketMetadata: context.getLegacyPositionReducerMarketMetadata,
     getAccountSnapshot: context.getAccountSnapshot,
     getPortfolio: context.getPortfolio,
     logger: startup.logger,
   })
-  assertRecoverySellerEvaluatorConfigured({
+  assertLegacyPositionReducerEvaluatorConfigured({
     legacyPositionReducerPairs: startup.legacyPositionReducerPairs,
-    evaluateRecoverySellerTransition: startup.evaluateRecoverySellerTransition,
+    evaluateLegacyPositionReducerTransition: startup.evaluateLegacyPositionReducerTransition,
   })
 }
 
@@ -78,7 +78,7 @@ export function createHarvesterPortfolioContext({ startup } = {}) {
     }],
   })
   const accountRuntime = accountRuntimeRegistry.get(providerIdentity.providerInstanceId)
-  const recoverySellerWorkflow = createRecoverySellerAccountingWorkflow({
+  const legacyPositionReducerWorkflow = createRecoverySellerAccountingWorkflow({
     sharedState: accountRuntime.state,
     onOperationalStateExecutionFill: startup.onOperationalStateExecutionFill,
     onOperationalStateRecoverySellerMixedSellReconciled: startup.onOperationalStateRecoverySellerMixedSellReconciled,
@@ -86,11 +86,11 @@ export function createHarvesterPortfolioContext({ startup } = {}) {
   const context = {
     accountRuntime,
     accountRuntimeRegistry,
-    recoverySellerWorkflow,
-    recoverySellerMarketMetadata: new Map(),
-    getRecoverySellerMarketMetadata: ({ symbol } = {}) => context.recoverySellerMarketMetadata.get(symbol),
-    getAdditionalTrackedBaseQuantity: (...args) => recoverySellerWorkflow.getAdditionalTrackedBaseQuantity(...args),
-    getAdditionalTrackedQuoteCashFlow: () => recoverySellerWorkflow.getAdditionalTrackedQuoteCashFlow(),
+    legacyPositionReducerWorkflow,
+    legacyPositionReducerMarketMetadata: new Map(),
+    getLegacyPositionReducerMarketMetadata: ({ symbol } = {}) => context.legacyPositionReducerMarketMetadata.get(symbol),
+    getAdditionalTrackedBaseQuantity: (...args) => legacyPositionReducerWorkflow.getAdditionalTrackedBaseQuantity(...args),
+    getAdditionalTrackedQuoteCashFlow: () => legacyPositionReducerWorkflow.getAdditionalTrackedQuoteCashFlow(),
     portfolioWorkflow: createPortfolioWorkflow({
       sharedState: accountRuntime.state,
       evaluateStrategy: startup.evaluateStrategy,
@@ -112,7 +112,7 @@ export function createHarvesterPortfolioContext({ startup } = {}) {
   configureRecoverySellerRuntimeDispatch({
     startup,
     context,
-    recoverySellerWorkflow,
+    legacyPositionReducerWorkflow,
   })
   return context
 }
