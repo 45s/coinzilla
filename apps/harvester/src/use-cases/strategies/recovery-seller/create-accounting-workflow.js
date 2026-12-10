@@ -1982,25 +1982,36 @@ function createLegacyPositionReducerAccountingWorkflowApi({ state, operations, c
 }
 
 /**
+ * Compatibility boundary for historical Recovery Seller accounting-workflow callers.
+ *
+ * @param {object} options - Historical or canonical accounting dependencies.
+ * @returns {object} Canonical Legacy Position Reducer accounting workflow.
+ */
+export function createRecoverySellerAccountingWorkflow(options = {}) {
+  return createLegacyPositionReducerAccountingWorkflow({
+    ...options,
+    onOperationalStateLegacyPositionReducerMixedSellReconciled:
+      options.onOperationalStateLegacyPositionReducerMixedSellReconciled ??
+      options.onOperationalStateRecoverySellerMixedSellReconciled,
+  })
+}
+
+/**
  * Compose the Legacy Position Reducer accounting operations over shared Portfolio and OrderRegistry state.
  *
  * @param {object} options - Domain entities, durable-fact ports, and account-level accounting dependencies.
  * @returns {object} Accounting operations for BUY-fill attribution, SELL reservation, and terminal mixed-SELL settlement.
  */
-export const createRecoverySellerAccountingWorkflow = createLegacyPositionReducerAccountingWorkflow
-
 export function createLegacyPositionReducerAccountingWorkflow({
   initialPortfolio,
   initialOrderRegistry,
   initialLegacyPositions = [],
   onOperationalStateExecutionFill,
   onOperationalStateLegacyPositionReducerMixedSellReconciled,
-  onOperationalStateRecoverySellerMixedSellReconciled,
   sharedState,
   createCycleId = randomUUID,
 } = {}) {
-  const durableMixedSellReconciliation = onOperationalStateLegacyPositionReducerMixedSellReconciled ??
-    onOperationalStateRecoverySellerMixedSellReconciled
+  const durableMixedSellReconciliation = onOperationalStateLegacyPositionReducerMixedSellReconciled
   ensure.function({
     value: createCycleId,
     name: "createCycleId",
