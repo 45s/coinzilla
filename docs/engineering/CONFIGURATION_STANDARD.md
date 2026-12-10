@@ -31,7 +31,7 @@ Every setting must have one clear owner and one authoritative source.
 |---|---|---|
 | Repository/tooling | Repository engineering or tool owner | `package.json`, `pnpm-workspace.yaml`, `eslint.config.js`, workflow YAML; use the owning tool's parser/validator |
 | Application defaults | Application | Harvester's named `appConfig` in `apps/harvester/config/index.js`, composed from focused named modules |
-| Domain/strategy settings | Domain owner | Harvester CG and RS market maps in `cg-coin-grabber.js` and `rs-recovery-seller.js`; keep strategy values with their strategy |
+| Domain/strategy settings | Domain owner | Harvester CG and Legacy Position Reducer market maps in `cg-coin-grabber.js` and `legacy-position-reducer.js`; keep strategy values with their strategy. Historical RS identifiers are compatibility inputs, not canonical configuration modules |
 | Integration/provider settings | Integration owner, composed by the application | Harvester `brokers.instances` descriptors and explicit provider environment |
 | Deployment/runtime settings | Operator/deployment boundary | `.env.example`, deployment environment variables, secret manager values, process arguments |
 | Generated/reference metadata | Owning data contract | Harvester `token-specification.json` is exchange-derived precision metadata, not a second source of strategy investment/quantity settings |
