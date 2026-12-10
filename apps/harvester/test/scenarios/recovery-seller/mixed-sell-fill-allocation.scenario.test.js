@@ -1026,4 +1026,3 @@ export const legacyPositionReducerMixedSellFillHandlers = Object.freeze({
     executeConflictingCanonicalSellFillStaging,
 })
 
-export const recoverySellerMixedSellFillHandlers = legacyPositionReducerMixedSellFillHandlers
