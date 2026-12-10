@@ -190,22 +190,51 @@ function createLprMarketMetadata() {
   }
 }
 
-function createLprSubmissionDependencies({ stopWorkflow, reservationError, brokerCalls }) {
-  const executionCallbacks = {
+function createLprExecutionCallbacks() {
+  return {
     onPendingOrder: async () => ({ ok: true }),
     onAcknowledgedOrder: async () => ({ ok: true }),
     onSubmissionFailure: async () => ({ ok: true }),
     onSubmissionDeferred: async () => ({ ok: true }),
     onOrderValidationFailure: async () => ({ ok: true }),
   }
+}
 
+function createLprBroker(brokerCalls) {
   return {
-    legacyPositionReducerPairs: {
-      ADAUSDT: { enabled: true },
+    providerInstanceId: "test-provider",
+    providerType: "binance",
+    accountId: "test-account",
+    placeOrder: async () => {
+      brokerCalls.push("placeOrder")
+      return {
+        ok: true,
+        data: {},
+      }
     },
+  }
+}
+
+function createLprEventPublisher() {
+  return {
+    publish: () => ({ ok: true }),
+    flush: async () => ({
+      ok: true,
+      durable: true,
+    }),
+    flushWrites: async () => ({
+      ok: true,
+      durable: true,
+    }),
+  }
+}
+
+function createLprSubmissionDependencies({ stopWorkflow, reservationError, brokerCalls }) {
+  return {
+    legacyPositionReducerPairs: { ADAUSDT: { enabled: true } },
     legacyPositionReducerStopWorkflow: stopWorkflow,
     legacyPositionReducerWorkflow: {
-      getExecutionCallbacks: () => executionCallbacks,
+      getExecutionCallbacks: createLprExecutionCallbacks,
       reserveSellCycle: async () => ({
         ok: false,
         errors: [reservationError],
@@ -215,18 +244,7 @@ function createLprSubmissionDependencies({ stopWorkflow, reservationError, broke
       ok: false,
       errors: [reservationError],
     }),
-    broker: {
-      providerInstanceId: "test-provider",
-      providerType: "binance",
-      accountId: "test-account",
-      placeOrder: async () => {
-        brokerCalls.push("placeOrder")
-        return {
-          ok: true,
-          data: {},
-        }
-      },
-    },
+    broker: createLprBroker(brokerCalls),
     onOperationalStateSubmissionIntent: async () => ({
       ok: true,
       data: { durable: true },
@@ -244,17 +262,7 @@ function createLprSubmissionDependencies({ stopWorkflow, reservationError, broke
     isMarketBookFresh: () => true,
     hasUnownedOpenOrdersForSymbol: () => false,
     getAccountSafetyBlocker: () => undefined,
-    eventPublisher: {
-      publish: () => ({ ok: true }),
-      flush: async () => ({
-        ok: true,
-        durable: true,
-      }),
-      flushWrites: async () => ({
-        ok: true,
-        durable: true,
-      }),
-    },
+    eventPublisher: createLprEventPublisher(),
     logger: {},
   }
 }
@@ -330,7 +338,10 @@ nodeTest("composes the durable LPR submitter and latches the supplied STOP workf
     isPostOnlyOrderCrossing: () => false,
     latchLegacyPositionReducerSubmissionFailure: async (input) => {
       latched.push(input)
-      return { ok: true, data: { durable: true } }
+      return {
+        ok: true,
+        data: { durable: true },
+      }
     },
   })
 

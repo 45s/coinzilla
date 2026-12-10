@@ -60,6 +60,49 @@ nodeTest("combines a successful Legacy Position Reducer result for its explicitl
 })
 
 
+function createHistoricalRecoverySellerDependencies({
+  calls,
+  logger,
+  pairs,
+  workflow,
+  stopWorkflow,
+  authorizer,
+  submitOrder,
+  marketMetadata,
+}) {
+  return {
+    recoverySellerPairs: pairs,
+    recoverySellerWorkflow: workflow,
+    recoverySellerStopWorkflow: stopWorkflow,
+    authorizeRecoverySellerAction: authorizer,
+    submitRecoverySellerOrder: submitOrder,
+    getRecoverySellerMarketMetadata: () => marketMetadata,
+    recoverySellerLogger: logger,
+    evaluateRecoverySellerTransition: async (input) => {
+      calls.push(input)
+      return {
+        ok: true,
+        data: { submitted: true },
+      }
+    },
+    state: {},
+    hasBlockingOpenOrdersForSymbol: () => false,
+    getPortfolio: () => ({}),
+    getRecoveryLedger: () => ({}),
+    getCurrentMarketMetadata: () => marketMetadata,
+    getAccountSnapshot: () => ({}),
+    getAdditionalTrackedBaseQuantity: () => [],
+    getAdditionalTrackedQuoteCashFlow: () => [],
+    pause: async () => ({ ok: true }),
+    eventPublisher: {},
+    submit: submitOrder,
+    canTrade: () => true,
+    isStopping: () => false,
+    isMarketPriceFresh: () => true,
+    isMarketBookFresh: () => true,
+  }
+}
+
 nodeTest("maps historical Recovery Seller runtime dependencies only at the compatibility boundary", async () => {
   const calls = []
   const loggerCalls = []
@@ -77,39 +120,18 @@ nodeTest("maps historical Recovery Seller runtime dependencies only at the compa
     ok: true,
     data: { submittedOrders: [] },
   }
-
+  const dependencies = createHistoricalRecoverySellerDependencies({
+    calls,
+    logger,
+    pairs,
+    workflow,
+    stopWorkflow,
+    authorizer,
+    submitOrder,
+    marketMetadata,
+  })
   const result = await evaluateRecoverySellerTransitionForMarket({
-    dependencies: {
-      recoverySellerPairs: pairs,
-      recoverySellerWorkflow: workflow,
-      recoverySellerStopWorkflow: stopWorkflow,
-      authorizeRecoverySellerAction: authorizer,
-      submitRecoverySellerOrder: submitOrder,
-      getRecoverySellerMarketMetadata: () => marketMetadata,
-      recoverySellerLogger: logger,
-      evaluateRecoverySellerTransition: async (input) => {
-        calls.push(input)
-        return {
-          ok: true,
-          data: { submitted: true },
-        }
-      },
-      state: {},
-      hasBlockingOpenOrdersForSymbol: () => false,
-      getPortfolio: () => ({}),
-      getRecoveryLedger: () => ({}),
-      getCurrentMarketMetadata: () => marketMetadata,
-      getAccountSnapshot: () => ({}),
-      getAdditionalTrackedBaseQuantity: () => [],
-      getAdditionalTrackedQuoteCashFlow: () => [],
-      pause: async () => ({ ok: true }),
-      eventPublisher: {},
-      submit: submitOrder,
-      canTrade: () => true,
-      isStopping: () => false,
-      isMarketPriceFresh: () => true,
-      isMarketBookFresh: () => true,
-    },
+    dependencies,
     options: { symbol: "ADAUSDT" },
     conservativeResult,
   })
