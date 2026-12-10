@@ -5,6 +5,7 @@ import { addDecimal } from "@coinzilla/utils"
 import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
 import { Portfolio } from "../../../domain/portfolio/portfolio.js"
 import { createOrderOwnership } from "../../../domain/orders/order-ownership.js"
+import { createLegacyPositionMap } from "../../../domain/strategies/recovery-seller/legacy-accounting-state.js"
 import { OrderRegistry } from "../../../domain/orders/order-registry.js"
 import {
   createLegacyPosition,
@@ -1387,6 +1388,25 @@ test("exposes LPR submission callbacks that preserve ownership across acknowledg
   assert.equal(deferredWorkflow.getOrderRegistry().getOrder({ clientOrderId: deferredOrder.clientOrderId }), undefined)
 })
 
+
+test("migrates historical legacy accounting when Fill IDs predate fingerprints", () => {
+  const context = makeContext()
+  const accounting = {
+    ...context.legacyAccounting,
+    appliedFillIds: ["historical-fill-1"],
+  }
+  delete accounting.appliedFillFingerprints
+
+  const positions = createLegacyPositionMap([{
+    market,
+    position: context.legacyPosition,
+    accounting,
+  }])
+  const restored = positions.get(market.id).accounting
+
+  assert.deepEqual(restored.appliedFillIds, ["historical-fill-1"])
+  assert.deepEqual(restored.appliedFillFingerprints, [])
+})
 
 test("rejects malformed restored legacy Fill identity records", () => {
   const context = makeContext()
