@@ -244,7 +244,7 @@ test("requires structured operator action for user-data ACCOUNT blocker resoluti
   }
 })
 
-test("projects legacy and structured Recovery Seller STOP operator actions without account-wide bypass", () => {
+test("projects legacy and structured Legacy Position Reducer STOP operator actions without account-wide bypass", () => {
   const raisedBlocker = {
     blockerId,
     producer: "RECOVERY_SELLER_STOP_WORKFLOW",
@@ -300,11 +300,11 @@ test("projects legacy and structured Recovery Seller STOP operator actions witho
   assert.equal(structured.ok, true, "A structured OS-account action must project the durable STOP resolution.")
   assert.deepEqual(structured.data.stickySafetyBlockers, [])
   assert.equal(invalidStructured.ok, false, "Non-OS-account structured resolution must remain blocking.")
-  assert.equal(legacyUnattributed.ok, true, "Legacy untagged Recovery Seller STOP facts retain their dedicated resolver")
+  assert.equal(legacyUnattributed.ok, true, "Legacy untagged Legacy Position Reducer STOP facts retain their dedicated resolver")
   assert.deepEqual(legacyUnattributed.data.stickySafetyBlockers, [])
 })
 
-test("rejects structured user-data resolution when the Recovery Seller STOP reason has conflicting provenance", () => {
+test("rejects structured user-data resolution when the Legacy Position Reducer STOP reason has conflicting provenance", () => {
   const userDataBlocker = {
     blockerId,
     producer: "USER_DATA_EVENT_HANDLER",
@@ -338,7 +338,7 @@ test("rejects structured user-data resolution when the Recovery Seller STOP reas
   assert.equal(result.ok, false, "A reserved Recovery Seller reason with user-data provenance must remain blocking")
 })
 
-test("keeps Recovery Seller STOP reason with user-data provenance unresolved", () => {
+test("keeps Legacy Position Reducer STOP reason with user-data provenance unresolved", () => {
   const raisedBlocker = {
     blockerId,
     producer: "USER_DATA_EVENT_HANDLER",
@@ -846,11 +846,11 @@ function createMixedStrategyRecoveryProjectionRecords() {
   ]
 }
 
-test("projects RS order ownership, fills and fail-closed SELL reservations across restart candidates", () => {
+test("projects LPR order ownership, fills and fail-closed SELL reservations across restart candidates", () => {
   const result = projectHarvesterOperationalState({ records: createRecoverySellerLifecycleRecords() })
   assert.equal(result.ok, true, result.errors?.map(({ message }) => message).join("; "))
-  const lifecycle = result.data.recoverySellerLifecycle
-  assert.equal(lifecycle.candidateOnly, true, "The RS lifecycle projection must remain a non-executable candidate.")
+  const lifecycle = result.data.legacyPositionReducerLifecycle
+  assert.equal(lifecycle.candidateOnly, true, "The LPR lifecycle projection must remain a non-executable candidate.")
   assert.equal(lifecycle.restorationEnabled, false, "The candidate must never restore trading readiness by itself.")
   assert.equal(lifecycle.requiresExchangeReconciliation, true, "Exchange and history reconciliation must remain mandatory.")
   assert.deepEqual(
@@ -878,12 +878,12 @@ test("fails closed when an execution fill has no durable owned submission intent
   assert.equal(result.ok, false, "A fill without a preceding durable owned order intent must fail closed.")
 })
 
-test("keeps RS BUY fills out of the Conservative recovery-cycle fill boundary for the same market", () => {
+test("keeps LPR BUY fills out of the Conservative recovery-cycle fill boundary for the same market", () => {
   const result = projectHarvesterOperationalState({ records: createMixedStrategyRecoveryProjectionRecords() })
   assert.equal(result.ok, true, result.errors?.map(({ message }) => message).join("; "))
   assert.equal(result.data.recoveryCycles.length, 1)
   assert.deepEqual(result.data.recoveryCycles[0].appliedFillIds, ["binance:BTCUSDT:recovery-trade-1"])
-  assert.deepEqual(result.data.recoverySellerLifecycle.appliedFillsByCycle[0].fills.map(({ fillId }) => fillId), [
+  assert.deepEqual(result.data.legacyPositionReducerLifecycle.appliedFillsByCycle[0].fills.map(({ fillId }) => fillId), [
     "rs-buy-fill-isolated",
   ])
 })
