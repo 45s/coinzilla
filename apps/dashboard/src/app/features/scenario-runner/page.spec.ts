@@ -7,10 +7,10 @@ import type { ScenarioGraphDefinition, ScenarioGraphSession, ScenarioRunProfile 
 import { ScenarioRunnerComponent } from './page';
 
 const executable: ScenarioCatalogEntry = {
-  catalogKey: 'opaque-one::scenario-one',
-  registrationId: 'opaque-one',
-  strategyKey: 'RS',
-  strategyName: 'Recovery Seller',
+  catalogKey: 'legacy-position-reducer::scenario-one',
+  registrationId: 'legacy-position-reducer',
+  strategyKey: 'LPR',
+  strategyName: 'Legacy Position Reducer',
   id: 'RS-RUNTIME-GRAPH-001',
   name: 'Initial ADA BUY',
   layer: 'application',
@@ -21,7 +21,7 @@ const executable: ScenarioCatalogEntry = {
   defaultInput: { input: 'default' },
   description: 'Description supplied by the backend.',
   given: {
-    businessSituation: 'RS is configured and waiting for a market price.',
+    businessSituation: 'LPR is configured and waiting for a market price.',
     configuration: { investment: '80', orderQuantity: '6' },
     initialState: { portfolio: { quantity: '2.5' }, openOrders: [] },
   },
@@ -214,7 +214,7 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
     const scenarioSelector = nativeElement.querySelector<HTMLSelectElement>('.scenario-control select');
     const strategySelector = nativeElement.querySelector<HTMLSelectElement>('.strategy-control select');
     expect(strategySelector, 'The strategy control must remain available for switching strategies.').not.toBeNull();
-    expect(strategySelector?.value, 'The first backend-published strategy must be selected by default.').toBe('RS');
+    expect(strategySelector?.value, 'The first backend-published strategy must be selected by default.').toBe('LPR');
     expect(strategySelector?.querySelector('option[value=""]'), 'The strategy selector must not show a placeholder item.').toBeNull();
     expect(scenarioSelector?.disabled, 'Default strategy selection must immediately enable its scenario selector.').toBe(false);
     expect(scenarioSelector?.querySelectorAll('option')).toHaveLength(2);
@@ -253,7 +253,7 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
       'Read-only DSR must not expose a manual scenario execution action.').toBe(false);
     expect(nativeElement.textContent, 'The UI must explain the backend readiness blocker.').toContain('Backend has not registered an execution adapter.');
 
-    component.selectStrategy('RS');
+    component.selectStrategy('LPR');
     component.selectScenario(executable.catalogKey);
     fixture.detectChanges();
     expect(nativeElement.textContent, 'Backend-provided scenario descriptions must be visible.').toContain('Description supplied by the backend.');
@@ -264,13 +264,13 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
   it('renders both backend-published BUY-fill branches and selects each linked scenario', async () => {
     const fullFillScenario: ScenarioCatalogEntry = {
       ...executable,
-      catalogKey: 'opaque-one::scenario-full-fill',
+      catalogKey: 'legacy-position-reducer::scenario-full-fill',
       id: 'RS-RUNTIME-GRAPH-003',
       name: 'RS BUY fully filled',
     };
     const partialFillScenario: ScenarioCatalogEntry = {
       ...executable,
-      catalogKey: 'opaque-one::scenario-partial-fill',
+      catalogKey: 'legacy-position-reducer::scenario-partial-fill',
       id: 'RS-RUNTIME-GRAPH-004',
       name: 'RS BUY partially filled',
     };
@@ -308,12 +308,12 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
   });
 
   it('renders canonical Given, When, Then and forbidden outcomes for review', () => {
-    component.selectStrategy('RS');
+    component.selectStrategy('LPR');
     component.selectScenario(executable.catalogKey);
     fixture.detectChanges();
 
     expect(nativeElement.querySelector('[aria-label="Given initial state"]')?.textContent).toContain('2.5');
-    expect(nativeElement.querySelector('.scenario-summary-card')?.textContent).toContain('RS is configured and waiting for a market price.');
+    expect(nativeElement.querySelector('.scenario-summary-card')?.textContent).toContain('LPR is configured and waiting for a market price.');
     expect(nativeElement.querySelector('[aria-label="Given initial state"]')?.textContent).toContain('orderQuantity');
     expect(nativeElement.querySelector('[aria-label="When business steps"]')?.textContent).toContain('BUY_FILL');
     expect(nativeElement.querySelector('[aria-label="Then expected outcome"]')?.textContent).toContain('3.75');
@@ -336,7 +336,7 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
   });
 
   it('renders backend graph nodes and directed transitions in a scrollable diagram', () => {
-    component.selectStrategy('RS');
+    component.selectStrategy('LPR');
     component.selectScenario(executable.catalogKey);
     fixture.detectChanges();
 
