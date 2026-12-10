@@ -159,7 +159,7 @@ function assertFreshCurrentSessionTrading({ result, calls, startupLogs, initialP
   ), "Startup must report that prior process history remains external while current-session trading is enabled.")
 }
 
-function createRsOnlyStartupConfig({
+function createLegacyPositionReducerStartupConfig({
   enableVolatilityProtection = false,
   processRecoveryEnabled = true,
   sellQuantity = 10,
@@ -215,7 +215,7 @@ test("composes the default market-price error handler with resolved LPR ownershi
   try {
     const startup = await createHarvesterStartupContext({
       options: {
-        loadConfig: async () => createRsOnlyStartupConfig(),
+        loadConfig: async () => createLegacyPositionReducerStartupConfig(),
         env: binanceEnv,
         operationalStateStore: store,
         executionSymbols: ["LINEAUSDT"],
@@ -262,7 +262,7 @@ test("reports broker connection failure before rethrowing the original startup e
   try {
     await assert.rejects(
       startHarvesterForTest({
-        loadConfig: async () => createRsOnlyStartupConfig(),
+        loadConfig: async () => createLegacyPositionReducerStartupConfig(),
         env: binanceEnv,
         brokerAdapterFactory: () => broker,
         operationalStateStore: store,
@@ -305,7 +305,7 @@ test("retains CG and LPR execution routes and subscriptions when process recover
     includeBitcoin: true,
   })
   try {
-    const combinedConfig = createRsOnlyStartupConfig({ processRecoveryEnabled: false })
+    const combinedConfig = createLegacyPositionReducerStartupConfig({ processRecoveryEnabled: false })
     combinedConfig.strategies.CG_coinGrabber = {
       ...combinedConfig.strategies.CG_coinGrabber,
       pairs: {
@@ -361,7 +361,7 @@ test("retains CG and LPR execution routes and subscriptions when process recover
 
 test("starts a fresh current-process trading session when process recovery is disabled despite prior process history", async () => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "harvester-fresh-session-recovery-disabled-"))
-  const config = createRsOnlyStartupConfig({ processRecoveryEnabled: false })
+  const config = createLegacyPositionReducerStartupConfig({ processRecoveryEnabled: false })
   await shared.createPriorProcessHistory({
     directory,
     runtimeSessionId: "prior-rs-only-session",
@@ -416,7 +416,7 @@ test("starts a fresh current-process trading session when process recovery is di
 
 test("starts Conservative startup composition without OSS when the recovery master switch is OFF", async () => {
   const config = {
-    ...createRsOnlyStartupConfig(),
+    ...createLegacyPositionReducerStartupConfig(),
     components: {
       recovery: {
         enabled: false,
@@ -457,7 +457,7 @@ test("starts Conservative startup composition without OSS when the recovery mast
 test("fails LPR startup explicitly when its durable Operational State Store is missing", async () => {
   await assert.rejects(
     () => startHarvesterForTest({
-      loadConfig: async () => createRsOnlyStartupConfig({ processRecoveryEnabled: false }),
+      loadConfig: async () => createLegacyPositionReducerStartupConfig({ processRecoveryEnabled: false }),
       env: binanceEnv,
       executionSymbols: ["LINEAUSDT"],
       executionRoutes: [{
@@ -493,7 +493,7 @@ test("fails LPR startup explicitly when its Operational State Store is invalid",
   try {
     await assert.rejects(
       () => startHarvesterForTest({
-        loadConfig: async () => createRsOnlyStartupConfig({ processRecoveryEnabled: false }),
+        loadConfig: async () => createLegacyPositionReducerStartupConfig({ processRecoveryEnabled: false }),
         env: binanceEnv,
         operationalStateStore: invalidStore,
         executionSymbols: ["LINEAUSDT"],
@@ -526,7 +526,7 @@ test("starts an LPR-only provider account without a Conservative execution route
   const broker = createRsOnlyStartupBroker({ calls })
   try {
     const result = await startHarvesterForTest({
-      loadConfig: async () => createRsOnlyStartupConfig({ processRecoveryEnabled: false }),
+      loadConfig: async () => createLegacyPositionReducerStartupConfig({ processRecoveryEnabled: false }),
       env: binanceEnv,
       brokerAdapterFactory: () => broker,
       operationalStateStore: store,
@@ -571,7 +571,7 @@ test("keeps startup incomplete and the user-data gate closed until deferred mark
   let result
   try {
     result = await startHarvesterForTest({
-      loadConfig: async () => createRsOnlyStartupConfig({ processRecoveryEnabled: false }),
+      loadConfig: async () => createLegacyPositionReducerStartupConfig({ processRecoveryEnabled: false }),
       env: binanceEnv,
       brokerAdapterFactory: () => broker,
       operationalStateStore: store,
@@ -626,7 +626,7 @@ test("starts market-owned volatility history for an LPR-only market when market 
   }
   try {
     const result = await startHarvesterForTest({
-      loadConfig: async () => createRsOnlyStartupConfig({ enableVolatilityProtection: true }),
+      loadConfig: async () => createLegacyPositionReducerStartupConfig({ enableVolatilityProtection: true }),
       env: binanceEnv,
       brokerAdapterFactory: () => broker,
       operationalStateStore: store,
@@ -2352,7 +2352,7 @@ async function createPersistedAccountStopForRestart({
   store,
   processRecoveryEnabled = true,
 } = {}) {
-  const config = createRsOnlyStartupConfig({ processRecoveryEnabled })
+  const config = createLegacyPositionReducerStartupConfig({ processRecoveryEnabled })
   const baseline = await recordConfigurationBaseline({
     operationalStateStore: store,
     appConfig: config,
@@ -2475,7 +2475,7 @@ test("rejects an unprojectable account-blocker ledger before broker connection f
     },
     {
       name: "Legacy Position Reducer enabled",
-      config: createRsOnlyStartupConfig(),
+      config: createLegacyPositionReducerStartupConfig(),
       createBroker: (calls) => createRsOnlyStartupBroker({ calls }),
       startupOptions: {
         executionSymbols: ["LINEAUSDT"],
@@ -2546,7 +2546,7 @@ async function startHarvesterWithUserDataBlockerReasonCollision({
 }) {
   await seedAccountBlockerRestartSession({
     store,
-    config: createRsOnlyStartupConfig(),
+    config: createLegacyPositionReducerStartupConfig(),
     reason: "RECOVERY_SELLER_UNEXPECTED_CONDITION",
   })
   const restartStore = createFileOperationalStateStore({
@@ -2554,7 +2554,7 @@ async function startHarvesterWithUserDataBlockerReasonCollision({
     runtimeSessionId: "user-data-rs-stop-reason-collision",
   })
   return startHarvesterForTest({
-    loadConfig: async () => createRsOnlyStartupConfig(),
+    loadConfig: async () => createLegacyPositionReducerStartupConfig(),
     env: binanceEnv,
     brokerAdapterFactory: () => broker,
     operationalStateStore: restartStore,
@@ -2606,7 +2606,7 @@ test("allows only an observation-only restart after account resolution and verif
   const calls = []
   const broker = createRsOnlyStartupBroker({ calls })
   try {
-    const config = createRsOnlyStartupConfig()
+    const config = createLegacyPositionReducerStartupConfig()
     const { restartStore, blockerId } = await createResolvedAccountBlockerRestartStore({
       directory,
       store,
@@ -2670,7 +2670,7 @@ async function startHarvesterAfterPersistedLegacyPositionReducerStop({
   onStrategyEvaluation,
   processRecoveryEnabled = true,
 }) {
-  const config = createRsOnlyStartupConfig({ processRecoveryEnabled })
+  const config = createLegacyPositionReducerStartupConfig({ processRecoveryEnabled })
   const restartStore = await createPersistedAccountStopForRestart({
     directory,
     store,
@@ -3001,7 +3001,7 @@ function createRsExecutionFill({ market, providerIdentity, clientOrderId, broker
 async function createRsExecutionFillStartup({ store, configOverrides = {} }) {
   return createHarvesterStartupContext({
     options: {
-      loadConfig: async () => createRsOnlyStartupConfig(configOverrides),
+      loadConfig: async () => createLegacyPositionReducerStartupConfig(configOverrides),
       env: binanceEnv,
       operationalStateStore: store,
       executionSymbols: ["LINEAUSDT"],
