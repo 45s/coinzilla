@@ -26,7 +26,7 @@ import {
 import { createRecoverySellerCycleState } from "../../src/domain/strategies/recovery-seller/cycle-state.js"
 import { evaluateLegacyPositionReducerSellDecision } from "../../src/domain/strategies/recovery-seller/evaluate-sell-decision.js"
 import { createRecoverySellerAccountingWorkflow } from "../../src/use-cases/strategies/recovery-seller/create-accounting-workflow.js"
-import { createRecoverySellerTransitionEvaluator } from "../../src/use-cases/strategies/recovery-seller/create-transition-evaluator.js"
+import { createLegacyPositionReducerTransitionEvaluator } from "../../src/use-cases/strategies/recovery-seller/create-transition-evaluator.js"
 
 const symbol = "ZROUSDT"
 const cycleId = "rs-zro-planner-cycle-001"
@@ -335,7 +335,7 @@ function createTransitionEvaluator({ snapshot, onSubmit }) {
       positionId: snapshot.cycleState.positionId,
     }),
   })
-  return createRecoverySellerTransitionEvaluator({
+  return createLegacyPositionReducerTransitionEvaluator({
     getSnapshot: async () => evaluatorSnapshot,
     submitOrder: async (input) => {
       onSubmit(input)
@@ -664,7 +664,7 @@ test("actual TradingRules minimum-notional violations block the derived SELL wit
 test("the real accounting workflow snapshot reaches the default SELL evaluator and submits the eligible mixed SELL", async () => {
   const scenario = await createPlannerScenario()
   let submitted
-  const evaluate = createRecoverySellerTransitionEvaluator({
+  const evaluate = createLegacyPositionReducerTransitionEvaluator({
     getSnapshot: async () => scenario.snapshot,
     submitOrder: async (input) => {
       submitted = input
@@ -713,7 +713,7 @@ test("the real accounting workflow snapshot still fails closed when verified leg
     spotTotalQuantity: "1",
   })
   let submissions = 0
-  const evaluate = createRecoverySellerTransitionEvaluator({
+  const evaluate = createLegacyPositionReducerTransitionEvaluator({
     getSnapshot: async () => scenario.snapshot,
     submitOrder: async () => {
       submissions += 1
@@ -792,7 +792,7 @@ function createWorkflowStopSnapshot({ baseScenario }) {
 
 async function assertWorkflowGateBlocksSell({ name, snapshot, marketMetadata }) {
   let submissions = 0
-  const evaluate = createRecoverySellerTransitionEvaluator({
+  const evaluate = createLegacyPositionReducerTransitionEvaluator({
     getSnapshot: async () => snapshot,
     submitOrder: async () => {
       submissions += 1
@@ -830,7 +830,7 @@ async function assertWorkflowGateBlocksSell({ name, snapshot, marketMetadata }) 
 async function assertWorkflowStopAllowsSell({ snapshot, marketMetadata }) {
   let submissions = 0
   let submittedSide
-  const evaluate = createRecoverySellerTransitionEvaluator({
+  const evaluate = createLegacyPositionReducerTransitionEvaluator({
     getSnapshot: async () => snapshot,
     submitOrder: async ({ action }) => {
       submissions += 1

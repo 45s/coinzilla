@@ -32,10 +32,11 @@ export function createScenarioWorkerDispatcher({ adapters } = {}) {
         typeof adapter.execute !== "function") {
       throw new TypeError("Each scenario worker adapter requires a strategy ID and execute function")
     }
-    if (registry.has(adapter.strategyId)) {
-      throw new TypeError(`Duplicate scenario worker adapter for strategy "${adapter.strategyId}"`)
+    const strategyId = normalizeRequestedStrategyId(adapter.strategyId)
+    if (registry.has(strategyId)) {
+      throw new TypeError(`Duplicate scenario worker adapter for strategy "${strategyId}"`)
     }
-    registry.set(adapter.strategyId, adapter.execute)
+    registry.set(strategyId, adapter.execute)
   }
   return async function dispatchScenarioWorkerRequest({ request, signal } = {}) {
     if (signal?.aborted) {

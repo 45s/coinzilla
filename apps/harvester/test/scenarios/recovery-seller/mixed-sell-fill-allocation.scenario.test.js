@@ -1011,7 +1011,7 @@ export function executeConflictingCanonicalSellFillStaging() {
   }
 }
 
-export const recoverySellerMixedSellFillHandlers = Object.freeze({
+export const legacyPositionReducerMixedSellFillHandlers = Object.freeze({
   "reconcile-terminal-mixed-sell-with-complete-canonical-partial-fill-history":
     executeCompleteCanonicalPartialFillHistory,
   "reconcile-terminal-mixed-sell-with-durable-append-failure":
@@ -1025,3 +1025,5 @@ export const recoverySellerMixedSellFillHandlers = Object.freeze({
   "stage-a-conflicting-sell-fill-with-the-same-canonical-identity":
     executeConflictingCanonicalSellFillStaging,
 })
+
+export const recoverySellerMixedSellFillHandlers = legacyPositionReducerMixedSellFillHandlers

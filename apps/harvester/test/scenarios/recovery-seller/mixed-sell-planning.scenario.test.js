@@ -1141,7 +1141,7 @@ test("RS-003-011-A: missing required MIN_NOTIONAL metadata blocks SELL", async (
 
 
 
-export const recoverySellerMixedSellPlanningHandlers = Object.freeze({
+export const legacyPositionReducerMixedSellPlanningHandlers = Object.freeze({
   "calculate-mixed-sell-plan": ({ input }) => selectPlan(calculatePlan({ input })),
   "calculate-verified-legacy-spot-allocation": ({ input }) => {
     if (Array.isArray(input.cases)) {
@@ -1167,3 +1167,5 @@ export const recoverySellerMixedSellPlanningHandlers = Object.freeze({
   "evaluate-exchange-filter-block": createExchangeFilterScenarioDecision,
   "evaluate-missing-required-filter": createExchangeFilterScenarioDecision,
 })
+
+export const recoverySellerMixedSellPlanningHandlers = legacyPositionReducerMixedSellPlanningHandlers

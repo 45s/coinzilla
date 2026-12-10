@@ -395,7 +395,7 @@ async function resolveConflictingSharedMarketVolatilityConfig({ input }) {
           [input.marketSymbol]: {
             enabled: true,
             tradingEnvironment: "testnet",
-            enableVolatilityProtection: input.lprProtectionEnabled,
+            enableVolatilityProtection: input.lprProtectionEnabled ?? false,
             legacyPosition: {
               invested: 10,
               quantity: 1,

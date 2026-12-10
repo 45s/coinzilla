@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto"
 import { redactScenarioEvidence } from "./redact-scenario-evidence.js"
-import { isLegacyPositionReducerStrategyId, StrategyId } from "../../domain/strategies/strategy-ids.js"
+import { isLegacyPositionReducerStrategyId, normalizeStrategyId, StrategyId } from "../../domain/strategies/strategy-ids.js"
 import {
   SCENARIO_RUN_STATUS,
   TERMINAL_SCENARIO_RUN_STATUSES,
@@ -1169,10 +1169,14 @@ function validateRunnerConfiguration({ adapters, canExecuteScenario, validateSce
 function createAdapterMap({ adapters }) {
   const adapterMap = new Map()
   for (const adapter of adapters) {
-    if (adapterMap.has(adapter.strategyId)) {
-      throw new Error(`Scenario Runner has a duplicate strategy adapter: ${adapter.strategyId}`)
+    const strategyId = normalizeStrategyId({ strategyId: adapter.strategyId })
+    if (adapterMap.has(strategyId)) {
+      throw new Error(`Scenario Runner has a duplicate strategy adapter: ${strategyId}`)
     }
-    adapterMap.set(adapter.strategyId, adapter)
+    adapterMap.set(strategyId, Object.freeze({
+      ...adapter,
+      strategyId,
+    }))
   }
   return adapterMap
 }

@@ -29,7 +29,7 @@ export const legacyPositionReducerSharedMarketVolatilityScenario = defineScenari
     "issue-1780: RS-008-017-E owned-BUY-only volatility cancellation",
   ],
   layer: "APPLICATION",
-  configFields: ["LPR_PAIR.enableVolatilityProtection"],
+  configFields: ["RS_PAIR.enableVolatilityProtection],
   covers: {
     rules: [],
     decisions: [],

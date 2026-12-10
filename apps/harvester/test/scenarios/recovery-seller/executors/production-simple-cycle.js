@@ -22,10 +22,10 @@ import {
   createLegacyPosition,
   createLegacyPositionAccounting,
 } from "../../../../src/domain/strategies/recovery-seller/legacy-position.js"
-import { createRecoverySellerRuntimeDispatch } from "../../../../src/bootstrap/create-recovery-seller-runtime-dispatch.js"
-import { createRecoverySellerAccountingWorkflow } from "../../../../src/use-cases/strategies/recovery-seller/create-accounting-workflow.js"
-import { createRecoverySellerOrderSubmitter } from "../../../../src/use-cases/strategies/recovery-seller/create-order-submitter.js"
-import { createRecoverySellerStopWorkflow } from "../../../../src/use-cases/strategies/recovery-seller/create-stop-workflow.js"
+import { createLegacyPositionReducerRuntimeDispatch } from "../../../../src/bootstrap/create-legacy-position-reducer-runtime-dispatch.js"
+import { createLegacyPositionReducerAccountingWorkflow } from "../../../../src/use-cases/strategies/recovery-seller/create-accounting-workflow.js"
+import { createLegacyPositionReducerOrderSubmitter } from "../../../../src/use-cases/strategies/recovery-seller/create-order-submitter.js"
+import { createLegacyPositionReducerStopWorkflow } from "../../../../src/use-cases/strategies/recovery-seller/create-stop-workflow.js"
 import { makeOrderEventWorkflow } from "../../../../src/use-cases/order-event-workflow.js"
 
 const baseAsset = new Asset({
@@ -117,10 +117,10 @@ function createSharedState() {
     recoveryLedgers: new Map(),
     orderRegistry: OrderRegistry.empty(),
     legacyPositions: new Map(),
-    recoverySellerBuyExecutionByCycle: new Map(),
-    recoverySellerSellReservations: new Map(),
-    recoverySellerCycleStates: new Map(),
-    recoverySellerCycleOutcomes: new Map(),
+    legacyPositionReducerBuyExecutionByCycle: new Map(),
+    legacyPositionReducerSellReservations: new Map(),
+    legacyPositionReducerCycleStates: new Map(),
+    legacyPositionReducerCycleOutcomes: new Map(),
     updateQueue: Promise.resolve(),
   }
 }
@@ -223,9 +223,9 @@ function createOfflineBroker({ placeOrderFailure = false } = {}) {
 }
 function createSubmitterFixture({ store, accounting, stopWorkflow, broker }) {
   const unresolved = []
-  const submit = createRecoverySellerOrderSubmitter({
+  const submit = createLegacyPositionReducerOrderSubmitter({
     broker,
-    recoverySellerAccountingWorkflow: accounting,
+    legacyPositionReducerAccountingWorkflow: accounting,
     onDurableSubmissionIntent: async (fact) => store.append({
       factType: "ORDER_SUBMISSION_INTENT",
       data: fact,
@@ -273,13 +273,13 @@ function createDispatchFixture({ accounting, stopWorkflow }) {
     makerPercent: 0,
     takerPercent: 0,
   }
-  return createRecoverySellerRuntimeDispatch({
-    recoverySellerWorkflow: accounting,
-    recoverySellerStopWorkflow: stopWorkflow,
-    recoverySellerPairs: {
+  return createLegacyPositionReducerRuntimeDispatch({
+    legacyPositionReducerWorkflow: accounting,
+    legacyPositionReducerStopWorkflow: stopWorkflow,
+    legacyPositionReducerPairs: {
       ZROUSDT: pairConfig,
     },
-    getRecoverySellerMarketMetadata: async () => marketMetadata,
+    getLegacyPositionReducerMarketMetadata: async () => marketMetadata,
     getAccountSnapshot: async () => createAccountSnapshot(),
    })
 }
@@ -430,7 +430,7 @@ function createAccountingFixture({
 }) {
   const accountingRef = { current: null }
   let cycleSequence = 0
-  const accounting = createRecoverySellerAccountingWorkflow({
+  const accounting = createLegacyPositionReducerAccountingWorkflow({
     sharedState,
     createCycleId: () => `integration-cycle-${++cycleSequence}`,
     onOperationalStateExecutionFill: async (fact) => {
@@ -518,7 +518,7 @@ function createIntegrationRuntime({
 
 async function createIntegrationFixture({ placeOrderFailure = false } = {}) {
   const store = createStore()
-  const stopResult = await createRecoverySellerStopWorkflow({
+  const stopResult = await createLegacyPositionReducerStopWorkflow({
     operationalStateStore: store,
   })
   assert.equal(stopResult.ok, true, `Stop workflow initialization failed: ${JSON.stringify(stopResult)}`)
@@ -577,13 +577,13 @@ async function dispatchInitialBuy(fixture) {
     isMarketPriceFresh: () => true,
     isStopping: () => false,
     hasBlockingOpenOrdersForSymbol: () => false,
-    authorizeRecoverySellerAction: async ({ action }) => ({
+    authorizeLegacyPositionReducerAction: async ({ action }) => ({
       ok: true,
       data: {
-        allowed: action.strategyId === "RS_recoverySeller",
+        allowed: action.strategyId === "legacy-position-reducer",
       },
     }),
-    submitRecoverySellerOrder: fixture.submitter.submit,
+    submitLegacyPositionReducerOrder: fixture.submitter.submit,
   })
 }
 
@@ -695,11 +695,11 @@ async function dispatchAtPrice({
     isMarketPriceFresh: () => true,
     isStopping: () => false,
     hasBlockingOpenOrdersForSymbol: () => false,
-    authorizeRecoverySellerAction: async ({ action }) => ({
+    authorizeLegacyPositionReducerAction: async ({ action }) => ({
       ok: true,
-      data: { allowed: action.strategyId === "RS_recoverySeller" },
+      data: { allowed: action.strategyId === "legacy-position-reducer" },
     }),
-    submitRecoverySellerOrder: fixture.submitter.submit,
+    submitLegacyPositionReducerOrder: fixture.submitter.submit,
   })
 }
 
@@ -722,7 +722,7 @@ async function submitAndAssertRecoverySell({
   const sellOwnership = fixture.accounting.getOrderRegistry().getOwnership({
     clientOrderId: order.clientOrderId,
   })
-  assert.equal(sellOwnership.strategyId, "RS_recoverySeller")
+  assert.equal(sellOwnership.strategyId, "legacy-position-reducer")
   assert.equal(sellOwnership.purpose, "RECOVERY_SELL")
   assert.equal(sellOwnership.positionId, ownership.positionId)
   assert.equal(sellOwnership.cycleId, ownership.cycleId)
@@ -1032,7 +1032,7 @@ function createScenarioTrace({ evidence }) {
       id: "initial-buy",
       kind: "production-application",
       label: "Dispatch the initial Recovery Seller BUY",
-      source: "createRecoverySellerRuntimeDispatch",
+      source: "createLegacyPositionReducerRuntimeDispatch",
     }),
     Object.freeze({
       id: "buy-terminal-event",
@@ -1045,7 +1045,7 @@ function createScenarioTrace({ evidence }) {
       id: "recovery-sell",
       kind: "production-application",
       label: "Dispatch the mixed Recovery Seller SELL",
-      source: "createRecoverySellerRuntimeDispatch",
+      source: "createLegacyPositionReducerRuntimeDispatch",
     }),
     Object.freeze({
       id: "sell-terminal-event",
@@ -1058,13 +1058,13 @@ function createScenarioTrace({ evidence }) {
       id: "mixed-sell-accounting",
       kind: "production-application",
       label: "Commit the mixed SELL accounting through the terminal event callback",
-      source: "createRecoverySellerAccountingWorkflow.reconcileTerminalMixedSell",
+      source: "createLegacyPositionReducerAccountingWorkflow.reconcileTerminalMixedSell",
     }),
     Object.freeze({
       id: "next-buy",
       kind: "production-application",
       label: "Submit the next BUY after the previous cycle closes",
-      source: "createRecoverySellerRuntimeDispatch",
+      source: "createLegacyPositionReducerRuntimeDispatch",
     }),
   ])
 }
@@ -1088,7 +1088,7 @@ export async function executeProductionSimpleCycleScenario({
   const assertions = createScenarioAssertions(result)
   return Object.freeze({
     runId,
-    strategyId: "RS",
+    strategyId: "legacy-position-reducer",
     scenarioId: definition.id,
     scenarioName: definition.name,
     input,

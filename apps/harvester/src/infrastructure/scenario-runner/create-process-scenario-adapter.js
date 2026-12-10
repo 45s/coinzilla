@@ -2,6 +2,7 @@ import { realpathSync, statSync } from "node:fs"
 import { extname, isAbsolute, relative, resolve as resolvePath, sep } from "node:path"
 import { fileURLToPath } from "node:url"
 import { isNodeGuardedSimulationLauncher } from "./create-node-guarded-simulation-launcher.js"
+import { normalizeStrategyId } from "../../domain/strategies/strategy-ids.js"
 
 const DEFAULT_TERMINATION_GRACE_MS = 250
 const DEFAULT_MAX_OUTPUT_BYTES = 1_048_576
@@ -642,7 +643,7 @@ function validateProcessScenarioAdapterOptions({
     throw new RangeError("Worker output limit must be a positive safe integer")
   }
   return {
-    strategyId,
+    strategyId: normalizeStrategyId({ strategyId }),
     spawnSandboxedWorker,
     workerPath: resolveWorkerScriptPath({ workerPath }),
     terminationGraceMs,
