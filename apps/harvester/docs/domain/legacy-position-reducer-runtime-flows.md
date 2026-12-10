@@ -510,6 +510,8 @@ The order-event workflow latches STOP when terminal mixed-SELL reconciliation is
 
 Tracked in [#1842](https://github.com/45s/coinzilla/issues/1842). Do not treat the intended state diagram above as proof that the current application path enforces it.
 
+Persisted STOP identity is canonical: new blocker facts use producer `LEGACY_POSITION_REDUCER_STOP_WORKFLOW` and reason `LEGACY_POSITION_REDUCER_UNEXPECTED_CONDITION`. The restore/resolution compatibility boundary also recognizes historical `RECOVERY_SELLER_STOP_WORKFLOW` facts and explicitly untagged historical facts carrying `RECOVERY_SELLER_UNEXPECTED_CONDITION`. An explicit `USER_DATA_EVENT_HANDLER` producer always takes precedence, even when its reason collides with the historical Recovery Seller reason; no new LPR STOP write may emit the historical producer/reason pair.
+
 ## 10. STOP: approved contract versus current implementation
 
 The owner-approved decision is recorded in the 2026-11-24 discussion on [LPR issue #1780](https://github.com/45s/coinzilla/issues/1780). The contract is an **investment-spend gate**, not a blanket ban on recovering already-owned inventory. The owner-approved issue decision governs this exception; the canonical domain specification must remain synchronized with it:
