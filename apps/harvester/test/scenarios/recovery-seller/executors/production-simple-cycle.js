@@ -783,7 +783,7 @@ function createIntegrationRuntime({
   }
 }
 
-async function createIntegrationFixture({ placeOrderFailure = false, initialBuyPrice } = {}) {
+async function createIntegrationFixture({ placeOrderFailure = false } = {}) {
   const store = createStore()
   const stopResult = await createLegacyPositionReducerStopWorkflow({
     operationalStateStore: store,
@@ -1250,7 +1250,7 @@ async function completeRecoverySellAndNextCycle({
 async function runRealPolicyRecoverySellScenario({ input }) {
   const fixture = await runNamedStep({
     name: "createIntegrationFixture",
-    operation: () => createIntegrationFixture({ initialBuyPrice: input.initialBuyPrice }),
+    operation: () => createIntegrationFixture(),
   })
   const buyProgress = await runNamedStep({
     name: "completeInitialBuy",
