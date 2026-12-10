@@ -110,7 +110,13 @@ function mapFill({ data }) {
 
 function assertIntentMatches({ intent, data, fields, context }) {
   for (const field of fields) {
-    if (intent[field] !== data[field]) {
+    const expected = field === "strategyId" && intent[field] !== undefined
+      ? normalizeStrategyId({ strategyId: intent[field] })
+      : intent[field]
+    const actual = field === "strategyId" && data[field] !== undefined
+      ? normalizeStrategyId({ strategyId: data[field] })
+      : data[field]
+    if (expected !== actual) {
       throw new Error(`${context  } conflicts with its original durable order intent: ${  field}`)
     }
   }
