@@ -29,11 +29,12 @@ export const legacyPositionReducerSimpleCycleScenario = defineScenario({
   ],
   layer: "APPLICATION",
   configFields: [
-    "LEGACY_POSITION_REDUCER_CONFIG.pairs.ARBUSDT.orderQuantity",
-    "LEGACY_POSITION_REDUCER_CONFIG.pairs.ARBUSDT.sellQuantity",
-    "LEGACY_POSITION_REDUCER_CONFIG.pairs.ARBUSDT.investment",
-    "LEGACY_POSITION_REDUCER_CONFIG.pairs.ARBUSDT.minProfit",
-    "LEGACY_POSITION_REDUCER_CONFIG.pairs.ARBUSDT.legacyPosition",
+    "RS_PAIR.orderQuantity",
+    "RS_PAIR.sellQuantity",
+    "RS_PAIR.investment",
+    "RS_PAIR.minProfit",
+    "RS_PAIR.legacyPosition.invested",
+    "RS_PAIR.legacyPosition.quantity",
   ],
   covers: {
     rules: [
