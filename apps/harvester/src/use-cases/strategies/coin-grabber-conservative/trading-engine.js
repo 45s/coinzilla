@@ -16,7 +16,7 @@ import {
 import {
   createConservativeEngineOrderEventContext,
   createConservativeEngineProtectionContext,
-  latchRecoverySellerSubmissionFailure,
+  latchLegacyPositionReducerSubmissionFailure,
 } from "./create-engine-order-event-context.js"
 import { createOwnedOrderManagementHandlers } from "./create-owned-order-management.js"
 import {
@@ -54,10 +54,10 @@ function createConservativeTradingEngineDependencies({ options = {} } = {}) {
         strategyId: StrategyId.COIN_GRABBER,
       })
       : logger,
-    recoverySellerLogger: logger
+    legacyPositionReducerLogger: logger
       ? createStrategyLogger({
         logger,
-        strategyId: StrategyId.RECOVERY_SELLER,
+        strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       })
       : logger,
     initialState,
@@ -73,7 +73,7 @@ export function makeConservativeTradingEngine(options = {}) {
   createConservativeEngineSubmissionContext({
     context,
     isPostOnlyOrderCrossing,
-    latchRecoverySellerSubmissionFailure,
+    latchLegacyPositionReducerSubmissionFailure,
   })
   createConservativeEngineRecoverySubmissionContext({ context })
   createConservativeEngineEvaluationContext({ context })
