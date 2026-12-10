@@ -170,3 +170,6 @@ export const LEGACY_POSITION_REDUCER_SCENARIO_EXECUTORS = createScenarioExecutor
     },
   ],
 })
+
+// Historical HSR registry export retained for existing integrations.
+export const RECOVERY_SELLER_SCENARIO_EXECUTORS = LEGACY_POSITION_REDUCER_SCENARIO_EXECUTORS
