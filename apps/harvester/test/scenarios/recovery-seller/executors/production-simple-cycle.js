@@ -136,6 +136,22 @@ function createSharedState() {
   }
 }
 
+function resolveFreeBalanceAmount({
+  assetId,
+  baseAsset,
+  quoteAsset,
+  baseQuantity,
+  quoteQuantity,
+}) {
+  if (assetId === quoteAsset.id) {
+    return quoteQuantity
+  }
+  if (assetId === baseAsset.id) {
+    return baseQuantity
+  }
+  return "0"
+}
+
 function createAccountSnapshot({
   baseQuantity = String(pairConfig.legacyPosition.quantity),
   quoteQuantity = String(pairConfig.investment),

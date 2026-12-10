@@ -25,7 +25,7 @@ This is an incremental inventory, not a claim that every repository script is a 
 ## Verification
 
 - Shared helper: `node --test scripts/cli-identity.test.js`.
-- Harvester STOP command: `node --test apps/harvester/src/application/operator/legacy-position-reducer-stop-command.test.js`.
+- Harvester STOP command: `node --test apps/harvester/src/application/operator/legacy-position-reducer-stop-command.test.js` and `node apps/harvester/scripts/legacy-position-reducer-stop.js --version`.
 - Notifiers: `pnpm --filter @coinzilla/notifiers test`.
 - Brokers: `pnpm --filter @coinzilla/brokers test`.
 - Repository JavaScript syntax and strict ESLint checks are required on the exact PR head.

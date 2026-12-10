@@ -68,7 +68,7 @@ function handleVersionOption({ argument, args, parsed }) {
   return true
 }
 
-function handleBooleanOption(argument, parsed) {
+function handleBooleanOption({ argument, parsed }) {
   if (argument === "--help") {
     parsed.help = true
     return true
@@ -86,14 +86,14 @@ function handleBooleanOption(argument, parsed) {
 function readValueOption({ args, index, argument, parsed }) {
   const key = VALUE_OPTIONS[argument]
   if (!key) {
-    throw new Error("Unknown argument: " + argument)
+    throw new Error(`Unknown argument: ${argument}`)
   }
   const value = args[index + 1]
   if (typeof value !== "string" || value.length === 0 || value.startsWith("--")) {
-    throw new Error("Missing value for " + argument)
+    throw new Error(`Missing value for ${argument}`)
   }
   if (parsed[key] !== null) {
-    throw new Error("Duplicate argument: " + argument)
+    throw new Error(`Duplicate argument: ${argument}`)
   }
   parsed[key] = value
   return index + 1
@@ -102,7 +102,7 @@ function readValueOption({ args, index, argument, parsed }) {
 function validateParsedCommandArguments(parsed) {
   for (const key of ["contextPath", "operatorId", "actionId", "resolutionReason"]) {
     if (!parsed[key]) {
-      throw new Error("Missing required argument: " + key)
+      throw new Error(`Missing required argument: ${key}`)
     }
   }
   if (!parsed.causeFixed) {
@@ -121,13 +121,25 @@ export function parseLegacyPositionReducerStopArguments(args = []) {
   const parsed = createParsedCommandArguments()
   for (let index = 0; index < args.length; index += 1) {
     const argument = args[index]
-    if (handleVersionOption({ argument, args, parsed })) {
+    if (handleVersionOption({
+      argument,
+      args,
+      parsed,
+    })) {
       continue
     }
-    if (handleBooleanOption(argument, parsed)) {
+    if (handleBooleanOption({
+      argument,
+      parsed,
+    })) {
       continue
     }
-    index = readValueOption({ args, index, argument, parsed })
+    index = readValueOption({
+      args,
+      index,
+      argument,
+      parsed,
+    })
   }
   if (parsed.help || parsed.version) {
     return parsed
@@ -389,26 +401,39 @@ async function executeResolutionSafely(options) {
   }
 }
 
-/**
- * Print source identity before parsing or operator work. --version exits without authentication,
- * evidence reads, store creation or mutations.
- * @param {object} options
- * @returns {Promise<0|1>}
- */
-export async function runLegacyPositionReducerStopCommand({
-  args = process.argv.slice(2),
-  env = process.env,
-  cwd = process.cwd(),
-  getUserInfo = os.userInfo,
-  readContext = readFile,
-  createStore = createResolutionStore,
-  createWorkflow = createLegacyPositionReducerStopWorkflow,
-  writeOutput = (value) => process.stdout.write(String(value) + "\n"),
-  writeError = (value) => defaultLogger.error(value),
-  scriptName = DEFAULT_SCRIPT_NAME,
-  printIdentity = printCliIdentity,
-  identityStdout = process.stdout,
-} = {}) {
+function normalizeCommandOptions(options = {}) {
+  return {
+    args: process.argv.slice(2),
+    env: process.env,
+    cwd: process.cwd(),
+    getUserInfo: os.userInfo,
+    readContext: readFile,
+    createStore: createResolutionStore,
+    createWorkflow: createLegacyPositionReducerStopWorkflow,
+    writeOutput: (value) => process.stdout.write(`${value}\n`),
+    writeError: (value) => defaultLogger.error(value),
+    scriptName: DEFAULT_SCRIPT_NAME,
+    printIdentity: printCliIdentity,
+    identityStdout: process.stdout,
+    ...options,
+  }
+}
+
+async function executeLegacyPositionReducerStopCommand(options) {
+  const {
+    args,
+    env,
+    cwd,
+    getUserInfo,
+    readContext,
+    createStore,
+    createWorkflow,
+    writeOutput,
+    writeError,
+    scriptName,
+    printIdentity,
+    identityStdout,
+  } = options
   const identityPrinted = printCommandIdentity({
     printIdentity,
     identityStdout,
@@ -418,11 +443,17 @@ export async function runLegacyPositionReducerStopCommand({
   if (!identityPrinted) {
     return 1
   }
-  const parsed = parseCommandArguments({ args, writeError })
+  const parsed = parseCommandArguments({
+    args,
+    writeError,
+  })
   if (!parsed) {
     return 1
   }
-  const earlyExit = resolveHelpOrVersion({ parsed, writeOutput })
+  const earlyExit = resolveHelpOrVersion({
+    parsed,
+    writeOutput,
+  })
   if (earlyExit !== null) {
     return earlyExit
   }
@@ -445,6 +476,18 @@ export async function runLegacyPositionReducerStopCommand({
     writeOutput,
     writeError,
   })
+}
+
+/**
+ * Print source identity before parsing or operator work. --version exits without authentication,
+ * evidence reads, store creation or mutations.
+ * @param {object} options
+ * @returns {Promise<0|1>}
+ */
+export async function runLegacyPositionReducerStopCommand(options = {}) {
+  return executeLegacyPositionReducerStopCommand(
+    normalizeCommandOptions(options),
+  )
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
