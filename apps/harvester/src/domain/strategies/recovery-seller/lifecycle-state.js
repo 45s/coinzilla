@@ -1,10 +1,10 @@
 import {
-  markRecoverySellerCycleSellUnknown,
-  reconcileRecoverySellerCycleSell,
-  startNextRecoverySellerCycle,
+  markLegacyPositionReducerCycleSellUnknown,
+  reconcileLegacyPositionReducerCycleSell,
+  startNextLegacyPositionReducerCycle,
 } from "./cycle-state.js"
-import { createRecoverySellerStopAndReconcileDecision } from "./lifecycle-decision.js"
-import { assertRecoverySellerStopState } from "./stop-decision.js"
+import { createLegacyPositionReducerStopAndReconcileDecision } from "./lifecycle-decision.js"
+import { assertLegacyPositionReducerStopState } from "./stop-decision.js"
 
 /**
  * Atomically describe an unknown sole-SELL submission as both a cycle
@@ -17,18 +17,18 @@ import { assertRecoverySellerStopState } from "./stop-decision.js"
  * @param {string} input.explanation Safe operator-facing diagnostic.
  * @returns {object} Immutable STOP state, cycle state and RECONCILE decision.
  */
-export function recordRecoverySellerCycleSellUnknown({
+export function recordLegacyPositionReducerCycleSellUnknown({
   stopState,
   cycleState,
   explanation,
 } = {}) {
-  assertRecoverySellerStopState({
+  assertLegacyPositionReducerStopState({
     state: stopState,
   })
-  const nextCycleState = markRecoverySellerCycleSellUnknown({
+  const nextCycleState = markLegacyPositionReducerCycleSellUnknown({
     state: cycleState,
   })
-  const gated = createRecoverySellerStopAndReconcileDecision({
+  const gated = createLegacyPositionReducerStopAndReconcileDecision({
     stopState,
     orderIdentity: nextCycleState.sellOrderIdentity,
     explanation,
@@ -49,7 +49,7 @@ export function recordRecoverySellerCycleSellUnknown({
  * @param {object} input Terminal SELL and reconciliation evidence.
  * @returns {object} Immutable unchanged STOP state and next cycle state.
  */
-export function reconcileRecoverySellerCycleSellWithStop({
+export function reconcileLegacyPositionReducerCycleSellWithStop({
   stopState,
   cycleState,
   orderIdentity,
@@ -57,10 +57,10 @@ export function reconcileRecoverySellerCycleSellWithStop({
   reconciliationComplete,
   profitabilityEligible,
 } = {}) {
-  assertRecoverySellerStopState({
+  assertLegacyPositionReducerStopState({
     state: stopState,
   })
-  const nextCycleState = reconcileRecoverySellerCycleSell({
+  const nextCycleState = reconcileLegacyPositionReducerCycleSell({
     state: cycleState,
     orderIdentity,
     terminalOrderStatus,
@@ -85,16 +85,16 @@ export function reconcileRecoverySellerCycleSellWithStop({
  *   otherwise retain the prior Position.
  * @returns {object} Immutable unchanged STOP state and new cycle state.
  */
-export function startNextRecoverySellerCycleWithStop({
+export function startNextLegacyPositionReducerCycleWithStop({
   stopState,
   previousState,
   nextCycleId,
   nextPositionId,
 } = {}) {
-  assertRecoverySellerStopState({
+  assertLegacyPositionReducerStopState({
     state: stopState,
   })
-  const cycleState = startNextRecoverySellerCycle({
+  const cycleState = startNextLegacyPositionReducerCycle({
     previousState,
     nextCycleId,
     nextPositionId,
