@@ -7,8 +7,8 @@ import type { ScenarioGraphDefinition, ScenarioGraphSession, ScenarioRunProfile 
 import { ScenarioRunnerComponent } from './page';
 
 const executable: ScenarioCatalogEntry = {
-  catalogKey: 'legacy-position-reducer::scenario-one',
-  registrationId: 'legacy-position-reducer',
+  catalogKey: 'opaque-one::scenario-one',
+  registrationId: 'opaque-one',
   strategyKey: 'LPR',
   strategyName: 'Legacy Position Reducer',
   id: 'RS-RUNTIME-GRAPH-001',
@@ -264,15 +264,15 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
   it('renders both backend-published BUY-fill branches and selects each linked scenario', async () => {
     const fullFillScenario: ScenarioCatalogEntry = {
       ...executable,
-      catalogKey: 'legacy-position-reducer::scenario-full-fill',
+      catalogKey: 'opaque-one::scenario-full-fill',
       id: 'RS-RUNTIME-GRAPH-003',
-      name: 'RS BUY fully filled',
+      name: 'LPR BUY fully filled',
     };
     const partialFillScenario: ScenarioCatalogEntry = {
       ...executable,
-      catalogKey: 'legacy-position-reducer::scenario-partial-fill',
+      catalogKey: 'opaque-one::scenario-partial-fill',
       id: 'RS-RUNTIME-GRAPH-004',
-      name: 'RS BUY partially filled',
+      name: 'LPR BUY partially filled',
     };
     const firstScenario = Object.assign({}, executable, {
       nextScenarioId: fullFillScenario.id,
@@ -305,6 +305,19 @@ describe('ScenarioRunnerComponent generic DTO client', () => {
     nextButtons.item(1)?.click();
     fixture.detectChanges();
     expect(component.selectedScenario?.id, 'The partial-fill link must select its canonical scenario.').toBe('RS-RUNTIME-GRAPH-004');
+  });
+
+  it('formats graph scenario IDs generically without assuming the strategy key is the scenario prefix', () => {
+    expect(component.scenarioOptionLabel({
+      ...executable,
+      strategyKey: 'LPR',
+      id: 'RS-RUNTIME-GRAPH-2',
+    })).toBe('RS002 — Example scenario');
+    expect(component.scenarioOptionLabel({
+      ...executable,
+      strategyKey: 'OTHER',
+      id: 'OTHER-RUNTIME-GRAPH-7',
+    })).toBe('OTHER007 — Example scenario');
   });
 
   it('renders canonical Given, When, Then and forbidden outcomes for review', () => {

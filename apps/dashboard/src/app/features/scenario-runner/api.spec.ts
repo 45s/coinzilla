@@ -26,7 +26,7 @@ const catalogEntry: Omit<ScenarioCatalogEntry, 'catalogKey' | 'registrationId' |
 };
 const runRecord: ScenarioRunRecord = {
   runId: 'run/1',
-  registrationId: 'legacy-position-reducer',
+  registrationId: 'opaque-registration',
   scenarioId: catalogEntry.id,
   status: 'Completed',
   createdAt: '2026-11-27T00:00:00Z',
@@ -65,14 +65,14 @@ describe('ScenarioRunnerApi HTTP gateway', () => {
     const request = http.expectOne(`${API_BASE}/catalog`);
 
     expect(request.request.method).toBe('GET');
-    request.flush({ ok: true, data: [{ strategyId: 'legacy-position-reducer', strategyKey: 'LPR', strategyName: 'Legacy Position Reducer', scenarios: [catalogEntry] }] });
+    request.flush({ ok: true, data: [{ strategyId: 'opaque-registration', strategyKey: 'LPR', strategyName: 'Legacy Position Reducer', scenarios: [catalogEntry] }] });
 
     await expect(response).resolves.toEqual([{
       ...catalogEntry,
-      registrationId: 'legacy-position-reducer',
+      registrationId: 'opaque-registration',
       strategyKey: 'LPR',
       strategyName: 'Legacy Position Reducer',
-      catalogKey: '["legacy-position-reducer","example-scenario"]',
+      catalogKey: '["opaque-registration","example-scenario"]',
     }]);
   });
 
@@ -88,7 +88,7 @@ describe('ScenarioRunnerApi HTTP gateway', () => {
 
   it('rejects every DSR mutation request without issuing HTTP calls', async () => {
     await expect(api.submit({
-      registrationId: 'legacy-position-reducer',
+      registrationId: 'opaque-registration',
       scenarioId: 'scenario-one',
       input: {},
     })).rejects.toThrow('DSR is read-only');
