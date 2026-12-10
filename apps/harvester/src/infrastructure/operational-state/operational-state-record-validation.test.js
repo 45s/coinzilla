@@ -603,7 +603,7 @@ test("rejects historical Recovery Seller STOP facts on append while preserving r
     const reason = "RECOVERY_SELLER_UNEXPECTED_CONDITION"
     const evidenceDigest = "a".repeat(64)
     const blockerId = createHash("sha256")
-      .update(["ACCOUNT", "", reason, evidenceDigest].join("\\0"))
+      .update(["ACCOUNT", "", reason, evidenceDigest].join("\0"))
       .digest("hex")
     const data = {
       blockerId,
