@@ -262,7 +262,7 @@ test("does not dispatch Legacy Position Reducer for a market without a Legacy Po
   await evaluate({ symbol: "ARBUSDT" })
 
   assert.equal(legacyPositionReducerCalls, 0,
-    "The shared engine must dispatch RS only for markets explicitly owned by RS.")
+    "The shared engine must dispatch Legacy Position Reducer only for markets explicitly owned by Legacy Position Reducer.")
 })
 
 test("logs Legacy Position Reducer evaluation start and decisions with the canonical strategy identity", async () => {
