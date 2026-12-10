@@ -224,7 +224,7 @@ function applyAtomicProjections(input) {
 }
 
 /**
- * Commit one fully reconciled mixed SELL to both immutable LPR accounting
+ * Commit one fully reconciled mixed SELL to both immutable RS accounting
  * projections. The caller publishes the returned Portfolio and legacy
  * snapshots together; no input object is mutated if either projection fails.
  *
@@ -260,10 +260,10 @@ export function applyReconciledMixedSellOrder({
     canonicalFillAllocations,
   })
 
-  if (reconciliation?.orderOwnership?.strategyId !== StrategyId.LEGACY_POSITION_REDUCER) {
+  if (reconciliation?.orderOwnership?.strategyId !== StrategyId.RECOVERY_SELLER) {
     fail({
       code: "RS_MIXED_SELL_RECONCILIATION_ORDER_OWNERSHIP_MISMATCH",
-      message: "Atomic mixed SELL accounting requires Legacy Position Reducer order ownership.",
+      message: "Atomic mixed SELL accounting requires Recovery Seller order ownership.",
     })
   }
 
