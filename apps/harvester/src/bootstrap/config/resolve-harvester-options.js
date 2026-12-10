@@ -116,7 +116,7 @@ function resolveLegacyPositionReducerPairs({ strategyConfig, tradingMode, execut
     return {}
   }
   if (strategyConfig?.enabled !== true) {
-    throw new Error("Legacy Position Reducer strategy must be explicitly enabled before it can receive execution routes")
+    throw new Error("legacy-position-reducer strategy must be explicitly enabled before it can receive execution routes")
   }
   if (!strategyConfig.pairs || typeof strategyConfig.pairs !== "object" || Array.isArray(strategyConfig.pairs)) {
     throw new TypeError("Legacy Position Reducer.pairs must be an object")
