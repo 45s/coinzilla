@@ -1,7 +1,7 @@
 import { ensure } from "@coinzilla/utils"
 
 /**
- * Stable lifecycle outcomes shared by the pure Recovery Seller policy.
+ * Stable lifecycle outcomes shared by the pure Legacy Position Reducer policy.
  */
 export const RECOVERY_SELLER_LIFECYCLE_OUTCOMES = Object.freeze({
   SUBMIT: "SUBMIT",
@@ -11,7 +11,7 @@ export const RECOVERY_SELLER_LIFECYCLE_OUTCOMES = Object.freeze({
 })
 
 /**
- * Stable reason for a condition outside the explicitly approved RS scenarios.
+ * Stable reason for a condition outside the explicitly approved LPR scenarios.
  */
 export const RECOVERY_SELLER_STOP_REASON_CODE = "UNEXPECTED_OR_UNMODELED_CONDITION"
 
@@ -23,7 +23,7 @@ const NON_TRADING_STOP_OUTCOMES = new Set([
 const VALID_OUTCOMES = new Set(Object.values(RECOVERY_SELLER_LIFECYCLE_OUTCOMES))
 
 /**
- * Build the fail-closed decision for an RS condition outside the approved
+ * Build the fail-closed decision for an LPR condition outside the approved
  * domain scenarios. Callers must latch this decision before evaluating any
  * later trading action.
  *
@@ -31,7 +31,7 @@ const VALID_OUTCOMES = new Set(Object.values(RECOVERY_SELLER_LIFECYCLE_OUTCOMES)
  * @param {string} input.explanation Safe diagnostic explanation for operator review.
  * @returns {object} Immutable global STOP decision.
  */
-export function createRecoverySellerStopDecision({ explanation } = {}) {
+export function createLegacyPositionReducerStopDecision({ explanation } = {}) {
   const validatedExplanation = ensure.nonEmptyString({
     value: explanation,
     name: "explanation",
@@ -49,7 +49,7 @@ export function createRecoverySellerStopDecision({ explanation } = {}) {
 }
 
 /**
- * Create the initial immutable RS STOP latch.
+ * Create the initial immutable LPR STOP latch.
  *
  * There is intentionally no automatic clear operation. The owner-approved manual
  * clear path requires a fixed cause, authoritative order/fill/balance reconciliation,
@@ -57,7 +57,7 @@ export function createRecoverySellerStopDecision({ explanation } = {}) {
  *
  * @returns {{ status: "CLEAR", decision: null }} Initial lifecycle STOP state.
  */
-export function createRecoverySellerStopState() {
+export function createLegacyPositionReducerStopState() {
   return Object.freeze({
     status: "CLEAR",
     decision: null,
@@ -84,7 +84,7 @@ function assertStopState({ state } = {}) {
   ensure.object({
     value: state,
     name: "state",
-    errMsg: "Recovery Seller STOP gate requires a valid STOP state",
+    errMsg: "Legacy Position Reducer STOP gate requires a valid STOP state",
   })
   if (state.status === "CLEAR" && state.decision === null) {
     return
@@ -92,7 +92,7 @@ function assertStopState({ state } = {}) {
   if (state.status === "STOPPED" && isValidStopDecision(state.decision)) {
     return
   }
-  throw new TypeError("Recovery Seller STOP gate requires a valid STOP state")
+  throw new TypeError("Legacy Position Reducer STOP gate requires a valid STOP state")
 }
 
 /**
@@ -102,7 +102,7 @@ function assertStopState({ state } = {}) {
  * @param {object} input.state STOP state snapshot.
  * @returns {object} The validated STOP state.
  */
-export function assertRecoverySellerStopState({ state } = {}) {
+export function assertLegacyPositionReducerStopState({ state } = {}) {
   assertStopState({
     state,
   })
@@ -126,16 +126,16 @@ function isValidLifecycleDecision(decision) {
  *
  * @param {object} input
  * @param {object} input.state Current immutable STOP state.
- * @param {object} input.decision Output of createRecoverySellerStopDecision().
+ * @param {object} input.decision Output of createLegacyPositionReducerStopDecision().
  * @returns {object} Immutable STOP state.
  */
-export function latchRecoverySellerStop({ state, decision } = {}) {
+export function latchLegacyPositionReducerStop({ state, decision } = {}) {
   assertStopState({ state })
   if (state.status === "STOPPED") {
     return state
   }
   if (!isValidStopDecision(decision)) {
-    throw new TypeError("Recovery Seller STOP latch requires a sticky global STOP decision")
+    throw new TypeError("Legacy Position Reducer STOP latch requires a sticky global STOP decision")
   }
   return Object.freeze({
     status: "STOPPED",
@@ -148,10 +148,10 @@ function assertCanonicalOperatorIdentity({ value, field }) {
   const identity = ensure.nonEmptyString({
     value,
     name: field,
-    errMsg: `Recovery Seller STOP reset requires a canonical ${field}`,
+    errMsg: `Legacy Position Reducer STOP reset requires a canonical ${field}`,
   })
   if (!/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(identity)) {
-    throw new TypeError(`Recovery Seller STOP reset requires a canonical ${field}`)
+    throw new TypeError(`Legacy Position Reducer STOP reset requires a canonical ${field}`)
   }
 }
 
@@ -159,10 +159,10 @@ function assertZeroCount({ value, field }) {
   ensure.nonNegativeInteger({
     value,
     name: field,
-    errMsg: `Recovery Seller STOP reset requires a non-negative safe integer for ${field}`,
+    errMsg: `Legacy Position Reducer STOP reset requires a non-negative safe integer for ${field}`,
   })
   if (value !== 0) {
-    throw new Error(`Recovery Seller STOP reset is blocked by unresolved ${field}`)
+    throw new Error(`Legacy Position Reducer STOP reset is blocked by unresolved ${field}`)
   }
 }
 
@@ -170,12 +170,12 @@ function assertStopReconciliationEvidence({ reconciliation }) {
   ensure.object({
     value: reconciliation,
     name: "reconciliation",
-    errMsg: "Recovery Seller STOP reset requires authoritative order, fill and balance reconciliation",
+    errMsg: "Legacy Position Reducer STOP reset requires authoritative order, fill and balance reconciliation",
   })
   if (reconciliation.ordersReconciled !== true ||
       reconciliation.fillsReconciled !== true ||
       reconciliation.balancesReconciled !== true) {
-    throw new Error("Recovery Seller STOP reset requires authoritative order, fill and balance reconciliation")
+    throw new Error("Legacy Position Reducer STOP reset requires authoritative order, fill and balance reconciliation")
   }
   assertZeroCount({
     value: reconciliation.unresolvedOrderCount,
@@ -195,14 +195,14 @@ function assertStopAccountingEvidence({ accounting }) {
   ensure.object({
     value: accounting,
     name: "accounting",
-    errMsg: "Recovery Seller STOP reset requires accounting must be verified",
+    errMsg: "Legacy Position Reducer STOP reset requires accounting must be verified",
   })
   if (accounting.verified !== true) {
-    throw new Error("Recovery Seller STOP reset requires accounting must be verified")
+    throw new Error("Legacy Position Reducer STOP reset requires accounting must be verified")
   }
   for (const field of ["portfolioConsistent", "legacyConsistent", "reservationsConsistent"]) {
     if (accounting[field] !== true) {
-      throw new Error(`Recovery Seller STOP reset requires ${field} accounting verification`)
+      throw new Error(`Legacy Position Reducer STOP reset requires ${field} accounting verification`)
     }
   }
 }
@@ -223,7 +223,7 @@ function assertStopAccountingEvidence({ accounting }) {
  * @returns {{ status: "CLEAR", decision: null }} New immutable clear state.
  * @throws {TypeError|Error} If any reset prerequisite is missing or unresolved.
  */
-export function resolveRecoverySellerStopState({
+export function resolveLegacyPositionReducerStopState({
   state,
   operatorId,
   actionId,
@@ -233,7 +233,7 @@ export function resolveRecoverySellerStopState({
 } = {}) {
   assertStopState({ state })
   if (state.status !== "STOPPED") {
-    throw new Error("Only a stopped Recovery Seller state may be resolved")
+    throw new Error("Only a stopped Legacy Position Reducer state may be resolved")
   }
   assertCanonicalOperatorIdentity({
     value: operatorId,
@@ -244,11 +244,11 @@ export function resolveRecoverySellerStopState({
     field: "operator action identity",
   })
   if (causeFixed !== true) {
-    throw new Error("Recovery Seller STOP reset requires the underlying cause must be fixed")
+    throw new Error("Legacy Position Reducer STOP reset requires the underlying cause must be fixed")
   }
   assertStopReconciliationEvidence({ reconciliation })
   assertStopAccountingEvidence({ accounting })
-  return createRecoverySellerStopState()
+  return createLegacyPositionReducerStopState()
 }
 /**
  * Apply the global STOP gate to one lifecycle decision.
@@ -263,7 +263,7 @@ export function resolveRecoverySellerStopState({
  * @param {object} [input.decision] Candidate pure lifecycle decision.
  * @returns {{ stopState: object, decision: object }} Immutable gated result.
  */
-export function applyRecoverySellerStopGate({ stopState, decision } = {}) {
+export function applyLegacyPositionReducerStopGate({ stopState, decision } = {}) {
   assertStopState({
     state: stopState,
   })
@@ -283,10 +283,10 @@ export function applyRecoverySellerStopGate({ stopState, decision } = {}) {
 
   if (!isValidLifecycleDecision(decision) ||
       (decision.reasonCode === RECOVERY_SELLER_STOP_REASON_CODE && !isValidStopDecision(decision))) {
-    const stopDecision = createRecoverySellerStopDecision({
-      explanation: "Recovery Seller policy produced a missing, invalid, or unsupported lifecycle decision",
+    const stopDecision = createLegacyPositionReducerStopDecision({
+      explanation: "Legacy Position Reducer policy produced a missing, invalid, or unsupported lifecycle decision",
     })
-    const nextStopState = latchRecoverySellerStop({
+    const nextStopState = latchLegacyPositionReducerStop({
       state: stopState,
       decision: stopDecision,
     })
@@ -297,7 +297,7 @@ export function applyRecoverySellerStopGate({ stopState, decision } = {}) {
   }
 
   if (isValidStopDecision(decision)) {
-    const nextStopState = latchRecoverySellerStop({
+    const nextStopState = latchLegacyPositionReducerStop({
       state: stopState,
       decision,
     })
