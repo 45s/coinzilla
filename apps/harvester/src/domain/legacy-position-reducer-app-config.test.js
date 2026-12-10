@@ -55,7 +55,7 @@ test("rejects enabled LPR without a configured market and explicit legacy basis"
   noPairs.strategies[StrategyId.LEGACY_POSITION_REDUCER].pairs = {}
   assert.throws(
     () => validateAppConfig(noPairs),
-    /[StrategyId.LEGACY_POSITION_REDUCER].*pairs|Legacy Position Reducer.*pair/i,
+    /legacy-position-reducer.*pairs|Legacy Position Reducer.*pair/i,
     "Enabled LPR must not start without an explicitly configured market.",
   )
 
