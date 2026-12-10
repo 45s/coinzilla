@@ -863,7 +863,10 @@ async function submitAndAssertRecoverySell({
   })
   assert.equal(transition.ok, true, `SELL dispatch failed: ${JSON.stringify(describeResultErrors(transition))}`)
   assert.equal(transition.data?.submitted, true,
-    `The real SELL policy must submit after its profitability trigger is reached: ${JSON.stringify({ data: transition.data, errors: describeResultErrors(transition) })}`)
+    `The real SELL policy must submit after its profitability trigger is reached: ${JSON.stringify({
+      data: transition.data,
+      errors: describeResultErrors(transition),
+    })}`)
 
   const order = fixture.offlineBroker.getAcknowledgedOrder()
   assert.equal(order.side, "SELL")
