@@ -70,12 +70,14 @@ function resolveExecutionRouteSymbols({ executionRoutes, executionSymbols } = {}
     [StrategyId.COIN_GRABBER, []],
     [StrategyId.LEGACY_POSITION_REDUCER, []],
   ])
+  const normalizedRoutes = []
   const seenByStrategy = new Map([
     [StrategyId.COIN_GRABBER, new Set()],
     [StrategyId.LEGACY_POSITION_REDUCER, new Set()],
   ])
   for (const input of executionRoutes) {
     const route = validateExecutionRoute({ route: input })
+    normalizedRoutes.push(route)
     const symbols = symbolsByStrategy.get(route.strategyId)
     const seen = seenByStrategy.get(route.strategyId)
     if (seen.has(route.symbol)) {
@@ -102,7 +104,7 @@ function resolveExecutionRouteSymbols({ executionRoutes, executionSymbols } = {}
     conservativeExecutionSymbols,
     legacyPositionReducerExecutionSymbols,
     executionSymbols: routeSymbols,
-    executionRoutes,
+    executionRoutes: normalizedRoutes,
   }
 }
 
@@ -201,7 +203,7 @@ function assertConsistentMarketVolatilityConfiguration({
       conservativePair,
       legacyPositionReducerPair: legacyPositionReducerPairs[symbol],
     })) {
-      throw new TypeError(`Market ${symbol} has conflicting volatility protection settings for CG and RS`)
+      throw new TypeError(`Market ${symbol} has conflicting volatility protection settings for CG and LPR`)
     }
   }
 }
@@ -375,7 +377,7 @@ function createResolvedHarvesterRuntime({
     effectiveExecutionSymbols = effectiveExecutionRoutes.map((route) => route.symbol)
   }
   if (legacyPositionReducerStrategyConfig?.enabled === true && effectiveExecutionRoutes === undefined) {
-    throw new Error("Enabled RS markets require explicit strategy/market execution routes")
+    throw new Error("Enabled LPR markets require explicit strategy/market execution routes")
   }
   const resolvedPairs = resolveConservativeRuntimePairs({
     strategyConfig,
