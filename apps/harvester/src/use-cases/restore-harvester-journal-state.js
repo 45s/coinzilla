@@ -293,7 +293,7 @@ function validateProjectionData({ projection, marketMetadata }) {
 
 function isLegacyPositionReducerStrategyId(strategyId) {
   try {
-    return normalizeStrategyId(strategyId) === StrategyId.LEGACY_POSITION_REDUCER
+    return normalizeStrategyId({ strategyId }) === StrategyId.LEGACY_POSITION_REDUCER
   } catch {
     return false
   }
