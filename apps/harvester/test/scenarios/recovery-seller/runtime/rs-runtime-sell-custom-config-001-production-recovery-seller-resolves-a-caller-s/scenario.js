@@ -4,7 +4,7 @@ import { RUNTIME_FIXTURE, RUNTIME_CUSTOM_CONFIG_INPUT, RUNTIME_SCENARIO_READINES
 export const scenario = defineScenario({
     id: "RS-RUNTIME-SELL-CUSTOM-CONFIG-001",
     family: "RS-RUNTIME",
-    name: "Production Recovery Seller resolves a caller-supplied market, quantity configuration and exchange filters",
+    name: "Production Legacy Position Reducer resolves a caller-supplied market, quantity configuration and exchange filters",
     priority: "P0",
     authority: ["apps/harvester/docs/domain/recovery-seller-domain-specification.md"],
     layer: "APPLICATION",
