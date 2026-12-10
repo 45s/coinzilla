@@ -64,6 +64,18 @@ nodeTest("requires market snapshots only when a Conservative execution route is 
   })
   assert.equal(recoveryOnly.marketSnapshotRequired, false)
   assert.deepEqual(recoveryOnly.conservativeMarkets, [])
+  const historicalRecoveryOnly = createHarvesterReadinessConfiguration({
+    startup: {
+      enabledSymbols: ["DOGEUSDT"],
+      executionRoutes: [{ strategyId: "RS_recoverySeller" }],
+      marketPriceStrategyIds: { DOGEUSDT: "RS" },
+      configurationFingerprint: "fingerprint",
+      pairs: {},
+    },
+  })
+  assert.equal(historicalRecoveryOnly.marketSnapshotRequired, false,
+    "Historical LPR route identifiers must normalize at the startup readiness boundary.")
+  assert.deepEqual(historicalRecoveryOnly.conservativeMarkets, [])
 })
 
 nodeTest("uses a safe fallback startup code when an error code is not canonical", () => {
