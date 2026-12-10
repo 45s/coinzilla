@@ -294,6 +294,33 @@ test("requires authenticated operator action for canonical Legacy Position Reduc
   assert.equal(structured.data.record.data.actionId, actionId)
 })
 
+test("rejects mixed canonical and historical Legacy Position Reducer STOP producer/reason pairs", async (t) => {
+  const operationalStateStore = await createStore(t)
+  const canonicalProducerWithHistoricalReason = await recordSafetyBlockerRaised({
+    operationalStateStore,
+    producer: "LEGACY_POSITION_REDUCER_STOP_WORKFLOW",
+    scope: "ACCOUNT",
+    reason: "RECOVERY_SELLER_UNEXPECTED_CONDITION",
+    evidenceDigest: "c".repeat(64),
+  })
+  const historicalProducerWithCanonicalReason = await recordSafetyBlockerRaised({
+    operationalStateStore,
+    producer: "RECOVERY_SELLER_STOP_WORKFLOW",
+    scope: "ACCOUNT",
+    reason: "LEGACY_POSITION_REDUCER_UNEXPECTED_CONDITION",
+    evidenceDigest: "d".repeat(64),
+  })
+
+  assert.equal(canonicalProducerWithHistoricalReason.ok, false)
+  assert.equal(historicalProducerWithCanonicalReason.ok, false)
+  const read = await operationalStateStore.readAll()
+  assert.equal(
+    read.data.records.filter((entry) => entry.factType === "SAFETY_BLOCKER_RAISED").length,
+    0,
+    "A mismatched producer/reason pair must never enter the durable blocker stream.",
+  )
+})
+
 test("requires structured operator action before resolving user-data ACCOUNT blockers", async (t) => {
   const operationalStateStore = await createStore(t)
   const raised = await recordSafetyBlockerRaised({
