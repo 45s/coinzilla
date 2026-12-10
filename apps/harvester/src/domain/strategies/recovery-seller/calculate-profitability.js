@@ -163,7 +163,7 @@ function calculateCombinedCycle({ recovery, legacy, minProfit }) {
 
 /**
  * Evaluate the independent recovery, legacy and combined profitability gates
- * for one Recovery Seller cycle SELL.
+ * for one Legacy Position Reducer cycle SELL.
  *
  * Recovery must earn at least minProfit, legacy must not realize a loss against
  * its fixed historical cost basis, and the combined cycle must earn at least
@@ -171,7 +171,7 @@ function calculateCombinedCycle({ recovery, legacy, minProfit }) {
  * All proceeds must already be net of actual quote fees and reliably valued
  * third-asset fees. legacyBaseDebit includes allocated base-asset commissions.
  */
-export function calculateRecoverySellerProfitability({
+export function calculateLegacyPositionReducerProfitability({
   recoveryCostBasis,
   recoveryNetQuoteProceeds,
   minProfit,
