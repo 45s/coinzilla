@@ -4,9 +4,9 @@ import { getScenarioRunnerStrategyRegistrations } from "../../shared/scenario-ru
 
 function getRecoverySellerRegistration() {
   const registration = getScenarioRunnerStrategyRegistrations().find(
-    (item) => item.strategyId === "RS",
+    (item) => item.strategyId === "legacy-position-reducer",
   )
-  assert.ok(registration, "Recovery Seller must be present in the canonical strategy catalogue consumed by DSR.")
+  assert.ok(registration, "Legacy Position Reducer must be present in the canonical strategy catalogue consumed by DSR.")
   return registration
 }
 
@@ -60,16 +60,16 @@ function assertOrderIdentityAndExactOnceAccounting({ result, expectedBrokerFillC
   const firstState = result.output.history[0].evidence.businessState
   const finalState = result.output.history.at(-1).evidence.businessState
   const firstOrder = firstState.orderIdentities.find((order) =>
-    order.side === "BUY" && order.strategyId === "RS_recoverySeller")
+    order.side === "BUY" && order.strategyId === "legacy-position-reducer")
   const finalOrder = finalState.orderIdentities.find((order) =>
-    order.side === "BUY" && order.strategyId === "RS_recoverySeller")
+    order.side === "BUY" && order.strategyId === "legacy-position-reducer")
   assert.ok(firstOrder?.brokerOrderId && finalOrder?.brokerOrderId, "The production evidence must expose the accepted brokerOrderId.")
   assert.ok(firstOrder?.clientOrderId && finalOrder?.clientOrderId, "The production evidence must expose the original clientOrderId.")
   assert.equal(finalOrder.brokerOrderId, firstOrder.brokerOrderId, "Every fill and terminal report must retain the accepted brokerOrderId.")
   assert.equal(finalOrder.clientOrderId, firstOrder.clientOrderId, "Every event must retain the original BUY client correlation ID.")
   for (const step of result.output.history) {
     const identity = step.evidence.businessState.orderIdentities.find((order) =>
-      order.side === "BUY" && order.strategyId === "RS_recoverySeller")
+      order.side === "BUY" && order.strategyId === "legacy-position-reducer")
     assert.equal(identity?.brokerOrderId, firstOrder.brokerOrderId, "Every lifecycle checkpoint must preserve the accepted brokerOrderId.")
     assert.equal(identity?.clientOrderId, firstOrder.clientOrderId, "Every lifecycle checkpoint must preserve the original clientOrderId.")
   }
@@ -78,7 +78,7 @@ function assertOrderIdentityAndExactOnceAccounting({ result, expectedBrokerFillC
   const activeSells = finalState.orders.filter((order) =>
     order.side === "SELL" && ["OPEN", "PARTIALLY_FILLED"].includes(order.status))
   assert.equal(activeSells.length, 1,
-    "A Recovery Seller Position must have exactly one active recovery SELL after every confirmed BUY fill.")
+    "An LPR Position must have exactly one active recovery SELL after every confirmed BUY fill.")
   assert.equal(finalState.brokerFillIds.length, expectedBrokerFillCount, "Broker history must contain exactly the expected number of distinct BUY fills.")
   assert.equal(finalState.portfolioAppliedFillIds.length, expectedBrokerFillCount, "Every confirmed BUY fill must be applied to Portfolio exactly once.")
   assert.deepEqual(finalState.brokerFillIds, finalState.portfolioAppliedFillIds, "Broker fill history and Portfolio-applied fill identities must match exactly.")
@@ -111,7 +111,7 @@ export async function executeWithHsrAndAssertBuyLifecycleGraph({ scenario, expec
     registration,
   })
   const result = await executeWithHsr({
-    strategyId: "RS",
+    strategyId: "legacy-position-reducer",
     scenario,
   })
   assertGraphCompleted({
@@ -129,7 +129,7 @@ export async function executeWithHsrAndAssertBuyLifecycleGraph({ scenario, expec
     expectedFills,
   })
   const finalBuyOrder = finalBusinessState.orders.find((order) =>
-    order.side === "BUY" && order.strategyId === "RS_recoverySeller")
+    order.side === "BUY" && order.strategyId === "legacy-position-reducer")
   return {
     finalBusinessState,
     finalBuyOrder,
