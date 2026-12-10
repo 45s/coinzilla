@@ -279,7 +279,7 @@ function validateStrategyRegistration({ registration,
   for (const scenario of registration.scenarios) {
     validateScenarioRegistration({
       scenario,
-      strategyId,
+      strategyId: registration.strategyId,
       scenarioIds,
     })
   }
