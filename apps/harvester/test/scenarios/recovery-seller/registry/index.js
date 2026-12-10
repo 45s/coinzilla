@@ -15,62 +15,62 @@ const authorizationCustodyScenarios = discoveredScenarioDefinitions.filter(
 if (authorizationCustodyScenarios.length !== 14) {
   throw new Error(`Expected 14 discovered RS-001 authorization/custody cases; found ${authorizationCustodyScenarios.length}.`)
 }
-const recoverySellerBuyAccountingScenarios = discoveredScenarioDefinitions.filter(
+const legacyPositionReducerBuyAccountingScenarios = discoveredScenarioDefinitions.filter(
   ({ id }) => id.startsWith("RS-002-") && Number(id.slice("RS-002-".length)) <= 21,
 )
-if (recoverySellerBuyAccountingScenarios.length !== 21) {
-  throw new Error(`Expected 21 discovered RS-002 BUY accounting cases; found ${recoverySellerBuyAccountingScenarios.length}.`)
+if (legacyPositionReducerBuyAccountingScenarios.length !== 21) {
+  throw new Error(`Expected 21 discovered RS-002 BUY accounting cases; found ${legacyPositionReducerBuyAccountingScenarios.length}.`)
 }
-const recoverySellerProductionBuyFillScenarios = discoveredScenarioDefinitions.filter(
+const legacyPositionReducerProductionBuyFillScenarios = discoveredScenarioDefinitions.filter(
   ({ id }) => id === "RS-002-022" || id === "RS-002-023",
 )
-if (recoverySellerProductionBuyFillScenarios.length !== 2) {
-  throw new Error(`Expected two discovered production BUY Fill cases; found ${recoverySellerProductionBuyFillScenarios.length}.`)
+if (legacyPositionReducerProductionBuyFillScenarios.length !== 2) {
+  throw new Error(`Expected two discovered production BUY Fill cases; found ${legacyPositionReducerProductionBuyFillScenarios.length}.`)
 }
-const recoverySellerMixedSellFillAccountingScenarios = discoveredScenarioDefinitions.filter(({ id }) => id.startsWith("RS-006-"))
-if (recoverySellerMixedSellFillAccountingScenarios.length !== 6) {
-  throw new Error(`Expected six discovered RS-006 cases; found ${recoverySellerMixedSellFillAccountingScenarios.length}.`)
+const legacyPositionReducerMixedSellFillAccountingScenarios = discoveredScenarioDefinitions.filter(({ id }) => id.startsWith("RS-006-"))
+if (legacyPositionReducerMixedSellFillAccountingScenarios.length !== 6) {
+  throw new Error(`Expected six discovered RS-006 cases; found ${legacyPositionReducerMixedSellFillAccountingScenarios.length}.`)
 }
 const RECOVERY_SELLER_RUNTIME_SCENARIOS = discoveredScenarioDefinitions.filter(
   ({ family }) => family === "RS-RUNTIME",
 )
 if (RECOVERY_SELLER_RUNTIME_SCENARIOS.length !== 23) {
-  throw new Error(`Expected 23 discovered Recovery Seller runtime scenarios; found ${RECOVERY_SELLER_RUNTIME_SCENARIOS.length}.`)
+  throw new Error(`Expected 23 discovered Legacy Position Reducer runtime scenarios; found ${RECOVERY_SELLER_RUNTIME_SCENARIOS.length}.`)
 }
-const recoverySellerMixedSellPlanningScenarios = discoveredScenarioDefinitions.filter(
+const legacyPositionReducerMixedSellPlanningScenarios = discoveredScenarioDefinitions.filter(
   ({ family }) => family === "RS-003",
 )
-if (recoverySellerMixedSellPlanningScenarios.length !== 11) {
-  throw new Error(`Expected 11 discovered RS-003 mixed-SELL planning cases; found ${recoverySellerMixedSellPlanningScenarios.length}.`)
+if (legacyPositionReducerMixedSellPlanningScenarios.length !== 11) {
+  throw new Error(`Expected 11 discovered RS-003 mixed-SELL planning cases; found ${legacyPositionReducerMixedSellPlanningScenarios.length}.`)
 }
-const recoverySellerSimpleCycleScenario = discoveredScenarioDefinitions.find(
+const legacyPositionReducerSimpleCycleScenario = discoveredScenarioDefinitions.find(
   ({ id }) => id === "RS-005-016",
 )
-if (!recoverySellerSimpleCycleScenario) {
+if (!legacyPositionReducerSimpleCycleScenario) {
   throw new Error("The per-case RS-005-016 scenario folder was not discovered.")
 }
-const recoverySellerProfitabilityAllGatesScenario = discoveredScenarioDefinitions.find(
+const legacyPositionReducerProfitabilityAllGatesScenario = discoveredScenarioDefinitions.find(
   ({ id }) => id === "RS-004-011",
 )
-if (!recoverySellerProfitabilityAllGatesScenario) {
+if (!legacyPositionReducerProfitabilityAllGatesScenario) {
   throw new Error("The per-case RS-004-011 scenario folder was not discovered.")
 }
-const recoverySellerStopAdmissionScenario = discoveredScenarioDefinitions.find(
+const legacyPositionReducerStopAdmissionScenario = discoveredScenarioDefinitions.find(
   ({ id }) => id === "RS-009-001",
 )
-if (!recoverySellerStopAdmissionScenario) {
+if (!legacyPositionReducerStopAdmissionScenario) {
   throw new Error("The per-case RS-009-001 scenario folder was not discovered.")
 }
-const recoverySellerSharedMarketVolatilityScenario = discoveredScenarioDefinitions.find(
+const legacyPositionReducerSharedMarketVolatilityScenario = discoveredScenarioDefinitions.find(
   ({ id }) => id === "RS-008-017",
 )
-if (!recoverySellerSharedMarketVolatilityScenario) {
+if (!legacyPositionReducerSharedMarketVolatilityScenario) {
   throw new Error("The per-case RS-008-017 scenario folder was not discovered.")
 }
-const recoverySellerSharedQuoteReservationScenario = discoveredScenarioDefinitions.find(
+const legacyPositionReducerSharedQuoteReservationScenario = discoveredScenarioDefinitions.find(
   ({ id }) => id === "RS-008-018",
 )
-if (!recoverySellerSharedQuoteReservationScenario) {
+if (!legacyPositionReducerSharedQuoteReservationScenario) {
   throw new Error("The per-case RS-008-018 scenario folder was not discovered.")
 }
 
@@ -83,19 +83,19 @@ export {
   RS_TRANSITION_IDS,
 }
 export { defineScenario } from "../../shared/define-scenario.js"
-export { validateRecoverySellerScenarioRegistry } from "./validate-registry.js"
+export { validateLegacyPositionReducerScenarioRegistry } from "./validate-registry.js"
 
 export {
   authorizationCustodyScenarios,
-  recoverySellerBuyAccountingScenarios,
-  recoverySellerProductionBuyFillScenarios,
-  recoverySellerStopAdmissionScenario,
-  recoverySellerSimpleCycleScenario,
-  recoverySellerProfitabilityAllGatesScenario,
-  recoverySellerSharedMarketVolatilityScenario,
-  recoverySellerSharedQuoteReservationScenario,
-  recoverySellerMixedSellPlanningScenarios,
-  recoverySellerMixedSellFillAccountingScenarios,
+  legacyPositionReducerBuyAccountingScenarios,
+  legacyPositionReducerProductionBuyFillScenarios,
+  legacyPositionReducerStopAdmissionScenario,
+  legacyPositionReducerSimpleCycleScenario,
+  legacyPositionReducerProfitabilityAllGatesScenario,
+  legacyPositionReducerSharedMarketVolatilityScenario,
+  legacyPositionReducerSharedQuoteReservationScenario,
+  legacyPositionReducerMixedSellPlanningScenarios,
+  legacyPositionReducerMixedSellFillAccountingScenarios,
   RECOVERY_SELLER_RUNTIME_SCENARIOS,
 }
 
