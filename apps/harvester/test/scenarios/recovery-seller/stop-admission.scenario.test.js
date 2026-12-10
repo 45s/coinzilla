@@ -4,15 +4,15 @@ import { fileURLToPath } from "node:url"
 
 
 import assert from "node:assert/strict"
-import { evaluateRecoverySellerBuyDecision } from "../../../src/domain/strategies/recovery-seller/evaluate-buy-decision.js"
-import { evaluateRecoverySellerSellDecision } from "../../../src/domain/strategies/recovery-seller/evaluate-sell-decision.js"
+import { evaluateLegacyPositionReducerBuyDecision } from "../../../src/domain/strategies/recovery-seller/evaluate-buy-decision.js"
+import { evaluateLegacyPositionReducerSellDecision } from "../../../src/domain/strategies/recovery-seller/evaluate-sell-decision.js"
 import {
-  createRecoverySellerStopDecision,
-  createRecoverySellerStopState,
-  latchRecoverySellerStop,
+  createLegacyPositionReducerStopDecision,
+  createLegacyPositionReducerStopState,
+  latchLegacyPositionReducerStop,
 } from "../../../src/domain/strategies/recovery-seller/stop-decision.js"
-import { runRecoverySellerDomainScenario } from "./runners/run-domain-scenario.js"
-import { recoverySellerStopAdmissionScenario } from "./registry/index.js"
+import { runLegacyPositionReducerDomainScenario } from "./runners/run-domain-scenario.js"
+import { legacyPositionReducerStopAdmissionScenario } from "./registry/index.js"
 
 const isDirectTestExecution = process.env.NODE_TEST_CONTEXT !== undefined &&
   resolve(process.argv[1] ?? "") === fileURLToPath(import.meta.url)
@@ -24,22 +24,22 @@ const test = (...args) => {
 
 
 export async function runStopAdmissionScenario() {
-  const execution = await runRecoverySellerDomainScenario({
-    scenario: recoverySellerStopAdmissionScenario,
+  const execution = await runLegacyPositionReducerDomainScenario({
+    scenario: legacyPositionReducerStopAdmissionScenario,
     handlers: {
-      "latch-stop": ({ input }) => latchRecoverySellerStop({
-        state: createRecoverySellerStopState(),
-        decision: createRecoverySellerStopDecision(input),
+      "latch-stop": ({ input }) => latchLegacyPositionReducerStop({
+        state: createLegacyPositionReducerStopState(),
+        decision: createLegacyPositionReducerStopDecision(input),
       }),
-      "evaluate-new-buy": ({ input, context }) => evaluateRecoverySellerBuyDecision({
+      "evaluate-new-buy": ({ input, context }) => evaluateLegacyPositionReducerBuyDecision({
         ...input,
         stopState: context.stopState,
       }),
-      "reconcile-existing-order": ({ input, context }) => evaluateRecoverySellerBuyDecision({
+      "reconcile-existing-order": ({ input, context }) => evaluateLegacyPositionReducerBuyDecision({
         ...input,
         stopState: context.stopState,
       }),
-      "evaluate-first-sell": ({ input, context }) => evaluateRecoverySellerSellDecision({
+      "evaluate-first-sell": ({ input, context }) => evaluateLegacyPositionReducerSellDecision({
         ...input,
         stopState: context.stopState,
       }),
@@ -75,7 +75,7 @@ export async function runStopAdmissionScenario() {
 test("RS-009-001: sticky STOP blocks BUY spending while preserving reconciliation and eligible first SELL", async () => {
   const actual = await runStopAdmissionScenario()
   assert.deepEqual(actual, {
-    scenarioId: recoverySellerStopAdmissionScenario.id,
-    ...recoverySellerStopAdmissionScenario.then,
+    scenarioId: legacyPositionReducerStopAdmissionScenario.id,
+    ...legacyPositionReducerStopAdmissionScenario.then,
   }, "RS-009-001 must prove investment-only STOP semantics with exact BUY, reconciliation identity, SELL economics, and sticky STOP assertions.")
 })
