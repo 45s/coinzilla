@@ -2,7 +2,7 @@ import nodeTest from "node:test"
 import assert from "node:assert/strict"
 import * as shared from "./start-harvester-test-support.js"
 
-const { mkdtemp, rm, os, path, prepareHarvesterStartupState, resolveHarvesterOptions, createRecoverySellerStopWorkflow, createFileOperationalStateStore, recordConfigurationBaseline, recordProcessStarted, recordProcessStopped, testEventPublisher, appConfig, createBroker, binanceEnv, startHarvesterForTest, createPriorProcessHistory } = shared
+const { mkdtemp, rm, os, path, prepareHarvesterStartupState, resolveHarvesterOptions, createLegacyPositionReducerStopWorkflow, createFileOperationalStateStore, recordConfigurationBaseline, recordProcessStarted, recordProcessStopped, testEventPublisher, appConfig, createBroker, binanceEnv, startHarvesterForTest, createPriorProcessHistory } = shared
 const test = (...args) => nodeTest(`[process-lifecycle-recovery.test.js] ${args[0]}`, ...args.slice(1))
 
 function configureNoReplayHistoryBroker(broker) {
@@ -30,7 +30,7 @@ function configureNoReplayHistoryBroker(broker) {
   return historicalReads
 }
 
-async function seedRecoverySellerStopStore({ directory } = {}) {
+async function seedLegacyPositionReducerStopStore({ directory } = {}) {
   const previousStore = createFileOperationalStateStore({
     directory,
     runtimeSessionId: "rs-stop-bootstrap-previous-session",
@@ -50,7 +50,7 @@ async function seedRecoverySellerStopStore({ directory } = {}) {
     tradingEnabled: true,
   })
   assert.equal(previousProcess.ok, true, previousProcess.errors?.[0]?.message)
-  const workflow = await createRecoverySellerStopWorkflow({
+  const workflow = await createLegacyPositionReducerStopWorkflow({
     operationalStateStore: previousStore,
   })
   assert.equal(workflow.ok, true, workflow.errors?.[0]?.message)
@@ -70,7 +70,7 @@ async function seedRecoverySellerStopStore({ directory } = {}) {
   return blocker
 }
 
-function createObservedRecoverySellerStore({ directory } = {}) {
+function createObservedLegacyPositionReducerStore({ directory } = {}) {
   const store = createFileOperationalStateStore({
     directory,
     runtimeSessionId: "rs-stop-bootstrap-current-session",
@@ -94,7 +94,7 @@ function createObservedRecoverySellerStore({ directory } = {}) {
   }
 }
 
-async function createRecoverySellerStartupConfig() {
+async function createLegacyPositionReducerStartupConfig() {
   const baseResolved = await resolveHarvesterOptions({
     appConfig,
     env: binanceEnv,
@@ -109,7 +109,7 @@ async function createRecoverySellerStartupConfig() {
   })
   return Object.freeze({
     ...baseResolved,
-    recoverySellerPairs: {
+    legacyPositionReducerPairs: {
       BTCUSDT: {
         enabled: true,
         investment: 100,
@@ -203,9 +203,9 @@ test("restores the durable RS STOP latch before writing PROCESS_STARTED", async 
     recursive: true,
     force: true,
   }))
-  const blocker = await seedRecoverySellerStopStore({ directory })
-  const { calls, operationalStateStore } = createObservedRecoverySellerStore({ directory })
-  const resolved = await createRecoverySellerStartupConfig()
+  const blocker = await seedLegacyPositionReducerStopStore({ directory })
+  const { calls, operationalStateStore } = createObservedLegacyPositionReducerStore({ directory })
+  const resolved = await createLegacyPositionReducerStartupConfig()
   const startup = await prepareHarvesterStartupState({
     dependencies: {
       env: binanceEnv,
@@ -216,11 +216,11 @@ test("restores the durable RS STOP latch before writing PROCESS_STARTED", async 
     resolved,
   })
 
-  assert.equal(startup.recoverySellerStopWorkflow.getStopState().status, "STOPPED", "restores the durable RS STOP latch before writing PROCESS_STARTED: expected startup.recoverySellerStopWorkflow.getStopState().status to equal \"STOPPED\".")
-  assert.equal(startup.recoverySellerStopWorkflow.getBlockerId(), blocker.data.record.data.blockerId, "restores the durable RS STOP latch before writing PROCESS_STARTED: expected startup.recoverySellerStopWorkflow.getBlockerId() to equal blocker.data.record.data.blockerId.")
+  assert.equal(startup.legacyPositionReducerStopWorkflow.getStopState().status, "STOPPED", "restores the durable RS STOP latch before writing PROCESS_STARTED: expected startup.legacyPositionReducerStopWorkflow.getStopState().status to equal \"STOPPED\".")
+  assert.equal(startup.legacyPositionReducerStopWorkflow.getBlockerId(), blocker.data.record.data.blockerId, "restores the durable RS STOP latch before writing PROCESS_STARTED: expected startup.legacyPositionReducerStopWorkflow.getBlockerId() to equal blocker.data.record.data.blockerId.")
   assert.equal(startup.startupOptions.tradingEnabled, true, "A prior-process RS STOP must remain strategy-scoped and must not globally disable a fresh current-process session.")
-  assert.equal(startup.recoverySellerStopWorkflow.isBuyAdmissionBlocked(), true, "The persisted RS STOP must continue blocking investment BUY admission.")
-  assert.equal(startup.recoverySellerStopWorkflow.isSellAdmissionBlocked(), false, "The persisted RS STOP must continue allowing recovery SELL admission.")
+  assert.equal(startup.legacyPositionReducerStopWorkflow.isBuyAdmissionBlocked(), true, "The persisted RS STOP must continue blocking investment BUY admission.")
+  assert.equal(startup.legacyPositionReducerStopWorkflow.isSellAdmissionBlocked(), false, "The persisted RS STOP must continue allowing recovery SELL admission.")
   const processStartIndex = calls.indexOf("PROCESS_STARTED")
   const lastReadIndex = calls.lastIndexOf("READ_ALL")
   assert.ok(processStartIndex >= 0, "The current process boundary must be persisted.")
