@@ -590,6 +590,10 @@ async function dispatchInitialBuy(fixture) {
   })
 }
 
+function assertAppliedBuyFillAccounting({ fixture, order, ownership }) {
+  assertAppliedBuyFillAccounting({ fixture, order, ownership })
+}
+
 async function assertAppliedBuyFill({ fixture, order, ownership }) {
   const fill = new Fill({
     tradeId: "offline-trade-1",
