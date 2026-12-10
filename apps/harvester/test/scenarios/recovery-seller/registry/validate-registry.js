@@ -602,7 +602,7 @@ function validateScenario({ scenario, index, ids, existingPaths, errors }) {
  * @param {Set<string>} [input.existingPaths] Repository-relative paths known to exist.
  * @returns {{ valid: boolean, errors: string[] }} Deterministic validation result.
  */
-export function validateRecoverySellerScenarioRegistry({ scenarios, existingPaths } = {}) {
+export function validateLegacyPositionReducerScenarioRegistry({ scenarios, existingPaths } = {}) {
   const errors = []
   if (!Array.isArray(scenarios)) {
     return Object.freeze({
