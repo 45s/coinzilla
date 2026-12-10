@@ -3,7 +3,7 @@ import test from "node:test"
 import { executeWithHsr } from "../../../shared/hsr.js"
 import { scenario } from "./scenario.js"
 
-test("RS-RUNTIME-SELL-DISPATCH-001 executes its canonical production Recovery Seller runtime behavior through HSR", async () => {
+test("RS-RUNTIME-SELL-DISPATCH-001 executes its canonical production Legacy Position Reducer runtime behavior through HSR", async () => {
   const result = await executeWithHsr({
     strategyId: "RS",
     scenario,
