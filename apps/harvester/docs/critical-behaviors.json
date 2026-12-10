@@ -3975,7 +3975,7 @@
         },
         {
           "path": "src/use-cases/strategies/recovery-seller/record-mixed-sell-reconciled.test.js",
-          "name": "persists a durable reconciliation boundary for the exact terminal RS SELL and fill set",
+          "name": "persists a durable reconciliation boundary for the exact terminal LPR SELL and fill set",
           "kind": "normal"
         },
         {
