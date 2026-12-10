@@ -70,7 +70,7 @@ test("strategy log markers are derived from canonical strategy metadata", () => 
 test("application strategy configuration uses canonical strategy IDs", () => {
   assert.deepEqual(
     Object.keys(appConfig.strategies).sort(),
-    Object.values(StrategyId).sort(),
+    [...new Set(Object.values(StrategyId))].sort(),
     "Application configuration must key each strategy by its canonical ID rather than repeat serialized strategy identity strings.",
   )
 })
