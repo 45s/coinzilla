@@ -9,7 +9,7 @@ import { recoverySellerGraphBuyPartiallyFilledAgainScenario as scenario } from "
 
 function assertScenarioPublishedForDsr({ scenarioDefinition }) {
   const registration = getScenarioRunnerStrategyRegistrations().find(
-    ({ strategyId }) => strategyId === "RS",
+    ({ strategyId }) => strategyId === "legacy-position-reducer",
   )
   assert.ok(registration,
     "The Legacy Position Reducer strategy registration must be available to the DSR catalogue.")
