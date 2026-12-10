@@ -196,6 +196,7 @@ function createPendingOrderCandidate({ action, marketMetadata, clientOrderId, pr
   return Object.freeze({
     orderIntent,
     pendingOrder,
+    sellPlan: action.side === "SELL" ? action.plan : undefined,
     purpose: action.purpose ?? null,
     ...getOwnershipMetadata({ ownership }),
   })
@@ -531,6 +532,7 @@ async function preparePendingSubmission({ context, candidate } = {}) {
   const registration = await context.onPendingOrder({
     order: candidate.pendingOrder,
     purpose: candidate.purpose,
+    sellPlan: candidate.sellPlan,
     ...getOwnershipMetadata({
       ownership: candidate.ownership,
     }),

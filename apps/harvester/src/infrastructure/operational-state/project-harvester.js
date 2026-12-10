@@ -796,8 +796,11 @@ function hasMatchingRecoverySellerReconciledOrder({ data, ownedOrder }) {
 }
 
 function hasUncommittedRecoverySellerReconciliation({ data, state }) {
+  const zeroFillTerminal = data.accountingApplied === false &&
+    data.terminalStatus !== "FILLED" &&
+    ["CANCELED", "REJECTED", "EXPIRED"].includes(data.terminalStatus)
   return !state.reconciledRecoverySellerSellOrderClientIds.has(data.sellOrderClientId) &&
-    data.accountingApplied === true &&
+    (data.accountingApplied === true || zeroFillTerminal) &&
     typeof data.eligible === "boolean"
 }
 
@@ -852,10 +855,14 @@ function assertRecoverySellerReconciledFillSet({ data, state }) {
     .map((fill) => fill.fillId)
     .sort()
   const appliedFillIds = [...data.appliedFillIds].sort()
-  if (
-    expectedFillIds.length === 0 ||
-    JSON.stringify(expectedFillIds) !== JSON.stringify(appliedFillIds)
-  ) {
+  const zeroFillTerminal = expectedFillIds.length === 0 &&
+    appliedFillIds.length === 0 &&
+    data.accountingApplied === false &&
+    data.terminalStatus !== "FILLED" &&
+    ["CANCELED", "REJECTED", "EXPIRED"].includes(data.terminalStatus)
+  if (!zeroFillTerminal &&
+      (expectedFillIds.length === 0 ||
+       JSON.stringify(expectedFillIds) !== JSON.stringify(appliedFillIds))) {
     throw new RecoverySellerAccountingError({
       code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.RECONCILIATION_INVALID,
       message: "Recovery Seller mixed-SELL reconciliation does not match the exact canonical SELL fill set",

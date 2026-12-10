@@ -124,6 +124,41 @@ The validation field is limited to an ASCII dotted identifier no longer than 128
 
 **Safe recovery:** inspect the reported field and event/market identity, compare the canonical order event with the owning order state, and fix the mapping/contract defect. Do not fabricate missing identity fields, edit exchange orders, or infer an invalid field from a historical log entry that did not preserve it. The 28 archived 2026-11-22 occurrences remain unattributed; the database dump has not been inspected.
 
+## Recovery Seller and Recovery SELL domain diagnostics
+
+These stable domain codes are emitted by `RecoverySellerTransitionError`,
+`RecoverySellerAccountingError`, and `RecoverySellCancellationError`. They
+are distinct from the generated central Harvester log catalog below. The
+original Error and cause remain available; diagnostic context is limited to
+market symbol, public client/broker order IDs, stage, and operation.
+
+| Code family | Meaning | Safe recovery |
+| --- | --- | --- |
+| `HARVESTER_RS_BUY_TERMINAL_PARTIAL_FILL` | A Recovery Seller BUY ended CANCELED/EXPIRED/REJECTED after a non-zero partial execution. | Preserve confirmed inventory and latch the durable Recovery Seller buy-admission STOP. Do not use a market-wide strategy pause: after reconciling terminal BUY fills, continue the same SELL-target comparison and any required safe SELL replacement; block new BUY admission until authorized STOP resolution. |
+| `HARVESTER_RS_MULTIPLE_ACTIVE_SELLS`, `HARVESTER_RS_TERMINAL_SELL_RECONCILIATION_MISSING`, `HARVESTER_RS_SELL_UNKNOWN_RECONCILIATION_*` | Position-scoped SELL ownership is ambiguous, or an UNKNOWN SELL could not be resolved from canonical broker state and fill history. | Do not cancel, replace, or count unverified coverage. Preserve the original client identity and reservation; inspect canonical order history and complete fill history, then repeat only the owning reconciliation workflow. |
+| `HARVESTER_RS_SELL_TARGET_PREVIEW_*`, `HARVESTER_RS_SELL_TARGET_INELIGIBLE`, `HARVESTER_RS_STOP_WORKFLOW_UNAVAILABLE`, `HARVESTER_RECOVERY_SELLER_STOP_NOT_DURABLE` | A refreshed SELL target is unavailable/ineligible, or the required durable STOP could not be proven. | Keep STOP active. Do not cancel the existing SELL or submit a replacement until the target and durable STOP state are authoritative. |
+| `HARVESTER_RS_SELL_SUBMISSION_*`, `HARVESTER_RS_SELL_RESERVATION_ALLOCATOR_UNAVAILABLE` | SELL submission lacks valid ownership, a durable submission intent, or the durable single-cycle reservation boundary. | Do not retry submission blindly. Verify intent and reservation facts by client order ID and cycle ID; submit only after the owning workflow proves the reservation is durable. |
+| `RS_MIXED_SELL_DURABLE_FACT_COMMIT_FAILED`, `RS_MIXED_SELL_ACCOUNTING_NOT_COMMITTED`, `RS_MIXED_SELL_DURABLE_FACT_REQUIRED`, `RS_MIXED_SELL_RECONCILIATION_*`, `RS_MIXED_SELL_RESERVATION_*`, `RS_MIXED_SELL_OWNERSHIP_MISSING`, `RS_MIXED_SELL_DUPLICATE_TERMINAL_BOUNDARY_CONFLICT` | Recovery Seller accounting, reservation, ownership, or canonical terminal reconciliation is incomplete or inconsistent. | Retain the cycle reservation and STOP. Reconcile canonical order/fill/fee facts; never release a reservation based on a missing or mismatched fact. |
+| `HARVESTER_RECOVERY_SELL_*` | Shared Recovery SELL cancellation, canonical order resolution, cycle completion, or active-fill reconciliation failed. | Do not submit a replacement or release the reservation. Require identity-checked canonical order state and complete fill history; terminal orders must pass terminal-fill and mixed-SELL accounting before the active slot is released. |
+
+The `RecoverySellerAccountingError` reservation-missing code is
+`RS_MIXED_SELL_RESERVATION_MISSING`. A non-durable submission intent or
+reservation is not equivalent to an exchange rejection: it is an accounting
+boundary failure and must remain fail-closed.
+
+### Owned-order fill-history reconciliation stages
+
+The following values are `recoveryFailure.stage` identifiers, not
+`Error.code` values. They identify why a read-only active-order fill-history
+reconciliation could not prove that an order is safe to preserve as active
+coverage.
+
+| Stage | Meaning | Safe recovery |
+| --- | --- | --- |
+| `OWNED_ORDER_JOURNAL_FILL_PARITY`, `OWNED_ORDER_FILL_DUPLICATE_CONFLICT` | Canonical REST fills disagree with durable Journal facts or duplicate execution IDs carry conflicting payloads. | Keep the affected market paused. Preserve both evidence sets and investigate the identity/price/quantity mismatch; do not synthesize or overwrite a fill. |
+| `OWNED_ORDER_FILL_PAGINATION_CURSOR_INVALID`, `OWNED_ORDER_FILL_PAGINATION_STALLED`, `OWNED_ORDER_FILL_PAGINATION_EMPTY_PAGE`, `OWNED_ORDER_FILL_PAGINATION_RANGE`, `OWNED_ORDER_FILL_PAGINATION_LIMIT` | Fill history cannot be paginated monotonically and completely. | Do not treat the returned page as complete. Verify provider cursor semantics and resume only from an authoritative cursor. |
+| `OWNED_ORDER_FILL_JOURNAL_PARITY`, `OWNED_ORDER_FILL_QUANTITY_PARITY`, `OWNED_ORDER_FILL_HISTORY_INCOMPLETE` | Canonical fill IDs or cumulative executed quantity do not reconcile with the registered order and durable Journal. | Do not preserve the order as active SELL coverage or submit a replacement. Reconcile complete order/fill history and the durable Journal before proceeding. |
+
 ## Central Harvester failure catalog
 
 The table below is the operator-facing rendering of the source catalog in

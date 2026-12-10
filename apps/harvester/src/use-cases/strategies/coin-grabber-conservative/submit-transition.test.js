@@ -124,6 +124,35 @@ nodeTest("submits the allocated executable decision and restores the shutdown re
   assert.equal(harness.state.buyReferenceOverrides.has("ADAUSDT"), false)
 })
 
+nodeTest("does not change the BUY reference when the executable decision submits only a SELL", async () => {
+  const harness = createHarness()
+  harness.context.decision.actions = [{ side: "SELL" }]
+  harness.allocation.executableActions = [{ side: "SELL" }]
+  harness.dependencies.submit = async (input) => {
+    harness.calls.submit.push(input)
+    return {
+      ok: true,
+      data: {
+        submittedOrders: [{
+          side: "SELL",
+          clientOrderId: "conservative-sell-1",
+        }],
+      },
+    }
+  }
+
+  const result = await submitConservativeTransition({
+    dependencies: harness.dependencies,
+    context: harness.context,
+    allocation: harness.allocation,
+    balances: harness.balances,
+  })
+
+  assert.equal(result.ok, true, "A valid SELL-only transition must complete successfully.")
+  assert.equal(harness.state.lastAdjustmentPrices.has("ADAUSDT"), false, "A SELL-only submission must not update the BUY adjustment reference.")
+  assert.equal(harness.state.buyReferenceOverrides.get("ADAUSDT"), "0.48", "A SELL-only submission must preserve the existing BUY reference override.")
+})
+
 nodeTest("returns a failed preflight result without submitting when no replacement BUY exists", async () => {
   const harness = createHarness()
   harness.context.preflightOnly = true
@@ -274,4 +303,37 @@ nodeTest("retains the recovery persistence wrapper when its cause is not an Erro
   assert.equal(harness.calls.pauses.length, 1, "The affected market must still be paused exactly once.")
   assert.equal(harness.calls.pauses[0].reason, "RECOVERY_DECISION_EVIDENCE_PERSISTENCE_FAILED", "The recovery evidence failure must retain its specific pause reason.")
   assert.equal(harness.calls.pauses[0].error, error, "The pause must receive the original persistence error when its cause is not an Error.")
+})
+
+
+nodeTest("preserves a post-registration submission deferral without changing the BUY reference", async () => {
+  const harness = createHarness()
+  harness.dependencies.submit = async (input) => {
+    harness.calls.submit.push(input)
+    return {
+      ok: true,
+      data: {
+        deferred: true,
+        reason: "POST_REGISTRATION_MARKET_DATA_GATE",
+        details: { ageMs: 2500 },
+        submittedOrders: [],
+      },
+    }
+  }
+
+  const result = await submitConservativeTransition({
+    dependencies: harness.dependencies,
+    context: harness.context,
+    allocation: harness.allocation,
+    balances: harness.balances,
+  })
+
+  assert.equal(result.ok, true, "A valid post-registration deferral is not a submission failure.")
+  assert.equal(result.data.deferred, true, "The final result must retain its deferred state.")
+  assert.equal(result.data.reason, "POST_REGISTRATION_MARKET_DATA_GATE",
+    "The final result must retain the actionable deferral reason.")
+  assert.deepEqual(result.data.deferralDetails, { ageMs: 2500 },
+    "The final result must preserve safe deferral details.")
+  assert.equal(harness.state.lastAdjustmentPrices.has("ADAUSDT"), false,
+    "A deferred BUY must not advance the BUY adjustment reference.")
 })

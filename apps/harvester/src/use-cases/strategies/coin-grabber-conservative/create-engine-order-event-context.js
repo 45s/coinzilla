@@ -36,7 +36,7 @@ async function latchRecoverySellerSubmissionFailure({
   })
 }
 
-async function latchRecoverySellerTerminalFailure({
+async function latchRecoverySellerOrderSafetyStop({
   recoverySellerStopWorkflow,
   order,
   reason,
@@ -44,11 +44,11 @@ async function latchRecoverySellerTerminalFailure({
 } = {}) {
   if (typeof recoverySellerStopWorkflow?.latch !== "function") {
     return toResult({
-      error: new Error("Recovery Seller terminal failure requires the durable global STOP workflow"),
+      error: new Error("Recovery Seller order safety STOP requires the durable global STOP workflow"),
     })
   }
   return recoverySellerStopWorkflow.latch({
-    explanation: `Recovery Seller terminal SELL reconciliation failed (${reason}): ${error?.message ?? String(error)}`,
+    explanation: `Recovery Seller safety STOP (${reason}): ${error?.message ?? String(error)}`,
     orderIdentity: {
       clientOrderId: order.clientOrderId,
       ...(typeof order.brokerOrderId === "string" && order.brokerOrderId.trim()
@@ -76,6 +76,8 @@ export function createConservativeEngineOrderEventContext({ context, createOwned
     pause: context.pause,
     resolveRecoveryManagedCancellation: context.resolveRecoveryManagedCancellation,
     cancelAndReconcileRecoverySells: context.cancelAndReconcileRecoverySells,
+    refreshAccountSnapshot: dependencies.refreshAccountSnapshot,
+    getRecoverySellerSellPlan: dependencies.getRecoverySellerSellPlan,
     evaluateLatestTransition: context.evaluateLatestTransition,
     getReconciledBuyExecutionPrice: context.getReconciledBuyExecutionPrice,
     assertReconciledSellExecution: context.assertReconciledSellExecution,
@@ -84,9 +86,9 @@ export function createConservativeEngineOrderEventContext({ context, createOwned
     isStopping: dependencies.isStopping,
     onUnownedExternalOrderObserved: dependencies.onUnownedExternalOrderObserved,
     isCurrentProcessClientOrderId: context.submit?.isCurrentProcessClientOrderId,
-    reconcileRecoverySellerMixedSell: dependencies.recoverySellerWorkflow?.reconcileTerminalMixedSell,
+    reconcileRecoverySellerMixedSell: dependencies.recoverySellerWorkflow?.reconcileTerminalMixedSellFromCanonicalOrder,
     latchRecoverySellerStop: ({ order, reason, error } = {}) =>
-      latchRecoverySellerTerminalFailure({
+      latchRecoverySellerOrderSafetyStop({
         recoverySellerStopWorkflow: dependencies.recoverySellerStopWorkflow,
         order,
         reason,

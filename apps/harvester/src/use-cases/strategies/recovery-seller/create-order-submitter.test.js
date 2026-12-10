@@ -197,6 +197,15 @@ function createAction({ side = "BUY" } = {}) {
     type: "LIMIT_MAKER",
     price: "1.999",
     quantity: "5",
+    ...(side === "SELL"
+      ? {
+          plan: {
+            price: "1.999",
+            legacyQuantity: "0",
+            recoveryQuantity: "5",
+          },
+        }
+      : {}),
   }
 }
 
@@ -216,6 +225,34 @@ function createBroker({ onPlaceOrder, placeOrderFailure } = {}) {
       }
     },
   }
+}
+
+function createDurableStopLatchCallback({ stopWorkflowResult, unresolved } = {}) {
+  return async ({ order, outcome, reason, error }) => {
+    unresolved.push({
+      order,
+      outcome,
+      reason,
+      error,
+    })
+    return stopWorkflowResult.data.latch({
+      explanation: `Recovery Seller submission requires operator reconciliation (${reason ?? outcome}): ${error?.message ?? "durable intent failure"}`,
+      orderIdentity: {
+        clientOrderId: order.clientOrderId,
+      },
+    })
+  }
+}
+
+function assertDurableRecoverySellerStop({ stopWorkflowResult, operationalStateStore } = {}) {
+  assert.equal(stopWorkflowResult.data.getStopState().status, "STOPPED")
+  assert.equal(operationalStateStore.records.length, 1)
+  assert.equal(operationalStateStore.records[0].factType, "SAFETY_BLOCKER_RAISED")
+}
+
+function assertNoPhantomSellOrder({ sharedState, placeOrderCalls } = {}) {
+  assert.equal(sharedState.orderRegistry.getActiveOrders().length, 0)
+  assert.equal(placeOrderCalls, 0)
 }
 
 test("submits one RS order through the shared executor and registers immutable RS ownership", async () => {
@@ -432,6 +469,136 @@ test("durably reserves the sole RS SELL cycle before registry registration and b
   assert.equal(unresolved.length, 0)
 })
 
+test("rejects a SELL without its original allocation plan before registration", async () => {
+  const sharedState = createSharedState()
+  const unresolved = []
+  const broker = createBroker()
+  const { submit } = createSubmitter({
+    sharedState,
+    broker,
+    unresolved,
+    onSellReserved: async () => ({
+      ok: true,
+      data: { durable: true },
+    }),
+  })
+  const action = createAction({ side: "SELL" })
+  delete action.plan
+
+  const result = await submit({
+    lifecycleDecision: {
+      outcome: "SUBMIT",
+      reasonCode: "RECOVERY_SELL_PROFITABILITY_AND_FILTERS_PASSED",
+    },
+    action,
+    marketMetadata,
+  })
+
+  assert.equal(result.ok, false)
+  assert.match(result.errors[0].message, /original mixed-SELL allocation plan/)
+  assert.equal(unresolved.length, 0)
+  assert.equal(sharedState.orderRegistry.getActiveOrders().length, 0)
+})
+
+test("latches durable STOP without registering an order when SELL intent persistence fails", async () => {
+  const sharedState = createSharedState()
+  const unresolved = []
+  const operationalStateStore = createMemoryOperationalStateStore()
+  const stopWorkflowResult = await createRecoverySellerStopWorkflow({
+    operationalStateStore,
+  })
+  assert.equal(stopWorkflowResult.ok, true)
+  let placeOrderCalls = 0
+  const broker = createBroker({
+    onPlaceOrder: () => {
+      placeOrderCalls += 1
+    },
+  })
+  const { submit } = createSubmitter({
+    sharedState,
+    broker,
+    unresolved,
+    onSellReserved: async () => ({
+      ok: true,
+      data: { durable: true },
+    }),
+    onDurableSubmissionIntent: async () => ({
+      ok: false,
+      errors: [new Error("durable SELL intent append failed")],
+    }),
+    onUnresolvedSubmission: createDurableStopLatchCallback({
+      stopWorkflowResult,
+      unresolved,
+    }),
+  })
+
+  const result = await submit({
+    lifecycleDecision: {
+      outcome: "SUBMIT",
+      reasonCode: "RECOVERY_SELL_PROFITABILITY_AND_FILTERS_PASSED",
+    },
+    action: createAction({ side: "SELL" }),
+    marketMetadata,
+  })
+
+  assert.equal(result.ok, false)
+  assert.match(result.errors[0].message, /durable SELL intent append failed/)
+  assert.equal(unresolved.length, 1,
+    "A failed durable SELL intent must latch the run-local account STOP.")
+  assert.equal(unresolved[0].reason, "SELL_INTENT_PERSISTENCE_FAILED")
+  assertNoPhantomSellOrder({
+    sharedState,
+    placeOrderCalls,
+  })
+  assertDurableRecoverySellerStop({
+    stopWorkflowResult,
+    operationalStateStore,
+  })
+})
+
+test("latches STOP when durable intent commits but sole-SELL reservation fails", async () => {
+  const sharedState = createSharedState()
+  const unresolved = []
+  let placeOrderCalls = 0
+  const broker = createBroker({
+    onPlaceOrder: () => {
+      placeOrderCalls += 1
+    },
+  })
+  const { submit, durableFacts } = createSubmitter({
+    sharedState,
+    broker,
+    unresolved,
+    onSellReserved: async () => ({
+      ok: false,
+      errors: [new Error("sole SELL reservation append failed")],
+    }),
+  })
+
+  const result = await submit({
+    lifecycleDecision: {
+      outcome: "SUBMIT",
+      reasonCode: "RECOVERY_SELL_PROFITABILITY_AND_FILTERS_PASSED",
+    },
+    action: createAction({ side: "SELL" }),
+    marketMetadata,
+  })
+
+  assert.equal(result.ok, false, "A failed durable cycle reservation must reject SELL submission.")
+  assert.match(result.errors[0].message, /sole SELL reservation append failed/,
+    "The reservation failure must remain visible to the caller.")
+  assert.equal(durableFacts.filter((fact) => fact.type === "INTENT").length, 1,
+    "The durable intent must be committed before cycle reservation.")
+  assert.equal(unresolved.length, 1,
+    "A committed intent without its matching cycle reservation must latch the unresolved STOP.")
+  assert.equal(unresolved[0].outcome, "UNKNOWN",
+    "The incomplete durable reservation boundary must remain fail-closed.")
+  assert.equal(placeOrderCalls, 0,
+    "The broker must never be called when the sole-SELL reservation was not durably acknowledged.")
+  assert.equal(sharedState.orderRegistry.getActiveOrders().length, 0,
+    "The unsubmitted SELL must not be registered as an active broker order.")
+})
+
 test("latches STOP when the reserved sole SELL is deferred before broker submission", async () => {
   const sharedState = createSharedState()
   const unresolved = []
@@ -516,4 +683,255 @@ test("does not call the broker when the RS lifecycle decision is not SUBMIT", as
   assert.equal(result.ok, true)
   assert.equal(result.data.submitted, false)
   assert.equal(placeOrderCalls, 0)
+})
+
+
+test("rejects malformed Recovery Seller ownership before broker placement", async () => {
+  let placeOrderCalls = 0
+  const { submit } = createSubmitter({
+    sharedState: createSharedState(),
+    broker: createBroker({
+      onPlaceOrder: () => {
+        placeOrderCalls += 1
+      },
+    }),
+    unresolved: [],
+  })
+  const action = createAction({ side: "BUY" })
+  action.positionId = " "
+
+  const result = await submit({
+    lifecycleDecision: {
+      outcome: "SUBMIT",
+      reasonCode: "RECOVERY_BUY_ELIGIBLE",
+    },
+    action,
+    marketMetadata,
+  })
+
+  assert.equal(result.ok, false, "An action without Position ownership must not be submitted.")
+  assert.match(result.errors[0].message, /Position and cycle ownership/,
+    "The rejection must identify the incomplete canonical ownership contract.")
+  assert.equal(placeOrderCalls, 0, "Invalid ownership must be rejected before broker I/O.")
+})
+
+test("validates optional order-submitter callbacks before composing the executor", () => {
+  const recoverySellerAccountingWorkflow = createRecoverySellerAccountingWorkflow({
+    sharedState: createSharedState(),
+  })
+  const callbacks = {
+    recoverySellerAccountingWorkflow,
+    onDurableSubmissionIntent: async () => ({
+      ok: true,
+      data: { durable: true },
+    }),
+    onDurableSubmissionOutcome: async () => ({
+      ok: true,
+      data: { durable: true },
+    }),
+    onUnresolvedSubmission: async () => ({
+      ok: true,
+      data: { durable: true },
+    }),
+    canSubmit: async () => true,
+  }
+
+  assert.throws(() => createRecoverySellerOrderSubmitter({
+    ...callbacks,
+    createClientOrderId: "not-a-function",
+  }), /createClientOrderId must be a function/,
+  "An invalid client-order-ID factory must be rejected at composition time.")
+  assert.throws(() => createRecoverySellerOrderSubmitter({
+    ...callbacks,
+    onSellReserved: "not-a-function",
+  }), /onSellReserved must be a function/,
+  "An invalid SELL reservation callback must be rejected at composition time.")
+})
+
+
+test("rejects missing actions and actions owned by another strategy", async () => {
+  const unresolved = []
+  const { submit } = createSubmitter({
+    sharedState: createSharedState(),
+    broker: createBroker(),
+    unresolved,
+  })
+  const missingAction = await submit({
+    lifecycleDecision: { outcome: "SUBMIT" },
+    action: null,
+    marketMetadata,
+  })
+  const foreignAction = await submit({
+    lifecycleDecision: { outcome: "SUBMIT" },
+    action: {
+      ...createAction({ side: "BUY" }),
+      strategyId: "COIN_GRABBER_CONSERVATIVE",
+    },
+    marketMetadata,
+  })
+
+  assert.equal(missingAction.ok, false, "A missing policy action must be rejected.")
+  assert.match(missingAction.errors[0].message, /one policy order action/,
+    "A missing action must retain the stable submission validation error.")
+  assert.equal(foreignAction.ok, false, "An action owned by another strategy must be rejected.")
+  assert.equal(foreignAction.errors[0].message, "Recovery Seller cannot submit an order owned by another strategy",
+    "A foreign strategy action must fail at the Recovery Seller ownership boundary.")
+  assert.equal(foreignAction.errors[0].code, "HARVESTER_RS_SELL_SUBMISSION_OWNERSHIP_INVALID",
+    "Cross-strategy ownership must retain the stable Recovery Seller error code.")
+})
+
+test("latches a durable STOP when SELL intent acknowledgement is not durable", async () => {
+  const unresolved = []
+  const fixture = createSubmitter({
+    sharedState: createSharedState(),
+    broker: createBroker(),
+    unresolved,
+    onDurableSubmissionIntent: async () => ({ ok: false }),
+    onSellReserved: async () => ({
+      ok: true,
+      data: { durable: true },
+    }),
+  })
+
+  const result = await fixture.submit({
+    lifecycleDecision: { outcome: "SUBMIT" },
+    action: createAction({ side: "SELL" }),
+    marketMetadata,
+  })
+
+  assert.equal(result.ok, false, "A SELL without a durable intent must not reach broker placement.")
+  assert.equal(result.errors[0].code, "HARVESTER_RS_SELL_SUBMISSION_INTENT_NOT_DURABLE",
+    "Missing durable-intent acknowledgement must produce the typed Recovery Seller failure.")
+  assert.equal(unresolved[0].reason, "SELL_INTENT_PERSISTENCE_FAILED",
+    "The unresolved STOP must identify the failed durable-intent boundary.")
+})
+
+test("latches a durable STOP when the sole-SELL reservation acknowledgement is not durable", async () => {
+  const unresolved = []
+  const fixture = createSubmitter({
+    sharedState: createSharedState(),
+    broker: createBroker(),
+    unresolved,
+    onSellReserved: async () => ({ ok: false }),
+  })
+
+  const result = await fixture.submit({
+    lifecycleDecision: { outcome: "SUBMIT" },
+    action: createAction({ side: "SELL" }),
+    marketMetadata,
+  })
+
+  assert.equal(result.ok, false, "A SELL without a durable cycle reservation must not reach broker placement.")
+  assert.equal(result.errors[0].code, "HARVESTER_RS_SELL_SUBMISSION_RESERVATION_NOT_DURABLE",
+    "Missing reservation acknowledgement must produce the typed Recovery Seller failure.")
+  assert.equal(unresolved[0].reason, "SELL_SUBMISSION_REQUIRES_RECONCILIATION",
+    "The unresolved STOP must identify the failed cycle-reservation boundary.")
+})
+
+test("latches a registered SELL when the post-registration submission gate defers it", async () => {
+  const sharedState = createSharedState()
+  const workflow = createRecoverySellerAccountingWorkflow({ sharedState })
+  const callbacks = workflow.getExecutionCallbacks()
+  const deferredError = new Error("submission deferral callback failed")
+  const workflowWithCallbacks = {
+    ...workflow,
+    getExecutionCallbacks: () => ({
+      ...callbacks,
+      onSubmissionDeferred: async () => {
+        throw deferredError
+      },
+    }),
+  }
+  const unresolved = []
+  let gateCalls = 0
+  const submit = createRecoverySellerOrderSubmitter({
+    broker: createBroker(),
+    recoverySellerAccountingWorkflow: workflowWithCallbacks,
+    onDurableSubmissionIntent: async () => ({
+      ok: true,
+      data: { durable: true },
+    }),
+    onDurableSubmissionOutcome: async () => ({
+      ok: true,
+      data: { durable: true },
+    }),
+    onUnresolvedSubmission: async (input) => {
+      unresolved.push(input)
+      return {
+        ok: true,
+        data: { durable: true },
+      }
+    },
+    canSubmit: () => {
+      gateCalls += 1
+      return gateCalls === 1
+        ? true
+        : {
+            allowed: false,
+            reason: "POST_REGISTRATION_GATE",
+          }
+    },
+    onSellReserved: async () => ({
+      ok: true,
+      data: { durable: true },
+    }),
+  })
+
+  const result = await submit({
+    lifecycleDecision: { outcome: "SUBMIT" },
+    action: createAction({ side: "SELL" }),
+    marketMetadata,
+  })
+
+  assert.equal(result.ok, false, "A deferred registered SELL must retain a failing callback result.")
+  assert.equal(result.errors[0], deferredError, "The original deferral callback failure must be preserved.")
+  assert.equal(unresolved[0].reason, "POST_REGISTRATION_GATE",
+    "A registered sole SELL must be latched with the exact deferral reason.")
+})
+
+test("latches unresolved SELL submission when the failure callback throws", async () => {
+  const sharedState = createSharedState()
+  const workflow = createRecoverySellerAccountingWorkflow({ sharedState })
+  const callbacks = workflow.getExecutionCallbacks()
+  const failureCallbackError = new Error("submission failure callback failed")
+  const workflowWithCallbacks = {
+    ...workflow,
+    getExecutionCallbacks: () => ({
+      ...callbacks,
+      onSubmissionFailure: async () => {
+        throw failureCallbackError
+      },
+    }),
+  }
+  const unresolved = []
+  const submit = createRecoverySellerOrderSubmitter({
+    broker: createBroker({ placeOrderFailure: true }),
+    recoverySellerAccountingWorkflow: workflowWithCallbacks,
+    onDurableSubmissionIntent: async () => ({
+      ok: true,
+      data: { durable: true },
+    }),
+    onDurableSubmissionOutcome: async () => ({
+      ok: true,
+      data: { durable: true },
+    }),
+    onUnresolvedSubmission: async (input) => {
+      unresolved.push(input)
+      return {
+        ok: true,
+        data: { durable: true },
+      }
+    },
+    canSubmit: () => true,
+  })
+
+  const result = await submit({
+    lifecycleDecision: { outcome: "SUBMIT" },
+    action: createAction({ side: "BUY" }),
+    marketMetadata,
+  })
+
+  assert.equal(result.ok, false, "A failed submission callback must remain a failed result.")
+  assert.equal(result.errors[0], failureCallbackError, "The original submission failure callback error must be preserved.")
+  assert.equal(unresolved.length, 1, "An unknown broker outcome must still invoke the durable unresolved STOP.")
 })

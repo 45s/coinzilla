@@ -39,7 +39,7 @@ test("creates an immutable accumulating cycle before its single SELL is submitte
     "Cycle state must be immutable.")
 })
 
-test("allows exactly one SELL submission in a recovery cycle", () => {
+test("allows only one active SELL and permits a replacement after terminal reconciliation", () => {
   const state = submittedCycle()
 
   assert.equal(state.status, "SELL_SUBMITTED",
@@ -47,16 +47,24 @@ test("allows exactly one SELL submission in a recovery cycle", () => {
   assert.deepEqual(state.sellOrderIdentity, {
     clientOrderId: "rs-sell-1",
   }, "The cycle must retain the original client order identity.")
-  assert.throws(
-    () => recordRecoverySellerCycleSellSubmission({
-      state,
-      orderIdentity: {
-        clientOrderId: "rs-sell-2",
-      },
-    }),
-    /only one SELL order lifecycle/,
-    "A second SELL in the same recovery cycle must be rejected.",
-  )
+  const canceled = reconcileRecoverySellerCycleSell({
+    state,
+    orderIdentity: { clientOrderId: "rs-sell-1" },
+    terminalOrderStatus: "CANCELED",
+    reconciliationComplete: true,
+    profitabilityEligible: true,
+    replacementAuthorized: true,
+  })
+  const replacement = recordRecoverySellerCycleSellSubmission({
+    state: canceled,
+    orderIdentity: { clientOrderId: "rs-sell-2" },
+  })
+  assert.equal(replacement.status, "SELL_SUBMITTED",
+    "A replacement may be submitted only after the prior SELL is terminal and fully reconciled.")
+  assert.equal(replacement.sellOrderIdentity.clientOrderId, "rs-sell-2",
+    "The new active SELL must own its own canonical order identity.")
+  assert.equal(replacement.cycleId, state.cycleId,
+    "Repricing/replacement must remain in the same recovery cycle.")
 })
 
 test("retains the original SELL identity when submission acknowledgement is unknown", () => {
@@ -92,7 +100,7 @@ test("closes a cycle only after a fully reconciled FILLED SELL passes all applic
     "The closed cycle must retain the successful overall recovery, legacy and combined profitability result.")
 })
 
-test("keeps a terminal partial, canceled, rejected or expired SELL unresolved", () => {
+test("releases the active SELL slot only for an explicitly authorized profitable replacement", () => {
   for (const terminalOrderStatus of ["CANCELED", "REJECTED", "EXPIRED"]) {
     const state = reconcileRecoverySellerCycleSell({
       state: submittedCycle(),
@@ -101,26 +109,43 @@ test("keeps a terminal partial, canceled, rejected or expired SELL unresolved", 
       },
       terminalOrderStatus,
       reconciliationComplete: true,
-      profitabilityEligible: false,
+      profitabilityEligible: true,
+      replacementAuthorized: true,
     })
 
-    assert.equal(state.status, "UNRESOLVED",
-      `A terminal ${terminalOrderStatus} SELL must not authorize a second SELL or a new BUY cycle.`)
-    assert.equal(state.terminalReconciled, true,
-      "Terminal order/fill reconciliation may be complete even though the recovery cycle remains unresolved.")
+    assert.equal(state.status, "ACCUMULATING",
+      `An explicitly authorized, reconciled ${terminalOrderStatus} SELL must release the active slot for recalculated coverage.`)
+    assert.equal(state.sellOrderIdentity, null,
+      "The canceled order must no longer be represented as the active SELL.")
+    assert.equal(state.terminalOrderStatus, null,
+      "The new accumulation state must not retain stale terminal-order fields.")
   }
+})
 
-  const partial = reconcileRecoverySellerCycleSell({
+test("keeps an unexpected canceled SELL unresolved without replacement authorization", () => {
+  const state = reconcileRecoverySellerCycleSell({
     state: submittedCycle(),
-    orderIdentity: {
-      clientOrderId: "rs-sell-1",
-    },
+    orderIdentity: { clientOrderId: "rs-sell-1" },
     terminalOrderStatus: "CANCELED",
     reconciliationComplete: true,
     profitabilityEligible: true,
   })
-  assert.equal(partial.status, "UNRESOLVED",
-    "A canceled SELL with partial execution must remain unresolved even if the realized proceeds appear profitable.")
+  assert.equal(state.status, "UNRESOLVED",
+    "A canceled SELL must not silently authorize replacement without an explicit repricing intent.")
+  assert.equal(state.terminalReconciled, true,
+    "The canceled order's terminal evidence remains recorded even when the cycle is unresolved.")
+})
+
+test("keeps a FILLED SELL unresolved when profitability fails", () => {
+  const state = reconcileRecoverySellerCycleSell({
+    state: submittedCycle(),
+    orderIdentity: { clientOrderId: "rs-sell-1" },
+    terminalOrderStatus: "FILLED",
+    reconciliationComplete: true,
+    profitabilityEligible: false,
+  })
+  assert.equal(state.status, "UNRESOLVED",
+    "A fully executed but unprofitable SELL must not authorize another order.")
 })
 
 test("keeps a FILLED SELL unresolved when any applicable profitability gate fails", () => {
@@ -178,22 +203,17 @@ test("starts a new recovery cycle only from a closed, profitable and reconciled 
     "A new cycle must have a distinct stable identity.")
   assert.equal(next.status, "ACCUMULATING",
     "A new BUY accumulation cycle may start only after the previous cycle closed successfully.")
-  assert.throws(
-    () => startNextRecoverySellerCycle({
-      previousState: reconcileRecoverySellerCycleSell({
-        state: submittedCycle(),
-        orderIdentity: {
-          clientOrderId: "rs-sell-1",
-        },
-        terminalOrderStatus: "CANCELED",
-        reconciliationComplete: true,
-        profitabilityEligible: false,
-      }),
-      nextCycleId: "rs-cycle-2",
-    }),
-    /only from a closed profitable and reconciled cycle/,
-    "A canceled/partial SELL must not be reset into a new cycle.",
-  )
+  const canceled = reconcileRecoverySellerCycleSell({
+    state: submittedCycle(),
+    orderIdentity: { clientOrderId: "rs-sell-1" },
+    terminalOrderStatus: "CANCELED",
+    reconciliationComplete: true,
+    profitabilityEligible: true,
+    replacementAuthorized: true,
+  })
+  assert.equal(canceled.status, "ACCUMULATING",
+    "An explicitly authorized canceled SELL resumes the same cycle; it does not create a new cycle identity.")
+  assert.equal(canceled.cycleId, "rs-cycle-1")
 })
 
 test("rejects mismatched order identity and incomplete terminal evidence", () => {

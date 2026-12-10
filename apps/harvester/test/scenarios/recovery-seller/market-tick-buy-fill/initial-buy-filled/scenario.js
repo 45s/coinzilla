@@ -17,6 +17,7 @@ export const recoverySellerGraphBuyFilledScenario = defineScenario({
   },
 
   given: {
+    accountBalances: { baseFree: "1" },
     businessSituation: "The configured ARBUSDT Recovery Seller market is ready; the graph will submit its initial BUY before the exchange reports a full fill.",
     configuration: {
       strategy: "RS_recoverySeller",
@@ -27,8 +28,8 @@ export const recoverySellerGraphBuyFilledScenario = defineScenario({
           tradingEnvironment: "testnet",
           enableVolatilityProtection: false,
           minProfit: 0.01,
-          makerPercent: 0.1,
-          takerPercent: 0.1,
+          makerPercent: 0,
+          takerPercent: 0,
           legacyPosition: {
             invested: 231,
             quantity: 400,
@@ -69,18 +70,8 @@ export const recoverySellerGraphBuyFilledScenario = defineScenario({
     buyOrderSubmitted: true,
     buyOrderStatus: "FILLED",
     buyExecutedQuantity: "100",
-    sellOrderSubmitted: false,
-    orders: [
-      {
-        side: "BUY",
-        price: "0.997",
-        quantity: "100",
-        executedQuantity: "100",
-        status: "FILLED",
-        type: "LIMIT",
-        strategyId: "RS_recoverySeller",
-      },
-    ],
+    sellOrderSubmitted: true,
+    sellOrderStatus: "OPEN",
     positionQuantities: ["100"],
     positionSpentAmounts: ["99.7"],
     brokerFillCount: 1,
@@ -91,7 +82,7 @@ export const recoverySellerGraphBuyFilledScenario = defineScenario({
     "treat a submitted order acknowledgement as proof of a fill",
     "mark the BUY filled without processing the exchange execution report through the production user-data handler",
     "apply the same fill to the production Portfolio more than once",
-    "submit a recovery SELL before a subsequent eligible market evaluation",
+    "submit a recovery SELL before the BUY fill is confirmed or before independent profitability and broker-filter gates pass",
     "read or import the live recoverySellerPairs configuration",
     "treat legacyPosition as exchange free balance or confirmed custody",
     "connect to a real exchange or submit a real exchange order",
@@ -99,6 +90,12 @@ export const recoverySellerGraphBuyFilledScenario = defineScenario({
   subcases: [],
   implementation: [
     "apps/harvester/src/bootstrap/start-harvester.js",
+    "apps/harvester/src/use-cases/create-user-data-event-transition.js",
+    "apps/harvester/src/use-cases/strategies/recovery-seller/create-order-event-workflow.js",
+    "apps/harvester/src/use-cases/strategies/recovery-seller/create-unknown-sell-reconciliation-workflow.js",
+    "apps/harvester/src/use-cases/strategies/recovery-seller/create-sell-repricing-workflow.js",
+    "apps/harvester/src/use-cases/strategies/recovery-seller/create-order-submitter.js",
+    "apps/harvester/src/use-cases/strategies/recovery-seller/create-accounting-workflow.js",
   ],
   test: {
     file: "apps/harvester/test/scenarios/recovery-seller/market-tick-buy-fill/initial-buy-filled/execution.test.js",

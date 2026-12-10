@@ -553,7 +553,7 @@ test("accounts a late recovery SELL fill exactly once after safety pause without
   const [buyOne, buyTwo, recoverySell] = makeActiveOrders()
   const reconciledSellFills = []
   const recoverySellerWorkflow = {
-    reconcileTerminalMixedSell: async ({ order, canonicalFills }) => {
+    reconcileTerminalMixedSellFromCanonicalOrder: async ({ order, canonicalFills }) => {
       assert.equal(order.status, "FILLED")
       reconciledSellFills.push(...canonicalFills)
       return {

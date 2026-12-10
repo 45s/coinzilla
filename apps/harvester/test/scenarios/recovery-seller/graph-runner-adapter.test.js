@@ -16,6 +16,7 @@ import { handleScenarioRunnerRequest } from "../../../src/infrastructure/http/sc
 import { recoverySellerGraphMarketTickScenario as DEFINITION } from "./market-tick/buy-submission/scenario.js"
 import { recoverySellerGraphBuyFilledScenario as NEXT_DEFINITION } from "./market-tick-buy-fill/initial-buy-filled/scenario.js"
 import { recoverySellerGraphBuyPartiallyFilledScenario as PARTIAL_FILL_DEFINITION } from "./market-tick-buy-fill/initial-buy-partially-filled/scenario.js"
+import { recoverySellerGraphBuyPartiallyFilledAgainScenario as SECOND_PARTIAL_BUY_FILL_DEFINITION } from "./market-tick-buy-fill/second-partial-buy-fill/scenario.js"
 import { recoverySellerGraphBuyLifecycle005Scenario as SECOND_PARTIAL_FILL_DEFINITION } from "./market-tick-buy-fill/second-partial-fill/scenario.js"
 import { recoverySellerGraphBuyLifecycle006Scenario as COMPLETED_AFTER_PARTIAL_FILLS_DEFINITION } from "./market-tick-buy-fill/completed-after-partial-fills/scenario.js"
 import { recoverySellerGraphBuyLifecycle007Scenario as CANCELED_AFTER_PARTIAL_FILL_DEFINITION } from "./market-tick-buy-fill/canceled-after-partial-fill/scenario.js"
@@ -142,6 +143,7 @@ function createGraphApiHost() {
         DEFINITION,
         NEXT_DEFINITION,
         PARTIAL_FILL_DEFINITION,
+        SECOND_PARTIAL_BUY_FILL_DEFINITION,
         SECOND_PARTIAL_FILL_DEFINITION,
         COMPLETED_AFTER_PARTIAL_FILLS_DEFINITION,
         CANCELED_AFTER_PARTIAL_FILL_DEFINITION,
@@ -542,7 +544,7 @@ function mutateAndAssertBranchLocalAdapters({ first, second }) {
 test("production graph branches own isolated broker, portfolio, event, store, clock and adapter state", async () => {
   const branchInput = {
     ...DEFINITION.defaultInput,
-    baseBalanceFree: "2",
+    baseBalanceFree: "400",
   }
   const firstOptions = await createRecoverySellerHarvesterOptions({
     definition: DEFINITION,

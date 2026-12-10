@@ -4,7 +4,7 @@ import { recoverySellerGraphBuyPartiallyFilledScenario as firstPartialScenario }
 export const recoverySellerGraphBuyLifecycle006Scenario = defineScenario({
   id: "RS-RUNTIME-GRAPH-006",
   family: "RS-RUNTIME",
-  name: "RS BUY completes after multiple partial fills",
+  name: "RS BUY completes after multiple partial fills with a recalculated single recovery SELL",
   priority: "P0",
   authority: ["apps/harvester/docs/domain/recovery-seller-domain-specification.md"],
   layer: "APPLICATION",
@@ -60,8 +60,8 @@ export const recoverySellerGraphBuyLifecycle006Scenario = defineScenario({
     buyExecutedQuantity: "100",
     recoveryBuyOrderStatus: "FILLED",
     recoveryBuyExecutedQuantity: "100",
-    sellOrderSubmitted: false,
-    sellOrderStatus: "NOT_SUBMITTED",
+    sellOrderSubmitted: true,
+    sellOrderStatus: "OPEN",
     orders:
       [
         {
@@ -70,7 +70,34 @@ export const recoverySellerGraphBuyLifecycle006Scenario = defineScenario({
           "quantity": "100",
           "executedQuantity": "100",
           "status": "FILLED",
-          "type": "LIMIT",
+          "type": "LIMIT_MAKER",
+          "strategyId": "RS_recoverySeller"
+        },
+        {
+          "side": "SELL",
+          "price": "1",
+          "quantity": "41",
+          "executedQuantity": "0",
+          "status": "CANCELED",
+          "type": "LIMIT_MAKER",
+          "strategyId": "RS_recoverySeller"
+        },
+        {
+          "side": "SELL",
+          "price": "1",
+          "quantity": "71",
+          "executedQuantity": "0",
+          "status": "CANCELED",
+          "type": "LIMIT_MAKER",
+          "strategyId": "RS_recoverySeller"
+        },
+        {
+          "side": "SELL",
+          "price": "1",
+          "quantity": "101",
+          "executedQuantity": "0",
+          "status": "OPEN",
+          "type": "LIMIT_MAKER",
           "strategyId": "RS_recoverySeller"
         }
       ],
@@ -92,10 +119,18 @@ export const recoverySellerGraphBuyLifecycle006Scenario = defineScenario({
   subcases: [],
   implementation: [
     "apps/harvester/src/bootstrap/start-harvester.js",
+    "apps/harvester/src/use-cases/create-user-data-event-transition.js",
+    "apps/harvester/src/use-cases/strategies/recovery-seller/create-order-event-workflow.js",
+    "apps/harvester/src/use-cases/strategies/recovery-seller/create-unknown-sell-reconciliation-workflow.js",
+    "apps/harvester/src/use-cases/strategies/recovery-seller/create-sell-repricing-workflow.js",
+    "apps/harvester/src/use-cases/strategies/recovery-seller/create-order-submitter.js",
+    "apps/harvester/src/use-cases/strategies/recovery-seller/create-accounting-workflow.js",
+    "apps/harvester/src/use-cases/strategies/coin-grabber-conservative/create-recovery-sell-cancellation-workflow.js",
+    "apps/harvester/src/use-cases/strategies/coin-grabber-conservative/create-owned-order-management.js",
   ],
   test: {
     file: "apps/harvester/test/scenarios/recovery-seller/market-tick-buy-fill/completed-after-partial-fills/execution.test.js",
-    title: "RS-RUNTIME-GRAPH-006 proves rs buy completes after multiple partial fills through the production Harvester runtime",
+    title: "RS-RUNTIME-GRAPH-006 proves the completed BUY leaves exactly one recalculated recovery SELL through the production Harvester runtime",
   },
   status: "PARTIAL",
   evidence: null,

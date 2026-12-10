@@ -72,7 +72,7 @@ function createRecoverySellerStopWorkflow({ onLatch } = {}) {
   }
 }
 
-function createDispatchFixture({ evaluateBuyDecision, onSubmit } = {}) {
+function createDispatchFixture({ evaluateBuyDecision, evaluateSellDecision, onSubmit } = {}) {
   let snapshotInput
   let submissionInput
   let latchCount = 0
@@ -93,6 +93,7 @@ function createDispatchFixture({ evaluateBuyDecision, onSubmit } = {}) {
     getRecoverySellerMarketMetadata: async () => marketMetadata,
     getAccountSnapshot: async () => accountSnapshot,
     evaluateBuyDecision,
+    evaluateSellDecision,
   })
   return {
     dispatch,
@@ -107,7 +108,8 @@ function createDispatchFixture({ evaluateBuyDecision, onSubmit } = {}) {
 }
 
 function createDispatch(options = {}) {
-  const fixture = createDispatchFixture(options)
+  const { onMarketPriceFresh, ...fixtureOptions } = options
+  const fixture = createDispatchFixture(fixtureOptions)
   return {
     dispatch: (input = {}) => fixture.dispatch({
       symbol,
@@ -117,7 +119,10 @@ function createDispatch(options = {}) {
         durablePausedMarkets: new Set(),
         operatorPausedMarkets: new Set(),
       },
-      isMarketPriceFresh: () => true,
+      isMarketPriceFresh: (price) => {
+        onMarketPriceFresh?.(price)
+        return true
+      },
       isStopping: () => false,
       hasBlockingOpenOrdersForSymbol: () => false,
       submitRecoverySellerOrder: async (submission) => {
@@ -131,6 +136,11 @@ function createDispatch(options = {}) {
       },
       ...input,
     }),
+    getSellPlan: (input = {}) => fixture.dispatch.getSellPlan({
+      symbol,
+      ...input,
+    }),
+    setMarketPriceFreshness: (provider) => fixture.dispatch.setMarketPriceFreshness(provider),
     getSnapshotInput: fixture.getSnapshotInput,
     getSubmissionInput: fixture.getSubmissionInput,
     getLatchCount: fixture.getLatchCount,
@@ -207,6 +217,65 @@ test("routes eligible RS actions through the engine-owned submitter with immutab
   assert.equal(runtime.getLatchCount(), 0, "A successful authorization must not latch durable STOP.")
   assert.equal(submission.action.strategyId, StrategyId.RECOVERY_SELLER, "The submitted action must retain RS ownership.")
   assert.equal(submission.action.cycleId, "rs-cycle-1", "The submitted action must retain its cycle identity.")
+})
+
+test("retains market runtime dependencies for the post-fill SELL-plan preview", async () => {
+  let checkedMarketPrice
+  const runtime = createDispatch({
+    evaluateBuyDecision: () => ({
+      decision: Object.freeze({
+        outcome: "WAIT",
+        reasonCode: "TEST_WAIT",
+        explanation: "No order is eligible.",
+      }),
+    }),
+    evaluateSellDecision: () => ({
+      decision: Object.freeze({
+        outcome: "WAIT",
+        reasonCode: "TEST_SELL_PREVIEW",
+        explanation: "The preview fixture does not submit an order.",
+      }),
+    }),
+    onMarketPriceFresh: (price) => {
+      checkedMarketPrice = price
+    },
+  })
+  await runtime.dispatch()
+
+  const result = await runtime.getSellPlan({
+    state: {
+      paused: new Set(),
+      prices: new Map(),
+    },
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(checkedMarketPrice, marketPrice,
+    "The SELL preview must retain the last market price and freshness provider from the runtime evaluation.")
+})
+
+test("uses the production market freshness provider when dispatch callers omit a per-event override", async () => {
+  let freshnessChecks = 0
+  const runtime = createDispatch({
+    evaluateBuyDecision: () => ({
+      decision: Object.freeze({
+        outcome: "WAIT",
+        reasonCode: "TEST_WAIT",
+        explanation: "No order is eligible.",
+      }),
+    }),
+  })
+  runtime.setMarketPriceFreshness((price) => {
+    freshnessChecks += 1
+    return price === marketPrice
+  })
+
+  const result = await runtime.dispatch({
+    isMarketPriceFresh: undefined,
+  })
+
+  assert.equal(result.ok, true, "The shared runtime freshness provider must satisfy the RS evaluator contract.")
+  assert.ok(freshnessChecks > 0, "The RS evaluator must check the current market price through the shared provider.")
 })
 
 test("latches STOP and withholds an RS order when the shared reservation allocator is missing", async () => {

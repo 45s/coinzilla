@@ -14,6 +14,7 @@ import { Portfolio } from "../../../domain/portfolio/portfolio.js"
 import { OrderRegistry } from "../../../domain/orders/order-registry.js"
 import { createOrderOwnership } from "../../../domain/orders/order-ownership.js"
 import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
+import { assertRecoverySellerCycleState } from "../../../domain/strategies/recovery-seller/cycle-state.js"
 import {
   createLegacyPosition,
   createLegacyPositionAccounting,
@@ -30,7 +31,7 @@ const marketMetadata = Object.freeze({
   market: Object.freeze({ symbol }),
   tradingRules: Object.freeze({ constraints: Object.freeze([]) }),
 })
-const pairConfig = Object.freeze({})
+const pairConfig = Object.freeze({ minProfit: "0.1" })
 const accountSnapshot = Object.freeze({
   balances: Object.freeze([]),
 })
@@ -60,6 +61,35 @@ const snapshot = Object.freeze({
   lastBuyPrice: undefined,
 })
 
+function createRuntimeWorkflow({
+  capture,
+  portfolio,
+  cycleState = snapshot.cycleState,
+  activeOrders = snapshot.activeOrders,
+  recoveryPosition = snapshot.recoveryPosition,
+  getSellPlanPreviewInput = ({ snapshot: currentSnapshot }) => currentSnapshot.planInput,
+}) {
+  return {
+    getPortfolio: () => portfolio,
+    getTransitionSnapshot: (input) => {
+      capture.snapshotInput = input
+      return Object.freeze({
+        ...snapshot,
+        cycleState,
+        activeOrders,
+        recoveryPosition,
+        stopState: input.stopState,
+        strategyStopped: input.strategyStopped,
+        buyAdmissionBlocked: input.buyAdmissionBlocked,
+        sellAdmissionBlocked: input.sellAdmissionBlocked,
+        marketPaused: input.marketPaused,
+        reconciliationComplete: input.reconciliationComplete,
+      })
+    },
+    getSellPlanPreviewInput,
+  }
+}
+
 function createRuntimeEvaluator({
   capture,
   stopStateOverride,
@@ -72,31 +102,32 @@ function createRuntimeEvaluator({
   logger,
   portfolio,
   getPortfolio,
+  getRecoverySellerMarketMetadata = async () => marketMetadata,
+  getAccountSnapshot = async () => accountSnapshot,
+  evaluateSellDecision,
+  evaluateBuyDecision,
+  cycleState,
+  activeOrders,
+  recoveryPosition,
+  getSellPlanPreviewInput,
 }) {
   return createRecoverySellerRuntimeEvaluator({
-    recoverySellerWorkflow: {
-      getPortfolio: () => portfolio,
-      getTransitionSnapshot: (input) => {
-        capture.snapshotInput = input
-        return Object.freeze({
-          ...snapshot,
-          stopState: input.stopState,
-          strategyStopped: input.strategyStopped,
-          buyAdmissionBlocked: input.buyAdmissionBlocked,
-          sellAdmissionBlocked: input.sellAdmissionBlocked,
-          marketPaused: input.marketPaused,
-          reconciliationComplete: input.reconciliationComplete,
-        })
-      },
-    },
+    recoverySellerWorkflow: createRuntimeWorkflow({
+      capture,
+      portfolio,
+      cycleState,
+      activeOrders,
+      recoveryPosition,
+      getSellPlanPreviewInput,
+    }),
     recoverySellerStopWorkflow: {
       getState: () => stopStateOverride,
       isBuyAdmissionBlocked: () => buyAdmissionBlocked,
       isSellAdmissionBlocked: () => sellAdmissionBlocked,
     },
     recoverySellerPairs,
-    getRecoverySellerMarketMetadata: async () => marketMetadata,
-    getAccountSnapshot: async () => accountSnapshot,
+    getRecoverySellerMarketMetadata,
+    getAccountSnapshot,
     isMarketPriceFresh,
     isStopping,
     hasBlockingOpenOrdersForSymbol,
@@ -106,7 +137,7 @@ function createRuntimeEvaluator({
     }),
     logger,
     getPortfolio,
-    evaluateBuyDecision: (input) => {
+    evaluateBuyDecision: evaluateBuyDecision ?? ((input) => {
       capture.buyDecisionInput = input
       return Object.freeze({
         decision: Object.freeze({
@@ -115,7 +146,8 @@ function createRuntimeEvaluator({
           explanation: "No action in runtime wrapper test",
         }),
       })
-    },
+    }),
+    evaluateSellDecision,
   })
 }
 
@@ -129,9 +161,18 @@ function createRuntime({
   hasBlockingOpenOrdersForSymbol = () => false,
   recoverySellerPairs = { [symbol]: pairConfig },
   logger,
+  getRecoverySellerMarketMetadata,
+  getAccountSnapshot,
+  evaluateSellDecision,
+  evaluateBuyDecision,
+  cycleState,
+  activeOrders,
+  recoveryPosition,
+  getSellPlanPreviewInput,
+  portfolioOverride,
 } = {}) {
   const capture = {}
-  const portfolio = new Portfolio()
+  const portfolio = portfolioOverride ?? new Portfolio()
   const state = {
     prices: new Map([[symbol, marketPrice]]),
     paused: new Set(),
@@ -151,6 +192,14 @@ function createRuntime({
     logger,
     portfolio,
     getPortfolio: () => portfolio,
+    getRecoverySellerMarketMetadata,
+    getAccountSnapshot,
+    evaluateSellDecision,
+    evaluateBuyDecision,
+    cycleState,
+    activeOrders,
+    recoveryPosition,
+    getSellPlanPreviewInput,
   })
   return {
     evaluate,
@@ -183,6 +232,104 @@ test("logs the production Recovery Seller snapshot before policy evaluation", as
   assert.equal(diagnostic.reconciliationComplete, true)
 })
 
+function createPopulatedRuntimeDiagnosticsFixture() {
+  const portfolio = {
+    positions: [{
+      value: {
+        quantity: { amount: "3" },
+        spent: "12",
+        quoteNetCashFlow: undefined,
+      },
+    }],
+  }
+  const activeOrders = [
+    {
+      clientOrderId: "rs-sell-1",
+      side: "SELL",
+      status: "OPEN",
+      executedQuantity: { amount: "1" },
+    },
+    {
+      clientOrderId: "rs-buy-1",
+      side: "BUY",
+      status: "PARTIALLY_FILLED",
+      executedQuantity: "2",
+    },
+    {
+      clientOrderId: "rs-sell-2",
+      side: "SELL",
+      status: "OPEN",
+    },
+  ]
+  return {
+    portfolio,
+    activeOrders,
+    recoveryPosition: {
+      value: {
+        quantity: { amount: "3" },
+        spent: "12",
+        quoteNetCashFlow: undefined,
+      },
+    },
+  }
+}
+
+test("logs populated portfolio and active-order diagnostics", async () => {
+  const records = []
+  const fixture = createPopulatedRuntimeDiagnosticsFixture()
+  const runtime = createRuntime({
+    logger: { debug: (record) => records.push(record) },
+    portfolioOverride: fixture.portfolio,
+    activeOrders: fixture.activeOrders,
+    recoveryPosition: fixture.recoveryPosition,
+  })
+
+  await runtime.evaluate(runtime.input)
+
+  const diagnostic = records.find((record) =>
+    record.message === "Harvester Recovery Seller runtime snapshot")
+  assert.deepEqual(diagnostic.recoveryPosition, {
+    quantity: "3",
+    spent: "12",
+    quoteNetCashFlow: null,
+  })
+  assert.deepEqual(diagnostic.activeOrders, [
+    {
+      clientOrderId: "rs-sell-1",
+      side: "SELL",
+      status: "OPEN",
+      executedQuantity: "1",
+    },
+    {
+      clientOrderId: "rs-buy-1",
+      side: "BUY",
+      status: "PARTIALLY_FILLED",
+      executedQuantity: "2",
+    },
+    {
+      clientOrderId: "rs-sell-2",
+      side: "SELL",
+      status: "OPEN",
+      executedQuantity: null,
+    },
+  ])
+  assert.deepEqual(diagnostic.portfolioPositions, fixture.portfolio.positions.map((position) => position.value))
+  assert.deepEqual(diagnostic.canonicalPortfolioPositions, fixture.portfolio.positions.map((position) => position.value))
+})
+
+test("recognizes local, durable and operator market pause sources", async () => {
+  const pauseStates = [
+    { paused: new Set([symbol]) },
+    { durablePausedMarkets: new Set([symbol]) },
+    { operatorPausedMarkets: new Set([symbol]) },
+  ]
+  for (const stateOverrides of pauseStates) {
+    const runtime = createRuntime({ stateOverrides })
+    await runtime.evaluate(runtime.input)
+    assert.equal(runtime.getSnapshotInput().marketPaused, true)
+  }
+})
+
 test("builds the runtime snapshot from canonical market, account and stop state", async () => {
   const runtime = createRuntime()
   const result = await runtime.evaluate(runtime.input)
@@ -210,26 +357,24 @@ test("builds the runtime snapshot from canonical market, account and stop state"
     "A clear STOP persistence boundary must not block an otherwise eligible SELL.")
 })
 
-test("fails closed for stopped, paused or unreconciled runtime state", async () => {
+test("does not submit when an owned active order is awaiting reconciliation", async () => {
+  let checkedSymbol
   const runtime = createRuntime({
-    stateOverrides: {
-      paused: new Set([symbol]),
-      safetyHaltRequired: true,
+    hasBlockingOpenOrdersForSymbol: ({ symbol: requestedSymbol }) => {
+      checkedSymbol = requestedSymbol
+      return true
     },
-    stopStateOverride: Object.freeze({
-      status: "RUNNING",
-      decision: null,
-    }),
-    isStopping: () => true,
-    hasBlockingOpenOrdersForSymbol: () => true,
   })
   const result = await runtime.evaluate(runtime.input)
   const snapshotInput = runtime.getSnapshotInput()
 
-  assert.equal(result.ok, true, "A blocked runtime snapshot must remain a successful evaluation result.")
-  assert.equal(result.data.decision.outcome, "WAIT", "A blocked runtime snapshot must not submit an order.")
-  assert.equal(snapshotInput.strategyStopped, true)
-  assert.equal(snapshotInput.marketPaused, true)
+  assert.equal(result.ok, true, "An unresolved owned order must produce a safe evaluation result.")
+  assert.equal(result.data.decision.outcome, "WAIT",
+    "A new RS order must not be submitted while an owned active order is awaiting reconciliation.")
+  assert.equal(checkedSymbol, symbol,
+    "The runtime must check unresolved owned orders for the exact market being evaluated.")
+  assert.equal(snapshotInput.strategyStopped, false)
+  assert.equal(snapshotInput.marketPaused, false)
   assert.equal(snapshotInput.reconciliationComplete, false)
 })
 
@@ -285,6 +430,168 @@ test("skips symbols without an enabled Recovery Seller pair", async () => {
   assert.equal(runtime.getSnapshotInput(), undefined)
 })
 
+
+test("previews the current mixed SELL plan without submitting an order", async () => {
+  const expectedDecision = Object.freeze({
+    decision: Object.freeze({ outcome: "SUBMIT" }),
+    orderIntent: Object.freeze({
+      side: "SELL",
+      type: "LIMIT_MAKER",
+      price: "12.3",
+      quantity: "1",
+    }),
+  })
+  let capturedDecisionInput
+  const runtime = createRuntime({
+    evaluateSellDecision: (input) => {
+      capturedDecisionInput = input
+      return expectedDecision
+    },
+  })
+
+  const result = await runtime.evaluate.getSellPlan(runtime.input)
+
+  assert.equal(result.ok, true)
+  assert.equal(result.data.sellDecision, expectedDecision)
+  assert.equal(capturedDecisionInput.cycleState.status, "ACCUMULATING")
+  assert.equal(capturedDecisionInput.planInput, snapshot.planInput)
+})
+
+test("previews an active SELL using a valid hypothetical accumulating cycle without mutating the submitted cycle", async () => {
+  const submittedCycleState = Object.freeze({
+    cycleId: "rs-cycle-1",
+    positionId: "rs-position-1",
+    status: "SELL_SUBMITTED",
+    sellOrderIdentity: Object.freeze({
+      clientOrderId: "rs-sell-1",
+      brokerOrderId: "broker-rs-sell-1",
+    }),
+    terminalOrderStatus: null,
+    terminalReconciled: false,
+    profitabilityEligible: null,
+  })
+  let capturedCycleState
+  const expectedDecision = Object.freeze({
+    decision: Object.freeze({
+      outcome: "SUBMIT",
+      reasonCode: "TEST_PREVIEW_SUBMIT",
+    }),
+    orderIntent: Object.freeze({
+      side: "SELL",
+      type: "LIMIT_MAKER",
+      price: "12.3",
+      quantity: "1",
+    }),
+  })
+  const runtime = createRuntime({
+    cycleState: submittedCycleState,
+    evaluateSellDecision: (input) => {
+      capturedCycleState = input.cycleState
+      assertRecoverySellerCycleState({ state: input.cycleState })
+      return expectedDecision
+    },
+  })
+
+  const result = await runtime.evaluate.getSellPlan(runtime.input)
+
+  assert.equal(result.ok, true,
+    result.errors?.[0]?.message ?? "The preview must calculate against a valid hypothetical accumulating cycle.")
+  assert.equal(result.data.sellDecision, expectedDecision,
+    "The pure preview must preserve the eligible SELL decision.")
+  assert.equal(capturedCycleState.status, "ACCUMULATING",
+    "The preview must calculate as though the prior SELL is terminally released.")
+  assert.equal(capturedCycleState.sellOrderIdentity, null,
+    "The preview must not carry the previous active SELL identity into the hypothetical accumulation state.")
+  assert.equal(capturedCycleState.terminalOrderStatus, null,
+    "The hypothetical preview cycle must clear terminal order status.")
+  assert.equal(capturedCycleState.terminalReconciled, false,
+    "The hypothetical preview cycle must restore the pre-submission reconciliation invariant.")
+  assert.equal(capturedCycleState.profitabilityEligible, null,
+    "The hypothetical preview cycle must clear prior terminal profitability.")
+  assert.equal(submittedCycleState.status, "SELL_SUBMITTED",
+    "The real submitted cycle state must remain unchanged during pure preview.")
+  assert.equal(submittedCycleState.sellOrderIdentity.clientOrderId, "rs-sell-1",
+    "The real SELL reservation identity must remain intact until cancellation is authoritatively reconciled.")
+})
+
+test("preserves a missing cycle state in the hypothetical SELL-plan preview", async () => {
+  let capturedCycleState = "not-called"
+  const expectedDecision = {
+    decision: {
+      outcome: "SUBMIT",
+      reasonCode: "TEST_PREVIEW_SUBMIT",
+    },
+    orderIntent: {
+      side: "SELL",
+      type: "LIMIT_MAKER",
+      price: "12.3",
+      quantity: "1",
+    },
+  }
+  const runtime = createRuntime({
+    cycleState: null,
+    evaluateSellDecision: (input) => {
+      capturedCycleState = input.cycleState
+      return expectedDecision
+    },
+  })
+
+  const result = await runtime.evaluate.getSellPlan(runtime.input)
+
+  assert.equal(result.ok, true)
+  assert.equal(result.data.sellDecision, expectedDecision)
+  assert.equal(capturedCycleState, null)
+})
+
+test("previews an accumulating SELL plan when the workflow has no reservation preview adapter", async () => {
+  let capturedPlanInput
+  const runtime = createRuntime({
+    getSellPlanPreviewInput: null,
+    evaluateSellDecision: (input) => {
+      capturedPlanInput = input.planInput
+      return {
+        decision: {
+          outcome: "WAIT",
+          reasonCode: "TEST_PREVIEW_WAIT",
+        },
+      }
+    },
+  })
+
+  const result = await runtime.evaluate.getSellPlan(runtime.input)
+
+  assert.equal(result.ok, true,
+    "A cycle without an active SELL identity may use its immutable snapshot plan for hypothetical preview.")
+  assert.equal(capturedPlanInput, snapshot.planInput,
+    "The fallback preview must use the authoritative snapshot plan without mutating the persisted cycle.")
+})
+
+test("sell-plan preview fails closed when the pair configuration or market metadata is missing", async () => {
+  const missingPairRuntime = createRuntime({
+    recoverySellerPairs: {},
+  })
+  const missingPairResult = await missingPairRuntime.evaluate.getSellPlan(missingPairRuntime.input)
+  assert.equal(missingPairResult.ok, false)
+
+  const missingMetadataRuntime = createRuntime({
+    getRecoverySellerMarketMetadata: async () => undefined,
+  })
+  const missingMetadataResult = await missingMetadataRuntime.evaluate.getSellPlan(missingMetadataRuntime.input)
+  assert.equal(missingMetadataResult.ok, false)
+})
+
+test("sell-plan preview returns a failed result when authoritative account snapshot retrieval throws", async () => {
+  const runtime = createRuntime({
+    getAccountSnapshot: async () => {
+      throw new Error("account snapshot unavailable")
+    },
+  })
+
+  const result = await runtime.evaluate.getSellPlan(runtime.input)
+
+  assert.equal(result.ok, false)
+  assert.equal(result.errors[0].message, "account snapshot unavailable")
+})
 
 function createRuntimeLifecycleMarket() {
   const baseAsset = new Asset({
@@ -479,6 +786,7 @@ function createRuntimeLifecycleSubmitter({ workflow, market, baseAsset, quoteAss
       order,
       ownership,
       durableIntent: true,
+      sellPlan: action.plan,
     })
     assert.equal(reserved.ok, true,
       reserved.errors?.[0]?.message ?? "The sole SELL cycle must be durably reserved before registration.")
@@ -506,7 +814,12 @@ function createRuntimeLifecycleSellDecision({ metrics } = {}) {
       side: "SELL",
       type: "LIMIT_MAKER",
       quantity: "5.02",
-      plan: { price: "2" },
+      plan: {
+        price: "2",
+        quantity: "5.02",
+        recoverySellQuantity: "5.01",
+        legacySellQuantity: "0.01",
+      },
     },
   }
 }
@@ -527,6 +840,7 @@ function createRuntimeLifecycleEvaluator({ workflow, market, baseAsset, quoteAss
     recoverySellerPairs: {
       [symbol]: {
         sellQuantity: "0.01",
+        minProfit: "0.1",
         thirdAssetFeeQuoteValue: "0",
       },
     },
@@ -640,4 +954,155 @@ test("keeps RS SELL admission closed while STOP persistence is pending", async (
     "BUY admission must remain blocked while the STOP fact is pending.")
   assert.equal(snapshotInput.sellAdmissionBlocked, true,
     "SELL admission must remain blocked until STOP durability is confirmed.")
+})
+
+test("restores the current SELL's remaining legacy reservation before evaluating its target preview", async () => {
+  const submittedCycleState = Object.freeze({
+    ...snapshot.cycleState,
+    status: "SELL_SUBMITTED",
+    sellOrderIdentity: Object.freeze({
+      clientOrderId: "rs-sell-1",
+      brokerOrderId: "broker-rs-sell-1",
+    }),
+  })
+  let capturedPlanInput
+  const runtime = createRuntime({
+    cycleState: submittedCycleState,
+    activeOrders: [{
+      clientOrderId: "rs-sell-1",
+      brokerOrderId: "broker-rs-sell-1",
+      side: "SELL",
+      status: "OPEN",
+      ownership: {
+        strategyId: StrategyId.RECOVERY_SELLER,
+        positionId: "rs-position-1",
+        cycleId: "rs-cycle-1",
+      },
+    }],
+    getSellPlanPreviewInput: ({ snapshot: currentSnapshot }) => ({
+      ...currentSnapshot.planInput,
+      verifiedUnreservedLegacyQuantity: "0.8015",
+    }),
+    evaluateSellDecision: (input) => {
+      capturedPlanInput = input.planInput
+      return {
+        decision: {
+          outcome: "SUBMIT",
+          reasonCode: "TEST_PREVIEW_SUBMIT",
+        },
+        orderIntent: {
+          type: "LIMIT_MAKER",
+          price: "12.3",
+          quantity: "1",
+        },
+      }
+    },
+  })
+
+  const result = await runtime.evaluate.getSellPlan(runtime.input)
+
+  assert.equal(result.ok, true)
+  assert.equal(capturedPlanInput.verifiedUnreservedLegacyQuantity, "0.8015",
+    "The pure SELL decision must receive the plan input with the matching active SELL's remaining legacy reservation restored.")
+  assert.equal(submittedCycleState.status, "SELL_SUBMITTED")
+  assert.equal(submittedCycleState.sellOrderIdentity.clientOrderId, "rs-sell-1")
+})
+
+test("fails closed when an active SELL preview cannot resolve its durable reservation", async () => {
+  const submittedCycleState = Object.freeze({
+    ...snapshot.cycleState,
+    status: "SELL_SUBMITTED",
+    sellOrderIdentity: Object.freeze({
+      clientOrderId: "rs-sell-1",
+      brokerOrderId: "broker-rs-sell-1",
+    }),
+  })
+  let sellDecisionCalled = false
+  const runtime = createRuntime({
+    cycleState: submittedCycleState,
+    activeOrders: [{
+      clientOrderId: "rs-sell-1",
+      brokerOrderId: "broker-rs-sell-1",
+      side: "SELL",
+      status: "OPEN",
+      ownership: {
+        strategyId: StrategyId.RECOVERY_SELLER,
+        positionId: "rs-position-1",
+        cycleId: "rs-cycle-1",
+      },
+    }],
+    getSellPlanPreviewInput: () => {
+      throw new Error("durable SELL reservation unavailable")
+    },
+    evaluateSellDecision: () => {
+      sellDecisionCalled = true
+      return {
+        decision: { outcome: "SUBMIT" },
+        orderIntent: {
+          type: "LIMIT_MAKER",
+          price: "12.3",
+          quantity: "1",
+        },
+      }
+    },
+  })
+
+  const result = await runtime.evaluate.getSellPlan(runtime.input)
+
+  assert.equal(result.ok, false)
+  assert.equal(result.errors[0].message, "durable SELL reservation unavailable")
+  assert.equal(sellDecisionCalled, false,
+    "The runtime must not calculate or replace SELL coverage when its durable reservation cannot be resolved.")
+})
+
+
+test("returns a typed failure when canonical market metadata is unavailable", async () => {
+  const runtime = createRuntime({
+    getRecoverySellerMarketMetadata: async () => undefined,
+  })
+
+  const result = await runtime.evaluate(runtime.input)
+
+  assert.equal(result.ok, false, "Missing canonical market metadata must stop evaluation.")
+  assert.match(result.errors[0].message, /market metadata is unavailable/,
+    "The result must explain that authoritative market metadata is missing.")
+})
+
+test("rejects a malformed transition result instead of treating it as a policy decision", async () => {
+  const runtime = createRuntime({
+    evaluateBuyDecision: () => "invalid-transition-result",
+  })
+
+  const result = await runtime.evaluate(runtime.input)
+
+  assert.equal(result.ok, false, "A primitive transition result must fail the runtime result contract.")
+  assert.match(result.errors[0].message, /invalid result/,
+    "The runtime must expose its stable invalid-result error.")
+})
+
+
+test("fails active SELL preview when the durable reservation boundary is unavailable", async () => {
+  const runtime = createRuntime({
+    cycleState: Object.freeze({
+      ...snapshot.cycleState,
+      status: "SELL_SUBMITTED",
+      sellOrderIdentity: Object.freeze({
+        clientOrderId: "rs-sell-1",
+        brokerOrderId: "broker-rs-sell-1",
+      }),
+    }),
+    getSellPlanPreviewInput: null,
+  })
+
+  const result = await runtime.evaluate.getSellPlan(runtime.input)
+
+  assert.equal(result.ok, false, "An active SELL must never be previewed without its durable reservation boundary.")
+  assert.match(result.errors[0].message, /durable reservation boundary/,
+    "The preview must explain why an active SELL cannot be recalculated.")
+})
+
+test("rejects incomplete runtime dependencies at composition time", () => {
+  assert.throws(() => createRecoverySellerRuntimeEvaluator({}),
+    /recoverySellerWorkflow\.getTransitionSnapshot must be a function/,
+    "The runtime must reject missing authoritative workflow dependencies before it can evaluate.")
 })

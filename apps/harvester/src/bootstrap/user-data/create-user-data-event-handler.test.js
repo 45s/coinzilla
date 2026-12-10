@@ -22,15 +22,29 @@ const createState = (overrides = {}) => ({
   ...overrides,
 })
 
-const createHandler = ({ state = createState(), engine, onUserDataEvent = async () => {}, onSafetyBlockerRaised, logger = {} } = {}) => {
-  const actions = { cancellations: 0,
-resumptions: 0,
-observations: [] }
+const createHandler = ({
+  state = createState(),
+  engine,
+  onUserDataEvent = async () => {},
+  onSafetyBlockerRaised,
+  refreshAccountSnapshot = async () => ({ sourceTime: 1 }),
+  logger = {},
+} = {}) => {
+  const actions = {
+    cancellations: 0,
+    resumptions: 0,
+    observations: [],
+    accountSnapshotRefreshes: 0,
+  }
   const handler = createUserDataEventHandler({
     state,
     getTradingEngine: () => engine,
     isTradingEnabled: () => Boolean(engine),
     isStopped: () => false,
+    refreshAccountSnapshot: async () => {
+      actions.accountSnapshotRefreshes += 1
+      return refreshAccountSnapshot()
+    },
     logger,
     onUserDataEvent: async (input) => {
       actions.observations.push(input)
@@ -113,6 +127,221 @@ function makeUnownedExecutionEvent() {
     },
   }
 }
+
+
+test("ignores user-data events after event intake has stopped", () => {
+  const { handler, state, actions } = createHandler({
+    state: createState({ intakeStopped: true }),
+    engine: makeUnownedExecutionEngine(),
+  })
+
+  const result = handler({
+    event: makeUnownedExecutionEvent(),
+  })
+
+  assert.equal(result, undefined)
+  assert.equal(state.eventSequence, 0)
+  assert.deepEqual(actions.observations, [])
+  assert.equal(actions.cancellations, 0)
+})
+
+test("marks accounting failed and cancels owned BUYs when the user-data queue rejects", async () => {
+  const logged = []
+  const state = createState({
+    eventQueue: Promise.reject(new Error("user-data queue failure")),
+  })
+  const { handler, actions } = createHandler({
+    state,
+    logger: {
+      error: (record) => logged.push(record),
+    },
+  })
+
+  handler({
+    event: makeUnownedExecutionEvent(),
+  })
+  await state.eventQueue
+
+  assert.equal(state.accountingFailed, true)
+  assert.equal(state.ready, false)
+  assert.equal(state.status, "EVENT_QUEUE_FAILED")
+  assert.equal(actions.cancellations, 1)
+  assert.equal(logged[0].message, "user-data event queue failed")
+})
+
+test("refreshes authoritative account custody before fill-triggered strategy reevaluation", async () => {
+  const calls = []
+  const engine = {
+    processUserDataEvent: async () => ({
+      ok: true,
+      data: { reevaluate: true },
+    }),
+    evaluateLatest: async ({ symbol }) => {
+      calls.push(["evaluate", symbol])
+      return { ok: true }
+    },
+    getOrders: () => [],
+  }
+  const { handler, state, actions } = createHandler({
+    engine,
+    refreshAccountSnapshot: async () => {
+      calls.push(["refresh"])
+      return { sourceTime: 2 }
+    },
+  })
+
+  handler({
+    event: {
+      eventType: "executionReport",
+      executionType: "TRADE",
+      executedOrder: {
+        market: { symbol: "ARBUSDT" },
+        brokerOrderId: "buy-1",
+        clientOrderId: "client-buy-1",
+        side: "BUY",
+      },
+      fill: { id: "fill-1" },
+    },
+  })
+  await state.eventQueue
+
+  assert.deepEqual(calls, [["refresh"], ["evaluate", "ARBUSDT"]],
+    "The account snapshot must reflect the confirmed fill before the strategy evaluates new SELL coverage.")
+  assert.equal(actions.accountSnapshotRefreshes, 1)
+  assert.equal(state.ready, true)
+  assert.equal(state.requiresReconciliation, false)
+})
+
+test("does not refresh account custody twice when the engine already refreshed after the BUY fill", async () => {
+  const calls = [];
+  const engine = {
+    processUserDataEvent: async () => ({
+      ok: true,
+      data: {
+        reevaluate: true,
+        accountSnapshotRefreshed: true,
+      },
+    }),
+    evaluateLatest: async ({ symbol }) => {
+      calls.push(["evaluate", symbol]);
+      return { ok: true };
+    },
+    getOrders: () => [],
+  };
+  const { handler, state, actions } = createHandler({
+    engine,
+    refreshAccountSnapshot: async () => {
+      calls.push(["refresh"]);
+      return { sourceTime: 3 };
+    },
+  });
+
+  handler({
+    event: {
+      eventType: "executionReport",
+      executionType: "TRADE",
+      executedOrder: {
+        market: { symbol: "DOGEUSDT" },
+        brokerOrderId: "buy-already-refreshed",
+        clientOrderId: "client-buy-already-refreshed",
+        side: "BUY",
+      },
+      fill: { id: "fill-already-refreshed" },
+    },
+  });
+  await state.eventQueue;
+
+  assert.deepEqual(calls, [["evaluate", "DOGEUSDT"]]);
+  assert.equal(actions.accountSnapshotRefreshes, 0);
+  assert.equal(state.ready, true);
+  assert.equal(state.requiresReconciliation, false);
+});
+
+test("fails closed without reevaluation when the post-fill account snapshot cannot be refreshed", async () => {
+  let evaluations = 0
+  const engine = {
+    processUserDataEvent: async () => ({
+      ok: true,
+      data: { reevaluate: true },
+    }),
+    evaluateLatest: async () => {
+      evaluations += 1
+      return { ok: true }
+    },
+    getOrders: () => [],
+  }
+  const { handler, state } = createHandler({
+    engine,
+    refreshAccountSnapshot: async () => {
+      throw new Error("account snapshot unavailable")
+    },
+  })
+
+  handler({
+    event: {
+      eventType: "executionReport",
+      executionType: "TRADE",
+      executedOrder: {
+        market: { symbol: "ARBUSDT" },
+        brokerOrderId: "buy-2",
+        clientOrderId: "client-buy-2",
+        side: "BUY",
+      },
+      fill: { id: "fill-2" },
+    },
+  })
+  await state.eventQueue
+
+  assert.equal(evaluations, 0,
+    "No SELL decision may run against stale account custody.")
+  assert.equal(state.ready, false)
+  assert.equal(state.requiresReconciliation, true)
+  assert.equal(state.status, "AUTHORITATIVE_RECONCILIATION_REQUIRED")
+  assert.equal(state.retryableRecoveryFailure.stage, "POST_FILL_ACCOUNT_SNAPSHOT_REFRESH")
+  assert.equal(state.retryableRecoveryFailure.retryable, true)
+})
+
+test("keeps existing BUY orders untouched and requires reconciliation when post-fill SELL evaluation fails", async () => {
+  const engine = {
+    processUserDataEvent: async () => ({
+      ok: true,
+      data: { reevaluate: true },
+    }),
+    evaluateLatest: async () => ({
+      ok: false,
+      failure: {
+        category: "ORDER_TRANSITION",
+        stage: "RS_RECOVERY_SELL_RECALCULATION",
+        retryable: true,
+      },
+      errors: [new Error("SELL recalculation unavailable")],
+    }),
+    getOrders: () => [],
+  }
+  const { handler, state, actions } = createHandler({ engine })
+
+  handler({
+    event: {
+      eventType: "executionReport",
+      executionType: "TRADE",
+      executedOrder: {
+        market: { symbol: "ARBUSDT" },
+        brokerOrderId: "buy-3",
+        clientOrderId: "client-buy-3",
+        side: "BUY",
+      },
+      fill: { id: "fill-3" },
+    },
+  })
+  await state.eventQueue
+
+  assert.equal(state.ready, false)
+  assert.equal(state.requiresReconciliation, true)
+  assert.equal(state.status, "AUTHORITATIVE_RECONCILIATION_REQUIRED")
+  assert.equal(state.retryableRecoveryFailure.stage, "RS_RECOVERY_SELL_RECALCULATION")
+  assert.equal(actions.cancellations, 0,
+    "A retryable SELL evaluation failure must not cancel the still-open BUY.")
+})
 
 test("serializes a valid order event, notifies the observer, and restores readiness", async () => {
   const engine = {

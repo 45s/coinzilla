@@ -13,7 +13,10 @@ test("RS-005-016 executes the full BUY-to-SELL-to-next-BUY production cycle thro
   assert.equal(
     result.output?.passed,
     true,
-    `The real Recovery Seller BUY → SELL → next BUY business cycle must satisfy its independent assertions: ${JSON.stringify(result.output?.assertions)}`,
+    `The real Recovery Seller BUY → SELL → next BUY business cycle must satisfy its independent assertions: ${JSON.stringify({
+      diagnostics: result.diagnostics,
+      output: result.output,
+    })}`,
   )
   assert.deepEqual(
     result.output.output,

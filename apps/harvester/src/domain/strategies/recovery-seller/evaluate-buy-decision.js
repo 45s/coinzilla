@@ -426,25 +426,32 @@ function resolveClosedOrUnresolvedCycle({ stopState, previousDecision, blockingO
   })
 }
 
-function resolveSubmittedCycleSell({ stopState, previousDecision, blockingOrders, cycleState }) {
-  const identity = cycleState.sellOrderIdentity
+function validateSubmittedCycleActiveOrders({ stopState, identity, blockingOrders }) {
   const matchingOrders = blockingOrders.filter((order) =>
     order.clientOrderId === identity.clientOrderId)
-  if (blockingOrders.length !== matchingOrders.length || matchingOrders.length > 1) {
-    return createCycleReconciliationResult({
-      stopState,
-      orderIdentity: identity,
-      explanation: "Recovery Seller cycle has an unexpected active order alongside its single submitted SELL",
-    })
+  const concurrentBuyOrders = blockingOrders.filter((order) => order.side === "BUY")
+  const unexpectedOrders = blockingOrders.filter((order) =>
+    order.side !== "BUY" && order.clientOrderId !== identity.clientOrderId)
+  const validConcurrentBuyOrders = concurrentBuyOrders.length <= 1 &&
+    concurrentBuyOrders.every((order) =>
+      ["OPEN", "PARTIALLY_FILLED"].includes(order.status) &&
+      typeof order.brokerOrderId === "string" &&
+      order.brokerOrderId.trim().length > 0)
+  if (unexpectedOrders.length > 0 ||
+      matchingOrders.length > 1 ||
+      !validConcurrentBuyOrders) {
+    return {
+      result: createCycleReconciliationResult({
+        stopState,
+        orderIdentity: identity,
+        explanation: "Recovery Seller cycle must have at most one active BUY alongside its one active SELL",
+      }),
+    }
   }
-  if (matchingOrders.length === 0) {
-    return createCycleReconciliationResult({
-      stopState,
-      orderIdentity: identity,
-      explanation: "Recovery Seller cycle records a submitted SELL but the active-order snapshot has no authoritative terminal result",
-    })
-  }
-  const [order] = matchingOrders
+  return { matchingOrders }
+}
+
+function validateSubmittedCycleSellOrder({ stopState, identity, order }) {
   if (order.side !== "SELL" ||
       (identity.brokerOrderId !== undefined &&
        order.brokerOrderId !== undefined &&
@@ -475,12 +482,42 @@ function resolveSubmittedCycleSell({ stopState, previousDecision, blockingOrders
       explanation: "Recovery Seller cycle SELL has an unsupported active-order state",
     })
   }
+  return null
+}
+
+function resolveSubmittedCycleSell({ stopState, previousDecision, blockingOrders, cycleState }) {
+  const identity = cycleState.sellOrderIdentity
+  const activeOrderResult = validateSubmittedCycleActiveOrders({
+    stopState,
+    identity,
+    blockingOrders,
+  })
+  if (activeOrderResult.result) {
+    return activeOrderResult.result
+  }
+  const { matchingOrders } = activeOrderResult
+  if (matchingOrders.length === 0) {
+    return createCycleReconciliationResult({
+      stopState,
+      orderIdentity: identity,
+      explanation: "Recovery Seller cycle records a submitted SELL but the active-order snapshot has no authoritative terminal result",
+    })
+  }
+  const [order] = matchingOrders
+  const invalidOrderResult = validateSubmittedCycleSellOrder({
+    stopState,
+    identity,
+    order,
+  })
+  if (invalidOrderResult) {
+    return invalidOrderResult
+  }
   return createWaitDecision({
     stopState,
     previousDecision,
     order,
     reasonCode: "WAIT_FOR_EXISTING_RS_SELL",
-    explanation: "The cycle's single acknowledged SELL must remain unchanged until its authoritative terminal outcome is reconciled",
+    explanation: "The cycle's one active SELL remains live while the single BUY continues filling; a confirmed BUY fill triggers SELL recalculation",
   })
 }
 

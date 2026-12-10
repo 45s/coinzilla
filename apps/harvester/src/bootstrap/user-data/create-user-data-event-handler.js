@@ -309,6 +309,7 @@ async function processEngineOrderUpdate({
     return {
       shouldNotifyObserver: false,
       reevaluateSymbol: undefined,
+      accountSnapshotRefreshed: false,
       executionResult: {
         ok: false,
         failureCategory: processed.failure?.category ?? null,
@@ -321,6 +322,7 @@ async function processEngineOrderUpdate({
     reevaluateSymbol: processed.data?.reevaluate === true
       ? event.executedOrder.market.symbol
       : undefined,
+    accountSnapshotRefreshed: processed.data?.accountSnapshotRefreshed === true,
     executionResult: {
       ok: true,
       applied: processed.data?.applied === true,
@@ -425,13 +427,99 @@ function handleUserDataQueueFailure({ error, state, logger }) {
   })
 }
 
+function markPostFillReconciliationRequired({
+  state,
+  stage,
+  logger,
+  symbol,
+  error,
+  message,
+} = {}) {
+  state.ready = false
+  state.requiresReconciliation = true
+  state.status = "AUTHORITATIVE_RECONCILIATION_REQUIRED"
+  state.retryableRecoveryFailure = {
+    generation: state.recoveryGeneration,
+    category: "REST_RECONCILIATION",
+    stage,
+    retryable: true,
+  }
+  logger.error?.({
+    message,
+    symbol,
+    ...(error ? { error } : {}),
+  })
+}
+
+async function refreshAccountSnapshotBeforeEvaluation({
+  state,
+  refreshAccountSnapshot,
+  symbol,
+  logger,
+} = {}) {
+  if (typeof refreshAccountSnapshot !== "function") {
+    markPostFillReconciliationRequired({
+      state,
+      stage: "POST_FILL_ACCOUNT_SNAPSHOT_REFRESH",
+      logger,
+      symbol,
+      message: "post-fill account snapshot refresh is unavailable; deferred strategy evaluation was not run",
+    })
+    return false
+  }
+  try {
+    await refreshAccountSnapshot()
+    return true
+  } catch (error) {
+    markPostFillReconciliationRequired({
+      state,
+      stage: "POST_FILL_ACCOUNT_SNAPSHOT_REFRESH",
+      logger,
+      symbol,
+      error,
+      message: "post-fill account snapshot refresh failed; deferred strategy evaluation was not run",
+    })
+    return false
+  }
+}
+
+function handlePostFillStrategyEvaluationFailure({
+  state,
+  reevaluated,
+  symbol,
+  logger,
+} = {}) {
+  if (reevaluated.ok) {
+    return false
+  }
+  state.ready = false
+  state.requiresReconciliation = true
+  state.status = "AUTHORITATIVE_RECONCILIATION_REQUIRED"
+  state.retryableRecoveryFailure = {
+    generation: state.recoveryGeneration,
+    category: "ORDER_TRANSITION",
+    stage: reevaluated.failure?.stage ?? "POST_FILL_STRATEGY_REEVALUATION",
+    retryable: true,
+  }
+  logger.error?.({
+    message: "post-fill strategy evaluation failed; existing BUY orders remain untouched pending reconciliation",
+    symbol,
+    failureCategory: reevaluated.failure?.category ?? "ORDER_TRANSITION",
+    failureStage: reevaluated.failure?.stage ?? "POST_FILL_STRATEGY_REEVALUATION",
+    errors: reevaluated.errors,
+  })
+  return true
+}
+
 async function finalizeUserDataEvent({
   state,
+  accountSnapshotRefreshed = false,
   isStopped,
   cancelOwnedBuysAfterAccountingFailure,
   resumeDeferredStrategyEvaluations,
   tradingEngine,
   reevaluateSymbol,
+  refreshAccountSnapshot,
   logger,
 }) {
   if (isStopped()) {
@@ -458,14 +546,25 @@ async function finalizeUserDataEvent({
   state.ready = true
   state.status = "READY"
   if (reevaluateSymbol && tradingEngine) {
+    const refreshed = accountSnapshotRefreshed || await refreshAccountSnapshotBeforeEvaluation({
+      state,
+      refreshAccountSnapshot,
+      symbol: reevaluateSymbol,
+      logger,
+    })
+    if (!refreshed) {
+      return
+    }
     const reevaluated = await tradingEngine.evaluateLatest({
       symbol: reevaluateSymbol,
     })
-    if (!reevaluated.ok) {
-      logger.error?.({
-        message: "next strategy evaluation failed",
-        errors: reevaluated.errors,
-      })
+    if (handlePostFillStrategyEvaluationFailure({
+      state,
+      reevaluated,
+      symbol: reevaluateSymbol,
+      logger,
+    })) {
+      return
     }
   }
   resumeDeferredStrategyEvaluations()
@@ -497,20 +596,30 @@ function recordProcessedUserDataEvent({ event, eventSequence, state, processedEv
   if (event.fill?.id) {
     state.lastProcessedFillEvent = processedEventRecord
   }
-  return processedEvent?.reevaluateSymbol
+  return {
+    reevaluateSymbol: processedEvent?.reevaluateSymbol,
+    accountSnapshotRefreshed: processedEvent?.accountSnapshotRefreshed === true,
+  }
 }
 
 function createQueuedUserDataEventTask(options) {
   let reevaluateSymbol
+  let accountSnapshotRefreshed = false
   return options.state.eventQueue
     .then(() => processQueuedUserDataEvent(options))
     .then((processedEvent) => {
-      reevaluateSymbol = recordProcessedUserDataEvent({
+      const processed = recordProcessedUserDataEvent({
         event: options.event,
         eventSequence: options.eventSequence,
         state: options.state,
         processedEvent,
       })
+      const {
+        reevaluateSymbol: nextReevaluateSymbol,
+        accountSnapshotRefreshed: nextAccountSnapshotRefreshed,
+      } = processed
+      reevaluateSymbol = nextReevaluateSymbol
+      accountSnapshotRefreshed = nextAccountSnapshotRefreshed
     })
     .catch((error) => {
       handleUserDataQueueFailure({
@@ -522,11 +631,13 @@ function createQueuedUserDataEventTask(options) {
     })
     .finally(() => finalizeUserDataEvent({
       state: options.state,
+      accountSnapshotRefreshed,
       isStopped: options.isStopped,
       cancelOwnedBuysAfterAccountingFailure: options.cancelOwnedBuysAfterAccountingFailure,
       resumeDeferredStrategyEvaluations: options.resumeDeferredStrategyEvaluations,
       tradingEngine: options.tradingEngine,
       reevaluateSymbol,
+      refreshAccountSnapshot: options.refreshAccountSnapshot,
       logger: options.logger,
     }))
 }
@@ -537,6 +648,7 @@ export function createUserDataEventHandler(options = {}) {
     getTradingEngine,
     isTradingEnabled,
     isStopped,
+    refreshAccountSnapshot,
     logger,
     onUserDataEvent,
     getPortfolio,
@@ -567,6 +679,7 @@ export function createUserDataEventHandler(options = {}) {
       state,
       tradingEngine,
       tradingEnabled,
+      refreshAccountSnapshot,
       onUserDataEvent,
       getPortfolio,
       getRecoveryLedger,

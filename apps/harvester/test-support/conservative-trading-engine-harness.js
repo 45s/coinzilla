@@ -368,9 +368,17 @@ function createSymbolFiltersHandler(options = {}) {
     }
 }
 
-function createCanonicalOrderLookupHandler({ canonicalOrdersByClientId } = {}) {
-  return async ({ clientOrderId }) => {
-    const order = canonicalOrdersByClientId.get(clientOrderId)
+function createCanonicalOrderLookupHandler({
+  canonicalOrdersByClientId,
+  canceledOrders,
+  acknowledgedOrdersById,
+} = {}) {
+  return async ({ orderId, clientOrderId }) => {
+    const order = orderId
+      ? canceledOrders.get(orderId) ?? acknowledgedOrdersById.get(orderId) ??
+        [...canonicalOrdersByClientId.values()].find((candidate) => candidate.brokerOrderId === orderId)
+      : canonicalOrdersByClientId.get(clientOrderId) ??
+        [...canceledOrders.values()].find((candidate) => candidate.clientOrderId === clientOrderId)
     return order
       ? { ok: true,
         data: order }

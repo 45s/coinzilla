@@ -144,7 +144,7 @@ test("submits one owned SELL only after the current market reaches the profitabl
     symbol: marketPrice.symbol,
     marketPrice,
     marketMetadata,
-    pairConfig: {},
+    pairConfig: { minProfit: "0" },
   })
 
   assert.equal(result.ok, true)
@@ -173,7 +173,7 @@ test("keeps accumulating with the next BUY while the market remains below the pr
     symbol: marketPrice.symbol,
     marketPrice,
     marketMetadata,
-    pairConfig: {},
+    pairConfig: { minProfit: "0" },
   })
 
   assert.equal(result.ok, true)
@@ -211,7 +211,7 @@ test("does not evaluate SELL before the first recovery Position exists", async (
     symbol: marketPrice.symbol,
     marketPrice,
     marketMetadata,
-    pairConfig: {},
+    pairConfig: { minProfit: "0" },
   })
 
   assert.equal(result.ok, true)
@@ -255,7 +255,7 @@ test("allows an eligible first SELL while the RS STOP blocks new BUY spending", 
     symbol: marketPrice.symbol,
     marketPrice,
     marketMetadata,
-    pairConfig: {},
+    pairConfig: { minProfit: "0" },
   })
 
   assert.equal(result.ok, true,
@@ -292,23 +292,24 @@ test("does not submit a BUY after the SELL policy latches STOP", async () => {
     symbol: marketPrice.symbol,
     marketPrice,
     marketMetadata,
-    pairConfig: {},
+    pairConfig: { minProfit: "0" },
   })
 
   assert.equal(result.decision.reasonCode, "RS_STOPPED")
   assert.equal(submitted, false)
 })
 
-test("does not submit when an owned active order is awaiting reconciliation", async () => {
+test("submits eligible recovery SELL coverage while the owned BUY remains partially filled", async () => {
   let sellEvaluations = 0
-  let submitted = false
+  let submitted
   const evaluate = createRecoverySellerTransitionEvaluator({
     getSnapshot: async () => ({
       ...snapshot,
       activeOrders: [{
         side: "BUY",
-        status: "OPEN",
+        status: "PARTIALLY_FILLED",
         clientOrderId: "rs-buy-1",
+        brokerOrderId: "exchange-buy-1",
         ownership: {
           strategyId: "RS_recoverySeller",
           positionId: cycleState.positionId,
@@ -324,8 +325,8 @@ test("does not submit when an owned active order is awaiting reconciliation", as
     evaluateBuyDecision: () => createBuyDecision({
       outcome: "WAIT",
     }),
-    submitOrder: async () => {
-      submitted = true
+    submitOrder: async (input) => {
+      submitted = input
       return {
         ok: true,
         data: {
@@ -339,12 +340,13 @@ test("does not submit when an owned active order is awaiting reconciliation", as
     symbol: marketPrice.symbol,
     marketPrice,
     marketMetadata,
-    pairConfig: {},
+    pairConfig: { minProfit: "0" },
   })
 
-  assert.equal(result.decision.outcome, "WAIT")
-  assert.equal(sellEvaluations, 0)
-  assert.equal(submitted, false)
+  assert.equal(result.ok, true)
+  assert.equal(sellEvaluations, 1)
+  assert.equal(submitted.action.side, "SELL")
+  assert.equal(submitted.action.quantity, "1")
 })
 
 
@@ -385,7 +387,7 @@ test("does not evaluate a first recovery SELL while STOP persistence is unverifi
     symbol: marketPrice.symbol,
     marketPrice,
     marketMetadata,
-    pairConfig: {},
+    pairConfig: { minProfit: "0" },
   })
 
   assert.equal(result.decision.outcome, "WAIT",

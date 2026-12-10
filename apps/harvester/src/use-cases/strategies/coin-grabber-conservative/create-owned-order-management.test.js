@@ -73,3 +73,53 @@ nodeTest("skips a cancellation scope that is already marked in progress", async 
   assert.equal(result.data.reason, "CANCELLATION_ALREADY_IN_PROGRESS")
   assert.deepEqual([...state.ownedBuyCancellationInProgress], ["ADAUSDT"], "The existing owner's lock must not be released by a duplicate call.")
 })
+
+nodeTest("exposes targeted owned-order fill reconciliation and fails closed without broker history", async () => {
+  const order = {
+    clientOrderId: "rs-sell-1",
+    brokerOrderId: "broker-sell-1",
+    market: {
+      id: "ada-market",
+      symbol: "ADAUSDT",
+    },
+    side: "SELL",
+    status: "OPEN",
+    originalQuantity: { amount: "1" },
+    executedQuantity: { amount: "0" },
+  }
+  const calls = []
+  const state = {
+    registry: {
+      orders: [order],
+      getOrder: () => order,
+      getOwnership: () => undefined,
+      getActiveOrders: () => [],
+    },
+    journalFillsById: new Map(),
+    processedFillIdsByOrder: new Map(),
+    ownedBuyCancellationInProgress: new Set(),
+  }
+  const handlers = createOwnedOrderManagementHandlers({
+    state,
+    broker: {},
+    processExecutionFillTransition: async () => ({ ok: true }),
+    processUserDataEventTransition: async () => ({ ok: true }),
+    pause: async (event) => calls.push(event),
+    ensureCancellationEligible: async () => ({ ok: true }),
+    publishDurableIntent: async () => ({ ok: true }),
+    cancelOrderWithOperationalState: async () => ({ ok: true }),
+    markCancellationUnknown: async () => ({ ok: true }),
+    markCancellationFailure: async () => ({ ok: true }),
+    publishOrderCancelled: () => undefined,
+    publishOrderCancelFailed: () => undefined,
+    runTransition: ({ task }) => task(),
+  })
+
+  assert.equal(typeof handlers.reconcileOwnedOrderFills, "function", "Owned-order management must expose the targeted active-order fill reconciliation boundary.")
+  const result = await handlers.reconcileOwnedOrderFills({ order })
+
+  assert.equal(result.ok, false, "Missing broker history capability must fail closed instead of accepting active SELL coverage.")
+  assert.equal(calls.some((call) =>
+    call.reason === "REST_ACTIVE_ORDER_FILL_RECONCILIATION_FAILED"), true, "The market must be paused when canonical active-order history cannot be collected.")
+})
+

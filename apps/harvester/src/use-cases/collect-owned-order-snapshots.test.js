@@ -187,6 +187,7 @@ executedQuantity: "1" })
     () => collect({ ownedOrders: [ownedOrder] }),
     (error) => {
       assert.match(error.message, /conflicts with durable Journal price/, "A price mismatch must be identified as a durable-fact conflict.")
+      assert.equal(error.recoveryFailure?.stage, "OWNED_ORDER_JOURNAL_FILL_PARITY", "Journal fact conflicts must retain their stable reconciliation stage.")
       assert.equal(error.reconciliationSymbol, "DOGEUSDT", "The failure must retain its affected market.")
       return true
     },
@@ -208,6 +209,7 @@ executedQuantity: "1" })
     () => collect({ ownedOrders: [ownedOrder] }),
     (error) => {
       assert.match(error.message, /cannot be paginated safely/, "A full page without a numeric cursor must not be treated as complete.")
+      assert.equal(error.recoveryFailure?.stage, "OWNED_ORDER_FILL_PAGINATION_CURSOR_INVALID", "An unsafe pagination cursor must retain its stable failure stage.")
       assert.equal(error.reconciliationSymbol, "DOGEUSDT", "Pagination failures must retain their affected market.")
       return true
     },

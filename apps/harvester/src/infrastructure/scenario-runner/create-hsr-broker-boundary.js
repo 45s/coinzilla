@@ -10,12 +10,14 @@ const SAFE_SIMULATION_METHODS = new Set([
   "getAccountSnapshot",
   "getOpenOrders",
   "getOrder",
+  "getCanonicalOrder",
   "getFills",
   "getCanonicalOrderHistory",
   "subscribeForPrices",
   "subscribeForBookTicker",
   "subscribeForUserData",
   "placeOrder",
+  "cancelOrder",
 ])
 const SAFE_BROKER_PROPERTIES = new Set([
   "simulationOnly",
@@ -66,6 +68,10 @@ function validateSimulationBroker({ broker }) {
     broker,
     method: "submitSimulatedOrder",
   })
+  const simulatedCancellation = getOwnBrokerMethod({
+    broker,
+    method: "cancelSimulatedOrder",
+  })
   if ((prototype !== Object.prototype && prototype !== null) ||
       simulationOnly?.value !== true ||
       typeof simulationOnly.get === "function" ||
@@ -77,6 +83,9 @@ function validateSimulationBroker({ broker }) {
   }
   if (typeof simulatedSubmission !== "function") {
     throw new TypeError("HSR simulation broker must expose submitSimulatedOrder instead of an exchange placeOrder operation")
+  }
+  if (typeof simulatedCancellation !== "function") {
+    throw new TypeError("HSR simulation broker must expose cancelSimulatedOrder instead of an exchange cancelOrder operation")
   }
 }
 
@@ -133,6 +142,20 @@ function cloneCapabilities({ capabilities }) {
   }
 }
 
+function createSimulatedBrokerOperation({ operation, broker, method, trace }) {
+  const simulatedOperation = getOwnBrokerMethod({
+    broker,
+    method,
+  })
+  return (...arguments_) => {
+    trace.push(Object.freeze({
+      type: "SIMULATED_BROKER_OPERATION",
+      operation,
+    }))
+    return Reflect.apply(simulatedOperation, broker, arguments_)
+  }
+}
+
 function resolveGuardedBrokerProperty({
   property,
   broker,
@@ -158,17 +181,20 @@ function resolveGuardedBrokerProperty({
     })
   }
   if (property === "placeOrder") {
-    const simulatedSubmission = getOwnBrokerMethod({
+    return createSimulatedBrokerOperation({
+      operation: property,
       broker,
       method: "submitSimulatedOrder",
+      trace,
     })
-    return (...arguments_) => {
-      trace.push(Object.freeze({
-        type: "SIMULATED_BROKER_OPERATION",
-        operation: property,
-      }))
-      return Reflect.apply(simulatedSubmission, broker, arguments_)
-    }
+  }
+  if (property === "cancelOrder") {
+    return createSimulatedBrokerOperation({
+      operation: property,
+      broker,
+      method: "cancelSimulatedOrder",
+      trace,
+    })
   }
   if (!SAFE_SIMULATION_METHODS.has(property)) {
     return createBlockedMethod({
@@ -236,9 +262,10 @@ function createGuardedBroker({
 }
 
 /**
- * Expose only run-local simulated public market-data reads. Every other broker
- * method—including current mutations, compatibility aliases and future methods—
- * is a typed fail-closed rejection. The concrete broker is never returned.
+ * Expose run-local simulation reads plus explicit in-memory order placement and
+ * cancellation adapters. Public placeOrder/cancelOrder calls are routed only to
+ * submitSimulatedOrder/cancelSimulatedOrder; all other mutations, compatibility
+ * aliases and future methods fail closed. The concrete broker is never returned.
  *
  * @param {{broker: object, trace?: object[], onBlocked?: (entry: {operation: string, code: string}) => void}} options
  * @returns {{broker: object, getBlockedOperations: () => Array<{operation: string, code: string}>, getTrace: () => object[]}}

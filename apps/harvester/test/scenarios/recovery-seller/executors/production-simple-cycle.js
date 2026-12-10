@@ -481,7 +481,7 @@ async function initializeLegacyInventory({ accounting }) {
       accounting: createLegacyPositionAccounting(),
     }],
   })
-  assert.equal(result.ok, true, result.errors?.[0]?.message)
+  assert.equal(result.ok, true, `SELL fill reconciliation failed: ${JSON.stringify(result)}`)
 }
 
 function createIntegrationRuntime({
@@ -521,7 +521,7 @@ async function createIntegrationFixture({ placeOrderFailure = false } = {}) {
   const stopResult = await createRecoverySellerStopWorkflow({
     operationalStateStore: store,
   })
-  assert.equal(stopResult.ok, true, stopResult.errors?.[0]?.message)
+  assert.equal(stopResult.ok, true, `Stop workflow initialization failed: ${JSON.stringify(stopResult)}`)
   const stopWorkflow = stopResult.data
   const sharedState = createSharedState()
   const fillAppendSnapshots = []
@@ -626,7 +626,7 @@ async function assertAppliedBuyFill({ fixture, order, ownership }) {
       executedOrder: terminalOrder,
     },
   })
-  assert.equal(applied.ok, true, applied.errors?.[0]?.message)
+  assert.equal(applied.ok, true, `BUY fill event failed: ${JSON.stringify(applied)}`)
   assert.equal(applied.data.recoverySellerOrder, true)
   assert.equal(fixture.accounting.getBuyExecutionQuantity({
     cycleId: "integration-cycle-1",
@@ -711,7 +711,7 @@ async function submitAndAssertRecoverySell({
     fixture,
     price: "2.1",
   })
-  assert.equal(transition.ok, true, transition.errors?.[0]?.message)
+  assert.equal(transition.ok, true, `SELL dispatch failed: ${JSON.stringify(transition)}`)
   assert.equal(transition.data?.submitted, true,
     `The real SELL policy must submit after its profitability trigger is reached: ${JSON.stringify(transition)}`)
 
@@ -777,7 +777,7 @@ async function reconcileRecoverySellFill({
       executedOrder: terminalOrder,
     },
   })
-  assert.equal(result.ok, true, result.errors?.[0]?.message)
+  assert.equal(result.ok, true, `Next BUY dispatch failed: ${JSON.stringify(result)}`)
   assert.equal(result.data.recoverySellerOrder, true,
     "A reconciled terminal RS SELL must be acknowledged without entering Conservative SELL completion.")
   const cycleOutcome = fixture.accounting.getCycleOutcome({ cycleId })
@@ -844,8 +844,8 @@ async function submitNextCycleBuy({
 
 async function completeInitialBuy({ fixture }) {
   const initialBuy = await dispatchInitialBuy(fixture)
-  assert.equal(initialBuy.ok, true, initialBuy.errors?.[0]?.message)
-  assert.equal(initialBuy.data.submitted, true)
+  assert.equal(initialBuy.ok, true, `Initial BUY dispatch failed: ${JSON.stringify(initialBuy)}`)
+  assert.equal(initialBuy.data?.submitted, true, `Initial BUY was not submitted: ${JSON.stringify(initialBuy)}`)
   const buyOrder = fixture.offlineBroker.getAcknowledgedOrder()
   assert.equal(buyOrder.side, "BUY")
   const ownership = fixture.accounting.getOrderRegistry().getOwnership({
@@ -877,23 +877,63 @@ function assertThreeOrderSubmissionsWereDurable({ fixture }) {
   ])
 }
 
+async function runNamedStep({ name, operation } = {}) {
+  try {
+    return await operation()
+  } catch (error) {
+    throw new Error(`RS-005-016 step ${name} failed: ${error.message}`, {
+      cause: error,
+    })
+  }
+}
+
+async function completeRecoverySellAndNextCycle({ fixture, buyProgress }) {
+  const sellOrder = await runNamedStep({
+    name: "submitAndAssertRecoverySell",
+    operation: () => submitAndAssertRecoverySell({
+      fixture,
+      ownership: buyProgress.ownership,
+    }),
+  })
+  const sellAccounting = await runNamedStep({
+    name: "reconcileRecoverySellFill",
+    operation: () => reconcileRecoverySellFill({
+      fixture,
+      order: sellOrder,
+      cycleId: buyProgress.ownership.cycleId,
+    }),
+  })
+  const nextBuy = await runNamedStep({
+    name: "submitNextCycleBuy",
+    operation: () => submitNextCycleBuy({
+      fixture,
+      previousCycleId: buyProgress.ownership.cycleId,
+    }),
+  })
+  await runNamedStep({
+    name: "assertThreeOrderSubmissionsWereDurable",
+    operation: async () => assertThreeOrderSubmissionsWereDurable({ fixture }),
+  })
+  return {
+    sellOrder,
+    sellAccounting,
+    nextBuy,
+  }
+}
+
 async function runRealPolicyRecoverySellScenario() {
-  const fixture = await createIntegrationFixture()
-  const buyProgress = await completeInitialBuy({ fixture })
-  const sellOrder = await submitAndAssertRecoverySell({
-    fixture,
-    ownership: buyProgress.ownership,
+  const fixture = await runNamedStep({
+    name: "createIntegrationFixture",
+    operation: () => createIntegrationFixture(),
   })
-  const sellAccounting = await reconcileRecoverySellFill({
-    fixture,
-    order: sellOrder,
-    cycleId: buyProgress.ownership.cycleId,
+  const buyProgress = await runNamedStep({
+    name: "completeInitialBuy",
+    operation: () => completeInitialBuy({ fixture }),
   })
-  const nextBuy = await submitNextCycleBuy({
+  const { sellOrder, sellAccounting, nextBuy } = await completeRecoverySellAndNextCycle({
     fixture,
-    previousCycleId: buyProgress.ownership.cycleId,
+    buyProgress,
   })
-  assertThreeOrderSubmissionsWereDurable({ fixture })
   return {
     output: {
       initialBuySubmitted: buyProgress.initialBuySubmitted,

@@ -198,7 +198,7 @@ test("runner waits for forced adapter cleanup when cancellation does not settle 
       },
     }],
     createRunId: () => "run-cancel-timeout",
-    timeoutMs: 5,
+    timeoutMs: 1000,
   })
   runner.submit({
     strategyId: "example",

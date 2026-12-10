@@ -4,7 +4,7 @@ import { recoverySellerGraphBuyPartiallyFilledScenario as firstPartialScenario }
 export const recoverySellerGraphBuyLifecycle005Scenario = defineScenario({
   id: "RS-RUNTIME-GRAPH-005",
   family: "RS-RUNTIME",
-  name: "RS BUY receives a second partial fill",
+  name: "RS BUY receives a second partial fill and reprices its single recovery SELL",
   priority: "P0",
   authority: ["apps/harvester/docs/domain/recovery-seller-domain-specification.md"],
   layer: "APPLICATION",
@@ -56,8 +56,8 @@ export const recoverySellerGraphBuyLifecycle005Scenario = defineScenario({
     buyExecutedQuantity: "70",
     recoveryBuyOrderStatus: "PARTIALLY_FILLED",
     recoveryBuyExecutedQuantity: "70",
-    sellOrderSubmitted: false,
-    sellOrderStatus: "NOT_SUBMITTED",
+    sellOrderSubmitted: true,
+    sellOrderStatus: "OPEN",
     orders:
       [
         {
@@ -66,7 +66,25 @@ export const recoverySellerGraphBuyLifecycle005Scenario = defineScenario({
           "quantity": "100",
           "executedQuantity": "70",
           "status": "PARTIALLY_FILLED",
-          "type": "LIMIT",
+          "type": "LIMIT_MAKER",
+          "strategyId": "RS_recoverySeller"
+        },
+        {
+          "side": "SELL",
+          "price": "1",
+          "quantity": "41",
+          "executedQuantity": "0",
+          "status": "CANCELED",
+          "type": "LIMIT_MAKER",
+          "strategyId": "RS_recoverySeller"
+        },
+        {
+          "side": "SELL",
+          "price": "1",
+          "quantity": "71",
+          "executedQuantity": "0",
+          "status": "OPEN",
+          "type": "LIMIT_MAKER",
           "strategyId": "RS_recoverySeller"
         }
       ],
@@ -79,7 +97,8 @@ export const recoverySellerGraphBuyLifecycle005Scenario = defineScenario({
     "count an unfilled BUY remainder as acquired inventory",
     "change the accepted broker order identity during subsequent fills or terminal reconciliation",
     "discard confirmed BUY fills when the remaining order is canceled or expires",
-    "submit a recovery SELL from a nonterminal partial BUY or solely because the remaining BUY was canceled or expired",
+    "cancel the still-open BUY to reprice the recovery SELL",
+    "create more than one active recovery SELL for the Position",
     "apply any canonical BUY fill to the production Portfolio more than once",
     "read or import the operator's live recoverySellerPairs configuration",
     "treat legacyPosition as exchange free balance or confirmed custody",
@@ -88,10 +107,18 @@ export const recoverySellerGraphBuyLifecycle005Scenario = defineScenario({
   subcases: [],
   implementation: [
     "apps/harvester/src/bootstrap/start-harvester.js",
+    "apps/harvester/src/use-cases/create-user-data-event-transition.js",
+    "apps/harvester/src/use-cases/strategies/recovery-seller/create-order-event-workflow.js",
+    "apps/harvester/src/use-cases/strategies/recovery-seller/create-unknown-sell-reconciliation-workflow.js",
+    "apps/harvester/src/use-cases/strategies/recovery-seller/create-sell-repricing-workflow.js",
+    "apps/harvester/src/use-cases/strategies/recovery-seller/create-order-submitter.js",
+    "apps/harvester/src/use-cases/strategies/recovery-seller/create-accounting-workflow.js",
+    "apps/harvester/src/use-cases/strategies/coin-grabber-conservative/create-recovery-sell-cancellation-workflow.js",
+    "apps/harvester/src/use-cases/strategies/coin-grabber-conservative/create-owned-order-management.js",
   ],
   test: {
     file: "apps/harvester/test/scenarios/recovery-seller/market-tick-buy-fill/second-partial-fill/execution.test.js",
-    title: "RS-RUNTIME-GRAPH-005 proves rs buy receives a second partial fill through the production Harvester runtime",
+    title: "RS-RUNTIME-GRAPH-005 proves a second partial BUY fill recalculates one active recovery SELL through the production Harvester runtime",
   },
   status: "PARTIAL",
   evidence: null,

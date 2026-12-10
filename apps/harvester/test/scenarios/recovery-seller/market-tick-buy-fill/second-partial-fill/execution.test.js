@@ -30,6 +30,12 @@ test("RS-RUNTIME-GRAPH-005 proves rs buy receives a second partial fill through 
   assert.equal(finalBusinessState.positionQuantities[0], "70", "Portfolio quantity must include only confirmed BUY fills.")
   assert.equal(finalBusinessState.positionSpentAmounts[0], "69.79", "Portfolio cost basis must equal the sum of actual fill quote quantities.")
   assert.equal(finalBuyOrder.status, "PARTIALLY_FILLED", "The production BUY order must retain the expected lifecycle status.")
+  const activeSells = finalBusinessState.orders.filter((order) =>
+    order.side === "SELL" && ["OPEN", "PARTIALLY_FILLED"].includes(order.status))
+  assert.equal(activeSells.length, 1,
+    "The Position must retain exactly one active recovery SELL after the second partial BUY fill.")
+  assert.equal(activeSells[0].quantity, "71",
+    "The single active SELL must cover 70 confirmed recovery ARB plus the configured 1 ARB legacy slice.")
   assert.equal(subtractDecimal({
     left: finalBuyOrder.quantity,
     right: finalBuyOrder.executedQuantity,

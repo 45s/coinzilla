@@ -1,6 +1,9 @@
 import assert from "node:assert/strict"
 import nodeTest from "node:test"
 import {
+  createConservativeEngineEvaluationContext,
+  createConservativeEngineMarketEventContext,
+  createConservativeEngineRecoverySubmissionContext,
   createEngineRecoverySellerActionAuthorizer,
   createLatestTransitionEvaluatorDependencies,
 } from "./create-engine-evaluation-context.js"
@@ -83,7 +86,11 @@ function assertTransitionDelegation({ context, evaluatorDependencies }) {
     "The evaluator wrapper must delegate to the current transition function.",
   )
   assert.deepEqual(calls, [transitionOptions], "The evaluator wrapper must preserve the transition input.")
-  assert.equal(typeof evaluatorDependencies.setShutdownRecoverySubmissionAllowed, "function")
+  assert.equal(evaluatorDependencies.isAggressiveMarketStopped({ marketId: "ada-market" }), false)
+  context.aggressiveStoppedMarkets.add("ada-market")
+  assert.equal(evaluatorDependencies.isAggressiveMarketStopped({ marketId: "ada-market" }), true)
+  evaluatorDependencies.setShutdownRecoverySubmissionAllowed(true)
+  assert.equal(context.shutdownRecoverySubmission.allowed, true)
 }
 
 nodeTest("passes current runtime state and injected safety capabilities to the evaluator", () => {
@@ -101,4 +108,90 @@ nodeTest("passes current runtime state and injected safety capabilities to the e
     context,
     evaluatorDependencies,
   })
+})
+
+
+nodeTest("composes the Conservative transition evaluator and shutdown recovery operations", () => {
+  const { state, context, dependencies } = createEvaluatorFixture()
+  dependencies.state = state
+  dependencies.getCurrentMarketMetadata = () => ({ market: { id: "ada-market" } })
+  dependencies.getPortfolio = () => ({ value: {} })
+  dependencies.getRecoveryLedger = () => undefined
+  dependencies.nextEvaluationId = () => "evaluation-1"
+  dependencies.strategyPolicy = { evaluate: () => ({ actions: [] }) }
+  dependencies.pairs = context.pairs
+  dependencies.settings = context.settings
+  context.getCurrentMarketMetadata = dependencies.getCurrentMarketMetadata
+  context.hasBlockingOpenOrdersForSymbol = () => false
+  context.runTransition = async ({ task }) => task()
+  context.dependencies = dependencies
+
+  createConservativeEngineEvaluationContext({ context })
+
+  assert.equal(typeof context.evaluateLatestTransition, "function",
+    "The engine evaluation context must expose the composed latest-transition evaluator.")
+  assert.equal(typeof context.reconcileRecoverySellsForShutdown, "function",
+    "The engine evaluation context must expose shutdown recovery reconciliation.")
+  assert.equal(typeof context.auditShutdownRecoverySellCoverage, "function",
+    "The engine evaluation context must expose shutdown recovery coverage auditing.")
+})
+
+nodeTest("wires the fresh-price waiter and market event transition handlers", () => {
+  const { state, context, dependencies } = createEvaluatorFixture()
+  state.prices = new Map()
+  dependencies.isMarketPriceFresh = () => true
+  dependencies.setTimeoutFn = () => 1
+  dependencies.clearTimeoutFn = () => undefined
+  dependencies.getPortfolio = () => ({ value: {} })
+  dependencies.getRecoveryLedger = () => undefined
+  dependencies.canTrade = () => true
+  context.dependencies = dependencies
+  context.getCurrentMarketMetadata = () => ({ market: { id: "ada-market" } })
+  context.pairs = {}
+  context.evaluateLatestTransition = () => ({ ok: true })
+  context.nextMarketPriceEventId = () => "market-event-1"
+  context.pause = async () => undefined
+  context.getPortfolio = dependencies.getPortfolio
+  context.getRecoveryLedger = dependencies.getRecoveryLedger
+  context.canTrade = dependencies.canTrade
+  let bookHandlerOptions
+  const createMarketBookTransitionHandler = (options) => {
+    bookHandlerOptions = options
+    return () => undefined
+  }
+
+  createConservativeEngineMarketEventContext({
+    context,
+    createMarketBookTransitionHandler,
+  })
+
+  assert.equal(typeof context.waitForFreshMarketPrice, "function",
+    "The engine must expose the shared fresh-market-price waiter.")
+  assert.equal(typeof context.processMarketBookTransition, "function",
+    "The engine must expose its injected market-book transition handler.")
+  assert.equal(typeof context.processMarketPriceTransition, "function",
+    "The engine must expose the shared market-price transition handler.")
+  assert.equal(bookHandlerOptions.state, state,
+    "The market-book handler must receive the live engine state.")
+})
+
+
+nodeTest("composes Recovery Seller cancellation and trailing-BUY workflows", () => {
+  const { context, dependencies } = createEvaluatorFixture()
+  context.dependencies = {
+    ...dependencies,
+    broker: {},
+    logger: {},
+    completeRecoveryCycle: async () => ({ ok: true }),
+    eventPublisher: {},
+  }
+
+  createConservativeEngineRecoverySubmissionContext({ context })
+
+  assert.equal(typeof context.cancelAndReconcileRecoverySells, "function",
+    "The Conservative context must expose the shared Recovery SELL cancellation workflow.")
+  assert.equal(typeof context.cancelAndReconcileTrailingBuy, "function",
+    "The Conservative context must expose canonical trailing-BUY cancellation and fill reconciliation.")
+  assert.equal(typeof context.maybeReplaceTrailingBuy, "function",
+    "The Conservative context must expose the trailing-BUY replacement workflow.")
 })

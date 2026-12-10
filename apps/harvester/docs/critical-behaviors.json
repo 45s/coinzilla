@@ -2,16 +2,28 @@
   "schemaVersion": 1,
   "criticalPathPrefixes": [
     "src/application/events/lifecycle-event-dtos.js",
+    "src/application/providers/account-runtime-registry.js",
     "src/bootstrap/account/",
+    "src/bootstrap/harvester-trading-engine-composition.js",
     "src/bootstrap/providers/",
     "src/bootstrap/providers/start-provider-accounts.js",
     "src/bootstrap/shutdown/",
     "src/bootstrap/start-harvester.js",
+    "src/bootstrap/user-data/",
     "src/domain/fills/",
     "src/domain/orders/",
+    "src/domain/orders/order-ownership.js",
     "src/domain/portfolio/",
     "src/domain/strategies/aggressive-strategy.js",
+    "src/domain/strategies/aggressive/aggressive-grid-buy-plan.js",
+    "src/domain/strategies/aggressive/aggressive-grid-runtime-state.js",
+    "src/domain/strategies/aggressive/aggressive-inventory-basis.js",
+    "src/domain/strategies/aggressive/aggressive-recovery-sell-plan.js",
+    "src/domain/strategies/aggressive/aggressive-sell-plan.js",
+    "src/domain/strategies/aggressive/resolve-aggressive-mode.js",
+    "src/domain/strategies/aggressive/resolve-aggressive-sell-fill-allocations.js",
     "src/domain/strategies/conservative/",
+    "src/domain/strategies/recovery-seller/",
     "src/domain/strategies/strategy-ids.js",
     "src/index.js",
     "src/infrastructure/brokers/",
@@ -22,37 +34,31 @@
     "src/infrastructure/process/create-harvester-process-identity.js",
     "src/infrastructure/process/harvester-process-shutdown.js",
     "src/infrastructure/security/local-operator-identity.js",
+    "src/use-cases/",
     "src/use-cases/audit-recovered-account-state.js",
     "src/use-cases/collect-owned-order-snapshots.js",
     "src/use-cases/conservative-trading-engine.js",
+    "src/use-cases/create-conservative-shutdown-safety.js",
+    "src/use-cases/create-portfolio-workflow.js",
+    "src/use-cases/create-recovery-seller-stop-workflow.js",
     "src/use-cases/create-shutdown-safety.js",
-    "src/use-cases/strategies/recovery-seller/create-stop-workflow.js",
     "src/use-cases/create-submission-gate.js",
     "src/use-cases/create-user-data-event-transition.js",
+    "src/use-cases/execute-strategy-decision.js",
     "src/use-cases/fetch-account-trade-history.js",
+    "src/use-cases/order-event-workflow.js",
     "src/use-cases/reconcile-terminal-order-fills.js",
     "src/use-cases/record-safety-control-facts.js",
     "src/use-cases/resolve-offline-user-data-account-blockers.js",
-    "src/use-cases/strategies/recovery-seller/resolve-stop.js",
+    "src/use-cases/resolve-recovery-seller-stop.js",
     "src/use-cases/resolve-user-data-account-blockers.helpers.js",
     "src/use-cases/resolve-user-data-account-blockers.js",
     "src/use-cases/restore-harvester-journal-state.js",
     "src/use-cases/restore-harvester-operational-state.js",
-    "src/domain/strategies/aggressive/aggressive-grid-buy-plan.js",
-    "src/domain/strategies/aggressive/aggressive-inventory-basis.js",
-    "src/domain/strategies/aggressive/aggressive-recovery-sell-plan.js",
-    "src/domain/strategies/aggressive/aggressive-sell-plan.js",
-    "src/domain/strategies/aggressive/resolve-aggressive-mode.js",
-    "src/application/providers/account-runtime-registry.js",
-    "src/bootstrap/harvester-trading-engine-composition.js",
-    "src/domain/orders/order-ownership.js",
-    "src/domain/strategies/aggressive/resolve-aggressive-sell-fill-allocations.js",
-    "src/use-cases/create-portfolio-workflow.js",
-    "src/use-cases/execute-strategy-decision.js",
-    "src/use-cases/order-event-workflow.js",
     "src/use-cases/strategies/coin-grabber-aggressive/update-trading-accounting.js",
-    "src/domain/strategies/aggressive/aggressive-grid-runtime-state.js",
-    "src/use-cases/"
+    "src/use-cases/strategies/recovery-seller/create-stop-workflow.js",
+    "src/use-cases/strategies/recovery-seller/resolve-stop.js",
+    "src/use-cases/update-aggressive-trading-accounting.js"
   ],
   "behaviors": [
     {
@@ -218,6 +224,11 @@
           "path": "src/use-cases/strategies/coin-grabber-conservative/submit-transition.test.js",
           "name": "pauses only the affected market when strategy evaluation fails",
           "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/submit-transition.test.js",
+          "name": "does not change the BUY reference when the executable decision submits only a SELL",
+          "kind": "normal"
         }
       ],
       "runtimeStatus": "active",
@@ -277,7 +288,8 @@
         "src/use-cases/strategies/coin-grabber-conservative/create-recovery-sell-cancellation-workflow.js",
         "src/use-cases/strategies/coin-grabber-conservative/create-trailing-buy-cancellation-workflow.js",
         "src/use-cases/strategies/coin-grabber-conservative/create-acknowledged-fill-reconciliation-workflow.js",
-        "src/use-cases/strategies/coin-grabber-conservative/create-execution-fill-accounting.js"
+        "src/use-cases/strategies/coin-grabber-conservative/create-execution-fill-accounting.js",
+        "src/domain/orders/recovery-sell-cancellation-error.js"
       ],
       "runtimeStatus": "active",
       "tests": [
@@ -339,6 +351,31 @@
         {
           "path": "src/use-cases/strategies/coin-grabber-conservative/create-execution-fill-accounting.test.js",
           "name": "rejects completed execution accounting when fills do not cover the canonical order quantity",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/reconcile-owned-order-fills.test.js",
+          "name": "reconciles all active-order fills before accepting canonical open SELL coverage",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/reconcile-owned-order-fills.test.js",
+          "name": "returns terminal canonical history for the terminal-fill reconciliation boundary",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/reconcile-owned-order-fills.test.js",
+          "name": "fails closed when canonical history is behind registered cumulative execution",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-owned-order-management.test.js",
+          "name": "exposes targeted owned-order fill reconciliation and fails closed without broker history",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-recovery-sell-cancellation-workflow.test.js",
+          "name": "does not preserve UNKNOWN SELL coverage when canonical fill reconciliation fails",
           "kind": "failure"
         }
       ],
@@ -2461,7 +2498,8 @@
         "src/use-cases/record-safety-control-facts.js",
         "src/infrastructure/operational-state/project-harvester.js",
         "src/use-cases/strategies/coin-grabber-conservative/create-engine-order-event-context.js",
-        "src/use-cases/strategies/recovery-seller/evaluate-transition-for-market.js"
+        "src/use-cases/strategies/recovery-seller/evaluate-transition-for-market.js",
+        "src/domain/strategies/recovery-seller/recovery-seller-transition-error.js"
       ],
       "integrationRequired": true,
       "tests": [
@@ -2574,6 +2612,21 @@
           "path": "src/use-cases/strategies/recovery-seller/evaluate-transition-for-market.test.js",
           "name": "combines a successful Recovery Seller result for its explicitly owned market",
           "kind": "normal"
+        },
+        {
+          "path": "src/domain/strategies/recovery-seller/recovery-seller-transition-error.test.js",
+          "name": "Recovery Seller transition errors preserve stable codes and safe diagnostic context",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/strategies/recovery-seller/recovery-seller-transition-error.test.js",
+          "name": "Recovery Seller STOP acknowledgement errors expose their stable failure identity",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/strategies/recovery-seller/recovery-seller-transition-error.test.js",
+          "name": "Recovery Seller transition errors reject unregistered failure codes",
+          "kind": "failure"
         }
       ],
       "runtimeStatus": "offline-only",
@@ -3932,7 +3985,7 @@
         },
         {
           "path": "src/use-cases/strategies/recovery-seller/create-runtime-evaluator.test.js",
-          "name": "fails closed for stopped, paused or unreconciled runtime state",
+          "name": "does not submit when an owned active order is awaiting reconciliation",
           "kind": "failure"
         },
         {
@@ -3987,11 +4040,6 @@
         },
         {
           "path": "src/use-cases/strategies/recovery-seller/create-transition-evaluator.test.js",
-          "name": "does not submit when an owned active order is awaiting reconciliation",
-          "kind": "failure"
-        },
-        {
-          "path": "src/use-cases/strategies/recovery-seller/create-transition-evaluator.test.js",
           "name": "does not evaluate a first recovery SELL while STOP persistence is unverified",
           "kind": "failure"
         },
@@ -4008,6 +4056,296 @@
         "A filled recovery BUY can create only one reserved mixed SELL; duplicate transition attempts must not create a second SELL.",
         "Missing/stale prices, paused or unreconciled state, active orders and unverified STOP persistence fail closed."
       ]
+    },
+    {
+      "id": "RS_SINGLE_ACTIVE_SELL_RECALCULATION",
+      "title": "Recovery Seller keeps one active SELL and recalculates coverage after each confirmed BUY fill",
+      "sourceModules": [
+        "src/bootstrap/start-harvester.js",
+        "src/bootstrap/user-data/create-user-data-event-handler.js",
+        "src/domain/orders/recovery-sell-cancellation-error.js",
+        "src/domain/strategies/recovery-seller/cycle-state.js",
+        "src/domain/strategies/recovery-seller/evaluate-buy-decision.js",
+        "src/domain/strategies/recovery-seller/recovery-seller-accounting-error.js",
+        "src/domain/strategies/recovery-seller/recovery-seller-transition-error.js",
+        "src/use-cases/create-user-data-event-transition.js",
+        "src/use-cases/order-event-workflow.js",
+        "src/use-cases/reconcile-owned-orders.js",
+        "src/use-cases/strategies/coin-grabber-conservative/create-engine-evaluation-context.js",
+        "src/use-cases/strategies/coin-grabber-conservative/create-owned-order-management.js",
+        "src/use-cases/strategies/coin-grabber-conservative/create-recovery-sell-cancellation-workflow.js",
+        "src/use-cases/strategies/recovery-seller/create-accounting-workflow.js",
+        "src/use-cases/strategies/recovery-seller/create-order-event-workflow.js",
+        "src/use-cases/strategies/recovery-seller/create-order-submitter.js",
+        "src/use-cases/strategies/recovery-seller/create-runtime-evaluator.js",
+        "src/use-cases/strategies/recovery-seller/create-sell-repricing-workflow.js",
+        "src/use-cases/strategies/recovery-seller/create-transition-evaluator.js",
+        "src/use-cases/strategies/recovery-seller/create-unknown-sell-reconciliation-workflow.js"
+      ],
+      "integrationRequired": true,
+      "tests": [
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-transition-evaluator.test.js",
+          "name": "submits eligible recovery SELL coverage while the owned BUY remains partially filled",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-accounting-workflow.test.js",
+          "name": "keeps both accounting projections and the SELL reservation unchanged when durable reconciliation commit fails",
+          "kind": "failure"
+        },
+        {
+          "path": "src/bootstrap/user-data/create-user-data-event-handler.test.js",
+          "name": "refreshes authoritative account custody before fill-triggered strategy reevaluation",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/user-data/create-user-data-event-handler.test.js",
+          "name": "fails closed without reevaluation when the post-fill account snapshot cannot be refreshed",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/order-event-workflow.test.js",
+          "name": "reconciles an explicitly repriced partial SELL without latching STOP",
+          "kind": "normal"
+        },
+        {
+          "path": "test/scenarios/recovery-seller/market-tick-buy-fill/second-partial-buy-fill/execution.test.js",
+          "name": "RS-RUNTIME-GRAPH-009 proves a second partial BUY fill recalculates the single active SELL",
+          "kind": "integration"
+        },
+        {
+          "path": "src/bootstrap/create-recovery-seller-runtime-dispatch.test.js",
+          "name": "retains market runtime dependencies for the post-fill SELL-plan preview",
+          "kind": "normal"
+        },
+        {
+          "path": "src/bootstrap/user-data/create-user-data-event-handler.test.js",
+          "name": "marks accounting failed and cancels owned BUYs when the user-data queue rejects",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/order-event-workflow.test.js",
+          "name": "latches STOP and preserves active SELL coverage when no replacement plan is eligible",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/order-event-workflow.test.js",
+          "name": "fails closed when an ineligible SELL target has no durable STOP workflow",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/order-event-workflow.test.js",
+          "name": "fails closed when persisting the ineligible-target STOP throws",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/order-event-workflow.test.js",
+          "name": "fails closed when the ineligible-target STOP is not durably acknowledged",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-order-submitter.test.js",
+          "name": "latches durable STOP without registering an order when SELL intent persistence fails",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-runtime-evaluator.test.js",
+          "name": "previews an active SELL using a valid hypothetical accumulating cycle without mutating the submitted cycle",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-runtime-evaluator.test.js",
+          "name": "logs populated portfolio and active-order diagnostics",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-runtime-evaluator.test.js",
+          "name": "recognizes local, durable and operator market pause sources",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-runtime-evaluator.test.js",
+          "name": "preserves a missing cycle state in the hypothetical SELL-plan preview",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-runtime-evaluator.test.js",
+          "name": "sell-plan preview returns a failed result when authoritative account snapshot retrieval throws",
+          "kind": "failure"
+        },
+        {
+          "path": "test/scenarios/recovery-seller/market-tick-buy-fill/second-partial-fill/execution.test.js",
+          "name": "RS-RUNTIME-GRAPH-005 proves rs buy receives a second partial fill through the production Harvester runtime",
+          "kind": "integration"
+        },
+        {
+          "path": "test/scenarios/recovery-seller/market-tick-buy-fill/completed-after-partial-fills/execution.test.js",
+          "name": "RS-RUNTIME-GRAPH-006 proves rs buy completes after multiple partial fills through the production Harvester runtime",
+          "kind": "integration"
+        },
+        {
+          "path": "test/scenarios/recovery-seller/market-tick-buy-fill/second-partial-buy-fill/execution.test.js",
+          "name": "RS-RUNTIME-GRAPH-009 proves a second partial BUY fill recalculates the single active SELL",
+          "kind": "integration"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-order-event-workflow.test.js",
+          "name": "does not claim ownership of order events from another strategy",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-order-event-workflow.test.js",
+          "name": "returns an explicit non-terminal result for an owned Recovery Seller BUY order",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-unknown-sell-reconciliation-workflow.test.js",
+          "name": "fails closed when an UNKNOWN active SELL has no canonical reconciliation boundary",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-unknown-sell-reconciliation-workflow.test.js",
+          "name": "fails closed when more than one active SELL belongs to the same Recovery Seller Position",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-unknown-sell-reconciliation-workflow.test.js",
+          "name": "classifies terminal Recovery Seller order states explicitly",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-sell-repricing-workflow.test.js",
+          "name": "keeps an active SELL when the refreshed target and remaining quantity are unchanged",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-sell-repricing-workflow.test.js",
+          "name": "defers BUY-fill repricing to shutdown recovery instead of canceling the active SELL",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-recovery-sell-cancellation-workflow.test.js",
+          "name": "does not preserve UNKNOWN SELL coverage when canonical fill reconciliation fails",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/reconcile-owned-order-fills.test.js",
+          "name": "reconciles all active-order fills before accepting canonical open SELL coverage",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/reconcile-owned-order-fills.test.js",
+          "name": "returns terminal canonical history for the terminal-fill reconciliation boundary",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/reconcile-owned-order-fills.test.js",
+          "name": "fails closed when canonical history is behind registered cumulative execution",
+          "kind": "failure"
+        },
+        {
+          "path": "src/domain/strategies/recovery-seller/recovery-seller-transition-error.test.js",
+          "name": "Recovery Seller transition errors preserve stable codes and safe diagnostic context",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/strategies/recovery-seller/recovery-seller-transition-error.test.js",
+          "name": "Recovery Seller STOP acknowledgement errors expose their stable failure identity",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/strategies/recovery-seller/recovery-seller-transition-error.test.js",
+          "name": "Recovery Seller transition errors reject unregistered failure codes",
+          "kind": "failure"
+        },
+        {
+          "path": "src/domain/orders/recovery-sell-cancellation-error.test.js",
+          "name": "recovery SELL cancellation errors retain stable code and order diagnostics",
+          "kind": "normal"
+        },
+        {
+          "path": "src/domain/orders/recovery-sell-cancellation-error.test.js",
+          "name": "recovery SELL cancellation errors reject unknown failure codes",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-owned-order-management.test.js",
+          "name": "exposes targeted owned-order fill reconciliation and fails closed without broker history",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-recovery-sell-cancellation-workflow.test.js",
+          "name": "publishes an identity-rich failure when cancellation races with a non-CANCELED terminal state",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/coin-grabber-conservative/create-recovery-sell-cancellation-workflow.test.js",
+          "name": "preserves symbol and order context when Recovery SELL cycle completion fails",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-sell-repricing-workflow.test.js",
+          "name": "re-evaluates SELL coverage for every terminal partial-BUY status after durable STOP",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-sell-repricing-workflow.test.js",
+          "name": "fails closed without SELL repricing when terminal partial-BUY STOP is not durable",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-sell-repricing-workflow.test.js",
+          "name": "preserves terminal partial-BUY state when SELL cancellation is deferred",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-sell-repricing-workflow.test.js",
+          "name": "does not route a terminal BUY through the ordinary fill handler without durable-STOP opt-in",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-sell-repricing-workflow.test.js",
+          "name": "defers terminal partial-BUY repricing to shutdown while preserving its terminal state",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-accounting-workflow.test.js",
+          "name": "returns the remaining legacy quantity owned by the matching active SELL reservation",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-accounting-workflow.test.js",
+          "name": "fails closed when the active SELL legacy reservation is missing or over-consumed",
+          "kind": "failure"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-runtime-evaluator.test.js",
+          "name": "restores the current SELL's remaining legacy reservation before evaluating its target preview",
+          "kind": "normal"
+        },
+        {
+          "path": "src/use-cases/strategies/recovery-seller/create-runtime-evaluator.test.js",
+          "name": "fails closed when an active SELL preview cannot resolve its durable reservation",
+          "kind": "failure"
+        },
+        {
+          "path": "test/scenarios/recovery-seller/market-tick-buy-fill/canceled-after-partial-fill/execution.test.js",
+          "name": "RS-RUNTIME-GRAPH-007 proves rs buy is canceled after a partial fill through the production Harvester runtime",
+          "kind": "integration"
+        }
+      ],
+      "runtimeStatus": "active",
+      "invariants": [
+        "A Recovery Seller Position has at most one active recovery SELL; another active SELL cannot be submitted while its predecessor is unresolved.",
+        "Every confirmed BUY fill recalculates required SELL coverage from canonical net inventory, actual fees, broker filters, reservations and profitability gates without canceling the still-open BUY.",
+        "When the required SELL quantity changes, cancel and authoritatively reconcile the current SELL, including racing fills and commissions, before submitting the replacement.",
+        "Unknown cancellation or submission outcomes preserve the original order identity and reservation and fail closed.",
+        "When a refreshed SELL target has no eligible replacement, durably latch Recovery Seller STOP and retain the existing active SELL and original BUY; never cancel coverage.",
+        "A failed durable SELL-intent persistence attempt before order registration must latch the run-local account STOP without registering an active UNKNOWN order or invoking the broker.",
+        "SELL-plan preview uses a valid hypothetical ACCUMULATING cycle with prior SELL identity and terminal fields cleared, without mutating persisted cycle state or reservation.",
+        "Post-fill SELL-plan preview merges event and last-runtime price maps so an empty event state cannot erase the latest fresh market price."
+      ]
     }
   ],
   "coverageBaseline": {
@@ -4023,7 +4361,7 @@
       "branches": 83.22,
       "functions": 96
     },
-    "note": "The original 30 critical-module floors retain their measured baseline provenance. The seven additional critical modules introduced by release PR #1662 were measured from its develop source head and then re-measured with all 37 modules enforced in workflow run 44966859719; their per-module baseline and minimum values are recorded in moduleCoverage. The start-provider-accounts.js module was separately measured from develop 6405aafa1824e61de7fee420f54b436eed30cb5e in workflow run 45934755515 (Harvester job 140295275348); its measured baseline is lines 92.78%, branches 76.83%, functions 97.87%, with policy floors 90%, 75%, and 95%. The Recovery Seller STOP workflow and resolver were measured from develop source SHA 2a030b960ba43a6911a98b2f5b2662b04eef5453 in workflow run 46041844024 (Harvester job 140651244165), before their implementation changes; measured baselines and non-weakened minimum floors are recorded in moduleCoverage. Exact implementation-head coverage from run 46045551059 (Harvester job 140663786408): STOP workflow 96.53% lines / 93.22% branches / 100% functions; STOP resolver 98.78% lines / 92.45% branches / 100% functions. The three offline Recovery Seller BUY replay/account-audit modules were baselined from test-only PR #1938 head 40b63d6af69703ba896cb844a1eea6a5cf0faac4 (coverage workflow run 46040222360, Harvester job 140645766306), with source base develop d9330f58c2238afa8d2b0a7ff20734faaec93032. A source comparison to develop 21f32ad24719875a20cc7ef38c76dfc16beed085 found no changes in these three modules, so the measured values remain the exact develop-source baseline. Exact PR #1939 head dc6665d961570d4b3513486fbeef9313808c39d8 coverage run 46056521344 (Harvester job 140700245057) enforced the expanded 53-module inventory; all critical module floors passed. The lifecycle-event-dtos.js module was separately measured against the current develop source: PR #2016 head 3095ff3139f725c4a951a6b2133b62644902b44b contains the same file blob as develop base 13c3b66a4aa0c48ec37714ff016a2477789fddab. Coverage workflow run 46189582044 (Harvester job 141117081941) measured 95.38% lines, 84.49% branches, and 96.91% functions; policy floors are 95%, 80%, and 95%. Exact PR #2017 implementation head bdeda2692c4b4994cb649cdb4fb7e55e8015f299 coverage workflow run 46242593246 (Harvester job 141282535055): lifecycle-event-dtos.js 95.48% lines / 85.59% branches / 97.06% functions; validate-operational-state-recovery-facts.js 97.10% lines / 93.40% branches / 100% functions. All critical-module floors passed. Exact PR #2017 head e5db3e9233655b1ac7ef371ba39970a1b0da8c8a coverage workflow run 46244922006 (Harvester job 141289792729): lifecycle-event-dtos.js 95.49% lines / 85.61% branches / 97.06% functions; recovery-completion.js 99.19% lines / 97.37% branches / 100% functions; validate-operational-state-recovery-facts.js 96.84% lines / 92.73% branches / 100% functions. All critical-module floors passed. The newly introduced shared sell-price module is covered by its focused five-case unit suite; its module floor is initialized at the measured 100% coverage result from the exact PR implementation head and follows the 95% baseline policy. Aggressive per-BUY domain modules first introduced in PR #2069 are baselined from implementation head dc7ffe7d63320e85c02ceee97f92b5fa44fa74e9 (Unit Tests workflow run 46625110023, Harvester job 142564738348); they do not exist in the develop source baseline. Measured lines/branches/functions: aggressive-strategy.js 95.05/89.61/100; aggressive-inventory-basis.js 90.76/71.11/96.97; aggressive-sell-plan.js 100/100/100; resolve-aggressive-mode.js 97.53/94.12/100; sell-price.js 100/100/100. Floors use the same measured-baseline 5-point policy; latestObserved is refreshed by exact-head coverage. The consolidated Aggressive recovery SELL planner was measured on exact implementation head 81fedfe4e6e7d4f56d851c98ebb84ea9915356c2 (coverage workflow run 46628902846, Harvester job 142578128731): 100% lines / 100% branches / 100% functions; policy floors are 95/95/95. The Aggressive GRID BUY planner was measured on exact implementation head 1246050647ce77c5449dcdd1a4c8ffdf63cf3a77 (coverage workflow run 46631285392, Harvester job 142586288159): 99.23% lines / 96.39% branches / 100% functions; policy floors are 95/95/95. The GC grid BUY submission module first introduced in PR #2075 head cf9ae4c021f60968b974de96604be76ec50dd4e6 was measured in coverage workflow run 47453663815 (Harvester job 145461872276): lines 96.10%, branches 93.06%, functions 96.15%; policy floors are 95%, 90%, and 95%. Exact PR #2107 head 66f201dc9b0b24edb2630341bd527723a67e707a passed the 133-module critical coverage gate in workflow 48178630470 (Harvester job 147875501085); latestCoverageMeasurement records its aggregate values. All formerly provisional zero floors for the extracted strategy modules have been replaced with measured non-zero baselines and policy floors."
+    "note": "The original 30 critical-module floors retain their measured baseline provenance. The seven additional critical modules introduced by release PR #1662 were measured from its develop source head and then re-measured with all 37 modules enforced in workflow run 44966859719; their per-module baseline and minimum values are recorded in moduleCoverage. The start-provider-accounts.js module was separately measured from develop 6405aafa1824e61de7fee420f54b436eed30cb5e in workflow run 45934755515 (Harvester job 140295275348); its measured baseline is lines 92.78%, branches 76.83%, functions 97.87%, with policy floors 90%, 75%, and 95%. The Recovery Seller STOP workflow and resolver were measured from develop source SHA 2a030b960ba43a6911a98b2f5b2662b04eef5453 in workflow run 46041844024 (Harvester job 140651244165), before their implementation changes; measured baselines and non-weakened minimum floors are recorded in moduleCoverage. Exact implementation-head coverage from run 46045551059 (Harvester job 140663786408): STOP workflow 96.53% lines / 93.22% branches / 100% functions; STOP resolver 98.78% lines / 92.45% branches / 100% functions. The three offline Recovery Seller BUY replay/account-audit modules were baselined from test-only PR #1938 head 40b63d6af69703ba896cb844a1eea6a5cf0faac4 (coverage workflow run 46040222360, Harvester job 140645766306), with source base develop d9330f58c2238afa8d2b0a7ff20734faaec93032. A source comparison to develop 21f32ad24719875a20cc7ef38c76dfc16beed085 found no changes in these three modules, so the measured values remain the exact develop-source baseline. Exact PR #1939 head dc6665d961570d4b3513486fbeef9313808c39d8 coverage run 46056521344 (Harvester job 140700245057) enforced the expanded 53-module inventory; all critical module floors passed. The lifecycle-event-dtos.js module was separately measured against the current develop source: PR #2016 head 3095ff3139f725c4a951a6b2133b62644902b44b contains the same file blob as develop base 13c3b66a4aa0c48ec37714ff016a2477789fddab. Coverage workflow run 46189582044 (Harvester job 141117081941) measured 95.38% lines, 84.49% branches, and 96.91% functions; policy floors are 95%, 80%, and 95%. Exact PR #2017 implementation head bdeda2692c4b4994cb649cdb4fb7e55e8015f299 coverage workflow run 46242593246 (Harvester job 141282535055): lifecycle-event-dtos.js 95.48% lines / 85.59% branches / 97.06% functions; validate-operational-state-recovery-facts.js 97.10% lines / 93.40% branches / 100% functions. All critical-module floors passed. Exact PR #2017 head e5db3e9233655b1ac7ef371ba39970a1b0da8c8a coverage workflow run 46244922006 (Harvester job 141289792729): lifecycle-event-dtos.js 95.49% lines / 85.61% branches / 97.06% functions; recovery-completion.js 99.19% lines / 97.37% branches / 100% functions; validate-operational-state-recovery-facts.js 96.84% lines / 92.73% branches / 100% functions. All critical-module floors passed. The newly introduced shared sell-price module is covered by its focused five-case unit suite; its module floor is initialized at the measured 100% coverage result from the exact PR implementation head and follows the 95% baseline policy. Aggressive per-BUY domain modules first introduced in PR #2069 are baselined from implementation head dc7ffe7d63320e85c02ceee97f92b5fa44fa74e9 (Unit Tests workflow run 46625110023, Harvester job 142564738348); they do not exist in the develop source baseline. Measured lines/branches/functions: aggressive-strategy.js 95.05/89.61/100; aggressive-inventory-basis.js 90.76/71.11/96.97; aggressive-sell-plan.js 100/100/100; resolve-aggressive-mode.js 97.53/94.12/100; sell-price.js 100/100/100. Floors use the same measured-baseline 5-point policy; latestObserved is refreshed by exact-head coverage. The consolidated Aggressive recovery SELL planner was measured on exact implementation head 81fedfe4e6e7d4f56d851c98ebb84ea9915356c2 (coverage workflow run 46628902846, Harvester job 142578128731): 100% lines / 100% branches / 100% functions; policy floors are 95/95/95. The Aggressive GRID BUY planner was measured on exact implementation head 1246050647ce77c5449dcdd1a4c8ffdf63cf3a77 (coverage workflow run 46631285392, Harvester job 142586288159): 99.23% lines / 96.39% branches / 100% functions; policy floors are 95/95/95. The GC grid BUY submission module first introduced in PR #2075 head cf9ae4c021f60968b974de96604be76ec50dd4e6 was measured in coverage workflow run 47453663815 (Harvester job 145461872276): lines 96.10%, branches 93.06%, functions 96.15%; policy floors are 95%, 90%, and 95%. Exact PR #2107 head 66f201dc9b0b24edb2630341bd527723a67e707a passed the 133-module critical coverage gate in workflow 48178630470 (Harvester job 147875501085); latestCoverageMeasurement records its aggregate values. All formerly provisional zero floors for the extracted strategy modules have been replaced with measured non-zero baselines and policy floors. The eight new Recovery Seller modules introduced by PR #2105 are baselined from exact implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); their measured module values and policy floors are recorded individually in moduleCoverage because they do not exist in the develop baseline."
   },
   "moduleCoverage": [
     {
@@ -4536,6 +4874,24 @@
       }
     },
     {
+      "path": "src/bootstrap/user-data/create-user-data-event-handler.js",
+      "baseline": {
+        "lines": 91.58,
+        "branches": 85.23,
+        "functions": 91.43
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 85,
+        "functions": 90
+      },
+      "latestObserved": {
+        "lines": 91.58,
+        "branches": 85.23,
+        "functions": 91.43
+      }
+    },
+    {
       "path": "src/domain/fills/fill-fingerprint.js",
       "baseline": {
         "lines": 96.08,
@@ -4624,6 +4980,26 @@
         "branches": 90.1,
         "functions": 100
       }
+    },
+    {
+      "path": "src/domain/orders/recovery-sell-cancellation-error.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 66.67,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 65,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 100,
+        "branches": 66.67,
+        "functions": 100
+      },
+      "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
+      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
     },
     {
       "path": "src/domain/orders/recovery-seller-submission-ownership.js",
@@ -4951,6 +5327,86 @@
         "branches": 87.01,
         "functions": 97.5
       }
+    },
+    {
+      "path": "src/domain/strategies/recovery-seller/cycle-state.js",
+      "baseline": {
+        "lines": 93.21,
+        "branches": 84.88,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 80,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 93.21,
+        "branches": 84.88,
+        "functions": 100
+      },
+      "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
+      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
+    },
+    {
+      "path": "src/domain/strategies/recovery-seller/evaluate-buy-decision.js",
+      "baseline": {
+        "lines": 90.65,
+        "branches": 80.69,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 90,
+        "branches": 80,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 90.65,
+        "branches": 80.69,
+        "functions": 100
+      },
+      "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
+      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
+    },
+    {
+      "path": "src/domain/strategies/recovery-seller/recovery-seller-accounting-error.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 95,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 100,
+        "branches": 100,
+        "functions": 100
+      },
+      "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
+      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
+    },
+    {
+      "path": "src/domain/strategies/recovery-seller/recovery-seller-transition-error.js",
+      "baseline": {
+        "lines": 100,
+        "branches": 81.82,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 80,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 100,
+        "branches": 81.82,
+        "functions": 100
+      },
+      "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
+      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
     },
     {
       "path": "src/domain/strategies/strategy-ids.js",
@@ -6225,6 +6681,26 @@
       }
     },
     {
+      "path": "src/use-cases/strategies/recovery-seller/create-order-event-workflow.js",
+      "baseline": {
+        "lines": 97.4,
+        "branches": 91.67,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 95,
+        "branches": 90,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 97.4,
+        "branches": 91.67,
+        "functions": 100
+      },
+      "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
+      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
+    },
+    {
       "path": "src/use-cases/strategies/recovery-seller/create-order-submitter.js",
       "baseline": {
         "lines": 90.03,
@@ -6261,6 +6737,26 @@
       }
     },
     {
+      "path": "src/use-cases/strategies/recovery-seller/create-sell-repricing-workflow.js",
+      "baseline": {
+        "lines": 84.03,
+        "branches": 81,
+        "functions": 90
+      },
+      "minimum": {
+        "lines": 80,
+        "branches": 80,
+        "functions": 90
+      },
+      "latestObserved": {
+        "lines": 84.03,
+        "branches": 81,
+        "functions": 90
+      },
+      "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
+      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
+    },
+    {
       "path": "src/use-cases/strategies/recovery-seller/create-stop-workflow.js",
       "baseline": {
         "lines": 96.59,
@@ -6295,6 +6791,26 @@
         "branches": 73.13,
         "functions": 100
       }
+    },
+    {
+      "path": "src/use-cases/strategies/recovery-seller/create-unknown-sell-reconciliation-workflow.js",
+      "baseline": {
+        "lines": 85.22,
+        "branches": 79.41,
+        "functions": 100
+      },
+      "minimum": {
+        "lines": 85,
+        "branches": 75,
+        "functions": 95
+      },
+      "latestObserved": {
+        "lines": 85.22,
+        "branches": 79.41,
+        "functions": 100
+      },
+      "baselineRevision": "387a5f0293fd1cd35c5d2b4f306e63404bd05b5c",
+      "baselineSource": "Initial measured module coverage from PR #2105 implementation head 387a5f0293fd1cd35c5d2b4f306e63404bd05b5c (Test Coverage workflow run 48437302092, Harvester job 148779494376); these modules did not have a measured develop-source baseline."
     },
     {
       "path": "src/use-cases/strategies/recovery-seller/evaluate-transition-for-market.js",

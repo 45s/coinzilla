@@ -429,6 +429,7 @@ function createApplicationUserDataEventHandler({ engine, workflow, userDataState
     getTradingEngine: () => engine,
     isTradingEnabled: () => true,
     isStopped: () => false,
+    refreshAccountSnapshot: async () => ({ ok: true }),
     logger: QUIET_LOGGER,
     onUserDataEvent: async () => undefined,
     getPortfolio: workflow.getPortfolio,

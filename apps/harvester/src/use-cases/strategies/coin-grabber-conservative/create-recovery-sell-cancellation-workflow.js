@@ -1,5 +1,23 @@
+/**
+ * Shared Recovery SELL cancellation and reconciliation coordinator.
+ *
+ * This module owns the ordered cancellation-intent, broker-cancel, canonical
+ * state, terminal-fill, and reservation-release boundary for an owned Recovery
+ * SELL. The steps share one order identity and must remain fail-closed as a
+ * single orchestration sequence. It is currently composed by Conservative
+ * order management and reused by Recovery Seller. Follow-up #2106 should
+ * extract the strategy-neutral cancellation core into shared use-cases and
+ * inject the RS-specific UNKNOWN-order resolver; do not duplicate this state
+ * machine in a strategy folder.
+ */
+
 import { CanonicalOrder } from "@coinzilla/entities"
+import {
+  RECOVERY_SELL_CANCELLATION_ERROR_CODES,
+  RecoverySellCancellationError,
+} from "../../../domain/orders/recovery-sell-cancellation-error.js"
 import { compareDecimal, toResult } from "@coinzilla/utils"
+import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
 import { failureResult, withFailure } from "../../recovery-failure.js"
 import { HARVESTER_EVENT_NAMES } from "../../../application/events/event-names.js"
 import {
@@ -46,7 +64,14 @@ async function prepareRecoverySellCancellation({ context, order, symbol }) {
   if (intent.ok) {
     return undefined
   }
-  const error = intent.errors?.[0] ?? new Error("Recovery SELL cancellation intent was not durably journaled")
+  const error = intent.errors?.[0] ?? new RecoverySellCancellationError({
+    message: "Recovery SELL cancellation intent was not durably journaled",
+    code: RECOVERY_SELL_CANCELLATION_ERROR_CODES.INTENT_NOT_DURABLE,
+    symbol,
+    order,
+    stage: "RECOVERY_SELL_CANCEL_INTENT",
+    operation: "publishDurableIntent",
+  })
   await context.pause({
     symbol,
     reason: "RECOVERY_SELL_CANCEL_INTENT_NOT_DURABLE",
@@ -81,7 +106,14 @@ async function executeRecoverySellCancellation({ context, order, symbol }) {
     })
   }
   if (!result?.ok || !(result.data instanceof CanonicalOrder)) {
-    const errors = result?.errors ?? [new Error("Broker did not confirm a canonical canceled order")]
+    const errors = result?.errors ?? [new RecoverySellCancellationError({
+      message: "Broker did not confirm a canonical canceled order",
+      code: RECOVERY_SELL_CANCELLATION_ERROR_CODES.BROKER_CANCEL_NOT_CANONICAL,
+      symbol,
+      order,
+      stage: "RECOVERY_SELL_CANCEL_CONFIRMATION",
+      operation: "cancelOrder",
+    })]
     const failed = await context.markCancellationFailure({
       symbol,
       order,
@@ -118,11 +150,18 @@ async function requestRecoverySellCancellation({ context, order, symbol }) {
   })
 }
 
-function getRecoveryCycleCompletionFailure({ completion }) {
+function getRecoveryCycleCompletionFailure({ completion, symbol, order }) {
   if (!completion?.ok) {
     return {
       reason: completion?.data?.reason ?? "RECOVERY_CYCLE_COMPLETION_FAILED",
-      errors: completion?.errors ?? [new Error("Recovery cycle completion evaluation failed")],
+      errors: completion?.errors ?? [new RecoverySellCancellationError({
+        message: "Recovery cycle completion evaluation failed",
+        code: RECOVERY_SELL_CANCELLATION_ERROR_CODES.CYCLE_COMPLETION_EVALUATION_FAILED,
+        symbol,
+        order,
+        stage: "RECOVERY_SELL_CYCLE_COMPLETION",
+        operation: "completeRecoveryCycle",
+      })],
     }
   }
   const allowedContinuationReasons = [
@@ -134,7 +173,14 @@ function getRecoveryCycleCompletionFailure({ completion }) {
   }
   return {
     reason: completion.data?.reason ?? "RECOVERY_CYCLE_COMPLETION_BLOCKED",
-    error: new Error("Recovery cycle completion was not eligible after terminal FILLED reconciliation"),
+    error: new RecoverySellCancellationError({
+      message: "Recovery cycle completion was not eligible after terminal FILLED reconciliation",
+      code: RECOVERY_SELL_CANCELLATION_ERROR_CODES.CYCLE_COMPLETION_BLOCKED,
+      symbol,
+      order,
+      stage: "RECOVERY_SELL_CYCLE_COMPLETION",
+      operation: "completeRecoveryCycle",
+    }),
   }
 }
 
@@ -151,7 +197,11 @@ async function completeFilledRecoverySellCycle({ context, order, symbol }) {
       completion,
     })
   }
-  const failure = getRecoveryCycleCompletionFailure({ completion })
+  const failure = getRecoveryCycleCompletionFailure({
+    completion,
+    symbol,
+    order,
+  })
   if (failure) {
     await context.pause({
       symbol,
@@ -192,18 +242,7 @@ function publishCompletedRecoverySellCycle({ context, order, symbol, completion 
 }
 
 async function finishFilledRecoverySell({ context, order, symbol }) {
-  if (compareDecimal({
-    left: order.executedQuantity.amount,
-    right: order.originalQuantity.amount,
-  }) !== 0) {
-    await context.pause({
-      symbol,
-      reason: "RECOVERY_SELL_FILLED_QUANTITY_MISMATCH",
-    })
-    return toResult({
-      error: new Error("FILLED recovery SELL does not reconcile to its original quantity"),
-    })
-  }
+  // CanonicalOrder rejects FILLED orders unless executed quantity equals original quantity.
   try {
     context.assertReconciledSellExecution({
       order,
@@ -241,7 +280,7 @@ async function finishFilledRecoverySell({ context, order, symbol }) {
   })
 }
 
-function publishRecoverySellCancellationOutcome({ context, canceledOrder }) {
+function publishRecoverySellCancellationOutcome({ context, canceledOrder, symbol }) {
   if (canceledOrder.status === "CANCELED") {
     context.publishOrderCancelled({
       order: canceledOrder,
@@ -251,7 +290,132 @@ function publishRecoverySellCancellationOutcome({ context, canceledOrder }) {
   context.publishOrderCancelFailed({
     order: canceledOrder,
     outcome: canceledOrder.status === "FILLED" ? "ALREADY_FILLED" : "TERMINAL_STATE_CHANGED",
-    error: new Error(`Recovery SELL reached terminal status ${  canceledOrder.status  } while cancellation was in flight`),
+    error: new RecoverySellCancellationError({
+      message: `Recovery SELL reached terminal status ${canceledOrder.status} while cancellation was in flight`,
+      code: RECOVERY_SELL_CANCELLATION_ERROR_CODES.TERMINAL_STATE_CHANGED,
+      symbol,
+      order: canceledOrder,
+      stage: "RECOVERY_SELL_CANCEL_RACE",
+      operation: "cancelOrder",
+    }),
+  })
+}
+
+async function rejectStaleRecoverySellCancellation({ context, order, symbol, error } = {}) {
+  context.publishOrderCancelFailed({
+    order,
+    outcome: "CANCELLATION_RESPONSE_STALE",
+    error,
+  })
+  await context.pause({
+    symbol,
+    reason: "RECOVERY_SELL_CANCELLATION_RESPONSE_STALE",
+    error,
+  })
+  return recoverySellFailure({
+    error,
+    category: "ORDER_TRANSITION",
+    stage: "RECOVERY_SELL_CANCELLATION_RESPONSE_STALE",
+    retryable: true,
+  })
+}
+
+function validateStaleRecoverySellCanonicalLookup({ context, order, symbol, lookup }) {
+  if (lookup?.ok !== true) {
+    return {
+      result: rejectStaleRecoverySellCancellation({
+        context,
+        order,
+        symbol,
+        error: lookup?.errors?.[0] ??
+          new RecoverySellCancellationError({
+            message: "Canonical Recovery Seller SELL state is unavailable after a stale cancellation response",
+            code: RECOVERY_SELL_CANCELLATION_ERROR_CODES.CANONICAL_ORDER_UNAVAILABLE,
+            symbol,
+            order,
+            stage: "RECOVERY_SELL_STALE_CANCEL_RECONCILIATION",
+            operation: "getCanonicalOrder",
+          }),
+      }),
+    }
+  }
+  const canonicalOrder = lookup.data
+  if (!isMatchingCanonicalRecoverySellOrder({
+    canonicalOrder,
+    order,
+  })) {
+    return {
+      result: rejectStaleRecoverySellCancellation({
+        context,
+        order,
+        symbol,
+        error: new RecoverySellCancellationError({
+          message: "Broker did not return the identity-matching canonical Recovery Seller SELL after cancellation",
+          code: RECOVERY_SELL_CANCELLATION_ERROR_CODES.CANONICAL_ORDER_IDENTITY_MISMATCH,
+          symbol,
+          order,
+          stage: "RECOVERY_SELL_STALE_CANCEL_RECONCILIATION",
+          operation: "getCanonicalOrder",
+        }),
+      }),
+    }
+  }
+  return { canonicalOrder }
+}
+
+function resolveStaleRecoverySellCancellationLookup({ context, order, symbol, lookup }) {
+  const canonicalResult = validateStaleRecoverySellCanonicalLookup({
+    context,
+    order,
+    symbol,
+    lookup,
+  })
+  if (canonicalResult.result) {
+    return canonicalResult.result
+  }
+  const reconciliation = applyCanonicalRecoverySellOrder({
+    context,
+    order,
+    canonicalOrder: canonicalResult.canonicalOrder,
+    symbol,
+  })
+  if (reconciliation?.ok !== true) {
+    return reconciliation
+  }
+  const { order: resolvedOrder } = reconciliation.data
+  if (!["CANCELED", "FILLED", "EXPIRED", "REJECTED"].includes(resolvedOrder.status)) {
+    return rejectStaleRecoverySellCancellation({
+      context,
+      order,
+      symbol,
+      error: new RecoverySellCancellationError({
+        message: "Recovery SELL cancellation response is stale relative to a newer non-terminal order update",
+        code: RECOVERY_SELL_CANCELLATION_ERROR_CODES.CANONICAL_ORDER_STALE,
+        symbol,
+        order,
+        stage: "RECOVERY_SELL_CANCEL_RACE",
+        operation: "applyCanonicalRecoverySellOrder",
+      }),
+    })
+  }
+  return toResult({
+    data: {
+      order: resolvedOrder,
+    },
+  })
+}
+
+async function reconcileStaleRecoverySellCancellation({ context, order, symbol } = {}) {
+  const lookup = await fetchCanonicalRecoverySellOrder({
+    context,
+    order,
+    symbol,
+  })
+  return resolveStaleRecoverySellCancellationLookup({
+    context,
+    order,
+    symbol,
+    lookup,
   })
 }
 
@@ -260,7 +424,14 @@ async function resolveRecoverySellCancellationOrder({ context, order, canceledOr
     order: canceledOrder,
   })
   if (update.unknown) {
-    const error = new Error("Canceled recovery SELL is not registered by Harvester")
+    const error = new RecoverySellCancellationError({
+      message: "Canceled recovery SELL is not registered by Harvester",
+      code: RECOVERY_SELL_CANCELLATION_ERROR_CODES.ORDER_NOT_REGISTERED,
+      symbol,
+      order,
+      stage: "RECOVERY_SELL_CANCEL_REGISTRY",
+      operation: "applyCanonicalRecoverySellOrder",
+    })
     context.publishOrderCancelFailed({
       order,
       outcome: "NOT_REGISTERED",
@@ -284,28 +455,22 @@ async function resolveRecoverySellCancellationOrder({ context, order, canceledOr
     const latestOrder = context.state.registry.getOrder({
       clientOrderId: canceledOrder.clientOrderId,
     })
-    if (!terminalStatuses.has(latestOrder?.status)) {
-      const error = new Error("Recovery SELL cancellation response was stale relative to a newer non-terminal order update")
-      context.publishOrderCancelFailed({
+    if (terminalStatuses.has(latestOrder?.status)) {
+      effectiveCanceledOrder = latestOrder
+    } else {
+      const reconciliation = await reconcileStaleRecoverySellCancellation({
+        context,
         order,
-        outcome: "CANCELLATION_RESPONSE_STALE",
-        error,
-      })
-      await context.pause({
         symbol,
-        reason: "RECOVERY_SELL_CANCELLATION_RESPONSE_STALE",
-        error,
       })
-      return recoverySellFailure({
-        error,
-        category: "ORDER_TRANSITION",
-        stage: "RECOVERY_SELL_CANCELLATION_RESPONSE_STALE",
-        retryable: true,
-      })
+      if (reconciliation?.ok !== true) {
+        return reconciliation
+      }
+      effectiveCanceledOrder = reconciliation.data.order
     }
-    effectiveCanceledOrder = latestOrder
+  } else {
+    context.state.registry = update.registry
   }
-  context.state.registry = update.registry
   return toResult({
     data: {
       canceledOrder: effectiveCanceledOrder,
@@ -314,7 +479,14 @@ async function resolveRecoverySellCancellationOrder({ context, order, canceledOr
 }
 
 async function rejectUnconfirmedRecoverySellCancellation({ context, order, symbol }) {
-  const error = new Error("Recovery SELL did not reach an authoritative terminal state")
+  const error = new RecoverySellCancellationError({
+    message: "Recovery SELL did not reach an authoritative terminal state",
+    code: RECOVERY_SELL_CANCELLATION_ERROR_CODES.CANCELLATION_UNCONFIRMED,
+    symbol,
+    order,
+    stage: "RECOVERY_SELL_CANCEL_CONFIRMATION",
+    operation: "getCanonicalOrder",
+  })
   context.publishOrderCancelFailed({
     order,
     outcome: "CANCELLATION_UNCONFIRMED",
@@ -326,12 +498,25 @@ async function rejectUnconfirmedRecoverySellCancellation({ context, order, symbo
     error,
   })
   return recoverySellFailure({
-    error: new Error("Recovery SELL cancellation did not reach a terminal state"),
+    error: new RecoverySellCancellationError({
+      message: "Recovery SELL cancellation did not reach a terminal state",
+      code: RECOVERY_SELL_CANCELLATION_ERROR_CODES.CANCELLATION_UNCONFIRMED,
+      symbol,
+      order,
+      stage: "RECOVERY_SELL_CANCEL_CONFIRMATION",
+      operation: "cancelAndReconcile",
+    }),
   })
 }
 
 async function rejectRecoverySellQuantityMismatch({ context, symbol }) {
-  const error = new Error("Non-FILLED terminal recovery SELL reports its full original quantity as executed")
+  const error = new RecoverySellCancellationError({
+    message: "Non-FILLED terminal recovery SELL reports its full original quantity as executed",
+    code: RECOVERY_SELL_CANCELLATION_ERROR_CODES.TERMINAL_QUANTITY_MISMATCH,
+    symbol,
+    stage: "RECOVERY_SELL_TERMINAL_QUANTITY",
+    operation: "reconcileTerminalOrderFills",
+  })
   await context.pause({
     symbol,
     reason: "RECOVERY_SELL_TERMINAL_STATUS_QUANTITY_MISMATCH",
@@ -368,6 +553,7 @@ async function applyRecoverySellCancellation({ context, order, canceledOrder, sy
   publishRecoverySellCancellationOutcome({
     context,
     canceledOrder: effectiveCanceledOrder,
+    symbol,
   })
   const terminalReconciliation = await context.reconcileTerminalOrderFills({
     order: effectiveCanceledOrder,
@@ -400,8 +586,312 @@ async function applyRecoverySellCancellation({ context, order, canceledOrder, sy
 }
 
 
-async function processRecoverySellCancellation({ context, order, symbol }) {
-  if (order.status === "PENDING") {
+async function rejectUnknownRecoverySellOrder({ context, order, symbol, error } = {}) {
+  context.publishOrderCancelFailed({
+    order,
+    outcome: "ORDER_STATE_UNKNOWN",
+    error,
+  })
+  await context.pause({
+    symbol,
+    reason: "RECOVERY_SELL_ORDER_STATE_UNKNOWN",
+    error,
+  })
+  return recoverySellFailure({
+    error,
+    stage: "RECOVERY_SELL_ORDER_RECONCILIATION",
+  })
+}
+
+async function fetchCanonicalRecoverySellOrder({ context, order, symbol } = {}) {
+  if (typeof context.broker?.getCanonicalOrder !== "function" ||
+      typeof order.clientOrderId !== "string" || !order.clientOrderId.trim()) {
+    return toResult({
+      error: new RecoverySellCancellationError({
+        message: "Recovery SELL status is UNKNOWN and authoritative broker lookup is unavailable",
+        code: RECOVERY_SELL_CANCELLATION_ERROR_CODES.UNKNOWN_ORDER_LOOKUP_UNAVAILABLE,
+        symbol,
+        order,
+        stage: "RECOVERY_SELL_UNKNOWN_STATUS",
+        operation: "getCanonicalOrder",
+      }),
+    })
+  }
+  try {
+    const identifier = typeof order.brokerOrderId === "string" && order.brokerOrderId.trim()
+      ? { orderId: order.brokerOrderId }
+      : { clientOrderId: order.clientOrderId }
+    return await context.broker.getCanonicalOrder({
+      symbol,
+      ...identifier,
+    })
+  } catch (error) {
+    return toResult({ error })
+  }
+}
+
+function isMatchingCanonicalRecoverySellOrder({ canonicalOrder, order } = {}) {
+  const brokerOrderIdMatches = typeof order.brokerOrderId !== "string" ||
+    canonicalOrder?.brokerOrderId === order.brokerOrderId
+  return canonicalOrder instanceof CanonicalOrder &&
+    typeof canonicalOrder.brokerOrderId === "string" &&
+    canonicalOrder.brokerOrderId.trim().length > 0 &&
+    canonicalOrder.clientOrderId === order.clientOrderId &&
+    brokerOrderIdMatches &&
+    canonicalOrder.market?.id === order.market?.id &&
+    canonicalOrder.side === "SELL" &&
+    canonicalOrder.status !== "UNKNOWN"
+}
+
+function attachCanonicalRecoverySellBrokerIdentity({ context, order, canonicalOrder, symbol, registry }) {
+  let attachment
+  try {
+    attachment = registry.attachAcknowledgedBrokerOrderId({
+      order: canonicalOrder,
+    })
+  } catch (error) {
+    return rejectUnknownRecoverySellOrder({
+      context,
+      order,
+      symbol,
+      error,
+    })
+  }
+  if (!attachment?.registry) {
+    return rejectUnknownRecoverySellOrder({
+      context,
+      order,
+      symbol,
+      error: new RecoverySellCancellationError({
+        message: "Canonical Recovery Seller SELL broker identity could not be attached to its original order",
+        code: RECOVERY_SELL_CANCELLATION_ERROR_CODES.BROKER_ID_ATTACHMENT_FAILED,
+        symbol,
+        order,
+        stage: "RECOVERY_SELL_UNKNOWN_STATUS",
+        operation: "attachCanonicalBrokerOrderId",
+      }),
+    })
+  }
+  context.state.registry = attachment.registry
+  return undefined
+}
+
+function ensureCanonicalRecoverySellRegistry({ context, order, canonicalOrder, symbol } = {}) {
+  const { state } = context
+  const { registry } = state
+  const registeredOrder = registry.getOrder({
+    clientOrderId: order.clientOrderId,
+  })
+  if (!registeredOrder) {
+    return rejectUnknownRecoverySellOrder({
+      context,
+      order,
+      symbol,
+      error: new RecoverySellCancellationError({
+        message: "Unknown Recovery Seller SELL is not registered under its original client order identity",
+        code: RECOVERY_SELL_CANCELLATION_ERROR_CODES.UNKNOWN_ORDER_IDENTITY_MISMATCH,
+        symbol,
+        order,
+        stage: "RECOVERY_SELL_UNKNOWN_STATUS",
+        operation: "resolveRegisteredOrder",
+      }),
+    })
+  }
+  if (!registeredOrder.brokerOrderId && canonicalOrder.brokerOrderId) {
+    const attachmentResult = attachCanonicalRecoverySellBrokerIdentity({
+      context,
+      order,
+      canonicalOrder,
+      symbol,
+      registry,
+    })
+    if (attachmentResult?.ok === false) {
+      return attachmentResult
+    }
+  }
+  return toResult({
+    data: {
+      registry: state.registry,
+    },
+  })
+}
+
+function resolveAppliedCanonicalRecoverySellOrder({ context, order, canonicalOrder, symbol, update }) {
+  if (update?.unknown === true) {
+    return rejectUnknownRecoverySellOrder({
+      context,
+      order,
+      symbol,
+      error: new RecoverySellCancellationError({
+        message: "Canonical Recovery Seller SELL is not registered under its original client order identity",
+        code: RECOVERY_SELL_CANCELLATION_ERROR_CODES.UNKNOWN_ORDER_IDENTITY_MISMATCH,
+        symbol,
+        order,
+        stage: "RECOVERY_SELL_UNKNOWN_STATUS",
+        operation: "resolveRegisteredOrder",
+      }),
+    })
+  }
+  if (update.stale !== true) {
+    context.state.registry = update.registry
+  }
+  const resolvedOrder = update.stale === true
+    ? context.state.registry.getOrder({
+      clientOrderId: order.clientOrderId,
+    })
+    : canonicalOrder
+  if (!resolvedOrder || resolvedOrder.status === "UNKNOWN") {
+    return rejectUnknownRecoverySellOrder({
+      context,
+      order,
+      symbol,
+      error: new RecoverySellCancellationError({
+        message: "Canonical Recovery Seller SELL lookup did not resolve the registered order state",
+        code: RECOVERY_SELL_CANCELLATION_ERROR_CODES.CANONICAL_ORDER_UPDATE_FAILED,
+        symbol,
+        order,
+        stage: "RECOVERY_SELL_UNKNOWN_STATUS",
+        operation: "applyCanonicalRecoverySellOrder",
+      }),
+    })
+  }
+  return toResult({
+    data: {
+      order: resolvedOrder,
+    },
+  })
+}
+
+function applyCanonicalRecoverySellOrder({ context, order, canonicalOrder, symbol } = {}) {
+  const registryResult = ensureCanonicalRecoverySellRegistry({
+    context,
+    order,
+    canonicalOrder,
+    symbol,
+  })
+  if (registryResult?.ok !== true) {
+    return registryResult
+  }
+  const { registry } = registryResult.data
+  let update
+  try {
+    update = registry.applyUpdate({
+      order: canonicalOrder,
+    })
+  } catch (error) {
+    return rejectUnknownRecoverySellOrder({
+      context,
+      order,
+      symbol,
+      error,
+    })
+  }
+  return resolveAppliedCanonicalRecoverySellOrder({
+    context,
+    order,
+    canonicalOrder,
+    symbol,
+    update,
+  })
+}
+
+async function reconcileUnknownRecoverySellOrder({ context, order, symbol } = {}) {
+  const lookup = await fetchCanonicalRecoverySellOrder({
+    context,
+    order,
+    symbol,
+  })
+  if (lookup?.ok !== true) {
+    return rejectUnknownRecoverySellOrder({
+      context,
+      order,
+      symbol,
+      error: lookup?.errors?.[0] ??
+        new RecoverySellCancellationError({
+        message: "Canonical Recovery Seller SELL lookup did not return an authoritative result",
+        code: RECOVERY_SELL_CANCELLATION_ERROR_CODES.CANONICAL_ORDER_UNAVAILABLE,
+        symbol,
+        order,
+        stage: "RECOVERY_SELL_UNKNOWN_STATUS",
+        operation: "getCanonicalOrder",
+      }),
+    })
+  }
+  const canonicalOrder = lookup.data
+  if (!isMatchingCanonicalRecoverySellOrder({
+    canonicalOrder,
+    order,
+  })) {
+    return rejectUnknownRecoverySellOrder({
+      context,
+      order,
+      symbol,
+      error: lookup.errors?.[0] ??
+        new RecoverySellCancellationError({
+        message: "Broker did not return the identity-matching canonical Recovery Seller SELL state",
+        code: RECOVERY_SELL_CANCELLATION_ERROR_CODES.CANONICAL_ORDER_IDENTITY_MISMATCH,
+        symbol,
+        order,
+        stage: "RECOVERY_SELL_UNKNOWN_STATUS",
+        operation: "getCanonicalOrder",
+      }),
+    })
+  }
+  return applyCanonicalRecoverySellOrder({
+    context,
+    order,
+    canonicalOrder,
+    symbol,
+  })
+}
+
+function resolveRecoverySellOrderBeforeCancellation({
+  context,
+  order,
+  symbol,
+  strategyId,
+} = {}) {
+  if (order.status !== "UNKNOWN") {
+    return toResult({
+      data: {
+        order,
+      },
+    })
+  }
+  if (strategyId === StrategyId.RECOVERY_SELLER) {
+    return reconcileUnknownRecoverySellOrder({
+      context,
+      order,
+      symbol,
+    })
+  }
+  return rejectUnknownRecoverySellOrder({
+    context,
+    order,
+    symbol,
+    error: new RecoverySellCancellationError({
+      message: "Cannot safely cancel a recovery SELL with unknown status",
+      code: RECOVERY_SELL_CANCELLATION_ERROR_CODES.UNKNOWN_ORDER_STATUS,
+      symbol,
+      order,
+      stage: "RECOVERY_SELL_UNKNOWN_STATUS",
+      operation: "cancelOrder",
+    }),
+  })
+}
+
+async function processRecoverySellCancellation({ context, order, symbol, strategyId }) {
+  const resolution = await resolveRecoverySellOrderBeforeCancellation({
+    context,
+    order,
+    symbol,
+    strategyId,
+  })
+  if (resolution?.ok !== true) {
+    return resolution
+  }
+  const { order: currentOrder } = resolution.data
+  if (currentOrder.status === "PENDING") {
     context.state.replacementIntents.add(symbol)
     return toResult({
       data: {
@@ -410,42 +900,280 @@ async function processRecoverySellCancellation({ context, order, symbol }) {
       },
     })
   }
-  if (order.status === "UNKNOWN") {
-    const error = new Error("Cannot safely cancel a recovery SELL with unknown status")
-    context.publishOrderCancelFailed({
-      order,
-      outcome: "ORDER_STATE_UNKNOWN",
-      error,
-    })
-    await context.pause({
+  if (["CANCELED", "FILLED", "EXPIRED", "REJECTED"].includes(currentOrder.status)) {
+    return applyRecoverySellCancellation({
+      context,
+      order: currentOrder,
+      canceledOrder: currentOrder,
       symbol,
-      reason: "RECOVERY_SELL_ORDER_STATE_UNKNOWN",
     })
-    return recoverySellFailure({
-      error,
+  }
+  if (!["OPEN", "PARTIALLY_FILLED"].includes(currentOrder.status)) {
+    return rejectUnknownRecoverySellOrder({
+      context,
+      order: currentOrder,
+      symbol,
+      error: new RecoverySellCancellationError({
+        message: "Recovery SELL has no authoritative cancellable broker state",
+        code: RECOVERY_SELL_CANCELLATION_ERROR_CODES.CANONICAL_ORDER_UNAVAILABLE,
+        symbol,
+        order: currentOrder,
+        stage: "RECOVERY_SELL_CANCEL_STATE",
+        operation: "cancelOrder",
+      }),
     })
   }
   const result = await requestRecoverySellCancellation({
     context,
-    order,
+    order: currentOrder,
     symbol,
   })
-  if (!result?.ok) {
+  if (result?.ok !== true) {
     return result
   }
   return applyRecoverySellCancellation({
     context,
-    order,
+    order: currentOrder,
     canceledOrder: result.data,
     symbol,
   })
 }
 
-async function cancelRecoverySells({ context, symbol, marketId, getOwnedActiveOrders }) {
-  const activeSells = getOwnedActiveOrders({
-    state: context.state,
-    marketId,
-  }).filter((order) => order.side === "SELL")
+function resolveReconciledActiveRecoverySellFills({ context, order, symbol, reconciledOrder }) {
+  if (!reconciledOrder) {
+    return rejectUnknownRecoverySellOrder({
+      context,
+      order,
+      symbol,
+      error: new RecoverySellCancellationError({
+        message: "Active Recovery SELL fill reconciliation returned no canonical order",
+        code: RECOVERY_SELL_CANCELLATION_ERROR_CODES.ACTIVE_FILL_RECONCILIATION_ORDER_MISSING,
+        symbol,
+        order,
+        stage: "RS_ACTIVE_ORDER_FILL_RECONCILIATION",
+        operation: "reconcileOwnedOrderFills",
+      }),
+    })
+  }
+  if (["FILLED", "CANCELED", "EXPIRED", "REJECTED"].includes(reconciledOrder.status)) {
+    return applyRecoverySellCancellation({
+      context,
+      order: reconciledOrder,
+      canceledOrder: reconciledOrder,
+      symbol,
+    })
+  }
+  if (["OPEN", "PARTIALLY_FILLED"].includes(reconciledOrder.status)) {
+    return toResult({
+      data: {
+        order: reconciledOrder,
+        fillsReconciled: true,
+      },
+    })
+  }
+  return rejectUnknownRecoverySellOrder({
+    context,
+    order: reconciledOrder,
+    symbol,
+    error: new RecoverySellCancellationError({
+      message: "Canonical Recovery SELL fill reconciliation did not resolve to an active or terminal order",
+      code: RECOVERY_SELL_CANCELLATION_ERROR_CODES.ACTIVE_FILL_RECONCILIATION_STATE_UNRESOLVED,
+      symbol,
+      order: reconciledOrder,
+      stage: "RS_ACTIVE_ORDER_FILL_RECONCILIATION",
+      operation: "reconcileOwnedOrderFills",
+    }),
+  })
+}
+
+async function reconcileActiveRecoverySellFills({ context, order, symbol }) {
+  if (typeof context.reconcileOwnedOrderFills !== "function") {
+    return rejectUnknownRecoverySellOrder({
+      context,
+      order,
+      symbol,
+      error: new RecoverySellCancellationError({
+        message: "Active Recovery SELL reconciliation requires canonical history and fill reconciliation",
+        code: RECOVERY_SELL_CANCELLATION_ERROR_CODES.ACTIVE_FILL_RECONCILIATION_UNAVAILABLE,
+        symbol,
+        order,
+        stage: "RS_ACTIVE_ORDER_FILL_RECONCILIATION",
+        operation: "reconcileOwnedOrderFills",
+      }),
+    })
+  }
+  const result = await context.reconcileOwnedOrderFills({ order })
+  if (result?.ok !== true) {
+    return result
+  }
+  return resolveReconciledActiveRecoverySellFills({
+    context,
+    order,
+    symbol,
+    reconciledOrder: result.data?.order,
+  })
+}
+
+async function processRecoverySellReconciliation({ context, order, symbol, strategyId }) {
+  const resolution = await resolveRecoverySellOrderBeforeCancellation({
+    context,
+    order,
+    symbol,
+    strategyId,
+  })
+  if (resolution?.ok !== true) {
+    return resolution
+  }
+  const { order: currentOrder } = resolution.data
+  if (currentOrder.status === "PENDING") {
+    return toResult({
+      data: {
+        order: currentOrder,
+        deferred: true,
+      },
+    })
+  }
+  if (["CANCELED", "FILLED", "EXPIRED", "REJECTED"].includes(currentOrder.status)) {
+    const terminalResult = await applyRecoverySellCancellation({
+      context,
+      order: currentOrder,
+      canceledOrder: currentOrder,
+      symbol,
+    })
+    if (terminalResult?.ok !== true) {
+      return terminalResult
+    }
+    return toResult({
+      data: {
+        order: currentOrder,
+        terminalReconciled: true,
+      },
+    })
+  }
+  if (!["OPEN", "PARTIALLY_FILLED"].includes(currentOrder.status)) {
+    return rejectUnknownRecoverySellOrder({
+      context,
+      order: currentOrder,
+      symbol,
+      error: new RecoverySellCancellationError({
+      message: "Canonical Recovery Seller SELL did not resolve to an active or reconciled terminal state",
+      code: RECOVERY_SELL_CANCELLATION_ERROR_CODES.UNKNOWN_ORDER_STATUS,
+      symbol,
+      order: currentOrder,
+      stage: "RECOVERY_SELL_UNKNOWN_STATUS",
+      operation: "resolveRecoverySellOrderBeforeCancellation",
+    }),
+    })
+  }
+  return reconcileActiveRecoverySellFills({
+    context,
+    order: currentOrder,
+    symbol,
+  })
+}
+
+async function reconcileRecoverySellsWithoutCancellation({
+  context,
+  activeSells,
+  symbol,
+  strategyId,
+}) {
+  const reconciledOrders = []
+  for (const order of activeSells) {
+    context.logger?.info?.({
+      message: "Harvester Recovery Seller SELL reconciliation requested",
+      reason: "UNKNOWN_SELL_CANONICAL_RECONCILIATION",
+      symbol,
+      clientOrderId: order.clientOrderId,
+      brokerOrderId: order.brokerOrderId,
+    })
+    const result = await processRecoverySellReconciliation({
+      context,
+      order,
+      symbol,
+      strategyId,
+    })
+    if (result?.ok !== true) {
+      return result
+    }
+    if (result.data?.deferred === true) {
+      return toResult({
+        data: {
+          deferred: true,
+          reconciledOrders,
+        },
+      })
+    }
+    reconciledOrders.push(result.data.order)
+  }
+  return toResult({
+    data: {
+      reconciledOrders,
+    },
+  })
+}
+
+
+function isRecoverySellCancellationTarget({
+  context,
+  order,
+  strategyId,
+  positionId,
+  cycleId,
+}) {
+  if (order.side !== "SELL") {
+    return false
+  }
+  if (strategyId === undefined) {
+    return true
+  }
+  const ownership = context.state.registry.getOwnership({
+    clientOrderId: order.clientOrderId,
+    brokerOrderId: order.brokerOrderId,
+  })
+  return ownership?.strategyId === strategyId &&
+    ownership.positionId === positionId &&
+    ownership.cycleId === cycleId
+}
+
+async function rejectUnscopedRecoverySellerCancellation({
+  context,
+  symbol,
+  strategyId,
+  positionId,
+  cycleId,
+}) {
+  if (strategyId === undefined ||
+      (typeof positionId === "string" && positionId.trim() &&
+       typeof cycleId === "string" && cycleId.trim())) {
+    return undefined
+  }
+  const error = new RecoverySellCancellationError({
+    message: "Recovery Seller SELL cancellation requires verified Position and cycle ownership",
+    code: RECOVERY_SELL_CANCELLATION_ERROR_CODES.OWNERSHIP_UNAVAILABLE,
+    symbol,
+    stage: "RECOVERY_SELL_CANCELLATION_OWNERSHIP",
+    operation: "rejectUnscopedRecoverySellerCancellation",
+    context: {
+      ...(strategyId === undefined ? {} : { strategyId }),
+      ...(positionId === undefined ? {} : { positionId }),
+      ...(cycleId === undefined ? {} : { cycleId }),
+    },
+  })
+  await context.pause({
+    symbol,
+    reason: "RS_RECOVERY_SELL_CANCELLATION_OWNERSHIP_UNAVAILABLE",
+    error,
+  })
+  return recoverySellFailure({
+    error,
+    category: "OWNERSHIP_INTEGRITY",
+    stage: "RS_RECOVERY_SELL_CANCELLATION_OWNERSHIP",
+    retryable: false,
+  })
+}
+
+async function cancelActiveRecoverySells({ context, activeSells, symbol, strategyId } = {}) {
   for (const order of activeSells) {
     context.logger?.info?.({
       message: "Harvester recovery SELL cancellation requested",
@@ -458,6 +1186,7 @@ async function cancelRecoverySells({ context, symbol, marketId, getOwnedActiveOr
       context,
       order,
       symbol,
+      strategyId,
     })
     if (!result?.ok || result.data?.deferred === true) {
       return result
@@ -470,8 +1199,60 @@ async function cancelRecoverySells({ context, symbol, marketId, getOwnedActiveOr
   })
 }
 
+async function cancelRecoverySells({
+  context,
+  symbol,
+  marketId,
+  strategyId,
+  positionId,
+  cycleId,
+  getOwnedActiveOrders,
+  reconcileOnly = false,
+}) {
+  const ownershipFailure = await rejectUnscopedRecoverySellerCancellation({
+    context,
+    symbol,
+    strategyId,
+    positionId,
+    cycleId,
+  })
+  if (ownershipFailure) {
+    return ownershipFailure
+  }
+  const activeSells = getOwnedActiveOrders({
+    state: context.state,
+    marketId,
+  }).filter((order) => isRecoverySellCancellationTarget({
+    context,
+    order,
+    strategyId,
+    positionId,
+    cycleId,
+  }))
+  if (reconcileOnly === true) {
+    return reconcileRecoverySellsWithoutCancellation({
+      context,
+      activeSells,
+      symbol,
+      strategyId,
+    })
+  }
+  return cancelActiveRecoverySells({
+    context,
+    activeSells,
+    symbol,
+    strategyId,
+  })
+}
 
 
+/**
+ * Create the shared Recovery SELL cancellation and reconciliation operations.
+ *
+ * @param {object} options
+ * @param {Function} [options.getOwnedActiveOrders] - Optional scoped owned-order query.
+ * @returns {object} Cancellation, canonical-state reconciliation, and terminal-cycle operations.
+ */
 export function createRecoverySellCancellationWorkflow({ getOwnedActiveOrders } = {}) {
   if (typeof getOwnedActiveOrders !== "function") {
     throw new TypeError("Recovery SELL cancellation workflow requires an owned-order query")

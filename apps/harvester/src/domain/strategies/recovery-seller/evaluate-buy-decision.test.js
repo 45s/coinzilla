@@ -382,7 +382,7 @@ test("fails closed when an explicit readiness flag is missing", () => {
 })
 
 
-test("blocks another BUY after a terminal partial or canceled SELL leaves the cycle unresolved", () => {
+test("waits on the still-open BUY after a canceled SELL is reconciled for recalculation", () => {
   const submitted = recordRecoverySellerCycleSellSubmission({
     state: createRecoverySellerCycleState({
       cycleId: "rs-cycle-1",
@@ -395,20 +395,28 @@ test("blocks another BUY after a terminal partial or canceled SELL leaves the cy
     orderIdentity: { clientOrderId: "rs-sell-1" },
     terminalOrderStatus: "CANCELED",
     reconciliationComplete: true,
-    profitabilityEligible: false,
+    profitabilityEligible: true,
+    replacementAuthorized: true,
   })
+  assert.equal(unresolved.status, "ACCUMULATING",
+    "A canceled SELL releases the active SELL slot only after the repricing intent is authorized and reconciled.")
   const result = evaluate({
     cycleState: unresolved,
+    activeOrders: [ownedOrder({
+      side: "BUY",
+      status: "PARTIALLY_FILLED",
+      clientOrderId: "rs-buy-1",
+      brokerOrderId: "exchange-buy-1",
+    })],
   })
 
-  assert.equal(result.decision.outcome, "BLOCK",
-    "A terminal partial/canceled SELL must not authorize another BUY tranche or a new cycle.")
-  assert.equal(result.decision.reasonCode, "CYCLE_UNRESOLVED",
-    "The unresolved one-SELL cycle must retain an explicit lifecycle block.")
+  assert.equal(result.decision.outcome, "WAIT",
+    "The still-open BUY must remain active while the recovery SELL is recalculated.")
+  assert.equal(result.decision.reasonCode, "WAIT_FOR_EXISTING_RS_BUY")
   assert.equal(result.stopState.status, "CLEAR",
-    "A known unresolved terminal cycle is a policy BLOCK; it must not invent a global STOP reason.")
+    "A known canceled SELL with complete reconciliation is not an unexpected STOP condition.")
   assert.equal(result.action, undefined,
-    "No new BUY may be emitted from an unresolved cycle.")
+    "No duplicate BUY may be emitted while the original BUY remains open.")
 })
 
 test("latches STOP and reconciles the recorded sole SELL when its active-order evidence is missing", () => {
@@ -451,12 +459,20 @@ test("waits on the cycle's existing SELL without canceling or replacing it", () 
   })
   const result = evaluate({
     cycleState,
-    activeOrders: [ownedOrder({
-      side: "SELL",
-      status: "PARTIALLY_FILLED",
-      clientOrderId: "rs-sell-1",
-      brokerOrderId: "exchange-sell-1",
-    })],
+    activeOrders: [
+      ownedOrder({
+        side: "BUY",
+        status: "PARTIALLY_FILLED",
+        clientOrderId: "rs-buy-1",
+        brokerOrderId: "exchange-buy-1",
+      }),
+      ownedOrder({
+        side: "SELL",
+        status: "PARTIALLY_FILLED",
+        clientOrderId: "rs-sell-1",
+        brokerOrderId: "exchange-sell-1",
+      }),
+    ],
     strategyStopped: true,
     marketPaused: true,
     reconciliationComplete: false,
@@ -467,7 +483,7 @@ test("waits on the cycle's existing SELL without canceling or replacing it", () 
   assert.equal(result.decision.orderIdentity.clientOrderId, "rs-sell-1",
     "The WAIT decision must retain the original SELL identity.")
   assert.equal(result.action, undefined,
-    "The active SELL must not be replaced by a new BUY.")
+    "The active SELL must remain the only SELL while the BUY continues filling.")
   assert.equal(result.stopState.status, "CLEAR",
     "A known active SELL is not itself an unexpected STOP condition.")
 })

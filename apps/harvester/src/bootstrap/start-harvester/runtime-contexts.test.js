@@ -25,3 +25,4 @@ nodeTest("evaluates market price and book freshness against the injected startup
     timestamp: 0,
   }), false, "A stale book ticker must be rejected.")
 })
+

@@ -1,8 +1,21 @@
+/**
+ * Recovery Seller accounting transaction coordinator.
+ *
+ * BUY-fill attribution, SELL-cycle reservation, terminal mixed-SELL allocation,
+ * commission handling, and durable fact commitment share one atomic accounting
+ * boundary. Splitting these steps into independent state-mutating workflows
+ * would permit partial Portfolio/RecoveryLedger/reservation publication.
+ * Follow-up #2106 should extract pure allocation and validation helpers
+ * test-first while preserving this single commit boundary.
+ */
+
 import { randomUUID } from "node:crypto"
 import { CanonicalOrder, Fill } from "@coinzilla/entities"
 import {
   addDecimal,
+  assertDecimalString,
   compareDecimal,
+  DEFAULT_DECIMAL_DIVISION_SCALE,
   DECIMAL_ROUNDING_MODES,
   divideDecimal,
   ensure,
@@ -20,6 +33,11 @@ import {
   RecoverySellerAccountingError,
 } from "../../../domain/strategies/recovery-seller/recovery-seller-accounting-error.js"
 import { applyReconciledMixedSellOrder } from "../../../domain/strategies/recovery-seller/mixed-sell-fill-accounting.js"
+import { createMixedSellFillAllocation } from "../../../domain/strategies/recovery-seller/mixed-sell-fill-allocation.js"
+import {
+  createMixedSellFillReconciliation,
+  stageMixedSellFillAllocation,
+} from "../../../domain/strategies/recovery-seller/mixed-sell-fill-reconciliation.js"
 import { calculateRecoverySellerProfitability } from "../../../domain/strategies/recovery-seller/calculate-profitability.js"
 import {
   createRecoverySellerCycleState,
@@ -154,7 +172,14 @@ function resolveRecoverySellerBuyOrderOwnership({ registry, fill }) {
       order.side !== "BUY" ||
       order.market.id !== fill.market.id ||
       order.brokerOrderId !== fill.brokerOrderId) {
-    throw new Error("Recovery Seller BUY Fill does not match a registered broker order identity")
+    throw new RecoverySellerAccountingError({
+      message: "Recovery Seller BUY Fill does not match a registered broker order identity",
+      code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.RECONCILIATION_INVALID,
+      context: {
+        clientOrderId: fill.clientOrderId,
+        brokerOrderId: fill.brokerOrderId,
+      },
+    })
   }
   const ownership = registry.getOwnership({
     clientOrderId: fill.clientOrderId,
@@ -165,7 +190,14 @@ function resolveRecoverySellerBuyOrderOwnership({ registry, fill }) {
       ownership.purpose !== "RECOVERY_BUY" ||
       typeof ownership.cycleId !== "string" ||
       !ownership.cycleId.trim()) {
-    throw new Error("Recovery Seller BUY Fill requires registered RS Position and cycle ownership")
+    throw new RecoverySellerAccountingError({
+      message: "Recovery Seller BUY Fill requires registered RS Position and cycle ownership",
+      code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.OWNERSHIP_MISSING,
+      context: {
+        clientOrderId: fill.clientOrderId,
+        brokerOrderId: fill.brokerOrderId,
+      },
+    })
   }
   return {
     order,
@@ -213,7 +245,17 @@ function createNextRecoverySellerBuyExecution({ state, fill, ownership } = {}) {
     existing,
     identity,
   })) {
-    throw new Error("Recovery Seller cycle identity was reused across a different market, Position or asset pair")
+    throw new RecoverySellerAccountingError({
+      message: "Recovery Seller cycle identity was reused across a different market, Position or asset pair",
+      code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.RESERVATION_CONFLICT,
+      context: {
+        cycleId: identity.cycleId,
+        marketId: identity.marketId,
+        positionId: identity.positionId,
+        baseAsset: identity.baseAsset,
+        quoteAsset: identity.quoteAsset,
+      },
+    })
   }
   return Object.freeze({
     ...identity,
@@ -269,7 +311,14 @@ async function applyRecoverySellerBuyFillTransition({
     })
     if (durableResult?.ok !== true || durableResult.data?.durable !== true) {
       throw durableResult?.errors?.[0] ??
-        new Error("Execution-fill fact append did not confirm durable commitment")
+        new RecoverySellerAccountingError({
+          message: "Execution-fill fact append did not confirm durable commitment",
+          code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.DURABLE_FACT_COMMIT_FAILED,
+          context: {
+            clientOrderId: order.clientOrderId,
+            cycleId: ownership.cycleId,
+          },
+        })
     }
   }
   state.portfolio = result.portfolio
@@ -294,7 +343,14 @@ function resolveRecoverySellerOrderOwnership({ registry, order }) {
   })
   if (!ownership || ownership.strategyId !== StrategyId.RECOVERY_SELLER ||
       ownership.purpose !== "RECOVERY_SELL") {
-    throw new Error("Recovery Seller terminal mixed SELL requires registered RS order ownership")
+    throw new RecoverySellerAccountingError({
+      message: "Recovery Seller terminal mixed SELL requires registered RS order ownership",
+      code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.OWNERSHIP_MISSING,
+      context: Object.fromEntries([
+        ["clientOrderId", order.clientOrderId],
+        ["brokerOrderId", order.brokerOrderId],
+      ].filter(([, value]) => value !== undefined)),
+    })
   }
   return ownership
 }
@@ -308,7 +364,14 @@ function resolveTerminalMixedSellOrder({ state, terminalOrder } = {}) {
     order: terminalOrder,
   })
   if (registryUpdate.unknown || registryUpdate.stale) {
-    throw new Error("Recovery Seller terminal order is unknown or stale; its shared reservation remains active")
+    throw new RecoverySellerAccountingError({
+      message: "Recovery Seller terminal order is unknown or stale; its shared reservation remains active",
+      code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.RECONCILIATION_INVALID,
+      context: {
+        clientOrderId: terminalOrder.clientOrderId,
+        brokerOrderId: terminalOrder.brokerOrderId,
+      },
+    })
   }
   const terminalRegisteredOrder = registryUpdate.registry.getOrder({
     clientOrderId: terminalOrder.clientOrderId,
@@ -316,12 +379,32 @@ function resolveTerminalMixedSellOrder({ state, terminalOrder } = {}) {
   if (!terminalRegisteredOrder ||
       terminalRegisteredOrder.status !== terminalOrder.status ||
       terminalRegisteredOrder.executedQuantity.amount !== terminalOrder.executedQuantity.amount) {
-    throw new Error("Recovery Seller terminal order did not become the canonical registered order state")
+    throw new RecoverySellerAccountingError({
+      message: "Recovery Seller terminal order did not become the canonical registered order state",
+      code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.RECONCILIATION_INVALID,
+      context: {
+        clientOrderId: terminalOrder.clientOrderId,
+        brokerOrderId: terminalOrder.brokerOrderId,
+      },
+    })
   }
   return {
     registryUpdate,
     terminalRegisteredOrder,
   }
+}
+
+function isZeroFillUnfilledTerminalMixedSell({
+  terminalOrder,
+  canonicalFills,
+  canonicalFillAllocations,
+  replacementAuthorized,
+}) {
+  const noExecution = terminalOrder.executedQuantity.amount === "0" &&
+    canonicalFills.length === 0 &&
+    canonicalFillAllocations.length === 0
+  return noExecution && (terminalOrder.status === "REJECTED" ||
+    (replacementAuthorized === true && ["CANCELED", "EXPIRED"].includes(terminalOrder.status)))
 }
 
 function isZeroFillRejectedTerminalMixedSell({ terminalOrder, canonicalFills, canonicalFillAllocations }) {
@@ -532,7 +615,13 @@ function resolveDuplicateTerminalMixedSellAccounting({
   })
 }
 
-function createReconciledTerminalCycleState({ state, terminalRegisteredOrder, ownership, eligible }) {
+function createReconciledTerminalCycleState({
+  state,
+  terminalRegisteredOrder,
+  ownership,
+  eligible,
+  replacementAuthorized,
+}) {
   const submittedCycleState = state.recoverySellerCycleStates.get(terminalRegisteredOrder.market.id)
   if (!submittedCycleState) {
     throw new RecoverySellerAccountingError({
@@ -554,10 +643,11 @@ function createReconciledTerminalCycleState({ state, terminalRegisteredOrder, ow
     terminalOrderStatus: terminalRegisteredOrder.status,
     reconciliationComplete: true,
     profitabilityEligible: eligible,
+    replacementAuthorized,
   })
 }
 
-function prepareTerminalMixedSellTransition({
+function prepareTerminalMixedSellAccounting({
   state,
   reconciliation,
   terminalOrder,
@@ -590,29 +680,58 @@ function prepareTerminalMixedSellTransition({
     canonicalFillAllocations,
     result,
   })
-  if (duplicateResult) {
-    return {
-      registryUpdate,
-      terminalRegisteredOrder,
-      result,
-      ownership,
-      duplicateResult,
-    }
-  }
-  const reconciledCycleState = createReconciledTerminalCycleState({
-    state,
-    terminalRegisteredOrder,
-    ownership,
-    eligible: result.profitability?.eligible === true,
-  })
   return {
     registryUpdate,
     terminalRegisteredOrder,
     result,
     ownership,
     duplicateResult,
-    reconciledCycleState,
   }
+}
+
+function completeTerminalMixedSellTransition({
+  prepared,
+  canonicalFills,
+  replacementAuthorized,
+}) {
+  const {
+    state,
+    terminalRegisteredOrder,
+    ownership,
+    result,
+  } = prepared
+  const eligible = terminalRegisteredOrder.status !== "FILLED" &&
+    replacementAuthorized &&
+    canonicalFills.length === 0
+    ? true
+    : result.profitability?.eligible === true
+  const reconciledCycleState = createReconciledTerminalCycleState({
+    state,
+    terminalRegisteredOrder,
+    ownership,
+    eligible,
+    replacementAuthorized,
+  })
+  return {
+    ...prepared,
+    reconciledCycleState,
+    eligible,
+  }
+}
+
+function prepareTerminalMixedSellTransition(input) {
+  const prepared = prepareTerminalMixedSellAccounting(input)
+  if (prepared.duplicateResult) {
+    return prepared
+  }
+  return completeTerminalMixedSellTransition({
+    prepared: {
+      ...prepared,
+      state: input.state,
+    },
+    canonicalFills: input.canonicalFills,
+    replacementAuthorized: input.replacementAuthorized === true,
+  })
 }
 async function reconcileTerminalMixedSellTransition({
   state,
@@ -621,6 +740,7 @@ async function reconcileTerminalMixedSellTransition({
   canonicalFills,
   canonicalFillAllocations,
   minProfit,
+  replacementAuthorized = false,
   onOperationalStateRecoverySellerMixedSellReconciled,
 }) {
   const prepared = prepareTerminalMixedSellTransition({
@@ -630,16 +750,18 @@ async function reconcileTerminalMixedSellTransition({
     canonicalFills,
     canonicalFillAllocations,
     minProfit,
+    replacementAuthorized,
   })
   if (prepared.duplicateResult) {
     return prepared.duplicateResult
   }
-  const zeroFillRejected = isZeroFillRejectedTerminalMixedSell({
+  const zeroFillUnfilled = isZeroFillUnfilledTerminalMixedSell({
     terminalOrder: prepared.terminalRegisteredOrder,
     canonicalFills,
     canonicalFillAllocations,
+    replacementAuthorized,
   })
-  if (prepared.result.accounting.applied !== true && !zeroFillRejected) {
+  if (prepared.result.accounting.applied !== true && !zeroFillUnfilled) {
     throw new RecoverySellerAccountingError({
       code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.ACCOUNTING_NOT_COMMITTED,
       message: "Recovery Seller terminal mixed-SELL accounting did not commit; the sole-SELL reservation remains active",
@@ -650,7 +772,7 @@ async function reconcileTerminalMixedSellTransition({
       },
     })
   }
-  const eligible = prepared.result.profitability?.eligible === true
+  const { eligible } = prepared
   await persistTerminalMixedSellAccountingBoundary({
     callback: onOperationalStateRecoverySellerMixedSellReconciled,
     terminalOrder: prepared.terminalRegisteredOrder,
@@ -758,15 +880,147 @@ function hasConflictingActiveRecoverySellerSell({ state, order, cycleId }) {
   })
 }
 
+function normalizeReservedRecoverySellerSellPlan({ order, sellPlan }) {
+  if (sellPlan === undefined) {
+    return undefined
+  }
+  if (!sellPlan || typeof sellPlan !== "object" || Array.isArray(sellPlan)) {
+    throw new TypeError("Recovery Seller SELL reservation requires an immutable allocation plan")
+  }
+  for (const field of ["quantity", "recoverySellQuantity", "legacySellQuantity", "minProfit"]) {
+    assertDecimalString({
+      value: sellPlan[field],
+      field: `sellPlan.${field}`,
+    })
+  }
+  const allocatedQuantity = addDecimal({
+    left: sellPlan.recoverySellQuantity,
+    right: sellPlan.legacySellQuantity,
+  })
+  const matchesOrder = compareDecimal({
+    left: sellPlan.quantity,
+    right: order.originalQuantity.amount,
+  }) === 0
+  const validAllocation = compareDecimal({
+    left: sellPlan.recoverySellQuantity,
+    right: "0",
+  }) > 0 && compareDecimal({
+    left: sellPlan.legacySellQuantity,
+    right: "0",
+  }) >= 0 && compareDecimal({
+    left: allocatedQuantity,
+    right: sellPlan.quantity,
+  }) === 0 && compareDecimal({
+    left: sellPlan.minProfit,
+    right: "0",
+  }) > 0
+  if (!matchesOrder || !validAllocation) {
+    throw new RecoverySellerAccountingError({
+      message: "Recovery Seller SELL allocation plan does not match the reserved order quantity and profitability policy",
+      code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.RECONCILIATION_INVALID,
+      context: {
+        clientOrderId: order.clientOrderId,
+        cycleId: sellPlan.cycleId,
+        reservedQuantity: order.originalQuantity.amount,
+        plannedQuantity: sellPlan.quantity,
+      },
+    })
+  }
+  return Object.freeze({
+    quantity: sellPlan.quantity,
+    recoverySellQuantity: sellPlan.recoverySellQuantity,
+    legacySellQuantity: sellPlan.legacySellQuantity,
+    minProfit: sellPlan.minProfit,
+  })
+}
+
+function storeRecoverySellerSellReservation({ state, order, ownership, sellPlan }) {
+  state.recoverySellerSellReservations.set(ownership.cycleId, Object.freeze({
+    clientOrderId: order.clientOrderId,
+    brokerOrderId: order.brokerOrderId,
+    positionId: ownership.positionId,
+    cycleId: ownership.cycleId,
+    marketId: order.market.id,
+    ...(sellPlan === undefined ? {} : { sellPlan }),
+  }))
+  state.recoverySellerCycleStates.set(order.market.id, createRecoverySellerTransitionCycleState({
+    marketId: order.market.id,
+    cycleId: ownership.cycleId,
+    positionId: ownership.positionId,
+    status: "SELL_SUBMITTED",
+    orderIdentity: {
+      clientOrderId: order.clientOrderId,
+      brokerOrderId: order.brokerOrderId ?? undefined,
+    },
+  }))
+}
+
+function assertDurableRecoverySellerSellIntent({ durableIntent }) {
+  if (durableIntent !== true) {
+    throw new RecoverySellerAccountingError({
+      message: "Recovery Seller SELL cycle reservation requires a durable submission intent",
+      code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.DURABLE_FACT_COMMIT_FAILED,
+      context: {
+        durableIntent,
+        operation: "reserveRecoverySellerSellCycleTransition",
+      },
+    })
+  }
+}
+
+function reuseExistingRecoverySellerSellReservation({ state, order, cycleId, existing }) {
+  const sameClientOrder = existing.clientOrderId === order.clientOrderId
+  const sameBrokerOrder = existing.brokerOrderId === undefined ||
+    existing.brokerOrderId === order.brokerOrderId
+  if (sameClientOrder && sameBrokerOrder) {
+    if (existing.brokerOrderId === undefined && order.brokerOrderId !== undefined) {
+      state.recoverySellerSellReservations.set(cycleId, Object.freeze({
+        ...existing,
+        brokerOrderId: order.brokerOrderId,
+      }))
+    }
+    return Object.freeze({
+      durable: true,
+      duplicate: true,
+    })
+  }
+  throw new RecoverySellerAccountingError({
+    message: `Recovery Seller cycle ${cycleId} is already reserved by SELL order ${existing.clientOrderId}`,
+    code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.RESERVATION_CONFLICT,
+    context: {
+      cycleId,
+      clientOrderId: order.clientOrderId,
+      existingClientOrderId: existing.clientOrderId,
+    },
+  })
+}
+
+function assertNoConflictingActiveRecoverySellerSell({ state, order, cycleId }) {
+  if (!hasConflictingActiveRecoverySellerSell({
+    state,
+    order,
+    cycleId,
+  })) {
+    return
+  }
+  throw new RecoverySellerAccountingError({
+    message: `Recovery Seller cycle ${cycleId} already has an active SELL order`,
+    code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.RESERVATION_CONFLICT,
+    context: {
+      cycleId,
+      clientOrderId: order.clientOrderId,
+    },
+  })
+}
+
 function reserveRecoverySellerSellCycleTransition({
   state,
   order,
   ownership,
+  sellPlan,
   durableIntent,
 }) {
-  if (durableIntent !== true) {
-    throw new Error("Recovery Seller SELL cycle reservation requires a durable submission intent")
-  }
+  assertDurableRecoverySellerSellIntent({ durableIntent })
   if (!(order instanceof CanonicalOrder) || order.side !== "SELL") {
     throw new TypeError("Recovery Seller cycle reservation requires a canonical SELL order")
   }
@@ -778,44 +1032,281 @@ function reserveRecoverySellerSellCycleTransition({
   if (!normalizedOwnership) {
     throw new TypeError("Recovery Seller SELL cycle reservation requires explicit RS ownership")
   }
-  const existing = state.recoverySellerSellReservations.get(normalizedOwnership.cycleId)
+  const { cycleId } = normalizedOwnership
+  const existing = state.recoverySellerSellReservations.get(cycleId)
   if (existing) {
-    if (existing.clientOrderId === order.clientOrderId &&
-        existing.brokerOrderId === order.brokerOrderId) {
-      return Object.freeze({
-        durable: true,
-        duplicate: true,
-      })
-    }
-    throw new Error(`Recovery Seller cycle ${normalizedOwnership.cycleId} is already reserved by SELL order ${existing.clientOrderId}`)
+    return reuseExistingRecoverySellerSellReservation({
+      state,
+      order,
+      cycleId,
+      existing,
+    })
   }
-  if (hasConflictingActiveRecoverySellerSell({
+  assertNoConflictingActiveRecoverySellerSell({
     state,
     order,
-    cycleId: normalizedOwnership.cycleId,
-  })) {
-    throw new Error(`Recovery Seller cycle ${normalizedOwnership.cycleId} already has an active SELL order`)
-  }
-  state.recoverySellerSellReservations.set(normalizedOwnership.cycleId, Object.freeze({
-    clientOrderId: order.clientOrderId,
-    brokerOrderId: order.brokerOrderId,
-    positionId: normalizedOwnership.positionId,
-    cycleId: normalizedOwnership.cycleId,
-    marketId: order.market.id,
-  }))
-  state.recoverySellerCycleStates.set(order.market.id, createRecoverySellerTransitionCycleState({
-    marketId: order.market.id,
-    cycleId: normalizedOwnership.cycleId,
-    positionId: normalizedOwnership.positionId,
-    status: "SELL_SUBMITTED",
-    orderIdentity: {
-      clientOrderId: order.clientOrderId,
-      brokerOrderId: order.brokerOrderId ?? undefined,
-    },
-  }))
+    cycleId,
+  })
+  const normalizedSellPlan = normalizeReservedRecoverySellerSellPlan({
+    order,
+    sellPlan,
+  })
+  storeRecoverySellerSellReservation({
+    state,
+    order,
+    ownership: normalizedOwnership,
+    sellPlan: normalizedSellPlan,
+  })
   return Object.freeze({
     durable: true,
   })
+}
+
+function getRecoverySellerSellReservationOwnership({ state, order } = {}) {
+  const lookup = {}
+  if (typeof order.clientOrderId === "string") {
+    lookup.clientOrderId = order.clientOrderId
+  } else if (typeof order.brokerOrderId === "string") {
+    lookup.brokerOrderId = order.brokerOrderId
+  } else {
+    return undefined
+  }
+  return state.orderRegistry.getOwnership(lookup)
+}
+
+function resolveRecoverySellerSellReservationOwnership({ state, order } = {}) {
+  const ownership = getRecoverySellerSellReservationOwnership({
+    state,
+    order,
+  })
+  if (ownership?.strategyId !== StrategyId.RECOVERY_SELLER ||
+      !ownership.positionId || !ownership.cycleId) {
+    throw new RecoverySellerAccountingError({
+      message: "Recovery Seller terminal reconciliation cannot resolve the SELL cycle ownership",
+      code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.OWNERSHIP_MISSING,
+      context: {
+        clientOrderId: order.clientOrderId,
+        brokerOrderId: order.brokerOrderId,
+      },
+    })
+  }
+  return ownership
+}
+
+function assertRecoverySellerSellReservationMatchesOrder({ reservation, ownership, order } = {}) {
+  if (!reservation || reservation.clientOrderId !== order.clientOrderId ||
+      reservation.positionId !== ownership.positionId ||
+      reservation.marketId !== order.market.id ||
+      reservation.cycleId !== ownership.cycleId ||
+      (reservation.brokerOrderId !== undefined &&
+       reservation.brokerOrderId !== order.brokerOrderId)) {
+    throw new RecoverySellerAccountingError({
+      message: "Recovery Seller terminal reconciliation cannot resolve the matching durable SELL reservation",
+      code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.RESERVATION_MISSING,
+      context: {
+        cycleId: ownership.cycleId,
+        clientOrderId: order.clientOrderId,
+      },
+    })
+  }
+  if (!reservation.sellPlan) {
+    throw new RecoverySellerAccountingError({
+      message: "Recovery Seller durable SELL reservation is missing its original allocation plan",
+      code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.RESERVATION_MISSING,
+      context: {
+        cycleId: ownership.cycleId,
+        clientOrderId: order.clientOrderId,
+      },
+    })
+  }
+}
+
+function resolveRecoverySellerSellReservation({ state, order, allowBrokerOrderIdUpdate = true }) {
+  const ownership = resolveRecoverySellerSellReservationOwnership({
+    state,
+    order,
+  })
+  const reservation = state.recoverySellerSellReservations.get(ownership.cycleId)
+  assertRecoverySellerSellReservationMatchesOrder({
+    reservation,
+    ownership,
+    order,
+  })
+  if (allowBrokerOrderIdUpdate &&
+      reservation.brokerOrderId === undefined &&
+      order.brokerOrderId !== undefined) {
+    state.recoverySellerSellReservations.set(ownership.cycleId, Object.freeze({
+      ...reservation,
+      brokerOrderId: order.brokerOrderId,
+    }))
+  }
+  return reservation.sellPlan
+}
+
+function getRemainingLegacySellReservationQuantity({ state, order } = {}) {
+  const ownership = getRecoverySellerSellReservationOwnership({
+    state,
+    order,
+  })
+  const sellPlan = resolveRecoverySellerSellReservation({
+    state,
+    order,
+    allowBrokerOrderIdUpdate: false,
+  })
+  return calculateRemainingLegacySellReservationQuantity({
+    sellPlan,
+    order,
+    cycleId: ownership.cycleId,
+    clientOrderId: order.clientOrderId,
+  })
+}
+
+function resolveReservedRecoverySellerSellPlan({ state, order }) {
+  const sellPlan = resolveRecoverySellerSellReservation({
+    state,
+    order,
+  })
+  const registeredOrder = state.orderRegistry.getOrderByBrokerOrderId({
+    brokerOrderId: order.brokerOrderId,
+    marketId: order.market.id,
+  })
+  if (!registeredOrder || registeredOrder.clientOrderId !== order.clientOrderId) {
+    throw new RecoverySellerAccountingError({
+      message: "Recovery Seller terminal reconciliation cannot resolve its registered SELL order",
+      code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.RECONCILIATION_MISSING,
+      context: {
+        clientOrderId: order.clientOrderId,
+        brokerOrderId: order.brokerOrderId,
+      },
+    })
+  }
+  return {
+    registeredOrder,
+    sellPlan,
+  }
+}
+
+function sumCanonicalFillQuantities({ canonicalFills }) {
+  let total = "0"
+  for (const fill of canonicalFills) {
+    total = addDecimal({
+      left: total,
+      right: fill.quantity.amount,
+    })
+  }
+  return total
+}
+
+function createTerminalMixedSellFillAllocation({
+  state,
+  fill,
+  sellPlan,
+  cumulativeFillQuantity,
+  cumulativeRecoveryQuantity,
+}) {
+  const cumulativeRecoveryTarget = divideDecimal({
+    left: multiplyDecimal({
+      left: cumulativeFillQuantity,
+      right: sellPlan.recoverySellQuantity,
+    }),
+    right: sellPlan.quantity,
+    scale: DEFAULT_DECIMAL_DIVISION_SCALE,
+    rounding: DECIMAL_ROUNDING_MODES.TOWARD_ZERO,
+  })
+  const recoveryQuantity = subtractDecimal({
+    left: cumulativeRecoveryTarget,
+    right: cumulativeRecoveryQuantity,
+  })
+  const legacyQuantity = subtractDecimal({
+    left: fill.quantity.amount,
+    right: recoveryQuantity,
+  })
+  const allocation = createMixedSellFillAllocation({
+    fill,
+    orderRegistry: state.orderRegistry,
+    recoveryQuantity,
+    legacyQuantity,
+  })
+  return {
+    allocation,
+    cumulativeRecoveryTarget,
+  }
+}
+
+function stageTerminalMixedSellAllocations({
+  state,
+  order,
+  canonicalFills,
+  sellPlan,
+  reconciliation,
+}) {
+  const totalExecutedQuantity = sumCanonicalFillQuantities({ canonicalFills })
+  if (compareDecimal({
+    left: totalExecutedQuantity,
+    right: order.executedQuantity.amount,
+  }) !== 0) {
+    throw new RecoverySellerAccountingError({
+      message: "Recovery Seller terminal reconciliation fill quantity differs from the canonical terminal order",
+      code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.RECONCILIATION_INVALID,
+      context: {
+        clientOrderId: order.clientOrderId,
+        brokerOrderId: order.brokerOrderId,
+        canonicalExecutedQuantity: order.executedQuantity.amount,
+        reconciledFillQuantity: totalExecutedQuantity,
+      },
+    })
+  }
+  let cumulativeFillQuantity = "0"
+  let cumulativeRecoveryQuantity = "0"
+  let stagedReconciliation = reconciliation
+  const canonicalFillAllocations = []
+  for (const fill of canonicalFills) {
+    cumulativeFillQuantity = addDecimal({
+      left: cumulativeFillQuantity,
+      right: fill.quantity.amount,
+    })
+    const stagedFill = createTerminalMixedSellFillAllocation({
+      state,
+      fill,
+      sellPlan,
+      cumulativeFillQuantity,
+      cumulativeRecoveryQuantity,
+    })
+    stagedReconciliation = stageMixedSellFillAllocation({
+      reconciliation: stagedReconciliation,
+      allocation: stagedFill.allocation,
+    }).reconciliation
+    canonicalFillAllocations.push(stagedFill.allocation)
+    cumulativeRecoveryQuantity = stagedFill.cumulativeRecoveryTarget
+  }
+  return {
+    reconciliation: stagedReconciliation,
+    canonicalFillAllocations,
+  }
+}
+
+function createTerminalMixedSellReconciliationInput({ state, order, canonicalFills }) {
+  if (!(order instanceof CanonicalOrder) || !Array.isArray(canonicalFills)) {
+    throw new TypeError("Recovery Seller terminal reconciliation requires a canonical order and complete fill array")
+  }
+  const { registeredOrder, sellPlan } = resolveReservedRecoverySellerSellPlan({
+    state,
+    order,
+  })
+  const reconciliation = createMixedSellFillReconciliation({
+    order: registeredOrder,
+    orderRegistry: state.orderRegistry,
+  })
+  return {
+    ...stageTerminalMixedSellAllocations({
+      state,
+      order,
+      canonicalFills,
+      sellPlan,
+      reconciliation,
+    }),
+    minProfit: sellPlan.minProfit,
+  }
 }
 
 function ensureRecoverySellerWorkflowMaps(state) {
@@ -892,6 +1383,24 @@ function createRecoverySellerAccountingOperations({
         ...input,
         onOperationalStateRecoverySellerMixedSellReconciled,
       }),
+    }),
+    reconcileTerminalMixedSellFromCanonicalOrder: createSerializedWorkflowOperation({
+      state,
+      transition: ({ state: currentState, order, canonicalFills, replacementAuthorized = false }) => {
+        const reconciliationInput = createTerminalMixedSellReconciliationInput({
+          state: currentState,
+          order,
+          canonicalFills,
+        })
+        return reconcileTerminalMixedSellTransition({
+          state: currentState,
+          terminalOrder: order,
+          canonicalFills,
+          ...reconciliationInput,
+          replacementAuthorized,
+          onOperationalStateRecoverySellerMixedSellReconciled,
+        })
+      },
     }),
     reserveSellCycle: createSerializedWorkflowOperation({
       state,
@@ -996,7 +1505,11 @@ function resolveRecoverySellerTransitionCycleState({
   createCycleId,
 }) {
   const activeRecoveryOrder = activeOrders.find(
-    (order) => order.ownership?.strategyId === StrategyId.RECOVERY_SELLER,
+    (order) => order.ownership?.strategyId === StrategyId.RECOVERY_SELLER &&
+      order.side === "SELL",
+  ) ?? activeOrders.find(
+    (order) => order.ownership?.strategyId === StrategyId.RECOVERY_SELLER &&
+      order.side === "BUY",
   )
   if (activeRecoveryOrder) {
     const cycleState = createRecoverySellerTransitionCycleState({
@@ -1059,12 +1572,165 @@ function calculateRecoverySellerPendingBuyCommitment({ activeOrders, cycleId }) 
   return total
 }
 
+function calculateRemainingLegacySellReservationQuantity({ sellPlan, order, cycleId, clientOrderId } = {}) {
+  if (!sellPlan) {
+    throw new RecoverySellerAccountingError({
+      message: "Recovery Seller active SELL reservation is missing its durable allocation plan",
+      code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.RESERVATION_MISSING,
+      context: {
+        cycleId,
+        clientOrderId,
+      },
+    })
+  }
+  const executedQuantity = order?.executedQuantity?.amount ?? "0"
+  if (compareDecimal({
+    left: executedQuantity,
+    right: sellPlan.quantity,
+  }) > 0) {
+    throw new RecoverySellerAccountingError({
+      message: "Recovery Seller active SELL execution exceeds its reserved allocation quantity",
+      code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.RECONCILIATION_INVALID,
+      context: {
+        cycleId,
+        clientOrderId,
+        executedQuantity,
+        reservedQuantity: sellPlan.quantity,
+      },
+    })
+  }
+  const cumulativeRecoveryQuantity = divideDecimal({
+    left: multiplyDecimal({
+      left: executedQuantity,
+      right: sellPlan.recoverySellQuantity,
+    }),
+    right: sellPlan.quantity,
+    scale: DEFAULT_DECIMAL_DIVISION_SCALE,
+    rounding: DECIMAL_ROUNDING_MODES.TOWARD_ZERO,
+  })
+  const executedLegacyQuantity = subtractDecimal({
+    left: executedQuantity,
+    right: cumulativeRecoveryQuantity,
+  })
+  const remainingLegacyQuantity = subtractDecimal({
+    left: sellPlan.legacySellQuantity,
+    right: executedLegacyQuantity,
+  })
+  if (compareDecimal({
+    left: remainingLegacyQuantity,
+    right: "0",
+  }) < 0) {
+    throw new RecoverySellerAccountingError({
+      message: "Recovery Seller active SELL execution over-consumed its reserved legacy allocation",
+      code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.RECONCILIATION_INVALID,
+      context: {
+        cycleId,
+        clientOrderId,
+        remainingLegacyQuantity,
+      },
+    })
+  }
+  return remainingLegacyQuantity
+}
+
+function getRemainingReservedLegacySellQuantityForMarket({ state, marketId, activeOrders } = {}) {
+  let total = "0"
+  for (const reservation of state.recoverySellerSellReservations.values()) {
+    if (reservation.marketId !== marketId) {
+      continue
+    }
+    const activeOrder = activeOrders.find((order) =>
+      order.clientOrderId === reservation.clientOrderId)
+    if (activeOrder && (
+      activeOrder.ownership?.strategyId !== StrategyId.RECOVERY_SELLER ||
+      activeOrder.ownership.positionId !== reservation.positionId ||
+      activeOrder.ownership.cycleId !== reservation.cycleId ||
+      (reservation.brokerOrderId !== undefined &&
+       activeOrder.brokerOrderId !== reservation.brokerOrderId)
+    )) {
+      throw new RecoverySellerAccountingError({
+        message: "Recovery Seller active SELL does not match its durable reservation ownership",
+        code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.OWNERSHIP_MISSING,
+        context: {
+          cycleId: reservation.cycleId,
+          clientOrderId: reservation.clientOrderId,
+          marketId,
+        },
+      })
+    }
+    total = addDecimal({
+      left: total,
+      right: calculateRemainingLegacySellReservationQuantity({
+        sellPlan: reservation.sellPlan,
+        order: activeOrder,
+        cycleId: reservation.cycleId,
+        clientOrderId: reservation.clientOrderId,
+      }),
+    })
+  }
+  return total
+}
+
+function resolveRecoverySellerSellPreviewOrder({ state, snapshot, identity } = {}) {
+  const activeSell = snapshot.activeOrders.find((order) =>
+    order.side === "SELL" &&
+    order.clientOrderId === identity.clientOrderId &&
+    (identity.brokerOrderId === undefined || order.brokerOrderId === identity.brokerOrderId)) ??
+    state.orderRegistry.getOrder({ clientOrderId: identity.clientOrderId })
+  const ownership = activeSell
+    ? getRecoverySellerSellReservationOwnership({
+        state,
+        order: activeSell,
+      })
+    : undefined
+  const matchesOwnership = activeSell?.side === "SELL" &&
+    (identity.brokerOrderId === undefined || activeSell.brokerOrderId === identity.brokerOrderId) &&
+    ownership?.strategyId === StrategyId.RECOVERY_SELLER &&
+    ownership.positionId === snapshot.cycleState.positionId &&
+    ownership.cycleId === snapshot.cycleState.cycleId
+  if (!matchesOwnership) {
+    throw new RecoverySellerAccountingError({
+      message: "Recovery Seller SELL-plan preview cannot resolve the exact active SELL reservation",
+      code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.RESERVATION_MISSING,
+      context: {
+        cycleId: snapshot.cycleState.cycleId,
+        clientOrderId: identity.clientOrderId,
+      },
+    })
+  }
+  return activeSell
+}
+
+function createRecoverySellerSellPlanPreviewInput({ state, snapshot } = {}) {
+  const identity = snapshot?.cycleState?.sellOrderIdentity
+  if (!identity) {
+    return snapshot?.planInput
+  }
+  const activeSell = resolveRecoverySellerSellPreviewOrder({
+    state,
+    snapshot,
+    identity,
+  })
+  const remainingLegacyQuantity = getRemainingLegacySellReservationQuantity({
+    state,
+    order: activeSell,
+  })
+  return Object.freeze({
+    ...snapshot.planInput,
+    verifiedUnreservedLegacyQuantity: addDecimal({
+      left: snapshot.planInput.verifiedUnreservedLegacyQuantity,
+      right: remainingLegacyQuantity,
+    }),
+  })
+}
+
 function createRecoverySellerTransitionPlanInput({
   state,
   market,
   pairConfig,
   accountSnapshot,
   recoveryPosition,
+  activeOrders,
   thirdAssetFeeQuoteValue,
 }) {
   const legacyRecord = getLegacyPositionRecord({
@@ -1076,8 +1742,31 @@ function createRecoverySellerTransitionPlanInput({
     balances: accountSnapshot.balances,
     portfolio: state.portfolio,
   })
-  const verifiedUnreservedLegacyQuantity = additionalTrackedBase
+  const verifiedLegacyQuantity = additionalTrackedBase
     .find((allocation) => allocation.assetId === market.baseAsset.id)?.amount ?? "0"
+  const reservedLegacyQuantity = getRemainingReservedLegacySellQuantityForMarket({
+    state,
+    marketId: market.id,
+    activeOrders,
+  })
+  if (compareDecimal({
+    left: verifiedLegacyQuantity,
+    right: reservedLegacyQuantity,
+  }) < 0) {
+    throw new RecoverySellerAccountingError({
+      message: "Recovery Seller active SELL reservations exceed verified Spot legacy custody",
+      code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.RECONCILIATION_INVALID,
+      context: {
+        marketId: market.id,
+        verifiedLegacyQuantity,
+        reservedLegacyQuantity,
+      },
+    })
+  }
+  const verifiedUnreservedLegacyQuantity = subtractDecimal({
+    left: verifiedLegacyQuantity,
+    right: reservedLegacyQuantity,
+  })
   return Object.freeze({
     recoveryQuantity: recoveryPosition?.quantity ?? "0",
     configuredLegacyQuantity: String(pairConfig.sellQuantity),
@@ -1122,6 +1811,23 @@ function createSellAdmissionSnapshotFlag({ sellAdmissionBlocked } = {}) {
   return { sellAdmissionBlocked }
 }
 
+function createRecoverySellerSnapshotCycleState({ state, marketId, createCycleId } = {}) {
+  const activeOrders = getRecoverySellerMarketActiveOrders({
+    state,
+    marketId,
+  })
+  const cycleState = resolveRecoverySellerTransitionCycleState({
+    state,
+    marketId,
+    activeOrders,
+    createCycleId,
+  })
+  return {
+    activeOrders,
+    cycleState,
+  }
+}
+
 function createRecoverySellerTransitionSnapshot({
   state,
   createCycleId,
@@ -1140,14 +1846,9 @@ function createRecoverySellerTransitionSnapshot({
   if (!market || !Array.isArray(accountSnapshot?.balances)) {
     throw new TypeError("Recovery Seller transition snapshot requires market metadata and canonical account balances")
   }
-  const activeOrders = getRecoverySellerMarketActiveOrders({
+  const { activeOrders, cycleState } = createRecoverySellerSnapshotCycleState({
     state,
     marketId: market.id,
-  })
-  const cycleState = resolveRecoverySellerTransitionCycleState({
-    state,
-    marketId: market.id,
-    activeOrders,
     createCycleId,
   })
   const recoveryPosition = createRecoverySellerPositionSnapshot({
@@ -1161,6 +1862,7 @@ function createRecoverySellerTransitionSnapshot({
     pairConfig,
     accountSnapshot,
     recoveryPosition,
+    activeOrders,
     thirdAssetFeeQuoteValue,
   })
   return Object.freeze({
@@ -1206,6 +1908,25 @@ function createRecoverySellerCycleStateApi({ state, createCycleId }) {
   }
 }
 
+function createRecoverySellerSellReservationApi({ state } = {}) {
+  return {
+    getReservedSellCycle: ({ cycleId } = {}) => {
+      const reservation = state.recoverySellerSellReservations.get(cycleId)
+      return reservation ? Object.freeze({ ...reservation }) : undefined
+    },
+    getRemainingLegacySellReservationQuantity: ({ order } = {}) =>
+      getRemainingLegacySellReservationQuantity({
+        state,
+        order,
+      }),
+    getSellPlanPreviewInput: ({ snapshot } = {}) =>
+      createRecoverySellerSellPlanPreviewInput({
+        state,
+        snapshot,
+      }),
+  }
+}
+
 function createRecoverySellerAccountingWorkflowApi({ state, operations, createCycleId } = {}) {
   return Object.freeze({
     ...operations,
@@ -1238,10 +1959,8 @@ function createRecoverySellerAccountingWorkflowApi({ state, operations, createCy
     getPortfolio: () => state.portfolio,
     getOrderRegistry: () => state.orderRegistry,
     getActiveOrders: () => state.orderRegistry.getActiveOrders(),
-    getReservedSellCycle: ({ cycleId } = {}) => {
-      const reservation = state.recoverySellerSellReservations.get(cycleId)
-      return reservation ? Object.freeze({ ...reservation }) : undefined
-    },
+    ...createRecoverySellerSellReservationApi({ state }),
+
     getLegacyPosition: ({ marketId } = {}) => getLegacyPositionRecord({
       state,
       marketId,
@@ -1262,6 +1981,12 @@ function createRecoverySellerAccountingWorkflowApi({ state, operations, createCy
   })
 }
 
+/**
+ * Compose the Recovery Seller accounting operations over shared Portfolio and OrderRegistry state.
+ *
+ * @param {object} options - Domain entities, durable-fact ports, and account-level accounting dependencies.
+ * @returns {object} Accounting operations for BUY-fill attribution, SELL reservation, and terminal mixed-SELL settlement.
+ */
 export function createRecoverySellerAccountingWorkflow({
   initialPortfolio,
   initialOrderRegistry,
