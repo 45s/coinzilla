@@ -2362,6 +2362,16 @@ test("restores historical RS-owned journal orders with canonical LPR registry ow
         strategyId: StrategyId.LEGACY_POSITION_REDUCER,
         positionId: "historical-position:BTCUSDT",
         cycleId: "historical-cycle-001",
+        status: "FILLED",
+        executedQuantity: "1",
+      }),
+      fill({
+        purpose: "RECOVERY_BUY",
+        strategyId: "RS_recoverySeller",
+        positionId: "historical-position:BTCUSDT",
+        cycleId: "historical-cycle-001",
+        quantity: "1",
+        quoteQuantity: "100",
       }),
     ],
   })
