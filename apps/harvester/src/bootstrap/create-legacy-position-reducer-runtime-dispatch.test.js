@@ -22,7 +22,7 @@ const stopState = Object.freeze({
   decision: null,
 })
 
-function createRecoverySellerWorkflow({ onSnapshot } = {}) {
+function createLegacyPositionReducerWorkflow({ onSnapshot } = {}) {
   return {
     getTransitionSnapshot: (input) => {
       onSnapshot(input)
@@ -57,7 +57,7 @@ function createRecoverySellerWorkflow({ onSnapshot } = {}) {
   }
 }
 
-function createRecoverySellerStopWorkflow({ onLatch } = {}) {
+function createLegacyPositionReducerStopWorkflow({ onLatch } = {}) {
   return {
     getState: async () => stopState,
     isBuyAdmissionBlocked: () => false,
@@ -77,12 +77,12 @@ function createDispatchFixture({ evaluateBuyDecision, evaluateSellDecision, onSu
   let submissionInput
   let latchCount = 0
   const dispatch = createLegacyPositionReducerRuntimeDispatch({
-    legacyPositionReducerWorkflow: createRecoverySellerWorkflow({
+    legacyPositionReducerWorkflow: createLegacyPositionReducerWorkflow({
       onSnapshot: (input) => {
         snapshotInput = input
       },
     }),
-    legacyPositionReducerStopWorkflow: createRecoverySellerStopWorkflow({
+    legacyPositionReducerStopWorkflow: createLegacyPositionReducerStopWorkflow({
       onLatch: () => {
         latchCount += 1
       },
@@ -90,7 +90,7 @@ function createDispatchFixture({ evaluateBuyDecision, evaluateSellDecision, onSu
     legacyPositionReducerPairs: {
       [symbol]: pairConfig,
     },
-    getRecoverySellerMarketMetadata: async () => marketMetadata,
+    getLegacyPositionReducerMarketMetadata: async () => marketMetadata,
     getAccountSnapshot: async () => accountSnapshot,
     evaluateBuyDecision,
     evaluateSellDecision,
@@ -125,7 +125,7 @@ function createDispatch(options = {}) {
       },
       isStopping: () => false,
       hasBlockingOpenOrdersForSymbol: () => false,
-      submitRecoverySellerOrder: async (submission) => {
+      submitLegacyPositionReducerOrder: async (submission) => {
         fixture.setSubmissionInput(submission)
         return fixture.onSubmit
           ? fixture.onSubmit(submission)
@@ -168,7 +168,7 @@ test("composes runtime dependencies and returns the shared result contract", asy
   assert.equal(snapshotInput.reconciliationComplete, true, "The evaluator must require reconciled runtime state.")
 })
 
-test("routes eligible RS actions through the engine-owned submitter with immutable ownership", async () => {
+test("routes eligible LPR actions through the engine-owned submitter with immutable ownership", async () => {
   const runtime = createDispatch({
     evaluateBuyDecision: () => ({
       decision: Object.freeze({
@@ -194,7 +194,7 @@ test("routes eligible RS actions through the engine-owned submitter with immutab
   let authorizationSnapshot
   let authorizedAction
   const result = await runtime.dispatch({
-    authorizeRecoverySellerAction: async ({ action, snapshot, input }) => {
+    authorizeLegacyPositionReducerAction: async ({ action, snapshot, input }) => {
       authorizedAction = action
       authorizationSnapshot = snapshot
       authorizationInput = input
@@ -207,15 +207,15 @@ test("routes eligible RS actions through the engine-owned submitter with immutab
   const submission = runtime.getSubmissionInput()
 
   assert.equal(result.ok, true, "The shared order submitter result must be preserved.")
-  assert.equal(result.data.submitted, true, "The RS action must reach the engine-owned submitter.")
+  assert.equal(result.data.submitted, true, "The LPR action must reach the engine-owned submitter.")
   assert.equal(authorizationInput.symbol, symbol, "Authorization must retain the symbol from the current transition.")
   assert.equal(authorizationInput.marketPrice, marketPrice, "Authorization must receive the enriched current market price.")
   assert.equal(authorizationInput.marketMetadata, marketMetadata, "Authorization must receive canonical market metadata.")
-  assert.equal(authorizationInput.pairConfig, pairConfig, "Authorization must receive the configured RS pair.")
+  assert.equal(authorizationInput.pairConfig, pairConfig, "Authorization must receive the configured LPR pair.")
   assert.equal(authorizationSnapshot.planInput.recoveryQuantity, "0", "Authorization must receive the snapshot that produced the action.")
-  assert.equal(authorizedAction.strategyId, StrategyId.RECOVERY_SELLER, "Authorization must receive the RS-owned action.")
+  assert.equal(authorizedAction.strategyId, StrategyId.RECOVERY_SELLER, "Authorization must receive the LPR-owned action.")
   assert.equal(runtime.getLatchCount(), 0, "A successful authorization must not latch durable STOP.")
-  assert.equal(submission.action.strategyId, StrategyId.RECOVERY_SELLER, "The submitted action must retain RS ownership.")
+  assert.equal(submission.action.strategyId, StrategyId.RECOVERY_SELLER, "The submitted action must retain LPR ownership.")
   assert.equal(submission.action.cycleId, "rs-cycle-1", "The submitted action must retain its cycle identity.")
 })
 
@@ -274,11 +274,11 @@ test("uses the production market freshness provider when dispatch callers omit a
     isMarketPriceFresh: undefined,
   })
 
-  assert.equal(result.ok, true, "The shared runtime freshness provider must satisfy the RS evaluator contract.")
-  assert.ok(freshnessChecks > 0, "The RS evaluator must check the current market price through the shared provider.")
+  assert.equal(result.ok, true, "The shared runtime freshness provider must satisfy the LPR evaluator contract.")
+  assert.ok(freshnessChecks > 0, "The LPR evaluator must check the current market price through the shared provider.")
 })
 
-test("latches STOP and withholds an RS order when the shared reservation allocator is missing", async () => {
+test("latches STOP and withholds an LPR order when the shared reservation allocator is missing", async () => {
   const runtime = createDispatch({
     evaluateBuyDecision: () => ({
       decision: Object.freeze({
@@ -298,7 +298,7 @@ test("latches STOP and withholds an RS order when the shared reservation allocat
   })
   const result = await runtime.dispatch()
 
-  assert.equal(result.ok, false, "An RS order must fail closed without account-wide reservation authorization.")
+  assert.equal(result.ok, false, "An LPR order must fail closed without account-wide reservation authorization.")
   assert.equal(runtime.getLatchCount(), 1, "Missing reservation authorization must durably latch STOP.")
   assert.equal(runtime.getSubmissionInput(), undefined, "The broker submitter must not be called without authorization.")
 })
