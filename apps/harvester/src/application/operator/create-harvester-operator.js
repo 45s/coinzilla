@@ -77,19 +77,19 @@ function createOperatorBuyControls({ engine, operationalStateStore, eventPublish
   }
 }
 
-function createReadRecoverySellerStopState({ recoverySellerStopWorkflow }) {
+function createReadLegacyPositionReducerStopState({ legacyPositionReducerStopWorkflow }) {
   return async ({ actor } = {}) => {
     try {
       authorizeOperatorActor({ actor })
       return {
         ok: true,
         data: {
-          stopState: recoverySellerStopWorkflow.getStopState(),
-          blockerId: recoverySellerStopWorkflow.getBlockerId(),
-          requiresControlledRestart: recoverySellerStopWorkflow.requiresControlledRestart?.() === true,
+          stopState: legacyPositionReducerStopWorkflow.getStopState(),
+          blockerId: legacyPositionReducerStopWorkflow.getBlockerId(),
+          requiresControlledRestart: legacyPositionReducerStopWorkflow.requiresControlledRestart?.() === true,
           admissionBlocked: {
-            buy: recoverySellerStopWorkflow.isBuyAdmissionBlocked?.() === true,
-            sell: recoverySellerStopWorkflow.isSellAdmissionBlocked?.() === true,
+            buy: legacyPositionReducerStopWorkflow.isBuyAdmissionBlocked?.() === true,
+            sell: legacyPositionReducerStopWorkflow.isSellAdmissionBlocked?.() === true,
           },
         },
       }
@@ -124,7 +124,7 @@ export function createHarvesterOperator({
   getRecoveryLedger,
   getAccountSnapshot,
   getOpenOrders,
-  recoverySellerStopWorkflow,
+  legacyPositionReducerStopWorkflow,
 } = {}) {
   const {
     pauseBuys,
@@ -150,8 +150,11 @@ export function createHarvesterOperator({
     operator.getStatus = readState.getStatus
     operator.getMarkets = readState.getMarkets
   }
-  if (recoverySellerStopWorkflow !== undefined) {
-    operator.getRecoverySellerStopState = createReadRecoverySellerStopState({ recoverySellerStopWorkflow })
+  if (legacyPositionReducerStopWorkflow !== undefined) {
+    const readStopState = createReadLegacyPositionReducerStopState({ legacyPositionReducerStopWorkflow })
+    operator.getLegacyPositionReducerStopState = readStopState
+    // Explicit compatibility boundary for existing Recovery Seller operator clients.
+    operator.getRecoverySellerStopState = readStopState
   }
   if ([getPortfolio, getRecoveryLedger, getAccountSnapshot, getOpenOrders].some((provider) => provider !== undefined)) {
     const readTradingState = createReadOperatorTradingState({ engine,
