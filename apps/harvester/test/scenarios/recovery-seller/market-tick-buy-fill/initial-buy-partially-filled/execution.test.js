@@ -86,8 +86,16 @@ function assertPartialBuyBusinessState({ result }) {
     "60",
     "The original BUY must retain exactly 60 ARB unfilled and open.",
   )
-  assert.equal(businessState.sellOrderSubmitted, false,
-    "A nonterminal partial BUY must not authorize a recovery SELL.")
+  assert.equal(businessState.sellOrderSubmitted, true,
+    "Confirmed partial BUY inventory must receive a recovery SELL when all independent gates pass.")
+  assert.equal(businessState.sellOrderStatus, "OPEN",
+    "The recovery SELL must be active while the original BUY remains partially filled.")
+  const activeSells = businessState.orders.filter((order) =>
+    order.side === "SELL" && ["OPEN", "PARTIALLY_FILLED"].includes(order.status))
+  assert.equal(activeSells.length, 1,
+    "The Position must have exactly one active recovery SELL.")
+  assert.equal(activeSells[0].quantity, "41",
+    "The first SELL must cover 40 confirmed recovery ARB plus the configured 1 ARB legacy slice, not the unfilled BUY remainder.")
   assert.equal(businessState.positions[0].quantity.amount, "40",
     "The production Portfolio must contain only the confirmed 40 ARB, not the unfilled order remainder.")
   assert.equal(businessState.positions[0].spent.amount, "39.88",

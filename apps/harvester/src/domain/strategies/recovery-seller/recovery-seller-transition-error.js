@@ -1,0 +1,106 @@
+import { ensure, SystemCustomError } from "@coinzilla/utils"
+
+/** Stable machine-readable failure codes for Recovery Seller order transitions. */
+export const RECOVERY_SELLER_TRANSITION_ERROR_CODES = Object.freeze({
+  BUY_TERMINAL_PARTIAL_FILL: "HARVESTER_RS_BUY_TERMINAL_PARTIAL_FILL",
+  MULTIPLE_ACTIVE_SELLS: "HARVESTER_RS_MULTIPLE_ACTIVE_SELLS",
+  TERMINAL_SELL_RECONCILIATION_MISSING: "HARVESTER_RS_TERMINAL_SELL_RECONCILIATION_MISSING",
+  SELL_UNKNOWN_RECONCILIATION_UNAVAILABLE: "HARVESTER_RS_SELL_UNKNOWN_RECONCILIATION_UNAVAILABLE",
+  SELL_UNKNOWN_RECONCILIATION_FAILED: "HARVESTER_RS_SELL_UNKNOWN_RECONCILIATION_FAILED",
+  SELL_UNKNOWN_RECONCILIATION_INCOMPLETE: "HARVESTER_RS_SELL_UNKNOWN_RECONCILIATION_INCOMPLETE",
+  SELL_TARGET_PREVIEW_UNAVAILABLE: "HARVESTER_RS_SELL_TARGET_PREVIEW_UNAVAILABLE",
+  SELL_TARGET_PREVIEW_FAILED: "HARVESTER_RS_SELL_TARGET_PREVIEW_FAILED",
+  SELL_RECONCILIATION_ACCOUNT_REFRESH_FAILED: "HARVESTER_RS_SELL_RECONCILIATION_ACCOUNT_REFRESH_FAILED",
+  SELL_TARGET_INELIGIBLE: "HARVESTER_RS_SELL_TARGET_INELIGIBLE",
+  STOP_WORKFLOW_UNAVAILABLE: "HARVESTER_RS_STOP_WORKFLOW_UNAVAILABLE",
+  STOP_ACKNOWLEDGEMENT_NOT_DURABLE: "HARVESTER_RECOVERY_SELLER_STOP_NOT_DURABLE",
+  SELL_SUBMISSION_INTENT_NOT_DURABLE: "HARVESTER_RS_SELL_SUBMISSION_INTENT_NOT_DURABLE",
+  SELL_SUBMISSION_RESERVATION_NOT_DURABLE: "HARVESTER_RS_SELL_SUBMISSION_RESERVATION_NOT_DURABLE",
+  SELL_SUBMISSION_OWNERSHIP_INVALID: "HARVESTER_RS_SELL_SUBMISSION_OWNERSHIP_INVALID",
+  SELL_RESERVATION_ALLOCATOR_UNAVAILABLE: "HARVESTER_RS_SELL_RESERVATION_ALLOCATOR_UNAVAILABLE",
+  SELL_SUBMISSION_STOP_ACK_NOT_DURABLE: "HARVESTER_RS_SELL_SUBMISSION_STOP_ACK_NOT_DURABLE",
+})
+
+const ALLOWED_CODES = Object.values(RECOVERY_SELLER_TRANSITION_ERROR_CODES)
+
+/**
+ * Typed failure for Recovery Seller ownership, transition and durable-acknowledgement boundaries.
+ *
+ * @extends {SystemCustomError}
+ */
+export class RecoverySellerTransitionError extends SystemCustomError {
+  /**
+   * @param {object} options
+   * @param {string} options.message - Safe, actionable failure description.
+   * @param {string} options.code - Registered Recovery Seller transition code.
+   * @param {string} [options.symbol] - Public affected market symbol.
+   * @param {string} [options.stage] - Stable lifecycle stage.
+   * @param {string} [options.operation] - Failing application operation.
+   * @param {object} [options.context] - Bounded scalar diagnostic context.
+   * @param {Error} [options.cause] - Original lower-level failure.
+   * @param {boolean} [options.retryable=false] - Whether the owning workflow may safely retry.
+   */
+  constructor({
+    message,
+    code,
+    symbol,
+    stage,
+    operation,
+    context = {},
+    cause,
+    retryable = false,
+  } = {}) {
+    ensure.nonEmptyString({
+      value: message,
+      name: "message",
+    })
+    ensure.oneOf({
+      value: code,
+      values: ALLOWED_CODES,
+      name: "code",
+    })
+    ensure.plainObject({
+      value: context,
+      name: "context",
+    })
+    const errorContext = {
+      ...context,
+      ...(operation ? { operation } : {}),
+      ...(stage ? { stage } : {}),
+      ...(symbol ? { marketSymbol: symbol } : {}),
+    }
+    super(message, {
+      code,
+      context: errorContext,
+      ...(cause === undefined ? {} : { cause }),
+      retryable,
+    })
+    this.name = "RecoverySellerTransitionError"
+  }
+}
+
+/**
+ * Failure raised when the durable Recovery Seller STOP acknowledgement is absent.
+ *
+ * @extends {RecoverySellerTransitionError}
+ */
+export class RecoverySellerStopAcknowledgementError extends RecoverySellerTransitionError {
+  /**
+   * @param {object} options
+   * @param {string} [options.symbol] - Public affected market symbol.
+   * @param {Error} [options.cause] - Original STOP persistence failure.
+   */
+  constructor({ symbol, cause } = {}) {
+    const marketSymbol = typeof symbol === "string" && symbol.trim() ? symbol : "unknown"
+    super({
+      message: `Recovery Seller STOP was not durably acknowledged for ${marketSymbol}`,
+      code: RECOVERY_SELLER_TRANSITION_ERROR_CODES.STOP_ACKNOWLEDGEMENT_NOT_DURABLE,
+      symbol: marketSymbol,
+      stage: "RS_SELL_TARGET_STOP",
+      operation: "latchRecoverySellerStop",
+      cause,
+      retryable: false,
+    })
+    this.name = "RecoverySellerStopAcknowledgementError"
+  }
+}

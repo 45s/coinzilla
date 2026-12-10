@@ -19,7 +19,7 @@ const market = new Market({
   quoteAsset,
 })
 
-function makeOrder({ status = "FILLED" } = {}) {
+function makeOrder({ status = "FILLED", executedQuantity = "5" } = {}) {
   return new CanonicalOrder({
     clientOrderId: "rs-sell-1",
     brokerOrderId: "broker-sell-1",
@@ -35,7 +35,7 @@ function makeOrder({ status = "FILLED" } = {}) {
       asset: baseAsset,
     }),
     executedQuantity: new Quantity({
-      amount: "5",
+      amount: executedQuantity,
       asset: baseAsset,
     }),
     status,
@@ -102,6 +102,35 @@ test("persists a durable reconciliation boundary for the exact terminal RS SELL 
   assert.deepEqual(appended.data.appliedFillIds, [makeFill().id], "The fact must bind the exact canonical SELL fill set.")
   assert.equal(appended.data.accountingApplied, true, "The fact may only be written after both accounting projections commit.")
   assert.equal(appended.data.eligible, false, "The fact must preserve the explicit profitability eligibility result.")
+})
+
+
+test("persists a durable boundary for an explicitly unfilled terminal RS SELL", async () => {
+  let appended
+  const result = await recordRecoverySellerMixedSellReconciled({
+    operationalStateStore: {
+      append: async (fact) => {
+        appended = fact
+        return {
+          ok: true,
+          data: { durable: true },
+        }
+      },
+    },
+    terminalOrder: makeOrder({
+      status: "CANCELED",
+      executedQuantity: "0",
+    }),
+    ownership,
+    canonicalFills: [],
+    accountingApplied: false,
+    eligible: false,
+  })
+
+  assert.equal(result.ok, true, "A broker-confirmed zero-fill terminal SELL must release its durable reservation.")
+  assert.deepEqual(appended.data.appliedFillIds, [], "The durable boundary must preserve the empty canonical fill set.")
+  assert.equal(appended.data.accountingApplied, false, "An unfilled order must not claim accounting was applied.")
+  assert.equal(appended.data.terminalStatus, "CANCELED", "The durable boundary must retain the broker's terminal status.")
 })
 
 test("does not persist a terminal boundary for incomplete or foreign accounting evidence", async () => {

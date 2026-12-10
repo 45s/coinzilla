@@ -64,7 +64,16 @@ function hasRecoveryInventory({ recoveryPosition }) {
 }
 
 function canEvaluateSell({ snapshot }) {
-  return snapshot.activeOrders.length === 0 &&
+  const partiallyFilledRecoveryBuyOrders = snapshot.activeOrders.filter((order) =>
+    order.side === "BUY" &&
+    order.ownership?.strategyId === StrategyId.RECOVERY_SELLER &&
+    order.status === "PARTIALLY_FILLED")
+  const hasBlockingActiveOrders = snapshot.activeOrders.some((order) =>
+    order.side !== "BUY" ||
+    order.ownership?.strategyId !== StrategyId.RECOVERY_SELLER ||
+    order.status !== "PARTIALLY_FILLED")
+  return hasBlockingActiveOrders === false &&
+    partiallyFilledRecoveryBuyOrders.length <= 1 &&
     snapshot.cycleState?.status === "ACCUMULATING" &&
     snapshot.strategyStopped === false &&
     snapshot.sellAdmissionBlocked === false &&
@@ -98,7 +107,7 @@ function getPriceTickSize({ marketMetadata }) {
   return amount
 }
 
-function createSellAction({ sellDecision, snapshot, marketPrice, marketMetadata }) {
+function createSellAction({ sellDecision, snapshot, marketPrice, marketMetadata, minProfit }) {
   if (sellDecision.decision?.outcome !== "SUBMIT") {
     return undefined
   }
@@ -106,6 +115,10 @@ function createSellAction({ sellDecision, snapshot, marketPrice, marketMetadata 
   if (!orderIntent?.plan || orderIntent.side !== "SELL") {
     throw new TypeError("Recovery Seller SELL policy returned an incomplete order intent")
   }
+  assertDecimalString({
+    value: minProfit,
+    field: "pairConfig.minProfit",
+  })
   assertDecimalString({
     value: orderIntent.plan.price,
     field: "sellPlan.price",
@@ -131,6 +144,10 @@ function createSellAction({ sellDecision, snapshot, marketPrice, marketMetadata 
   }
   return Object.freeze({
     ...orderIntent,
+    plan: Object.freeze({
+      ...orderIntent.plan,
+      minProfit,
+    }),
     side: "SELL",
     purpose: "RECOVERY_SELL",
     strategyId: StrategyId.RECOVERY_SELLER,
@@ -241,6 +258,7 @@ async function evaluateRecoverySellerSellTransition({
     snapshot,
     marketPrice: input.marketPrice,
     marketMetadata: input.marketMetadata,
+    minProfit: String(input.pairConfig.minProfit),
   })
   if (!action) {
     return undefined

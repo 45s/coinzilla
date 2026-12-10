@@ -1,0 +1,106 @@
+import assert from "node:assert/strict"
+import { test } from "node:test"
+
+import {
+  isTerminalRecoverySellerOrderStatus,
+  validateSingleActiveRecoverySellerSell,
+} from "./create-unknown-sell-reconciliation-workflow.js"
+
+function makeOrder({ clientOrderId, side = "SELL", status = "OPEN" } = {}) {
+  return {
+    clientOrderId,
+    brokerOrderId: `broker-${clientOrderId}`,
+    market: {
+      id: "ada-market",
+      symbol: "ADAUSDT",
+    },
+    side,
+    status,
+  }
+}
+
+function makeDependencies({ activeSells, reconciliation } = {}) {
+  const calls = []
+  const ownership = {
+    strategyId: "RS_recoverySeller",
+    positionId: "position-1",
+    cycleId: "cycle-1",
+  }
+  const state = {
+    registry: {
+      getOwnership: () => ownership,
+      getActiveOrders: () => activeSells,
+    },
+    reconciledTerminalOrderClientIds: new Set(),
+  }
+  return {
+    calls,
+    dependencies: {
+      state,
+      pause: async (event) => calls.push({
+        type: "pause",
+        ...event,
+      }),
+      cancelAndReconcileRecoverySells: reconciliation,
+    },
+  }
+}
+
+test("fails closed when an UNKNOWN active SELL has no canonical reconciliation boundary", async () => {
+  const buyOrder = makeOrder({
+    clientOrderId: "buy-1",
+    side: "BUY",
+    status: "PARTIALLY_FILLED",
+  })
+  const unknownSell = makeOrder({
+    clientOrderId: "sell-1",
+    status: "UNKNOWN",
+  })
+  const fixture = makeDependencies({ activeSells: [unknownSell] })
+
+  const result = await validateSingleActiveRecoverySellerSell({
+    dependencies: fixture.dependencies,
+    order: buyOrder,
+    symbol: "ADAUSDT",
+  })
+
+  assert.equal(result.result.ok, false, "An UNKNOWN SELL must not be accepted when canonical reconciliation is unavailable.")
+  assert.equal(result.result.failure.stage, "RS_SELL_UNKNOWN_RECONCILIATION", "The failure must identify the UNKNOWN SELL reconciliation boundary.")
+  assert.equal(fixture.calls.some((call) => call.type === "pause"), true, "Failure to resolve UNKNOWN SELL status must pause the affected market.")
+})
+
+test("fails closed when more than one active SELL belongs to the same Recovery Seller Position", async () => {
+  const buyOrder = makeOrder({
+    clientOrderId: "buy-1",
+    side: "BUY",
+    status: "PARTIALLY_FILLED",
+  })
+  const fixture = makeDependencies({
+    activeSells: [
+      makeOrder({
+        clientOrderId: "sell-1",
+        status: "OPEN",
+      }),
+      makeOrder({
+        clientOrderId: "sell-2",
+        status: "PARTIALLY_FILLED",
+      }),
+    ],
+  })
+
+  const result = await validateSingleActiveRecoverySellerSell({
+    dependencies: fixture.dependencies,
+    order: buyOrder,
+    symbol: "ADAUSDT",
+  })
+
+  assert.equal(result.result.ok, false)
+  assert.equal(result.result.failure.stage, "RS_SINGLE_ACTIVE_SELL_INVARIANT", "Multiple active SELLs must fail the Position-scoped single-active-SELL invariant.")
+  assert.equal(fixture.calls.some((call) => call.type === "pause"), true)
+})
+
+test("classifies terminal Recovery Seller order states explicitly", () => {
+  assert.equal(isTerminalRecoverySellerOrderStatus("CANCELED"), true, "CANCELED must be recognized as a terminal Recovery Seller order state.")
+  assert.equal(isTerminalRecoverySellerOrderStatus("FILLED"), true, "FILLED must be recognized as a terminal Recovery Seller order state.")
+  assert.equal(isTerminalRecoverySellerOrderStatus("OPEN"), false, "OPEN must not be classified as a terminal order state.")
+})

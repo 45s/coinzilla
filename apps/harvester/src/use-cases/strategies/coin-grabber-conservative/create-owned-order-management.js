@@ -1,6 +1,10 @@
 import { toResult } from "@coinzilla/utils"
 import { makeCollectOwnedOrderSnapshots } from "../../collect-owned-order-snapshots.js"
-import { applyOwnedOrderSnapshots, reconcileOwnedOrdersTransition } from "../../reconcile-owned-orders.js"
+import {
+  applyOwnedOrderSnapshots,
+  reconcileOwnedOrderFills as reconcileOwnedOrderFillsTransition,
+  reconcileOwnedOrdersTransition,
+} from "../../reconcile-owned-orders.js"
 import { createConservativeOwnedBuyCancellationWorkflow } from "./create-owned-buy-cancellation-workflow.js"
 
 function createOwnedOrderSnapshotHandlers({
@@ -24,9 +28,19 @@ function createOwnedOrderSnapshotHandlers({
     },
     ...options,
   })
+  const reconcileOwnedOrderFills = (options = {}) => reconcileOwnedOrderFillsTransition({
+    context: {
+      state,
+      collectOwnedOrderSnapshots,
+      processExecutionFillTransition,
+      pause,
+    },
+    ...options,
+  })
   return {
     collectOwnedOrderSnapshots,
     applyOwnedOrderSnapshotsTransition,
+    reconcileOwnedOrderFills,
   }
 }
 

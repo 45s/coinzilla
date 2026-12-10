@@ -54,8 +54,8 @@ export const recoverySellerGraphBuyLifecycle008Scenario = defineScenario({
     buyExecutedQuantity: "40",
     recoveryBuyOrderStatus: "EXPIRED",
     recoveryBuyExecutedQuantity: "40",
-    sellOrderSubmitted: false,
-    sellOrderStatus: "NOT_SUBMITTED",
+    sellOrderSubmitted: true,
+    sellOrderStatus: "OPEN",
     orders:
       [
         {
@@ -64,7 +64,16 @@ export const recoverySellerGraphBuyLifecycle008Scenario = defineScenario({
           "quantity": "100",
           "executedQuantity": "40",
           "status": "EXPIRED",
-          "type": "LIMIT",
+          "type": "LIMIT_MAKER",
+          "strategyId": "RS_recoverySeller"
+        },
+        {
+          "side": "SELL",
+          "price": "1",
+          "quantity": "41",
+          "executedQuantity": "0",
+          "status": "OPEN",
+          "type": "LIMIT_MAKER",
           "strategyId": "RS_recoverySeller"
         }
       ],
@@ -77,7 +86,8 @@ export const recoverySellerGraphBuyLifecycle008Scenario = defineScenario({
     "count an unfilled BUY remainder as acquired inventory",
     "change the accepted broker order identity during subsequent fills or terminal reconciliation",
     "discard confirmed BUY fills when the remaining order is canceled or expires",
-    "submit a recovery SELL from a nonterminal partial BUY or solely because the remaining BUY was canceled or expired",
+    "cancel the still-open BUY to create SELL coverage",
+    "create more than one active recovery SELL for the Position",
     "apply any canonical BUY fill to the production Portfolio more than once",
     "read or import the operator's live recoverySellerPairs configuration",
     "treat legacyPosition as exchange free balance or confirmed custody",
@@ -86,6 +96,12 @@ export const recoverySellerGraphBuyLifecycle008Scenario = defineScenario({
   subcases: [],
   implementation: [
     "apps/harvester/src/bootstrap/start-harvester.js",
+    "apps/harvester/src/use-cases/create-user-data-event-transition.js",
+    "apps/harvester/src/use-cases/strategies/recovery-seller/create-order-event-workflow.js",
+    "apps/harvester/src/use-cases/strategies/recovery-seller/create-unknown-sell-reconciliation-workflow.js",
+    "apps/harvester/src/use-cases/strategies/recovery-seller/create-sell-repricing-workflow.js",
+    "apps/harvester/src/use-cases/strategies/recovery-seller/create-order-submitter.js",
+    "apps/harvester/src/use-cases/strategies/recovery-seller/create-accounting-workflow.js",
   ],
   test: {
     file: "apps/harvester/test/scenarios/recovery-seller/market-tick-buy-fill/expired-after-partial-fill/execution.test.js",
@@ -116,7 +132,7 @@ export const recoverySellerGraphBuyLifecycle008Scenario = defineScenario({
         {
           "id": "buy-partially-filled",
           "kind": "CHECKPOINT",
-          "label": "40 ARB fill applied; 60 ARB remains open"
+          "label": "40 ARB fill applied; the BUY later terminates; one 41 ARB SELL (40 recovery + 1 legacy) remains active"
         },
         {
           "id": "buy-expired-after-partial-fill",

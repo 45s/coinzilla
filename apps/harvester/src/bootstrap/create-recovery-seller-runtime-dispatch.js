@@ -51,7 +51,7 @@ function assertRuntimeDispatchDependencies({
   }
 }
 
-export function createRecoverySellerRuntimeDispatch(dependencies = {}) {
+function createRuntimeEvaluatorFactory({ dependencies, getMarketPriceFreshness }) {
   const {
     recoverySellerWorkflow,
     recoverySellerStopWorkflow,
@@ -62,7 +62,6 @@ export function createRecoverySellerRuntimeDispatch(dependencies = {}) {
     evaluateBuyDecision,
     evaluateSellDecision,
   } = dependencies
-  assertRuntimeDispatchDependencies(dependencies)
   return (input = {}) => {
     const authorizeAction = async ({ action, snapshot, input: transitionInput } = {}) => {
       if (typeof input.authorizeRecoverySellerAction !== "function") {
@@ -74,14 +73,14 @@ export function createRecoverySellerRuntimeDispatch(dependencies = {}) {
         input: transitionInput,
       })
     }
-    const evaluator = createRecoverySellerRuntimeEvaluator({
+    return createRecoverySellerRuntimeEvaluator({
       recoverySellerWorkflow,
       recoverySellerStopWorkflow,
       recoverySellerPairs,
       getRecoverySellerMarketMetadata,
       getAccountSnapshot,
       getPortfolio,
-      isMarketPriceFresh: input.isMarketPriceFresh,
+      isMarketPriceFresh: input.isMarketPriceFresh ?? getMarketPriceFreshness(),
       isStopping: input.isStopping,
       hasBlockingOpenOrdersForSymbol: input.hasBlockingOpenOrdersForSymbol,
       submitOrder: input.submitRecoverySellerOrder,
@@ -90,6 +89,54 @@ export function createRecoverySellerRuntimeDispatch(dependencies = {}) {
       evaluateSellDecision,
       logger: dependencies.logger,
     })
+  }
+}
+
+export function createRecoverySellerRuntimeDispatch(dependencies = {}) {
+  assertRuntimeDispatchDependencies(dependencies)
+  let marketPriceFreshness = dependencies.isMarketPriceFresh
+  const createEvaluator = createRuntimeEvaluatorFactory({
+    dependencies,
+    getMarketPriceFreshness: () => marketPriceFreshness,
+  })
+  const runtimeEvaluators = new Map()
+  const dispatch = (input = {}) => {
+    const evaluator = createEvaluator(input)
+    if (typeof input.symbol === "string") {
+      runtimeEvaluators.set(input.symbol, {
+        evaluator,
+        input,
+      })
+    }
     return evaluator(input)
   }
+  dispatch.setMarketPriceFreshness = (isMarketPriceFresh) => {
+    if (typeof isMarketPriceFresh !== "function") {
+      throw new TypeError("Recovery Seller market freshness provider must be a function")
+    }
+    marketPriceFreshness = isMarketPriceFresh
+  }
+  dispatch.getSellPlan = (input = {}) => {
+    const runtime = runtimeEvaluators.get(input.symbol)
+    if (!runtime) {
+      return toResult({
+        error: new Error("Recovery Seller SELL-plan preview requires a prior runtime evaluation for the symbol"),
+      })
+    }
+    const prices = new Map(runtime.input.state?.prices ?? [])
+    for (const [priceSymbol, price] of input.state?.prices ?? []) {
+      prices.set(priceSymbol, price)
+    }
+    const state = {
+      ...runtime.input.state,
+      ...input.state,
+      prices,
+    }
+    return runtime.evaluator.getSellPlan({
+      ...runtime.input,
+      ...input,
+      state,
+    })
+  }
+  return dispatch
 }

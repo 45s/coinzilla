@@ -101,6 +101,11 @@ const RECOVERY_SELLER_TRACE_FIELDS = Object.freeze([
   "marketPaused",
   "reconciliationComplete",
   "strategyStopped",
+  "activeSell",
+  "activeSellOwnership",
+  "remainingLegacyReservationQuantity",
+  "orderIntent",
+  "decision",
 ])
 
 function isRecoverySellerTraceRecord(record) {
@@ -499,7 +504,7 @@ function assertGraphFillEventWasProcessed({ event, userDataStateBefore, userData
   )
 }
 
-function assertGraphFillPipelineReady({ event, userDataStateAfter }) {
+function assertGraphFillPipelineReady({ event, userDataStateAfter, scenarioContext }) {
   const pipelineReady = userDataStateAfter.ready === true &&
     userDataStateAfter.accountingFailed !== true &&
     userDataStateAfter.safetyHaltRequired !== true &&
@@ -507,8 +512,16 @@ function assertGraphFillPipelineReady({ event, userDataStateAfter }) {
   if (pipelineReady) {
     return
   }
+  const evaluationTrace = summarizeRecoverySellerEvaluationTrace({ scenarioContext })
+  const runtimeErrors = scenarioContext.loggerRecords
+    .filter((entry) => ["error", "warn"].includes(entry.level))
+    .map(createRuntimeLogDiagnostic)
   throw new Error(
-    `Production graph ${event.type} did not leave the user-data pipeline ready for the next business event: ${JSON.stringify(userDataStateAfter)}`,
+    `Production graph ${event.type} did not leave the user-data pipeline ready: ${JSON.stringify({
+      userDataStateAfter,
+      evaluationTrace,
+      runtimeErrors,
+    })}`,
   )
 }
 
@@ -599,6 +612,7 @@ function assertGraphFillUserDataState({
   assertGraphFillPipelineReady({
     event,
     userDataStateAfter,
+    scenarioContext,
   })
   const processedEvent = assertGraphFillWasRetained({
     event,
@@ -1487,6 +1501,7 @@ function createRecoverySellerGraphAssertions({
   businessState,
   blockedBrokerOperations,
   portfolioEvidence,
+  scenarioContext,
 }) {
   const expectedBusinessState = targetNode?.kind === "TERMINAL"
     ? targetNode.expectedState ?? definition.then ?? {}
@@ -1512,6 +1527,7 @@ function createRecoverySellerGraphAssertions({
   appendPortfolioAccountingAssertions({
     assertions,
     portfolioEvidence,
+    scenarioContext,
   })
   assertions.push(Object.freeze({
     name: "production graph execution is contained by the HSR broker boundary",
@@ -1614,6 +1630,7 @@ export function captureRecoverySellerProductionGraphEvidence({
     businessState,
     blockedBrokerOperations,
     portfolioEvidence,
+    scenarioContext,
   })
   return Object.freeze({
     source: "production-harvester-runtime",

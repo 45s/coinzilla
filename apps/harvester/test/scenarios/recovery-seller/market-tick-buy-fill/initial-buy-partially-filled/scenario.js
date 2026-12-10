@@ -17,6 +17,9 @@ export const recoverySellerGraphBuyPartiallyFilledScenario = defineScenario({
   },
 
   given: {
+    accountBalances: {
+      baseFree: "1",
+    },
     businessSituation: "The configured ARBUSDT Recovery Seller market has submitted its initial BUY; the exchange confirms only part of that order has executed.",
     configuration: {
       strategy: "RS_recoverySeller",
@@ -27,8 +30,8 @@ export const recoverySellerGraphBuyPartiallyFilledScenario = defineScenario({
           tradingEnvironment: "testnet",
           enableVolatilityProtection: false,
           minProfit: 0.01,
-          makerPercent: 0.1,
-          takerPercent: 0.1,
+          makerPercent: 0,
+          takerPercent: 0,
           legacyPosition: {
             invested: 231,
             quantity: 400,
@@ -71,19 +74,8 @@ export const recoverySellerGraphBuyPartiallyFilledScenario = defineScenario({
     buyOrderSubmitted: true,
     buyOrderStatus: "PARTIALLY_FILLED",
     buyExecutedQuantity: "40",
-    sellOrderSubmitted: false,
-    sellOrderStatus: "NOT_SUBMITTED",
-    orders: [
-      {
-        side: "BUY",
-        price: "0.997",
-        quantity: "100",
-        executedQuantity: "40",
-        status: "PARTIALLY_FILLED",
-        type: "LIMIT",
-        strategyId: "RS_recoverySeller",
-      },
-    ],
+    sellOrderSubmitted: true,
+    sellOrderStatus: "OPEN",
     positionQuantities: ["40"],
     positionSpentAmounts: ["39.88"],
     brokerFillCount: 1,
@@ -93,7 +85,8 @@ export const recoverySellerGraphBuyPartiallyFilledScenario = defineScenario({
   mustNot: [
     "treat the unfilled 60 ARB as acquired inventory",
     "mark the BUY FILLED while its remaining quantity is still open",
-    "submit a recovery SELL from a nonterminal partial BUY",
+    "cancel or replace the still-open BUY to enable SELL coverage",
+    "create more than one active recovery SELL for the Position",
     "apply the same canonical BUY fill to the production Portfolio more than once",
     "read or import the live recoverySellerPairs configuration",
     "treat legacyPosition as exchange free balance or confirmed custody",
@@ -102,6 +95,12 @@ export const recoverySellerGraphBuyPartiallyFilledScenario = defineScenario({
   subcases: [],
   implementation: [
     "apps/harvester/src/bootstrap/start-harvester.js",
+    "apps/harvester/src/use-cases/create-user-data-event-transition.js",
+    "apps/harvester/src/use-cases/strategies/recovery-seller/create-order-event-workflow.js",
+    "apps/harvester/src/use-cases/strategies/recovery-seller/create-unknown-sell-reconciliation-workflow.js",
+    "apps/harvester/src/use-cases/strategies/recovery-seller/create-sell-repricing-workflow.js",
+    "apps/harvester/src/use-cases/strategies/recovery-seller/create-order-submitter.js",
+    "apps/harvester/src/use-cases/strategies/recovery-seller/create-accounting-workflow.js",
   ],
   test: {
     file: "apps/harvester/test/scenarios/recovery-seller/market-tick-buy-fill/initial-buy-partially-filled/execution.test.js",
@@ -119,6 +118,7 @@ export const recoverySellerGraphBuyPartiallyFilledScenario = defineScenario({
     "RS-RUNTIME-GRAPH-005",
     "RS-RUNTIME-GRAPH-007",
     "RS-RUNTIME-GRAPH-008",
+    "RS-RUNTIME-GRAPH-009",
   ],
 
   graph: {
@@ -138,7 +138,7 @@ export const recoverySellerGraphBuyPartiallyFilledScenario = defineScenario({
       {
         id: "buy-partially-filled",
         kind: "TERMINAL",
-        label: "40 ARB applied; 60 ARB remains on the open BUY",
+        label: "40 ARB applied; BUY remains open; one 41 ARB SELL (40 recovery + 1 legacy) is active",
       },
     ],
     transitions: [

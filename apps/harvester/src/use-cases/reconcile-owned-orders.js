@@ -1,63 +1,98 @@
+/**
+ * Shared owned-order reconciliation workflows.
+ *
+ * Coordinates canonical snapshots, registry parity, pending acknowledgements,
+ * active-order fill-history reconciliation, and terminal-fill handoff. These
+ * paths share the same owned-order identity and snapshot consistency contract.
+ * Follow-up #2106 should isolate active fill-history reconciliation from general
+ * snapshot/acknowledgement reconciliation while retaining one parity boundary.
+ */
+
 import { CanonicalOrder } from "@coinzilla/entities"
 import { compareDecimal, toResult } from "@coinzilla/utils"
 import { failureResult, recoveryFailureError, withFailure } from "./recovery-failure.js"
 
-/** Apply validated broker snapshots and reconcile pending owned-order acknowledgements. */
-function validateOwnedOrderSnapshotParity({ context, snapshots, requestedSymbols = null }) {
-  const snapshotOrderIds = new Set(snapshots.map(({ ownedOrder }) => ownedOrder.brokerOrderId))
-  const currentOrders = context.state.registry.orders.filter((order) =>
-    requestedSymbols === null || requestedSymbols.has(order.market.symbol))
-  for (const currentOrder of currentOrders) {
-    context.affectedSymbol = currentOrder.market.symbol
-    if (!currentOrder.brokerOrderId || !snapshotOrderIds.has(currentOrder.brokerOrderId)) {
-      throw recoveryFailureError(
-        new Error("Order registry changed while REST reconciliation was in progress"),
-        "ORDER_TRANSITION",
-        "REST_STREAM_REGISTRY_RACE",
-        true,
-      )
-    }
-  }
-  for (const snapshot of snapshots) {
-    const {
-      ownedOrder,
-      historyOrder,
-      fillIds,
-    } = snapshot
-    context.affectedSymbol = ownedOrder.market.symbol
-    const currentOrder = context.state.registry.orders.find(
-      (order) => order.brokerOrderId === ownedOrder.brokerOrderId,
+function validateCurrentOrderSnapshotIdentity({ context, currentOrder, snapshotOrderIds }) {
+  context.affectedSymbol = currentOrder.market.symbol
+  if (!currentOrder.brokerOrderId || !snapshotOrderIds.has(currentOrder.brokerOrderId)) {
+    throw recoveryFailureError(
+      new Error("Order registry changed while REST reconciliation was in progress"),
+      "ORDER_TRANSITION",
+      "REST_STREAM_REGISTRY_RACE",
+      true,
     )
-    if (!currentOrder) {
+  }
+}
+
+function validateSnapshotProcessedFillParity({ context, ownedOrder, fillIds }) {
+  const processedFillIds = context.state.processedFillIdsByOrder.get(ownedOrder.brokerOrderId) ?? new Set()
+  for (const fillId of processedFillIds) {
+    if (!fillIds.has(fillId)) {
       throw recoveryFailureError(
-        new Error(`Owned order disappeared from the registry during REST reconciliation: ${  ownedOrder.brokerOrderId}`),
-        "OWNERSHIP_INTEGRITY",
-        "REST_STREAM_ORDER_OWNERSHIP",
+        new Error(`REST fill history is missing previously processed execution ID ${fillId}`),
+        "ACCOUNTING_INTEGRITY",
+        "REST_STREAM_JOURNAL_FILL_PARITY",
         false,
       )
     }
-    if (compareDecimal({
-      left: historyOrder.executedQuantity.amount,
-      right: currentOrder.executedQuantity.amount,
-    }) < 0) {
-      throw recoveryFailureError(
-        new Error(`REST order history is behind the registered cumulative execution quantity for ${  ownedOrder.brokerOrderId}`),
-        "REST_RECONCILIATION",
-        "REST_STREAM_EXECUTION_LAG",
-        true,
-      )
-    }
-    const processedFillIds = context.state.processedFillIdsByOrder.get(ownedOrder.brokerOrderId) ?? new Set()
-    for (const fillId of processedFillIds) {
-      if (!fillIds.has(fillId)) {
-        throw recoveryFailureError(
-          new Error(`REST fill history is missing previously processed execution ID ${  fillId}`),
-          "ACCOUNTING_INTEGRITY",
-          "REST_STREAM_JOURNAL_FILL_PARITY",
-          false,
-        )
-      }
-    }
+  }
+}
+
+function validateSnapshotExecutionParity({ context, snapshot }) {
+  const { ownedOrder, historyOrder, fillIds } = snapshot
+  context.affectedSymbol = ownedOrder.market.symbol
+  const currentOrder = context.state.registry.orders.find(
+    (order) => order.brokerOrderId === ownedOrder.brokerOrderId,
+  )
+  if (!currentOrder) {
+    throw recoveryFailureError(
+      new Error(`Owned order disappeared from the registry during REST reconciliation: ${ownedOrder.brokerOrderId}`),
+      "OWNERSHIP_INTEGRITY",
+      "REST_STREAM_ORDER_OWNERSHIP",
+      false,
+    )
+  }
+  if (compareDecimal({
+    left: historyOrder.executedQuantity.amount,
+    right: currentOrder.executedQuantity.amount,
+  }) < 0) {
+    throw recoveryFailureError(
+      new Error(`REST order history is behind the registered cumulative execution quantity for ${ownedOrder.brokerOrderId}`),
+      "REST_RECONCILIATION",
+      "REST_STREAM_EXECUTION_LAG",
+      true,
+    )
+  }
+  validateSnapshotProcessedFillParity({
+    context,
+    ownedOrder,
+    fillIds,
+  })
+}
+
+/** Apply validated broker snapshots and reconcile pending owned-order acknowledgements. */
+function validateOwnedOrderSnapshotParity({
+  context,
+  snapshots,
+  requestedSymbols = null,
+  requestedClientOrderIds = null,
+}) {
+  const snapshotOrderIds = new Set(snapshots.map(({ ownedOrder }) => ownedOrder.brokerOrderId))
+  const currentOrders = context.state.registry.orders.filter((order) =>
+    (requestedSymbols === null || requestedSymbols.has(order.market.symbol)) &&
+    (requestedClientOrderIds === null || requestedClientOrderIds.has(order.clientOrderId)))
+  for (const currentOrder of currentOrders) {
+    validateCurrentOrderSnapshotIdentity({
+      context,
+      currentOrder,
+      snapshotOrderIds,
+    })
+  }
+  for (const snapshot of snapshots) {
+    validateSnapshotExecutionParity({
+      context,
+      snapshot,
+    })
   }
 }
 
@@ -85,6 +120,238 @@ async function applyOwnedOrderSnapshotFills({ context, ownedOrder, currentOrder,
     }
   }
   return undefined
+}
+
+async function failOwnedOrderFillReconciliation({
+  context,
+  order,
+  error,
+  category = "ACCOUNTING_INTEGRITY",
+  stage = "RS_ACTIVE_ORDER_FILL_RECONCILIATION",
+  retryable = false,
+} = {}) {
+  const failure = error?.recoveryFailure ?? {
+    category,
+    stage,
+    retryable,
+  }
+  await context.pause({
+    symbol: order.market.symbol,
+    reason: "REST_ACTIVE_ORDER_FILL_RECONCILIATION_FAILED",
+    error,
+  })
+  return failureResult({
+    error,
+    category: failure.category,
+    stage: failure.stage,
+    retryable: failure.retryable,
+  })
+}
+
+async function collectActiveOwnedOrderSnapshotCollection({ context, order, currentOrder } = {}) {
+  try {
+    const collection = await context.collectOwnedOrderSnapshots({
+      ownedOrders: [currentOrder],
+    })
+    return { collection }
+  } catch (error) {
+    return {
+      result: await failOwnedOrderFillReconciliation({
+        context,
+        order,
+        error,
+        category: error.recoveryFailure?.category ?? "ACCOUNTING_INTEGRITY",
+        stage: error.recoveryFailure?.stage ?? "RS_ACTIVE_ORDER_SNAPSHOT_COLLECTION",
+        retryable: error.recoveryFailure?.retryable ?? false,
+      }),
+    }
+  }
+}
+
+async function validateCollectedActiveOwnedOrderSnapshot({
+  context,
+  order,
+  currentOrder,
+  snapshot,
+} = {}) {
+  try {
+    validateOwnedOrderSnapshotParity({
+      context,
+      snapshots: [snapshot],
+      requestedSymbols: new Set([currentOrder.market.symbol]),
+      requestedClientOrderIds: new Set([currentOrder.clientOrderId]),
+    })
+    return undefined
+  } catch (error) {
+    return {
+      result: await failOwnedOrderFillReconciliation({
+        context,
+        order,
+        error,
+        category: error.recoveryFailure?.category ?? "ACCOUNTING_INTEGRITY",
+        stage: error.recoveryFailure?.stage ?? "RS_ACTIVE_ORDER_SNAPSHOT_PARITY",
+        retryable: error.recoveryFailure?.retryable ?? false,
+      }),
+    }
+  }
+}
+
+async function collectOwnedOrderFillSnapshot({ context, order, currentOrder } = {}) {
+  const collectionResult = await collectActiveOwnedOrderSnapshotCollection({
+    context,
+    order,
+    currentOrder,
+  })
+  if (collectionResult.result) {
+    return collectionResult
+  }
+  const snapshots = Array.isArray(collectionResult.collection?.snapshots)
+    ? collectionResult.collection.snapshots
+    : []
+  const snapshot = snapshots.find(({ ownedOrder }) =>
+    ownedOrder.clientOrderId === currentOrder.clientOrderId)
+  if (!snapshot) {
+    return {
+      result: await failOwnedOrderFillReconciliation({
+        context,
+        order,
+        error: recoveryFailureError(
+          new Error("Owned-order snapshot collection omitted the requested Recovery Seller order"),
+          "ACCOUNTING_INTEGRITY",
+          "RS_ACTIVE_ORDER_SNAPSHOT_MISSING",
+          false,
+        ),
+      }),
+    }
+  }
+  const parityResult = await validateCollectedActiveOwnedOrderSnapshot({
+    context,
+    order,
+    currentOrder,
+    snapshot,
+  })
+  if (parityResult) {
+    return parityResult
+  }
+  return { snapshot }
+}
+
+async function applyActiveOwnedOrderFillSnapshotAndCommit({
+  context,
+  order,
+  currentOrder,
+  snapshot,
+} = {}) {
+  const fillResult = await applyOwnedOrderSnapshotFills({
+    context,
+    ownedOrder: currentOrder,
+    currentOrder,
+    fills: snapshot.fills,
+  })
+  if (fillResult) {
+    return fillResult
+  }
+  try {
+    const update = context.state.registry.applyUpdate({
+      order: snapshot.historyOrder,
+    })
+    context.state.registry = update.registry
+  } catch (error) {
+    return failOwnedOrderFillReconciliation({
+      context,
+      order,
+      error: recoveryFailureError(
+        error,
+        "OWNERSHIP_INTEGRITY",
+        "RS_ACTIVE_ORDER_REGISTRY_UPDATE",
+        false,
+      ),
+    })
+  }
+  return toResult({
+    data: {
+      order: context.state.registry.getOrder({
+        clientOrderId: currentOrder.clientOrderId,
+      }),
+      reconciledFills: snapshot.fills.length,
+    },
+  })
+}
+
+async function applyActiveOwnedOrderFillSnapshot({
+  context,
+  order,
+  currentOrder,
+  snapshot,
+} = {}) {
+  const historyStatus = snapshot.historyOrder.status
+  if (["FILLED", "CANCELED", "EXPIRED", "REJECTED"].includes(historyStatus)) {
+    return toResult({
+      data: {
+        order: snapshot.historyOrder,
+        terminal: true,
+      },
+    })
+  }
+  if (!["OPEN", "PARTIALLY_FILLED"].includes(historyStatus)) {
+    return failOwnedOrderFillReconciliation({
+      context,
+      order,
+      error: recoveryFailureError(
+        new Error("Canonical owned-order history did not resolve to an active or terminal order state"),
+        "ACCOUNTING_INTEGRITY",
+        "RS_ACTIVE_ORDER_STATUS_UNAVAILABLE",
+        false,
+      ),
+    })
+  }
+  return applyActiveOwnedOrderFillSnapshotAndCommit({
+    context,
+    order,
+    currentOrder,
+    snapshot,
+  })
+}
+
+/**
+ * Reconcile one registered active order against complete canonical order and fill history.
+ *
+ * @param {object} options
+ * @param {object} options.context - Shared registry, broker, Journal and pause ports.
+ * @param {object} options.order - Registered owned order whose active coverage is being verified.
+ * @returns {Promise<object>} Reconciliation result; failures preserve a stable stage and pause the affected market.
+ */
+export async function reconcileOwnedOrderFills({ context, order } = {}) {
+  const currentOrder = context.state.registry.getOrder({
+    clientOrderId: order.clientOrderId,
+    brokerOrderId: order.brokerOrderId,
+  })
+  if (!currentOrder?.brokerOrderId) {
+    return failOwnedOrderFillReconciliation({
+      context,
+      order,
+      error: recoveryFailureError(
+        new Error("Owned order requires a brokerOrderId before fill reconciliation"),
+        "OWNERSHIP_INTEGRITY",
+        "RS_ACTIVE_ORDER_BROKER_ID_MISSING",
+        false,
+      ),
+    })
+  }
+  const snapshotResult = await collectOwnedOrderFillSnapshot({
+    context,
+    order,
+    currentOrder,
+  })
+  if (snapshotResult.result) {
+    return snapshotResult.result
+  }
+  return applyActiveOwnedOrderFillSnapshot({
+    context,
+    order,
+    currentOrder,
+    snapshot: snapshotResult.snapshot,
+  })
 }
 
 async function applyOwnedOrderSnapshotState({ context, ownedOrder, historyOrder, recoveryMode }) {
@@ -158,6 +425,17 @@ async function applyOwnedOrderSnapshotTransitions({ context, snapshots, recovery
 }
 
 
+/**
+ * Apply validated canonical owned-order snapshots and reconcile their lifecycle state.
+ *
+ * @param {object} options
+ * @param {object} options.context - Shared registry and reconciliation ports.
+ * @param {Array<object>} options.snapshots - Canonical broker snapshots already validated for identity and parity.
+ * @param {Array<string>} [options.symbols] - Optional market scope.
+ * @param {boolean} [options.recoveryMode] - Whether the snapshot is part of startup recovery.
+ * @param {Set<string>|null} [options.requestedSymbols] - Explicitly requested market scope, when present.
+ * @returns {Promise<object>} Result describing applied, deferred, or failed reconciliation.
+ */
 export async function applyOwnedOrderSnapshots({ context, snapshots, symbols, recoveryMode, requestedSymbols = null }) {
   const [firstSymbol] = symbols
   context.affectedSymbol = firstSymbol
@@ -496,6 +774,14 @@ function reconcileCollectedOwnedOrderSnapshots({
   })
 }
 
+/**
+ * Run the serialized owned-order snapshot reconciliation transition.
+ *
+ * @param {object} options
+ * @param {object} options.context - Shared registry, broker and recovery ports.
+ * @param {object} options.options - Requested reconciliation scope and mode.
+ * @returns {Promise<object>} The transition result after applying canonical owned-order snapshots.
+ */
 export async function reconcileOwnedOrdersTransition({ context, options }) {
   let requestedSymbols = null
   if (Array.isArray(options.symbols)) {

@@ -149,7 +149,7 @@ export function createRecoverySellerCycleState({ cycleId, positionId } = {}) {
 }
 
 /**
- * Reserve the one allowed SELL lifecycle before broker I/O.
+ * Reserve the single active SELL order before broker I/O.
  * No cancellation/replacement or second SELL path is provided.
  *
  * @param {object} input
@@ -194,8 +194,10 @@ export function markRecoverySellerCycleSellUnknown({ state } = {}) {
  * Reconcile the one SELL and close the cycle only for a fully reconciled,
  * FILLED order whose actual recovery, legacy (when applicable), and combined profitability gates all passed.
  *
- * A terminal partial/canceled/rejected/expired SELL remains UNRESOLVED. A
- * FILLED SELL whose realized profitability misses minProfit also remains
+ * A terminal canceled/rejected/expired SELL remains UNRESOLVED by default.
+ * Only an explicitly authorized repricing replacement, fully reconciled with
+ * no fills or profitable canonical fills, releases the active SELL slot.
+ * A FILLED SELL whose realized profitability misses minProfit remains
  * UNRESOLVED because the post-fill recovery policy is not approved.
  *
  * @param {object} input
@@ -204,50 +206,77 @@ export function markRecoverySellerCycleSellUnknown({ state } = {}) {
  * @param {string} input.terminalOrderStatus Canonical terminal status.
  * @param {boolean} input.reconciliationComplete Whether all canonical fills, fees, reservations and projections reconciled.
  * @param {boolean} input.profitabilityEligible Overall result of recovery, legacy (when applicable) and combined profitability gates.
+ * @param {boolean} [input.replacementAuthorized=false] Whether this terminal order is the reconciled predecessor of an explicit SELL repricing.
  * @returns {object} Immutable reconciled cycle state.
  */
-export function reconcileRecoverySellerCycleSell({
+function validateTerminalRecoverySellerCycleSellInput({
   state,
   orderIdentity,
   terminalOrderStatus,
   reconciliationComplete,
   profitabilityEligible,
-} = {}) {
+  replacementAuthorized,
+}) {
   assertCycleState(state)
   if (!["SELL_SUBMITTED", "RECONCILIATION_REQUIRED"].includes(state.status)) {
     throw new Error("Recovery Seller cycle has no submitted SELL awaiting terminal reconciliation")
   }
   const terminalIdentity = validateOrderIdentity(orderIdentity)
-  if (terminalIdentity.clientOrderId !== state.sellOrderIdentity.clientOrderId ||
-      (state.sellOrderIdentity.brokerOrderId !== undefined &&
-       terminalIdentity.brokerOrderId !== state.sellOrderIdentity.brokerOrderId)) {
+  const identityMatches = terminalIdentity.clientOrderId === state.sellOrderIdentity.clientOrderId &&
+    (state.sellOrderIdentity.brokerOrderId === undefined ||
+      terminalIdentity.brokerOrderId === state.sellOrderIdentity.brokerOrderId)
+  if (!identityMatches) {
     throw new Error("Terminal order identity does not match the cycle SELL identity")
   }
   if (!TERMINAL_ORDER_STATUSES.has(terminalOrderStatus)) {
     throw new TypeError("terminalOrderStatus must be one of FILLED, CANCELED, REJECTED, EXPIRED")
   }
-  if (typeof reconciliationComplete !== "boolean" ||
-      (reconciliationComplete && typeof profitabilityEligible !== "boolean") ||
-      (!reconciliationComplete && profitabilityEligible !== null)) {
+  const reconciliationInputValid = typeof reconciliationComplete === "boolean" &&
+    typeof replacementAuthorized === "boolean" &&
+    (reconciliationComplete
+      ? typeof profitabilityEligible === "boolean"
+      : profitabilityEligible === null)
+  if (!reconciliationInputValid) {
     throw new TypeError("Recovery Seller terminal reconciliation requires explicit and internally consistent reconciliation/profitability results")
   }
+  return terminalIdentity
+}
 
-  const sellOrderIdentity = mergeTerminalOrderIdentity({
-    terminalIdentity,
-    previousIdentity: state.sellOrderIdentity,
+function createUnreconciledRecoverySellerCycleSellState({
+  state,
+  terminalIdentity,
+  terminalOrderStatus,
+}) {
+  return Object.freeze({
+    ...state,
+    status: "RECONCILIATION_REQUIRED",
+    sellOrderIdentity: mergeTerminalOrderIdentity({
+      terminalIdentity,
+      previousIdentity: state.sellOrderIdentity,
+    }),
+    terminalOrderStatus,
+    terminalReconciled: false,
+    profitabilityEligible: null,
   })
+}
 
-  if (!reconciliationComplete) {
-    return Object.freeze({
-      ...state,
-      status: "RECONCILIATION_REQUIRED",
-      sellOrderIdentity,
-      terminalOrderStatus,
-      terminalReconciled: false,
-      profitabilityEligible: null,
-    })
-  }
+function createReplacementRecoverySellerCycleState({ state } = {}) {
+  return Object.freeze({
+    ...state,
+    status: "ACCUMULATING",
+    sellOrderIdentity: null,
+    terminalOrderStatus: null,
+    terminalReconciled: false,
+    profitabilityEligible: null,
+  })
+}
 
+function createTerminalRecoverySellerCycleSellState({
+  state,
+  sellOrderIdentity,
+  terminalOrderStatus,
+  profitabilityEligible,
+}) {
   const closed = terminalOrderStatus === "FILLED" && profitabilityEligible
   return Object.freeze({
     ...state,
@@ -255,6 +284,47 @@ export function reconcileRecoverySellerCycleSell({
     sellOrderIdentity,
     terminalOrderStatus,
     terminalReconciled: true,
+    profitabilityEligible,
+  })
+}
+
+export function reconcileRecoverySellerCycleSell({
+  state,
+  orderIdentity,
+  terminalOrderStatus,
+  reconciliationComplete,
+  profitabilityEligible,
+  replacementAuthorized = false,
+} = {}) {
+  const terminalIdentity = validateTerminalRecoverySellerCycleSellInput({
+    state,
+    orderIdentity,
+    terminalOrderStatus,
+    reconciliationComplete,
+    profitabilityEligible,
+    replacementAuthorized,
+  })
+  const sellOrderIdentity = mergeTerminalOrderIdentity({
+    terminalIdentity,
+    previousIdentity: state.sellOrderIdentity,
+  })
+  if (!reconciliationComplete) {
+    return createUnreconciledRecoverySellerCycleSellState({
+      state,
+      terminalIdentity,
+      terminalOrderStatus,
+    })
+  }
+  const replacementEligible = terminalOrderStatus !== "FILLED" &&
+    replacementAuthorized &&
+    profitabilityEligible === true
+  if (replacementEligible) {
+    return createReplacementRecoverySellerCycleState({ state })
+  }
+  return createTerminalRecoverySellerCycleSellState({
+    state,
+    sellOrderIdentity,
+    terminalOrderStatus,
     profitabilityEligible,
   })
 }

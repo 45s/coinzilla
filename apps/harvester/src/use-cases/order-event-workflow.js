@@ -128,7 +128,29 @@ async function pauseAndLatchRecoverySellerTerminalFailure({
   return toResult({ error: failure })
 }
 
-function resolveRecoverySellerTerminalFailure({ order, result } = {}) {
+function resolveUnfilledRecoverySellerTerminalFailure({
+  order,
+  result,
+  canonicalFills,
+  replacementAuthorized,
+}) {
+  const replacementCanContinue = replacementAuthorized &&
+    (canonicalFills.length === 0 || result.data?.profitability?.eligible === true)
+  if (replacementCanContinue) {
+    return null
+  }
+  return {
+    reason: "RS_TERMINAL_SELL_NOT_FILLED_STOP",
+    error: new Error(`Recovery Seller terminal SELL ended as ${order.status}; the cycle remains unresolved`),
+  }
+}
+
+function resolveRecoverySellerTerminalFailure({
+  order,
+  result,
+  canonicalFills = [],
+  replacementAuthorized = false,
+} = {}) {
   if (result?.ok !== true) {
     return {
       reason: "RS_TERMINAL_MIXED_SELL_RECONCILIATION_FAILED",
@@ -137,10 +159,12 @@ function resolveRecoverySellerTerminalFailure({ order, result } = {}) {
     }
   }
   if (order.status !== "FILLED") {
-    return {
-      reason: "RS_TERMINAL_SELL_NOT_FILLED_STOP",
-      error: new Error(`Recovery Seller terminal SELL ended as ${order.status}; the cycle remains unresolved`),
-    }
+    return resolveUnfilledRecoverySellerTerminalFailure({
+      order,
+      result,
+      canonicalFills,
+      replacementAuthorized,
+    })
   }
   if (result.data?.profitability?.eligible !== true) {
     return {
@@ -157,6 +181,7 @@ async function reconcileRecoverySellerTerminalSell({
   pause,
   latchRecoverySellerStop,
   reconcileRecoverySellerMixedSell,
+  replacementAuthorized = false,
 } = {}) {
   if (typeof reconcileRecoverySellerMixedSell !== "function") {
     return pauseAndLatchRecoverySellerTerminalFailure({
@@ -170,10 +195,13 @@ async function reconcileRecoverySellerTerminalSell({
   const result = await reconcileRecoverySellerMixedSell({
     order,
     canonicalFills,
+    replacementAuthorized,
   })
   const failure = resolveRecoverySellerTerminalFailure({
     order,
     result,
+    canonicalFills,
+    replacementAuthorized,
   })
   if (failure) {
     return pauseAndLatchRecoverySellerTerminalFailure({
@@ -319,6 +347,7 @@ function createTerminalOrderReconciler({
       pause,
       latchRecoverySellerStop,
       reconcileRecoverySellerMixedSell,
+      replacementAuthorized: state.replacementIntents?.has(order.market.symbol) === true,
     })
     if (result?.ok === true) {
       state.reconciledTerminalOrderClientIds.add(order.clientOrderId)
@@ -423,6 +452,8 @@ function createWorkflowUserDataEventTransition({
   pause,
   resolveRecoveryManagedCancellation,
   cancelAndReconcileRecoverySells,
+  refreshAccountSnapshot,
+  getRecoverySellerSellPlan,
   evaluateLatestTransition,
   getReconciledBuyExecutionPrice,
   assertReconciledSellExecution,
@@ -434,6 +465,7 @@ function createWorkflowUserDataEventTransition({
   processExecutionFillTransition,
   reconcileTerminalOrderFills,
   reconcileRecoverySellerMixedSell,
+  latchRecoverySellerStop,
 }) {
   return createUserDataEventTransition({
     state,
@@ -443,6 +475,8 @@ function createWorkflowUserDataEventTransition({
     pause,
     resolveRecoveryManagedCancellation,
     cancelAndReconcileRecoverySells,
+    refreshAccountSnapshot,
+    getRecoverySellerSellPlan,
     evaluateLatestTransition,
     getReconciledBuyExecutionPrice,
     assertReconciledSellExecution,
@@ -454,6 +488,7 @@ function createWorkflowUserDataEventTransition({
     processExecutionFillTransition,
     reconcileTerminalOrderFills,
     reconcileRecoverySellerMixedSell,
+    latchRecoverySellerStop,
   })
 }
 

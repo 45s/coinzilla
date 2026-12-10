@@ -2,6 +2,10 @@ import { ensure, SystemCustomError } from "@coinzilla/utils"
 
 export const RECOVERY_SELLER_ACCOUNTING_ERROR_CODES = Object.freeze({
   RECONCILIATION_INVALID: "RS_MIXED_SELL_RECONCILIATION_INVALID",
+  RECONCILIATION_MISSING: "RS_MIXED_SELL_RECONCILIATION_MISSING",
+  OWNERSHIP_MISSING: "RS_MIXED_SELL_OWNERSHIP_MISSING",
+  RESERVATION_CONFLICT: "RS_MIXED_SELL_RESERVATION_CONFLICT",
+  RESERVATION_MISSING: "RS_MIXED_SELL_RESERVATION_MISSING",
   ACCOUNTING_NOT_COMMITTED: "RS_MIXED_SELL_ACCOUNTING_NOT_COMMITTED",
   DURABLE_FACT_REQUIRED: "RS_MIXED_SELL_DURABLE_FACT_REQUIRED",
   DURABLE_FACT_COMMIT_FAILED: "RS_MIXED_SELL_DURABLE_FACT_COMMIT_FAILED",
@@ -11,9 +15,18 @@ export const RECOVERY_SELLER_ACCOUNTING_ERROR_CODES = Object.freeze({
 const ALLOWED_CODES = Object.values(RECOVERY_SELLER_ACCOUNTING_ERROR_CODES)
 
 /**
- * Component-owned error for Recovery Seller accounting and durable lifecycle boundaries.
+ * Typed failure for Recovery Seller accounting, ownership and durable reservation boundaries.
+ *
+ * @extends {SystemCustomError}
  */
 export class RecoverySellerAccountingError extends SystemCustomError {
+  /**
+   * @param {object} options
+   * @param {string} options.code - Registered Recovery Seller accounting failure code.
+   * @param {string} options.message - Safe, actionable failure description.
+   * @param {object} [options.context] - Bounded scalar diagnostic context.
+   * @param {Error} [options.cause] - Original lower-level failure.
+   */
   constructor({
     code,
     message,

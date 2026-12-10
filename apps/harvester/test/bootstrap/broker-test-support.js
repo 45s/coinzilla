@@ -245,6 +245,35 @@ export function createBrokerPriceStreamPorts({ calls, state, subscribeResult, su
   }
 }
 
+const TERMINAL_CANONICAL_ORDER_STATUSES = new Set([
+  "CANCELED",
+  "FILLED",
+  "EXPIRED",
+  "REJECTED",
+])
+
+function shouldReplaceCanonicalOrder({ currentOrder, incomingOrder } = {}) {
+  if (!currentOrder) {
+    return true
+  }
+  const currentUpdatedAt = Number(currentOrder.updatedAt ?? 0)
+  const incomingUpdatedAt = Number(incomingOrder.updatedAt ?? 0)
+  const currentIsTerminal = TERMINAL_CANONICAL_ORDER_STATUSES.has(currentOrder.status)
+  const incomingIsTerminal = TERMINAL_CANONICAL_ORDER_STATUSES.has(incomingOrder.status)
+  if (incomingUpdatedAt !== currentUpdatedAt) {
+    return incomingUpdatedAt > currentUpdatedAt &&
+      (!currentIsTerminal || incomingIsTerminal)
+  }
+  if (currentIsTerminal !== incomingIsTerminal) {
+    return incomingIsTerminal
+  }
+  if (currentOrder.status !== incomingOrder.status) {
+    return false
+  }
+  return Number(incomingOrder.executedQuantity?.amount ?? 0) >=
+    Number(currentOrder.executedQuantity?.amount ?? 0)
+}
+
 export function createBrokerUserDataPorts({ calls, state }) {
   return {
     subscribeForUserData: async (handlers) => {
@@ -255,7 +284,13 @@ export function createBrokerUserDataPorts({ calls, state }) {
           const event = message?.event
           const executedOrder = event?.executedOrder
           if (executedOrder?.brokerOrderId) {
-            state.canonicalOrdersByBrokerId.set(executedOrder.brokerOrderId, executedOrder)
+            const currentOrder = state.canonicalOrdersByBrokerId.get(executedOrder.brokerOrderId)
+            if (shouldReplaceCanonicalOrder({
+              currentOrder,
+              incomingOrder: executedOrder,
+            })) {
+              state.canonicalOrdersByBrokerId.set(executedOrder.brokerOrderId, executedOrder)
+            }
           }
           const fill = event?.fill
           if (fill instanceof Fill) {

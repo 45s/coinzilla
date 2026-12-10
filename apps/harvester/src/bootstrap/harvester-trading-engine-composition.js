@@ -118,6 +118,8 @@ function createHarvesterTradingEngineCoreOptions(options = {}) {
     getRecoveryLedger: options.getRecoveryLedger,
     getMarketMetadata: options.getMarketMetadata,
     getAccountSnapshot: options.getAccountSnapshot,
+    refreshAccountSnapshot: options.refreshAccountSnapshot,
+    getRecoverySellerSellPlan: options.getRecoverySellerSellPlan,
     getAdditionalTrackedBaseQuantity: options.getAdditionalTrackedBaseQuantity,
     getAdditionalTrackedQuoteCashFlow: options.getAdditionalTrackedQuoteCashFlow,
     recoverySellerPairs: options.recoverySellerPairs,

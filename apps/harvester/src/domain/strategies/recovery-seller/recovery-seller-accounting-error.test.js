@@ -36,3 +36,20 @@ test("rejects unknown Recovery Seller accounting error codes", () => {
     "The component must not emit unstable or unowned error codes.",
   )
 })
+
+test("registers stable ownership and reservation failure codes", () => {
+  const cases = [
+    [RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.OWNERSHIP_MISSING, "RS_MIXED_SELL_OWNERSHIP_MISSING"],
+    [RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.RECONCILIATION_MISSING, "RS_MIXED_SELL_RECONCILIATION_MISSING"],
+    [RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.RESERVATION_CONFLICT, "RS_MIXED_SELL_RESERVATION_CONFLICT"],
+    [RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.RESERVATION_MISSING, "RS_MIXED_SELL_RESERVATION_MISSING"],
+  ]
+
+  for (const [code, expected] of cases) {
+    const error = new RecoverySellerAccountingError({
+      code,
+      message: "Recovery Seller ownership or reservation boundary failed",
+    })
+    assert.equal(error.code, expected, `The accounting code ${expected} must be registered and constructible.`)
+  }
+})

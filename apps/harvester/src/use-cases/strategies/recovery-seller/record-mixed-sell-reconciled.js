@@ -59,15 +59,26 @@ function validateRecoverySellerOwnership({ ownership, options }) {
   }
 }
 
+function isUnfilledTerminalSell({ terminalOrder, canonicalFills }) {
+  return terminalOrder?.executedQuantity?.amount === "0" &&
+    Array.isArray(canonicalFills) && canonicalFills.length === 0 &&
+    ["CANCELED", "REJECTED", "EXPIRED"].includes(terminalOrder.status)
+}
+
 function validateCommittedAccounting({ accountingApplied, eligible, options }) {
-  if (accountingApplied !== true) {
+  const { terminalOrder, canonicalFills, ownership } = options
+  const zeroFillTerminal = isUnfilledTerminalSell({
+    terminalOrder,
+    canonicalFills,
+  })
+  if (accountingApplied !== true && !(accountingApplied === false && zeroFillTerminal)) {
     throw new RecoverySellerAccountingError({
       code: RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.ACCOUNTING_NOT_COMMITTED,
-      message: "Recovery Seller mixed-SELL reconciliation requires a committed accounting result",
+      message: "Recovery Seller mixed-SELL reconciliation requires committed accounting or an explicitly unfilled terminal order",
       context: {
-        marketId: options.terminalOrder?.market?.id ?? null,
-        cycleId: options.ownership?.cycleId ?? null,
-        sellOrderClientId: options.terminalOrder?.clientOrderId ?? null,
+        marketId: terminalOrder?.market?.id ?? null,
+        cycleId: ownership?.cycleId ?? null,
+        sellOrderClientId: terminalOrder?.clientOrderId ?? null,
       },
     })
   }
@@ -80,11 +91,22 @@ function validateCommittedAccounting({ accountingApplied, eligible, options }) {
 }
 
 function validateCanonicalSellFills({ canonicalFills, terminalOrder, options }) {
-  if (!Array.isArray(canonicalFills) || canonicalFills.length === 0) {
+  if (!Array.isArray(canonicalFills)) {
     throw createReconciliationInputError({
-      message: "Recovery Seller mixed-SELL reconciliation requires the complete canonical terminal fill set",
+      message: "Recovery Seller mixed-SELL reconciliation requires the canonical terminal fill set",
       options,
     })
+  }
+  if (canonicalFills.length === 0) {
+    if (terminalOrder.executedQuantity.amount !== "0" ||
+        !["CANCELED", "REJECTED", "EXPIRED"].includes(terminalOrder.status) ||
+        options.accountingApplied !== false) {
+      throw createReconciliationInputError({
+        message: "Recovery Seller empty terminal fill sets are valid only for explicitly unfilled terminal SELL orders",
+        options,
+      })
+    }
+    return Object.freeze([])
   }
   const fillIds = new Set()
   for (const fill of canonicalFills) {
@@ -153,6 +175,7 @@ function createRecoverySellerMixedSellReconciledFact({
   terminalOrder,
   ownership,
   appliedFillIds,
+  accountingApplied,
   eligible,
 }) {
   const { market } = terminalOrder
@@ -176,7 +199,7 @@ function createRecoverySellerMixedSellReconciledFact({
       sellOrderBrokerOrderId: terminalOrder.brokerOrderId,
       terminalStatus: terminalOrder.status,
       appliedFillIds,
-      accountingApplied: true,
+      accountingApplied: accountingApplied === true,
       eligible,
     },
   }
@@ -237,6 +260,7 @@ export async function recordRecoverySellerMixedSellReconciled(options = {}) {
       operationalStateStore,
       terminalOrder,
       ownership,
+      accountingApplied,
       eligible,
     } = options
     const appliedFillIds = validateReconciliationInput(options)
@@ -244,6 +268,7 @@ export async function recordRecoverySellerMixedSellReconciled(options = {}) {
       terminalOrder,
       ownership,
       appliedFillIds,
+      accountingApplied,
       eligible,
     })
     return await appendRecoverySellerMixedSellReconciliationFact({

@@ -294,7 +294,13 @@
       "src/use-cases/strategies/coin-grabber-aggressive/submit-grid-sell-plans.test.js",
       "src/use-cases/strategies/coin-grabber-aggressive/update-trading-accounting.test.js",
       "src/use-cases/strategies/coin-grabber-conservative/update-trading-accounting.test.js",
-      "src/use-cases/strategies/recovery-seller/order-callbacks.test.js"
+      "src/use-cases/strategies/recovery-seller/order-callbacks.test.js",
+      "src/use-cases/strategies/recovery-seller/create-order-event-workflow.test.js",
+      "src/use-cases/strategies/recovery-seller/create-sell-repricing-workflow.test.js",
+      "src/use-cases/strategies/recovery-seller/create-unknown-sell-reconciliation-workflow.test.js",
+      "src/use-cases/reconcile-owned-order-fills.test.js",
+      "src/domain/orders/recovery-sell-cancellation-error.test.js",
+      "src/domain/strategies/recovery-seller/recovery-seller-transition-error.test.js"
     ]
   },
   "scripts": {

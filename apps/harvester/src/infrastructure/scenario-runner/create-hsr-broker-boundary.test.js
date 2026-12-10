@@ -14,12 +14,14 @@ const SAFE_METHODS = Object.freeze([
   "getAccountSnapshot",
   "getOpenOrders",
   "getOrder",
+  "getCanonicalOrder",
   "getFills",
   "getCanonicalOrderHistory",
   "subscribeForPrices",
   "subscribeForBookTicker",
   "subscribeForUserData",
   "placeOrder",
+  "cancelOrder",
 ])
 
 const UNKNOWN_METHODS = Object.freeze([
@@ -40,6 +42,35 @@ const ALL_BROKER_METHODS = Object.freeze([...new Set([
 const BLOCKED_METHODS = Object.freeze(ALL_BROKER_METHODS.filter((method) =>
   !SAFE_METHODS.includes(method)))
 
+function getExpectedSimulationResult(method) {
+  if (method === "cancelOrder") {
+    return {
+      ok: true,
+      data: { canceled: true },
+    }
+  }
+  if (method === "getCanonicalOrder") {
+    return {
+      ok: true,
+      data: null,
+    }
+  }
+  return {
+    ok: true,
+    data: { accepted: true },
+  }
+}
+
+function getExpectedSimulationMethod(method) {
+  if (method === "placeOrder") {
+    return "submitSimulatedOrder"
+  }
+  if (method === "cancelOrder") {
+    return "cancelSimulatedOrder"
+  }
+  return method
+}
+
 function createBroker({ calls }) {
   const broker = Object.fromEntries(ALL_BROKER_METHODS.map((method) => [
     method,
@@ -51,6 +82,13 @@ function createBroker({ calls }) {
       }
     },
   ]))
+  broker.getCanonicalOrder = async () => {
+    calls.push("getCanonicalOrder")
+    return {
+      ok: true,
+      data: null,
+    }
+  }
   broker.simulationOnly = true
   broker.capabilities = Object.freeze({ provider: "simulation" })
   broker.submitSimulatedOrder = async () => {
@@ -58,6 +96,13 @@ function createBroker({ calls }) {
     return {
       ok: true,
       data: { accepted: true },
+    }
+  }
+  broker.cancelSimulatedOrder = async () => {
+    calls.push("cancelSimulatedOrder")
+    return {
+      ok: true,
+      data: { canceled: true },
     }
   }
   return broker
@@ -125,26 +170,29 @@ test("HSR broker boundary permits only explicitly safe simulation broker operati
 
   for (const method of SAFE_METHODS) {
     const result = await boundary.broker[method]({ symbol: "BTCUSDT" })
-    assert.deepEqual(result, {
-      ok: true,
-      data: { accepted: true },
-    },
-      `The guarded port must preserve the result of the explicitly permitted read ${method}.`)
+    assert.deepEqual(result, getExpectedSimulationResult(method),
+      `The guarded port must preserve the result of the explicitly permitted simulation operation ${method}.`)
   }
 
   assert.notStrictEqual(boundary.broker.capabilities, simulationBroker.capabilities,
     "The guarded port must return a cloned capabilities snapshot rather than the source object's mutable reference.")
   assert.deepEqual(
     calls,
-    SAFE_METHODS.map((method) => method === "placeOrder" ? "submitSimulatedOrder" : method),
+    SAFE_METHODS.map(getExpectedSimulationMethod),
     "The production placeOrder port must route only to the in-memory submitSimulatedOrder method.",
   )
   assert.deepEqual(boundary.getBlockedOperations(), [],
     "Permitted simulation operations must not create false blocked-operation evidence.")
-  assert.deepEqual(boundary.getTrace(), [{
-    type: "SIMULATED_BROKER_OPERATION",
-    operation: "placeOrder",
-  }], "Simulated order placement must be visible as an in-memory operation, not an exchange mutation.")
+  assert.deepEqual(boundary.getTrace(), [
+    {
+      type: "SIMULATED_BROKER_OPERATION",
+      operation: "placeOrder",
+    },
+    {
+      type: "SIMULATED_BROKER_OPERATION",
+      operation: "cancelOrder",
+    },
+  ], "Simulated order placement and cancellation must be visible as in-memory operations, not exchange mutations.")
   await assert.rejects(
     boundary.broker.submitSimulatedOrder({}),
     (error) => error.code === "NOT_ALLOWED_IN_HSR",
@@ -161,13 +209,14 @@ test("HSR broker boundary remains fail-closed when its optional evidence callbac
   })
 
   await assert.rejects(
-    boundary.broker.cancelOrder({}),
+    boundary.broker.cancelOrders({}),
     (error) => error.code === "NOT_ALLOWED_IN_HSR" &&
+      error.operation === "cancelOrders" &&
       error.cause?.message === "trace sink unavailable",
     "A broken trace callback must not convert a blocked exchange mutation into a success-shaped result.",
   )
   assert.deepEqual(boundary.getBlockedOperations(), [{
-    operation: "cancelOrder",
+    operation: "cancelOrders",
     code: "NOT_ALLOWED_IN_HSR",
   }], "The boundary must retain its own blocked-operation evidence when the external trace sink fails.")
 })

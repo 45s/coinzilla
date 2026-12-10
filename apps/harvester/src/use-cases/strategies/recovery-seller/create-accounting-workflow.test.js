@@ -15,6 +15,9 @@ import {
   createMixedSellFillReconciliation,
   stageMixedSellFillAllocation,
 } from "../../../domain/strategies/recovery-seller/mixed-sell-fill-reconciliation.js"
+import {
+  RECOVERY_SELLER_ACCOUNTING_ERROR_CODES,
+} from "../../../domain/strategies/recovery-seller/recovery-seller-accounting-error.js"
 import { createRecoverySellerAccountingWorkflow } from "./create-accounting-workflow.js"
 import { createPortfolioWorkflow } from "../../create-portfolio-workflow.js"
 
@@ -63,7 +66,7 @@ function makeOrder({
   status = "OPEN",
   executedQuantity = "0",
   clientOrderId = "rs-sell-1",
-  brokerOrderId = "broker-sell-1",
+  brokerOrderId = status === "PENDING" ? undefined : "broker-sell-1",
   side = "SELL",
 } = {}) {
   return new CanonicalOrder({
@@ -86,9 +89,11 @@ function makeOrder({
     }),
     status,
     createdAt: 100,
-    acknowledgedAt: 101,
+    ...(status === "PENDING" ? {} : { acknowledgedAt: 101 }),
     updatedAt: 102,
-    ...(status === "OPEN" ? {} : { completedAt: 103 }),
+    ...(["CANCELED", "EXPIRED", "REJECTED", "FILLED"].includes(status)
+      ? { completedAt: 103 }
+      : {}),
   })
 }
 
@@ -237,6 +242,37 @@ function makeWorkflow({
     onOperationalStateRecoverySellerMixedSellReconciled,
   })
 }
+
+test("initializes missing shared workflow maps and rejects malformed frozen state", () => {
+  const sharedState = {
+    portfolio: new Portfolio(),
+    orderRegistry: OrderRegistry.empty(),
+    legacyPositions: new Map(),
+    updateQueue: Promise.resolve(),
+  }
+  const workflow = createRecoverySellerAccountingWorkflow({ sharedState })
+
+  for (const key of [
+    "recoverySellerBuyExecutionByCycle",
+    "recoverySellerSellReservations",
+    "recoverySellerCycleStates",
+    "recoverySellerCycleOutcomes",
+  ]) {
+    assert.equal(sharedState[key] instanceof Map, true, `sharedState.${key} must be initialized as a Map.`)
+  }
+  assert.equal(workflow.getOrderRegistry(), sharedState.orderRegistry)
+
+  const frozenState = Object.freeze({
+    portfolio: new Portfolio(),
+    orderRegistry: OrderRegistry.empty(),
+    legacyPositions: new Map(),
+    updateQueue: Promise.resolve(),
+  })
+  assert.throws(
+    () => createRecoverySellerAccountingWorkflow({ sharedState: frozenState }),
+    /sharedState\.recoverySellerBuyExecutionByCycle must be a Map/,
+  )
+})
 
 test("keeps a stable current cycle identity until the cycle is completed", () => {
   let nextCycle = 0
@@ -478,6 +514,7 @@ test("rejects a second SELL reservation for the same recovery cycle", async () =
     durableIntent: true,
   })
   assert.equal(duplicate.ok, false, "A second SELL must not reserve the same recovery cycle.")
+  assert.equal(duplicate.errors[0].code, "RS_MIXED_SELL_RESERVATION_CONFLICT", "Duplicate cycle reservations must expose the stable accounting conflict code.")
   assert.match(duplicate.errors[0].message, /already reserved/i, "The duplicate reservation error must explain the conflict.")
 })
 
@@ -592,6 +629,59 @@ test("commits reconciled RS projections and releases the shared SELL reservation
     workflow,
     result,
   })
+})
+
+test("reconciles a canonical terminal SELL from its durable reserved allocation plan", async () => {
+  const context = makeContext()
+  const workflow = makeWorkflow({ context })
+  const order = context.openRegistry.getOrder({
+    clientOrderId: context.terminalOrder.clientOrderId,
+  })
+  const ownership = context.openRegistry.getOwnership({
+    clientOrderId: order.clientOrderId,
+    brokerOrderId: order.brokerOrderId,
+  })
+  const reserved = await workflow.reserveSellCycle({
+    order,
+    ownership,
+    sellPlan: {
+      quantity: "5.01",
+      recoverySellQuantity: "5",
+      legacySellQuantity: "0.01",
+      minProfit: "0.2",
+    },
+    durableIntent: true,
+  })
+  assert.equal(reserved.ok, true, reserved.errors?.[0]?.message)
+
+  const result = await workflow.reconcileTerminalMixedSellFromCanonicalOrder({
+    order: context.terminalOrder,
+    canonicalFills: context.fills,
+  })
+
+  assert.equal(result.ok, true, result.errors?.[0]?.message)
+  assert.equal(result.data.applied, true)
+  assert.equal(workflow.getReservedSellCycle({ cycleId: "rs-cycle-1" }), undefined)
+  assert.equal(workflow.getCycleOutcome({ cycleId: "rs-cycle-1" }).status, "CLOSED")
+})
+
+test("rejects canonical terminal reconciliation when the durable reservation has no SELL plan", async () => {
+  const context = makeContext()
+  const workflow = makeWorkflow({ context })
+  await ensureRecoverySellerSellReserved({
+    workflow,
+    context,
+  })
+
+  const result = await workflow.reconcileTerminalMixedSellFromCanonicalOrder({
+    order: context.terminalOrder,
+    canonicalFills: context.fills,
+  })
+
+  assert.equal(result.ok, false, "Terminal reconciliation must fail when the durable reservation lacks its original allocation plan.")
+  assert.equal(result.errors[0].code, "RS_MIXED_SELL_RESERVATION_MISSING", "A missing durable allocation plan must expose the stable reservation-missing code.")
+  assert.match(result.errors[0].message, /missing its original allocation plan/, "The error must identify the missing allocation-plan fact.")
+  assert.equal(workflow.getReservedSellCycle({ cycleId: "rs-cycle-1" }).clientOrderId, "rs-sell-1", "The reservation must remain active after incomplete terminal reconciliation.")
 })
 
 test("keeps both accounting projections and the SELL reservation unchanged when durable reconciliation commit fails", async () => {
@@ -1520,6 +1610,49 @@ for (const terminalOrderStatus of ["CANCELED", "EXPIRED"]) {
   })
 }
 
+
+test("releases a reconciled profitable partial SELL for an explicitly authorized replacement", async () => {
+  const partialFill = makeFill({
+    quantity: "2.5",
+    quoteQuantity: "10.5",
+    price: "4.2",
+  })
+  const context = makeContext({
+    fill: partialFill,
+    terminalOrderStatus: "CANCELED",
+    executedQuantity: "2.5",
+    recoveryQuantity: "2.49",
+    legacyQuantity: "0.01",
+  })
+  const workflow = makeWorkflow({ context })
+  const openOrder = context.openRegistry.getOrder({ clientOrderId: "rs-sell-1" })
+  const reservation = await reserveRecoverySellerSell({
+    workflow,
+    openOrder,
+  })
+  assert.equal(reservation.ok, true, reservation.errors?.[0]?.message)
+
+  const result = await workflow.reconcileTerminalMixedSell({
+    reconciliation: context.reconciliation,
+    terminalOrder: context.terminalOrder,
+    canonicalFills: context.fills,
+    canonicalFillAllocations: context.allocations,
+    minProfit: "0.2",
+    replacementAuthorized: true,
+  })
+
+  assert.equal(result.ok, true, result.errors?.[0]?.message)
+  assert.equal(result.data.profitability.eligible, true,
+    "The partial SELL must pass the independent profitability gates before replacement is allowed.")
+  const cycleState = workflow.getCycleStateForMarket({ marketId: market.id })
+  assert.equal(cycleState.status, "ACCUMULATING",
+    "A fully reconciled, profitable repricing cancellation must release the active SELL slot.")
+  assert.equal(cycleState.sellOrderIdentity, null,
+    "The canceled SELL identity must no longer be represented as active.")
+  assert.equal(workflow.getActiveOrders().length, 0,
+    "The canceled SELL reservation must be released before its replacement is submitted.")
+})
+
 async function assertZeroFillRejectedRecoverySellerTerminal({
   workflow,
   context,
@@ -1777,4 +1910,163 @@ test("RS-008-018-B: concurrent same-market CG and RS fills retain independent Po
     conservativeMarket: market,
     scenario: "RS-008-018-B",
   })
+})
+
+async function createSellReservationWorkflow({ order, ownership, sellPlan } = {}) {
+  const workflow = createRecoverySellerAccountingWorkflow({
+    initialPortfolio: makeRecoveryBuyPortfolio(),
+    initialOrderRegistry: OrderRegistry.empty(),
+    initialLegacyPositions: [{
+      market,
+      position: createLegacyPosition({
+        invested: "100",
+        quantity: "50",
+      }),
+      accounting: createLegacyPositionAccounting(),
+    }],
+  })
+  if (sellPlan) {
+    await workflow.reserveSellCycle({
+      order,
+      ownership,
+      durableIntent: true,
+      sellPlan,
+    })
+  }
+  workflow.getExecutionCallbacks().onPendingOrder({
+    order,
+    ownership,
+  })
+  return workflow
+}
+
+function createPartiallyFilledSellOrder({ order, executedAmount } = {}) {
+  return {
+    clientOrderId: order.clientOrderId,
+    brokerOrderId: order.brokerOrderId,
+    market: order.market,
+    side: order.side,
+    status: "PARTIALLY_FILLED",
+    executedQuantity: new Quantity({
+      amount: executedAmount,
+      asset: baseAsset,
+    }),
+  }
+}
+
+test("returns the remaining legacy quantity owned by the matching active SELL reservation", async () => {
+  const order = makeOrder({ status: "PENDING" })
+  const ownership = createOrderOwnership({
+    ownership: {
+      strategyId,
+      positionId,
+      purpose: "RECOVERY_SELL",
+      cycleId: "rs-cycle-1",
+    },
+    clientOrderId: order.clientOrderId,
+    brokerOrderId: order.brokerOrderId,
+  })
+  const workflow = createRecoverySellerAccountingWorkflow({
+    initialPortfolio: makeRecoveryBuyPortfolio(),
+    initialOrderRegistry: OrderRegistry.empty(),
+    initialLegacyPositions: [{
+      market,
+      position: createLegacyPosition({
+        invested: "100",
+        quantity: "50",
+      }),
+      accounting: createLegacyPositionAccounting(),
+    }],
+  })
+  const reserved = await workflow.reserveSellCycle({
+    order,
+    ownership,
+    durableIntent: true,
+    sellPlan: {
+      quantity: "5.01",
+      recoverySellQuantity: "4.008",
+      legacySellQuantity: "1.002",
+      minProfit: "0.1",
+    },
+  })
+  assert.equal(reserved.ok, true)
+  workflow.getExecutionCallbacks().onPendingOrder({
+    order,
+    ownership,
+  })
+
+  const partiallyFilledOrder = createPartiallyFilledSellOrder({
+    order,
+    executedAmount: "1.0025",
+  })
+  assert.equal(workflow.getRemainingLegacySellReservationQuantity({ order: partiallyFilledOrder }), "0.8015")
+  const snapshot = workflow.getTransitionSnapshot(makeTransitionSnapshotInput())
+  assert.equal(snapshot.planInput.verifiedUnreservedLegacyQuantity, "48.998",
+    "The current SELL reservation must be excluded from unreserved legacy custody.")
+  const reservationBeforePreview = workflow.getReservedSellCycle({ cycleId: "rs-cycle-1" })
+  const previewInput = workflow.getSellPlanPreviewInput({ snapshot })
+  const reservationAfterPreview = workflow.getReservedSellCycle({ cycleId: "rs-cycle-1" })
+  assert.deepEqual(reservationAfterPreview, reservationBeforePreview,
+    "A hypothetical SELL-plan preview must not mutate the durable reservation.")
+  assert.equal(previewInput.verifiedUnreservedLegacyQuantity, "50",
+    "The target preview must restore only the current SELL's remaining legacy reservation.")
+})
+
+test("fails closed when the active SELL legacy reservation is missing or over-consumed", async () => {
+  const order = makeOrder({ status: "PENDING" })
+  const ownership = createOrderOwnership({
+    ownership: {
+      strategyId,
+      positionId,
+      purpose: "RECOVERY_SELL",
+      cycleId: "rs-cycle-1",
+    },
+    clientOrderId: order.clientOrderId,
+    brokerOrderId: order.brokerOrderId,
+  })
+  const missingWorkflow = await createSellReservationWorkflow({
+    order,
+    ownership,
+  })
+  assert.throws(
+    () => missingWorkflow.getRemainingLegacySellReservationQuantity({ order }),
+    (error) => error.code === RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.RESERVATION_MISSING,
+  )
+
+  const reservedOrder = makeOrder({ status: "PENDING" })
+  const reservedOwnership = createOrderOwnership({
+    ownership: {
+      strategyId,
+      positionId,
+      purpose: "RECOVERY_SELL",
+      cycleId: "rs-cycle-1",
+    },
+    clientOrderId: reservedOrder.clientOrderId,
+    brokerOrderId: reservedOrder.brokerOrderId,
+  })
+  const workflow = await createSellReservationWorkflow({
+    order: reservedOrder,
+    ownership: reservedOwnership,
+    sellPlan: {
+      quantity: "5.01",
+      recoverySellQuantity: "5",
+      legacySellQuantity: "0.01",
+      minProfit: "0.1",
+    },
+  })
+  const overConsumedOrder = {
+    clientOrderId: reservedOrder.clientOrderId,
+    brokerOrderId: reservedOrder.brokerOrderId,
+    market: reservedOrder.market,
+    side: reservedOrder.side,
+    status: reservedOrder.status,
+    executedQuantity: new Quantity({
+      amount: "5.02",
+      asset: baseAsset,
+    }),
+  }
+  assert.throws(
+    () => workflow.getRemainingLegacySellReservationQuantity({ order: overConsumedOrder }),
+    (error) => error.code === RECOVERY_SELLER_ACCOUNTING_ERROR_CODES.RECONCILIATION_INVALID,
+  )
 })

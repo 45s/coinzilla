@@ -39,7 +39,7 @@ function createContext({ orderRegistry, reconcileTerminalMixedSell } = {}) {
           data: [],
         }),
       },
-      recoverySellerWorkflow: { reconcileTerminalMixedSell },
+      recoverySellerWorkflow: { reconcileTerminalMixedSellFromCanonicalOrder: reconcileTerminalMixedSell },
       recoverySellerStopWorkflow: {
         latch: async () => ({
           ok: true,

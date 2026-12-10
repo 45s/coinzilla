@@ -4,7 +4,7 @@
 >
 ## Active DDD refactoring — #2106
 
-The first owner-approved DDD decomposition is merged in [PR #2107](https://github.com/45s/coinzilla/pull/2107) at `c277c5802a23f55a323eea616c1f81110bcebb73`. Phase 2 strategy ownership migration is tracked by [issue #2106](https://github.com/45s/coinzilla/issues/2106) and [PR #2108](https://github.com/45s/coinzilla/pull/2108).
+The first owner-approved DDD decomposition is merged in [PR #2107](https://github.com/45s/coinzilla/pull/2107) at `c277c5802a23f55a323eea616c1f81110bcebb73`. Phase 2 strategy ownership migration is merged in [PR #2108](https://github.com/45s/coinzilla/pull/2108), merge commit `8a5bb310ad285dfdbc2b76a44de672a4f173f750` (2026-12-09); [issue #2106](https://github.com/45s/coinzilla/issues/2106) remains the umbrella for follow-up architecture debt.
 
 The initial orchestration hotspots were reduced from 5,185 to 91 lines for the Conservative engine, 1,336 to 200 lines for `start-harvester.js`, and 1,125 to 260 lines for `src/index.js`. The Conservative engine is now a composition facade; the historical parent use-case path is a compatibility re-export.
 
@@ -12,7 +12,13 @@ All Coin Grabber Conservative-specific application workflows and their colocated
 
 The implementation preserves the public `makeConservativeTradingEngine()` facade, serialized transition boundary, canonical event/order/fill contracts, durable intent barriers, actual-fill-only accounting, decimal precision and fail-closed unknown outcomes. The configured 272-file Harvester regression matrix, full Harvester/workspace unit tests, Windows Scenario Runner, all 133 critical module coverage floors, strict/workspace lint, repository quality, external documentation links, dependency audit and Linux/Windows process-lock checks passed on the exact PR head. Read-only Binance TESTNET integration was skipped by CI policy; no exchange writes were performed.
 
-PR #2107 is merged. Phase 2 moves Aggressive stop/grid submission/accounting and Recovery Seller accounting/authorization/submission/runtime/STOP/reconciliation workflows into their explicit strategy folders. The shared runtime dispatcher remains in bootstrap as composition. An architecture test enforces strategy ownership and direct test colocation. See the [DDD audit](./DDD_CLEAN_ARCHITECTURE_AUDIT.md), [Harvester roadmap](../ROADMAP.md), issue #2106 and the PR for the source-derived extraction map and exact verification record.
+PR #2107 and Phase 2 PR #2108 are merged. Aggressive stop/grid submission/accounting and Recovery Seller accounting/authorization/submission/runtime/STOP/reconciliation workflows now live in their explicit strategy folders. The shared runtime dispatcher remains in bootstrap as composition. An architecture test enforces strategy ownership and direct test colocation. See the [DDD audit](./DDD_CLEAN_ARCHITECTURE_AUDIT.md), [Harvester roadmap](../ROADMAP.md), and issue #2106 for the source-derived extraction map and remaining follow-up risks.
+
+### Recovery Seller order-event ownership — PR #2105
+
+The shared `create-user-data-event-transition.js` is the event-pipeline entry point; it delegates Recovery Seller ownership and lifecycle handling to `strategies/recovery-seller/create-order-event-workflow.js`. UNKNOWN-order ownership/reconciliation is isolated in `create-unknown-sell-reconciliation-workflow.js`; BUY-fill target comparison, shutdown deferral, durable STOP handling and repricing are isolated in `create-sell-repricing-workflow.js`. The account-wide evaluator/engine remains the composition boundary; it does not absorb strategy-specific lifecycle decisions.
+
+The cross-strategy Recovery SELL cancellation/terminal-fill workflow is still composed through the Conservative-owned order-management boundary because it consumes the shared Portfolio/OrderRegistry and cancellation ports. It is a known ownership/size follow-up under #2106: extract its strategy-neutral cancellation core into `src/use-cases/shared/` only after the RS-specific UNKNOWN-order resolver and terminal accounting callbacks are explicit. Do not duplicate the cancellation state machine in the RS folder. PR #2105 is the active follow-up for one active SELL per Position; its branch is based on `develop`, and exact-head CI remains a delivery gate.
 
 > **Multi-provider audit:** See the [source-verified multi-provider migration audit and implementation plan](../../../docs/architecture/multi-provider-migration-plan.md) for the current Binance-only composition, provider capability matrix, order provenance gaps, account isolation and phased implementation prerequisites under #1339.
 >

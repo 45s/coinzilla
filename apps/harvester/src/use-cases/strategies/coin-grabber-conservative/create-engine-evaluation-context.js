@@ -19,6 +19,7 @@ function createRecoverySellCancellationHandler({ context, dependencies } = {}) {
   return (options = {}) => workflow({
     context: {
       state: context.state,
+      broker: dependencies.broker,
       logger: dependencies.logger,
       ensureCancellationEligible: context.ensureCancellationEligible,
       publishDurableIntent: context.publishDurableIntent,
@@ -28,6 +29,7 @@ function createRecoverySellCancellationHandler({ context, dependencies } = {}) {
       publishOrderCancelFailed: context.publishOrderCancelFailed,
       publishOrderCancelled: context.publishOrderCancelled,
       reconcileTerminalOrderFills: context.reconcileTerminalOrderFills,
+      reconcileOwnedOrderFills: (reconcileOptions = {}) => context.reconcileOwnedOrderFills?.(reconcileOptions),
       assertReconciledSellExecution: context.assertReconciledSellExecution,
       completeRecoveryCycle: dependencies.completeRecoveryCycle,
       publishRecoveryCycleNotCompleted: context.publishRecoveryCycleNotCompleted,

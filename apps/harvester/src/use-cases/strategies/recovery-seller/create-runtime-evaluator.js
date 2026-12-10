@@ -1,4 +1,5 @@
 import { toResult } from "@coinzilla/utils"
+import { evaluateRecoverySellerSellDecision } from "../../../domain/strategies/recovery-seller/evaluate-sell-decision.js"
 import { createRecoverySellerTransitionEvaluator } from "./create-transition-evaluator.js"
 
 function assertRuntimeDependencies({
@@ -250,6 +251,139 @@ async function evaluateRecoverySellerRuntimeInput({
   })
 }
 
+async function resolveRecoverySellerSellPlanContext({
+  symbol,
+  recoverySellerPairs,
+  getRecoverySellerMarketMetadata,
+}) {
+  const pairConfig = recoverySellerPairs?.[symbol]
+  if (!pairConfig) {
+    return toResult({
+      error: new TypeError(`Recovery Seller pair configuration is unavailable for ${symbol}`),
+    })
+  }
+  const marketMetadata = await getRecoverySellerMarketMetadata({ symbol })
+  if (!marketMetadata) {
+    return toResult({
+      error: new TypeError(`Recovery Seller market metadata is unavailable for ${symbol}`),
+    })
+  }
+  return toResult({
+    data: {
+      pairConfig,
+      marketMetadata,
+    },
+  })
+}
+
+function getRecoverySellerSellPlanCycleState({ snapshot }) {
+  return snapshot.cycleState
+    ? {
+      ...snapshot.cycleState,
+      status: "ACCUMULATING",
+      sellOrderIdentity: null,
+      terminalOrderStatus: null,
+      terminalReconciled: false,
+      profitabilityEligible: null,
+    }
+    : snapshot.cycleState
+}
+
+function createRecoverySellerSellPlanPreview({
+  snapshot,
+  pairConfig,
+  marketMetadata,
+  evaluateSellDecision,
+}) {
+  const cycleState = getRecoverySellerSellPlanCycleState({
+    snapshot,
+  })
+  const { planInput } = snapshot
+  const sellDecision = (evaluateSellDecision ?? evaluateRecoverySellerSellDecision)({
+    pairConfig,
+    marketMetadata,
+    cycleState,
+    stopState: snapshot.stopState,
+    planInput,
+  })
+  return toResult({
+    data: {
+      snapshot,
+      sellDecision,
+    },
+  })
+}
+
+function resolveRecoverySellerSellPlanPreviewInput({ recoverySellerWorkflow, snapshot } = {}) {
+  if (typeof recoverySellerWorkflow.getSellPlanPreviewInput === "function") {
+    return recoverySellerWorkflow.getSellPlanPreviewInput({ snapshot })
+  }
+  if (snapshot.cycleState?.sellOrderIdentity) {
+    throw new Error("Recovery Seller active SELL preview requires its durable reservation boundary")
+  }
+  return snapshot.planInput
+}
+
+async function getRecoverySellerSellPlan({
+  input,
+  recoverySellerWorkflow,
+  recoverySellerStopWorkflow,
+  recoverySellerPairs,
+  getRecoverySellerMarketMetadata,
+  getAccountSnapshot,
+  getPortfolio,
+  isMarketPriceFresh,
+  isStopping,
+  hasBlockingOpenOrdersForSymbol,
+  evaluateSellDecision,
+}) {
+  try {
+    const { symbol } = input
+    const contextResult = await resolveRecoverySellerSellPlanContext({
+      symbol,
+      recoverySellerPairs,
+      getRecoverySellerMarketMetadata,
+    })
+    if (contextResult?.ok !== true) {
+      return contextResult
+    }
+    const { pairConfig, marketMetadata } = contextResult.data
+    const snapshot = await getRecoverySellerRuntimeSnapshot({
+      input: {
+        ...input,
+        symbol,
+        marketPrice: typeof input.state?.prices?.get === "function"
+          ? input.state.prices.get(symbol)
+          : undefined,
+        marketMetadata,
+        pairConfig,
+      },
+      recoverySellerWorkflow,
+      recoverySellerStopWorkflow,
+      getAccountSnapshot,
+      getPortfolio,
+      isMarketPriceFresh,
+      isStopping,
+      hasBlockingOpenOrdersForSymbol,
+    })
+    const planInput = resolveRecoverySellerSellPlanPreviewInput({
+      recoverySellerWorkflow,
+      snapshot,
+    })
+    return createRecoverySellerSellPlanPreview({
+      snapshot: {
+        ...snapshot,
+        planInput,
+      },
+      pairConfig,
+      marketMetadata,
+      evaluateSellDecision,
+    })
+  } catch (error) {
+    return toResult({ error })
+  }
+}
+
 export function createRecoverySellerRuntimeEvaluator({
   recoverySellerWorkflow,
   recoverySellerStopWorkflow,
@@ -281,11 +415,25 @@ export function createRecoverySellerRuntimeEvaluator({
     evaluateSellDecision,
     logger,
   })
-  return (input = {}) => evaluateRecoverySellerRuntimeInput({
+  const evaluate = (input = {}) => evaluateRecoverySellerRuntimeInput({
     input,
     recoverySellerPairs,
     isMarketPriceFresh,
     getRecoverySellerMarketMetadata,
     evaluateTransition,
   })
+  evaluate.getSellPlan = (input = {}) => getRecoverySellerSellPlan({
+    input,
+    recoverySellerWorkflow,
+    recoverySellerStopWorkflow,
+    recoverySellerPairs,
+    getRecoverySellerMarketMetadata,
+    getAccountSnapshot,
+    getPortfolio,
+    isMarketPriceFresh,
+    isStopping,
+    hasBlockingOpenOrdersForSymbol,
+    evaluateSellDecision,
+  })
+  return evaluate
 }

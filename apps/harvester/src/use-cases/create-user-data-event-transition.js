@@ -1,5 +1,16 @@
+/**
+ * Shared user-data event transition orchestration.
+ *
+ * This module owns strategy-neutral event normalization, ownership lookup,
+ * queue/commit ordering, and shared event publication. Strategy-specific order
+ * lifecycle decisions are delegated to the owning strategy workflow, including
+ * Recovery Seller's order-event entry point. Follow-up decomposition should
+ * separate event-type handlers only after direct tests preserve ordering,
+ * idempotency, ownership, and accounting-commit semantics.
+ */
+
 import { CanonicalOrder } from "@coinzilla/entities"
-import { StrategyId } from "../domain/strategies/strategy-ids.js"
+
 import { getOrderLifecycleStatus, logOrderLifecycle } from "../application/logging/order-lifecycle-log.js"
 import { compareDecimal, toResult } from "@coinzilla/utils"
 import { EXTERNAL_ORDERS_POLICIES } from "../domain/external-orders-policy.js"
@@ -12,7 +23,7 @@ import {
 } from "../application/events/lifecycle-event-dtos.js"
 import { publishLifecycleEvent } from "../application/events/publish-lifecycle-event.js"
 import { failureResult, withFailure } from "./recovery-failure.js"
-
+import { handleRecoverySellerOrderStatus } from "./strategies/recovery-seller/create-order-event-workflow.js"
 
 function hasCurrentProcessOrderIdentity({
   isCurrentProcessClientOrderId,
@@ -453,7 +464,7 @@ async function handlePartialBuyWithActiveSell({ dependencies, order, symbol, rec
   const { state, cancelAndReconcileRecoverySells, evaluateLatestTransition } = dependencies
    if (!recoveryMode && order.side === "BUY" && order.status === "PARTIALLY_FILLED" &&
           state.registry.getActiveOrders({ marketId: order.market.id }).some((active) => active.side === "SELL")) {
-        const cancellation = await cancelAndReconcileRecoverySells({
+              const cancellation = await cancelAndReconcileRecoverySells({
           symbol,
           marketId: order.market.id,
         })
@@ -805,128 +816,6 @@ async function handleSellFilled({ dependencies, order, symbol, recoveryMode } = 
   return null
 }
 
-function isTerminalRecoverySellerOrderStatus(status) {
-  return ["FILLED", "CANCELED", "EXPIRED", "REJECTED"].includes(status)
-}
-
-function handleRecoverySellerFilledBuy({ state, order, symbol, recoveryMode } = {}) {
-  if (order.side !== "BUY" || order.status !== "FILLED") {
-    return null
-  }
-  if (recoveryMode) {
-    state.deferredEvaluations.add(symbol)
-    return toResult({
-      data: {
-        order,
-        recoverySellerOrder: true,
-        waitingForTerminalState: false,
-        terminalFillHistoryReconciled: true,
-        recoveryReplacementDeferred: true,
-      },
-    })
-  }
-  return toResult({
-    data: {
-      order,
-      recoverySellerOrder: true,
-      waitingForTerminalState: false,
-      terminalFillHistoryReconciled: true,
-      reevaluate: true,
-    },
-  })
-}
-
-async function handleUnreconciledRecoverySellerSell({ state, pause, order, symbol } = {}) {
-  const terminalSell = order.side === "SELL" && isTerminalRecoverySellerOrderStatus(order.status)
-  if (!terminalSell || state.reconciledTerminalOrderClientIds.has(order.clientOrderId)) {
-    return null
-  }
-  const error = new Error("Recovery Seller terminal SELL has no committed mixed-SELL reconciliation")
-  await pause({
-    symbol,
-    reason: "RS_TERMINAL_SELL_RECONCILIATION_MISSING",
-    error,
-  })
-  return failureResult({
-    error,
-    category: "ACCOUNTING_INTEGRITY",
-    stage: "RS_TERMINAL_SELL_RECONCILIATION",
-    retryable: false,
-  })
-}
-
-async function handlePartiallyFilledRecoverySellerBuyTerminal({ pause, order, symbol } = {}) {
-  const terminalNonFilledBuy = order.side === "BUY" &&
-    ["CANCELED", "EXPIRED", "REJECTED"].includes(order.status)
-  const hasExecutedQuantity = compareDecimal({
-    left: order.executedQuantity.amount,
-    right: "0",
-  }) > 0
-  if (!terminalNonFilledBuy || !hasExecutedQuantity) {
-    return null
-  }
-  const error = new Error("Partially filled Recovery Seller BUY reached a terminal non-FILLED state")
-  await pause({
-    symbol,
-    reason: "RS_PARTIALLY_FILLED_BUY_TERMINAL",
-    error,
-  })
-  return failureResult({
-    error,
-    category: "ACCOUNTING_INTEGRITY",
-    stage: "RS_PARTIAL_BUY_TERMINAL",
-    retryable: false,
-  })
-}
-
-async function handleRecoverySellerOrderStatus({ dependencies, order, symbol, recoveryMode } = {}) {
-  const { state, pause } = dependencies
-  const ownership = state.registry.getOwnership?.({
-    clientOrderId: order.clientOrderId,
-    brokerOrderId: order.brokerOrderId,
-  })
-  if (ownership?.strategyId !== StrategyId.RECOVERY_SELLER) {
-    return null
-  }
-
-  const unreconciledSellResult = await handleUnreconciledRecoverySellerSell({
-    state,
-    pause,
-    order,
-    symbol,
-  })
-  if (unreconciledSellResult) {
-    return unreconciledSellResult
-  }
-  const partialBuyTerminalResult = await handlePartiallyFilledRecoverySellerBuyTerminal({
-    pause,
-    order,
-    symbol,
-  })
-  if (partialBuyTerminalResult) {
-    return partialBuyTerminalResult
-  }
-
-  const filledBuyResult = handleRecoverySellerFilledBuy({
-    state,
-    order,
-    symbol,
-    recoveryMode,
-  })
-  if (filledBuyResult) {
-    return filledBuyResult
-  }
-  const terminalOrder = isTerminalRecoverySellerOrderStatus(order.status)
-  return toResult({
-    data: {
-      order,
-      recoverySellerOrder: true,
-      waitingForTerminalState: !terminalOrder,
-      terminalFillHistoryReconciled: terminalOrder,
-    },
-  })
-}
-
 async function handleOrderStatus({ dependencies, order, symbol, recoveryMode } = {}) {
   const recoverySellerResult = await handleRecoverySellerOrderStatus({
     dependencies,
@@ -1118,6 +1007,12 @@ async function processUserDataEventTransition({
   }
 }
 
+/**
+ * Create the shared user-data event transition handler.
+ *
+ * @param {object} [dependencies] - Event queue, order registry, strategy dispatch and lifecycle publication ports.
+ * @returns {Function} Handler that applies one normalized user-data event through the serialized transition boundary.
+ */
 export function createUserDataEventTransition(dependencies = {}) {
   return (options = {}) => processUserDataEventTransition({ dependencies,
     ...options })

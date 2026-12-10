@@ -65,8 +65,14 @@ test("RS-RUNTIME-GRAPH-003 proves a full BUY fill is processed and applied by th
     "The captured production broker order must be terminal FILLED.")
   assert.equal(fillStep.evidence.businessState.buyExecutedQuantity, "100",
     "The captured production order must show its full original quantity executed.")
-  assert.equal(fillStep.evidence.businessState.sellOrderSubmitted, false,
-    "The BUY fill alone must not trigger a recovery SELL without a subsequent market evaluation.")
+  assert.equal(fillStep.evidence.businessState.sellOrderSubmitted, true,
+    "The confirmed full BUY fill must trigger immediate recovery SELL evaluation.")
+  const activeSells = fillStep.evidence.businessState.orders.filter((order) =>
+    order.side === "SELL" && ["OPEN", "PARTIALLY_FILLED"].includes(order.status))
+  assert.equal(activeSells.length, 1,
+    "The Position must have exactly one active recovery SELL after the full BUY fill.")
+  assert.equal(activeSells[0].quantity, "101",
+    "The recovery SELL must cover the full 100 ARB confirmed inventory.")
   assert.equal(fillStep.evidence.businessState.positions[0].quantity.amount, "100",
     "The production Portfolio must contain the full net base quantity from the BUY fill.")
   assert.equal(fillStep.evidence.businessState.positions[0].spent.amount, "99.7",

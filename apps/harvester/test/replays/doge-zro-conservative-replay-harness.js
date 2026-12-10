@@ -10,7 +10,7 @@ import {
   Quantity,
 } from "@coinzilla/entities";
 import { BinanceWebSocketBroker } from "@coinzilla/brokers";
-import { compareDecimal, multiplyDecimal, percentageToRate, subtractDecimal } from "@coinzilla/utils";
+import { addDecimal, compareDecimal, multiplyDecimal, percentageToRate, subtractDecimal } from "@coinzilla/utils";
 import { createBinanceBrokerAdapter } from "../../src/infrastructure/brokers/binance-broker-adapter.js";
 import { startHarvester } from "../../src/bootstrap/start-harvester.js";
 
@@ -103,6 +103,9 @@ exchangeFilters }),
     exchangeOpenOrders: new Map(),
     exchangeOrderHistory: new Map(),
     exchangeCanonicalFills: new Map(),
+    baseBalanceFree: "0",
+    quoteBalanceFree: "1000",
+    appliedFillIds: new Set(),
     confirmedCanceledOrders: [],
     submittedOrderWaiters: [],
     nextExchangeOrderId: 1,
@@ -501,7 +504,7 @@ function configureDogeReplayBrokerQueries({ broker, state }) {
         });
         return new Balance({
           free: new Quantity({
-            amount: code === "USDT" ? "1000" : "0",
+            amount: code === "USDT" ? state.quoteBalanceFree : state.baseBalanceFree,
             asset,
           }),
           locked: new Quantity({
@@ -642,6 +645,73 @@ function createDogeReplayCommission({
   };
 }
 
+function calculateDogeReplayFillBalanceDeltas({
+  order,
+  executedBaseQuantity,
+  executedQuoteQuantity,
+  commission,
+}) {
+  const baseAssetCode = order.market.baseAsset.code
+  const quoteAssetCode = order.market.quoteAsset.code
+  const commissionAmount = String(commission.commissionAmount)
+  const isBuy = order.side === "BUY"
+  const baseFee = commission.commissionAsset === baseAssetCode
+  const quoteFee = commission.commissionAsset === quoteAssetCode
+  return {
+    base: baseFee
+      ? (isBuy ? subtractDecimal : addDecimal)({
+        left: executedBaseQuantity,
+        right: commissionAmount,
+      })
+      : executedBaseQuantity,
+    quote: quoteFee
+      ? (isBuy ? addDecimal : subtractDecimal)({
+        left: executedQuoteQuantity,
+        right: commissionAmount,
+      })
+      : executedQuoteQuantity,
+    isBuy,
+  }
+}
+
+function applyDogeReplayFillToAccountBalances({
+  state,
+  order,
+  tradeId,
+  executedBaseQuantity,
+  executedQuoteQuantity,
+  commission,
+}) {
+  const fillId = String(tradeId)
+  if (state.appliedFillIds.has(fillId)) {
+    return
+  }
+  const deltas = calculateDogeReplayFillBalanceDeltas({
+    order,
+    executedBaseQuantity,
+    executedQuoteQuantity,
+    commission,
+  })
+  state.baseBalanceFree = (deltas.isBuy ? addDecimal : subtractDecimal)({
+    left: state.baseBalanceFree,
+    right: deltas.base,
+  })
+  state.quoteBalanceFree = (deltas.isBuy ? subtractDecimal : addDecimal)({
+    left: state.quoteBalanceFree,
+    right: deltas.quote,
+  })
+  if (compareDecimal({
+    left: state.baseBalanceFree,
+    right: "0",
+  }) < 0 || compareDecimal({
+    left: state.quoteBalanceFree,
+    right: "0",
+  }) < 0) {
+    throw new Error("Doge replay exchange balance became negative after a canonical fill.")
+  }
+  state.appliedFillIds.add(fillId)
+}
+
 function createDogeReplayFilledCanonicalOrder({ order, executedBaseQuantity, timestamp }) {
   return new CanonicalOrder({
     clientOrderId: order.clientOrderId,
@@ -726,6 +796,14 @@ async function publishDogeReplayFullOrderFill({
     executedQuoteQuantity,
     commissionAmount,
     commissionAsset,
+  });
+  applyDogeReplayFillToAccountBalances({
+    state,
+    order,
+    tradeId,
+    executedBaseQuantity,
+    executedQuoteQuantity,
+    commission,
   });
   const filledOrder = createDogeReplayFilledCanonicalOrder({
     order,
@@ -837,6 +915,33 @@ function shouldReplaceDogeReplayOrderSnapshot({ currentOrder, nextOrder }) {
   return nextOrder.updatedAt >= currentOrder.updatedAt;
 }
 
+function updateDogeReplayOrderState({
+  state,
+  order,
+  cumulativeExecutedQuantity,
+  timestamp,
+}) {
+  const updatedOrder = createDogeReplayOrderSnapshot({
+    order,
+    cumulativeExecutedQuantity,
+    timestamp,
+  })
+  const currentOrder = state.exchangeOrderHistory.get(order.brokerOrderId)
+  if (shouldReplaceDogeReplayOrderSnapshot({
+    currentOrder,
+    nextOrder: updatedOrder,
+  })) {
+    state.exchangeOrderHistory.set(order.brokerOrderId, updatedOrder)
+  }
+  const authoritativeOrder = state.exchangeOrderHistory.get(order.brokerOrderId)
+  if (authoritativeOrder.status === "FILLED") {
+    state.exchangeOpenOrders.delete(order.clientOrderId)
+  } else {
+    state.exchangeOpenOrders.set(order.clientOrderId, authoritativeOrder)
+  }
+  return authoritativeOrder
+}
+
 async function publishDogeReplayOrderFill({
   state,
   order,
@@ -850,8 +955,7 @@ async function publishDogeReplayOrderFill({
   timestamp = Date.now(),
 }) {
   const orderStatus = cumulativeExecutedQuantity === order.originalQuantity.amount
-    ? "FILLED"
-    : "PARTIALLY_FILLED";
+    ? "FILLED" : "PARTIALLY_FILLED";
   const normalizedQuoteQuantity = quoteQuantity ?? multiplyDecimal({
     left: price,
     right: fillQuantity,
@@ -864,24 +968,20 @@ async function publishDogeReplayOrderFill({
     commissionAmount,
     commissionAsset,
   });
-  const updatedOrder = createDogeReplayOrderSnapshot({
+  applyDogeReplayFillToAccountBalances({
+    state,
+    order,
+    tradeId,
+    executedBaseQuantity: fillQuantity,
+    executedQuoteQuantity: normalizedQuoteQuantity,
+    commission,
+  });
+  updateDogeReplayOrderState({
+    state,
     order,
     cumulativeExecutedQuantity,
     timestamp,
-  });
-  const currentOrder = state.exchangeOrderHistory.get(order.brokerOrderId);
-  if (shouldReplaceDogeReplayOrderSnapshot({
-    currentOrder,
-    nextOrder: updatedOrder,
-  })) {
-    state.exchangeOrderHistory.set(order.brokerOrderId, updatedOrder);
-  }
-  const authoritativeOrder = state.exchangeOrderHistory.get(order.brokerOrderId);
-  if (authoritativeOrder.status === "FILLED") {
-    state.exchangeOpenOrders.delete(order.clientOrderId);
-  } else {
-    state.exchangeOpenOrders.set(order.clientOrderId, authoritativeOrder);
-  }
+  })
   return state.publishUserDataEvent({
     event: createDogeReplayOrderExecutionReport({
       state,

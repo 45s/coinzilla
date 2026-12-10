@@ -188,10 +188,10 @@ export function createScenarioOperationalStateStore({ runtimeSessionId, now }) {
   })
 }
 
-function createScenarioRuntimeInput({ definition, input = {} }) {
+function resolveScenarioMarketConfiguration({ definition } = {}) {
   const configuration = definition?.given?.configuration
   if (!configuration) {
-    return input
+    return undefined
   }
   const pairEntries = Object.entries(configuration.pairs ?? {})
   if (configuration.strategy !== "RS_recoverySeller" ||
@@ -207,6 +207,25 @@ function createScenarioRuntimeInput({ definition, input = {} }) {
     throw new TypeError("HSR requires a MARKET_TICK for the scenario's configured USDT market.")
   }
   return {
+    symbol,
+    marketEvent,
+    quoteAssetCode,
+  }
+}
+
+function createScenarioRuntimeInput({ definition, input = {} }) {
+  const marketConfiguration = resolveScenarioMarketConfiguration({ definition })
+  if (!marketConfiguration) {
+    return input
+  }
+  const { symbol, marketEvent, quoteAssetCode } = marketConfiguration
+  const baseBalanceFree = String(input.baseBalanceFree ??
+    definition.given?.accountBalances?.baseFree ??
+    "0")
+  const quoteBalanceFree = String(input.quoteBalanceFree ??
+    definition.given?.accountBalances?.quoteFree ??
+    "1000")
+  return {
     ...input,
     symbol,
     baseAssetCode: symbol.slice(0, -quoteAssetCode.length),
@@ -218,7 +237,8 @@ function createScenarioRuntimeInput({ definition, input = {} }) {
     quantityIncrement: "0.1",
     minQuantity: "0.1",
     minNotional: "5",
-    quoteBalanceFree: "1000",
+    quoteBalanceFree,
+    baseBalanceFree,
     rejectSide: "NONE",
     rejectStrategyId: "NONE",
     conservativeBuyEnabled: false,
@@ -666,6 +686,87 @@ function createScenarioBrokerReadMethods({
   }
 }
 
+function createScenarioCanonicalOrderLookup({ state }) {
+  return async ({ symbol, orderId, clientOrderId } = {}) => {
+    if ((orderId === undefined) === (clientOrderId === undefined)) {
+      return {
+        ok: false,
+        errors: [new TypeError("Simulation canonical order lookup requires exactly one order identifier.")],
+      }
+    }
+    const canonicalOrder = orderId !== undefined
+      ? state.canonicalOrdersByBrokerId.get(String(orderId))
+      : [...state.canonicalOrdersByBrokerId.values()].find((order) =>
+        order.clientOrderId === clientOrderId)
+    if (!canonicalOrder || canonicalOrder.market.symbol !== symbol) {
+      return {
+        ok: true,
+        data: null,
+      }
+    }
+    return {
+      ok: true,
+      data: canonicalOrder,
+    }
+  }
+}
+
+function createScenarioCancelOrder({ state, submissions, now }) {
+  let lastTimestamp = 0
+  return async ({ order } = {}) => {
+    const timestamp = Math.max(now(), Number(order.updatedAt) + 1, lastTimestamp + 1)
+    if (timestamp <= Number(order.updatedAt)) {
+      throw new Error("Scenario broker cancellation timestamp must advance the canonical order version")
+    }
+    lastTimestamp = timestamp
+    const canceledOrder = new CanonicalOrder({
+      clientOrderId: order.clientOrderId,
+      brokerOrderId: order.brokerOrderId,
+      providerInstanceId: order.providerInstanceId,
+      providerType: order.providerType,
+      accountId: order.accountId,
+      market: order.market,
+      side: order.side,
+      type: order.type,
+      limitPrice: order.limitPrice,
+      originalQuantity: order.originalQuantity,
+      executedQuantity: order.executedQuantity,
+      status: "CANCELED",
+      createdAt: order.createdAt,
+      acknowledgedAt: order.acknowledgedAt,
+      updatedAt: timestamp,
+      completedAt: timestamp,
+    })
+    state.canonicalOrdersByBrokerId.set(canceledOrder.brokerOrderId, canceledOrder)
+    const submissionIndex = submissions.findIndex((submission) =>
+      submission.acknowledgedOrder?.brokerOrderId === canceledOrder.brokerOrderId)
+    if (submissionIndex === -1) {
+      throw new Error(`Scenario cancellation for "${canceledOrder.brokerOrderId}" has no acknowledged submission record.`)
+    }
+    submissions[submissionIndex] = Object.freeze({
+      ...submissions[submissionIndex],
+      acknowledgedOrder: canceledOrder,
+    })
+    return {
+      ok: true,
+      data: canceledOrder,
+    }
+  }
+}
+
+function createScenarioBrokerIdentityPorts({ providerIdentity }) {
+  return {
+    capabilities: createBinanceCapabilities({
+      tradingMode: "testnet",
+    }),
+    providerInstanceId: providerIdentity.providerInstanceId,
+    providerType: providerIdentity.providerType,
+    accountId: providerIdentity.accountId,
+    environment: "testnet",
+    simulationOnly: true,
+  }
+}
+
 function createScenarioBrokerInstance({
   input,
   state,
@@ -682,11 +783,19 @@ function createScenarioBrokerInstance({
   orderOwnershipReader,
   now,
 }) {
+  const orderPorts = createScenarioBrokerPorts({
+    state,
+    calls,
+  })
+  const cancelSimulatedOrder = createScenarioCancelOrder({
+    state,
+    submissions,
+    now,
+  })
   return {
-    ...createScenarioBrokerPorts({
-      state,
-      calls,
-    }),
+    ...orderPorts,
+    cancelSimulatedOrder,
+    getCanonicalOrder: createScenarioCanonicalOrderLookup({ state }),
     ...createScenarioBrokerLifecycle({
       calls,
     }),
@@ -698,14 +807,7 @@ function createScenarioBrokerInstance({
       priceState,
       now,
     }),
-    capabilities: createBinanceCapabilities({
-      tradingMode: "testnet",
-    }),
-    providerInstanceId: providerIdentity.providerInstanceId,
-    providerType: providerIdentity.providerType,
-    accountId: providerIdentity.accountId,
-    environment: "testnet",
-    simulationOnly: true,
+    ...createScenarioBrokerIdentityPorts({ providerIdentity }),
     submitSimulatedOrder: createScenarioPlaceOrder({
       input,
       state,

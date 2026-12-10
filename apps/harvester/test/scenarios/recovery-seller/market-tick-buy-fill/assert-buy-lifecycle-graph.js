@@ -31,7 +31,20 @@ function assertGraphCompleted({
   }) {
   assert.equal(result.status, "Completed", `HSR must complete ${scenario.id} using the production Harvester composition.`)
   assert.equal(result.output.status, "COMPLETED", `The production event sequence for ${scenario.id} must reach its terminal graph state.`)
-  assert.equal(result.output.passed, true, `Every independent production evidence assertion for ${scenario.id} must pass: ${JSON.stringify(result.output.assertions)}`)
+  assert.equal(result.output.passed, true, `Every independent production evidence assertion for ${scenario.id} must pass: ${JSON.stringify({
+    assertions: result.output.assertions,
+    history: result.output.history.map((step) => ({
+      event: step.event?.type ?? step.event,
+      trace: step.evidence?.trace,
+      businessState: {
+        positionQuantities: step.evidence?.businessState?.positionQuantities,
+        positionSpentAmounts: step.evidence?.businessState?.positionSpentAmounts,
+        orders: step.evidence?.businessState?.orders,
+        brokerFillCount: step.evidence?.businessState?.brokerFillCount,
+        portfolioAppliedFillCount: step.evidence?.businessState?.portfolioAppliedFillCount,
+      },
+    })),
+  })}`)
   for (const [key, expected] of Object.entries(scenario.then)) {
     assert.deepEqual(result.output.output[key], expected, `Actual production state for ${scenario.id} must satisfy canonical Then.${key}.`)
   }
@@ -60,7 +73,12 @@ function assertOrderIdentityAndExactOnceAccounting({ result, expectedBrokerFillC
     assert.equal(identity?.brokerOrderId, firstOrder.brokerOrderId, "Every lifecycle checkpoint must preserve the accepted brokerOrderId.")
     assert.equal(identity?.clientOrderId, firstOrder.clientOrderId, "Every lifecycle checkpoint must preserve the original clientOrderId.")
   }
-  assert.equal(finalState.sellOrderSubmitted, false, "No BUY fill, cancellation or expiry event may synthesize a recovery SELL.")
+  assert.equal(finalState.sellOrderSubmitted, true,
+    "Confirmed BUY inventory must retain recovery SELL coverage while the BUY remains open or terminal.")
+  const activeSells = finalState.orders.filter((order) =>
+    order.side === "SELL" && ["OPEN", "PARTIALLY_FILLED"].includes(order.status))
+  assert.equal(activeSells.length, 1,
+    "A Recovery Seller Position must have exactly one active recovery SELL after every confirmed BUY fill.")
   assert.equal(finalState.brokerFillIds.length, expectedBrokerFillCount, "Broker history must contain exactly the expected number of distinct BUY fills.")
   assert.equal(finalState.portfolioAppliedFillIds.length, expectedBrokerFillCount, "Every confirmed BUY fill must be applied to Portfolio exactly once.")
   assert.deepEqual(finalState.brokerFillIds, finalState.portfolioAppliedFillIds, "Broker fill history and Portfolio-applied fill identities must match exactly.")
