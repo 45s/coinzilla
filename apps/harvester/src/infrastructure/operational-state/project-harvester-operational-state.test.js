@@ -892,7 +892,7 @@ test("keeps LPR BUY fills out of the Conservative recovery-cycle fill boundary f
 test("projects historical RS operational-state ownership under the canonical LPR identity", () => {
   const historicalRecords = createLegacyPositionReducerLifecycleRecords().map((item) => ({
     ...item,
-    data: item.data?.strategyId === StrategyId.LEGACY_POSITION_REDUCER
+    data: item.data?.strategyId === "legacy-position-reducer"
       ? { ...item.data, strategyId: "RS_recoverySeller" }
       : item.data,
   }))
