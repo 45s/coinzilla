@@ -63,7 +63,7 @@ test("preserves Error instances as structured error diagnostics", () => {
   const error = new Error("Strategy evaluation failed")
   const strategyLogger = createStrategyLogger({
     logger,
-    strategyId: StrategyId.RECOVERY_SELLER,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
   })
 
   strategyLogger.error(error)
@@ -75,7 +75,7 @@ test("preserves Error instances as structured error diagnostics", () => {
   )
   assert.equal(
     calls[0].strategyId,
-    StrategyId.RECOVERY_SELLER,
+    StrategyId.LEGACY_POSITION_REDUCER,
     "Error diagnostics must retain the strategy that owns the failing workflow.",
   )
 })
@@ -106,12 +106,12 @@ test("preserves a valid canonical strategy owner already present on an order dia
 
   strategyLogger.info({
     message: "Recovery Seller order accepted",
-    strategyId: StrategyId.RECOVERY_SELLER,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
   })
 
   assert.equal(
     calls[0].strategyId,
-    StrategyId.RECOVERY_SELLER,
+    StrategyId.LEGACY_POSITION_REDUCER,
     "A valid OrderRegistry strategy owner must take precedence over the enclosing workflow's default strategy marker.",
   )
 })
