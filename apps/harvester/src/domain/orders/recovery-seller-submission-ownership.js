@@ -1,8 +1,8 @@
-import { StrategyId } from "../strategies/strategy-ids.js"
+import { StrategyId, normalizeStrategyId } from "../strategies/strategy-ids.js"
 
 const IDENTIFIER_MAX_LENGTH = 256
 const CONSERVATIVE_PURPOSES = new Set(["CONSERVATIVE_BUY", "CONSERVATIVE_SELL", "RECOVERY_SELL"])
-const RECOVERY_SELLER_PURPOSES = new Set(["RECOVERY_BUY", "RECOVERY_SELL"])
+const LEGACY_POSITION_REDUCER_PURPOSES = new Set(["RECOVERY_BUY", "RECOVERY_SELL"])
 
 function requireIdentifier({ value, field } = {}) {
   if (typeof value !== "string" || value.trim().length === 0 || value.length > IDENTIFIER_MAX_LENGTH) {
@@ -48,12 +48,16 @@ function normalizeSubmissionOwnership({ order, purpose, ownership } = {}) {
     ownership,
   })
 
+  const strategyId = normalizeStrategyId({
+    strategyId: ownership.strategyId,
+    errorMessage: "Submission ownership requires a supported strategy identity",
+  })
   const positionId = requireIdentifier({
     value: ownership.positionId,
     field: "positionId",
   })
 
-  if (ownership.strategyId === StrategyId.COIN_GRABBER && CONSERVATIVE_PURPOSES.has(purpose)) {
+  if (strategyId === StrategyId.COIN_GRABBER && CONSERVATIVE_PURPOSES.has(purpose)) {
     if (ownership.cycleId !== undefined) {
       throw new TypeError("Conservative submission ownership must not contain a Recovery Seller cycleId")
     }
@@ -64,9 +68,9 @@ function normalizeSubmissionOwnership({ order, purpose, ownership } = {}) {
     })
   }
 
-  if (ownership.strategyId === StrategyId.RECOVERY_SELLER && RECOVERY_SELLER_PURPOSES.has(purpose)) {
+  if (strategyId === StrategyId.LEGACY_POSITION_REDUCER && LEGACY_POSITION_REDUCER_PURPOSES.has(purpose)) {
     return Object.freeze({
-      strategyId: StrategyId.RECOVERY_SELLER,
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       positionId,
       purpose,
       cycleId: requireIdentifier({
@@ -81,7 +85,7 @@ function normalizeSubmissionOwnership({ order, purpose, ownership } = {}) {
 
 /**
  * Validate immutable originating-strategy ownership before a submission fact is persisted.
- * CG is Position-scoped; RS is Position- and cycle-scoped. Ordinary purpose-null
+ * CG is Position-scoped; LPR is Position- and cycle-scoped. Ordinary purpose-null
  * orders may be unowned, but every strategy purpose requires explicit ownership.
  *
  * @param {object} input
@@ -104,6 +108,5 @@ export function validateStrategySubmissionOwnership({ order, purpose, ownership 
   })
 }
 
-
-// Compatibility alias for Recovery Seller accounting callers during migration.
+// Compatibility alias for historical Recovery Seller accounting callers.
 export const validateRecoverySellerSubmissionOwnership = validateStrategySubmissionOwnership
