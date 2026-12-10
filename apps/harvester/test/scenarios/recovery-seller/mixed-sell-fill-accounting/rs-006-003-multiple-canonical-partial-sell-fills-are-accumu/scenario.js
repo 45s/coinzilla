@@ -23,7 +23,7 @@ const definition = {
       order: {
         side: "SELL",
         originalQuantity: "5.01",
-        strategyId: "RS",
+        strategyId: "legacy-position-reducer",
         purpose: "RECOVERY_SELL",
       },
       partialFills: [
