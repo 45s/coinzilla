@@ -103,7 +103,7 @@ async function startTelegramOperatorAdapter({
   getRecoveryLedger,
   getAccountSnapshot,
   getOpenOrders,
-  recoverySellerStopWorkflow,
+  legacyPositionReducerStopWorkflow,
 } = {}) {
   if (getAdapter()) {
     return createTelegramAdapterStartedResult(true)
@@ -117,7 +117,7 @@ async function startTelegramOperatorAdapter({
     getRecoveryLedger,
     getAccountSnapshot,
     getOpenOrders,
-    recoverySellerStopWorkflow,
+    legacyPositionReducerStopWorkflow,
   })
   setOperator(operator)
   try {
