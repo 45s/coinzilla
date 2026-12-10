@@ -295,7 +295,7 @@ test("submits one LPR order through the shared executor and registers immutable 
     }),
     {
       clientOrderId: submittedOrder.clientOrderId,
-      strategyId: "RS_recoverySeller",
+      strategyId: "legacy-position-reducer",
       positionId: "rs-position-1",
       purpose: "RECOVERY_BUY",
       cycleId: "rs-cycle-1",
@@ -462,7 +462,7 @@ test("durably reserves the sole LPR SELL cycle before registry registration and 
 
   assert.equal(result.ok, true, result.errors?.[0]?.message)
   assert.equal(reservedOrder.pendingAlreadyRegistered, false)
-  assert.equal(reservedOrder.ownership.strategyId, "RS_recoverySeller")
+  assert.equal(reservedOrder.ownership.strategyId, "legacy-position-reducer")
   assert.equal(reservedOrder.ownership.purpose, "RECOVERY_SELL")
   assert.equal(pendingWasRegisteredAtBroker, true)
   assert.equal(durableFacts.filter((fact) => fact.type === "INTENT").length, 1, "The shared executor must reuse the already committed SELL intent instead of appending a duplicate.")
