@@ -12,7 +12,7 @@ function assertScenarioPublishedForDsr({ scenarioDefinition }) {
     ({ strategyId }) => strategyId === "RS",
   )
   assert.ok(registration,
-    "The Recovery Seller strategy registration must be available to the DSR catalogue.")
+    "The Legacy Position Reducer strategy registration must be available to the DSR catalogue.")
   const publishedScenario = registration.scenarios.find(
     ({ id }) => id === scenarioDefinition.id,
   )
