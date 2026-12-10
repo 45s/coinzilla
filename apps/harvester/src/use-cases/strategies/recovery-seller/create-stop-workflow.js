@@ -313,6 +313,8 @@ function createLegacyPositionReducerStopWorkflowState({ blocker }) {
     getRequiresControlledRestart: () => requiresControlledRestart,
   }
 }
+export const createRecoverySellerStopWorkflow = createLegacyPositionReducerStopWorkflow
+
 export async function createLegacyPositionReducerStopWorkflow({
   operationalStateStore,
   now = () => new Date(),
