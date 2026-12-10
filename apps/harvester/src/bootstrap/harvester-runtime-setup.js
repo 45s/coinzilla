@@ -14,6 +14,7 @@ export {
 
 export {
   assertLegacyPositionReducerRuntimeAcceptance,
+  // Explicit compatibility export for historical Recovery Seller callers.
   assertLegacyPositionReducerRuntimeAcceptance as assertRecoverySellerRuntimeAcceptance,
   assertLegacyPositionReducerEvaluatorConfigured,
   getHarvesterAccountSafetyBlocker,

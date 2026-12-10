@@ -111,7 +111,7 @@ function getConservativeRecoverySellReservationBlocker({
 function isConservativeBuyAdmissionCandidate({ order, purpose, ownership } = {}) {
   return order.side === "BUY" &&
     purpose !== "RECOVERY_BUY" &&
-    ownership?.strategyId !== StrategyId.RECOVERY_SELLER
+    ownership?.strategyId !== StrategyId.LEGACY_POSITION_REDUCER
 }
 
 function readConservativeRecoveryAdmissionSnapshot({ dependencies, order, symbol } = {}) {
@@ -412,12 +412,14 @@ function getMarketBookSubmissionBlocker({
   return null
 }
 
-const RECOVERY_SELLER_STOP_ADMISSION_REASONS = Object.freeze({
+// Persisted reason-code values retain historical spelling; internal policy uses the canonical LPR symbol.
+const LEGACY_POSITION_REDUCER_STOP_ADMISSION_REASONS = Object.freeze({
   BUY_GATE_ACTIVE: "RECOVERY_SELLER_STOP_BUY_GATE_ACTIVE",
   PERSISTENCE_UNVERIFIED: "RECOVERY_SELLER_STOP_PERSISTENCE_UNVERIFIED",
   RECOVERY_SELL_ONLY: "RECOVERY_SELLER_STOP_RECOVERY_SELL_ONLY",
 })
 
+// Compatibility boundary: accept historical callback names only when canonical callbacks are absent.
 function readLegacyPositionReducerStopAdmissionState(dependencies) {
   return {
     sellAdmissionBlocked: dependencies.isLegacyPositionReducerSellAdmissionBlocked?.() ??
@@ -442,7 +444,7 @@ function getLegacyPositionReducerStopSubmissionBlocker({
   if (sellAdmissionBlocked === true) {
     return defer({
       symbol,
-      reason: RECOVERY_SELLER_STOP_ADMISSION_REASONS.PERSISTENCE_UNVERIFIED,
+      reason: LEGACY_POSITION_REDUCER_STOP_ADMISSION_REASONS.PERSISTENCE_UNVERIFIED,
     })
   }
   if (buyAdmissionBlocked !== true) {
@@ -451,14 +453,14 @@ function getLegacyPositionReducerStopSubmissionBlocker({
   if (sellAdmissionBlocked !== false) {
     return defer({
       symbol,
-      reason: RECOVERY_SELLER_STOP_ADMISSION_REASONS.PERSISTENCE_UNVERIFIED,
+      reason: LEGACY_POSITION_REDUCER_STOP_ADMISSION_REASONS.PERSISTENCE_UNVERIFIED,
     })
   }
   let reason
   if (order.side === "BUY") {
-    reason = RECOVERY_SELLER_STOP_ADMISSION_REASONS.BUY_GATE_ACTIVE
+    reason = LEGACY_POSITION_REDUCER_STOP_ADMISSION_REASONS.BUY_GATE_ACTIVE
   } else if (order.side === "SELL" && purpose !== "RECOVERY_SELL") {
-    reason = RECOVERY_SELLER_STOP_ADMISSION_REASONS.RECOVERY_SELL_ONLY
+    reason = LEGACY_POSITION_REDUCER_STOP_ADMISSION_REASONS.RECOVERY_SELL_ONLY
   }
   return reason
     ? defer({

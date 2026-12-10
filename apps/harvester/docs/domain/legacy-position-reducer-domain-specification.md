@@ -506,6 +506,10 @@ LPR-4 shared Trading Engine integration and scoped LPR-5 offline lifecycle verif
 
 - Keep `LEGACY_POSITION_REDUCER_RUNTIME_ACCEPTANCE_COMPLETE` true after offline acceptance. `LEGACY_POSITION_REDUCER_CONFIG.enabled` is `true` by default under owner-approved issue #1713 and merged PR #1711. Each market's own `enabled` and `tradingEnvironment` settings remain authoritative for route eligibility. This configuration default does not start Harvester or authorize a TESTNET/LIVE session.
 - Restart/replay recovery and third-asset commission valuation are explicitly deferred. A third-asset fee without an approved quote value must fail closed.
+
+### Durable STOP identity compatibility
+
+New STOP facts use producer `LEGACY_POSITION_REDUCER_STOP_WORKFLOW` and reason `LEGACY_POSITION_REDUCER_UNEXPECTED_CONDITION`. Historical `RECOVERY_SELLER_STOP_WORKFLOW` / `RECOVERY_SELLER_UNEXPECTED_CONDITION` facts remain readable only for startup restoration and operator resolution. New events must never write the historical producer or reason; preserving their read path does not make the old identifiers canonical.
 - STOP is durable for this runtime. An authorized administrator may explicitly clear it only after the cause is fixed, authoritative reconciliation/accounting evidence is complete, and the durable resolution fact is acknowledged. No automatic clear or self-resume is permitted.
 - Do not seed Portfolio with synthetic fills or treat wallet balances as LPR inventory.
 - Preserve existing CG_coinGrabber and Conservative behavior and all shared Portfolio/broker safety invariants. Any required shared Portfolio extension must be focused, test-first, and preserve canonical exact-once fill accounting.
