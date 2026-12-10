@@ -704,6 +704,33 @@ function createIntegrationRuntimeDependencies({
   }
 }
 
+function createRuntimeTransitionDispatcher({
+  dispatch,
+  executionState,
+  sharedState,
+  gates,
+  submitter,
+  transitionDispatches,
+}) {
+  return async ({ symbol = market.symbol, source = "market-tick" } = {}) => {
+    const result = await dispatch({
+      symbol,
+      state: executionState,
+      isMarketPriceFresh: () => true,
+      isStopping: () => sharedState.stopping === true,
+      hasBlockingOpenOrdersForSymbol: gates.hasBlockingOpenOrdersForSymbol,
+      authorizeLegacyPositionReducerAction: gates.authorizeLegacyPositionReducerAction,
+      submitLegacyPositionReducerOrder: submitter.submit,
+    })
+    transitionDispatches.push({
+      source,
+      symbol,
+      result,
+    })
+    return result
+  }
+}
+
 function createIntegrationRuntime({
   store,
   accounting,
@@ -727,23 +754,14 @@ function createIntegrationRuntime({
     dispatch,
   } = dependencies
   const transitionDispatches = []
-  const dispatchTransition = async ({ symbol = market.symbol, source = "market-tick" } = {}) => {
-    const result = await dispatch({
-      symbol,
-      state: executionState,
-      isMarketPriceFresh: () => true,
-      isStopping: () => sharedState.stopping === true,
-      hasBlockingOpenOrdersForSymbol: gates.hasBlockingOpenOrdersForSymbol,
-      authorizeLegacyPositionReducerAction: gates.authorizeLegacyPositionReducerAction,
-      submitLegacyPositionReducerOrder: submitter.submit,
-    })
-    transitionDispatches.push({
-      source,
-      symbol,
-      result,
-    })
-    return result
-  }
+  const dispatchTransition = createRuntimeTransitionDispatcher({
+    dispatch,
+    executionState,
+    sharedState,
+    gates,
+    submitter,
+    transitionDispatches,
+  })
   const orderEvents = createOrderEventWorkflow({
     accounting,
     stopWorkflow,
