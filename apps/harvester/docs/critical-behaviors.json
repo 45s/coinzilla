@@ -3863,7 +3863,8 @@
         "src/use-cases/strategies/recovery-seller/create-accounting-workflow.js",
         "src/use-cases/strategies/recovery-seller/record-mixed-sell-reconciled.js",
         "src/domain/strategies/recovery-seller/mixed-sell-fill-allocation.js",
-        "src/domain/strategies/recovery-seller/mixed-sell-fill-reconciliation.js"
+        "src/domain/strategies/recovery-seller/mixed-sell-fill-reconciliation.js",
+        "src/domain/strategies/recovery-seller/legacy-accounting-state.js"
       ],
       "integrationRequired": true,
       "tests": [
