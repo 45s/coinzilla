@@ -199,7 +199,14 @@ function createLegacyPositionReducerStopAdmissionCallbacks({ dependencies } = {}
   }
 }
 
-function createConservativeEngineSubmissionContext({ context, isPostOnlyOrderCrossing, latchLegacyPositionReducerSubmissionFailure } = {}) {
+function createConservativeEngineSubmissionContext({
+  context,
+  isPostOnlyOrderCrossing,
+  latchLegacyPositionReducerSubmissionFailure,
+  latchRecoverySellerSubmissionFailure,
+} = {}) {
+  const latchSubmissionFailure = latchLegacyPositionReducerSubmissionFailure ??
+    latchRecoverySellerSubmissionFailure
   const { dependencies } = context
   context.shutdownRecoverySubmission = { allowed: false }
   context.canSubmit = createSubmissionGate({
@@ -219,7 +226,7 @@ function createConservativeEngineSubmissionContext({ context, isPostOnlyOrderCro
     isShutdownRecoverySubmissionAllowed: () => context.shutdownRecoverySubmission.allowed,
   })
   if (Object.keys(dependencies.legacyPositionReducerPairs ?? dependencies.recoverySellerPairs ?? {}).length > 0) {
-    const latchSubmissionFailure = (input = {}) => latchLegacyPositionReducerSubmissionFailure({
+    const latchSubmissionFailure = (input = {}) => latchSubmissionFailure({
       legacyPositionReducerStopWorkflow: dependencies.legacyPositionReducerStopWorkflow ?? dependencies.recoverySellerStopWorkflow,
       ...input,
     })
