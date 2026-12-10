@@ -21,7 +21,7 @@ const VALUE_OPTIONS = Object.freeze({
 const HELP = [
   "Usage: node scripts/recovery-seller-stop.js --context <evidence.json> --operator-id <local-user> --action-id <unique-id> --resolution-reason <text> --cause-fixed",
   "",
-  "Offline-only durable Recovery Seller STOP resolution.",
+  "Offline-only durable Legacy Position Reducer STOP resolution (historical Recovery Seller command path).",
   "Does not query exchanges, restart processes, clear admission gates, or resume trading.",
 ].join("\n")
 
@@ -163,7 +163,7 @@ async function createResolutionWorkflow({ context, env, createStore, createWorkf
   if (workflowResult?.ok !== true) {
     throw new Error(
       workflowResult?.errors?.[0]?.message ??
-        "Recovery Seller STOP workflow could not be created",
+        "Legacy Position Reducer STOP workflow could not be created",
     )
   }
   const workflow = workflowResult.data
@@ -204,7 +204,7 @@ async function resolveAndVerify({ workflow, operationalStateStore, context, pars
   })
   if (result?.ok !== true) {
     throw new Error(
-      result?.errors?.[0]?.message ?? "Recovery Seller STOP resolution failed",
+      result?.errors?.[0]?.message ?? "Legacy Position Reducer STOP resolution failed",
     )
   }
   const resolvedRecord = await verifyResolutionReadback({
