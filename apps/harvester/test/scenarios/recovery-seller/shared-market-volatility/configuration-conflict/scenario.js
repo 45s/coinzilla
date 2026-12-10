@@ -9,27 +9,27 @@ const DSR_INPUT_SCHEMA = Object.freeze({
 
 const testFile = "apps/harvester/test/bootstrap/market-evaluation.test.js"
 const testTitle = "rejects conflicting CG/RS volatility settings for the same enabled market"
-const rsOnlyTestTitle = "RS-008-017-A: RS-only market receives the shared market-owned volatility submission gate"
+const rsOnlyTestTitle = "RS-008-017-A: LPR-only market receives the shared market-owned volatility submission gate"
 const disabledProtectionTestTitle = "RS-008-017-C: disabled volatility protection skips only volatility work and preserves other gates"
 const recoverySellTestTitle = "RS-008-017-D: recovery SELL bypasses volatility only and retains other submission gates"
-const cancellationTestTitle = "RS-008-017-E: volatility cancellation cancels CG/RS owned BUYs but never SELL or external orders"
+const cancellationTestTitle = "RS-008-017-E: volatility cancellation cancels CG/LPR owned BUYs but never SELL or external orders"
 
-export const recoverySellerSharedMarketVolatilityScenario = defineScenario({
+export const legacyPositionReducerSharedMarketVolatilityScenario = defineScenario({
   id: "RS-008-017",
   family: "RS-008",
-  name: "same-market CG and RS volatility protection settings must agree",
+  name: "same-market CG and LPR volatility protection settings must agree",
   priority: "P0",
   authority: [
     "apps/harvester/docs/volatility-protection.md",
-    "apps/harvester/docs/domain/recovery-seller-scenario-testing.md#rs-008--cg-rs-shared-account-resources-and-concurrency-p0",
-    "issue-1780: RS-008-017-A RS-only market shared volatility gate",
+    "apps/harvester/docs/domain/legacy-position-reducer-scenario-testing.md#rs-008--cg-lpr-shared-account-resources-and-concurrency-p0",
+    "issue-1780: RS-008-017-A LPR-only market shared volatility gate",
     "issue-1780: RS-008-017-B shared market volatility configuration",
     "issue-1780: RS-008-017-C disabled volatility protection",
     "issue-1780: RS-008-017-D recovery SELL volatility exception",
     "issue-1780: RS-008-017-E owned-BUY-only volatility cancellation",
   ],
   layer: "APPLICATION",
-  configFields: ["RS_PAIR.enableVolatilityProtection"],
+  configFields: ['appConfig.strategies["legacy-position-reducer"].pairs.*.enableVolatilityProtection'],
   covers: {
     rules: [],
     decisions: [],
@@ -50,7 +50,7 @@ export const recoverySellerSharedMarketVolatilityScenario = defineScenario({
   }],
   then: {
     configurationRejected: true,
-    error: "Market BTCUSDT has conflicting volatility protection settings for CG and RS",
+    error: "Market BTCUSDT has conflicting volatility protection settings for CG and LPR",
   },
   mustNot: [
     "silently choose the CG or RS volatility setting for a shared enabled market",
@@ -59,7 +59,7 @@ export const recoverySellerSharedMarketVolatilityScenario = defineScenario({
   ],
   subcases: [{
     id: "RS-008-017-E",
-    description: "market-owned volatility cancellation includes current-process CG and RS BUY orders but excludes registered SELL orders and external/manual orders outside the OrderRegistry",
+    description: "market-owned volatility cancellation includes current-process CG and LPR BUY orders but excludes registered SELL orders and external/manual orders outside the OrderRegistry",
     status: "TEST-MAPPED",
     test: {
       file: "apps/harvester/src/use-cases/conservative-trading-engine.multi-market.test.js",
@@ -68,7 +68,7 @@ export const recoverySellerSharedMarketVolatilityScenario = defineScenario({
     evidence: null,
   }, {
     id: "RS-008-017-A",
-    description: "an enabled RS-only market without a CG execution route receives the shared market-owned volatility submission gate",
+    description: "an enabled LPR-only market without a CG execution route receives the shared market-owned volatility submission gate",
     status: "TEST-MAPPED",
     test: {
       file: testFile,
@@ -77,7 +77,7 @@ export const recoverySellerSharedMarketVolatilityScenario = defineScenario({
     evidence: null,
   }, {
     id: "RS-008-017-B",
-    description: "same-market enabled CG and RS routes with conflicting explicit volatility-protection booleans fail during configuration resolution",
+    description: "same-market enabled CG and LPR routes with conflicting explicit volatility-protection booleans fail during configuration resolution",
     status: "TEST-MAPPED",
     test: {
       file: testFile,
@@ -119,3 +119,6 @@ export const recoverySellerSharedMarketVolatilityScenario = defineScenario({
   executionStatus: "EXECUTABLE",
   readinessReasons: Object.freeze([]),
 })
+
+// Historical scenario export retained for existing HSR references.
+export const recoverySellerSharedMarketVolatilityScenario = legacyPositionReducerSharedMarketVolatilityScenario
