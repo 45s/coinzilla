@@ -25,6 +25,7 @@ import {
  * @param {boolean} [options.recoveryMode] - Whether the event is being reconciled during recovery.
  * @returns {Promise<object|null>} A transition result for an LPR-owned order, or null for another strategy.
  */
+// Explicit source-level compatibility boundary for historical Recovery Seller order handlers.
 export const handleRecoverySellerOrderStatus = handleLegacyPositionReducerOrderStatus
 
 export async function handleLegacyPositionReducerOrderStatus({ dependencies, order, symbol, recoveryMode } = {}) {

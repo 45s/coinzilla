@@ -37,6 +37,7 @@ export async function latchLegacyPositionReducerSubmissionFailure({
 }
 
 // Explicit compatibility boundary for historical Recovery Seller callers.
+// Explicit compatibility boundary for historical Recovery Seller submission callers.
 export function latchRecoverySellerSubmissionFailure({
   recoverySellerStopWorkflow,
   legacyPositionReducerStopWorkflow,

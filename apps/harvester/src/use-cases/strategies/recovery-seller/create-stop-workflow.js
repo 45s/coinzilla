@@ -316,6 +316,7 @@ function createLegacyPositionReducerStopWorkflowState({ blocker }) {
     getRequiresControlledRestart: () => requiresControlledRestart,
   }
 }
+// Explicit source-level compatibility boundary for historical Recovery Seller STOP callers.
 export const createRecoverySellerStopWorkflow = createLegacyPositionReducerStopWorkflow
 
 export async function createLegacyPositionReducerStopWorkflow({
