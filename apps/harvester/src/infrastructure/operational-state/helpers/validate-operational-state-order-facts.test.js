@@ -380,7 +380,7 @@ test("leaves unrelated fact types to their owning validators", () => {
 })
 
 
-test("requires complete Position and cycle identity for an RS-owned durable SELL intent", () => {
+test("requires complete Position and cycle identity for a Legacy Position Reducer-owned durable SELL intent", () => {
   let thrownError
   assert.throws(
     () => validateOrderSubmissionIntentFact(makeSubmissionIntent({
@@ -401,7 +401,7 @@ test("requires complete Position and cycle identity for an RS-owned durable SELL
   )
 })
 
-test("preserves the original cause when durable Recovery Seller ownership is invalid", () => {
+test("preserves the original cause when durable Legacy Position Reducer ownership is invalid", () => {
   let wrappedError
   assert.throws(
     () => validateOrderSubmissionIntentFact(makeSubmissionIntent({
