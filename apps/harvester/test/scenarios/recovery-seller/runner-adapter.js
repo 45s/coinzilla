@@ -66,7 +66,7 @@ function getReadinessReasons({ definition, executionStatus, executorAvailable })
   ])
 }
 
-export function getRecoverySellerRunnerCatalog({
+export function getLegacyPositionReducerRunnerCatalog({
   scenarioDefinitions = [],
   executorRegistry = RECOVERY_SELLER_SCENARIO_EXECUTORS,
 } = {}) {
@@ -102,7 +102,7 @@ async function findScenarioDefinition({ scenarioId }) {
   if (!definition) {
     throw new Error(`RS scenario "${scenarioId}" is not supported by the canonical scenario registry.`)
   }
-  const catalogEntry = getRecoverySellerRunnerCatalog({
+  const catalogEntry = getLegacyPositionReducerRunnerCatalog({
     scenarioDefinitions: recoverySellerScenarioRegistry,
   }).find((scenario) => scenario.id === scenarioId)
   if (!catalogEntry) {
