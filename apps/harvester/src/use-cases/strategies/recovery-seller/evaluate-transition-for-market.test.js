@@ -1,6 +1,9 @@
 import assert from "node:assert/strict"
 import nodeTest from "node:test"
-import { evaluateLegacyPositionReducerTransitionForMarket } from "./evaluate-transition-for-market.js"
+import {
+  evaluateLegacyPositionReducerTransitionForMarket,
+  evaluateRecoverySellerTransitionForMarket,
+} from "./evaluate-transition-for-market.js"
 
 nodeTest("returns the Conservative result unchanged when the market has no Legacy Position Reducer route", async () => {
   const conservativeResult = {
@@ -54,4 +57,68 @@ nodeTest("combines a successful Legacy Position Reducer result for its explicitl
 
   assert.equal(calls.length, 1, "The RS evaluator must run once for its explicitly owned market")
   assert.equal(result.data.legacyPositionReducer.submitted, true, "The combined result must retain the RS result")
+})
+
+
+nodeTest("maps historical Recovery Seller runtime dependencies only at the compatibility boundary", async () => {
+  const calls = []
+  const loggerCalls = []
+  const pairs = { ADAUSDT: { enabled: true } }
+  const workflow = { name: "historical-workflow" }
+  const stopWorkflow = { name: "historical-stop-workflow" }
+  const authorizer = () => ({ ok: true })
+  const submitOrder = () => ({ ok: true })
+  const marketMetadata = { symbol: "ADAUSDT" }
+  const logger = {
+    debug: (event) => loggerCalls.push(event),
+    error: (event) => loggerCalls.push(event),
+  }
+  const conservativeResult = {
+    ok: true,
+    data: { submittedOrders: [] },
+  }
+
+  const result = await evaluateRecoverySellerTransitionForMarket({
+    dependencies: {
+      recoverySellerPairs: pairs,
+      recoverySellerWorkflow: workflow,
+      recoverySellerStopWorkflow: stopWorkflow,
+      authorizeRecoverySellerAction: authorizer,
+      submitRecoverySellerOrder: submitOrder,
+      getRecoverySellerMarketMetadata: () => marketMetadata,
+      recoverySellerLogger: logger,
+      evaluateRecoverySellerTransition: async (input) => {
+        calls.push(input)
+        return { ok: true, data: { submitted: true } }
+      },
+      state: {},
+      hasBlockingOpenOrdersForSymbol: () => false,
+      getPortfolio: () => ({}),
+      getRecoveryLedger: () => ({}),
+      getCurrentMarketMetadata: () => marketMetadata,
+      getAccountSnapshot: () => ({}),
+      getAdditionalTrackedBaseQuantity: () => [],
+      getAdditionalTrackedQuoteCashFlow: () => [],
+      pause: async () => ({ ok: true }),
+      eventPublisher: {},
+      submit: submitOrder,
+      canTrade: () => true,
+      isStopping: () => false,
+      isMarketPriceFresh: () => true,
+      isMarketBookFresh: () => true,
+    },
+    options: { symbol: "ADAUSDT" },
+    conservativeResult,
+  })
+
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0].legacyPositionReducerPairs, pairs)
+  assert.equal(calls[0].legacyPositionReducerWorkflow, workflow)
+  assert.equal(calls[0].legacyPositionReducerStopWorkflow, stopWorkflow)
+  assert.equal(calls[0].authorizeLegacyPositionReducerAction, authorizer)
+  assert.equal(calls[0].submitLegacyPositionReducerOrder, submitOrder)
+  assert.equal(calls[0].getLegacyPositionReducerMarketMetadata(), marketMetadata)
+  assert.equal(calls[0].logger, logger)
+  assert.equal(result.data.legacyPositionReducer.submitted, true)
+  assert.ok(loggerCalls.length >= 2)
 })

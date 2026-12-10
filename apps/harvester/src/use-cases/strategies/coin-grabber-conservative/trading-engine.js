@@ -28,7 +28,20 @@ import { validateConservativeTradingEngineOptions } from "./validate-trading-eng
 
 export { createConservativeEngineOrderEventContext }
 
+function resolveLegacyPositionReducerEvaluator({ canonical, historical } = {}) {
+  if (canonical !== undefined && historical !== undefined && canonical !== historical) {
+    throw new TypeError(
+      "evaluateLegacyPositionReducerTransition conflicts with historical evaluateRecoverySellerTransition",
+    )
+  }
+  return canonical ?? historical
+}
+
 function createConservativeTradingEngineDependencies({ options = {} } = {}) {
+  const {
+    evaluateRecoverySellerTransition: historicalEvaluateRecoverySellerTransition,
+    ...canonicalOptions
+  } = options
   const {
     getAdditionalTrackedBaseQuantity = () => [],
     getAdditionalTrackedQuoteCashFlow = () => [],
@@ -38,10 +51,15 @@ function createConservativeTradingEngineDependencies({ options = {} } = {}) {
     logger,
     volatilityLogger = logger,
     initialState = {},
-  } = options
+  } = canonicalOptions
+  const evaluateLegacyPositionReducerTransition = resolveLegacyPositionReducerEvaluator({
+    canonical: canonicalOptions.evaluateLegacyPositionReducerTransition,
+    historical: historicalEvaluateRecoverySellerTransition,
+  })
 
   return {
-    ...options,
+    ...canonicalOptions,
+    evaluateLegacyPositionReducerTransition,
     getAdditionalTrackedBaseQuantity,
     getAdditionalTrackedQuoteCashFlow,
     hasUnownedOpenOrdersForSymbol,
