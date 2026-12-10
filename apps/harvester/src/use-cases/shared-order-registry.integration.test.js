@@ -274,7 +274,7 @@ async function createLegacyPositionReducerStopWorkflowForTest() {
   return result.data
 }
 
-function createRecoverySellerTransitionStub({ evaluatedSymbols } = {}) {
+function createLegacyPositionReducerTransitionStub({ evaluatedSymbols } = {}) {
   return async ({ symbol }) => {
     evaluatedSymbols.push(symbol)
     return {
@@ -304,7 +304,7 @@ test("Conservative engine dispatches LPR evaluation through the shared account t
         enabled: true,
       },
     },
-    evaluateLegacyPositionReducerTransition: createRecoverySellerTransitionStub({
+    evaluateLegacyPositionReducerTransition: createLegacyPositionReducerTransitionStub({
       evaluatedSymbols,
     }),
   })
