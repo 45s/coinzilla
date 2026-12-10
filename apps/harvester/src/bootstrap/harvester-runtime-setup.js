@@ -13,8 +13,8 @@ export {
 } from "./harvester-candle-history-service.js"
 
 export {
-  assertRecoverySellerRuntimeAcceptance,
-  assertRecoverySellerEvaluatorConfigured,
+  assertLegacyPositionReducerRuntimeAcceptance,
+  assertLegacyPositionReducerEvaluatorConfigured,
   getHarvesterAccountSafetyBlocker,
   createHarvesterTradingEngine,
 } from "./harvester-trading-engine-composition.js"
