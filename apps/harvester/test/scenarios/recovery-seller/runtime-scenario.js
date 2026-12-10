@@ -28,7 +28,7 @@ import {
   createLegacyPosition,
   createLegacyPositionAccounting,
 } from "../../../src/domain/strategies/recovery-seller/legacy-position.js"
-import { createLegacyPositionReducerRuntimeDispatch } from "../../../src/bootstrap/create-recovery-seller-runtime-dispatch.js"
+import { createLegacyPositionReducerRuntimeDispatch } from "../../../src/bootstrap/create-legacy-position-reducer-runtime-dispatch.js"
 import { resolveHarvesterOptions } from "../../../src/bootstrap/config/resolve-harvester-options.js"
 import { createLegacyPositionReducerAccountingWorkflow } from "../../../src/use-cases/strategies/recovery-seller/create-accounting-workflow.js"
 import { createLegacyPositionReducerActionAuthorizer } from "../../../src/use-cases/strategies/recovery-seller/create-action-authorizer.js"
