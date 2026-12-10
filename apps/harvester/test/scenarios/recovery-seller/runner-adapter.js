@@ -4,7 +4,7 @@ import {
   defineScenario,
   isCanonicalScenarioDefinition,
 } from "../shared/define-scenario.js"
-import { RECOVERY_SELLER_SCENARIO_EXECUTORS } from "./executors/registry.js"
+import { LEGACY_POSITION_REDUCER_SCENARIO_EXECUTORS } from "./executors/registry.js"
 
 function hasRegisteredExecutor({ definition, executorRegistry }) {
   const executorId = definition.execution?.executorId
@@ -55,7 +55,7 @@ function getReadinessReasons({ definition, executionStatus, executorAvailable })
   }
   if (executionStatus === "PRELIMINARY") {
     return Object.freeze([
-      "This helper-only definition does not execute the full Recovery Seller lifecycle.",
+      "This helper-only definition does not execute the full Legacy Position Reducer lifecycle.",
     ])
   }
   if (executionStatus === "EXECUTABLE") {
@@ -68,7 +68,7 @@ function getReadinessReasons({ definition, executionStatus, executorAvailable })
 
 export function getLegacyPositionReducerRunnerCatalog({
   scenarioDefinitions = [],
-  executorRegistry = RECOVERY_SELLER_SCENARIO_EXECUTORS,
+  executorRegistry = LEGACY_POSITION_REDUCER_SCENARIO_EXECUTORS,
 } = {}) {
   return Object.freeze(scenarioDefinitions.map((definition) => {
     const executorAvailable = hasRegisteredExecutor({
@@ -97,16 +97,16 @@ export function getLegacyPositionReducerRunnerCatalog({
 }
 
 async function findScenarioDefinition({ scenarioId }) {
-  const { recoverySellerScenarioRegistry } = await import("./registry/index.js")
-  const definition = recoverySellerScenarioRegistry.find((scenario) => scenario.id === scenarioId)
+  const { legacyPositionReducerScenarioRegistry } = await import("./registry/index.js")
+  const definition = legacyPositionReducerScenarioRegistry.find((scenario) => scenario.id === scenarioId)
   if (!definition) {
-    throw new Error(`RS scenario "${scenarioId}" is not supported by the canonical scenario registry.`)
+    throw new Error(`LPR scenario "${scenarioId}" is not supported by the canonical scenario registry.`)
   }
   const catalogEntry = getLegacyPositionReducerRunnerCatalog({
-    scenarioDefinitions: recoverySellerScenarioRegistry,
+    scenarioDefinitions: legacyPositionReducerScenarioRegistry,
   }).find((scenario) => scenario.id === scenarioId)
   if (!catalogEntry) {
-    throw new Error(`RS scenario "${scenarioId}" has no executable catalog entry.`)
+    throw new Error(`LPR scenario "${scenarioId}" has no executable catalog entry.`)
   }
   return {
     definition,
@@ -117,7 +117,7 @@ async function findScenarioDefinition({ scenarioId }) {
 function assertScenarioExecutable({ definition, scenarioId }) {
   const executorAvailable = hasRegisteredExecutor({
     definition,
-    executorRegistry: RECOVERY_SELLER_SCENARIO_EXECUTORS,
+    executorRegistry: LEGACY_POSITION_REDUCER_SCENARIO_EXECUTORS,
   })
   const executionStatus = getDefinitionExecutionStatus({
     definition,
@@ -129,7 +129,7 @@ function assertScenarioExecutable({ definition, scenarioId }) {
       executionStatus,
       executorAvailable,
     }).join("; ") || "The canonical definition is not marked executable."
-    throw new Error(`RS scenario "${scenarioId}" is BLOCKED: ${reason}`)
+    throw new Error(`LPR scenario "${scenarioId}" is BLOCKED: ${reason}`)
   }
 }
 
@@ -166,7 +166,7 @@ async function resolveRunnerScenario({
     ? receivedDefinition
     : defineScenario(receivedDefinition)
   if (definition.id !== scenarioId || catalogEntry.id !== scenarioId) {
-    throw new Error(`RS scenario definition identity mismatch: expected "${scenarioId}", received "${definition.id}" / "${catalogEntry.id}".`)
+    throw new Error(`LPR scenario definition identity mismatch: expected "${scenarioId}", received "${definition.id}" / "${catalogEntry.id}".`)
   }
   assertScenarioExecutable({
     definition: catalogEntry,
@@ -186,11 +186,11 @@ async function executeResolvedScenario({
   signal,
 }) {
   const executionContext = {
-    strategyId: "RS",
+    strategyId: "legacy-position-reducer",
   }
   const executionOptions = {
     definition,
-    executorRegistry: RECOVERY_SELLER_SCENARIO_EXECUTORS,
+    executorRegistry: LEGACY_POSITION_REDUCER_SCENARIO_EXECUTORS,
     runId,
     input: effectiveInput,
     context: executionContext,
@@ -209,7 +209,7 @@ async function executeResolvedScenario({
     : executeScenario(executionOptions)
 }
 
-export async function executeRecoverySellerRunnerScenario({
+export async function executeLegacyPositionReducerRunnerScenario({
   runId,
   scenarioId,
   definition: suppliedDefinition,
@@ -223,7 +223,7 @@ export async function executeRecoverySellerRunnerScenario({
   }
   if (execution !== undefined && execution !== null && execution.mode !== "graph") {
     throw new TypeError(
-      `Unsupported Recovery Seller execution mode "${execution.mode ?? "missing"}".`,
+      `Unsupported Legacy Position Reducer execution mode "${execution.mode ?? "missing"}".`,
     )
   }
   const { definition } = await resolveRunnerScenario({
