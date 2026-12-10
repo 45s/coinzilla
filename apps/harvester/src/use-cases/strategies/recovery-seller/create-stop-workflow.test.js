@@ -103,6 +103,26 @@ test("persists an LPR investment STOP before exposing the stopped state", async 
   )
 })
 
+test("restores historical Recovery Seller STOP facts only through the compatibility boundary", async (t) => {
+  const operationalStateStore = await createStore(t)
+  const historical = await recordSafetyBlockerRaised({
+    operationalStateStore,
+    producer: "RECOVERY_SELLER_STOP_WORKFLOW",
+    scope: "ACCOUNT",
+    reason: "RECOVERY_SELLER_UNEXPECTED_CONDITION",
+    evidenceDigest: "a".repeat(64),
+  })
+  assert.equal(historical.ok, true, historical.errors?.[0]?.message)
+
+  const restored = await createLegacyPositionReducerStopWorkflow({
+    operationalStateStore,
+  })
+
+  assert.equal(restored.ok, true, restored.errors?.[0]?.message)
+  assert.equal(restored.data.getStopState().status, "STOPPED")
+  assert.equal(restored.data.getBlockerId(), historical.data.record.data.blockerId)
+})
+
 test("restores a persisted LPR STOP and does not append a duplicate blocker", async (t) => {
   const { operationalStateStore, workflow } = await createWorkflow(t)
   const first = await workflow.latch({
@@ -151,7 +171,7 @@ test("clears LPR STOP only after explicit operator evidence is durably recorded"
     1,
   )
   const raisedRecord = read.data.records.find((entry) => entry.factType === "SAFETY_BLOCKER_RAISED")
-  assert.equal(raisedRecord.data.producer, "RECOVERY_SELLER_STOP_WORKFLOW")
+  assert.equal(raisedRecord.data.producer, "LEGACY_POSITION_REDUCER_STOP_WORKFLOW")
   const resolvedRecord = read.data.records.find((entry) => entry.factType === "SAFETY_BLOCKER_RESOLVED")
   assert.equal(resolvedRecord.data.operatorId, "operator-45s")
   assert.equal(resolvedRecord.data.operatorAuthMethod, "OS_ACCOUNT")
