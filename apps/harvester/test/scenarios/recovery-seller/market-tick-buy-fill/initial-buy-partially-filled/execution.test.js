@@ -8,7 +8,7 @@ import { recoverySellerGraphBuyPartiallyFilledScenario as scenario } from "./sce
 
 function assertScenarioPublishedForDsr({ scenarioDefinition }) {
   const recoverySellerRegistration = getScenarioRunnerStrategyRegistrations().find(
-    ({ strategyId }) => strategyId === "RS",
+    ({ strategyId }) => strategyId === "legacy-position-reducer",
   )
   assert.ok(recoverySellerRegistration,
     "The canonical Legacy Position Reducer strategy must be published to the DSR catalogue.")
