@@ -368,6 +368,88 @@ function createMixedSellEventReconciler({ accounting, sharedState }) {
   }
 }
 
+function createOrderEventWorkflowAccountingCallbacks({
+  accounting,
+  executionState,
+  sharedState,
+  fillAccounting,
+  failUnexpected,
+}) {
+  return {
+    updateTradingAccounting: async ({ order }) => {
+      if (order?.strategyId !== StrategyId.LEGACY_POSITION_REDUCER) {
+        throw new Error("Unexpected non-LPR order entered the isolated LPR accounting scenario")
+      }
+      return toResult({
+        data: {
+          applied: false,
+          delegatedToLegacyPositionReducer: true,
+        },
+      })
+    },
+    updateLegacyPositionReducerAccounting: ({ fill }) => accounting.applyBuyFill({ fill }),
+    recordBuyExecutionFill: fillAccounting.recordBuyExecutionFill,
+    recordSellExecutionFill: fillAccounting.recordSellExecutionFill,
+    reconcileLegacyPositionReducerMixedSell: createMixedSellEventReconciler({
+      accounting,
+      sharedState,
+    }),
+    assertReconciledSellExecution: fillAccounting.assertReconciledSellExecution,
+    getReconciledBuyExecutionPrice: ({ order }) => {
+      const ownership = executionState.registry.getOwnership({
+        clientOrderId: order.clientOrderId,
+        brokerOrderId: order.brokerOrderId,
+      })
+      if (ownership?.strategyId !== StrategyId.LEGACY_POSITION_REDUCER) {
+        return toResult({
+          error: new Error("Reconciled BUY price requires canonical LPR order ownership"),
+        })
+      }
+      return toResult({
+        data: {
+          price: accounting.getBuyExecutionVwap({ cycleId: ownership.cycleId }),
+        },
+      })
+    },
+    completeRecoveryCycle: failUnexpected("completeRecoveryCycle"),
+    publishRecoveryCycleNotCompleted: failUnexpected("publishRecoveryCycleNotCompleted"),
+  }
+}
+
+function createOrderEventWorkflowSafetyCallbacks({
+  pauseCalls,
+  stopWorkflow,
+  cancellationState,
+  sharedState,
+  executionState,
+  dispatchTransition,
+  failUnexpected,
+}) {
+  return {
+    pause: async (reason) => {
+      pauseCalls.push(reason)
+      throw new Error("Unexpected safety pause in the successful LPR simple-cycle scenario")
+    },
+    latchLegacyPositionReducerStop: stopWorkflow.latch,
+    resolveRecoveryManagedCancellation: cancellationState.resolveRecoveryManagedCancellation,
+    cancelAndReconcileRecoverySells: failUnexpected("cancelAndReconcileRecoverySells"),
+    evaluateLatestTransition: async ({ symbol }) => dispatchTransition({
+      symbol,
+      source: "user-data-event",
+    }),
+    isStopping: () => sharedState.stopping === true,
+    onUnownedExternalOrderObserved: failUnexpected("onUnownedExternalOrderObserved"),
+    isCurrentProcessClientOrderId: ({ clientOrderId, brokerOrderId }) => {
+      const order = executionState.registry.getOrder({ clientOrderId })
+      const ownership = executionState.registry.getOwnership({
+        clientOrderId,
+        brokerOrderId: brokerOrderId ?? order?.brokerOrderId,
+      })
+      return Boolean(order && ownership?.strategyId === StrategyId.LEGACY_POSITION_REDUCER)
+    },
+  }
+}
+
 function createOrderEventWorkflow({
   accounting,
   stopWorkflow,
@@ -416,61 +498,22 @@ function createOrderEventWorkflow({
       },
     },
     logger,
-    // LPR accounting owns its Portfolio and legacy-position projections. The
-    // generic Conservative accounting path must never claim to apply an LPR fill.
-    updateTradingAccounting: async ({ order }) => {
-      if (order?.strategyId !== StrategyId.LEGACY_POSITION_REDUCER) {
-        throw new Error("Unexpected non-LPR order entered the isolated LPR accounting scenario")
-      }
-      return toResult({
-        data: {
-          applied: false,
-          delegatedToLegacyPositionReducer: true,
-        },
-      })
-    },
-    updateLegacyPositionReducerAccounting: ({ fill }) => accounting.applyBuyFill({ fill }),
-    recordBuyExecutionFill: fillAccounting.recordBuyExecutionFill,
-    recordSellExecutionFill: fillAccounting.recordSellExecutionFill,
-    pause: async (reason) => {
-      pauseCalls.push(reason)
-      throw new Error("Unexpected safety pause in the successful LPR simple-cycle scenario")
-    },
-    reconcileLegacyPositionReducerMixedSell: createMixedSellEventReconciler({
+    ...createOrderEventWorkflowAccountingCallbacks({
       accounting,
+      executionState,
       sharedState,
+      fillAccounting,
+      failUnexpected,
     }),
-    latchLegacyPositionReducerStop: stopWorkflow.latch,
-    resolveRecoveryManagedCancellation: cancellationState.resolveRecoveryManagedCancellation,
-    cancelAndReconcileRecoverySells: failUnexpected("cancelAndReconcileRecoverySells"),
-    evaluateLatestTransition: async ({ symbol }) =>
-      dispatchTransition({
-        symbol,
-        source: "user-data-event",
-      }),
-    getReconciledBuyExecutionPrice: ({ order }) => {
-      const ownership = executionState.registry.getOwnership({
-        clientOrderId: order.clientOrderId,
-        brokerOrderId: order.brokerOrderId,
-      })
-      if (ownership?.strategyId !== StrategyId.LEGACY_POSITION_REDUCER) {
-        return toResult({ error: new Error("Reconciled BUY price requires canonical LPR order ownership") })
-      }
-      return toResult({ data: { price: accounting.getBuyExecutionVwap({ cycleId: ownership.cycleId }) } })
-    },
-    assertReconciledSellExecution: fillAccounting.assertReconciledSellExecution,
-    completeRecoveryCycle: failUnexpected("completeRecoveryCycle"),
-    publishRecoveryCycleNotCompleted: failUnexpected("publishRecoveryCycleNotCompleted"),
-    isStopping: () => sharedState.stopping === true,
-    onUnownedExternalOrderObserved: failUnexpected("onUnownedExternalOrderObserved"),
-    isCurrentProcessClientOrderId: ({ clientOrderId, brokerOrderId }) => {
-      const order = executionState.registry.getOrder({ clientOrderId })
-      const ownership = executionState.registry.getOwnership({
-        clientOrderId,
-        brokerOrderId: brokerOrderId ?? order?.brokerOrderId,
-      })
-      return Boolean(order && ownership?.strategyId === StrategyId.LEGACY_POSITION_REDUCER)
-    },
+    ...createOrderEventWorkflowSafetyCallbacks({
+      pauseCalls,
+      stopWorkflow,
+      cancellationState,
+      sharedState,
+      executionState,
+      dispatchTransition,
+      failUnexpected,
+    }),
   })
   return {
     events,
