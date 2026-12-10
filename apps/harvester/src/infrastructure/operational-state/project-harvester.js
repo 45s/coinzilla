@@ -575,7 +575,7 @@ function validateStructuredLegacyPositionReducerStopResolution({
   }
 }
 
-function validateLegacyLegacyPositionReducerStopResolution(resolution) {
+function validateLegacyPositionReducerStopResolution(resolution) {
   const validLegacyActor = typeof resolution.resolvedBy === "string" &&
     /^operator:[A-Za-z0-9][A-Za-z0-9._@-]{2,127}:[A-Za-z0-9][A-Za-z0-9._:@-]{7,127}$/.test(resolution.resolvedBy)
   if (!validLegacyActor) {
@@ -602,7 +602,7 @@ function validateSafetyBlockerResolutionOwnership({ raisedBlocker, resolution })
         resolution,
       })
     } else {
-      validateLegacyLegacyPositionReducerStopResolution(resolution)
+      validateLegacyPositionReducerStopResolution(resolution)
     }
     return
   }
