@@ -541,7 +541,7 @@ async function initializeLegacyInventory({ accounting }) {
       accounting: createLegacyPositionAccounting(),
     }],
   })
-  assert.equal(result.ok, true, `SELL fill reconciliation failed: ${JSON.stringify(result)}`)
+  assert.equal(result.ok, true, `SELL fill reconciliation failed: ${JSON.stringify(describeResultErrors(result))}`)
 }
 
 function createProductionGates({ executionState, accounting, stopWorkflow, accountSnapshotRef }) {
@@ -781,7 +781,7 @@ async function assertAppliedBuyFill({ fixture, order, ownership, initialBuyPrice
       executedOrder: terminalOrder,
     },
   })
-  assert.equal(applied.ok, true, `BUY fill event failed: ${JSON.stringify(applied)}`)
+  assert.equal(applied.ok, true, `BUY fill event failed: ${JSON.stringify(describeResultErrors(applied))}`)
   assert.equal(applied.data?.reevaluate, true,
     "The production user-data workflow must schedule the next LPR policy evaluation after a confirmed BUY Fill.")
   assertAppliedBuyFillAccounting({
@@ -795,6 +795,16 @@ async function assertAppliedBuyFill({ fixture, order, ownership, initialBuyPrice
     terminalOrder,
   }
 }
+function describeResultErrors(result) {
+  return (result?.errors ?? []).map((error) => ({
+    name: error?.name ?? null,
+    code: error?.code ?? null,
+    message: error?.message ?? String(error),
+    cause: error?.cause?.message ?? null,
+    nested: error?.errors?.map((cause) => cause?.message ?? String(cause)) ?? [],
+  }))
+}
+
 function assertLegacyPositionReducerOrderOwnership({ accounting, order }) {
   const ownership = accounting.getOrderRegistry().getOwnership({
     clientOrderId: order.clientOrderId,
@@ -942,7 +952,7 @@ async function reconcileRecoverySellFill({
     order,
     sellPrice,
   })
-  assert.equal(result.ok, true, `SELL terminal reconciliation failed: ${JSON.stringify(result)}`)
+  assert.equal(result.ok, true, `SELL terminal reconciliation failed: ${JSON.stringify(describeResultErrors(result))}`)
   assert.equal(result.data?.terminalFillHistoryReconciled, true,
     "The production user-data workflow must confirm terminal SELL Fill reconciliation.")
   assertLegacyPositionReducerOrderOwnership({
@@ -1000,7 +1010,7 @@ async function submitNextCycleBuy({
   })
   assert.equal(result.ok, true, result.errors?.[0]?.message)
   assert.equal(result.data.submitted, true,
-    `A closed prior cycle must allow the real BUY policy to submit the next cycle's initial BUY. Actual transition: ${JSON.stringify(result)}`)
+    `A closed prior cycle must allow the real BUY policy to submit the next cycle's initial BUY. Actual transition: ${JSON.stringify(describeResultErrors(result))}`)
   const order = fixture.offlineBroker.getAcknowledgedOrder()
   assert.equal(order.side, "BUY")
   const ownership = fixture.accounting.getOrderRegistry().getOwnership({
