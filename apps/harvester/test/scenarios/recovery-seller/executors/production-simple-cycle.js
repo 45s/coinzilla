@@ -282,6 +282,7 @@ function createDispatchFixture({ accounting, stopWorkflow }) {
     getLegacyPositionReducerMarketMetadata: async () => marketMetadata,
     getAccountSnapshot: async () => createAccountSnapshot(),
     getPortfolio: () => accounting.getPortfolio(),
+    getPortfolio: () => accounting.getPortfolio(),
     evaluateBuyDecision: evaluateLegacyPositionReducerBuyDecision,
   })
 }
