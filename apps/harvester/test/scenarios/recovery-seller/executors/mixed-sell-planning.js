@@ -1,28 +1,28 @@
 import { isDeepStrictEqual } from "node:util"
-import { runRecoverySellerDomainScenario } from "../runners/run-domain-scenario.js"
-import { recoverySellerMixedSellPlanningHandlers } from "../mixed-sell-planning.scenario.test.js"
+import { runLegacyPositionReducerDomainScenario } from "../runners/run-domain-scenario.js"
+import { legacyPositionReducerMixedSellPlanningHandlers } from "../mixed-sell-planning.scenario.test.js"
 import { evaluateMixedSellFillAllocation } from "../mixed-sell-fill-allocation.scenario.test.js"
 
 const HANDLERS = Object.freeze({
-  ...recoverySellerMixedSellPlanningHandlers,
+  ...legacyPositionReducerMixedSellPlanningHandlers,
   "allocate-mixed-sell-fill": ({ input }) =>
     evaluateMixedSellFillAllocation({ input }),
 })
 
 const TRACE_SOURCES = Object.freeze({
-  "calculate-mixed-sell-plan": "calculateRecoverySellerSellPlan",
+  "calculate-mixed-sell-plan": "calculateLegacyPositionReducerSellPlan",
   "calculate-verified-legacy-spot-allocation": "calculateVerifiedLegacySpotAllocation",
   "calculate-same-cross-market-sell-reservation": "allocateOrderCommitments",
   "calculate-account-wide-sell-reservation": "allocateOrderCommitments",
   "calculate-post-snapshot-sell-reservation": "allocateOrderCommitments",
-  "evaluate-exchange-filter-block": "evaluateRecoverySellerSellDecision",
-  "evaluate-missing-required-filter": "evaluateRecoverySellerSellDecision",
+  "evaluate-exchange-filter-block": "evaluateLegacyPositionReducerSellDecision",
+  "evaluate-missing-required-filter": "evaluateLegacyPositionReducerSellDecision",
   "allocate-mixed-sell-fill": "createMixedSellFillAllocation",
 })
 
 function createAssertion({ actual, expected }) {
   return Object.freeze({
-    name: "production RS domain operation matches the independent scenario oracle",
+    name: "production LPR domain operation matches the independent scenario oracle",
     passed: isDeepStrictEqual(actual, expected),
     actual,
     expected,
@@ -53,7 +53,7 @@ export async function executeMixedSellPlanningScenario({
   if (signal?.aborted) {
     throw new Error("Scenario worker was cancelled")
   }
-  const execution = await runRecoverySellerDomainScenario({
+  const execution = await runLegacyPositionReducerDomainScenario({
     scenario: definition,
     handlers: HANDLERS,
   })
@@ -69,7 +69,7 @@ export async function executeMixedSellPlanningScenario({
   })
   return Object.freeze({
     runId,
-    strategyId: "RS",
+    strategyId: "legacy-position-reducer",
     scenarioId: definition.id,
     scenarioName: definition.name,
     input,
