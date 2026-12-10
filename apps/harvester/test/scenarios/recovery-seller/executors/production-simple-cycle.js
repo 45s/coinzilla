@@ -187,8 +187,8 @@ function createAccountSnapshot({
     getFreeBalance: ({ assetId }) => ({
       amount: resolveFreeBalanceAmount({
         assetId,
-        baseAsset,
-        quoteAsset,
+        baseAssetId: baseAsset,
+        quoteAssetId: quoteAsset,
         baseQuantity,
         quoteQuantity,
       }),
