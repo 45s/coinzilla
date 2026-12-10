@@ -12,7 +12,6 @@ import { recordProcessStarted } from "../../use-cases/record-process-started.js"
 import {
   isLegacyPositionReducerStopBlocker as isLegacyPositionReducerStopBlockerFact,
   LEGACY_POSITION_REDUCER_STOP_REASON,
-  LEGACY_POSITION_REDUCER_STOP_REASON,
 } from "../../use-cases/record-safety-control-facts.js"
 import { recordSafetyBlockerRaised, recordStrategyMarketControl } from "../../use-cases/record-safety-control-facts.js"
 import { projectHarvesterOperationalState } from "../../infrastructure/operational-state/project-harvester.js"

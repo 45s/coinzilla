@@ -152,7 +152,7 @@ function resolveMarketDataSourceProvider({
 function resolveConfiguredLegacyPositionReducerRoutes(providerInstances) {
   const configuredLegacyPositionReducerPairs = {}
   const legacyPositionReducerRoutes = []
-  for (const [symbol, pair] of Object.entries(defaultAppConfig.strategies.legacy-position-reducer.pairs)) {
+  for (const [symbol, pair] of Object.entries(defaultAppConfig.strategies["legacy-position-reducer"].pairs)) {
     const sourceProvider = resolveMarketDataSourceProvider({
       pair,
       providerInstances,
@@ -174,7 +174,7 @@ function resolveConfiguredLegacyPositionReducerRoutes(providerInstances) {
   }
 }
 
-function assertRecoverySellerProviderRouting({ started }) {
+function assertLegacyPositionReducerProviderRouting({ started }) {
   assert.equal(started[0].marketDataSymbols.includes("LINEAUSDT"), true,
     "The TESTNET provider must receive the enabled LPR-only LINEAUSDT market-data subscription.")
   assert.equal(started[1].marketDataSymbols.includes("LINEAUSDT"), false,
@@ -258,8 +258,8 @@ function createMainMultiProviderAppConfig(providerInstances) {
         ...defaultAppConfig.strategies.CG_coinGrabber,
         pairs: configuredPairs,
       },
-      legacy-position-reducer: {
-        ...defaultAppConfig.strategies.legacy-position-reducer,
+      "legacy-position-reducer": {
+        ...defaultAppConfig.strategies["legacy-position-reducer"],
         pairs: configuredLegacyPositionReducerPairs,
       },
     },
@@ -433,7 +433,7 @@ test("starts configured provider accounts and acquires one process lock per acco
     ], "Each runtime must expose its configured market-data source instance")
     assert.equal(fixture.started[0].marketDataSymbols.includes("DOGEUSDT"), true)
     assert.equal(fixture.started[1].marketDataSymbols.includes("LINKFDUSD"), true)
-    assertRecoverySellerProviderRouting({
+    assertLegacyPositionReducerProviderRouting({
       started: fixture.started,
     })
     assert.deepEqual(fixture.started.map(({ operatorControlEnabled }) => operatorControlEnabled), [
