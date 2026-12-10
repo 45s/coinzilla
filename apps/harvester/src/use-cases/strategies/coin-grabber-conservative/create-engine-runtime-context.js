@@ -190,16 +190,16 @@ error })}
   })
 }
 
-function createRecoverySellerStopAdmissionCallbacks({ dependencies } = {}) {
+function createLegacyPositionReducerStopAdmissionCallbacks({ dependencies } = {}) {
   return {
-    isRecoverySellerBuyAdmissionBlocked: () =>
-      dependencies.recoverySellerStopWorkflow?.isBuyAdmissionBlocked?.() === true,
-    isRecoverySellerSellAdmissionBlocked: () =>
-      dependencies.recoverySellerStopWorkflow?.isSellAdmissionBlocked?.() === true,
+    isLegacyPositionReducerBuyAdmissionBlocked: () =>
+      dependencies.legacyPositionReducerStopWorkflow?.isBuyAdmissionBlocked?.() === true,
+    isLegacyPositionReducerSellAdmissionBlocked: () =>
+      dependencies.legacyPositionReducerStopWorkflow?.isSellAdmissionBlocked?.() === true,
   }
 }
 
-function createConservativeEngineSubmissionContext({ context, isPostOnlyOrderCrossing, latchRecoverySellerSubmissionFailure } = {}) {
+function createConservativeEngineSubmissionContext({ context, isPostOnlyOrderCrossing, latchLegacyPositionReducerSubmissionFailure } = {}) {
   const { dependencies } = context
   context.shutdownRecoverySubmission = { allowed: false }
   context.canSubmit = createSubmissionGate({
@@ -214,25 +214,25 @@ function createConservativeEngineSubmissionContext({ context, isPostOnlyOrderCro
     isVolatilityProtectionEnabledForSymbol: context.isVolatilityProtectionEnabledForSymbol,
     hasBlockingOpenOrdersForSymbol: context.hasBlockingOpenOrdersForSymbol,
     getAccountSafetyBlocker: dependencies.getAccountSafetyBlocker,
-    ...createRecoverySellerStopAdmissionCallbacks({ dependencies }),
+    ...createLegacyPositionReducerStopAdmissionCallbacks({ dependencies }),
     isPostOnlyOrderCrossing,
     isShutdownRecoverySubmissionAllowed: () => context.shutdownRecoverySubmission.allowed,
   })
-  if (Object.keys(dependencies.recoverySellerPairs ?? {}).length > 0) {
-    const latchSubmissionFailure = (input = {}) => latchRecoverySellerSubmissionFailure({
-      recoverySellerStopWorkflow: dependencies.recoverySellerStopWorkflow,
+  if (Object.keys(dependencies.legacyPositionReducerPairs ?? {}).length > 0) {
+    const latchSubmissionFailure = (input = {}) => latchLegacyPositionReducerSubmissionFailure({
+      legacyPositionReducerStopWorkflow: dependencies.legacyPositionReducerStopWorkflow,
       ...input,
     })
-    context.submitRecoverySellerOrder = createLegacyPositionReducerOrderSubmitter({
+    context.submitLegacyPositionReducerOrder = createLegacyPositionReducerOrderSubmitter({
       broker: dependencies.broker,
-      recoverySellerAccountingWorkflow: dependencies.recoverySellerWorkflow,
+      legacyPositionReducerAccountingWorkflow: dependencies.legacyPositionReducerWorkflow,
       onDurableSubmissionIntent: dependencies.onOperationalStateSubmissionIntent,
       onDurableSubmissionOutcome: dependencies.onOperationalStateSubmissionOutcome,
       onUnresolvedSubmission: latchSubmissionFailure,
       onOrderValidationFailure: latchSubmissionFailure,
       canSubmit: context.canSubmit,
-      onSellReserved: dependencies.onRecoverySellerSellReserved ??
-        dependencies.recoverySellerWorkflow?.reserveSellCycle,
+      onSellReserved: dependencies.onLegacyPositionReducerSellReserved ??
+        dependencies.legacyPositionReducerWorkflow?.reserveSellCycle,
     })
   }
   context.submit = makeExecuteStrategyDecision({
@@ -262,5 +262,5 @@ export {
   createConservativeEngineSubmissionContext,
   createMarketVolatilityRuntime,
   createSerializedTransitionQueue,
-  createRecoverySellerStopAdmissionCallbacks,
+  createLegacyPositionReducerStopAdmissionCallbacks,
 }
