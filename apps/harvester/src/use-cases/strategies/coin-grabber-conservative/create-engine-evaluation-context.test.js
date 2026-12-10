@@ -8,16 +8,16 @@ import {
   createLatestTransitionEvaluatorDependencies,
 } from "./create-engine-evaluation-context.js"
 
-nodeTest("does not create a Recovery Seller authorizer when no Recovery Seller markets are configured", () => {
+nodeTest("does not create a Legacy Position Reducer authorizer when no Legacy Position Reducer markets are configured", () => {
   const result = createEngineRecoverySellerActionAuthorizer({
     context: {
       state: {},
     },
     dependencies: {
-      recoverySellerPairs: {},
+      legacyPositionReducerPairs: {},
     },
   })
-  assert.equal(result, undefined, "Conservative-only composition must not create a Recovery Seller authorizer.")
+  assert.equal(result, undefined, "Conservative-only composition must not create a Legacy Position Reducer authorizer.")
 })
 
 function createEvaluatorFixture() {
@@ -55,7 +55,7 @@ function createEvaluatorFixture() {
     getPortfolio: () => ({}),
     getRecoveryLedger: () => ({}),
     strategyPolicy: () => ({ action: "NO_ACTION" }),
-    recoverySellerPairs: {},
+    legacyPositionReducerPairs: {},
     aggressivePairs: {},
   }
   return {
@@ -176,7 +176,7 @@ nodeTest("wires the fresh-price waiter and market event transition handlers", ()
 })
 
 
-nodeTest("composes Recovery Seller cancellation and trailing-BUY workflows", () => {
+nodeTest("composes Legacy Position Reducer cancellation and trailing-BUY workflows", () => {
   const { context, dependencies } = createEvaluatorFixture()
   context.dependencies = {
     ...dependencies,
