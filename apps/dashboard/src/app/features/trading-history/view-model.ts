@@ -21,7 +21,7 @@ export function createTradingHistoryDetailEntries({ record }: {
 }): readonly TradingHistoryDetailEntry[] {
   if (!record) return [];
   return Object.entries(record)
-    .filter(([key, value]) => key !== 'id' && key !== 'commissions' && (value === null || typeof value !== 'object'))
+    .filter(([key, value]) => key !== 'id' && key !== 'strategyId' && key !== 'commissions' && (value === null || typeof value !== 'object'))
     .map(([key, value]) => ({
       label: labelFor(key),
       value: value === null ? 'Not recorded' : String(value),
