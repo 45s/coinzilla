@@ -99,6 +99,6 @@ export {
   RECOVERY_SELLER_RUNTIME_SCENARIOS,
 }
 
-export const recoverySellerScenarioRegistry = Object.freeze([
+export const legacyPositionReducerScenarioRegistry = Object.freeze([
   ...discoveredScenarioDefinitions,
 ])
