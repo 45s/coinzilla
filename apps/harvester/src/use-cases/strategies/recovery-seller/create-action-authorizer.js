@@ -41,7 +41,7 @@ function getLegacyPositionReducerActiveOrders({ state, marketId } = {}) {
       clientOrderId: order.clientOrderId,
       brokerOrderId: order.brokerOrderId,
     })
-    return ownership?.strategyId === StrategyId.RECOVERY_SELLER
+    return ownership?.strategyId === StrategyId.LEGACY_POSITION_REDUCER
   })
 }
 
@@ -76,7 +76,7 @@ function createLegacyPositionReducerAllocationInput({ dependencies, action, snap
       getAdditionalTrackedBaseQuantity: dependencies.getAdditionalTrackedBaseQuantity,
       getAdditionalTrackedQuoteCashFlow: dependencies.getAdditionalTrackedQuoteCashFlow,
     },
-    strategyId: StrategyId.RECOVERY_SELLER,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
     symbol,
     metadata,
     portfolio: dependencies.getPortfolio(),
