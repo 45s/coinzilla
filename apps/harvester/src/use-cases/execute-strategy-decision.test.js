@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { Asset, CanonicalOrder, Fill, Market, Money, Quantity, TradingRules } from "@coinzilla/entities"
 import { makeExecuteStrategyDecision } from "./execute-strategy-decision.js"
 import { StrategyId } from "../domain/strategies/strategy-ids.js"
-import { createRecoverySellerAccountingWorkflow } from "./strategies/recovery-seller/create-accounting-workflow.js"
+import { createLegacyPositionReducerAccountingWorkflow } from "./strategies/recovery-seller/create-accounting-workflow.js"
 
 const baseAsset = new Asset({ id: "doge",
 code: "DOGE" })
@@ -953,7 +953,7 @@ function createOwnershipRecordingExecutor({ observed, setBrokerOrder } = {}) {
   })
 }
 
-test("propagates RS OrderOwnership metadata through shared execution callbacks without leaking it to the broker", async () => {
+test("propagates LPR OrderOwnership metadata through shared execution callbacks without leaking it to the broker", async () => {
   const ownership = {
     strategyId: StrategyId.LEGACY_POSITION_REDUCER,
     positionId: "rs-position-1",
@@ -1033,7 +1033,7 @@ test("propagates ownership when the post-registration submission gate throws", a
   assert.equal(result.ok, false)
   assert.equal(result.errors[0].message, "submission gate unavailable")
   assert.deepEqual(deferredContext.ownership, ownership,
-    "The registered-order deferral callback must retain complete RS ownership even when the gate throws.")
+    "The registered-order deferral callback must retain complete LPR ownership even when the gate throws.")
   assert.equal(deferredContext.registered, true)
   assert.equal(brokerCalls, 0, "A gate exception must prevent broker I/O.")
 })
@@ -1093,7 +1093,7 @@ test("propagates OrderOwnership to the order-validation failure callback", async
 
 
 function createDurableRSIntegrationWorkflow({ durableFills } = {}) {
-  return createRecoverySellerAccountingWorkflow({
+  return createLegacyPositionReducerAccountingWorkflow({
     onOperationalStateExecutionFill: async ({ fill }) => {
       durableFills.push(fill)
       return {
@@ -1138,11 +1138,11 @@ function assertRSIntegrationOrderOwnership({ workflow, registeredOrder, ownershi
       brokerOrderId: registeredOrder.brokerOrderId,
       ...ownership,
     },
-    "The shared executor acknowledgement must retain the exact RS Position and cycle attribution in OrderRegistry.",
+    "The shared executor acknowledgement must retain the exact LPR Position and cycle attribution in OrderRegistry.",
   )
 }
 
-test("integrates the shared executor, RS OrderRegistry ownership and durable BUY accounting offline", async () => {
+test("integrates the shared executor, LPR OrderRegistry ownership and durable BUY accounting offline", async () => {
   const ownership = {
     strategyId: StrategyId.LEGACY_POSITION_REDUCER,
     positionId: "rs-position-executor-integration",
@@ -1205,14 +1205,14 @@ test("integrates the shared executor, RS OrderRegistry ownership and durable BUY
   )
 })
 
-test("integrates an unknown fake-broker acknowledgement as an owned UNKNOWN RS order", async () => {
+test("integrates an unknown fake-broker acknowledgement as an owned UNKNOWN LPR order", async () => {
   const ownership = {
     strategyId: StrategyId.LEGACY_POSITION_REDUCER,
     positionId: "rs-position-unknown-integration",
     purpose: "RECOVERY_BUY",
     cycleId: "rs-cycle-unknown-integration",
   }
-  const workflow = createRecoverySellerAccountingWorkflow()
+  const workflow = createLegacyPositionReducerAccountingWorkflow()
   const execute = makeExecuteStrategyDecision({
     broker: {
       providerInstanceId: "binanceTestnet",
@@ -1242,7 +1242,7 @@ test("integrates an unknown fake-broker acknowledgement as an owned UNKNOWN RS o
       clientOrderId: unknownOrder.clientOrderId,
       ...ownership,
     },
-    "An unknown broker outcome must retain the original RS ownership for reconciliation.",
+    "An unknown broker outcome must retain the original LPR ownership for reconciliation.",
   )
 })
 
