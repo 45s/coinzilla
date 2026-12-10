@@ -2479,3 +2479,6 @@ export async function executeLegacyPositionReducerRuntimeScenario({
     stopAdmissionChecks,
   })
 }
+
+// Historical runtime executor export retained for existing scenario consumers.
+export const executeRecoverySellerRuntimeScenario = executeLegacyPositionReducerRuntimeScenario
