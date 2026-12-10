@@ -1,9 +1,9 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { sha256OperationalStateValue } from "../operational-state-canonical.js"
-import { validateRecoverySellerMixedSellReconciledFact } from "./validate-operational-state-recovery-seller-facts.js"
+import { validateLegacyPositionReducerMixedSellReconciledFact } from "./validate-operational-state-recovery-seller-facts.js"
 
-function makeFact(overrides = {}) {
+function makeFact({ factType = "LEGACY_POSITION_REDUCER_MIXED_SELL_RECONCILED", ...overrides } = {}) {
   const data = {
     cycleId: "rs-cycle-1",
     marketId: "binance:BTCUSDT",
@@ -25,17 +25,21 @@ function makeFact(overrides = {}) {
     data.sellOrderClientId,
     data.sellOrderBrokerOrderId,
   ])
+  const isHistorical = factType === "RECOVERY_SELLER_MIXED_SELL_RECONCILED"
+  const prefix = isHistorical
+    ? "recovery-seller-mixed-sell-reconciled"
+    : "legacy-position-reducer-mixed-sell-reconciled"
   return {
-    factType: "RECOVERY_SELLER_MIXED_SELL_RECONCILED",
-    factId: `recovery-seller-mixed-sell-reconciled:${sha256OperationalStateValue(identity)}`,
+    factType,
+    factId: `${prefix}:${sha256OperationalStateValue(identity)}`,
     canonicalData: data,
   }
 }
 
-test("accepts an explicit durable terminal mixed-SELL accounting boundary", () => {
+test("accepts the canonical durable terminal LPR mixed-SELL accounting boundary", () => {
   assert.doesNotThrow(
-    () => validateRecoverySellerMixedSellReconciledFact(makeFact()),
-    "A canonical terminal fact with a committed accounting result must pass schema validation.",
+    () => validateLegacyPositionReducerMixedSellReconciledFact(makeFact()),
+    "A canonical LPR terminal fact with a committed accounting result must pass schema validation.",
   )
 })
 
@@ -52,9 +56,19 @@ test("rejects non-terminal, uncommitted, ambiguous and malformed mixed-SELL boun
   ]) {
     const fact = makeFact(changes)
     assert.throws(
-      () => validateRecoverySellerMixedSellReconciledFact(fact),
+      () => validateLegacyPositionReducerMixedSellReconciledFact(fact),
       /identity|terminal order|unique canonical|unsupported fields/,
       "Malformed, non-terminal or uncommitted RS reconciliation facts must be rejected.",
     )
   }
+})
+
+
+test("replays the historical Recovery Seller mixed-SELL fact without permitting new legacy writes", () => {
+  assert.doesNotThrow(
+    () => validateLegacyPositionReducerMixedSellReconciledFact(
+      makeFact({ factType: "RECOVERY_SELLER_MIXED_SELL_RECONCILED" }),
+    ),
+    "Historical Recovery Seller facts remain readable for operational-state replay.",
+  )
 })

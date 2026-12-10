@@ -9,6 +9,11 @@ import { recordRecoveryCycleNotCompleted } from "../../use-cases/record-recovery
 import { recordLegacyPositionReducerMixedSellReconciled } from "../../use-cases/strategies/recovery-seller/record-mixed-sell-reconciled.js"
 import { recordConfigurationBaseline } from "../../use-cases/record-configuration-baseline.js"
 import { recordProcessStarted } from "../../use-cases/record-process-started.js"
+import {
+  isLegacyPositionReducerStopBlocker as isLegacyPositionReducerStopBlockerFact,
+  LEGACY_POSITION_REDUCER_STOP_REASON,
+  LEGACY_POSITION_REDUCER_STOP_REASON,
+} from "../../use-cases/record-safety-control-facts.js"
 import { recordSafetyBlockerRaised, recordStrategyMarketControl } from "../../use-cases/record-safety-control-facts.js"
 import { projectHarvesterOperationalState } from "../../infrastructure/operational-state/project-harvester.js"
 import { HARVESTER_EVENT_NAMES } from "../../application/events/event-names.js"
@@ -16,17 +21,9 @@ import { mapUserDataReadinessChangedData } from "../../application/events/user-d
 import { publishLifecycleEvent } from "../../application/events/publish-lifecycle-event.js"
 import { createOperationalStateCallbacks } from "../harvester-runtime-setup.js"
 
-// Persisted operational-state producer/reason IDs remain stable for historical fact replay.
-const RECOVERY_SELLER_STOP_PRODUCER = "RECOVERY_SELLER_STOP_WORKFLOW"
-const RECOVERY_SELLER_STOP_REASON = "RECOVERY_SELLER_UNEXPECTED_CONDITION"
-
 function isLegacyPositionReducerStopRestartBlocker(blocker) {
   return blocker?.scope === "ACCOUNT" &&
-    blocker?.reason === RECOVERY_SELLER_STOP_REASON &&
-    (
-      blocker?.producer === RECOVERY_SELLER_STOP_PRODUCER ||
-      blocker?.producer === undefined
-    )
+    isLegacyPositionReducerStopBlockerFact({ data: blocker })
 }
 
 
@@ -100,7 +97,7 @@ function getUserDataAccountBlockerIds(records) {
       record.factType === "SAFETY_BLOCKER_RAISED" &&
       record.data?.scope === "ACCOUNT" &&
       record.data?.producer === "USER_DATA_EVENT_HANDLER" &&
-      record.data?.reason !== "RECOVERY_SELLER_UNEXPECTED_CONDITION"
+      ![LEGACY_POSITION_REDUCER_STOP_REASON, "RECOVERY_SELLER_UNEXPECTED_CONDITION"].includes(record.data?.reason)
     )
     .map((record) => record.data.blockerId))
 }

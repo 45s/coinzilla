@@ -595,3 +595,8 @@ Sources: [create-runtime-evaluator.js](../../src/use-cases/strategies/recovery-s
 - Any TESTNET or LIVE exchange session, broker write, order submission or exchange-state mutation.
 
 For the dated source-audit evidence, exact baseline, inspected tests, findings and verification boundary, see the [Legacy Position Reducer runtime audit report](../audits/reports/2026-11-25_17-15-00_recovery-seller-runtime-audit.md).
+
+
+## Persisted STOP identity compatibility
+
+New Legacy Position Reducer STOP blockers are persisted with producer `LEGACY_POSITION_REDUCER_STOP_WORKFLOW` and reason `LEGACY_POSITION_REDUCER_UNEXPECTED_CONDITION`. Startup and operational-state projection recognize that exact pair. Historical Recovery Seller STOP facts remain readable only with the historical producer/reason pair (or the pre-producer legacy record form); a user-data event handler cannot append either reserved STOP reason. This keeps LPR STOP strategy-scoped without allowing a same-reason account blocker to be misclassified.

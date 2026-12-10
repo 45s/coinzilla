@@ -391,7 +391,7 @@ test("closes LPR BUY and SELL admission before awaiting durable STOP persistence
   )
 })
 
-test("does not restore Legacy Position Reducer STOP from a user-data blocker with the same reason", async (t) => {
+test("rejects a user-data producer using the historical Legacy Position Reducer STOP reason", async (t) => {
   const operationalStateStore = await createStore(t)
   const raised = await recordSafetyBlockerRaised({
     operationalStateStore,
@@ -400,15 +400,11 @@ test("does not restore Legacy Position Reducer STOP from a user-data blocker wit
     reason: "RECOVERY_SELLER_UNEXPECTED_CONDITION",
     evidenceDigest: "a".repeat(64),
   })
-  assert.equal(raised.ok, true, "The user-data blocker fixture must be durably recorded")
-
-  const created = await createLegacyPositionReducerStopWorkflow({ operationalStateStore })
-
-  assert.equal(created.ok, true, created.errors?.[0]?.message)
-  assert.equal(created.data.getStopState().status, "CLEAR", "Legacy Position Reducer STOP restoration must use producer provenance")
-  assert.equal(created.data.isBuyAdmissionBlocked(), false, "A user-data blocker is owned by the account admission workflow")
-  assert.equal(created.data.isSellAdmissionBlocked(), false, "A user-data blocker must not be claimed by the LPR STOP workflow")
-  assert.equal(created.data.getBlockerId(), null, "The Legacy Position Reducer workflow must not claim the user-data blocker")
+  assert.equal(raised.ok, false, "A user-data event cannot persist the reserved historical LPR STOP reason.")
+  assert.match(raised.errors[0].message, /ambiguous producer provenance/i)
+  const read = await operationalStateStore.readAll()
+  assert.equal(read.data.records.some((record) => record.factType === "SAFETY_BLOCKER_RAISED"), false,
+    "The invalid reason/provenance combination must not be available to either restart workflow.")
 })
 
 test("rejects stale reconciliation evidence before resolving Legacy Position Reducer STOP", async (t) => {

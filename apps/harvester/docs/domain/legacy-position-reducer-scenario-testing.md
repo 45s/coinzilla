@@ -2917,3 +2917,8 @@ A Legacy Position Reducer BUY that reaches `CANCELED`, `EXPIRED`, or `REJECTED` 
 ### RS-005-016 production event-driven execution contract
 
 The production-simple-cycle executor must use the production `createConservativeEngineState` and `createConservativeExecutionFillAccounting` helpers. Runtime dispatch and the user-data event workflow must share the exact same state instance. A confirmed BUY Fill must trigger the production `evaluateLatestTransition` callback and submit the mixed recovery SELL without a second manually invoked market dispatch; a terminal SELL Fill must trigger the next BUY the same way. Updating the scenario's offline market input before a fill is allowed, but manually dispatching after the fill to manufacture the next order is not. Generic strategy callbacks that are outside this LPR scenario must fail fast rather than return successful no-op results. The scenario records transition-dispatch sources and asserts both event-driven decisions, shared state identity, durable mixed accounting and canonical SELL-fill identity recording.
+
+
+### RS-005-016 offline fee boundary
+
+The production simple-cycle scenario reads the configured ARBUSDT pair and overrides only its maker/taker fee percentages to zero because its canonical offline BUY and SELL fills carry no commissions. It explicitly supplies a zero third-asset fee valuation. This keeps the scenario's fee assumptions consistent with its actual simulated fills; it does not alter production fee policy or exchange precision/filter metadata.

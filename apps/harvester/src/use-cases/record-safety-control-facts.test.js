@@ -153,7 +153,7 @@ test("refuses to resolve an absent safety blocker or accept an implicit restart 
   assert.equal(implicit.ok, false, "A process restart must never be accepted as a blocker-resolution action.")
 })
 
-test("rejects user-data resolution when it uses the historical Recovery Seller STOP reason", async (t) => {
+test("rejects a user-data producer using the historical Recovery Seller STOP reason before persistence", async (t) => {
   const operationalStateStore = await createStore(t)
   const raised = await recordSafetyBlockerRaised({
     operationalStateStore,
@@ -162,31 +162,11 @@ test("rejects user-data resolution when it uses the historical Recovery Seller S
     reason: "RECOVERY_SELLER_UNEXPECTED_CONDITION",
     evidenceDigest: "a".repeat(64),
   })
-  assert.equal(raised.ok, true, "The test must persist the ambiguous producer/reason combination")
-  const { blockerId } = raised.data.record.data
-  const operatorId = "operator-7"
-  const actionId = "reason-collision-001"
-  const operatorIdentity = authenticateLocalOperator({
-    operatorId,
-    getUserInfo: () => ({ username: operatorId }),
-  })
-  const resolved = await recordSafetyBlockerResolved({
-    operationalStateStore,
-    blockerId,
-    resolvedBy: `operator:${operatorId}:${actionId}`,
-    resolution: "OPERATOR_ACTION",
-    evidenceDigest: "b".repeat(64),
-    operatorIdentity,
-    operatorId,
-    actionId,
-    resolutionReason: "Reviewed user-data evidence and confirmed the cause is fixed.",
-    actionBlockerIds: [blockerId],
-  })
-
-  assert.equal(resolved.ok, false, "Ambiguous producer/reason combinations must not be resolved")
-  assert.match(resolved.errors[0].message, /ambiguous producer provenance/)
+  assert.equal(raised.ok, false, "The reserved historical LPR STOP reason must not be attributed to the user-data handler.")
+  assert.match(raised.errors[0].message, /ambiguous producer provenance/i)
   const read = await operationalStateStore.readAll()
-  assert.equal(read.data.records.filter((entry) => entry.factType === "SAFETY_BLOCKER_RESOLVED").length, 0)
+  assert.equal(read.data.records.some((record) => record.factType === "SAFETY_BLOCKER_RAISED"), false,
+    "The invalid reason/provenance combination must never be durably appended.")
 })
 
 test("does not initialize a missing Operational State Store for safety controls", async (t) => {

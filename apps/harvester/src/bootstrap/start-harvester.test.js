@@ -2547,7 +2547,7 @@ async function startHarvesterWithUserDataBlockerReasonCollision({
   await seedAccountBlockerRestartSession({
     store,
     config: createLegacyPositionReducerStartupConfig(),
-    reason: "RECOVERY_SELLER_UNEXPECTED_CONDITION",
+    reason: "USER_DATA_ACCOUNT_BLOCKER",
   })
   const restartStore = createFileOperationalStateStore({
     directory,

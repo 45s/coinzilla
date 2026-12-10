@@ -46,6 +46,8 @@ import { createConservativeExecutionFillAccounting } from "../../../../src/use-c
 // required explicit zero valuation; production must not infer zero when it is missing.
 const pairConfig = Object.freeze({
   ...legacyPositionReducerPairs.ARBUSDT,
+  makerPercent: 0,
+  takerPercent: 0,
   thirdAssetFeeQuoteValue: "0",
 })
 const marketSpecification = tokenSpecification.ARB.markets.ARBUSDT
@@ -490,6 +492,107 @@ function createOrderEventWorkflowObservability() {
   }
 }
 
+function createUserDataTradingEngine({ workflow, dispatchTransition }) {
+  const results = {
+    process: undefined,
+    evaluation: undefined,
+  }
+  const tradingEngine = {
+    processUserDataEvent: async ({ event, recoveryMode }) => {
+      results.process = await workflow.processUserDataEventTransition({
+        event,
+        recoveryMode,
+      })
+      return results.process
+    },
+    evaluateLatest: async ({ symbol }) => {
+      results.evaluation = await dispatchTransition({
+        symbol,
+        source: "user-data-event",
+      })
+      return results.evaluation
+    },
+  }
+  return {
+    tradingEngine,
+    results,
+  }
+}
+
+function createUserDataEventState() {
+  return {
+    eventQueue: Promise.resolve(),
+    eventSequence: 0,
+    intakeStopped: false,
+    requiresReconciliation: false,
+    recoveryTask: null,
+    initialAccountSnapshotReady: true,
+    accountingFailed: false,
+    safetyHaltRequired: false,
+    recoveryGeneration: 0,
+    ready: true,
+    status: "READY",
+  }
+}
+
+function createProductionUserDataEventHandler({
+  state,
+  tradingEngine,
+  accounting,
+  stopWorkflow,
+  sharedState,
+  logger,
+  refreshAccountSnapshot,
+}) {
+  return createUserDataEventHandler({
+    state,
+    getTradingEngine: () => tradingEngine,
+    isTradingEnabled: () => true,
+    isStopped: () => sharedState.stopping === true,
+    refreshAccountSnapshot,
+    logger,
+    onUserDataEvent: async () => {},
+    getPortfolio: () => accounting.getPortfolio(),
+    getRecoveryLedger: () => undefined,
+    updatePortfolio: async () => {},
+    updateTradingAccounting: async () => {},
+    cancelOwnedBuysAfterAccountingFailure: async () => {
+      throw new Error("Unexpected cancelOwnedBuysAfterAccountingFailure callback in the production LPR simple-cycle scenario")
+    },
+    resumeDeferredStrategyEvaluations: () => {},
+    onSafetyBlockerRaised: stopWorkflow.latch,
+  })
+}
+
+function createOrderEventProcessor({
+  events,
+  state,
+  results,
+  handleUserDataEvent,
+}) {
+  return async ({ event }) => {
+    events.push(event)
+    results.process = undefined
+    results.evaluation = undefined
+    handleUserDataEvent({ event })
+    await state.eventQueue
+    if (!results.process) {
+      return toResult({
+        error: new Error("Production user-data event handler did not process the submitted event"),
+      })
+    }
+    if (results.evaluation && !results.evaluation.ok) {
+      return results.evaluation
+    }
+    return toResult({
+      data: {
+        ...results.process.data,
+        postFillTransition: results.evaluation?.data ?? null,
+      },
+    })
+  }
+}
+
 function createOrderEventWorkflow({
   accounting,
   stopWorkflow,
@@ -531,54 +634,19 @@ function createOrderEventWorkflow({
       failUnexpected: observability.failUnexpected,
     }),
   })
-  const userDataEventState = {
-    eventQueue: Promise.resolve(),
-    eventSequence: 0,
-    intakeStopped: false,
-    requiresReconciliation: false,
-    recoveryTask: null,
-    initialAccountSnapshotReady: true,
-    accountingFailed: false,
-    safetyHaltRequired: false,
-    recoveryGeneration: 0,
-    ready: true,
-    status: "READY",
-  }
-  let lastProcessResult
-  let lastEvaluationResult
-  const tradingEngine = {
-    processUserDataEvent: async ({ event, recoveryMode }) => {
-      lastProcessResult = await workflow.processUserDataEventTransition({
-        event,
-        recoveryMode,
-      })
-      return lastProcessResult
-    },
-    evaluateLatest: async ({ symbol }) => {
-      lastEvaluationResult = await dispatchTransition({
-        symbol,
-        source: "user-data-event",
-      })
-      return lastEvaluationResult
-    },
-  }
-  const handleUserDataEvent = createUserDataEventHandler({
+  const userDataEventState = createUserDataEventState()
+  const { tradingEngine, results } = createUserDataTradingEngine({
+    workflow,
+    dispatchTransition,
+  })
+  const handleUserDataEvent = createProductionUserDataEventHandler({
     state: userDataEventState,
-    getTradingEngine: () => tradingEngine,
-    isTradingEnabled: () => true,
-    isStopped: () => sharedState.stopping === true,
-    refreshAccountSnapshot,
+    tradingEngine,
+    accounting,
+    stopWorkflow,
+    sharedState,
     logger: observability.logger,
-    onUserDataEvent: async () => {},
-    getPortfolio: () => accounting.getPortfolio(),
-    getRecoveryLedger: () => undefined,
-    updatePortfolio: async () => {},
-    updateTradingAccounting: async () => {},
-    cancelOwnedBuysAfterAccountingFailure: observability.failUnexpected(
-      "cancelOwnedBuysAfterAccountingFailure",
-    ),
-    resumeDeferredStrategyEvaluations: () => {},
-    onSafetyBlockerRaised: stopWorkflow.latch,
+    refreshAccountSnapshot,
   })
   return {
     events: observability.events,
@@ -587,27 +655,12 @@ function createOrderEventWorkflow({
     publishedEvents: observability.publishedEvents,
     loggerEntries: observability.loggerEntries,
     state: executionState,
-    processUserDataEvent: async ({ event }) => {
-      observability.events.push(event)
-      lastProcessResult = undefined
-      lastEvaluationResult = undefined
-      handleUserDataEvent({ event })
-      await userDataEventState.eventQueue
-      if (!lastProcessResult) {
-        return toResult({
-          error: new Error("Production user-data event handler did not process the submitted event"),
-        })
-      }
-      if (lastEvaluationResult && !lastEvaluationResult.ok) {
-        return lastEvaluationResult
-      }
-      return toResult({
-        data: {
-          ...lastProcessResult.data,
-          postFillTransition: lastEvaluationResult?.data ?? null,
-        },
-      })
-    },
+    processUserDataEvent: createOrderEventProcessor({
+      events: observability.events,
+      state: userDataEventState,
+      results,
+      handleUserDataEvent,
+    }),
   }
 }
 
