@@ -3,18 +3,18 @@ import { test } from "node:test"
 
 import {
   RECOVERY_SELLER_TRANSITION_ERROR_CODES,
-  RecoverySellerStopAcknowledgementError,
-  RecoverySellerTransitionError,
+  LegacyPositionReducerStopAcknowledgementError,
+  LegacyPositionReducerTransitionError,
 } from "./recovery-seller-transition-error.js"
 
-test("Recovery Seller transition errors preserve stable codes and safe diagnostic context", () => {
+test("Legacy Position Reducer transition errors preserve stable codes and safe diagnostic context", () => {
   const cause = new Error("canonical history unavailable")
-  const error = new RecoverySellerTransitionError({
-    message: "UNKNOWN Recovery Seller SELL could not be reconciled",
+  const error = new LegacyPositionReducerTransitionError({
+    message: "UNKNOWN Legacy Position Reducer SELL could not be reconciled",
     code: RECOVERY_SELLER_TRANSITION_ERROR_CODES.SELL_UNKNOWN_RECONCILIATION_UNAVAILABLE,
     symbol: "ADAUSDT",
     stage: "RS_SELL_UNKNOWN_RECONCILIATION",
-    operation: "reconcileUnknownActiveRecoverySellerSell",
+    operation: "reconcileUnknownActiveLegacyPositionReducerSell",
     context: { clientOrderId: "rs-sell-1" },
     cause,
     retryable: false,
@@ -22,15 +22,15 @@ test("Recovery Seller transition errors preserve stable codes and safe diagnosti
 
   assert.equal(error.code, RECOVERY_SELLER_TRANSITION_ERROR_CODES.SELL_UNKNOWN_RECONCILIATION_UNAVAILABLE, "Unknown-order reconciliation failures must expose their stable domain code.")
   assert.equal(error.context.marketSymbol, "ADAUSDT", "Diagnostics must identify the affected public market symbol.")
-  assert.equal(error.context.stage, "RS_SELL_UNKNOWN_RECONCILIATION", "Diagnostics must preserve the failing Recovery Seller transition stage.")
-  assert.equal(error.context.operation, "reconcileUnknownActiveRecoverySellerSell", "Diagnostics must identify the exact operation that failed.")
+  assert.equal(error.context.stage, "RS_SELL_UNKNOWN_RECONCILIATION", "Diagnostics must preserve the failing Legacy Position Reducer transition stage.")
+  assert.equal(error.context.operation, "reconcileUnknownActiveLegacyPositionReducerSell", "Diagnostics must identify the exact operation that failed.")
   assert.equal(error.context.clientOrderId, "rs-sell-1", "Diagnostics must retain the public client order identity.")
   assert.equal(error.cause, cause, "The underlying canonical-history failure must remain available as the cause.")
   assert.equal(error.retryable, false, "Ownership-integrity failures must not be retried as if the order were safe.")
 })
 
-test("Recovery Seller STOP acknowledgement errors expose their stable failure identity", () => {
-  const error = new RecoverySellerStopAcknowledgementError({
+test("Legacy Position Reducer STOP acknowledgement errors expose their stable failure identity", () => {
+  const error = new LegacyPositionReducerStopAcknowledgementError({
     symbol: "ADAUSDT",
     cause: new Error("durable STOP write failed"),
   })
@@ -38,13 +38,13 @@ test("Recovery Seller STOP acknowledgement errors expose their stable failure id
   assert.equal(error.code, RECOVERY_SELLER_TRANSITION_ERROR_CODES.STOP_ACKNOWLEDGEMENT_NOT_DURABLE, "A non-durable STOP must have a stable failure code.")
   assert.equal(error.context.marketSymbol, "ADAUSDT", "The STOP failure must identify the affected public market symbol.")
   assert.equal(error.context.stage, "RS_SELL_TARGET_STOP", "STOP acknowledgement failures must identify the STOP stage.")
-  assert.equal(error.context.operation, "latchRecoverySellerStop", "STOP acknowledgement failures must identify the durable latch operation.")
+  assert.equal(error.context.operation, "latchLegacyPositionReducerStop", "STOP acknowledgement failures must identify the durable latch operation.")
   assert.equal(error.retryable, false, "A missing durable STOP acknowledgement is not a safe automatic retry.")
   assert.equal(error.cause.message, "durable STOP write failed", "The original durable-write failure must not be discarded.")
 })
 
-test("Recovery Seller transition errors reject unregistered failure codes", () => {
-  assert.throws(() => new RecoverySellerTransitionError({
+test("Legacy Position Reducer transition errors reject unregistered failure codes", () => {
+  assert.throws(() => new LegacyPositionReducerTransitionError({
     message: "unregistered failure",
     code: "HARVESTER_RS_UNKNOWN_CODE",
   }), /code/, "Unknown transition error codes must be rejected instead of silently entering the failure vocabulary.")
