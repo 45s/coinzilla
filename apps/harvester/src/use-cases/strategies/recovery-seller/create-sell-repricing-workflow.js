@@ -385,6 +385,16 @@ async function deferIneligibleLegacyPositionReducerSellTarget({
   }
 }
 
+function normalizeLegacyPositionReducerDependencies(dependencies = {}) {
+  return {
+    ...dependencies,
+    getLegacyPositionReducerSellPlan: dependencies.getLegacyPositionReducerSellPlan ??
+      dependencies.getRecoverySellerSellPlan,
+    latchLegacyPositionReducerStop: dependencies.latchLegacyPositionReducerStop ??
+      dependencies.latchRecoverySellerStop,
+  }
+}
+
 function createLegacyPositionReducerSellPlanPreviewFailure({ symbol, message, code, cause, retryable }) {
   return failureResult({
     error: new LegacyPositionReducerTransitionError({
@@ -596,6 +606,7 @@ export async function handleLegacyPositionReducerBuyFill({
   symbol,
   allowTerminalPartialFill = false,
 } = {}) {
+  dependencies = normalizeLegacyPositionReducerDependencies(dependencies)
   const classification = classifyLegacyPositionReducerBuyFill({
     order,
     allowTerminalPartialFill,
@@ -703,3 +714,6 @@ export async function handleLegacyPositionReducerBuyOrderStatus({
   })
 }
 
+
+// Historical strategy API alias; all ownership and persistence writes remain canonical LPR.
+export const handleRecoverySellerBuyFill = handleLegacyPositionReducerBuyFill
