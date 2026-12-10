@@ -1,4 +1,4 @@
-import { isLegacyPositionReducerStrategyId } from "../domain/strategies/strategy-ids.js"
+import { isLegacyPositionReducerStrategyId, StrategyId } from "../domain/strategies/strategy-ids.js"
 import { compareDecimal } from "@coinzilla/utils"
 import {
   createVolatilityProtectionState,
