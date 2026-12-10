@@ -2,44 +2,44 @@ import { toResult } from "@coinzilla/utils"
 import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
 import {
   RECOVERY_SELLER_TRANSITION_ERROR_CODES,
-  RecoverySellerTransitionError,
+  LegacyPositionReducerTransitionError,
 } from "../../../domain/strategies/recovery-seller/recovery-seller-transition-error.js"
 import { failureResult, withFailure } from "../../recovery-failure.js"
 
 /**
- * Recovery Seller order ownership and unknown-order reconciliation.
+ * Legacy Position Reducer order ownership and unknown-order reconciliation.
  * This module owns the Position-scoped single-active-SELL invariant and the
  * canonical resolution gate required before a previously UNKNOWN SELL can be
  * treated as active or terminal.
  */
 
 /**
- * Determine whether a broker order status is terminal for Recovery Seller lifecycle handling.
+ * Determine whether a broker order status is terminal for Legacy Position Reducer lifecycle handling.
  *
  * @param {string} status - Canonical broker order status.
  * @returns {boolean} True only for terminal order states.
  */
-export function isTerminalRecoverySellerOrderStatus(status) {
+export function isTerminalLegacyPositionReducerOrderStatus(status) {
   return ["FILLED", "CANCELED", "EXPIRED", "REJECTED"].includes(status)
 }
 
 /**
- * Fail closed when a terminal or UNKNOWN Recovery Seller SELL has not crossed its reconciliation boundary.
+ * Fail closed when a terminal or UNKNOWN Legacy Position Reducer SELL has not crossed its reconciliation boundary.
  *
  * @param {object} options
  * @param {object} options.state - Current order-registry and reconciliation state.
  * @param {Function} options.pause - Market safety-pause operation.
- * @param {object} options.order - Owned Recovery Seller order.
+ * @param {object} options.order - Owned Legacy Position Reducer order.
  * @param {string} options.symbol - Affected market symbol.
  * @returns {Promise<object|null>} A failure result when reconciliation is incomplete; otherwise null.
  */
-export async function handleUnreconciledRecoverySellerSell({ state, pause, order, symbol } = {}) {
-  const terminalSell = order.side === "SELL" && isTerminalRecoverySellerOrderStatus(order.status)
+export async function handleUnreconciledLegacyPositionReducerSell({ state, pause, order, symbol } = {}) {
+  const terminalSell = order.side === "SELL" && isTerminalLegacyPositionReducerOrderStatus(order.status)
   if (!terminalSell || state.reconciledTerminalOrderClientIds.has(order.clientOrderId)) {
     return null
   }
-  const error = new RecoverySellerTransitionError({
-    message: "Recovery Seller terminal SELL has no committed mixed-SELL reconciliation",
+  const error = new LegacyPositionReducerTransitionError({
+    message: "Legacy Position Reducer terminal SELL has no committed mixed-SELL reconciliation",
     code: RECOVERY_SELLER_TRANSITION_ERROR_CODES.TERMINAL_SELL_RECONCILIATION_MISSING,
     symbol,
     stage: "RS_TERMINAL_SELL_RECONCILIATION",
@@ -58,7 +58,7 @@ export async function handleUnreconciledRecoverySellerSell({ state, pause, order
 }
 
 /**
- * Record a Recovery Seller BUY that must be reconciled later without changing its SELL coverage.
+ * Record a Legacy Position Reducer BUY that must be reconciled later without changing its SELL coverage.
  *
  * @param {object} options
  * @param {object} options.state - Current strategy runtime state.
@@ -66,12 +66,12 @@ export async function handleUnreconciledRecoverySellerSell({ state, pause, order
  * @param {string} options.symbol - Affected market symbol.
  * @returns {object} A successful deferred-reconciliation result.
  */
-export function deferRecoverySellerBuyReconciliation({ state, order, symbol } = {}) {
+export function deferLegacyPositionReducerBuyReconciliation({ state, order, symbol } = {}) {
   state.deferredEvaluations.add(symbol)
   return toResult({
     data: {
       order,
-      recoverySellerOrder: true,
+      legacyPositionReducerOrder: true,
       recoverySellReplanPending: true,
       recoveryReplacementDeferred: true,
       recoveryMode: true,
@@ -79,7 +79,7 @@ export function deferRecoverySellerBuyReconciliation({ state, order, symbol } = 
   })
 }
 
-async function failRecoverySellerUnknownSellReconciliation({
+async function failLegacyPositionReducerUnknownSellReconciliation({
   dependencies,
   symbol,
   error,
@@ -99,7 +99,7 @@ async function failRecoverySellerUnknownSellReconciliation({
   }
 }
 
-function resolveRecoverySellerUnknownSellOrder({ state, activeSell, reconciliation } = {}) {
+function resolveLegacyPositionReducerUnknownSellOrder({ state, activeSell, reconciliation } = {}) {
   if (reconciliation.data?.deferred === true) {
     return { deferred: true }
   }
@@ -108,13 +108,13 @@ function resolveRecoverySellerUnknownSellOrder({ state, activeSell, reconciliati
   if (resolvedOrder && ["OPEN", "PARTIALLY_FILLED"].includes(resolvedOrder.status)) {
     return { activeSell: resolvedOrder }
   }
-  if (resolvedOrder && isTerminalRecoverySellerOrderStatus(resolvedOrder.status) &&
+  if (resolvedOrder && isTerminalLegacyPositionReducerOrderStatus(resolvedOrder.status) &&
       state.reconciledTerminalOrderClientIds?.has(resolvedOrder.clientOrderId) === true) {
     return { activeSell: null }
   }
   return {
-    error: new RecoverySellerTransitionError({
-      message: "UNKNOWN Recovery Seller SELL did not resolve to an authoritative active or reconciled terminal order",
+    error: new LegacyPositionReducerTransitionError({
+      message: "UNKNOWN Legacy Position Reducer SELL did not resolve to an authoritative active or reconciled terminal order",
       code: RECOVERY_SELLER_TRANSITION_ERROR_CODES.SELL_UNKNOWN_RECONCILIATION_INCOMPLETE,
       symbol: activeSell.market?.symbol,
       stage: "RS_SELL_UNKNOWN_RECONCILIATION",
@@ -122,7 +122,7 @@ function resolveRecoverySellerUnknownSellOrder({ state, activeSell, reconciliati
   }
 }
 
-async function requestRecoverySellerUnknownSellReconciliation({
+async function requestLegacyPositionReducerUnknownSellReconciliation({
   dependencies,
   order,
   activeSell,
@@ -135,8 +135,8 @@ async function requestRecoverySellerUnknownSellReconciliation({
   if (typeof dependencies.cancelAndReconcileRecoverySells !== "function" ||
       !ownership?.positionId || !ownership?.cycleId) {
     return {
-      error: new RecoverySellerTransitionError({
-        message: "UNKNOWN Recovery Seller SELL requires identity-scoped canonical reconciliation",
+      error: new LegacyPositionReducerTransitionError({
+        message: "UNKNOWN Legacy Position Reducer SELL requires identity-scoped canonical reconciliation",
         code: RECOVERY_SELLER_TRANSITION_ERROR_CODES.SELL_UNKNOWN_RECONCILIATION_UNAVAILABLE,
         symbol,
         stage: "RS_SELL_UNKNOWN_RECONCILIATION",
@@ -153,8 +153,8 @@ async function requestRecoverySellerUnknownSellReconciliation({
   })
   if (!reconciliation || reconciliation.ok !== true) {
     const failure = reconciliation ?? failureResult({
-      error: new RecoverySellerTransitionError({
-        message: "UNKNOWN Recovery Seller SELL canonical reconciliation returned no result",
+      error: new LegacyPositionReducerTransitionError({
+        message: "UNKNOWN Legacy Position Reducer SELL canonical reconciliation returned no result",
         code: RECOVERY_SELLER_TRANSITION_ERROR_CODES.SELL_UNKNOWN_RECONCILIATION_FAILED,
         symbol,
         stage: "RS_SELL_UNKNOWN_RECONCILIATION",
@@ -171,20 +171,20 @@ async function requestRecoverySellerUnknownSellReconciliation({
       }),
     }
   }
-  return resolveRecoverySellerUnknownSellOrder({
+  return resolveLegacyPositionReducerUnknownSellOrder({
     state: dependencies.state,
     activeSell,
     reconciliation,
   })
 }
 
-async function reconcileUnknownActiveRecoverySellerSell({
+async function reconcileUnknownActiveLegacyPositionReducerSell({
   dependencies,
   order,
   activeSell,
   symbol,
 } = {}) {
-  const resolution = await requestRecoverySellerUnknownSellReconciliation({
+  const resolution = await requestLegacyPositionReducerUnknownSellReconciliation({
     dependencies,
     order,
     activeSell,
@@ -195,7 +195,7 @@ async function reconcileUnknownActiveRecoverySellerSell({
   }
   if (resolution.deferred) {
     return {
-      result: deferRecoverySellerBuyReconciliation({
+      result: deferLegacyPositionReducerBuyReconciliation({
         state: dependencies.state,
         order,
         symbol,
@@ -203,7 +203,7 @@ async function reconcileUnknownActiveRecoverySellerSell({
     }
   }
   if (resolution.error) {
-    return failRecoverySellerUnknownSellReconciliation({
+    return failLegacyPositionReducerUnknownSellReconciliation({
       dependencies,
       symbol,
       error: resolution.error,
@@ -213,7 +213,7 @@ async function reconcileUnknownActiveRecoverySellerSell({
 }
 
 /**
- * Validate Position-scoped Recovery Seller SELL ownership and the single-active-SELL invariant.
+ * Validate Position-scoped Legacy Position Reducer SELL ownership and the single-active-SELL invariant.
  *
  * @param {object} options
  * @param {object} options.dependencies - Runtime state, reconciliation and pause ports.
@@ -221,18 +221,18 @@ async function reconcileUnknownActiveRecoverySellerSell({
  * @param {string} options.symbol - Affected market symbol.
  * @returns {Promise<{activeSells?: object[], result?: object}>} Active SELL coverage or a fail-closed result.
  */
-export async function validateSingleActiveRecoverySellerSell({
+export async function validateSingleActiveLegacyPositionReducerSell({
   dependencies,
   order,
   symbol,
 } = {}) {
-  const activeSells = getActiveRecoverySellerSells({
+  const activeSells = getActiveLegacyPositionReducerSells({
     state: dependencies.state,
     order,
   })
   if (activeSells.length > 1) {
-    const error = new RecoverySellerTransitionError({
-      message: "Recovery Seller Position has more than one active recovery SELL",
+    const error = new LegacyPositionReducerTransitionError({
+      message: "Legacy Position Reducer Position has more than one active recovery SELL",
       code: RECOVERY_SELLER_TRANSITION_ERROR_CODES.MULTIPLE_ACTIVE_SELLS,
       symbol,
       stage: "RS_SINGLE_ACTIVE_SELL_INVARIANT",
@@ -252,7 +252,7 @@ export async function validateSingleActiveRecoverySellerSell({
     }
   }
   if (activeSells[0]?.status === "UNKNOWN") {
-    const reconciliation = await reconcileUnknownActiveRecoverySellerSell({
+    const reconciliation = await reconcileUnknownActiveLegacyPositionReducerSell({
       dependencies,
       order,
       activeSell: activeSells[0],
@@ -268,7 +268,7 @@ export async function validateSingleActiveRecoverySellerSell({
   return { activeSells }
 }
 
-function getActiveRecoverySellerSells({ state, order } = {}) {
+function getActiveLegacyPositionReducerSells({ state, order } = {}) {
   const buyOwnership = state.registry.getOwnership({
     clientOrderId: order.clientOrderId,
     brokerOrderId: order.brokerOrderId,
