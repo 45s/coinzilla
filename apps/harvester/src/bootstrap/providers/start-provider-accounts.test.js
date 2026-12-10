@@ -883,7 +883,7 @@ function createSameMarketCgAndRsConfig() {
           providerInstanceId: "first",
         },
         {
-          strategyId: "RS_recoverySeller",
+          strategyId: "legacy-position-reducer",
           symbol: "BTCUSDT",
           providerInstanceId: "first",
         },
@@ -896,7 +896,7 @@ function createSameMarketCgAndRsConfig() {
           BTCUSDT: { enabled: true },
         },
       },
-      RS_recoverySeller: {
+      "legacy-position-reducer": {
         enabled: true,
         pairs: {
           BTCUSDT: { enabled: true },
@@ -929,7 +929,7 @@ test("passes both strategy routes to one provider while deduplicating its market
       symbol: "BTCUSDT",
     },
     {
-      strategyId: "RS_recoverySeller",
+      strategyId: "legacy-position-reducer",
       symbol: "BTCUSDT",
     },
   ], "A shared provider account must retain both independently owned strategy routes")
