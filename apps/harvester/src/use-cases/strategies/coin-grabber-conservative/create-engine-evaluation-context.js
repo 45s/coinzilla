@@ -203,3 +203,5 @@ export {
   createEngineLegacyPositionReducerActionAuthorizer,
   createLatestTransitionEvaluatorDependencies,
 }
+// Compatibility export for older engine composition tests and integrations.
+export const createEngineRecoverySellerActionAuthorizer = createEngineLegacyPositionReducerActionAuthorizer
