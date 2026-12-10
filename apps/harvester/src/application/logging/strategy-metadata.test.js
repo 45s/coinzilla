@@ -14,9 +14,9 @@ const expectedStrategyMetadata = Object.freeze({
     displayName: "Coin Grabber Aggressive",
     logMarker: "🟠 GC-A",
   }),
-  [StrategyId.RECOVERY_SELLER]: Object.freeze({
-    displayName: "Recovery Seller",
-    logMarker: "🔴 RS",
+  [StrategyId.LEGACY_POSITION_REDUCER]: Object.freeze({
+    displayName: "Legacy Position Reducer",
+    logMarker: "🟣 LPR",
   }),
 })
 
@@ -28,7 +28,7 @@ test("strategy metadata covers every canonical strategy ID without changing iden
   )
   assert.deepEqual(
     Object.keys(strategyMetadataById).sort(),
-    Object.values(StrategyId).sort(),
+    [...new Set(Object.values(StrategyId))].sort(),
     "The metadata registry must neither omit a canonical strategy nor introduce an identity that is not registered.",
   )
 })
