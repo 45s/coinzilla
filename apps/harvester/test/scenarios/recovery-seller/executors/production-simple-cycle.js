@@ -450,7 +450,7 @@ function createOrderEventWorkflowSafetyCallbacks({
   }
 }
 
-function createOrderEventWorkflowObservability({ executionState }) {
+function createOrderEventWorkflowObservability() {
   const pauseCalls = []
   const unexpectedCallbacks = []
   const publishedEvents = []
@@ -497,7 +497,7 @@ function createOrderEventWorkflow({
   offlineBroker,
   dispatchTransition,
 }) {
-  const observability = createOrderEventWorkflowObservability({ executionState })
+  const observability = createOrderEventWorkflowObservability()
   const fillAccounting = createConservativeExecutionFillAccounting({ state: executionState })
   const cancellationState = createRecoveryManagedCancellationState({ state: executionState })
   const workflow = makeOrderEventWorkflow({
