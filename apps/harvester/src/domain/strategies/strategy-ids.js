@@ -1,5 +1,6 @@
 const LEGACY_STRATEGY_ID_ALIASES = new Map([
   ["RS_recoverySeller", "legacy-position-reducer"],
+  ["RS", "legacy-position-reducer"],
   ["recovery-seller", "legacy-position-reducer"],
 ])
 
@@ -32,4 +33,13 @@ export function normalizeStrategyId({
   }
   const normalized = strategyId.trim()
   return LEGACY_STRATEGY_ID_ALIASES.get(normalized) ?? normalized
+}
+
+
+/** Return whether an optional identifier belongs to the canonical LPR strategy. */
+export function isLegacyPositionReducerStrategyId(strategyId) {
+  if (typeof strategyId !== "string" || !strategyId.trim()) {
+    return false
+  }
+  return normalizeStrategyId({ strategyId }) === StrategyId.LEGACY_POSITION_REDUCER
 }
