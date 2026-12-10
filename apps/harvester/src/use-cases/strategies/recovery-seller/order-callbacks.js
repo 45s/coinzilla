@@ -18,7 +18,7 @@ function validateLegacyPositionReducerExecutionOwnership({ order, ownership } = 
     throw new TypeError("Legacy Position Reducer pending submission requires a PENDING CanonicalOrder")
   }
   const expectedPurpose = getLegacyPositionReducerPurposeForSide({ side: order.side })
-  if (ownership.strategyId !== StrategyId.RECOVERY_SELLER ||
+  if (ownership.strategyId !== StrategyId.LEGACY_POSITION_REDUCER ||
       ownership.purpose !== expectedPurpose) {
     throw new Error("Legacy Position Reducer submission requires matching LPR strategy, Position, purpose and cycle ownership")
   }
@@ -41,7 +41,7 @@ function resolveRegisteredLegacyPositionReducerOrderOwnership({ registry, order 
   const expectedPurpose = getLegacyPositionReducerPurposeForSide({ side: registeredOrder?.side })
   if (!registeredOrder ||
       !ownership ||
-      ownership.strategyId !== StrategyId.RECOVERY_SELLER ||
+      ownership.strategyId !== StrategyId.LEGACY_POSITION_REDUCER ||
       ownership.purpose !== expectedPurpose) {
     throw new Error("Legacy Position Reducer execution callback requires a registered LPR-owned order")
   }
