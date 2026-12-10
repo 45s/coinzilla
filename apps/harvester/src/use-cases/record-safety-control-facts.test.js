@@ -12,17 +12,16 @@ import {
   recordStrategyMarketControl,
 } from "./record-safety-control-facts.js"
 
-async function appendHistoricalStopBlocker({
-  operationalStateStore,
+function createHistoricalStopStore({
   producer,
   reason = "RECOVERY_SELLER_UNEXPECTED_CONDITION",
   evidenceDigest = "a".repeat(64),
-}) {
+} = {}) {
   const blockerId = createHash("sha256")
     .update(["ACCOUNT", "", reason, evidenceDigest].join("\0"))
     .digest("hex")
-  const appended = await operationalStateStore.append({
-    factId: `safety-blocker-raised:${blockerId}`,
+  const raisedRecord = {
+    factId: \`safety-blocker-raised:\${blockerId}\`,
     factType: "SAFETY_BLOCKER_RAISED",
     data: {
       blockerId,
@@ -32,10 +31,47 @@ async function appendHistoricalStopBlocker({
       reason,
       evidenceDigest,
     },
-  })
-  assert.equal(appended.ok, true, appended.errors?.[0]?.message)
-  return blockerId
+  }
+  const records = [raisedRecord]
+  const operationalStateStore = {
+    readAll: async () => ({
+      ok: true,
+      data: {
+        records: [...records],
+      },
+    }),
+    append: async (fact) => {
+      const existing = records.find((record) => record.factId === fact.factId)
+      if (existing) {
+        return {
+          ok: true,
+          data: {
+            durable: true,
+            duplicate: true,
+            record: existing,
+          },
+        }
+      }
+      const record = {
+        ...fact,
+        data: structuredClone(fact.data),
+      }
+      records.push(record)
+      return {
+        ok: true,
+        data: {
+          durable: true,
+          record,
+        },
+      }
+    },
+  }
+  return {
+    blockerId,
+    operationalStateStore,
+  }
 }
+
 
 const createStore = async (t) => {
   const directory = await mkdtemp(path.join(os.tmpdir(), "harvester-safety-recorders-"))
@@ -376,10 +412,8 @@ test("requires structured operator action before resolving user-data ACCOUNT blo
   assert.equal(read.data.records.filter((entry) => entry.factType === "SAFETY_BLOCKER_RESOLVED").length, 0)
 })
 
-test("requires authenticated structured operator action to resolve historical Recovery Seller STOP facts", async (t) => {
-  const operationalStateStore = await createStore(t)
-  const blockerId = await appendHistoricalStopBlocker({
-    operationalStateStore,
+test("requires authenticated structured operator action to resolve historical Recovery Seller STOP facts", async () => {
+  const { blockerId, operationalStateStore } = createHistoricalStopStore({
     producer: "RECOVERY_SELLER_STOP_WORKFLOW",
   })
   const operatorId = "operator-45s"

@@ -604,3 +604,6 @@ New Legacy Position Reducer STOP blockers are persisted with producer `LEGACY_PO
 The safety-blocker write use case rejects both the canonical and historical LPR STOP reason codes when supplied by `USER_DATA_EVENT_HANDLER`; this is enforced before append, not merely by the file-store schema validator. Historical untagged Recovery Seller STOP records remain replay-only compatibility input.
 
 Historical `RECOVERY_SELLER_STOP_WORKFLOW` facts are replay-only: the STOP write use case rejects the historical producer even when paired with its historical reason. Compatibility tests seed such facts directly into the store to exercise the read/projector boundary; all new workflow writes use the canonical LPR producer and reason.
+
+
+The append-only Operational State Store rejects both producer-tagged and untagged historical Recovery Seller STOP facts on new appends, while record verification and projection continue to read those historical facts for restart compatibility. Historical fixtures are seeded as pre-existing ledger records, never through the current write use case.

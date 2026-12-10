@@ -1,8 +1,13 @@
 import { createHash } from "node:crypto"
+import { appendFile, readFile } from "node:fs/promises"
 import nodeTest from "node:test"
 import assert from "node:assert/strict"
 import * as shared from "./start-harvester-test-support.js"
-import { recordSafetyBlockerRaised } from "../../src/use-cases/record-safety-control-facts.js"
+import {
+  canonicalStringifyOperationalStateValue,
+  digestOperationalStateRecord,
+} from "../../src/infrastructure/operational-state/operational-state-canonical.js"
+import { createManifestCheckpoint } from "../../src/infrastructure/operational-state/record-validation.js"
 
 const { mkdtemp, rm, os, path, prepareHarvesterStartupState, resolveHarvesterOptions, createFileOperationalStateStore, recordConfigurationBaseline, recordProcessStarted, recordProcessStopped, testEventPublisher, appConfig, createBroker, binanceEnv, startHarvesterForTest, createPriorProcessHistory } = shared
 const test = (...args) => nodeTest(`[process-lifecycle-recovery.test.js] ${args[0]}`, ...args.slice(1))
@@ -55,14 +60,62 @@ async function seedHistoricalRecoverySellerStopStore({ directory } = {}) {
   const evidenceDigest = createHash("sha256")
     .update("Persisted historical Recovery Seller STOP test blocker")
     .digest("hex")
-  const blocker = await recordSafetyBlockerRaised({
-    operationalStateStore: previousStore,
-    producer: "RECOVERY_SELLER_STOP_WORKFLOW",
-    scope: "ACCOUNT",
-    reason: "RECOVERY_SELLER_UNEXPECTED_CONDITION",
-    evidenceDigest,
+  const priorState = await previousStore.readAll()
+  assert.equal(priorState.ok, true, priorState.errors?.[0]?.message)
+  const priorManifest = (await readFile(path.join(directory, "manifest.jsonl"), "utf8"))
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line))
+  const priorRecord = priorState.data.records.at(-1)
+  const reason = "RECOVERY_SELLER_UNEXPECTED_CONDITION"
+  const blockerId = createHash("sha256")
+    .update(["ACCOUNT", "", reason, evidenceDigest].join("\0"))
+    .digest("hex")
+  const recordBody = {
+    formatVersion: 1,
+    schemaVersion: 1,
+    sequence: (BigInt(priorRecord.sequence) + 1n).toString(),
+    factId: \`safety-blocker-raised:\${blockerId}\`,
+    factType: "SAFETY_BLOCKER_RAISED",
+    runtimeSessionId: previousStore.runtimeSessionId,
+    recordedAt: new Date(Date.parse(priorRecord.recordedAt) + 1).toISOString(),
+    previousDigest: priorRecord.digest,
+    data: {
+      blockerId,
+      producer: "RECOVERY_SELLER_STOP_WORKFLOW",
+      scope: "ACCOUNT",
+      symbol: null,
+      reason,
+      evidenceDigest,
+    },
+  }
+  const record = {
+    ...recordBody,
+    digest: digestOperationalStateRecord(recordBody),
+  }
+  const checkpoint = createManifestCheckpoint({
+    schemaVersion: 1,
+    record,
+    previousManifestDigest: priorManifest.at(-1).digest,
   })
-  assert.equal(blocker.ok, true, blocker.errors?.[0]?.message)
+  await appendFile(
+    path.join(directory, "facts.jsonl"),
+    \`\${canonicalStringifyOperationalStateValue(record)}\n\`,
+    "utf8",
+  )
+  await appendFile(
+    path.join(directory, "manifest.jsonl"),
+    \`\${canonicalStringifyOperationalStateValue(checkpoint)}\n\`,
+    "utf8",
+  )
+  const verified = await previousStore.verify()
+  assert.equal(verified.ok, true, verified.errors?.[0]?.message)
+  const blocker = {
+    ok: true,
+    data: {
+      record,
+    },
+  }
   const stopped = await recordProcessStopped({
     operationalStateStore: previousStore,
     reason: "NORMAL",

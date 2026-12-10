@@ -595,3 +595,29 @@ test("rejects malformed JSON text in the JSONL stream", () => {
     "Malformed JSON text must be rejected instead of being partially parsed.",
   )
 })
+
+
+test("rejects historical Recovery Seller STOP facts on append while preserving read-only replay validation", () => {
+  for (const data of [
+    {
+      producer: "RECOVERY_SELLER_STOP_WORKFLOW",
+      reason: "RECOVERY_SELLER_UNEXPECTED_CONDITION",
+    },
+    {
+      reason: "RECOVERY_SELLER_UNEXPECTED_CONDITION",
+    },
+  ]) {
+    assert.throws(
+      () => validateFactInput({
+        fact: {
+          factId: "safety-blocker-raised:historical-stop",
+          factType: "SAFETY_BLOCKER_RAISED",
+          data,
+        },
+        runtimeSessionId: "test-session",
+      }),
+      /read-only/,
+      "Historical producer-tagged and untagged STOP facts must not be newly appended.",
+    )
+  }
+})

@@ -30,6 +30,14 @@ maxLength: 64 })
       "Historical Recovery Seller reconciliation facts are read-only; new writes must use the canonical Legacy Position Reducer fact type",
     )
   }
+  if (factType === "SAFETY_BLOCKER_RAISED" &&
+      (fact.data?.producer === "RECOVERY_SELLER_STOP_WORKFLOW" ||
+        (fact.data?.producer === undefined &&
+          fact.data?.reason === "RECOVERY_SELLER_UNEXPECTED_CONDITION"))) {
+    throw new TypeError(
+      "Historical Recovery Seller STOP blocker facts are read-only; new writes must use the canonical Legacy Position Reducer producer/reason pair",
+    )
+  }
   return {
     factId,
     factType,

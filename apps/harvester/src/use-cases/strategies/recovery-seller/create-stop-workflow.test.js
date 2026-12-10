@@ -25,17 +25,16 @@ async function createStore(t) {
   return store
 }
 
-async function appendHistoricalStopBlocker({
-  operationalStateStore,
+function createHistoricalStopStore({
   producer,
   reason = "RECOVERY_SELLER_UNEXPECTED_CONDITION",
   evidenceDigest = "a".repeat(64),
-}) {
+} = {}) {
   const blockerId = createHash("sha256")
     .update(["ACCOUNT", "", reason, evidenceDigest].join("\0"))
     .digest("hex")
-  const appended = await operationalStateStore.append({
-    factId: `safety-blocker-raised:${blockerId}`,
+  const raisedRecord = {
+    factId: \`safety-blocker-raised:\${blockerId}\`,
     factType: "SAFETY_BLOCKER_RAISED",
     data: {
       blockerId,
@@ -45,10 +44,47 @@ async function appendHistoricalStopBlocker({
       reason,
       evidenceDigest,
     },
-  })
-  assert.equal(appended.ok, true, appended.errors?.[0]?.message)
-  return blockerId
+  }
+  const records = [raisedRecord]
+  const operationalStateStore = {
+    readAll: async () => ({
+      ok: true,
+      data: {
+        records: [...records],
+      },
+    }),
+    append: async (fact) => {
+      const existing = records.find((record) => record.factId === fact.factId)
+      if (existing) {
+        return {
+          ok: true,
+          data: {
+            durable: true,
+            duplicate: true,
+            record: existing,
+          },
+        }
+      }
+      const record = {
+        ...fact,
+        data: structuredClone(fact.data),
+      }
+      records.push(record)
+      return {
+        ok: true,
+        data: {
+          durable: true,
+          record,
+        },
+      }
+    },
+  }
+  return {
+    blockerId,
+    operationalStateStore,
+  }
 }
+
 
 async function createWorkflow(t) {
   const operationalStateStore = await createStore(t)
@@ -129,10 +165,8 @@ test("persists an LPR investment STOP before exposing the stopped state", async 
   )
 })
 
-test("restores historical Recovery Seller STOP facts only through the compatibility boundary", async (t) => {
-  const operationalStateStore = await createStore(t)
-  const blockerId = await appendHistoricalStopBlocker({
-    operationalStateStore,
+test("restores historical Recovery Seller STOP facts only through the compatibility boundary", async () => {
+  const { blockerId, operationalStateStore } = createHistoricalStopStore({
     producer: "RECOVERY_SELLER_STOP_WORKFLOW",
   })
 
@@ -145,25 +179,13 @@ test("restores historical Recovery Seller STOP facts only through the compatibil
   assert.equal(restored.data.getBlockerId(), blockerId)
 })
 
-test("restores explicitly untagged historical Recovery Seller STOP facts only at the compatibility boundary", async (t) => {
-  const operationalStateStore = await createStore(t)
+test("restores explicitly untagged historical Recovery Seller STOP facts only at the compatibility boundary", async () => {
   const reason = "RECOVERY_SELLER_UNEXPECTED_CONDITION"
   const evidenceDigest = "b".repeat(64)
-  const blockerId = createHash("sha256")
-    .update(["ACCOUNT", "", reason, evidenceDigest].join("\0"))
-    .digest("hex")
-  const appended = await operationalStateStore.append({
-    factId: `safety-blocker-raised:${blockerId}`,
-    factType: "SAFETY_BLOCKER_RAISED",
-    data: {
-      blockerId,
-      scope: "ACCOUNT",
-      symbol: null,
-      reason,
-      evidenceDigest,
-    },
+  const { blockerId, operationalStateStore } = createHistoricalStopStore({
+    reason,
+    evidenceDigest,
   })
-  assert.equal(appended.ok, true, appended.errors?.[0]?.message)
 
   const restored = await createLegacyPositionReducerStopWorkflow({
     operationalStateStore,
