@@ -450,21 +450,12 @@ function createOrderEventWorkflowSafetyCallbacks({
   }
 }
 
-function createOrderEventWorkflow({
-  accounting,
-  stopWorkflow,
-  sharedState,
-  executionState,
-  offlineBroker,
-  dispatchTransition,
-}) {
+function createOrderEventWorkflowObservability({ executionState }) {
   const pauseCalls = []
   const unexpectedCallbacks = []
   const publishedEvents = []
   const loggerEntries = []
   const events = []
-  const fillAccounting = createConservativeExecutionFillAccounting({ state: executionState })
-  const cancellationState = createRecoveryManagedCancellationState({ state: executionState })
   const eventPublisher = {
     publish: async (event) => {
       publishedEvents.push(event)
@@ -486,10 +477,33 @@ function createOrderEventWorkflow({
     })
     throw new Error(`Unexpected ${name} callback in the production LPR simple-cycle scenario`)
   }
+  return {
+    pauseCalls,
+    unexpectedCallbacks,
+    publishedEvents,
+    loggerEntries,
+    events,
+    eventPublisher,
+    logger,
+    failUnexpected,
+  }
+}
+
+function createOrderEventWorkflow({
+  accounting,
+  stopWorkflow,
+  sharedState,
+  executionState,
+  offlineBroker,
+  dispatchTransition,
+}) {
+  const observability = createOrderEventWorkflowObservability({ executionState })
+  const fillAccounting = createConservativeExecutionFillAccounting({ state: executionState })
+  const cancellationState = createRecoveryManagedCancellationState({ state: executionState })
   const workflow = makeOrderEventWorkflow({
     state: executionState,
     broker: offlineBroker.broker,
-    eventPublisher,
+    eventPublisher: observability.eventPublisher,
     requireProviderProvenance: true,
     pairs: {
       [market.symbol]: {
@@ -497,33 +511,33 @@ function createOrderEventWorkflow({
         keepQuantity: String(pairConfig.keepQuantity ?? "0"),
       },
     },
-    logger,
+    logger: observability.logger,
     ...createOrderEventWorkflowAccountingCallbacks({
       accounting,
       executionState,
       sharedState,
       fillAccounting,
-      failUnexpected,
+      failUnexpected: observability.failUnexpected,
     }),
     ...createOrderEventWorkflowSafetyCallbacks({
-      pauseCalls,
+      pauseCalls: observability.pauseCalls,
       stopWorkflow,
       cancellationState,
       sharedState,
       executionState,
       dispatchTransition,
-      failUnexpected,
+      failUnexpected: observability.failUnexpected,
     }),
   })
   return {
-    events,
-    pauseCalls,
-    unexpectedCallbacks,
-    publishedEvents,
-    loggerEntries,
+    events: observability.events,
+    pauseCalls: observability.pauseCalls,
+    unexpectedCallbacks: observability.unexpectedCallbacks,
+    publishedEvents: observability.publishedEvents,
+    loggerEntries: observability.loggerEntries,
     state: executionState,
     processUserDataEvent: async ({ event }) => {
-      events.push(event)
+      observability.events.push(event)
       return workflow.processUserDataEventTransition({ event })
     },
   }
