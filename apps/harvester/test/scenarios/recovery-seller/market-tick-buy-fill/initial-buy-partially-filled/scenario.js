@@ -20,7 +20,7 @@ export const recoverySellerGraphBuyPartiallyFilledScenario = defineScenario({
     accountBalances: {
       baseFree: "1",
     },
-    businessSituation: "The configured ARBUSDT Recovery Seller market has submitted its initial BUY; the exchange confirms only part of that order has executed.",
+    businessSituation: "The configured ARBUSDT Legacy Position Reducer market has submitted its initial BUY; the exchange confirms only part of that order has executed.",
     configuration: {
       strategy: "legacy-position-reducer",
       enabled: true,
@@ -88,7 +88,7 @@ export const recoverySellerGraphBuyPartiallyFilledScenario = defineScenario({
     "cancel or replace the still-open BUY to enable SELL coverage",
     "create more than one active recovery SELL for the Position",
     "apply the same canonical BUY fill to the production Portfolio more than once",
-    "read or import the live recoverySellerPairs configuration",
+    "read or import the live legacyPositionReducerPairs configuration",
     "treat legacyPosition as exchange free balance or confirmed custody",
     "connect to a real exchange or submit a real exchange order",
   ],
