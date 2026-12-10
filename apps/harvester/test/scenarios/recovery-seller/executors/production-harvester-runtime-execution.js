@@ -1254,6 +1254,9 @@ async function processGraphMarketTick({ event, harvester, scenarioContext }) {
   })
 }
 
+// Historical HSR adapter export retained while consumers migrate to the LPR name.
+export const applyRecoverySellerProductionGraphEvent = applyLegacyPositionReducerProductionGraphEvent
+
 export async function applyLegacyPositionReducerProductionGraphEvent({
   event,
   context,
