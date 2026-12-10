@@ -3,8 +3,8 @@ import {
   authorizationCustodyApplicationHandlers,
   authorizationCustodyDomainHandlers,
 } from "../authorization-custody.scenario.test.js"
-import { runRecoverySellerDomainScenario } from "../runners/run-domain-scenario.js"
-import { runRecoverySellerApplicationScenario } from "../runners/run-application-scenario.js"
+import { runLegacyPositionReducerDomainScenario } from "../runners/run-domain-scenario.js"
+import { runLegacyPositionReducerApplicationScenario } from "../runners/run-application-scenario.js"
 
 function matchesExpected({ actual, expected }) {
   if (Array.isArray(expected)) {
@@ -51,7 +51,7 @@ const TRACE_SOURCES = Object.freeze({
   "record-legacy-sale": "recordLegacySale",
   "calculate-verified-legacy-spot-allocation": "calculateVerifiedLegacySpotAllocation",
   "block-sell-above-verified-spot": "allocateOrderCommitments",
-  "reject-external-buy-fill": "createRecoverySellerAccountingWorkflow.applyBuyFill",
+  "reject-external-buy-fill": "createLegacyPositionReducerAccountingWorkflow.applyBuyFill",
 })
 
 function createTrace({ definition, actual }) {
@@ -82,8 +82,8 @@ export async function executeAuthorizationCustodyScenario({
   }
   const domain = definition.layer === "DOMAIN"
   const execution = await (domain
-    ? runRecoverySellerDomainScenario
-    : runRecoverySellerApplicationScenario)({
+    ? runLegacyPositionReducerDomainScenario
+    : runLegacyPositionReducerApplicationScenario)({
     scenario: definition,
     handlers: domain
       ? authorizationCustodyDomainHandlers
@@ -101,7 +101,7 @@ export async function executeAuthorizationCustodyScenario({
   })
   return Object.freeze({
     runId,
-    strategyId: "RS",
+    strategyId: "legacy-position-reducer",
     scenarioId: definition.id,
     scenarioName: definition.name,
     input,
