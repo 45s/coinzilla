@@ -127,27 +127,27 @@ function defineCoreAccountStateProperties({
   }
 }
 
-function defineRecoverySellerExecutionStateProperties({
+function defineLegacyPositionReducerExecutionStateProperties({
   state,
-  getRecoverySellerBuyExecutionByCycle,
-  setRecoverySellerBuyExecutionByCycle,
-  getRecoverySellerSellReservations,
-  setRecoverySellerSellReservations,
+  getLegacyPositionReducerBuyExecutionByCycle,
+  setLegacyPositionReducerBuyExecutionByCycle,
+  getLegacyPositionReducerSellReservations,
+  setLegacyPositionReducerSellReservations,
 }) {
   const definitions = [
     {
-      property: "recoverySellerBuyExecutionByCycle",
-      getValue: getRecoverySellerBuyExecutionByCycle,
-      setValue: setRecoverySellerBuyExecutionByCycle,
+      property: "legacyPositionReducerBuyExecutionByCycle",
+      getValue: getLegacyPositionReducerBuyExecutionByCycle,
+      setValue: setLegacyPositionReducerBuyExecutionByCycle,
       isValid: (value) => value instanceof Map,
-      errorMessage: "Account workflow recoverySellerBuyExecutionByCycle must be a Map",
+      errorMessage: "Account workflow legacyPositionReducerBuyExecutionByCycle must be a Map",
     },
     {
-      property: "recoverySellerSellReservations",
-      getValue: getRecoverySellerSellReservations,
-      setValue: setRecoverySellerSellReservations,
+      property: "legacyPositionReducerSellReservations",
+      getValue: getLegacyPositionReducerSellReservations,
+      setValue: setLegacyPositionReducerSellReservations,
       isValid: (value) => value instanceof Map,
-      errorMessage: "Account workflow recoverySellerSellReservations must be a Map",
+      errorMessage: "Account workflow legacyPositionReducerSellReservations must be a Map",
     },
   ]
   for (const definition of definitions) {
@@ -158,27 +158,27 @@ function defineRecoverySellerExecutionStateProperties({
   }
 }
 
-function defineRecoverySellerCycleStateProperties({
+function defineLegacyPositionReducerCycleStateProperties({
   state,
-  getRecoverySellerCycleStates,
-  setRecoverySellerCycleStates,
-  getRecoverySellerCycleOutcomes,
-  setRecoverySellerCycleOutcomes,
+  getLegacyPositionReducerCycleStates,
+  setLegacyPositionReducerCycleStates,
+  getLegacyPositionReducerCycleOutcomes,
+  setLegacyPositionReducerCycleOutcomes,
 }) {
   const definitions = [
     {
-      property: "recoverySellerCycleStates",
-      getValue: getRecoverySellerCycleStates,
-      setValue: setRecoverySellerCycleStates,
+      property: "legacyPositionReducerCycleStates",
+      getValue: getLegacyPositionReducerCycleStates,
+      setValue: setLegacyPositionReducerCycleStates,
       isValid: (value) => value instanceof Map,
-      errorMessage: "Account workflow recoverySellerCycleStates must be a Map",
+      errorMessage: "Account workflow legacyPositionReducerCycleStates must be a Map",
     },
     {
-      property: "recoverySellerCycleOutcomes",
-      getValue: getRecoverySellerCycleOutcomes,
-      setValue: setRecoverySellerCycleOutcomes,
+      property: "legacyPositionReducerCycleOutcomes",
+      getValue: getLegacyPositionReducerCycleOutcomes,
+      setValue: setLegacyPositionReducerCycleOutcomes,
       isValid: (value) => value instanceof Map,
-      errorMessage: "Account workflow recoverySellerCycleOutcomes must be a Map",
+      errorMessage: "Account workflow legacyPositionReducerCycleOutcomes must be a Map",
     },
   ]
   for (const definition of definitions) {
@@ -200,27 +200,27 @@ function defineAccountQueueStateProperty({ state, getUpdateQueue, setUpdateQueue
   })
 }
 
-function defineRecoverySellerAccountStateProperties(input) {
-  defineRecoverySellerExecutionStateProperties(input)
-  defineRecoverySellerCycleStateProperties(input)
+function defineLegacyPositionReducerAccountStateProperties(input) {
+  defineLegacyPositionReducerExecutionStateProperties(input)
+  defineLegacyPositionReducerCycleStateProperties(input)
   defineAccountQueueStateProperty(input)
 }
 
 function defineAccountTradingStateProperties(input) {
   defineCoreAccountStateProperties(input)
-  defineRecoverySellerAccountStateProperties(input)
+  defineLegacyPositionReducerAccountStateProperties(input)
 }
 
 function createAccountTradingState() {
-  // CG and RS accounting share one account-level serialization queue and canonical state.
+  // CG and LPR accounting share one account-level serialization queue and canonical state.
   let portfolio = new Portfolio()
   let recoveryLedgers = new Map()
   let orderRegistry = OrderRegistry.empty()
   let legacyPositions = new Map()
-  let recoverySellerBuyExecutionByCycle = new Map()
-  let recoverySellerSellReservations = new Map()
-  let recoverySellerCycleStates = new Map()
-  let recoverySellerCycleOutcomes = new Map()
+  let legacyPositionReducerBuyExecutionByCycle = new Map()
+  let legacyPositionReducerSellReservations = new Map()
+  let legacyPositionReducerCycleStates = new Map()
+  let legacyPositionReducerCycleOutcomes = new Map()
   let updateQueue = Promise.resolve()
   const state = createAccountStateCollections()
   state.runTransition = createSerializedAccountTransitionQueue()
@@ -234,14 +234,14 @@ function createAccountTradingState() {
     setOrderRegistry: (value) => { orderRegistry = value },
     getLegacyPositions: () => legacyPositions,
     setLegacyPositions: (value) => { legacyPositions = value },
-    getRecoverySellerBuyExecutionByCycle: () => recoverySellerBuyExecutionByCycle,
-    setRecoverySellerBuyExecutionByCycle: (value) => { recoverySellerBuyExecutionByCycle = value },
-    getRecoverySellerSellReservations: () => recoverySellerSellReservations,
-    setRecoverySellerSellReservations: (value) => { recoverySellerSellReservations = value },
-    getRecoverySellerCycleStates: () => recoverySellerCycleStates,
-    setRecoverySellerCycleStates: (value) => { recoverySellerCycleStates = value },
-    getRecoverySellerCycleOutcomes: () => recoverySellerCycleOutcomes,
-    setRecoverySellerCycleOutcomes: (value) => { recoverySellerCycleOutcomes = value },
+    getLegacyPositionReducerBuyExecutionByCycle: () => legacyPositionReducerBuyExecutionByCycle,
+    setLegacyPositionReducerBuyExecutionByCycle: (value) => { legacyPositionReducerBuyExecutionByCycle = value },
+    getLegacyPositionReducerSellReservations: () => legacyPositionReducerSellReservations,
+    setLegacyPositionReducerSellReservations: (value) => { legacyPositionReducerSellReservations = value },
+    getLegacyPositionReducerCycleStates: () => legacyPositionReducerCycleStates,
+    setLegacyPositionReducerCycleStates: (value) => { legacyPositionReducerCycleStates = value },
+    getLegacyPositionReducerCycleOutcomes: () => legacyPositionReducerCycleOutcomes,
+    setLegacyPositionReducerCycleOutcomes: (value) => { legacyPositionReducerCycleOutcomes = value },
     getUpdateQueue: () => updateQueue,
     setUpdateQueue: (value) => { updateQueue = value },
   })
