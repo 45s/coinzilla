@@ -2,8 +2,8 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 
 import {
-  handlePartiallyFilledRecoverySellerBuyTerminal,
-  handleRecoverySellerBuyFill,
+  handlePartiallyFilledLegacyPositionReducerBuyTerminal,
+  handleLegacyPositionReducerBuyFill,
 } from "./create-sell-repricing-workflow.js"
 
 function makeOrder({ clientOrderId, side, status, price, quantity, executedQuantity = "0" }) {
@@ -46,7 +46,7 @@ function createRepricingDependencies({ state, calls, stopping }) {
         data: {},
       }
     },
-    getRecoverySellerSellPlan: async ({ symbol }) => {
+    getLegacyPositionReducerSellPlan: async ({ symbol }) => {
       calls.push({
         type: "plan",
         symbol,
@@ -66,7 +66,7 @@ function createRepricingDependencies({ state, calls, stopping }) {
       }
     },
     pause: createPauseRecorder(calls),
-    latchRecoverySellerStop: async (input) => {
+    latchLegacyPositionReducerStop: async (input) => {
       calls.push({
         type: "stop",
         input,
@@ -135,7 +135,7 @@ test("keeps an active SELL when the refreshed target and remaining quantity are 
     quantity: "55",
   })
   const fixture = makeDependencies({ activeSell })
-  const result = await handleRecoverySellerBuyFill({
+  const result = await handleLegacyPositionReducerBuyFill({
     dependencies: fixture.dependencies,
     order: fixture.buyOrder,
     symbol: "ADAUSDT",
@@ -157,7 +157,7 @@ test("re-evaluates SELL coverage for every terminal partial-BUY status after dur
       quantity: "40",
     })
     const fixture = makeDependencies({ activeSell })
-    const result = await handlePartiallyFilledRecoverySellerBuyTerminal({
+    const result = await handlePartiallyFilledLegacyPositionReducerBuyTerminal({
       dependencies: fixture.dependencies,
       order: {
         ...fixture.buyOrder,
@@ -181,11 +181,11 @@ test("re-evaluates SELL coverage for every terminal partial-BUY status after dur
       `${status} partial BUY must cancel stale SELL coverage before the queued replacement evaluation.`)
     const cancellation = fixture.calls.find((call) => call.type === "cancel")
     assert.equal(cancellation.options.strategyId, "RS_recoverySeller",
-      `${status} partial BUY cancellation must remain scoped to Recovery Seller.`)
+      `${status} partial BUY cancellation must remain scoped to Legacy Position Reducer.`)
     assert.equal(cancellation.options.positionId, "position-1",
-      `${status} partial BUY cancellation must remain scoped to its owning Recovery Seller Position.`)
+      `${status} partial BUY cancellation must remain scoped to its owning Legacy Position Reducer Position.`)
     assert.equal(cancellation.options.cycleId, "cycle-1",
-      `${status} partial BUY cancellation must remain scoped to its owning Recovery Seller cycle.`)
+      `${status} partial BUY cancellation must remain scoped to its owning Legacy Position Reducer cycle.`)
   }
 })
 
@@ -198,7 +198,7 @@ test("fails closed without SELL repricing when terminal partial-BUY STOP is not 
     quantity: "40",
   })
   const fixture = makeDependencies({ activeSell })
-  fixture.dependencies.latchRecoverySellerStop = async (input) => {
+  fixture.dependencies.latchLegacyPositionReducerStop = async (input) => {
     fixture.calls.push({
       type: "stop",
       input,
@@ -208,7 +208,7 @@ test("fails closed without SELL repricing when terminal partial-BUY STOP is not 
       data: { durable: false },
     }
   }
-  const result = await handlePartiallyFilledRecoverySellerBuyTerminal({
+  const result = await handlePartiallyFilledLegacyPositionReducerBuyTerminal({
     dependencies: fixture.dependencies,
     order: {
       ...fixture.buyOrder,
@@ -225,7 +225,7 @@ test("fails closed without SELL repricing when terminal partial-BUY STOP is not 
 
 test("does not route a terminal BUY through the ordinary fill handler without durable-STOP opt-in", async () => {
   const fixture = makeDependencies()
-  const result = await handleRecoverySellerBuyFill({
+  const result = await handleLegacyPositionReducerBuyFill({
     dependencies: fixture.dependencies,
     order: {
       ...fixture.buyOrder,
@@ -252,7 +252,7 @@ test("defers terminal partial-BUY repricing to shutdown while preserving its ter
     activeSell,
     stopping: true,
   })
-  const result = await handlePartiallyFilledRecoverySellerBuyTerminal({
+  const result = await handlePartiallyFilledLegacyPositionReducerBuyTerminal({
     dependencies: fixture.dependencies,
     order: {
       ...fixture.buyOrder,
@@ -291,7 +291,7 @@ test("preserves terminal partial-BUY state when SELL cancellation is deferred", 
       data: { deferred: true },
     }
   }
-  const result = await handlePartiallyFilledRecoverySellerBuyTerminal({
+  const result = await handlePartiallyFilledLegacyPositionReducerBuyTerminal({
     dependencies: fixture.dependencies,
     order: {
       ...fixture.buyOrder,
@@ -320,7 +320,7 @@ test("defers BUY-fill repricing to shutdown recovery instead of canceling the ac
     activeSell,
     stopping: true,
   })
-  const result = await handleRecoverySellerBuyFill({
+  const result = await handleLegacyPositionReducerBuyFill({
     dependencies: fixture.dependencies,
     order: fixture.buyOrder,
     symbol: "ADAUSDT",
@@ -342,7 +342,7 @@ test("retains unchanged SELL coverage when a partially filled BUY becomes termin
     quantity: "55",
   })
   const fixture = makeDependencies({ activeSell })
-  const result = await handlePartiallyFilledRecoverySellerBuyTerminal({
+  const result = await handlePartiallyFilledLegacyPositionReducerBuyTerminal({
     dependencies: fixture.dependencies,
     order: {
       ...fixture.buyOrder,
@@ -387,7 +387,7 @@ test("fails closed when post-cancellation custody refresh fails", async () => {
     }
   }
 
-  const result = await handleRecoverySellerBuyFill({
+  const result = await handleLegacyPositionReducerBuyFill({
     dependencies: fixture.dependencies,
     order: fixture.buyOrder,
     symbol: "ADAUSDT",
