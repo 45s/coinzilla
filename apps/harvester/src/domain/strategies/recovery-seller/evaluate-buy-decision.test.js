@@ -110,7 +110,7 @@ function ownedOrder({
     clientOrderId,
     ...(brokerOrderId ? { brokerOrderId } : {}),
     ownership: {
-      strategyId: StrategyId.RECOVERY_SELLER,
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       purpose: side === "BUY" ? "RECOVERY_BUY" : "RECOVERY_SELL",
       positionId,
       cycleId,
