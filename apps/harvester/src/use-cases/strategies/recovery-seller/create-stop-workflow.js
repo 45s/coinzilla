@@ -5,10 +5,14 @@ import {
   createLegacyPositionReducerStopState,
   latchLegacyPositionReducerStop,
 } from "../../../domain/strategies/recovery-seller/stop-decision.js"
-import { recordSafetyBlockerRaised } from "../../record-safety-control-facts.js"
+import {
+  isLegacyPositionReducerStopBlocker,
+  LEGACY_POSITION_REDUCER_STOP_PRODUCER,
+  LEGACY_POSITION_REDUCER_STOP_REASON,
+  recordSafetyBlockerRaised,
+} from "../../record-safety-control-facts.js"
 import { resolveLegacyPositionReducerStop } from "./resolve-stop.js"
 
-const RECOVERY_SELLER_STOP_REASON = "RECOVERY_SELLER_UNEXPECTED_CONDITION"
 
 function validateOperationalStateStore({ operationalStateStore } = {}) {
   ensure.object({
@@ -95,7 +99,7 @@ function normalizeOrderIdentity({ orderIdentity } = {}) {
 function createStopEvidenceDigest({ explanation, orderIdentity } = {}) {
   return createHash("sha256")
     .update(JSON.stringify({
-      reason: RECOVERY_SELLER_STOP_REASON,
+      reason: LEGACY_POSITION_REDUCER_STOP_REASON,
       explanation,
       orderIdentity,
     }))
@@ -113,7 +117,7 @@ async function persistLegacyPositionReducerBlocker({
   })
   return recordSafetyBlockerRaised({
     operationalStateStore,
-    producer: "RECOVERY_SELLER_STOP_WORKFLOW",
+    producer: LEGACY_POSITION_REDUCER_STOP_PRODUCER,
     scope: "ACCOUNT",
     reason: RECOVERY_SELLER_STOP_REASON,
     evidenceDigest,
