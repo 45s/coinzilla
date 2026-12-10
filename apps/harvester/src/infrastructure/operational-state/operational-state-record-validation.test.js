@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { createHash } from "node:crypto"
 import test from "node:test"
 import {
   canonicalStringifyOperationalStateValue,
@@ -598,19 +599,24 @@ test("rejects malformed JSON text in the JSONL stream", () => {
 
 
 test("rejects historical Recovery Seller STOP facts on append while preserving read-only replay validation", () => {
-  for (const data of [
-    {
-      producer: "RECOVERY_SELLER_STOP_WORKFLOW",
-      reason: "RECOVERY_SELLER_UNEXPECTED_CONDITION",
-    },
-    {
-      reason: "RECOVERY_SELLER_UNEXPECTED_CONDITION",
-    },
-  ]) {
+  for (const producer of ["RECOVERY_SELLER_STOP_WORKFLOW", undefined]) {
+    const reason = "RECOVERY_SELLER_UNEXPECTED_CONDITION"
+    const evidenceDigest = "a".repeat(64)
+    const blockerId = createHash("sha256")
+      .update(["ACCOUNT", "", reason, evidenceDigest].join("\\0"))
+      .digest("hex")
+    const data = {
+      blockerId,
+      ...(producer === undefined ? {} : { producer }),
+      scope: "ACCOUNT",
+      symbol: null,
+      reason,
+      evidenceDigest,
+    }
     assert.throws(
       () => validateFactInput({
         fact: {
-          factId: "safety-blocker-raised:historical-stop",
+          factId: "safety-blocker-raised:" + blockerId,
           factType: "SAFETY_BLOCKER_RAISED",
           data,
         },
@@ -618,6 +624,32 @@ test("rejects historical Recovery Seller STOP facts on append while preserving r
       }),
       /read-only/,
       "Historical producer-tagged and untagged STOP facts must not be newly appended.",
+    )
+
+    const recordBody = {
+      formatVersion: 1,
+      schemaVersion: SCHEMA_VERSION,
+      sequence: "1",
+      factId: "safety-blocker-raised:" + blockerId,
+      factType: "SAFETY_BLOCKER_RAISED",
+      runtimeSessionId: "test-session",
+      recordedAt: "2026-11-17T00:00:00.001Z",
+      previousDigest: GENESIS_RECORD.digest,
+      data,
+    }
+    const record = {
+      ...recordBody,
+      digest: digestOperationalStateRecord(recordBody),
+    }
+    assert.doesNotThrow(
+      () => validateFactRecord({
+        record,
+        schemaVersion: SCHEMA_VERSION,
+        expectedSequence: "1",
+        previousDigest: GENESIS_RECORD.digest,
+        index: 1,
+      }),
+      "Previously persisted historical STOP facts must remain verifiable during replay.",
     )
   }
 })
