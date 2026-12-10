@@ -383,7 +383,7 @@ function createScenarioOperationalConfig({ definition, input }) {
         },
         pairs: {},
       },
-      legacy-position-reducer: {
+      "legacy-position-reducer": {
         enabled: true,
         pairs,
       },
