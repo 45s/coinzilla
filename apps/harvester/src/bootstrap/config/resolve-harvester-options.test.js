@@ -237,7 +237,7 @@ test("rejects an LPR route unless the RS strategy is explicitly enabled", async 
   )
 })
 
-test("resolves an RS-only provider account without creating a Conservative execution route", async () => {
+test("resolves an LPR-only provider account without creating a Conservative execution route", async () => {
   const cfg = {
     ...config({ enabledSymbols: ["BTCUSDT"] }),
     strategies: {
@@ -263,14 +263,14 @@ test("resolves an RS-only provider account without creating a Conservative execu
     }],
   })
 
-  assert.deepEqual(result.conservativePairs, {}, "An RS-only provider must not receive a synthetic Conservative market.")
+  assert.deepEqual(result.conservativePairs, {}, "An LPR-only provider must not receive a synthetic Conservative market.")
   assert.deepEqual(Object.keys(result.legacyPositionReducerPairs), ["ETHUSDT"], "The RS provider must receive only its explicitly routed RS pair.")
   assert.deepEqual(Object.keys(result.pairs), ["ETHUSDT"], "The provider market map must contain the LPR market without adding it to CG.")
   assert.deepEqual(result.executionSymbols, ["ETHUSDT"], "The LPR route must remain executable on the selected provider.")
   assert.equal(result.tradingEnabled, true, "An enabled LPR route must not be disabled merely because this account has no CG route.")
   assert.deepEqual(result.marketPriceStrategyIds, {
     ETHUSDT: "legacy-position-reducer",
-  }, "RS-only market-price diagnostics must use the LPR execution route.")
+  }, "LPR-only market-price diagnostics must use the LPR execution route.")
 })
 
 test("rejects duplicate Conservative strategy routes before selecting runtime pairs", async () => {
@@ -475,7 +475,7 @@ test("rejects invalid strategy flags", async () => {
 })
 
 
-test("resolves RS-only provider routes when Conservative has no configured markets", async () => {
+test("resolves LPR-only provider routes when Conservative has no configured markets", async () => {
   const cfg = {
     ...config({ enabledSymbols: [] }),
     strategies: {
