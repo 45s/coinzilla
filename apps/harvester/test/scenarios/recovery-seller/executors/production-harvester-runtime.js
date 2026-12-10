@@ -1,21 +1,21 @@
-import { createRecoverySellerHarvesterRuntimeOptions } from "./production-harvester-runtime-ports.js"
+import { createLegacyPositionReducerHarvesterRuntimeOptions } from "./production-harvester-runtime-ports.js"
 import {
-  executeRecoverySellerHarvesterScenario,
-  applyRecoverySellerProductionGraphEvent,
-  captureRecoverySellerProductionGraphEvidence,
-  evaluateRecoverySellerProductionGraphGuard,
+  executeLegacyPositionReducerHarvesterScenario,
+  applyLegacyPositionReducerProductionGraphEvent,
+  captureLegacyPositionReducerProductionGraphEvidence,
+  evaluateLegacyPositionReducerProductionGraphGuard,
 } from "./production-harvester-runtime-execution.js"
 
-export function createRecoverySellerHarvesterOptions(request) {
-  return createRecoverySellerHarvesterRuntimeOptions(request)
+export function createLegacyPositionReducerHarvesterOptions(request) {
+  return createLegacyPositionReducerHarvesterRuntimeOptions(request)
 }
 
-export function executeRecoverySellerHarvesterRuntimeScenario(request) {
-  return executeRecoverySellerHarvesterScenario(request)
+export function executeLegacyPositionReducerHarvesterRuntimeScenario(request) {
+  return executeLegacyPositionReducerHarvesterScenario(request)
 }
 
 export {
-  applyRecoverySellerProductionGraphEvent,
-  captureRecoverySellerProductionGraphEvidence,
-  evaluateRecoverySellerProductionGraphGuard,
+  applyLegacyPositionReducerProductionGraphEvent,
+  captureLegacyPositionReducerProductionGraphEvidence,
+  evaluateLegacyPositionReducerProductionGraphGuard,
 }
