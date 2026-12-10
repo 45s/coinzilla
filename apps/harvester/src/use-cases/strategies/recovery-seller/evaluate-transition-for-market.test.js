@@ -89,7 +89,10 @@ nodeTest("maps historical Recovery Seller runtime dependencies only at the compa
       recoverySellerLogger: logger,
       evaluateRecoverySellerTransition: async (input) => {
         calls.push(input)
-        return { ok: true, data: { submitted: true } }
+        return {
+          ok: true,
+          data: { submitted: true },
+        }
       },
       state: {},
       hasBlockingOpenOrdersForSymbol: () => false,

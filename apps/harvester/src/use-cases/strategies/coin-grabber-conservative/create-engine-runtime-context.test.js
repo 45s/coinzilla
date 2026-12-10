@@ -68,7 +68,10 @@ nodeTest("fails invalid cancellation eligibility closed and honors pauseOnFailur
     dependencies: {
       broker: {
         getOrder: async () => ({ ok: true }),
-        getFills: async () => ({ ok: true, data: [] }),
+        getFills: async () => ({
+          ok: true,
+          data: [],
+        }),
         cancelOrder: async () => ({ ok: true }),
       },
       eventPublisher: {
@@ -126,50 +129,68 @@ nodeTest("exposes canonical LPR STOP admission callbacks and maps historical cal
   assert.equal(historical.isLegacyPositionReducerSellAdmissionBlocked(), false)
 })
 
-function createLegacyPositionReducerSubmissionContextFixture() {
-  const baseAsset = new Asset({ id: "ada", code: "ADA" })
-  const quoteAsset = new Asset({ id: "usdt", code: "USDT" })
+function createLprMarketMetadata() {
+  const baseAsset = new Asset({
+    id: "ada",
+    code: "ADA",
+  })
+  const quoteAsset = new Asset({
+    id: "usdt",
+    code: "USDT",
+  })
   const market = new Market({
     venue: "binance",
     symbol: "ADAUSDT",
     baseAsset,
     quoteAsset,
   })
-  const marketMetadata = {
+  const tradingRules = new TradingRules({
+    market,
+    constraints: [
+      {
+        type: "PRICE_INCREMENT",
+        status: "SUPPORTED",
+        value: new Money({
+          amount: "0.01",
+          asset: quoteAsset,
+        }),
+      },
+      {
+        type: "QUANTITY_INCREMENT",
+        status: "SUPPORTED",
+        value: new Quantity({
+          amount: "0.01",
+          asset: baseAsset,
+        }),
+      },
+      {
+        type: "MIN_QUANTITY",
+        status: "SUPPORTED",
+        value: new Quantity({
+          amount: "0.01",
+          asset: baseAsset,
+        }),
+      },
+      {
+        type: "MIN_NOTIONAL",
+        status: "SUPPORTED",
+        value: new Money({
+          amount: "5",
+          asset: quoteAsset,
+        }),
+      },
+    ],
+  })
+
+  return {
     market,
     orderType: "LIMIT_MAKER",
     supportedOrderTypes: ["LIMIT_MAKER", "LIMIT"],
-    tradingRules: new TradingRules({
-      market,
-      constraints: [
-        {
-          type: "PRICE_INCREMENT",
-          status: "SUPPORTED",
-          value: new Money({ amount: "0.01", asset: quoteAsset }),
-        },
-        {
-          type: "QUANTITY_INCREMENT",
-          status: "SUPPORTED",
-          value: new Quantity({ amount: "0.01", asset: baseAsset }),
-        },
-        {
-          type: "MIN_QUANTITY",
-          status: "SUPPORTED",
-          value: new Quantity({ amount: "0.01", asset: baseAsset }),
-        },
-        {
-          type: "MIN_NOTIONAL",
-          status: "SUPPORTED",
-          value: new Money({ amount: "5", asset: quoteAsset }),
-        },
-      ],
-    }),
+    tradingRules,
   }
-  const stopWorkflow = {
-    latch: async () => ({ ok: true, data: { durable: true } }),
-  }
-  const reservationError = new Error("LPR cycle reservation was not durably acknowledged")
-  const brokerCalls = []
+}
+
+function createLprSubmissionDependencies({ stopWorkflow, reservationError, brokerCalls }) {
   const executionCallbacks = {
     onPendingOrder: async () => ({ ok: true }),
     onAcknowledgedOrder: async () => ({ ok: true }),
@@ -177,12 +198,18 @@ function createLegacyPositionReducerSubmissionContextFixture() {
     onSubmissionDeferred: async () => ({ ok: true }),
     onOrderValidationFailure: async () => ({ ok: true }),
   }
-  const dependencies = {
-    legacyPositionReducerPairs: { ADAUSDT: { enabled: true } },
+
+  return {
+    legacyPositionReducerPairs: {
+      ADAUSDT: { enabled: true },
+    },
     legacyPositionReducerStopWorkflow: stopWorkflow,
     legacyPositionReducerWorkflow: {
       getExecutionCallbacks: () => executionCallbacks,
-      reserveSellCycle: async () => ({ ok: false, errors: [reservationError] }),
+      reserveSellCycle: async () => ({
+        ok: false,
+        errors: [reservationError],
+      }),
     },
     onLegacyPositionReducerSellReserved: async () => ({
       ok: false,
@@ -194,11 +221,20 @@ function createLegacyPositionReducerSubmissionContextFixture() {
       accountId: "test-account",
       placeOrder: async () => {
         brokerCalls.push("placeOrder")
-        return { ok: true, data: {} }
+        return {
+          ok: true,
+          data: {},
+        }
       },
     },
-    onOperationalStateSubmissionIntent: async () => ({ ok: true, data: { durable: true } }),
-    onOperationalStateSubmissionOutcome: async () => ({ ok: true, data: { durable: true } }),
+    onOperationalStateSubmissionIntent: async () => ({
+      ok: true,
+      data: { durable: true },
+    }),
+    onOperationalStateSubmissionOutcome: async () => ({
+      ok: true,
+      data: { durable: true },
+    }),
     requireOperationalStateSubmissionDurability: true,
     getPortfolio: () => ({}),
     getRecoveryLedger: () => ({}),
@@ -210,12 +246,21 @@ function createLegacyPositionReducerSubmissionContextFixture() {
     getAccountSafetyBlocker: () => undefined,
     eventPublisher: {
       publish: () => ({ ok: true }),
-      flush: async () => ({ ok: true, durable: true }),
-      flushWrites: async () => ({ ok: true, durable: true }),
+      flush: async () => ({
+        ok: true,
+        durable: true,
+      }),
+      flushWrites: async () => ({
+        ok: true,
+        durable: true,
+      }),
     },
     logger: {},
   }
-  const state = {
+}
+
+function createLprSubmissionState() {
+  return {
     prices: new Map(),
     books: new Map(),
     paused: new Set(),
@@ -233,6 +278,24 @@ function createLegacyPositionReducerSubmissionContextFixture() {
     completedRecoverySellOrdersBySymbol: new Map(),
     deferredEvaluations: new Set(),
   }
+}
+
+function createLegacyPositionReducerSubmissionContextFixture() {
+  const marketMetadata = createLprMarketMetadata()
+  const stopWorkflow = {
+    latch: async () => ({
+      ok: true,
+      data: { durable: true },
+    }),
+  }
+  const reservationError = new Error("LPR cycle reservation was not durably acknowledged")
+  const brokerCalls = []
+  const dependencies = createLprSubmissionDependencies({
+    stopWorkflow,
+    reservationError,
+    brokerCalls,
+  })
+  const state = createLprSubmissionState()
   const context = {
     dependencies,
     state,
@@ -240,7 +303,10 @@ function createLegacyPositionReducerSubmissionContextFixture() {
     isVolatilityProtectionEnabledForSymbol: () => false,
     hasBlockingOpenOrdersForSymbol: () => false,
     pause: async () => ({ ok: true }),
-    publishDurableIntent: async () => ({ ok: true, data: { durable: true } }),
+    publishDurableIntent: async () => ({
+      ok: true,
+      data: { durable: true },
+    }),
     reconcileFilledAcknowledgement: async () => ({ ok: true }),
     logger: {},
     getCurrentMarketMetadata: () => marketMetadata,

@@ -73,13 +73,30 @@ nodeTest("rejects invalid initial state before engine composition", () => {
 nodeTest("accepts complete optional lifecycle callback pairs and the canonical LPR evaluator", () => {
   const options = {
     ...createValidOptions(),
-    getVolatilityData: () => ({ ok: true }),
-    onOperationalStateSubmissionIntent: async () => ({ ok: true, data: { durable: true } }),
-    onOperationalStateSubmissionOutcome: async () => ({ ok: true, data: { durable: true } }),
+    getVolatilityData: () => ({
+      ok: true,
+    }),
+    onOperationalStateSubmissionIntent: async () => ({
+      ok: true,
+      data: { durable: true },
+    }),
+    onOperationalStateSubmissionOutcome: async () => ({
+      ok: true,
+      data: { durable: true },
+    }),
     requireOperationalStateSubmissionDurability: true,
-    onOperationalStateCancellationIntent: async () => ({ ok: true, data: { durable: true } }),
-    onOperationalStateCancellationOutcome: async () => ({ ok: true, data: { durable: true } }),
-    onOperationalStateStrategyMarketPaused: async () => ({ ok: true, data: { durable: true } }),
+    onOperationalStateCancellationIntent: async () => ({
+      ok: true,
+      data: { durable: true },
+    }),
+    onOperationalStateCancellationOutcome: async () => ({
+      ok: true,
+      data: { durable: true },
+    }),
+    onOperationalStateStrategyMarketPaused: async () => ({
+      ok: true,
+      data: { durable: true },
+    }),
     evaluateLegacyPositionReducerTransition: async () => ({ ok: true }),
   }
 

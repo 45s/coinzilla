@@ -12492,7 +12492,10 @@ test("pauses a market after durable submission-intent failure so repeated ticks 
 
 
 test("maps the historical Recovery Seller evaluator only at the engine compatibility boundary", async () => {
-  const evaluator = async () => ({ ok: true, data: { evaluated: true } })
+  const evaluator = async () => ({
+    ok: true,
+    data: { evaluated: true },
+  })
   const canonical = await createHarness({
     evaluateLegacyPositionReducerTransition: evaluator,
   })

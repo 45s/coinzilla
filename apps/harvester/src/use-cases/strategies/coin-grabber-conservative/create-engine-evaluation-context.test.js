@@ -200,7 +200,10 @@ nodeTest("composes Legacy Position Reducer cancellation and trailing-BUY workflo
 
 nodeTest("creates the canonical LPR authorizer and maps historical dependencies only at the compatibility boundary", () => {
   const stopWorkflow = {
-    latch: async () => ({ ok: true, data: { durable: true } }),
+    latch: async () => ({
+      ok: true,
+      data: { durable: true },
+    }),
   }
   const sharedDependencies = {
     getPortfolio: () => ({}),
