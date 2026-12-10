@@ -34,7 +34,7 @@ quantityPrecision: 1 },
 for (const [symbol, pair] of Object.entries(strategy(validConfig).pairs)) {
   Object.assign(pair, marketPrecision[symbol]);
 }
-for (const [symbol, pair] of Object.entries(validConfig.strategies.RS_recoverySeller.pairs)) {
+for (const [symbol, pair] of Object.entries(validConfig.strategies.legacy-position-reducer.pairs)) {
   Object.assign(pair, marketPrecision[symbol]);
 }
 
