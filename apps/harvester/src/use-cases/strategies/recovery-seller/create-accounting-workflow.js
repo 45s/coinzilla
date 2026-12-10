@@ -186,7 +186,7 @@ function resolveRecoverySellerBuyOrderOwnership({ registry, fill }) {
     brokerOrderId: fill.brokerOrderId,
   })
   if (!ownership ||
-      ownership.strategyId !== StrategyId.RECOVERY_SELLER ||
+      ownership.strategyId !== StrategyId.LEGACY_POSITION_REDUCER ||
       ownership.purpose !== "RECOVERY_BUY" ||
       typeof ownership.cycleId !== "string" ||
       !ownership.cycleId.trim()) {
@@ -341,7 +341,7 @@ function resolveRecoverySellerOrderOwnership({ registry, order }) {
     clientOrderId: order.clientOrderId,
     brokerOrderId: order.brokerOrderId,
   })
-  if (!ownership || ownership.strategyId !== StrategyId.RECOVERY_SELLER ||
+  if (!ownership || ownership.strategyId !== StrategyId.LEGACY_POSITION_REDUCER ||
       ownership.purpose !== "RECOVERY_SELL") {
     throw new RecoverySellerAccountingError({
       message: "Recovery Seller terminal mixed SELL requires registered RS order ownership",
@@ -875,7 +875,7 @@ function hasConflictingActiveRecoverySellerSell({ state, order, cycleId }) {
       clientOrderId: activeOrder.clientOrderId,
       brokerOrderId: activeOrder.brokerOrderId,
     })
-    return activeOwnership?.strategyId === StrategyId.RECOVERY_SELLER &&
+    return activeOwnership?.strategyId === StrategyId.LEGACY_POSITION_REDUCER &&
       activeOwnership.cycleId === cycleId
   })
 }
@@ -1079,7 +1079,7 @@ function resolveRecoverySellerSellReservationOwnership({ state, order } = {}) {
     state,
     order,
   })
-  if (ownership?.strategyId !== StrategyId.RECOVERY_SELLER ||
+  if (ownership?.strategyId !== StrategyId.LEGACY_POSITION_REDUCER ||
       !ownership.positionId || !ownership.cycleId) {
     throw new RecoverySellerAccountingError({
       message: "Recovery Seller terminal reconciliation cannot resolve the SELL cycle ownership",
@@ -1465,7 +1465,7 @@ function getOrCreateRecoverySellerCycleState({ state, marketId, createCycleId })
     cycleId,
     positionId: createPositionId({
       marketId,
-      strategyId: StrategyId.RECOVERY_SELLER,
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
     }),
   })
   state.recoverySellerCycleStates.set(marketId, cycleState)
@@ -1483,7 +1483,7 @@ function getRecoverySellerMarketActiveOrders({ state, marketId }) {
       }),
     }))
     .filter(({ ownership }) =>
-      !ownership || ownership.strategyId === StrategyId.RECOVERY_SELLER,
+      !ownership || ownership.strategyId === StrategyId.LEGACY_POSITION_REDUCER,
     )
     .map(({ order, ownership }) => Object.freeze({
       clientOrderId: order.clientOrderId,
@@ -1505,10 +1505,10 @@ function resolveRecoverySellerTransitionCycleState({
   createCycleId,
 }) {
   const activeRecoveryOrder = activeOrders.find(
-    (order) => order.ownership?.strategyId === StrategyId.RECOVERY_SELLER &&
+    (order) => order.ownership?.strategyId === StrategyId.LEGACY_POSITION_REDUCER &&
       order.side === "SELL",
   ) ?? activeOrders.find(
-    (order) => order.ownership?.strategyId === StrategyId.RECOVERY_SELLER &&
+    (order) => order.ownership?.strategyId === StrategyId.LEGACY_POSITION_REDUCER &&
       order.side === "BUY",
   )
   if (activeRecoveryOrder) {
@@ -1552,7 +1552,7 @@ function calculateRecoverySellerPendingBuyCommitment({ activeOrders, cycleId }) 
   let total = "0"
   for (const order of activeOrders) {
     if (order.side !== "BUY" ||
-        order.ownership?.strategyId !== StrategyId.RECOVERY_SELLER ||
+        order.ownership?.strategyId !== StrategyId.LEGACY_POSITION_REDUCER ||
         order.ownership.cycleId !== cycleId) {
       continue
     }
@@ -1642,7 +1642,7 @@ function getRemainingReservedLegacySellQuantityForMarket({ state, marketId, acti
     const activeOrder = activeOrders.find((order) =>
       order.clientOrderId === reservation.clientOrderId)
     if (activeOrder && (
-      activeOrder.ownership?.strategyId !== StrategyId.RECOVERY_SELLER ||
+      activeOrder.ownership?.strategyId !== StrategyId.LEGACY_POSITION_REDUCER ||
       activeOrder.ownership.positionId !== reservation.positionId ||
       activeOrder.ownership.cycleId !== reservation.cycleId ||
       (reservation.brokerOrderId !== undefined &&
@@ -1685,7 +1685,7 @@ function resolveRecoverySellerSellPreviewOrder({ state, snapshot, identity } = {
     : undefined
   const matchesOwnership = activeSell?.side === "SELL" &&
     (identity.brokerOrderId === undefined || activeSell.brokerOrderId === identity.brokerOrderId) &&
-    ownership?.strategyId === StrategyId.RECOVERY_SELLER &&
+    ownership?.strategyId === StrategyId.LEGACY_POSITION_REDUCER &&
     ownership.positionId === snapshot.cycleState.positionId &&
     ownership.cycleId === snapshot.cycleState.cycleId
   if (!matchesOwnership) {
