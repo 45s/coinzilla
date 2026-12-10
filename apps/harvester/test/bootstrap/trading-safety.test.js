@@ -2,32 +2,32 @@ import nodeTest from "node:test"
 import assert from "node:assert/strict"
 import * as shared from "./start-harvester-test-support.js"
 
-const { appConfig, createBroker, binanceEnv, startHarvesterForTest, createFill, assertRecoverySellerEvaluatorConfigured, assertRecoverySellerRuntimeAcceptance } = shared
+const { appConfig, createBroker, binanceEnv, startHarvesterForTest, createFill, assertLegacyPositionReducerEvaluatorConfigured, assertLegacyPositionReducerRuntimeAcceptance } = shared
 const test = (...args) => nodeTest(`[trading-safety.test.js] ${args[0]}`, ...args.slice(1))
 
-test("rejects configured RS routes when the runtime acceptance gate is closed", () => {
-  const recoverySellerPairs = {
+test("rejects configured Legacy Position Reducer routes when the runtime acceptance gate is closed", () => {
+  const legacyPositionReducerPairs = {
     BTCUSDT: {
       enabled: true,
     },
   }
   assert.throws(() => assertRecoverySellerRuntimeAcceptance({
-    recoverySellerPairs,
-  }), /RS-4 integration and RS-5 offline lifecycle acceptance/, "Configured RS routes must be rejected until integration and offline lifecycle acceptance is complete.")
+    legacyPositionReducerPairs,
+  }), /LPR-4 integration and LPR-5 offline lifecycle acceptance/, "Configured Legacy Position Reducer routes must be rejected until integration and offline lifecycle acceptance is complete.")
   assert.doesNotThrow(() => assertRecoverySellerRuntimeAcceptance({
     recoverySellerPairs: {},
   }), "An empty RS route configuration must remain valid while the runtime acceptance gate is closed.")
   assert.doesNotThrow(() => assertRecoverySellerRuntimeAcceptance({
     recoverySellerPairs,
     acceptanceComplete: true,
-  }), "RS routes may be configured after the runtime acceptance gate is explicitly opened.")
+  }), "Legacy Position Reducer routes may be configured after the runtime acceptance gate is explicitly opened.")
   assert.throws(() => assertRecoverySellerEvaluatorConfigured({
     recoverySellerPairs,
-  }), /before broker connection/, "Configured RS routes must not reach broker startup without an evaluator.")
+  }), /before broker connection/, "Configured Legacy Position Reducer routes must not reach broker startup without an evaluator.")
   assert.doesNotThrow(() => assertRecoverySellerEvaluatorConfigured({
     recoverySellerPairs,
-    evaluateRecoverySellerTransition: async () => ({ ok: true }),
-  }), "Accepted RS routes must pass startup validation when their evaluator is provided.")
+    evaluateLegacyPositionReducerTransition: async () => ({ ok: true }),
+  }), "Accepted Legacy Position Reducer routes must pass startup validation when their evaluator is provided.")
 })
 
 test("starts the Conservative trading engine and applies fills to Portfolio", async () => {
