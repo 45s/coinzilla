@@ -114,15 +114,15 @@ export const ADDITIONAL_TEST_MAPPINGS = Object.freeze({
   "CON-CONFIG-001": [
     {
       path: "src/bootstrap/config/resolve-harvester-options.test.js",
-      name: "selects CG and RS markets independently while preserving strategy-owned pair maps",
+      name: "selects CG and LPR markets independently while preserving strategy-owned pair maps",
     },
     {
       path: "src/bootstrap/config/resolve-harvester-options.test.js",
-      name: "rejects conflicting volatility settings for a market routed to CG and RS",
+      name: "rejects conflicting volatility settings for a market routed to CG and LPR",
     },
     {
       path: "src/bootstrap/config/resolve-harvester-options.test.js",
-      name: "rejects an RS route unless the RS strategy is explicitly enabled",
+      name: "rejects an LPR route unless the LPR strategy is explicitly enabled",
     },
     {
       path: "src/bootstrap/config/resolve-harvester-options.test.js",
@@ -150,7 +150,7 @@ export const ADDITIONAL_TEST_MAPPINGS = Object.freeze({
     },
     {
       path: "src/bootstrap/config/resolve-harvester-options.test.js",
-      name: "resolves RS-only provider routes when Conservative has no configured markets",
+      name: "resolves LPR-only provider routes when Conservative has no configured markets",
     },
   ],
 })

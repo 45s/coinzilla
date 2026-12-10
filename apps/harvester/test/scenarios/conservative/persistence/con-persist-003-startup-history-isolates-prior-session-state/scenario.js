@@ -16,16 +16,16 @@ export const scenario = defineScenario({
       title: "Startup history isolates prior-session state while allowing fresh current-session trading",
       category: "persistence-restart-recovery",
       priority: "P0",
-      description: "Cover recovery-disabled fresh-session startup after prior process history, strict recovery-enabled history eligibility, and strategy-scoped RS STOP/account safety blockers.",
+      description: "Cover recovery-disabled fresh-session startup after prior process history, strict recovery-enabled history eligibility, and strategy-scoped LPR STOP/account safety blockers.",
       tags: ["restart-gate", "startup", "current-session-only", "safety"],
       preconditions: [
-      "The durable Operational State Store is supplied when required (including RS durable STOP) and its integrity verification succeeds.",
+      "The durable Operational State Store is supplied when required (including LPR durable STOP) and its integrity verification succeeds.",
       "Fresh current-session account PREFLIGHT and user-data readiness are required before trading.",
       "Prior process state is never projected into the new process Portfolio, RecoveryLedger, or OrderRegistry.",
     ],
       initialState: {
       processHistory: "may contain prior PROCESS_STARTED and PROCESS_STOPPED records",
-      stickySafetyBlockers: "may contain account-level safety blockers or a strategy-scoped RS STOP latch",
+      stickySafetyBlockers: "may contain account-level safety blockers or a strategy-scoped LPR STOP latch",
     },
       inputEvents: [
       {
@@ -41,7 +41,7 @@ export const scenario = defineScenario({
       sequence: 3,
       },
       {
-        type: "STARTUP_WITH_PERSISTED_RS_STOP_LATCH",
+        type: "STARTUP_WITH_PERSISTED_LPR_STOP_LATCH",
       sequence: 4,
       },
       {
@@ -53,7 +53,7 @@ export const scenario = defineScenario({
       priorProcessHistory: "when recovery is disabled, prior PROCESS_STARTED history does not restore prior state or globally disable a fresh process; trading eligibility is derived from new PREFLIGHT and current-process user-data readiness",
       recoveryDisabled: "no history sync or full process projection occurs; prior-session orders/fills remain external; a retained store may still be verified for RS STOP and unresolved ACCOUNT safety blockers",
       recoveryEnabled: "history eligibility remains strict; every prior PROCESS_STARTED must have a matching PROCESS_STOPPED, and accepted restarts remain observation-only while runtime restoration is unsupported",
-      recoverySellerStop: "when process recovery is disabled, a durable RS STOP remains strategy-scoped and blocks RS investment BUY admission without globally disabling unrelated current-session routes; recovery SELL admission remains allowed; when recovery is enabled, the prior-process observation-only gate still applies",
+      legacyPositionReducerStop: "when process recovery is disabled, a durable LPR STOP remains strategy-scoped and blocks LPR investment BUY admission without globally disabling unrelated current-session routes; recovery SELL admission remains allowed; when recovery is enabled, the prior-process observation-only gate still applies",
       accountSafety: "unresolved ACCOUNT safety blockers remain startup blockers",
       restoration: "candidateOnly remains true and restorationEnabled remains false; Portfolio, RecoveryLedger, and OrderRegistry are not reconstructed",
     },
@@ -73,7 +73,7 @@ export const scenario = defineScenario({
       "When recovery is disabled, a prior PROCESS_STARTED fact alone does not globally disable fresh current-session trading.",
       "Fresh account PREFLIGHT and current-process user-data readiness are mandatory before the new process can trade.",
       "When recovery is enabled, every prior PROCESS_STARTED session must have a matching PROCESS_STOPPED record and pass the projected eligibility gate.",
-      "With process recovery disabled, a persisted RS STOP remains strategy-scoped; it does not globally pause unrelated current-session routes.",
+      "With process recovery disabled, a persisted LPR STOP remains strategy-scoped; it does not globally pause unrelated current-session routes.",
       "Unresolved ACCOUNT safety blockers and configured per-market BLOCK policy remain fail-closed.",
       "Startup eligibility never enables runtime Portfolio, RecoveryLedger, or OrderRegistry restoration.",
     ],
@@ -108,12 +108,12 @@ export const scenario = defineScenario({
       },
       {
         path: "src/bootstrap/start-harvester.test.js",
-      name: "keeps persisted RS STOP strategy-scoped when CG process recovery is disabled",
+      name: "keeps persisted LPR STOP strategy-scoped when CG process recovery is disabled",
       kind: "normal",
       },
       {
         path: "src/bootstrap/start-harvester.test.js",
-      name: "restores a persisted RS STOP and keeps a restarted runtime observation-only",
+      name: "restores a persisted LPR STOP and keeps a restarted runtime observation-only",
       kind: "normal",
       },
       {
@@ -128,5 +128,5 @@ export const scenario = defineScenario({
       },
     ],
       coverageStatus: "TEST-MAPPED",
-      coverageReason: "Mapped tests prove that recovery-disabled restarts create a fresh current-process session after PREFLIGHT, prior-session orders/fills remain external, recovery-enabled unclean history remains blocked, clean recovery-enabled restart remains observation-only, the durable account-level RS STOP latch: RS STOP stays strategy-scoped, and unresolved ACCOUNT blockers remain fail-closed. Runtime state restoration remains disabled.",
+      coverageReason: "Mapped tests prove that recovery-disabled restarts create a fresh current-process session after PREFLIGHT, prior-session orders/fills remain external, recovery-enabled unclean history remains blocked, clean recovery-enabled restart remains observation-only, the durable account-level LPR STOP latch: LPR STOP stays strategy-scoped, and unresolved ACCOUNT blockers remain fail-closed. Runtime state restoration remains disabled.",
   })

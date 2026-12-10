@@ -201,7 +201,7 @@ test("rejects conflicting volatility settings for a market routed to CG and LPR"
   )
 })
 
-test("rejects an LPR route unless the RS strategy is explicitly enabled", async () => {
+test("rejects an LPR route unless the LPR strategy is explicitly enabled", async () => {
   const fixture = createFixture({
     cfg: {
       ...config(),
