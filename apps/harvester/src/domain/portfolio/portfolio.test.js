@@ -49,8 +49,14 @@ strategyId: StrategyId.COIN_GRABBER })
 })
 
 function createTwoMarketFillPortfolio() {
-  const ethFill = makeFill({ tradeId: "shared-trade-id", quantity: "1" })
-  const solBaseAsset = new Asset({ id: "asset:SOL", code: "SOL" })
+  const ethFill = makeFill({
+    tradeId: "shared-trade-id",
+    quantity: "1",
+  })
+  const solBaseAsset = new Asset({
+    id: "asset:SOL",
+    code: "SOL",
+  })
   const solMarket = new Market({
     venue: "binance",
     symbol: "SOLUSDT",
@@ -62,16 +68,35 @@ function createTwoMarketFillPortfolio() {
     brokerOrderId: "sol-order",
     market: solMarket,
     side: "BUY",
-    price: new Money({ amount: "100", asset: quoteAsset }),
-    quantity: new Quantity({ amount: "2", asset: solBaseAsset }),
-    quoteQuantity: new Money({ amount: "200", asset: quoteAsset }),
+    price: new Money({
+      amount: "100",
+      asset: quoteAsset,
+    }),
+    quantity: new Quantity({
+      amount: "2",
+      asset: solBaseAsset,
+    }),
+    quoteQuantity: new Money({
+      amount: "200",
+      asset: quoteAsset,
+    }),
     commissions: [],
     commissionStatus: "COMPLETE",
   })
   const { portfolio } = new Portfolio()
-    .applyFill({ fill: ethFill, strategyId: StrategyId.COIN_GRABBER }).portfolio
-    .applyFill({ fill: solFill, strategyId: StrategyId.COIN_GRABBER })
-  return { portfolio, ethFill, solFill }
+    .applyFill({
+      fill: ethFill,
+      strategyId: StrategyId.COIN_GRABBER,
+    }).portfolio
+    .applyFill({
+      fill: solFill,
+      strategyId: StrategyId.COIN_GRABBER,
+    })
+  return {
+    portfolio,
+    ethFill,
+    solFill,
+  }
 }
 
 test("keeps exact fill accounting isolated when different markets reuse the same trade ID", () => {
