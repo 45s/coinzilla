@@ -45,7 +45,7 @@ async function startHarvesterUserDataServices({
     getAccountSnapshot: portfolio.getAccountSnapshot,
     getAccountSafetyBlocker: () => getHarvesterAccountSafetyBlocker({
       userDataState: resources.userDataState,
-      recoverySellerStopWorkflow: (startup.legacyPositionReducerStopWorkflow ?? startup.recoverySellerStopWorkflow),
+      recoverySellerStopWorkflow: (startup.legacyPositionReducerStopWorkflow),
     }),
     resumeDeferredStrategyEvaluations: accountSnapshots.resumeDeferredStrategyEvaluations,
     deferTradingActivation: startup.tradingEnabled === true,
@@ -92,7 +92,7 @@ async function startHarvesterPreflightServices({ startup,
       getRecoveryLedger: portfolio.getRecoveryLedger,
       getAccountSnapshot: portfolio.getAccountSnapshot,
       getOpenOrders: () => resources.broker.getOpenOrders(),
-      recoverySellerStopWorkflow: (startup.legacyPositionReducerStopWorkflow ?? startup.recoverySellerStopWorkflow),
+      recoverySellerStopWorkflow: (startup.legacyPositionReducerStopWorkflow),
     })
     await startHarvesterUserDataServices({
       startup,
