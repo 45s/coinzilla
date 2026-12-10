@@ -58,7 +58,7 @@ test("host executes the registered production RS runtime scenario in a child pro
     value: recoverySellerScenarioRegistry.find(({ id }) => id === scenario.id),
   })
   const adapter = createProcessScenarioAdapter({
-    strategyId: "RS",
+    strategyId: "legacy-position-reducer",
     spawnSandboxedWorker: createNodeGuardedSimulationLauncher(),
   })
   const updates = []
@@ -69,9 +69,9 @@ test("host executes the registered production RS runtime scenario in a child pro
   const host = createScenarioRunnerHost({
     adapters: [adapter],
     strategyRegistrations: [{
-      strategyId: "RS",
-      strategyKey: "RS",
-      strategyName: "Recovery Seller",
+      strategyId: "legacy-position-reducer",
+      strategyKey: "LPR",
+      strategyName: "Legacy Position Reducer",
       scenarios: [scenario],
     }],
     eventBus: {
@@ -83,7 +83,7 @@ test("host executes the registered production RS runtime scenario in a child pro
     assert.equal(host.catalog[0].scenarios[0].executable, true,
       JSON.stringify(host.catalog[0].scenarios[0]))
     const accepted = host.runner.submit({
-      strategyId: "RS",
+      strategyId: "legacy-position-reducer",
       scenarioId: scenario.id,
       input: scenario.input,
     })
@@ -236,9 +236,9 @@ async function getRecoverySellerApiRegistration({ host, registration, scenarioCo
   const apiRegistration = JSON.parse(response.body).data.find((item) =>
     item.strategyId === registration.strategyId)
   assert.ok(apiRegistration,
-    "The public DSR API must publish the canonical Recovery Seller registration.")
+    "The public DSR API must publish the canonical Legacy Position Reducer registration.")
   assert.equal(apiRegistration.scenarios.length, scenarioCount,
-    "The public DSR API must expose the complete canonical Recovery Seller inventory.")
+    "The public DSR API must expose the complete canonical Legacy Position Reducer inventory.")
   return apiRegistration
 }
 
@@ -365,16 +365,16 @@ function assertEveryRecoverySellerScenarioIsExecutable({ scenarios }) {
     "The partial graph readiness reason must identify its follow-up proof task.")
 }
 
-test("every executable Recovery Seller scenario is exposed and runnable through the public DSR API", async () => {
+test("every executable Legacy Position Reducer scenario is exposed and runnable through the public DSR API", async () => {
   const scenarios = getLegacyPositionReducerRunnerCatalog({ scenarioDefinitions: recoverySellerScenarioRegistry })
   const registration = {
-    strategyId: "RS",
-    strategyKey: "RS",
-    strategyName: "Recovery Seller",
+    strategyId: "legacy-position-reducer",
+    strategyKey: "LPR",
+    strategyName: "Legacy Position Reducer",
     scenarios,
   }
   const adapter = createProcessScenarioAdapter({
-    strategyId: "RS",
+    strategyId: "legacy-position-reducer",
     spawnSandboxedWorker: createNodeGuardedSimulationLauncher(),
   })
   assert.equal(adapter.simulationBoundaryVerified, true)
