@@ -153,7 +153,7 @@ test("refuses to resolve an absent safety blocker or accept an implicit restart 
   assert.equal(implicit.ok, false, "A process restart must never be accepted as a blocker-resolution action.")
 })
 
-test("rejects user-data resolution when its reason is reserved for Recovery Seller STOP", async (t) => {
+test("rejects user-data resolution when it uses the historical Recovery Seller STOP reason", async (t) => {
   const operationalStateStore = await createStore(t)
   const raised = await recordSafetyBlockerRaised({
     operationalStateStore,
@@ -250,6 +250,50 @@ test("persists authenticated operator metadata and accepts an exact action repla
   assert.equal(duplicate.data.duplicate, true, "An exact operator action replay must be idempotent")
 })
 
+test("requires authenticated operator action for canonical Legacy Position Reducer STOP facts", async (t) => {
+  const operationalStateStore = await createStore(t)
+  const raised = await recordSafetyBlockerRaised({
+    operationalStateStore,
+    producer: "LEGACY_POSITION_REDUCER_STOP_WORKFLOW",
+    scope: "ACCOUNT",
+    reason: "LEGACY_POSITION_REDUCER_UNEXPECTED_CONDITION",
+    evidenceDigest: "9".repeat(64),
+  })
+  assert.equal(raised.ok, true, raised.errors?.[0]?.message)
+  const { blockerId } = raised.data.record.data
+  const unstructured = await recordSafetyBlockerResolved({
+    operationalStateStore,
+    blockerId,
+    resolvedBy: "operator:legacy-unstructured-action",
+    resolution: "OPERATOR_ACTION",
+    evidenceDigest: "8".repeat(64),
+  })
+  assert.equal(unstructured.ok, false)
+
+  const operatorId = "operator-45s"
+  const actionId = "lpr-stop-action-001"
+  const operatorIdentity = authenticateLocalOperator({
+    operatorId,
+    getUserInfo: () => ({ username: operatorId }),
+  })
+  const structured = await recordSafetyBlockerResolved({
+    operationalStateStore,
+    blockerId,
+    resolvedBy: `operator:${operatorId}:${actionId}`,
+    resolution: "OPERATOR_ACTION",
+    evidenceDigest: "7".repeat(64),
+    operatorIdentity,
+    operatorId,
+    actionId,
+    resolutionReason: "Cause fixed and authoritative reconciliation completed",
+    actionBlockerIds: [blockerId],
+  })
+
+  assert.equal(structured.ok, true, structured.errors?.[0]?.message)
+  assert.equal(structured.data.record.data.operatorId, operatorId)
+  assert.equal(structured.data.record.data.actionId, actionId)
+})
+
 test("requires structured operator action before resolving user-data ACCOUNT blockers", async (t) => {
   const operationalStateStore = await createStore(t)
   const raised = await recordSafetyBlockerRaised({
@@ -284,7 +328,7 @@ test("requires structured operator action before resolving user-data ACCOUNT blo
   assert.equal(read.data.records.filter((entry) => entry.factType === "SAFETY_BLOCKER_RESOLVED").length, 0)
 })
 
-test("requires authenticated structured operator action to resolve Recovery Seller STOP", async (t) => {
+test("requires authenticated structured operator action to resolve historical Recovery Seller STOP facts", async (t) => {
   const operationalStateStore = await createStore(t)
   const raised = await recordSafetyBlockerRaised({
     operationalStateStore,
