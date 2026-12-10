@@ -126,7 +126,7 @@ function createOwnedOrderRecords() {
   ]
 }
 
-function createRecoverySellerOrderFactData({ clientOrderId, side, purpose, quantity }) {
+function createLegacyPositionReducerOrderFactData({ clientOrderId, side, purpose, quantity }) {
   return {
     clientOrderId,
     marketId: market.id,
@@ -139,16 +139,16 @@ function createRecoverySellerOrderFactData({ clientOrderId, side, purpose, quant
     price: "100",
     quantity,
     purpose,
-    strategyId: StrategyId.RECOVERY_SELLER,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
     positionId: "rs-position-1",
     cycleId: "rs-cycle-1",
   }
 }
 
-function createRecoverySellerOrderRecords({ side, purpose, quantity, quoteQuantity }) {
+function createLegacyPositionReducerOrderRecords({ side, purpose, quantity, quoteQuantity }) {
   const clientOrderId = "rs-client-1"
   const brokerOrderId = "rs-broker-1"
-  const orderData = createRecoverySellerOrderFactData({
+  const orderData = createLegacyPositionReducerOrderFactData({
     clientOrderId,
     side,
     purpose,
@@ -647,11 +647,11 @@ test("uses the injected Operational State projector and returns its failure unch
   assert.strictEqual(result.errors[0], projectionError, "The use case must preserve the projector's original error.")
 })
 
-test("fails closed on Recovery Seller BUY Journal activity while replay is deferred", async () => {
+test("fails closed on Legacy Position Reducer BUY Journal activity while replay is deferred", async () => {
   const result = await restoreCandidate({
     operationalStateStore: makeStore([
       ...createPreflightRecords({ externalOpenOrder: false }),
-      ...createRecoverySellerOrderRecords({
+      ...createLegacyPositionReducerOrderRecords({
         side: "BUY",
         purpose: "RECOVERY_BUY",
         quantity: "0.02",
@@ -664,15 +664,15 @@ test("fails closed on Recovery Seller BUY Journal activity while replay is defer
   assert.equal(result.ok, false, "Operational-state restoration regression: expected result.ok to equal false.")
   assert.match(
     result.errors?.map(({ message }) => message).join("; "),
-    /Recovery Seller Journal replay is deferred/, "Operational-state restoration regression: expected result.errors?.map(({ message }) => message).join(\"; \") to match /Recovery Seller Journal replay is deferred/."
+    /Legacy Position Reducer Journal replay is deferred/, "Operational-state restoration regression: expected result.errors?.map(({ message }) => message).join(\"; \") to match /Legacy Position Reducer Journal replay is deferred/."
   )
 })
 
-test("fails closed on Recovery Seller SELL Journal activity while replay is deferred", async () => {
+test("fails closed on Legacy Position Reducer SELL Journal activity while replay is deferred", async () => {
   const result = await restoreCandidate({
     operationalStateStore: makeStore([
       ...createPreflightRecords({ externalOpenOrder: false }),
-      ...createRecoverySellerOrderRecords({
+      ...createLegacyPositionReducerOrderRecords({
         side: "SELL",
         purpose: "RECOVERY_SELL",
         quantity: "0.01",
@@ -685,7 +685,7 @@ test("fails closed on Recovery Seller SELL Journal activity while replay is defe
   assert.equal(result.ok, false, "Operational-state restoration regression: expected result.ok to equal false.")
   assert.match(
     result.errors?.map(({ message }) => message).join("; "),
-    /Recovery Seller Journal replay is deferred/, "Operational-state restoration regression: expected result.errors?.map(({ message }) => message).join(\"; \") to match /Recovery Seller Journal replay is deferred/."
+    /Legacy Position Reducer Journal replay is deferred/, "Operational-state restoration regression: expected result.errors?.map(({ message }) => message).join(\"; \") to match /Legacy Position Reducer Journal replay is deferred/."
   )
 })
 
