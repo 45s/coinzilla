@@ -152,9 +152,9 @@ test("recovery master OFF removes configured LPR routes without disabling Conser
   assert.deepEqual(Object.keys(result.appConfig.strategies.CG_coinGrabber.pairs), ["BTCUSDT"],
     "The enabled Conservative market must remain configured.")
   assert.equal(result.appConfig.strategies["legacy-position-reducer"].enabled, false,
-    "The recovery master switch must override the statically enabled RS strategy.")
+    "The recovery master switch must override the statically enabled LPR strategy.")
   assert.deepEqual(result.appConfig.strategies["legacy-position-reducer"].pairs, {},
-    "Disabled recovery must not retain any executable RS pair.")
+    "Disabled recovery must not retain any executable LPR pair.")
   assert.deepEqual(Object.keys(result.legacyPositionReducerPairs), [],
     "No Legacy Position Reducer pairs may reach runtime composition while recovery is disabled.")
   assert.deepEqual(result.executionRoutes, [{
@@ -264,7 +264,7 @@ test("resolves an LPR-only provider account without creating a Conservative exec
   })
 
   assert.deepEqual(result.conservativePairs, {}, "An LPR-only provider must not receive a synthetic Conservative market.")
-  assert.deepEqual(Object.keys(result.legacyPositionReducerPairs), ["ETHUSDT"], "The RS provider must receive only its explicitly routed RS pair.")
+  assert.deepEqual(Object.keys(result.legacyPositionReducerPairs), ["ETHUSDT"], "The LPR provider must receive only its explicitly routed LPR pair.")
   assert.deepEqual(Object.keys(result.pairs), ["ETHUSDT"], "The provider market map must contain the LPR market without adding it to CG.")
   assert.deepEqual(result.executionSymbols, ["ETHUSDT"], "The LPR route must remain executable on the selected provider.")
   assert.equal(result.tradingEnabled, true, "An enabled LPR route must not be disabled merely because this account has no CG route.")
@@ -542,7 +542,7 @@ test("does not assign a strategy owner when both strategies explicitly route the
 
   assert.deepEqual(result.marketPriceStrategyIds, {
     BTCUSDT: null,
-  }, "A market with multiple execution owners must remain unattributed rather than choosing CG or RS.")
+  }, "A market with multiple execution owners must remain unattributed rather than choosing CG or LPR.")
 })
 
 test("retains CG ownership for the legacy single-strategy route", async () => {
@@ -586,18 +586,18 @@ test("resolves the configured default LINEA and ARB LPR markets when CG process 
   })
 
   assert.equal(result.appConfig.strategies["legacy-position-reducer"].enabled, true,
-    "The default enabled RS strategy must remain enabled with CG process recovery disabled.")
+    "The default enabled LPR strategy must remain enabled with CG process recovery disabled.")
   assert.deepEqual(Object.keys(result.legacyPositionReducerPairs), ["LINEAUSDT", "ARBUSDT"],
     "Both default TESTNET LPR markets must survive configuration resolution.")
   assert.deepEqual(result.executionRoutes, executionRoutes,
-    "The exact RS strategy/market routes must be retained.")
+    "The exact LPR strategy/market routes must be retained.")
   assert.deepEqual(result.executionSymbols, ["LINEAUSDT", "ARBUSDT"],
     "The resolved provider market set must retain both LPR markets.")
   assert.deepEqual(result.enabledSymbols, ["ARBUSDT", "LINEAUSDT"],
     "Runtime configuration evidence must include both enabled LPR markets.")
 })
 
-test("rejects enabled RS configuration when provider execution routes are missing", async () => {
+test("rejects enabled LPR configuration when provider execution routes are missing", async () => {
   const baseConfig = config({ enabledSymbols: ["BTCUSDT"] })
   const cfg = {
     ...baseConfig,
@@ -630,7 +630,7 @@ test("keeps enabled LPR execution routes when CG process recovery is disabled", 
   const baseConfig = config({ enabledSymbols: conservativeSymbols })
   const cfg = {
     ...baseConfig,
-    // CG process recovery is disabled independently; RS still requires the application master switch ON.
+    // CG process recovery is disabled independently; LPR still requires the application master switch ON.
     components: { recovery: { enabled: true } },
     strategies: {
       ...baseConfig.strategies,

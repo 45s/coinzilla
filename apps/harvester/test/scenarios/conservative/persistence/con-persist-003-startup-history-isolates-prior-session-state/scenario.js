@@ -51,7 +51,7 @@ export const scenario = defineScenario({
     ],
       expectedState: {
       priorProcessHistory: "when recovery is disabled, prior PROCESS_STARTED history does not restore prior state or globally disable a fresh process; trading eligibility is derived from new PREFLIGHT and current-process user-data readiness",
-      recoveryDisabled: "no history sync or full process projection occurs; prior-session orders/fills remain external; a retained store may still be verified for RS STOP and unresolved ACCOUNT safety blockers",
+      recoveryDisabled: "no history sync or full process projection occurs; prior-session orders/fills remain external; a retained store may still be verified for LPR STOP and unresolved ACCOUNT safety blockers",
       recoveryEnabled: "history eligibility remains strict; every prior PROCESS_STARTED must have a matching PROCESS_STOPPED, and accepted restarts remain observation-only while runtime restoration is unsupported",
       legacyPositionReducerStop: "when process recovery is disabled, a durable LPR STOP remains strategy-scoped and blocks LPR investment BUY admission without globally disabling unrelated current-session routes; recovery SELL admission remains allowed; when recovery is enabled, the prior-process observation-only gate still applies",
       accountSafety: "unresolved ACCOUNT safety blockers remain startup blockers",
