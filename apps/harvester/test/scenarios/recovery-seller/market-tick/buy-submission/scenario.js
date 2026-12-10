@@ -3,7 +3,7 @@ import { defineScenario } from "../../../shared/define-scenario.js"
 export const recoverySellerGraphMarketTickScenario = defineScenario({
   id: "RS-RUNTIME-GRAPH-001",
   family: "RS-RUNTIME",
-  name: "RS initial BUY",
+  name: "LPR initial BUY",
   nextScenarioId: "RS-RUNTIME-GRAPH-003",
   nextScenarioIds: ["RS-RUNTIME-GRAPH-004"],
   priority: "P0",
@@ -21,7 +21,7 @@ export const recoverySellerGraphMarketTickScenario = defineScenario({
   given: {
     businessSituation: "The configured ARBUSDT Recovery Seller market is loaded; no market event or order exists yet.",
     configuration: {
-      strategy: "RS_recoverySeller",
+      strategy: "legacy-position-reducer",
       enabled: true,
       pairs: {
         ARBUSDT: {
@@ -67,7 +67,7 @@ export const recoverySellerGraphMarketTickScenario = defineScenario({
 
   then: {
     decision: {
-      strategyId: "RS_recoverySeller",
+      strategyId: "legacy-position-reducer",
       action: "BUY",
     },
     orders: [
@@ -78,7 +78,7 @@ export const recoverySellerGraphMarketTickScenario = defineScenario({
         quantity: "100",
         executedQuantity: "0",
         status: "OPEN",
-        strategyId: "RS_recoverySeller",
+        strategyId: "legacy-position-reducer",
       },
     ],
     sellOrderSubmitted: false,
@@ -89,7 +89,7 @@ export const recoverySellerGraphMarketTickScenario = defineScenario({
   },
 
   mustNot: [
-    "read or import the live recoverySellerPairs configuration",
+    "read or import the live legacyPositionReducerPairs configuration",
     "treat legacyPosition as exchange free balance or confirmed custody",
     "submit a SELL or any additional order before a BUY fill",
     "connect to a real exchange or submit a real exchange order",
