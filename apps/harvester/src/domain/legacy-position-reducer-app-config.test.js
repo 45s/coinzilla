@@ -6,7 +6,7 @@ import { StrategyId } from "./strategies/strategy-ids.js"
 
 test("enables Legacy Position Reducer in the default application configuration", () => {
   assert.equal(
-    appConfig.strategies.[StrategyId.LEGACY_POSITION_REDUCER]?.enabled,
+    appConfig.strategies[StrategyId.LEGACY_POSITION_REDUCER]?.enabled,
     true,
     "LPR must be enabled by default while each market remains independently authorized and environment-scoped.",
   )
@@ -19,7 +19,7 @@ function createEnabledLegacyPositionReducerConfig() {
     pair.pricePrecision = 3
     pair.quantityPrecision = 2
   }
-  config.strategies.[StrategyId.LEGACY_POSITION_REDUCER] = {
+  config.strategies[StrategyId.LEGACY_POSITION_REDUCER] = {
     enabled: true,
     pairs: {
       ZROUSDT: {
@@ -52,7 +52,7 @@ test("validates explicit LPR legacy authorization and per-market trading configu
 
 test("rejects enabled LPR without a configured market and explicit legacy basis", () => {
   const noPairs = createEnabledLegacyPositionReducerConfig()
-  noPairs.strategies.[StrategyId.LEGACY_POSITION_REDUCER].pairs = {}
+  noPairs.strategies[StrategyId.LEGACY_POSITION_REDUCER].pairs = {}
   assert.throws(
     () => validateAppConfig(noPairs),
     /[StrategyId.LEGACY_POSITION_REDUCER].*pairs|Legacy Position Reducer.*pair/i,
@@ -60,7 +60,7 @@ test("rejects enabled LPR without a configured market and explicit legacy basis"
   )
 
   const noLegacyBasis = createEnabledLegacyPositionReducerConfig()
-  delete noLegacyBasis.strategies.[StrategyId.LEGACY_POSITION_REDUCER].pairs.ZROUSDT.legacyPosition
+  delete noLegacyBasis.strategies[StrategyId.LEGACY_POSITION_REDUCER].pairs.ZROUSDT.legacyPosition
   assert.throws(
     () => validateAppConfig(noLegacyBasis),
     /legacyPosition/i,
@@ -70,7 +70,7 @@ test("rejects enabled LPR without a configured market and explicit legacy basis"
 
 test("rejects LPR legacy SELL authorization larger than the declared original quantity", () => {
   const config = createEnabledLegacyPositionReducerConfig()
-  config.strategies.[StrategyId.LEGACY_POSITION_REDUCER].pairs.ZROUSDT.sellQuantity = 51
+  config.strategies[StrategyId.LEGACY_POSITION_REDUCER].pairs.ZROUSDT.sellQuantity = 51
   assert.throws(
     () => validateAppConfig(config),
     /sellQuantity.*legacy.*quantity/i,
