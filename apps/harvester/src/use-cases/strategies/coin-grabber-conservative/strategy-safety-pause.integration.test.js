@@ -720,7 +720,7 @@ test("keeps the BUY gate active when pause fact persistence and publication fail
   assert.ok(snapshot.blockers.includes("STRATEGY_PAUSE_CANCELLATION_INCOMPLETE"))
 })
 
-test("continues Recovery Seller evaluation when the Conservative strategy is safety-paused", async () => {
+test("continues Legacy Position Reducer evaluation when the Conservative strategy is safety-paused", async () => {
   const state = {
     shutdownBuyGate: false,
     paused: new Set(["DOGEUSDT"]),
