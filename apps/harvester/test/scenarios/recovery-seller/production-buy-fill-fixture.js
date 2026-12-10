@@ -29,7 +29,7 @@ const CLIENT_ORDER_ID = "rs-linea-scenario-buy-743878"
 const BROKER_ORDER_ID = "743878"
 
 function createRsOnlyStartupConfig() {
-  const recoverySellerPair = {
+  const legacyPositionReducerPair = {
     enabled: true,
     tradingEnvironment: "testnet",
     enableVolatilityProtection: false,
@@ -59,10 +59,10 @@ function createRsOnlyStartupConfig() {
           recovery: { enabled: true },
         },
       },
-      RS_recoverySeller: {
+      "legacy-position-reducer": {
         enabled: true,
         pairs: {
-          LINEAUSDT: recoverySellerPair,
+          LINEAUSDT: legacyPositionReducerPair,
         },
       },
     },
@@ -124,7 +124,7 @@ function createDurableStore({ persistenceFailure, fileStore, portfolioRef }) {
     append: async (fact) => {
       if (fact.factType === "EXECUTION_FILL_APPLIED") {
         portfolioRef.positionAtFillAppend = portfolioRef.context
-          ?.recoverySellerWorkflow.getPortfolio().getPosition({
+          ?.legacyPositionReducerWorkflow.getPortfolio().getPosition({
             positionId: POSITION_ID,
           })
         if (persistenceFailure) {
@@ -152,7 +152,7 @@ async function createStartup({ store, persistenceFailure }) {
       operationalStateStore: store,
       executionSymbols: ["LINEAUSDT"],
       executionRoutes: [{
-        strategyId: StrategyId.RECOVERY_SELLER,
+        strategyId: StrategyId.LEGACY_POSITION_REDUCER,
         symbol: "LINEAUSDT",
       }],
       eventPublisher: {
@@ -221,7 +221,7 @@ function createAcknowledgedOrder({ market, providerIdentity, limitPrice, origina
 function createOwnedOrders({ market, providerIdentity }) {
   const ownership = createOrderOwnership({
     ownership: {
-      strategyId: StrategyId.RECOVERY_SELLER,
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       positionId: POSITION_ID,
       purpose: "RECOVERY_BUY",
       cycleId: CYCLE_ID,
@@ -269,7 +269,7 @@ async function recordOrderLifecycle({ startup, context, orders }) {
     ownership: orders.ownership,
   })
   assert.equal(acknowledgement.ok, true, acknowledgement.errors?.[0]?.message ?? "The broker acknowledgement must be durably recorded.")
-  const callbacks = context.recoverySellerWorkflow.getExecutionCallbacks()
+  const callbacks = context.legacyPositionReducerWorkflow.getExecutionCallbacks()
   callbacks.onPendingOrder({
     order: orders.pendingOrder,
     ownership: orders.ownership,

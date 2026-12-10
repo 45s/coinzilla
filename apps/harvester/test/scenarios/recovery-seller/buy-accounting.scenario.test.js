@@ -20,16 +20,16 @@ import { createRecoverySellerStopState } from "../../../src/domain/strategies/re
 import { Portfolio } from "../../../src/domain/portfolio/portfolio.js"
 import { createOrderOwnership } from "../../../src/domain/orders/order-ownership.js"
 import { OrderRegistry } from "../../../src/domain/orders/order-registry.js"
-import { createRecoverySellerAccountingWorkflow } from "../../../src/use-cases/strategies/recovery-seller/create-accounting-workflow.js"
+import { createLegacyPositionReducerAccountingWorkflow } from "../../../src/use-cases/strategies/recovery-seller/create-accounting-workflow.js"
 import {
   createLegacyPosition,
   createLegacyPositionAccounting,
 } from "../../../src/domain/strategies/recovery-seller/legacy-position.js"
 import { allocateOrderCommitments } from "../../../src/domain/orders/allocate-order-commitments.js"
-import { createRecoverySellerActionAuthorizer } from "../../../src/use-cases/strategies/recovery-seller/create-action-authorizer.js"
-import { createRecoverySellerOrderSubmitter } from "../../../src/use-cases/strategies/recovery-seller/create-order-submitter.js"
+import { createLegacyPositionReducerActionAuthorizer } from "../../../src/use-cases/strategies/recovery-seller/create-action-authorizer.js"
+import { createLegacyPositionReducerOrderSubmitter } from "../../../src/use-cases/strategies/recovery-seller/create-order-submitter.js"
 import { makeOrderEventWorkflow } from "../../../src/use-cases/order-event-workflow.js"
-import { createRecoverySellerStopWorkflow } from "../../../src/use-cases/strategies/recovery-seller/create-stop-workflow.js"
+import { createLegacyPositionReducerStopWorkflow } from "../../../src/use-cases/strategies/recovery-seller/create-stop-workflow.js"
 import { runRecoverySellerApplicationScenario } from "./runners/run-application-scenario.js"
 import { runRecoverySellerDomainScenario } from "./runners/run-domain-scenario.js"
 import { recoverySellerBuyAccountingScenarios } from "./registry/index.js"
@@ -244,9 +244,9 @@ function createBudgetAuthorizer({ activeOrders }) {
       getOwnership: ({ clientOrderId }) => ownershipByClientOrderId.get(clientOrderId),
     },
   }
-  const authorize = createRecoverySellerActionAuthorizer({
+  const authorize = createLegacyPositionReducerActionAuthorizer({
     state,
-    recoverySellerPairs: {
+    legacyPositionReducerPairs: {
       ZROUSDT: { investment: 100 },
     },
     recoverySellerStopWorkflow: {
@@ -368,15 +368,15 @@ async function runBuyBudgetIsolationScenario({ input }) {
 
 async function createUnknownBuySubmitterContext() {
   const sharedState = createSubmitterSharedState()
-  const workflow = createRecoverySellerAccountingWorkflow({ sharedState })
+  const workflow = createLegacyPositionReducerAccountingWorkflow({ sharedState })
   const operationalStateStore = createOperationalStateStore()
-  const stopResult = await createRecoverySellerStopWorkflow({
+  const stopResult = await createLegacyPositionReducerStopWorkflow({
     operationalStateStore,
   })
   const durableFacts = []
   const unresolved = []
   let brokerCallCount = 0
-  const submit = createRecoverySellerOrderSubmitter({
+  const submit = createLegacyPositionReducerOrderSubmitter({
     canSubmit: () => ({ allowed: true }),
     broker: {
       providerInstanceId: "binance-testnet-primary",
@@ -536,7 +536,7 @@ function createScenarioInitialPortfolio({ input, order }) {
     const { portfolio: seededPortfolio } = portfolio.applyFill({
       fill: seedFill,
       positionId: input.seedPositionId ?? "existing-foreign-position",
-      strategyId: input.seedStrategyId ?? StrategyId.RECOVERY_SELLER,
+      strategyId: input.seedStrategyId ?? StrategyId.LEGACY_POSITION_REDUCER,
     })
     portfolio = seededPortfolio
   }
@@ -589,7 +589,7 @@ function createScenarioOwnerships({ input, positionId, cycleId }) {
   }
   return [createOrderOwnership({
     ownership: {
-      strategyId: input.strategyId ?? StrategyId.RECOVERY_SELLER,
+      strategyId: input.strategyId ?? StrategyId.LEGACY_POSITION_REDUCER,
       positionId,
       purpose: "RECOVERY_BUY",
       cycleId,
@@ -607,7 +607,7 @@ function createScenarioWorkflow({ input }) {
     input,
     order,
   })
-  const workflow = createRecoverySellerAccountingWorkflow({
+  const workflow = createLegacyPositionReducerAccountingWorkflow({
     initialPortfolio,
     initialOrderRegistry: new OrderRegistry({
       orders: [order],
@@ -998,7 +998,7 @@ function createRSOrderEventRegistry() {
   return OrderRegistry.empty().registerPending({
     order: pendingOrder,
     ownership: {
-      strategyId: StrategyId.RECOVERY_SELLER,
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
       positionId: "rs-event-position",
       purpose: "RECOVERY_BUY",
       cycleId: "rs-event-cycle",
@@ -1049,7 +1049,7 @@ function createRSOrderEventWorkflowOptions({
         applied: true,
       },
     }),
-    updateRecoverySellerAccounting: onAccounting,
+    updateLegacyPositionReducerAccounting: onAccounting,
     recordBuyExecutionFill: () => {},
     recordSellExecutionFill: () => {},
     pause: async (input) => pauseCalls.push(input),
@@ -1092,7 +1092,7 @@ function createRSOrderEventHarness({ terminalFills = [] } = {}) {
       brokerCallCount += 1
     },
     onAccounting: async ({ fill }) => {
-      accountingWorkflow = createRecoverySellerAccountingWorkflow({
+      accountingWorkflow = createLegacyPositionReducerAccountingWorkflow({
         initialPortfolio: new Portfolio(),
         initialOrderRegistry: state.registry,
       })

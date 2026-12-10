@@ -394,6 +394,7 @@ function createExecutionRace({ adapter, record, controller, timeoutMs, onStarted
   const graphExecution = structuredClone(record.executionPayload ?? record.execution)
   const execution = Promise.resolve().then(() => adapter.execute({
     runId: record.runId,
+    strategyId: record.strategyId,
     scenarioId: record.scenarioId,
     input: executionInput,
     execution: graphExecution,
