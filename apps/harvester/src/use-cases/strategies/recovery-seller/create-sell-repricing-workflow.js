@@ -615,7 +615,7 @@ export async function handleLegacyPositionReducerBuyFill({
     return null
   }
   const { terminalPartialFill } = classification
-  const { state, isStopping } = dependencies
+  const { state, isStopping } = normalizedDependencies
   if (isStopping?.() === true) {
     return deferLegacyPositionReducerBuyFillDuringShutdown({
       state,
