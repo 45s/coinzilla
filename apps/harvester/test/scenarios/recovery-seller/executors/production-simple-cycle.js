@@ -55,8 +55,8 @@ const quoteAsset = new Asset({
 const market = new Market({
   venue: "binance",
   symbol: "ARBUSDT",
-  baseAsset,
-  quoteAsset,
+  baseAssetId,
+  quoteAssetId,
 })
 const marketMetadata = {
   market,
@@ -143,15 +143,15 @@ function createSharedState() {
 
 function resolveFreeBalanceAmount({
   assetId,
-  baseAsset,
-  quoteAsset,
+  baseAssetId,
+  quoteAssetId,
   baseQuantity,
   quoteQuantity,
 }) {
-  if (assetId === quoteAsset.id) {
+  if (assetId === quoteAssetId.id) {
     return quoteQuantity
   }
-  if (assetId === baseAsset.id) {
+  if (assetId === baseAssetId.id) {
     return baseQuantity
   }
   return "0"
