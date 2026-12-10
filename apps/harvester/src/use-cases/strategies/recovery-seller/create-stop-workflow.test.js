@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { createHash } from "node:crypto"
 import { mkdtemp, rm } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
@@ -121,6 +122,35 @@ test("restores historical Recovery Seller STOP facts only through the compatibil
   assert.equal(restored.ok, true, restored.errors?.[0]?.message)
   assert.equal(restored.data.getStopState().status, "STOPPED")
   assert.equal(restored.data.getBlockerId(), historical.data.record.data.blockerId)
+})
+
+test("restores explicitly untagged historical Recovery Seller STOP facts only at the compatibility boundary", async (t) => {
+  const operationalStateStore = await createStore(t)
+  const reason = "RECOVERY_SELLER_UNEXPECTED_CONDITION"
+  const evidenceDigest = "b".repeat(64)
+  const blockerId = createHash("sha256")
+    .update(["ACCOUNT", "", reason, evidenceDigest].join("\\0"))
+    .digest("hex")
+  const appended = await operationalStateStore.append({
+    factId: `safety-blocker-raised:${blockerId}`,
+    factType: "SAFETY_BLOCKER_RAISED",
+    data: {
+      blockerId,
+      scope: "ACCOUNT",
+      symbol: null,
+      reason,
+      evidenceDigest,
+    },
+  })
+  assert.equal(appended.ok, true, appended.errors?.[0]?.message)
+
+  const restored = await createLegacyPositionReducerStopWorkflow({
+    operationalStateStore,
+  })
+
+  assert.equal(restored.ok, true, restored.errors?.[0]?.message)
+  assert.equal(restored.data.getStopState().status, "STOPPED")
+  assert.equal(restored.data.getBlockerId(), blockerId)
 })
 
 test("restores a persisted LPR STOP and does not append a duplicate blocker", async (t) => {
