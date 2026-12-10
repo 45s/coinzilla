@@ -2,6 +2,8 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { Asset, CanonicalOrder, Fill, Market, Money, Quantity } from "@coinzilla/entities"
 import { StrategyId } from "../../../domain/strategies/strategy-ids.js"
+import { validateFactData } from "../../../infrastructure/operational-state/fact-validation.js"
+import { validateFactInput } from "../../../infrastructure/operational-state/record-validation.js"
 import { recordLegacyPositionReducerMixedSellReconciled } from "./record-mixed-sell-reconciled.js"
 
 const baseAsset = new Asset({
@@ -98,6 +100,36 @@ test("persists a durable reconciliation boundary for the exact terminal LPR SELL
 
   assert.equal(result.ok, true, "A complete canonical terminal SELL must persist its reconciliation boundary.")
   assert.equal(appended.factType, "LEGACY_POSITION_REDUCER_MIXED_SELL_RECONCILED", "The writer must append the canonical LPR reconciliation fact.")
+  assert.match(appended.factId, /^legacy-position-reducer-mixed-sell-reconciled:/)
+  assert.equal(
+    validateFactInput({
+      fact: appended,
+      runtimeSessionId: "lpr-reconciliation-test-session",
+    }).factType,
+    "LEGACY_POSITION_REDUCER_MIXED_SELL_RECONCILED",
+  )
+  const historicalFact = {
+    ...appended,
+    factId: appended.factId.replace(
+      "legacy-position-reducer-mixed-sell-reconciled:",
+      "recovery-seller-mixed-sell-reconciled:",
+    ),
+    factType: "RECOVERY_SELLER_MIXED_SELL_RECONCILED",
+  }
+  assert.doesNotThrow(() => validateFactData({
+    factType: historicalFact.factType,
+    data: historicalFact.data,
+    factId: historicalFact.factId,
+    runtimeSessionId: "lpr-reconciliation-test-session",
+  }), "Historical RS facts remain readable at the explicit persisted-fact boundary.")
+  assert.throws(
+    () => validateFactInput({
+      fact: historicalFact,
+      runtimeSessionId: "lpr-reconciliation-test-session",
+    }),
+    /read-only/,
+    "New writes must not re-emit the historical RS fact type.",
+  )
   assert.equal(appended.data.terminalStatus, "FILLED", "The fact must preserve the terminal broker order status.")
   assert.deepEqual(appended.data.appliedFillIds, [makeFill().id], "The fact must bind the exact canonical SELL fill set.")
   assert.equal(appended.data.accountingApplied, true, "The fact may only be written after both accounting projections commit.")
