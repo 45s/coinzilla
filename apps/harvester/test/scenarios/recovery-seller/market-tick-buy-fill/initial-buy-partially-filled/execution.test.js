@@ -11,7 +11,7 @@ function assertScenarioPublishedForDsr({ scenarioDefinition }) {
     ({ strategyId }) => strategyId === "RS",
   )
   assert.ok(recoverySellerRegistration,
-    "The canonical Recovery Seller strategy must be published to the DSR catalogue.")
+    "The canonical Legacy Position Reducer strategy must be published to the DSR catalogue.")
 
   const publishedScenario = recoverySellerRegistration.scenarios.find(
     ({ id }) => id === scenarioDefinition.id,
@@ -58,7 +58,7 @@ function assertPartialFillTrace({ result }) {
   assert.equal(partialFillStep.event.type, "BUY_PARTIAL_FILL",
     "The second graph event must report a partial BUY execution.")
   assert.equal(partialFillStep.event.strategyId, "legacy-position-reducer",
-    "The partial fill must target the Recovery Seller-owned BUY order.")
+    "The partial fill must target the Legacy Position Reducer-owned BUY order.")
   assert.equal(partialFillStep.event.quantity, "40",
     "The simulated exchange report must contain only the confirmed partial quantity.")
   assert.equal(partialFillStep.evidence.trace[0].fillQuantity, "40",
