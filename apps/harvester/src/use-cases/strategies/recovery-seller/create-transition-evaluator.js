@@ -66,11 +66,11 @@ function hasRecoveryInventory({ recoveryPosition }) {
 function canEvaluateSell({ snapshot }) {
   const partiallyFilledRecoveryBuyOrders = snapshot.activeOrders.filter((order) =>
     order.side === "BUY" &&
-    order.ownership?.strategyId === StrategyId.RECOVERY_SELLER &&
+    order.ownership?.strategyId === StrategyId.LEGACY_POSITION_REDUCER &&
     order.status === "PARTIALLY_FILLED")
   const hasBlockingActiveOrders = snapshot.activeOrders.some((order) =>
     order.side !== "BUY" ||
-    order.ownership?.strategyId !== StrategyId.RECOVERY_SELLER ||
+    order.ownership?.strategyId !== StrategyId.LEGACY_POSITION_REDUCER ||
     order.status !== "PARTIALLY_FILLED")
   return hasBlockingActiveOrders === false &&
     partiallyFilledRecoveryBuyOrders.length <= 1 &&
@@ -150,7 +150,7 @@ function createSellAction({ sellDecision, snapshot, marketPrice, marketMetadata,
     }),
     side: "SELL",
     purpose: "RECOVERY_SELL",
-    strategyId: StrategyId.RECOVERY_SELLER,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
     positionId: snapshot.cycleState.positionId,
     cycleId: snapshot.cycleState.cycleId,
     price,
@@ -166,7 +166,7 @@ function createBuyAction({ buyDecision }) {
   }
   return Object.freeze({
     ...buyDecision.action,
-    strategyId: StrategyId.RECOVERY_SELLER,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
   })
 }
 
