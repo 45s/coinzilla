@@ -18,24 +18,24 @@ function configureRecoverySellerRuntimeDispatch({
   context,
   recoverySellerWorkflow,
 } = {}) {
-  if (Object.keys(startup.recoverySellerPairs ?? {}).length === 0) {
+  if (Object.keys(startup.legacyPositionReducerPairs ?? {}).length === 0) {
     return
   }
   assertRecoverySellerRuntimeAcceptance({
-    recoverySellerPairs: startup.recoverySellerPairs,
+    legacyPositionReducerPairs: startup.legacyPositionReducerPairs,
     acceptanceComplete: RECOVERY_SELLER_RUNTIME_ACCEPTANCE_COMPLETE,
   })
   startup.evaluateRecoverySellerTransition ??= createRecoverySellerRuntimeDispatch({
     recoverySellerWorkflow,
     recoverySellerStopWorkflow: startup.recoverySellerStopWorkflow,
-    recoverySellerPairs: startup.recoverySellerPairs,
+    legacyPositionReducerPairs: startup.legacyPositionReducerPairs,
     getRecoverySellerMarketMetadata: context.getRecoverySellerMarketMetadata,
     getAccountSnapshot: context.getAccountSnapshot,
     getPortfolio: context.getPortfolio,
     logger: startup.logger,
   })
   assertRecoverySellerEvaluatorConfigured({
-    recoverySellerPairs: startup.recoverySellerPairs,
+    legacyPositionReducerPairs: startup.legacyPositionReducerPairs,
     evaluateRecoverySellerTransition: startup.evaluateRecoverySellerTransition,
   })
 }
