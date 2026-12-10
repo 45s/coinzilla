@@ -73,13 +73,13 @@ function createConservativeEngineRecoverySubmissionContext({ context } = {}) {
 }
 
 function createEngineLegacyPositionReducerActionAuthorizer({ context, dependencies } = {}) {
-  if (Object.keys(dependencies.legacyPositionReducerPairs ?? {}).length === 0) {
+  if (Object.keys(dependencies.legacyPositionReducerPairs ?? dependencies.recoverySellerPairs ?? {}).length === 0) {
     return undefined
   }
   return createLegacyPositionReducerActionAuthorizer({
     state: context.state,
-    legacyPositionReducerPairs: dependencies.legacyPositionReducerPairs,
-    legacyPositionReducerStopWorkflow: dependencies.legacyPositionReducerStopWorkflow,
+    legacyPositionReducerPairs: dependencies.legacyPositionReducerPairs ?? dependencies.recoverySellerPairs,
+    legacyPositionReducerStopWorkflow: dependencies.legacyPositionReducerStopWorkflow ?? dependencies.recoverySellerStopWorkflow,
     getPortfolio: dependencies.getPortfolio,
     getAccountSnapshot: dependencies.getAccountSnapshot,
     getAdditionalTrackedBaseQuantity: dependencies.getAdditionalTrackedBaseQuantity,
@@ -105,11 +105,11 @@ function createLatestTransitionEvaluatorDependencies({ context, dependencies, au
     pairs: context.pairs,
     settings: context.settings,
     logger: dependencies.logger,
-    legacyPositionReducerLogger: dependencies.legacyPositionReducerLogger,
+    legacyPositionReducerLogger: dependencies.legacyPositionReducerLogger ?? dependencies.recoverySellerLogger,
     strategyPolicy: dependencies.strategyPolicy,
-    evaluateLegacyPositionReducerTransition: dependencies.evaluateLegacyPositionReducerTransition,
+    evaluateLegacyPositionReducerTransition: dependencies.evaluateLegacyPositionReducerTransition ?? dependencies.evaluateRecoverySellerTransition,
     authorizeLegacyPositionReducerAction,
-    legacyPositionReducerPairs: dependencies.legacyPositionReducerPairs,
+    legacyPositionReducerPairs: dependencies.legacyPositionReducerPairs ?? dependencies.recoverySellerPairs,
     aggressivePairs: dependencies.aggressivePairs ?? {},
     getAggressiveGridState: dependencies.getAggressiveGridState,
     transitionAggressiveGridState: dependencies.transitionAggressiveGridState,
@@ -117,10 +117,10 @@ function createLatestTransitionEvaluatorDependencies({ context, dependencies, au
     isAggressiveMarketStopped: ({ marketId } = {}) =>
       context.aggressiveStoppedMarkets.has(marketId),
     evaluateAggressiveStrategy: dependencies.evaluateAggressiveStrategy,
-    legacyPositionReducerWorkflow: dependencies.legacyPositionReducerWorkflow,
-    legacyPositionReducerStopWorkflow: dependencies.legacyPositionReducerStopWorkflow,
-    submitLegacyPositionReducerOrder: context.submitLegacyPositionReducerOrder,
-    getLegacyPositionReducerMarketMetadata: dependencies.getLegacyPositionReducerMarketMetadata,
+    legacyPositionReducerWorkflow: dependencies.legacyPositionReducerWorkflow ?? dependencies.recoverySellerWorkflow,
+    legacyPositionReducerStopWorkflow: dependencies.legacyPositionReducerStopWorkflow ?? dependencies.recoverySellerStopWorkflow,
+    submitLegacyPositionReducerOrder: context.submitLegacyPositionReducerOrder ?? context.submitRecoverySellerOrder,
+    getLegacyPositionReducerMarketMetadata: dependencies.getLegacyPositionReducerMarketMetadata ?? dependencies.getRecoverySellerMarketMetadata,
     pause: context.pause,
     completeRecoveryCycle: dependencies.completeRecoveryCycle,
     eventPublisher: dependencies.eventPublisher,
