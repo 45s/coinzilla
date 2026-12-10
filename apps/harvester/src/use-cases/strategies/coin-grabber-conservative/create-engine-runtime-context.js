@@ -16,7 +16,7 @@ import { mapStrategyPausedData } from "../../../application/events/lifecycle-eve
 import { publishLifecycleEvent } from "../../../application/events/publish-lifecycle-event.js"
 import { validateCancellationEligibility } from "../../../domain/orders/validate-cancellation-eligibility.js"
 import { createSubmissionGate } from "../../create-submission-gate.js"
-import { createRecoverySellerOrderSubmitter } from "../../strategies/recovery-seller/create-order-submitter.js"
+import { createLegacyPositionReducerOrderSubmitter } from "../../strategies/recovery-seller/create-order-submitter.js"
 import { makeExecuteStrategyDecision } from "../../execute-strategy-decision.js"
 import { createConservativeOrderSubmissionLifecycle } from "./create-order-submission-lifecycle.js"
 
@@ -223,7 +223,7 @@ function createConservativeEngineSubmissionContext({ context, isPostOnlyOrderCro
       recoverySellerStopWorkflow: dependencies.recoverySellerStopWorkflow,
       ...input,
     })
-    context.submitRecoverySellerOrder = createRecoverySellerOrderSubmitter({
+    context.submitRecoverySellerOrder = createLegacyPositionReducerOrderSubmitter({
       broker: dependencies.broker,
       recoverySellerAccountingWorkflow: dependencies.recoverySellerWorkflow,
       onDurableSubmissionIntent: dependencies.onOperationalStateSubmissionIntent,
