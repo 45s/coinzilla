@@ -120,14 +120,39 @@ function validateSafetyBlockerScopeAndSymbol({ scope, symbol }) {
   }
 }
 
+export const LEGACY_POSITION_REDUCER_STOP_PRODUCER = "LEGACY_POSITION_REDUCER_STOP_WORKFLOW"
+export const LEGACY_POSITION_REDUCER_STOP_REASON = "LEGACY_POSITION_REDUCER_UNEXPECTED_CONDITION"
+const HISTORICAL_RECOVERY_SELLER_STOP_PRODUCER = "RECOVERY_SELLER_STOP_WORKFLOW"
+const HISTORICAL_RECOVERY_SELLER_STOP_REASON = "RECOVERY_SELLER_UNEXPECTED_CONDITION"
+
+export function isLegacyPositionReducerStopBlocker(raisedFact) {
+  const data = raisedFact?.data
+  const isCanonical = data?.producer === LEGACY_POSITION_REDUCER_STOP_PRODUCER &&
+    data.reason === LEGACY_POSITION_REDUCER_STOP_REASON
+  const isHistorical = (
+    data?.producer === HISTORICAL_RECOVERY_SELLER_STOP_PRODUCER ||
+    data?.producer === undefined
+  ) && data?.reason === HISTORICAL_RECOVERY_SELLER_STOP_REASON
+  return isCanonical || isHistorical
+}
+
 function validateSafetyBlockerProducer({ producer, reason }) {
   const validProducer = producer === undefined ||
-    ["USER_DATA_EVENT_HANDLER", "RECOVERY_SELLER_STOP_WORKFLOW"].includes(producer)
+    [
+      "USER_DATA_EVENT_HANDLER",
+      LEGACY_POSITION_REDUCER_STOP_PRODUCER,
+      HISTORICAL_RECOVERY_SELLER_STOP_PRODUCER,
+    ].includes(producer)
   if (!validProducer) {
     throw new TypeError("Safety blocker producer must identify a supported producer")
   }
-  if (producer === "RECOVERY_SELLER_STOP_WORKFLOW" && reason !== "RECOVERY_SELLER_UNEXPECTED_CONDITION") {
-    throw new TypeError("Recovery Seller STOP producer may emit only its dedicated blocker reason")
+  if (producer === LEGACY_POSITION_REDUCER_STOP_PRODUCER &&
+      reason !== LEGACY_POSITION_REDUCER_STOP_REASON) {
+    throw new TypeError("Legacy Position Reducer STOP producer may emit only its canonical blocker reason")
+  }
+  if (producer === HISTORICAL_RECOVERY_SELLER_STOP_PRODUCER &&
+      reason !== HISTORICAL_RECOVERY_SELLER_STOP_REASON) {
+    throw new TypeError("Historical Recovery Seller STOP producer may emit only its historical blocker reason")
   }
 }
 
@@ -191,11 +216,14 @@ operation: "recordSafetyBlockerRaised" })
  * Resolve an existing sticky blocker only with explicit actor/action and
  * independent reconciliation evidence. Restart alone is never a resolution.
  */
-function isRecoverySellerStopBlocker(raisedFact) {
-  const producer = raisedFact?.data?.producer
-  const isRecoverySellerProducer = producer === undefined || producer === "RECOVERY_SELLER_STOP_WORKFLOW"
-  return isRecoverySellerProducer &&
-    raisedFact?.data?.reason === "RECOVERY_SELLER_UNEXPECTED_CONDITION"
+function validateLegacyPositionReducerStopAction(options) {
+  validateOperatorActionMetadata(options)
+  const exactBlockerSet = Array.isArray(options.actionBlockerIds) &&
+    options.actionBlockerIds.length === 1 &&
+    options.actionBlockerIds[0] === options.blockerId
+  if (!exactBlockerSet) {
+    throw new TypeError("Legacy Position Reducer STOP resolution requires the exact durable blocker set")
+  }
 }
 
 function validateOperatorActionIdentity({ operatorIdentity, operatorId, actionId, resolvedBy }) {
@@ -243,15 +271,7 @@ function validateOperatorActionMetadata(options) {
   validateOperatorActionBlockerSet(options)
 }
 
-function validateRecoverySellerStopAction(options) {
-  validateOperatorActionMetadata(options)
-  const exactBlockerSet = Array.isArray(options.actionBlockerIds) &&
-    options.actionBlockerIds.length === 1 &&
-    options.actionBlockerIds[0] === options.blockerId
-  if (!exactBlockerSet) {
-    throw new TypeError("Recovery Seller STOP resolution requires the exact durable blocker set")
-  }
-}
+
 
 function validateSafetyBlockerResolutionBase({ blockerId, resolvedBy, resolution, evidenceDigest }) {
   const validBlockerId = typeof blockerId === "string" && /^[a-f0-9]{64}$/.test(blockerId)
@@ -267,16 +287,16 @@ function validateSafetyBlockerResolutionBase({ blockerId, resolvedBy, resolution
 
 function validateSafetyBlockerResolution(options) {
   validateSafetyBlockerResolutionBase(options)
-  if (options.raisedFact?.data?.reason === "RECOVERY_SELLER_UNEXPECTED_CONDITION" &&
-      options.raisedFact.data.producer !== "RECOVERY_SELLER_STOP_WORKFLOW" &&
+  if (options.raisedFact?.data?.reason === HISTORICAL_RECOVERY_SELLER_STOP_REASON &&
+      options.raisedFact.data.producer !== HISTORICAL_RECOVERY_SELLER_STOP_PRODUCER &&
       options.raisedFact.data.producer !== undefined) {
-    throw new TypeError("Recovery Seller STOP reason has ambiguous producer provenance and cannot be resolved")
+    throw new TypeError("Historical Recovery Seller STOP reason has ambiguous producer provenance and cannot be resolved")
   }
-  if (isRecoverySellerStopBlocker(options.raisedFact)) {
+  if (isLegacyPositionReducerStopBlocker(options.raisedFact)) {
     if (options.resolution !== "OPERATOR_ACTION") {
-      throw new TypeError("Recovery Seller STOP must remain exclusively owned by its operator-action resolver")
+      throw new TypeError("Legacy Position Reducer STOP must remain exclusively owned by its operator-action resolver")
     }
-    validateRecoverySellerStopAction(options)
+    validateLegacyPositionReducerStopAction(options)
     return
   }
   if (options.raisedFact?.data?.scope === "ACCOUNT") {
@@ -300,7 +320,7 @@ function validateSafetyBlockerResolution(options) {
     }
     return
   }
-  throw new TypeError("Operator-action resolution is restricted to account-wide user-data blockers and Recovery Seller STOP")
+  throw new TypeError("Operator-action resolution is restricted to account-wide user-data blockers and Legacy Position Reducer STOP")
 }
 
 function sameActionBlockerIds({ left, right }) {
