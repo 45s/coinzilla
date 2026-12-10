@@ -684,3 +684,40 @@ test("keeps enabled LPR execution routes when CG process recovery is disabled", 
   assert.deepEqual(result.enabledSymbols, [...conservativeSymbols, ...legacyPositionReducerSymbols].sort(),
     "Configuration evidence must include enabled markets from both strategies.")
 })
+
+
+test("normalizes historical Recovery Seller execution routes to the canonical LPR identity", async () => {
+  const base = config({ enabledSymbols: ["BTCUSDT"] })
+  const cfg = {
+    ...base,
+    strategies: {
+      ...base.strategies,
+      "legacy-position-reducer": {
+        enabled: true,
+        pairs: {
+          ETHUSDT: legacyPositionReducerPair(),
+        },
+      },
+    },
+  }
+  const fixture = createFixture({
+    cfg,
+    env: { TRADING_MODE: TRADING_ENVIRONMENTS.TESTNET },
+  })
+  const result = await resolveHarvesterOptions({
+    ...fixture.input,
+    executionSymbols: ["ETHUSDT"],
+    executionRoutes: [{
+      strategyId: "RS_recoverySeller",
+      symbol: "ETHUSDT",
+    }],
+  })
+
+  assert.deepEqual(result.executionRoutes, [{
+    strategyId: "legacy-position-reducer",
+    symbol: "ETHUSDT",
+  }], "Historical route IDs must normalize before runtime routing and diagnostics.")
+  assert.deepEqual(result.marketPriceStrategyIds, {
+    ETHUSDT: "legacy-position-reducer",
+  }, "New runtime market ownership must publish the canonical LPR identity.")
+})
