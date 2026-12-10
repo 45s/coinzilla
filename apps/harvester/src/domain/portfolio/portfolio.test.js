@@ -263,7 +263,7 @@ test("keeps independent strategy-owned Positions for the same market", () => {
   const { portfolio } = coinGrabberPortfolio.applyFill({
     fill: recoverySellerFill,
     positionId: recoverySellerPositionId,
-    strategyId: StrategyId.RECOVERY_SELLER,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
   })
 
   assert.equal(portfolio.positions.length, 2, "Two strategies trading ETHUSDT must create two independent Positions inside the one shared Portfolio.")
@@ -273,7 +273,7 @@ test("keeps independent strategy-owned Positions for the same market", () => {
   assert.equal(coinGrabberPosition.strategyId, StrategyId.COIN_GRABBER, "The first Position must retain its Coin Grabber strategy owner.")
   assert.equal(coinGrabberPosition.baseQuantity.amount, "10", "Coin Grabber accounting must contain only its ten executed ETH.")
   assert.equal(coinGrabberPosition.spent.amount, "1000", "Coin Grabber recovery basis must contain only its 1,000 USDT execution cost.")
-  assert.equal(recoverySellerPosition.strategyId, StrategyId.RECOVERY_SELLER, "The second Position must retain its Recovery Seller strategy owner.")
+  assert.equal(recoverySellerPosition.strategyId, StrategyId.LEGACY_POSITION_REDUCER, "The second Position must retain its Recovery Seller strategy owner.")
   assert.equal(recoverySellerPosition.baseQuantity.amount, "3", "Recovery Seller accounting must contain only its three executed ETH.")
   assert.equal(recoverySellerPosition.spent.amount, "600", "Recovery Seller recovery basis must contain only its 600 USDT execution cost.")
   assert.equal(portfolio.getTotalBaseQuantity({ market }).amount, "13", "Aggregate ETH custody must sum both strategy Positions without duplicating or hiding actual inventory.")
@@ -300,7 +300,7 @@ test("rejects applying one canonical fill to a different strategy Position", () 
     () => portfolio.applyFill({
       fill,
       positionId: "position:rs:ethusdt",
-      strategyId: StrategyId.RECOVERY_SELLER,
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
     }),
     /Conflicting strategy attribution/,
     "A duplicate canonical execution must not be reassigned from its original strategy Position to another strategy.",
@@ -321,7 +321,7 @@ quoteQuantity: "1000" }),
 quantity: "3",
 quoteQuantity: "600" }),
     positionId: "position:rs:ethusdt",
-    strategyId: StrategyId.RECOVERY_SELLER,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
   })
 
   assert.equal(
@@ -352,13 +352,13 @@ quoteQuantity: "1000" }),
 quantity: "3",
 quoteQuantity: "600" }),
     positionId: recoverySellerPositionId,
-    strategyId: StrategyId.RECOVERY_SELLER,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
   })
 
   const allocated = portfolio.allocateFreeQuantity({
     positionId: recoverySellerPositionId,
     marketId: market.id,
-    strategyId: StrategyId.RECOVERY_SELLER,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
     quantity: "1",
   })
 
@@ -376,14 +376,14 @@ test("keeps legacy and recovery acquisition tranches as separate same-market Pos
 quantity: "50",
 quoteQuantity: "100" }),
     positionId: firstPositionId,
-    strategyId: StrategyId.RECOVERY_SELLER,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
   })
   const { portfolio } = legacyPortfolio.applyFill({
     fill: makeFill({ tradeId: "rs-cycle-buy",
 quantity: "10",
 quoteQuantity: "20" }),
     positionId: secondPositionId,
-    strategyId: StrategyId.RECOVERY_SELLER,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
   })
 
   assert.equal(portfolio.positions.length, 2, "One strategy must be able to retain distinct same-market accounting Positions when its domain needs separate legacy and cycle exposure.")
