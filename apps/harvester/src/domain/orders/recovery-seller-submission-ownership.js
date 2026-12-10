@@ -59,7 +59,7 @@ function normalizeSubmissionOwnership({ order, purpose, ownership } = {}) {
 
   if (strategyId === StrategyId.COIN_GRABBER && CONSERVATIVE_PURPOSES.has(purpose)) {
     if (ownership.cycleId !== undefined) {
-      throw new TypeError("Conservative submission ownership must not contain a Recovery Seller cycleId")
+      throw new TypeError("Conservative submission ownership must not contain a Legacy Position Reducer cycleId")
     }
     return Object.freeze({
       strategyId: StrategyId.COIN_GRABBER,
@@ -108,5 +108,5 @@ export function validateStrategySubmissionOwnership({ order, purpose, ownership 
   })
 }
 
-// Compatibility alias for historical Recovery Seller accounting callers.
+// Compatibility alias for historical Legacy Position Reducer accounting callers.
 export const validateLegacyPositionReducerSubmissionOwnership = validateStrategySubmissionOwnership
