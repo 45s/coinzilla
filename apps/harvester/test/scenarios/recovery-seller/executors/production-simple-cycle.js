@@ -35,7 +35,12 @@ import { createLegacyPositionReducerOrderSubmitter } from "../../../../src/use-c
 import { createLegacyPositionReducerStopWorkflow } from "../../../../src/use-cases/strategies/recovery-seller/create-stop-workflow.js"
 import { makeOrderEventWorkflow } from "../../../../src/use-cases/order-event-workflow.js"
 
-const pairConfig = legacyPositionReducerPairs.ARBUSDT
+// This offline scenario has no third-asset commissions. Supply the planner's
+// required explicit zero valuation; production must not infer zero when it is missing.
+const pairConfig = Object.freeze({
+  ...legacyPositionReducerPairs.ARBUSDT,
+  thirdAssetFeeQuoteValue: "0",
+})
 const marketSpecification = tokenSpecification.ARB.markets.ARBUSDT
 const priceIncrement = `0.${"0".repeat(marketSpecification.pricePrecision - 1)}1`
 const quantityIncrement = `0.${"0".repeat(marketSpecification.quantityPrecision - 1)}1`
