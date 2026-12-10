@@ -100,10 +100,17 @@ function assertCanonicalAllocationMatchesFill({ allocation, fillsById, orderRegi
 }
 
 function indexCanonicalFills({ canonicalFills, canonicalFillAllocations, orderRegistry }) {
-  assertCanonicalFillHistoryLength({ canonicalFills, canonicalFillAllocations })
+  assertCanonicalFillHistoryLength({
+    canonicalFills,
+    canonicalFillAllocations,
+  })
   const fillsById = indexUniqueCanonicalFills(canonicalFills)
   for (const allocation of canonicalFillAllocations) {
-    assertCanonicalAllocationMatchesFill({ allocation, fillsById, orderRegistry })
+    assertCanonicalAllocationMatchesFill({
+      allocation,
+      fillsById,
+      orderRegistry,
+    })
   }
   return fillsById
 }
