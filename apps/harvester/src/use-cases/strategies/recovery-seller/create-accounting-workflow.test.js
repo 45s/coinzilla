@@ -36,7 +36,7 @@ const market = new Market({
   quoteAsset,
 })
 const positionId = "rs-position-1"
-const strategyId = StrategyId.RECOVERY_SELLER
+const strategyId = StrategyId.LEGACY_POSITION_REDUCER
 
 function makeFill({ tradeId = "sell-1", quantity = "5.01", quoteQuantity = "10.5", price = "2", commissions = [] } = {}) {
   return new Fill({
@@ -368,7 +368,7 @@ test("excludes known foreign strategy orders while preserving unowned active ord
     snapshot.activeOrders.map((order) => order.clientOrderId),
     ["rs-buy-1", "external-buy-1"],
   )
-  assert.equal(snapshot.activeOrders[0].ownership.strategyId, StrategyId.RECOVERY_SELLER)
+  assert.equal(snapshot.activeOrders[0].ownership.strategyId, StrategyId.LEGACY_POSITION_REDUCER)
   assert.equal(snapshot.activeOrders[1].ownership, undefined)
   assert.equal(snapshot.pendingBuyCommitment, "10.02")
 })
@@ -1849,7 +1849,7 @@ async function assertConcurrentStrategyAccounting({ recoveryMarket, conservative
     "Both canonical fills must be accounted exactly once.")
   assert.equal(sharedState.portfolio.getPosition({
     marketId: recoveryMarket.id,
-    strategyId: StrategyId.RECOVERY_SELLER,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
     positionId: `rs-position-${scenario}`,
   }).baseQuantity.amount, "5.01",
   "The RS fill must update only its owned Position with its exact base quantity.")
@@ -1890,7 +1890,7 @@ test("Conservative and RS accounting workflows can share one serialized account 
   assert.equal(
     conservative.getPortfolio().getPosition({
       marketId: market.id,
-      strategyId: StrategyId.RECOVERY_SELLER,
+      strategyId: StrategyId.LEGACY_POSITION_REDUCER,
     }).baseQuantity.amount,
     "5.01",
   )
