@@ -6,6 +6,14 @@ const STRATEGY_BINDINGS = Object.freeze([
       return executeLegacyPositionReducerRunnerScenario(input)
     },
   }),
+  // Historical scenario worker identity retained for stable RS runtime fixtures.
+  Object.freeze({
+    strategyId: "RS",
+    execute: async (input = {}) => {
+      const { executeLegacyPositionReducerRunnerScenario } = await import("../recovery-seller/runner-adapter.js")
+      return executeLegacyPositionReducerRunnerScenario(input)
+    },
+  }),
   Object.freeze({
     strategyId: "CG-conservative",
     execute: async (input = {}) => {
