@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import nodeTest from "node:test"
 import { evaluateLegacyPositionReducerTransitionForMarket } from "./evaluate-transition-for-market.js"
 
-nodeTest("returns the Conservative result unchanged when the market has no Recovery Seller route", async () => {
+nodeTest("returns the Conservative result unchanged when the market has no Legacy Position Reducer route", async () => {
   const conservativeResult = {
     ok: true,
     data: {
@@ -22,7 +22,7 @@ nodeTest("returns the Conservative result unchanged when the market has no Recov
   assert.equal(result, conservativeResult, "A market without an RS route must preserve the Conservative result")
 })
 
-nodeTest("combines a successful Recovery Seller result for its explicitly owned market", async () => {
+nodeTest("combines a successful Legacy Position Reducer result for its explicitly owned market", async () => {
   const calls = []
   const result = await evaluateLegacyPositionReducerTransitionForMarket({
     dependencies: {
