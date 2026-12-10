@@ -1,4 +1,5 @@
 import { strategyMetadataById } from "./strategy-metadata.js"
+import { normalizeStrategyId } from "../../domain/strategies/strategy-ids.js"
 
 const STRATEGY_LOG_METHODS = Object.freeze([
   "trace",
@@ -11,6 +12,20 @@ const STRATEGY_LOG_METHODS = Object.freeze([
   "system",
 ])
 
+function getCanonicalStrategyId(strategyId) {
+  try {
+    return normalizeStrategyId({ strategyId })
+  } catch {
+    return undefined
+  }
+}
+
+function isSupportedStrategyId(strategyId) {
+  const canonicalStrategyId = getCanonicalStrategyId(strategyId)
+  return canonicalStrategyId !== undefined &&
+    Object.hasOwn(strategyMetadataById, canonicalStrategyId)
+}
+
 function createStrategyLogData({ data, strategyId } = {}) {
   if (data instanceof Error) {
     return {
@@ -22,7 +37,7 @@ function createStrategyLogData({ data, strategyId } = {}) {
   if (data && typeof data === "object" && !Array.isArray(data)) {
     return {
       ...data,
-      strategyId: Object.hasOwn(strategyMetadataById, data.strategyId)
+      strategyId: isSupportedStrategyId(data.strategyId)
         ? data.strategyId
         : strategyId,
     }
@@ -38,7 +53,9 @@ export function createStrategyLogger({ logger, strategyId } = {}) {
   if (!logger || typeof logger !== "object") {
     throw new TypeError("Strategy logger requires a shared logger")
   }
-  if (!Object.hasOwn(strategyMetadataById, strategyId)) {
+  const canonicalStrategyId = getCanonicalStrategyId(strategyId)
+  if (canonicalStrategyId === undefined ||
+      !Object.hasOwn(strategyMetadataById, canonicalStrategyId)) {
     throw new TypeError("Strategy logger requires a supported strategy ID")
   }
 
@@ -51,7 +68,7 @@ export function createStrategyLogger({ logger, strategyId } = {}) {
         }
         return logger[method](createStrategyLogData({
           data,
-          strategyId,
+          strategyId: canonicalStrategyId,
         }))
       },
     ]),
