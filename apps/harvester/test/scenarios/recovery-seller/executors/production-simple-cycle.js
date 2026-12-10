@@ -55,8 +55,8 @@ const quoteAsset = new Asset({
 const market = new Market({
   venue: "binance",
   symbol: "ARBUSDT",
-  baseAssetId: baseAsset.id,
-  quoteAssetId: quoteAsset.id,
+  baseAsset,
+  quoteAsset,
 })
 const marketMetadata = {
   market,
