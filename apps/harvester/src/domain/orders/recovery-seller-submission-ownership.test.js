@@ -35,7 +35,7 @@ test("returns immutable ownership for a matching Legacy Position Reducer submiss
   )
 })
 
-test("rejects ownership metadata from a strategy outside the supported CG and RS strategies", () => {
+test("rejects ownership metadata from a strategy outside the supported CG and LPR strategies", () => {
   assert.throws(
     () => validateStrategySubmissionOwnership({
       order: legacyPositionReducerSellOrder,

@@ -3,7 +3,7 @@ import test from "node:test"
 import { executeWithHsrAndAssertBuyLifecycleGraph } from "../assert-buy-lifecycle-graph.js"
 import { recoverySellerGraphBuyLifecycle006Scenario as scenario } from "./scenario.js"
 
-test("RS-RUNTIME-GRAPH-006 proves rs buy completes after multiple partial fills through the production Harvester runtime", async () => {
+test("RS-RUNTIME-GRAPH-006 proves LPR BUY completes after multiple partial fills through the production Harvester runtime", async () => {
   const { finalBusinessState, finalBuyOrder } = await executeWithHsrAndAssertBuyLifecycleGraph({
     scenario,
     expectedEvents:

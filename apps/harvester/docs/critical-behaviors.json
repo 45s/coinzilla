@@ -3622,7 +3622,7 @@
         "RECOVERY mode is sticky. A new GRID cycle and anchor are allowed only after authoritative recovery completion with no active lots or BUY reservations.",
         "BUY fill replay is idempotent only when the reservation, canonical brokerOrderId, lot identity and remaining quote commitment facts match; unseen fills after terminal release fail closed.",
         "The Portfolio workflow reads and transitions GC grid state through an account-local Map, serializing every transition on the same account updateQueue as Portfolio accounting.",
-        "An enabled GC pair is dispatched through an independent latest-transition evaluator before CG or RS evaluation; a symbol cannot overlap GC with CG or LPR routes.",
+        "An enabled GC pair is dispatched through an independent latest-transition evaluator before CG or LPR evaluation; a symbol cannot overlap GC with CG or LPR routes.",
         "The GC evaluator receives only GC-owned active orders, the account-local grid state and per-BUY inventory basis ledger, plus supported exchange market rules.",
         "The GC evaluator reuses account readiness, pause, unowned-open-order, fresh-price and shutdown-recovery gates. Eligible grid BUY plans are submitted only after all planned levels are atomically reserved; reservationId is the explicit clientOrderId and accepted acknowledgements record canonical brokerOrderId. Any other strategy blocker suppresses submission.",
         "Engine composition rejects non-empty GC pair routes until the explicit runtime acceptance flag is true; canonical GC enabled config and runtime acceptance constant remain false.",
