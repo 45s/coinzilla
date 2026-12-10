@@ -290,7 +290,7 @@ function validateSafetyBlockerResolution(options) {
   if (options.raisedFact?.data?.reason === HISTORICAL_RECOVERY_SELLER_STOP_REASON &&
       options.raisedFact.data.producer !== HISTORICAL_RECOVERY_SELLER_STOP_PRODUCER &&
       options.raisedFact.data.producer !== undefined) {
-    throw new TypeError("Historical Historical Recovery Seller STOP reason has ambiguous producer provenance and cannot be resolved")
+    throw new TypeError("Historical Recovery Seller STOP reason has ambiguous producer provenance and cannot be resolved")
   }
   if (isLegacyPositionReducerStopBlocker(options.raisedFact)) {
     if (options.resolution !== "OPERATOR_ACTION") {
