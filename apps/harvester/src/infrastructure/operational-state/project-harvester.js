@@ -1,9 +1,18 @@
 import { toResult } from "@coinzilla/utils"
+import { StrategyId, normalizeStrategyId } from "../../domain/strategies/strategy-ids.js"
 import {
   RECOVERY_SELLER_ACCOUNTING_ERROR_CODES,
   LegacyPositionReducerAccountingError,
 } from "../../domain/strategies/recovery-seller/recovery-seller-accounting-error.js"
 import { projectHarvesterJournalRecovery } from "../journal/project-harvester-journal-recovery.js"
+
+function isLegacyPositionReducerStrategyId(strategyId) {
+  try {
+    return normalizeStrategyId(strategyId) === StrategyId.LEGACY_POSITION_REDUCER
+  } catch {
+    return false
+  }
+}
 
 const EVENT = Object.freeze({
   STARTED: "harvester.started",
@@ -301,9 +310,9 @@ function mapExecutionFillFact({ data, orderIntents }) {
       context: "Execution fill",
     })
   }
-  const ownership = intent?.strategyId === "RS_recoverySeller"
+  const ownership = isLegacyPositionReducerStrategyId(intent?.strategyId)
     ? {
-        strategyId: intent.strategyId,
+        strategyId: StrategyId.LEGACY_POSITION_REDUCER,
         positionId: intent.positionId,
         cycleId: intent.cycleId,
         purpose: intent.purpose,
@@ -681,7 +690,10 @@ function projectLegacyPositionReducerSubmissionIntent({
       record,
       state,
     }) {
-  const intent = record.data
+  const intent = Object.freeze({
+    ...record.data,
+    strategyId: StrategyId.LEGACY_POSITION_REDUCER,
+  })
   const expectedPurpose = intent.side === "BUY" ? "RECOVERY_BUY" : "RECOVERY_SELL"
   if (!intent.clientOrderId || !intent.cycleId || !intent.positionId ||
       intent.purpose !== expectedPurpose ||
@@ -706,7 +718,7 @@ function projectLegacyPositionReducerSubmissionIntent({
 
 function updateLegacyPositionReducerOrderFromFact({ record, state, fields, context, patch }) {
   const intent = state.orderIntents.get(record.data.clientOrderId)
-  if (intent?.strategyId !== "RS_recoverySeller") {
+  if (!isLegacyPositionReducerStrategyId(intent?.strategyId)) {
     return
   }
   assertIntentMatches({
@@ -731,8 +743,8 @@ function projectLegacyPositionReducerExecutionFill({
     state,
     intent,
   }) {
-  if (intent?.strategyId !== "RS_recoverySeller") {
-    if (record.data.strategyId === "RS_recoverySeller") {
+  if (!isLegacyPositionReducerStrategyId(intent?.strategyId)) {
+    if (isLegacyPositionReducerStrategyId(record.data.strategyId)) {
       throw new Error("Legacy Position Reducer execution fill has no preceding durable owned order intent")
     }
     return
@@ -779,7 +791,7 @@ function projectConservativeRecoveryFillBoundary({
 }
 
 function hasMatchingLegacyPositionReducerReconciledIntent({ data, intent }) {
-  return intent?.strategyId === "RS_recoverySeller" &&
+  return isLegacyPositionReducerStrategyId(intent?.strategyId) &&
     intent.purpose === "RECOVERY_SELL" &&
     intent.cycleId === data.cycleId &&
     intent.marketId === data.marketId &&
@@ -986,7 +998,7 @@ function projectExecutionFillFact({
     state,
     intent,
   })
-  if (intent?.strategyId !== "RS_recoverySeller") {
+  if (!isLegacyPositionReducerStrategyId(intent?.strategyId)) {
     projectConservativeRecoveryFillBoundary({
       record,
       state,
@@ -1004,7 +1016,7 @@ function handleTradingOperationalFact({ record, state }) {
     throw new Error(`Unsupported Operational State Store projection type: ${record.factType}`)
   }
   if (record.factType === "ORDER_SUBMISSION_INTENT" &&
-      record.data.strategyId === "RS_recoverySeller") {
+      isLegacyPositionReducerStrategyId(record.data.strategyId)) {
     projectLegacyPositionReducerSubmissionIntent({
       record,
       state,
@@ -1175,8 +1187,8 @@ function isLegacyPositionReducerOperationalRecord({ record, state }) {
   const intent = clientOrderId == null
     ? undefined
     : state.orderIntents.get(clientOrderId)
-  return record.data.strategyId === "RS_recoverySeller" ||
-    intent?.strategyId === "RS_recoverySeller"
+  return isLegacyPositionReducerStrategyId(record.data.strategyId) ||
+    isLegacyPositionReducerStrategyId(intent?.strategyId)
 }
 
 function createSessionSyntheticRecords({ session, latestSession, state }) {
