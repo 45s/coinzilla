@@ -1995,9 +1995,12 @@ export function createLegacyPositionReducerAccountingWorkflow({
   initialLegacyPositions = [],
   onOperationalStateExecutionFill,
   onOperationalStateLegacyPositionReducerMixedSellReconciled,
+  onOperationalStateRecoverySellerMixedSellReconciled,
   sharedState,
   createCycleId = randomUUID,
 } = {}) {
+  const durableMixedSellReconciliation = onOperationalStateLegacyPositionReducerMixedSellReconciled ??
+    onOperationalStateRecoverySellerMixedSellReconciled
   ensure.function({
     value: createCycleId,
     name: "createCycleId",
@@ -2008,9 +2011,9 @@ export function createLegacyPositionReducerAccountingWorkflow({
       name: "onOperationalStateExecutionFill",
     })
   }
-  if (onOperationalStateLegacyPositionReducerMixedSellReconciled !== undefined) {
+  if (durableMixedSellReconciliation !== undefined) {
     ensure.function({
-      value: onOperationalStateLegacyPositionReducerMixedSellReconciled,
+      value: durableMixedSellReconciliation,
       name: "onOperationalStateLegacyPositionReducerMixedSellReconciled",
     })
   }
@@ -2023,7 +2026,7 @@ export function createLegacyPositionReducerAccountingWorkflow({
   const operations = createLegacyPositionReducerAccountingOperations({
     state,
     onOperationalStateExecutionFill,
-    onOperationalStateLegacyPositionReducerMixedSellReconciled,
+    onOperationalStateLegacyPositionReducerMixedSellReconciled: durableMixedSellReconciliation,
   })
   return createLegacyPositionReducerAccountingWorkflowApi({
     state,
