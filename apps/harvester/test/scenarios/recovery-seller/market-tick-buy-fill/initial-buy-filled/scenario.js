@@ -20,7 +20,7 @@ export const recoverySellerGraphBuyFilledScenario = defineScenario({
     accountBalances: { baseFree: "1" },
     businessSituation: "The configured ARBUSDT Recovery Seller market is ready; the graph will submit its initial BUY before the exchange reports a full fill.",
     configuration: {
-      strategy: "RS_recoverySeller",
+      strategy: "legacy-position-reducer",
       enabled: true,
       pairs: {
         ARBUSDT: {
@@ -51,7 +51,7 @@ export const recoverySellerGraphBuyFilledScenario = defineScenario({
     },
     {
       type: "BUY_FILL",
-      strategyId: "RS_recoverySeller",
+      strategyId: "legacy-position-reducer",
     },
   ],
 
@@ -64,7 +64,7 @@ export const recoverySellerGraphBuyFilledScenario = defineScenario({
 
   then: {
     decision: {
-      strategyId: "RS_recoverySeller",
+      strategyId: "legacy-position-reducer",
       action: "BUY",
     },
     buyOrderSubmitted: true,
