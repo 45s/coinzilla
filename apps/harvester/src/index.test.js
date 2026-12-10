@@ -2706,7 +2706,7 @@ test("does not initialize the optional trading-history API when its pre-launch c
 test("does not construct recovery storage when process recovery and RS are both disabled", async () => {
   const configuredApp = createTestAppConfig()
   configuredApp.components.recovery = { enabled: false }
-  configuredApp.strategies.RS_recoverySeller.enabled = false
+  configuredApp.strategies.legacy-position-reducer.enabled = false
   let storeFactoryCalls = 0
   let startupInput
 
